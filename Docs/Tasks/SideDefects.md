@@ -36,8 +36,6 @@ solely in the main checkout.
     (`render_state.py`, already used by the EB and Waveform frame runtimes) would remove it.
   - [ ] The logical-tick capture reads every Waveform control (~150 getattr) and compares the whole configuration
     dict every tick (~0.07 ms together); a settings-change token would make the no-change tick free.
-  - [~] overhead_baseline counted gl 182 / py 7010 per Waveform preview frame against the 81959727 baseline's
-    180 / 6987: the lead confirms the two extra GL calls are accounted for, then deletes this box.
   - [ ] The Studio's step-state copy refuses NumPy dtype objects ("uncopyable Float64DType"); a dtype-keyed cache in
     a logical owner fails every Waveform Studio (`tests/test_waveform_studio_evaluator.py`; key by `dtype.str`).
     Add a line to the Studio's step-state contract.

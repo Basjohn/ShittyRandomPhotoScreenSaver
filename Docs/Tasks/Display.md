@@ -56,16 +56,12 @@ evidence gaps and the Now Playing app-mixer volume child request.
 - Contract and measurements: `Docs/Reference/Neon_Lake_Basin.md`. The lead decides when the reactivity is good enough
   (operator, 11 Nov).
 
-- [ ] Side defect: `tools/visualizer_replay/waveform_music_response.py:63` silently skips recordings without PCM
-  (heavy1, quiet_intro*, balanced*) and the report drops those songs without saying so: name them in the report.
 
 ### 1B.7 Fullscreen Now Playing: one geometry contract with the Media widget (plan 01 M3c)
 
 - Contract: plan 01 M3c (what stays overlay-specific, with its reason); the old artwork-factor bridge is in
   `Docs/Architecture/Persisted_Input_Compatibility.md`.
 
-- [ ] The safe-area edge guides are no longer drawn in Fullscreen Edit (as in ordinary Edit); confirm that is
-  wanted or restore them through the ordinary guide owner.
 - [ ] Evidence gap: no side-by-side render of the Media widget's own Edit beside Fullscreen Edit (it needs an
   off-screen harness that drives ordinary Edit on a Media card); build it beside
   `tools/expanded_visualizer_evidence.py`.

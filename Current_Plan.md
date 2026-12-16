@@ -131,14 +131,18 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **9 — Studio controls (operator, 16 Dec: "focus on finishing up the added controls for the studios").** First
-  [Waveform's Bead](Docs/Tasks/Waveform.md#bead), then [Neon Lake round
-  3](Docs/Tasks/Lake.md#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order) in its own order, then [the
-  Sun/Moon drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
-- [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive
-  checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof
-  presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2 validation and cost checks. Require host parity and Studio
-  acceptance before artistic integration. Include N6.1 and meet the N6.8 ice mock goal before closing. Reserve N6.7 for
-  step 12.
+  [Neon Lake round 3](Docs/Tasks/Lake.md#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order) in its own order,
+  then [the Sun/Moon drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
+  - [ ] Side defect (16 Dec): a Studio ignores the registry's `enabled_when`, so a row Settings greys out (Waveform's
+    Zoom Amount with Auto-Zoom off) still looks live there. `ui/studio/schema.py` `spec_properties` carries only `when`.
+  - [ ] Extruded Bubble's microbubble Drift, confirmed in the Studio and made clear there
+    ([Performance](Docs/Tasks/Performance.md), the 30 Nov side defect). Nothing else is taken from later steps
+    (operator, 16 Dec: "the parts of 2 that are genuinely needed and then begin new primitive work").
+- [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
+  Melt Pool").** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
+  targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2
+  validation and cost checks. Require host parity and Studio acceptance before artistic integration. Include N6.1 and
+  meet the N6.8 ice mock goal, then prove [N6.7](Docs/Tasks/Design/N6_7_Mesh.md), before closing.
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost
   in [8.V and 8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside
   affected work. Controls and primitives take priority.
@@ -155,8 +159,8 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move Style Overrides, include Guided Setup and
   integrate overlay roles. Launch [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN
   STUDIO**.
-- [ ] **12 — New modes.** Prove [N6.7](Docs/Tasks/Design/N6_7_Mesh.md) first, then
-  [Develop Melt Pool and Concrete Rain](Docs/Tasks/NewModes.md) in that order.
+- [ ] **12 — New modes.** [Develop Melt Pool and Concrete Rain](Docs/Tasks/NewModes.md) in that order, once every step
+      10 primitive is proven.
 
 ### Step 13
 

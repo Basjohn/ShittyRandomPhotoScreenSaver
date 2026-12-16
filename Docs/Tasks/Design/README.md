@@ -15,11 +15,11 @@ completion; no second progress log is kept here.
 
 ## Scope and status
 
-[Current plan](../../../Current_Plan.md) schedules work. These sheets break the [primitive catalogue](../../Reference/Primitives.md),
-integrations and [appearance](../Appearance.md) checklists into reviewable changes.
-Use only the section needed by the admitted consumer. A reuse check is conditional on touching that
-boundary. It does not reopen a port. At completion move any enduring rule to its owner, link evidence from the
-appropriate guide, and prune this sheet and its links. Do not keep a second progress log here.
+[Current plan](../../../Current_Plan.md) schedules work. These sheets break the [primitive
+catalogue](../../Reference/Primitives.md), integrations and [appearance](../Appearance.md) checklists into reviewable
+changes. Use only the section needed by the admitted consumer. A reuse check is conditional on touching that boundary.
+It does not reopen a port. At completion move any enduring rule to its owner, link evidence from the appropriate guide,
+and prune this sheet and its links. Do not keep a second progress log here.
 
 Open the [Visualizer mock gallery](Mockups.md) for visual targets. Use the
 [dedicated proof presets](ProofPresets.md) to plan each Visualizer demonstration. Keep one distinct
@@ -41,15 +41,18 @@ its artistic integration. Never make an earlier port or the flip depend on this 
 | [Ice chunks and fracture](N6_8_Frost.md#demonstration-7--faceted-chunks-and-fracture) | 7. Extruded Bubble only · part of the N6.8 ice scene |
 | N4.d, [N4.g optics](N4_g_Optics.md), [N4.j environments](N4_j_Environment.md), N4.k, N6.1 → [N6.8 frost and ice](N6_8_Frost.md) | EB whole-scene ice mock is a step 10 exit review |
 
-The numbers identify demonstrations in the [art direction](../../Reference/Primitives.md#approved-demonstrations-admission-contract-and-art-direction).
-Use that section for the full control and visual requirements. Independent harnesses need no artificial serial dependency.
+The numbers identify demonstrations in the [art
+direction](../../Reference/Primitives.md#approved-demonstrations-admission-contract-and-art-direction). Use that section
+for the full control and visual requirements. Independent harnesses need no artificial serial dependency.
 
-- Other port boundaries, only where affected, are [N4.a sampling](N4_a_Sampling.md),
-  [N4.g transition fields](N4_g_Fields.md), [N4.i motion](N4_i_Motion.md) and [N4.l grid, silhouettes and tiles](N4_l_Grid_and_Shadows.md).
+- Other port boundaries, only where affected, are [N4.a sampling](N4_a_Sampling.md), [N4.g transition
+  fields](N4_g_Fields.md), [N4.i motion](N4_i_Motion.md) and [N4.l grid, silhouettes and
+  tiles](N4_l_Grid_and_Shadows.md).
 - After step 11 and its overlay roles, step 14 goes from [M4 Appearance Theme](M4_Appearance.md) to
   [Theme Studio](Theme_Studio.md). M3 material-border acceptance precedes M4.
-- Step 12 starts with [N6.7 mesh shaders](N6_7_Mesh.md) for [Melt Pool](../../Future_Work/Melt_Pool.md),
-  then [Concrete Rain](../../Future_Work/Concrete_Rain.md). Kelp never gates mesh bring-up.
+- [N6.7 mesh shaders](N6_7_Mesh.md) closes step 10 with its own harness (operator, 16 Dec: every planned primitive
+  comes before Melt Pool). Step 12 is [Melt Pool](../../Future_Work/Melt_Pool.md), then [Concrete
+  Rain](../../Future_Work/Concrete_Rain.md). Kelp never gates mesh bring-up.
 - **Parked** until a real consumer is admitted per the [catalogue](../../Reference/Primitives.md) are
   [N6.4 photo shells](N6_4_Photo.md), [N6.5 deformable sheet](N6_5_Sheet.md) and
   [N6.6 lightning](N6_6_Lightning.md). No implementation or schedule is implied.

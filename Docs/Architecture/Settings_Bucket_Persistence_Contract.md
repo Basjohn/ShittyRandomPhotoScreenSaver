@@ -86,9 +86,8 @@ Any storage change (`Docs/Tasks/Hygiene.md`, Settings persistence) changes the s
 editing-path policy. `SettingsManager` remains the semantic and notification owner; `JsonSettingsStore` owns the
 shared in-memory state and revision, and `OrderedSettingsPersistence` owns ordered, coalesced durable writes and
 flush acknowledgements. The Visualizer section is nested in `widgets`; its Custom preset state must remain atomic
-with that section. The store's unchanged `setValue` already avoids a revision, but `SettingsManager.set_many`
-currently calls `set` separately (apart from its display grouping), and bulk/metadata operations have their own
-revision behavior. They do not yet implement the planned one-revision, exact-key change-set contract.
+with that section. The store's unchanged `setValue` avoids a revision, and
+`SettingsManager.set_many` / `change_set` commit a whole set of writes as one revision with its exact keys.
 
 Before choosing a split-file format, establish a recoverable commit boundary across all changed owner files: a crash,
 partial write or failed flush must never expose a mixed revision. Preserve the existing writer's ordering,

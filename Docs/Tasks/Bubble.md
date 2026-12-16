@@ -22,7 +22,7 @@ a compounding collision-cap side defect that needs an operator decision, and the
 
 - The operator accepted Bubble's drift, motion, ambient, direction and occlusion rules
   (`Docs/Guardrails/Bubble_Temporal_Fidelity.md` at efac1a046, section 23; retired 11 Dec 2026); do not reopen them.
-- Bubble's performance work is the native "Bubble GPU optimisation" box in item 8b (section 1's Order, step 8).
+- Bubble's performance work is the conditional optimisation gate in [Parked](Parked.md).
 
 - [ ] Side defect (21 Nov, under the operator's game plus agents' runs, 77-96 % CPU): the
   live check's engine worker timed out on its first configure and the saver fell back to in-process. In the same
@@ -47,7 +47,6 @@ a compounding collision-cap side defect that needs an operator decision, and the
 
 #### Particle glow (awaiting the lead's review)
 
-- [~] Awaiting validation. Regenerate native 4× crops and flicker strips alongside the
-  [headroom sweep](NativeModes.md). The local `.artifacts/evidence/visualizers/bubble/particle_glow/20261107_particle_glow/`
-  contains measurements and logs only. Inspect the hot core, monotonic halo and drifting sub-pixel cores for
-  a dark moat or twinkle before accepting.
+- [~] Awaiting validation. Regenerate native 4× crops and flicker strips. The local
+  `.artifacts/evidence/visualizers/bubble/particle_glow/20261107_particle_glow/` contains measurements and logs only.
+  Inspect the hot core, monotonic halo and drifting sub-pixel cores for a dark moat or twinkle before accepting.

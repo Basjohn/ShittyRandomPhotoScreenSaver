@@ -31,16 +31,9 @@ below own the status.
 
 **Open work**
 
-- [ ] **Fullscreen Now Playing vs Context Menu underlays (operator, 19 Nov):** the shared wallpaper/dimming material
-  backdrop cannot represent the foreground of an active fullscreen Visualizer. The ordinary Media Control Bar's theme
-  material is accepted and must not regress. **Now Playing is resolved independently:** its optional card and its
-  shared transport bar use semantic **Normal** colour fills with alpha blending directly over the live Visualizer,
-  never false material sampling. Visualizers → Fullscreen Mode → Now Playing has independent **Media Bar Fill
-  Opacity** and **Card Fill Opacity** adjustments (-1..+1, zero = the currently resolved Normal widget-card alpha);
-  those controls affect fills only, leaving outline, separators, glyphs, text, artwork, shadow and timing unchanged.
-  Ordinary Media still uses its own independent material and opacity Style Overrides, including the
-  volume-track-inspired treatment. Validate fullscreen card on/off by bright/dark once, with the original OSD priority
-  unchanged; no extra shader/capture or new Media controller.
+- [ ] **Fullscreen Now Playing's fills:** Media Bar Fill Opacity and Card Fill Opacity are built (Visualizers →
+  Fullscreen Mode → Now Playing). Left: hidden captures with the card on and off over a bright and a dark Visualizer
+  frame, text contrast measured.
   - [ ] **Seekbar track and progress-fill surface investigation (do not dismiss):** inspect the ordinary Media seekbar
     and fullscreen Now Playing seekbar separately for their semantic RGBA fill, alpha/composition and existing
     material-source availability. Compare a subtle inherited material where the true underlay is available with

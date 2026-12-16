@@ -29,7 +29,7 @@ anything.
   fade the drift out on a failed compute key instead of holding it; name `core/threading/listener_threads.py` as a
   sanctioned ThreadManager exception in the threading guardrail, or fold it into ThreadManager.
 - [ ] Dead `rendering/quick/scene3d` code that transitions no longer use (PhotoEnvironment, MotionTrails, the trails
-  code; the visualizers still use them until their flip): check each use, then delete what nothing reads.
+  code). The modes are native now: check each use, then delete what nothing reads.
 - [ ] Cold OpenGL driver shader cache (lead, 28 Nov): the driver's own first-use compile, once per machine or driver
   update, is not covered by the warmer; a warmer that draws once per pipeline with matching state would cover it.
   Proof needs a cleared driver cache.
@@ -71,7 +71,7 @@ anything.
     widened run set. With audit M3: `spectrum_settings_values` and `QuickSpectrumRenderer.render` share one
     settings owner (today the guard compares one frozen setup).
   - [ ] Audit lows: L6 the native pipeline joins the gradual warm-up (`renderer_prepared` is True at once on the
-    native route, `item.py:316-323`); L8 the destruction barrier sees the native objects.
+    native route, `item.py`); L8 the destruction barrier sees the native objects.
   - [ ] Side defect (R-214's sibling, low): the activation deadline's fading-out phase has no slow-but-alive
     extension (cancels the switch after 6 s; only reached at about 270 ms a frame). Same rule as R-214 when the
     owner is next touched.

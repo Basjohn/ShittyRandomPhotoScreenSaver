@@ -21,9 +21,9 @@ temp siblings). Linux is best effort.
 
 ### 1D.10 Audit of 13 Nov: what is left after its merge (14 Nov)
 
-- [ ] C++, with the next native build round: excuse `vulkan_context.cpp:205-207`'s two messages only when Qt6Gui
-  is the caller; prune `surfaces.cpp`'s window registry (`:51-54`, `:295-305`). Then the lead runs host_check, which
-  also proves the new `front_face_fixed_cw` control and the Qt-only cycle verdict on the GPU.
+- [ ] C++, with the next native build round: excuse `vulkan_context.cpp`'s two Qt messages (its validation callback)
+  only when Qt6Gui is the caller; prune `surfaces.cpp`'s window registry (`RegistryEntry`). Then the lead runs
+  host_check, which also proves the new `front_face_fixed_cw` control and the Qt-only cycle verdict on the GPU.
 
 ### 1D.9 Linux credential encryption (ported and merged; leftovers; Linux is best effort)
 

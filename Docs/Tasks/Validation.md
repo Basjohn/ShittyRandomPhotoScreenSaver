@@ -100,9 +100,6 @@ Other lead runs:
   device-change path with one default-device change to the other endpoint (the notification delivered with its real id;
   no system setting changed) and capture resuming on it; it skips cleanly with a stated reason where the machine has no
   second endpoint.
-- [ ] `tools/d1_run.py` hands `screen.grabWindow(0)`, a `QPixmap`, to its writer thread (`_write_frame`; 12 Nov night
-  audit, low 1). It works only because Windows' platform reports threaded pixmaps: convert with `.toImage()` on the
-  GUI thread (one frame's copy) so the tool does not depend on it.
 
 ### 1B.16 Tooling (Docs/Reference/Tooling.md)
 

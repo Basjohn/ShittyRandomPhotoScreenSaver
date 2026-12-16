@@ -61,14 +61,15 @@ investigation of the weak Extruded Bubble speed swing awaits validation.
 - Every 3D look (operator, 14 Nov): never a near-lens blob (a defocused shell or bubble in front of the camera); the
   lead rejects any still or showcase frame that shows one.
 
-- [ ] Defect: growing a painted Neon Lake grid shifts the picture 0.055-0.11 of a level on average (allowance
-  0.02); `tests/test_neon_terrain_growth.py` holds it as an expected failure. Cause not found (tile alignment,
-  edge clipping and mound position ruled out). Root-cause it, with the far-land Water trench below if related.
+- [ ] Defect: growing a painted Neon Lake grid shifts the picture 0.055-0.11 of a level on average (allowance 0.02);
+  `tests/test_neon_terrain_growth.py` only records it in a comment: nothing measures the picture since the Python
+  renderer was deleted, so first measure it on the native route. Cause not found (tile alignment, edge clipping and
+  mound position ruled out). Root-cause it, with the far-land Water trench below if related.
 - [ ] Defect: a river painted with the Water brush in Neon Lake's far land draws as a straight-walled trench, not
   along its path (reproduction: `render_neon_evidence.py stills --preset 1 --look
   .artifacts/evidence/visualizers/shockwave_grid/presets/20261114_round1/side_defect_far_water_trench/look_river.json`).
-- [ ] Side defect: Rim Glow measures distance to the square edge (`spectrum.frag:783-785`), so it facets at
-  rounded tops.
+- [ ] Side defect: Rim Glow measures distance to the square edge (`spectrum.frag`, `spectrum_rim_alpha_at`), so it
+  facets at rounded tops.
 
 ### 1B.10a Extruded Bubble stream and particle response (after the native port)
 

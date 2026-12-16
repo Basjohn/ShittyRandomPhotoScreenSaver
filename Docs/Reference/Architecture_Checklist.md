@@ -44,13 +44,13 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
 
 ## Tier 4: hygiene (batch when a nearby owner is open)
 
-- [ ] **AC-13 ThreadManager and worker hygiene** (A-20 + A-22 + A-21 + unrelated defects 5 and 6). Severity low,
-  reward low, effort S-M. **Confirmed:** `core/threading/manager.py:638-639` sizes COMPUTE at `cpu_count - 1` (23 on
-  the operator's machine) against two real submitters and a two-lane cap; `_ui_diagnostics["delivered_by_generation"]`
+- [ ] **AC-13 ThreadManager and worker hygiene** (A-20 + A-22 + A-21 + unrelated defects 5 and 6). Severity low, reward
+  low, effort S-M. **Confirmed:** `core/threading/manager.py:638-639` sizes COMPUTE at `cpu_count - 1` (23 on the
+  operator's machine) against two real submitters and a two-lane cap; `_ui_diagnostics["delivered_by_generation"]`
   (`:48, 303, 323`) gains an entry per generation and is never pruned; `core/process/supervisor.py:281` wakes the
-  listener 4x/s, displays off included; `engine/display_manager.py:5923` schedules the one untagged, owner-less lambda (Dashboard
-  Reddit flush). Cancellation note: `_prune_cancelled_single_shot_generation` (`manager.py:125-133`) forgets a
-  cancelled generation once its timers drain, and Settings cancels only single-shots (the dialog generation's
+  listener 4x/s, displays off included; `engine/display_manager.py:5923` schedules the one untagged, owner-less lambda
+  (Dashboard Reddit flush). Cancellation note: `_prune_cancelled_single_shot_generation` (`manager.py:125-133`) forgets
+  a cancelled generation once its timers drain, and Settings cancels only single-shots (the dialog generation's
 `cancel_scheduled_single_shots`: `engine_handlers._open_settings_after_runtime_destroyed` on the older route, and
 `settings_session._abandon_open`, `abort_session` and `_finish_close`); a
   late single-shot from a closed Settings generation is admitted unless it is parented to the dialog (today they are,
@@ -63,35 +63,34 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
     parent's sentinel with no timeout; `Spec.md` → Lifecycle → Worker processes die with their parent.)
   - **Regression bar:** the pool limit is bounded with `os.cpu_count` monkeypatched to 64; after N cancelled idle
     generations `len(delivered_by_generation)` stays bounded.
-  - **Landed 7 Nov (one slice):** only the terminal manager cancels every pending `single_shot`. `ThreadManager.shutdown`
-    called the global `cancel_all_scheduled_single_shots()` for any manager, so a Settings/CONFIG helper manager's
-    shutdown cancelled other owners' delayed callbacks. The runtime engine's manager is now `terminal_owner=True` and
-    is the only one that does; a helper cancels only its own pools
+  - **Landed 7 Nov (one slice):** only the terminal manager cancels every pending `single_shot`.
+    `ThreadManager.shutdown` called the global `cancel_all_scheduled_single_shots()` for any manager, so a
+    Settings/CONFIG helper manager's shutdown cancelled other owners' delayed callbacks. The runtime engine's manager is
+    now `terminal_owner=True` and is the only one that does; a helper cancels only its own pools
     (`tests/test_thread_manager_shutdown_scope.py`, with the terminal negative control). The items above remain.
 
 - [ ] **AC-14 Dead code and dead settings sweep** (A-16 + A-17 + A-18 + unrelated defect 4). Severity low, reward low,
   effort S. **Confirmed by a production-import scan (7 Nov):** no production module imports `core/lifecycle.py`,
   `core/threading/thread_stall_detector.py`, `core/windows/media_key_rawinput.py`, `ui/widgets/edit_history.py`,
-  `utils/image_loader.py`, `utils/profiler.py`, `utils/text_utils.py` (only tests/tools or nothing; plus the root
-  script `verify_compile.py`). `ImageWorker._handle_decode` (`IMAGE_DECODE`) has no production sender either; it
-  returns a whole RGBA source through the queue (13 Dec: now under the decode cap; 14 Dec: a refusal reports `undecodable` like the live handlers, and the file is closed on every path). **Used only by tests or tools**
-  (production-dead): `core/presentation_image_coherence.py`,
-  `core/process/tuning.py`, `core/steam/events.py`, `core/utils/decorators.py`,
-  `widgets/spotify_visualizer/startup_contract.py` and `rendering/dwm_timing.py` (tests only; its paint-boundary
-  sampler has no caller); `rendering/gl_programs/photo_surface.py` and `vortex_flow.py` (tests only; retired
-  transitions, `Docs/Reference/Transitions.md`); `rendering/gl_programs/lighting.py` (a test and
-  `tools/labs/ribbon_lighting.py`); `core/steam/mock_backend.py` (a test fixture, `Docs/Reference/Steam_Source_Contracts.md`);
-  `core/steam/games_followed_news_probe.py` (a test and `tools/steam_followed_g0_probe.py`); `ui/settings_dialog_cache.py`
-  (a test and `tools/flicker_test.py`); `ui/tabs/settings_binding.py` (2 tests); `ui/widgets/waveform_ribbon_preview.py`
-  (2 tests; superseded by the Studio). **Tool infrastructure, kept:** `core/build_qml_contract.py`,
-  `core/settings/defaults_authority_audit.py`, `core/settings/defaults_snapshot_builder.py`. **Live through
-  `python -m` workers, kept:** `ui/studio/{devcurve,extruded_spectrum,spectrum}_recorded_inputs.py`
-  (`engine_answers.py`). The scan under-reports (string edges were included). `core/resources/manager.py`'s GL-handle
-  registration and QImage pool APIs (`:503-640`, `:962-1031`) have only `tests/test_resource_manager.py` as a caller;
-  the `register_gl_handle` docstring misleads about where GL lifetime is accounted (render-thread owners).
-  `core/settings/default_settings.py:275` declares `ui.visualizer_bucket_states` leaves for retired builder buckets,
-  read only as an existence check (`spec_mode_builder.py:68-69`; `normalize_single_open_bucket_states` keeps old
-  profiles loading).
+  `utils/image_loader.py`, `utils/profiler.py`, `utils/text_utils.py` (only tests/tools or nothing).
+  `ImageWorker._handle_decode` (`IMAGE_DECODE`) has no production sender either; it returns a whole RGBA source through
+  the queue (13 Dec: now under the decode cap; 14 Dec: a refusal reports `undecodable` like the live handlers, and the
+  file is closed on every path). **Used only by tests or tools** (production-dead):
+  `core/presentation_image_coherence.py`, `core/process/tuning.py`, `core/steam/events.py`, `core/utils/decorators.py`,
+  `widgets/spotify_visualizer/startup_contract.py` and `rendering/dwm_timing.py` (tests only; its paint-boundary sampler
+  has no caller); `rendering/gl_programs/photo_surface.py` and `vortex_flow.py` (tests only; retired transitions,
+  `Docs/Reference/Transitions.md`); `rendering/gl_programs/lighting.py` (a test and `tools/labs/ribbon_lighting.py`);
+  `core/steam/mock_backend.py` (a test fixture, `Docs/Reference/Steam_Source_Contracts.md`);
+  `core/steam/games_followed_news_probe.py` (a test and `tools/steam_followed_g0_probe.py`);
+  `ui/settings_dialog_cache.py` (a test and `tools/flicker_test.py`); `ui/tabs/settings_binding.py` (2 tests). **Tool
+  infrastructure, kept:** `core/build_qml_contract.py`, `core/settings/defaults_authority_audit.py`,
+  `core/settings/defaults_snapshot_builder.py`. **Live through `python -m` workers, kept:**
+  `ui/studio/{devcurve,extruded_spectrum,spectrum}_recorded_inputs.py` (`engine_answers.py`). The scan under-reports
+  (string edges were included). `core/resources/manager.py`'s GL-handle registration and QImage pool APIs (`:503-640`,
+  `:962-1031`) have only `tests/test_resource_manager.py` as a caller; the `register_gl_handle` docstring misleads about
+  where GL lifetime is accounted (render-thread owners). `core/settings/default_settings.py:275` declares
+  `ui.visualizer_bucket_states` leaves for retired builder buckets, read only as an existence check
+  (`spec_mode_builder.py:68-69`; `normalize_single_open_bucket_states` keeps old profiles loading).
   - **Fix:** delete the dead group (check whether the operator runs `verify_compile.py` by hand first); move true
     fixtures (`core/steam/mock_backend.py`) under `tests/`; delete the rest with their tests on caller proof
     (`Docs/Guides/Documentation_Maintenance.md`); keep the tool infrastructure; delete the ResourceManager APIs and
@@ -104,15 +103,8 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
     nothing; canonical `visualizer_bucket_states` keys equal the buckets a live builder constructs, derived from the
     registry.
 
-- [ ] **AC-15 Bench hygiene** (unrelated defect 1). Severity low, reward low, effort S. **Confirmed:**
-  `tools/overhead_baseline.py:285` defaults to `--size 1920x1080` while every stored baseline is 2560x1440, so a
-  default `--compare` always prints "different size or GPU" (`:228`) without saying which; a fresh worktree fails
-  every Visualizer case until `tools/regen_qrc.py` runs and `Docs/Reference/Benchmarks.md` does not say so.
-  - **Fix:** default the size to the stored baseline's, name the differing field in the warning, and document the
-    resource-pack prerequisite in Benchmarks.md.
-
 - [ ] **AC-16 Needs measurement: the flat-ribbon packet copy per frame** (unrelated defect 3).
-  `rendering/quick/scene3d/waveform.py:591-596` `_flat_ribbons` copies the whole packet
+  `rendering/quick/scene3d/waveform.py` `_flat_ribbons` copies the whole packet
   (`np.frombuffer(...).copy()`) and rebuilds a packet object each call; it runs inside the `flat` pass at `:393` on
   every frame that pass draws. **Measurement:** on the offscreen Waveform harness at the live card size, time
   `_flat_ribbons` (perf_counter around the call) and count allocations for P2 (four ribbons, strands on) over 300
@@ -155,13 +147,15 @@ lifecycle gate on the merge passed 210; the one failure was a source-text test l
 
 ## Where the rest of the audit went
 
-- **Healthy** (checked, no item): one Visualizer owner and one beat engine (one registry holder, controllers by factory); render
-  resources released at the mode boundary behind a context check, after the active mode draws; card materials dormant when
-  Normal; timers weak-ref + token fenced; Settings destruction barrier; supervisor per-role locks; Studio workers in
-  Job Objects; GC policy-owned; steady publications early-return; no environment-variable flags; bounded image,
-  exact-replay, engine-answer and DevCurve caches; every QML file and every `tools/*.py` referenced.
-- **Known elsewhere, not re-listed:** the Studio controller leak and 18 s post-Studio stall, the Waveform logical tick starving the render thread, the 15 s usage-sample hitch, the
-  Bubble `max_disp *= 0.72` side defect, the Studio exact-replay frame budget: all live in `Current_Plan.md`.
+- **Healthy** (checked, no item): one Visualizer owner and one beat engine (one registry holder, controllers by
+  factory); render resources released at the mode boundary behind a context check, after the active mode draws; card
+  materials dormant when Normal; timers weak-ref + token fenced; Settings destruction barrier; supervisor per-role
+  locks; Studio workers in Job Objects; GC policy-owned; steady publications early-return; no environment-variable
+  flags; bounded image, exact-replay, engine-answer and DevCurve caches; every QML file and every `tools/*.py`
+  referenced.
+- **Known elsewhere, not re-listed:** the Studio controller leak and 18 s post-Studio stall, the Waveform logical tick
+  starving the render thread, the 15 s usage-sample hitch, the Bubble `max_disp *= 0.72` side defect, the Studio
+  exact-replay frame budget: all live in `Docs/Tasks`.
 
 ## Appendix: challenged and why
 
@@ -187,7 +181,7 @@ Every finding was re-read against the source; none was refuted. Changes of weigh
 - **A-20/21/22 and unrelated 5, 6 merged** into one ThreadManager/worker hygiene item; the cancellation note (6) is
   a design constraint for AC-03, not a defect today.
 - **A-23 merged into AC-08** (the bench must see the fences the fix touches).
-- **Unrelated 1 kept** as AC-15; **unrelated 3** as AC-16 (measurement, not a fix).
+- **Unrelated 3** kept as AC-16 (measurement, not a fix).
 - **A-11 severity kept medium** although unobserved: it is a fail-closed black card with no recovery, contrary to the
   docstring, and the fix is small.
 - **Added under the operator's lenses:** AC-03 now records that `on_settings_requested` exits the process when

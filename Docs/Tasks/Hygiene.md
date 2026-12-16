@@ -54,8 +54,6 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   reads it and its Studio row is gone (16 Dec). It is still in the defaults, the settings model, the config applier, the
   mode's spec and the preset files (through the preset repair tool); then drop `NO_ROW` from
   `tests/test_visualizer_studio_parity.py`.
-- [ ] `tools/media_key_matrix_harness.py` waits for an old `[DISPLAY_WIDGET]` window-flag message whose producer has
-  been removed. Replace the oracle with the current window-policy evidence and exercise a failing control.
 - [ ] Make Linux smoke GL diagnostics readable: `tools/linux_smoke_dist.py` prints only the last 800 characters of
   `glxinfo -B`, cutting off the renderer and sometimes the middle of a line. Both Xvfb builds on 23 Nov passed; their
   logs show implausible virtual VRAM figures (4294848057 MB and 914948 MB). Report the renderer and GL version directly,
@@ -86,7 +84,7 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   earlier tests that leave process state, give each test its own root and fix it at that owner. Every other copy of this
   defect in the plan is this box.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
-- [ ] AC-14, AC-15 and AC-16 (same checklist).
+- [ ] AC-14 and AC-16 (same checklist).
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it
   ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
   `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for an
@@ -111,4 +109,4 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
 
 ### Item 8. §8 Accepted-mode follow-ups
 
-- [ ] Complete the Bubble performance-parity check in section 8.
+- [ ] Complete the Bubble performance-parity check ([Bubble](Bubble.md)).

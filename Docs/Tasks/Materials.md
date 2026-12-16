@@ -5,9 +5,9 @@
 ## Summary
 
 The temporary checklist for material density, borders and corners. It covers a mode switch with no known cause (waiting
-for logs), the Studio legibility follow-up, the material-aware widget border (1.7b, whose source candidate still needs
-its compiled shader baked and operator validation), and the unsolved clipping of Settings' native Accent material at
-rounded corners, where no candidate code ships.
+for logs), the Studio legibility follow-up, the material-aware widget border (1.7b, built with its controls; its visual
+and cost proof is owed), and the unsolved clipping of Settings' native Accent material at rounded corners, where no
+candidate code ships.
 
 ## Index
 
@@ -51,25 +51,15 @@ rounded corners, where no candidate code ships.
 
 **Context**
 
-- Source implementation candidate (19 Nov, awaiting the compiled shader and operator validation): the shared
-  `OverlayCard`/`MaterialSurface` path carries one separate material ring, a global Border Surface choice (Normal /
-  Theme / Acrylic / Glass / Frosted / Mica / Smoked) and an independent Border Opacity slider (neutral 0). Contract:
-  `Docs/Architecture/Card_Surface_Materials.md` §3.2.1. The boxes below are mandatory acceptance gates; do not mark the
-  feature complete on source checks alone.
+- Built (checked in the code 16 Dec): the shared `OverlayCard`/`MaterialSurface` path carries one separate material
+  ring, a global Border Surface choice (Normal / Theme / Acrylic / Glass / Frosted / Mica / Smoked) and an independent
+  Border Opacity slider (neutral 0), both in Widgets -> General -> Style Overrides, the shader packs current and the
+  Visualizer card included. Contract: `Docs/Architecture/Card_Surface_Materials.md` §3.2.1. The boxes below are the
+  proof still owed, not missing controls.
 
-- [ ] **Shader bake and binary admission (BLOCKING):** regenerate `surface_material.frag.qsb` with the pinned `PySide6`
-  toolchain for the full QRhi target matrix, run `tools/regen_qrc.py --shaders --check`, and test the pack on Windows
-  Vulkan and OpenGL before shipping.
-- [ ] **Ring shading:** the shared card `MaterialSurface` shader's rounded SDF shades the border ring from the same
-  display-local blurred backdrop (no second capture/blur, pass, timer or per-frame Python owner); inherited from the
-  surface by default, with `Widgets -> General -> Style Overrides` **Border Material** (Inherit Surface / Flat / Acrylic
-  / Glass / Frosted / Mica / Smoked); the theme's border colour stays the tint authority and its width and radius the
-  geometry authority.
-- [ ] **Border Opacity Adjust** (-1..+1, persisted neutral 0, `core/settings/surface_opacity.py` semantics): zero is
-  exactly the authored baseline; independent of Widget Opacity Adjust and the family border-opacity controls.
-- [ ] **No fixed minimum border width (operator, 19 Nov):** admit every positive authored width including 1-2 px, with
-  continuous rounded-SDF coverage and device-pixel AA, not a 3 px gate that silently falls back to Flat; verify 1, 2 and
-  5 px at 100 and 150 %.
+- [ ] **No fixed minimum border width (operator, 19 Nov):** built, every positive width draws the ring
+  (`tests/test_widget_border_material_and_media_separators.py`). Left: hidden captures at 1, 2 and 5 px at 100 and 150
+  %.
 - [ ] **Compatibility proof:** Normal, Flat and zero-width borders keep today's Rectangle border pixel-identically;
   older themes and settings through neutral defaults; Theme inheritance, explicit override, hot switch, missing
   backdrop, opacity reset and no scene-graph churn after repeated Settings edits.
@@ -80,9 +70,9 @@ rounded corners, where no candidate code ships.
   single and a crowded widget set, over static wallpaper and during a transition, Vulkan and OpenGL: per-pass GPU
   median/p90, frame p90/p99, CPU, scene-graph nodes, GPU-memory delta. Reject or optimise only a measured regression;
   never reopen the accepted card materials.
-- [ ] **The framed and expanded Visualizer frame** takes its own authored width, radius and colour through a separate
-  border-only foreground draw (awaiting measurement): 4K/90 Hz cost, 1-2 px strokes, Native/Vulkan/OpenGL parity; no
-  shader instantiated for Normal, zero width or a missing backdrop; if unacceptable, optimise or defer only this path.
+- [ ] **The framed and expanded Visualizer frame** draws its border through the border-only pass (built). Left, its
+  measurement: 4K/90 Hz cost, 1-2 px strokes, Native/Vulkan/OpenGL parity; no shader instantiated for Normal, zero width
+  or a missing backdrop; if unacceptable, optimise or defer only this path.
 
 ### 1.9 Settings native corner clipping (next step is 1B.9: the operator's +2 px border allowance)
 

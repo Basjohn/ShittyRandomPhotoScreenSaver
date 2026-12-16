@@ -119,7 +119,7 @@ global order.
   qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
   Windows platform plugin are unread there):
   - [ ] The handoff probe's inherited-state assertion was narrowed from Qt's whole sync to the item's
-    `updatePaintNode` (`tests/test_qtquick_native_texture_handoff_gl.py:114-129`) on the statement that Qt 6.12's
+    `updatePaintNode` (its test, `test_qtquick_native_texture_handoff_gl.py`, is gone) on the statement that Qt 6.12's
     own sync resets the array-buffer binding; no control shows it. Add the control: a sync in which the adopting
     code does nothing, GL state read before and after. If the binding still changes, record it as Qt's; if not,
     restore the whole-sync assertion.
@@ -174,8 +174,8 @@ global order.
   - [ ] The shaft source (`scene3d/shafts.py`, `_DOWNSAMPLE_SAMPLES_FRAGMENT`).
   - [ ] The background capture's nearest depth over samples (`_BACKGROUND_SAMPLES_FRAGMENT`; Extruded Bubble's
     refraction: the A/B of D5.6 answer 3).
-- [ ] Waveform Ribbon hard-codes 4 samples (`rendering/quick/scene3d/waveform.py:381`) and the Oscilloscope 1:
-  route both through the scene's sampling owner (N3.1 ports one owner, not three sources).
+- [ ] The Oscilloscope hard-codes 1 sample: route it through the scene's sampling owner, as Waveform Ribbon is
+  (`scene_samples(None, fixed=2)`).
 
 #### N2. The substrate's 2D half and Spectrum (C++; `native/spike_p1` stays evidence, never a shipped renderer)
 

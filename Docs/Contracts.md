@@ -88,15 +88,14 @@ with bounded, cancellable callbacks, and constructs other tabs only when visited
 activation, first-visit reload, built-only reset/import and close durability are independent of hidden pages. No silent
 hidden-tab normalization or speculative About/Scene3D artwork construction.
 
-**Admitted 3D Quality expansion contract (operator 4 Dec 2026; implementation pending Current Plan 8.10):**
-`Docs/Future_Work/Scene3D_Quality_Architecture.md` owns the target split between the existing inherited 3D Detail
-tier and granular presentation-quality features. The tier resolver remains one authority; one quality-feature
+**Admitted 3D Quality expansion contract (operator 4 Dec 2026; implementation pending, `Docs/Tasks/Performance.md`
+8.10):** `Docs/Future_Work/Scene3D_Quality_Architecture.md` owns the target split between the existing inherited 3D
+Detail tier and granular presentation-quality features. The tier resolver remains one authority; one quality-feature
 registry owns feature semantics; canonical mode descriptors declare only which feature IDs they support; Settings
 generates only those rows. No VRS/MSAA/reflection/fog/etc. feature may create a bespoke per-mode persistence/UI lane,
-enter Visualizer presets/Studio, or grow `Scene3DDetail` into a permanent all-features struct. Renderer experiments
-may land before their UI, but a user-facing control is admitted only through that shared architecture and must report
-its effective backend/device result without rewriting the stored user choice. Lazy Settings construction remains
-binding.
+enter Visualizer presets/Studio, or grow `Scene3DDetail` into a permanent all-features struct. Renderer experiments may
+land before their UI, but a user-facing control is admitted only through that shared architecture and must report its
+effective backend/device result without rewriting the stored user choice. Lazy Settings construction remains binding.
 
 **Pointer handover:** entering Custom Layout and retiring, hiding or deactivating a window finish its held Visualizer
 pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup has
@@ -250,16 +249,15 @@ and the Context Menu, without capturing the wallpaper again per card. Each mater
 material consumers the backdrop is dormant. Material-only refresh occurs at existing presentation edges;
 there is no independent material timer or frame clock.
 
-Widget Theme schema v3 **may name an optional surface material**. The global Style Overrides selector defaults
-to **Theme** (Normal when the selected theme specifies none); a per-widget explicit selection wins. Material
-surface treatment also applies to eligible framed Visualizer cards, using their authored Fill as tint; frameless
-modes retain their own presentation. The shared card surface shader supplies **one concentric legibility panel
-per card** and a contrast floor rather than per-text-run plates. Textless child surfaces may omit that panel.
-The baseline border is still a separately drawn flat Qt Quick border: material-aware borders are *proposed*,
-not implemented (`Current_Plan.md` §1A). Current Widget Opacity Adjust applies to material fills/tints, not
-borders, text, shadows or whole-widget fade. Materials never borrow Settings' native HWND/AccentPolicy path.
-The full shader, backdrop and lifecycle authority is `Docs/Architecture/Card_Surface_Materials.md`; do not
-restate its implementation matrix here.
+Widget Theme schema v3 **may name an optional surface material**. The global Style Overrides selector defaults to
+**Theme** (Normal when the selected theme specifies none); a per-widget explicit selection wins. Material surface
+treatment also applies to eligible framed Visualizer cards, using their authored Fill as tint; frameless modes retain
+their own presentation. The shared card surface shader supplies **one concentric legibility panel per card** and a
+contrast floor rather than per-text-run plates. Textless child surfaces may omit that panel. A border is the card's own
+material ring when Border Surface is not Normal, with its own Border Opacity; Widget Opacity Adjust applies to material
+fills/tints, not borders, text, shadows or whole-widget fade. Materials never borrow Settings' native HWND/AccentPolicy
+path. The full shader, backdrop and lifecycle authority is `Docs/Architecture/Card_Surface_Materials.md`; do not restate
+its implementation matrix here.
 
 ### Settings collapsible-bucket contract
 

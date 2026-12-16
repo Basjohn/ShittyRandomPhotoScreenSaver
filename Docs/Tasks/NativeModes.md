@@ -111,8 +111,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     reaches its handler once per changed key (up to 6, about 2 ms each). Evidence
     `extruded_spectrum/orbit_save/20261129_after_*`.
 - [ ] N5.3 Extruded Spectrum and Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
-  shadows; neither uses bloom; no compute). Both are native and registered on Vulkan; the Python renderers stay until
-  the modes' flip.
+  shadows; neither uses bloom; no compute). Both are native; the Python renderers are deleted.
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the
     last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never
     incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.

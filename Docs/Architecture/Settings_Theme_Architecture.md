@@ -252,11 +252,11 @@ Override inherits the authored theme value rather than cancelling it; a nonzero 
 baseline once. Preserve useful family-specific settings and existing contrast rules.
 
 Curated theme pairs can be regenerated into the new single schema without byte-preserving the originals or maintaining
-the old mirror catalogue indefinitely. Protect user-created files and Custom state via one-time import/backup with
-clear diagnostics and recoverable failure. The [current-product Theme Studio](../Tasks/Design/Theme_Studio.md)
-edits this unified theme after M4. The [deferred SMP skin design](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md)
-extends the same editor at M10 with optional target-scoped artwork and Full/Compact previews. Unskinned surfaces
-continue to use the theme. Current theme work has no dependency on player packages or player screens.
+the old mirror catalogue indefinitely. Protect user-created files and Custom state via one-time import/backup with clear
+diagnostics and recoverable failure. The [current-product Theme Studio](../Tasks/Design/Theme_Studio.md) edits this
+unified theme after M4. The [deferred SMP skin design](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) extends
+the same editor at M10 with optional target-scoped artwork and Full/Compact previews. Unskinned surfaces continue to use
+the theme. Current theme work has no dependency on player packages or player screens.
 
 ## Settings and Studio lifecycle
 
@@ -375,7 +375,7 @@ backdrop owner and by the Visualizer Studio's frameless window (`ui/studio/surfa
 theme's material the same way (applied once on first show; Normal makes no call). The Studio window is a Qt Quick
 (OpenGL, alpha surface) top-level rather than a layered QWidget HWND, so its composition is not covered by the
 physical validation of the Settings HWND: it awaits its own physical Default Dark / Acrylic / Glass smoke
-(`Current_Plan.md` §9). The forged edge painter is likewise shared (`ui/settings_window_edge.py`, below).
+(`Docs/Tasks/Materials.md` 1.9). The forged edge painter is likewise shared (`ui/settings_window_edge.py`, below).
 
 ## Non-Windows material underlay
 
@@ -710,8 +710,8 @@ or pack count in tests.
 
 ## M4 Unified Appearance Theme: planned design detail
 
-(Moved from `Current_Plan.md` item 1B.8, 12 Dec 2026; the plan keeps one box per deliverable. Status: planned, not
-built.)
+(The live boxes are `Docs/Tasks/Design/M4_Appearance.md` and `Docs/Tasks/Appearance.md`. Status: planned, except Border
+Surface and Border Opacity, which ship as Style Overrides.)
 
 - **Semantic completeness alongside unification (operator, 18 Nov):** use the [static source
   inventory](../Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and

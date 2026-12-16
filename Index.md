@@ -7,6 +7,9 @@
   Studio](Docs/Tasks/Design/Theme_Studio.md). Read only the relevant checklist. [Live plan
   policy](Docs/Guides/Documentation_Maintenance.md#live-plan-and-task-checklists) covers splitting, dispatch and
   retirement.
+- **Old plan numbers:** `Current_Plan.md` holds only the run order now. A doc that still cites one of its former items
+  (§1A, §4, §5, §7.1, item 8b, 8.x, R38, "Resume here") means the matching [task document](Docs/Tasks/); an item not
+  found there is closed.
 
 - **Claude orchestration reference (optional for Codex):** [Orchestrator
   Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging,
@@ -165,7 +168,7 @@ handbook do.
 | Visualizer content Rotate (every mode except Sphere), per-mode CUSTOM persistence and Scene3D output mapping | `Docs/Reference/Visualizer_Reference.md` → Scene3D content orientation; `Docs/Reference/Scene3D_Resources.md`; `widgets/spotify_visualizer/presentation_orientation.py` |
 | Visualizer change preflight | `Docs/Guides/Visualizer_Change_Checklist.md` |
 | Visualizer reactivity authoring | `Docs/Guides/Visualizer_Reactivity_Authoring.md` |
-| Fast reactivity hashes, protected recording corpus, warm windows, native timing identity/coverage and proof budgets | `Docs/Guides/Fast_Reactivity_Baselines.md`; execution is in `Current_Plan.md` step 8 (8.8, each mode's store compare once its boxes pass) |
+| Fast reactivity hashes, protected recording corpus, warm windows, native timing identity/coverage and proof budgets | `Docs/Guides/Fast_Reactivity_Baselines.md`; each mode's store compare runs once its boxes in `Docs/Tasks/NativeModes.md` pass |
 | What a P frame hashes (the native item alone over the hidden host's transparent root, no card fill), why every P reference before ABI 62 holds summed frames wherever a mode leaves pixels below alpha 255 (L untouched), and the P-only re-proof | [Fast_Reactivity_Baselines.md section 9.1](Docs/Guides/Fast_Reactivity_Baselines.md#91-what-a-p-frame-is-and-references-captured-before-abi-62); per-mode status in `Current_Plan.md` 8.3 |
 | Spectrum display-filter boundary reproduction and measured viewport limits | `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`; `tools/visualizer_replay/spectrum_filter_diagnostic.py`; `Current_Plan.md` 8.14 owns the pending fix |
 | Visualizer visual tuning: offscreen preview, side-by-side sheets, measurement, pixel-identity proof | `Docs/Guides/Visualizer_Visual_Tuning.md` |
@@ -184,10 +187,11 @@ handbook do.
 | Waveform reaction model: travelling energy pulse, Reaction Modes, flow rule, fixed response (Adaptive Response opt-in), Kick Accent, whole-ribbon floor lift (floor first), no-twitch rules, Auto-Zoom (Follow Loudness, Follow Pulse) | `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model; `core/waveform_ribbon_dynamics.py`; `Docs/TestSuite.md` → Waveform reaction gates |
 | Visualizer Studio: adapter contract, the one spec-to-Studio translator (`spec_properties`), framings, preview Rotate, Save / Save Camera, canonical preset writes and restore guarantee; the preview and window drawn through the native route on OpenGL and Vulkan (the Studio does not open where the core refuses a window) | `Docs/Reference/Visualizer_Studio.md`; `ui/studio/registry.py`; `ui/studio/adapter.py`; `ui/studio/schema.py`; `ui/studio/native_viewport.py` |
 | Waveform production mode, canonical controls/editors, event sparks and recorded PCM capture | `core/waveform_ribbon_dynamics.py`; `core/ribbon_bursts.py`; `core/ribbon_strand_cohorts.py`; `widgets/spotify_visualizer/waveform_ribbon_parameters.py`; `ui/widgets/waveform_ribbon_editors.py`; `tools/waveform_studio_capture.py` |
+| Waveform's Bead: its motion, its glass and glow, and the breathing it shares with Extruded Bubble's large bubbles | `core/waveform_ribbon_beads.py`; `rendering/gl_programs/waveform_beads.py`; `widgets/spotify_visualizer/large_body_breathing.py`; [its contract](Docs/Reference/Waveform_Ribbon_Migration_Plan.md#bead) |
 | Visualizer current reference | `Docs/Reference/Visualizer_Reference.md` |
 | Visualizer engine worker: the default on every platform (Linux runtime proof: `Linux_Plan.md` §2 C / Phase 4), explicit process choices, frame capacity/ABI, child diagnostic log and final STOP reports | `Docs/Future_Work/Native_Core_P2_Engine_Design.md`; `Current_Plan.md` §1 |
 | Visualizer Previous/Next preset glyphs and default selection | `Docs/Reference/Visualizer_Reference.md` → Preset navigation glyphs |
-| Visualizer hover display transfer, native glyph admission and existing CUSTOM transaction | `Docs/Reference/Visualizer_Reference.md` → Preset navigation glyphs; `Current_Plan.md` → R38 |
+| Visualizer hover display transfer, native glyph admission and existing CUSTOM transaction | `Docs/Reference/Visualizer_Reference.md` → Preset navigation glyphs |
 | Visualizer Settings declarations, consumer/authoring boundaries, validation, availability and bespoke editors | `core/settings/visualizer_mode_settings.py`; `Docs/Reference/Visualizer_Reference.md` → Settings declarations; `Docs/Guides/Visualizer_Change_Checklist.md` |
 | Expanded Visualizer (full display) implementation plan: phase ladder, gates, 4K budgets, backend triggers | `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` (live; prerequisites in `Docs/Reference/Architecture_Checklist.md`) |
 | ShittyMusicPlayer (deferred) | [Admission](Future_Work.md#25-smp-deferred-long-term-work-not-an-active-milestone-operator-23-nov-2026) · [Milestones and chapters](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) · [Current owners and M0](Docs/Future_Work/ShittyMusicPlayer/Reentry.md) |

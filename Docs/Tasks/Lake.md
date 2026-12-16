@@ -5,17 +5,15 @@
 ## Summary
 
 The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
-than tearing it down, with one preparation-bound item left. The main body is the Neon Lake round 3 in a fixed order: two
-repairs first, then Spire Glow on hits, a Vertex Trace reaction, and optional Islands that rise only on exceptional
-music. Each feature has its own proof and lead review. Last, a direct Sun/Moon drag in the Studio preview.
+than tearing it down, with one preparation-bound item left. The main body is the Neon Lake round 3 in a fixed order:
+Spire Glow on hits, then a Vertex Trace reaction. Each feature has its own proof and lead review. Last, a direct
+Sun/Moon drag in the Studio preview.
 
 ## Index
 
 - [1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is
   not…](#1c-operators-diagnostic-run-11-nov-evening-ahead-of-everything-in-1b-that-is-not-already-in-flight)
   - [1C.2 Display moves retarget the live Visualizer (R-194)](#1c2-display-moves-retarget-the-live-visualizer-r-194)
-  - [1C.8 Neon Lake: the water's edge and face lines can be hidden
-    completely](#1c8-neon-lake-the-waters-edge-and-face-lines-can-be-hidden-completely)
   - [1C.10 Neon Lake round 3 (operator, 11 Nov evening; in this
     order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
   - [Drag the Sun/Moon in the Studio preview (operator, 6 Nov)](#drag-the-sunmoon-in-the-studio-preview-operator-6-nov)
@@ -39,20 +37,12 @@ music. Each feature has its own proof and lead review. Last, a direct Sun/Moon d
 
 - [ ] The 1.5 s preparation bound on a cold shader cache (34 units land at 1.22-1.28 s warm, close to the bound).
 
-### 1C.8 Neon Lake: the water's edge and face lines can be hidden completely
-
-**Context**
-
-- Contract and evidence: `Docs/Reference/Neon_Lake_Basin.md` "Water Lines".
-
-- [ ] Re-render the showcase WebP at Water Lines 0 with `tools/release_media.py` (Preset 3 at 0 on the heavy
-  recording) and review it.
-
 ### 1C.10 Neon Lake round 3 (operator, 11 Nov evening; in this order)
 
 **Context**
 
-- One agent, one mode (`shockwave_grid`), four features and two repairs, each its own reviewed checkpoint.
+- One agent, one mode (`shockwave_grid`), two features (Islands dropped by the operator, 16 Dec), each its own reviewed
+  checkpoint.
 - Every new control is a canonical spec entry in `core/settings/visualizer_mode_settings.py`, off or neutral by default,
   authored neutral into every Neon Lake preset by the repair fill, shown in Settings and the Studio through the spec,
   identical pixels and zero cost when off (a skipped branch, not a multiply by zero), Settings/Studio and engine-worker
@@ -60,20 +50,18 @@ music. Each feature has its own proof and lead review. Last, a direct Sun/Moon d
 - Everything ramps and fades; nothing pins at its ceiling on loud music and nothing mutes mid-song kicks in continuous
   play (judge on whole songs with `tools/visualizer_replay/neon_lake_music_response.py --continuous`).
 
-#### a. Repairs first (they change what the rest is measured against)
-
-- [ ] 1B.5's dormancy fault: an ungrown grid with React To Music off pays for the terrain-overlay path; skip it
-  (identical pixels, the pre-1B.5 cost), re-measured alternated in one session; the five unattributed GL calls.
-- [ ] 1B.6's paused Studio preview: a paused seek shows the reaction the fixture has at that time.
-
-#### b. Water lines can be hidden: only 1C.8's box remains.
-
-#### c. Spire glow on hits
+#### a. Spire glow on hits
 
 **Context**
 
 - Operator: "spires should glow an editible colour on hits. Completely optional in the Studio. If you want a test colour
   just pick one of the dominant colours."
+
+- Design (16 Dec, from today's code): the hit already exists by itself in `ShockwaveGridFrameRuntime._advance_forms`
+  (`_forms_hit`, 0.07 s in, 0.30 s out), so `terrain_forms` gains it as a third value and `uReactionDrives` (a state
+  member) becomes a vec3; the amount takes `uReactionForms.w`, unused today; the colour is one new member. The vertex
+  stage hands the fragment stage the share of the point's height that `basinGrowth` raised, so land, points, rows and
+  skyline glow alike from the one height owner.
 
 - [ ] The hit part of the Growth drive exposed on its own (today it is mixed into the drive): a frame-field
   value and one uniform, memoryless on the fixed scale like the other drives; nothing per frame when off.
@@ -88,7 +76,7 @@ music. Each feature has its own proof and lead review. Last, a direct Sun/Moon d
   strobes); on sustained loud passages it settles below its ceiling so the next hit still reads.
 - [ ] Evidence: a staged sheet (hit value 0, 0.5, 1 on Preset 1) and one driven WebP on `heavy1`; lead pixel review.
 
-#### d. Vertex trace
+#### b. Vertex trace
 
 **Context**
 
@@ -120,35 +108,6 @@ music. Each feature has its own proof and lead review. Last, a direct Sun/Moon d
 - [ ] Evidence: one WebP of two Trace Starts on Preset 1 with a test colour from its dominant accents, one
   continuous-play run over three songs (launch counts per third, no starvation after loud passages), cost per
   frame against the overhead baseline; lead pixel review.
-
-#### e. Islands
-
-**Context**
-
-- Operator: "land can grow out of water but only in exceptional music circumstances"; optional, last because it touches
-  the water's edge
-
-- [ ] The standing rule changes for this one feature only, and the docs say so: the authored shoreline never
-  moves; islands are extra land that may rise inside the lake while the feature is on.
-- [ ] "Exceptional" defined on the music's own scale and proved on whole songs: an island rises only when the
-  passage level has stayed in the top few percent of the session's own recent loudness for some seconds *and*
-  a strong hit lands; a cooldown follows; a quiet or even song raises none. Calibrate by presence on the
-  recorded songs (0 on `quiet_intro` until its loud end; 1 to 3 across `heavy1`), never by absolute levels.
-- [ ] A few fixed island sites per preset (seeded from the terrain record, in open water away from the shore and
-  the celestial reflection path), each a smooth mound; an island rises over seconds and sinks over seconds
-  (fade, never vanish), and never breaches the camera floor's clearance.
-- [ ] The island gets a real water's edge without recomputing the precomputed bank distance: its shoreline
-  distance is analytic (distance to the island's current waterline circle), and the shore glow, wet fringe,
-  wave taper and reflections read the smaller of the bank distance and the island distance. With no island up
-  the term is skipped and the frame is identical to today.
-- [ ] The camera floor's ripple allowance and the water reaction account for an island that is up; Growth,
-  Indents, Spire Glow and Vertex Trace treat island land as land.
-- [ ] One spec control, "Islands" (off by default), with at most one more for how rare; in the Studio the
-  Peak fixture can force one for authoring.
-- [ ] Evidence: a rise and sink WebP on Preset 1 with 4x crops of the island's waterline (glow and fringe wrap
-  it, no hard ring), the whole-song launch table, GPU cost with an island up and with none, alternated in one
-  session; lead pixel review. If the analytic edge cannot be made to look right, stop and report with the
-  renders rather than shipping rocks without a shoreline.
 
 ### Drag the Sun/Moon in the Studio preview (operator, 6 Nov)
 

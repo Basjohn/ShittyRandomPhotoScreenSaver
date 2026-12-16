@@ -79,9 +79,6 @@ Guided Setup follow-ups and a theme catalogue release question.
   spin box's range or suffix changes without a style pass; popup list widths and the onboarding pages were
   not judged; the Font combo follows the rule as written (as wide as its longest family name).
 
-- [ ] Lead's look at the real Studio over both wallpapers with the next real-dialog check (decided 5 Dec under the
-  operator's "gate/verify only when absolutely neccessery"): 0.70 stands, it is the about 30 percent the operator
-  asked for; the lead moves the one number only if a card stops reading as material.
 
 - [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
@@ -116,8 +113,8 @@ Guided Setup follow-ups and a theme catalogue release question.
     handful of representative subsets plus all-off and all-on give stable ordering and separator collapse; preview
     descriptors equal production descriptors; hidden menus still rebuild lazily only on next open while an open menu
     updates immediately; profile/capability/generation guards refuse stale or unavailable selector actions; no-op
-    Settings changes move no revision after step 7; repeated open/change/close creates no recurring model/timer work.
-    Use synthetic test-owned presets/layout slots, never mutable operator content as a regression fixture.
+    Settings changes move no revision; repeated open/change/close creates no recurring model/timer work. Use synthetic
+    test-owned presets/layout slots, never mutable operator content as a regression fixture.
 - [ ] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** replace the stock/black
   background of `tools/visualizer_capture_studio.py` / `visualizer_capture_core.py` evidence with the repo-owned
   `Usu_Underwater_Lab_1440p.png` by default (the Backdrop rule above), never a runtime dependency on the `PERSONALSET`

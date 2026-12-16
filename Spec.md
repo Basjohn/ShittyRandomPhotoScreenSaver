@@ -115,8 +115,7 @@ The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK
 device facts (readiness only; no mesh pipeline exists), and it recovers from device loss on Qt's threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
-`Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Current_Plan.md` item 8b owns their remaining admission,
-performance and rollout gates; the decisions document routes the retained proof and research.
+`Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Docs/Tasks/NativeCore.md` and `NativeModes.md` own their remaining admission, performance and rollout gates; the decisions document routes the retained proof and research.
 
 Wallpaper lookahead uses bounded source batches in the supervised speculative image worker. The parent caches only
 display-ready derivatives; requested images retain their separate foreground worker and authored quality settings. The
@@ -451,7 +450,7 @@ mesh/buffer ownership, small aspect-correct projection/MVP helpers, GL resource 
 composition and presentation-neutral direction/light math. Feature semantics remain local: deformation fields, fracture
 logic, material identities, audio mapping, per-effect physics/easing and authored visual behavior do not move into a
 generic 3D framework merely because two features both contain Z coordinates. A shared primitive the roadmap plans to use
-(the Current_Plan §4 S-slices, the Usu Moonscape foundations) may be built before any transition or mode consumes it: it
+(step 10's primitives, the Usu Moonscape foundations) may be built before any transition or mode consumes it: it
 is proved by its own focused tests, offscreen renders and measurements, and costs nothing until something activates it.
 Never design or ship an effect around a primitive merely to give it a consumer. What stays forbidden is abstraction
 nothing on the roadmap needs.

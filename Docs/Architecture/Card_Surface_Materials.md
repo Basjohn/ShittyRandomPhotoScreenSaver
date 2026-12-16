@@ -1,8 +1,8 @@
 # Card Surface Materials (Acrylic, Glass, Frosted, Mica, Smoked)
 
-Status: implemented 6 Nov 2026 (operator item "Widget card surfaces"), awaiting the lead's live check under game load
-and the operator's eyes. Captures, cadence and cost: `.artifacts/evidence/widgets/surfaces/20261106_surfaces/` (local
-evidence); code: `rendering/quick/render/native_surface_backdrop.py`, `rendering/quick/surface_backdrop_owner.py`,
+Status: implemented 6 Nov 2026 (operator item "Widget card surfaces"); open proof is in `Docs/Tasks/Materials.md`.
+Captures, cadence and cost: `.artifacts/evidence/widgets/surfaces/20261106_surfaces/` (local evidence); code:
+`rendering/quick/render/native_surface_backdrop.py`, `rendering/quick/surface_backdrop_owner.py`,
 `rendering/quick/widgets/surface_material.py`, `rendering/quick/qml/MaterialSurface.qml` and its shaders. This decision
 **supersedes** the 2 Sep 2026 rejection of runtime card materials (`Docs/Contracts.md` "Runtime card surfaces",
 `Spec.md` Widget Themes, `Docs/Guides/10_WIDGET_GUIDELINES.md`, `Docs/Guides/Custom_Style_Implementation.md`). The
@@ -133,24 +133,21 @@ On the card side, `OverlayCard` gains one inactive `Loader` (the only Normal-pat
 card, no scene-graph node); it loads `MaterialSurface` only when the card's material is not Normal and a source is
 bound. While loaded, the card's `Rectangle` keeps its border and drops its fill (the material paints the fill).
 
-### 3.2.1 Material border ring (proposed; `Docs/Tasks/Materials.md` 1.7b, `Docs/Tasks/Appearance.md` 1B.8 M3)
+### 3.2.1 Material border ring
 
-**Proposed, not landed:** The current ordinary card still paints a plain
-`Rectangle` border over the existing single-pass material fill. `Current_Plan.md` §1A proposes deriving a
-material border **ring from the same backdrop sampler/shader pass**; the separate Rectangle supplies fallback
-for Normal or overridden flat borders. The border's material follows the selected surface by default, with a
-Style Overrides selector (Inherit Surface / Flat / Acrylic / Glass / Frosted / Mica / Smoked) and
-an independent neutral-0 opacity adjustment. An explicit border recipe uses the **same** backdrop
-and card shader for the ring, without acquiring another sampler owner. Preserve the existing authored
-border colour/width, anti-aliasing and silhouette; do not introduce another backdrop source or per-border blur.
-This is a candidate, not a measured performance improvement or evidence that material borders already ship.
+A card's border is a material ring drawn by the card's own `MaterialSurface` pass, from the same backdrop sampler:
+`borderAt` in `surface_material.frag` shades only the fragments inside the border's rounded ring. `Widgets -> General ->
+Style Overrides` owns it: **Border Surface** (Normal / Theme / Acrylic / Glass / Frosted / Mica / Smoked; Theme follows
+each card's own material) and **Border Opacity** (-1..1, neutral 0, `core/settings/surface_opacity.py`). Normal, a zero
+width or a missing backdrop keeps the plain `Rectangle` border, which paints nothing while the ring is active. The ring
+never takes the card's legibility guard, snaps to whole device pixels and adds no backdrop source or blur. The proof
+still owed is in `Docs/Tasks/Materials.md` 1.7b.
 
-**Future M4 theme ownership (operator, 16 Nov):** after the shared material-border ring lands under 1B.8 M3/1.7b, M4
-makes **surface transparency bias**, separate **border-surface transparency bias**, **border thickness**, and **border
-curvature** (including four corners and concentric inner edge) first-class properties in the unified Appearance Theme.
-Settings and Widget may author different values under one selected theme. User Style Overrides remain relative to the
-theme's authored baseline; neutral 0 must not erase authored bias. Do not confuse this plan with an already-shipped
-border ring, add a second capture/blur pass or make an SMP-only border renderer. The later SMP skin layer may override
+**Future M4 theme ownership (operator, 16 Nov):** M4 makes **surface transparency bias**, separate **border-surface
+transparency bias**, **border thickness**, and **border curvature** (including four corners and concentric inner edge)
+first-class properties in the unified Appearance Theme. Settings and Widget may author different values under one
+selected theme. User Style Overrides remain relative to the theme's authored baseline; neutral 0 must not erase authored
+bias. Never add a second capture/blur pass or make an SMP-only border renderer. The later SMP skin layer may override
 admitted presentation roles but cannot replace the global material owner. Details: SMP document 05.
 
 

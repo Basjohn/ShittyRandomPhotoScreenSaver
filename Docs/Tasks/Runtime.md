@@ -51,6 +51,5 @@ release-media side defect for Waveform Ribbon showcases is also listed.
 - [ ] Faint surface ripples at the top.
 - [ ] Side defect: the near (defocus) layer stair-steps the rim of a large near shell on some frames (seen with Lit
   Glass off as well).
-- [ ] Side defect: `tools/release_media.py` cannot render Waveform Ribbon showcases: the replay raises "Raw musical
-  replay requires current PCM reanalysis" because `replay_clip` never drives
-  `tools/visualizer_replay/pcm_reanalysis.py`.
+- [ ] `tools/release_media.py` now drives the PCM reanalysis Waveform's replay needs (3 Dec): render one Waveform Ribbon
+  showcase through it to prove it.

@@ -30,7 +30,7 @@ Windows' GPU counters under-read OpenGL: compare the two APIs as section 5 of
     drawing natively. Awaiting Validation before a Waveform consumer: the available-GPU proof validates the harness, not
     quiet-GPU performance admission.
 
-- Background track: N5.2f's box keeps the D1 hitch rows (section 1 Order step 4) and the non-indirect fallback form.
+- Background track: the D1 hitch rows ([NativeModes](NativeModes.md), N5.2h) and the non-indirect fallback form.
 
 - [ ] Transition warm-up side defects (N5.2h fix 7):
   - [ ] Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`; kept out of the
@@ -41,10 +41,10 @@ Windows' GPU counters under-read OpenGL: compare the two APIs as section 5 of
 - [ ] Performance (every port has landed; now section 1's step 8). Inside a run, the saver's CPU on native Vulkan
   transitions is 28-36 % of a core (Beam 32.9 %, the four 3D scenes 28-36 %, Jigsaw highest; Jigsaw's GUI tick also
   about 1.25 ms against 0.5, its piece table packed every frame), while GPU render time halves against Python OpenGL.
-  The first step is the same inside-run figure for Python OpenGL, so the ratio is like for like (the earlier whole-row
-  figures included idle time between runs). Not one transition's own: it is the Vulkan path. Root cause (the present
-  path, the frame driver, the trace and sampler on that path) at its owner, through the scripts (step 8); evidence
-  `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
+  The Python OpenGL transitions are deleted, so compare the inside-run figure with the stored rows in
+  `tools/baselines/preflip/` or with native OpenGL. Not one transition's own: it is the Vulkan path. Root cause (the
+  present path, the frame driver, the trace and sampler on that path) at its owner, through the scripts (step 8);
+  evidence `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
 - The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
 - [ ] Intermittent red (8 Dec evening suite, `logs/pytest_chunked/20261208_183227_dc8b8a42` batch 02; passed alone right
   after, then 0 of 20 under a parallel store capture):

@@ -74,10 +74,9 @@ is historical. Separate runs do not establish the cause of the difference.
 
 ## 8.V Vulkan path
 
-- [ ] 8.V General Vulkan cost: the saver's CPU on native Vulkan is
-  28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
-  like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
-  per-frame cost outside the mode's passes.
+- [ ] 8.V General Vulkan cost: the saver's CPU on native Vulkan is 28-36 % of a core inside a transition run against
+  Python OpenGL's (the performance item in [NativeChecks](NativeChecks.md) owns the like-for-like measurement and the
+  root cause at the present path, frame driver, trace and sampler), and 8.0's per-frame cost outside the mode's passes.
   - [ ] Attribution (lead, 12 Dec; Spectrum expanded over D1, hidden, 90 a second; the frame trace of
     `display/d1_run/20261212_8c_spectrum_covered_b`, `tools/frame_trace_report.py`). The GUI thread's chain from the
     worker's wake to the present request is about 0.92 ms a frame:
@@ -154,8 +153,10 @@ is historical. Separate runs do not establish the cause of the difference.
   12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
   (rise AND fall onset lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs
   of before and after showing the difference. No fall smoothing that delays a fall.
-- [ ] Side defect (operator, 30 Nov, not urgent): Studio, Extruded Bubble: Drift applies only to big and small bubbles
-  in the Studio, not to microbubbles. Root-cause (Studio adapter vs the simulation's microbubble path), compare live.
+- [ ] Side defect (operator, 30 Nov; step 9): Studio, Extruded Bubble: Drift applies only to big and small bubbles, not
+  to microbubbles. Likely cause (16 Dec, from the code): Drift reaches them through Free Microbubble Drift, which is 0
+  in every curated preset but Preset 1. Confirm in the Studio that raising it moves them, then let Drift's own hint say
+  which populations it reaches; no preset's look changes.
 - [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather hand-over
   around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
 - [ ] **Shared Extra Calm quality edge:** carry Spectrum's demonstrated tiny alternating-input latch cycle into the
