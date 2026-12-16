@@ -6,6 +6,7 @@ from core.waveform_ribbon_dynamics import WaveformDynamics, HybridControls
 from core.settings.waveform_ribbon_camera import AUTO_ZOOM_OFF
 from widgets.spotify_visualizer.frame_runtime_lifecycle import RetirableFrameRuntime, retirement_fenced
 from widgets.spotify_visualizer.transient_bus import audible,musical_emphasis,passage_ramp
+from widgets.spotify_visualizer.large_body_breathing import BeadBreathing
 from widgets.spotify_visualizer.render_state import FrozenFieldsMemo
 from widgets.spotify_visualizer.view_orbit import CameraAdmissionMemo
 from core.logging.logger import get_logger,is_viz_diagnostics_enabled
@@ -39,6 +40,7 @@ class WaveformRibbonFrameRuntime(RetirableFrameRuntime):
         self._accent_time = None
         self._settings_values = self._configuration = None
         self._diagnostic_ts = -math.inf
+        self._breathing = None      # BeadBreathing, only while the Bead breathes
 
     @retirement_fenced
     def rebase_clock(self):
@@ -60,7 +62,8 @@ class WaveformRibbonFrameRuntime(RetirableFrameRuntime):
 
     @retirement_fenced
     def advance(self, *, onsets, now_ts, playing, identity, source_identity, controls: HybridControls,
-                body_bands, intensity, loudness, presence, auto_zoom=AUTO_ZOOM_OFF, zoom_hold=False, view_span=None):
+                body_bands, intensity, loudness, presence, auto_zoom=AUTO_ZOOM_OFF, zoom_hold=False, view_span=None,
+                play_ramping=False):
         now = float(now_ts)
         if not math.isfinite(now):
             raise ValueError('Waveform capture time must be finite')
@@ -68,6 +71,7 @@ class WaveformRibbonFrameRuntime(RetirableFrameRuntime):
         if self._model is None or token[0] != self._identity[0]:
             self._last_ts = None
             self._model = WaveformDynamics(controls)
+            self._breathing = None
         if token!=self._identity:
             self._onset_serial=0
             self._accent_mean={}
@@ -110,10 +114,17 @@ class WaveformRibbonFrameRuntime(RetirableFrameRuntime):
                 if onset.kind not in _IMPULSES:raise ValueError('Unknown waveform onset kind: '+str(onset.kind))
                 hit=max(hit,reward)
                 components=[max(value,reward*share) for value,share in zip(components,_IMPULSES[onset.kind])]
+        breath=.5
+        if controls.beads is not None and controls.beads.breathing:
+            if self._breathing is None:self._breathing=BeadBreathing()
+            breath=self._breathing.advance(dt,body_bands,live,live and bool(play_ramping))
+        else:
+            self._breathing=None
         snapshot=self._model.advance(dt,bands=body_bands if live else (0.,0.,0.),
                                    intensity=intensity if live else 0.,presence=weight,hit=hit,
                                    hit_components=tuple(components),accent=accent,controls=controls,
-                                   auto_zoom=auto_zoom,zoom_hold=zoom_hold,view_span=view_span)
+                                   auto_zoom=auto_zoom,zoom_hold=zoom_hold,view_span=view_span,
+                                   breath=breath)
         if is_viz_diagnostics_enabled() and now-self._diagnostic_ts>=1.:
             self._diagnostic_ts=now
             drives=dict(snapshot.drives)

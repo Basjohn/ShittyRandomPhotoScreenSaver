@@ -485,6 +485,40 @@ The Studio shows the Stream bucket's rows in its Flow group (one entry in the ad
 - **Sparks** toggle, then: Count (R), Size (a smallest/largest pair, not a quiet → peak range), Drift (R), Rise,
   Light (R), Lifetime, Whiteness.
 
+### Bead
+Small glass spheres that run down the ribbons (operator, 16 Dec).
+- **Bead** toggle, then: Travels On (Shuffle, W1 to W4, All), Size, Breathing with its Intensity, Clarity, Match
+  Waveform Colour or a Bead Colour, Match Glow To Bead or a Glow Colour, Glow Intensity, Glow Reactivity, Speed, Speed
+  Reactivity, Echo Count (0 to 12), Echo Spacing, Bead While Idle. Its rows show only while they apply (`when`).
+- **Motion** (`core/waveform_ribbon_beads.py`, stepped by `WaveformDynamics` on the sole logical clock): a bead keeps a
+  place on the history axis, so Travel Direction mirrors it with the ribbons. It is carried with the cloth and runs
+  ahead along its ribbon's own curve by arc length, so its pace is even over steep waves and it never slips back. Echoes
+  sit at equal arc lengths behind it; a longer train shrinks more gently, so its last echo stays about a third of the
+  bead. A pass starts and ends out of sight, and while idle it does not wait for the echoes nobody sees; another ribbon,
+  the switch and idling fade. Echo Spacing starts at `MIN_SPACING` (1.3 diameters), the least that keeps two beads apart
+  at their fullest breath.
+- **It never leaves the waveform** (operator: "must not escape the waveform, generally travel the center"): `standing`
+  puts it in the middle of the band its cambered sheet shows the camera and eases its size under that band, at any Size
+  and breath. The floor lifts it as it lifts the ribbon.
+- **Reactivity** is a function of the current level on the fixed real-music scale, with a fast attack and a slow decay
+  for glow and speed. **Breathing** is Extruded Bubble's: `widgets/spotify_visualizer/large_body_breathing.py` owns the
+  one follower both modes run, the Bead's at Extruded Bubble's Preset 1 values of 16 Dec (Breathing .3/.6, Sustained .6,
+  Smoothing .55, Decay .8). Full intensity is 75 % to 125 % of Size, the bubbles' nominal size at 100 %; nine recorded
+  songs swing between about 80 % and 117 %.
+- **Look** (`rendering/gl_programs/waveform_beads.py`, native only): a sphere traced on one quad with its own depth,
+  after the floor and before the ribbons, so its ribbon runs into it and out again. Its glass bends a small live picture
+  of the ribbons (`ribbon_behind`, a third of the card's size), not the floor's planar reflection, whose low camera
+  misses the crests. Every light on it comes from that picture: one to three small glints sit where light falls on the
+  glass, never in one fixed direction (operator: "it makes the light look fake"). The glow is the shell's own light,
+  brightest on the outline and gone a little way in and out ("attached to the shell/bead not escaping it"); the wet
+  floor mirrors it. A bead smaller than a pixel dims by the share it covers instead of flickering, and one at the camera
+  is not drawn.
+- **Before it:** `b94282876` (operator: "so if beads has any problems it can be reverted or checked against its older
+  version"); every Bead commit says "Waveform's Bead" in its title.
+- **Cost** (RTX at 2.8 GHz, recorded music, 16 Dec): on costs 0.04 ms of GPU time a frame at card size and at 4K on
+  Vulkan, the same for one bead as for 52; a logical tick of 1.5 ms gains 0.35 ms for one ribbon and 0.9 ms for four,
+  whatever the echo count. Off draws nothing and is pixel-identical to the version before it (`b94282876`).
+
 ### Mist
 - **Rejected 2 November:** the entire current shaped mist, including its band, side walls and fringe, is not an
   accepted baseline. The desired replacement is full-scene night fog displaced by the actual moving waveform, with

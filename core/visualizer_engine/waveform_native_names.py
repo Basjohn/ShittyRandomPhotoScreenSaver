@@ -5,12 +5,26 @@ from __future__ import annotations
 
 import re
 
+#: The Bead's look (``waveform_beads.py``), its members the sparks have no use for.
+_BEAD_LOOK = frozenset({"uBeadLook", "uBeadColour", "uBeadGlowColour"})
+
 #: A pass whose members hold another pass's values names them as that pass does (one record field fills both): pass id
 #: -> (the pass it shares, the members it keeps its own). The floor's reduced pre-pass draws the floor's members
 #: (``waveform_plan.floor_prepass``) but its viewport and specular mode, the card's (the core's schema holds at most 256
 #: fields); the floor cache's pass (8.W) draws them all.
 SHARED_MEMBERS = {"floor_prepass": ("floor", frozenset({"uViewport", "uSpecMode"})),
-                  "floor_cache": ("floor", frozenset())}
+                  "floor_cache": ("floor", frozenset()),
+                  # The ribbons' light again, small, for the Bead's glass to bend.
+                  "ribbon_behind": ("ribbon", frozenset({"uViewport"})),
+                  # The Bead draws in the sparks' frame: the same cameras on the history axis, mist and grade.
+                  "beads": ("bursts", _BEAD_LOOK | {"uEye", "uBackdrop"}),
+                  "bead_glow": ("beads", frozenset()),
+                  "bead_glow_mirror": ("bursts_mirror", _BEAD_LOOK | {"uEye"})}
+
+#: One member that holds another pass's value: (pass id, member) -> (that pass, its member). The Bead's glass
+#: fades into the floor's backdrop; its mirrored halo has the look of the halo it mirrors.
+MEMBER_SOURCES = {("beads", "uBackdrop"): ("floor", "uBackdrop"),
+                  **{("bead_glow_mirror", member): ("beads", member) for member in _BEAD_LOOK}}
 
 #: The members the core fills itself under their own names (``mode_content.cpp``'s table), never the record or the
 #: settings: ``u_target_px``, the drawn target's pixels (``conventions.SRPSS_TARGET_CLIP_GLSL``). The Python renderer
@@ -20,14 +34,20 @@ CORE_MEMBERS = frozenset({"u_target_px"})
 
 def member_name(pass_id: str, member: str) -> str:
     """A pass file's block member name, the record or settings field that fills it: ``<pass>_<member>`` in the core's
-    field-name form, lower case words joined by ``_`` (``member_name("ribbon", "uMvp")`` -> ``ribbon_u_mvp``), or the
-    shared pass's (``SHARED_MEMBERS``); a core member keeps its own name (``CORE_MEMBERS``)."""
+    field-name form, lower case words joined by ``_`` (``member_name("ribbon", "uMvp")`` -> ``ribbon_u_mvp``), or that
+    of the pass it takes it from (``MEMBER_SOURCES``, ``SHARED_MEMBERS``, followed to their end); a core member keeps
+    its own name (``CORE_MEMBERS``)."""
     if member in CORE_MEMBERS:
         return member
-    shared = SHARED_MEMBERS.get(pass_id)
-    if shared is not None and member not in shared[1]:
-        pass_id = shared[0]
+    while True:
+        shared = SHARED_MEMBERS.get(pass_id)
+        if (pass_id, member) in MEMBER_SOURCES:
+            pass_id, member = MEMBER_SOURCES[pass_id, member]
+        elif shared is not None and member not in shared[1]:
+            pass_id = shared[0]
+        else:
+            break
     return f"{pass_id}_{re.sub(r'(?<!^)(?=[A-Z])', '_', member).lower()}"
 
 
-__all__ = ["CORE_MEMBERS", "SHARED_MEMBERS", "member_name"]
+__all__ = ["CORE_MEMBERS", "MEMBER_SOURCES", "SHARED_MEMBERS", "member_name"]

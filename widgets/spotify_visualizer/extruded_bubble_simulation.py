@@ -42,6 +42,10 @@ from itertools import chain
 
 from core.constants.extruded_bubble_world import WAKE_POINTS
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAIN_FADE_RATE, CHAINS_PER_STEP
+from widgets.spotify_visualizer.large_body_breathing import (
+    LARGE_REACTION as _LARGE_REACTION, LargeBodyBreath, body_level, follow as _follow,
+    reaction_scale as _reaction_scale, soft_top as _soft_top,
+)
 from widgets.spotify_visualizer.extruded_bubble_wake import WakeField, trails as wake_trails
 from widgets.spotify_visualizer.extruded_bubble_geometry import (
     WORLD_CENTER, WORLD_HALF, WORLD_MARGIN, WORLD_UNIT, WATER_SURFACE_Y, stream_basis,
@@ -72,25 +76,16 @@ _FUSE_SECONDS = 0.35
 # Drift Direction, in the stream's own frame (across = sideways, depth = toward/away from the stream's side).
 _LARGE_RADIUS = (0.075 * WORLD_UNIT, 0.16 * WORLD_UNIT)
 _MID_RADIUS = (0.025 * WORLD_UNIT, 0.07 * WORLD_UNIT)
-# (musical expansion, deepest rest). The quiet handle is a contraction depth: 0 keeps the nominal size at rest,
-# 1 rests at the class's deepest size (large at the old .13 minimum; smalls keep a readable shell). Until
-# 2026-10-24 it was a slope that saturated at .15 and also fed expansion, so raising it ABOVE .15 made quiet
-# bubbles bigger. These are response calibrations, not optical/physical constants or 2D mechanics.
-_LARGE_REACTION = (4.0, 0.13)
+# (musical expansion, deepest rest); the large class's is ``large_body_breathing.LARGE_REACTION``. The quiet handle is
+# a contraction depth: 0 keeps the nominal size at rest, 1 rests at the class's deepest size (large at the old .13
+# minimum; smalls keep a readable shell). Until 2026-10-24 it was a slope that saturated at .15 and also fed expansion,
+# so raising it ABOVE .15 made quiet bubbles bigger. These are response calibrations, not optical/physical constants or
+# 2D mechanics.
 _SMALL_REACTION = (4.0, 0.35)
-# Large held-body knee/span on the fixed-scale EB body feed (beat_engine.get_extruded_bubble_body_bands):
-# about p25 and p95 of bass + .28 mid + .10 high pooled over four full songs (2026-10-24). A p10 knee held
-# large bubbles open through nearly all music (p95/p05 ~1.8x vs accepted 2D's 2.6-9x); a p40 knee
-# collapsed a quieter-captured song. The knee is a fixed real level, never learned from the track.
-_LARGE_HELD_KNEE = 0.55
-_LARGE_HELD_SPAN = 0.52
-_LARGE_HELD_SOFTNESS = 0.08
 # Per-identity excursion (amplitude at the class's smallest size, spread to its largest):
 # large 1.12 -> 0.88, small 1.18 -> 0.82, around the authored class response.
 _PER_ID_LARGE = (1.12, 0.24)
 _PER_ID_SMALL = (1.18, 0.36)
-_MINIMUM_REACTION_RADIUS = .13
-_QUIET_DEPTH_FULL = 0.5   # Breathing / Small Bubble Pulse quiet handle at which the class reaches its deepest rest
 _LANE = 0.26 * WORLD_UNIT  # fixed world spacing transverse to the stream
 _WAKE_RETIRE_SECONDS = 1.1  # front-to-tail dissolve of a wake whose emitter pops, merges or exits
 _NO_WAKE_PATH = (0.0,) * (6 + 3 * WAKE_POINTS)   # trails and the trail's fields: a bubble without a trail
@@ -275,29 +270,6 @@ def idle_activity(level: float) -> float:
     return amount * amount * (3.0 - 2.0 * amount)
 
 
-def _soft_top(value: float, top: float = 1.0, knee: float = 0.8) -> float:
-    """``value`` unchanged below ``knee`` x ``top``, then easing toward ``top`` without ever flattening on it."""
-    start = knee * top
-    if value <= start:
-        return value
-    room = top - start
-    return start + room * (1.0 - math.exp(-(value - start) / room))
-
-
-def _softplus(x: float) -> float:
-    return x + math.log1p(math.exp(-x)) if x > 0.0 else math.log1p(math.exp(x))
-
-
-def _smooth_above(value: float, knee: float, softness: float) -> float:
-    """``max(0, value - knee)`` with a softplus corner ``softness`` wide, exactly 0 at value 0."""
-    return max(0.0, softness * (_softplus((value - knee) / softness) - _softplus(-knee / softness)))
-
-
-def _follow(current: float, target: float, dt: float, attack: float, release: float) -> float:
-    tau = attack if target > current else release
-    return target + (current - target) * math.exp(-dt / max(tau, 1e-4))
-
-
 def _passage_curve(intensity: float) -> float:
     """EB's body-derived passage intensity (0 near-silence, ~0.65 a usual passage, 1 loud) as where a Range sits: a usual
     passage a little past the middle, the quietest music near the quiet handle, the loudest at the loud one."""
@@ -324,28 +296,6 @@ def _decayed(vector: tuple[float, float, float], dt: float) -> tuple[float, floa
     k = math.exp(-dt / _SEPARATION_DECAY)
     out = tuple(v * k for v in vector)
     return (0.0, 0.0, 0.0) if sum(v * v for v in out) < (1e-4 * WORLD_UNIT) ** 2 else out
-
-
-def _reaction_scale(pair: tuple[float, float], drive: float, expansion: float, deepest: float) -> float:
-    """Authored strength spans contracted rest and musical expansion; zero disables both.
-
-    Base radius is nominal size, not an uncontractable lower bound. A silent/held
-    input converges to one size; no clock or independent oscillator creates pulses.
-    """
-    # Silence belongs to the quiet handle alone: a contraction depth, monotonic from the nominal size (0) to the
-    # class's deepest rest (_QUIET_DEPTH_FULL, half way), eased (square root) so its low part still reads. It never
-    # feeds expansion. The deepest rest sits half way, not at the end: the slider's handles cannot cross, so a rest
-    # authored at the far end forced the loud handle (the crest) to its maximum with it.
-    strength = max(0.0, min(1.0, pair[0] / _QUIET_DEPTH_FULL))
-    rest = 1.0 - (1.0 - deepest) * math.sqrt(strength)
-    # Keep the response shape separate from the resting radius: simply lifting
-    # rest makes a larger share of the remaining motion quadratic, accelerating
-    # the perceived release despite unchanged followers. Normalize the existing
-    # .13-reference curve, then span the independently authored rest and crest.
-    reference_rest_span = 1.0 - _MINIMUM_REACTION_RADIUS
-    reference_span = reference_rest_span + expansion * pair[1]
-    response = (reference_rest_span * drive + expansion * pair[1] * drive * drive) / reference_span
-    return rest + (1.0 - rest + expansion * pair[1]) * response
 
 
 def _contact_candidates(members: list, cell: float) -> list:
@@ -434,22 +384,17 @@ class ExtrudedBubbleSimulation:
         self._onset_mean = 0.0        # the recent onsets' usual weight, so only accents push the flow
         self._surge_target = 0.0
         self._drift_shown = 0.0       # drift with its surge, as the bubbles move by it
-        self._sustain = 0.0
+        self._breath = LargeBodyBreath()    # the large bubbles' breathing, its sustain and held body
         self._travel = 0.0
         self._particle_travel = 0.0   # each procedural layer's own travel: its Reactivity x the stream's speed
         self._microbubble_travel = 0.0
         self._layer_place: float | None = None   # where the layers sit between their quiet and loud handles
         self._motion_phase = 0.0
         self._motion_rate: float | None = None
-        self._body_big_envelope = 0.0
         self._body_small_envelope = 0.0
         self._flow_body = 0.0
         self._population_drive = 0.0  # separate audio-owned occupancy eligibility; no display Smoothing
         self._passage = 0.0           # the passage drive every quiet-to-loud Range ramps on (see advance)
-        self._big_body_reference = 0.0
-        self._last_big_body: float | None = None
-        self._was_play_ramping = False
-        self._big_phrase_edge = 0.0
         self._small_body_reference = 0.0
         self._last_small_body: float | None = None
         self._ray_lift = 0.0
@@ -491,7 +436,7 @@ class ExtrudedBubbleSimulation:
         # reacted large radii, so apparently well-separated births still clipped
         # and stacked into dense bands on the very next frame.
         radius = self._radius(large, controls.size_variety) * self._applied_sizes[large]
-        envelope = self._body_big_envelope if large else self._body_small_envelope
+        envelope = self._breath.envelope if large else self._body_small_envelope
         strength = controls.breathing if large else controls.small_pulse
         prospective = radius * _reaction_scale(strength, envelope, *(_LARGE_REACTION if large else _SMALL_REACTION))
         scene = controls.emission_geometry == "SCENE"
@@ -609,11 +554,9 @@ class ExtrudedBubbleSimulation:
         # it can remain at 1 through music and must not manufacture body motion or an idle sine.
         bass, mid, high = (max(0.0, min(1.0, float(v))) if music.playing else 0.0
                            for v in music.body_bands)
-        body_sum = bass + 0.28 * mid + 0.10 * high
-        big_body = _soft_top(body_sum)
+        body_sum, intensity = body_level(bass, mid, high)   # population/motion retain their existing normalized driver
         vocal_body = 0.70 * mid + 0.35 * high
         small_body = _soft_top(vocal_body)
-        intensity = min(1.0, max(bass, vocal_body))  # population/motion retain their existing normalized driver
         self._level = _follow(self._level, intensity, dt, 0.08 * soft, 0.45 * soft)
         chain_target = idle_activity(self._level)
         # Gentle reappearance even when capture is warm and audio rises at once.
@@ -648,56 +591,15 @@ class ExtrudedBubbleSimulation:
         self._flash = _follow(self._flash, 0.0, dt, 0.02, 0.6 * soft)
 
         level = self._level
-        self._sustain = _follow(self._sustain, max(0.0, min(1.0, (intensity - 0.35) / 0.5)), dt, 1.2, 2.0)
-        sustain = self._sustain * controls.sustained
-        # Clean body-delta authority opens each lane on actual phrase changes, not
-        # a kick/snare tail that keeps the field inflated between attacks.
-        # Activation may join music already playing: its first valid bands are NOT a new onset.
-        # Separately, the engine's legitimate quadratic play-ramp arrives as many small rises;
-        # treating each of those as a fresh transient makes a giant swell then a yank-down.
-        # A genuinely sudden musical step still gets the original fast, full-size response.
-        finishing_source_ramp = self._was_play_ramping and not music.play_ramping
-        self._was_play_ramping = bool(music.playing and music.play_ramping)
-        if music.playing and (self._last_big_body is None or music.play_ramping or finishing_source_ramp):
-            self._big_body_reference = big_body
-        rising_step = max(0.0, big_body - (self._last_big_body if self._last_big_body is not None else big_body))
-        abrupt_step = not (music.play_ramping or finishing_source_ramp) and rising_step > max(0.05, 2.0 * dt)
-        self._last_big_body = big_body if music.playing else None
-        self._big_body_reference = _follow(self._big_body_reference, big_body, dt,
-                                           (0.45 if abrupt_step else 0.10) * soft, 0.25 * soft)
-        big_change = max(0.0, big_body - self._big_body_reference)
-        if abrupt_step:
-            self._big_phrase_edge = max(self._big_phrase_edge, rising_step)
-        self._big_phrase_edge = _follow(self._big_phrase_edge, 0.0, dt, 0.01, 0.25 * soft)
-        if music.play_ramping or finishing_source_ramp:
-            self._big_phrase_edge = 0.0
-            big_change = 0.0
-        else:
-            # An edge can support the current positive body change, never
-            # survive it: the old independent tail stayed hot through actual
-            # falling bass/body and stacked consecutive rises into inflation.
-            big_change = min(0.11, big_change) + min(self._big_phrase_edge, big_change)
+        # The large bubbles' envelope, with the sustain and held body the rest of the field reads.
+        breath = self._breath
+        breath.advance(dt, body_sum, intensity, controls.sustained, music.playing, music.play_ramping)
+        sustain = breath.sustain * controls.sustained
+        finishing_source_ramp = breath.settling
         # Silence still settles over seconds. Blend into that release continuously;
         # the previous .01 threshold abruptly changed release by 7.5x inside music.
         quiet = max(0.0, 1.0 - intensity / 0.10)
         body_release = (0.10 + 1.40 * quiet * quiet) * soft
-        # Large bodies carry the phrase, not the beat: release over ~0.3 s inside
-        # music like accepted 2D's large decay (2.85-3.85/s), so kick-rate body
-        # changes no longer wobble them near the top. Small keeps body_release.
-        large_release = (0.30 + 1.20 * quiet * quiet) * soft
-        # Held body spans the passage, as accepted 2D's sustained knee does: softer
-        # phrases (body below the knee) contract and full ones expand. The knee is
-        # smooth (softplus), so steady quiet music still sits just above silence
-        # without lifting louder levels. It reads the unsquashed body sum;
-        # big_body's soft top compresses its upper half.
-        held_body = _soft_top(_smooth_above(body_sum, _LARGE_HELD_KNEE, _LARGE_HELD_SOFTNESS) / _LARGE_HELD_SPAN)
-        # Phrase changes swell in proportion to how full the passage is: in a soft
-        # passage a kick no longer refills the envelope (that pump kept p05 near
-        # mid-size), while full passages crest further.
-        change_authority = 0.15 + 0.85 * held_body
-        self._body_big_envelope = _follow(self._body_big_envelope,
-            _soft_top((0.45 + 0.55 * sustain) * held_body + 3.0 * big_change * change_authority),
-            dt, 0.12 * soft, large_release)
         # Small bubbles open on changing vocal/body energy, with restrained held support.
         # A hot mid/high plateau must not inflate the whole small field to hero size.
         # The small lane had the same zero-reference hot-start problem as large,
@@ -722,7 +624,7 @@ class ExtrudedBubbleSimulation:
         # so flow follows passages, not beats. Level instead sat ~0.7 in ordinary music
         # on the fixed scale and held speed/drift at their loud ends (p05..p95 0.13..0.21
         # of a 0.06..0.20 range on four songs).
-        self._flow_body = _follow(self._flow_body, held_body, dt, 0.35 * soft, 1.0 * soft)
+        self._flow_body = _follow(self._flow_body, breath.held, dt, 0.35 * soft, 1.0 * soft)
         change_drive = _soft_top(0.70 * self._flow_body + 0.30 * self._body_small_envelope + 0.15 * self._flash)
         # Resting phases barely advance. Sway and shader animation share this integrated musical time.
         idle_rate = 0.03 + 0.06 * max(0.0, min(1.0, controls.idle))
@@ -909,7 +811,7 @@ class ExtrudedBubbleSimulation:
 
         # Shared forward stream transport, with independent drift and sway across it.
         across, depth_axis = stream_basis(direction)
-        big_scale = _reaction_scale(controls.breathing, self._body_big_envelope, *_LARGE_REACTION)
+        big_scale = _reaction_scale(controls.breathing, self._breath.envelope, *_LARGE_REACTION)
         small_scale = _reaction_scale(controls.small_pulse, self._body_small_envelope, *_SMALL_REACTION)
         # Authored rest (drive 0): per-identity variation never moves it.
         big_rest = _reaction_scale(controls.breathing, 0.0, *_LARGE_REACTION)
@@ -1479,7 +1381,8 @@ class ExtrudedBubbleSimulation:
                 slots = [float(index[m]) for m in cluster.members if m in index][:CLUSTER_MAX]
                 clusters.extend((float(len(slots)), *slots, *([-1.0] * (CLUSTER_MAX - len(slots)))))
         return ExtrudedBubbleSnapshot(self._time, bubbles, tuple(clusters), level,
-                                      self._flash, direction, speed, self._drift_shown, self._emission, self._sustain,
+                                      self._flash, direction, speed, self._drift_shown, self._emission,
+                                      self._breath.sustain,
                                       self._travel, self._rays, self._shimmer, self._motion_phase,
                                       self._wakes(dt, controls.wake_trails), self._passage, self._chain_activity,
                                       self._drift_log.families, self._drift_log.steps,

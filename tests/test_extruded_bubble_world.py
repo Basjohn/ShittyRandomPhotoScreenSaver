@@ -61,7 +61,7 @@ def test_production_column_births_reproject_to_the_actual_upstream_boundary():
 
 def test_expanded_contact_uses_snapshot_radius_across_old_grid_cells_and_does_not_snap_on_fusion():
     sim, controls = controlled((-3., 0., -8.), (3., 0., -8.), strength=(1., 1.))
-    sim._body_big_envelope = .8
+    sim._breath.envelope = .8
     before = [(b.x, b.y, b.z) for b in sim._bubbles]
     state = sim.advance(MusicInput(0., True), controls)
     assert state.bubbles[3] > 3.  # actual reacted surfaces meet, nominal radii do not

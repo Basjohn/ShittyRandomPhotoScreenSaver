@@ -5,9 +5,10 @@ binds its stream, never compiled into the module. The record carries everything 
 the frame, each field named as the member it fills (``rendering.gl_programs.waveform_shader_files.member_name``:
 ``<pass>_<member>``) and holding the Python renderer's own value (``waveform_pass_values``, byte-exact with its
 packed blocks), except the members the card decides (``SETTINGS_MEMBERS``: each pass's viewport and the floor's
-pre-pass mode, the route's settings). Beside them: the composite's bloom strength and HDR exposure; the four streams
-(the ribbons' knot packet, the strand cohorts' births, the event sparks' births and the Pulse Rim field, f32 each
-with its used length in floats); the draws' counts (the ribbons' instances and vertices, the strays' vertices) and
+pre-pass mode, the route's settings). Beside them: the composite's bloom strength and HDR exposure; the five streams
+(the ribbons' knot packet, the strand cohorts' births, the event sparks' births, the Pulse Rim field and the Bead's
+records, f32 each with its used length in floats); the draws' counts (the ribbons' instances and vertices, the strays'
+vertices, the beads) and
 the compute groups of the world field and the yielding floor.
 
 A pass the recipe leaves out (the fog's, the yielding floor's, the strays', the sparks', the floor's pre-pass) keeps
@@ -41,6 +42,7 @@ def _capacities() -> dict[str, int]:
     from core.ribbon_geometry import MAX_PATH_SAMPLES
     from core.ribbon_packet import MAX_PACKET_BYTES, MAX_RIBBONS
     from core.ribbon_strand_cohorts import COHORT_BYTES
+    from core.waveform_ribbon_beads import CAPACITY as BEADS, STRIDE as BEAD_STRIDE
     from core.waveform_ribbon_dynamics import PULSE_GRID
 
     return {
@@ -49,6 +51,8 @@ def _capacities() -> dict[str, int]:
         "burst_floats": CAPACITY * STRIDE,
         "burst_instances": CAPACITY,
         "pulse_floats": int(PULSE_GRID.size),
+        "bead_floats": BEADS * BEAD_STRIDE,
+        "bead_instances": BEADS,
         "ribbons": MAX_RIBBONS,
         # The culled body (8 cross strips of the longest strip) and both continuation extensions (2048 divisions).
         "ribbon_vertices": (MAX_STRIP_STATIONS - 1) * 6 * 8 + 2 * 2048 * 6 * 8,
@@ -67,7 +71,8 @@ from core.visualizer_engine.waveform_native_names import CORE_MEMBERS, SHARED_ME
 #: The members the card decides: the route's settings fill them (the pass's own target size, and whether the floor
 #: reads its pre-pass), never the record.
 SETTINGS_MEMBERS = frozenset({
-    *(member_name(pass_id, "uViewport") for pass_id in ("ribbon", "ribbon_mirror", "strays", "strays_mirror", "bursts",
+    *(member_name(pass_id, "uViewport") for pass_id in ("ribbon", "ribbon_mirror", "ribbon_behind", "strays",
+                                                        "strays_mirror", "bursts",
                                                         "bursts_mirror", "floor", "floor_prepass", "sky",
                                                         "sky_mirror")),
     member_name("floor", "uSpecMode"), member_name("floor_prepass", "uSpecMode"),
@@ -110,6 +115,7 @@ STREAM_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("ribbon_cohorts", "f32", CAPACITIES["cohort_floats"]),
     ("ribbon_bursts", "f32", CAPACITIES["burst_floats"]),
     ("ribbon_pulse", "f32", CAPACITIES["pulse_floats"]),
+    ("ribbon_beads", "f32", CAPACITIES["bead_floats"]),
 )
 COUNT_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("u_bloom_strength", "f64", 1),
@@ -118,10 +124,13 @@ COUNT_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("ribbon_cohort_floats", "u32", 1),
     ("ribbon_burst_floats", "u32", 1),
     ("ribbon_pulse_floats", "u32", 1),
+    ("ribbon_bead_floats", "u32", 1),
     ("ribbon_instances", "u32", 1),
     ("ribbon_vertices", "u32", 1),
+    ("ribbon_behind_vertices", "u32", 1),
     ("strays_vertices", "u32", 1),
     ("bursts_instances", "u32", 1),
+    ("beads_instances", "u32", 1),
     ("field_groups", "u32", 1),
     ("give_groups", "u32", 1),
     ("floor_cache_key", "u32", 1),
@@ -135,10 +144,13 @@ FIELD_CHECKS: tuple[tuple[str, str, int], ...] = tuple(
     ("ribbon_cohort_floats", "at_most", CAPACITIES["cohort_floats"]),
     ("ribbon_burst_floats", "at_most", CAPACITIES["burst_floats"]),
     ("ribbon_pulse_floats", "at_most", CAPACITIES["pulse_floats"]),
+    ("ribbon_bead_floats", "at_most", CAPACITIES["bead_floats"]),
     ("ribbon_instances", "at_most", CAPACITIES["ribbons"]),
     ("ribbon_vertices", "at_most", CAPACITIES["ribbon_vertices"]),
+    ("ribbon_behind_vertices", "at_most", CAPACITIES["ribbon_vertices"]),
     ("strays_vertices", "at_most", CAPACITIES["strays_vertices"]),
     ("bursts_instances", "at_most", CAPACITIES["burst_instances"]),
+    ("beads_instances", "at_most", CAPACITIES["bead_instances"]),
     ("field_groups", "at_most", CAPACITIES["groups"]),
     ("give_groups", "at_most", CAPACITIES["groups"]),
 )
@@ -175,6 +187,7 @@ def project(frame: Any) -> dict[str, object]:
     state = frame.mode_state
     if not state.framed_view:
         raise NativeSchemaError("a Waveform frame without its card's framed view has no camera")
+    from core.waveform_ribbon_beads import standing
     # The renderer's module is imported only by the writer (the GUI thread's route), never by a reader of the table.
     from rendering.quick.visualizer.implementations.waveform_ribbon import waveform_pass_values
 
@@ -199,12 +212,16 @@ def project(frame: Any) -> dict[str, object]:
     for stream, used, data in (("ribbon_knots", "ribbon_knot_floats", state.packet.payload),
                                ("ribbon_cohorts", "ribbon_cohort_floats", state.strands),
                                ("ribbon_bursts", "ribbon_burst_floats", state.particles),
-                               ("ribbon_pulse", "ribbon_pulse_floats", state.pulse)):
+                               ("ribbon_pulse", "ribbon_pulse_floats", state.pulse),
+                               ("ribbon_beads", "ribbon_bead_floats",
+                                standing(state.beads, recipe.material.cross_curve))):
         values[stream], values[used] = _stream(stream, data)
     values["ribbon_instances"] = int(counts.get("ribbon_instances", 0))
     values["ribbon_vertices"] = int(counts.get("ribbon_vertices", 0))
+    values["ribbon_behind_vertices"] = values["ribbon_vertices"] if state.beads else 0   # the Bead's glass bends it
     values["strays_vertices"] = int(counts.get("strays_vertices", 0)) if "strays" in passes else 0
     values["bursts_instances"] = CAPACITIES["burst_instances"] if "bursts" in passes else 0
+    values["beads_instances"] = int(counts.get("beads_instances", 0))
     values["field_groups"] = -(-int(counts.get("field_samples", 0)) // 64)
     values["give_groups"] = -(-int(counts.get("give_samples", 0)) // 64)
     # 8.W: the floor cache only while the camera holds (the authored framing: Auto-Zoom moves the projection, and

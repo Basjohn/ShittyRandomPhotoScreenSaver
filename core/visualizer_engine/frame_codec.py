@@ -39,6 +39,7 @@ _TYPES = tuple((_RENDER_STATE, name) for name in (
     # Waveform Ribbon's free strands (a style the shipped presets reach; found by the owner-on-the-worker identity
     # gate, work order 5 slice 5.2: a frame carrying it was refused at the worker's publish).
     ("core.ribbon_style", "RibbonStrays"),
+    ("core.waveform_ribbon_scene", "BeadLook"),                             # Waveform Ribbon's Bead
 )
 
 _U16, _U32, _I64, _F64 = struct.Struct("<H"), struct.Struct("<I"), struct.Struct("<q"), struct.Struct("<d")

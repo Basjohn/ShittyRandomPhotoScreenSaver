@@ -385,9 +385,10 @@ def waveform_card_size(presentation: Any) -> tuple[int, int]:
     return max(1, int(width)), max(1, int(height))
 
 
-#: Waveform's scene targets (N5.4): the HDR scene (colour, emission, depth; 4 samples), its transparency (the ribbon
+#: Waveform's scene targets (N5.4): the HDR scene (colour, emission, depth; ``SCENE_SAMPLES``), its transparency (the ribbon
 #: body), the planar reflection (exact size, its box chain read by the floor) and the floor's reduced pre-pass.
 WAVEFORM_SCENE, WAVEFORM_OIT, WAVEFORM_REFLECTION, WAVEFORM_PREPASS = "scene", "scene_oit", "reflection", "prepass"
+WAVEFORM_BEHIND = "ribbon_behind"          # the Bead's picture of the ribbons (``waveform_plan.bead_view_size``)
 #: 8.W: the floor's view-fixed terms (``waveform_ribbon.FLOOR_FRAGMENT``'s albedo grain and rise), one r32f attachment
 #: each, kept across frames while its key holds (ABI 60, ``waveform_native_schema.floor_cache_key``).
 WAVEFORM_FLOOR_CACHE, FLOOR_CACHE_ATTACHMENTS = "floor_cache", (("uCacheGrainR", "grain_r"), ("uCacheGrainG", "grain_g"),
@@ -417,12 +418,13 @@ def waveform_variant(snapshot: Any) -> tuple:
 
 
 def waveform_program(variant: tuple) -> dict:
-    """Waveform's program (N5.4) for ``variant`` (``waveform_variant``, its backdrop): the yielding floor's and the fog's
-    compute entries, the planar reflection (the mirrored sky, ribbon light, strays and sparks, added), then the scene: the sky,
-    the floor (its pre-pass first), the ribbon body through the transparency target (resolved), its light, strays and
-    sparks added, the emission's bloom and the overlay composite with the glow in the content's orientation. Each pass
-    draws its pass file (``rendering.gl_programs.waveform_shader_files``), its members named for it; the scene clears
-    to the backdrop x .35 (declared once: the lead's decision of 21 Nov)."""
+    """Waveform's program (N5.4) for ``variant`` (``waveform_variant``, its backdrop): the yielding floor's and the
+    fog's compute entries, the planar reflection (the mirrored sky, ribbon light, strays and sparks, added), then the
+    scene: the sky, the floor (its pre-pass first), the beads' glass, the ribbon body through the transparency target
+    (resolved), its light, strays, sparks and the beads' halo added, the emission's bloom and the overlay composite with
+    the glow in the content's orientation. Each pass draws its pass file
+    (``rendering.gl_programs.waveform_shader_files``), its members named for it; the scene clears to the backdrop x .35
+    (declared once: the lead's decision of 21 Nov)."""
     from rendering.gl_programs.waveform_shader_files import PASS_FILES
     from rendering.native.mode import (
         BlendState,
@@ -487,11 +489,12 @@ def waveform_program(variant: tuple) -> dict:
                             bindings=(ComputeBinding("uFogInject", "fog_inject" + camera, "image", "read"),
                                       ComputeBinding("uFogIntegrated", fog[camera], "image", "write")))]
 
-    def ribbon(name, fragment, camera, target, blend, outputs, *, sorted_pack=None, storage_pulse=True):
+    def ribbon(name, fragment, camera, target, blend, outputs, *, sorted_pack=None, storage_pulse=True, files="",
+               vertices="ribbon_vertices"):
         storage = (("Paths", "ribbon_knots"),) + ((("PulseRimField", "ribbon_pulse"),) if storage_pulse else ())
         return ModePass(name, pack(fragment), blend, target=target, outputs=outputs, depth_test="less",
                         samplers=(fog_sampler(camera), give_sampler), sorted_pack=sorted_pack,
-                        geometry=PassGeometry(pack(f"waveform_ribbon{camera}.vert"), vertices="ribbon_vertices",
+                        geometry=PassGeometry(pack(f"waveform_ribbon{files or camera}.vert"), vertices=vertices,
                                               instances="ribbon_instances", storage=storage))
 
     def stray(camera, target, blend, outputs):
@@ -508,6 +511,13 @@ def waveform_program(variant: tuple) -> dict:
                                               vertices=4, mesh="burst_quad", instances="bursts_instances",
                                               storage=(("Bursts", "ribbon_bursts"),)))
 
+    def bead(name, camera, target, blend, outputs, samplers=(), **depth):
+        return ModePass(name, pack(f"waveform_{name}.frag"), blend, target=target, outputs=outputs,
+                        samplers=(fog_sampler(camera), *samplers), **depth,
+                        geometry=PassGeometry(pack(f"waveform_{name}.vert"), topology="triangle_strip", vertices=4,
+                                              mesh="burst_quad", instances="beads_instances",
+                                              storage=(("Beads", "ribbon_beads"),)))
+
     # The planar reflection: everything above the plane through the mirrored camera, added (alpha: the emitters'
     # weighted height), depth tested, never written.
     mirrored = (PassOutput(True, add),)
@@ -517,7 +527,8 @@ def waveform_program(variant: tuple) -> dict:
                ribbon("ribbon_mirror", "waveform_ribbon_light_mirror.frag", "_mirror", WAVEFORM_REFLECTION, add,
                       mirrored),
                stray("_mirror", WAVEFORM_REFLECTION, add, mirrored),
-               burst("_mirror", WAVEFORM_REFLECTION, add, mirrored)]
+               burst("_mirror", WAVEFORM_REFLECTION, add, mirrored),
+               bead("bead_glow_mirror", "_mirror", WAVEFORM_REFLECTION, add, mirrored)]
     # The scene: opaque colour, emission added (``SceneTarget.emission_writes``).
     opaque = (PassOutput(True, replace), PassOutput(True, add))
     lit = (PassOutput(True, light), PassOutput(True, add))
@@ -560,12 +571,22 @@ def waveform_program(variant: tuple) -> dict:
                  samplers=floor_samplers(PassSampler("uSpecular", f"{WAVEFORM_PREPASS}.colour", **linear)),
                  geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
                                        storage=(("Paths", "ribbon_knots"),)))]
+    # The Bead: glass over the opaque scene with its own depth, so the ribbons are hidden behind it and cross in front
+    # of it. Its glass bends a small picture of the ribbons' light, drawn first and only while a bead is on screen. Its
+    # halo hangs in the air: no depth test.
+    glass = BlendState(("add", "one", "one_minus_src_alpha"), ("add", "zero", "one"))
+    behind = PassSampler("uBehind", f"{WAVEFORM_BEHIND}.colour", "linear", "clamp", "linear")
+    passes += [ribbon("ribbon_behind", "waveform_ribbon_behind.frag", "", WAVEFORM_BEHIND, add, mirrored,
+                      files="_behind", vertices="ribbon_behind_vertices"),
+               bead("beads", "", WAVEFORM_SCENE, glass, (PassOutput(True, glass), PassOutput(True, add)), (behind,),
+                    depth_test="less", depth_write=True)]
     passes += [ribbon("ribbon_body", "waveform_ribbon_body.frag", "", WAVEFORM_OIT, add,
                       (PassOutput(True), PassOutput(True), PassOutput(True, add)),
                       sorted_pack=pack("waveform_ribbon_body_sorted.frag"), storage_pulse=False),
                TransparencyResolve("ribbon_resolve", WAVEFORM_OIT),
                ribbon("ribbon_light", "waveform_ribbon_light.frag", "", WAVEFORM_SCENE, light, lit),
-               stray("", WAVEFORM_SCENE, light, lit), burst("", WAVEFORM_SCENE, light, lit)]
+               stray("", WAVEFORM_SCENE, light, lit), burst("", WAVEFORM_SCENE, light, lit),
+               bead("bead_glow", "", WAVEFORM_SCENE, light, lit)]
     passes += [BloomStep("waveform_bloom", f"{WAVEFORM_SCENE}.emission"),
                CompositeStep("waveform_show", "overlay_glow", f"{WAVEFORM_SCENE}.colour", "waveform_bloom.glow",
                              scene_frame="oriented")]
@@ -574,6 +595,8 @@ def waveform_program(variant: tuple) -> dict:
                                     TargetAttachment("emission", "rgba16f")), depth=True, samples=SCENE_SAMPLES),
         TransparencyTarget(WAVEFORM_OIT, WAVEFORM_SCENE, borrow=("emission",)),
         ModeTarget(WAVEFORM_REFLECTION, (TargetAttachment("colour", "rgba16f"),), size=_WAVEFORM_IDLE, depth=True,
+                   mips=True, allocation="exact"),
+        ModeTarget(WAVEFORM_BEHIND, (TargetAttachment("colour", "rgba16f"),), size=_WAVEFORM_IDLE, depth=True,
                    mips=True, allocation="exact"),
         ModeTarget(WAVEFORM_PREPASS, (TargetAttachment("colour", "rgba16f"),), size=_WAVEFORM_IDLE, allocation="exact"),
         # Surface-sized and bucketed beside the scene, so both allocate in lockstep: the same content origin, so the
@@ -585,9 +608,18 @@ def waveform_program(variant: tuple) -> dict:
     streams = [ModeStream("ribbon_knots", "ribbon_knots", "storage", used="ribbon_knot_floats"),
                ModeStream("ribbon_cohorts", "ribbon_cohorts", "storage", used="ribbon_cohort_floats"),
                ModeStream("ribbon_bursts", "ribbon_bursts", "storage", used="ribbon_burst_floats"),
-               ModeStream("ribbon_pulse", "ribbon_pulse", "storage", used="ribbon_pulse_floats")]
+               ModeStream("ribbon_pulse", "ribbon_pulse", "storage", used="ribbon_pulse_floats"),
+               ModeStream("ribbon_beads", "ribbon_beads", "storage", used="ribbon_bead_floats")]
     assert {pass_id for _name, _body, pass_id in PASS_FILES} <= {p.name for p in passes} | {"ribbon"}
     return {"passes": passes, "targets": targets, "streams": streams, "images": images, "unread": []}
+
+
+def waveform_behind_size(snapshot: Any, size: tuple[int, int]) -> tuple[int, int]:
+    """The size of the Bead's picture of the ribbons: one texel while the Bead is off and none is fading out."""
+    from rendering.quick.scene3d.waveform_plan import bead_view_size
+
+    state = snapshot.logical.mode_state
+    return bead_view_size(size) if state.scene.bead.enabled or state.beads else _WAVEFORM_IDLE
 
 
 def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
@@ -602,7 +634,8 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     # The plan's own sizes (``waveform_pass_values`` draws at them): the scene, the reflection, the pre-pass.
     mirrored = reflection_size(size, recipe.floor)
     prepass = floor_prepass_size(size, recipe.floor)
-    viewports = {"ribbon": size, "ribbon_mirror": mirrored, "floor": size, "strays": size, "strays_mirror": mirrored,
+    viewports = {"ribbon": size, "ribbon_mirror": mirrored, "ribbon_behind": waveform_behind_size(snapshot, size),
+                 "floor": size, "strays": size, "strays_mirror": mirrored,
                  "bursts": size, "bursts_mirror": mirrored, "floor_prepass": prepass or _WAVEFORM_IDLE, "sky": size,
                  "sky_mirror": mirrored}
     from core.visualizer_engine.waveform_native_schema import member_name
@@ -645,6 +678,7 @@ def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
 
     sizes = {WAVEFORM_REFLECTION: tuple(counts["reflection_size"]),
              WAVEFORM_PREPASS: tuple(counts["prepass_size"] or _WAVEFORM_IDLE),
+             WAVEFORM_BEHIND: waveform_behind_size(snapshot, size),
              "field": (field, FIELD_ROWS if recipe.fog is not None else 1),
              "give_sections": (give, FIELD_RIBBONS if give > 1 else 1),
              "give_field": (give, FLOOR_GIVE_ROWS if give > 1 else 1)}
@@ -1711,8 +1745,8 @@ class NativeVisualizerRoute:
         placement = {"host_origin": content_host_origin(presentation), "item_origin": self._host_window_origin()}
         overflow = self._overflow(presentation, snapshot, (window_size, window_pixels)) \
             if geometry.overflow_admitted else None
-        # ABI 28: the card carries Python's SceneTarget rect (scene_item; the generic item reads it, Spectrum's ignores it):
-        # an admitted overflow's reach (GENERIC_MODE_OVERFLOW), else the item's.
+        # ABI 28: the card carries Python's SceneTarget rect (scene_item; the generic item reads it, Spectrum's ignores
+        # it): an admitted overflow's reach (GENERIC_MODE_OVERFLOW), else the item's.
         return spectrum_presentation(presentation, geometry, window_size=window_size, window_pixels=window_pixels,
                                      scene_item=True, reach=None if overflow is None else overflow[1],
                                      drawn_presentation=snapshot.presentation, **placement)

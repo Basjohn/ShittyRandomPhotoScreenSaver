@@ -77,6 +77,7 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
     the strays, the event sparks and the floor's pre-pass."""
     import numpy as np
     from core.ribbon_style import RibbonSparks
+    from core.waveform_ribbon_beads import STRIDE as BEAD_STRIDE
     from core.waveform_ribbon_scene import FLOOR_CONTACT
     from rendering.gl_programs.mist import FOG_OFF
     from rendering.quick.scene3d.ribbon_values import RibbonValues, STRAY_SEGMENTS, _sweep_axis, burst_values
@@ -146,6 +147,24 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
             passes['bursts'+name]=burst_values(mvp=tuple(history_mvp(matrix,frame.mirror).flatten(order='F')),
                                                now=now-state.particle_origin,viewport=draw['viewport'],
                                                mist=draw['mist'],grade=draw['grade'])
+    if state.beads:
+        look=recipe.bead
+        def own(colour):return (*colour,1.) if colour is not None else (0.,0.,0.,0.)
+        # The records stand on the history axis, so the eyes do too: the camera's, and its mirror in the floor.
+        eye_x=float(eye[0])*side
+        for name,camera_view,height in (('beads',view,float(eye[1])),
+                                        ('bead_glow_mirror',frame.mirrored,-float(eye[1]))):
+            draw=draws['_mirror' if name=='bead_glow_mirror' else '']
+            mvp=tuple(history_mvp(projection@camera_view,frame.mirror).flatten(order='F'))
+            passes[name]={**burst_values(mvp=mvp,now=0.,viewport=draw['viewport'],mist=draw['mist'],
+                                         grade=draw['grade']),
+                          'uEye':(eye_x,height,float(eye[2])),
+                          'uBeadLook':(look.glow,look.glow_reactivity,look.clarity,0.),
+                          'uBeadColour':own(look.colour),'uBeadGlowColour':own(look.glow_colour),
+                          'uBackdrop':tuple(recipe.environment.backdrop)}
+            del passes[name]['uNow']
+        passes['bead_glow']=passes['beads']
+        counts['beads_instances']=len(state.beads)//(4*BEAD_STRIDE)
     counts['ribbon_instances']=packet.instances
     passes['floor']=floor_values(recipe,mvp=frame.mvp,eye=eye,view=view,size=size,lit=fogged,give_span=give,
                                  field=field_receiver_values(recipe,origin=frame.continuation_origin,

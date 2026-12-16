@@ -13,6 +13,33 @@
         "waveform_ribbon_auto_rotate_after": 20.0,
         "waveform_ribbon_auto_rotate_speed": 6.0,
         "waveform_ribbon_bar_count": 32,
+        "waveform_ribbon_bead_breathing": false,
+        "waveform_ribbon_bead_breathing_amount": 1.0,
+        "waveform_ribbon_bead_clarity": 0.7,
+        "waveform_ribbon_bead_colour": [
+          120,
+          220,
+          255,
+          255
+        ],
+        "waveform_ribbon_bead_echo_spacing": 1.6,
+        "waveform_ribbon_bead_echoes": 0,
+        "waveform_ribbon_bead_enabled": false,
+        "waveform_ribbon_bead_glow": 1.0,
+        "waveform_ribbon_bead_glow_colour": [
+          120,
+          220,
+          255,
+          255
+        ],
+        "waveform_ribbon_bead_glow_match": true,
+        "waveform_ribbon_bead_glow_reactivity": 1.0,
+        "waveform_ribbon_bead_idle": true,
+        "waveform_ribbon_bead_match_colour": true,
+        "waveform_ribbon_bead_path": "Shuffle",
+        "waveform_ribbon_bead_size": 0.45,
+        "waveform_ribbon_bead_speed": 6.0,
+        "waveform_ribbon_bead_speed_reactivity": 0.5,
         "waveform_ribbon_bend": [
           0.3,
           2.4

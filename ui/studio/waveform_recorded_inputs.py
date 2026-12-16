@@ -157,7 +157,8 @@ def to_inputs(data: Mapping[str, Any], fixture) -> "RecordedInputs":
                                onsets=tuple(MusicalOnset(**o) for o in s["onsets"]),
                                body_bands=tuple(s["body_bands"]), intensity=float(s["intensity"]),
                                loudness=float(s["loudness"]), presence=float(s["presence"]),
-                               identity=tuple(s["identity"]), source_identity=tuple(s["source_identity"]))
+                               identity=tuple(s["identity"]), source_identity=tuple(s["source_identity"]),
+                               play_ramping=bool(s.get("play_ramping", False)))
                   for s in data["steps"])
     return RecordedInputs(looped_fixture(fixture, data), steps, float(data["origin"]),
                           float(data.get("loop_period", 0.0)))

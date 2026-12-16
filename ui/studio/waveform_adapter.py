@@ -45,6 +45,7 @@ _BUCKET_PLACEMENT = {
     "surface": ("appearance", "Sheet & Highlights"),
     "sparks": ("appearance", "Particles"),
     "strands": ("appearance", "Free Strands"),
+    "bead": ("appearance", "Bead"),
     "mist": ("world", "Mist"),
     "floor": ("world", "Floor"),
     "lens": ("world", "Lens & Quality"),
@@ -71,13 +72,16 @@ _WORKSPACES = (
                                        "bolt",
                                        "Pulse, shape and timing"))),
     Workspace("appearance", "Appearance", ("Gradient Nodes", "Sheet & Highlights", "{object} Colours", "Colour",
-                                           "Particles", "Free Strands"),
-              open_groups=("Gradient Nodes", "Sheet & Highlights", "{object} Colours", "Particles", "Free Strands"),
+                                           "Bead", "Particles", "Free Strands"),
+              open_groups=("Gradient Nodes", "Sheet & Highlights", "{object} Colours", "Bead", "Particles",
+                           "Free Strands"),
               icon="palette",
-              help="Colour and material: the quiet and peak palettes, sheet and highlight looks, particles and strands.",
+              help="Colour and material: the quiet and peak palettes, sheet and highlight looks, the travelling bead, "
+                   "particles and strands.",
               columns=(WorkspaceColumn("Ribbon Colours", ("Gradient Nodes", "{object} Colours", "Colour"), "palette",
                                        "Colours"),
                        WorkspaceColumn("Material", ("Sheet & Highlights",), "material", "Sheet & highlights"),
+                       WorkspaceColumn("Bead", ("Bead",), "bead", "Glass bead"),
                        WorkspaceColumn("Particles & Strands", ("Particles", "Free Strands"), "dots", "Emitters"))),
     Workspace("world", "World", ("Mist", "Floor", "Lens & Quality", "Camera", "View"),
               open_groups=("Mist", "Floor", "Lens & Quality"), icon="cube",
@@ -91,6 +95,8 @@ _ROW_ICONS = {"height": "height", "width": "width", "rate": "wave", "phase": "cl
               "count": "ribbons", "fog_density": "cloud", "floor_brightness": "floor", "floor_reflection": "drop",
               "exposure": "sun", "bloom": "sparkle", "reaction_mode": "bolt", "camera_fov": "lens",
               "sparks_enabled": "dots", "strands_enabled": "strand", "mist_enabled": "cloud",
+              "bead_enabled": "bead", "bead_path": "ribbons", "bead_size": "width", "bead_breathing": "height",
+              "bead_glow": "sun", "bead_speed": "flow", "bead_echoes": "dots",
               "pulse_direction": "flow", "travel_direction": "flow"}
 _CAMERA_FIELDS = ("turn", "tilt", "scene_scale", "scene_pan_x", "scene_pan_y")
 # Headline controls lead their group (operator, 5 Nov): mist density and the floor controls tuned most
@@ -268,7 +274,7 @@ def build_schema() -> StudioSchema:
                                      ("Roll & Twist", "roll"), ("Timing", "clock"), ("Routing Details", "grid"),
                                      ("Advanced (Retired)", "grid"), ("{object} Colours", "colour"),
                                      ("Colour", "palette"), ("Gradient Nodes", "gradient"),
-                                     ("Sheet & Highlights", "material"), ("Particles", "dots"),
+                                     ("Sheet & Highlights", "material"), ("Bead", "bead"), ("Particles", "dots"),
                                      ("Free Strands", "strand"), ("Mist", "cloud"), ("Floor", "floor"),
                                      ("Lens & Quality", "sun"), ("Camera", "camera"), ("View", "view")),
                         object_noun="Ribbon",
@@ -395,6 +401,7 @@ class AdvanceInput:
     presence: float
     identity: tuple = (0, 1, 1)
     source_identity: tuple = (1, 1)
+    play_ramping: bool = False
 
 
 # Band envelope a typed beat adds to the body lanes: (lane shares, size, decay seconds). A beat is a short
@@ -706,7 +713,7 @@ class WaveformStudioEvaluator(ExactReplay):
             onsets=step.onsets if onsets is None else onsets, now_ts=step.now, playing=step.playing,
             identity=step.identity, source_identity=step.source_identity, controls=self._configuration.controls,
             body_bands=step.body_bands, intensity=step.intensity, loudness=step.loudness, presence=step.presence,
-            **self._options)
+            play_ramping=step.play_ramping, **self._options)
         self._last_tick = step
         self.steps_run += 1
 
@@ -1048,7 +1055,7 @@ class WaveformStudioAdapter(StudioModeAdapter):
     # the lens factor and pose frame one crest and one trough running across the 3:2 tile (measured, 5 Nov).
     TILE_LENS = 1.1
     TILE_POSE = {"turn": 0.25, "tilt": 0.15, "scene_pan_x": 0.0, "scene_pan_y": 0.0, "scene_scale": 1.0}
-    _TILE_OFF = {"sparks_enabled": False, "strands_enabled": False, "mist_enabled": False}
+    _TILE_OFF = {"sparks_enabled": False, "strands_enabled": False, "bead_enabled": False, "mist_enabled": False}
     _TILE_ZERO = ("floor_brightness", "floor_reflection")
 
     def tile_values(self, values, object_id):
@@ -1105,7 +1112,7 @@ class WaveformStudioAdapter(StudioModeAdapter):
             if prop.group == group and prop.instrument == RANGE and len(prop.path) == 1 and prop.path[0] in view:
                 pair = list(view[prop.path[0]])
                 view[prop.path[0]] = [pair[endpoint], pair[endpoint]]
-        for key in ("sparks_enabled", "strands_enabled"):       # the card is about the world, not the emitters
+        for key in ("sparks_enabled", "strands_enabled", "bead_enabled"):   # the card shows the world, no emitters
             if PREFIX + key in view:
                 view[PREFIX + key] = False
         extent = framing.extent if framing is not None else None

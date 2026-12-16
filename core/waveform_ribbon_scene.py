@@ -181,6 +181,17 @@ class Shaping:
 
 
 @dataclass(frozen=True)
+class BeadLook:
+    """How the Bead looks (``core.waveform_ribbon_beads`` says where it is and how strongly it is lit)."""
+    colour: tuple | None = None         # linear rgb of its glass; None: the ribbon's where the bead is
+    glow_colour: tuple | None = None    # linear rgb of its glow; None: the bead's
+    glow: float = 1.                    # Bead Glow Intensity
+    glow_reactivity: float = 1.         # how far the music raises the glow's strength and reach
+    clarity: float = .7                 # 0 a softly lit pearl, 1 clear glass
+    enabled: bool = False               # the Bead switch: its glass keeps a picture of the ribbons to bend
+
+
+@dataclass(frozen=True)
 class Recipe:
     environment: Environment = field(default_factory=Environment)
     fog: Fog | None = field(default_factory=Fog)
@@ -221,6 +232,7 @@ class Recipe:
     # Pulse Rim: the rims (crisp line and rim glow) brighten by 1 + pulse_rim x the published pulse appearance field
     # where the pulse is (light pass only). 0 draws exactly the rims without it.
     pulse_rim: float = 0.
+    bead: BeadLook = field(default_factory=BeadLook)   # read only while the frame publishes beads
 
 
 FLOOR_CONTACT = (0., .03, .15)

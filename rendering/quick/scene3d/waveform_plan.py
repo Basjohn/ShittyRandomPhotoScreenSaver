@@ -127,6 +127,12 @@ def reflection_size(size, floor) -> tuple[int, int]:
     return tuple(int(v) for v in capped(size, floor.resolution, floor.resolution_max_height))
 
 
+def bead_view_size(size) -> tuple[int, int]:
+    """The size of the small picture of the ribbons the Bead's glass bends, for a scene of ``size``: a ball shows about
+    three times its own width, so a third of the scene's resolution is all it can resolve."""
+    return tuple(max(1, int(v)) for v in capped(size, 1./3., 480))
+
+
 def floor_prepass_size(size, floor) -> tuple[int, int] | None:
     """The floor's reduced pre-pass target (the reflection term alone, read back by the full pass), or None when the
     scene is short enough to evaluate it inline."""
@@ -296,4 +302,4 @@ def floor_prepass(values, size) -> dict:
 
 __all__ = ["HISTORY_X_MIRROR", "capped", "field_receiver_values", "floor_prepass", "floor_prepass_size",
            "floor_values", "fog_focus", "fog_grid", "frame_geometry", "history_grade", "history_mist", "history_mvp",
-           "medium_values", "reflection_size", "sky_values"]
+           "bead_view_size", "medium_values", "reflection_size", "sky_values"]

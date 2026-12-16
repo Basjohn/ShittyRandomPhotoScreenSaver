@@ -13,10 +13,15 @@ Everything fades, nothing pops: a new pass, another ribbon, a lower Ribbon Count
 of the bead's light and size. The music drives are memoryless functions of the current level on the fixed real-music
 scale (``core.waveform_ribbon_dynamics`` MEMORYLESS), each through one follower with a fast attack and a slow decay.
 
-The record (``payload``) is float32, ``STRIDE`` a bead: position (history-axis x, world y, z) and radius; the ribbon's
-colour where the bead is and the bead's share of light; the glow drive, the glow's share (an echo's and an idle bead's
-are lower), two reserved. How it looks (colours, glow strength, clarity) is the scene's (``BeadLook``), so an edit of it
-never replays the history.
+The record (``payload``) is float32, ``STRIDE`` a bead: the cloth's centre (history-axis x, world y, z) and the bead's
+radius; the ribbon's colour where the bead is and the bead's share of light; the glow drive, the glow's share (an echo's
+and an idle bead's are lower), the sheet's roll there (radians) and its half width. With the scene's camber ``standing``
+keeps a bead on the waveform: in the middle of the band its ribbon shows there, and no larger than that band. How it
+looks (colours, glow strength, clarity) is the scene's (``BeadLook``), so an edit of it never replays the history.
+
+Breathing (operator, 16 Dec) swells every bead by up to ``BREATH`` either way with ``breath``, where Extruded Bubble's
+large bubbles would stand in the same music (``widgets.spotify_visualizer.large_body_breathing``): 0 at rest, 1 at their
+fullest. ``standing`` still bounds the swollen bead.
 """
 from __future__ import annotations
 
@@ -30,13 +35,23 @@ from core.ribbon_packet import KNOT_ROWS
 from core.waveform_ribbon_authoring import RIBBON_CAPACITY
 
 PATHS = ('Shuffle', 'W1', 'W2', 'W3', 'W4', 'All')
-MAX_ECHOES = 5
+MAX_ECHOES = 12
 CAPACITY = RIBBON_CAPACITY * (1 + MAX_ECHOES)
 STRIDE = 12
 PAYLOAD_BYTES = CAPACITY * STRIDE * 4
 
-# Each echo is this share of the one before it: five echoes shrink to a third of the bead, every step visible.
-ECHO_SIZE, ECHO_GLOW = .8, .78
+# Each echo is this share of the one before it, every step visible; a longer train shrinks more gently, so its last echo
+# still has this share of the bead.
+ECHO_SIZE, ECHO_GLOW = .85, .82
+LAST_SIZE, LAST_GLOW = .32, .25
+# The largest bead, as a share of the half height of the band its ribbon shows, and the smallest that share leaves it.
+BAND_SHARE, BAND_LEAST = .8, .12
+# A bead's lowest place: this far off the floor, with a soft approach.
+FLOOR_GAP, FLOOR_SOFT = .05, .004
+# Breathing at its full intensity: 75 % of the bead's size at rest, 125 % at the fullest breath.
+BREATH = .25
+#: The closest echoes may sit (bead diameters): even at their fullest breath two beads do not touch.
+MIN_SPACING = 1.3
 # Fades (seconds, one follower stage): a share that starts or ends, and the switch.
 FADE = .22
 # The music drives: fast attack, slow decay (operator: "always fast attack slow decay").
@@ -58,28 +73,28 @@ END_FADE = 1.5
 STAGGER = (0., .55, .28, .8)
 #: Without a camera span, the view the floor lift assumes.
 DEFAULT_VIEW = (-32., 32.)
-FLOOR_GAP = .06
 
 
 @dataclass(frozen=True)
 class BeadControls:
     """The settings that move beads (``BeadLook`` holds how they look)."""
     path: str = 'Shuffle'
-    size: float = .8                # diameter, world units
+    size: float = .45               # diameter, world units
     speed: float = 6.               # world units a second along the ribbon, on top of the stream
     speed_reactivity: float = .5
     echoes: int = 0
     echo_spacing: float = 1.6       # centre to centre, bead diameters
     idle: bool = True
+    breathing: float = 0.           # 0 (steady) to 1 (the whole of ``BREATH``)
 
     def __post_init__(self):
         if self.path not in PATHS:
             raise ValueError('Unknown bead path: ' + str(self.path))
         if not isinstance(self.echoes, int) or not 0 <= self.echoes <= MAX_ECHOES:
-            raise ValueError('Bead echoes must be a whole number from 0 to 5')
+            raise ValueError(f'Bead echoes must be a whole number from 0 to {MAX_ECHOES}')
         if not all(math.isfinite(v) and v >= 0. for v in (self.size, self.speed, self.speed_reactivity,
-                                                         self.echo_spacing)) or self.size <= 0.:
-            raise ValueError('Bead size, speed, reactivity and spacing must be finite and not negative')
+                                                         self.echo_spacing, self.breathing)) or self.size <= 0.:
+            raise ValueError('Bead size, speed, reactivity, spacing and breathing must be finite and not negative')
 
 
 def ease(value, target, dt, attack, decay):
@@ -95,8 +110,14 @@ def activity(power, hit, swell):
     return 1. - left
 
 
+def taper(echoes):
+    """(size, glow) of each echo as a share of the one before it, for a train of ``echoes``."""
+    count = max(1, echoes)
+    return max(ECHO_SIZE, LAST_SIZE ** (1. / count)), max(ECHO_GLOW, LAST_GLOW ** (1. / count))
+
+
 def _smooth(value):
-    value = np.clip(value, 0., 1.)
+    value = np.minimum(np.maximum(value, 0.), 1.)
     return value * value * (3. - 2. * value)
 
 
@@ -113,6 +134,7 @@ class _Ribbon:
         steps = np.diff(points, axis=0)
         self.length = np.concatenate(((0.,), np.cumsum(np.sqrt(np.einsum('ij,ij->i', steps, steps)))))
         self.share = float(path[2, 3])            # the ribbon's own count and direction fade
+        self.roll = float(path[1, 0])
         # The drawn history (its continuation beyond is an extension, not cloth that travels).
         self.first, self.last = float(self.x[ANCHOR_INSET]), float(self.x[-ANCHOR_INSET - 1])
 
@@ -134,7 +156,8 @@ class _Ribbon:
         """The ribbon's published colour at ``x``, ungraded (the shader grades it as it grades the ribbon's)."""
         index = np.clip(np.searchsorted(self.x, x, side='right') - 1, 0, len(self.x) - 2)
         low, high = self.knots[index, 4], self.knots[index + 1, 4]
-        along = np.clip((x - self.x[index]) / np.maximum(self.x[index + 1] - self.x[index], 1e-6), 0., 1.)[:, None]
+        along = (x - self.x[index]) / np.maximum(self.x[index + 1] - self.x[index], 1e-6)
+        along = np.minimum(np.maximum(along, 0.), 1.)[:, None]
         tint = low + (high - low) * along
         header = .5 * (self.path[2, :3] + self.path[3, :3])
         return header[None] * (1. - tint[:, 3:4]) + tint[:, :3] * tint[:, 3:4]
@@ -143,17 +166,19 @@ class _Ribbon:
 class WaveformBeads:
     def __init__(self):
         self.slots = [None] * RIBBON_CAPACITY     # each: [ribbon, x, share, glow drive]
-        self.on = self.awake = self.pace = 0.
+        self.on = self.awake = self.pace = self.breathing = 0.
+        self.breath = .5
         self.serial = 0
         self.controls = None
         self.payload = b''
         self.count = 0
 
-    def update(self, snapshot, controls, dt, *, ribbons, stream, power, hit, presence, swell, view, zoom=1.):
+    def update(self, snapshot, controls, dt, *, ribbons, stream, power, hit, presence, swell, view, zoom=1.,
+               breath=.5):
         """One logical step on the cloth ``snapshot`` publishes; returns False once the beads are switched off and
         have faded (the owner then drops them). ``controls``: ``BeadControls`` or None (switched off). ``ribbons``:
         how many are shown; ``swell``: the published pulse at a history x; ``view``: the history-axis span the camera
-        shows, or None."""
+        shows, or None; ``breath``: how full the music's breath is, read while Breathing is on."""
         if controls is not None:
             self.controls = controls
         c = self.controls
@@ -165,14 +190,17 @@ class WaveformBeads:
             return False
         self.awake = ease(self.awake, max(0., min(1., float(presence))), dt, WAKE, SLEEP)
         self.pace = ease(self.pace, activity(power, hit, 0.), dt, PACE_ATTACK, PACE_DECAY)
+        self.breathing = ease(self.breathing, min(1., c.breathing), dt, FADE, FADE)
+        if controls is not None and c.breathing:
+            self.breath = max(0., min(1., float(breath)))      # switched off: the last breath fades with it
         packet = snapshot.packet
         if not snapshot.ready or not packet.instances:
             return True
         awake = self.awake
         size = IDLE_SIZE + (1. - IDLE_SIZE) * awake
-        radius = .5 * c.size * size
+        radius = .5 * c.size * size * (1. + self.breathing * BREATH * (2. * self.breath - 1.))
         speed = c.speed * (IDLE_PACE + (1. - IDLE_PACE) * awake) * (1. + c.speed_reactivity * PACE_GAIN * self.pace)
-        spacing = max(1.02, c.echo_spacing) * c.size
+        spacing = max(MIN_SPACING, c.echo_spacing) * c.size
         low, high = DEFAULT_VIEW if view is None else view
         middle, half = .5 * (low + high), .5 * (high - low) * max(1., float(zoom))
         margin = EDGE_RADII * .5 * c.size
@@ -208,7 +236,8 @@ class WaveformBeads:
             # Carried with the cloth, then ahead of it along its own curve.
             slot[1] -= stream * dt
             here = ribbon.at(slot[1]) - speed * dt
-            tail = here + c.echoes * spacing
+            # While idle no echo shows, so the next pass does not wait for them.
+            tail = here + (c.echoes if _smooth(1.6 * awake) > .01 else 0) * spacing
             if float(ribbon.places(tail)) < max(low, ribbon.first):
                 self.serial += 1
                 if c.path == 'Shuffle':
@@ -235,7 +264,7 @@ class WaveformBeads:
             prepared.append(_prepare_jet(ribbon.near(xs), xs - origin[0]))
             placed.append((ribbon, xs, order, light, slot[3]))
         if placed:
-            self._pack(placed, prepared, origin, radius, awake)
+            self._pack(placed, prepared, origin, radius, awake, taper(c.echoes))
         return True
 
     @staticmethod
@@ -258,27 +287,56 @@ class WaveformBeads:
         choices = [index for index in range(shown) if index != last or shown < 3]
         return choices[(seed ^ (seed >> 16)) % len(choices)]
 
-    def _pack(self, placed, prepared, origin, radius, awake):
-        """Every visible bead's record, its height and depth the drawn cloth's, solved for all ribbons at once."""
+    def _pack(self, placed, prepared, origin, radius, awake, shares):
+        """Every visible bead's record, its place, width and roll the drawn cloth's, solved for all ribbons at once."""
         axial, values, xs = (np.concatenate([part[k] for part in prepared]) for k in range(3))
-        centre = cloth_points(axial, values, xs)[:, :2] + origin[1:]
+        cloth = cloth_points(axial, values, xs)
+        roll = cloth[:, 3] + np.concatenate([np.full(len(entry[1]), entry[0].roll) for entry in placed])
         out = np.zeros((len(xs), STRIDE), np.float32)
         order = np.concatenate([entry[2] for entry in placed])
         light = np.concatenate([entry[3] for entry in placed])
         # A fading bead shrinks a little as it dims, as a ribbon's width does on a count change.
-        sizes = radius * ECHO_SIZE ** order * (.55 + .45 * light)
-        # The floor is never entered: a soft lower bound one radius above it.
-        rest = sizes + FLOOR_GAP
-        above = centre[:, 0] - rest
+        sizes = radius * shares[0] ** order * (.55 + .45 * light)
         out[:, 0] = np.concatenate([entry[1] for entry in placed])
-        out[:, 1] = rest + .5 * (above + np.sqrt(above * above + .01))
-        out[:, 2] = centre[:, 1]
+        out[:, 1:3] = cloth[:, :2] + origin[1:]
         out[:, 3] = sizes
         out[:, 4:7] = np.concatenate([entry[0].colours(entry[1]) for entry in placed])
         out[:, 7] = light
         out[:, 8] = np.concatenate([np.full(len(entry[1]), entry[4]) for entry in placed])
-        out[:, 9] = light * ECHO_GLOW ** order * (IDLE_GLOW + (1. - IDLE_GLOW) * awake)
+        out[:, 9] = light * shares[1] ** order * (IDLE_GLOW + (1. - IDLE_GLOW) * awake)
+        out[:, 10] = np.remainder(roll, 2. * math.pi)
+        out[:, 11] = cloth[:, 2]
         self.count, self.payload = len(out), out.tobytes()
+
+
+def visible_band(half_width, roll, camber):
+    """(height of its middle above the path, its half height) of the band a cambered sheet shows a camera that looks
+    along the depth axis. Across the sheet, q from -1 to 1, its height is half_width times
+    q cos(roll) - camber sin(roll)(1 - q^2): the edges bound it, until the bow stands out past one of them."""
+    edge = np.abs(np.cos(roll))
+    bow = np.maximum(camber * np.abs(np.sin(roll)), 1e-9)
+    crown = np.where(2. * bow > edge, bow + edge * edge / (4. * bow), edge)
+    return -np.sign(np.sin(roll)) * half_width * .5 * (crown - edge), half_width * .5 * (crown + edge)
+
+
+def standing(payload, camber):
+    """The records as drawn: every bead in the middle of the band its ribbon shows, on the drawn sheet (which bows
+    toward or away from the camera), its size eased under that band's, and off the floor. ``camber``: the scene's Sheet
+    Camber."""
+    if not payload:
+        return payload
+    records = np.frombuffer(payload, np.float32).reshape(-1, STRIDE).copy()
+    roll, half_width = records[:, 10].astype(float), records[:, 11].astype(float)
+    middle, half = visible_band(half_width, roll, float(camber))
+    most = np.maximum(BAND_SHARE * half, BAND_LEAST * half_width)
+    radius = records[:, 3].astype(float)
+    radius = radius * most / (radius ** 4 + most ** 4) ** .25
+    low = radius + FLOOR_GAP
+    above = records[:, 1] + middle - low
+    records[:, 1] = low + .5 * (above + np.sqrt(above * above + FLOOR_SOFT))
+    records[:, 2] += float(camber) * half_width * np.cos(roll)
+    records[:, 3] = radius
+    return records.tobytes()
 
 
 def dimmed(payload, share):
@@ -291,5 +349,5 @@ def dimmed(payload, share):
     return records.tobytes()
 
 
-__all__ = ["BeadControls", "CAPACITY", "MAX_ECHOES", "PATHS", "PAYLOAD_BYTES", "STRIDE", "WaveformBeads", "activity",
-           "dimmed"]
+__all__ = ["BeadControls", "CAPACITY", "MAX_ECHOES", "MIN_SPACING", "PATHS", "PAYLOAD_BYTES", "STRIDE", "WaveformBeads", "activity",
+           "dimmed", "standing", "taper", "visible_band"]

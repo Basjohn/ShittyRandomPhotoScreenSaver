@@ -198,7 +198,8 @@ def snapshot(self, direction, speed, controls, dt):
         slots = [float(index[m]) for m in cluster.members if m in index][:sim.CLUSTER_MAX]
         clusters.extend((float(len(slots)), *slots, *([-1.0] * (sim.CLUSTER_MAX - len(slots)))))
     return sim.ExtrudedBubbleSnapshot(self._time, tuple(bubbles), tuple(clusters), self._level,
-                                      self._flash, direction, speed, self._drift_shown, self._emission, self._sustain,
+                                      self._flash, direction, speed, self._drift_shown, self._emission,
+                                      self._breath.sustain,
                                       self._travel, self._rays, self._shimmer, self._motion_phase,
                                       self._wakes(dt, controls.wake_trails), self._passage, self._chain_activity,
                                       self._drift_log.families, self._drift_log.steps,

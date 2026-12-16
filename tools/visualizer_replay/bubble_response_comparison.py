@@ -85,8 +85,10 @@ def observe_mode(clip, mode, settings, size, reanalyze=False):
                         and not owners[int(record[6])].leaving), record=list(map(float, record)))
             for record in np.asarray(result.bubbles).reshape(-1, 8)]
         append(objects, actual_bands=kwargs['body_bands'], controls=asdict(kwargs['controls']),
-               followers={name:getattr(runtime._simulation,name) for name in (
-                   '_body_big_envelope','_body_small_envelope','_big_body_reference','_small_body_reference')})
+               followers={'_body_big_envelope':runtime._simulation._breath.envelope,
+                   '_big_body_reference':runtime._simulation._breath.reference,
+                   **{name:getattr(runtime._simulation,name)
+                      for name in ('_body_small_envelope','_small_body_reference')}})
         return result
 
     hook = patch.object(BubbleSimulation,'snapshot',bubble_snapshot) if mode=='bubble' else \

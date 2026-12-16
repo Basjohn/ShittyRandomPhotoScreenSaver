@@ -76,7 +76,7 @@ def trace(mod, controls, scenario, *, reference_seed=False):
         source_ramping = scenario == "play_ramp" and i < FREQUENCY
         if i == 0 and reference_seed:
             bass, mid, high = bands
-            sim._big_body_reference = mod._soft_top(bass + 0.28 * mid + 0.10 * high)
+            sim._breath.reference = mod._soft_top(bass + 0.28 * mid + 0.10 * high)
             sim._small_body_reference = mod._soft_top(0.70 * mid + 0.35 * high)
         snap = sim.advance(mod.MusicInput(0. if i == 0 else 1 / FREQUENCY,
                                           True, 1., (), bands, source_ramping), controls)
@@ -88,8 +88,8 @@ def trace(mod, controls, scenario, *, reference_seed=False):
                             if not sim._bubbles[j//8].large), None)
         traces.append({
             "t": i / FREQUENCY, "band_bass": bands[0],
-            "big_reference": sim._big_body_reference,
-            "big_envelope": sim._body_big_envelope,
+            "big_reference": sim._breath.reference,
+            "big_envelope": sim._breath.envelope,
             "small_reference": sim._small_body_reference,
             "small_envelope": sim._body_small_envelope,
             "big_radius_ratio": first_large,

@@ -180,6 +180,29 @@ def test_the_scene_is_composited_in_the_core_s_rows():
     assert declaration["composite"] == "overlay_glow" and declaration["scene_frame"] == "oriented"
 
 
+def test_the_beads_glass_is_under_the_ribbons_and_its_glow_over_them():
+    """A ribbon behind the glass is hidden and one in front crosses it, so the glass writes depth before them; its glow
+    hangs in the air, and its picture of the ribbons is drawn before it."""
+    from rendering.quick.visualizer.native_route import waveform_program, waveform_variant
+
+    passes = waveform_program(waveform_variant(_snapshot()))["passes"]
+    order = [p.name for p in passes]
+    by_name = {p.name: p for p in passes}
+    assert order.index("floor") < order.index("beads") < order.index("ribbon_body") < order.index("bead_glow")
+    assert order.index("ribbon_behind") < order.index("beads")
+    glass, glow, mirror = (by_name[name] for name in ("beads", "bead_glow", "bead_glow_mirror"))
+    assert glass.depth_write and glass.depth_test and not glow.depth_test and not glow.depth_write
+    assert glass.target == by_name["ribbon_light"].target == glow.target
+    assert mirror.target == by_name["bursts_mirror"].target != glow.target
+    assert any(sampler.texture.startswith("ribbon_behind.") for sampler in glass.samplers)
+
+
+def test_the_record_fits_the_cores_field_limit():
+    from core.visualizer_engine.waveform_native_schema import LAYOUT
+
+    assert len(LAYOUT.fields) <= 256
+
+
 def test_a_stage_off_draws_nothing_through_its_counts():
     from rendering.quick.visualizer.native_route import waveform_settings_values, waveform_stages
 

@@ -192,8 +192,10 @@ def run(args):
                          onsets=[asdict(onset) for onset in kwargs['onsets']],
                          controls=asdict(kwargs['controls']),
                          dsp=observed.get('dsp'),
-                         followers={name: getattr(sim, name) for name in (
-                             '_body_big_envelope', '_body_small_envelope', '_big_body_reference', '_small_body_reference')},
+                         followers={'_body_big_envelope': sim._breath.envelope,
+                                    '_big_body_reference': sim._breath.reference,
+                                    '_body_small_envelope': sim._body_small_envelope,
+                                    '_small_body_reference': sim._small_body_reference},
                          state={name: getattr(snapshot, name) for name in (
                              'level', 'flash', 'sustain', 'stream_speed', 'drift',
                              'emission', 'rays', 'shimmer', 'travel', 'motion_phase')},

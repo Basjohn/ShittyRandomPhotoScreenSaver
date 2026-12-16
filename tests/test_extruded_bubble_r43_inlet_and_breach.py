@@ -38,7 +38,7 @@ def test_musical_count_deficit_does_not_create_an_immediate_birth_band():
 
 def test_inlet_keeps_reacted_large_shells_separate_at_birth():
     sim = ExtrudedBubbleSimulation(96)
-    sim._body_big_envelope = .75  # louder section, reacted shells much larger than R42 fixed gap
+    sim._breath.envelope = .75  # louder section, reacted shells much larger than R42 fixed gap
     c = ExtrudedBubbleControls(stream_path=(0., -1., 0., 0., 1., 0.),
         bubble_spread=4., large_count=(12., 12.), mid_count=(0., 0.),
         breathing=(.3, .8), collision_scope="off")

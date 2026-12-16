@@ -91,10 +91,12 @@ def cloth_points(axial, values, xs):
     """The value ``_jet_arithmetic`` returns, alone and for a few prepared points: each row's cubic is built once, so the
     inversion is a handful of scalar steps a point (Waveform's Bead asks for one to a few dozen every tick)."""
     d,c,b,a=_POWER_FORM@axial.T
-    u=np.clip((xs-axial[:,1])/(axial[:,2]-axial[:,1]),0,1)
+    within=lambda u:np.minimum(np.maximum(u,0.),1.)      # np.clip's own cost is several of these on so few points
+    u=within((xs-axial[:,1])/(axial[:,2]-axial[:,1]));d=d-xs;a3,b2=3.*a,2.*b
     for _ in range(5):
-        u=np.clip(u-(((a*u+b)*u+c)*u+d-xs)/((3.*a*u+2.*b)*u+c),0,1)
-    weights=np.stack((np.ones_like(u),u,u*u,u*u*u),1)@_POWER_FORM
+        u=within(u-(((a*u+b)*u+c)*u+d)/((a3*u+b2)*u+c))
+    square=u*u
+    weights=np.array((np.ones_like(u),u,square,square*u)).T@_POWER_FORM
     return (weights[:,None]@values)[:,0]
 
 

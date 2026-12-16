@@ -58,7 +58,8 @@ def sorted_body(body: str) -> str:
 
 def _bodies() -> dict[str, str]:
     """Body name -> the converted text the Python renderer compiles (its version line first)."""
-    from rendering.gl_programs import ribbon, ribbon_bursts, waveform_atmosphere, waveform_floor_give, waveform_ribbon
+    from rendering.gl_programs import (ribbon, ribbon_bursts, waveform_atmosphere, waveform_beads, waveform_floor_give,
+                                       waveform_ribbon)
     from rendering.gl_programs.fog_volume import FOG_INTEGRATE_COMPUTE
 
     return {
@@ -70,6 +71,11 @@ def _bodies() -> dict[str, str]:
         "waveform_strays_fragment": ribbon.RIBBON_COHORT_STRAY_FRAGMENT,
         "waveform_bursts_vertex": ribbon_bursts.VERTEX,
         "waveform_bursts_fragment": ribbon_bursts.FRAGMENT,
+        "waveform_beads_vertex": waveform_beads.GLASS_VERTEX,
+        "waveform_beads_fragment": waveform_beads.GLASS_FRAGMENT,
+        "waveform_bead_glow_vertex": waveform_beads.HALO_VERTEX,
+        "waveform_bead_glow_fragment": waveform_beads.HALO_FRAGMENT,
+        "waveform_bead_glow_mirror_fragment": waveform_beads.HALO_MIRROR_FRAGMENT,
         "waveform_floor_vertex": waveform_ribbon.FLOOR_VERTEX,
         "waveform_floor_fragment": waveform_ribbon.FLOOR_FRAGMENT,
         "waveform_sky_vertex": waveform_atmosphere.SKY_VERTEX,
@@ -91,6 +97,8 @@ PASS_FILES = (
     ("waveform_ribbon_body_sorted.frag", "waveform_ribbon_body_sorted", "ribbon"),
     ("waveform_ribbon_light.frag", "waveform_ribbon_light", "ribbon"),
     ("waveform_ribbon_light_mirror.frag", "waveform_ribbon_light", "ribbon_mirror"),
+    ("waveform_ribbon_behind.vert", "waveform_ribbon_vertex", "ribbon_behind"),
+    ("waveform_ribbon_behind.frag", "waveform_ribbon_light", "ribbon_behind"),
     ("waveform_strays.vert", "waveform_strays_vertex", "strays"),
     ("waveform_strays_mirror.vert", "waveform_strays_vertex", "strays_mirror"),
     ("waveform_strays.frag", "waveform_strays_fragment", "strays"),
@@ -99,6 +107,12 @@ PASS_FILES = (
     ("waveform_bursts_mirror.vert", "waveform_bursts_vertex", "bursts_mirror"),
     ("waveform_bursts.frag", "waveform_bursts_fragment", "bursts"),
     ("waveform_bursts_mirror.frag", "waveform_bursts_fragment", "bursts_mirror"),
+    ("waveform_beads.vert", "waveform_beads_vertex", "beads"),
+    ("waveform_beads.frag", "waveform_beads_fragment", "beads"),
+    ("waveform_bead_glow.vert", "waveform_bead_glow_vertex", "bead_glow"),
+    ("waveform_bead_glow_mirror.vert", "waveform_bead_glow_vertex", "bead_glow_mirror"),
+    ("waveform_bead_glow.frag", "waveform_bead_glow_fragment", "bead_glow"),
+    ("waveform_bead_glow_mirror.frag", "waveform_bead_glow_mirror_fragment", "bead_glow_mirror"),
     ("waveform_floor.vert", "waveform_floor_vertex", "floor"),
     ("waveform_floor_prepass.vert", "waveform_floor_vertex", "floor_prepass"),
     ("waveform_floor.frag", "waveform_floor_fragment", "floor"),
@@ -175,7 +189,7 @@ def body_text(text: str) -> str:
 #: pre-pass: the floor leaves ``gl_FragDepth`` unwritten).
 FILE_DEFINES = {name: ("SRPSS_NO_EMISSION", "SRPSS_GL_FORM_TARGET") for name in (
     "waveform_ribbon_light_mirror.frag", "waveform_strays_mirror.frag", "waveform_bursts_mirror.frag",
-    "waveform_sky_mirror.frag")}
+    "waveform_bead_glow_mirror.frag", "waveform_sky_mirror.frag", "waveform_ribbon_behind.frag")}
 FILE_DEFINES["waveform_floor_prepass.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_GL_FORM_TARGET")
 #: The floor cache (8.W): its four r32f outputs (``SRPSS_FLOOR_CACHE``), no emission, no depth, on the scene's own pixel
 #: grid (the core's row order and the item's clip, as the floor's: its texelFetch reads the texel the cache wrote).
@@ -188,12 +202,14 @@ FILE_DEFINES["waveform_floor_cache.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPT
 #: its OpenGL-form uv as written. Every pass into the scene draws in the core's row order, top row first (ABI 51).
 FILE_DEFINES.update({name: ("SRPSS_GL_FORM_TARGET",) for name in (
     "waveform_ribbon_mirror.vert", "waveform_strays_mirror.vert", "waveform_bursts_mirror.vert",
-    "waveform_sky_mirror.vert", "waveform_floor_prepass.vert")})
+    "waveform_bead_glow_mirror.vert", "waveform_sky_mirror.vert", "waveform_floor_prepass.vert",
+    "waveform_ribbon_behind.vert")})
 #: The pass files drawn into the native core's bucketed scene target: their fragments draw nothing past the scene
 #: (``conventions.SRPSS_TARGET_CLIP_FRAGMENT_GLSL``'s ``srpssItemOnly``; the Python renderer's viewport clips there).
 FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY",) for name in (
     "waveform_ribbon_body.frag", "waveform_ribbon_body_sorted.frag", "waveform_ribbon_light.frag",
-    "waveform_strays.frag", "waveform_bursts.frag", "waveform_sky.frag", "waveform_floor.frag")})
+    "waveform_strays.frag", "waveform_bursts.frag", "waveform_beads.frag", "waveform_bead_glow.frag",
+    "waveform_sky.frag", "waveform_floor.frag")})
 
 
 def wrapper_text(body: str, pass_id: str, members: tuple[str, ...], *, defines: tuple[str, ...] = ()) -> str:

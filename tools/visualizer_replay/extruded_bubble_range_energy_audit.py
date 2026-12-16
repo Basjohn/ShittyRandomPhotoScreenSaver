@@ -45,9 +45,10 @@ def controlled_probe(*, playing: bool, bands: tuple[float, float, float], frames
         "bead_chain_target_before_detail_tier": round(chains, 5),
         "stream_speed_fraction_before_world_units": round(snapshot.stream_speed / mod.WORLD_UNIT, 5),
         "drift": round(snapshot.drift, 5), "particles_emission": round(snapshot.emission, 5),
-        "large_body_driver": round(sim._body_big_envelope, 5),
+        "large_body_driver": round(sim._breath.envelope, 5),
         "small_body_driver": round(sim._body_small_envelope, 5),
-        "large_breath_radius_multiplier": round(mod._reaction_scale(_AUDIT["breathing"], sim._body_big_envelope, *mod._LARGE_REACTION), 5),
+        "large_breath_radius_multiplier": round(
+            mod._reaction_scale(_AUDIT["breathing"], sim._breath.envelope, *mod._LARGE_REACTION), 5),
         "small_breath_radius_multiplier": round(mod._reaction_scale(_AUDIT["small_pulse"], sim._body_small_envelope, *mod._SMALL_REACTION), 5),
         "ray_driver": round(snapshot.rays, 5),
         "ray_range_output_fraction": round((.2 + (.8 - .2) * snapshot.rays) * (.03 + .97 * snapshot.rays), 5),

@@ -5,14 +5,12 @@
 ## Summary
 
 The single live list of Waveform Ribbon failures, proposed corrections and required evidence, awaiting native validation
-or operator judgement. It leads with the Bead (operator, 16 Dec), a glass sphere that travels down the waveforms, then
-two side defects (slow streams throwing tall arcs, travel never rebased) and reactivity findings that need the
-operator's word, then covers the recovery baseline, four-ribbon Preset 3, particles, strands, floor, atmosphere, camera
-and the loaded render budget. Tests establish mechanisms, not visual acceptance.
+or operator judgement. It leads with two side defects (slow streams throwing tall arcs, travel never rebased) and
+reactivity findings that need the operator's word, then covers the recovery baseline, four-ribbon Preset 3, particles,
+strands, floor, atmosphere, camera and the loaded render budget. Tests establish mechanisms, not visual acceptance.
 
 ## Index
 
-- [Bead](#bead)
 - [7.1 Waveform Ribbon](#71-waveform-ribbon)
   - [Operator-selected recovery baseline (3 Nov)](#operator-selected-recovery-baseline-3-nov)
   - [Four-ribbon maximum and Preset 3 (Awaiting Validation)](#four-ribbon-maximum-and-preset-3-awaiting-validation)
@@ -30,45 +28,6 @@ and the loaded render budget. Tests establish mechanisms, not visual acceptance.
   - [Unified atmosphere (candidate)](#unified-atmosphere-candidate)
   - [Live performance and truthful evidence](#live-performance-and-truthful-evidence)
   - [Loaded render budget](#loaded-render-budget)
-
-### Bead
-
-**Context**
-
-- Operator, 16 Dec: "Bead. This would be a modestly sized particle (or - preferred if performance can be good - small 3D
-  glass glossy sphere default coloured the same as the waveform part it is on) the flows through the same direction as
-  the waveform travel direction." Asked controls: on/off; which waveform (Shuffle, "random on each travel pass", W1 to
-  W4, All, "up to 4 beads"); Bead Colour; Glow Colour; Glow Intensity; Glow Reactivity ("Brighter and higher range the
-  higher the waveform activity or musical energy. Always fast attack slow decay"); Speed; Speed Reactivity ("always fast
-  attack slow decay"); Echo Count 0-5 ("5 increasingly smaller beads following behind it, all evenly spaced"); Bead
-  during idle ("a small modestly bright bead will travel the waveforms when idle"). "If I left something out - add it":
-  Size, Echo Spacing, Clarity, and a Match Waveform switch for each colour.
-- Motion (`core/waveform_ribbon_beads.py`, stepped by `WaveformDynamics` on the sole logical clock): a bead keeps its
-  place along the history axis, so Travel Direction mirrors it as it mirrors everything else. Each tick it moves along
-  the ribbon's own curve by arc length (an even pace over steep waves), at the stream's speed plus Bead Speed, so it
-  always runs ahead of the cloth and never slips back. Its height and depth are the drawn cloth's (`cloth_values`), its
-  echoes sit at equal arc lengths behind it. It enters beyond the camera's visible edge and leaves beyond the other.
-- Reactivity is a pure function of the current level on the fixed real-music scale (no learned mean), through one
-  follower with a fast attack and a slow decay each for glow and speed.
-- Look: a ray-traced sphere on one quad, written with its own depth before the ribbons, so ribbons behind it are hidden,
-  ribbons in front cross it and its own ribbon passes through it. Its refraction and reflection look up the planar
-  reflection the floor already uses, so it bends the live ribbons without a copy of the scene. Its halo is an added pass
-  after the ribbons, drawn again in the mirrored camera so the wet floor reflects it.
-- Off draws nothing, simulates nothing and gives the former frame exactly. No C++ change: new passes, one stream and
-  record fields, so the Windows and Linux cores get it together.
-
-- Before the Bead: `b94282876` (operator, 16 Dec: commit the Studio fixes apart, "so if beads has any problems it can be
-  reverted or checked against its older version"). Every Bead commit says "Waveform's Bead" in its title.
-- The motion landed first (`tests/test_waveform_beads.py`): off is byte-identical to `b94282876` in every reaction mode
-  and both directions. One bead adds 0.31 ms to a tick of about 1.15 ms, All with 5 echoes 0.93 ms, off nothing.
-
-- [ ] Glass, halo and mirrored halo passes on Vulkan and OpenGL; off is pixel-identical; validation clean.
-- [ ] Settings spec, Studio group with the usual rows and icons, presets filled with the neutral default by the repair.
-- [ ] Reactivity measured on recorded music (glow and speed drives use their range, neither pinned nor flat).
-- [ ] Lead review on rendered pixels: 3x crops on a dark and a bright wallpaper, quiet and loud, card and 4K, echoes 0
-  and 5, All, idle, one WebP of a pass.
-- [ ] GPU cost at card and 4K, off against one bead against All with 5 echoes.
-- [ ] Sonnet High audit; the durable contract moves to the Migration Plan and this section leaves.
 
 ### 7.1 Waveform Ribbon
 

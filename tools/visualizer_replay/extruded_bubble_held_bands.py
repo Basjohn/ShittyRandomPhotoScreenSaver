@@ -53,7 +53,8 @@ result['bubble_settings']={k:v for k,v in resolve_visualizer_activation_payload(
 classes={};followers={};original_advance=ExtrudedBubbleFrameRuntime.advance
 def observe_eb(runtime,**kw):
     value=original_advance(runtime,**kw);classes.clear();classes.update({b.ident:b.large for b in runtime._simulation._bubbles})
-    followers.update({k:getattr(runtime._simulation,k) for k in ('_body_small_envelope','_small_body_reference','_sustain')})
+    followers.update({k:getattr(runtime._simulation,k) for k in ('_body_small_envelope','_small_body_reference')})
+    followers['_sustain']=runtime._simulation._breath.sustain
     return value
 activation=resolve_visualizer_activation_payload({'mode':'extruded_bubble','preset_extruded_bubble':6},mode='extruded_bubble')
 result['extruded_bubble_settings']={k:v for k,v in activation.resolved_config.items() if k.startswith('extruded_bubble_')}

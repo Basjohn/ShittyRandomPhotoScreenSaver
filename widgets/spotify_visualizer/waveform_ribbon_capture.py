@@ -40,12 +40,14 @@ def capture_waveform_ribbon(widget,engine,context):
     configuration=runtime.configure({key:values[key] for key in configuration_keys})
     if configuration is None:return None
     onsets=engine.get_onset_events(runtime.onset_serial) if engine is not None else ()
-    bands=(0.,0.,0.);intensity=loudness=presence=0.
+    bands=(0.,0.,0.);intensity=loudness=presence=0.;ramping=False
     if engine is not None and context.playing:
         raw=engine.get_waveform_ribbon_body_bands()
         bands=(float(raw.bass),float(raw.mid),float(raw.high))
         intensity=float(engine.get_musical_intensity())
         loudness,presence=engine.get_musical_level()
+        ramp_getter=getattr(engine,'is_reactivity_play_ramping',None)      # a preview's engine has no start ramp
+        ramping=callable(ramp_getter) and bool(ramp_getter())
     # The renderer needs the resolved immutable scene and compact view parameters, not the complete authoring matrix.
     camera={key:values[key] for key in camera_keys}
     camera=apply_view_orbit_motion(pres,MODE,camera,context.now_ts,runtime.camera_admission)
@@ -58,13 +60,14 @@ def capture_waveform_ribbon(widget,engine,context):
         source_identity=(context.source_generation,context.source_activation_id),controls=configuration.controls,
         body_bands=bands,intensity=intensity,loudness=loudness,presence=presence,
         auto_zoom=auto_zoom(values),zoom_hold=view_camera_operated(pres,MODE),
-        view_span=view_span)
+        view_span=view_span,play_ramping=ramping)
     if snapshot is None or controller.peek_logical_mode_state(MODE) is not runtime:return None
     frame=WaveformRibbonFrame(snapshot.packet,configuration.scene(snapshot),snapshot.time,snapshot.travel,
         snapshot.rotation_angle,snapshot.rotation_speed,snapshot.drives,snapshot.realized,
         ready=snapshot.ready,particles=snapshot.particles,particle_origin=snapshot.particle_origin,
         particle_serial=snapshot.particle_serial,passage=snapshot.passage,parameters=runtime.parameter_fields.freeze(camera),
         strands=snapshot.strands,strand_origin=snapshot.strand_origin,zoom=snapshot.zoom,truck=snapshot.truck,pulse=snapshot.pulse,
+        beads=snapshot.beads,
         framed_view=() if controller.framed_view is None else tuple(controller.framed_view))
     extra=_base_extras(widget,MODE,engine)
     extra['_quick_mode_changed']=True

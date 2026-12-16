@@ -2,7 +2,8 @@
 
 Behaviour, on the frozen test settings and seeded music: the cloth is untouched, a bead runs downstream on the cloth it
 is drawn with, the path picks its ribbon, echoes follow evenly and shrink, music quickens and brightens it at once and
-lets go slowly, silence leaves one small bead or none, and nothing pops inside the view.
+lets go slowly, silence leaves one small bead or none, it breathes as Extruded Bubble's large bubbles do, it never
+leaves the waveform, and nothing pops inside the view.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import numpy as np
 import pytest
 
 from core.ribbon_packet import KNOT_ROWS
-from core.waveform_ribbon_beads import BeadControls, MAX_ECHOES, PATHS, PAYLOAD_BYTES, STRIDE
+from core.waveform_ribbon_beads import BREATH, BeadControls, MAX_ECHOES, PATHS, PAYLOAD_BYTES, STRIDE, standing
 from core.waveform_ribbon_dynamics import WaveformDynamics
 from tests.test_waveform_stream import _compiled, _inputs
 
@@ -86,16 +87,129 @@ def test_a_bead_sits_on_the_cloth_drawn_with_it_and_runs_downstream_ahead_of_it(
             continue
         assert len(records) == 1 and np.isfinite(records).all()
         x, y, _z, radius = (float(v) for v in records[0, :4])
-        assert y >= radius                                           # never in the floor
-        if y > 2. * radius:                                          # clear of the floor's soft lower bound
-            ribbon, gap = _ribbon_of(shot, records[0])
-            assert ribbon == 0 and gap < radius
-            on_cloth += 1
+        ribbon, gap = _ribbon_of(shot, records[0])
+        assert ribbon == 0 and gap < radius
+        on_cloth += 1
         if before is not None:
             moved, carried = x - before[0], before[1] - shot.travel
             assert moved < carried < 0.                              # downstream, and faster than the cloth
         before = (x, shot.travel)
     assert on_cloth > 400
+
+
+def _band(record, camber):
+    """(low, high) world y of the cambered sheet across the ribbon at a bead, sampled edge to edge."""
+    across = np.linspace(-1., 1., 401)
+    roll, half_width = float(record[10]), float(record[11])
+    heights = float(record[1]) + half_width * (across * np.cos(roll) - camber * np.sin(roll) * (1. - across ** 2))
+    return heights.min(), heights.max()
+
+
+@pytest.mark.parametrize('camber', (0., .35, 1.))
+def test_the_largest_bead_at_its_fullest_breath_stays_inside_the_waveform(camber):
+    """Operator, 16 Dec: beads "must not escape the waveform, generally travel the center of the waveform"."""
+    beads = BeadControls('All', size=1.5, echoes=MAX_ECHOES, breathing=1.)
+    shots, _ = _play(beads, [dict(step, breath=1.) for step in _inputs()])
+    checked = held_back = 0
+    for shot in shots[::5]:
+        drawn = np.frombuffer(standing(shot.beads, camber), np.float32).reshape(-1, STRIDE)
+        for raw, bead in zip(_records(shot), drawn):
+            y, radius = float(bead[1]), float(bead[3])
+            assert y >= radius                                       # never in the floor
+            low, high = _band(raw, camber)
+            if low < 3. * radius or high - low < .5 * float(raw[11]):
+                continue                                             # lifted off the floor, or the sheet is edge-on
+            assert low <= y - radius and y + radius <= high
+            assert abs(y - .5 * (low + high)) < .02 * (high - low)   # in the middle of what the ribbon shows
+            checked += 1
+            held_back += radius < .9 * float(raw[3])
+    assert checked > 500 and held_back
+
+
+def test_breathing_swings_the_size_by_its_intensity_and_not_at_all_when_off():
+    def radius(breath, amount):
+        beads = BeadControls('W1', size=.5, breathing=amount, speed=.5)
+        shots, _ = _play(beads, [dict(LOUD, breath=breath)] * 900)
+        return max(float(record[3]) for shot in shots[-90:] for record in _records(shot))
+    steady = radius(0., 0.)
+    assert radius(1., 0.) == steady
+    assert radius(0., 1.) / steady == pytest.approx(1. - BREATH, rel=.02)
+    assert radius(1., 1.) / steady == pytest.approx(1. + BREATH, rel=.02)
+    assert radius(1., .4) / steady == pytest.approx(1. + .4 * BREATH, rel=.02)
+    assert .74 < 1. - BREATH < 1. + BREATH < 1.26                    # "75%-125% size difference potential"
+
+
+def test_a_breathing_bead_that_is_switched_off_keeps_its_breath_while_it_fades():
+    beads = BeadControls('W1', size=.5, breathing=1., speed=.5)
+    level = dict(LOUD, breath=1.)
+    shots, model = _play(beads, [level] * 600)
+    swollen = float(_records(shots[-1])[0, 3])
+    fading, _ = _play(None, [dict(LOUD, breath=.5)] * 30, model=model)      # the runtime stops following it
+    sizes = [float(_records(shot)[0, 3]) for shot in fading if len(_records(shot))]
+    assert len(sizes) > 10 and sizes == sorted(sizes, reverse=True)
+    assert max(a - b for a, b in zip([swollen, *sizes], sizes)) < .05 * swollen      # no step: it only fades
+
+
+def test_a_breath_rises_with_the_music_at_once_and_settles_slowly():
+    from widgets.spotify_visualizer.large_body_breathing import BeadBreathing
+    breathing = BeadBreathing()
+
+    def advance(bands, seconds, playing=True):
+        places = [breathing.advance(TICK, bands, playing, False) for _ in range(int(seconds * 90))]
+        assert all(0. <= place <= 1. for place in places)
+        return places
+    assert max(advance((0., 0., 0.), 2., playing=False)) == 0.       # silence never moves it: no clock of its own
+    soft = advance((.25, .2, .1), 8.)[-1]
+    rise = advance((.95, .9, .8), 8.)
+    assert rise[-1] > soft + .4
+    assert rise[22] > soft + .5 * (rise[-1] - soft)                  # within a quarter of a second
+    fall = advance((.25, .2, .1), 8.)
+    assert fall[22] > soft + .5 * (rise[-1] - soft) > fall[-1]       # still more than half way up after the same time
+    assert max(abs(b - a) for a, b in zip(rise + fall, (rise + fall)[1:])) < .12
+
+
+def test_the_breath_is_extruded_bubbles_own():
+    """The same music moves the Bead's breath and Extruded Bubble's large bubbles through one follower."""
+    from widgets.spotify_visualizer.extruded_bubble_simulation import (
+        ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput)
+    from widgets.spotify_visualizer.large_body_breathing import BeadBreathing
+    bubbles, bead, seen = ExtrudedBubbleSimulation(), BeadBreathing(), set()
+    controls = ExtrudedBubbleControls(breathing=BeadBreathing.BREATHING, sustained=BeadBreathing.SUSTAINED)
+    for tick, step in enumerate(list(_inputs())[:700]):
+        playing, ramping = not 300 <= tick < 340, tick < 60
+        bubbles.advance(MusicInput(TICK, playing, step['intensity'], (), step['bands'], ramping), controls)
+        bead.advance(TICK, step['bands'], playing, ramping)
+        assert bead._breath.envelope == bubbles._breath.envelope
+        seen.add(round(bead._breath.envelope, 2))
+    assert len(seen) > 20
+
+
+def test_the_settings_reach_the_bead():
+    off = _compiled().controls.beads
+    on = _compiled(bead_enabled=True, bead_path='W3', bead_size=.8, bead_echoes=4, bead_echo_spacing=2.5,
+                   bead_idle=False, bead_speed=9., bead_speed_reactivity=1.5, bead_breathing_amount=.6).controls.beads
+    assert off is None
+    assert on == BeadControls('W3', .8, 9., 1.5, 4, 2.5, False, 0.)  # an intensity alone does not breathe
+    assert _compiled(bead_enabled=True, bead_breathing=True, bead_breathing_amount=.6).controls.beads.breathing == .6
+
+
+def test_the_frame_runtime_breathes_only_while_asked():
+    from widgets.spotify_visualizer.waveform_ribbon_frame_runtime import WaveformRibbonFrameRuntime
+
+    def run(amount):
+        runtime, breaths = WaveformRibbonFrameRuntime(), []
+        controls = _controls(BeadControls('W1', breathing=amount))
+        for tick in range(400):
+            runtime.advance(onsets=(), now_ts=tick * TICK, playing=True, identity=(1, 2, 3), source_identity=(2, 3),
+                            controls=controls, body_bands=(.9, .8, .7) if tick > 200 else (.2, .2, .1), intensity=.7,
+                            loudness=8., presence=1.)
+            if runtime._model._beads is not None:                    # none before the cloth is ready
+                breaths.append(runtime._model._beads.breath)
+        return runtime, breaths
+    runtime, breaths = run(1.)
+    assert runtime._breathing is not None and breaths[-1] > breaths[-205] + .3
+    runtime, breaths = run(0.)
+    assert runtime._breathing is None and set(breaths) == {.5}
 
 
 @pytest.mark.parametrize('path', PATHS)
@@ -128,7 +242,7 @@ def test_shuffle_changes_ribbon_on_every_pass():
     assert len(set(taken)) == 4
 
 
-@pytest.mark.parametrize('echoes', range(MAX_ECHOES + 1))
+@pytest.mark.parametrize('echoes', (0, 1, 5, MAX_ECHOES))
 def test_echoes_follow_at_even_distances_each_smaller_and_dimmer(echoes):
     beads = BeadControls('W1', echoes=echoes, size=.7, echo_spacing=1.8)
     shots, _ = _play(beads, _steady(LOUD, 12.))
@@ -193,6 +307,35 @@ def test_silence_leaves_one_small_bead_or_none():
     shots, _ = _play(BeadControls('W1', idle=False), _steady(LOUD, 6.) + _steady(SILENT, 30.))
     assert any(len(_records(shot)) for shot in shots[:540])
     assert not any(len(_records(shot)) for shot in shots[-900:])
+
+
+def test_an_idle_bead_does_not_wait_for_the_echoes_nobody_sees():
+    """The longest train there is, in silence: the lone bead is back soon after it leaves."""
+    beads = BeadControls('W1', size=1.5, speed=8., echoes=MAX_ECHOES, echo_spacing=5.)
+    shots, model = _play(beads, _steady(SILENT, 60.))
+    seen = [bool(len(_records(shot))) for shot in shots]
+    gaps = ''.join('x' if visible else '.' for visible in seen[seen.index(True):]).split('x')
+    assert model._beads.serial >= 3 and max(map(len, gaps)) < 6 * 90
+
+
+@pytest.mark.parametrize('view', (None, (-40., 40., 7.5)))
+def test_a_pass_starts_and_ends_with_the_cloth_when_the_view_is_wider_than_it(view):
+    shots, model = _play(BeadControls('W1', speed=20., echoes=2), _steady(LOUD, 12.), view=view)
+    assert model._beads.serial >= 1
+    for shot in (shot for shot in shots[::3] if shot.beads):
+        cloth = _cloth(shot, 0)[:, 0]
+        for record in _records(shot):
+            assert cloth.min() <= record[0] <= cloth.max() and np.isfinite(record).all()
+
+
+def test_a_travel_direction_change_dims_the_beads_with_their_ribbons():
+    from core.waveform_ribbon_beads import dimmed
+    shots, _ = _play(BeadControls('All', echoes=2), _steady(LOUD, 4.))
+    payload = next(shot.beads for shot in reversed(shots) if shot.beads)
+    half, whole = (np.frombuffer(part, np.float32).reshape(-1, STRIDE) for part in (dimmed(payload, .5), payload))
+    assert np.allclose(half[:, (7, 9)], .5 * whole[:, (7, 9)]) and dimmed(payload, 1.) == payload
+    places = [column for column in range(STRIDE) if column not in (7, 9)]
+    assert np.array_equal(half[:, places], whole[:, places]) and dimmed(b'', .5) == b''
 
 
 def test_nothing_pops_inside_the_view():

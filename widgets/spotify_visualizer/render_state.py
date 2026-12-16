@@ -831,10 +831,11 @@ def _waveform_frame_contract() -> tuple:
         from core.ribbon_bursts import CAPACITY, STRIDE
         from core.ribbon_packet import RibbonPacket, RIBBON_BYTES
         from core.ribbon_strand_cohorts import COHORT_BYTES
+        from core.waveform_ribbon_beads import PAYLOAD_BYTES, STRIDE as BEAD_STRIDE
         from core.waveform_ribbon_dynamics import PULSE_GRID
         from core.waveform_ribbon_scene import Recipe
         _WAVEFORM_FRAME_CONTRACT = (RibbonPacket, RIBBON_BYTES, Recipe, MappingProxyType, CAPACITY*STRIDE*4,
-                                    COHORT_BYTES, PULSE_GRID.size*4)
+                                    COHORT_BYTES, PULSE_GRID.size*4, (BEAD_STRIDE*4, PAYLOAD_BYTES))
     return _WAVEFORM_FRAME_CONTRACT
 
 
@@ -860,13 +861,15 @@ class WaveformRibbonFrame:
     zoom: float = 1.
     truck: float = 0.   # Auto-Zoom's Follow Pulse: world x the eye and its look-at point move by (physical_view)
     pulse: bytes = b''  # the logical owner's pulse appearance field on PULSE_GRID (float32, history x), or empty
+    beads: bytes = b''  # the Bead's visible records (core.waveform_ribbon_beads, float32, history x), or empty
     # The drawn card's framed view the logical side built this frame for (``core.framed_view.FramedView``'s three
     # numbers), or () before a card is drawn: the native record builds the camera from it (N0.4, D5.5; N5.4), and the
     # route publishes a frame only to a card whose framed view it equals (a resize edge holds the previous frame).
     framed_view: tuple = ()
 
     def __post_init__(self):
-        RibbonPacket,RIBBON_BYTES,Recipe,MappingProxyType,PARTICLE_BYTES,COHORT_BYTES,PULSE_BYTES=_waveform_frame_contract()
+        (RibbonPacket,RIBBON_BYTES,Recipe,MappingProxyType,PARTICLE_BYTES,COHORT_BYTES,PULSE_BYTES,
+         (BEAD_BYTES,BEADS_BYTES))=_waveform_frame_contract()
         if not isinstance(self.packet,RibbonPacket) or not isinstance(self.packet.payload,bytes):
             raise TypeError('Waveform geometry must be an immutable ribbon packet')
         if len(self.packet.payload)!=self.packet.instances*RIBBON_BYTES:
@@ -893,6 +896,8 @@ class WaveformRibbonFrame:
         object.__setattr__(self,'truck',truck)
         if not isinstance(self.pulse,bytes) or len(self.pulse) not in (0,PULSE_BYTES):
             raise ValueError('Waveform pulse field must be immutable and match the pulse grid')
+        if not isinstance(self.beads,bytes) or len(self.beads)>BEADS_BYTES or len(self.beads)%BEAD_BYTES:
+            raise ValueError('Waveform bead records must be immutable, whole and bounded')
         view=tuple(self.framed_view)
         if view and (len(view)!=3 or not all(isinstance(v,(int,float)) and math.isfinite(v) and v>0. for v in view)):
             raise ValueError('Waveform framed view must be three finite positive numbers or empty')

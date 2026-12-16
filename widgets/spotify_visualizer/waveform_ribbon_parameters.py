@@ -4,8 +4,9 @@ from dataclasses import fields, is_dataclass, replace
 from types import MappingProxyType
 from collections.abc import Mapping
 from core.ribbon_style import RibbonMaterial, RibbonSparks, RibbonStrays
-from core.waveform_ribbon_scene import Recipe, Flow
+from core.waveform_ribbon_scene import BeadLook, Recipe, Flow
 from core.waveform_ribbon_dynamics import HybridControls, PulseControls
+from core.waveform_ribbon_beads import BeadControls
 from core.waveform_ribbon_authoring import TARGETS, admit_routing, admit_ribbons, admit_palette, sensitive_routing
 from core.ribbon_bursts import RibbonAccentControls
 from core.ribbon_strand_cohorts import RibbonStrandControls
@@ -23,6 +24,11 @@ def _stream_speed_default():
     """Stream Speed's canonical default: what a stored value that is not a speed (a bool, NaN, junk) admits as."""
     from core.settings.default_contract import require_canonical_default
     return require_canonical_default('widgets.spotify_visualizer.'+PREFIX+'flow_speed')
+
+
+def linear_colour(colour):
+    """A stored colour (0..255 sRGB) as the scene's linear rgb."""
+    return tuple(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in (float(c)/255. for c in colour[:3]))
 
 
 def detached(value):
@@ -73,7 +79,12 @@ class CompiledWaveformSettings:
             height_mode=str(read('height_mode')),tilt_shift=bool(read('tilt_shift')),breathing=float(read('breathing')),
             kick_accent=float(read('kick_accent')),
             floor_give=float(read('floor_give')),
-            stream_speed=stream,stream_attack=float(read('stream_attack')),stream_decay=float(read('stream_decay')))
+            stream_speed=stream,stream_attack=float(read('stream_attack')),stream_decay=float(read('stream_decay')),
+            beads=BeadControls(str(read('bead_path')),float(read('bead_size')),float(read('bead_speed')),
+                               float(read('bead_speed_reactivity')),int(read('bead_echoes')),
+                               float(read('bead_echo_spacing')),bool(read('bead_idle')),
+                               float(read('bead_breathing_amount')) if read('bead_breathing') else 0.)
+                  if read('bead_enabled') else None)
 
     def _scene_plan(self):
         """What scene() reads from the immutable settings, resolved once per compiled configuration: each driven
@@ -95,10 +106,9 @@ class CompiledWaveformSettings:
             fog=(tuple(span(key) for key in ('fog_density','fog_clearance','fog_height','fog_softness','fog_light',
                                              'fog_variation','fog_drift')),
                  {'Low':96,'Medium':128,'High':160}[tier],{'Low':32,'Medium':24,'High':16}[tier])
-        colour=tuple(float(v)/255. for v in read('floor_tint')[:3])
         floor=(tuple(span(key) for key in ('floor_reflection','floor_brightness','floor_wetness','floor_streak',
                                            'floor_column')),
-               tuple(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in colour),
+               linear_colour(read('floor_tint')),
                dict(glow_limit=float(read('floor_glow_limit')),hue=float(read('floor_colour')),
                     hot=(float(read('floor_contrast')),*self.base.floor.hot[1:]),
                     light_reach=float(read('floor_light_reach')),light_far=float(read('floor_light_far')),
@@ -108,11 +118,17 @@ class CompiledWaveformSettings:
         strays=tuple(span(key) for key in ('strand_length','strand_reach','strand_chance','strand_count',
             'strand_width','strand_light','strand_beads','strand_peel','strand_halo','strand_glow',
             'strand_pulse_growth','strand_pulse_glow')) if read('strands_enabled') else None
-        plan=self.__dict__['_plan']=(material,fog,floor,sparks,strays,span('bloom'),float(read('exposure')))
+        # The Bead's look is the scene's, never the dynamics': an edit of it replays nothing in the Studio. It is there
+        # with the Bead switched off too, for the beads still fading out.
+        bead=BeadLook(None if read('bead_match_colour') else linear_colour(read('bead_colour')),
+                      None if read('bead_glow_match') else linear_colour(read('bead_glow_colour')),
+                      float(read('bead_glow')),float(read('bead_glow_reactivity')),float(read('bead_clarity')),
+                      bool(read('bead_enabled')))
+        plan=self.__dict__['_plan']=(material,fog,floor,sparks,strays,span('bloom'),float(read('exposure')),bead)
         return plan
 
     def scene(self,snapshot):
-        material_plan,fog_plan,floor_plan,sparks_plan,strays_plan,bloom,exposure=self._scene_plan()
+        material_plan,fog_plan,floor_plan,sparks_plan,strays_plan,bloom,exposure,bead=self._scene_plan()
         drives=dict(snapshot.drives) if snapshot.ready else {key:0. for key in TARGETS}
         realized=dict(snapshot.realized) if snapshot.ready else {key:self.controls.ranges[key][0] for key in TARGETS}
         def pair(span,drive):
@@ -157,4 +173,4 @@ class CompiledWaveformSettings:
         flow=self.base.flow if direction==self.base.flow.direction else replace(self.base.flow,direction=direction)
         return replace(self.base,flow=flow,material=RibbonMaterial(**material),fog=fog,floor=floor,
             sparks=sparks,strays=strays,
-            bloom=pair(bloom,passage),exposure=exposure)
+            bloom=pair(bloom,passage),exposure=exposure,bead=bead)

@@ -840,14 +840,14 @@ class WaveformDynamics:
         self.ring.append(when,positions,widths,twists,lights,sparkle=sparkle,tint=tints)
 
     def advance(self, dt, *, bands, intensity, presence, hit=0., hit_components=None, accent=None, controls=None,
-                auto_zoom=AUTO_ZOOM_OFF, zoom_hold=False, view_span=None):
-        """``auto_zoom``: the Auto-Zoom option, Zoom Amount and Focus (``core.settings.waveform_ribbon_camera.AutoZoom``).
-        ``view_span``: (low, high) world x of the scene axis the framed camera shows (configuration from the
-        capture; ``core.waveform_ribbon_view.visible_span``), optionally with the world y of the card's top edge above
-        that axis (None for none; the floor lift never lifts a crest through it), and then the authored camera's
-        projection x view: ``card_span``'s (low, high, top, mvp), Auto-Zoom's frame geometry (``axis_line`` and
-        ``truck_room``; without it, an unturned frame showing the span). None keeps the last one supplied (initially
-        none)."""
+                auto_zoom=AUTO_ZOOM_OFF, zoom_hold=False, view_span=None, breath=.5):
+        """``breath``: how full the Bead's breath is (0..1, ``BeadBreathing``). ``auto_zoom``: the Auto-Zoom option,
+        Zoom Amount and Focus (``core.settings.waveform_ribbon_camera.AutoZoom``). ``view_span``: (low, high) world x of
+        the scene axis the framed camera shows (configuration from the capture;
+        ``core.waveform_ribbon_view.visible_span``), optionally with the world y of the card's top edge above that axis
+        (None for none; the floor lift never lifts a crest through it), and then the authored camera's projection x
+        view: ``card_span``'s (low, high, top, mvp), Auto-Zoom's frame geometry (``axis_line`` and ``truck_room``;
+        without it, an unturned frame showing the span). None keeps the last one supplied (initially none)."""
         if not math.isfinite(dt) or not 0. <= dt <= .1:
             raise ValueError('Ribbon logical dt must be finite in 0..0.1 seconds')
         if view_span is not None:
@@ -1022,7 +1022,8 @@ class WaveformDynamics:
         if c.beads is not None or self._beads is not None:
             if self._beads is None:self._beads=WaveformBeads()
             kept=self._beads.update(snapshot,c.beads,dt,ribbons=c.count,stream=self.speed,power=power,hit=self._hit,
-                                    presence=presence,swell=self.pulse_at,view=self._history_view(),zoom=self.zoom)
+                                    presence=presence,swell=self.pulse_at,view=self._history_view(),
+                                    zoom=self.zoom,breath=breath)
             self._snapshot=replace(self._snapshot,beads=self._beads.payload)
             if not kept:self._beads=None
         if self.direction_share < 1.:
