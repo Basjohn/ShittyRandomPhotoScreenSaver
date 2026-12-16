@@ -50,6 +50,10 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
       boundary, "L3-c as built", and the "as built" rules for the observer, the drain, Revert and stored geometry. Check
       hazards D4 (a theme file changed on disk before Settings opens) and D8 (popups that run inside the close) against
       the code. Then cut it to historical work with its measured costs.
+- [ ] Retire the stored `devcurve_active_layer`: it marked the layer Spline Curve's old Settings page edited, nothing
+  reads it and its Studio row is gone (16 Dec). It is still in the defaults, the settings model, the config applier, the
+  mode's spec and the preset files (through the preset repair tool); then drop `NO_ROW` from
+  `tests/test_visualizer_studio_parity.py`.
 - [ ] `tools/media_key_matrix_harness.py` waits for an old `[DISPLAY_WIDGET]` window-flag message whose producer has
   been removed. Replace the oracle with the current window-policy evidence and exercise a failing control.
 - [ ] Make Linux smoke GL diagnostics readable: `tools/linux_smoke_dist.py` prints only the last 800 characters of

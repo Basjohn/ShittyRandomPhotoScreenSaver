@@ -179,7 +179,8 @@ def _uncovered(properties) -> set:
     roots = {p.path[0] for p in properties}
     paths = {tuple(p.path) for p in properties}
     every = {c.key for c in spec().body_controls} | custom_keys() | technical_keys() | rainbow_keys()
-    return (every - roots) | {element for element in _vector_elements() if element not in paths}
+    # The stored edit layer has no row: it marked what the old Settings page edited and changes nothing on screen.
+    return (every - roots - {ACTIVE_LAYER}) | {element for element in _vector_elements() if element not in paths}
 
 
 def test_every_devcurve_control_is_editable_in_the_studio():
@@ -190,7 +191,7 @@ def test_every_devcurve_control_is_editable_in_the_studio():
 def test_coverage_check_detects_a_missing_control_negative_control():
     properties = build_schema().properties
     first = layers()[0]
-    for dropped in (PREFIX + "motion_power", layer_key(first, "power"), ACTIVE_LAYER, PREFIX + "transient_clamp",
+    for dropped in (PREFIX + "motion_power", layer_key(first, "power"), PREFIX + "transient_clamp",
                     next(iter(rainbow_keys()))):
         assert _uncovered([p for p in properties if p.path[0] != dropped]), dropped
     node = (layer_key(first, "shape_nodes"), node_limits()[1] - 1, 1)
@@ -333,7 +334,8 @@ def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app):
     baseline = _answers(extract(clip, values, seconds=1.0))
     from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
     owned = owned_keys()
-    off_page = set(get_owned_mode_setting_keys(MODE, "shared_bar").values())     # stored, never shown or drawn
+    # Stored, never shown or drawn.
+    off_page = {ACTIVE_LAYER, *get_owned_mode_setting_keys(MODE, "shared_bar").values()}
     assert owned and owned - off_page <= build_schema().keys
     edits = {key: _flipped(key, values[key]) for key in sorted(owned)}
     edited = {**values, **edits}
@@ -673,7 +675,7 @@ def test_edits_save_through_the_settings_owners_and_every_exit_restores_settings
     stored = lambda: settings_manager.get("widgets")["spotify_visualizer"]      # noqa: E731
     names = layers()
     # A Core slider, a layer's alpha, power, colour alpha and a node, the stack order (Settings re-ranks), a layer
-    # switch, Add Node, the Edit Layer choice, the rainbow and a technical value, each through Settings' own save.
+    # switch, Add Node, the rainbow and a technical value, each through Settings' own save.
     bridge.commitValue(PREFIX + "swell_speed", 0, 1.5)
     assert stored()[PREFIX + "swell_speed"] == pytest.approx(1.5)
     bridge.commitValue(layer_key(names[2], "alpha"), 0, 0.37)
@@ -701,9 +703,6 @@ def test_edits_save_through_the_settings_owners_and_every_exit_restores_settings
     bridge.commitValue(switch, 0, flipped)
     assert stored()[switch] is flipped
     assert sorted(stored()[layer_key(n, "order")] for n in names) == list(range(1, len(names) + 1))
-    other = next(n for n in names if n != session.values[ACTIVE_LAYER])
-    bridge.commitValue(ACTIVE_LAYER, 0, layer_label(other))
-    assert stored()[ACTIVE_LAYER] == other
     rainbow = sorted(rainbow_keys())
     on = next(k for k in rainbow if k.endswith("enabled"))
     bridge.commitValue(on, 0, True)

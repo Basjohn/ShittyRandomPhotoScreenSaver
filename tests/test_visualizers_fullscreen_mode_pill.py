@@ -91,7 +91,8 @@ def test_the_pill_is_first_after_setup_and_before_every_mode_pill(manager):
     assert pills[0] is tab._setup_pill and pills[1] is tab._fullscreen_pill
     assert set(pills[2:]) == set(tab._mode_pills.values())
     assert tab._fullscreen_pill in tab._nav_group.buttons() and tab._fullscreen_pill.isCheckable()
-    stack = [tab._page_stack.widget(index) for index in range(tab._page_stack.count())]
+    pages = tab._page_stack.layout()
+    stack = [pages.itemAt(index).widget() for index in range(pages.count())]
     assert stack.index(tab._setup_page) < stack.index(tab._fullscreen_page) < stack.index(tab._mode_page)
     tab._fullscreen_pill.click()
     assert tab._page_stack.currentWidget() is tab._fullscreen_page and tab._fullscreen_pill.isChecked()

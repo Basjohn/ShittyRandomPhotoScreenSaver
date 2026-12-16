@@ -7,7 +7,7 @@
 The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
 than tearing it down, with one preparation-bound item left. The main body is the Neon Lake round 3 in a fixed order: two
 repairs first, then Spire Glow on hits, a Vertex Trace reaction, and optional Islands that rise only on exceptional
-music. Each feature has its own proof and lead review.
+music. Each feature has its own proof and lead review. Last, a direct Sun/Moon drag in the Studio preview.
 
 ## Index
 
@@ -18,6 +18,7 @@ music. Each feature has its own proof and lead review.
     completely](#1c8-neon-lake-the-waters-edge-and-face-lines-can-be-hidden-completely)
   - [1C.10 Neon Lake round 3 (operator, 11 Nov evening; in this
     order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
+  - [Drag the Sun/Moon in the Studio preview (operator, 6 Nov)](#drag-the-sunmoon-in-the-studio-preview-operator-6-nov)
 
 ## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
 
@@ -148,3 +149,9 @@ music. Each feature has its own proof and lead review.
   it, no hard ring), the whole-song launch table, GPU cost with an island up and with none, alternated in one
   session; lead pixel review. If the analytic edge cannot be made to look right, stop and report with the
   renders rather than shipping rocks without a shoreline.
+
+### Drag the Sun/Moon in the Studio preview (operator, 6 Nov)
+
+- [ ] The Sun/Moon is placed with Position X/Y/Z only (the retired Settings terrain section's 3/4 view had a drag).
+  Give the Studio preview a direct drag for it: the same pick through the production camera as the terrain brush, one
+  undoable commit on release.

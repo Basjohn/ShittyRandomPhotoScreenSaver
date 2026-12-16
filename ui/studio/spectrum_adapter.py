@@ -34,7 +34,8 @@ from ui.studio.engine_answers import (  # noqa: F401  (re-exported: Spectrum's e
     EngineAnswerEvaluator, EngineAnswerMode, RecordedInputs, RestInputs, ServedTick, source_of, synthetic_fixtures,
 )
 from ui.studio.schema import (
-    COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties,
+    ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
+    spec_properties,
 )
 from ui.studio.spectrum_shape import (  # noqa: F401  (re-exported: Spectrum's structural action ids)
     ADD_NODE, LANE_NEXT, LANE_PREVIOUS, REMOVE_NODE, ShapeKeys, added_node,
@@ -145,11 +146,11 @@ def build_schema() -> StudioSchema:
 
     # The shared bar colours and the rainbow (Settings shows them on Spectrum's page; stored per mode).
     shared = _family_keys("shared_bar")
-    for suffix, label in (("bar_fill_color", "Bar Fill Color"), ("bar_border_color", "Bar Border Color")):
+    for suffix, label in (("bar_fill_color", "Bar Fill Colour"), ("bar_border_color", "Bar Border Colour")):
         key = shared[suffix]
         add(key, (key,), label, "bars", BAR_COLOUR_GROUP, COLOUR)
-        add(f"{key}.3", (key, 3), f"{label} Opacity", "bars", BAR_COLOUR_GROUP, SCALAR, minimum=0.0,
-            maximum=255.0, decimals=0, integer=True, icon="", priority=_PRIORITY.get(key, 100) + 1)
+        add(f"{key}.3", (key, 3), f"{label} Opacity", "bars", BAR_COLOUR_GROUP, **ALPHA_ROW, icon="",
+            priority=_PRIORITY.get(key, 100))
     border = shared["bar_border_opacity"]
     opacity = spec.control(border)                      # ranges from the spec's shared-family entries
     add(border, (border,), "Border Opacity", "bars", BAR_COLOUR_GROUP, SCALAR, minimum=opacity.low,

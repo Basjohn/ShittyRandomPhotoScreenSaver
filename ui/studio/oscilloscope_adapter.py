@@ -27,7 +27,7 @@ from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio import engine_answers, framed
 from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
-from ui.studio.engine_answers import EngineAnswerEvaluator
+from ui.studio.engine_answers import EngineAnswerEvaluator, loudness_level
 from ui.studio.oscilloscope_recorded_inputs import OSCILLOSCOPE
 from ui.studio.schema import StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
@@ -145,13 +145,6 @@ def afterglow_reading(frame) -> tuple[float, float]:
     return (max(ghosts, default=0.0) / fresh, len(ghosts) / GHOST_CAPACITY)
 
 
-def loudness_level(answers: Mapping[str, Any]) -> float:
-    """The transport overview's level: the recorded musical loudness of a tick (``get_musical_level``)."""
-    from ui.studio.replay_engine import decode_answer
-    level = answers.get("get_musical_level")
-    return float(decode_answer(level)[0]) if level is not None else 0.0
-
-
 # ------------------------------------------------------------------------------- evaluator
 class OscilloscopeStudioEvaluator(EngineAnswerEvaluator):
     """Oscilloscope's production step and capture, run in process from recorded engine answers
@@ -219,5 +212,5 @@ class OscilloscopeStudioAdapter(StudioModeAdapter):
 
 __all__ = [
     "OSCILLOSCOPE", "OscilloscopeStudioAdapter", "OscilloscopeStudioEvaluator", "afterglow_reading", "build_schema",
-    "engine_key", "engine_values", "loudness_level", "owned_keys", "trace_swing",
+    "engine_key", "engine_values", "owned_keys", "trace_swing",
 ]

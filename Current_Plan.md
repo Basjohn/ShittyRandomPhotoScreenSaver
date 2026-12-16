@@ -130,8 +130,6 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
-- [ ] **9 — Studio acceptance.** [Accept the Studios on rendered evidence](Docs/Tasks/Studios.md), Waveform first.
-  Phase calming and camera saving are done (16 Dec).
 - [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive
   checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof
   presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2 validation and cost checks. Require host parity and Studio
@@ -144,7 +142,7 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   [native checks](Docs/Tasks/NativeChecks.md) for later performance work.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
-- [ ] **13 — Studio essentials only.** Measure live edits when needed for step 9. Keep the remaining
+- [ ] **13 — Studio essentials only.** Keep the remaining
   investigations in [Studio latency](Docs/Tasks/StudioLatency.md). Standalone Settings cadence is on hold.
   Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
@@ -160,8 +158,7 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 
 Use the [13.2t reproduction and validation checklist](Docs/Tasks/StudioLatency.md).
 
-- [ ] Prioritise the reproduced two-second Pulse Speed replay gap when resuming Studio work.
-  Use agent-runnable source harnesses for all active measurements, with core builds only.
+Use agent-runnable source harnesses for all active measurements, with core builds only.
 
 ## Related work by scope
 

@@ -562,6 +562,14 @@ class RecordedInputs:
         return self._levels
 
 
+def loudness_level(answers: Mapping[str, Any]) -> float:
+    """The transport overview's level for a mode whose engine publishes no bars (``timeline_measure``): the recorded
+    musical loudness of a tick (``get_musical_level``)."""
+    from ui.studio.replay_engine import decode_answer
+    level = answers.get("get_musical_level")
+    return float(decode_answer(level)[0]) if level is not None else 0.0
+
+
 class RestInputs:
     """No answers yet (the first analysis is running): the mode's paused, sourceless resting scene, which is what
     the card shows with no audio. Every getter then answers from the freshly configured engine."""

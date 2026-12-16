@@ -31,6 +31,7 @@ Guided Setup follow-ups and a theme catalogue release question.
   drawn, deferred until SMP needs it (`Docs/Future_Work/Minimize_Options.md`). Left: background-aware colour, last and
   optional (decision 8: once per image on the decode path; omitted if it costs anything recurring).
 
+- [ ] One spelling for colour labels: the Studios say "Colour" (16 Dec), the rest of Settings still says "Color".
 - [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
   must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,
   above, below and a travelled position against `Extruded_Bubble/Target.md` section 8's whole-scene rule, and the ones

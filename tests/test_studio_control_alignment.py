@@ -210,3 +210,82 @@ def test_no_row_label_in_any_section_is_cut(studio_root, mode):
                     cut.add(label.property("text"))
     assert seen
     assert not cut, sorted(cut)
+
+
+def _centre_y(item):
+    return item.mapToScene(QPointF(0., item.height() / 2.)).y()
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_range_rows_leave_room_to_drag_and_take_one_line_in_a_panel(studio_root, mode):
+    """Every two-handle row of every workspace: its track is at least as wide as its two value boxes together (in the
+    Response Editor's narrow column it had 36 px), and in a 1080p window's panels it takes one line, as a slider row
+    does."""
+    import dataclasses
+    root = studio_root(mode)
+    root.setWidth(1920)
+    root.setHeight(1080)
+    bridge = studio_root.bridge
+    schema = bridge._schema
+    bridge._schema = dataclasses.replace(schema, workspaces=tuple(
+        dataclasses.replace(w, open_groups=tuple(w.groups)) for w in schema.workspaces))
+    ranges = {p.id for p in schema.properties if p.instrument == "range"}
+    seen = 0
+    for workspace in schema.workspaces:
+        bridge.setWorkspace(workspace.id)
+        bridge._rebuild_inspector()
+        _settle(root)
+        for slider in _items(root, "rangeSlider"):
+            if not _shown(slider):
+                continue
+            seen += 1
+            boxes = [b for b in slider.parentItem().childItems() if b.objectName() == "sliderValueField"]
+            assert len(boxes) == 2
+            assert slider.width() >= sum(box.width() for box in boxes), (slider.property("label"), slider.width())
+            row = slider
+            while row is not None and row.objectName() != "inspectorRow":
+                row = row.parentItem()
+            if row is not None:
+                (label,) = [i for i in _walk(row) if i.objectName() == "rowLabel"]
+                assert _centre_y(label) == pytest.approx(_centre_y(slider), abs=2.0), label.property("text")
+    assert seen or not ranges
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_a_panel_with_more_below_shows_its_scroll_bar_beside_the_fields(studio_root, mode):
+    root = studio_root(mode)
+    bridge = studio_root.bridge
+    cut_off = 0
+    for workspace in bridge._schema.workspaces:
+        bridge.setWorkspace(workspace.id)
+        _settle(root)
+        for panel in _items(root, "dashboardPanel"):
+            if not _shown(panel):
+                continue
+            (scroll,) = _items(panel, "inspectorScroll")
+            (bar,) = _items(panel, "inspectorScrollBar")
+            more = scroll.property("contentHeight") > scroll.height() + 0.5
+            cut_off += more
+            assert bar.isVisible() is more, workspace.id
+            assert bar.mapToScene(QPointF(0., 0.)).x() >= _right_edge(scroll)
+            assert _right_edge(bar) <= _right_edge(panel)
+    assert cut_off, "precondition: some panel holds more than it shows at this window size"
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_a_colours_opacity_reads_zero_to_one(studio_root, mode):
+    """A colour's own opacity is stored 0..255 and shows, and takes a typed number, as 0..1 like every other opacity
+    (one panel had both: "Border Opacity 1.00" beside "Bar Fill Opacity 255")."""
+    studio_root(mode)
+    bridge = studio_root.bridge
+    session = bridge._c.session
+    notices = []
+    bridge.notify = lambda message, *a: notices.append(message)
+    opacities = [p for p in bridge._schema.properties if p.label.endswith("Opacity") and len(p.path) == 2]
+    assert all(p.maximum * p.shown_scale == pytest.approx(1.0) and p.decimals == 2 for p in opacities), opacities
+    for prop in opacities[:1]:
+        key, channel = prop.path
+        bridge.commitText(prop.id, 0, "0.5")
+        assert session.values[key][channel] == pytest.approx(127.5, abs=0.5) and not notices
+        bridge.commitText(prop.id, 0, "3")
+        assert session.values[key][channel] == 255 and "limited to 0..1" in notices[-1]

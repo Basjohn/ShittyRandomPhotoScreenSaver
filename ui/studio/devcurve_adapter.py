@@ -41,10 +41,10 @@ from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
-from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode
+from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode, loudness_level
 from ui.studio.schema import (
-    CHOICE, COLOUR, COUNT, SCALAR, SWITCH, StudioAction, StudioProperty, StudioSchema, Workspace, WorkspaceColumn,
-    place_groups, spec_properties,
+    ALPHA_ROW, CHOICE, COLOUR, COUNT, SCALAR, SWITCH, StudioAction, StudioProperty, StudioSchema, Workspace,
+    WorkspaceColumn, place_groups, spec_properties,
 )
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
@@ -66,7 +66,7 @@ _WORKSPACES = (
                                                 "and the rainbow."),
 )
 _GROUP_PANEL = {
-    "shaper": ("wave", "Which layer Settings edits"), "core": ("bolt", "Power, idle motion and swell"),
+    "core": ("bolt", "Power, idle motion and swell"),
     "foreground_fx": ("sparkle", "Shadow and specular"), "ghost": ("sparkle", "Motion trail"),
 }
 _PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
@@ -81,8 +81,8 @@ _ROW_ICONS = {"motion_power": "bolt", "swell_strength": "wave", "swell_speed": "
               "ghosting_enabled": "sparkle"}
 # Per-layer rows (Settings' Custom layer row): suffix -> (label, priority, icon).
 _LAYER_ROWS = {"enabled": ("Enabled", 0, ""), "power": ("Power", 1, "bolt"), "offset": ("Offset", 2, "height"),
-               "order": ("Order", 3, "grid"), "alpha": ("Alpha", 4, ""), "color": ("Color", 5, "colour"),
-               "outline_color": ("Outline Color", 7, "colour"), "outline_width": ("Outline Width", 8, "")}
+               "order": ("Order", 3, "grid"), "alpha": ("Alpha", 4, ""), "color": ("Colour", 5, "colour"),
+               "outline_color": ("Outline Colour", 7, "colour"), "outline_width": ("Outline Width", 8, "")}
 # Each layer's trace channels ("<Layer> Body", ...); body and accent are traced over the solver's own body top and
 # accent room (read in ``DevCurveStudioEvaluator.measurements``).
 TRACE_LAYERS = ("Body", "Accent", "Swell")
@@ -287,8 +287,8 @@ def _layer_properties(name: str, add: Callable[..., None]) -> None:
         elif suffix in ("color", "outline_color"):
             add(key, (key,), label, "shaper", group, COLOUR, **common)
             if suffix == "color":
-                add(f"{key}.3", (key, 3), "Color Opacity", "shaper", group, SCALAR, minimum=0.0, maximum=255.0,
-                    decimals=0, integer=True, tooltip="The layer colour's own opacity.", priority=priority + 1)
+                add(f"{key}.3", (key, 3), "Colour Opacity", "shaper", group, **ALPHA_ROW,
+                    tooltip="The layer colour's own opacity.", priority=priority)
         else:
             low, high, decimals = {"power": (0.0, 3.0, 2), "offset": (-0.45, 0.45, 2), "alpha": (0.0, 1.0, 2),
                                    "outline_width": (0.001, 0.020, 3)}[suffix]
@@ -319,12 +319,9 @@ def build_schema() -> StudioSchema:
         props.append(StudioProperty(id=prop_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
 
-    # The Shaper bucket: the stored edit layer, then one group per layer.
-    shaper = titles.get("shaper", "Shaper")
+    # The Shaper bucket: one group per layer. The stored edit layer (``ACTIVE_LAYER``) has no row: it marked what the old
+    # Settings page edited, changes nothing on screen, and every layer has its own panel here.
     names = layers()
-    add(ACTIVE_LAYER, (ACTIVE_LAYER,), "Edit Layer", "shaper", shaper, CHOICE,
-        choices=tuple(layer_label(n) for n in names), choice_values=names, priority=0, icon="wave",
-        tooltip="The layer a preset marks for editing. It changes nothing on screen; every layer is edited here.")
     for name in names:
         _layer_properties(name, add)
 
@@ -348,11 +345,7 @@ def build_schema() -> StudioSchema:
         if not groups:
             continue
         if workspace_id == "shaper":
-            # Four layer panels; the Settings Edit Layer choice heads the first.
-            layer_groups = [g for g in groups if g != shaper]
-            columns = tuple(WorkspaceColumn(g, ((shaper, g) if i == 0 and shaper in groups else (g,)), "wave",
-                                            "Shape, power, stack and colours")
-                            for i, g in enumerate(layer_groups))
+            columns = tuple(WorkspaceColumn(g, (g,), "wave", "Shape, power, stack and colours") for g in groups)
         else:
             columns = []
             for group in groups:
@@ -400,6 +393,8 @@ def build_schema() -> StudioSchema:
 class DevCurveStudioEvaluator(EngineAnswerEvaluator):
     """DevCurve's production tick (``consume_engine_bars``, ``dispatch_devcurve_field``, the capture) run in process
     from recorded engine answers (``engine_answers.EngineAnswerEvaluator``), with the reactivity traces."""
+
+    timeline_measure = staticmethod(loudness_level)        # its engine publishes no bars
 
     def __init__(self, loader: Callable | None = None) -> None:
         super().__init__(DEVCURVE, loader)

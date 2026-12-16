@@ -12,7 +12,7 @@ from __future__ import annotations
 from copy import deepcopy
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtWidgets import QApplication, QScrollArea
 
 from core.animation import AnimationManager
@@ -128,4 +128,27 @@ def test_the_build_reads_no_copy_of_the_whole_widgets_root(manager, monkeypatch)
     assert keys, "the visit reads the store"
     assert "widgets" not in keys, "each read takes the section or the leaf it needs"
     assert tab._page_stack.currentWidget() is tab._mode_page
+    _destroy(dialog)
+
+
+def test_a_page_that_fits_has_no_scroll_bar(manager):
+    """The stack took the height of its tallest page (Setup), so a mode's one preset row scrolled into nothing."""
+    dialog = _dialog(manager)
+    tab = _visit(dialog)
+    dialog.resize(1180, 700)                          # shorter than Setup, far taller than a mode's page
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)        # visible to Qt, never on a display
+    dialog.show()
+    bar = tab._scroll_area.verticalScrollBar()
+
+    def settled_range():
+        for _ in range(5):
+            QCoreApplication.processEvents()
+        return bar.maximum()
+
+    tab._select_setup_page()
+    assert settled_range() > 0 and tab._setup_page.isVisible() and not tab._mode_page.isVisible()
+    tab._select_mode_page(next(iter(tab._mode_pills)))
+    assert settled_range() == 0 and tab._mode_page.isVisible() and not tab._setup_page.isVisible()
+    tab._select_setup_page()
+    assert settled_range() > 0
     _destroy(dialog)

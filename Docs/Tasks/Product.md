@@ -35,11 +35,6 @@ stall checks), the Expanded Visualizer M2 onward items, and card and theme legib
   - [ ] The accepted `native_render_parity.json` used by `--against` predates the card quad (ABI 31/32), so no frame
     keeps its verdict and every guard judges all frames; take a fresh accepted Bubble baseline on main, with input 22's
     tracked exception, and point the guide's Bubble guard command at it.
-- [ ] Studio stall, clip selection and sidecar log (contract: `Docs/Reference/Visualizer_Studio.md`), proved in a
-  hidden Studio test (the control-hints pattern, a never-shown window):
-  - [ ] Edit Reaction Mode while Waveform plays (the Studio keeps responding; the sidecar log shows the replay).
-  - [ ] Pick Human once (the clip selection lands once, with its sidecar log line).
-
 ### Item 3. Expanded Visualizer M2 onward (plan 01; operator's M1 amendment: a mode switch never re-expands)
 
 Context

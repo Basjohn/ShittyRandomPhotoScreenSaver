@@ -1155,9 +1155,10 @@ class StudioBridge(QObject):
                 typed = float(str(text).strip().replace(prop.units.strip(), "") or "nan")
                 if typed != typed:
                     raise ValueError("enter a number")
-                value = self._coerce(prop, typed)
-                if float(value) != typed:
-                    self.notify(f"{prop.label} limited to {prop.minimum:g}..{prop.maximum:g}")
+                scale = prop.shown_scale
+                value = self._coerce(prop, typed / scale)
+                if abs(float(value) * scale - typed) > (0.0 if scale == 1.0 else 0.5 * scale + 1e-9):
+                    self.notify(f"{prop.label} limited to {prop.minimum * scale:g}..{prop.maximum * scale:g}")
             if prop.view_pose:
                 self._c.set_pose(prop.path[0], value)
                 self._c.end_orbit()
@@ -1407,7 +1408,7 @@ class StudioBridge(QObject):
         return {"id": prop.id, "label": label, "instrument": prop.instrument,
                 "min": float(prop.minimum), "max": float(prop.maximum), "decimals": int(prop.decimals),
                 "units": prop.units, "choices": list(prop.choices), "tooltip": prop.tooltip,
-                "integer": bool(prop.integer), "enabled": bool(prop.enabled),
+                "integer": bool(prop.integer), "enabled": bool(prop.enabled), "shownScale": float(prop.shown_scale),
                 "notes": list(prop.choice_notes), "icon": prop.icon, "actions": self._actions(prop.actions),
                 "releaseOnly": prop.path[0] in self._c.release_only_keys}
 

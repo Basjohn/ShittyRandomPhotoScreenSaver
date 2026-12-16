@@ -182,7 +182,7 @@ class VisualizerPresetSlider(QWidget):
         self._include_starting_view = None
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         if get_visualizer_mode_descriptor(self._mode).scene_transform_settings:
-            self._include_starting_view = QCheckBox("Include current camera view when saving", self)
+            self._include_starting_view = QCheckBox("Include Camera View When Saving", self)
             self._include_starting_view.setProperty("circleIndicator", True)
             self._include_starting_view.setChecked(True)
             self._include_starting_view.setToolTip(

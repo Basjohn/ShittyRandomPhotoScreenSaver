@@ -115,6 +115,21 @@ def test_header_hit_areas_fit_at_native_minimum(header, mode, multiple, dirty):
             assert not _overlaps(first, second), (mode, actions[i].objectName(), actions[j].objectName(), first, second)
 
 
+@pytest.mark.parametrize("mode", [m.mode_id for m in studio_modes()])
+def test_the_first_edit_moves_nothing_in_the_header(header, mode):
+    """The "Modified" mark has its room before it shows: appearing, it pushed the buttons aside, and in a narrow window
+    it wrapped the header, which resized the preview and made it replay."""
+    names = ("presetPill", "helpButton", "saveCameraButton", "saveCurrentButton", "closeButton")
+
+    def rects(dirty):
+        _controller, root = header(mode, dirty=dirty)
+        mark = _named(root, "modifiedLabel")
+        assert mark.isVisible() and (mark.opacity() > 0.0) is dirty
+        return [_rect(_named(root, name)) for name in names]
+
+    assert rects(False) == rects(True)
+
+
 def test_store_without_save_actions_has_disabled_buttons_and_explains_direct_requests(header):
     store = Store("sphere")
     store.save_current = None

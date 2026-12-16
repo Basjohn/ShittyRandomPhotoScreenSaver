@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -71,6 +70,7 @@ from ui.tabs.widgets_tab_media import (
 )
 from ui.tabs.shared_styles import style_group_box
 from ui.widget_display_routes import DisplayRouteLeaveGuard
+from ui.widgets.current_page_stack import CurrentPageStack
 
 logger = get_logger(__name__)
 
@@ -230,7 +230,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             self._nav_flow.addWidget(pill)
         detail_layout.addWidget(self._nav_flow)
 
-        self._page_stack = QStackedWidget()
+        self._page_stack = CurrentPageStack()
         self._setup_page = self._build_setup_page()
         self._fullscreen_page = FullscreenModePage(self, changed=self._save_settings)
         self._mode_page = self._build_mode_page()

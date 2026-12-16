@@ -327,6 +327,7 @@ def main() -> int:
                     break
             if bridge.viewportStatus != "live":
                 raise SystemExit(f"Viewport did not go live: {bridge.viewportStatus} {bridge.viewportError}")
+            _settle_replay(controller, surface)      # never a picture of a replay still under way ("Updating…")
 
         if args.object:
             bridge.selectObject(args.object)

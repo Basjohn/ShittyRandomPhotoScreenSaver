@@ -155,7 +155,7 @@ Rectangle {
     function opaque(c) { return Qt.rgba(c.r, c.g, c.b, 1.0) }
 
     function fmt(value, decimals, units) {
-        if (value === undefined || value === null) return "–"
+        if (value === undefined || value === null || isNaN(value)) return "–"
         return Number(value).toFixed(decimals) + (units || "")
     }
 
@@ -562,14 +562,14 @@ Rectangle {
         id: trace
         property var channels: []
         objectName: "signalTrace"
-        implicitHeight: 56
+        implicitHeight: 72
         radius: 4
         color: shell.cWell
         border.width: shell.cardBorder; border.color: shell.cOutlineSoft
         readonly property var colours: [shell.cWellTrace1, shell.cWellTrace2, shell.cWellTrace3]
         Canvas {
             id: canvas
-            anchors.fill: parent; anchors.margins: 4
+            anchors.fill: parent; anchors.margins: 4; anchors.topMargin: 22        // below the legend, never under it
             onPaint: {
                 var ctx = getContext("2d"); ctx.reset()
                 var traces = studio.traces
@@ -1667,7 +1667,7 @@ Rectangle {
         property var presets: []
         property string group: ""
         // Tiles keep the preview's 3:2 shape: at most three per row in a narrow inspector.
-        readonly property int perRow: Math.max(1, Math.min(tiles.presets.length, Math.floor((tiles.width + spacing) / 96)))
+        readonly property int perRow: Math.max(1, Math.min(tiles.presets.length, Math.floor((tiles.width + spacing) / 88)))
         spacing: 8
         Repeater {
             model: tiles.presets
@@ -2108,9 +2108,14 @@ Rectangle {
         id: group
         objectName: "inspectorGroup"
         property var groupData: ({})
-        property bool open: groupData.open === true
+        // The only group of a panel with the same name: the panel's title bar names it, so it has no header of its own
+        // and is always open.
+        property bool bare: false
+        property bool open: bare || groupData.open === true
         spacing: 6
         Rectangle {
+            objectName: "groupHeader"
+            visible: !group.bare
             width: parent.width; height: 30; radius: 6
             color: groupMouse.containsMouse ? shell.cRaised : shell.accentA(0.05)
             border.width: shell.cardBorder; border.color: shell.cOutlineSoft
@@ -2247,8 +2252,8 @@ Rectangle {
         }
         // While dragged the readout follows the slider at once (the scene follows at the next frame).
         NumberField { objectName: "sliderValueField"; propId: row.id; anchors.verticalCenter: parent.verticalCenter
-                      display: shell.fmt(scalarSlider.dragging ? scalarSlider.dragValue : studio.values[row.id],
-                                         row.decimals, "") }
+                      display: shell.fmt((scalarSlider.dragging ? scalarSlider.dragValue : studio.values[row.id])
+                                         * row.shownScale, row.decimals, "") }
         Repeater {          // structural edits of this element (remove a node, reorder a lane)
             model: scalarRow.rowActions
             delegate: StudioButton { objectName: "rowAction"; icon: modelData.icon; iconSize: 14; width: 22
@@ -2390,33 +2395,26 @@ Rectangle {
         Keys.onEscapePressed: if (dragging) studio.cancelEdit()
     }
 
-    // A range (two response endpoints of one quantity): the label and both ends, then the two-handle track with each
-    // end's exact entry.
-    component RangeRow: Column {
+    // A range (two response endpoints of one quantity): one line like every slider row, the label, the two-handle track
+    // and each end's exact entry. A column too narrow for that (the Response Editor's) gives the label its own line and
+    // the track the whole row.
+    component RangeRow: Item {
         id: rr
         property var row
         readonly property var pair: studio.values[row.id] || [row.min, row.min]
-        spacing: 2
+        readonly property real taken: 2 * 58 + 2 * 6 + 8 + shell.rowActionSlots * 30     // the fields, ending as others do
+        readonly property bool oneLine: width - 126 - taken >= 2 * 58
+        readonly property real lineY: oneLine ? 0 : 24
+        implicitHeight: oneLine ? shell.rowHeight(rangeLabel, 28) : lineY + 28
+        RowLabel { id: rangeLabel; text: row.label; icon: row.icon || ""; propId: row.id
+                   width: rr.oneLine ? 118 : rr.width; height: rr.oneLine ? rr.height : 22
+                   tip: row.tooltip + (row.tooltip ? "\n" : "") + "Left handle: quiet music · right handle: loud music." }
         Row {
-            spacing: 8
-            height: shell.rowHeight(rangeLabel, 28)
-            RowLabel { id: rangeLabel; text: row.label; icon: row.icon || ""; propId: row.id; height: parent.height
-                       tip: row.tooltip + (row.tooltip ? "\n" : "") + "Left handle: quiet music · right handle: loud music." }
-            Text {
-                objectName: "rangeReadout"
-                anchors.verticalCenter: parent.verticalCenter
-                text: shell.fmt(rrSlider.shown(0), row.decimals, "") + " → " + shell.fmt(rrSlider.shown(1), row.decimals, row.units)
-                color: shell.cDim; font.pixelSize: shell.fontBase - 2
-            }
-        }
-        Row {
+            x: rr.oneLine ? 126 : 0; y: rr.lineY; height: rr.height - rr.lineY
             spacing: 6
-            height: 26
-            x: 126
             RangeSlider {
                 id: rrSlider
-                // Two 58 px fields, two 6 px gaps, ending 8 px short of the row like every other value box.
-                width: rr.width - 126 - 2 * 58 - 2 * 6 - 8 - shell.rowActionSlots * 30
+                width: rr.width - parent.x - rr.taken
                 anchors.verticalCenter: parent.verticalCenter
                 propId: row.id; label: row.label; from: row.min; to: row.max; integer: row.integer
                 releaseOnly: row.releaseOnly === true
@@ -2845,10 +2843,14 @@ Rectangle {
                     id: headerButtons
                     spacing: 8
                     Text {
+                        // Always takes its room: appearing with the first edit, it pushed the buttons aside and could
+                        // wrap the header, which resized the preview and replayed its history.
+                        objectName: "modifiedLabel"
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: studio.dirty
+                        opacity: studio.dirty ? 1 : 0
                         text: "● Modified"
                         color: shell.cAccent; font.pixelSize: shell.fontBase - 1; font.bold: true
+                        Accessible.ignored: !studio.dirty
                         Accessible.name: "Modified since the Studio opened"
                     }
                     StudioButton { icon: "undo"; iconSize: 18; width: 36; enabledState: studio.canUndo
@@ -3821,10 +3823,16 @@ Rectangle {
                         spacing: 4
                         Text { text: "Targets"; color: shell.cText; font.pixelSize: shell.fontBase; font.bold: true }
                         C.ScrollView {
+                            id: targetScroll
                             width: parent.width; height: parent.height - 24
                             clip: true
+                            C.ScrollBar.vertical: C.ScrollBar {
+                                parent: targetScroll
+                                x: targetScroll.width - width; width: 8; height: targetScroll.height
+                                policy: targetScroll.contentHeight > targetScroll.height
+                                        ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff }
                             Column {
-                                width: 166
+                                width: 160
                                 spacing: 3
                                 Repeater {
                                     model: responseDock.targets
@@ -4110,12 +4118,23 @@ Rectangle {
                             anchors.fill: parent; anchors.margins: 12; anchors.topMargin: panelHeader.height + 8
                             clip: true
                             contentWidth: availableWidth
+                            // Shown whenever there is more below; in the panel's margin, never over its fields.
+                            C.ScrollBar.vertical: C.ScrollBar {
+                                objectName: "inspectorScrollBar"
+                                parent: panel
+                                x: inspectorScroll.x + inspectorScroll.width + 2; y: inspectorScroll.y
+                                width: 8; height: inspectorScroll.height
+                                policy: inspectorScroll.contentHeight > inspectorScroll.height
+                                        ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff }
                             Column {
                                 width: inspectorScroll.availableWidth
                                 spacing: 12
                                 Repeater {
                                     model: panel.column.groups
-                                    delegate: InspectorGroup { width: parent.width; groupData: modelData }
+                                    delegate: InspectorGroup { width: parent.width; groupData: modelData
+                                                               bare: panel.column.groups.length === 1
+                                                                     && modelData.title === panel.column.title
+                                                                     && modelData.objectScoped !== true }
                                 }
                             }
                         }

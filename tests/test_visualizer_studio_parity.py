@@ -78,8 +78,12 @@ def settings_keys(mode: str) -> set[str]:
     return (set(body_keys(mode)) - unavailable) | _technical_keys(mode) | _family_keys(mode)
 
 
+#: Stored, read by nothing and shown nowhere: the layer Spline Curve's old Settings page edited.
+NO_ROW = {"devcurve_active_layer"}
+
+
 def uncovered(mode: str, properties) -> set[str]:
-    return settings_keys(mode) - {prop.path[0] for prop in properties}
+    return settings_keys(mode) - NO_ROW - {prop.path[0] for prop in properties}
 
 
 def _schema(mode):
@@ -98,7 +102,7 @@ def test_the_parity_check_detects_a_missing_property_negative_control(mode):
     spec = require_mode_settings(mode)
     customs = {key for entry in spec.entries if isinstance(entry, Custom) for key in entry.keys}
     dropped = [next(key for key in body_keys(mode) if key not in customs), *sorted(_technical_keys(mode))[:1],
-               *sorted(customs)[:1], *sorted(_family_keys(mode))[:1]]
+               *sorted(customs - NO_ROW)[:1], *sorted(_family_keys(mode))[:1]]
     for key in dropped:
         assert uncovered(mode, [p for p in properties if p.path[0] != key]) == {key}, key
 

@@ -29,6 +29,11 @@ INSTRUMENTS = frozenset({SCALAR, COUNT, SWITCH, CHOICE, RANGE, COLOUR, GRADIENT,
 Path = tuple  # (settings_key, *index)
 
 
+# A colour's own opacity row: the alpha of its stored RGBA (0..255), shown as every other opacity is.
+ALPHA_ROW = {"instrument": SCALAR, "minimum": 0.0, "maximum": 255.0, "integer": True, "decimals": 2,
+             "shown_scale": 1.0 / 255.0}
+
+
 @dataclass(frozen=True)
 class StudioProperty:
     """One editable value and how to author it."""
@@ -50,6 +55,9 @@ class StudioProperty:
     # Shown only when the scene object with this id is selected (per-object inspector).
     object_scope: str = ""
     integer: bool = False
+    # The row shows (and reads a typed number as) the stored value times this: a colour's alpha, stored 0..255, reads
+    # 0.00..1.00 like every other opacity.
+    shown_scale: float = 1.0
     # COLOUR only: "srgb255" (0..255 display channels, alpha kept) or "linear01" (0..1 linear-light RGB).
     colour_format: str = "srgb255"
     # Edited by a dedicated instrument (e.g. the response tuner / routing table), not as an inspector row.
@@ -564,9 +572,8 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
                             "mode's own row")
         props.append(StudioProperty(id=key, path=(key,), label=label, **{**common, **row, **override}))
         if isinstance(control, Colour) and control.alpha:
-            props.append(StudioProperty(id=f"{key}.3", path=(key, 3), label=f"{label} Opacity", instrument=SCALAR,
-                                        minimum=0.0, maximum=255.0, decimals=0, integer=True,
-                                        **{**common, "priority": common["priority"] + 1, "icon": ""}))
+            props.append(StudioProperty(id=f"{key}.3", path=(key, 3), label=f"{label} Opacity", **ALPHA_ROW,
+                                        **{**common, "icon": ""}))      # same priority: right after its colour
     return props
 
 

@@ -31,7 +31,8 @@ from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode
 from ui.studio.schema import (
-    COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties,
+    ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
+    spec_properties,
 )
 from ui.studio.spectrum_shape import ShapeKeys
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
@@ -139,11 +140,11 @@ def build_schema() -> StudioSchema:
 
     # The shared bar colours (Settings shows them on the mode's page; stored per mode).
     shared = _family_keys("shared_bar")
-    for suffix, label in (("bar_fill_color", "Bar Fill Color"), ("bar_border_color", "Bar Border Color")):
+    for suffix, label in (("bar_fill_color", "Bar Fill Colour"), ("bar_border_color", "Bar Border Colour")):
         key = shared[suffix]
         add(key, (key,), label, "look", BAR_COLOUR_GROUP, COLOUR)
-        add(f"{key}.3", (key, 3), f"{label} Opacity", "look", BAR_COLOUR_GROUP, SCALAR, minimum=0.0,
-            maximum=255.0, decimals=0, integer=True, icon="", priority=_PRIORITY.get(key, 100) + 1)
+        add(f"{key}.3", (key, 3), f"{label} Opacity", "look", BAR_COLOUR_GROUP, **ALPHA_ROW, icon="",
+            priority=_PRIORITY.get(key, 100))
     border = shared["bar_border_opacity"]
     opacity = spec.control(border)                      # ranges from the spec's shared-family entries
     add(border, (border,), "Border Opacity", "look", BAR_COLOUR_GROUP, SCALAR, minimum=opacity.low,
