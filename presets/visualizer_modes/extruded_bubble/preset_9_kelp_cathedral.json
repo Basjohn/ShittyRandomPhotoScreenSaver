@@ -110,7 +110,7 @@
                 "extruded_bubble_kelp_slopes": 1.0,
                 "extruded_bubble_large_bubbles": [
                     3,
-                    4
+                    5
                 ],
                 "extruded_bubble_large_size": 0.65,
                 "extruded_bubble_light_colour": [
@@ -138,8 +138,8 @@
                     1.0
                 ],
                 "extruded_bubble_mid_bubbles": [
-                    16,
-                    24
+                    18,
+                    26
                 ],
                 "extruded_bubble_particle_bands": false,
                 "extruded_bubble_particle_colour": [
@@ -220,7 +220,8 @@
                 "extruded_bubble_light_width": 1.0,
                 "extruded_bubble_atmosphere": 0.6,
                 "extruded_bubble_surface_style": "Wavelets",
-                "extruded_bubble_murk": 1.0
+                "extruded_bubble_murk": 1.0,
+                "extruded_bubble_kelp_near": "Withers"
             }
         }
     },

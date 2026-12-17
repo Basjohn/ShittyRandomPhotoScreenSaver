@@ -1272,6 +1272,16 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec3 edgeLight = (round_ * 1.5 + water * 0.10 * (0.4 + 0.6 * glassLight)) * (0.30 + 1.9 * pow(lit, 4.0) + 1.1 * pow(under, 6.0)) * (0.15 + 1.5 * uneven * uneven);
     edgeLight = min(mix(edgeLight, vec3(dot(edgeLight, vec3(0.30, 0.45, 0.25))) * vec3(0.88, 1.0, 0.97), 0.35), vec3(1.1));
     vec3 glow = edgeLight * (rim * 1.5 + arc * (0.04 + 1.25 * broken * broken) * (0.35 + lit * lit + under * under));
+    // The soap film's colours in the light its rim takes (Iridescence): a thin band that turns through them round the edge,
+    // strongest toward the light and across from it.
+    if (uFilm > 0.0) {
+        float drift = skyNoise2(at * 1.6 + vec2(23.0 * seed, 0.05 * uTime), 149u);
+        float thickness = mix(uFilmRange.x, uFilmRange.y, clamp(0.5 - 0.4 * at.y + 1.1 * (drift - 0.5), 0.0, 1.0));
+        vec3 film = sceneThinFilm(mix(max(facing, 0.12), 0.7, smoothstep(40.0, 10.0, pixels)), thickness, 1.33, 1.0);
+        vec3 hue = film / max(dot(film, vec3(0.3333)), 1e-3);
+        float ring = exp(-pow((r - 0.945) / length(vec2(0.040, (0.8 + glassSoft) / max(pixels, 1.0))), 2.0)) * smoothstep(6.0, 20.0, pixels);
+        glow += uFilm * ring * hue * mix(uLightColour, vec3(1.0), 0.45) * glassLight * uLightStrength * (0.12 + 0.48 * lit * lit + 0.26 * under * under);
+    }
     // Small bits of what stands round it, caught just inside the edge: kelp keeps its green, open water its pale light.
     for (int i = 0; i < 5; ++i) {
         float n = float(i), where_ = 6.2831853 * fract(seed * 17.9 + n * 0.754877 + 0.31 * n * n), kind = fract(seed * 67.0 + n * 0.569840);
