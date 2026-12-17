@@ -455,11 +455,15 @@ def test_the_settings_bucket_identities_are_canonical():
 
 
 @pytest.mark.parametrize("mode", ACTIVE_MODES)
-def test_the_preset_toast_names_the_active_preset_in_title_case(mode):
+def test_the_preset_toast_names_the_active_preset_in_title_case(mode, monkeypatch):
     from core.settings.visualizer_presets import get_preset_names
     from utils.text_utils import title_case
     from widgets.spotify_visualizer.expanded_overlays import resolve_active_preset_display_name
 
+    # Every preset plays here (a run with every ability): one that needs Vulkan plays another on OpenGL, and the toast
+    # then names that one. What the run can draw is learnt when a backend starts, so it is never left to test order.
+    every = frozenset({"vulkan", "mesh_shaders"})
+    monkeypatch.setattr("core.settings.graphics_abilities._run_abilities", lambda: every)
     names = get_preset_names(mode)
     for index, name in enumerate(names):
         section = {"mode": mode, get_preset_key(mode): index}

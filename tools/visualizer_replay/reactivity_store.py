@@ -503,9 +503,12 @@ def material_problems(mode: str, manifest: dict | None = None) -> list[str]:
 
 
 def _eb_variants() -> dict[tuple, str]:
-    """Extruded Bubble's program within the operator's High-only acceptance scope."""
+    """Extruded Bubble's program within the operator's High-only acceptance scope, in ``variant_of``'s shape (samples,
+    Kelp Habitat, Atmosphere). The Kelp Habitat and Atmosphere are Vulkan-only scene options that leave the bubbles'
+    reactions as they are (the scene round them and the glass's lighting), so their programs are outside reactivity
+    acceptance and the scope is the program without them."""
     from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
-    return {(int(scene_samples(scene3d_detail(CANONICAL_DETAIL), at_least=1)),): CANONICAL_DETAIL}
+    return {(int(scene_samples(scene3d_detail(CANONICAL_DETAIL), at_least=1)), False, False): CANONICAL_DETAIL}
 
 
 def _eb_variant_of_configuration(configuration) -> tuple:
