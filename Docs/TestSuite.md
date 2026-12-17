@@ -759,6 +759,8 @@ tests protect physical assignment through renumbering, return, Settings edits an
 protect persisted intent. Installed dual-display wake/topology validation is already recorded in the relevant Historical
 Bug; do not reintroduce a debounce/poller merely because a future test fixture is easier that way.
 
+`test_onboarding_flow.py` walks Guided Setup page by page. Its Pause page shows what is stored, names when the saver
+pauses and resumes, and writes only what was changed.
 `test_saver_physical_selection.py` crosses real Settings, DisplayManager admission, Display tab, onboarding and Arrange
 seams: fixed physical choices survive disappearance/reorder/restart; ALL/NONE, Dashboard repair, unresolved migration,
 explicit reassignment, atomic import/bulk authoring and silent writes stay coherent.
