@@ -33,7 +33,7 @@ GROUND_MIDDLE = (0.0, 6.0)
 #: The most plants of each kind, the leaves each carries, and how many plants make a stand.
 STEMS, TUFTS = 180, 420
 STEM_LEAVES, TUFT_LEAVES = 15, 7
-STAND = 5
+STAND, TUFT_STAND = 5, 4
 #: The strips: rings along a stalk, rows along a leaf.
 STEM_RINGS, LEAF_ROWS, LEAF_COLUMNS = 30, 18, 4
 #: A plant's record (vec4s).
@@ -76,6 +76,8 @@ const int STEMS = {STEMS};
 const int TUFTS = {TUFTS};
 const int STEM_LEAVES = {STEM_LEAVES};
 const int TUFT_LEAVES = {TUFT_LEAVES};
+const int STAND = {STAND};
+const int TUFT_STAND = {TUFT_STAND};
 """ + """
 vec2 groundPlace(ivec2 node) {
     // Fine in the middle, wide at the rim: never a step between two densities.
@@ -167,7 +169,6 @@ void main() {
 
 PLANTS_COMPUTE = _compute("layout(local_size_x = 64) in;", f"""
 layout(std430, binding = {PLANTS_BINDING}) writeonly buffer EbKelpPlants {{ vec4 kelpPlants[]; }};
-const int STAND = {STAND};
 const int PLANT_ROWS = {PLANT_ROWS};
 """ + """
 // The corridor the bubbles and the light keep, wider toward the far water than beside the eye.
@@ -176,7 +177,7 @@ void main() {
     int i = int(gl_GlobalInvocationID.x);
     if (i >= STEMS + TUFTS) return;
     bool tuft = i >= STEMS;
-    int stand = tuft ? 5000 + (i - STEMS) / 4 : i / STAND;
+    int stand = tuft ? 5000 + (i - STEMS) / TUFT_STAND : i / STAND;
     bool young = !tuft && stand % 4 == 1;         // one stand in four is low and keeps to the valley, out of the light
     vec4 rows[3] = vec4[3](vec4(0.0), vec4(0.0), vec4(0.0));
     for (int tries = 0; tries < 24; ++tries) {
@@ -229,11 +230,14 @@ const int PLANT_ROWS = {PLANT_ROWS};
 """ + """
 uniform vec4 uKelpCurrent;   // the sway's phase, how far the current leans the kelp, the sway's width, the flutter
 uniform vec2 uKelpAlong;     // the current's way across the world (unit, x and z)
+uniform float uKelpDensity;  // Kelp Density: the stands grow one after another, so moving it never pops one in
 struct KelpPlant { vec3 root; float height; vec2 lean; float yaw; float seed; float tuft; float radius; float leaf;
                    float stand; };
 KelpPlant kelpPlant(int i) {
     vec4 a = kelpPlants[i * PLANT_ROWS], b = kelpPlants[i * PLANT_ROWS + 1], c = kelpPlants[i * PLANT_ROWS + 2];
-    return KelpPlant(a.xyz, a.w, b.xy, b.z, b.w, c.x, c.y, c.z, c.w);
+    float stands = float(i < STEMS ? STEMS / STAND : TUFTS / TUFT_STAND);
+    float grown = clamp(uKelpDensity * stands - float(i < STEMS ? i / STAND : (i - STEMS) / TUFT_STAND), 0.0, 1.0);
+    return KelpPlant(a.xyz, a.w * grown, b.xy, b.z, b.w, c.x, c.y * grown, c.z * grown, c.w);
 }
 // The stalk's point at s (0 its root, 1 its tip): a slow S at rest, leaned and swayed by the current, more toward the
 // tip and later than at the root, its length kept; a tip that would break the surface lies along under it.
@@ -251,6 +255,31 @@ vec3 kelpStem(KelpPlant k, float s) {
     float over = max(p.y - 8.0, 0.0);
     p.y -= over - 0.45 * (1.0 - exp(-over / 0.45));
     p.xz += uKelpAlong * over * 0.7;
+    return p;
+}
+"""
+
+# One leaf from the stalk's point it grows at.
+_LEAF_GLSL = """
+struct KelpLeaf { vec3 base; vec2 out_; float rise; float curl; float length_; float width; float roll; float seed; };
+// The leaf's point: its midrib leaves the stalk upward, arches over and hangs (an arc in closed form), its margins
+// ruffle more toward their edge, the whole rolling a little along its length.
+vec3 leafPoint(KelpLeaf l, float t, float v) {
+    float c = l.curl, a = l.rise - c * t;
+    vec2 arc = vec2(sin(l.rise) - sin(a), cos(a) - cos(l.rise)) / c * l.length_;
+    vec3 outward = vec3(l.out_.x, 0.0, l.out_.y), side = vec3(-l.out_.y, 0.0, l.out_.x);
+    vec3 along = outward * cos(a) + vec3(0.0, sin(a), 0.0), over = outward * -sin(a) + vec3(0.0, cos(a), 0.0);
+    float roll = l.roll * (0.25 + t), phase = uKelpCurrent.x * 1.6 + 17.0 * l.seed;
+    vec3 across = side * cos(roll) + over * sin(roll), up = over * cos(roll) - side * sin(roll);
+    float width = l.width * 2.05 * pow(t + 0.010, 0.52) * pow(max(1.0 - t, 0.0), 0.95);
+    float waves = l.length_ / l.width * 0.34;
+    width *= 1.0 + 0.10 * v * v * sin(t * waves * 12.9 + 23.0 * l.seed + (v > 0.0 ? 0.0 : 1.7));
+    float ruffle = v * v * 0.34 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5)
+                                   + 0.6 * sin(t * waves * 9.3 + 11.0 * l.seed + v));
+    vec3 p = l.base + outward * arc.x + vec3(0.0, arc.y, 0.0) + across * v * width + up * width * (ruffle - 0.30 * v * v);
+    // A slow wave runs down the leaf toward its tip; a hit shakes it.
+    p += side * l.length_ * t * t * (0.10 * uKelpCurrent.z * 8.0 * sin(phase - 3.0 * t)
+                                     + 0.07 * uKelpCurrent.w * sin(phase * 5.0 - 7.0 * t));
     return p;
 }
 """
@@ -309,27 +338,7 @@ out vec3 vWorld;
 out vec3 vNormal;
 out vec3 vAlong;
 out vec4 vLeaf;      // along (0..1), across (-1..1), seed, how much light its place in the stand takes
-struct KelpLeaf { vec3 base; vec2 out_; float rise; float curl; float length_; float width; float roll; float seed; };
-// The leaf's point: its midrib leaves the stalk upward, arches over and hangs (an arc in closed form), its margins
-// ruffle more toward their edge, the whole rolling a little along its length.
-vec3 leafPoint(KelpLeaf l, float t, float v) {
-    float c = l.curl, a = l.rise - c * t;
-    vec2 arc = vec2(sin(l.rise) - sin(a), cos(a) - cos(l.rise)) / c * l.length_;
-    vec3 outward = vec3(l.out_.x, 0.0, l.out_.y), side = vec3(-l.out_.y, 0.0, l.out_.x);
-    vec3 along = outward * cos(a) + vec3(0.0, sin(a), 0.0), over = outward * -sin(a) + vec3(0.0, cos(a), 0.0);
-    float roll = l.roll * (0.25 + t), phase = uKelpCurrent.x * 1.6 + 17.0 * l.seed;
-    vec3 across = side * cos(roll) + over * sin(roll), up = over * cos(roll) - side * sin(roll);
-    float width = l.width * 2.05 * pow(t + 0.010, 0.52) * pow(max(1.0 - t, 0.0), 0.95);
-    float waves = l.length_ / l.width * 0.34;
-    width *= 1.0 + 0.10 * v * v * sin(t * waves * 12.9 + 23.0 * l.seed + (v > 0.0 ? 0.0 : 1.7));
-    float ruffle = v * v * 0.34 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5)
-                                   + 0.6 * sin(t * waves * 9.3 + 11.0 * l.seed + v));
-    vec3 p = l.base + outward * arc.x + vec3(0.0, arc.y, 0.0) + across * v * width + up * width * (ruffle - 0.30 * v * v);
-    // A slow wave runs down the leaf toward its tip; a hit shakes it.
-    p += side * l.length_ * t * t * (0.10 * uKelpCurrent.z * 8.0 * sin(phase - 3.0 * t)
-                                     + 0.07 * uKelpCurrent.w * sin(phase * 5.0 - 7.0 * t));
-    return p;
-}
+""" + _LEAF_GLSL + """
 void main() {
     int stemLeaves = uKelpStems * STEM_LEAVES, id = gl_InstanceID;
     bool tuft = id >= stemLeaves;

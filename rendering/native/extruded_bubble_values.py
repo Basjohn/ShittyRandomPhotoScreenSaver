@@ -290,12 +290,12 @@ def kelp_current(parameters, state: Any) -> tuple[float, float, float, float]:
 
 
 def kelp_counts(parameters) -> dict[str, int]:
-    """The plants and leaves Kelp Density draws, whole stands and tufts at a time."""
+    """The plants and leaves Kelp Density draws, whole stands at a time (the last one part grown)."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp
 
     density = max(0.0, min(1.0, float(_kelp(parameters, "_density", 0.6))))
-    stems = round(density * kelp.STEMS / kelp.STAND) * kelp.STAND
-    tufts = round(density * kelp.TUFTS / 4) * 4
+    stems = math.ceil(density * kelp.STEMS / kelp.STAND) * kelp.STAND
+    tufts = math.ceil(density * kelp.TUFTS / kelp.TUFT_STAND) * kelp.TUFT_STAND
     return {"kelp_stems": stems, "kelp_leaves": stems * kelp.STEM_LEAVES + tufts * kelp.TUFT_LEAVES}
 
 
@@ -565,7 +565,8 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
     return {"uKelpLight": light, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),
             "uKelpGlow": float(_kelp(parameters, "_glow", 1.0)), "uKelpLeafGrain": 1.0,
             "uKelpLeaf": float(_kelp(parameters, "_leaf_size", 1.0)), "uRockWet": 1.0,
-            "uKelpStems": kelp_counts(parameters)["kelp_stems"]}
+            "uKelpStems": kelp_counts(parameters)["kelp_stems"],
+            "uKelpDensity": max(0.0, min(1.0, float(_kelp(parameters, "_density", 0.6))))}
 
 
 def _plain(value: Any) -> Any:
