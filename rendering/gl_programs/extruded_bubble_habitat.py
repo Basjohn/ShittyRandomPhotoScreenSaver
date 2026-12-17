@@ -644,7 +644,7 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 behind = basinMedium(ray, habitatShafts());
     vec3 gathered = mix(basinMedium(ray, 0.0), behind, 1.0 - exp(-far * far * 0.0045));
     vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);
-    vec3 seen = waterMedium(colour, far * far * far * 0.0032, absorb, gathered);
+    vec3 seen = waterMedium(colour, far * (0.30 + far * far * 0.0030), absorb, gathered);
     // Something dark stands behind as often as water does: an edge only ever fades to the darker of the two.
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
     FragColor = vec4(mix(min(behind, seen), seen, smoothstep(0.0, 1.0, cover)), 1.0);
@@ -699,21 +699,22 @@ void main() {
     vec3 n = normalize(lie - (rise - lie * dot(rise, lie)));
     float uneven = 1.2 * fine.uneven + 0.6 * broad.uneven;
     float light = habitatLight(vWorld, 0.45, toward);
+    light += 0.30 * habitatOpen * (1.0 - habitatArrives);                 // what comes through the kelp and round it
     // Light rarely reaches into a hollow, of the stone's own or between stones.
     float open_ = 0.55 * fine.open_ + 0.45 * broad.open_, lies = min(vHollow, 1.0), crest = smoothstep(0.98, 1.32, vHollow);
     float growth = skyFbm2(vWorld.xz * 0.9 + vWorld.y * 0.3, 3, 653u), weed = smoothstep(0.46, 0.66, growth + 0.20 * (broad.open_ - 0.5)) * smoothstep(0.1, 0.7, lie.y);
-    vec3 stone = mix(vec3(0.016, 0.020, 0.023), vec3(0.030, 0.027, 0.020), smoothstep(0.35, 0.65, skyNoise2(vWorld.xz * 2.3, 661u)));
-    stone = mix(stone, vec3(0.040, 0.044, 0.010), weed) * (0.35 + 0.95 * open_);
+    vec3 stone = mix(vec3(0.020, 0.028, 0.032), vec3(0.034, 0.033, 0.026), smoothstep(0.35, 0.65, skyNoise2(vWorld.xz * 2.3, 661u)));
+    stone = mix(stone, vec3(0.034, 0.039, 0.015), weed) * (0.35 + 0.95 * open_);
     float face = max(dot(n, toward), 0.0);
     vec3 round_ = basinMedium(n, 0.0) * (1.2 + 1.6 * n.y) * mix(0.35, 1.0, habitatArrives);
-    vec3 colour = stone * (uLightColour * light * face * 6.0 + round_ * 12.0) * lies * lies * (0.25 + 0.75 * open_);
+    vec3 colour = stone * (uLightColour * light * face * 8.0 + round_ * 9.0) * lies * (0.30 + 0.70 * open_);
     // The wet skin: its light comes from its own tilts, so it breaks into points along every edge that turns to the
     // opening and leaves the faces black.
     // Wet in runs and patches; a broad face is dull with silt, an edge the water keeps clean shines.
     float clean = smoothstep(0.40, 0.72, skyNoise2(vWorld.xz * 1.7 + vWorld.y * 0.9, 677u) * 0.6 + 0.4 * broad.open_);
     // ... most where the rock turns away from the eye, toward the light behind it: a thin lit line along every back.
     float back = smoothstep(0.60, 0.985, 1.0 - max(dot(lie, eye), 0.0));
-    float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.10 + 0.25 * crest, 1.0, back) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
+    float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.16 + 0.45 * crest, 1.0, back) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
     vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
     float shine = wet * smoothstep(0.35, 0.85, fine.open_) * wetShine(n, eye, toward, 0.30, uneven) * 110.0;
     colour += warm * light * shine / (1.0 + 0.45 * shine)
@@ -722,7 +723,7 @@ void main() {
     // relief where it tips toward the light.
     float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * back, tips = pow(max(dot(n, toward), 0.0), 2.0);
     float points = smoothstep(0.70, 1.02, dot(n, normalize(toward + 0.5 * eye)) + 0.75 * (fine.open_ - 0.5));
-    colour += (uShaftColour * habitatArrives * uLightStrength * 0.07 * tips + warm * light * 9.0 * points * points * points * (0.3 + 0.7 * clean))
+    colour += (uShaftColour * (0.3 + 0.7 * habitatArrives) * uLightStrength * 0.09 * tips + warm * light * 9.0 * points * points * points * (0.3 + 0.7 * clean))
             * graze * uRockWet * lies * (0.25 + 0.75 * open_);
     habitatWrite(colour, vWorld, 1.0);
 }
