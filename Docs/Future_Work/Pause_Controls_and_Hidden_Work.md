@@ -492,7 +492,9 @@ frame-time jitter never flips it. The frames between return at once. A working t
       spell is taken, so a display state that is wrong never blocks input. Nobody sees a button in the dark, so a wake
       by moving the mouse takes no later click. What exits still exits: Escape, and outside interaction mode any key
       that is no shortcut, a click and a move. `rendering/runtime_input.py` (`note_display_power`, from the engine's
-      edge; `waking_input`).
+      edge; `waking_input`). Until 17 Dec a control in the scene still heard the click (R-299); the scene's
+      `takenInputShield` now takes it, and every press inside the 700 ms pointer guard (the second one of a double click
+      on PAUSED or on a corner glyph).
 
 18. **Idle counts activity anywhere on the PC (landed 14 Dec, closed 16 Dec).**
     - Why: the idle clock saw only movement over the saver's own windows, so a person working on another display, or
@@ -533,8 +535,9 @@ frame-time jitter never flips it. The frames between return at once. A working t
     - Return: at every settled topology change (`monitors_changed`) and each generation's ready edge (a display back
       during a rebuild is in the new generation's first screen list), AUTO-PAUSE looks again. When every display it
       fired for is back, `auto_display` clears, with the resume glow (decision 13), and a pending grace ends. A
-      different display does nothing; other reasons stay. A manual resume, Settings taking the pause over, or the
-      trigger switched off, forgets the lost displays; a grace that ends while Settings holds gives no pause.
+      different display does nothing; other reasons stay. Since 17 Dec the clear waits for decision 20's settle. A
+      manual resume, Settings taking the pause over, or the trigger switched off, forgets the lost displays; a grace
+      that ends while Settings holds gives no pause.
     - Cost: nothing between edges; one screen-list read per edge, and only while a loss is pending or held.
     - Proof: `tests/test_auto_pause.py`: the manager's edges (a selected display's removal and count loss emit its key,
       an unselected one's nothing), the grace (back within it: no pause; past it: the pause), the return (the same
@@ -557,14 +560,24 @@ frame-time jitter never flips it. The frames between return at once. A working t
     - The input that resumed does nothing else: for 0.7 s a key, and for 1.5 s a click or wheel, reaches nothing
       (`runtime_input.note_auto_resume`, beside the waking input's guard). The guard is up the moment the input is
       taken: the same input can reach the saver's window before the resume runs. Without it a Space would resume and
-      then play, and a click on the Pause glyph would resume and then pause. What exits still exits.
+      then play, and a click on the Pause glyph would resume and then pause (as the first real click did: R-299). What
+      exits still exits.
     - **On Display Wake:** the displays' power coming back, or a lost display returning (decision 19's presence rule,
       now also followed while Pause When A Display Disconnects is off). The first one back is enough, as at a wake, so a
-      monitor gone for good never holds the others up; without Auto-Resume every lost one must be back. At a wake it is
-      settled just before the wake is applied (`AutoPause.settle_before_wake`), so the wake is one edge, to a running
-      saver: what came due in the dark never pauses, the time trigger is spent and the idle clock restarts.
-    - Without Auto-Resume nothing changes: a display that comes back still ends the pause its own loss began
-      (decision 19).
+      monitor gone for good never holds the others up; without Auto-Resume every lost one must be back. What came due in
+      the dark never pauses: the time trigger is spent and the idle clock restarts (`AutoPause.settle_before_wake`).
+    - **The settle (operator, 17 Dec: "a display wake resume should have say a ~5 second buffer before firing the proper
+      resume path without a poll or timer because wakes take time to settle in windows").** The displays come back to
+      PAUSED, and it stays for 5 s (`WAKE_SETTLE_MS`) before the resume route runs. Windows may still drop and return a
+      display in that time: a new display generation, or another return, begins the 5 s again, and a returned display
+      lost again is no return. Input in the dark, or in the settle, is the hand that woke the displays: it resumes
+      nothing by itself, and after the settle it counts as the activity On Activity waits for. A click on PAUSED or the
+      Resume glyph, and Space, resume at once as always.
+    - How the settle waits: the resume's own animation owner holds its gate (`DisplayManager.begin_wake_settle`,
+      `QuickStartupRevealCoordinator`): one finite `QPauseAnimation`, so no timer, no poll and no tick. It belongs to
+      the display generation and ends with it; the next one's ready edge begins it again.
+    - Without Auto-Resume a display that comes back still ends the pause its own loss began (decision 19), after the
+      same settle.
     - Settings: the bucket sits in the Auto-Pause bucket and shows only while Enable Auto-Pause is on. Enable
       Auto-Resume is off by default; its two switches are on, so one click gives both.
     - Limit: Windows tells nobody about input while a program running as administrator is in front. Moving over the
@@ -572,12 +585,17 @@ frame-time jitter never flips it. The frames between return at once. A working t
     - Other platforms: no PC-wide input source yet, so On Activity goes by movement over the saver, exactly as their
       idle pause does. On GNOME, Mutter's `IdleMonitor.AddUserActiveWatch` is the event to use when Linux gets its own.
       On Display Wake follows the display-power backend.
-    - Resumed in the dark, PAUSED lifts by its ordinary route while the displays light; no widget, Visualizer or
-      rotation work starts before the wake.
-    - Proof: `tests/test_auto_resume.py` (the rule on an injected clock, random event orders, the guard, the live
-      display manager, the real registration and its one message), `tests/test_accessibility_pause_section.py`. Owed
-      with the displays on: a real idle pause ended by a real mouse move and by a key, on the saver and on another
-      monitor; a real wake over an idle pause; the paused cost with the watch registered against without.
+    - Proof: `tests/test_auto_resume.py` (the rule on an injected clock, random event orders, the guard, the settle, the
+      live display manager, the real registration and its one message), `tests/test_accessibility_pause_section.py`,
+      `tests/test_waking_input.py` (the spent click on a real scene), `tests/test_screen_labels.py`. Real runs on
+      Display 1, 17 Dec (`.artifacts/evidence/display/d1_run/20261217_auto_resume_*`): an idle pause ended by a real
+      mouse move on the other monitor, by a key in another program, by a click on the Pause glyph and by Space, each
+      doing nothing else; a manual pause kept through both; a real sleep and wake, resumed 5.0 s after the displays came
+      back; the TV lost for 18 s and returned under the MSI's name, recognised, all 5 widget families back. On a private
+      desktop, as the secure screen saver runs (`20261217_private_*`, the displays' state simulated): a wake under open
+      Settings left its pause alone, and Auto-Resume switched on there ended the next automatic pause 5 s after its
+      wake. The watch costs nothing measurable: over the same first 24 s of a pause the saver used 5.5 % of a core
+      without it and 5.3 % with it, 648 and 649 thread switches a second.
 
 ## 4. Proof
 

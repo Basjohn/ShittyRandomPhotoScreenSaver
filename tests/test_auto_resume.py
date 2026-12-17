@@ -19,7 +19,7 @@ from engine.pause_owner import (
     AUTO_PAUSE_REASONS, PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_MINIMIZED, PAUSE_REASONS,
     PAUSE_SETTINGS_SESSION, PAUSE_USER,
 )
-from tests.test_auto_pause import _Rig
+from tests.test_auto_pause import SETTLE_S, _Rig
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
 from tests.test_settings_session_l2_journal import rig  # noqa: F401  (fixture)
@@ -270,25 +270,158 @@ def _dark(rig, minutes: float) -> None:
     rig.tick(minutes)
 
 
-def _wake(rig) -> list:
-    """The engine's order: settle in the dark, then apply the wake. The states the sink is handed."""
+JUST = 0.001                    # minutes: a moment
+SETTLED = SETTLE_S / 60.0
+
+
+def _wake(rig, *, settled: bool = True) -> list:
+    """The engine's order: what came due in the dark is decided, then the wake applied; and the time the displays are
+    given to settle. The states the sink is handed."""
     states = []
     rig.owner.bind(SimpleNamespace(apply_pause_state=lambda state, _previous: bool(states.append(state))))
     states.clear()
     rig.auto.settle_before_wake()
-    rig.owner.set_display_power(True, generation=2)
+    rig.owner.set_display_power(True, generation=rig.owner.state.display_power_generation + 1)
+    if settled:
+        rig.tick(SETTLED + JUST)
     return states
 
 
 @pytest.mark.parametrize("reason", sorted(AUTO_PAUSE_REASONS))
-def test_a_wake_ends_an_automatic_pause_in_the_dark_so_the_wake_itself_is_one_running_edge(reason):
+def test_a_wake_shows_paused_until_the_displays_settle_and_then_resumes_once(reason):
+    """Operator, 17 Dec: "a ~5 second buffer before firing the proper resume path"."""
     rig, _watch = _paused(reason, auto_resume_activity_enabled=False)
     _dark(rig, 60)
+    states = _wake(rig, settled=False)
+    rig.tick(SETTLED - JUST)
     assert rig.owner.paused
-    states = _wake(rig)
-    assert [(state.paused, state.display_power_on) for state in states] == [(False, False), (False, True)]
+    rig.tick(2 * JUST)
+    assert [(state.paused, state.display_power_on) for state in states] == [(True, True), (False, True)]
     rig.tick(DISPLAY_LOSS_GRACE_S / 60.0 + 1)
     assert not rig.owner.paused
+
+
+def test_windows_dropping_and_returning_a_display_begins_the_settle_again():
+    """The TV of 17 Dec left the desktop at the wake and was back 2 s later, on a rebuilt display generation."""
+    rig, _watch = _paused(auto_resume_activity_enabled=False, auto_display_enabled=False)
+    _dark(rig, 60)
+    _wake(rig, settled=False)
+    rig.tick(SETTLED * 0.8)
+    rig.auto.on_display_lost("tv")
+    rig.back(settled=False)
+    rig.tick(SETTLED * 0.8)
+    assert rig.owner.paused
+    rig.auto.on_displays_changed()                          # the new generation's ready edge, nothing newly back
+    rig.tick(SETTLED * 0.8)
+    assert rig.owner.paused
+    rig.tick(SETTLED * 0.2 + JUST)
+    assert not rig.owner.paused
+
+
+def test_a_returned_display_lost_again_within_the_settle_is_no_return():
+    rig, _watch = _paused(auto_resume_activity_enabled=False, auto_display_enabled=False)
+    rig.lose()
+    rig.back(settled=False)
+    rig.tick(SETTLED / 2)
+    rig.lose()
+    assert rig.owner.paused
+    rig.back()
+    assert not rig.owner.paused
+
+
+def test_a_display_lost_at_the_settles_last_moment_begins_it_again_at_once():
+    """Its topology change is told some 250 ms later, which would be after the resume."""
+    rig, _watch = _paused(auto_resume_activity_enabled=False)
+    _dark(rig, 60)
+    _wake(rig, settled=False)
+    rig.tick(SETTLED - JUST)
+    rig.screens.discard("tv")
+    rig.auto.on_display_lost("tv")
+    rig.tick(SETTLED - JUST)
+    assert rig.owner.paused
+    rig.tick(2 * JUST)
+    assert not rig.owner.paused
+
+
+def test_a_settle_that_ends_in_the_dark_resumes_nothing_until_the_next_wake_has_settled():
+    rig, _watch = _paused(auto_resume_activity_enabled=False)
+    _dark(rig, 60)
+    _wake(rig, settled=False)
+    rig.tick(SETTLED / 2)
+    _dark(rig, 60)                                          # dark again: the old settle ends meanwhile
+    assert rig.owner.paused
+    _wake(rig, settled=False)
+    rig.tick(SETTLED - JUST)
+    assert rig.owner.paused
+    rig.tick(2 * JUST)
+    assert not rig.owner.paused
+
+
+def test_where_no_display_shows_at_the_wake_the_next_generations_ready_edge_begins_the_settle():
+    rig, _watch = _paused(auto_resume_activity_enabled=False)
+    rig.auto._settle = lambda: False                        # the generation is being rebuilt
+    _dark(rig, 60)
+    _wake(rig)
+    assert rig.owner.paused
+    rig.auto._settle = rig._settle
+    rig.auto.on_displays_changed()
+    assert rig.owner.paused
+    rig.tick(SETTLED + JUST)
+    assert not rig.owner.paused
+
+
+@pytest.mark.parametrize("wakes", [True, False])            # Resume On Display Wake
+@pytest.mark.parametrize("when", ["dark", "settling"])
+def test_the_hand_that_wakes_the_displays_resumes_nothing_before_they_settle(wakes, when):
+    taken = []
+    watch = _Watch()
+    rig = _Rig(watch=watch, taken=lambda: taken.append(1), **IDLE, auto_resume_display_enabled=wakes)
+    rig.tick(11)
+    _dark(rig, 60)
+    if when == "dark":
+        assert watch.type() is True
+        rig.tick(JUST)
+        assert rig.owner.paused
+    _wake(rig, settled=False)
+    if when == "settling":
+        rig.tick(SETTLED / 2)
+        assert watch.type() is True
+        rig.auto.note_move()
+    rig.tick(SETTLED / 4)
+    assert rig.owner.paused and taken == []                 # nor is it guarded: Space or a click still resumes at once
+    rig.tick(SETTLED)
+    assert not rig.owner.paused
+    rig.tick(11)
+    assert rig.owner.paused and watch.listening             # the next pause listens afresh
+
+
+def test_a_wake_by_nobody_leaves_resume_on_activity_waiting_for_somebody():
+    rig, watch = _paused(auto_resume_display_enabled=False)
+    _dark(rig, 60)
+    _wake(rig)
+    assert rig.owner.paused and watch.type() is True
+    rig.tick(JUST)
+    assert not rig.owner.paused
+
+
+def test_a_manual_resume_within_the_settle_is_at_once_and_ends_what_it_owed():
+    rig, _watch = _paused(auto_resume_activity_enabled=False, auto_time_enabled=True, auto_time_minutes=1000)
+    _dark(rig, 60)
+    _wake(rig, settled=False)
+    assert rig.owner.manual_resume() and not rig.owner.paused
+    rig.owner.set_reason(PAUSE_AUTO_TIME, True)             # a pause of its own, begun within the same seconds
+    rig.tick(SETTLED + 1)
+    assert rig.owner.reasons == {PAUSE_AUTO_TIME}
+
+
+@pytest.mark.parametrize("other", [PAUSE_USER, PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED])
+def test_a_pause_of_someone_elses_begun_within_the_settle_stays(other):
+    rig, _watch = _paused(auto_resume_activity_enabled=False)
+    _dark(rig, 60)
+    _wake(rig, settled=False)
+    rig.owner.set_reason(other, True)
+    rig.tick(SETTLED + 1)
+    assert other in rig.owner.reasons
 
 
 @pytest.mark.parametrize("trigger", ["idle", "time"])
@@ -318,8 +451,7 @@ def test_a_lost_displays_return_ends_any_automatic_pause_even_where_its_loss_pau
     rig, _watch = _paused(auto_display_enabled=False, auto_resume_activity_enabled=False)
     rig.lose()
     assert rig.owner.reasons == {PAUSE_AUTO_IDLE}           # the loss itself pauses nothing
-    rig.screens.add("another")
-    rig.auto.on_displays_changed()
+    rig.back("another")
     assert rig.owner.paused                                 # a different display is no return
     rig.back()
     assert not rig.owner.paused
@@ -470,24 +602,48 @@ def test_the_engine_wires_the_pcs_notice_and_the_guard_to_its_auto_pause():
 # ---------------------------------------------------------------------------------------------------- the real displays
 
 
-def test_resumed_in_the_dark_the_real_displays_wake_running_with_paused_gone(frig):
-    """Through the live DisplayManager: the resume in the dark starts no work, and the wake is to a running saver."""
+def _ended(coordinator) -> None:
+    coordinator._timeline.setCurrentTime(coordinator._timeline.totalDuration())
+
+
+def test_the_real_displays_wake_to_paused_and_lift_it_once_they_have_settled(frig):
+    """Through the live DisplayManager: nothing resumes before the settle's own end, and then the ordinary route runs."""
+    from engine.auto_pause import AutoPause
     from tests.test_paused_click_resume import _owner, _shown
     from tests.test_settings_paused_overlay import _overlay
 
     m = frig
     _shown(m, PAUSE_AUTO_IDLE)
-    owner = _owner(m)
+    owner, manager = _owner(m), m.manager
+    values = {f"accessibility.pause.{key}": value for key, value in {
+        **IDLE, "auto_resume_display_enabled": True, "auto_resume_activity_enabled": False}.items()}
+    auto = AutoPause(owner, lambda key: values.get(key, False), settle=manager.begin_wake_settle)
+    manager.wake_settled.connect(auto.on_wake_settled)
     owner.set_display_power(False, generation=1)
-    assert owner.manual_resume() is True
-    assert not owner.paused and owner.state.work_held               # still dark: nothing runs yet
-    assert m.manager.display_power_on is False
+    auto.settle_before_wake()
+    assert manager._wake_settle is None
     owner.set_display_power(True, generation=2)
-    assert not owner.state.work_held and m.manager.display_power_on
-    for coordinator in (m.manager._paused_glow_pulse, m.manager._settings_paused_fade):     # to their ends, if running
+    assert owner.paused and _overlay(m) == {1.0} and manager._wake_settle.remaining_ms > 0
+    first = manager._wake_settle
+    auto.on_displays_changed()                                      # another change: it starts over
+    assert manager._wake_settle is not first and owner.paused
+    _ended(manager._wake_settle)
+    assert not owner.paused and manager._wake_settle is None
+    for coordinator in (manager._paused_glow_pulse, manager._settings_paused_fade):     # to their ends, if running
         if coordinator is not None:
-            coordinator._timeline.setCurrentTime(coordinator._timeline.duration())
+            _ended(coordinator)
     assert _overlay(m) == {0.0}
+
+
+def test_a_settle_ends_with_its_display_generation(frig):
+    manager, settled = frig.manager, []
+    manager.wake_settled.connect(lambda: settled.append(1))
+    assert manager.begin_wake_settle() is True
+    settle = manager._wake_settle
+    manager.cleanup()
+    _ended(settle)
+    assert settled == [] and manager._wake_settle is None
+    assert manager.begin_wake_settle() is False                     # and a retired one begins none
 
 
 # ---------------------------------------------------------------------------------------------------- Windows' own notice

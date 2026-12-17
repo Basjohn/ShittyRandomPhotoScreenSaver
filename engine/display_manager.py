@@ -307,6 +307,9 @@ PAUSED_GLOW_PULSE_MS = 1100        # operator, 12 Dec: 300 ms gentler and slower
 #: The longest a resume holds PAUSED for the Visualizer's renewed session (decision 13): its helper takes about 1 s, and
 #: the pulse covers that; past this the rest of the display is worth more than the wait.
 RESUME_LIFT_DEADLINE_MS = 3000
+#: How long PAUSED stays on displays that just came back, by a wake or a lost one's return, before the pause that ends
+#: with it lifts (decision 20; operator, 17 Dec: "a ~5 second buffer ... wakes take time to settle in windows").
+WAKE_SETTLE_MS = 5000
 #: PAUSED moves (burn-in; decision 16 of Docs/Future_Work/Pause_Controls_and_Hidden_Work.md; opt-in,
 #: ``accessibility.pause.move_enabled``): every 10 minutes while the overlay is fully in and Float is off, one move
 #: dips PAUSED's own opacity out and back in, changing its spot at the bottom (the dim stays). The spots (the centre,
@@ -392,6 +395,7 @@ class DisplayManager(QObject):
     # display-power defaults, so a route reached on a manager built without __init__ reads it too).
     _retired = False
     displays_ready = Signal(int)  # startup generation ready for image replay
+    wake_settled = Signal()  # the settle after a wake ran its length on this generation (AUTO-PAUSE, decision 20)
     # Startup generation in which every display's show failed (the last pending one included): nothing is on screen.
     no_display_shown = Signal(int)
     authoritative_first_frames_ready = Signal(int)  # runtime generation
@@ -428,6 +432,7 @@ class DisplayManager(QObject):
     _settings_paused_opacity = 0.0
     _settings_paused_fade = None
     _paused_glow_pulse = None
+    _wake_settle = None             # the settle after a wake (the coordinator holding its gate) while it runs
     _paused_move = None             # PAUSED's burn-in move (QuickStartupRevealCoordinator) while it runs
     _paused_move_deadline = None    # the next move's single-shot deadline (SingleShotHandle) while armed
     _paused_spot = 0                # PAUSED's spot: 0 the centre, 1-4 the quadrant centres
@@ -4362,6 +4367,32 @@ class DisplayManager(QObject):
         coordinator.start()
         return max(0, int(delay_ms)) + PAUSED_GLOW_PULSE_MS
 
+    def begin_wake_settle(self) -> bool:
+        """The displays just came back to an automatic pause: ``wake_settled`` follows once PAUSED has stayed
+        ``WAKE_SETTLE_MS`` on them (decision 20). The resume's own animation owner holding its gate and nothing more: one
+        finite pause, so no timer, poll or tick. Begun again it starts over; it ends with this generation, and False
+        (no live display yet) leaves it to the next one's ready edge."""
+        self._cancel_wake_settle()
+        if self._retired or not self._live_quick_units():
+            return False
+        self._wake_settle = settle = QuickStartupRevealCoordinator(
+            runtime_generation=int(self._runtime_generation or 0), opacity_sink=lambda _value: 0, duration_ms=0,
+            delay_ms=WAKE_SETTLE_MS, parent=self)
+        settle.completed.connect(self._on_wake_settle_finished)
+        settle.start()
+        logger.info("[PAUSE] The displays are back: PAUSED stays %d ms while they settle", WAKE_SETTLE_MS)
+        return True
+
+    def _on_wake_settle_finished(self, _generation: int) -> None:
+        self._cancel_wake_settle()
+        self.wake_settled.emit()
+
+    def _cancel_wake_settle(self) -> None:
+        settle, self._wake_settle = self._wake_settle, None
+        if settle is not None:
+            settle.cancel()
+            settle.deleteLater()
+
     def _on_paused_glow_pulse_finished(self, _generation: int) -> None:
         pulse, self._paused_glow_pulse = self._paused_glow_pulse, None
         if pulse is not None:
@@ -7530,6 +7561,7 @@ class DisplayManager(QObject):
         # belong to, and so does the pause glow's pulse.
         self._cancel_settings_paused_fade()
         self._cancel_paused_glow_pulse()
+        self._cancel_wake_settle()
         self._disarm_paused_move()
         self._cancel_paused_move()
         self._paused_spot = 0

@@ -305,6 +305,7 @@ class ScreensaverEngine(QObject):
             present=self._screen_key_present,   # a lost display's return (decision 19)
             watch=watch_user_activity,          # the next input on the PC while an automatic pause holds (decision 20)
             input_taken=note_auto_resume,       # and that input does nothing else
+            settle=self._begin_wake_settle,     # what ends a pause at a wake waits for the displays (decision 20)
         )
         # The application-service tier (core.application_services): created in
         # initialize(), excluded from every non-terminal stop (Settings, CUSTOM,
@@ -1104,7 +1105,7 @@ class ScreensaverEngine(QObject):
             except Exception:
                 logger.debug("[DISPLAY_POWER] Rotation pause failed", exc_info=True)
         if on:
-            self.auto_pause.settle_before_wake()        # a trigger due in the dark pauses before the wake is applied
+            self.auto_pause.settle_before_wake()        # a trigger due in the dark is decided before the wake is applied
         # Registered with the pause owner, which has the live generation apply it (``set_display_power``'s effects).
         self.pause_owner.set_display_power(bool(on), generation=int(generation))
         from widgets.clock_ticker import get_global_clock_ticker
@@ -1784,7 +1785,13 @@ class ScreensaverEngine(QObject):
         return (("pointer_moved", auto.note_move),
                 ("display_lost", auto.on_display_lost),
                 ("monitors_changed", lambda _count: auto.on_displays_changed()),
-                ("displays_kept", auto.on_displays_changed))
+                ("displays_kept", auto.on_displays_changed),
+                ("wake_settled", auto.on_wake_settled))
+
+    def _begin_wake_settle(self) -> bool:
+        """On the live generation; a replaced one's settle went with it."""
+        manager = self.display_manager
+        return manager is not None and manager.begin_wake_settle()
 
     @staticmethod
     def _screen_key_present(key: str) -> bool:

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 from core.settings.default_contract import require_canonical_default
 from engine.auto_pause import DISPLAY_LOSS_GRACE_S, AutoPause
+from engine.display_manager import WAKE_SETTLE_MS
 from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PauseOwner
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
@@ -33,6 +34,9 @@ class _Timer:
         return True
 
 
+SETTLE_S = WAKE_SETTLE_MS / 1000.0
+
+
 class _Rig:
     """The AutoPause on a manual clock and a manual single-shot scheduler: ``tick(minutes)`` moves time and fires the
     deadlines that fall due, in order, exactly as the one timer would (no rotation tick exists any more)."""
@@ -50,7 +54,8 @@ class _Rig:
         self.owner.bind(_Sink())
         self.auto = AutoPause(self.owner, self._read, clock=lambda: self.now, schedule=self._schedule,
                               activity=activity, present=lambda key: key in self.screens, watch=watch,
-                              input_taken=taken)
+                              input_taken=taken, settle=self._settle)
+        self.settling = None                            # the live displays' settle (decision 20)
         self.auto.begin_run()
 
     def _schedule(self, seconds: float, callback):
@@ -59,6 +64,14 @@ class _Rig:
         if self._fires:
             self.timers.append(timer)
         return timer
+
+    def _settle(self) -> bool:
+        """As the display manager's: begun again, it starts over."""
+        if self.settling is not None:
+            self.settling.cancelled = True
+        self.settling = _Timer(self.now + SETTLE_S, self.auto.on_wake_settled)
+        self.timers.append(self.settling)
+        return True
 
     @property
     def armed(self) -> bool:
@@ -74,10 +87,12 @@ class _Rig:
         self.auto.on_display_lost(key)
         self.tick(DISPLAY_LOSS_GRACE_S / 60.0 + 0.01)
 
-    def back(self, key: str = "tv") -> None:
-        """The display returns: a settled topology change."""
+    def back(self, key: str = "tv", *, settled: bool = True) -> None:
+        """The display returns: a settled topology change, and the time the displays are given to settle."""
         self.screens.add(key)
         self.auto.on_displays_changed()
+        if settled:
+            self.tick(SETTLE_S / 60.0 + 0.001)
 
     def tick(self, advance_minutes: float = 0.0) -> None:
         target = self.now + advance_minutes * 60.0
@@ -591,17 +606,19 @@ def test_the_engine_routes_the_loss_the_change_and_the_ready_edge_to_auto_pause(
 
     calls = []
     auto = SimpleNamespace(note_move=lambda: calls.append("move"), on_display_lost=lambda key: calls.append(key),
-                           on_displays_changed=lambda: calls.append("changed"))
+                           on_displays_changed=lambda: calls.append("changed"),
+                           on_wake_settled=lambda: calls.append("settled"))
     engine = SimpleNamespace(auto_pause=auto)
     routes = dict(ScreensaverEngine._auto_pause_routes(engine))
-    assert set(routes) == {"pointer_moved", "display_lost", "monitors_changed", "displays_kept"}
+    assert set(routes) == {"pointer_moved", "display_lost", "monitors_changed", "displays_kept", "wake_settled"}
     assert all(hasattr(DisplayManager, name) for name in routes)
     routes["display_lost"]("tv")
     routes["monitors_changed"](2)
     routes["displays_kept"]()               # a lost display back while the running ones stay
+    routes["wake_settled"]()
     engine = SimpleNamespace(auto_pause=auto, _display_initializing=True, display_manager=None, _runtime_generation=0)
     ScreensaverEngine._on_displays_ready(engine, 1)
-    assert calls == ["tv", "changed", "changed", "changed"]
+    assert calls == ["tv", "changed", "changed", "settled", "changed"]
     from PySide6.QtGui import QGuiApplication
 
     from rendering.custom_layout_contract import get_screen_signature

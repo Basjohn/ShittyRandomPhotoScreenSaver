@@ -275,14 +275,15 @@ class AccessibilityTab(SectionPills, QWidget):
         "auto_idle_enabled": "Pauses after a period with no keyboard or mouse use anywhere on the PC (a game or video keeping the display on counts as use), and stays paused until you resume it or Auto-Resume does. Time spent in Settings does not count.",
         "auto_idle_minutes": "Minutes without keyboard or mouse use on the PC.",
         "auto_display_enabled": "Pauses when a monitor the saver is shown on disconnects, so nothing runs on a changed "
-                                "layout. It resumes when that monitor comes back, or with Space.",
+                                "layout. It resumes a few seconds after that monitor comes back, or with Space.",
         "auto_resume_enabled": "Lets the saver end its own pauses, just as a click on Pause would. It never ends a pause "
                                "you made yourself or the one Settings holds.",
         "auto_resume_activity_enabled": "Resumes at the next mouse or keyboard use anywhere on the PC, whichever trigger "
                                         "paused it. It costs nothing while you are away: Windows tells the saver, which "
                                         "never has to check.",
         "auto_resume_display_enabled": "Resumes when the displays wake, or when a monitor that disconnected comes back, "
-                                       "whichever trigger paused it.",
+                                       "whichever trigger paused it. PAUSED stays for about 5 seconds first, while "
+                                       "Windows settles the displays.",
         "border_enabled": "Draws a rounded border around the PAUSED label.",
         "border_scale_with_resolution": "Keeps the border the same apparent thickness on every display: 6 px at 1080, 8 at 1440, 12 at 2160.",
         "border_thickness": "Border thickness in pixels when it does not scale with the resolution.",

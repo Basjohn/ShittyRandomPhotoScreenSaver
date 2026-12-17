@@ -2088,9 +2088,9 @@ target construction and allocation failure cleanup.
 **Pause, AUTO-PAUSE and Auto-Resume:** `test_pause_owner.py` (the one owner and its composition), `test_auto_pause.py`
 (the triggers on a manual clock), `test_auto_resume.py` (what may end an automatic pause, random event orders that
 never end a user, Settings or Minimize pause, the guard behind the resuming input, and the real Raw Input registration
-with one posted message: no test injects input into the PC), `test_display_power.py`, `test_waking_input.py`,
-`test_paused_click_resume.py` and `test_accessibility_pause_section.py` (the rows). A real hand on the mouse and a real
-display wake need the displays on.
+with one posted message: no test injects input into the PC), `test_display_power.py`, `test_waking_input.py` (its spent
+clicks on a real display's own scene, shown but never on screen: R-299), `test_paused_click_resume.py` and
+`test_accessibility_pause_section.py` (the rows). A real hand on the mouse and a real display wake need the displays on.
 `test_screen_labels.py`: a monitor back from a wake under the other one's output keeps its own identity (R-300).
 
 ### 6.8 Caches, prefetch and long-lived workers
