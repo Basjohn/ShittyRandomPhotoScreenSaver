@@ -66,6 +66,12 @@ its one flaw is that a few bubbles are missing close to us (below).
   of the eye's way and the lens blurring it, with a preset for each (Kelp Cathedral, Kelp Cathedral Soft Focus); about a
   tenth more bubbles in both. The old clip showed the first nine seconds, when 3 to 13 bubbles are in view; from 15
   seconds on it was 18 and is now 20.
+- [ ] **Deep Red Ocean's main glint stays white whatever light it stands in (operator, 17 Dec: "the only thing").** It
+      was one fixed pale mix of the light's colour. With Atmosphere on, a coloured light's glint is to burn in that
+      colour and grow hotter toward its heart the nearer the bubble is to the light, so it changes as the bubble moves.
+      Without Atmosphere the glass keeps its picture exactly.
+- [ ] **A near, wet rock's highlights show a pattern of dots under Soft Focus's lens.** The lens samples the blur in few
+      places and a fleck falls between them: a surface it will spread should show no detail finer than its spread.
 - [ ] **In front, close to us, 2 or 3 big bubbles and 7 or 8 small ones, no more (operator, 17 Dec).** At the home view
   this holds at most moments; count it over a minute, and thin the dozen big ones that gather in views from the side.
 - [ ] "You are FAR too quick to think you have parity in all respects!" Judge each area at 3x beside the picture, never
