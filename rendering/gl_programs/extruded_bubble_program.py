@@ -1297,9 +1297,20 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         float torn = 0.45 + 1.1 * skyNoise2(at * mix(9.0, 6.0, smoothstep(30.0, 10.0, pixels)) + 70.0 * seed + 31.0 * float(i), 131u);
         // Blown out at its heart, running out soft and uneven.
         float shape = (patch_ + 0.75 * arc_ + 0.40 * neck * (patch_ + arc_)) * torn;
-        glints += (shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72) + 0.06 * shape) / (1.0 + 0.35 * glassSoft + 0.12 * glassSoft * glassSoft);
+        glints += (shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72 * glassPale(uLightColour)) + 0.06 * shape) / (1.0 + 0.35 * glassSoft + 0.12 * glassSoft * glassSoft);
     }
     vec3 spark = mix(uLightColour, vec3(1.0), 0.72 * glassPale(uLightColour)) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4 * mix(0.40, 1.0, smoothstep(7.0, 24.0, pixels));
+    // A coloured light stands in the glass a second time, across from where it enters: gathered by the far wall, deep inside
+    // and wide, hot at its heart. It gives a dark bubble its depth (operator, 17 Dec); daylight's is the far glint above.
+    float fire = 1.0 - glassPale(uLightColour);
+    if (fire > 0.0) {
+        vec2 q = vec2(dot(at, -side), dot(at, vec2(side.y, -side.x)));
+        vec2 d = (q - vec2(0.60, 0.04 * (seed - 0.5))) / (vec2(0.105, 0.165) * mix(0.85, 1.15, fract(seed * 41.3)) + soft);
+        float lies = dot(d, d), ripple = 0.72 + 0.56 * skyNoise2(vec2(q.y * 5.0 + 30.0 * seed, q.x * 11.0), 139u);
+        vec3 heart = mix(uLightColour, vec3(1.0, 0.46, 0.11), 0.50);
+        spark += fire * min(uSparkle, 1.5) * (0.35 + 0.65 * uLightStrength) * ripple * smoothstep(5.0, 14.0, pixels) / (1.0 + 0.20 * glassSoft)
+               * (heart * 4.4 * exp(-2.2 * lies) + vec3(1.0, 0.82, 0.55) * 1.6 * exp(-5.0 * lies) + mix(uLightColour, heart, 0.30) * 1.7 * exp(-0.80 * lies));
+    }
     glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);
     float own = clamp(dot(glow, vec3(0.3333)) * 1.2, 0.0, 1.0);
     vec3 veil = glassHaze(vec3(0.0), pointView);

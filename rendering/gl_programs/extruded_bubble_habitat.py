@@ -929,7 +929,8 @@ void main() {
 # Near Kelp, Blurs: the stalks and their leaves nearer than the lens is focused, drawn with the glass instead of in the
 # scene, each spread by the lens over its own strip. Light that passes a thing nearer than the focus spreads, where the
 # thing stands, over a disc as wide as the lens times its share of the way to the focus: what is thinner than the disc
-# lets the scene through, so nothing has to go out of the eye's way.
+# lets the scene through, so it need not go out of the eye's way. The few that would still fill much of the frame, standing
+# at the lens, fade out by how much of it they cover (operator, 17 Dec) and are then not drawn at all.
 KELP_LENS_WIDE = 0.16             # the lens's radius (world units) for each unit of Aperture as the lens takes it
 NEAR_VERTEX = "#version 460 core\n" + SCENE3D_HASH_GLSL + _VIEW_GLSL + _GRID_GLSL + _STEM_UNIFORMS_GLSL + _STEM_GLSL + f"""
 const int NEAR_ROWS = {NEAR_ROWS};
@@ -941,7 +942,7 @@ out vec3 vNormal;    // a leaf's: the way its face lies; a stalk's: toward the e
 out vec3 vAlong;
 out vec3 vAcross;
 out vec4 vLeaf;      // along (0..1); the side ``across`` is, by its sign; seed; a leaf's light, a stalk's way along
-out vec4 vSoft;      // across from its middle, half its width, the lens's disc there (world units); 2 a stalk, else how much of the leaf there is
+out vec4 vSoft;      // across from its middle, half its width, the lens's disc there (world units); how much of it there is, a stalk's from 1 up
 """ + _LEAF_GLSL + """
 void main() {
     int own = STEM_LEAVES + 1, plant = gl_InstanceID / own, leaf = gl_InstanceID % own;
@@ -951,8 +952,11 @@ void main() {
     vLeaf = vSoft = vec4(0.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     if (k.height <= 0.0) return;
-    float s = float(gl_VertexID >> 1) / float(NEAR_ROWS), side = float(gl_VertexID & 1) * 2.0 - 1.0, focus = uKelpLens.x, seed = k.seed, wide, turned = 1.0, place, kept = 2.0;
+    float s = float(gl_VertexID >> 1) / float(NEAR_ROWS), side = float(gl_VertexID & 1) * 2.0 - 1.0, focus = uKelpLens.x, seed = k.seed, wide, turned = 1.0, place, kept;
     vec3 p, along, across, front;
+    // A plant standing at the lens is gone, all of it together.
+    float stands = smoothstep(2.8, 5.0, distance(k.root.xz, uEye.xz));
+    if (stands <= 0.0) return;
     if (stalk) {
         if (distance(k.root.xz, uEye.xz) > focus + 4.5) return;                  // none of it can lean this near
         p = kelpStem(k, s);
@@ -965,6 +969,11 @@ void main() {
         vec4 r;
         KelpLeaf l = kelpLeaf(k, plant, leaf, false, r);
         if (distance(l.base, uEye) - 1.1 * l.length_ > focus + 0.6) return;
+        // How much of the frame it covers (of its height squared), its blur with it: over a twelfth it goes, whole.
+        vec3 middle = leafPoint(l, 0.5, 0.0);
+        float away = max(distance(middle, uEye), 0.3), tall = 0.5 * uProjection[1][1] / away;
+        stands *= 1.0 - smoothstep(0.08, 0.24, l.length_ * tall * 2.0 * (1.3 * l.width + KELP_LENS_WIDE * uKelpLens.y * max(1.0 - away / focus, 0.0)) * tall);
+        if (stands <= 0.0) return;
         float ahead = s < 0.5 ? 0.02 : -0.02;
         p = leafPoint(l, s, 0.0);
         along = normalize((leafPoint(l, s + ahead, 0.0) - p) * sign(ahead) + vec3(0.0, 1e-6, 0.0));
@@ -972,13 +981,14 @@ void main() {
         across = normalize(cross(along, normalize(p - uEye)) + vec3(1e-5, 0.0, 0.0));
         wide = max(abs(dot(half_, across)), 0.22 * length(half_));               // as wide as the eye sees it; its folds keep it from a line
         // Where it runs straight at the eye it has no side to spread to: it thins out there, never a fan of spikes.
-        kept = 1.0 - smoothstep(0.80, 0.96, abs(dot(along, normalize(p - uEye))));
+        kept = stands - stands * smoothstep(0.80, 0.96, abs(dot(along, normalize(p - uEye))));
         turned = dot(half_, across) < 0.0 ? -1.0 : 1.0;
         p = mix(p, 0.5 * (one + other), 0.5);
         front = cross(along, half_) + vec3(0.0, 1e-7, 0.0);
         place = leafPlace(r);
         seed = l.seed;
     }
+    if (stalk) kept = 1.0 + stands;
     float far = distance(p, uEye), disc = KELP_LENS_WIDE * uKelpLens.y * max(1.0 - far / max(focus, 0.1), 0.0);
     float reach = far < focus + 1.6 ? wide + max(disc, 0.004 * far) : 0.0;       // nothing to draw past the focus
     vWorld = p + across * side * reach;
@@ -1000,14 +1010,15 @@ in vec4 vLeaf;
 in vec4 vSoft;
 void main() {
     float far = distance(uEye, vWorld), pixel = 0.7 * length(fwidth(vWorld)), wide = max(vSoft.y, 1e-4), disc = max(vSoft.z, pixel);
+    bool stalk = vSoft.w > 1.0;
     // The strip seen through the lens's disc: its two edges, each as soft as the disc is wide.
     float cover = smoothstep(-1.0, 1.0, (wide - vSoft.x) / disc) + smoothstep(-1.0, 1.0, (wide + vSoft.x) / disc) - 1.0;
     // The scene holds it where it is in focus; there the two draws pass it over without a seam. At the lens it is gone.
-    cover *= (1.0 - smoothstep(uKelpLens.x, uKelpLens.x + 0.5, far)) * smoothstep(0.5, 4.5, far) * min(vSoft.w, 1.0);
+    cover *= (1.0 - smoothstep(uKelpLens.x, uKelpLens.x + 0.5, far)) * smoothstep(0.5, 3.0, far) * (stalk ? vSoft.w - 1.0 : vSoft.w);
     vec3 eye = normalize(uEye - vWorld), colour;
     // Across it, the light of its whole width runs out over the disc: its edges are nowhere but in the cover.
     float t = clamp(vLeaf.x, 0.0, 1.0), seed = vLeaf.z, soft = disc / wide, x = clamp(vSoft.x / (wide + disc), -1.0, 1.0) * mix(1.0, 0.75, min(soft, 1.0));
-    if (vSoft.w > 1.5) colour = stemLight(vWorld, vAcross, normalize(vNormal), eye, t, vLeaf.w, seed, x, max(pixel, disc), soft);
+    if (stalk) colour = stemLight(vWorld, vAcross, normalize(vNormal), eye, t, vLeaf.w, seed, x, max(pixel, disc), soft);
     else {
         vec3 n = normalize(vNormal);
         if (dot(n, eye) < 0.0) n = -n;
