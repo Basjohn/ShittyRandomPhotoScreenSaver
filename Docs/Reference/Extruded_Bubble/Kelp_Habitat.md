@@ -77,8 +77,11 @@ water. Surface, rays, habitat and bubbles all take that place, so the scene hold
 one body of light with brighter parts in it, worked out along the view ray and never drawn in screen space. With the
 habitat, mist hangs low over the rock.
 
-**The surface and the murk** serve either light. Wavelets gather round the opening: the fixed place, or where a far sun
-stands from the eye, then calmer and finer. Murk at four depths of the world dims and clears the rays as the view turns.
+**The surface and the murk** serve either light. Under a light with a place, Wavelets bring the kelp's own look: white
+slivers gathered over the opening (`waveletSurface`). Under the far sun they are only better-shaped waves
+(`waveletNormal`) and the light through them is the ripples' (`sunThrough`), so a preset keeps its colour, its calm and
+its narrow band. Laid over Night Water, the kelp's look read as cloud and drowned the rays: a surface is judged in the
+light it stands in. Murk at four depths of the world dims and clears the rays as the view turns.
 
 **How much arrives.** The light grid is a 3D image whose columns follow the light from where the rays meet, through the
 opening, down. Each record `shade_count` lays the bent leaves and stalks into it and `shade_sweep` runs down every
