@@ -107,6 +107,11 @@ the scene; Qt delivers it there next either way (R-299). Only the scene's stacki
 and for every press inside the 700 ms pointer guard. Prove such a rule with real input on a shown scene and a control
 under it, never by asking the handler.
 
+**Who holds the pointer's shape:** Qt Quick shows the cursor of the topmost item under the pointer that has one. The
+root item holds the Halo (R-295) and a control its own shape. A
+`MouseArea` has an arrow from birth, even disabled, so one laid over other controls to take input sets
+`cursorShape: undefined` (R-304, `tests/test_cursor_shapes_over_controls.py`).
+
 **Bubble fullscreen outline:** Bubble's fullscreen presentation must firm its authored hero outlines with the
 drawn size, using the existing bounded stroke rule and ceiling. Ordinary and adjusted viewport rules and authored
 border controls remain unchanged.

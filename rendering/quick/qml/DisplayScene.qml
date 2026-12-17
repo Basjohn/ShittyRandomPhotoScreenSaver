@@ -668,13 +668,15 @@ Item {
 
         // Nothing passes through PAUSED (decision 17): while paused the dim takes every press, double click and wheel
         // meant for what lies beneath. PAUSED above it, the corner glyphs (z 260) and the context menu (z 300) come
-        // first; it declares no cursor, so the Halo's stays. Where a click exits the saver it never arrives here.
+        // first. Where a click exits the saver it never arrives here. A MouseArea holds an arrow from birth, disabled or
+        // not, so its cursor is unset and the Halo's stays (R-304).
         MouseArea {
             objectName: "pausedShield"
             property bool consumesDoubleClick: true
             anchors.fill: parent
             enabled: displayScene.pausedShieldUp
             acceptedButtons: Qt.AllButtons
+            cursorShape: undefined
             onWheel: wheel => { wheel.accepted = true }
             // Nor does hover: a card beneath would glow and offer glyphs that take no click. Nothing reads it.
             HoverHandler {
@@ -1139,13 +1141,15 @@ Item {
 
     // The click or wheel that only woke the displays, or only ended a pause (decisions 17 and 20): the window raises
     // this just before Qt delivers that event here, above everything, the corner glyphs and the menu too. It takes the
-    // one press and its release, or the one wheel, and stands down.
+    // one press and its release, or the one wheel, and stands down. It must hold no cursor: a MouseArea has an arrow from
+    // birth, and a disabled one keeps it, so standing on top it hid every control's shape and the Halo (R-304).
     MouseArea {
         objectName: "takenInputShield"
         anchors.fill: parent
         z: 1100
         enabled: displayScene.inputTaken
         acceptedButtons: Qt.AllButtons
+        cursorShape: undefined
         onReleased: displayScene.inputTaken = false
         onCanceled: displayScene.inputTaken = false
         onWheel: wheel => { wheel.accepted = true; displayScene.inputTaken = false }
