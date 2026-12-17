@@ -1,6 +1,6 @@
-"""Extruded Bubble's Kelp Habitat (N6.2): settled once by the core, rooted, and bent without coming apart.
+"""Extruded Bubble's Kelp Habitat (N6.2): settled once by the core, rooted, bent without coming apart, and lit through itself.
 
-The product's own two compute entries and its bend run here in OpenGL on this file's own numbers (the habitat itself is
+The product's own compute entries and its bend run here in OpenGL on this file's own numbers (the habitat itself is
 drawn on Vulkan alone); nothing here is a preset's.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from OpenGL import GL as gl
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.native import extruded_bubble_values as values
 
-_PROBE = "#version 460 core\n" + kelp._GRID_GLSL + kelp._STEM_GLSL + kelp._LEAF_GLSL + """
+_PROBE = "#version 460 core\n" + kelp.SCENE3D_HASH_GLSL + kelp._GRID_GLSL + kelp._STEM_UNIFORMS_GLSL + kelp._STEM_GLSL + kelp._LEAF_GLSL + """
 layout(local_size_x = 64) in;
 layout(std430, binding = 5) writeonly buffer Out { vec4 found[]; };
 const int SAMPLES = 33;
@@ -30,10 +30,30 @@ void main() {
 }
 """
 _SAMPLES = 33
+#: The drawn ground round an eye: how high it stands at each place of a square, in steps of ``STEP``.
+_GROUND_PROBE = (kelp._SHADE_HEAD % "layout(local_size_x = 8, local_size_y = 8) in;") + kelp._GROUND_HERE_GLSL + """
+layout(std430, binding = 5) writeonly buffer Out { float found[]; };
+void main() {
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    found[at.y * 64 + at.x] = groundHere(uEye.xz + (vec2(at) - 31.5) * 0.25);
+}
+"""
+_ENTRIES = ("ground", "plants", "shade_count", "shade_sweep")
+_PLACE = (0.0, 13.0, -2.0)                              # where the light's rays meet, over a surface at 8.5
+
+
+def _texture(name: str, image_unit: int, size: tuple[int, ...]) -> int:
+    made = int(gl.glGenTextures(1))
+    target, store = ((gl.GL_TEXTURE_3D, gl.glTexStorage3D) if len(size) == 3 else (gl.GL_TEXTURE_2D, gl.glTexStorage2D))
+    gl.glBindTexture(target, made)
+    layered, kind = len(size) == 3, gl.GL_R16F if len(size) == 3 else gl.GL_RGBA16F
+    store(target, 1, kind, *size)
+    gl.glBindImageTexture(image_unit, made, 0, layered, 0, gl.GL_READ_WRITE, kind)
+    return made
 
 
 class _Habitat:
-    """The two entries run for one layout, read back; and the bend worked out for any current."""
+    """Its entries run for one layout, read back; and the bend worked out for any current."""
 
     def __init__(self) -> None:
         from rendering.quick.render.gl_resources import compile_compute_program
@@ -41,15 +61,53 @@ class _Habitat:
 
         self.capture = OffscreenRenderTarget(16, 16)
         self.programs = {name: compile_compute_program(text, label=f"kelp {name}")
-                         for name, text in (*kelp.HABITAT_COMPUTE.items(), ("probe", _PROBE))}
-        self.buffers = {name: int(gl.glGenBuffers(1)) for name in ("ground", "plants", "block", "out")}
+                         for name, text in (*((name, self._text(name)) for name in _ENTRIES), ("probe", _PROBE),
+                                            ("ground_probe", _GROUND_PROBE))}
+        self.buffers = {name: int(gl.glGenBuffers(1)) for name in ("ground", "plants", "shade", "block", "out")}
         sizes = kelp.buffer_bytes()
         for name, size, binding in (("ground", sizes[kelp.GROUND], kelp.GROUND_BINDING),
                                     ("plants", sizes[kelp.PLANTS], kelp.PLANTS_BINDING),
+                                    ("shade", sizes[kelp.SHADE_COUNT], kelp.SHADE_COUNT_BINDING),
                                     ("out", 32 * _SAMPLES * kelp.STEMS, 5)):
             gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER, self.buffers[name])
             gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER, size, None, gl.GL_DYNAMIC_COPY)
             gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER, binding, self.buffers[name])
+
+        gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER, self.buffers["shade"])
+        gl.glClearBufferData(gl.GL_SHADER_STORAGE_BUFFER, gl.GL_R32UI, gl.GL_RED_INTEGER, gl.GL_UNSIGNED_INT, None)
+        self.image = _texture("shade", 3, kelp.SHADE_SIZE)
+
+    @staticmethod
+    def _text(name: str) -> str:
+        """The entry's own text, its image on a unit OpenGL has."""
+        return kelp.HABITAT_COMPUTE[name].replace(f"layout(r16f, binding = {kelp.SHADE_IMAGE_BINDING})", "layout(r16f, binding = 3)")
+
+    def _block(self, block: bytes) -> None:
+        gl.glBindBuffer(gl.GL_UNIFORM_BUFFER, self.buffers["block"])
+        gl.glBufferData(gl.GL_UNIFORM_BUFFER, len(block), block, gl.GL_DYNAMIC_DRAW)
+        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, kelp.COMPUTE_BLOCK_BINDING, self.buffers["block"])
+
+    def _seen(self, eye, density: float) -> None:
+        self._block(struct.pack("<4f 2f f f 3fx4x 3fx4x".replace("x4x", "f"), 0.0, 0.0, 0.0, 0.0, 0.94, 0.342, density, 1.0,
+                                *eye, 0.0, *_PLACE, 0.0))
+
+    def lit(self, eye=(0.0, 2.4, 15.0), *, density: float = 1.0) -> np.ndarray:
+        """How much light arrives in every cell of the light grid: (rows down, along, across)."""
+        self._seen(eye, density)
+        for name, key in (("shade_count", "count"), ("shade_sweep", "sweep")):
+            gl.glUseProgram(self.programs[name])
+            gl.glDispatchCompute(*kelp.shade_groups()[key])
+            gl.glMemoryBarrier(gl.GL_ALL_BARRIER_BITS)
+        gl.glBindTexture(gl.GL_TEXTURE_3D, self.image)
+        across, along, rows = kelp.SHADE_SIZE
+        return np.frombuffer(bytes(gl.glGetTexImage(gl.GL_TEXTURE_3D, 0, gl.GL_RED, gl.GL_FLOAT)), np.float32).reshape(rows, along, across)
+
+    def ground_round(self, eye) -> np.ndarray:
+        """How high the drawn ground stands within eight units of the eye, every quarter unit."""
+        self._seen(eye, 1.0)
+        gl.glUseProgram(self.programs["ground_probe"])
+        gl.glDispatchCompute(8, 8, 1)
+        return self._read("out", (64, 64))
 
     def _read(self, name: str, shape: tuple[int, ...]) -> np.ndarray:
         gl.glMemoryBarrier(gl.GL_ALL_BARRIER_BITS)
@@ -58,16 +116,14 @@ class _Habitat:
         return np.frombuffer(bytes(gl.glGetBufferSubData(gl.GL_SHADER_STORAGE_BUFFER, 0, size)), np.float32).reshape(shape)
 
     def settle(self, *, layout: int = 1, slopes: float = 1.0, boulders: float = 1.0, height: float = 1.0):
-        block = struct.pack("<Ifff", layout, slopes, boulders, height)
-        gl.glBindBuffer(gl.GL_UNIFORM_BUFFER, self.buffers["block"])
-        gl.glBufferData(gl.GL_UNIFORM_BUFFER, len(block), block, gl.GL_DYNAMIC_DRAW)
-        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, kelp.COMPUTE_BLOCK_BINDING, self.buffers["block"])
+        self._block(struct.pack("<Ifff", layout, slopes, boulders, height))
         across, along = kelp.GROUND_NODES
         for name, groups in (("ground", (-(-across // 8), -(-along // 8), 1)),
                              ("plants", (-(-(kelp.STEMS + kelp.TUFTS) // 64), 1, 1))):
             gl.glUseProgram(self.programs[name])
             gl.glDispatchCompute(*groups)
-        return (self._read("ground", (along, across, 4)),
+        ground = self._read("ground", (along, across, kelp.GROUND_ROWS, 4))[:, :, 0]
+        return (ground[..., 0] + ground[..., 3],                          # the bank and the boulders on it
                 self._read("plants", (kelp.STEMS + kelp.TUFTS, kelp.PLANT_ROWS, 4)))
 
     def bend(self, current, *, density: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
@@ -113,7 +169,7 @@ def test_every_plant_is_rooted_on_the_rock_and_leaves_the_middle_open(habitat, l
     cell = 0.35                                                          # a root stands between grid nodes
     for root in grown[:, 0, :3]:
         i, j = np.argmin(np.abs(xs - root[0])), np.argmin(np.abs(zs - root[2]))
-        near = ground[max(j - 2, 0):j + 3, max(i - 2, 0):i + 3, 0]
+        near = ground[max(j - 2, 0):j + 3, max(i - 2, 0):i + 3]
         assert near.min() - cell <= root[1] <= near.max() + 0.05         # on the rock, never over it
     stems = plants[:kelp.STEMS]
     tall = stems[stems[:, 0, 3] > 6.0]
@@ -125,15 +181,60 @@ def test_every_plant_is_rooted_on_the_rock_and_leaves_the_middle_open(habitat, l
 def test_another_layout_is_another_habitat_and_the_same_one_is_the_same(habitat):
     first, again, other = (habitat.settle(layout=layout) for layout in (3, 3, 4))
     assert all(np.array_equal(a, b) for a, b in zip(first, again))
-    assert not np.array_equal(first[0][..., 0], other[0][..., 0]) and not np.array_equal(first[1], other[1])
+    assert not np.array_equal(first[0], other[0]) and not np.array_equal(first[1], other[1])
 
 
-def test_the_home_view_starts_in_open_water_in_every_layout(habitat):
-    xs, zs = _places()
-    near = np.hypot(xs[None, :], zs[:, None] - 15.0) < 1.5
+def test_the_ground_gives_way_under_the_eye_from_every_side_in_every_layout(habitat):
+    """No view starts inside a rock, however low the camera goes and wherever it orbits to."""
+    steps = (np.arange(64) - 31.5) * 0.25
+    under = np.hypot(steps[None, :], steps[:, None]) < 1.5
     for layout in range(1, 25):
-        ground, _plants = habitat.settle(layout=layout)
-        assert ground[..., 0][near].max() < -5.5                         # the lowest the camera may stand is -5
+        habitat.settle(layout=layout)
+        for turn in np.linspace(0.0, 2.0 * np.pi, 7)[:-1]:
+            for height in (-5.0, 2.4, 7.0):
+                eye = (15.0 * np.sin(turn), height, 15.0 * np.cos(turn))
+                assert habitat.ground_round(eye)[under].max() < height - 0.8
+
+
+def test_what_stands_in_the_light_leaves_less_of_it_and_never_gives_any_back(habitat):
+    habitat.settle()
+    full, bare = habitat.lit(density=1.0), habitat.lit(density=0.0)
+    for lit in (full, bare):
+        assert lit.min() >= 0.0 and lit.max() <= 1.0 and lit.max() > 0.99
+        assert (np.diff(lit, axis=0) <= 1e-3).all()                      # down a column the light only lessens
+        assert np.median(lit[-1]) < 0.05                                 # none of it reaches through the rock
+    assert (full <= bare + 1e-3).all() and full.mean() < bare.mean() - 0.01      # kelp shades, and only shades
+    assert np.array_equal(habitat.lit(density=0.0), bare)                # nothing of one record is left for the next
+
+
+@pytest.mark.parametrize("tile", ["stone", "blade"])
+def test_a_relief_tile_is_worn_rock_or_a_blade_and_the_stone_repeats(habitat, tile):
+    from rendering.gl_programs.extruded_bubble_relief import RELIEF_BINDING, RELIEF_COMPUTE, RELIEF_TILES
+    from rendering.quick.render.gl_resources import compile_compute_program
+
+    text, made = RELIEF_COMPUTE[tile], []
+    for i, (_name, _sampler, width, height, _taps) in enumerate(RELIEF_TILES[tile]):
+        text = text.replace(f"binding = {RELIEF_BINDING + i})", f"binding = {i})")
+        made.append(_texture(tile, i, (width, height)))
+    program = compile_compute_program(text, label=tile)
+    gl.glUseProgram(program)
+    _n, _s, width, height, _t = RELIEF_TILES[tile][0]
+    gl.glDispatchCompute(-(-width // 8), -(-height // 8), 1)
+    gl.glMemoryBarrier(gl.GL_ALL_BARRIER_BITS)
+    copies = []
+    for texture, (_name, _sampler, width, height, _taps) in zip(made, RELIEF_TILES[tile]):
+        gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
+        copies.append(np.frombuffer(bytes(gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, gl.GL_FLOAT)),
+                                    np.float32).reshape(height, width, 4))
+    gl.glDeleteTextures(len(made), made)
+    gl.glDeleteProgram(program)
+    fine, small = copies[0], copies[-1]
+    assert np.isfinite(fine).all() and fine[..., :2].std() > 0.05        # it has relief
+    assert not fine[..., 3].any() and small[..., 3].mean() > 0.0         # a smaller copy knows what it lost
+    if tile == "stone":
+        inside = np.abs(np.diff(fine[..., 2], axis=1)).mean()
+        assert np.abs(fine[:, 0, 2] - fine[:, -1, 2]).mean() < 3.0 * inside      # no seam where it repeats
+        assert np.abs(fine[0, :, 2] - fine[-1, :, 2]).mean() < 3.0 * inside
 
 
 def test_the_current_bends_the_tips_and_never_moves_a_root_or_parts_a_leaf(habitat):
@@ -197,5 +298,6 @@ def test_without_the_habitat_the_program_has_none_of_it():
     added = [p.name for p in with_["passes"] if p.name not in names]
     assert added and all(name.startswith("kelp_") for name in added)
     assert [p.name for p in with_["passes"] if p.name not in added] == names
-    assert {b.name for b in with_["buffers"]} - {b.name for b in without["buffers"]} == {kelp.GROUND, kelp.PLANTS}
+    assert {b.name for b in with_["buffers"]} - {b.name for b in without["buffers"]} == {kelp.GROUND, kelp.PLANTS, kelp.SHADE_COUNT}
+    assert not without["images"] and kelp.SHADE in {i.name for i in with_["images"]}
     assert len(added) <= 10 and len(with_["passes"]) <= 48               # the core's passes, with room left
