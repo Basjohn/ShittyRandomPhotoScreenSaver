@@ -1134,11 +1134,11 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
 // A bubble seen along one view ray (view space: the ray, the sphere's centre and radius): the ray traced exactly
 // through the hollow sphere, every path looked up in the scene itself. Toward the rim, where the paths change from
 // one pixel to the next (light guided round inside the wall), four rays spread over the pixel are averaged.
-// Clear glass (Atmosphere): a thin clear wall in lit water, as an eye sees it. The water and whatever grows behind it
-// show through bent and a little darker, darkest just inside the edge; the edge is one hair-thin line that mirrors the
-// water all round it (bright above, dim below) with a fainter arc inside; the opening above mirrors as two or three
-// small sharp glints, on the near wall toward the light and upside down on the far wall. One look-up each, sized in
-// pixels, so it is as clean on a bead as on a large shell.
+// Clear glass (Atmosphere): a bubble of air in lit water, as an eye sees it. It is all but the water round it: that shows
+// through, a little brighter in the middle, spread wide toward the edge, where the kelp and the light beside it crowd in;
+// past the angle that lets light through, its skin mirrors the same surroundings in two broken lines. The opening above
+// mirrors as a ragged patch that runs into the edge, and again upside down on the far wall. What shows through has
+// crossed the water already, so only the bubble's own light takes the veil in front of it.
 vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, float seed) {
     float facing = clamp(dot(normalView, -rayView), 0.0, 1.0);
     float r = sqrt(max(1.0 - facing * facing, 0.0)), edge = (1.0 - r) * pixels;
@@ -1150,61 +1150,63 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec2 at = vec2(dot(normalView, across), dot(normalView, upward));
     vec2 light = vec2(dot(toLight, across), dot(toLight, upward));
     vec2 side = light / max(length(light), 1e-3);
-    // Through it: the frame behind, bent.
+    // Through it: the frame behind, bent outward more and more toward the edge.
     vec3 leaves;
-    vec3 bent = sceneSphereRefraction(rayView, normalView, 1.11, leaves);
+    vec3 bent = sceneSphereRefraction(rayView, normalView, 1.17, leaves);
     vec3 here = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
     // The bend crowds the view toward the edge: four points of the pixel there, so what it holds never sparkles.
-    vec3 spread = across * uPixelSize * max(-pointView.z, 0.1) * (1.0 + 5.0 * r * r), rise_ = upward * length(spread);
+    vec3 spread = across * uPixelSize * max(-pointView.z, 0.1) * (1.0 + 6.0 * r * r * r), rise_ = upward * length(spread);
     vec3 far_ = pointView + bent * 5.0;
     vec4 behind = 0.25 * (behindAt(far_ + spread * 0.9 + rise_ * 0.3, 0.0) + behindAt(far_ - spread * 0.9 - rise_ * 0.3, 0.0)
                           + behindAt(far_ + rise_ * 0.9 - spread * 0.3, 0.0) + behindAt(far_ - rise_ * 0.9 + spread * 0.3, 0.0));
-    vec3 seen = mix(here, behind.rgb, behind.a * smoothstep(3.0, 9.0, pixels));
-    float band = exp(-pow((1.0 - r) / 0.20, 2.0));                      // darkest just inside the edge
-    vec3 colour = seen * (0.92 - 0.46 * band);
-    float alpha = mix(0.50, 0.96, smoothstep(0.30, 0.90, r));
-    // The edge and its inner arc.
-    vec3 round_ = textureLod(uProbe, uViewToWorld * reflect(rayView, normalView), max(uProbeLevels - 5.0, 0.0)).rgb;
+    vec3 seen = mix(here, behind.rgb / max(behind.a, 1e-3), smoothstep(0.0, 0.6, behind.a) * smoothstep(3.0, 9.0, pixels));
+    // Lit a little from within, darkest in the ring where the light turns away.
+    float band = exp(-pow((r - 0.875) / 0.075, 2.0)) * smoothstep(5.0, 12.0, pixels);
+    vec3 colour = seen * (1.02 + 0.16 * (1.0 - smoothstep(0.15, 0.80, r)) * glassLight - 0.60 * band);
+    float alpha = mix(0.75, 0.98, smoothstep(0.30, 0.85, r));
+    // Its skin, where it mirrors: what stands beside it in the frame, the water's own light where the frame ends.
+    vec3 mirrored = reflect(rayView, normalView);
+    vec3 round_ = textureLod(uProbe, uViewToWorld * mirrored, max(uProbeLevels - 5.0, 0.0)).rgb;
+    vec4 beside = behindAt(pointView + mirrored * 4.0, 0.0);
+    round_ = mix(round_, beside.rgb, beside.a * 0.85);
     float lit = 0.5 + 0.5 * dot(at / max(r, 1e-3), side), under = 1.0 - lit;
-    // Drawn as with a pen: heavier toward the light and opposite it, a hair between.
-    float line = clamp(0.016 * pixels, 0.6, 1.3) * (0.65 + 1.1 * lit * lit * lit + 0.6 * pow(under, 4.0));
-    float rim = exp(-pow((edge - line) / line, 2.0));
-    float arc = exp(-pow((edge - 0.085 * pixels) / max(0.012 * pixels, 0.6), 2.0)) * smoothstep(9.0, 20.0, pixels);
-    vec3 water = mix(uSkyTint, uShaftColour, 0.5);
-    // It mirrors all the light round it at once, so it is nearly colourless, and never the same twice along it.
+    vec3 water = mix(uSkyTint, uShaftColour, 0.75);
+    // Never the same twice along it: heavy toward the light and opposite it, broken in between.
     float way = atan(at.y, at.x) * 1.2732395, uneven = skyNoise2(vec2(way * 2.0 + 40.0, seed * 37.0), 113u);
-    vec3 edgeLight = round_ * 0.8 + water * 0.12;
-    edgeLight = mix(edgeLight, vec3(dot(edgeLight, vec3(0.30, 0.45, 0.25))) * vec3(0.86, 1.0, 0.98), 0.65);
-    edgeLight = min(edgeLight * (0.26 + 1.9 * pow(lit, 5.0) + 1.2 * pow(under, 6.0)) * (0.45 + 1.1 * uneven), vec3(0.95));
-    vec3 glow = rim * edgeLight * 1.9 + arc * edgeLight * 0.60 * (0.25 + lit * lit + 0.6 * under * under);
-    // Bits of the light and the dark round it, caught small just inside the edge.
-    float bits = smoothstep(0.60, 0.80, skyNoise2(vec2(way * 5.0 + 60.0, seed * 91.0), 127u));
-    glow += edgeLight * bits * exp(-pow((r - 0.88) / 0.035, 2.0)) * 1.3 * smoothstep(9.0, 20.0, pixels);
-    // Light gathered by the far wall: a faint crescent away from the opening.
-    glow += water * 0.16 * pow(under, 3.0) * exp(-pow((r - 0.86) / 0.07, 2.0));
-    // The opening, mirrored: slivers along the curve of the glass, split as the moving surface splits it.
-    float turn = (seed - 0.5) * 0.5, c = cos(turn), s = sin(turn);
-    vec2 lead = mat2(c, s, -s, c) * side, cross_ = vec2(-lead.y, lead.x);
-    float soft = 0.7 / max(pixels, 1.0);
-    float glints = 0.0;
-    for (int i = 0; i < 4; ++i) {
-        float n = float(i), pick = fract(seed * 23.17 + n * 0.618034);
-        bool back = i > 1;                                              // two on the near wall, two on the far one
-        float out_ = back ? -(0.78 + 0.11 * (n - 2.0)) : (0.70 + 0.19 * n), swing = (back ? 0.16 : 0.12) * (pick - 0.5) * 2.0;
-        vec2 d = at - (lead * out_ + cross_ * (swing + (back ? 0.10 : -0.08) * mod(n, 2.0)));
-        vec2 size = vec2(mix(0.026, 0.044, pick), mix(0.050, 0.105, pick)) * (i == 0 ? 1.15 : i == 2 ? 1.0 : 0.65);
-        vec2 wide = size + soft;
-        // Widened to a pixel on small shells, at the light they had.
-        float kept = size.x * size.y / (wide.x * wide.y);
-        float shape = dot(vec2(dot(d, lead), dot(d, cross_)) / wide, vec2(dot(d, lead), dot(d, cross_)) / wide);
-        // A white heart with its light running out round it, not a flat patch.
-        glints += (exp(-shape * 1.6) * 2.2 + 0.10 / (1.0 + shape)) * smoothstep(9.0, 1.0, shape) * mix(kept, 1.0, 0.5) * (i == 0 ? 1.0 : i == 2 ? 0.8 : 0.5);
+    float broken = smoothstep(0.34, 0.62, skyNoise2(vec2(way * 3.6 + 60.0, seed * 91.0), 127u));
+    float line = clamp(0.020 * pixels, 0.65, 1.6) * (0.60 + 0.9 * pow(lit, 4.0) + 0.5 * pow(under, 5.0));
+    float rim = exp(-pow((edge - line) / line, 2.0));
+    float arc = exp(-pow((edge - (0.075 + 0.030 * uneven) * pixels) / max(0.016 * pixels, 0.6), 2.0)) * smoothstep(9.0, 18.0, pixels);
+    vec3 edgeLight = (round_ * 1.5 + water * 0.10 * (0.4 + 0.6 * glassLight)) * (0.50 + 1.5 * pow(lit, 4.0) + 0.9 * pow(under, 6.0)) * (0.40 + 1.2 * uneven);
+    edgeLight = min(edgeLight, vec3(1.1));
+    vec3 glow = edgeLight * (rim * 1.5 + arc * (0.15 + 1.15 * broken) * (0.35 + lit * lit + under * under));
+    // Light gathered by the far wall: a soft crescent away from the opening, and the faint fall of it through the middle.
+    glow += water * glassLight * (0.14 * pow(under, 3.0) * exp(-pow((r - 0.80) / 0.11, 2.0)));
+    // The opening, mirrored: a patch inside, an arc on the edge and the neck between, torn as the surface is.
+    float turn = (seed - 0.5) * 0.7, c = cos(turn), s = sin(turn), soft = 1.1 / max(pixels, 1.0), glints = 0.0;
+    vec2 lead = mat2(c, s, -s, c) * side;
+    for (int i = 0; i < 2; ++i) {
+        // The near wall's, toward the light; the far wall's, across from it, smaller and a little askew.
+        float pick = fract(seed * 23.17 + 0.618034 * float(i)), scale = (i == 0 ? 1.0 : 0.80) * mix(0.75, 1.15, pick);
+        if (i == 1) lead = -(lead + 0.28 * (pick - 0.5) * vec2(-lead.y, lead.x));
+        vec2 q = vec2(dot(at, lead), dot(at, vec2(-lead.y, lead.x)));            // toward it, and along the edge
+        float along = atan(q.y, q.x);
+        vec2 d = (q - vec2(0.755, 0.05 * (pick - 0.5))) / (vec2(0.050, 0.095) * scale + soft);
+        float patch_ = exp(-dot(d, d));
+        float arc_ = exp(-pow((r - 0.945) / (0.026 + soft), 2.0)) * exp(-pow((along - 0.25 * (pick - 0.5)) / (0.42 * scale), 2.0));
+        float neck = exp(-pow((q.y - 0.02) / (0.030 * scale + soft), 2.0)) * smoothstep(0.70, 0.80, q.x) * smoothstep(0.99, 0.93, r);
+        float torn = 0.45 + 1.1 * skyNoise2(at * mix(9.0, 6.0, smoothstep(30.0, 10.0, pixels)) + 70.0 * seed + 31.0 * float(i), 131u);
+        float shape = (patch_ + 0.80 * arc_ + 0.55 * neck) * torn, crisp = clamp(3.0 * soft, 0.10, 0.45);
+        glints += (smoothstep(0.50 - crisp, 0.50 + crisp, shape) + 0.10 * shape) * (i == 0 ? 1.0 : 0.85);
     }
-    vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.6;
-    glow = glow * sqrt(glassLight) + spark * (0.35 + 0.65 * glassLight);
+    vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4;
+    glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);
     float own = clamp(dot(glow, vec3(0.3333)) * 1.2, 0.0, 1.0);
+    vec3 veil = glassHaze(vec3(0.0), pointView);
+    glow = max(glassHaze(glow, pointView) - veil * (1.0 - own), vec3(0.0));
     return vec4((colour * alpha * (1.0 - own) + glow) / max(mix(alpha, 1.0, own), 1e-3), mix(alpha, 1.0, own));
 }
+float glassVeiled = 0.0;         // the share of a bubble's look that has the water in front of it already
 const float kRimRaysFull = 10.0;  // radius px from which a rim pixel averages eight rays (four below)
 const float kSmallShellRays = 6.0;  // radius px below which every pixel of a shell averages rays, its face too
 const float kBeadShellFrom = 2.0;   // radius px from which a bead blends from glass speck to a shaded shell
@@ -1214,6 +1216,7 @@ vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float 
     vec4 clearLook = vec4(0.0);
     if (clear_ > 0.0) {
         clearLook = clearGlass(rayView, normalize(frontView - sphere.xyz), frontView, pixels, glassSeed);
+        glassVeiled = clear_;
         if (clear_ >= 1.0) return clearLook;
     }
     // Each pixel sees a cone of directions as wide as the curvature it covers: read the probe at that level.
@@ -1377,7 +1380,7 @@ void main() {
     vec3 speckLight = behind * (0.55 + 0.45 * centreness)
                     + mix(uSkyTint, uShaftColour, 0.4) * uSpeckGlow * sparkle * (0.7 + 0.6 * centreness) * glassLight;
     shaded = mix(shaded, vec4(speckLight, 0.3 + 0.5 * centreness), speck);
-    shaded.rgb = glassHaze(shaded.rgb, front);
+    shaded.rgb = mix(glassHaze(shaded.rgb, front), shaded.rgb, glassVeiled * (1.0 - speck));
     float alpha = shaded.a * coverage * mix(mix(vExtra.z, 1.0, 0.3), max(vExtra.z, 0.55), speck) * vOpacity;
     if (uLitGlass > 0.0) {
         // Lit Glass rides on top as light (0 leaves every expression here untouched).
@@ -1527,7 +1530,7 @@ void main() {
     float localPixels = r / (uPixelSize * framedPixelDepth(max(-point.z, 0.1)));
     glassStandsAt(vBound.xyz, vInfo.z);
     vec4 shaded = shadeBubble(rayOrigin, ray, tangent, localPixels, 0.0, rayOrigin + point);
-    shaded.rgb = glassHaze(shaded.rgb, point);
+    shaded.rgb = mix(glassHaze(shaded.rgb, point), shaded.rgb, glassVeiled);
     if (uDiag == 5) shaded = vec4(vec3(coverage), 1.0);
 #ifndef NEAR_LAYER
     gl_FragDepth = sceneSphereDepth(point, uProjection);
