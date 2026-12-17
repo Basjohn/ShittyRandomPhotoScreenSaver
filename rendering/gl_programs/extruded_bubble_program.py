@@ -675,7 +675,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         if (down <= 0.0) continue;
         float below = -along.y * down - rise, spread = max(rise + below, 0.5) / rise;
         float broad = i % 5 == 0 ? 1.0 : 0.0;
-        float width = mix(mix(0.035, 0.19, seedB * seedB), mix(0.45, 0.95, seedB), broad) * spread;      // at the surface, and as it widens
+        float width = mix(mix(0.035, 0.19, seedB * seedB), mix(0.45, 0.95, seedB), broad) * spread * (uLightPlace.w / 3.6);     // as wide as the opening, and widening
         vec3 away = from + ray * s - along * down;
         float gone = dot(away, away) / (width * width);
         if (gone > 6.0) continue;
