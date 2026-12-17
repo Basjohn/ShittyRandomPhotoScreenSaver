@@ -517,7 +517,7 @@ def _displays_on(monkeypatch):
     from tools import visualizer_live_check as live_check
 
     _REAL_DISPLAYS_OFF_REASON = _REAL_DISPLAYS_OFF_REASON or live_check.displays_off_reason
-    monkeypatch.setattr(live_check, "displays_off_reason", lambda: None)
+    monkeypatch.setattr(live_check, "displays_off_reason", lambda **_kwargs: None)
 
 
 def _displays_reporting(monkeypatch, state):
@@ -546,6 +546,21 @@ def test_control_a_run_with_the_displays_on_holds_them_on_and_measures(monkeypat
     code, out = _run_live_check(monkeypatch, tmp_path, 0, report=lambda *a: reported.append(1) or 0)
     assert code == 0 and reported == [1]
     assert held == [live_check.ES_CONTINUOUS | live_check.ES_DISPLAY_REQUIRED]
+
+
+def test_a_run_about_the_idle_pause_holds_no_display(monkeypatch):
+    """A held display counts as activity, so the saver under test would never pause."""
+    from tools import d1_run, visualizer_live_check as live_check
+
+    held = _displays_reporting(monkeypatch, 1)
+    assert live_check.displays_off_reason(hold=False) is None and held == []
+    plain = ["--display", "1"]
+    for switched_on in (["--setting", "accessibility.pause.auto_idle_enabled=true"],
+                        ["--step", "5:set:accessibility.pause.auto_idle_enabled=true"]):
+        assert d1_run.needs_the_pc_idle(d1_run.parse_args(plain + switched_on))
+    for other in ([], ["--setting", "accessibility.pause.auto_idle_enabled=false"],
+                  ["--setting", "accessibility.pause.auto_enabled=true"]):
+        assert not d1_run.needs_the_pc_idle(d1_run.parse_args(plain + other))
 
 
 def test_the_console_display_state_is_read_from_windows():

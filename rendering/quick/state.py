@@ -8,6 +8,7 @@ from typing import Any
 
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QScreen
+from core.screen_labels import screen_labels
 from rendering.custom_layout_contract import get_screen_signature
 
 
@@ -179,10 +180,7 @@ def capture_display_identity(
     if geometry[2] <= 0 or geometry[3] <= 0:
         raise RuntimeError(f"screen {index} has invalid geometry: {geometry}")
 
-    name = str(screen.name() or "")
-    manufacturer = str(screen.manufacturer() or "")
-    model = str(screen.model() or "")
-    serial_number = str(screen.serialNumber() or "")
+    serial_number, manufacturer, model, name = screen_labels(screen)
     generation = (
         None if runtime_generation is None else int(runtime_generation)
     )

@@ -792,6 +792,12 @@ It is closed by that reveal, by generation retirement, by construction failure, 
 first-image retry is exhausted, or when no selected physical display is present. A stale edge cannot close a newer
 window, because disarm checks the label.
 
+**Which monitor a screen is:** a `QScreen` is an output, and Qt reads its serial, model and name only when it creates
+it. After a wake Windows may give a returning monitor the other one's output, and Qt then calls it by the other's name
+until the process ends (R-300). `core/screen_labels.py` `screen_labels` is the one reader of those labels; every
+identity (layout signatures, widget routes, presence keys, the topology signature) is built from it, and nothing reads
+them from the `QScreen` (`tests/test_screen_labels.py`).
+
 **Display power** is owned by one process-scoped `core.display_power.DisplayPowerAuthority` on the engine (the only
 display-power listener; Windows `GUID_CONSOLE_DISPLAY_STATE` message-only window, Linux Mutter or explicit inert). Its
 coalesced, generation-numbered edges reach rotation, `DisplayManager.set_display_power` (each runtime's transition snap

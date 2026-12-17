@@ -738,7 +738,7 @@ def test_posted_input_the_window_never_received_fails_a_visible_run_and_is_noted
 # -- the parent end to end, with the child and the displays faked ------------------------------------------------------
 
 def _main(monkeypatch, tmp_path, argv, *, displays=(D0, D1), outcome=None, displays_off=None, supervise=None):
-    monkeypatch.setattr(d1_run.live_check, "displays_off_reason", lambda: displays_off)
+    monkeypatch.setattr(d1_run.live_check, "displays_off_reason", lambda **_kwargs: displays_off)
     monkeypatch.setattr(d1_run, "enumerate_displays", lambda: list(displays))
     monkeypatch.setattr(d1_run, "win32_monitors", lambda: list(MONITORS))
     launched = []

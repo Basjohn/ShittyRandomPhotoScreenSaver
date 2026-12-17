@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.widgets.continuous_border import OutlinedListWidget
+from core.screen_labels import screen_labels
 from core.sources.folder_paths import contains_folder, display_folder_path, without_folder
 from core.sources.readiness import has_image_sources
 from ui.onboarding.state import is_dashboard_profile
@@ -294,7 +295,7 @@ class DisplaysPage(Page):
 
         for index, screen in enumerate(self.screens, 1):
             # The resolution Windows shows (device pixels) and its scale.
-            check = checkbox(f"{index} · {screen.name()} · {describe_screen_resolution(screen)}")
+            check = checkbox(f"{index} · {screen_labels(screen).name} · {describe_screen_resolution(screen)}")
             check.toggled.connect(self.save_selection)
             self.body.addWidget(check)
             self.checks.append(check)

@@ -1325,14 +1325,15 @@ def default_out(args) -> Path:
 ES_CONTINUOUS, ES_DISPLAY_REQUIRED = 0x80000000, 0x00000002
 
 
-def displays_off_reason() -> str | None:
+def displays_off_reason(*, hold: bool = True) -> str | None:
     """Why a measured run cannot start now, or None; when it can, the displays are kept on until this process ends.
 
     The saver parks the Visualizer while Windows reports the console displays off or dimmed, so a run started then
     (or that crosses the power plan's display timeout) measures a parked Visualizer: about 3 fps and no native draws.
     One query at start (about 10 ms), then ``SetThreadExecutionState`` holds the displays on for this process's life
     (Windows drops the hold when the process exits). A scheduled ``--display-off`` is injected into the saver and is
-    unaffected."""
+    unaffected. The idle pause counts a held display as activity (``core.user_activity``), so a run about it passes
+    ``hold=False``."""
     if sys.platform != "win32":
         return None
     sys.path.insert(0, str(ROOT))
@@ -1342,7 +1343,8 @@ def displays_off_reason() -> str | None:
     if state is not None and state != CONSOLE_DISPLAY_ON:
         return (f"Windows reports the displays {'off' if state == 0 else 'dimmed'} (console display state {state}); "
                 "the saver would park the Visualizer. Wake the displays and run again.")
-    ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED)
+    if hold:
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED)
     return None
 
 

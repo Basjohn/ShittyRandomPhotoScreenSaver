@@ -32,6 +32,7 @@ Fail closed, everything torn down on every path:
   topology or back for less than ``SLEEP_SETTLE_S``, at most N s, and records what it admitted; the step fails
   unless the saver's window is back on the chosen screen at its geometry and DPR when the window closes (N s, or
   ``SLEEP_SETTLE_S`` after that screen rejoined), and the guard is strict again from then on;
+* the displays are held on for the run, except when it switches the idle pause on (that hold counts as activity);
 * a watchdog kills the process tree (exit 4) if ``--exit-after`` has not ended it ``--startup-grace`` +
   ``--teardown-grace`` seconds after its deadline;
 * any failure (no reveal, a step that failed, no self-exit, a non-zero exit, a native fault line in the logs, no
@@ -976,7 +977,7 @@ class D1Driver:
             try:
                 window = unit.runtime.window
                 geometry = window.geometry()
-                rows.append({"screen_index": unit.screen_index, "screen": window.bound_screen.name(),
+                rows.append({"screen_index": unit.screen_index, "screen": _screen_name(window.bound_screen),
                              "geometry": [geometry.x(), geometry.y(), geometry.width(), geometry.height()],
                              "dpr": window.devicePixelRatio(), "hwnd": int(window.winId())})
             except Exception as exc:                      # a retired unit: recorded, never fatal
@@ -1082,7 +1083,7 @@ class D1Driver:
     def _placement(self) -> dict:
         window = self._window()
         geometry = window.geometry()
-        return {"screen": window.bound_screen.name(), "geometry": [geometry.x(), geometry.y(), geometry.width(),
+        return {"screen": _screen_name(window.bound_screen), "geometry": [geometry.x(), geometry.y(), geometry.width(),
                                                                geometry.height()],
                 "dpr": float(window.devicePixelRatio()), "hwnd": int(window.winId())}
 
@@ -1108,7 +1109,7 @@ class D1Driver:
         settle, deadline = timers
 
         def changed(kind: str, screen) -> None:
-            name = screen.name()
+            name = _screen_name(screen)
             record[f"screens_{kind}"].append({"at": self._now(), "screen": name})
             self._event(f"screen_{kind}", index=record["index"], screen=name,
                         windows=self._window_census(self._engine))
@@ -1172,7 +1173,7 @@ class D1Driver:
         """GUI thread, when the step fires: the window, its screen, the Visualizer and the crop item's rectangle."""
         facts = {"client_px": list(client_size(window)), "window_dpr": float(window.devicePixelRatio()),
                  "window_geometry": [window.x(), window.y(), window.width(), window.height()],
-                 "screen": window.bound_screen.name(), "visualizer": self._visualizer_facts()}
+                 "screen": _screen_name(window.bound_screen), "visualizer": self._visualizer_facts()}
         if self.crops:
             items = self._item_rects(window)
             if items:
@@ -1831,6 +1832,23 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _screen_name(screen) -> str:
+    """As the saver names it: Qt may call a display back from a sleep by another monitor's name (R-300)."""
+    from core.screen_labels import screen_labels
+
+    return screen_labels(screen).name
+
+
+IDLE_PAUSE_KEY = "accessibility.pause.auto_idle_enabled"
+
+
+def needs_the_pc_idle(args) -> bool:
+    """Whether this run switches the idle pause on: the runner then keeps no display on, because the saver counts that as
+    activity and would never pause (17 Dec: 310 idle seconds, no pause)."""
+    written = [*args.setting, *(parse_key_value(step.arg) for step in args.step if step.kind == SETTING_KIND)]
+    return any(key == IDLE_PAUSE_KEY and value is True for key, value in written)
+
+
 def parse_args(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -1888,7 +1906,7 @@ def main(argv=None) -> int:
         check_plan(args)
         if args.clip != "none" and not Path(args.clip).is_file():
             raise Refusal(f"recording not found: {args.clip}")
-        reason = live_check.displays_off_reason()
+        reason = live_check.displays_off_reason(hold=not needs_the_pc_idle(args))
         if reason:
             raise Refusal(reason)
         displays = enumerate_displays()

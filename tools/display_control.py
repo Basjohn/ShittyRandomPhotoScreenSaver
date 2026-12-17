@@ -6,9 +6,12 @@ can drop a display out of Windows' topology (the LG TV left and rejoined about 1
 
 ``lose`` takes that display alone out of the desktop for a few seconds and puts the exact configuration back, as its
 power button does over DisplayPort; the other displays stay lit and where they are. Nothing is saved, so a sign-out or
-Win+P restores it too. ``check`` asks Windows whether it would accept both steps and changes nothing.
+Win+P restores it too. ``check`` asks Windows whether it would accept both steps and changes nothing. ``lose-swap`` is the
+return Windows sometimes makes at a wake (R-300): the same picture, with the two displays' device names (``DISPLAY1``,
+``DISPLAY2``) exchanged; done twice, they are back.
 
-Usage: python tools/display_control.py get|set <percent>|off|on|check|lose <seconds>   (the display named "LG TV")
+Usage: python tools/display_control.py get|set <percent>|off|on|check|lose <seconds>|lose-swap <seconds>
+(the display named "LG TV")
 """
 import ctypes
 import ctypes.wintypes as w
@@ -96,8 +99,22 @@ SDC_SUPPLIED, SDC_VALIDATE, SDC_APPLY, SDC_ALLOW_CHANGES, SDC_DATABASE_CURRENT =
 PATH_ACTIVE, NO_MODE = 0x1, 0xFFFFFFFF
 
 
-def lose(seconds, *, only_check=False):
-    """The display out of the desktop for ``seconds``, then the configuration read before, back as it was."""
+def exchange_names(paths, modes, count, mode_count):
+    """The same configuration with the two displays' source ids, so their ``DISPLAYn`` names, exchanged, in place."""
+    if count != 2:
+        raise SystemExit("the names are exchanged between exactly two displays")
+    first, second = paths[0].src.id, paths[1].src.id
+    other = {first: second, second: first}
+    for index in range(mode_count):
+        kind, ident = (ctypes.c_uint32.from_buffer(modes[index], offset) for offset in (0, 4))
+        if kind.value == 1 and ident.value in other:        # DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE
+            ident.value = other[ident.value]
+    paths[0].src.id, paths[1].src.id = second, first
+
+
+def lose(seconds, *, only_check=False, swap=False):
+    """The display out of the desktop for ``seconds``, then the configuration read before, back as it was (``swap``: but
+    for the two device names)."""
     paths, modes, count, mode_count = configuration()
     if count < 2:
         raise SystemExit("it is the only display")
@@ -108,8 +125,13 @@ def lose(seconds, *, only_check=False):
     without[index].flags &= ~PATH_ACTIVE
     without[index].src.modeInfoIdx = without[index].tgt.modeInfoIdx = NO_MODE
 
+    modes_without = (MODE * mode_count).from_buffer_copy(modes)
+    if swap:
+        exchange_names(paths, modes, count, mode_count)
+
     def configure(which, action):
-        return u32.SetDisplayConfig(count, which, mode_count, modes, SDC_SUPPLIED | SDC_ALLOW_CHANGES | action)
+        mode = modes_without if which is without else modes
+        return u32.SetDisplayConfig(count, which, mode_count, mode, SDC_SUPPLIED | SDC_ALLOW_CHANGES | action)
 
     checked = configure(without, SDC_VALIDATE), configure(paths, SDC_VALIDATE)
     print("Windows accepts: without it", checked[0] == 0, "| back", checked[1] == 0, checked, flush=True)
@@ -144,5 +166,6 @@ if __name__ == "__main__":
         monitors(False)
     elif cmd == "on":
         monitors(True)
-    elif cmd in ("check", "lose"):
-        raise SystemExit(0 if lose(min(30.0, float((sys.argv[2:] or ["8"])[0])), only_check=cmd == "check") else 1)
+    elif cmd in ("check", "lose", "lose-swap"):
+        raise SystemExit(0 if lose(min(30.0, float((sys.argv[2:] or ["8"])[0])), only_check=cmd == "check",
+                                   swap=cmd == "lose-swap") else 1)

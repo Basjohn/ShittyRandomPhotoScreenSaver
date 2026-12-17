@@ -1210,6 +1210,9 @@ def main(*, entrypoint: str = "main"):
     
     # Create Qt application
     app = QApplication(sys.argv)
+    from core.screen_labels import follow_screens
+
+    follow_screens(app)         # before anything else listens to the screens: they ask it whose monitor each one is
     # The backend owner's second step, before any Qt Quick window (D6 point 1): on the Vulkan rehearsal path the
     # native core's instance, or OpenGL with the reason logged; on OpenGL nothing.
     start_quick_backend()

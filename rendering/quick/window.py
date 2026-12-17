@@ -11,6 +11,8 @@ from PySide6.QtCore import QEvent, QMetaObject, QObject, QPointF, QRect, QRectF,
 from PySide6.QtGui import QColor, QGuiApplication, QKeyEvent, QMouseEvent, QPointingDevice, QScreen
 from PySide6.QtQuick import QQuickWindow
 
+from core.screen_labels import screen_labels
+
 from .bootstrap import (
     active_quick_backend,
     host_or_quit_quick_window,
@@ -984,7 +986,7 @@ class QuickDisplayWindow(QQuickWindow):
                 # Topology loss must still quiesce the old generation even if
                 # Qt is already invalidating the replacement QScreen wrapper.
                 try:
-                    observed_screen_name = str(screen.name() or "")
+                    observed_screen_name = screen_labels(screen).name
                 except RuntimeError:
                     pass
 

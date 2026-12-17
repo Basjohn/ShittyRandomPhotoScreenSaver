@@ -20,6 +20,7 @@ from core.logging.logger import (
     is_viz_diagnostics_enabled,
 )
 from core.resources.manager import ResourceManager
+from core.screen_labels import screen_labels
 from core.settings.capability_activation import (
     apply_transition_menu_selection,
     get_activated_transition_names,
@@ -863,12 +864,13 @@ class DisplayManager(QObject):
             primary = QGuiApplication.primaryScreen()
         except Exception:
             primary = None
+        labels = screen_labels(screen)
         return (
             index,
-            str(self._call_screen_attr(screen, "name", "")),
-            str(self._call_screen_attr(screen, "manufacturer", "")),
-            str(self._call_screen_attr(screen, "model", "")),
-            str(self._call_screen_attr(screen, "serialNumber", "")),
+            labels.name,
+            labels.manufacturer,
+            labels.model,
+            labels.serial,
             bool(screen is primary),
             _geom_part(geometry),
             dpr,
@@ -1101,13 +1103,14 @@ class DisplayManager(QObject):
 
     def _on_screen_added(self, screen: QScreen) -> None:
         """Handle screen added event."""
-        logger.info("Screen added: %s (%dx%d)" % (screen.name(), screen.geometry().width(), screen.geometry().height()))
+        size = screen.geometry().size()
+        logger.info("Screen added: %s (%dx%d)", screen_labels(screen).name, size.width(), size.height())
         self._connect_monitor_screen(screen)
         self._schedule_monitor_reconcile("screenAdded")
     
     def _on_screen_removed(self, screen: QScreen) -> None:
         """Handle screen removed event."""
-        logger.info("Screen removed: %s" % screen.name())
+        logger.info("Screen removed: %s", screen_labels(screen).name)
         from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
 
         key = screen_presence_key(get_screen_signature(screen))

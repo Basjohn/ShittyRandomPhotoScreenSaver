@@ -12,6 +12,7 @@ from typing import Any, Iterable, Mapping
 from PySide6.QtCore import QPoint, QRect, QSize
 from PySide6.QtGui import QGuiApplication, QScreen
 from core.logging.logger import get_logger
+from core.screen_labels import screen_labels
 
 from rendering.custom_layout_session import (
     DEFAULT_GEOMETRY_VARIANT,
@@ -172,22 +173,9 @@ def get_screen_signature(screen: QScreen | None) -> str:
     if screen is None:
         return "screen:none"
 
-    identity_parts: list[str] = []
-    serial_present = False
-    for label, getter in (
-        ("serial", getattr(screen, "serialNumber", None)),
-        ("manufacturer", getattr(screen, "manufacturer", None)),
-        ("model", getattr(screen, "model", None)),
-        ("name", getattr(screen, "name", None)),
-    ):
-        try:
-            if callable(getter):
-                value = getter()
-                if value:
-                    identity_parts.append(f"{label}:{value}")
-                    serial_present = serial_present or label == "serial"
-        except Exception:
-            continue
+    labels = screen_labels(screen)
+    identity_parts = [f"{label}:{value}" for label, value in zip(labels._fields, labels) if value]
+    serial_present = bool(labels.serial)
 
     geometry_part = ""
     try:
@@ -281,20 +269,8 @@ def get_screen_signature_aliases(screen: QScreen | None) -> tuple[str, ...]:
     if canonical:
         aliases.append(canonical)
 
-    identity_parts: list[str] = []
-    for label, getter in (
-        ("serial", getattr(screen, "serialNumber", None)),
-        ("manufacturer", getattr(screen, "manufacturer", None)),
-        ("model", getattr(screen, "model", None)),
-        ("name", getattr(screen, "name", None)),
-    ):
-        try:
-            if callable(getter):
-                value = getter()
-                if value:
-                    identity_parts.append(f"{label}:{value}")
-        except Exception:
-            continue
+    labels = screen_labels(screen)
+    identity_parts = [f"{label}:{value}" for label, value in zip(labels._fields, labels) if value]
 
     try:
         geom = screen.geometry()
