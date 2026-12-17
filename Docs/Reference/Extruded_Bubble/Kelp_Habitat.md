@@ -117,12 +117,18 @@ shows what stands behind it, softened by its own width, with an uneven rim of wh
 the opening. It dims away from the light, is veiled by distance, and takes the colour of the light it stands in. It
 softens near the eye by itself, so a clear scene has no near layer and is cheaper for it.
 
-A coloured light stands in a clear bubble a second time, deep inside and across from where it enters, in its own fire; a
-pale one shows its ordinary far glint instead (`glassPale`). Iridescence turns a thin band inside the rim through the
-soap film's colours.
+A coloured light's glint burns in that light's colour, its heart hotter the nearer the bubble is to the light
+(`glassHeat`, `glassFire`), so it turns from ember toward white heat as the bubble moves; the light stands in the glass
+a second time, deep inside and across from where it enters. A pale light keeps its white glint and its ordinary far one
+(`glassPale`). Iridescence turns a thin band inside the rim through the soap film's colours.
+
+The home view stands at the camera's own limit, three units inside the edge of the bubbles' world, and an orbit keeps
+that distance (15 units) all round. The presets store the camera position as the camera admits it: a larger one gives
+the same home view, but a turn applied to the stored value would swing the eye out along the limit.
 
 One lens serves all: the same focus and aperture soften near leaves. `habitatWrite` keeps the blur in the scene's alpha
-and the edge pass spreads it.
+and the edge pass spreads it. A surface the lens will spread shows no detail finer than its spread (`lensSoft`): the
+spreading looks in few places, and a fleck between them came out as a pattern of dots.
 
 ## Kelp before the eye
 

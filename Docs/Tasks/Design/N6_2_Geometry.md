@@ -39,9 +39,12 @@ Presets: Kelp Cathedral and Kelp Cathedral Soft Focus. Milestones on the branch 
 `kelp-cathedral-milestone-1` and `-2`.
 
 - **GPU ceiling, whole mode at 4K with the habitat on: 5.5 ms** median, timestamps over 240 frames. Measured 17 Dec at
-  full clock: 5.11 ms, 90th percentile 5.87, and 5.24 and 6.00 with the near kelp blurred (4.07 and 4.32 from its two
-  densest sides), against 3.99 without the habitat. Night Water's new look at its loudest moment: 9.50 ms against the
-  shipped 9.33.
+  full clock, median and 90th percentile. Withering: 4.90 and 5.79 at home, 5.72 and 6.73 a quarter round, 4.94 and 5.70
+  on the far side. Blurred: 5.04 and 5.83, 5.64 and 6.27, 6.75 and 7.36. Without the habitat 3.5 to 4.7. (Earlier turned
+  figures, 4.07 and 4.32, were taken from a wrong eye.) Night Water's new look at its loudest moment: 9.50 against the
+  shipped 9.33; Deep Red Ocean 6.26 against 9.04.
+- [ ] **Over the ceiling when turned:** both by a little a quarter round, the blurred kelp by 1.25 ms on the far side.
+      Find what the near layer draws there before touching its look.
 - Mesh-only detail stays out: it needs a capability admission under [N6.7](N6_7_Mesh.md), which Kelp does not bring
   forward. [N4.h](N4_h_Shadows.md)'s depth map stays for its own consumers; the light grid serves Kelp.
 
