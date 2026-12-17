@@ -245,9 +245,7 @@ def _placed_light(knobs: dict, parameters) -> dict:
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE, PLACE_WIDTH
 
     if knobs["mode"] != "surface" or not parameters.get("extruded_bubble_light_fixed", False):
-        # Crisp Wavelets alone: the surface's new look round the sun's own opening, its width told below nothing.
-        wavelets = knobs["mode"] == "surface" and parameters.get("extruded_bubble_wavelets", False)
-        return {**knobs, "light_place": (0.0, 0.0, 0.0, -PLACE_WIDTH if wavelets else 0.0)}
+        return {**knobs, "light_place": (0.0, 0.0, 0.0, 0.0)}
     below, surface = knobs["sun_below"], float(knobs["surface"])
     rise = surface / max(float(below[1]), 0.35)
     x, z = float(below[0]) * rise, float(below[2]) * rise
@@ -493,6 +491,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     axis = tuple(0.5 * (s + e) for s, e in zip(scene["source"], scene["end"]))
     common.update({"uDustBands": (float(knobs["band_freq"]), float(WORLD_UNIT), float(knobs["band_gather"])),
                    "uEmberBand": (*axis, float(knobs.get("ember_band", 0.0))), "uLightPlace": knobs["light_place"],
+                   "uWavelets": float(parameters.get("extruded_bubble_surface_style") == "Wavelets"),
+                   "uMurk": float(parameters.get("extruded_bubble_murk", 0.0)),
                    "uPositionalLight": 1.0 if _positional(knobs) else 0.0})
     for program in PROGRAMS:
         if program != "blur":

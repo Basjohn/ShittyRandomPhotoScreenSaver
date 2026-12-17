@@ -55,6 +55,8 @@ uniform vec3 uLightEnd;     // authored far end; directional shape derived by th
 // Fixed Light Place: one opening in the surface instead of a sun that follows the eye. Where its rays meet above the
 // water (xyz, world) and how wide a patch of the surface it lights (w; 0: the sun).
 uniform vec4 uLightPlace;
+uniform float uWavelets;        // Water Surface: the crisp wavelets (1) or the soft ripples (0), under either light
+uniform float uMurk;            // Murk: how unevenly clear the water is where the light stands in it
 uniform vec3 uDeep;
 uniform vec3 uWater;
 uniform vec3 uSkyTint;
@@ -126,7 +128,7 @@ vec3 basinSky(vec3 dir) {
 }
 """ + BASIN_MEDIUM_GLSL + """
 // The water along a ray from the eye (world y up). detail 1: everything; lower in blurred lookups.
-// Fixed Light Place: the surface from below round its one opening. Smooth long waves, seen in perspective; a wave's
+// The wavelets: the surface from below round the light's opening. Smooth long waves, seen in perspective; a wave's
 // face is white where it leans toward the opening, so the light gathers hot over its place and thins to single
 // glints far out, over soft dark and lighter water everywhere else.
 vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (x, z): even in its slopes, no lattice
@@ -137,7 +139,7 @@ vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (
     float k = v00 - v10 - v01 + v11;
     return vec3(mix(mix(v00, v10, u.x), mix(v01, v11, u.x), u.y), du * (vec2(v10 - v00, v01 - v00) + k * u.yx));
 }
-vec3 placedSurface(vec2 hit, vec2 place, float wide_, vec3 medium, vec3 ray, float footprint) {
+vec3 waveletSurface(vec2 hit, vec2 place, float wide_, float calm, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - place, rise = vec2(0.0);
     float patch_ = 2.4 * wide_, area = patch_ * patch_;             // how far round its place the light plays
     float t = uSurfaceTravel, amplitude = 0.25, wave = 0.46, turn = 0.35, swell = 0.0, curve = 0.0;
@@ -153,7 +155,7 @@ vec3 placedSurface(vec2 hit, vec2 place, float wide_, vec3 medium, vec3 ray, flo
         amplitude *= i == 0 ? 0.46 : 0.36; wave *= 0.54; turn = 0.35 + 0.62 * (i % 2 == 0 ? -1.0 : 1.0) * (1.0 + 0.35 * float(i));
     }
     float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
-    vec2 seen = off * 0.78 + rise * 5.6;
+    vec2 seen = off * mix(0.78, 0.40, calm) + rise * 5.6;
     float open_ = dot(seen, seen) / (0.020 * area), apart = 5.0 * curve * footprint / patch_;   // a pixel's change
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
     float soft = clamp(apart / 0.1414, 0.07, 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
@@ -162,9 +164,11 @@ vec3 placedSurface(vec2 hit, vec2 place, float wide_, vec3 medium, vec3 ray, flo
     // Further out the same wavelets still catch it, dimmer and bluer, fewer with the distance, each with its own edge.
     vec2 wide = off * 0.28 + rise * 5.0;
     soft = clamp(apart / 0.1183, 0.07, 0.9);
-    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * 0.32);
-    vec3 water = medium * (0.30 + 1.00 * face * face) + mix(uSkyTint, uShaftColour, 0.9) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
+    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * mix(0.32, 1.5, calm));
+    face = mix(face, 0.62, 0.75 * calm);                       // under a far sun the water between its glints lies calm
+    vec3 water = medium * (0.30 + 1.00 * face * face) + mix(mix(uSkyTint, uShaftColour, 0.9), vec3(0.95, 1.0, 1.0), 0.35 * calm) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
+    water += white * uSurfaceGain * calm * 0.34 * exp(-near_ * 5.0);          // the far sun's own light, through the whole opening
     return water + white * uSurfaceGain * (2.9 * hot * (0.34 + 1.25 * exp(-near_ * 4.0) + 1.9 * exp(-near_ * 18.0)) + 0.08 * halo * exp(-near_ * 2.2)
                                            + 0.12 * exp(-near_ * 26.0));
 }
@@ -180,24 +184,24 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     // Below: the abyss, darkening with depth (operator: no ocean floor).
     if (ray.y <= 0.015) return medium;
     // The glitter carries on far down the surface, as light on moving water does.
-    if (uLightPlace.w != 0.0) {
-        // The opening: at its place in the scene, or (Crisp Wavelets alone, w below nothing) where the sun stands from here.
-        bool own = uLightPlace.w > 0.0;
+    // The light's opening: at its own place in the scene, or where the sun stands from here.
+    bool own = uLightPlace.w > 0.0;
+    if (uWavelets > 0.5) {
         float sunward = (SURFACE_Y - rayOrigin.y) / max(uSunBelow.y, 0.15);
         vec2 place = own ? uLightPlace.xz : rayOrigin.xz + uSunBelow.xz * sunward;
-        float wide_ = own ? uLightPlace.w : 0.60 * sunward;             // the sun's: as wide to the eye however far it lies
+        float wide_ = own ? uLightPlace.w : 0.46 * sunward;             // the sun's: as wide to the eye however far it lies
         // Seen along it, a pixel covers a long strip of it: looked up in steps down the strip, so far wavelets stay crisp.
         int steps = detail > 0.5 ? int(clamp(ceil(max(stripX.z, stripY.z) / max(min(stripX.z, stripY.z), 1e-4)), 1.0, 3.0)) : 1;
         vec2 strip = stripX.z > stripY.z ? stripX.xy : stripY.xy;
         float foot = detail > 0.5 ? max(min(stripX.z, stripY.z), max(stripX.z, stripY.z) / float(steps)) : footprint;
         vec3 sum = vec3(0.0);
         for (int i = 0; i < steps; ++i)
-            sum += min(placedSurface(hit + strip * ((float(i) + 0.5) / float(steps) - 0.5), place, wide_, medium, ray, foot), vec3(8.0));
+            sum += min(waveletSurface(hit + strip * ((float(i) + 0.5) / float(steps) - 0.5), place, wide_, own ? 0.0 : 1.0, medium, ray, foot), vec3(8.0));
         if (!own) return waterMedium(sum / float(steps), distance_, uAbsorb, medium);
         return waterMedium(sum / float(steps), distance_ * (0.17 + 0.034 * distance_),
                            mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65), medium);     // toward grey, as the kelp is seen
     }
-    vec3 n = rippleNormal(hit, uSurfaceTravel, footprint);
+    vec3 n = rippleNormal(hit, uSurfaceTravel, footprint), sun = own ? normalize(vec3(uLightPlace.x - hit.x, uLightPlace.y - SURFACE_Y, uLightPlace.z - hit.y)) : uSun;
     // Light from above leaves through the surface where the slope lets it; the sun's broad lobe through tilted
     // wavelets makes the bright patches, the sky between them the dimmer light, total reflection the deep.
     vec3 out_ = refract(ray, -n, 1.33);
@@ -205,7 +209,7 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     if (dot(out_, out_) > 1e-8) {
         out_ = normalize(out_);
         float transmission = 1.0 - sceneFresnelDielectric(clamp(dot(ray, n), 0.0, 1.0), 1.33);
-        float s = max(dot(out_, uSun), 0.0);
+        float s = max(dot(out_, sun), 0.0);
         // The sky's own colour between the patches; the sun's light white, as sunlight is.
         vec3 white = mix(uSkyTint, vec3(1.0), 0.85);
         // Away from the sun the window shows dim sky: the bright patches gather round the sun (mocks).
@@ -682,7 +686,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
              * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.55, broad) / sqrt(spread);
     }
-    return (body * mix(0.010, 0.023, uShaftSoft) + sum * mix(0.80, 0.25, uShaftSoft)) * placedMurk(ray, rayOrigin);
+    return body * mix(0.010, 0.023, uShaftSoft) + sum * mix(0.80, 0.25, uShaftSoft);
 }
 const float SCENE_SIDE_SCATTER = 2.0;   // side views of sunlit SCENE shafts (share of the world march)
 float worldShafts(vec3 ray, vec3 rayOrigin, float jitter, out float contributingDistance, out float coverage) {
@@ -733,8 +737,9 @@ void main() {
     vec2 pixel = fragPixel(u_target_px);
 #endif
     float jitter = fract(52.9829189*fract(dot(pixel,vec2(0.06711056,0.00583715))));
+    float murk = uMurk > 0.0 ? mix(1.0, placedMurk(ray, rayOrigin), uMurk) : 1.0;
     if (uLightPlace.w > 0.0) {
-        FragColor = vec4(placedShafts(ray, rayOrigin) * sceneTransmittance(rayOrigin + ray * 15.0));
+        FragColor = vec4(placedShafts(ray, rayOrigin) * murk * sceneTransmittance(rayOrigin + ray * 15.0));
         return;
     }
     if (uLightingScene < 0.5) {
@@ -745,7 +750,7 @@ void main() {
         float fanExtent = max(acceptedBeamExtent(rayOrigin + ray * 12.0), acceptedBeamExtent(rayOrigin + ray * 23.0));
         float fan = beamShaftFan(ray, uSunBelow, uTime) * fanExtent;
         float optical = sceneTransmittance(rayOrigin + ray * 18.0);
-        FragColor = vec4(max(0.0, mix(march, fan * 0.9 + march * uFanMix.y, uShaftFan) * optical));
+        FragColor = vec4(max(0.0, mix(march, fan * 0.9 + march * uFanMix.y, uShaftFan) * optical * murk));
         return;
     }
     float atDistance;
@@ -764,7 +769,7 @@ void main() {
                    + integral * 0.13 * SCENE_SIDE_SCATTER * side
                  : march;
     float optical = coverage>0.0 ? sceneTransmittance(rayOrigin+ray*atDistance) : 1.0;
-    FragColor = vec4(max(0.0,energy*optical));
+    FragColor = vec4(max(0.0,energy*optical*murk));
 }
 
 """
