@@ -38,7 +38,7 @@ GROUND_MIDDLE = (0.0, 0.0)
 #: How the nodes spread: the share of the reach at u is u * (first + second * u^4).
 GROUND_SPREAD = (0.55, 0.45)
 #: The most plants of each kind, the leaves each carries, and how many plants make a stand.
-STEMS, TUFTS = 270, 900
+STEMS, TUFTS = 360, 900
 STEM_LEAVES, TUFT_LEAVES = 9, 16
 STAND, TUFT_STAND = 3, 6
 #: The strips: rings along a stalk, rows along a leaf.
@@ -380,7 +380,7 @@ KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
     float grown = tuft ? 1.0 : smoothstep(0.0, 0.16, at) * mix(1.0, 0.62, at * at) * (leaf % 4 == 3 ? 0.45 : 1.0);
     l.length_ = k.leaf * mix(0.55, 1.15, r.z) * grown * uKelpLeaf;
     // Most tufts are fine wiry growth on the rock, the rest small kelp.
-    l.width = (tuft ? (k.seed < 0.8 ? 0.017 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
+    l.width = (tuft ? (k.seed < 0.8 ? 0.0095 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
     l.rise = (tuft ? mix(1.15, 1.5, r.y) : mix(0.85, 1.32, r.x)) - 0.25 * uKelpCurrent.y;
     l.curl = tuft ? mix(1.8, 5.6, r.z * r.y + 0.3 * r.w) : mix(1.5, 2.7, r.y);
     l.roll = (r.w - 0.5) * 1.3;
@@ -442,6 +442,7 @@ const int LEAF_ROWS = {LEAF_ROWS};
 const int LEAF_COLUMNS = {LEAF_COLUMNS};
 """ + """
 uniform int uKelpStems;      // the stalked plants drawn; a tuft's leaves follow theirs
+uniform vec2 uFrameSize;
 """ + _PLACE_GLSL + _GIVES_GLSL + _SEEN_GLSL + """
 out vec3 vWorld;
 out vec3 vNormal;
@@ -462,13 +463,16 @@ void main() {
     }
     float t = float(within >> 1) / float(LEAF_ROWS), v = float(column + (within & 1)) / float(LEAF_COLUMNS) * 2.0 - 1.0;
     KelpLeaf l = kelpLeaf(k, plant, leaf, tuft, r);
+    // A far thread keeps the width of a pixel, and gives up its light instead.
+    float thread = length(l.base - uEye) / (uProjection[1][1] * uFrameSize.y), kept = min(l.width / thread, 1.0);
+    l.width = max(l.width, thread);
     vec3 p = leafPoint(l, t, v);
     vec3 dt = leafPoint(l, min(t + 0.02, 1.0), v) - leafPoint(l, max(t - 0.02, 0.0), v);
     vec3 dv = leafPoint(l, clamp(t, 0.03, 0.97), v + 0.05) - leafPoint(l, clamp(t, 0.03, 0.97), v - 0.05);
     vWorld = p;
     vAlong = normalize(dt + vec3(0.0, 1e-6, 0.0));
     vNormal = normalize(cross(dt, dv) + vec3(0.0, 1e-7, 0.0));
-    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < 0.8 ? -1.3 : 0.6) : mix(0.45, 2.0, r.x * r.x));
+    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < 0.8 ? -1.9 * (0.35 + 0.65 * kept) : 0.6) : mix(0.45, 2.0, r.x * r.x));
     gl_Position = k.height > 0.0 ? kelpClip(p) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
@@ -702,7 +706,7 @@ void main() {
     stone = mix(stone, vec3(0.040, 0.044, 0.010), weed) * (0.35 + 0.95 * open_);
     float face = max(dot(n, toward), 0.0);
     vec3 round_ = basinMedium(n, 0.0) * (1.2 + 1.6 * n.y) * mix(0.35, 1.0, habitatArrives);
-    vec3 colour = stone * (uLightColour * light * face * 6.0 + round_ * 3.4) * lies * lies * (0.25 + 0.75 * open_);
+    vec3 colour = stone * (uLightColour * light * face * 6.0 + round_ * 6.5) * lies * lies * (0.25 + 0.75 * open_);
     // The wet skin: its light comes from its own tilts, so it breaks into points along every edge that turns to the
     // opening and leaves the faces black.
     // Wet in runs and patches; a broad face is dull with silt, an edge the water keeps clean shines.
@@ -711,13 +715,13 @@ void main() {
     float back = smoothstep(0.60, 0.985, 1.0 - max(dot(lie, eye), 0.0));
     float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.10 + 0.25 * crest, 1.0, back) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
     vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
-    float shine = wet * wetShine(n, eye, toward, 0.34, uneven) * 90.0;
+    float shine = wet * smoothstep(0.35, 0.85, fine.open_) * wetShine(n, eye, toward, 0.30, uneven) * 110.0;
     colour += warm * light * shine / (1.0 + 0.45 * shine)
             + uShaftColour * wet * habitatArrives * uLightStrength * wetSky(n, eye, vWorld) * 9.0;
     // Seen almost along it, wet stone mirrors the bright water beyond: a line on every back, broken into points by the
     // relief where it tips toward the light.
     float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * back, tips = pow(max(dot(n, toward), 0.0), 2.0);
-    float points = smoothstep(0.62, 0.98, dot(n, normalize(toward + 0.5 * eye)) + 0.45 * (fine.open_ - 0.5));
+    float points = smoothstep(0.70, 1.02, dot(n, normalize(toward + 0.5 * eye)) + 0.75 * (fine.open_ - 0.5));
     colour += (uShaftColour * habitatArrives * uLightStrength * 0.035 * tips + warm * light * 9.0 * points * points * points * (0.3 + 0.7 * clean))
             * graze * uRockWet * lies * (0.25 + 0.75 * open_);
     habitatWrite(colour, vWorld, 1.0);
@@ -739,6 +743,7 @@ void main() {
     x = clamp(x, -1.0, 1.0);
     vec3 n = normalize(vAcross * x + vToward * sqrt(1.0 - x * x)), toward, eye = normalize(uEye - vWorld);
     float light = habitatLight(vWorld, 1.0, toward);
+    light += 0.22 * habitatOpen * (1.0 - habitatArrives);
     // Nearly black, rough and slick: what shows it is the light its ridges and nubs mirror.
     float knot = pow(0.5 + 0.5 * cos(6.2831853 * (vStem.y * 9.0 + vStem.z)), 10.0), turn = asin(x);
     vec4 bark = stoneTile(vec2(turn * 0.16 + 3.0 * vStem.z, vStem.w * 0.55 + 7.0 * vStem.z), 0.5 * length(fwidth(vWorld)));
@@ -749,7 +754,7 @@ void main() {
     vec3 colour = skin * (uLightColour * light * (0.9 * max(dot(n, toward), 0.0) + 0.05) + basinMedium(n, 0.0) * 1.8 * mix(0.35, 1.0, habitatArrives));
     // At its edge a little light comes through the soft skin.
     float edge = pow(abs(x), 6.0) * smoothstep(-0.2, 0.8, dot(vAcross * sign(x), toward));
-    colour += uKelpColour * vec3(0.85, 1.0, 0.60) * uLightColour * light * edge * 0.55 * (0.2 + 1.2 * open_);
+    colour += uKelpColour * vec3(0.85, 1.0, 0.60) * uLightColour * light * edge * 0.9 * (0.2 + 1.2 * open_);
     colour += uLightColour * light * (0.5 + 1.6 * knot) * wetShine(n, eye, toward, 0.32, bark.w) * 8.0;
     habitatWrite(colour, vWorld, cover);
 }
@@ -790,15 +795,15 @@ void main() {
     // Through it: green-gold where the blade is thin, all but nothing where it is not; older toward the tip.
     float broad = skyNoise2(vec2(t * 2.6 + 40.0 * seed, v * 1.1 + 9.0 * seed), 733u);
     float thin = clamp(blade.z * (0.45 + 1.1 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
-    vec3 deep = uKelpColour * vec3(0.12, 0.26, 0.62), gold = uKelpColour * mix(vec3(0.55, 0.92, 1.0), vec3(1.15, 1.16, 0.95), smoothstep(0.22, 0.95, thin));
-    if (vLeaf.w < 0.0) gold = uKelpColour * mix(vec3(0.75, 0.50, 0.55), vec3(1.55, 1.00, 0.70), t);
+    vec3 deep = uKelpColour * vec3(0.10, 0.25, 0.42), gold = uKelpColour * mix(vec3(0.42, 0.74, 0.95), vec3(1.30, 1.16, 0.60), smoothstep(0.22, 0.95, thin));
+    if (vLeaf.w < 0.0) gold = uKelpColour * mix(vec3(0.80, 0.50, 0.40), vec3(1.90, 1.15, 0.60), t);
     float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
-    vec3 colour = uLightColour * light * (gold * thin * through * forward * 1.55 * uKelpGlow + deep * (0.35 + 1.2 * lit))
+    vec3 colour = uLightColour * light * (gold * thin * through * forward * 2.5 * uKelpGlow + deep * (0.35 + 1.2 * lit))
                 + deep * basinMedium(bumped, 0.0) * (2.6 + 1.4 * bumped.y) * mix(0.35, 1.0, habitatArrives);
     // Slick skin: the opening and the lit surface mirrored in every fold.
     vec3 tilts = fwidth(bumped);                                        // within a pixel: folded edges never sparkle
     float uneven = 1.5 * blade.w + 0.5 * dot(tilts, tilts), slick = wetShine(bumped, eye, toward, 0.42, uneven);
-    colour += uLightColour * light * slick * 4.5 * vec3(0.95, 1.0, 0.80) + uShaftColour * habitatArrives * uLightStrength * wetSky(bumped, eye, vWorld) * 1.2 / (1.0 + 12.0 * uneven);
+    colour += uLightColour * light * slick * 4.5 * vec3(1.0, 1.0, 0.72) + uShaftColour * habitatArrives * uLightStrength * wetSky(bumped, eye, vWorld) * 1.2 / (1.0 + 12.0 * uneven);
     habitatWrite(colour, vWorld, cover);
 }
 """

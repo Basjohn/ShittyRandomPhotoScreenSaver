@@ -19,7 +19,7 @@
                     4,
                     6
                 ],
-                "extruded_bubble_bead_scatter": 0.22,
+                "extruded_bubble_bead_scatter": 0.12,
                 "extruded_bubble_bead_size": 0.6,
                 "extruded_bubble_beam_width": 1.0,
                 "extruded_bubble_breathing": [
@@ -95,13 +95,13 @@
                 "extruded_bubble_kelp_bend": 0.55,
                 "extruded_bubble_kelp_boulders": 1.0,
                 "extruded_bubble_kelp_colour": [
-                    122,
-                    142,
-                    72,
+                    138,
+                    148,
+                    54,
                     255
                 ],
                 "extruded_bubble_kelp_current": 0.5,
-                "extruded_bubble_kelp_density": 0.55,
+                "extruded_bubble_kelp_density": 0.62,
                 "extruded_bubble_kelp_flutter": 0.5,
                 "extruded_bubble_kelp_glow": 1.0,
                 "extruded_bubble_kelp_height": 1.0,
@@ -158,8 +158,8 @@
                 "extruded_bubble_particle_spread": 1.0,
                 "extruded_bubble_particle_warmth": 0.3,
                 "extruded_bubble_particles": [
-                    0.03,
-                    0.1
+                    0.0,
+                    0.04
                 ],
                 "extruded_bubble_ray_modulation": 1.0,
                 "extruded_bubble_ray_path": [

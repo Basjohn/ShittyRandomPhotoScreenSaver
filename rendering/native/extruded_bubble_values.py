@@ -513,6 +513,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                   "uStreamEnd": scene["end"], "uParticleSpread": spread, "uSceneEmission": scene["scene_emission"],
                   "uBeadsPerChain": eb._BEADS_PER_CHAIN,
                   "uBeadScatter": float(parameter(parameters, "extruded_bubble_bead_scatter")),
+                  "uStreamWander": float(parameters.get("extruded_bubble_atmosphere", 0.0)),
                   "uStreamLanes": float(knobs.get("stream_lanes", 0.0)),
                   "uLaneCount": float(parameters.get("extruded_bubble_lane_count", 12)), "uTrailFizz": scene["trail_fizz"]})
     for program in ("trails", "beads"):

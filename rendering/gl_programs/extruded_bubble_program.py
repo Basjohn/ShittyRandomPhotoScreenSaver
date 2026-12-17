@@ -140,7 +140,7 @@ vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (
 vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
     float patch_ = 2.4 * uLightPlace.w, area = patch_ * patch_;             // how far round its place the light plays
-    float t = uSurfaceTravel, amplitude = 1.0, wave = 1.55, turn = 1.7, swell = 0.0, curve = 0.0;
+    float t = uSurfaceTravel, amplitude = 0.80, wave = 1.15, turn = 1.7, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 6; ++i) {
         float keep = 1.0 - smoothstep(0.16, 0.42, footprint / wave);
         if (keep <= 0.0) break;
@@ -153,17 +153,17 @@ vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
         amplitude *= i == 0 ? 0.62 : 0.44; wave *= 0.50; turn += 1.3;
     }
     float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
-    vec2 seen = off * 0.80 + rise * 3.6;
+    vec2 seen = off * 0.50 + rise * 3.6;
     float open_ = dot(seen, seen) / (0.020 * area), apart = 3.6 * curve * footprint / patch_;   // a pixel's change
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
     float soft = clamp(apart / 0.1414, 0.14, 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
     // Everywhere else the water's own light, lighter on the faces turned to the opening.
     float lean = dot(rise, -off / max(length(off), 1e-3)), face = clamp(0.5 + 0.55 * lean + 0.5 * swell, 0.0, 1.0);
     // Further out the same wavelets still catch it, dimmer and bluer, fewer with the distance, each with its own edge.
-    vec2 wide = off * 0.30 + rise * 3.6;
+    vec2 wide = off * 0.22 + rise * 3.6;
     soft = clamp(apart / 0.1183, 0.12, 0.9);
-    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * 0.55);
-    vec3 water = medium * (0.42 + 0.95 * face * face) + mix(uSkyTint, uShaftColour, 0.5) * uSurfaceGain * 0.42 * glow_ * (0.45 + 1.1 * w0) + uSkyTint * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
+    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * 0.32);
+    vec3 water = medium * (0.42 + 0.95 * face * face) + mix(uSkyTint, uShaftColour, 0.9) * uSurfaceGain * 0.60 * glow_ * (0.45 + 1.1 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
     return water + white * uSurfaceGain * (2.9 * hot * (0.30 + 1.25 * exp(-near_ * 4.0) + 2.6 * exp(-near_ * 16.0)) + 0.20 * halo * exp(-near_ * 2.2)
                                            + 0.55 * exp(-near_ * 22.0));
@@ -175,10 +175,21 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     float distance_ = (SURFACE_Y - rayOrigin.y) / max(ray.y, 0.015);
     vec2 hit = rayOrigin.xz + (ray * distance_).xz;
     float footprint = length(fwidth(hit)) * detail + (1.0 - detail) * 1.5;
+    vec3 stripX = vec3(dFdx(hit), 0.0), stripY = vec3(dFdy(hit), 0.0);
+    stripX.z = length(stripX.xy); stripY.z = length(stripY.xy);
     // Below: the abyss, darkening with depth (operator: no ocean floor).
     if (ray.y <= 0.015) return medium;
     // The glitter carries on far down the surface, as light on moving water does.
-    if (uLightPlace.w > 0.0) return waterMedium(placedSurface(hit, medium, ray, footprint), distance_ * (0.55 + 0.030 * distance_), uAbsorb, medium);
+    if (uLightPlace.w > 0.0) {
+        // Seen along it, a pixel covers a long strip of it: looked up in steps down the strip, so far wavelets stay crisp.
+        int steps = detail > 0.5 ? int(clamp(ceil(max(stripX.z, stripY.z) / max(min(stripX.z, stripY.z), 1e-4)), 1.0, 5.0)) : 1;
+        vec2 strip = stripX.z > stripY.z ? stripX.xy : stripY.xy;
+        float foot = detail > 0.5 ? max(min(stripX.z, stripY.z), max(stripX.z, stripY.z) / float(steps)) : footprint;
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < steps; ++i)
+            sum += min(placedSurface(hit + strip * ((float(i) + 0.5) / float(steps) - 0.5), medium, ray, foot), vec3(8.0));
+        return waterMedium(sum / float(steps), distance_ * (0.24 + 0.030 * distance_), uAbsorb, medium);
+    }
     vec3 n = rippleNormal(hit, uSurfaceTravel, footprint);
     // Light from above leaves through the surface where the slope lets it; the sun's broad lobe through tilted
     // wavelets makes the bright patches, the sky between them the dimmer light, total reflection the deep.
@@ -590,7 +601,7 @@ float sceneLightSupport(vec3 p) {
 // gaps of the moving surface: soft cones from where the rays meet, wide and overlapping, few of them strong, each
 // solved at the view ray's closest approach, so it keeps its place from every side. Light adds: no part ever darkens
 // another or leaves a gap in the body.
-const int PLACED_LINES = 52;
+const int PLACED_LINES = 72;
 #ifdef KELP_LIGHT_GRID
 """ + SHADE_GRID_GLSL + """
 uniform sampler3D uKelpShade;
@@ -626,13 +637,16 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         float s = max((b * dAlong - dRay) / across, 0.0), down = dot(from + ray * s, along);
         if (down <= 0.0) continue;
         float below = -along.y * down - rise, spread = max(rise + below, 0.5) / rise;
-        float broad = i % 4 == 0 ? 1.0 : 0.0, width = mix(mix(0.05, 0.22, seedB * seedB), mix(0.45, 0.85, seedB), broad) * spread;                         // at the surface, and as it widens
+        float broad = i % 5 == 0 ? 1.0 : 0.0;
+        float width = mix(mix(0.028, 0.13, seedB * seedB), mix(0.42, 0.90, seedB), broad) * spread;      // at the surface, and as it widens
         vec3 away = from + ray * s - along * down;
         float gone = dot(away, away) / (width * width);
         if (gone > 6.0) continue;
         float x = dot(away, cross(ray, along)) * inversesqrt(across) / width;
         // A few strong ones, many faint: each brightens and fades in its own time.
-        float own = mix(0.07, 0.20, broad) + mix(1.25, 0.26, broad) * seedC * seedC * seedC * (0.45 + 1.1 * skyNoise2(vec2(n * 3.7, uTime * 0.045), 83u));
+        // The threads come in lobes: side by side, bright together.
+        float lobe = smoothstep(0.30, 0.72, skyNoise2(vec2(turn * 1.15 + 9.0, ring * 1.7 + uTime * 0.013), 79u));
+        float own = mix(0.05 + 0.10 * lobe, 0.24, broad) + mix(0.95 * lobe, 0.34, broad) * seedC * seedC * (0.45 + 1.1 * skyNoise2(vec2(n * 3.7, uTime * 0.045), 83u));
         own *= 1.0 + uFlicker * 1.6 * (skyNoise2(vec2(n * 1.9, uShimmer * 1.3), 107u) - 0.5);
         // Inside a part the light varies softly across, finer than itself, never to nothing.
         float foot = pixel * s / width, run = down * 0.09 - uTime * 0.02;
@@ -645,7 +659,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
              * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.55, broad) / sqrt(spread);
     }
-    return body * mix(0.018, 0.042, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
+    return body * mix(0.013, 0.031, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
 }
 const float SCENE_SIDE_SCATTER = 2.0;   // side views of sunlit SCENE shafts (share of the world march)
 float worldShafts(vec3 ray, vec3 rayOrigin, float jitter, out float contributingDistance, out float coverage) {
@@ -1145,7 +1159,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
                           + behindAt(far_ + rise_ * 0.9 - spread * 0.3, 0.0) + behindAt(far_ - rise_ * 0.9 + spread * 0.3, 0.0));
     vec3 seen = mix(here, behind.rgb, behind.a * smoothstep(3.0, 9.0, pixels));
     float band = exp(-pow((1.0 - r) / 0.20, 2.0));                      // darkest just inside the edge
-    vec3 colour = seen * (0.82 - 0.50 * band);
+    vec3 colour = seen * (0.92 - 0.46 * band);
     float alpha = mix(0.50, 0.96, smoothstep(0.30, 0.90, r));
     // The edge and its inner arc.
     vec3 round_ = textureLod(uProbe, uViewToWorld * reflect(rayView, normalView), max(uProbeLevels - 5.0, 0.0)).rgb;
@@ -1797,6 +1811,7 @@ uniform int uBeadsPerChain;
 uniform int uBeadCount;        // chains x beads; instances past it are marine snow
 uniform float uBeadSize;       // bead size scale
 uniform float uBeadScatter;    // 0 single-file chains .. 1 loose plumes widening as they rise
+uniform float uStreamWander;   // Atmosphere: how far moving water carries a chain off its line (0: none)
 uniform float uLaneCount;      // how many lanes there are
 uniform float uStreamLanes;    // 0 chains wherever their inlet falls .. 1 gathered into a few lanes near the stream's axis
 uniform float uParticleSpread; // free chains and snow only: 1.0 original physical width
@@ -1843,6 +1858,7 @@ void beadInstance() {
                    : (pathEnabled ? pathLength : 2.0 * length(uWorldHalf));
         float cycle = uSceneEmission == 1 ? sceneCycle(span) : span;   // N5.6: never wrapped within a frame
         float slot = (float(k) + 0.6 * beadRandom(chain * 977 + k, 4u)) / float(uBeadsPerChain);
+        if (uStreamWander > 0.0) slot += uStreamWander * 0.045 * sin(18.8495559 * slot + 6.2832 * beadRandom(chain, 46u));      // bunched
         float progress = fract(slot + uBeadTravel * scale * mix(0.7, 1.3, beadRandom(chain, 5u)) / cycle
                                + chainMaterialPhase(chain));
         float s = progress * cycle;
@@ -1879,6 +1895,13 @@ void beadInstance() {
             // a fifth of its run instead of the wall's few radii (fade, never pop).
             laneFade = mix(1.0, smoothstep(0.0, 0.2, progress) * (1.0 - smoothstep(0.8, 1.0, progress)), uStreamLanes);
         }
+        if (uStreamWander > 0.0) {
+            // Long slow bends a whole lane shares, and a shorter one each chain adds.
+            float lanePhase = 6.2832 * beadRandom(int(beadRandom(chain, 41u) * uLaneCount), 47u);
+            vec2 bend = vec2(0.75 * sin(0.43 * s + lanePhase + 0.03 * uBeadTravel) + 0.16 * sin(1.30 * s + phase),
+                             0.55 * cos(0.37 * s + 1.7 * lanePhase) + 0.14 * cos(1.10 * s + 1.3 * phase));
+            p += uStreamWander * (across * bend.x + depthAxis * bend.y);
+        }
         if (uBeadScatter > 0.0) {
             // A plume: each bead's own (Gaussian) place across and in depth, widening as the chain rises. Stable per
             // bead, so the plume flows rather than flickers.
@@ -1900,6 +1923,7 @@ void beadInstance() {
         float size = mix(0.014, 0.040, beadRandom(chain, 9u)) * uBeadSize;
         float px = size * pow(mix(0.3, 1.4, beadRandom(chain * 977 + k, 10u)), 1.5)
                  * (beadRandom(chain * 977 + k, 11u) > 0.94 ? 2.4 : 1.0);
+        if (uStreamWander > 0.0) px *= mix(1.0, 0.45 + 1.9 * pow(beadRandom(chain * 977 + k, 48u), 2.5), uStreamWander);    // few large
         if (uSceneEmission == 1) {
             vOpacity *= scenePathFade(p, uWorldCenter, uWorldHalf, s, span, px)
                       * driftWallFade(p, undrifted, uWorldCenter, uWorldHalf);

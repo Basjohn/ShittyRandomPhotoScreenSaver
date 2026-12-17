@@ -65,7 +65,7 @@ vec2 reliefRock(vec2 uv) {
     // Water has drawn thin runs along the bed, strongest in bands.
     float bed = reliefNoise(vec2(q.x * 4.0, q.y * 46.0 + 18.0 * reliefNoise(q * 6.0, 6, 61u)), ivec2(4, 46), 53u);
     float band = smoothstep(0.45, 0.75, reliefNoise(q * 4.0 + 0.2, 4, 57u));
-    h += 0.005 * band * (1.0 - abs(2.0 * bed - 1.0));
+    h += 0.0016 * band * (1.0 - abs(2.0 * bed - 1.0));
     // It split once along a few lines, long worn; most of the net of cracks never opened.
     vec2 wide = reliefCells(q * 4.0, 4, 37u);
     float split = (1.0 - smoothstep(0.0, 0.040, wide.y - wide.x)) * smoothstep(0.60, 0.74, reliefNoise(q * 3.0, 3, 67u));
