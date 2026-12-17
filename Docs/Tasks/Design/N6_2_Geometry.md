@@ -58,6 +58,21 @@ its one flaw is that a few bubbles are missing close to us (below).
   - leaves: broad twisted ribbons with a plain midrib, one or two of them the brightest things in the frame;
   - microbubbles: clustered strands that wobble, with small rings among the dots;
   - stalks: thicker, waving, with sheaths; rays: mottled, wider, reaching two thirds of the way down.
+- [ ] **Operator's review of the clips, 17 Dec ("Very good work overall").** Night Water: haze and murk kept, the dark
+  gaps gone. Three things to do before the merge:
+  - **Deep Red Ocean:** an improvement, but the second glint on the far side of each bubble is nearly gone, "so it seems
+    like it has less depth". Give `clearGlass` the light's second image back: deep in the glass opposite the light
+    (about 0.6 of the radius), hot at its heart, in the light's own colour. It shows with a fire-coloured light and
+    fades out with a pale one (`glassPale`), so the kelp's glass stays as it is.
+  - **Kelp near the camera:** today what stands between the eye and the middle goes down with the rock (`kelpSeen`,
+    `left`); it costs nothing and the operator finds it "a very interesting feature". Make it a choice in the Studio,
+    **Near Kelp: Withers or Blurs**, and ship **two presets**, the same scene with each. Blurs: nobody shrinks; a plant
+    nearer than about 7 units leaves the solid draws and is drawn with the glass instead (`GLASS`, weighted overlap),
+    softened by itself like the clear bubbles: leaf and stalk strips widened by the lens circle, their cover worked out
+    across the strip, fading to nothing close to the eye. Two more passes (47 of the core's 48), no gather over the
+    frame. The light grid's count follows the same choice. Measure both against the 5.5 ms ceiling.
+  - **More bubbles in the kelp:** about 10 % more big and small ones; first count them over the first minute, since the
+    operator wonders whether the clip was simply too early.
 - [ ] **In front, close to us, 2 or 3 big bubbles and 7 or 8 small ones, no more (operator, 17 Dec).** At the home view
   this holds at most moments; count it over a minute, and thin the dozen big ones that gather in views from the side.
 - [ ] "You are FAR too quick to think you have parity in all respects!" Judge each area at 3x beside the picture, never
