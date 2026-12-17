@@ -384,7 +384,7 @@ def _admit(core, mutate=None, snapshot=None):
     if mutate is not None:
         program, values = mutate(program, dict(values))
     declared, packs = program_json(program["passes"], program["targets"], program["streams"], program["buffers"],
-                                   unread=program["unread"])
+                                   program["images"], unread=program["unread"])
     shown = card_json(_ModeContent.shown_card(None, card, snapshot))
     blocks, facts = core.module.mode_blocks(json.dumps(dict(schema_table_entry(schema.SCHEMA))), declared, packs,
                                             settings_json(values), schema.SCHEMA.encode_drawn(snapshot), shown,
@@ -398,7 +398,7 @@ def test_the_built_core_admits_the_program_with_its_record_and_settings(qt_app):
     from rendering.native import extruded_bubble_program as program_module
 
     blocks, _facts = _admit(_core())
-    assert len(blocks) == len(program_module.program((4, False))["passes"])
+    assert len(blocks) == len(program_module.program((4, False, False))["passes"])
 
 
 @pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
@@ -409,6 +409,9 @@ def test_the_built_core_admits_the_program_with_the_kelp_habitat(qt_app):
     blocks, _facts = _admit(_core(), snapshot=_snapshot(parameters=parameters))
     without, _facts = _admit(_core(), snapshot=plain)
     assert len(blocks) > len(without)
+    # Its bubbles clear: they soften by themselves, so the near layer's passes are gone.
+    clear, _facts = _admit(_core(), snapshot=_snapshot(parameters={**parameters, "extruded_bubble_atmosphere": 0.5}))
+    assert len(clear) < len(blocks)
 
 
 @pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")

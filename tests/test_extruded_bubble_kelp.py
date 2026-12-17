@@ -24,7 +24,7 @@ void main() {
     if (plant >= STEMS) return;
     KelpPlant p = kelpPlant(plant);
     vec3 point = kelpStem(p, float(k) / float(SAMPLES - 1));
-    KelpLeaf leaf = KelpLeaf(point, vec2(0.6, 0.8), 1.0, 2.0, 2.0, 0.1, 0.4, 0.3);
+    KelpLeaf leaf = KelpLeaf(point, vec2(0.6, 0.8), 1.0, 2.0, 2.0, 0.1, 0.4, 0.3, 0.0);
     found[2 * at] = vec4(point, 1.0);
     found[2 * at + 1] = vec4(leafPoint(leaf, 0.0, 0.0), 1.0);
 }
@@ -293,7 +293,7 @@ def test_a_held_passage_leans_the_kelp_and_a_hit_shakes_the_leaves():
 def test_without_the_habitat_the_program_has_none_of_it():
     from rendering.native.extruded_bubble_program import program
 
-    without, with_ = program((4, False)), program((4, True))
+    without, with_ = program((4, False, False)), program((4, True, False))
     names = [p.name for p in without["passes"]]
     added = [p.name for p in with_["passes"] if p.name not in names]
     assert added and all(name.startswith("kelp_") for name in added)

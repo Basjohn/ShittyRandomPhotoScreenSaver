@@ -15,12 +15,14 @@ _ITEM_ONLY = "srpssItemOnly(u_scene_item.zw, u_target_px);"
 
 _HABITAT = tuple(f"kelp_{draw}" for draw in shaders.HABITAT_DRAWS)     # always drawn into the scene's bucket
 _PLACED = (*shaders.PLACED, *_HABITAT)
+#: Drawn over the whole target from its own copy: it keeps itself inside the scene instead of being placed there.
+_KEEPS_INSIDE = {"kelp_edges"}
 
 
 def _passes_and_targets():
     from rendering.native import extruded_bubble_program as program
 
-    built = program.program((4, True))         # with the habitat: every pass the mode can draw
+    built = program.program((4, True, False))  # with the habitat: every pass the mode can draw
     return built["passes"], built["targets"]
 
 
@@ -28,8 +30,18 @@ def test_every_pass_into_a_bucketed_target_is_placed():
     passes, targets = _passes_and_targets()
     exact = {t.name for t in targets if getattr(t, "allocation", None) == "exact"}
     drawn = [p for p in passes if type(p).__name__ == "ModePass"]
-    assert {p.name for p in drawn if p.target not in exact} == set(_PLACED)
+    assert {p.name for p in drawn if p.target not in exact} - _KEEPS_INSIDE == set(_PLACED)
     assert not {p.name for p in drawn if p.target in exact} & set(_PLACED)
+
+
+def test_a_pass_that_is_not_placed_never_reads_or_draws_past_the_scene():
+    """The scene's target is larger than the scene: what lies past its edge is empty, and a pass that looks round each
+    pixel took that emptiness for something near the eye and blurred it in along two edges."""
+    files = shaders.shader_files()
+    for name in _KEEPS_INSIDE:
+        text = files[f"eb_{name}.frag"]
+        assert text.count("textureLod(uBackground") == 1 and "clamp(at," in text.split("textureLod(uBackground", 1)[1]
+        assert "u_scene_item.zw;" in _main(text) and "discard" in _main(text).split(";")[1] + _main(text).split(";")[2]
 
 
 def _main(text: str) -> str:

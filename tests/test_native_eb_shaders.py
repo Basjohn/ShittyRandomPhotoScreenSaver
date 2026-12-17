@@ -15,7 +15,8 @@ def _defines(text: str) -> dict[str, str]:
 
 
 def test_every_program_names_each_block_member_for_itself_and_keeps_the_core_members():
-    from rendering.native.extruded_bubble_shaders import PROGRAMS, block_members, member_name, shader_files
+    from rendering.native.extruded_bubble_shaders import PROGRAMS, SAME_STATE, block_members, member_name, shader_files
+    from rendering.native.extruded_bubble_values import STATE_MEMBERS
     from rendering.native.mode import MODE_CORE_MEMBERS
 
     files = shader_files()
@@ -29,10 +30,13 @@ def test_every_program_names_each_block_member_for_itself_and_keeps_the_core_mem
             name = member_name(program, member)
             if member in MODE_CORE_MEMBERS:
                 assert name == member
-            else:
-                assert owners.setdefault(name, program) == program     # no other program fills this name
+            else:                                       # no other program fills this name; the near layer's frame state
+                owner = SAME_STATE.get(program, program) if member in STATE_MEMBERS[program] else program      # is the glass's
+                assert owners.setdefault(name, owner) == owner
     # Control: without the prefixes two programs would share a name the core fills from one source.
-    assert member_name("shells", "uTime") != member_name("near", "uTime")
+    assert member_name("shells", "uTime") != member_name("beads", "uTime")
+    assert member_name("shells", "uTime") == member_name("near", "uTime")
+    assert member_name("shells", "uNearLayer") != member_name("near", "uNearLayer")
     from rendering.gl_programs.extruded_bubble_program import BUBBLE_FRAGMENT
     assert not set(_defines(BUBBLE_FRAGMENT)) & set(block_members("shells"))
 
@@ -237,19 +241,37 @@ def test_every_exit_of_a_depth_writing_glass_fragment_writes_its_depth():
     does not, and the depth test reads that. The marine snow's path of the bead fragment returned without its write
     and Vulkan drew different snow on two runs of the same delivery (N5.6, 28 Nov)."""
     from rendering.gl_programs import extruded_bubble_program as p
-    from rendering.native.extruded_bubble_shaders import TRANSPARENT, shader_files
+    from rendering.native.extruded_bubble_shaders import CLEAR, TRANSPARENT, shader_files
 
     files = shader_files()
-    texts = {f"eb_{program}.frag": files[f"eb_{program}.frag"] for program in TRANSPARENT}
+    texts = {f"eb_{program}.frag": files[f"eb_{program}.frag"]
+             for program in (*TRANSPARENT, *(f"{program}_clear" for program in CLEAR))}
     texts.update(BUBBLE_FRAGMENT=p.BUBBLE_FRAGMENT, CLUSTER_FRAGMENT=p.CLUSTER_FRAGMENT)
     writing = [name for name, text in texts.items() if "gl_FragDepth" in _main_body(text)]
     assert {"eb_shells.frag", "eb_beads.frag", "eb_clusters.frag", "BUBBLE_FRAGMENT"} <= set(writing)
     assert {name: _unwritten_depth_exits(_main_body(texts[name])) for name in writing} == {n: 0 for n in writing}
     # Control: the snow path as it was (its write left out) is an exit without the write.
-    snow = "        gl_FragDepth = sceneSphereDepth(front, uProjection);\n        sceneTransparent(mix(uShaftColour"
+    write = "        gl_FragDepth = sceneSphereDepth(front, uProjection);\n"
+    snow = write + "#ifdef EB_CLEAR_GLASS\n        sceneTransparent("
     assert files["eb_beads.frag"].count(snow) == 1
-    before = files["eb_beads.frag"].replace(snow, "        sceneTransparent(mix(uShaftColour")
+    before = files["eb_beads.frag"].replace(snow, snow[len(write):])
     assert _unwritten_depth_exits(_main_body(before)) == 1
+
+
+def test_only_a_scene_with_atmosphere_draws_the_clear_bubbles_and_the_rest_keep_their_own_text():
+    """Atmosphere's bubbles are packs of their own: one shared text with a branch rounded every other scene anew."""
+    from rendering.native.extruded_bubble_program import program
+    from rendering.native.extruded_bubble_shaders import CLEAR, _active_text, pack, shader_files
+
+    files = shader_files()
+    for name in CLEAR:
+        plain, clear = files[f"eb_{name}.frag"], files[f"eb_{name}_clear.frag"]
+        assert "glassHaze(" in _active_text(clear) and "glassHaze(" not in _active_text(plain)
+    plain, clear = program((4, False, False)), program((4, False, True))
+    assert {p.name for p in plain["passes"]} - {p.name for p in clear["passes"]} == {"near", "near_clusters", "near_defocus"}
+    drawn = {p.name: p for p in clear["passes"]}
+    assert all(drawn[name].pack == pack(f"eb_{name}_clear.frag") for name in CLEAR)
+    assert drawn["trails"].pack == pack("eb_trails.frag")
 
 
 def test_the_committed_packs_are_what_the_texts_bake_to():
