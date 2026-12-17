@@ -593,6 +593,7 @@ layout(location=0) out vec4 FragColor;
 layout(location=1) out vec4 Emission;
 """ + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + BASIN_MEDIUM_GLSL + SHADE_GRID_GLSL + """
 float habitatArrives = 1.0;     // the share of the light nothing stands in, at the surface being lit
+float habitatOpen = 1.0;        // the light there if nothing stood in it
 float habitatShafts() {
     vec2 pixel = fragPixel(u_target_px) - shaftContentOrigin(u_target_px, uFrameSize);
     vec2 allocation = vec2(textureSize(uShafts, 0));
@@ -611,8 +612,9 @@ float habitatLight(vec3 p, float gather, out vec3 toward) {
     float aside = dot(way.xz, way.xz) / 700.0;
     // A little toward the light, out of the cell the surface itself stands in.
     habitatArrives = textureLod(uKelpShade, shadeAt(p + toward * 0.45, uKelpPlace), 0.0).r;
-    return habitatArrives * uLightStrength * exp(-max(way.y, 0.0) * 0.062) / (1.0 + aside)
+    habitatOpen = uLightStrength * exp(-max(way.y, 0.0) * 0.062) / (1.0 + aside)
          * mix(0.80, 0.14 + 2.3 * smoothstep(0.46, 0.72, patches * 0.75 + fine * 0.25), gather);
+    return habitatArrives * habitatOpen;
 }
 // ``cover``: how much of the pixel the surface fills (two samples a pixel).
 void habitatWrite(vec3 colour, vec3 p, float cover) {
@@ -730,11 +732,11 @@ void main() {
     vec3 up = normalize(cross(vToward, vAcross));
     n = normalize(n - 0.55 * (bark.x * vAcross + bark.y * up));
     float open_ = bark.z;
-    vec3 skin = mix(uKelpColour * vec3(0.16, 0.20, 0.16), uKelpColour * vec3(0.36, 0.46, 0.26), 0.6 * vStem.y + 0.4 * knot) * (0.35 + 1.0 * open_);
-    vec3 colour = skin * (uLightColour * light * (0.9 * max(dot(n, toward), 0.0) + 0.05) + basinMedium(n, 0.0) * 0.9 * mix(0.35, 1.0, habitatArrives));
+    vec3 skin = mix(uKelpColour * vec3(0.12, 0.17, 0.22), uKelpColour * vec3(0.34, 0.46, 0.36), 0.6 * vStem.y + 0.4 * knot) * (0.30 + 1.2 * open_);
+    vec3 colour = skin * (uLightColour * light * (0.9 * max(dot(n, toward), 0.0) + 0.05) + basinMedium(n, 0.0) * 1.8 * mix(0.35, 1.0, habitatArrives));
     // At its edge a little light comes through the soft skin.
     float edge = pow(abs(x), 6.0) * smoothstep(-0.2, 0.8, dot(vAcross * sign(x), toward));
-    colour += uKelpColour * vec3(0.85, 1.0, 0.45) * uLightColour * light * edge * 0.30 * (0.3 + open_);
+    colour += uKelpColour * vec3(0.85, 1.0, 0.45) * uLightColour * light * edge * 0.40 * (0.2 + 1.2 * open_);
     colour += uLightColour * light * (0.5 + 0.6 * knot) * wetShine(n, eye, toward, 0.36, bark.w) * 7.0;
     habitatWrite(colour, vWorld, cover);
 }
@@ -767,19 +769,22 @@ void main() {
     vec3 bumped = normalize(n - (along * blade.x + outward * up * blade.y) * 1.25 * uKelpLeafGrain);
     vec3 toward;
     bool wiry = vLeaf.w < 0.0;
-    float light = habitatLight(vWorld, 0.85, toward) * abs(vLeaf.w);
+    // A leaf's neighbours let some of it through: in their shade it still glows, dimly.
+    float light = habitatLight(vWorld, 0.80, toward);
+    light = (light + 0.34 * habitatOpen * (1.0 - habitatArrives)) * abs(vLeaf.w);
     float facing = dot(bumped, toward), lit = max(facing, 0.0);
     // Through it: green-gold where the blade is thin, all but nothing where it is not; older toward the tip.
     float broad = skyNoise2(vec2(t * 2.6 + 40.0 * seed, v * 1.1 + 9.0 * seed), 733u);
     float thin = clamp(blade.z * (0.45 + 1.1 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
-    vec3 deep = uKelpColour * vec3(0.10, 0.20, 0.13), gold = uKelpColour * mix(vec3(0.66, 0.84, 0.46), vec3(1.18, 1.02, 0.46), smoothstep(0.30, 0.95, thin));
+    vec3 deep = uKelpColour * vec3(0.08, 0.22, 0.30), gold = uKelpColour * mix(vec3(0.42, 0.76, 0.56), vec3(1.10, 1.04, 0.46), smoothstep(0.22, 0.95, thin));
     if (wiry) gold = uKelpColour * mix(vec3(0.55, 0.50, 0.25), vec3(1.35, 0.95, 0.42), t);
     float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
     vec3 colour = uLightColour * light * (gold * thin * through * forward * 1.55 * uKelpGlow + deep * (0.35 + 1.2 * lit))
                 + deep * basinMedium(bumped, 0.0) * (2.6 + 1.4 * bumped.y) * mix(0.35, 1.0, habitatArrives);
     // Slick skin: the opening and the lit surface mirrored in every fold.
-    float slick = wetShine(bumped, eye, toward, 0.42, 1.5 * blade.w);
-    colour += uLightColour * light * slick * 4.5 * vec3(0.95, 1.0, 0.80) + uShaftColour * habitatArrives * uLightStrength * wetSky(bumped, eye, vWorld) * 1.2;
+    vec3 tilts = fwidth(bumped);                                        // within a pixel: folded edges never sparkle
+    float uneven = 1.5 * blade.w + 0.5 * dot(tilts, tilts), slick = wetShine(bumped, eye, toward, 0.42, uneven);
+    colour += uLightColour * light * slick * 4.5 * vec3(0.95, 1.0, 0.80) + uShaftColour * habitatArrives * uLightStrength * wetSky(bumped, eye, vWorld) * 1.2 / (1.0 + 12.0 * uneven);
     habitatWrite(colour, vWorld, cover);
 }
 """

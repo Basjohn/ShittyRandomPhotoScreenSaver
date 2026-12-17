@@ -103,7 +103,7 @@ vec2 reliefBlade(vec2 uv) {
     // Where it is thin light comes through: in the swellings, in patches, at the margin; never through rib or vein.
     float patch_ = reliefNoise(vec2(t * 13.0 + 3.0, v * 2.3 + 20.0), 64, 71u) * 0.6 + reliefNoise(vec2(t * 37.0, v * 6.0 + 40.0), 128, 73u) * 0.4;
     float spot = smoothstep(0.62, 0.86, reliefNoise(vec2(t * 61.0 + 5.0, v * 9.0 + 60.0), 256, 79u));
-    float through = 0.14 + 0.80 * smoothstep(0.30, 0.78, 0.62 * patch_ + 0.40 * hump) * (0.40 + 0.70 * hump) + 0.20 * spot * patch_
+    float through = 0.14 + 0.80 * smoothstep(0.28, 0.86, 0.45 * patch_ + 0.62 * hump) * (0.30 + 0.80 * hump) + 0.20 * spot * patch_
                   + 0.16 * smoothstep(0.80, 1.0, e) - 0.12 * vein;
     through *= (0.88 + 0.12 * mesh) * (0.80 + 0.36 * (crease + 0.5)) * (1.0 - 0.75 * rib);
     return vec2(height, clamp(through, 0.0, 1.5));
