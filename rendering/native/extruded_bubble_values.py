@@ -22,7 +22,7 @@ import zlib
 from collections.abc import Mapping
 from typing import Any
 
-from rendering.native.extruded_bubble_shaders import HABITAT, PROGRAMS, block_layout, member_name
+from rendering.native.extruded_bubble_shaders import HABITAT, PROGRAMS, SAME_STATE, block_layout, member_name
 
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
 _COMMON_STATE = frozenset({"uTime", "uSurfaceTravel", "uRays", "uFanReach", "uStreak", "uDustAlong", "uDustAcross"})
@@ -73,9 +73,10 @@ def block_members(program: str) -> dict[str, str]:
 
 
 def state_fields() -> tuple[tuple[str, str, str], ...]:
-    """(record field, program, member) of every state member a program's block declares, in program order."""
+    """(record field, program, member) of every state member a program's block declares, in program order; the near
+    layer's are the glass's (``SAME_STATE``)."""
     out = []
-    for program in (*PROGRAMS, HABITAT):
+    for program in (*(p for p in PROGRAMS if p not in SAME_STATE), HABITAT):
         members = block_members(program)
         out += [(member_name(program, m), program, m) for m in members if m in STATE_MEMBERS[program]]
     return tuple(out)
@@ -414,7 +415,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     counts: dict[str, Any] = {
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
-        "near_layer": 1 if (shell_count or cluster_count) and not float(parameters.get("extruded_bubble_atmosphere", 0.0)) else 0, "kelp_layout": kelp_layout(parameters)}
+        "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters)}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
@@ -566,7 +567,11 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if habitat:
         out.update(kelp_layout_values(parameters), **kelp_counts(parameters))
+    # Bubbles with Atmosphere soften by themselves: their program has no near layer to fill.
+    clear = float(parameters.get("extruded_bubble_atmosphere", 0.0)) > 0.0
     for program in values:
+        if clear and program in SAME_STATE:
+            continue
         for member, value in values[program].items():
             if member not in STATE_MEMBERS[program]:
                 out[member_name(program, member)] = _plain(value)
@@ -577,9 +582,10 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     from rendering.gl_programs.extruded_bubble_program import EB_LENS_FADE
     gather = near_max * EB_LENS_FADE[1]
     tap_area = math.pi * gather * gather / DEFOCUS_TAPS
-    out.update({"u_bloom_strength": float(eb._BLOOM), "u_hdr_exposure": 1.0, "u_defocus_radius": float(gather),
-                "u_defocus_highlight": _HIGHLIGHT,
-                "u_defocus_level": max(int(math.floor(math.log2(max(math.sqrt(tap_area), 1.0)))), 0)})
+    out.update({"u_bloom_strength": float(eb._BLOOM), "u_hdr_exposure": 1.0})
+    if not clear:
+        out.update({"u_defocus_radius": float(gather), "u_defocus_highlight": _HIGHLIGHT,
+                    "u_defocus_level": max(int(math.floor(math.log2(max(math.sqrt(tap_area), 1.0)))), 0)})
     return out
 
 

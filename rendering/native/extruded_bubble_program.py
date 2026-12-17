@@ -174,7 +174,7 @@ def _habitat(pack, replace, shafts) -> tuple:
 
 
 def program(variant: tuple) -> dict:
-    """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn)."""
+    """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn, the bubbles clear)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
     from rendering.native.extruded_bubble_shaders import pack
     from rendering.native.mode import (
@@ -183,7 +183,7 @@ def program(variant: tuple) -> dict:
         TransparencyTarget,
     )
 
-    samples, habitat = variant
+    samples, habitat, clear = variant
 
     def qsb(name):
         return pack(name)
@@ -243,27 +243,31 @@ def program(variant: tuple) -> dict:
                                outputs=(PassOutput(True, replace), PassOutput(False)), samplers=(background,)))
     glass = (PassOutput(True), PassOutput(True), PassOutput(True, "additive"))
 
-    def transparent(name, geometry, samplers):
-        return ModePass(name, qsb(f"eb_{name}.frag"), "additive", target=GLASS, outputs=glass, depth_test="less",
-                        samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}_sorted.frag"))
+    own = "_clear" if clear else ""                          # Atmosphere's bubbles, from their own packs
 
-    passes += [transparent("shells", quads("shells", instance_from="shells"), (background, probe)),
-               transparent("clusters", quads("clusters", instance_from="clusters"), (background, probe)),
-               transparent("beads", PassGeometry(qsb("eb_beads.vert"), topology="triangle_strip", vertices=4,
+    def transparent(name, geometry, samplers, look=own):
+        return ModePass(name, qsb(f"eb_{name}{look}.frag"), "additive", target=GLASS, outputs=glass, depth_test="less",
+                        samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}{look}_sorted.frag"))
+
+    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells"), (background, probe)),
+               transparent("clusters", quads(f"clusters{own}", instance_from="clusters"), (background, probe)),
+               transparent("beads", PassGeometry(qsb(f"eb_beads{own}.vert"), topology="triangle_strip", vertices=4,
                                                  instances="bead_instances",
                                                  storage=(("EbMaterialDrift", DRIFT_OUT), ("EbWakes", "wakes"))),
                            (background, probe)),
                transparent("trails", PassGeometry(qsb("eb_trails.vert"), topology="triangle_strip",
                                                   vertices=2 * (TRAIL_SEGMENTS + 1), instances="trail_instances",
-                                                  storage=(("EbWakes", "wakes"),)), (background,)),
+                                                  storage=(("EbWakes", "wakes"),)), (background,), look=""),
                TransparencyResolve("glass_resolve", GLASS)]
     near = (PassOutput(True, "premultiplied"), PassOutput(True, maximum))
-    passes += [ModePass("near", qsb("eb_near.frag"), "premultiplied", target=NEAR, outputs=near,
+    # Clear bubbles soften by themselves (``EB_CLEAR_GLASS``): no near layer, no gather over the whole frame.
+    passes += [] if clear else [
+               ModePass("near", qsb("eb_near.frag"), "premultiplied", target=NEAR, outputs=near,
                         samplers=(background, probe), geometry=quads("near", instance_from="shells")),
                ModePass("near_clusters", qsb("eb_near_clusters.frag"), "premultiplied", target=NEAR, outputs=near,
                         samplers=(background, probe), geometry=quads("near_clusters", instance_from="clusters")),
-               DefocusStep("near_defocus", NEAR, SCENE, when="near_layer"),
-               BloomStep("scene_bloom", f"{SCENE}.emission"),
+               DefocusStep("near_defocus", NEAR, SCENE, when="near_layer")]
+    passes += [BloomStep("scene_bloom", f"{SCENE}.emission"),
                CompositeStep("scene_show", "overlay_glow", f"{SCENE}.colour", "scene_bloom.glow",
                              scene_frame="oriented")]
     one = (1, 1)
@@ -275,24 +279,29 @@ def program(variant: tuple) -> dict:
         ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f"), TargetAttachment("emission", "rgba16f")),
                    depth=True, samples=int(samples)),
         TransparencyTarget(GLASS, SCENE, borrow=("emission",)),
-        ModeTarget(NEAR, (TargetAttachment("colour", "rgba16f"), TargetAttachment("circle", "rgba16f")), mips=True),
     ]
+    if not clear:
+        targets.append(ModeTarget(NEAR, (TargetAttachment("colour", "rgba16f"), TargetAttachment("circle", "rgba16f")),
+                                  mips=True))
     streams = [ModeStream(name, name, "instance", _layout(name), used=used_field(name)) for name in INSTANCE_STREAMS]
     streams += [ModeStream("wakes", "wakes", "storage", used=used_field("wakes")),
                 # The drift window (``pack_drift_stream``), the record's ``drift_stream`` field.
                 ModeStream("drift_steps", "drift_stream", "storage", used="drift_stream_used")]
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
-            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields())}
+            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields())
+            + (["near_layer"] if clear else [])}
 
 
 def variant_of(snapshot: Any) -> tuple:
-    """The program variant of the drawn snapshot: its scene's samples (the tier's, ``_scene_samples``) and whether it
-    draws the Kelp Habitat (off: the program without it, to the pass)."""
+    """The program variant of the drawn snapshot: its scene's samples (the tier's, ``_scene_samples``), whether it draws
+    the Kelp Habitat (off: the program without it, to the pass) and whether its bubbles belong to their water
+    (Atmosphere; 0: the packs every scene without it runs)."""
     from rendering.quick.visualizer.implementations.extruded_bubble import _scene_samples
 
     parameters = snapshot.logical.mode_state.parameters
-    return int(_scene_samples(parameters)), bool(parameters.get("extruded_bubble_kelp", False))
+    return (int(_scene_samples(parameters)), bool(parameters.get("extruded_bubble_kelp", False)),
+            float(parameters.get("extruded_bubble_atmosphere", 0.0)) > 0.0)
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:

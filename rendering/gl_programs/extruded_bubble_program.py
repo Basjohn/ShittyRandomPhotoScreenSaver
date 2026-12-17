@@ -855,7 +855,6 @@ uniform float uCrisp;
 uniform float uNearLayer;      // 1: drawing front-of-focus ordinary shells through shared defocus
 uniform float uNearCoc;        // near lens circle scale, shared by both passes
 uniform float uNearMax;        // existing defocus compositor budget in framebuffer pixels
-uniform float uAtmosphere;
 uniform vec2 uFrameSize;
 out vec2 vCorner;
 flat out vec4 vSphere;
@@ -884,10 +883,10 @@ void main() {
     if (aExtra.y < 0.5) vOpacity *= lens.y;
     if (vOpacity <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     bool near_ = aExtra.y < 0.5 && coc > 1.5;
-    if (uAtmosphere > 0.0) {                                   // a clear bubble softens by itself, with no second layer
-        near_ = false;
-        if (aExtra.y < 0.5) blur = max(blur, min(0.5 * coc * uPixel * framedPixelDepth(depth), aSphere.w * 0.3));
-    }
+#ifdef EB_CLEAR_GLASS
+    near_ = false;                                             // a clear bubble softens by itself, with no second layer
+    if (aExtra.y < 0.5) blur = max(blur, min(0.5 * coc * uPixel * framedPixelDepth(depth), aSphere.w * 0.3));
+#endif
     if (near_) blur = uPixel * framedPixelDepth(depth) * 0.5;  // sharp in its layer; the lens blurs it
     if (near_ != (uNearLayer > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     // At least half a pixel across so specks resolve; their light is scaled back to their true size.
@@ -935,6 +934,7 @@ vec4 behindAt(vec3 viewPoint, float blurPx) {
     }
     return vec4(sum / 32.0, trust);
 }
+#ifdef EB_CLEAR_GLASS
 // The same, far softer, for clear glass: many points, the bright ones held back, so thin weed never prints as dots.
 vec4 behindSoft(vec3 viewPoint, float blurPx) {
     vec4 clip = uProjection * vec4(viewPoint, 1.0);
@@ -950,6 +950,7 @@ vec4 behindSoft(vec3 viewPoint, float blurPx) {
     }
     return vec4(sum.rgb / sum.w, trust);
 }
+#endif
 uniform float uShell;            // the glass wall's thickness, a share of the radius (0: a solid sphere)
 uniform vec3 uIors;              // outside, wall, core
 uniform float uRough;            // the surface's own blur (softly focused scenes)
@@ -1022,13 +1023,17 @@ vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, 
            * uLitGlass * smoothstep(1.5, 4.0, pixels);
 }
 uniform float uSpeckGlow;        // light a pixel-sized bubble mirrors
-// Atmosphere: how much a bubble belongs to the water where it is (0: every bubble is lit alike and stands clear).
+// Atmosphere: how much a bubble belongs to the water where it is. Drawn from packs of its own (``EB_CLEAR_GLASS``), so a
+// scene without it runs the text it always ran, to the last rounding; ``GLASS_LIT`` is nothing there.
+#ifndef EB_CLEAR_GLASS
+#define GLASS_LIT
+#else
+#define GLASS_LIT * glassLight
 uniform float uAtmosphere;
 float glassLight = 1.0;          // the share of the scene's light that reaches this bubble
 float glassSeed = 0.5;
 float glassSoft = 0.0;           // how far the lens spreads its lines, in pixels
 void glassStandsAt(vec3 centreView, float seed) {
-    if (uAtmosphere <= 0.0) return;
     glassSeed = fract(seed * 17.31);
     vec3 p = uEye + uViewToWorld * centreView;
     float below = max(SURFACE_Y - p.y, 0.0), here = exp(-below * 0.05);
@@ -1041,11 +1046,11 @@ void glassStandsAt(vec3 centreView, float seed) {
 }
 // The water between the eye and the glass, as it veils everything else.
 vec3 glassHaze(vec3 colour, vec3 pointView) {
-    if (uAtmosphere <= 0.0) return colour;
     float far = length(pointView);
     vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);       // toward grey, as the kelp is seen
     return waterMedium(colour, far * uAtmosphere, absorb, basinMedium(uViewToWorld * (pointView / max(far, 1e-4)), 0.0));
 }
+#endif
 uniform float uReflect;          // reflections' share (near giants: their glass dims what they mirror)
 uniform float uFrameShare;       // what is seen through: the frame (1) or the probe (0)        // blur of the scene seen through a bubble, a share of its radius in pixels
 // A bubble seen along one view ray (view space: the ray, the sphere's centre and radius): the ray traced exactly
@@ -1149,15 +1154,23 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
             if (uPositionalLight > 0.5) airPoint = sphere.xyz + sphere.w * airExit;
             seen += sceneLightLobe(uViewToWorld * airLens, airPoint,
                                    lobeFootprint * 1.5) * uSpecThrough
-                  * smoothstep(8.0, 24.0, pixels) * glassLight;
+                  * smoothstep(8.0, 24.0, pixels) GLASS_LIT;
             light += paths[i].w * seen * uLens;
             own += paths[i].w * uLens;
             transmitted += paths[i].w * seen * uLens;
         } else {
+#ifdef EB_CLEAR_GLASS
             vec3 mirrored = seen * reflectShare * sqrt(glassLight) + lobe * glassLight;
             light += paths[i].w * mirrored;
+#else
+            light += paths[i].w * (seen * reflectShare + lobe);
+#endif
             own += paths[i].w * reflectShare;
+#ifdef EB_CLEAR_GLASS
             reflected += paths[i].w * mirrored;
+#else
+            reflected += paths[i].w * (seen * reflectShare + lobe);
+#endif
         }
     }
     if (uDiag == 1) return vec4(reflected, 1.0);
@@ -1169,6 +1182,7 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
 // A bubble seen along one view ray (view space: the ray, the sphere's centre and radius): the ray traced exactly
 // through the hollow sphere, every path looked up in the scene itself. Toward the rim, where the paths change from
 // one pixel to the next (light guided round inside the wall), four rays spread over the pixel are averaged.
+#ifdef EB_CLEAR_GLASS
 // Clear glass (Atmosphere): a bubble of air in lit water, as an eye sees it. It is all but the water round it: that shows
 // through, a little brighter in the middle, spread wide toward the edge, where the kelp and the light beside it crowd in;
 // past the angle that lets light through, its skin mirrors the same surroundings in two broken lines. The opening above
@@ -1249,11 +1263,13 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     return vec4((colour * alpha * (1.0 - own) + glow) / max(mix(alpha, 1.0, own), 1e-3), mix(alpha, 1.0, own));
 }
 float glassVeiled = 0.0;         // the share of a bubble's look that has the water in front of it already
+#endif
 const float kRimRaysFull = 10.0;  // radius px from which a rim pixel averages eight rays (four below)
 const float kSmallShellRays = 6.0;  // radius px below which every pixel of a shell averages rays, its face too
 const float kBeadShellFrom = 2.0;   // radius px from which a bead blends from glass speck to a shaded shell
 const float kBeadShellFull = 3.5;   // ... and at which it is a shaded shell
 vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float soft, vec3 frontView) {
+#ifdef EB_CLEAR_GLASS
     float clear_ = smoothstep(0.0, 0.5, uAtmosphere);
     vec4 clearLook = vec4(0.0);
     if (clear_ > 0.0) {
@@ -1261,6 +1277,7 @@ vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float 
         glassVeiled = clear_;
         if (clear_ >= 1.0) return clearLook;
     }
+#endif
     // Each pixel sees a cone of directions as wide as the curvature it covers: read the probe at that level.
     float texelAngle = 1.5707963 / float(textureSize(uProbe, 0).x);
     float facing = max(dot(-rayView, normalize(frontView - sphere.xyz)), 0.2);
@@ -1291,8 +1308,11 @@ vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float 
     }
     if (uDiag > 0) return vec4(sum.rgb / max(sum.a, 1e-4), 1.0);
     float alpha = clamp(sum.a, 0.0, 1.0);
-    vec4 traced = vec4(sum.rgb / max(alpha, 1e-4), alpha);
-    return clear_ > 0.0 ? mix(traced, clearLook, clear_) : traced;
+#ifdef EB_CLEAR_GLASS
+    return mix(vec4(sum.rgb / max(alpha, 1e-4), alpha), clearLook, clear_);
+#else
+    return vec4(sum.rgb / max(alpha, 1e-4), alpha);
+#endif
 }
 """
 BUBBLE_FRAGMENT_BODY = (""
@@ -1321,8 +1341,10 @@ void main() {
     vec3 rayW = uViewToWorld * ray;
     float soft = clamp(vBlur / max(vSphere.w, 1e-3), 0.0, 1.0);
     float pixels = vSphere.w / (uPixelSize * framedPixelDepth(max(-front.z, 0.1)));
+#ifdef EB_CLEAR_GLASS
     glassStandsAt(vSphere.xyz, vExtra.x);
     glassSoft = vBlur / (uPixelSize * framedPixelDepth(max(-vSphere.z, 0.1)));
+#endif
     if (vExtra.y > 0.5 && vExtra.y < 1.5) {
         float a = coverage * 0.45 * vExtra.z * (1.0 - soft * 0.7) * vOpacity;
         float glitter = 1.0 + uSparkle * 7.0 * step(0.86, fract(vExtra.x * 31.7)) * uLightStrength;
@@ -1330,7 +1352,11 @@ void main() {
         // Every path writes its depth: this shader writes gl_FragDepth, so a path that leaves it unwritten tests an
         // undefined depth (GLSL), and the snow it drew differed from run to run (N5.6, 28 Nov).
         gl_FragDepth = sceneSphereDepth(front, uProjection);
+#ifdef EB_CLEAR_GLASS
         sceneTransparent(glassHaze(mix(uShaftColour, vec3(0.9, 0.95, 1.0), 0.4) * 1.2 * glitter * glassLight, front) * a, a, -front.z);
+#else
+        sceneTransparent(mix(uShaftColour, vec3(0.9, 0.95, 1.0), 0.4) * 1.2 * glitter * a, a, -front.z);
+#endif
         Emission = vec4(0.0);
 #endif
         return;
@@ -1345,7 +1371,7 @@ void main() {
         vec3 waterBehind = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
         float glint = 0.65 + 0.35 * fract(vExtra.x * 17.31); // seeded identity, never the changing radius
         vec3 light = mix(waterBehind, probe, 0.22 + 0.45 * fresnel);
-        light += uShaftColour * uSpeckGlow * (0.12 + 0.30 * fresnel) * glint * glassLight;
+        light += uShaftColour * uSpeckGlow * (0.12 + 0.30 * fresnel) * glint GLASS_LIT;
         float alpha = coverage * (0.22 + 0.38 * fresnel) * vExtra.z * vOpacity;
         // A bead large enough to resolve reads as micro-glass: a bright Fresnel rim and the light's own glint,
         // filtered by the bead's footprint. The speck alone kept every bead of a microbubble column a dim grey ring
@@ -1359,14 +1385,15 @@ void main() {
             float spot = pow(max(dot(normalV, normalize(toLight - ray)), 0.0), 2.0 + 0.6 * pixels * pixels);
             // Lit Glass draws its own crisp glint and rim: the broad glint here would fill a bead into a disc.
             float spotGain = 1.0 - 0.7 * uLitGlass;
-            vec3 glint = uSpecColour * 0.05 * uSparkle * spot * spotGain * glassLight;
-            vec3 glass = mix(waterBehind, probe * sqrt(glassLight), 0.25 + 0.65 * fresnel)
-                       + uShaftColour * uSpeckGlow * 0.4 * fresnel * glassLight + glint;
+            vec3 glint = uSpecColour * 0.05 * uSparkle * spot * spotGain GLASS_LIT;
+            vec3 glass = mix(waterBehind, probe, 0.25 + 0.65 * fresnel) + uShaftColour * uSpeckGlow * 0.4 * fresnel
+                       + glint;
             light = mix(light, glass, shell);
             alpha = mix(alpha, coverage * min(1.0, 0.28 + 0.62 * fresnel + 0.5 * spot * uSparkle * spotGain) * vExtra.z
                                * vOpacity, shell);
         }
-        if (uAtmosphere > 0.0) {
+#ifdef EB_CLEAR_GLASS
+        {
             // In lit water a microbubble is a tiny ring: an arc on the light's side, a fainter one across from it, a
             // point of light inside; a bead too small for that is one soft dot of the same light.
             vec3 toLight = uLightDir;
@@ -1394,6 +1421,7 @@ void main() {
             alpha = mix(alpha, coverage * own * vExtra.z * vOpacity, clear_);
         }
         light = glassHaze(light, front);
+#endif
 #ifndef NEAR_LAYER
         gl_FragDepth = sceneSphereDepth(front, uProjection);
         if (uLitGlass > 0.0) {
@@ -1426,9 +1454,11 @@ void main() {
     // Material membership follows stable identity, never the breathing radius.
     float sparkle = fract(vExtra.x * 17.31) > 0.8 ? 2.5 : 0.2;
     vec3 speckLight = behind * (0.55 + 0.45 * centreness)
-                    + mix(uSkyTint, uShaftColour, 0.4) * uSpeckGlow * sparkle * (0.7 + 0.6 * centreness) * glassLight;
+                    + mix(uSkyTint, uShaftColour, 0.4) * uSpeckGlow * sparkle * (0.7 + 0.6 * centreness) GLASS_LIT;
     shaded = mix(shaded, vec4(speckLight, 0.3 + 0.5 * centreness), speck);
+#ifdef EB_CLEAR_GLASS
     shaded.rgb = mix(glassHaze(shaded.rgb, front), shaded.rgb, glassVeiled * (1.0 - speck));
+#endif
     float alpha = shaded.a * coverage * mix(mix(vExtra.z, 1.0, 0.3), max(vExtra.z, 0.55), speck) * vOpacity;
     if (uLitGlass > 0.0) {
         // Lit Glass rides on top as light (0 leaves every expression here untouched).
@@ -1454,7 +1484,10 @@ void main() {
     sceneDefocusWrite(shaded.rgb * alpha * uNearGain, alpha * uNearGain, vLensCircle);
 #else
     sceneTransparent(shaded.rgb * alpha, alpha, -front.z);
-    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * smoothstep(3.0, 10.0, pixels) * (1.0 - soft * 0.8) * (1.0 - 0.9 * glassVeiled);
+    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * smoothstep(3.0, 10.0, pixels) * (1.0 - soft * 0.8);
+#ifdef EB_CLEAR_GLASS
+    emitted *= 1.0 - 0.9 * glassVeiled;                        // a glint is light on the glass, not a lamp
+#endif
     Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
 #endif
 }
@@ -1525,7 +1558,9 @@ void main() {
     if (max(vAlphas.x, max(vAlphas.y, vAlphas.z)) <= 0.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
-    if ((coc > 1.5 && uAtmosphere <= 0.0) != (uNearLayer > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+#ifndef EB_CLEAR_GLASS
+    if ((coc > 1.5) != (uNearLayer > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+#endif
     vView = sceneSphereCorner(vBound.xyz, vBound.w, 0.0, corner);
     gl_Position = sceneSphereClipCorner(vBound.xyz, vBound.w, corner, uProjection);
 }
@@ -1576,10 +1611,14 @@ void main() {
     }
     vec4 tangent = vec4(rayOrigin + point - normal * r, r);
     float localPixels = r / (uPixelSize * framedPixelDepth(max(-point.z, 0.1)));
+#ifdef EB_CLEAR_GLASS
     glassStandsAt(vBound.xyz, vInfo.z);
     glassSoft = min(0.5 * vLensCircle, 0.3 * localPixels);
+#endif
     vec4 shaded = shadeBubble(rayOrigin, ray, tangent, localPixels, 0.0, rayOrigin + point);
+#ifdef EB_CLEAR_GLASS
     shaded.rgb = mix(glassHaze(shaded.rgb, point), shaded.rgb, glassVeiled);
+#endif
     if (uDiag == 5) shaded = vec4(vec3(coverage), 1.0);
 #ifndef NEAR_LAYER
     gl_FragDepth = sceneSphereDepth(point, uProjection);
@@ -1617,7 +1656,10 @@ void main() {
     sceneDefocusWrite(shaded.rgb * alpha * uNearGain, alpha * uNearGain, circle);
 #else
     sceneTransparent(shaded.rgb * alpha, alpha, -point.z);
-    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * (1.0 - 0.9 * glassVeiled);
+    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6;
+#ifdef EB_CLEAR_GLASS
+    emitted *= 1.0 - 0.9 * glassVeiled;
+#endif
     Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
 #endif
 }
@@ -1915,7 +1957,9 @@ void beadInstance() {
                    : (pathEnabled ? pathLength : 2.0 * length(uWorldHalf));
         float cycle = uSceneEmission == 1 ? sceneCycle(span) : span;   // N5.6: never wrapped within a frame
         float slot = (float(k) + 0.6 * beadRandom(chain * 977 + k, 4u)) / float(uBeadsPerChain);
-        if (uStreamWander > 0.0) slot += uStreamWander * 0.045 * sin(18.8495559 * slot + 6.2832 * beadRandom(chain, 46u));      // bunched
+#ifdef EB_CLEAR_GLASS
+        slot += uStreamWander * 0.045 * sin(18.8495559 * slot + 6.2832 * beadRandom(chain, 46u));      // bunched
+#endif
         float progress = fract(slot + uBeadTravel * scale * mix(0.7, 1.3, beadRandom(chain, 5u)) / cycle
                                + chainMaterialPhase(chain));
         float s = progress * cycle;
@@ -1952,13 +1996,15 @@ void beadInstance() {
             // a fifth of its run instead of the wall's few radii (fade, never pop).
             laneFade = mix(1.0, smoothstep(0.0, 0.2, progress) * (1.0 - smoothstep(0.8, 1.0, progress)), uStreamLanes);
         }
-        if (uStreamWander > 0.0) {
+#ifdef EB_CLEAR_GLASS
+        {
             // Long slow bends a whole lane shares, and a shorter one each chain adds.
             float lanePhase = 6.2832 * beadRandom(int(beadRandom(chain, 41u) * uLaneCount), 47u);
             vec2 bend = vec2(0.75 * sin(0.43 * s + lanePhase + 0.03 * uBeadTravel) + 0.16 * sin(1.30 * s + phase),
                              0.55 * cos(0.37 * s + 1.7 * lanePhase) + 0.14 * cos(1.10 * s + 1.3 * phase));
             p += uStreamWander * (across * bend.x + depthAxis * bend.y);
         }
+#endif
         if (uBeadScatter > 0.0) {
             // A plume: each bead's own (Gaussian) place across and in depth, widening as the chain rises. Stable per
             // bead, so the plume flows rather than flickers.
@@ -1980,7 +2026,9 @@ void beadInstance() {
         float size = mix(0.014, 0.040, beadRandom(chain, 9u)) * uBeadSize;
         float px = size * pow(mix(0.3, 1.4, beadRandom(chain * 977 + k, 10u)), 1.5)
                  * (beadRandom(chain * 977 + k, 11u) > 0.94 ? 2.4 : 1.0);
-        if (uStreamWander > 0.0) px *= mix(1.0, 0.45 + 1.9 * pow(beadRandom(chain * 977 + k, 48u), 2.5), uStreamWander);    // few large
+#ifdef EB_CLEAR_GLASS
+        px *= mix(1.0, 0.45 + 1.9 * pow(beadRandom(chain * 977 + k, 48u), 2.5), uStreamWander);    // few large
+#endif
         if (uSceneEmission == 1) {
             vOpacity *= scenePathFade(p, uWorldCenter, uWorldHalf, s, span, px)
                       * driftWallFade(p, undrifted, uWorldCenter, uWorldHalf);

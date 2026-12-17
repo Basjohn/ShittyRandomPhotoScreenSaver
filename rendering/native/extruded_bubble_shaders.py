@@ -56,6 +56,9 @@ PROGRAMS = ("backdrop", "probe_backdrop", "shafts", "blur", "shells", "clusters"
             "proxies", "specks", "trails")
 #: The programs drawn into the transparency target (each ships a sorted pack).
 TRANSPARENT = ("shells", "clusters", "beads", "trails")
+#: The programs a scene with Atmosphere draws from packs of their own (``eb_<program>_clear``: ``EB_CLEAR_GLASS`` set in
+#: the Python text, which without it is the text every other scene runs).
+CLEAR = ("shells", "clusters", "beads")
 #: The Kelp Habitat's draws (``extruded_bubble_habitat``), in the order they are drawn. They are the core's alone (no
 #: Python program draws them), and their three packs share one block's members under this one name, so the record holds
 #: each member once.
@@ -63,6 +66,11 @@ HABITAT = "habitat"
 HABITAT_DRAWS = ("rock", "stem", "leaf")
 #: The programs drawn into the probe's cube (one attachment: no emission output).
 CUBE = ("probe_backdrop", "proxies")
+
+
+#: The near layer draws the glass's own texts in the same frame, so its frame state is the glass's: the record holds it
+#: once, under the glass's names.
+SAME_STATE = {"near": "shells", "near_clusters": "clusters"}
 
 
 @functools.cache          # N5.6: the route's settings name ~900 members a frame under Auto Rotate
@@ -75,6 +83,10 @@ def member_name(program: str, member: str) -> str:
 
     if member in MODE_CORE_MEMBERS:
         return member
+    if program in SAME_STATE:
+        from rendering.native.extruded_bubble_values import STATE_MEMBERS
+
+        program = SAME_STATE[program] if member in STATE_MEMBERS[program] else program
     return f"{program}_{re.sub(r'(?<!^)(?=[A-Z])', '_', member).lower()}"
 
 
@@ -352,19 +364,23 @@ def placed_fragment(text: str) -> str:
 def shader_files() -> dict[str, str]:
     """Every native pack's source name (``eb_<program>.vert`` / ``.frag``, ``eb_<program>_sorted.frag``) and text."""
     files: dict[str, str] = {}
-    for program, (vertex, fragment, _layout) in _texts().items():
+    texts = [(program, program, vertex, fragment) for program, (vertex, fragment, _layout) in _texts().items()]
+    defined = _VERSION + "#define EB_CLEAR_GLASS\n"
+    texts += [(program, f"{program}_clear", vertex.replace(_VERSION, defined, 1), fragment.replace(_VERSION, defined, 1))
+              for program, _name, vertex, fragment in texts if program in CLEAR]
+    for program, name, vertex, fragment in texts:
         if program in PLACED:
             vertex, fragment = placed_vertex(vertex), placed_fragment(fragment)
         if program in CUBE and "layout(location=1) out vec4 Emission;" in fragment:
             fragment = unemitted_text(fragment)
         vertex = _unread_removed(vertex, fragment)
         vertex, located = _located(vertex, fragment)
-        files[f"eb_{program}.vert"] = _instanced(_renamed(vertex, program), program)
-        files[f"eb_{program}.frag"] = _instanced(_renamed(located, program), program)
+        files[f"eb_{name}.vert"] = _instanced(_renamed(vertex, program), program)
+        files[f"eb_{name}.frag"] = _instanced(_renamed(located, program), program)
         if program == "shafts":             # the same rays, stopped by what stands in the Kelp Habitat's light grid
             files["eb_shafts_kelp.frag"] = files["eb_shafts.frag"].replace(_VERSION, _VERSION + "#define KELP_LIGHT_GRID\n", 1)
         if program in TRANSPARENT:
-            files[f"eb_{program}_sorted.frag"] = _instanced(
+            files[f"eb_{name}_sorted.frag"] = _instanced(
                 _renamed(_located(vertex, sorted_text(fragment))[1], program), program)
     from rendering.native.extruded_bubble_drift import compute_texts
 
