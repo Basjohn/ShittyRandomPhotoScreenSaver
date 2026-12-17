@@ -5,8 +5,7 @@
 ## Summary
 
 The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
-than tearing it down, with one preparation-bound item left. Then Neon Lake: its presets nearer their goal pictures, and
-a direct Sun/Moon drag in the Studio preview.
+than tearing it down, with one preparation-bound item left. Then Neon Lake: one side defect for the operator's call.
 
 ## Index
 
@@ -17,8 +16,6 @@ a direct Sun/Moon drag in the Studio preview.
     order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
   - [Growth hardly stands on some loud songs (side defect, 16 Dec; the operator's
     call)](#growth-hardly-stands-on-some-loud-songs-side-defect-16-dec-the-operators-call)
-  - [Presets nearer their goal pictures (operator, 17 Dec)](#presets-nearer-their-goal-pictures-operator-17-dec)
-  - [Drag the Sun/Moon in the Studio preview (operator, 6 Nov)](#drag-the-sunmoon-in-the-studio-preview-operator-6-nov)
 
 ## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
 
@@ -58,13 +55,3 @@ a direct Sun/Moon drag in the Studio preview.
   samesea, dontyouseemetrying), so on the first three almost no spire stands and Spire Glow has little to light. The
   hits themselves are even (median 0.27 to 0.47 on all nine). The drive reads the passage's intensity through
   `FORMS_PASSAGE` (0.10 to 0.90). This is accepted reactivity: nothing changes unless the operator asks.
-
-### Presets nearer their goal pictures (operator, 17 Dec)
-
-- [ ] One showcase WebP for the Moon, the sky and the water together.
-
-### Drag the Sun/Moon in the Studio preview (operator, 6 Nov)
-
-- [ ] The Sun/Moon is placed with Position X/Y/Z only (the retired Settings terrain section's 3/4 view had a drag).
-  Give the Studio preview a direct drag for it: the same pick through the production camera as the terrain brush, one
-  undoable commit on release.

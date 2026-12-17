@@ -55,6 +55,17 @@ def basin_body_position(
     return world_x, y, world_z
 
 
+def basin_body_authored(world, half_width: float, animation_time: float, orbit_enabled: bool,
+                        orbit_speed: float) -> tuple[float, float, float]:
+    """The authored X / Y / Z that puts the body at ``world`` (``basin_body_position``'s inverse)."""
+    x, y, z = (float(value) for value in world)
+    if orbit_enabled:
+        angle = float(animation_time) * float(orbit_speed) * math.tau
+        cosine, sine = math.cos(angle), math.sin(angle)
+        x, z = x * cosine - (z + 1.2) * sine, x * sine + (z + 1.2) * cosine - 1.2
+    return x / float(half_width), y, z
+
+
 # Sun and Moon sit at infinity (operator 2026-10-24: they must not change with the camera). The authored position
 # is where the body appears from a fixed reference viewpoint in front of the basin; that names its direction and,
 # with Size, its apparent size. Each frame the body is placed this far from the actual eye along that direction

@@ -143,7 +143,6 @@ class NativeStudioViewport(QQuickItem):
 
     def __init__(self, mode_id: str, core: Any, parent: QQuickItem | None = None) -> None:
         self._mode_id = str(mode_id)
-        self._identity = CaptureIdentity(self._mode_id)
         self._frame: Any = None
         self._serial = 0
         self._revision = 0
@@ -175,6 +174,7 @@ class NativeStudioViewport(QQuickItem):
         from rendering.quick.visualizer.native_capture import _Frames
 
         self._frames = _Frames()
+        self._identity = self._frames.identity(CaptureIdentity(self._mode_id))
         self._route = StudioVisualizerRoute(core, self)
         self._route.set_update_request(self._sync)
         self.setFlag(QQuickItem.Flag.ItemHasContents, True)     # the scene's backing, under the native item
@@ -262,6 +262,7 @@ class NativeStudioViewport(QQuickItem):
         self._detached = True
         self._snapshot_jobs.clear()
         self._route.close()
+        self._frames.close()
         capture, self._capture = self._capture, None
         if capture is not None:
             capture.close()
@@ -320,7 +321,7 @@ class NativeStudioViewport(QQuickItem):
                     self._mode_id, (width, height), self._extent, self._style, dpr=key[-1],
                     content_rotation_quarters=self.content_rotation_quarters)
                 self._revision += 1
-                self._frames.pending = studio_snapshot(frame, self._presentation, self._revision)
+                self._frames.offer(studio_snapshot(frame, self._presentation, self._revision))
             except Exception as exc:
                 self._note_error(f"{type(exc).__name__}: {exc}")
                 return

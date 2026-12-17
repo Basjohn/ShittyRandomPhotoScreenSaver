@@ -62,6 +62,15 @@ Rectangle {
     }
     // Viewport toolbar state (preview only, never saved): overlays hidden; viewport expanded over the panels.
     property bool overlaysHidden: false
+    // The scene handle being dragged, by its id ("" for none).
+    property string heldHandle: ""
+    // Drops the drag: the value returns to what it was, and the pointer moves nothing more until it presses again.
+    function dropHandle() {
+        if (heldHandle === "") return false
+        heldHandle = ""
+        studio.cancelEdit()
+        return true
+    }
     property bool viewportExpanded: false
     readonly property int fontBase: 13
     // Glow semantics (mock): every highlight is the theme accent at a few strengths, never a fixed colour.
@@ -123,7 +132,10 @@ Rectangle {
         }
     }
     Keys.onPressed: function(event) {
-        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
+        if (heldHandle !== "" && (event.key === Qt.Key_Escape
+                                  || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z))) {
+            dropHandle(); event.accepted = true                  // Esc or Undo takes back the drag in hand
+        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
             if (event.modifiers & Qt.ShiftModifier) studio.redo(); else studio.undo();
             event.accepted = true
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
@@ -304,7 +316,8 @@ Rectangle {
         property bool releaseOnly: false
         // A tool setting (the brush's radius, strength...): set on the bridge directly, never a saved edit.
         property string toolName: ""
-        readonly property bool dragging: area.pressed
+        property bool dropped: false            // Esc ended the drag; the held pointer moves nothing more
+        readonly property bool dragging: area.pressed && !dropped
         readonly property real shown: dragging ? dragValue : value
         function frac(v) { return to > from ? Math.max(0, Math.min(1, (v - from) / (to - from))) : 0 }
         function valueAt(x) {
@@ -366,24 +379,24 @@ Rectangle {
             // press to the scroll view mid-drag and the slider lets go (operator, 6 Nov: "snap out of being dragged").
             preventStealing: true
             onPressed: function(mouse) {
-                vs.forceActiveFocus()
+                vs.forceActiveFocus(); vs.dropped = false
                 vs.dragValue = vs.valueAt(mouse.x)
                 if (vs.toolName !== "") { studio.setBrushValue(vs.toolName, vs.dragValue); return }
                 studio.beginEdit(vs.propId, vs.label)
                 studio.previewValue(vs.propId, 0, vs.dragValue)
             }
             onPositionChanged: function(mouse) {
-                if (!pressed) return
+                if (!vs.dragging) return
                 vs.dragValue = vs.valueAt(mouse.x)
                 if (vs.toolName !== "") { studio.setBrushValue(vs.toolName, vs.dragValue); return }
                 studio.previewValue(vs.propId, 0, vs.dragValue)
             }
-            onReleased: if (vs.toolName === "") studio.endEdit()
-            onCanceled: if (vs.toolName === "") studio.cancelEdit()
+            onReleased: if (vs.toolName === "" && !vs.dropped) studio.endEdit()
+            onCanceled: if (vs.toolName === "" && !vs.dropped) studio.cancelEdit()
         }
         Keys.onLeftPressed: function(e) { step(-1, e.modifiers & Qt.ShiftModifier); e.accepted = true }
         Keys.onRightPressed: function(e) { step(1, e.modifiers & Qt.ShiftModifier); e.accepted = true }
-        Keys.onEscapePressed: if (dragging) studio.cancelEdit()
+        Keys.onEscapePressed: if (dragging && toolName === "") { dropped = true; studio.cancelEdit() }
     }
 
     // The width of the widest of `texts` at the given font, following the list as it changes (the same rule as
@@ -2291,7 +2304,8 @@ Rectangle {
         property real tieX: NaN                // a press on both handles' hit areas: the drag's direction picks one
         readonly property real hit: 8          // a handle's hit radius (its 16 px knob)
         property real grab: 0
-        readonly property bool dragging: area.pressed
+        property bool dropped: false            // Esc ended the drag; the held pointer moves nothing more
+        readonly property bool dragging: area.pressed && !dropped
         function frac(v) { return to > from ? Math.max(0, Math.min(1, (v - from) / (to - from))) : 0 }
         function xOf(v) { return 7 + (width - 14) * frac(v) }
         function valueAt(x) {
@@ -2368,7 +2382,7 @@ Rectangle {
             cursorShape: Qt.PointingHandCursor
             preventStealing: true          // a vertical wobble never hands the drag to the panel's scroll view
             onPressed: function(mouse) {
-                rs.forceActiveFocus()
+                rs.forceActiveFocus(); rs.dropped = false
                 var lowX = rs.xOf(rs.pair[0]), highX = rs.xOf(rs.pair[1])
                 var dLow = Math.abs(mouse.x - lowX), dHigh = Math.abs(mouse.x - highX)
                 rs.active = dLow < dHigh ? 0 : 1          // the nearer handle (stacked: the high one)
@@ -2383,7 +2397,7 @@ Rectangle {
                 if (rs.grab === 0 && Math.abs(mouse.x - centre) > rs.hit) rs.move(mouse.x)  // a groove click brings the nearer handle
             }
             onPositionChanged: function(mouse) {
-                if (!pressed) return
+                if (!rs.dragging) return
                 if (!isNaN(rs.tieX)) {
                     if (Math.abs(mouse.x - rs.tieX) < 2) return
                     rs.active = mouse.x > rs.tieX ? 1 : 0
@@ -2393,14 +2407,14 @@ Rectangle {
                 }
                 rs.move(mouse.x)
             }
-            onReleased: studio.endEdit()
-            onCanceled: studio.cancelEdit()
+            onReleased: if (!rs.dropped) studio.endEdit()
+            onCanceled: if (!rs.dropped) studio.cancelEdit()
         }
         Keys.onLeftPressed: function(e) { step(-1, e.modifiers & Qt.ShiftModifier); e.accepted = true }
         Keys.onRightPressed: function(e) { step(1, e.modifiers & Qt.ShiftModifier); e.accepted = true }
         Keys.onTabPressed: function(e) { if (active === 0) { active = 1; e.accepted = true } else e.accepted = false }
         Keys.onBacktabPressed: function(e) { if (active === 1) { active = 0; e.accepted = true } else e.accepted = false }
-        Keys.onEscapePressed: if (dragging) studio.cancelEdit()
+        Keys.onEscapePressed: if (dragging) { dropped = true; studio.cancelEdit() }
     }
 
     // A range (two response endpoints of one quantity): one line like every slider row, the label, the two-handle track
@@ -3289,13 +3303,29 @@ Rectangle {
                         Item {
                             id: handleLayer
                             objectName: "handleLayer"
+                            // The brush takes the whole preview while it paints.
                             visible: shell.caps.handles === true && !shell.overlaysHidden
+                                     && studio.brushState.active !== true
                             x: viewportSlot.frameX + (viewportSlot.frameWidth - width) / 2
                             y: viewportSlot.frameY + (viewportSlot.frameHeight - height) / 2
                             width: viewportSlot.logicalFrameWidth; height: viewportSlot.logicalFrameHeight
                             rotation: studio.contentRotationQuarters * 90
                             readonly property var outline: studio.handles.outline || []
                             readonly property var items: studio.handles.handles || []
+                            readonly property var none: ({ id: "", property: "", endpoint: 0, axis: "x", x: 0, y: 0,
+                                                           perPixel: 0, label: "" })
+                            // Which handles there are, held still while one is dragged: the projection of every frame
+                            // moves them, and one dragged out of sight stays in hand until it is let go.
+                            readonly property string ids: items.map(function(item) { return item.id }).join("\n")
+                            property string shownIds: ""
+                            function settle() { if (shell.heldHandle === "") shownIds = ids }
+                            onIdsChanged: settle()
+                            Component.onCompleted: settle()
+                            Connections { target: shell; function onHeldHandleChanged() { handleLayer.settle() } }
+                            function item(id) {
+                                for (var i = 0; i < items.length; ++i) if (items[i].id === id) return items[i]
+                                return undefined
+                            }
                             Canvas {
                                 id: outlineCanvas
                                 anchors.fill: parent
@@ -3316,15 +3346,45 @@ Rectangle {
                                 Connections { target: handleLayer; function onOutlineChanged() { outlineCanvas.requestPaint() } }
                             }
                             Repeater {
-                                model: handleLayer.items
+                                // By name: a list of the handles themselves is rebuilt with every frame's projection,
+                                // and the one being dragged would lose the pointer after its first step.
+                                model: handleLayer.shownIds === "" ? [] : handleLayer.shownIds.split("\n")
                                 delegate: Item {
                                     id: handle
+                                    readonly property string handleId: handleLayer.shownIds.split("\n")[index] || ""
+                                    readonly property var kept: ({ item: handleLayer.none })
+                                    readonly property var modelData: {      // out of sight mid-drag: as last seen
+                                        var now = handleLayer.item(handleId)
+                                        if (now !== undefined) kept.item = now
+                                        return kept.item
+                                    }
                                     objectName: "sceneHandle"
-                                    property string handleId: modelData.id
-                                    x: modelData.x - 13; y: modelData.y - 13
-                                    width: 26; height: 26
-                                    property bool dragging: false
+                                    // An object dragged itself: grabbed anywhere on it, quiet until pointed at.
+                                    readonly property bool free: modelData.axis === "free"
+                                    readonly property bool shown: !free || modelData.away === true || dragging
+                                                                  || hMouse.containsMouse
+                                    readonly property real reach: free ? modelData.radius : 13
+                                    // One waiting for its out-of-view object keeps clear of the toolbar over the scene.
+                                    readonly property point place: {
+                                        var at = Qt.point(modelData.x, modelData.y)
+                                        if (modelData.away !== true) return at
+                                        var low = Math.max(toolbarLeft.y + toolbarLeft.height,
+                                                           toolbarRightBacking.y + toolbarRightBacking.height)
+                                                  - viewportSlot.y + reach + 8
+                                        var seen = handleLayer.mapToItem(viewportSlot, at.x, at.y)
+                                        return seen.y >= low ? at : handleLayer.mapFromItem(viewportSlot, seen.x, low)
+                                    }
+                                    x: place.x - reach; y: place.y - reach
+                                    width: 2 * reach; height: 2 * reach
+                                    readonly property bool dragging: handleId !== "" && shell.heldHandle === handleId
                                     readonly property bool combined: modelData.axis === "xy"
+                                    Rectangle {     // the grabbed object's rim
+                                        objectName: "sceneHandleRim"
+                                        visible: handle.free && handle.shown && modelData.away !== true
+                                        anchors.fill: parent; anchors.margins: -4; radius: width / 2
+                                        color: "transparent"; border.width: 2; border.color: shell.cAccent
+                                        opacity: handle.dragging ? 1 : .8
+                                    }
                                     z: combined ? 2 : 1
                                     Item {          // combined move gizmo: a crosshair with four arrowheads
                                         visible: handle.combined
@@ -3343,7 +3403,7 @@ Rectangle {
                                         }
                                     }
                                     Item {          // drag-axis guide with arrowheads (like a gizmo)
-                                        visible: modelData.span === undefined && !handle.combined
+                                        visible: modelData.span === undefined && !handle.combined && !handle.free
                                         anchors.centerIn: parent
                                         width: modelData.axis === "x" ? 84 : 14
                                         height: modelData.axis === "x" ? 14 : 84
@@ -3368,6 +3428,7 @@ Rectangle {
                                         Rectangle { y: parent.height - 1; width: 12; height: 2; color: shell.cAccent }
                                     }
                                     Rectangle {
+                                        visible: handle.shown
                                         anchors.centerIn: parent
                                         width: (handle.combined ? 6 : 0) + (handle.dragging || hMouse.containsMouse ? 22 : 18)
                                         height: width
@@ -3378,20 +3439,25 @@ Rectangle {
                                     }
                                     StudioIcon {
                                         anchors.centerIn: parent; width: 12; height: 12; stroke: 2.6
-                                        name: handle.combined ? "move" : (modelData.axis === "x" ? "flow" : "height")
-                                        color: handle.dragging ? "white" : shell.cAccent
+                                        visible: handle.shown
+                                        name: handle.combined || handle.free ? "move" : (modelData.axis === "x" ? "flow" : "height")
+                                        // On the dot's own white, and on the accent while held: an accent can be white too.
+                                        color: handle.dragging ? shell.cAccentText : "#20242e"
                                         rotation: 0
                                     }
                                     Rectangle {      // label (live value while hovered / dragged)
                                         objectName: "sceneHandleLabel"
                                         rotation: -studio.contentRotationQuarters * 90
-                                        x: modelData.id === "width" ? -width - 4 : (modelData.axis === "x" ? 50 : (handle.combined ? 30 : 26))
-                                        y: modelData.axis === "x" ? 2 : (handle.combined ? 22 : -10)
+                                        visible: handle.shown
+                                        x: handle.free ? (handle.width - width) / 2
+                                           : modelData.id === "width" ? -width - 4 : (modelData.axis === "x" ? 50 : (handle.combined ? 30 : 26))
+                                        y: handle.free ? (modelData.y > handleLayer.height / 2 ? -height - 8 : handle.height + 8)
+                                           : modelData.axis === "x" ? 2 : (handle.combined ? 22 : -10)
                                         opacity: hMouse.containsMouse || handle.dragging ? 1 : .8
                                         width: hText.implicitWidth + 12; height: 22; radius: 4
                                         color: "#cc000000"
                                         Text { id: hText; anchors.centerIn: parent; color: "white"; font.pixelSize: shell.fontBase - 2
-                                               text: modelData.label + (hMouse.containsMouse || handle.dragging
+                                               text: modelData.label + (!handle.free && (hMouse.containsMouse || handle.dragging)
                                                      ? (handle.combined
                                                         ? (viewportSlot.contentTurned ? "  ↕ " : "  ↔ ")
                                                           + Number(shell.endpointValue(modelData.property, modelData.endpoint)).toFixed(2)
@@ -3406,7 +3472,7 @@ Rectangle {
                                         anchors.margins: handle.combined ? -6 : 0
                                         hoverEnabled: true
                                         preventStealing: true
-                                        cursorShape: handle.combined ? Qt.SizeAllCursor
+                                        cursorShape: handle.combined || handle.free ? Qt.SizeAllCursor
                                                      : ((modelData.axis === "x") !== viewportSlot.contentTurned
                                                         ? Qt.SizeHorCursor : Qt.SizeVerCursor)
                                         property real startValue: 0
@@ -3414,17 +3480,30 @@ Rectangle {
                                         property real startX: 0
                                         property real startY: 0
                                         onPressed: function(m) {
+                                            shell.forceActiveFocus()            // Esc drops the drag
                                             var p = mapToItem(handleLayer, m.x, m.y)
                                             startX = p.x; startY = p.y
+                                            if (handle.free) {          // held where it was grabbed; from the edge, by its middle
+                                                startValue = modelData.away === true ? 0 : modelData.x - p.x
+                                                startValueY = modelData.away === true ? 0 : modelData.y - p.y
+                                                shell.heldHandle = handle.handleId
+                                                studio.beginPlace(modelData.id, modelData.label)
+                                                return
+                                            }
                                             startValue = shell.endpointValue(modelData.property, modelData.endpoint)
                                             if (handle.combined)
                                                 startValueY = shell.endpointValue(modelData.propertyY, modelData.endpoint)
-                                            handle.dragging = true
+                                            shell.heldHandle = handle.handleId
                                             studio.beginEdit(modelData.property, modelData.label)
                                         }
                                         onPositionChanged: function(m) {
-                                            if (!pressed) return
+                                            if (!handle.dragging) return
                                             var p = mapToItem(handleLayer, m.x, m.y)
+                                            if (handle.free) {
+                                                if (p.x !== startX || p.y !== startY)
+                                                    studio.previewPlace(modelData.id, p.x + startValue, p.y + startValueY)
+                                                return
+                                            }
                                             if (handle.combined) {      // one gesture: x -> property, y -> propertyY
                                                 studio.previewValue(modelData.property, modelData.endpoint,
                                                                     startValue + (p.x - startX) * modelData.perPixel)
@@ -3436,7 +3515,8 @@ Rectangle {
                                             studio.previewValue(modelData.property, modelData.endpoint,
                                                                 startValue + delta * modelData.perPixel)
                                         }
-                                        onReleased: { handle.dragging = false; studio.endEdit() }
+                                        onReleased: if (handle.dragging) { studio.endEdit(); shell.heldHandle = "" }
+                                        onCanceled: shell.dropHandle()       // the pointer was taken away mid-drag
                                         onDoubleClicked: studio.revealProperty(modelData.property, modelData.endpoint)
                                     }
                                     C.ToolTip.visible: hMouse.containsMouse && !handle.dragging
@@ -4170,7 +4250,9 @@ Rectangle {
                 out.push(["flow", "Middle or right drag", "Pan the view"])
                 out.push(["reset", "Double-click the preview", "Back to the saved camera"])
             }
-            if (shell.caps.handles === true)
+            if ((shell.caps.handleHelp || []).length === 2)
+                out.push(["move", shell.caps.handleHelp[0], shell.caps.handleHelp[1]])
+            else if (shell.caps.handles === true)
                 out.push(["move", "Handles (Composition)", "Drag the crosshair or a handle to edit the selected "
                           + studio.objectNoun.toLowerCase() + " in place; double-click a handle to type a value"])
             out.push(["bars", "Quiet / Peak", "Most values have a quiet and a peak end: the music moves between them"])

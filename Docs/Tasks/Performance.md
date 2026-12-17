@@ -153,10 +153,6 @@ is historical. Separate runs do not establish the cause of the difference.
   12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
   (rise AND fall onset lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs
   of before and after showing the difference. No fall smoothing that delays a fall.
-- [ ] Side defect (operator, 30 Nov; step 9): Studio, Extruded Bubble: Drift applies only to big and small bubbles, not
-  to microbubbles. Likely cause (16 Dec, from the code): Drift reaches them through Free Microbubble Drift, which is 0
-  in every curated preset but Preset 1. Confirm in the Studio that raising it moves them, then let Drift's own hint say
-  which populations it reaches; no preset's look changes.
 - [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather hand-over
   around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
 - [ ] **Shared Extra Calm quality edge:** carry Spectrum's demonstrated tiny alternating-input latch cycle into the

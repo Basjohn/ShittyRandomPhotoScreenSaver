@@ -1184,12 +1184,12 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   and imported presets drop them while keeping Input Gain;
 - `tests/test_waveform_studio_framing.py` — the Studio opens on the live card's world (Fill), measured as production
   measures it;
-- `tests/test_waveform_studio_editors.py`, `tests/test_waveform_studio_theme.py` — direct editors, handles, tiles,
-  cards; the response editor paints over its frame (its rows read clearly; the frame forced over it washes them out)
-  and scrolls to every row when its panel is short (held to the panel's height they fall out of reach); theme-derived
-  chrome contrast in every shipped theme, the instrument wells' inks readable on their well in
-  every theme with dark themes unchanged and the shell bound to the well roles (control: the former viewport-tone
-  pairing is illegible on every light theme);
+- `tests/test_waveform_studio_editors.py`, `tests/test_waveform_studio_theme.py` — direct editors, handles (one held by
+  real mouse events follows to the end of its drag), tiles, cards; the response editor paints over its frame (its rows
+  read clearly; the frame forced over it washes them out) and scrolls to every row when its panel is short (held to the
+  panel's height they fall out of reach); theme-derived chrome contrast in every shipped theme, the instrument wells'
+  inks readable on their well in every theme with dark themes unchanged and the shell bound to the well roles (control:
+  the former viewport-tone pairing is illegible on every light theme);
 - `tests/test_waveform_studio_replay_budget.py` — Waveform's exact replay on the shared `ExactReplay`: under the
   budget a commit shows the live-applied frame, steps at most one tick per evaluation while that frame stays, and
   lands byte-identical to a fresh replay; a gesture release keeps the last live frame until then; undo and seeks back
@@ -1231,6 +1231,11 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   Ghosts / Flare / Drive / Tone instruments and the loudness overview; dormancy; on a real VisualizersTab the preset
   row, Settings round trip and every exit restoring it, identical production-renderer pixels, theme; on the real
   SettingsDialog, Save To <Preset> into a tmp copy of a curated Oscilloscope preset.
+- `tests/test_studio_body_drag.py` — Neon Lake's Sun / Moon dragged on the preview: it lands under the pointer at any
+  view and orbit, stays inside its sliders, a drag out and back leaves Position and Size as they were, and a real mouse
+  drag is one undoable edit that Esc takes back;
+- `tests/test_studio_population_drift.py` — Extruded Bubble's microbubble, snow and particle drift reach a preview's
+  picture, each preview its own stream, a replay from fresh, no arena left behind (R-301);
 - `tests/test_neon_lake_studio.py` — Neon Lake (`shockwave_grid`) on the shared recorded engine answers: full
   logical frames byte-identical to the production replay at every tick (synthetic audio and a shipped clip, canonical
   and a Terrain Reaction / Starscape Beat / Glass + Vertices / turned variant), with the fixtures driving waves from

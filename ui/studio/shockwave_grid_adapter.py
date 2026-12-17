@@ -24,6 +24,8 @@ Truthfulness: the Studio changes no Neon Lake simulation, timing, engine or rend
   the frame's production framed camera (``basin_view``: the ray from the eye through the point, met with the scene's
   land, ``rendering.gl_programs.neon_terrain_surface``). The session carries the record (Undo, saving, Save To
   <Preset>) and the whole-record edits (Reset Terrain, Extend Toward Horizon) are structural actions.
+* **Sun / Moon.** In Sky & Light the body is dragged itself (``body_handles``, ``place_body``): the camera's ray through
+  the pointer names its direction, and Position X / Y / Z follow, in one edit.
 * The screensaver's native route draws the resulting ``VisualizerLogicalFrame`` at the live card's
   presentation (Fill by default).
 """
@@ -55,6 +57,9 @@ TERRAIN = PREFIX + "terrain"
 SHAPER = PREFIX + "terrain_shaper"
 REACTION_ON = ((PREFIX + "terrain_reaction_enabled", (True,)),)
 VIEW_GROUP = "View"
+BODY = "body"                                   # the Sun / Moon's handle on the preview
+BODY_AXES = tuple(PREFIX + "sun_" + axis for axis in "xyz")
+BODY_SIZE = PREFIX + "sun_size"
 _AXES = ("X", "Y", "Z")
 
 # Workspace of each canonical bucket (group titles are the registry's bucket titles).
@@ -540,6 +545,81 @@ def brush_target():
                                "the brush's reach.")
 
 
+# ------------------------------------------------------------------------------------ the Sun / Moon
+_BODY_INSET = 18.0           # px a handle keeps inside the field while the body is out of view
+_BODY_REACH = (14.0, 0.25)   # the grab radius: at least this many px, at most this share of the field's height
+
+
+def _body_orbit(frame, values: Mapping[str, Any]) -> tuple:
+    """What places the authored body in the scene now: the basin's half width, the scene's clock and the orbit."""
+    from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_HALF_WIDTH
+    return (SHOCKWAVE_HALF_WIDTH, float(frame.mode_state.animation_time),
+            bool(values[PREFIX + "sun_orbit_enabled"]), float(values[PREFIX + "sun_orbit_speed"]))
+
+
+def body_handles(frame, values: Mapping[str, Any], geometry) -> dict:
+    """The Sun / Moon as a "free" handle over its disc; at the field's edge while it is out of view."""
+    from rendering.gl_programs.neon_celestial import basin_body_position, celestial_placement
+    empty = {"outline": [], "handles": []}
+    if getattr(frame, "mode_state", None) is None or not values[PREFIX + "sun_enabled"]:
+        return empty
+    view = terrain_view(frame, geometry)
+    world = basin_body_position(*(values[key] for key in BODY_AXES), *_body_orbit(frame, values))
+    centre, radius = celestial_placement(world, values[BODY_SIZE], view.eye)
+    depth = view.depth(centre)
+    x, y = view.item_point(centre)
+    fx, fy, fw, fh = view.field
+    away = depth <= 0.0 or not (fx <= x <= fx + fw and fy <= y <= fy + fh)
+    reach = _BODY_REACH[0] if away else min(max(_BODY_REACH[0], 0.5 * fh * radius / (depth * view.tan[1])),
+                                            _BODY_REACH[1] * fh)
+    if away:
+        x = min(max(x, fx + _BODY_INSET), fx + fw - _BODY_INSET)
+        y = min(max(y, fy + _BODY_INSET), fy + fh - _BODY_INSET)
+    name = str(values[PREFIX + "sun_mode"])
+    return {"outline": [], "handles": [{
+        "id": BODY, "property": BODY_AXES[0], "endpoint": 0, "axis": "free", "x": float(x), "y": float(y),
+        "radius": float(reach), "away": away, "label": name,
+        "tooltip": f"Drag the {name} to place it (Position X, Y and Z follow; Undo reverts)"
+                   + (f". The {name} is out of view: drag this into the picture" if away else "")}]}
+
+
+def place_body(frame, values: Mapping[str, Any], point, geometry) -> dict:
+    """Position X / Y / Z that put the Sun / Moon under ``point``, through the preview's own camera.
+
+    The body stands at infinity: its position names a direction from a fixed viewpoint, and its distance from there
+    only how large it looks. So the pointer's ray is the new direction and the distance is kept; where the sliders'
+    ranges end first, the nearest distance inside them is taken and Size keeps the body as large as it was."""
+    from rendering.gl_programs.neon_celestial import (
+        CELESTIAL_REFERENCE, basin_body_authored, basin_body_position,
+    )
+    view = terrain_view(frame, geometry)
+    fx, fy, fw, fh = view.field
+    direction = view.ray(min(1.0, max(0.0, (float(point[0]) - fx) / fw)),
+                         min(1.0, max(0.0, (float(point[1]) - fy) / fh)))
+    orbit = _body_orbit(frame, values)
+    distance = max(0.5, math.dist(basin_body_position(*(values[key] for key in BODY_AXES), *orbit),
+                                  CELESTIAL_REFERENCE))
+    spec = require_mode_settings(MODE)
+    ranges = [(spec.control(key).low, spec.control(key).high) for key in BODY_AXES]
+    # The ray in authored coordinates is a straight line too: start + step * distance.
+    start = basin_body_authored(CELESTIAL_REFERENCE, *orbit)
+    ahead = basin_body_authored(tuple(c + d for c, d in zip(CELESTIAL_REFERENCE, direction)), *orbit)
+    steps = [b - a for a, b in zip(start, ahead)]
+    near, far = 0.5, math.inf
+    for at, step, (low, high) in zip(start, steps, ranges):
+        if abs(step) > 1e-9:
+            ends = sorted(((low - at) / step, (high - at) / step))
+            near, far = max(near, ends[0]), min(far, ends[1])
+    reach = min(far, max(near, distance)) if near <= far else distance
+    out = {key: min(high, max(low, at + step * reach))
+           for key, at, step, (low, high) in zip(BODY_AXES, start, steps, ranges)}
+    # Size is always said, its own value where the distance is kept: a drag past the ranges and back leaves none behind.
+    size = spec.control(BODY_SIZE)
+    out[BODY_SIZE] = (float(values[BODY_SIZE]) if abs(reach - distance) <= 1e-6 else
+                      min(size.high, max(size.low, float(values[BODY_SIZE]) * reach / distance)))
+    return out
+
+
 def _max_grid() -> int:
     from rendering.gl_programs.heightfield import HEIGHTFIELD_MAX_SIZE
     return int(HEIGHTFIELD_MAX_SIZE)
@@ -575,7 +655,16 @@ class NeonLakeStudioAdapter(StudioModeAdapter):
         self._schema: StudioSchema | None = None
 
     def capabilities(self) -> StudioCapabilities:
-        return StudioCapabilities(viewport=True, camera=True, handles=False, objects=False, brush=True)
+        return StudioCapabilities(
+            viewport=True, camera=True, handles=True, objects=False, brush=True, handle_workspace="sky",
+            handle_help=("Sun / Moon (Sky & Light)", "Drag the Sun or Moon itself to place it; its position sliders "
+                                                     "follow"))
+
+    def scene_handles(self, frame, values, object_id, size, extent, style):
+        return body_handles(frame, values, (size, extent, style))
+
+    def place_handle(self, frame, values, handle_id, point, geometry):
+        return place_body(frame, values, point, geometry) if handle_id == BODY else {}
 
     def brush_target(self):
         """The terrain brush: paints the authored heightfield on the preview's drawn ground."""
@@ -620,7 +709,7 @@ class NeonLakeStudioAdapter(StudioModeAdapter):
 
 __all__ = [
     "NEON_LAKE", "NeonLakeStudioAdapter", "NeonLakeStudioEvaluator", "SHAPE", "SHAPER", "TERRAIN", "admit_shaper",
-    "admit_terrain", "brush_target", "build_schema", "camera_position_bounds", "pick_terrain", "terrain_footprint",
+    "admit_terrain", "body_handles", "brush_target", "build_schema", "camera_position_bounds", "pick_terrain", "place_body", "terrain_footprint",
     "terrain_view", "engine_key", "engine_values", "owned_keys",
     "shaper_profile", "structure_edit",
 ]

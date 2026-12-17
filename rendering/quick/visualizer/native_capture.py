@@ -44,16 +44,45 @@ class CaptureIdentity(NamedTuple):
 
 class _Frames:
     """The capture's bridge: the offered snapshot, handed to the route's take once (the route's own edges then find
-    nothing new and rest)."""
+    nothing new and rest). Extruded Bubble's frames are made a stream of their own (``PreviewDriftStream``: the core
+    solves their drift from an arena); the route must bind ``identity``'s stream, which names it."""
 
     def __init__(self) -> None:
         self.pending: Any = None
+        self._drift: Any = None
+
+    def _drift_stream(self) -> Any:
+        if self._drift is None:
+            from core.visualizer_engine.extruded_bubble_native_schema import PreviewDriftStream
+
+            self._drift = PreviewDriftStream()
+            weakref.finalize(self, self._drift.close)
+        return self._drift
+
+    def identity(self, identity: Any) -> Any:
+        """``identity`` as the route binds it for this bridge's frames."""
+        if identity.mode_id != "extruded_bubble":
+            return identity
+        return CaptureIdentity(identity.mode_id, self._drift_stream().namespace)
+
+    def offer(self, snapshot: Any) -> None:
+        if hasattr(getattr(snapshot.logical, "mode_state", None), "drift_families"):
+            snapshot = self._drift_stream().admit(snapshot)
+        self.pending = snapshot
+
+    def close(self) -> None:
+        drift, self._drift = self._drift, None
+        self.pending = None
+        if drift is not None:
+            drift.close()
 
     def admit_at_sync(self) -> None:
         return None
 
     def take_for_render(self, **_kwargs: Any) -> Any:
         snapshot, self.pending = self.pending, None
+        if snapshot is not None and self._drift is not None:
+            self._drift.taken()
         return snapshot
 
 
@@ -499,12 +528,13 @@ class NativeFrameCapture:
         if job is None:
             raise RuntimeError("no capture started")
         snapshot, identity, width, height, authority, published, offered, frames = job
-        route = self._route
+        route, named = self._route, identity
+        identity = self._frames.identity(identity)
         try:
             if not offered:
                 if route.published == published:
                     self._watch.arm(route)                # before the publish: the counts its draw is judged by
-                    self._frames.pending = snapshot       # offered until the route publishes it
+                    self._frames.offer(snapshot)          # offered until the route publishes it
                     route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
                                authority=authority)
                 offered = route.published != published
@@ -514,7 +544,7 @@ class NativeFrameCapture:
                 # Published but not drawn yet: the core builds a mode's units a budget per record and records only
                 # on a published packet, so the same frame is offered again until its record draws (the Studio's
                 # live viewport does the same for a paused frame).
-                self._frames.pending = snapshot
+                self._frames.offer(snapshot)
                 route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
                            authority=authority)
             if route.failed:
@@ -523,7 +553,7 @@ class NativeFrameCapture:
             if frames > CAPTURE_FRAMES:
                 raise RuntimeError(f"{identity.mode_id}: the native record did not draw within {CAPTURE_FRAMES} "
                                    f"frames")
-            self._job = (snapshot, identity, width, height, authority, published, offered, frames)
+            self._job = (snapshot, named, width, height, authority, published, offered, frames)
             self._host.frames(1)
         except BaseException:
             self._end()
@@ -582,6 +612,7 @@ class NativeFrameCapture:
         host = self._host
         self._end()
         self._drop_scene()
+        self._frames.close()
         if host is not None and not host.closed:
             host.frames(1)
 

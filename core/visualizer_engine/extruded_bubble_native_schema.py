@@ -19,7 +19,7 @@ import struct
 import threading
 import weakref
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -134,6 +134,11 @@ class DriftRecordProjector:
         # family -> its last named lineage: (key, epoch, first step, capacity, carry)
         self._named: dict[str, tuple[tuple[int, ...], _FamilyEpoch, int, int, float]] = {}
         self._last_serial = 0
+
+    def starts_over(self) -> None:
+        """The stream's simulation begins again (a Studio replay): its serials may start again, and every family is a
+        fresh solve under a new epoch (``_last_epoch`` goes on, so no epoch the core holds is named twice)."""
+        self._epochs, self._named, self._last_serial = {}, {}, 0
 
     def _key(self, family_id: int, descriptor: DriftFamily) -> tuple[int, ...]:
         try:
@@ -370,6 +375,16 @@ class DriftStream:
         self._tell(logical, arena.name)
         return fields
 
+    def starts_over(self, label_namespace: int) -> None:
+        """The stream of this label namespace begins its simulation again (``PreviewDriftStream``)."""
+        held = self._projectors.get(int(label_namespace))
+        if held is not None:
+            held[1].starts_over()
+
+    def forget(self, label_namespace: int) -> None:
+        """The stream of this label namespace ended."""
+        self._projectors = {ns: entry for ns, entry in self._projectors.items() if ns != int(label_namespace)}
+
     def drawn_natively(self, engine_generation: int, activation_id: int) -> bool:
         """A bound native item draws the stream of this (engine generation, activation). The logical thread asks
         (``InProcessStreamArena``): the GUI thread only replaces the list or appends to it."""
@@ -524,9 +539,11 @@ class InProcessStreamArena:
     bytes and each frame's new keys are written before its publication names them, a bank reused only once the GUI
     took a frame after the last one naming it, as on the worker. Closed when the stream leaves Extruded Bubble (a frame
     without drift families) or its mailbox goes. One in-process stream owns the namespace: another (a second display
-    in process, the owner replay's harness arena) finds it taken, says so once and keeps every family absent."""
+    in process, the owner replay's harness arena) finds it taken, says so once and keeps every family absent.
+    A preview's stream owns another (``PreviewDriftStream``) and is always drawn natively."""
 
-    def __init__(self) -> None:
+    def __init__(self, namespace: int = IN_PROCESS_NAMESPACE) -> None:
+        self._namespace = int(namespace)
         self._owner: GeometryArenaOwner | None = None
         self._writer: Any = None
         self._bank = 0
@@ -541,10 +558,11 @@ class InProcessStreamArena:
         if families is None:
             self.close()                    # another mode's frame: the stream left Extruded Bubble
             return
-        if not families or int(families[0].revision) >> 32 != IN_PROCESS_NAMESPACE:
+        if not families or int(families[0].revision) >> 32 != self._namespace:
             return
         if self._writer is None or _canonical_bank_bytes(families) > self._bank:
-            if not DRIFT.drawn_natively(getattr(state, "engine_generation", -1), getattr(state, "activation_id", -1)):
+            if self._namespace == IN_PROCESS_NAMESPACE and not DRIFT.drawn_natively(
+                    getattr(state, "engine_generation", -1), getattr(state, "activation_id", -1)):
                 return
             if not self._open(_canonical_bank_bytes(families)):
                 return
@@ -559,14 +577,14 @@ class InProcessStreamArena:
         from core.visualizer_engine.geometry_arena import GeometryArenaWriter
 
         self.close()
-        if stream_arena(IN_PROCESS_NAMESPACE) is not None:
+        if stream_arena(self._namespace) is not None:
             if not self._noted:
                 self._noted = True
                 logger.warning("[SPOTIFY_VIS][NATIVE] Extruded Bubble in process: another in-process stream owns the "
                                "geometry arena; this stream's drift families are not named")
             return False
         try:
-            owner = open_stream_arena(IN_PROCESS_NAMESPACE, bank_bytes)
+            owner = open_stream_arena(self._namespace, bank_bytes)
         except Exception:
             logger.exception("[SPOTIFY_VIS][NATIVE] Extruded Bubble in process: the geometry arena did not open")
             return False
@@ -587,6 +605,56 @@ class InProcessStreamArena:
             writer.close()
         if owner is not None:
             close_stream_arena(owner)
+
+
+class PreviewDriftStream:
+    """The drift side of a preview's frames: the Studio's viewport or a capture (``native_capture._Frames``), which
+    hands its snapshots to a native route with neither a worker nor a mailbox to open an arena (R-301: the core was
+    told of no drift family, so Free Microbubble, Marine Snow and Particle Drift did nothing in any preview).
+
+    Each preview is a stream of its own: its families carry their own label namespace and its frames their own
+    ``runtime_generation`` (the route's identity must name it: ``identity``), so a tile's capture beside the live
+    viewport takes neither its arena nor its epochs. A frame is consumed when the route takes it (``taken``): one it
+    never took keeps the geometry of the last one it did. A replay (a scrub back, a changed setting)
+    steps a new simulation whose serials begin again: the stream then starts over."""
+
+    def __init__(self) -> None:
+        from widgets.spotify_visualizer.engine_worker_link import next_label_namespace
+
+        self.namespace = next_label_namespace()
+        self._arena = InProcessStreamArena(self.namespace)
+        self._sequence = self._consumed = 0
+        self._last_serial = 0
+
+    def taken(self) -> None:
+        """The route took the offered frame."""
+        self._consumed = self._sequence
+
+    def admit(self, snapshot: Any) -> Any:
+        """``snapshot`` as this stream's frame, its new geometry written before the route names it."""
+        logical = snapshot.logical
+        state = logical.mode_state
+        families = getattr(state, "drift_families", ())
+        if families:
+            last = _step_bounds(state.drift_steps)[1]
+            if last < self._last_serial:
+                DRIFT.starts_over(self.namespace)
+            self._last_serial = last
+            own = self.namespace << 32
+            state = replace(state, drift_families=tuple(
+                replace(family.render_descriptor, revision=own | family.revision & _U32_MAX,
+                        rebase_from=own | family.rebase_from & _U32_MAX if family.rebase_from else 0)
+                for family in families))
+        logical = replace(logical, mode_state=state, runtime_generation=self.namespace, engine_generation=1,
+                          activation_id=1)
+        self._arena.before_publish(logical, self._consumed)
+        self._sequence += 1
+        self._arena.published(self._sequence)
+        return replace(snapshot, logical=logical)
+
+    def close(self) -> None:
+        self._arena.close()
+        DRIFT.forget(self.namespace)
 
 
 def project(frame: Any, geometry: dict) -> dict[str, object]:

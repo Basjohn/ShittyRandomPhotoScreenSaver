@@ -212,6 +212,91 @@ def test_scene_handles_follow_the_selected_ribbon_and_edit_real_values(studio, m
     assert _settle_handles(controller, surface, 2)["handles"] == []
 
 
+def test_a_held_scene_handle_follows_the_pointer_to_the_end_of_the_drag(studio):
+    """Every frame projects the handles again: the one being dragged must live through that, not end at its first step."""
+    from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from ui.studio.session import read_path
+    controller, surface = studio
+    bridge = controller.bridge
+    bridge.setWorkspace(controller.session.schema.workspaces[0].id)
+    bridge.selectObject("ribbon0")
+    handles = {h["id"]: h for h in _settle_handles(controller, surface)["handles"]}
+    handle = handles["height"]
+    path = controller.session.schema.find(handle["property"]).path
+
+    def value():
+        held = read_path(controller.session.values, path)
+        return held[handle["endpoint"]] if isinstance(held, (list, tuple)) else held
+
+    item = next(i for i in _named(surface, "sceneHandle") if i.property("handleId") == "height")
+    grabbed, start, steps = item.mapToScene(QPointF(item.width() / 2.0, item.height() / 2.0)), value(), []
+    clock = [1000]
+
+    def send(kind, pos):
+        button = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseMove else Qt.MouseButton.LeftButton
+        buttons = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseButtonRelease else Qt.MouseButton.LeftButton
+        event = QMouseEvent(kind, pos, pos, pos, button, buttons, Qt.KeyboardModifier.NoModifier)
+        clock[0] += 16
+        event.setTimestamp(clock[0])
+        QCoreApplication.sendEvent(surface.window, event)
+
+    away = 1.0 if handle["perPixel"] * 1.0 > 0 else -1.0            # the direction that raises the value
+    send(QEvent.Type.MouseButtonPress, grabbed)
+    for step in range(1, 5):
+        send(QEvent.Type.MouseMove, grabbed + QPointF(0.0, away * 3.0 * step))
+        surface.pump(2)
+        steps.append(value())
+    send(QEvent.Type.MouseButtonRelease, grabbed + QPointF(0.0, away * 12.0))
+    surface.pump(2)
+    assert start < steps[0] < steps[1] < steps[2] < steps[3]
+    assert not controller.session.gesture_active
+    controller.session.undo()
+    assert value() == pytest.approx(start), "the drag was one edit"
+
+
+def test_a_handle_dragged_out_of_sight_stays_the_one_in_hand(studio, monkeypatch):
+    """The handles left on the scene change places when one goes: the pointer still edits the one it pressed."""
+    from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    controller, surface = studio
+    bridge = controller.bridge
+    bridge.setWorkspace(controller.session.schema.workspaces[0].id)
+    bridge.selectObject("ribbon0")
+    handles = {h["id"]: h for h in _settle_handles(controller, surface)["handles"]}
+    edited, gone, real = [], set(), controller.adapter.scene_handles
+
+    def scene_handles(*args):
+        state = real(*args)
+        return {**state, "handles": [h for h in state["handles"] if h["id"] not in gone]}
+
+    monkeypatch.setattr(controller.adapter, "scene_handles", scene_handles)
+    apply = bridge._apply_value
+    monkeypatch.setattr(bridge, "_apply_value", lambda prop, *rest: (edited.append(prop), apply(prop, *rest))[1])
+    item = next(i for i in _named(surface, "sceneHandle") if i.property("handleId") == "height")
+    at = item.mapToScene(QPointF(item.width() / 2.0, item.height() / 2.0))
+
+    def send(kind, pos):
+        button = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseMove else Qt.MouseButton.LeftButton
+        buttons = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseButtonRelease else Qt.MouseButton.LeftButton
+        QCoreApplication.sendEvent(surface.window, QMouseEvent(kind, pos, pos, pos, button, buttons,
+                                                               Qt.KeyboardModifier.NoModifier))
+
+    send(QEvent.Type.MouseButtonPress, at)
+    send(QEvent.Type.MouseMove, at + QPointF(0.0, 3.0))
+    surface.pump(2)
+    gone.add("height")
+    for step in (6.0, 9.0):
+        send(QEvent.Type.MouseMove, at + QPointF(0.0, step))
+        surface.pump(2)
+    assert set(edited) == {handles["height"]["property"]} and len(edited) == 3
+    send(QEvent.Type.MouseButtonRelease, at + QPointF(0.0, 9.0))
+    surface.pump(2)
+    assert not controller.session.gesture_active
+    assert {i.property("handleId") for i in _named(surface, "sceneHandle")} == set(handles) - {"height"}
+    controller.session.undo()
+
+
 def test_material_starting_points_are_one_undoable_edit_and_report_the_active_tile(studio):
     controller, surface = studio
     bridge = controller.bridge

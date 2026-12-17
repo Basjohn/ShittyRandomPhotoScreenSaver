@@ -691,18 +691,22 @@ belong in source control / Historical Bugs, not in this live behavior reference.
 
 ## Terrain brush (2026-11-06)
 
-The authored heightfield is painted on the Studio's live preview with the shared brush instrument
-(`ui/studio/brush.py`; `Docs/Reference/Visualizer_Studio.md` §3). Settings' own terrain editor (its Top map, the
-Angled / 3/4 view with the draggable Sun / Moon, `ui/tabs/media/terrain_editor.py` and `terrain_angled_view.py`) was
-retired with it: the Sun / Moon is placed with its Position X / Y / Z in the Studio's Sky & Light workspace. How a
-stroke paints is one owner, `rendering/gl_programs/heightfield_brush.py` (Raise, Lower, Flatten, Water; radius in grid
-uv, strength, falloff, flatten height; dabs every 0.15 radii along the path, so pointer speed never changes a stroke;
-exact-zero water only from the Water mode). A pointer is picked on the drawn ground through the frame's production
-framed camera: the ray from the eye meets the CPU mirror of the drawn land (`rendering/gl_programs/
-neon_terrain_surface.py: scene_surface`, the mirror of `basinCurve` / `basinLandHeight`: the smooth cubic land at the
-scene's Terrain Height, without the music's reaction or fine detail), so a hill hides what is behind it. During a
-stroke points are picked on the ground as it was when the stroke began, or a raised ridge would catch every next
-point on its face and climb toward the camera.
+The authored heightfield is painted on the Studio's live preview with the shared brush instrument (`ui/studio/brush.py`;
+`Docs/Reference/Visualizer_Studio.md` §3). Settings' own terrain editor (its Top map, the Angled / 3/4 view with the
+draggable Sun / Moon, `ui/tabs/media/terrain_editor.py` and `terrain_angled_view.py`) was retired with it. The Sun /
+Moon is dragged itself on the preview in the Studio's Sky & Light workspace (`ui/studio/shockwave_grid_adapter.py`,
+`body_handles` / `place_body`): the camera's ray through the pointer is its new direction from the fixed reference
+viewpoint, and Position X / Y / Z follow in one edit. Its distance, which only sets how large it looks, is kept; where a
+slider's range ends first, the nearest distance inside it is taken and Size keeps the body as large as it was, and gets
+its own value back with the distance. How a stroke paints is one owner, `rendering/gl_programs/heightfield_brush.py`
+(Raise, Lower, Flatten, Water; radius in grid uv, strength, falloff, flatten height; dabs every 0.15 radii along the
+path, so pointer speed never changes a stroke; exact-zero water only from the Water mode). A pointer is picked on the
+drawn ground through the frame's production framed camera: the ray from the eye meets the CPU mirror of the drawn land
+(`rendering/gl_programs/ neon_terrain_surface.py:
+scene_surface`, the mirror of `basinCurve` / `basinLandHeight`: the smooth cubic land at the scene's Terrain Height,
+without the music's reaction or fine detail), so a hill hides what is behind it. During a stroke points are picked on
+the ground as it was when the stroke began, or a raised ridge would catch every next point on its face and climb toward
+the camera.
 
 **All visible land is paintable (2026-11-11, 1B.5).** Land the scene draws past the stored grid (the continuation and
 far hills: on presets 1/2 dollied back 13-20% of the land on screen, on preset 3 26% at its start view and 87% dollied

@@ -132,15 +132,12 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
-- [ ] **9 — Studio controls (operator, 16 Dec: "focus on finishing up the added controls for the studios").** First
-      [Neon Lake's presets nearer their goal
-      pictures](Docs/Tasks/Lake.md#presets-nearer-their-goal-pictures-operator-17-dec), then [the Sun/Moon
-      drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
-  - [ ] Extruded Bubble's microbubble Drift, confirmed in the Studio and made clear there
-    ([Performance](Docs/Tasks/Performance.md), the 30 Nov side defect). Nothing else is taken from later steps
-    (operator, 16 Dec: "the parts of 2 that are genuinely needed and then begin new primitive work").
-  - [ ] Then one Sonnet High audit of the new controls (Spire Glow, Vertex Trace, Moon Style, the Bead's Idle Speed,
-    Breathing Intensity and Speed Reactivity, and those above) with one `d1_run --private-desktop` Settings run. Then
+- [ ] **9 — Studio controls (operator, 16 Dec: "focus on finishing up the added controls for the studios").** Only the
+      audit is left; nothing else is taken from later steps (operator, 16 Dec: "the parts of 2 that are genuinely needed
+      and then begin new primitive work").
+  - [ ] One audit of the new controls (Spire Glow, Vertex Trace, Moon Style, the Bead's Idle Speed,
+    Breathing Intensity and Speed Reactivity, the greyed rows, the Sun / Moon drag and Extruded Bubble's Population
+    Drift) with one `d1_run --private-desktop` Settings run. Then
     pause: step 10 starts on the operator's word (17 Dec: "Pausing only when we're ready for Kelp to start").
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
   Melt Pool").** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual

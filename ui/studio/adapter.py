@@ -46,7 +46,8 @@ class StudioCapabilities:
 
     ``viewport``: the mode draws a live preview (False: inspector-only Studio; no renderer is created).
     ``camera``: the mode has a navigable camera; ``navigation()`` maps orbit / zoom / dolly / pan.
-    ``handles``: ``scene_handles()`` supplies direct-manipulation handles over the preview.
+    ``handles``: ``scene_handles()`` supplies direct-manipulation handles over the preview, in the workspace named
+    by ``handle_workspace`` (the first one when empty); ``handle_help`` is their line in the help card (title, text).
     ``objects``: the mode has scene objects (``scene_objects()``) listed beside the viewport (False: no list; the
     viewport takes its width).
     ``brush``: ``brush_target()`` names a heightfield the shared brush instrument paints on the preview
@@ -56,11 +57,13 @@ class StudioCapabilities:
     handles: bool = False
     objects: bool = True
     brush: bool = False
+    handle_workspace: str = ""
+    handle_help: tuple[str, str] = ()
 
     def as_map(self) -> dict:
         return {"viewport": self.viewport, "camera": self.camera and self.viewport,
                 "handles": self.handles and self.viewport, "objects": self.objects,
-                "brush": self.brush and self.viewport}
+                "brush": self.brush and self.viewport, "handleHelp": list(self.handle_help)}
 
 
 @dataclass(frozen=True)
@@ -199,8 +202,18 @@ class StudioModeAdapter(ABC):
         Returns {"outline": [[x, y], ...], "handles": [{"id", "property", "endpoint", "axis" ("x"|"y"),
         "x", "y", "perPixel", "label"}]} in presented-frame pixels (origin top-left); ``perPixel`` is the value change per
         screen pixel of drag along ``axis`` (y grows downwards). ``axis`` "xy" is a combined move gizmo:
-        ``property``/``perPixel`` follow x and ``propertyY``/``perPixelY`` follow y, in one undoable edit."""
+        ``property``/``perPixel`` follow x and ``propertyY``/``perPixelY`` follow y, in one undoable edit.
+        ``axis`` "free" is an object dragged itself: it is grabbed anywhere within ``radius`` pixels of its centre and
+        ``place_handle`` says which values put it under the pointer (``away``: it is out of view, the handle waits at
+        the frame's edge)."""
         return {"outline": [], "handles": []}
+
+    def place_handle(self, frame: Any, values: Mapping[str, Any], handle_id: str, point: tuple[float, float],
+                     geometry) -> Mapping[str, Any]:
+        """The settings that put a "free" handle's object under ``point`` (presented-frame pixels), by key. ``values``
+        are those the drag began with, so a drag out and back ends where it started; ``geometry`` is the presented
+        size, extent and card style."""
+        return {}
 
     def release(self) -> None:
         """Drop anything the adapter itself holds (e.g. a private preview evaluator) when the Studio

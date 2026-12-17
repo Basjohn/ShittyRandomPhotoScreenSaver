@@ -209,6 +209,23 @@ Changing orientation re-enters bounded preparation on the existing live/snapshot
 draw. Handle labels stay upright while gizmo axes and hit mapping turn; view controls move below input controls
 when both toolbar groups cannot fit side by side.
 
+**Handles on the scene.** `scene_handles()` supplies them in one workspace (`handle_workspace`, the first when empty).
+Besides the axis and crosshair gizmos, a handle may be an object dragged itself (`axis` "free", Neon Lake's Sun / Moon):
+it is grabbed anywhere on the object, shows its ring only while pointed at or held, and `place_handle()` says which
+values put the object under the pointer, always from the values the drag began with, so a drag out and back ends where
+it started. One whose object is out of view waits at the frame's edge, clear of the toolbars, and fetches the object to
+the pointer. The frame projects every handle again at each step, so the handles are made by name and only their numbers
+change, and the list of names holds still during a drag: one dragged out of sight stays in hand (17 Dec: they were
+remade per frame, and every mode's handle let go after the first step; `tests/test_waveform_studio_editors.py`,
+`tests/test_studio_body_drag.py`). Esc, Ctrl+Z and a pointer taken away (another window, the brush) take the drag back,
+and the held pointer moves nothing more until it presses again. The sliders do the same on Esc
+(`tests/test_studio_drag_coalescing.py`).
+
+**A preview is a stream of its own (R-301).** What the native core solves from a stream's geometry arena (Extruded
+Bubble's free microbubble, marine snow and particle drift) needs one in every preview too. The viewport and each capture
+(`native_capture._Frames`) own a `PreviewDriftStream`: their frames carry its namespace, so a tile or a copied frame
+never takes the live preview's arena or history, and a replay starts the stream over.
+
 - **Spec controls: one translator (12 Dec).** Every adapter's `build_schema` turns the mode's Settings body controls
   (`ModeSettings.body_controls`) into rows through `ui/studio/schema.spec_properties`; no adapter loops over them.
   The adapter passes only its bucket map (bucket -> workspace, the group being the bucket's title, or -> (workspace,

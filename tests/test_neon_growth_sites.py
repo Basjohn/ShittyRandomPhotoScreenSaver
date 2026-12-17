@@ -114,11 +114,15 @@ def test_a_long_steep_slope_carries_nothing(probe):
     assert not on_the_slope.any()
 
 
-def _record_ground(**settings) -> int:
+def _record_ground(*, silent=False, **settings) -> int:
     from core.visualizer_engine import shockwave_grid_native_schema as schema
     from tests.test_neon_lake_renderer import _snapshot
 
     snapshot = _snapshot(**{_T + "reaction_enabled": True, _T + "reaction_strength": 1.0, _T + "growth": 0.8, **settings})
+    state = snapshot.logical.mode_state
+    drive = {"events": (), "terrain_bands": tuple(0.0 for _ in state.terrain_bands),
+             "terrain_forms": (0.0, 0.0, 0.0)} if silent else {"terrain_forms": (0.8, 0.0, 0.8)}
+    snapshot = replace(snapshot, logical=replace(snapshot.logical, mode_state=replace(state, **drive)))
     return schema.decode(schema.encode_drawn(snapshot))["growth_ground"]
 
 
@@ -141,6 +145,7 @@ def test_the_record_says_when_the_ground_under_growth_changes():
     assert usual == _record_ground(shockwave_grid_glow=0.3, **{_T + "growth": 0.4, _T + "indents": 0.5})
     for change in ({_T + "growth_shape": 0.9}, {_T + "growth_density": 0.8}, {_T + "height": 0.77}):
         assert _record_ground(**change) not in (0, usual), change
+    assert _record_ground(silent=True) == usual, "silence is no change of ground"
     for off in ({_T + "growth": 0.0}, {_T + "reaction_enabled": False}, {_T + "reaction_strength": 0.0}):
         assert _record_ground(**off) == 0, off
 

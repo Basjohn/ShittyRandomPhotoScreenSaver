@@ -748,6 +748,8 @@ class StudioBridge(QObject):
                 self._guard(lambda: self.shapes.drag(*payload))
             elif kind == "value":
                 self._guard(lambda: self._apply_value(property_id, endpoint, payload))
+            elif kind == "place":
+                self._guard(lambda: self._apply_place(property_id, payload))
             elif kind == "colour":
                 self._guard(lambda: self._apply_colour(property_id, payload))
             else:
@@ -1095,6 +1097,30 @@ class StudioBridge(QObject):
             self._guard(self._c.end_orbit)
             return
         self._guard(self._c.session.end_gesture)
+
+    _place_base: Mapping[str, Any] = {}
+
+    @Slot(str, str)
+    @_attached
+    def beginPlace(self, handle_id: str, label: str) -> None:
+        """A "free" scene handle's drag begins: the object follows the pointer (``StudioModeAdapter.place_handle``)
+        until ``endEdit`` saves it, as one edit."""
+        self._place_base = dict(self._c.session.values)
+        self._c.session.begin_gesture(f"Move {label}")
+
+    @Slot(str, float, float)
+    @_attached
+    def previewPlace(self, handle_id: str, x: float, y: float) -> None:
+        """The object's new place in presented-frame pixels; applied once at the next frame start."""
+        self._queue_preview(handle_id, 0, "place", (float(x), float(y)))
+
+    def _apply_place(self, handle_id: str, point: tuple[float, float]) -> None:
+        scene = self._c.brush_scene()
+        if scene is None or not self._c.session.gesture_active:
+            return
+        frame, _values, geometry = scene
+        for key, value in self._c.adapter.place_handle(frame, self._place_base, handle_id, point, geometry).items():
+            self._c.session.preview((key,), value)
 
     @Slot(str, str)
     @_attached
@@ -2400,7 +2426,7 @@ class StudioController(QObject):
             return
         if not self.capabilities.as_map()["handles"]:
             return
-        if self.bridge.workspace != self.session.schema.workspaces[0].id:
+        if self.bridge.workspace != (self.capabilities.handle_workspace or self.session.schema.workspaces[0].id):
             if self.bridge.handles.get("handles") or self.bridge.handles.get("outline"):
                 self.bridge.set_handles({"outline": [], "handles": []})    # an outline may stand alone
             return

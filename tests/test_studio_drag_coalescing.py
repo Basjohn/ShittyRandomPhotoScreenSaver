@@ -196,6 +196,39 @@ def test_per_move_previews_fail_the_one_per_frame_check_negative_control(studio)
     mouse.release(0.7)
 
 
+@pytest.mark.parametrize("kind", ["valueSlider", "rangeSlider"])
+def test_esc_ends_a_slider_drag_for_good(studio, kind):
+    """The pointer is still down after Esc: moving it on starts no new edit, and letting go saves nothing."""
+    from PySide6.QtGui import QKeyEvent
+    controller, surface, store = studio("waveform_ribbon")
+    session = controller.session
+    if kind == "rangeSlider":
+        from ui.studio.schema import RANGE
+        controller.bridge.revealProperty(next(p.id for p in session.schema.properties if p.instrument == RANGE), 0)
+        surface.pump(3)
+    slider = next(s for s in _named(surface.host.root, kind)
+                  if _visible(s) and 0 <= s.mapToScene(QPointF(0, 0)).y() <= 870)
+    before, commits = dict(session.values), store.commits
+    mouse = _Mouse(surface, slider)
+    mouse.press(0.5)
+    mouse.move(0.65)
+    surface.pump()
+    assert session.gesture_active and dict(session.values) != before
+    QCoreApplication.sendEvent(surface.window, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape,
+                                                         Qt.KeyboardModifier.NoModifier))
+    mouse.move(0.8)
+    surface.pump()
+    assert not session.gesture_active and dict(session.values) == before
+    mouse.release(0.8)
+    surface.pump()
+    assert dict(session.values) == before and store.commits == commits
+    mouse.press(0.5)                                          # the next press drags as ever
+    mouse.move(0.65)
+    surface.pump()
+    assert session.gesture_active
+    mouse.release(0.65)
+
+
 def _drag_and_release(controller, surface, store, frames=6, moves=4, *, per_move_commit=False):
     slider = _slider(controller, surface)
     key = slider.property("propId")

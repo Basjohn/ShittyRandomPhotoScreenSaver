@@ -1040,8 +1040,9 @@ _SHOCKWAVE_GRID = ModeSettings(
         Toggle("shockwave_grid_sky_enabled", "Sky:", "Enable neon sky", bucket="sky"),
         Slider("shockwave_grid_sky_strength", "Sky Strength:", 0.0, 1.0,
                "Sky intensity behind the basin.", bucket="sky", enabled_when=("shockwave_grid_sky_enabled", True)),
+        # Never greyed: the far land fades into it with the Sky off too.
         Colour("shockwave_grid_sky_color", "Sky Colour:", "Choose Basin Sky Colour", bucket="sky",
-               enabled_when=("shockwave_grid_sky_enabled", True)),
+               tooltip="The sky's own colour. The far land fades into it too, even while the Sky is off."),
         Colour("shockwave_grid_horizon_color", "Horizon:", "Choose Horizon Colour", bucket="sky",
                enabled_when=("shockwave_grid_sky_enabled", True)),
         Colour("shockwave_grid_cloud_color", "Clouds:", "Choose Cloud Colour", bucket="sky",
@@ -1122,11 +1123,11 @@ _SHOCKWAVE_GRID = ModeSettings(
         Slider("shockwave_grid_sun_size", "Size:", 0.1, 1.0,
                "Celestial body size in scene units.", bucket="celestial", enabled_when=_BASIN_BODY),
         Slider("shockwave_grid_sun_x", "Position X:", -2.0, 2.0,
-               "Horizontal position in basin half-widths. Easiest placed by dragging the Sun / Moon in the Terrain editor's 3/4 view; this fine-tunes it.", bucket="celestial", signed=True, enabled_when=_BASIN_BODY),
+               "Horizontal position in basin half-widths. Easiest placed by dragging the Sun / Moon in the Studio's Sky & Light; this fine-tunes it.", bucket="celestial", signed=True, enabled_when=_BASIN_BODY),
         Slider("shockwave_grid_sun_y", "Position Y:", 0.1, 3.0,
-               "Height above the basin in scene units. Easiest placed by dragging the Sun / Moon in the Terrain editor's 3/4 view.", bucket="celestial", enabled_when=_BASIN_BODY),
+               "Height above the basin in scene units. Easiest placed by dragging the Sun / Moon in the Studio's Sky & Light.", bucket="celestial", enabled_when=_BASIN_BODY),
         Slider("shockwave_grid_sun_z", "Position Z:", -6.0, 2.0,
-               "Scene depth: negative positions lie farther into the basin. Easiest placed by dragging the Sun / Moon in the Terrain editor's 3/4 view.", bucket="celestial", signed=True, enabled_when=_BASIN_BODY),
+               "Scene depth: negative positions lie farther into the basin. Easiest placed by dragging the Sun / Moon in the Studio's Sky & Light.", bucket="celestial", signed=True, enabled_when=_BASIN_BODY),
         Toggle("shockwave_grid_sun_orbit_enabled", "Orbit:", "Orbit around basin centre", bucket="celestial", enabled_when=_BASIN_BODY),
         Slider("shockwave_grid_sun_orbit_speed", "Orbit Speed:", 0.0, 0.025, bucket="celestial", scale=1000, decimals=3, suffix=" rev/s",
                enabled_when=(_BASIN_BODY, ("shockwave_grid_sun_orbit_enabled", True))),
@@ -1897,7 +1898,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Bucket("rays", "Light Rays", "Rays of light through the water and how they answer the music."),
         Bucket("bubbles", "Bubbles", "How many bubbles there are, quiet to loud, and how varied their sizes."),
         Bucket("motion", "Motion", "The stream's path and speed, how fast the particles and microbubbles ride it, and the drift around it."),
-        Bucket("drift", "Population Drift", "Each population's quiet-to-loud multiplier of master Drift, and Sway. Negative reverses; 0 adds no drift; 1 retains the calibrated amount."),
+        Bucket("drift", "Population Drift", "How much of Drift each population follows, quiet to loud: 1 in full, 0 not at all, below 0 the other way. And Sway."),
         Bucket("reaction", "Reaction", "Breathing, pulse and the response to sustained loud passages."),
         Bucket("collision", "Collision", "What happens when bubbles meet: fuse, pop or bounce."),
         Bucket("camera", "Camera", "Turn the view slowly on its own after a while without camera input.", advanced=True),
@@ -1976,23 +1977,34 @@ _EXTRUDED_BUBBLE = ModeSettings(
               suffix="x",
               tooltip="Set how fast the bead chains, their plumes and the wake fizz ride the stream, as a multiple of its speed: the left handle in quiet passages, the right in loud ones; 1x on both keeps them with the stream."),
         Range("extruded_bubble_drift", "Drift:", 0.0, 1.0, percent=True, bucket="motion",
-               tooltip='Set the quiet-to-loud amount of sideways/depth wandering around the stream: quiet passages sit near the left handle, loud ones near the right.'),
+               tooltip="How far everything wanders sideways and in depth around the stream: quiet passages sit near the "
+                      "left handle, loud ones near the right. Population Drift sets each population's own share of it; "
+                      "a share of 0 (free microbubbles, unless a preset raises them) does not drift."),
         Choice("extruded_bubble_drift_direction", "Drift Direction:",
                ("Wander", "Left", "Right", "Diagonal", "Swish (Across)", "Swish (Depth)", "Random",
                 "Clockwise", "Counter-Clockwise"), bucket="motion",
                tooltip='Choose how Drift moves bubbles around the stream. Wander meanders each bubble; Left, Right and Diagonal steer the field across the stream; Swish sways it together; Random gives each bubble its own heading; Clockwise and Counter-Clockwise spiral bubbles outward around the stream (seen from its end).'),
         Range("extruded_bubble_drift_large", "Large Bubble Drift:", -1.0, 2.0, bucket="drift", suffix="x",
-              tooltip='Quiet-to-loud multiplier of master Drift for existing and forming large bubbles. -1 reverses, 0 disables added drift, 1 preserves the prior amount, 2 doubles it. Stream, Sway and collision pushes are independent.'),
+              tooltip="Large bubbles' share of Drift: 1 follows it fully, 2 doubles it, 0 stays with the stream, below "
+                      "0 goes the other way. Quiet passages use the left handle, loud ones the right."),
         Range("extruded_bubble_drift_small", "Small Bubble Drift:", -1.0, 2.0, bucket="drift", suffix="x",
-              tooltip='Quiet-to-loud multiplier of master Drift for existing and forming small bubbles. Negative reverses, 0 disables added drift, 1 preserves the prior amount; Stream, Sway and collisions remain independent.'),
+              tooltip="Small bubbles' share of Drift: 1 follows it fully, 2 doubles it, 0 stays with the stream, below "
+                      "0 goes the other way. Quiet passages use the left handle, loud ones the right."),
         Range("extruded_bubble_drift_fused", "Fused Bubble Drift:", -1.0, 2.0, bucket="drift", suffix="x",
-              tooltip='Quiet-to-loud multiplier of master Drift at a fused group centre, applied once to the group. 1 retains the previous amount. Member shape and inherited contact pushes remain independent.'),
+              tooltip="Fused bubbles' share of Drift, moving each joined group as one: 1 follows it fully, 2 doubles "
+                      "it, 0 stays with the stream, below 0 goes the other way. Quiet passages use the left handle, "
+                      "loud ones the right."),
         Range("extruded_bubble_drift_chains", "Free Microbubble Drift:", -1.0, 2.0, bucket="drift", suffix="x",
-              tooltip='Quiet-to-loud multiplier of master Drift for free bead chains and microbubble plumes. 0 preserves their previous transport; 1 uses calibrated bubble drift. Existing material retains its path when the gain changes; negative reverses added drift. Attached wakes retain parent history and inertia.'),
+              tooltip="Free microbubbles' share of Drift (the rising chains and their plumes): 1 follows it fully, 2 "
+                      "doubles it, 0 stays with the stream, below 0 goes the other way. Wakes follow their own bubble "
+                      "instead. Quiet passages use the left handle, loud ones the right."),
         Range("extruded_bubble_drift_snow", "Marine Snow Drift:", -1.0, 2.0, bucket="drift", suffix="x",
-              tooltip='Quiet-to-loud added drift for free marine snow. 0 preserves its previous stream transport, negative reverses drift, 1 uses calibrated bubble drift. Existing drifted material retains its history when the gain returns to 0.'),
+              tooltip="Marine snow's share of Drift: 1 follows it fully, 2 doubles it, 0 stays with the stream, below 0"
+                      " goes the other way. Quiet passages use the left handle, loud ones the right."),
         Range("extruded_bubble_drift_specks", "Particle Drift:", -1.0, 2.0, bucket="drift", suffix="x",
-              tooltip='Quiet-to-loud added drift for decorative specks and particle bands. 0 preserves their previous stream transport; negative reverses added drift. Parent-attached wakes retain their original history and inertia.'),
+              tooltip="The small particles' share of Drift: 1 follows it fully, 2 doubles it, 0 stays with the stream, "
+                      "below 0 goes the other way. Wakes follow their own bubble instead. Quiet passages use the left "
+                      "handle, loud ones the right."),
         Slider("extruded_bubble_sway", "Sway:", 0.0, 1.0, bucket="drift",
                tooltip='Increase the gentle side-to-side oscillation of rising bubbles without altering their forward stream direction.'),
         Range("extruded_bubble_breathing", "Breathing:", 0.0, 1.0, percent=True, bucket="reaction",

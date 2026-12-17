@@ -418,13 +418,15 @@ def _lake_middle(terrain, half_width: float) -> tuple[float, float]:
 def growth_ground(parameters, basin: dict) -> int:
     """What Growth's sites settle on, as one number: the land, Growth Shape, Growth Density and Terrain Height (the
     members the entries read). The core settles them again when it changes (``neon_growth_sites``); 0 while Growth
-    raises nothing, so turning it on is a change."""
+    is off, so turning it on is a change. The settings decide, not the frame: a silent one draws no Growth, and its
+    sites are still the ones the next hit stands on."""
     from rendering.quick.visualizer.implementation_values import parameter
 
-    amount, shape = basin["uReactionForms"][:2]
-    if not amount > 0.0:
+    if not (bool(parameter(parameters, "shockwave_grid_terrain_reaction_enabled"))
+            and float(parameter(parameters, "shockwave_grid_terrain_reaction_strength"))
+            * float(parameter(parameters, "shockwave_grid_terrain_growth")) > 0.0):
         return 0
-    settings = struct.pack("<3d", shape, basin["uGrowthPlace"][0], basin["uLand"][0])
+    settings = struct.pack("<3d", basin["uReactionForms"][1], basin["uGrowthPlace"][0], basin["uLand"][0])
     return zlib.crc32(settings, _ground_mark(parameter(parameters, "shockwave_grid_terrain"))) & 0x7FFFFFFF or 1
 
 
