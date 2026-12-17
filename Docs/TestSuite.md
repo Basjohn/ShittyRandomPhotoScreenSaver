@@ -1051,9 +1051,14 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   that adds rays only where the scene drew, and its program list to a superset of the shafts-off list (frames without
   a light warmed too).
 - `tests/test_neon_growth_sites.py` — where Neon Lake's Growth stands: on test-owned hills the raised tip is the hill's
-  own summit (with the unsettled lattice as control), no two sites share a summit, level land keeps the lattice, a long
-  steep slope carries none; the record's `growth_ground` follows the land and Growth's settings alone; the native core
-  dispatches the two entries once a change and never for the music.
+  own summit (with the unsettled lattice as control), a spire stands on its hill's summit or clear of it at every
+  spacing, no two sites share a summit, level land keeps the lattice, a long steep slope carries none; the record's
+  `growth_ground` follows the land and Growth's settings alone; the native core dispatches the two entries once a change
+  and never for the music.
+- `tests/test_neon_land_switch.py` — a change of land as playback makes it (a Vulkan child process, whose upload job
+  lands records later) is drawn as if the new land had been the first (R-302).
+- `tests/test_camera_flight_crosses_to_worker.py` — every framed mode's held-key flight crosses to the engine worker as
+  plain data and flies the same course there, floor included (R-303).
 - `tests/test_neon_shore.py` — Neon Lake's shoreline (R-298): a coast painted as a staircase becomes a straight line,
   the distance is signed and in cells, small islands, narrow inlets and water over shallow land stay, water and land
   meet on it without a step at rest or under a wave, and the native core traces it once a land and never for the music.

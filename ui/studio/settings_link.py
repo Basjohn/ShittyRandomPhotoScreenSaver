@@ -216,6 +216,9 @@ class VisualizerSettingsStore:
             lens = {key: stored[key] for key in lens_keys if key in stored and snapshot.get(key) != stored[key]}
             if lens:
                 settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, {**cache, self._mode: {**snapshot, **lens}})
+            if not all(key.endswith("_camera_fov") for key in changed):
+                # The camera was placed: Custom's home. A lens edit alone never takes the view that happens to be live.
+                self._tab._store_custom_home(self._mode, stored)
         return True
 
     def _load_into_settings(self, config: Mapping[str, Any]) -> None:

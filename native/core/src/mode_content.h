@@ -1171,6 +1171,7 @@ private:
         bool changed = false;                // a new program changed the entry (pack, bindings, trigger): due once
         quint64 lastTrigger = 0;
         quint64 freshSeen = 0;               // audit 5 M2: its bindings' largest storage serial at its last dispatch
+        quint64 texturesSeen = 0;            // ABI 64: triggerTextureKey at its last dispatch (a field entry)
         quint64 dispatches = 0;
         // What the entry was, to find it in the next program (set at a program edge only, never per record).
         QByteArray name;
@@ -1180,6 +1181,9 @@ private:
     };
     // Audit 5 M2: the largest serial ModeStorage made the entry's storage bindings zeroed at (0: none).
     quint64 entryFreshKey(const ModePass &pass) const;
+    // ABI 64 (R-302): the images the field's entries sample, as one number (the fronts drawn now; 0: they sample none).
+    // The entries of one field are one piece of work (a later one reads what an earlier one wrote), so all rerun.
+    quint64 triggerTextureKey(const QByteArray &field) const;
     // ABI 46 (N5.6, D3): every geometry buffer `pass` binds holds the record's key (decideDispatches holds it if not).
     bool geometryKeysResident(const ModePass &pass) const;
     // Audit 5 M2: the tracks of a new program, each entry's kept from the last program by its name.

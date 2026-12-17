@@ -6,12 +6,14 @@ work out where the sites stand, from the very ground the mesh is drawn on (``NEO
 texture):
 
 - ``climb``: each site near the scene climbs to the highest ground within its reach, so the hill itself grows; a site
-  the climb leaves on a steep slope gives way; flat land and water keep the lattice's place;
+  left beside a summit goes on up to it; one the climb leaves on a steep slope gives way; flat land and water keep the
+  lattice's place;
 - ``settle``: one summit carries one site, the one the music wakes first; and each small patch of the land is given the
   sites that reach it, so a point of the land reads one or two instead of searching the nine cells round it.
 
-They write one image the basin's and the skyline's stages read (``uGrowthSites``). Nothing in it follows the music, so both run only when the land, Growth Shape, Growth Density or Terrain Height changes (the record's
-``growth_ground``, ``shockwave_grid_values``); a frame pays for neither.
+They write one image the basin's and the skyline's stages read (``uGrowthSites``). Nothing in it follows the music, so
+both run only when the land, Growth Shape, Growth Density or Terrain Height changes (the record's ``growth_ground``,
+``shockwave_grid_values``); a frame pays for neither.
 """
 from __future__ import annotations
 
@@ -23,11 +25,13 @@ from rendering.gl_programs.neon_terrain_reaction import (
 from rendering.gl_programs.portable import portable_program
 from rendering.gl_programs.scene3d import SCENE3D_COMPUTE_BLOCK_BINDING
 
-#: How far a site may climb, in cells: past 0.75 its bump could leave the 3 x 3 block of cells the land reads.
+#: How far a site climbs to the ground it stands on, in cells; one left beside a summit goes on at most SHARED_SUMMIT
+#: further, so its bump ends within two cells of its lattice cell (``settle``'s search).
 CLIMB = 0.7
 #: The land's slope (world height per world unit) over which a site on a hillside gives way.
 SLOPE_GIVES_WAY = (0.22, 0.42)
-#: Two settled sites closer than this (cells) share a summit: the one the music wakes first keeps it.
+#: A summit closer than this (cells) to a site is the site's own. Two sites on one share it: the one the music wakes
+#: first keeps it.
 SHARED_SUMMIT = 0.45
 
 # ``climb``: each cell's site as (its place in cells from the cell's corner, the share of its height it keeps, the hash
@@ -38,7 +42,7 @@ uniform float uHalfWidth;
 uniform vec2 uLand; // height, static detail
 layout(local_size_x=8, local_size_y=8) in;
 layout(rgba32f, binding=0) writeonly uniform image2D uClimbed;
-const float CLIMB = {CLIMB:.6f};
+const float CLIMB = {CLIMB:.6f}, SHARED_SUMMIT = {SHARED_SUMMIT:.6f};
 const float WORTH_A_STEP = 0.0001;                                // level land's rounding moves nothing
 const vec2 SLOPE_GIVES_WAY = vec2({SLOPE_GIVES_WAY[0]:.6f}, {SLOPE_GIVES_WAY[1]:.6f});
 const ivec2 SEARCH[3] = ivec2[3](ivec2(3, 12), ivec2(2, 8), ivec2(2, 8)); // rings and spokes, each pass finer
@@ -47,6 +51,13 @@ float growthGround(vec2 site, float cell) {{
     vec2 p = site * cell, uv = vec2(p.x / (2.0 * uHalfWidth) + 0.5, -p.y / SHOCKWAVE_DEPTH);
     float base = basinBase(uv);
     return sceneHeightfieldWater(base) ? 0.0 : basinCurve(uv) * smoothstep(0.0, 0.015, base);
+}}
+float growthFirm(vec2 site, float cell) {{
+    // The share of its height a site keeps on the slope it stands on.
+    const vec2 step = vec2(0.06, 0.0);
+    vec2 rise = vec2(growthGround(site + step.xy, cell) - growthGround(site - step.xy, cell),
+                     growthGround(site + step.yx, cell) - growthGround(site - step.yx, cell));
+    return 1.0 - smoothstep(SLOPE_GIVES_WAY.x, SLOPE_GIVES_WAY.y, length(rise) * uLand.x / (2.0 * step.x * cell));
 }}
 void main() {{
     ivec2 at = ivec2(gl_GlobalInvocationID.xy);
@@ -69,10 +80,30 @@ void main() {{
     float share = 1.0;
     if (any(equal(at, ivec2(0))) || any(equal(at, GROWTH_BLOCK - 1))) best = home;
     else if (top > 0.0) {{
-        const vec2 step = vec2(0.06, 0.0);
-        vec2 rise = vec2(growthGround(corner + best + step.xy, cell) - growthGround(corner + best - step.xy, cell),
-                         growthGround(corner + best + step.yx, cell) - growthGround(corner + best - step.yx, cell));
-        share -= smoothstep(SLOPE_GIVES_WAY.x, SLOPE_GIVES_WAY.y, length(rise) * uLand.x / (2.0 * step.x * cell));
+        share = growthFirm(corner + best, cell);
+        // Its climb may end on a shoulder, where it would raise a second tip beside the summit and keep the summit's
+        // own site from it: a summit this near (higher ground with lower round it, not merely more slope) is where it
+        // stands. Not within two cells of the block's edge: past it every site stands at its own place.
+        if (share > 0.0 && all(greaterThan(at, ivec2(1))) && all(lessThan(at, GROWTH_BLOCK - 2))) {{
+            const float LOOK = 1.12 * SHARED_SUMMIT;                      // past it, so a slope's top lies outside
+            vec2 stop = best, summit = best;
+            reach = LOOK;
+            for (int k = 0; k < 3; ++k) {{
+                vec2 from = summit;
+                for (int ring = 1; ring <= 4; ++ring) for (int spoke = 0; spoke < 12; ++spoke) {{
+                    float turn = 6.28318531 * float(spoke) / 12.0;
+                    vec2 way = from + reach * float(ring) / 4.0 * vec2(cos(turn), sin(turn)) - stop;
+                    way *= min(1.0, LOOK / max(length(way), 1e-6));
+                    float height = growthGround(corner + stop + way, cell);
+                    if (height > top + WORTH_A_STEP) {{ top = height; summit = stop + way; }}
+                }}
+                reach /= 6.0;
+            }}
+            if (length(summit - stop) < SHARED_SUMMIT) {{
+                best = summit;
+                share *= growthFirm(corner + best, cell);
+            }}
+        }}
     }}
     imageStore(uClimbed, at, vec4(best, share, reactionSite(at + GROWTH_FIRST, GROWTH_KIND_SEED).x));
 }}
@@ -86,10 +117,10 @@ layout(rgba32f, binding=0) readonly uniform image2D uClimbed;
 layout(rgba32f, binding=1) writeonly uniform image2D uSites;
 const float SHARED_SUMMIT = {SHARED_SUMMIT:.6f};
 float growthShare(ivec2 at, vec4 own) {{
-    // A climb ends at most 1.45 cells from its corner, so no summit is shared further than two cells away. Of two
+    // A climb ends at most 1.95 cells from its corner, so no summit is shared further than three cells away. Of two
     // sites there, the later waker leaves the earlier what that one keeps, so they never stand side by side.
     float share = own.z;
-    for (int j = -2; j <= 2; ++j) for (int i = -2; i <= 2; ++i) {{
+    for (int j = -3; j <= 3; ++j) for (int i = -3; i <= 3; ++i) {{
         ivec2 near = at + ivec2(i, j);
         if ((i == 0 && j == 0) || any(lessThan(near, ivec2(0))) || any(greaterThanEqual(near, GROWTH_BLOCK))) continue;
         vec4 other = imageLoad(uClimbed, near);
@@ -102,7 +133,8 @@ void main() {{
     ivec2 here = ivec2(gl_GlobalInvocationID.xy), home = here / GROWTH_PATCHES;
     vec2 low = vec2(here) / float(GROWTH_PATCHES), high = low + 1.0 / float(GROWTH_PATCHES);
     int slot = 0;
-    for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {{
+    for (int j = -2; j <= 2; ++j) for (int i = -2; i <= 2; ++i) {{
+        if (slot == GROWTH_SLOTS) break;
         ivec2 at = home + ivec2(i, j), c = at + GROWTH_FIRST;
         vec3 site = reactionSite(c, GROWTH_SEED);
         vec3 kind = reactionSite(c, GROWTH_KIND_SEED);

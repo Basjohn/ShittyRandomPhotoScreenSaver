@@ -59,6 +59,9 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 VISUALIZER_CUSTOM_STORAGE_KEY = "visualizer_custom_presets"
+#: The Custom slot's own camera in its cache entry (``visualizer_view_orbit.custom_home_record``): where Reset Camera
+#: and selecting Custom put the view. Set by a camera saved for Custom in Settings or the Studio, never by flying.
+CUSTOM_HOME_KEY = "starting_view"
 
 _PLACEHOLDER_NAME_RE = re.compile(
     r"^preset\s*(?:\d+)?\s*$",
@@ -163,6 +166,27 @@ def build_normalized_custom_snapshot(mode_key: str, spotify_vis_config: Mapping[
     return normalize_visualizer_mode_payload(mode_key, snapshot)
 
 
+def custom_slot_entry(mode_key: str, snapshot: Mapping[str, Any], previous: Any = None, *,
+                      home: Mapping[str, Any] | None = None) -> Dict[str, Any]:
+    """``snapshot`` as the mode's Custom cache entry: with ``home`` as the slot's camera, else the one it had."""
+    entry = {key: value for key, value in snapshot.items() if key != CUSTOM_HOME_KEY}
+    kept = custom_slot_home(mode_key, {CUSTOM_HOME_KEY: home} if home is not None else previous)
+    if kept is not None:
+        entry[CUSTOM_HOME_KEY] = kept
+    return entry
+
+
+def custom_slot_home(mode_key: str, entry: Any) -> Dict[str, Any] | None:
+    """The camera a Custom cache entry holds for its slot, or None (none saved, or not one this mode can show)."""
+    from core.settings.visualizer_view_orbit import custom_home_record
+    record = entry.get(CUSTOM_HOME_KEY) if isinstance(entry, Mapping) else None
+    try:
+        return None if record is None else custom_home_record(mode_key, record)
+    except (KeyError, TypeError, ValueError):
+        logger.warning("[VIS_PRESETS] Ignoring an unreadable Custom camera mode=%s", mode_key)
+        return None
+
+
 def normalize_visualizer_custom_snapshot_cache(
     cache: Mapping[str, Any],
     *,
@@ -240,7 +264,7 @@ def normalize_visualizer_custom_snapshot_cache(
                 }
                 migrated = migrate_profile_lender_owned_settings({**source_values, **owned})
                 owned = _filter_snapshot_payload_ownership(mode_key, migrated)
-        nested[mode_key] = normalize_visualizer_mode_payload(mode_key, owned)
+        nested[mode_key] = custom_slot_entry(mode_key, normalize_visualizer_mode_payload(mode_key, owned), payload)
     return nested
 
 
@@ -1211,21 +1235,25 @@ def get_preset_settings(mode: str, index: int) -> Dict[str, Any]:
             if key not in view_keys}
 
 
-def apply_preset_starting_view(mode: str, index: int, config: Dict[str, Any]) -> Dict[str, Any]:
+def apply_preset_starting_view(mode: str, index: int, config: Dict[str, Any], *,
+                               custom: Mapping[str, Any] | None = None) -> Dict[str, Any]:
     """Seed the ONE live pose on explicit preset selection, never ordinary hydration.
 
-    Missing optional metadata selects canonical mode defaults. Custom art and
-    modes without a camera preserve the current view. Nothing is cached or written here.
+    Missing optional metadata selects canonical mode defaults. ``custom`` is the Custom slot's cache entry: with a
+    camera of its own (``custom_slot_home``) selecting Custom seeds that. Custom without one, and modes without a
+    camera, preserve the current view. Nothing is cached or written here.
     """
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    if not get_visualizer_mode_descriptor(mode).view_orbit_settings or index == get_custom_preset_index(mode):
+    if not get_visualizer_mode_descriptor(mode).view_orbit_settings:
+        return config
+    if index == get_custom_preset_index(mode) and custom_slot_home(mode, custom) is None:
         return config
     from core.settings.visualizer_view_orbit import resolve_visualizer_view_orbit
     from core.settings.framed_camera import home_view
     if not 0 <= index < get_preset_count(mode):
         raise IndexError(f"visualizer preset index out of range for {mode}: {index}")
     # The same home record Reset Camera returns to: pose, lens and eye offset from one owner.
-    camera = home_view(mode, index)
+    camera = home_view(mode, index, custom=custom)
     pose_keys = frozenset(get_visualizer_view_pose_keys(mode))
     seeded = resolve_visualizer_view_orbit(
         config, {}, mode=mode, values={key: value for key, value in camera.items() if key in pose_keys})[0]

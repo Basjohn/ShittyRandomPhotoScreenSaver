@@ -7352,10 +7352,15 @@ void ModeContent::decideDispatches()
         // the same program sent again, restarts nothing).
         const quint64 freshKey = entryFreshKey(pass);
         const bool fresh = !t.dispatched || t.freshSeen != freshKey;
+        // ABI 64 (R-302): an item texture switches when its upload job is done, records after the one that named it, so
+        // a field entry dispatched at that record worked from the old image. A front that changed is new work too.
+        const quint64 textures = pass.trigger.kind == ComputeTrigger::Kind::Field
+            ? triggerTextureKey(pass.trigger.field) : 0u;
         // ABI 42 (N5.6): a "once" entry (a check) only at its first record with its storage (fresh), never again.
         const bool once = pass.trigger.kind == ComputeTrigger::Kind::Once;
         const bool due = drawn || (once ? (fresh || t.changed)
-                                        : (fresh || t.changed || value != t.lastTrigger || everyRecord));
+                                        : (fresh || t.changed || value != t.lastTrigger
+                                           || textures != t.texturesSeen || everyRecord));
         if (!due) {
             countSkipped();                   // no new work: nothing dispatched (a re-record of the same frame)
             continue;
@@ -7384,7 +7389,23 @@ void ModeContent::decideDispatches()
         t.changed = false;
         t.lastTrigger = value;
         t.freshSeen = freshKey;
+        t.texturesSeen = textures;
     }
+}
+
+quint64 ModeContent::triggerTextureKey(const QByteArray &field) const
+{
+    quint64 key = 0;
+    for (const ModePass &pass : m_source->drawnProgram().passes) {
+        if (!pass.compute || pass.trigger.kind != ComputeTrigger::Kind::Field || pass.trigger.field != field)
+            continue;
+        for (const PassSampler &sampler : pass.samplers) {
+            // An item texture only: a target or a storage image is written by the record's own passes.
+            if (const GpuTexture *texture = front(sampler.texture))
+                key = key * 1099511628211u + texture->generation;
+        }
+    }
+    return key;
 }
 
 bool ModeContent::geometryKeysResident(const ModePass &pass) const

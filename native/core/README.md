@@ -160,8 +160,9 @@ build selection; current host and composite proof lives here.
     `shaders/storage_clear.comp`, an image by one upload of zeros), a resized buffer keeping its prefix through the copy
     kernel `shaders/storage_copy.comp` (QRhi has neither a buffer clear nor a buffer copy), kept across pipeline rebuilds
     and programs that declare them the same way; each compute entry recorded as its own QRhi compute pass only when its
-    trigger has new work (`frame`, or a record `u32` field), `u_srpss_compute` telling the shader (trigger, last trigger,
-    fresh, dispatches); every barrier QRhi's, from each binding's declared access, checked against the pack's
+    trigger has new work (`frame`, or a record `u32` field: its value changed, or, ABI 64, an item texture one of the
+    field's entries samples did, since an upload lands records after the one that named it), `u_srpss_compute` telling the
+    shader (trigger, last trigger, fresh, dispatches); every barrier QRhi's, from each binding's declared access, checked against the pack's
     qualifiers. The harness readback and controls (`compute_control`). Counted in `composite_live` (`compute_*`).
   - `post_stages.*` (N3.4, decision D17): transparency and post-processing as stages of a program, each absent unless
     declared: the device gate (`transparencyGate`, from the core's own device facts; N3.1's per-attachment check reads

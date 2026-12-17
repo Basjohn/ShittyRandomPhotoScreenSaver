@@ -22,7 +22,8 @@
 //   checked against the pack's reflection; QRhi derives every barrier from those bindings at the pass boundaries. The
 //   core issues none of its own.
 // - The trigger (D16 point 7, choice E): "frame" (a newly accepted record; a re-record of the same one, for the card, the
-//   settings or a fade, dispatches nothing) or {"field": a record u32 scalar} (dispatched only when it changes). Fresh
+//   settings or a fade, dispatches nothing) or {"field": a record u32 scalar} (dispatched only when it changes, or, ABI
+//   64, when an item texture an entry of the field samples does: it arrives records after the field names it). Fresh
 //   is per entry (audit 5 M2): an entry is fresh at its first dispatch and whenever a storage buffer or image it binds
 //   was made zeroed since its last dispatch (a prefix copy keeps its source's history); a fresh entry dispatches at the
 //   next record. A new program keeps the history of each entry it declares again by name; one whose pack, bindings or

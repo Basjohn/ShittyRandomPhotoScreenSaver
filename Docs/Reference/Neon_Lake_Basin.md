@@ -245,22 +245,25 @@ same patterns move the land without the tears, a little less on banks and land u
   units) instead of raising the camera floor, so turning Growth on never lifts an authored low view.
 - **Where Growth stands (16 Dec 2026):** on the lattice's own places a spire beside a hill's summit rose as a separate
   lobe on its shoulder, two tips with one lit. Now each site settles on the land (`neon_growth_sites`): it climbs to the
-  highest ground within 0.7 of a cell, gives way on a long steep slope (from 0.22 to 0.42 of world height a world unit),
-  and one summit carries one site, the one the music wakes first. Level land and water keep the lattice's places. Two
-  compute entries of the native core do it (`growth_climb`, `growth_settle`) on the same heightfield texture and ground
-  GLSL the mesh is drawn with (`NEON_GROUND_GLSL`), for the 32 x 24 cells round the basin (farther cells stand at their
-  own places). They hand the land one image (`uGrowthSites`) laid out by patch, sixteen to a cell: the sites that reach
-  that patch, then an empty slot, so a point reads one or two sites instead of searching the nine cells round it.
+  highest ground within 0.7 of a cell, goes on to a summit within another 0.45 (17 Dec: widely spaced sites ran out of
+  reach on a hill's shoulder, stood beside its summit and kept the summit's own site down), gives way on a long steep
+  slope (from 0.22 to 0.42 of world height a world unit), and one summit carries one site, the one the music wakes
+  first. Level land and water keep the lattice's places. Two compute entries of the native core do it (`growth_climb`,
+  `growth_settle`) on the same heightfield texture and ground GLSL the mesh is drawn with (`NEON_GROUND_GLSL`), for the
+  32 x 24 cells round the basin (farther cells stand at their own places). They hand the land one image (`uGrowthSites`)
+  laid out by patch, sixteen to a cell: the sites that reach that patch, then an empty slot, so a point reads one or two
+  sites instead of searching the nine cells round it.
     **Spires need land to rise from:** a site's bump ends within half a cell, so on level ground each stands as a
   separate cone. On land sculpted as one surface (concave slopes up to summits, ridges sagging between them) a site
   climbs to each summit and draws it up, and the surface stays whole (Preset 4, 17 Dec 2026, after the operator called
   its first design "very poorly designed"). By Elevation with a shaper curve low at the left keeps the low land calm.
-  Nothing in it follows the music: the entries run only when the record's `growth_ground` changes (the land, Growth
-  Shape, Growth Density or Terrain Height; 0 while Growth is off), so a frame pays for neither. Python sends that one
-  number and places nothing. Cost, Preset 1 at 1300x750, the 4090 held at 660 MHz, 280 samples a case, p10: Growth on
-  4.39 ms against 4.57 with the old places (Growth's own share 0.33 ms against 0.50), off 4.06 against 4.07; Spire Glow
-  adds nothing measurable. Nine image reads a point had cost 0.15 ms more than the old places, which is why the land is
-  handed its sites by patch. Tests: `tests/test_neon_growth_sites.py`.
+  Keep a hill's summit at least two of its own widths inside the grid: past the edge the land goes on as a shelf, so a
+  hill cut there looks lopsided. Nothing in it follows the music: the entries run only when the record's `growth_ground`
+  changes (the land, Growth Shape, Growth Density or Terrain Height; 0 while Growth is off), so a frame pays for
+  neither. Python sends that one number and places nothing. Cost, Preset 1 at 1300x750, the 4090 held at 660 MHz, 280
+  samples a case, p10: Growth on 4.39 ms against 4.57 with the old places (Growth's own share 0.33 ms against 0.50), off
+  4.06 against 4.07; Spire Glow adds nothing measurable. Nine image reads a point had cost 0.15 ms more than the old
+  places, which is why the land is handed its sites by patch. Tests: `tests/test_neon_growth_sites.py`.
 - **Indents** carve bowls into visible land in the same kind of sites (cell 0.85): hollows that open with the
   passage and deepen on hits. **Depth law (2026-11-12 refinement):** the most a point may sink is a share of its
   authored height plus an absolute depth (`INDENT_SHARE` 0.65 x authored + `INDENT_ABSOLUTE` 0.40 x Terrain

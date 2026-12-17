@@ -83,6 +83,16 @@ def visualizer_view_keys(mode: str) -> tuple[str, ...]:
     return (*get_visualizer_view_pose_keys(mode_key), *lens)
 
 
+def custom_home_record(mode: str, values: Mapping[str, Any]) -> Dict[str, Any] | None:
+    """The camera in ``values`` (a Visualizer section, a Studio camera) as the Custom slot's home: the pose and, for a
+    framed camera, the eye offset. The lens is Custom's own setting, not part of it. None without a whole pose."""
+    pose = get_visualizer_view_pose_keys(coerce_visualizer_mode_id(str(mode)))
+    if not pose or not isinstance(values, Mapping) or not set(pose) <= set(values):
+        return None
+    keys = [key for key in visualizer_view_keys(mode) if key in values and not key.endswith("_camera_fov")]
+    return canonical_visualizer_view(mode, {key: values[key] for key in keys})
+
+
 def canonical_visualizer_view(mode: str, values: Mapping[str, Any]) -> Dict[str, Any]:
     """The stored form of one camera view write (an orbit save, a camera reset), key by key.
 

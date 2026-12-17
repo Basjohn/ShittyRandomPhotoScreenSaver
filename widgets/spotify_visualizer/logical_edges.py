@@ -648,8 +648,11 @@ def detach_presentation_value(value: Any) -> Any:
 
 def apply_presentation_inputs(presentation_state: Any, values: Mapping[str, Any]) -> None:
     """The worker side of ``presentation_inputs_snapshot``: each forwarded attribute onto the session's presentation
-    state (only the attributes some mode forwards; anything else is refused)."""
-    for attr, value in values.items():
+    state (only the attributes some mode forwards; anything else is refused). The view records go last: a flight's
+    floor is worked out from the settings beside it (``view_orbit.local_view_record``)."""
+    from widgets.spotify_visualizer.view_orbit import local_view_record
+
+    for attr, value in sorted(values.items(), key=lambda item: item[0] in VIEW_RECORD_ATTRS):
         if attr not in _ALL_PRESENTATION_INPUT_ATTRS:
             # A mode this process has not resolved yet: resolve every mode's set once, then check again.
             from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
@@ -658,7 +661,7 @@ def apply_presentation_inputs(presentation_state: Any, values: Mapping[str, Any]
                 presentation_input_attrs(descriptor.mode_id)
             if attr not in _ALL_PRESENTATION_INPUT_ATTRS:
                 raise ValueError(f"not a forwarded presentation input: {attr!r}")
-        setattr(presentation_state, attr, value)
+        setattr(presentation_state, attr, local_view_record(presentation_state, value))
 
 
 __all__ = [

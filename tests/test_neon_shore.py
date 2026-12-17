@@ -59,7 +59,9 @@ def test_the_core_traces_the_shoreline_once_a_land_and_never_for_the_music(nativ
     try:
         dispatched(_snapshot(**still, **land(_ellipse)), (0.2,))        # a fresh program runs each entry once
         assert dispatched(_snapshot(**still, **land(_ellipse)), (0.4, 0.6, 0.9)) == 0
-        assert dispatched(_snapshot(**still, **land(lambda u, v: np.where(u < 0.5, 0.0, 0.3))), (0.5, 0.6)) == 3
+        other = _snapshot(**still, **land(lambda u, v: np.where(u < 0.5, 0.0, 0.3)))
+        assert dispatched(other, (0.5,)) >= 3       # the shoreline's three steps (Growth's follow the land too)
+        assert dispatched(other, (0.6, 0.9)) == 0   # once a land
     finally:
         capture.close()
 

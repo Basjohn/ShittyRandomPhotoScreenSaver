@@ -17,6 +17,7 @@ from core.settings.visualizer_presets import (
     apply_preset_to_config,
     apply_preset_starting_view,
     build_normalized_custom_snapshot,
+    custom_slot_entry,
     get_custom_preset_index,
     get_preset_count,
     normalize_visualizer_custom_snapshot_cache,
@@ -86,7 +87,8 @@ def resolve_next_visualizer_runtime_preset(
     )
     cached_payload = cache.get(mode_key)
     if source_index == custom_index:
-        cache[mode_key] = build_normalized_custom_snapshot(mode_key, source)
+        cache[mode_key] = custom_slot_entry(mode_key, build_normalized_custom_snapshot(mode_key, source),
+                                            cached_payload)
     elif not isinstance(cached_payload, Mapping):
         # The raw section is the only persisted pre-mutation authority on a
         # profile that has never materialized this mode's Custom cache.
@@ -98,6 +100,7 @@ def resolve_next_visualizer_runtime_preset(
         if not isinstance(payload, Mapping):
             raise ValueError(f"visualizer Custom snapshot is unavailable: {mode_key}")
         restore_visualizer_snapshot(mode_key, candidate, payload)
+        candidate = apply_preset_starting_view(mode_key, target_index, candidate, custom=payload)
     else:
         applied = apply_preset_to_config(
             mode_key,

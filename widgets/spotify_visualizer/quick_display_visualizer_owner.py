@@ -2731,7 +2731,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         configure_presentation_side(controller, activation=inputs, playing=controller.playing,
                                     refresh_presentation=self._refresh_backdrop, **self._configure_services)
         if kind == "preset":
-            from widgets.spotify_visualizer.view_orbit import rebase_view_orbit_motion
+            from widgets.spotify_visualizer.view_orbit import local_view_record, rebase_view_orbit_motion
 
             # One arming owner (A8-L2): the session's commit rebased the motion and armed Auto Rotate (as the
             # in-process commit does, once, at its own time); the main side adopts those records instead of arming
@@ -2745,7 +2745,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             adopted = {attr: value for attr, value in (view_records or {}).items()
                        if attr in before and current[attr] is before[attr]}
             for attr, value in adopted.items():
-                setattr(state, attr, value)
+                setattr(state, attr, local_view_record(state, value))
             commit["link"].adopt_presentation_inputs(adopted)
         self._activation_inputs = dict(inputs)
         self._worker_identity = (generation, activation_id)

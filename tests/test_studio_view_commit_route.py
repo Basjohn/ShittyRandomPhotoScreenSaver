@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from core.settings.visualizer_view_orbit import get_visualizer_view_pose_keys, visualizer_view_keys
+from core.settings.visualizer_presets import CUSTOM_HOME_KEY
+from core.settings.visualizer_view_orbit import visualizer_view_keys
 from tests.test_studio_camera_survives_edits import (  # noqa: F401  (fixtures and the hidden-Studio session)
     CAMERA_MODES, Session, _no_open_studio, mode_dialog, no_gl_checks, settings_manager,
 )
@@ -126,8 +127,10 @@ def test_view_only_commit_is_one_revision_of_leaf_notices_and_stores_what_the_ta
     differing = sorted(key for key in set(old_section) | set(new_section) if old_section.get(key) != new_section.get(key))
     assert differing == [], [(key, old_section.get(key), new_section.get(key)) for key in differing]
     assert new_cache[mode] == old_cache[mode]
-    lens_stored = bool({key for key in leaves if key not in get_visualizer_view_pose_keys(mode)})
-    assert ("visualizer_custom_presets" in recorder.keys) == lens_stored      # the cache is written when a lens leaf was
+    # The cache holds Custom's lens and its home: a lens leaf or a moved camera writes it, and a lens edit alone never
+    # takes the view that happens to be live for Custom's home.
+    assert "visualizer_custom_presets" in recorder.keys
+    assert (CUSTOM_HOME_KEY in new_cache[mode]) == ("orbit" in scenario)
 
 
 def test_a_commit_with_another_key_keeps_the_tab_save(qt_app, mode_dialog, no_gl_checks):

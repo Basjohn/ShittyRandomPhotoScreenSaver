@@ -81,6 +81,24 @@ def test_a_hill_grows_at_its_own_summit_wherever_it_stands(probe, at):
     assert np.hypot(places[:, 0] - summit_world[0], places[:, 1] - summit_world[1]).min() > 0.08
 
 
+@pytest.mark.parametrize("spacing, at", [
+    (1.4, (0.10, 0.607)), (1.4, (0.10, 0.836)), (1.4, (0.95, 0.264)),       # a spire stood on these hills' shoulders,
+    (1.4, (0.31, 0.50)), (1.15, (0.74, 0.378)), (1.0, (0.42, 0.722))])      # some cut by the grid's edge
+def test_a_spire_stands_on_the_summit_or_clear_of_it(probe, spacing, at):
+    """Operator, 17 Dec: one hill's spire stood beside its summit. Its climb had run out of reach on the shoulder, and
+    being on the same summit by the sharing rule, it also kept the summit's own site down."""
+    surface = probe(_hill(*at, 0.07))
+    rest = surface.draw(movement=1.0, level=0.0)[..., 0]
+    surface.draw(**_GROWN, drives=(1.0, 0.0), place=(spacing, 0.0))
+    cell = spacing * GROWTH_CELL[1]
+    v, u = np.array(np.unravel_index(np.argmax(rest), rest.shape)) / (surface.SIZE - 1)
+    sites = _standing(surface.settler.sites())
+    away = np.hypot(sites[:, 0] * cell - (2.0 * u - 1.0) * HALF_WIDTH, sites[:, 1] * cell + v * DEPTH)
+    beside = (sites[:, 2] > 0.1) & (away > 0.08) & (away < SHARED_SUMMIT * cell)
+    assert not beside.any(), f"a spire {away[beside]} world units beside the hill's summit"
+    assert away[sites[:, 2] > 0.5].min() <= 0.08, "the hill carries no spire on its summit"
+
+
 def test_two_sites_never_share_a_summit(probe):
     surface = probe(_land(lambda u, v: 0.3 + 0.12 * np.sin(13.0 * u + 1.0) * np.cos(11.0 * v)))
     for shape in (0.0, 1.0):

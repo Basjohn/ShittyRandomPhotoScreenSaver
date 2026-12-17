@@ -35,6 +35,7 @@ from core.settings.visualizer_presets import (
     apply_preset_to_config,
     apply_preset_starting_view,
     build_normalized_custom_snapshot,
+    custom_slot_entry,
     extract_visualizer_snapshot,
     get_custom_preset_index,
     restore_visualizer_snapshot,
@@ -46,6 +47,7 @@ from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_mode_payload,
     normalize_visualizer_section_mapping,
 )
+from core.settings.visualizer_view_orbit import custom_home_record
 from rendering.widget_descriptors import (
     collect_widget_section_save_result,
     load_widget_section,
@@ -223,6 +225,7 @@ class VisualizerSettingsContextMixin:
         existing_vis = existing_widgets.get("spotify_visualizer", {})
         if not isinstance(existing_vis, dict):
             existing_vis = {}
+        stored_vis = dict(existing_vis)
 
         if hydrated:
             if isinstance(section_result, Mapping):
@@ -259,10 +262,25 @@ class VisualizerSettingsContextMixin:
             cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
             if not isinstance(cache, dict):
                 cache = {}
-            cache[current_vis_mode] = snapshot
+            cache[current_vis_mode] = custom_slot_entry(
+                current_vis_mode, snapshot, cache.get(current_vis_mode),
+                home=self._custom_home_of_save(current_vis_mode, stored_vis, spotify_vis_config))
             self._settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, cache)
 
         return spotify_vis_config, current_vis_mode, current_preset_index
+
+    def _custom_home_of_save(self, mode_key: str, stored: Mapping[str, Any], saved: Mapping[str, Any]):
+        """The camera this save gives the Custom slot, or None to keep the slot's own: the view Custom is made with
+        when a curated preset's edit becomes Custom, and a camera edited on Custom itself. A view flown in the saver
+        is in the store before Settings opens, so saving another setting never takes it for Custom's."""
+        placed = mode_key in self._visualizer_placed_in_custom
+        self._visualizer_placed_in_custom.discard(mode_key)
+        view = custom_home_record(mode_key, saved)
+        if placed or view is None:
+            return view
+        if self._resolve_visualizer_preset_index(mode_key, stored) != get_custom_preset_index(mode_key):
+            return None
+        return view if view != custom_home_record(mode_key, stored) else None
 
     def _load_bucket_states(self) -> Dict[str, bool]:
         """Load one remembered open Custom bucket per Visualizer mode page."""
@@ -359,13 +377,21 @@ class VisualizerSettingsContextMixin:
         vbar.rangeChanged.connect(_on_range)
         self._pending_scroll_restore = (vbar, _on_range)
 
-    def _snapshot_custom_visualizer_mode(self, mode_key: str, spotify_vis_config: dict) -> None:
+    @property
+    def _visualizer_placed_in_custom(self) -> set[str]:
+        """Modes whose curated preset an edit has just turned into Custom, until the save that stores it."""
+        return vars(self).setdefault("_visualizer_placed_modes", set())
+
+    def _snapshot_custom_visualizer_mode(self, mode_key: str, spotify_vis_config: dict, *,
+                                         placed: bool = False) -> None:
         live_config = self._build_current_spotify_visualizer_config(spotify_vis_config)
         snapshot = build_normalized_custom_snapshot(mode_key, live_config)
         cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
         if not isinstance(cache, dict):
             cache = {}
-        cache[mode_key] = snapshot
+        # Move To Custom (from a curated preset) makes Custom with the view it has now; leaving Custom keeps its home.
+        home = custom_home_record(mode_key, live_config) if placed else None
+        cache[mode_key] = custom_slot_entry(mode_key, snapshot, cache.get(mode_key), home=home)
         self._settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, cache)
 
     def _restore_custom_visualizer_mode(self, mode_key: str, spotify_vis_config: dict) -> bool:
@@ -375,7 +401,13 @@ class VisualizerSettingsContextMixin:
         payload = cache.get(mode_key)
         if not isinstance(payload, dict):
             return False
-        return restore_visualizer_snapshot(mode_key, spotify_vis_config, payload)
+        restored = restore_visualizer_snapshot(mode_key, spotify_vis_config, payload)
+        seeded = apply_preset_starting_view(mode_key, get_custom_preset_index(mode_key), spotify_vis_config,
+                                            custom=payload)
+        if seeded is spotify_vis_config or seeded == spotify_vis_config:
+            return restored
+        spotify_vis_config.update(seeded)
+        return True
 
     def _extract_visualizer_snapshot(self, mode_key: str, spotify_vis_config: dict) -> dict:
         return extract_visualizer_snapshot(mode_key, spotify_vis_config)
@@ -385,8 +417,22 @@ class VisualizerSettingsContextMixin:
         save's and the camera reset's too), without draft artwork."""
         from core.settings.visualizer_view_orbit import visualizer_view_keys
         keys = visualizer_view_keys(mode_key)
-        stored = self._settings.write_visualizer_view(mode_key, {key: values[key] for key in keys})
+        with self._settings.change_set():                     # the live view and Custom's home: one revision
+            stored = self._settings.write_visualizer_view(mode_key, {key: values[key] for key in keys})
+            self._store_custom_home(mode_key, stored)
         logger.info("[VIS_ORBIT] Studio camera saved mode=%s view=%s", mode_key, stored)
+
+    def _store_custom_home(self, mode_key: str, view: Mapping[str, Any]) -> None:
+        """``view``, saved on purpose while Custom is the mode's preset, as the Custom slot's home."""
+        slider = self._get_visualizer_preset_slider(mode_key)
+        home = custom_home_record(mode_key, view)
+        if slider is None or home is None or slider.preset_index() != slider.custom_index():
+            return
+        cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
+        entry = cache.get(mode_key) if isinstance(cache, dict) else None
+        if isinstance(entry, dict):                           # Custom never saved yet: its first save makes the entry
+            self._settings.set(VISUALIZER_CUSTOM_STORAGE_KEY,
+                               {**cache, mode_key: custom_slot_entry(mode_key, entry, home=home)})
 
     def build_visualizer_preset_payload(self, mode_key: str) -> dict[str, Any]:
         """Construct a lean curated-preset payload from current settings."""
@@ -520,6 +566,7 @@ class VisualizerSettingsContextMixin:
         custom_index = slider.custom_index() if hasattr(slider, 'custom_index') else slider.preset_index()
         if slider.preset_index() == custom_index:
             return
+        self._visualizer_placed_in_custom.add(mode)
         slider.set_preset_index(custom_index)
 
     def _on_visualizer_preset_changed(self, mode_key: str, preset_index: int) -> None:
@@ -544,7 +591,7 @@ class VisualizerSettingsContextMixin:
         if preset_index == custom_index:
             restored = False
             if move_to_custom_pending:
-                self._snapshot_custom_visualizer_mode(mode_key, spotify_vis_config)
+                self._snapshot_custom_visualizer_mode(mode_key, spotify_vis_config, placed=True)
                 try:
                     setattr(slider, "_pending_move_to_custom", False)
                 except Exception:

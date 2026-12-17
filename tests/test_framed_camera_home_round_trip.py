@@ -172,12 +172,57 @@ def test_selecting_the_preset_seeds_the_same_home_as_reset(preset_root, mode):
 
 
 @pytest.mark.parametrize("mode", ORBITING)
-def test_custom_home_is_the_canonical_camera(preset_root, mode):
+def test_custom_home_is_the_canonical_camera_until_one_is_saved(preset_root, mode):
     from core.settings.default_contract import require_canonical_default
     from core.settings.framed_camera import home_view
     home = home_view(mode, vp.get_custom_preset_index(mode))
     canonical = {key: require_canonical_default("widgets.spotify_visualizer." + key) for key in home}
     assert _flat(home) == _close((canonical))
+
+
+def _custom_with_a_saved_camera(manager, mode):
+    """Custom running with its own lens, a camera saved for it, and the live view flown somewhere else since."""
+    from core.settings.framed_camera import home_view
+    from core.settings.visualizer_view_orbit import custom_home_record
+    custom = vp.get_custom_preset_index(mode)
+    settings = manager.settings_manager
+    controller = manager.own(mode, custom)
+    saved = _moved_camera(mode, home_view(mode, custom))
+    settings.write_visualizer_view(mode, saved)
+    section = settings.get("widgets.spotify_visualizer")
+    entry = vp.custom_slot_entry(mode, vp.build_normalized_custom_snapshot(mode, section),
+                                 home=custom_home_record(mode, saved))
+    settings.set(vp.VISUALIZER_CUSTOM_STORAGE_KEY, {mode: entry})
+    flown = {key: value for key, value in home_view(mode, custom).items()
+             if spec_for_mode(mode) is None or key != spec_for_mode(mode).key("camera_fov")}
+    settings.write_visualizer_view(mode, flown)
+    return controller, saved
+
+
+@pytest.mark.parametrize("mode", ORBITING)
+def test_custom_returns_to_the_camera_saved_for_it(manager, mode):
+    """Operator, 17 Dec: after saving Custom's camera in the Studio, Reset Camera on the card went to the mode's
+    factory view and wrote the factory lens over Custom's own."""
+    controller, saved = _custom_with_a_saved_camera(manager, mode)
+    manager._reset_quick_visualizer_camera()
+    assert _flat(_live_camera(controller, mode, saved)) == _close(saved)
+    stored = manager.settings_manager.get("widgets.spotify_visualizer")
+    assert _flat({key: stored[key] for key in saved}) == _close(saved)
+
+
+@pytest.mark.parametrize("mode", ORBITING)
+def test_stepping_away_from_custom_and_back_shows_its_saved_camera(manager, mode):
+    from core.settings.visualizer_runtime_preset_cycle import resolve_next_visualizer_runtime_preset
+    _controller, saved = _custom_with_a_saved_camera(manager, mode)
+    settings = manager.settings_manager
+    step = None
+    for direction in (1, -1):
+        step = resolve_next_visualizer_runtime_preset(
+            settings.get("widgets.spotify_visualizer") if step is None else step.visualizer_config,
+            settings.get(vp.VISUALIZER_CUSTOM_STORAGE_KEY) if step is None else step.custom_presets,
+            mode=mode, direction=direction)
+    assert step.target_index == vp.get_custom_preset_index(mode)
+    assert _flat({key: step.visualizer_config[key] for key in saved}) == _close(saved)
 
 
 @pytest.mark.parametrize("mode", ORBITING)
