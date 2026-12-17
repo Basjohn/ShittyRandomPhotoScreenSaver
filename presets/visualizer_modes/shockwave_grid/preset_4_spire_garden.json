@@ -229,9 +229,9 @@
         "shockwave_grid_sun_rays_length": 0.2,
         "shockwave_grid_sun_rays_spread": 0.9,
         "shockwave_grid_sun_rays_strength": 0.08,
-        "shockwave_grid_sun_size": 0.17,
-        "shockwave_grid_sun_x": 0.35,
-        "shockwave_grid_sun_y": 1.05,
+        "shockwave_grid_sun_size": 0.15,
+        "shockwave_grid_sun_x": 0.3,
+        "shockwave_grid_sun_y": 0.84,
         "shockwave_grid_sun_z": 0.4,
         "shockwave_grid_terrain": {
           "version": 1,
@@ -13151,9 +13151,9 @@
   "starting_view": {
     "shockwave_grid_scene_pan_x": 0.0,
     "shockwave_grid_scene_pan_y": 0.36,
-    "shockwave_grid_scene_scale": 1.2,
+    "shockwave_grid_scene_scale": 0.95,
     "shockwave_grid_tilt": 0.15,
-    "shockwave_grid_turn": 0.07
+    "shockwave_grid_turn": 0.1
   },
   "visualizer_preset_mode": "shockwave_grid",
   "visualizer_preset_override": true

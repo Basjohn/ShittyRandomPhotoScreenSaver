@@ -452,7 +452,10 @@ Every curated preset is operator-authored, independently editable and mutable wi
 and all experiments. The current Preset 1 serves as the present visual comparison **only**, never a locked baseline or a
 golden sequence of colours, heights, values, images or bytes. Presets 1 to 3 are the goal pictures' scenes; 4 to 6 (17
 Dec 2026) are gently sloping lands in two or three colours that show what the others leave off: Growth and Spire Glow
-(4), Vertex Trace (5), Volumetric Clouds with Growth's mounds and Indents (6). The active authored directory owns the
+(4), Vertex Trace (5), Volumetric Clouds with Growth's mounds and Indents (6). A starting view is judged on several card
+shapes, never one: the standard 420 x 280 card shows only the middle of what a tall one does (`framed_aperture_scale`),
+and a very wide one less of its height. 420 x 280, 979 x 409, 2285 x 409 and 1300 x 750 cover them; the body sits at
+infinity, so pulling back never brings it into view, turning or moving it does. The active authored directory owns the
 catalog; the source shipping manifest lists packaging assets without overriding user additions or deletions. Runtime
 positions compact those sparse authored ordinals, with Custom always trailing. Schema 12 moves the historical schema-11
 Custom index 1 to the current trailing Custom before default/lender/preset resolution; older retired nonzero selections

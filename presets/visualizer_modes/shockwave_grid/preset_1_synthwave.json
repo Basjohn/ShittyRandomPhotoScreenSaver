@@ -13154,10 +13154,10 @@
   },
   "starting_view": {
     "shockwave_grid_scene_pan_x": 0.035949481281010436,
-    "shockwave_grid_scene_pan_y": 0.5616973757677275,
-    "shockwave_grid_scene_scale": 1.2,
+    "shockwave_grid_scene_pan_y": 0.43,
+    "shockwave_grid_scene_scale": 0.98,
     "shockwave_grid_tilt": 0.203,
-    "shockwave_grid_turn": 0.08222222222222247
+    "shockwave_grid_turn": 0.11
   },
   "visualizer_preset_mode": "shockwave_grid",
   "visualizer_preset_override": true
