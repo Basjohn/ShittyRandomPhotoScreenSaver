@@ -221,6 +221,19 @@ Each foundation slice adds what it learned here.
   Bubble chain cross its ramp in 20-80 ms several times a second, so one column blinked off and on (2026-10-31).
   Bound the fade (band / rate seconds) and prove it per member over recorded music, not by eye.
 
+**A scene that stands in something (Kelp Habitat, 17 Dec)**
+- Light with a place in the world holds from every side; light drawn in screen space or along the view never does. Work
+  the rays, the surface and what they light out from that one place.
+- The eye reads a volume of light by its unevenness: the same rays looked like cartoon streaks until cloudier and clearer
+  water, fixed in the world at several depths, multiplied all of them.
+- Everything in the scene goes through one veil function, glass included. What is veiled differently looks pasted on.
+- Small bright points carry wetness and detail; light spread over a face reads as plastic.
+- A branch added to shared shader text, even one never taken, changes the compiler's rounding by a step in scenes that
+  do not use it. A look only some scenes need is a pack of its own (`#ifdef`, a second pack), never a uniform branch.
+- A weighted-blended layer that fades out must lose its weight faster than its coverage (R-305).
+- A target is larger than the scene in it. A pass that looks round each pixel clamps its looks to the scene's rectangle,
+  or the empty margin comes in along two edges.
+
 **Streaming per-frame data (S14)**
 - Changing per-frame bytes go into the persistently mapped ring and are bound with multi-bind, which leaves the
   generic binding alone: no per-frame buffer re-specification, sub-data writes or generic-binding save/restore.
