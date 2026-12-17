@@ -935,6 +935,21 @@ vec4 behindAt(vec3 viewPoint, float blurPx) {
     }
     return vec4(sum / 32.0, trust);
 }
+// The same, far softer, for clear glass: many points, the bright ones held back, so thin weed never prints as dots.
+vec4 behindSoft(vec3 viewPoint, float blurPx) {
+    vec4 clip = uProjection * vec4(viewPoint, 1.0);
+    if (clip.w <= 0.0) return vec4(0.0);
+    vec2 px = ndcToUv(clip.xy / clip.w) * uFrameSize, inside = min(px, uFrameSize - px);
+    float trust = smoothstep(0.0, 60.0, min(inside.x, inside.y));
+    if (trust <= 0.0) return vec4(0.0);
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 48; ++i) {
+        float r = sqrt((float(i) + 0.5) / 48.0) * blurPx, a = float(i) * 2.39996323;
+        vec3 c = textureLod(uBackground, clamp(px + vec2(cos(a), sin(a)) * r, vec2(0.5), uFrameSize - 0.5) / uTargetSize, 0.0).rgb;
+        sum += vec4(c, 1.0) * (1.0 - 0.8 * r * r / (blurPx * blurPx)) / (1.0 + 2.0 * dot(c, vec3(0.3333)));
+    }
+    return vec4(sum.rgb / sum.w, trust);
+}
 uniform float uShell;            // the glass wall's thickness, a share of the radius (0: a solid sphere)
 uniform vec3 uIors;              // outside, wall, core
 uniform float uRough;            // the surface's own blur (softly focused scenes)
@@ -1176,7 +1191,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec3 here = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
     // As soft as the bubble is wide, for the bend squeezes a wide view into it: light and colour come through, never a
     // drawn line (a ray behind it bent into a sharp meridian, and the bubble read as a glass marble).
-    vec4 behind = behindAt(pointView + bent * 5.0, clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0));
+    vec4 behind = behindSoft(pointView + bent * 5.0, clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0));
     vec3 seen = mix(here, behind.rgb, behind.a * smoothstep(3.0, 9.0, pixels));
     // Lit a little from within, darkest in the ring where the light turns away.
     float band = exp(-pow((r - 0.885) / 0.060, 2.0)) * smoothstep(5.0, 12.0, pixels) * (0.45 + 0.75 * skyNoise2(vec2(atan(at.y, at.x) * 2.5 + 9.0, seed * 53.0), 137u));
