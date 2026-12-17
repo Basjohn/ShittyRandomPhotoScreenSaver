@@ -992,9 +992,19 @@ uniform vec3 uLightDir;          // world direction toward the scene's light (as
 uniform vec3 uSpecColour;        // the light's colour x strength
 uniform vec3 uSpecShape;
 uniform float uSpecThrough;      // share of the light seen through the lens         // core radius (rad), shoulder radius (rad), shoulder share
+// A fixed light many radii off reaches all of a bubble from one way: found once, it spares each path its own exit point.
+bool glassPoint;                 // whether each path is aimed at the light from where it leaves
+vec3 glassWay;                   // else the one way to it
+void glassAim(vec4 sphere) {
+    vec3 way = uLightSource - (uEye + uViewToWorld * sphere.xyz);
+    float far = length(way);
+    bool one = uLightPlace.w > 0.0 && far > 8.0 * sphere.w;
+    glassPoint = uPositionalLight > 0.5 && !one;
+    glassWay = one ? way / far : uLightDir;
+}
 vec3 sceneLightLobe(vec3 dirWorld, vec3 pointView, float footprint) {
-    vec3 lightDirection = uLightDir;
-    if (uPositionalLight > 0.5) {
+    vec3 lightDirection = glassWay;
+    if (glassPoint) {
         vec3 delta = uLightSource - (uEye + uViewToWorld * pointView);
         lightDirection = delta / max(length(delta), 1e-6);
     }
@@ -1093,6 +1103,7 @@ uniform float uFrameShare;       // what is seen through: the frame (1) or the p
 // scene holds.
 // One shading ray through the bubble (premultiplied light, owned alpha).
 vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float soft, float blur) {
+    glassAim(sphere);
     vec3 relative = sphere.xyz;
     float eyeDistance = length(relative);
     bool inside = eyeDistance < sphere.w;
@@ -1120,7 +1131,7 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
     // separate; production traces its authored thickness at every projected size.
     float shell = pixels < uShellMin ? 0.0 : uShell;
     int count = sceneHollowSphereTrace(origin, rayView, 1.0, max(1.0 - shell, 0.0), uIors, paths, pathPoints,
-                                      uPositionalLight > 0.5);
+                                      glassPoint);
     vec3 light = vec3(0.0);
     float own = 0.0;
     vec3 reflected = vec3(0.0), transmitted = vec3(0.0);
@@ -1156,7 +1167,7 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
         vec3 lobe = vec3(0.0);
         if (i < count - 1) {
             vec3 lobePoint = vec3(0.0);
-            if (uPositionalLight > 0.5) lobePoint = sphere.xyz + sphere.w * pathPoints[i];
+            if (glassPoint) lobePoint = sphere.xyz + sphere.w * pathPoints[i];
             lobe = sceneLightLobe(uViewToWorld * paths[i].xyz, lobePoint,
                                  lobeFootprint * (1.0 + float(i)))
                  * smoothstep(0.2, 0.5, facingHere) * smoothstep(2.5, 10.0, pixels) * filmHue;
@@ -1181,10 +1192,10 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
             // Only bubbles big enough to show a lens: on a bead the lens view spans every direction (a uniform glow).
             // The light through an air bubble (a diverging lens, water to air): it shows inset on the light's own side.
             vec3 airExit = vec3(0.0);
-            if (inside && uPositionalLight > 0.5) airExit = pathPoints[i];
+            if (inside && glassPoint) airExit = pathPoints[i];
             vec3 airLens = inside ? paths[i].xyz : sceneSphereRefraction(rayView, facingNormal, uIors.x / uIors.z, airExit);
             vec3 airPoint = vec3(0.0);
-            if (uPositionalLight > 0.5) airPoint = sphere.xyz + sphere.w * airExit;
+            if (glassPoint) airPoint = sphere.xyz + sphere.w * airExit;
             seen += sceneLightLobe(uViewToWorld * airLens, airPoint,
                                    lobeFootprint * 1.5) * uSpecThrough
                   * smoothstep(8.0, 24.0, pixels) GLASS_LIT;
