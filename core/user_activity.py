@@ -88,16 +88,12 @@ def system_idle_seconds() -> float | None:
         return None
 
 
-def can_watch_user_activity() -> bool:
-    """Whether this platform tells the next input anywhere on the PC (Windows so far)."""
-    return os.name == "nt"
-
-
 def watch_user_activity(on_input: Callable[[], bool]):
     """Tell ``on_input`` each mouse or keyboard use anywhere on the PC, on this thread, until it answers True (taken);
-    the returned watch's ``cancel`` ends it. None when the platform cannot say, or refused."""
-    if not can_watch_user_activity():
-        logger.info("[PLATFORM] No PC-wide input notice on %s: Auto-Resume On Activity does nothing", os.name)
+    the returned watch's ``cancel`` ends it. None when the platform cannot say (any but Windows so far), or refused: the
+    saver then goes by movement over itself, as its idle pause does there."""
+    if os.name != "nt":
+        logger.info("[PLATFORM] No PC-wide input notice on %s: Auto-Resume goes by movement over the saver", os.name)
         return None
     from core.windows.input_activity import WindowsInputActivityWatch
 
@@ -105,4 +101,4 @@ def watch_user_activity(on_input: Callable[[], bool]):
     return watch if watch.start() else None
 
 
-__all__ = ["ES_DISPLAY_REQUIRED", "can_watch_user_activity", "system_idle_seconds", "watch_user_activity"]
+__all__ = ["ES_DISPLAY_REQUIRED", "system_idle_seconds", "watch_user_activity"]

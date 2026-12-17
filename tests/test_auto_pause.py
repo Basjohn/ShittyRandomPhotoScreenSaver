@@ -37,7 +37,7 @@ class _Rig:
     """The AutoPause on a manual clock and a manual single-shot scheduler: ``tick(minutes)`` moves time and fires the
     deadlines that fall due, in order, exactly as the one timer would (no rotation tick exists any more)."""
 
-    def __init__(self, *, schedule_fires: bool = True, activity=None, watch=None, **values) -> None:
+    def __init__(self, *, schedule_fires: bool = True, activity=None, watch=None, taken=None, **values) -> None:
         self.screens: set[str] = set()                  # the screen keys in the screen list (decision 19)
         self.now = 1000.0
         self.reads: list[str] = []
@@ -49,7 +49,8 @@ class _Rig:
         self.owner = PauseOwner()
         self.owner.bind(_Sink())
         self.auto = AutoPause(self.owner, self._read, clock=lambda: self.now, schedule=self._schedule,
-                              activity=activity, present=lambda key: key in self.screens, watch=watch)
+                              activity=activity, present=lambda key: key in self.screens, watch=watch,
+                              input_taken=taken)
         self.auto.begin_run()
 
     def _schedule(self, seconds: float, callback):

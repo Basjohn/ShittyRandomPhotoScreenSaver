@@ -49,8 +49,6 @@ def test_the_auto_pause_rows_are_hidden_not_disabled_until_their_switches_are_on
 
 
 def test_the_auto_resume_bucket_is_there_only_with_auto_pause_and_its_rows_only_with_auto_resume(tab, qapp):
-    from core.user_activity import can_watch_user_activity
-
     tab._section_group.button(tab._section_keys.index("pause")).click()
     tab._pause_buckets["auto"].setChecked(True)
     bucket = tab._pause_buckets["resume"]
@@ -65,19 +63,10 @@ def test_the_auto_resume_bucket_is_there_only_with_auto_pause_and_its_rows_only_
     edges = ("auto_resume_activity_enabled", "auto_resume_display_enabled")
     assert not any(_shown(tab, leaf) for leaf in edges)
     tab._pause_controls["auto_resume_enabled"].setChecked(True)
-    assert [_shown(tab, leaf) for leaf in edges] == [can_watch_user_activity(), True]
+    assert all(_shown(tab, leaf) for leaf in edges)
     assert all(tab._pause_controls[leaf].isChecked() for leaf in edges)     # one click gives both
     tab._pause_controls["auto_enabled"].setChecked(False)
     assert bucket.isHidden() and not bucket.isChecked() and not any(_shown(tab, leaf) for leaf in edges)
-
-
-def test_a_platform_that_cannot_tell_input_offers_no_resume_on_activity(tab, monkeypatch):
-    import ui.tabs.accessibility_tab as module
-
-    monkeypatch.setattr(module, "can_watch_user_activity", lambda: False)
-    tab._pause_controls["auto_enabled"].setChecked(True)
-    tab._pause_controls["auto_resume_enabled"].setChecked(True)
-    assert not _shown(tab, "auto_resume_activity_enabled") and _shown(tab, "auto_resume_display_enabled")
 
 
 def test_the_sections_are_pills_one_page_at_a_time_and_the_chosen_one_is_remembered(tab, settings_manager, qapp):

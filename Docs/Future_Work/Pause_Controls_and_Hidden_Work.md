@@ -555,24 +555,29 @@ frame-time jitter never flips it. The frames between return at once. A working t
       is never read. A pause's first 1.5 s (`ACTIVITY_RESUME_DELAY_S`) count nothing, so one that begins under a moving
       hand is seen before it ends.
     - The input that resumed does nothing else: for 0.7 s a key, and for 1.5 s a click or wheel, reaches nothing
-      (`runtime_input.note_auto_resume`, beside the waking input's guard). Without it a Space would resume and then
-      play, and a click on the Pause glyph would resume and then pause. What exits still exits.
+      (`runtime_input.note_auto_resume`, beside the waking input's guard). The guard is up the moment the input is
+      taken: the same input can reach the saver's window before the resume runs. Without it a Space would resume and
+      then play, and a click on the Pause glyph would resume and then pause. What exits still exits.
     - **On Display Wake:** the displays' power coming back, or a lost display returning (decision 19's presence rule,
-      now also followed while Pause When A Display Disconnects is off). At a wake it is settled just before the wake is
-      applied (`AutoPause.settle_before_wake`), so the wake is one edge, to a running saver: what came due in the dark
-      never pauses, the time trigger is spent and the idle clock restarts.
+      now also followed while Pause When A Display Disconnects is off). The first one back is enough, as at a wake, so a
+      monitor gone for good never holds the others up; without Auto-Resume every lost one must be back. At a wake it is
+      settled just before the wake is applied (`AutoPause.settle_before_wake`), so the wake is one edge, to a running
+      saver: what came due in the dark never pauses, the time trigger is spent and the idle clock restarts.
     - Without Auto-Resume nothing changes: a display that comes back still ends the pause its own loss began
       (decision 19).
     - Settings: the bucket sits in the Auto-Pause bucket and shows only while Enable Auto-Pause is on. Enable
       Auto-Resume is off by default; its two switches are on, so one click gives both.
     - Limit: Windows tells nobody about input while a program running as administrator is in front. Moving over the
       saver still counts then (`AutoPause.note_move`).
-    - Other platforms: no PC-wide input source yet, so Resume On Activity is hidden there and inert. On Display Wake
-      follows the display-power backend.
-    - Proof: `tests/test_auto_resume.py` (the rule on an injected clock, the guard, the real registration and its one
-      message), `tests/test_accessibility_pause_section.py`. Owed with the displays on: a real idle pause ended by a
-      real mouse move and by a key, on the saver and on another monitor; a real wake over an idle pause; the paused cost
-      with the watch registered against without.
+    - Other platforms: no PC-wide input source yet, so On Activity goes by movement over the saver, exactly as their
+      idle pause does. On GNOME, Mutter's `IdleMonitor.AddUserActiveWatch` is the event to use when Linux gets its own.
+      On Display Wake follows the display-power backend.
+    - Resumed in the dark, PAUSED lifts by its ordinary route while the displays light; no widget, Visualizer or
+      rotation work starts before the wake.
+    - Proof: `tests/test_auto_resume.py` (the rule on an injected clock, random event orders, the guard, the live
+      display manager, the real registration and its one message), `tests/test_accessibility_pause_section.py`. Owed
+      with the displays on: a real idle pause ended by a real mouse move and by a key, on the saver and on another
+      monitor; a real wake over an idle pause; the paused cost with the watch registered against without.
 
 ## 4. Proof
 

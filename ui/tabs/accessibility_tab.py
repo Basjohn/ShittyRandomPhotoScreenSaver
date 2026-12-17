@@ -17,7 +17,6 @@ from PySide6.QtGui import QColor, QFont
 
 from core.settings.settings_manager import SettingsManager
 from core.settings.default_contract import require_canonical_default
-from core.user_activity import can_watch_user_activity
 from core.logging.logger import get_logger
 from ui.tabs import shared_styles
 from ui.tabs.section_pills import SectionPills
@@ -241,7 +240,7 @@ class AccessibilityTab(SectionPills, QWidget):
     # Its own bucket at the foot of Auto-Pause's, there only while Auto-Pause is on.
     _AUTO_RESUME_ROWS = (
         ("auto_resume_enabled", "check", "Enable Auto-Resume", {}, None),
-        ("auto_resume_activity_enabled", "check", "Resume On Activity", {}, "auto_resume_activity"),
+        ("auto_resume_activity_enabled", "check", "Resume On Activity", {}, "auto_resume"),
         ("auto_resume_display_enabled", "check", "Resume On Display Wake", {}, "auto_resume"),
     )
     # The label, its border, the picture behind it, the glow, then how it moves.
@@ -392,9 +391,9 @@ class AccessibilityTab(SectionPills, QWidget):
 
     def _update_pause_row_visibility(self) -> None:
         """Rows are hidden by their condition: a trigger's minutes only under its switch, the triggers and the
-        Auto-Resume bucket only under the master, its two edges only under its own switch (activity only where the
-        platform tells it), the border rows only with the border, the fixed thickness only when the scaling is off,
-        Float's spinboxes only with Float, Move Every 10 Minutes only without it."""
+        Auto-Resume bucket only under the master, its two edges only under its own switch, the border rows only with the
+        border, the fixed thickness only when the scaling is off, Float's spinboxes only with Float, Move Every 10
+        Minutes only without it."""
         if not getattr(self, "_pause_rows", None):
             return
         master = self._pause_flag("auto_enabled")
@@ -410,7 +409,6 @@ class AccessibilityTab(SectionPills, QWidget):
             "auto_time": master and self._pause_flag("auto_time_enabled"),
             "auto_idle": master and self._pause_flag("auto_idle_enabled"),
             "auto_resume": resume,
-            "auto_resume_activity": resume and can_watch_user_activity(),
             "border_enabled": border,
             "border_fixed": border and not self._pause_flag("border_scale_with_resolution"),
             "glow": self._pause_flag("resume_glow_enabled"),

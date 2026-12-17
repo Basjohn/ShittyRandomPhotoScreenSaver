@@ -87,7 +87,8 @@ _clicks_until = 0.0
 
 
 def note_auto_resume() -> None:
-    """An Auto-Resume is ending a pause (decision 20): the input that ended it does nothing else (``waking_input``)."""
+    """An input is ending a pause by Auto-Resume On Activity (decision 20), told before it reaches a window: it does
+    nothing else (``waking_input``)."""
 
     global _wake_until, _clicks_until
 

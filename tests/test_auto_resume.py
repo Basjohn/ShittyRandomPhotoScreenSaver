@@ -20,6 +20,9 @@ from engine.pause_owner import (
     PAUSE_SETTINGS_SESSION, PAUSE_USER,
 )
 from tests.test_auto_pause import _Rig
+from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
+from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
+from tests.test_settings_session_l2_journal import rig  # noqa: F401  (fixture)
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows' own input notice")
 MINUTE = 1 / 60.0
@@ -197,17 +200,26 @@ def test_settings_taking_the_pause_over_ends_the_listening_and_its_pause_stays()
     assert rig.owner.reasons == {PAUSE_SETTINGS_SESSION}
 
 
+def test_a_resume_already_owed_is_dropped_by_a_manual_pause_even_one_lifted_at_once():
+    rig, watch = _paused()
+    assert watch.type() is True
+    rig.owner.set_reason(PAUSE_USER, True)
+    rig.owner.set_reason(PAUSE_USER, False)
+    rig.tick(MINUTE)
+    assert rig.owner.reasons == {PAUSE_AUTO_IDLE} and watch.listening       # listening afresh, from its first moments
+
+
 def test_in_any_order_of_events_it_only_ever_ends_what_auto_pause_holds_alone():
     """Random orders of every reason, the dark, input, losses and edits: each time a reason other than AUTO-PAUSE's own
     held, it still holds afterwards unless its own owner cleared it; and the watch runs exactly when it may resume."""
-    rng = random.Random(20)
+    rng, straddled = random.Random(20), 0
     for _ in range(60):
         watch = _Watch()
         rig = _Rig(watch=watch, **IDLE, auto_time_enabled=True, auto_time_minutes=25, auto_display_enabled=True)
         rig.screens.add("tv")
-        mine, generation = set(), 0
-        for _step in range(60):
-            event = rng.choice(("user", "settings", "minimized", "input", "move", "dark", "wait", "tv", "switch"))
+        mine, generation, owed = set(), 0, False
+        for _step in range(80):
+            event = rng.choice(("user", "settings", "minimized", "input", "input", "move", "dark", "wait", "tv", "switch"))
             if event in ("user", "settings", "minimized"):
                 reason = {"user": PAUSE_USER, "settings": PAUSE_SETTINGS_SESSION, "minimized": PAUSE_MINIMIZED}[event]
                 active = reason not in mine
@@ -226,17 +238,24 @@ def test_in_any_order_of_events_it_only_ever_ends_what_auto_pause_holds_alone():
             elif event == "tv":
                 rig.lose() if "tv" in rig.screens else rig.back()
             elif event == "switch":
-                key = rng.choice(("auto_resume_enabled", "auto_resume_activity_enabled", "auto_resume_display_enabled"))
+                key = rng.choice(("auto_enabled", "auto_resume_enabled", "auto_resume_activity_enabled",
+                                  "auto_resume_display_enabled"))
                 rig.values[key] = not rig.values[key]
                 rig.auto.on_setting_changed(f"accessibility.pause.{key}", rig.values[key])
-            rig.tick(rng.choice((MINUTE, 0.1, 4, 11)) if event == "wait" else MINUTE)
+            owed = owed and event != "wait" or watch.listening and event in ("input", "move")
+            # Often no time passes, so the next event lands between an input and the resume it is owed.
+            rig.tick(rng.choice((MINUTE, 0.1, 4, 11)) if event == "wait" else rng.choice((0.0, 0.0, MINUTE)))
+            straddled += owed and event not in ("input", "move", "wait")
             reasons = rig.owner.reasons
             assert {r for r in reasons if r not in AUTO_PAUSE_REASONS} == mine, event
-            may = (bool(reasons) and reasons <= AUTO_PAUSE_REASONS and rig.values["auto_resume_enabled"]
-                   and rig.values["auto_resume_activity_enabled"])
+            may = (bool(reasons) and reasons <= AUTO_PAUSE_REASONS and rig.values["auto_enabled"]
+                   and rig.values["auto_resume_enabled"] and rig.values["auto_resume_activity_enabled"])
             assert watch.listening == may, (event, reasons)
-        rig.auto.close()
-        assert not watch.listening and watch.started == watch.ended
+        held = rig.owner.reasons
+        rig.auto.close()                            # whatever was still owed goes with it
+        rig.tick(60)
+        assert not watch.listening and watch.started == watch.ended and rig.owner.reasons == held
+    assert straddled > 20                           # the walk did put events between an input and its resume
 
 
 def test_every_pause_reason_is_either_auto_pauses_or_out_of_its_reach():
@@ -314,6 +333,53 @@ def test_negative_control_without_it_a_return_ends_only_the_pause_its_own_loss_b
     assert rig.owner.reasons == {PAUSE_AUTO_IDLE}
 
 
+def test_a_monitor_gone_for_good_never_blocks_the_return_of_another():
+    """It did while every lost display had to be back first."""
+    rig, _watch = _paused(auto_display_enabled=False, auto_resume_activity_enabled=False)
+    rig.lose("old")
+    rig.lose("tv")
+    rig.back("tv")
+    assert not rig.owner.paused
+    rig.tick(11)
+    assert rig.owner.paused
+    rig.auto.on_displays_changed()                          # a change with nothing new back
+    assert rig.owner.paused
+    rig.lose("tv")
+    rig.back("tv")
+    assert not rig.owner.paused
+
+
+def test_negative_control_without_it_every_lost_display_must_be_back():
+    rig, _watch = _paused(PAUSE_AUTO_DISPLAY, auto_resume_enabled=False)
+    rig.lose("second")
+    rig.back("second")
+    assert rig.owner.reasons == {PAUSE_AUTO_DISPLAY}
+    rig.back("tv")
+    assert not rig.owner.paused
+
+
+@pytest.mark.parametrize("off", ["auto_resume_enabled", "auto_resume_display_enabled"])
+def test_switching_it_off_forgets_the_displays_it_waited_for(off):
+    rig, _watch = _paused(auto_display_enabled=False, auto_resume_activity_enabled=False)
+    rig.lose()
+    for value in (False, True):
+        rig.values[off] = value
+        rig.auto.on_setting_changed(f"accessibility.pause.{off}", value)
+    rig.back()
+    assert rig.owner.reasons == {PAUSE_AUTO_IDLE}
+
+
+def test_a_loss_from_before_the_display_trigger_was_on_never_pauses():
+    rig = _Rig(**ON, auto_display_enabled=False)
+    rig.lose("old")
+    rig.values["auto_display_enabled"] = True
+    rig.auto.on_setting_changed("accessibility.pause.auto_display_enabled", True)
+    rig.auto.on_display_lost("tv")
+    rig.back("tv")                                          # back within its own grace
+    rig.tick(1)
+    assert not rig.owner.paused
+
+
 def test_a_display_still_missing_after_the_wake_does_not_pause_what_the_wake_resumed():
     rig, _watch = _paused(PAUSE_AUTO_DISPLAY, auto_resume_activity_enabled=False)
     _dark(rig, 60)
@@ -363,16 +429,65 @@ def test_a_click_on_its_way_to_paused_reaches_nothing_beneath_it_and_exits_still
     assert heard == ["exit_requested"]
 
 
-def test_the_engines_resume_is_the_manual_one_behind_that_guard(qt_app, clock):
-    from engine.pause_owner import PauseOwner
-    from engine.screensaver_engine import ScreensaverEngine
-    from rendering.runtime_input import waking_input
+def test_the_guard_is_up_the_moment_the_input_is_taken_before_the_resume_runs(clock):
+    """Windows tells the watch and the saver's window in the same turn of the event loop; the resume follows it."""
+    from rendering.runtime_input import note_auto_resume, waking_input
 
-    owner = PauseOwner()
-    owner.set_reason(PAUSE_AUTO_IDLE, True)
-    assert not waking_input("keyPressEvent")
-    assert ScreensaverEngine._auto_resume_pause(SimpleNamespace(pause_owner=owner)) is True
-    assert not owner.paused and waking_input("keyPressEvent")
+    watch = _Watch()
+    rig = _Rig(watch=watch, taken=note_auto_resume, **IDLE)
+    rig.tick(10.001)
+    assert watch.type() is False and not waking_input("keyPressEvent")      # not taken yet: nothing is guarded
+    rig.tick(1)
+    assert watch.type() is True
+    assert rig.owner.paused and waking_input("keyPressEvent")
+
+
+def test_a_resume_no_input_began_guards_nothing():
+    """At a wake the waking input has its own guard; a display's return has no input behind it at all."""
+    taken = []
+    for event in ("wake", "return"):
+        rig = _Rig(watch=_Watch(), taken=lambda: taken.append(1), **IDLE)
+        rig.lose()
+        rig.tick(11)
+        if event == "wake":
+            _dark(rig, 60)
+            _wake(rig)
+        else:
+            rig.back()
+        assert not rig.owner.paused
+    assert taken == []
+
+
+def test_the_engine_wires_the_pcs_notice_and_the_guard_to_its_auto_pause():
+    from core.user_activity import watch_user_activity
+    from engine.screensaver_engine import ScreensaverEngine
+    from rendering.runtime_input import note_auto_resume
+
+    auto = ScreensaverEngine().auto_pause
+    assert auto._watch is watch_user_activity and auto._input_taken is note_auto_resume
+
+
+# ---------------------------------------------------------------------------------------------------- the real displays
+
+
+def test_resumed_in_the_dark_the_real_displays_wake_running_with_paused_gone(frig):
+    """Through the live DisplayManager: the resume in the dark starts no work, and the wake is to a running saver."""
+    from tests.test_paused_click_resume import _owner, _shown
+    from tests.test_settings_paused_overlay import _overlay
+
+    m = frig
+    _shown(m, PAUSE_AUTO_IDLE)
+    owner = _owner(m)
+    owner.set_display_power(False, generation=1)
+    assert owner.manual_resume() is True
+    assert not owner.paused and owner.state.work_held               # still dark: nothing runs yet
+    assert m.manager.display_power_on is False
+    owner.set_display_power(True, generation=2)
+    assert not owner.state.work_held and m.manager.display_power_on
+    for coordinator in (m.manager._paused_glow_pulse, m.manager._settings_paused_fade):     # to their ends, if running
+        if coordinator is not None:
+            coordinator._timeline.setCurrentTime(coordinator._timeline.duration())
+    assert _overlay(m) == {0.0}
 
 
 # ---------------------------------------------------------------------------------------------------- Windows' own notice
@@ -436,5 +551,4 @@ def test_where_the_platform_cannot_tell_there_is_no_watch(monkeypatch):
     import core.user_activity as activity
 
     monkeypatch.setattr(activity, "os", SimpleNamespace(name="posix"))
-    assert activity.can_watch_user_activity() is False
     assert activity.watch_user_activity(lambda: True) is None

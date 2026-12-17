@@ -24,10 +24,11 @@ AUTO-RESUME (decision 20, default OFF) is that manual resume made by the saver i
 edges and only while ``auto_*`` reasons alone hold the pause: never over a user, Settings or Minimize one.
 
 * ``auto_resume_activity_enabled``: the next mouse or keyboard use anywhere on the PC, which the platform tells
-  (``watch``, ``core.user_activity.watch_user_activity``). It is listened for exactly while such a pause holds, and
-  nothing arrives while nobody is there, so a paused saver does no more than without it.
+  (``watch``, ``core.user_activity.watch_user_activity``), or movement over the saver. It is listened for exactly while
+  such a pause holds, and nothing arrives while nobody is there, so a paused saver does no more than without it.
+  ``input_taken`` hears it at once, before that input reaches a window: it does nothing but resume.
 * ``auto_resume_display_enabled``: the displays' power coming back (settled in the dark, before the wake is applied) or
-  a lost display returning.
+  any lost display returning.
 
 Settings are read from the store when evaluated, so an edit applies at once. Qt-free; the clock and the scheduler are
 injectable.
@@ -75,7 +76,7 @@ class AutoPause:
         activity: Callable[[], float | None] | None = None,
         present: Callable[[str], bool] | None = None,
         watch: Callable[[Callable[[], bool]], Any] | None = None,
-        resume: Callable[[], bool] | None = None,
+        input_taken: Callable[[], None] | None = None,
     ) -> None:
         self._owner = owner
         self._read = read
@@ -84,7 +85,7 @@ class AutoPause:
         self._activity = activity       # seconds the PC has been idle, or None; asked at the idle deadline only
         self._present = present         # is the display with this screen key in the screen list? (decision 19)
         self._watch = watch             # tells the next input anywhere on the PC until it is taken (decision 20)
-        self._resume = resume or owner.manual_resume
+        self._input_taken = input_taken     # that input is spent on the resume (``runtime_input.note_auto_resume``)
         self._listening = False         # an automatic pause waits for activity
         self._listen_from = 0.0
         self._watching: Any = None      # the platform's watch while listening; None where there is none
@@ -222,7 +223,7 @@ class AutoPause:
         if self._closed or not self._only_auto_holds():
             return False
         logger.info("[AUTO_PAUSE] resume: %s", cause)
-        return bool(self._resume())
+        return self._owner.manual_resume()
 
     def _sync_listening(self) -> None:
         """Listen for activity exactly while AUTO-PAUSE alone holds the pause and Resume On Activity is on."""
@@ -232,7 +233,10 @@ class AutoPause:
         self._listening = wanted
         if wanted:
             self._listen_from = self._clock() + ACTIVITY_RESUME_DELAY_S
-            self._watching = None if self._watch is None else self._watch(self._on_activity)
+            try:
+                self._watching = None if self._watch is None else self._watch(self._on_activity)
+            except Exception:
+                logger.exception("[AUTO_PAUSE] no PC-wide input notice: movement over the saver resumes")
             return
         owed, self._activity_resume = self._activity_resume, None
         watching, self._watching = self._watching, None
@@ -251,7 +255,11 @@ class AutoPause:
         if not self._listening or self._clock() < self._listen_from:
             return False
         self._activity_resume = None if self._schedule is None else self._schedule(0.0, self._resume_for_activity)
-        return self._activity_resume is not None
+        if self._activity_resume is None:
+            return False
+        if self._input_taken is not None:
+            self._input_taken()         # now: the same input may reach the saver's window before the resume runs
+        return True
 
     def _resume_for_activity(self) -> None:
         self._activity_resume = None
@@ -325,17 +333,21 @@ class AutoPause:
         if not _truthy(value) and key[len(_PREFIX):] in self._OFF_CLEARS:
             for reason in self._OFF_CLEARS[key[len(_PREFIX):]]:
                 self._owner.set_reason(reason, False)
-            if PAUSE_AUTO_DISPLAY in self._OFF_CLEARS[key[len(_PREFIX):]]:
-                self._forget_lost()     # a grace still pending ends too
+        if key == _PREFIX + "auto_display_enabled" or not self._follows_lost():
+            self._forget_lost()         # a grace still pending ends too; an earlier loss never pauses afterwards
         self.rearm()
         self._sync_listening()
+
+    def _follows_lost(self) -> bool:
+        """Whether a lost display's return means anything: its loss pauses, or its return resumes."""
+        return self._on("auto_enabled") and (
+            self._on("auto_display_enabled") or self._resumes_on("auto_resume_display_enabled"))
 
     def on_display_lost(self, key: str) -> None:
         """A display SRPSS is shown on disconnected (its screen key; ``screenRemoved`` or a topology-loss reconcile).
         The first loss arms the one grace; a loss while the grace runs or the pause holds joins the displays waited
         for. Auto-Resume On Display Wake waits for its return whether or not the loss pauses."""
-        if self._closed or not self._on("auto_enabled") or not (
-                self._on("auto_display_enabled") or self._resumes_on("auto_resume_display_enabled")):
+        if self._closed or not self._follows_lost():
             return
         self._lost.add(str(key))
         if not self._owner.state.display_power_on:
@@ -379,17 +391,20 @@ class AutoPause:
             self._lost.clear()
 
     def on_displays_changed(self) -> None:
-        """A settled topology change or a generation's ready edge: when every display waited for is back, a pending
-        grace ends and a held ``auto_display`` clears (the resume glow plays); with Auto-Resume On Display Wake every
-        automatic pause ends. A different display does nothing."""
-        if self._closed or not self._lost or not all(self._is_present(key) for key in self._lost):
+        """A settled topology change or a generation's ready edge. A lost display back is no longer waited for, and with
+        Auto-Resume On Display Wake the first one ends every automatic pause, as a wake does: one that never returns
+        holds nothing up. Once every one is back a pending grace ends and a held ``auto_display`` clears (the resume glow
+        plays). A different display does nothing."""
+        back = set() if self._closed else {key for key in self._lost if self._is_present(key)}
+        if not back:
             return
-        held = PAUSE_AUTO_DISPLAY in self._owner.state.reasons
-        logger.info("[AUTO_PAUSE] display back keys=%s%s", ",".join(sorted(self._lost)), ": resume" if held else "")
-        self._forget_lost()
-        if self._resumes_on("auto_resume_display_enabled") and self._auto_resume("a display's return"):
-            return
-        if held:
+        logger.info("[AUTO_PAUSE] display back keys=%s, still lost=%s", ",".join(sorted(back)),
+                    ",".join(sorted(self._lost - back)) or "-")
+        self._lost -= back
+        if self._resumes_on("auto_resume_display_enabled"):
+            self._auto_resume("a display's return")
+        if not self._lost:
+            self._forget_lost()
             self._owner.set_reason(PAUSE_AUTO_DISPLAY, False)
 
     def _is_present(self, key: str) -> bool:
