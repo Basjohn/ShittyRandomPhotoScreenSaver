@@ -395,7 +395,7 @@ def _habitat_files() -> dict[str, str]:
     from rendering.gl_programs import extruded_bubble_habitat as kelp
 
     files = {f"eb_kelp_{entry}.comp": text for entry, text in kelp.HABITAT_COMPUTE.items()}
-    # No uniforms: nothing to place or rename.
+    # Drawn over the whole target from its own copy; it keeps itself inside the scene (``u_scene_item``).
     files |= {"eb_kelp_edges.vert": kelp.EDGES_VERTEX, "eb_kelp_edges.frag": kelp.EDGES_FRAGMENT}
     for draw in HABITAT_DRAWS:
         vertex, fragment = kelp.HABITAT_DRAWS[draw]

@@ -864,8 +864,14 @@ EDGES_FRAGMENT = f"""#version 460 core
 layout(location = 0) out vec4 FragColor;
 layout(binding = {EB_SAMPLERS["uBackground"]}) uniform sampler2D uBackground;
 """ + """
+layout(std140, binding = 18) uniform EbKelpEdges { vec4 u_scene_item; } blk_EbKelpEdges;
+// The scene stands in the first columns and the last rows of a target a little larger than it: never past its edge.
+vec4 looked(vec2 at) {
+    vec2 size = vec2(textureSize(uBackground, 0)), scene = blk_EbKelpEdges.u_scene_item.zw;
+    return textureLod(uBackground, clamp(at, vec2(0.5, size.y - scene.y + 0.5) / size, vec2(scene.x - 0.5, size.y - 0.5) / size), 0.0);
+}
 float seen(vec2 at) {                       // as bright as the eye takes it: the scene's light is not yet shown
-    float l = dot(textureLod(uBackground, at, 0.0).rgb, vec3(0.25, 0.65, 0.10));
+    float l = dot(looked(at).rgb, vec3(0.25, 0.65, 0.10));
     return sqrt(l / (1.0 + l));
 }
 const float KELP_LENS_WIDEST = 32.0;
@@ -876,14 +882,14 @@ bool spread(vec2 at, vec2 px, vec4 mine) {
     const float turn = 2.39996323;
     for (int i = 0; i < 6; ++i) {
         float r = (float(i) + 0.6) / 6.0 * widest, a = turn * float(i);
-        reach = max(reach, (1.0 - textureLod(uBackground, at + vec2(cos(a), sin(a)) * r * px, 0.0).a) * KELP_LENS_WIDEST);
+        reach = max(reach, (1.0 - looked(at + vec2(cos(a), sin(a)) * r * px).a) * KELP_LENS_WIDEST);
     }
     if (reach < 0.6) return false;
     reach = min(reach, widest);
     vec4 near_ = vec4(0.0), behind = vec4(mine.rgb, 1.0) * step(own, 0.6);
     for (int i = 0; i < 20; ++i) {
         float r = sqrt((float(i) + 0.5) / 20.0) * reach, a = turn * float(i);
-        vec4 c = textureLod(uBackground, at + vec2(cos(a), sin(a)) * r * px, 0.0);
+        vec4 c = looked(at + vec2(cos(a), sin(a)) * r * px);
         float circle = (1.0 - c.a) * KELP_LENS_WIDEST;
         if (circle < 0.6) { behind += vec4(c.rgb, 1.0) * 0.15; continue; }
         near_ += vec4(c.rgb, 1.0) * clamp(circle - r + 1.0, 0.0, 1.0) * reach * reach / (20.0 * circle * circle);
@@ -894,7 +900,9 @@ bool spread(vec2 at, vec2 px, vec4 mine) {
 }
 void main() {
     vec2 px = 1.0 / vec2(textureSize(uBackground, 0)), at = gl_FragCoord.xy * px, x = vec2(px.x, 0.0), y = vec2(0.0, px.y);
-    vec4 mine = textureLod(uBackground, at, 0.0);
+    vec2 scene = blk_EbKelpEdges.u_scene_item.zw;
+    if (gl_FragCoord.x >= scene.x || gl_FragCoord.y < float(textureSize(uBackground, 0).y) - scene.y) discard;
+    vec4 mine = looked(at);
     if (spread(at, px, mine)) return;
     float m = seen(at), n = seen(at - y), s = seen(at + y), w = seen(at - x), e = seen(at + x);
     float high = max(m, max(max(n, s), max(w, e))), low = min(m, min(min(n, s), min(w, e))), range = high - low;
@@ -925,7 +933,7 @@ void main() {
     float shift = (m < mean) != (off < 0.0) ? 0.5 - nearest / (reach.x + reach.y) : 0.0;
     float round_ = (2.0 * (n + s + w + e) + nw + ne + sw + se) / 12.0, speck = clamp(abs(round_ - m) / range, 0.0, 1.0);
     speck = speck * speck * (3.0 - 2.0 * speck);
-    FragColor = vec4(textureLod(uBackground, at + across * max(shift, 0.55 * speck * speck), 0.0).rgb, 1.0);
+    FragColor = vec4(looked(at + across * max(shift, 0.55 * speck * speck)).rgb, 1.0);
 }
 """
 
