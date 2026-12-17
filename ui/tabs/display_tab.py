@@ -15,7 +15,6 @@ import shiboken6
 from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QLabel,
     QSpinBox, QGroupBox, QCheckBox, QScrollArea,
-    QButtonGroup, QPushButton,
 )
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QColor
@@ -26,13 +25,13 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.models import InputSettings
 from core.logging.logger import get_logger
 from ui.tabs import shared_styles
+from ui.tabs.section_pills import SectionPills
 from ui.tabs.shared_styles import (
     create_inline_label,
     add_aligned_row,
     add_aligned_row_widget,
     style_group_box,
 )
-from ui.flow_layout import FlowContainer
 from ui.widgets import StyledComboBox
 from ui.styled_popup import ColorSwatchButton
 from ui.widget_glow_style import resolve_widget_glow_color
@@ -42,7 +41,7 @@ from utils.monitors import get_screen_count
 logger = get_logger(__name__)
 
 
-class DisplayTab(QWidget):
+class DisplayTab(SectionPills, QWidget):
     """Display configuration tab."""
     
     # Signals
@@ -101,7 +100,6 @@ class DisplayTab(QWidget):
         partial-hydration/save hazards for no meaningful benefit.
         """
         scroll = QScrollArea(self)
-        self._scroll_area = scroll
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -119,47 +117,14 @@ class DisplayTab(QWidget):
         shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
         layout.addWidget(title)
 
-        # Reuse the existing semantic Settings sub-navigation tokens rather
-        # than creating Display-specific theme roles. Current .srtheme files
-        # therefore style these pills without a schema migration.
-        nav = FlowContainer(h_spacing=8, v_spacing=8)
-        self._section_group = QButtonGroup(self)
-        self._section_group.setExclusive(True)
-        self._section_buttons: list[QPushButton] = []
-
-        section_specs = (
+        self._build_section_pills(layout, scroll, (
             ("monitors", "Monitors", self._build_monitor_section),
             ("display_mode", "Display Mode", self._build_display_mode_section),
             ("timing", "Timing", self._build_timing_section),
             ("quality", "Quality", self._build_quality_section),
             ("interaction", "Interaction", self._build_interaction_section),
-        )
-        self._section_keys = tuple(key for key, _label, _builder in section_specs)
-
-        self._section_pages: list[QWidget] = []
-        for index, (_key, label, builder) in enumerate(section_specs):
-            button = QPushButton(label)
-            button.setCheckable(True)
-            shared_styles.bind_shared_styles(
-                button,
-                "WIDGET_NAV_PILL_STYLE",
-                base_style="",
-            )
-            self._section_group.addButton(button, index)
-            self._section_buttons.append(button)
-            nav.addWidget(button)
-
-            page = builder()
-            self._section_pages.append(page)
-
-        layout.addWidget(nav)
-        for page in self._section_pages:
-            layout.addWidget(page)
+        ))
         layout.addStretch()
-
-        self._section_group.idClicked.connect(self._on_section_changed)
-        self._section_buttons[0].setChecked(True)
-        self._on_section_changed(0, reset_scroll=False)
 
         scroll.setWidget(content)
 
@@ -173,42 +138,6 @@ class DisplayTab(QWidget):
             "CIRCLE_CHECKBOX_STYLE",
             "COMBOBOX_STYLE",
         )
-
-    def _on_section_changed(self, index: int, *, reset_scroll: bool = True) -> None:
-        """Show exactly one Display section without rebuilding its controls."""
-
-        if not 0 <= index < len(self._section_pages):
-            return
-        for page_index, page in enumerate(self._section_pages):
-            page.setVisible(page_index == index)
-        self._active_section_index = index
-        if reset_scroll and hasattr(self, "_scroll_area"):
-            self._scroll_area.verticalScrollBar().setValue(0)
-
-    def get_view_state(self) -> dict[str, str]:
-        """Return the selected Display subsection for dialog-level state caching."""
-
-        index = getattr(self, "_active_section_index", 0)
-        if 0 <= index < len(getattr(self, "_section_keys", ())):
-            return {"section": self._section_keys[index]}
-        return {"section": "monitors"}
-
-    def restore_view_state(self, state: dict) -> None:
-        """Restore a previously selected Display subsection when available."""
-
-        if not isinstance(state, dict):
-            return
-        key = state.get("section")
-        if not isinstance(key, str):
-            return
-        try:
-            index = self._section_keys.index(key)
-        except (AttributeError, ValueError):
-            return
-        button = self._section_group.button(index)
-        if button is not None:
-            button.setChecked(True)
-        self._on_section_changed(index, reset_scroll=False)
 
     @staticmethod
     def _new_section_group(title: str) -> tuple[QGroupBox, QVBoxLayout]:

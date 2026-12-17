@@ -48,6 +48,42 @@ def test_the_auto_pause_rows_are_hidden_not_disabled_until_their_switches_are_on
     assert tab._pause_controls["auto_time_minutes"].isEnabled()             # hidden, not disabled
 
 
+def test_the_sections_are_pills_one_page_at_a_time_and_the_chosen_one_is_remembered(tab, settings_manager, qapp):
+    from ui.tabs.accessibility_tab import AccessibilityTab
+
+    assert [button.text() for button in tab._section_buttons] == ["Background Dimming", "Pause", "Pixel Shift"]
+    for index, button in enumerate(tab._section_buttons):
+        button.click()
+        assert [page.isVisible() for page in tab._section_pages] == [i == index for i in range(3)]
+        assert button.isChecked() and sum(b.isChecked() for b in tab._section_buttons) == 1
+    remembered = tab.get_view_state()
+    other = AccessibilityTab(settings_manager)
+    try:
+        assert other.get_view_state() != remembered
+        other.restore_view_state(remembered)
+        assert other.get_view_state() == remembered and other._section_buttons[2].isChecked()
+        for junk in ({}, {"section": "gone"}, {"section": ["pause"]}, None):
+            other.restore_view_state(junk)
+        assert other.get_view_state() == remembered
+    finally:
+        other.deleteLater()
+
+
+def test_a_pills_label_fits_in_its_selected_bolder_font(tab):
+    from PySide6.QtGui import QFont, QFontMetrics
+    from PySide6.QtWidgets import QPushButton
+
+    for button in tab._section_buttons:
+        selected = QFont(button.font())
+        selected.setWeight(QFont.Weight.Bold)
+        selected.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.5)
+        needed = QFontMetrics(selected).horizontalAdvance(button.text())
+        frame = QPushButton.sizeHint(button).width() - button.fontMetrics().horizontalAdvance(button.text())
+        assert button.width() >= needed + min(frame, 36), button.text()
+    long = tab._section_buttons[0]
+    assert long.sizeHint().width() > QPushButton.sizeHint(long).width()      # what Qt alone would have given it
+
+
 def test_the_border_rows_follow_the_border_and_the_fixed_thickness_follows_the_scaling(tab):
     assert _shown(tab, "border_color") and not _shown(tab, "border_thickness")      # scaling on: no fixed thickness
     tab._pause_controls["border_scale_with_resolution"].setChecked(False)

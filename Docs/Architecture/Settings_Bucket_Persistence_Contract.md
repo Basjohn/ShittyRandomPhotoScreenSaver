@@ -43,6 +43,10 @@ its pill vocabulary there; nothing else in the dialog names it.
   (operator, 7 Dec). The active mode is the stored one (`widgets.spotify_visualizer.mode`), never the tab's page
   selection, which the build's restore of a remembered mode page moves (8 Dec: Bubble opened over a live Neon Lake).
   A launch target is never replaced. Bar: `tests/test_settings_bucket_reopen_real_dialog.py`.
+- **Sections as pills:** a tab of a few sections shows one at a time through `ui/tabs/section_pills.py` (`SectionPills`:
+  Display, Accessibility), which owns the pills, the pages and the tab's view state; a chosen pill opens its page at the
+  top. Its pills, like the Transitions and 3D Quality ones, are `ui/widgets/nav_pill.py`'s `NavPill`, measured in the
+  selected, bolder font so a label never loses letters when chosen.
 - **Lazy bodies:** only the initial tab builds synchronously; `warm_in_background` tabs build after first paint,
   staggered and cancellable; every other tab builds when visited.
 - **No hidden value owners:** a tab or mode body whose values another surface edits (the Visualizer Studios) keeps

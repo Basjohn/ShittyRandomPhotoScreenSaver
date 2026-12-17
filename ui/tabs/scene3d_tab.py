@@ -39,6 +39,7 @@ from ui.flow_layout import FlowContainer
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import add_aligned_row as shared_add_aligned_row, style_group_box
 from ui.widgets import StyledComboBox
+from ui.widgets.nav_pill import NavPill
 
 logger = get_logger(__name__)
 
@@ -206,8 +207,7 @@ class Scene3DTab(QWidget):
         self._nav_group.setExclusive(True)
         self._nav_buttons: dict[str, QPushButton] = {}
         for key, label in PAGES:
-            button = QPushButton(label)
-            button.setCheckable(True)
+            button = NavPill(label)
             shared_styles.bind_shared_styles(button, "TRANSITION_NAV_PILL_STYLE", base_style="")
             button.clicked.connect(lambda _checked=False, k=key: self.show_page(k))
             self._nav_group.addButton(button)

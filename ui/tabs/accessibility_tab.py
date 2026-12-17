@@ -1,10 +1,11 @@
 """
 Accessibility configuration tab for settings dialog.
 
-Provides accessibility-focused features:
+Three sections, each behind its pill (``ui.tabs.section_pills``):
 - Background Dimming: Adds a semi-transparent black overlay behind widgets
-- Widget Pixel Shift: Subtle periodic movement to prevent burn-in on older displays
-- Pause: AUTO-PAUSE triggers and the PAUSED indicator's look (Current_Plan 13.6)
+- Pause: Auto-Pause and the PAUSED indicator's look (``Docs/Future_Work/
+  Pause_Controls_and_Hidden_Work.md`` decision 10)
+- Pixel Shift: Subtle periodic movement to prevent burn-in on older displays
 """
 from typing import Optional
 from PySide6.QtWidgets import (
@@ -18,6 +19,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from core.logging.logger import get_logger
 from ui.tabs import shared_styles
+from ui.tabs.section_pills import SectionPills
 from ui.styled_popup import ColorSwatchButton
 from ui.widgets import StyledFontComboBox
 from ui.tabs.shared_styles import (
@@ -30,7 +32,7 @@ from ui.tabs.shared_styles import (
 logger = get_logger(__name__)
 
 
-class AccessibilityTab(QWidget):
+class AccessibilityTab(SectionPills, QWidget):
     """Accessibility configuration tab."""
     
     # Signals
@@ -94,7 +96,7 @@ class AccessibilityTab(QWidget):
         
         # Description
         desc = QLabel(
-            "These features help reduce eye strain and prevent screen burn-in on older displays."
+            "Reduce eye strain, choose when the saver pauses itself, and protect older displays from burn-in."
         )
         desc.setWordWrap(True)
         shared_styles.apply_shared_label_style(
@@ -102,17 +104,11 @@ class AccessibilityTab(QWidget):
         )
         layout.addWidget(desc)
         
-        # Background Dimming group
-        dimming_group = self._create_dimming_group()
-        layout.addWidget(dimming_group)
-        
-        # PAUSE group (AUTO-PAUSE and the PAUSED look): second (operator, 14 Dec)
-        layout.addWidget(self._create_pause_group())
-
-        # Widget Pixel Shift group
-        shift_group = self._create_pixel_shift_group()
-        layout.addWidget(shift_group)
-
+        self._build_section_pills(layout, scroll, (
+            ("dimming", "Background Dimming", self._create_dimming_group),
+            ("pause", "Pause", self._create_pause_group),
+            ("pixel_shift", "Pixel Shift", self._create_pixel_shift_group),
+        ))
         layout.addStretch()
         
         scroll.setWidget(content)

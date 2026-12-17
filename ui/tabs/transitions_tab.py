@@ -51,6 +51,7 @@ from ui.tabs.shared_styles import (
 from ui.styled_popup import ColorSwatchButton, StyledColorPicker
 from ui.widgets import StyledComboBox
 from ui.flow_layout import FlowContainer
+from ui.widgets.nav_pill import NavPill
 from ui.widgets.visual_controls import DirectionChoiceMapper
 
 _MODULE_ROW_MIN_WIDTH = 220
@@ -400,8 +401,7 @@ class TransitionsTab(QWidget):
         self._nav_buttons = {}
 
         def _add_nav_pill(key: str, label: str) -> None:
-            button = QPushButton(label)
-            button.setCheckable(True)
+            button = NavPill(label)
             shared_styles.bind_shared_styles(
                 button, "TRANSITION_NAV_PILL_STYLE", base_style=""
             )

@@ -961,7 +961,7 @@ def test_widgets_subtab_switch_opens_at_top_without_a_timer(qapp, settings_manag
 
 
 def test_accessibility_sections_line_up(qapp, settings_manager) -> None:
-    """Dimming and Pixel Shift rows start at the same x (one shared section layout)."""
+    """Dimming and Pixel Shift rows start at the same x (one shared section layout), each on its own pill's page."""
     from ui.tabs.accessibility_tab import AccessibilityTab
 
     from PySide6.QtCore import Qt
@@ -972,10 +972,13 @@ def test_accessibility_sections_line_up(qapp, settings_manager) -> None:
         tab.show()
         for _ in range(5):
             qapp.processEvents()
-        def left(widget):
-            return widget.mapTo(tab, widget.rect().topLeft()).x()
-        assert left(tab.dimming_enabled) == left(tab.pixel_shift_enabled)
-        assert left(tab.dimming_opacity_slider) == left(tab.pixel_shift_rate_slider)
+        def lefts(section, *widgets):
+            tab.restore_view_state({"section": section})
+            qapp.processEvents()
+            assert all(widget.isVisible() for widget in widgets)
+            return [widget.mapTo(tab, widget.rect().topLeft()).x() for widget in widgets]
+        dimming = lefts("dimming", tab.dimming_enabled, tab.dimming_opacity_slider)
+        assert dimming == lefts("pixel_shift", tab.pixel_shift_enabled, tab.pixel_shift_rate_slider)
     finally:
         tab.hide()
         tab.deleteLater()
