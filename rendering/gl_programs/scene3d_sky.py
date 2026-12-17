@@ -7,9 +7,9 @@ its own sky shading, so they cost nothing where a mode does not call them and ne
 
 * ``skyNoise2``/``skyFbm2``, ``skyNoise3``/``skyFbm3`` -- smooth lattice noise and its octave sums, 0..1. Each
   octave is turned against the last, so the lattice's axes never line up into blocks.
-* ``skyClouds`` -- clouds on a distant sky plane, thick where drifting noise passes the coverage
-  threshold, lit from the light's side by comparing the noise a step toward the light (a cheap
-  self-shadow), thinning toward the horizon; premultiplied colour and alpha.
+* ``skyClouds`` -- billowing clouds on a distant sky plane, down to the visible horizon: thick where drifting noise
+  passes the coverage threshold, lit by how much cloud stands toward the light (two steps of it), glowing where they
+  are thin before it; premultiplied colour and alpha. ``skyCloudDensity`` -- their thickness alone.
 * ``skyNebula`` -- emission nebulae in regions of the sky with dark space between them: warped, billowing gas
   that burns from a rim colour to a core colour toward white at its densest, bright ridged filaments, and dust
   lanes that absorb what lies behind. Additive light plus that absorption, and how deep in a nebula the ray is
@@ -73,21 +73,38 @@ float skyFbm3(vec3 p, int octaves, uint seed) {
     }
     return sum / total;
 }
-// cloud: coverage, softness, scale, opacity (all 0..1). shade/light: the dark and lit colours. octaves: the
-// detail (5 for a visible sky; 2 is enough for a reflection, which roughness blurs anyway).
-vec4 skyClouds(vec3 ray, vec3 toLight, vec4 cloud, vec2 drift, vec3 shade, vec3 light, uint seed, int octaves) {
-    if (ray.y <= 0.02 || cloud.w <= 0.0 || cloud.x <= 0.0) return vec4(0.0);
+// How thick the clouds stand along a ray, 0..1, before their opacity. at: the place on their plane; over: how far the
+// noise there stands above the coverage's threshold. ground: the visible horizon's height as a ray's y, which clouds
+// run down to where the land falls away below eye level.
+float skyCloudDensity(vec3 ray, vec4 cloud, vec2 drift, uint seed, int octaves, float ground, out vec2 at, out float over) {
+    at = vec2(0.0);
+    over = 0.0;
+    float up = ray.y - min(ground, 0.0);
+    if (up <= 0.005 || cloud.w <= 0.0 || cloud.x <= 0.0) return 0.0;
     // A sky plane, flattened near the horizon so far clouds stay readable instead of shrinking to specks.
-    vec2 p = ray.xz / (ray.y + 0.12) * mix(0.35, 1.6, cloud.z) + drift;
-    float n = skyFbm2(p, octaves, seed);
+    at = ray.xz / (up + 0.12) * mix(0.35, 1.6, cloud.z) + drift;
+    // Their own slow swell bends them, so edges curl into billows instead of smearing along the plane.
+    at += 0.8 * (vec2(skyFbm2(at * 0.8 + 3.7, 2, seed + 1u), skyFbm2(at * 0.8 + 9.2, 2, seed + 2u)) - 0.5);
     // Octave sums gather around 0.5: coverage spans the range they actually take.
-    float threshold = mix(0.72, 0.32, cloud.x);
-    float density = smoothstep(threshold, threshold + mix(0.03, 0.4, cloud.y), n);
+    over = skyFbm2(at, octaves, seed) - mix(0.72, 0.32, cloud.x);
+    return smoothstep(0.0, mix(0.03, 0.4, cloud.y), over) * smoothstep(0.0, 0.07, up);
+}
+// cloud: coverage, softness, scale, opacity (all 0..1). shade/light: the colours of their dark and lit sides. octaves:
+// the detail (5 for a visible sky; 2 is enough for a reflection, which roughness blurs anyway). toLight: unit, from the
+// eye. A cloud is lit by how little of it stands between a place and the light, and thin cloud before the light glows.
+vec4 skyClouds(vec3 ray, vec3 toLight, vec4 cloud, vec2 drift, vec3 shade, vec3 light, uint seed, int octaves, float ground) {
+    vec2 at;
+    float over, density = skyCloudDensity(ray, cloud, drift, seed, octaves, ground, at, over);
     if (density <= 0.0) return vec4(0.0);
-    vec2 towardLight = toLight.xz / max(length(toLight.xz), 1e-4);
-    float ahead = skyFbm2(p + towardLight * 0.09, max(1, octaves - 2), seed);
-    float lit = clamp(0.55 + (n - ahead) * 5.0, 0.0, 1.0);
-    float alpha = density * cloud.w * smoothstep(0.0, 0.08, ray.y);
+    vec2 toward = toLight.xz / max(length(toLight.xz), 1e-4);
+    float threshold = mix(0.72, 0.32, cloud.x);
+    int fewer = max(1, octaves - 2);
+    float nearer = max(skyFbm2(at + 0.10 * toward, fewer, seed) - threshold, 0.0);
+    float farther = max(skyFbm2(at + 0.28 * toward, fewer, seed) - threshold, 0.0);
+    float lit = exp(-(8.0 * nearer + 5.0 * farther)) * (0.80 + 3.0 * max(over - nearer, 0.0));
+    float before = pow(max(dot(ray, toLight), 0.0), 10.0);
+    lit = clamp(lit + before * (1.0 - 0.8 * density), 0.0, 1.0);
+    float alpha = density * cloud.w;
     return vec4(mix(shade, light, lit) * alpha, alpha);
 }
 // nebula: intensity, scale, filaments, dust (0..1). rim: the outer gas and its filaments; core: the dense heart,

@@ -528,6 +528,28 @@ float basinBeatStarLight(vec3 eye,vec3 ray,vec3 glow,float visibility,vec2 gridW
     return light;
 }
 
+// The land's horizon in this heading: the steepest sight line from the eye to the distant ground (far hills
+// falling away with the world's curvature), as a ray's y. The horizon glow rises from it, so it stays at the
+// visible horizon whatever the eye's height (terrain reaching the horizon hides the sky below it).
+#ifdef BASIN_HAS_DISTANT_LAND
+float basinHorizonElevation(vec3 eye, vec3 ray) {
+    vec2 heading = normalize(ray.xz + vec2(1e-6, 0.0));
+    float best = -1.0;
+    float reach = 0.6;
+    for (int i = 0; i < 14; ++i) {
+        vec2 p = eye.xz + heading * reach;
+        vec2 uv = vec2(p.x / (2.0 * uHalfWidth) + 0.5, -p.y / SHOCKWAVE_DEPTH);
+        float ground = basinFarHills(uv) * uLand.x - basinDistantDrop(uv);
+        best = max(best, (ground - eye.y) / reach);
+        reach *= 1.35;
+    }
+    return best * inversesqrt(1.0 + best * best);
+}
+#else
+// Without the land (standalone sky programs and probes): the old fixed horizon.
+float basinHorizonElevation(vec3 eye, vec3 ray) { return -0.5; }
+#endif
+
 // The light-shaft source (0..1): the Sun/Moon's disc and a soft glow round it that spread (0..1) widens, dimmed
 // by clouds in front of it. The caller's depth test leaves out whatever stands nearer.
 uniform float uShaftSpread;
@@ -558,43 +580,26 @@ float basinShaftSource(vec3 eye, vec3 view, vec3 ray) {      // the picture's ow
     float source = max(disc, glow);
     source *= clamp(uBodyKind == 0 ? uSunColor.a : uMoonColor.a, 0.0, 1.0) * basinCameraBodyCoverage(separation, uBodySize);
     if (source > 1e-3 && uSkyEnabled != 0 && uClouds.w > 0.0) {
-        vec4 cloud = skyClouds(view, forward, vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)),
-                               uCloudDrift, vec3(0.0), vec3(0.0), 17u, 5);
-        source *= 1.0 - cloud.a;
+        vec2 at;
+        float over;
+        source *= 1.0 - uClouds.w * clamp(uCloudColor.a, 0.0, 1.0) *
+                  skyCloudDensity(view, uClouds, uCloudDrift, 17u, 5, basinHorizonElevation(eye, view), at, over);
     }
     return source;
 }
 
 // Straight-alpha sky radiance.  The independent enable gate makes the sky
 // transparent when disabled; the Sun/Moon remains a separate body pass.
-// The land's horizon in this heading: the steepest sight line from the eye to the distant ground (far hills
-// falling away with the world's curvature), as a ray's y. The horizon glow rises from it, so it stays at the
-// visible horizon whatever the eye's height (terrain reaching the horizon hides the sky below it).
-#ifdef BASIN_HAS_DISTANT_LAND
-float basinHorizonElevation(vec3 eye, vec3 ray) {
-    vec2 heading = normalize(ray.xz + vec2(1e-6, 0.0));
-    float best = -1.0;
-    float reach = 0.6;
-    for (int i = 0; i < 14; ++i) {
-        vec2 p = eye.xz + heading * reach;
-        vec2 uv = vec2(p.x / (2.0 * uHalfWidth) + 0.5, -p.y / SHOCKWAVE_DEPTH);
-        float ground = basinFarHills(uv) * uLand.x - basinDistantDrop(uv);
-        best = max(best, (ground - eye.y) / reach);
-        reach *= 1.35;
-    }
-    return best * inversesqrt(1.0 + best * best);
+float basinDusk(vec3 ray, float horizonDip) {
+    return exp(-pow((ray.y - horizonDip) / (ray.y > horizonDip ? 0.22 : 0.16), 2.0));
 }
-#else
-// Without the land (standalone sky programs and probes): the old fixed horizon.
-float basinHorizonElevation(vec3 eye, vec3 ray) { return -0.5; }
-#endif
-// The night air along a unit ray: the sky's colour, the horizon's dusk and the thin cloud bands.
-vec3 basinSkyAir(vec3 eye, vec3 ray) {
+// The night air along a unit ray: the sky's colour, the horizon's dusk and the thin cloud bands. horizonDip: the
+// land's horizon in this heading (basinHorizonElevation).
+vec3 basinSkyAir(vec3 ray, float horizonDip) {
     float latitude = asin(clamp(ray.y, -1.0, 1.0));
     // The horizon glow rises well above the land's horizon line (terrain to the horizon hides everything below
     // it), so the haze stands behind the ranges as atmosphere rather than a thin line at their feet.
-    float horizonDip = basinHorizonElevation(eye, ray);
-    float dusk = exp(-pow((ray.y - horizonDip) / (ray.y > horizonDip ? 0.22 : 0.16), 2.0));
+    float dusk = basinDusk(ray, horizonDip);
     vec3 colour = max(uSkyColor.rgb, vec3(0.0)) * (0.65 + 0.35 * dusk);
     colour += max(uHorizonColor.rgb, vec3(0.0)) *
               clamp(uHorizonColor.a, 0.0, 1.0) * dusk;
@@ -632,17 +637,19 @@ vec4 basinSkyGas(vec3 ray, int octaves, out float region) {
     return skyNebula(turned, basinNebulaRim(), basinNebulaCore(), uNebula, vec3(0.0, 0.33, -0.944), uNebulaDrift, 29u, octaves,
                      region);
 }
-// The volumetric clouds in front of everything else in the sky.
-vec3 basinSkyClouded(vec3 colour, vec3 ray) {
-    if (uClouds.w <= 0.0) return colour;
-    // Lit from the body's side; a dimmer, cooler underside. Clouds pass in front of the stars.
+// The volumetric clouds, in front of everything else in the sky; premultiplied.
+vec4 basinSkyCloud(vec3 eye, vec3 ray, float horizonDip) {
+    if (uClouds.w <= 0.0) return vec4(0.0);
+    // Lit in the Cloud colour leaning to the body's, more so round the body; their shadows take the sky's own colours
+    // and the horizon's dusk, with only a little of the Cloud's. Clouds pass in front of the stars.
+    vec3 toBody = normalize(uBodyPosition - eye + vec3(0.0, 1e-3, 0.0));
     vec3 bodyColour = uSunEnabled == 1 ? (uBodyKind == 0 ? uSunColor.rgb : uMoonColor.rgb) : uCloudColor.rgb;
-    vec3 lit = mix(uCloudColor.rgb, bodyColour, 0.6);
-    vec3 shade = uCloudColor.rgb * 0.55 + max(uSkyColor.rgb, vec3(0.0)) * 0.3;
-    vec4 cloud = skyClouds(ray, normalize(uBodyPosition + vec3(0.0, 1e-3, 0.0)),
-                           vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)), uCloudDrift,
-                           shade, lit, 17u, 5);
-    return colour * (1.0 - cloud.a) + cloud.rgb;
+    float round = uSunEnabled == 1 ? pow(max(dot(ray, toBody), 0.0), 14.0) : 0.0;
+    vec3 lit = mix(uCloudColor.rgb, bodyColour, 0.15 + 0.45 * round) * (1.0 + 0.6 * round);
+    vec3 shade = max(uSkyColor.rgb, vec3(0.0)) * 0.9 + uCloudColor.rgb * 0.12
+               + max(uHorizonColor.rgb, vec3(0.0)) * clamp(uHorizonColor.a, 0.0, 1.0) * (0.15 + 0.55 * basinDusk(ray, horizonDip));
+    return skyClouds(ray, toBody, vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)), uCloudDrift,
+                     shade, lit, 17u, 5, horizonDip);
 }
 // Keep sky alpha continuous across the camera. The old latitude-based opacity transition created a ruler-straight
 // wallpaper seam unrelated to the terrain skyline, especially when the distant skirt faded out. Dusk/horizon atmosphere
@@ -653,15 +660,22 @@ float basinSkyAlpha() { return uSkyEnabled == 0 ? 0.0 : clamp(uSkyColor.a * uSky
 vec3 basinSkyMirrored(vec3 eye, vec3 ray) {
     float region;
     vec4 gas = basinSkyGas(ray, 2, region);
-    return basinSkyClouded(basinSkyAir(eye, ray) * (1.0 - gas.a) + gas.rgb, ray);
+    float horizonDip = basinHorizonElevation(eye, ray);
+    vec4 cloud = basinSkyCloud(eye, ray, horizonDip);
+    return (basinSkyAir(ray, horizonDip) * (1.0 - gas.a) + gas.rgb) * (1.0 - cloud.a) + cloud.rgb;
 }
 // widths: basinStarWidths of this ray made unit (worldRay / length(worldRay)), the caller's.
-vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,BasinStarWidths widths) {
+// starVisibility: how much of a star the Sun/Moon leaves; on return, how much the clouds leave too.
+vec4 basinSkyBackground(vec3 eye,vec3 worldRay,inout float starVisibility,BasinStarWidths widths) {
     if (uSkyEnabled == 0 || uSkyStrength <= 0.0) return vec4(0.0);
     float rayLength = length(worldRay);
     if (rayLength <= 1e-8) return vec4(0.0);
     vec3 ray = worldRay / rayLength;
-    vec3 colour = basinSkyAir(eye, ray);
+    float horizonDip = basinHorizonElevation(eye, ray);
+    vec4 cloud = basinSkyCloud(eye, ray, horizonDip);
+    // A star is brighter than any cloud: one that only dimmed it by its own thickness would be shone through.
+    starVisibility *= (1.0 - cloud.a) * (1.0 - cloud.a) * (1.0 - cloud.a);
+    vec3 colour = basinSkyAir(ray, horizonDip);
     float region, tone = 0.0;
     vec4 nebula = basinSkyGas(ray, 5, region);
     // Inside a nebula the field crowds and takes on its colours; its dust swallows stars and sky alike.
@@ -671,7 +685,7 @@ vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,BasinStarWid
     colour += mix(starColour, starColour * (0.55 + 0.9 * mix(basinNebulaRim(), basinNebulaCore(), tone)), region * 0.3) * stars;
     colour = colour * (1.0 - nebula.a) + nebula.rgb;
     colour += max(basinBeatStarColour(), vec3(0.0)) * basinBeatStarLight(eye,ray,uStarGlow,starVisibility,widths.grid);
-    return vec4(basinSkyClouded(colour, ray), basinSkyAlpha());
+    return vec4(colour * (1.0 - cloud.a) + cloud.rgb, basinSkyAlpha());
 }
 
 // Premultiplied radiance for reflection.  The caller supplies the exact visible

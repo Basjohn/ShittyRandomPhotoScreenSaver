@@ -236,8 +236,7 @@ land's own cubic filter; the elevation is the smooth cubic land; downward change
 shore. At rest the picture is unchanged (Preset 1, drives zero: the run-to-run floor, max 1/255); under music the
 same patterns move the land without the tears, a little less on banks and land under a tenth of the height scale.
 
-**Growth and Indents** (Terrain Reaction bucket, both 0 by default and in every shipped preset; Strength scales
-them like the other amounts):
+**Growth and Indents** (Terrain Reaction bucket, both 0 by default; Strength scales them like the other amounts):
 - **Growth** raises landforms that do not exist at rest: one site per cell of a fixed lattice of the land
   (`basinSites`, an integer hash, world units), a smooth compact bump with zero height and slope at its rim.
   **Growth Shape** runs from broad low mounds (0: cell 1.05, up to 0.30 of Terrain Height) to slender tall spires
@@ -252,6 +251,10 @@ them like the other amounts):
   GLSL the mesh is drawn with (`NEON_GROUND_GLSL`), for the 32 x 24 cells round the basin (farther cells stand at their
   own places). They hand the land one image (`uGrowthSites`) laid out by patch, sixteen to a cell: the sites that reach
   that patch, then an empty slot, so a point reads one or two sites instead of searching the nine cells round it.
+    **Spires need land to rise from:** a site's bump ends within half a cell, so on level ground each stands as a
+  separate cone. On land sculpted as one surface (concave slopes up to summits, ridges sagging between them) a site
+  climbs to each summit and draws it up, and the surface stays whole (Preset 4, 17 Dec 2026, after the operator called
+  its first design "very poorly designed"). By Elevation with a shaper curve low at the left keeps the low land calm.
   Nothing in it follows the music: the entries run only when the record's `growth_ground` changes (the land, Growth
   Shape, Growth Density or Terrain Height; 0 while Growth is off), so a frame pays for neither. Python sends that one
   number and places nothing. Cost, Preset 1 at 1300x750, the 4090 held at 660 MHz, 280 samples a case, p10: Growth on
@@ -282,7 +285,7 @@ them like the other amounts):
   weighs it by the Reaction Shaper's curve at the land's height (`reactionBiasAt`, the same table and cubic filter
   as the reaction's own bias). Everywhere weighs nothing (the branch is skipped). Both are authored neutral in every
   shipped preset (repair fill); the presets render as before (`20261111_refine/new_controls_neutral_*`).
-- **Spire Glow** (`shockwave_grid_terrain_spire_glow`, 0..1, 0 by default and in every shipped preset, with
+- **Spire Glow** (`shockwave_grid_terrain_spire_glow`, 0..1, 0 by default, with
   `shockwave_grid_terrain_spire_glow_color`; 16 Dec 2026): the land Growth raised lights in the chosen colour on each
   hit. The light is the amount, times the hit (`terrain_forms`' third value through `SPIRE_HIT` 0.05..0.85, so songs'
   usual 0.3 between kicks stays dim and 0.45..0.75 on them reads bright), times how far Growth raised the point
@@ -291,7 +294,7 @@ them like the other amounts):
   colour alone drowned the lines. At 0, with Growth or React to Music off, or between hits, the shaders skip it.
   Evidence: `visualizers/shockwave_grid/20261216_spire_glow` (a driven WebP on samesea, its stills, the staged hits).
   Tests: `tests/test_neon_spire_glow.py`.
-- **Vertex Trace** (`shockwave_grid_vertex_trace`, 0..1, 0 by default and in every shipped preset, with
+- **Vertex Trace** (`shockwave_grid_vertex_trace`, 0..1, 0 by default, with
   `_vertex_trace_color`, `_vertex_trace_start`, `_vertex_trace_length`; operator, 17 Dec 2026; owner
   `rendering/gl_programs/neon_vertex_trace.py`): hits send fronts of a chosen colour through the land's points and its
   contour lines (which stand in the points' rows), the water's points too where Water Shine leaves them.
@@ -447,15 +450,17 @@ Those limitations are explicit; no hidden high-tap or screen-space fallback is i
 
 Every curated preset is operator-authored, independently editable and mutable without restriction, including Preset 1
 and all experiments. The current Preset 1 serves as the present visual comparison **only**, never a locked baseline or a
-golden sequence of colours, heights, values, images or bytes. Six disposable experimental candidates explore distinct
-terrain, colour, surface and response balances in authored files 4–9. The active authored directory owns the catalog;
-the source shipping manifest lists packaging assets without overriding user additions or deletions. Runtime positions
-compact those sparse authored ordinals, with Custom always trailing. Schema 12 moves the historical schema-11 Custom
-index 1 to the current trailing Custom before default/lender/preset resolution; older retired nonzero selections also
-retain live art as Custom. The independent Custom snapshot and current authored values survive. No runtime heuristic
-reinterprets a new experiment as historical Custom. Preset creation never overwrites another slot; an explicitly
-authorized schema migration may update files while retaining current artistic intent. Camera pose remains excluded from
-art presets. Behavioral and visual regression tests use independent, test-owned settings, never mutable curated art.
+golden sequence of colours, heights, values, images or bytes. Presets 1 to 3 are the goal pictures' scenes; 4 to 6 (17
+Dec 2026) are gently sloping lands in two or three colours that show what the others leave off: Growth and Spire Glow
+(4), Vertex Trace (5), Volumetric Clouds with Growth's mounds and Indents (6). The active authored directory owns the
+catalog; the source shipping manifest lists packaging assets without overriding user additions or deletions. Runtime
+positions compact those sparse authored ordinals, with Custom always trailing. Schema 12 moves the historical schema-11
+Custom index 1 to the current trailing Custom before default/lender/preset resolution; older retired nonzero selections
+also retain live art as Custom. The independent Custom snapshot and current authored values survive. No runtime
+heuristic reinterprets a new experiment as historical Custom. Preset creation never overwrites another slot; an
+explicitly authorized schema migration may update files while retaining current artistic intent. Camera pose remains
+excluded from art presets. Behavioral and visual regression tests use independent, test-owned settings, never mutable
+curated art.
 
 Focused regression inventory lives in `Docs/TestSuite.md`. The pre-replacement render-cost baseline is
 `tools/baselines/overhead/2026-10-13_000e222e.json`; current comparative cost and visual acceptance remain in the live
@@ -489,26 +494,32 @@ Both are optional, non-reactive and live in the Sky bucket under the sky toggle;
 They come from the shared sky library `rendering/gl_programs/scene3d_sky.py` (lattice noise and octave sums on the
 Scene3D integer hash, `skyClouds`, `skyNebula`, each with a CPU mirror proved equal on the GPU), so another 3D mode can
 take the same sky without copying it. **Volumetric Clouds** replace the flat cloud bands while on: Coverage, Softness,
-Scale, Opacity and Drift, shaded from the Cloud colour toward the Sun/Moon side with a cheap look-ahead toward the
-light. **Nebula** (rebuilt 2026-10-17 after operator reference photographs: the Bubble and Veil nebulae, a
-cyan-cored nebula with red filaments, soft violet star clouds) is emission gas in regions with dark space between
-them, gathered toward the sky the card faces above the far shore: warped, billowing gas that burns from **Nebula Rim
-Colour** to **Nebula Core Colour** and toward white at its densest, ridged bright **Filaments** (soft gas at 0, thin
-strands at 1), and **Dust** lanes that absorb the stars and sky behind them. Intensity, Detail, **Position** (where
-around the sky it sits) and Drift complete it. Highlights roll off rather than clip, and the octave sums turn each
-octave against the last so the lattice never shows as blocks. Inside a nebula the ordinary star field crowds (up to
-three times as many stars) and takes on the nebula's colours. Drift is the shared animation clock only: cloud
-drift slides the cloud plane, and **Nebula Drift** streams the gas along its own bands, folding as it goes (at 1 two
-thirds of a degree of sky a second; the bands keep their place, the patches round them follow at a quarter of the pace,
-the threads run a little ahead). At zero the sky is still, and no drift asks for frames on its own. Until 17 Dec 2026
-Drift turned the whole nebula instead, at most 0.004 radians a second: a preset's 0.03 took 15 hours to go round, so
-nobody ever saw it move.
+Scale, Opacity and Drift; their look is below. **Nebula** (rebuilt 2026-10-17 after operator reference photographs: the
+Bubble and Veil nebulae, a cyan-cored nebula with red filaments, soft violet star clouds) is emission gas in regions
+with dark space between them, gathered toward the sky the card faces above the far shore: warped, billowing gas that
+burns from **Nebula Rim Colour** to **Nebula Core Colour** and toward white at its densest, ridged bright **Filaments**
+(soft gas at 0, thin strands at 1), and **Dust** lanes that absorb the stars and sky behind them. Intensity, Detail,
+**Position** (where around the sky it sits) and Drift complete it. Highlights roll off rather than clip, and the octave
+sums turn each octave against the last so the lattice never shows as blocks. Inside a nebula the ordinary star field
+crowds (up to three times as many stars) and takes on the nebula's colours. Drift is the shared animation clock only:
+cloud drift slides the cloud plane, and **Nebula Drift** streams the gas along its own bands, folding as it goes (at 1
+two thirds of a degree of sky a second; the bands keep their place, the patches round them follow at a quarter of the
+pace, the threads run a little ahead). At zero the sky is still, and no drift asks for frames on its own. Until 17 Dec
+2026 Drift turned the whole nebula instead, at most 0.004 radians a second: a preset's 0.03 took 15 hours to go round,
+so nobody ever saw it move.
 
 **The gas's look** (17 Dec 2026): bright ropes glow into the gas round them, threads burn where they cross a rope, the
 lanes between are darker, and fainter streams run beside the main band over the rest of the sky (operator: it "shouldn't
 feel so limited in area"; the old sky held one band, bare beyond it). Each star is a little warmer or cooler than its
-neighbours, and the few great ones have a wide glow. Presets 1, 2 and 4 drift at 0.35, Preset 3 at 0.25 with its streams
-moved to the right of the Sun.
+neighbours, and the few great ones have a wide glow.
+
+**The clouds' look** (17 Dec 2026). They bend along a slow swell of their own, so their edges curl into billows. They
+run down to the land's own skyline (`basinHorizonElevation`, the same march the horizon glow uses, done once a pixel);
+they used to stop a little above eye level and left a bare band over the far hills. Light: two looks toward the Sun/Moon
+say how much cloud stands in its way, thin cloud before the body glows, and the Cloud colour leans to the body's round
+it. Shadow: the sky's own colour and the horizon's, with a little of the Cloud's (a darkened Cloud colour alone turned
+brown). A star behind a cloud fades faster than the cloud's own thickness, since it is far brighter. The light shafts
+take the same density (`skyCloudDensity`), so cloud before the body thins them where it is seen to.
 
 **The shoreline** (`rendering/gl_programs/neon_shore.py`, 17 Dec 2026, R-298). The land is painted in square cells, and
 the water's edge used to follow them, so moving water beside a lit shore showed sharp blocks. Three compute entries of

@@ -61,9 +61,7 @@ a direct Sun/Moon drag in the Studio preview.
 
 ### Presets nearer their goal pictures (operator, 17 Dec)
 
-- [ ] The presets a step nearer their goal pictures (`references/NeonLakeGoalPreset1.png`, `…3.png`), only where the gap
-  can be closed and nothing better is lost (operator, 17 Dec), and one showcase WebP for the Moon, the sky and the water
-  together.
+- [ ] One showcase WebP for the Moon, the sky and the water together.
 
 ### Drag the Sun/Moon in the Studio preview (operator, 6 Nov)
 

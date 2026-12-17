@@ -53,10 +53,10 @@ def _rays(rng, count, *, up=True):
     return rays
 
 
-def _clouds(probe, rays, cloud, drift=(0.0, 0.0), light=(1.0, 0.3, 0.0)):
-    body = ("vec4 a = arg(0); FragColor = skyClouds(a.xyz, vec3(" + ",".join(map(str, light)) + "), vec4("
+def _clouds(probe, rays, cloud, drift=(0.0, 0.0), light=(1.0, 0.3, 0.0), ground=0.0):
+    body = ("vec4 a = arg(0); FragColor = skyClouds(a.xyz, normalize(vec3(" + ",".join(map(str, light)) + ")), vec4("
             + ",".join(map(str, cloud)) + "), vec2(" + ",".join(map(str, drift)) + "), vec3(0.1, 0.12, 0.2), "
-            "vec3(1.0, 0.9, 0.8), 3u, 5);")
+            f"vec3(1.0, 0.9, 0.8), 3u, 5, {float(ground)});")
     return probe.run(body, [[r] for r in rays], DECL)
 
 
@@ -86,6 +86,26 @@ def test_cloud_light_comes_from_the_light_side(probe):
     # Same clouds, lit from the other side: coverage identical, shading different.
     assert np.array_equal(toward[:, 3], away[:, 3])
     assert np.abs(toward[:, :3] - away[:, :3]).max() > 0.05
+
+
+def test_clouds_reach_down_to_the_visible_horizon_and_no_further(probe):
+    """Far land falls away below eye level; clouds end at its skyline, never in a bare band above it."""
+    ground = -0.3
+    rays = np.array(_rays(random.Random(11), 1024, up=False))
+    cloud = _clouds(probe, [tuple(r) for r in rays], (0.9, 0.5, 0.5, 1.0), ground=ground)[:, 3]
+    assert np.all(cloud[rays[:, 1] <= ground] == 0.0)
+    assert cloud[rays[:, 1] > ground + 0.08].max() > 0.5
+
+
+def test_thin_cloud_glows_before_the_light(probe):
+    """The same thin cloud is brighter with the light right behind it than with the light across the sky."""
+    rays = [(x, 0.4, -0.9) for x in np.linspace(-0.25, 0.25, 256)]
+    rays = [tuple(np.array(r) / np.linalg.norm(r)) for r in rays]
+    cloud = (0.6, 1.0, 0.5, 1.0)
+    before, aside = (_clouds(probe, rays, cloud, light=light) for light in ((0.0, 0.4, -0.9), (0.0, 0.4, 0.9)))
+    thin = (before[:, 3] > 0.05) & (before[:, 3] < 0.6)
+    assert thin.any()
+    assert (before[thin, 0] / before[thin, 3]).mean() > (aside[thin, 0] / aside[thin, 3]).mean() + 0.1
 
 
 def _nebula(probe, rays, nebula, out="vec4(n.rgb, n.a)", focus=(0.0, 0.0, 0.0), drift=0.0, octaves=5):
