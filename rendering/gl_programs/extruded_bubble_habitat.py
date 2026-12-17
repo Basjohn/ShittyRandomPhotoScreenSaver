@@ -705,6 +705,11 @@ uniform float uKelpNear;
 // 1 where the scene holds a stalk and its leaves, 0 where the lens blurs them (``NEAR_FRAGMENT``).
 float kelpSharp(vec3 p) { return uKelpNear > 0.5 && distance(uEye, p) < uKelpLens.x ? 0.0 : 1.0; }
 const float KELP_LENS_WIDEST = 32.0;      // pixels: what an alpha of nothing means
+// How far the lens spreads a point this far away, in pixels.
+float lensCircle(float far) { return min(uKelpLens.z * (uKelpLens.y / 3.0) * max(uKelpLens.x - far, 0.0) / max(far, 1.6), KELP_LENS_WIDEST); }
+// A surface the lens will spread shows no detail finer than that: the spreading looks at it in few places, and a fleck
+// between them would come out as a pattern of dots.
+float lensSoft(vec3 p) { return 1.0 + 0.7 * lensCircle(distance(uEye, p)); }
 // ``cover``: how much of the pixel the surface fills (two samples a pixel).
 void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 behind, seen = habitatSeen(colour, p, behind);
@@ -713,7 +718,7 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
     // How far the lens spreads it, kept where the scene's alpha stands at one; the pass that smooths the outlines reads
     // it there and puts the one back (``EDGES_FRAGMENT``).
-    float circle = min(uKelpLens.z * (uKelpLens.y / 3.0) * max(uKelpLens.x - far, 0.0) / max(far, 1.6), KELP_LENS_WIDEST);
+    float circle = lensCircle(far);
     FragColor = vec4(mix(min(behind, seen), seen, smoothstep(0.0, 1.0, cover)), 1.0 - circle / KELP_LENS_WIDEST);
     Emission = vec4(0.0, 0.0, 0.0, 0.0);
 }
@@ -754,7 +759,7 @@ Stone stoneAt(vec3 p, vec3 n, float footprint) {
     return s;
 }
 void main() {
-    float wideX = length(dFdx(vWorld)), wideY = length(dFdy(vWorld)), footprint = mix(min(wideX, wideY), max(wideX, wideY), 0.25);
+    float wideX = length(dFdx(vWorld)), wideY = length(dFdy(vWorld)), footprint = mix(min(wideX, wideY), max(wideX, wideY), 0.25) * lensSoft(vWorld);
     vec3 lie = normalize(vNormal), eye = normalize(uEye - vWorld), toward;
     // The same rock at two sizes, turned against each other, so the tile never shows.
     Stone fine = stoneAt(vWorld, lie, footprint);
@@ -893,7 +898,7 @@ void main() {
     float limit = 1.0 - 0.22 * (1.0 - smoothstep(0.30, 0.75, nub)), x = vStem.x / limit, span = max(fwidth(x), 1e-4);
     float cover = clamp((1.0 - abs(x)) / span + 0.5, 0.0, 1.0) * kelpSharp(vWorld);
     vec3 colour = stemLight(vWorld, vAcross, vToward, normalize(uEye - vWorld), vStem.y, vStem.w, vStem.z, clamp(x, -1.0, 1.0),
-                            0.5 * length(fwidth(vWorld)), span);
+                            0.5 * length(fwidth(vWorld)) * lensSoft(vWorld), span);
     habitatWrite(colour, vWorld, cover);
 }
 """
@@ -907,6 +912,7 @@ in float vStalked;               // 1: a stalk's leaf, 0: a tuft's, which stays 
 void main() {
     vec3 eye = normalize(uEye - vWorld), n = normalize(vNormal), along = normalize(vAlong);
     if (dot(n, eye) < 0.0) n = -n;
+    float soft = lensSoft(vWorld);
     float t = vLeaf.x, v = vLeaf.y, side = v < 0.0 ? 0.0 : 1.0, edge = abs(v), seed = vLeaf.z;
     // The margin: uneven scallops leaning toward the tip.
     float notch = t * 13.0 + 3.0 * seed + 1.7 * side + 1.6 * skyNoise2(vec2(t * 5.0, side * 5.0 + seed * 30.0), 727u);
@@ -915,9 +921,9 @@ void main() {
     float limit = 0.985 - deep_ * (1.0 - sqrt(max(sin(3.1415927 * pow(tooth, 0.75)), 0.0)));
     float span = max(fwidth(edge), 1e-4), cover = clamp((limit - edge) / span + 0.5, 0.0, 1.0) * max(kelpSharp(vWorld), 1.0 - vStalked);
     edge = min(edge / limit, 1.0);
-    LeafSkin skin = leafSkin(vWorld, t, v, edge, seed, n, along, max(fwidth(t), 0.25 * span));
+    LeafSkin skin = leafSkin(vWorld, t, v, edge, seed, n, along, max(fwidth(t), 0.25 * span) * soft);
     vec3 tilts = fwidth(skin.n);                                        // within a pixel: folded edges never sparkle
-    LeafLook look = LeafLook(max(fwidth(skin.drawn.x), fwidth(skin.drawn.y)), fwidth(t), 1.5 * skin.blade.w + 0.5 * dot(tilts, tilts));
+    LeafLook look = LeafLook(max(fwidth(skin.drawn.x), fwidth(skin.drawn.y)) * soft, fwidth(t) * soft, 1.5 * skin.blade.w + 0.5 * dot(tilts, tilts));
     habitatWrite(leafLight(vWorld, eye, t, v, edge, seed, vLeaf.w, skin, look), vWorld, cover);
 }
 """

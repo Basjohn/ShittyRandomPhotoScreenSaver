@@ -1021,6 +1021,13 @@ vec3 sceneLightLobe(vec3 dirWorld, vec3 pointView, float footprint) {
 // the light's reflection is an inset hot spot; the light focused through the air core lands as a thin warm crescent
 // inside the far wall. View space; premultiplied light added over the traced glass (no coverage). Fades in above
 // ~2 px so specks never flare.
+#ifdef EB_CLEAR_GLASS
+// How near to white a light is: daylight's glints are white, fire's keep their fire.
+float glassPale(vec3 c) { return smoothstep(0.15, 0.75, min(c.x, min(c.y, c.z)) / max(max(c.x, max(c.y, c.z)), 1e-3)); }
+float glassHeat = 0.6;           // how near its light this bubble is: 0 far off, 1 beside it
+// A coloured light's fire, from a deep glow to near white heat.
+vec3 glassFire(float heat) { return mix(mix(uLightColour, vec3(1.0, 0.46, 0.11), 0.50), vec3(1.0, 0.78, 0.48), heat); }
+#endif
 vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, float seed, float blurPx) {
     vec3 toLight = uLightDir;
     if (uPositionalLight > 0.5) {
@@ -1054,13 +1061,21 @@ vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, 
     vec2 at = (floor(face) + 0.2 + 0.6 * vec2(sceneRandom(faceKey, 227u, 7u), sceneRandom(faceKey, 229u, 7u))) * 7.0;
     float glimmer = exp(-dot(normalView.xy * pixels - at, normalView.xy * pixels - at) / 1.2)
                   * step(0.86 - 0.1 * side, sceneRandom(faceKey, 233u, 7u)) * smoothstep(2.0, 5.0, edge);
-    float spot = pow(max(dot(normalView, normalize(toLight - rayView)), 0.0), 40.0 + 0.6 * pixels);
+    float mirrored = max(dot(normalView, normalize(toLight - rayView)), 0.0), spot = pow(mirrored, 40.0 + 0.6 * pixels);
     // The focused light inside the far wall: a thin crescent opposite the light, never a fill.
     float crescent = pow(max(dot(normalView, -toLight), 0.0), 3.0) * exp(-pow((facing - 0.45) / 0.18, 2.0));
     vec3 light = uLightColour * (0.6 + 0.4 * uLightStrength);
     vec3 hot = mix(light, vec3(1.0, 0.9, 0.78), 0.45);           // hot points pale toward white, as glints do
     vec3 pale = mix(light, vec3(1.0, 0.95, 0.9), 0.4);           // the glass line itself, lit
-    return (mix(light, pale, fine) * rim * (0.25 + 0.95 * fine) + light * crescent * 0.18 + hot * (spot * 3.0 + embers * 2.2 + glimmer * 1.4 * fine))
+    vec3 glints = hot * (spot * 3.0 + embers * 2.2 + glimmer * 1.4 * fine);
+#ifdef EB_CLEAR_GLASS
+    // A coloured light's glint burns at its heart and runs out in its own colour, hotter the nearer the bubble is to the
+    // light: it turns from ember toward white heat as the bubble moves (operator, 17 Dec).
+    float heart = pow(mirrored, 170.0 + 2.6 * pixels);
+    glints = mix(glints, hot * (embers * 2.2 + glimmer * 1.4 * fine) + light * spot * (1.2 + 1.0 * glassHeat) + glassFire(0.25 * glassHeat) * pow(mirrored, 80.0 + 1.2 * pixels) * (1.1 + 2.0 * glassHeat)
+                       + glassFire(0.35 + 0.65 * glassHeat) * heart * (1.8 + 4.6 * glassHeat), 1.0 - glassPale(uLightColour));
+#endif
+    return (mix(light, pale, fine) * rim * (0.25 + 0.95 * fine) + light * crescent * 0.18 + glints)
            * uLitGlass * smoothstep(1.5, 4.0, pixels);
 }
 uniform float uSpeckGlow;        // light a pixel-sized bubble mirrors
@@ -1074,8 +1089,6 @@ uniform float uAtmosphere;
 float glassLight = 1.0;          // the share of the scene's light that reaches this bubble
 float glassSeed = 0.5;
 float glassSoft = 0.0;           // how far the lens spreads its lines, in pixels
-// How near to white a light is: daylight's glints are white, fire's keep their fire.
-float glassPale(vec3 c) { return smoothstep(0.15, 0.75, min(c.x, min(c.y, c.z)) / max(max(c.x, max(c.y, c.z)), 1e-3)); }
 void glassStandsAt(vec3 centreView, float seed) {
     glassSeed = fract(seed * 17.31);
     vec3 p = uEye + uViewToWorld * centreView;
@@ -1086,6 +1099,7 @@ void glassStandsAt(vec3 centreView, float seed) {
         here *= 0.14 + 0.95 * exp(-dot(q, q));
     }
     glassLight = mix(1.0, here, uAtmosphere);
+    if (uPositionalLight > 0.5) glassHeat = 1.0 - smoothstep(0.55, 1.45, distance(uLightSource, p) / max(length(uLightSource), 1.0));
 }
 // The water between the eye and the glass, as it veils everything else.
 vec3 glassHaze(vec3 colour, vec3 pointView) {
@@ -1317,9 +1331,9 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         vec2 q = vec2(dot(at, -side), dot(at, vec2(side.y, -side.x)));
         vec2 d = (q - vec2(0.60, 0.04 * (seed - 0.5))) / (vec2(0.105, 0.165) * mix(0.85, 1.15, fract(seed * 41.3)) + soft);
         float lies = dot(d, d), ripple = 0.72 + 0.56 * skyNoise2(vec2(q.y * 5.0 + 30.0 * seed, q.x * 11.0), 139u);
-        vec3 heart = mix(uLightColour, vec3(1.0, 0.46, 0.11), 0.50);
+        vec3 heart = glassFire(0.0);
         spark += fire * min(uSparkle, 1.5) * (0.35 + 0.65 * uLightStrength) * ripple * smoothstep(5.0, 14.0, pixels) / (1.0 + 0.20 * glassSoft)
-               * (heart * 4.4 * exp(-2.2 * lies) + vec3(1.0, 0.82, 0.55) * 1.6 * exp(-5.0 * lies) + mix(uLightColour, heart, 0.30) * 1.7 * exp(-0.80 * lies));
+               * (0.65 + 0.70 * glassHeat) * (heart * 4.4 * exp(-2.2 * lies) + vec3(1.0, 0.82, 0.55) * 1.6 * exp(-5.0 * lies) + mix(uLightColour, heart, 0.30) * 1.7 * exp(-0.80 * lies));
     }
     glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);
     float own = clamp(dot(glow, vec3(0.3333)) * 1.2, 0.0, 1.0);
