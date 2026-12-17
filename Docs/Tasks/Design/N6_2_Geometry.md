@@ -101,6 +101,23 @@ its one flaw is that a few bubbles are missing close to us (below).
   behind are silhouettes that fade into the water, and short tufts stand on the valley floor. Leave the lit middle open
   and no leaf across the light. Check the rim light against the same water light, then orbit to verify depth,
   attachments and moving shadows.
+- [ ] **Hold together while orbiting (operator, 17 Dec).** "The light rays are inconsistent when you orbit as is the
+  surface view and even bubble emission. The first and last presets of EB look very good but only if you do not orbit
+  them because then everything falls apart. Ideally Kelp Cathedral will not have these weaknesses." Test: one held
+  moment drawn round a full turn and over the tilt range. The rays leave the same window and cross the same water, the
+  surface is one plane with one bright opening, and the stream rises through the same places, from every side.
+- [ ] **Bubbles belong to the water (operator, 17 Dec).** They "don't feel like they take in the atmosphere or overall
+  lighting". A shell shows the water, kelp and rock round it, takes the light's colour and patches where it stands, and
+  fades into the haze with distance as a leaf beside it does. No bright ring where the water round it is dark.
+- [ ] **Match the mock close up (operator, 17 Dec, from the frames).** Judge each at 3x beside the mock, never only the
+  whole frame:
+  - rays: "You cannot compromise coverage or quality of rays." Many fine streaks over the whole fan, strongest at the
+    surface, gone about two thirds down, the same from every side;
+  - leaves: "worse than in the mock on the leaves, their details and colours. Their shape and lighting has a lot of
+    room to improve." A clean lance shape with a long tip, finely scalloped lit margins, one dark midrib, veins sweeping
+    forward, deep green to yellow-green where light comes through;
+  - microbubble streams: the mode's own, at least four dense columns of small rings;
+  - rock: rounded near-black boulders, light only in fine points along the wet lips, weed on the tops.
 - [ ] Most of the picture is dark: check the gradients for banding on an SDR display, and that silhouettes still
   separate from the water at card size.
 - [ ] Capture habitat off and on with one seed and camera: off is pixel-identical to EB today. Judge the full

@@ -16,17 +16,17 @@
                 "extruded_bubble_band_gather": 0.0,
                 "extruded_bubble_bar_count": 32,
                 "extruded_bubble_bead_chains": [
-                    5,
-                    8
+                    2,
+                    4
                 ],
-                "extruded_bubble_bead_scatter": 0.0,
-                "extruded_bubble_bead_size": 0.55,
+                "extruded_bubble_bead_scatter": 0.15,
+                "extruded_bubble_bead_size": 0.6,
                 "extruded_bubble_beam_width": 1.0,
                 "extruded_bubble_breathing": [
                     0.5,
                     0.6
                 ],
-                "extruded_bubble_bubble_spread": 1.6,
+                "extruded_bubble_bubble_spread": 1.8,
                 "extruded_bubble_camera_fov": 60,
                 "extruded_bubble_camera_position": [
                     0.0,
@@ -44,8 +44,8 @@
                 "extruded_bubble_decay": 0.4,
                 "extruded_bubble_depth_colour": [
                     1,
-                    28,
                     32,
+                    38,
                     255
                 ],
                 "extruded_bubble_doublets": 0.0,
@@ -109,8 +109,8 @@
                 "extruded_bubble_kelp_leaf_size": 1.0,
                 "extruded_bubble_kelp_slopes": 1.0,
                 "extruded_bubble_large_bubbles": [
-                    2,
-                    3
+                    3,
+                    4
                 ],
                 "extruded_bubble_large_size": 0.65,
                 "extruded_bubble_light_colour": [
@@ -120,14 +120,14 @@
                     255
                 ],
                 "extruded_bubble_light_direction": [
-                    0.0,
-                    1.0,
-                    -0.3112,
-                    -0.0,
-                    -1.0,
-                    0.3112
+                    0,
+                    1,
+                    0,
+                    0,
+                    -1,
+                    0
                 ],
-                "extruded_bubble_light_strength": 1.0,
+                "extruded_bubble_light_strength": 0.85,
                 "extruded_bubble_light_tint": 0.45,
                 "extruded_bubble_light_type": "Sunlit Surface",
                 "extruded_bubble_lighting_coverage": "SCENE",
@@ -138,8 +138,8 @@
                     1.0
                 ],
                 "extruded_bubble_mid_bubbles": [
-                    9,
-                    16
+                    16,
+                    24
                 ],
                 "extruded_bubble_particle_bands": false,
                 "extruded_bubble_particle_colour": [
@@ -170,12 +170,12 @@
                     -1.0,
                     0.0
                 ],
-                "extruded_bubble_ray_reach": 0.3,
+                "extruded_bubble_ray_reach": 0.5,
                 "extruded_bubble_ray_shimmer": 0.3,
                 "extruded_bubble_ray_softness": 0.45,
                 "extruded_bubble_rays": [
-                    0.16,
-                    0.34
+                    0.13,
+                    0.27
                 ],
                 "extruded_bubble_rays_enabled": true,
                 "extruded_bubble_rim_glow": 0.2,
@@ -192,17 +192,17 @@
                 "extruded_bubble_stream_direction": [
                     0,
                     -1,
-                    0.45,
+                    0,
                     0,
                     1,
-                    0.1
+                    0
                 ],
-                "extruded_bubble_stream_lanes": 0.8,
+                "extruded_bubble_stream_lanes": 1.0,
                 "extruded_bubble_stream_speed": [
                     0.25,
                     0.8
                 ],
-                "extruded_bubble_surface_brightness": 0.7,
+                "extruded_bubble_surface_brightness": 0.5,
                 "extruded_bubble_sustained": 0.6,
                 "extruded_bubble_sway": 0.4,
                 "extruded_bubble_veils": 0.0,
@@ -214,7 +214,10 @@
                     16,
                     255
                 ],
-                "mode": "extruded_bubble"
+                "mode": "extruded_bubble",
+                "extruded_bubble_lane_count": 6,
+                "extruded_bubble_light_fixed": true,
+                "extruded_bubble_atmosphere": 0.6
             }
         }
     },

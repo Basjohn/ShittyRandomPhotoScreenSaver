@@ -53,8 +53,8 @@ def _control_module():
 
 @pytest.mark.parametrize("samples", (1, 4))
 def test_no_pass_mixes_an_unblended_attachment_with_a_blended_one(samples):
-    assert _mixed_passes(ebp, (samples,)) == []
+    assert _mixed_passes(ebp, (samples, False)) == _mixed_passes(ebp, (samples, True)) == []
 
 
 def test_control_the_plain_replace_backdrop_is_seen():
-    assert _mixed_passes(_control_module(), (4,)) == ["backdrop"]
+    assert _mixed_passes(_control_module(), (4, False)) == ["backdrop"]

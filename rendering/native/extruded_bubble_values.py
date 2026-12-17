@@ -218,7 +218,7 @@ def _scene_of(parameters) -> dict:
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.extruded_bubble import _FIZZ_PER_BUBBLE, _floats
 
-    knobs = scene_knobs(parameters)
+    knobs = _placed_light(scene_knobs(parameters), parameters)
     path = admit_path(parameter(parameters, "extruded_bubble_stream_direction"), [0., 0.], "stream")
     detail = scene3d_detail(parameter(parameters, "scene3d_detail"))
     trails = float(parameter(parameters, "extruded_bubble_wake_trails"))
@@ -233,9 +233,30 @@ def _scene_of(parameters) -> dict:
 _scene = _ReadMemo(_scene_of)
 
 
+#: Fixed Light Place (world): how far above the surface its rays meet, how wide a patch of the surface lets them in,
+#: and how far above it the glass sees the light.
+_PLACE_RISE, _PLACE_WIDTH, _PLACE_LIGHT = 10.0, 8.5, 2.0
+
+
+def _placed_light(knobs: dict, parameters) -> dict:
+    """Fixed Light Place on a sunlit surface: the light stands over one place of the water (where its axis through the
+    middle of the scene meets the surface), for every program alike; without it the knobs as they are."""
+    if knobs["mode"] != "surface" or not parameters.get("extruded_bubble_light_fixed", False):
+        return {**knobs, "light_place": (0.0, 0.0, 0.0, 0.0)}
+    below, surface = knobs["sun_below"], float(knobs["surface"])
+    rise = surface / max(float(below[1]), 0.35)
+    x, z = float(below[0]) * rise, float(below[2]) * rise
+    return {**knobs, "light_place": (x, surface + _PLACE_RISE, z, _PLACE_WIDTH), "glow": 0.6,
+            "light_source": (x, surface + _PLACE_LIGHT, z)}
+
+
+def _positional(knobs: dict) -> bool:
+    return knobs["mode"] == "deep" or knobs["light_place"][3] > 0.0
+
+
 def _deep(knobs: dict, eye) -> dict:
-    """``render``'s deep light: the sun's direction toward the emitter from the eye."""
-    if knobs["mode"] != "deep":
+    """A light with a place (the deep emitter, the fixed opening): its direction from the eye."""
+    if not _positional(knobs):
         return knobs
     to_emitter = tuple(float(p) - float(e) for p, e in zip(knobs["light_source"], eye))
     distance = math.sqrt(sum(v * v for v in to_emitter))
@@ -324,7 +345,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
             "wakes": wake_instances(state.wakes)[:eb.MAX_BUBBLES * 2],
             "clusters": cluster_instances(state.bubbles, state.clusters)[:eb._CLUSTER_CAPACITY],
             "proxies": glint_proxies(shells, knobs["sun_below"], float(knobs["proxy_power"]),
-                                     light_source=(knobs["light_source"] if knobs["mode"] == "deep" else None)
+                                     light_source=(knobs["light_source"] if _positional(knobs) else None)
                                      )[:eb._SHELL_CAPACITY]}
     streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in rows.items()}
     shell_count, cluster_count, wake_count = len(rows["shells"]), len(rows["clusters"]), len(rows["wakes"])
@@ -466,7 +487,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                         eye=eye, tan=tan, time=0.0, surface_travel=0.0, rays=0.0, streak=(0.0, 1.0))
     axis = tuple(0.5 * (s + e) for s, e in zip(scene["source"], scene["end"]))
     common.update({"uDustBands": (float(knobs["band_freq"]), float(WORLD_UNIT), float(knobs["band_gather"])),
-                   "uEmberBand": (*axis, float(knobs.get("ember_band", 0.0)))})
+                   "uEmberBand": (*axis, float(knobs.get("ember_band", 0.0))), "uLightPlace": knobs["light_place"],
+                   "uPositionalLight": 1.0 if _positional(knobs) else 0.0})
     for program in PROGRAMS:
         if program != "blur":
             put(program, common)
@@ -480,7 +502,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     near_coc, near_max = 22.0 * optical / 941.0, eb._near_spread(optical)
     for program in _GLASS:
         put(program, {**view, **eb._glass(knobs, program in ("near", "near_clusters")), "uNearCoc": near_coc,
-                      "uNearMax": near_max})
+                      "uNearMax": near_max,
+                      "uAtmosphere": float(parameters.get("extruded_bubble_atmosphere", 0.0))})
     put("trails", {**view, "uFocus": float(knobs.get("focus", 4.2)), "uAperture": float(knobs.get("aperture", 3.0)),
                    "uNearCoc": near_coc, "uNearMax": near_max})
     spread = float(parameter(parameters, "extruded_bubble_particle_spread"))
@@ -488,7 +511,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                   "uStreamEnd": scene["end"], "uParticleSpread": spread, "uSceneEmission": scene["scene_emission"],
                   "uBeadsPerChain": eb._BEADS_PER_CHAIN,
                   "uBeadScatter": float(parameter(parameters, "extruded_bubble_bead_scatter")),
-                  "uStreamLanes": float(knobs.get("stream_lanes", 0.0)), "uTrailFizz": scene["trail_fizz"]})
+                  "uStreamLanes": float(knobs.get("stream_lanes", 0.0)),
+                  "uLaneCount": float(parameters.get("extruded_bubble_lane_count", 12)), "uTrailFizz": scene["trail_fizz"]})
     for program in ("trails", "beads"):
         put(program, {"uTrails": scene["trails"]})
     put("specks", {"uRowMajor": 0, "uProjection": floats(projection),
@@ -526,7 +550,9 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
         scoped[f"{member_name('probe_backdrop', 'uViewToWorld')}@{FACE_PASSES[face]}"] = rotation
         scoped[f"{member_name('proxies', 'uWorldToView')}@{PROXY_PASSES[face]}"] = rotation
         scoped[f"{member_name('proxies', 'uProjection')}@{PROXY_PASSES[face]}"] = face_projection
-    for name, step in zip(BLUR_PASSES, ((1.0, 0.0), (0.0, 1.0))):
+    # The march's grain needs the whole blur; the placed shafts have none, and their streaks are a pixel or two wide.
+    reach = 0.3 if knobs["light_place"][3] > 0.0 else 1.0
+    for name, step in zip(BLUR_PASSES, ((reach, 0.0), (0.0, reach))):
         scoped[f"{member_name('blur', 'uStep')}@{name}"] = step
     for program, member in (("probe_backdrop", "uViewToWorld"), ("proxies", "uWorldToView"),
                             ("proxies", "uProjection"), ("blur", "uStep")):
@@ -556,7 +582,7 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
     """The habitat's own members the Settings decide: its light (the bright window in the surface over the valley, or the
     deep scene's emitter), the current's way and the leaves' look."""
     below = knobs["sun_below"]
-    if knobs["mode"] == "deep":
+    if _positional(knobs):
         light = tuple(float(v) for v in knobs["light_source"])
     else:
         rise = (float(knobs["surface"]) + 2.0) / max(float(below[1]), 0.2)
