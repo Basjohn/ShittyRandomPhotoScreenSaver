@@ -1463,6 +1463,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_light_colour': [235, 242, 255, 255],
                                     'extruded_bubble_lane_count': 12,
                                     'extruded_bubble_light_fixed': False,
+                                    'extruded_bubble_wavelets': False,
                                     'extruded_bubble_light_direction': [0.0,
                                                                         1.0,
                                                                         -0.3112,

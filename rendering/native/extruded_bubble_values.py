@@ -242,10 +242,12 @@ _PLACE_LIGHT = 2.0
 def _placed_light(knobs: dict, parameters) -> dict:
     """Fixed Light Place on a sunlit surface: the light stands over one place of the water (where its axis through the
     middle of the scene meets the surface), for every program alike; without it the knobs as they are."""
-    if knobs["mode"] != "surface" or not parameters.get("extruded_bubble_light_fixed", False):
-        return {**knobs, "light_place": (0.0, 0.0, 0.0, 0.0)}
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE, PLACE_WIDTH
 
+    if knobs["mode"] != "surface" or not parameters.get("extruded_bubble_light_fixed", False):
+        # Crisp Wavelets alone: the surface's new look round the sun's own opening, its width told below nothing.
+        wavelets = knobs["mode"] == "surface" and parameters.get("extruded_bubble_wavelets", False)
+        return {**knobs, "light_place": (0.0, 0.0, 0.0, -PLACE_WIDTH if wavelets else 0.0)}
     below, surface = knobs["sun_below"], float(knobs["surface"])
     rise = surface / max(float(below[1]), 0.35)
     x, z = float(below[0]) * rise, float(below[2]) * rise

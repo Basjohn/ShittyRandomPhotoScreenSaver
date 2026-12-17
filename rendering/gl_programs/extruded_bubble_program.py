@@ -137,9 +137,9 @@ vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (
     float k = v00 - v10 - v01 + v11;
     return vec3(mix(mix(v00, v10, u.x), mix(v01, v11, u.x), u.y), du * (vec2(v10 - v00, v01 - v00) + k * u.yx));
 }
-vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
-    vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
-    float patch_ = 2.4 * uLightPlace.w, area = patch_ * patch_;             // how far round its place the light plays
+vec3 placedSurface(vec2 hit, vec2 place, float wide_, vec3 medium, vec3 ray, float footprint) {
+    vec2 off = hit - place, rise = vec2(0.0);
+    float patch_ = 2.4 * wide_, area = patch_ * patch_;             // how far round its place the light plays
     float t = uSurfaceTravel, amplitude = 0.25, wave = 0.46, turn = 0.35, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 4; ++i) {
         float keep = 1.0 - smoothstep(0.22, 0.60, footprint / wave);
@@ -180,14 +180,20 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     // Below: the abyss, darkening with depth (operator: no ocean floor).
     if (ray.y <= 0.015) return medium;
     // The glitter carries on far down the surface, as light on moving water does.
-    if (uLightPlace.w > 0.0) {
+    if (uLightPlace.w != 0.0) {
+        // The opening: at its place in the scene, or (Crisp Wavelets alone, w below nothing) where the sun stands from here.
+        bool own = uLightPlace.w > 0.0;
+        float sunward = (SURFACE_Y - rayOrigin.y) / max(uSunBelow.y, 0.15);
+        vec2 place = own ? uLightPlace.xz : rayOrigin.xz + uSunBelow.xz * sunward;
+        float wide_ = own ? uLightPlace.w : 0.68 * sunward;             // the sun's: as wide to the eye however far it lies
         // Seen along it, a pixel covers a long strip of it: looked up in steps down the strip, so far wavelets stay crisp.
         int steps = detail > 0.5 ? int(clamp(ceil(max(stripX.z, stripY.z) / max(min(stripX.z, stripY.z), 1e-4)), 1.0, 3.0)) : 1;
         vec2 strip = stripX.z > stripY.z ? stripX.xy : stripY.xy;
         float foot = detail > 0.5 ? max(min(stripX.z, stripY.z), max(stripX.z, stripY.z) / float(steps)) : footprint;
         vec3 sum = vec3(0.0);
         for (int i = 0; i < steps; ++i)
-            sum += min(placedSurface(hit + strip * ((float(i) + 0.5) / float(steps) - 0.5), medium, ray, foot), vec3(8.0));
+            sum += min(placedSurface(hit + strip * ((float(i) + 0.5) / float(steps) - 0.5), place, wide_, medium, ray, foot), vec3(8.0));
+        if (!own) return waterMedium(sum / float(steps), distance_, uAbsorb, medium);
         return waterMedium(sum / float(steps), distance_ * (0.17 + 0.034 * distance_),
                            mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65), medium);     // toward grey, as the kelp is seen
     }
@@ -608,7 +614,9 @@ const int PLACED_LINES = 72;
 uniform sampler3D uKelpShade;
 // How much of the light still stands in the water there, past the kelp and the rock.
 float placedArrives(vec3 p) { return textureLod(uKelpShade, shadeAt(p, uLightPlace.xyz), 0.0).r; }
+const float PLACED_MIST = 1.90;     // what hangs low over the rock
 #else
+const float PLACED_MIST = 0.25;     // open water has no floor to hold it
 float placedArrives(vec3 p) { return 1.0; }
 #endif
 // The water is never clean: cloudier and clearer parts of it hang in the light, at four depths, each where it is in the
@@ -636,7 +644,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         vec2 q = (p.xz - uLightPlace.xz) * rise / ((rise + below) * uLightPlace.w);
         // Under the cone a low mist keeps the light that has spread out.
         float lit = (0.80 * exp(-dot(q, q) * 1.9) + 0.20 * exp(-dot(q, q) * 0.35)) * rise / (rise + below)
-                  + 1.90 * smoothstep(6.5, 13.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
+                  + PLACED_MIST * smoothstep(6.5, 13.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
         body += lit * placedArrives(p) * exp(-0.6 * below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
@@ -1033,6 +1041,8 @@ uniform float uAtmosphere;
 float glassLight = 1.0;          // the share of the scene's light that reaches this bubble
 float glassSeed = 0.5;
 float glassSoft = 0.0;           // how far the lens spreads its lines, in pixels
+// How near to white a light is: daylight's glints are white, fire's keep their fire.
+float glassPale(vec3 c) { return smoothstep(0.15, 0.75, min(c.x, min(c.y, c.z)) / max(max(c.x, max(c.y, c.z)), 1e-3)); }
 void glassStandsAt(vec3 centreView, float seed) {
     glassSeed = fract(seed * 17.31);
     vec3 p = uEye + uViewToWorld * centreView;
@@ -1255,7 +1265,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         float shape = (patch_ + 0.75 * arc_ + 0.40 * neck * (patch_ + arc_)) * torn;
         glints += (shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72) + 0.06 * shape) / (1.0 + 0.35 * glassSoft + 0.12 * glassSoft * glassSoft);
     }
-    vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4 * mix(0.40, 1.0, smoothstep(7.0, 24.0, pixels));
+    vec3 spark = mix(uLightColour, vec3(1.0), 0.72 * glassPale(uLightColour)) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4 * mix(0.40, 1.0, smoothstep(7.0, 24.0, pixels));
     glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);
     float own = clamp(dot(glow, vec3(0.3333)) * 1.2, 0.0, 1.0);
     vec3 veil = glassHaze(vec3(0.0), pointView);
@@ -1415,7 +1425,7 @@ void main() {
             float arc = ring * (0.10 + 1.6 * pow(0.5 + 0.5 * lean, 6.0) + 0.40 * pow(0.5 - 0.5 * lean, 9.0));
             float spark = 0.9 * exp(-dot(at - side * 0.50, at - side * 0.50) * 26.0);
             float shone = mix((0.24 + 2.6 * own_ * own_) * exp(-2.6 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
-            vec3 tiny = mix(uShaftColour, vec3(1.0), 0.65) * shone * (0.35 + 1.0 * glassLight);
+            vec3 tiny = mix(uShaftColour, vec3(1.0), 0.78 * glassPale(uShaftColour)) * shone * (0.35 + 1.0 * glassLight);
             float clear_ = smoothstep(0.0, 0.5, uAtmosphere), own = clamp(0.02 * seen_ + shone * 0.85, 0.0, 1.0);
             light = mix(light, tiny / max(own, 1e-3) * (0.45 + 0.55 * own), clear_);
             alpha = mix(alpha, coverage * own * vExtra.z * vOpacity, clear_);
@@ -1486,7 +1496,7 @@ void main() {
     sceneTransparent(shaded.rgb * alpha, alpha, -front.z);
     vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * smoothstep(3.0, 10.0, pixels) * (1.0 - soft * 0.8);
 #ifdef EB_CLEAR_GLASS
-    emitted *= 1.0 - 0.9 * glassVeiled;                        // a glint is light on the glass, not a lamp
+    emitted *= 1.0 - 0.9 * glassVeiled * glassPale(uLightColour);      // a glint is light on the glass, not a lamp
 #endif
     Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
 #endif

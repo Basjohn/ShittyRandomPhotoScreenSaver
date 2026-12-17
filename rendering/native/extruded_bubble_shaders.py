@@ -104,6 +104,10 @@ def block_members(program: str) -> tuple[str, ...]:
     return tuple(name for name, _kind in block_layout(program).fields)
 
 
+#: A bubble at the eye has faded nearly away, yet the shared weight counts it a thousand times what stands behind it, so a
+#: solid bubble seen through it took its dark: a flat black disc. A clear bubble counts by how much of it there is.
+_WEIGHT = "    weight *= clamp(alpha * 10.0, 0.0, 1.0) + 0.01;\n"
+_CLEAR_WEIGHT = "    weight = min(weight, 60.0) * (alpha * alpha + 0.001);\n"
 _SORTED_GLSL = """
 layout(location = 0) out vec4 SceneColour;
 void sceneTransparent(vec3 premultiplied, float alpha, float viewDepth) {
@@ -376,6 +380,10 @@ def shader_files() -> dict[str, str]:
         vertex = _unread_removed(vertex, fragment)
         vertex, located = _located(vertex, fragment)
         files[f"eb_{name}.vert"] = _instanced(_renamed(vertex, program), program)
+        if name != program:                 # a clear bubble's own share of what overlaps (``_CLEAR_WEIGHT``)
+            if located.count(_WEIGHT) != 1:
+                raise ValueError("a clear program's fragment weighs its light once, as SCENE_OIT_GLSL does")
+            located = located.replace(_WEIGHT, _CLEAR_WEIGHT)
         files[f"eb_{name}.frag"] = _instanced(_renamed(located, program), program)
         if program == "shafts":             # the same rays, stopped by what stands in the Kelp Habitat's light grid
             files["eb_shafts_kelp.frag"] = files["eb_shafts.frag"].replace(_VERSION, _VERSION + "#define KELP_LIGHT_GRID\n", 1)
