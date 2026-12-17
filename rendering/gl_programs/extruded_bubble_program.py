@@ -153,7 +153,7 @@ vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
         amplitude *= i == 0 ? 0.46 : 0.36; wave *= 0.54; turn = 0.35 + 0.62 * (i % 2 == 0 ? -1.0 : 1.0) * (1.0 + 0.35 * float(i));
     }
     float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
-    vec2 seen = off * 0.62 + rise * 5.0;
+    vec2 seen = off * 0.78 + rise * 5.6;
     float open_ = dot(seen, seen) / (0.020 * area), apart = 5.0 * curve * footprint / patch_;   // a pixel's change
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
     float soft = clamp(apart / 0.1414, 0.07, 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
@@ -165,8 +165,8 @@ vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * 0.32);
     vec3 water = medium * (0.30 + 1.00 * face * face) + mix(uSkyTint, uShaftColour, 0.9) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
-    return water + white * uSurfaceGain * (2.9 * hot * (0.30 + 1.25 * exp(-near_ * 4.0) + 2.6 * exp(-near_ * 16.0)) + 0.11 * halo * exp(-near_ * 2.2)
-                                           + 0.28 * exp(-near_ * 22.0));
+    return water + white * uSurfaceGain * (2.9 * hot * (0.34 + 1.25 * exp(-near_ * 4.0) + 1.9 * exp(-near_ * 18.0)) + 0.08 * halo * exp(-near_ * 2.2)
+                                           + 0.12 * exp(-near_ * 26.0));
 }
 vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     vec3 medium = basinMedium(ray, shafts);
@@ -1209,7 +1209,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec3 seen = mix(here, behind.rgb, behind.a * smoothstep(3.0, 9.0, pixels));
     // Lit a little from within, darkest in the ring where the light turns away.
     float band = exp(-pow((r - 0.885) / 0.060, 2.0)) * smoothstep(5.0, 12.0, pixels) * (0.45 + 0.75 * skyNoise2(vec2(atan(at.y, at.x) * 2.5 + 9.0, seed * 53.0), 137u));
-    vec3 colour = seen * (1.02 + 0.16 * (1.0 - smoothstep(0.15, 0.80, r)) * glassLight - 0.46 * band);
+    vec3 colour = seen * (1.02 + 0.16 * (1.0 - smoothstep(0.15, 0.80, r)) * glassLight - 0.32 * band);
     float alpha = mix(0.80, 0.98, smoothstep(0.30, 0.85, r));
     // Its skin, where it mirrors: what stands beside it in the frame, the water's own light where the frame ends.
     vec3 mirrored = reflect(rayView, normalView);
@@ -1253,7 +1253,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         float torn = 0.45 + 1.1 * skyNoise2(at * mix(9.0, 6.0, smoothstep(30.0, 10.0, pixels)) + 70.0 * seed + 31.0 * float(i), 131u);
         // Blown out at its heart, running out soft and uneven.
         float shape = (patch_ + 0.75 * arc_ + 0.40 * neck * (patch_ + arc_)) * torn;
-        glints += (shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72) + 0.06 * shape) / (1.0 + 0.35 * glassSoft);
+        glints += (shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72) + 0.06 * shape) / (1.0 + 0.35 * glassSoft + 0.12 * glassSoft * glassSoft);
     }
     vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4 * mix(0.40, 1.0, smoothstep(7.0, 24.0, pixels));
     glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);

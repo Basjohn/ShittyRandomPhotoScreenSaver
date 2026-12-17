@@ -444,8 +444,8 @@ void main() {
     vec3 across = normalize(cross(along, sight) + vec3(1e-5, 0.0, 0.0));
     // Swollen a little where each leaf leaves it, thinner toward the tip, held to the rock by a spread foot.
     float radius = k.radius * mix(1.15, 0.22, s) * (1.0 + 0.8 * exp(-s * k.height * 3.2))
-                 * (1.0 + 0.34 * pow(0.5 + 0.5 * cos(6.2831853 * s * float(STEM_LEAVES)), 6.0)
-                        + 0.40 * (skyNoise2(vec2(s * k.height * 2.3, 31.0 * k.seed), 769u) - 0.5));
+                 * (1.0 + 0.62 * pow(0.5 + 0.5 * cos(6.2831853 * s * float(STEM_LEAVES)), 9.0)
+                        + 0.30 * (1.0 - fract(s * float(STEM_LEAVES))) + 0.55 * (skyNoise2(vec2(s * k.height * 2.3, 31.0 * k.seed), 769u) - 0.5));
     vWorld = p + across * side * radius;
     vAcross = across;
     vToward = normalize(cross(across, along));
@@ -494,7 +494,7 @@ void main() {
     vWorld = p;
     vAlong = normalize(dt + vec3(0.0, 1e-6, 0.0));
     vNormal = normalize(cross(dt, dv) + vec3(0.0, 1e-7, 0.0));
-    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < WIRY ? -1.25 * (0.30 + 0.70 * kept) : 0.6) : mix(0.45, 2.0, r.x * r.x));
+    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < WIRY ? -1.25 * (0.30 + 0.70 * kept) : 0.6) : 0.48 + 0.75 * r.x * r.x + 2.1 * pow(r.x, 7.0));
     gl_Position = k.height > 0.0 ? kelpClip(p) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
@@ -838,7 +838,7 @@ void main() {
     float thin = clamp(mix(0.42, blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
     vec3 deep = uKelpColour * vec3(0.12, 0.25, 0.36), gold = uKelpColour * mix(vec3(0.62, 0.84, 0.70), vec3(1.15, 1.12, 0.62), smoothstep(0.22, 0.95, thin));
     if (vLeaf.w < 0.0) thin = 0.95;
-    if (vLeaf.w < 0.0) gold = uKelpColour * mix(vec3(0.62, 0.52, 0.34), vec3(1.75, 1.22, 0.62), t * t) * (0.70 + 3.6 * pow(skyNoise2(vec2(t * 9.0 + 60.0 * seed, 3.0 * seed), 787u), 2.5));
+    if (vLeaf.w < 0.0) gold = mix(0.42, 1.0, smoothstep(3.0, 8.0, distance(uEye, vWorld))) * uKelpColour * mix(vec3(0.62, 0.52, 0.34), vec3(1.75, 1.22, 0.62), t * t) * (0.70 + 3.6 * pow(skyNoise2(vec2(t * 9.0 + 60.0 * seed, 3.0 * seed), 787u), 2.5));
     float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
     vec3 colour = uLightColour * light * (gold * thin * through * forward * 2.9 * uKelpGlow + deep * (0.14 + 0.9 * lit))
                 + deep * basinMedium(bumped, 0.0) * (1.3 + 0.8 * bumped.y) * mix(0.35, 1.0, habitatArrives);
