@@ -90,6 +90,29 @@ def basin_body_camera_coverage(camera_distance: float, body_radius: float) -> fl
     return 1.0 - t*t*(3.0 - 2.0*t)
 
 
+#: The mirrored sky's map (``neon_sky_map``): its width and height in texels. A texel is about a degree
+#: of sky: what it holds (dusk, broad gas, clouds) is softer than that.
+NEON_SKY_MAP_SIZE = 256
+
+# Where a direction lies on the map and back: the sphere folded open into a square, straight up in its middle, the
+# horizon its diamond. The outermost texels' centres lie on the fold itself, where both sides are the same direction, so
+# a filtered read never meets a seam.
+NEON_SKY_MAP_GLSL = f"""
+const int NEON_SKY_MAP_SIZE = {NEON_SKY_MAP_SIZE};
+vec2 basinSkyMapFold(vec2 p) {{ return (1.0 - abs(p.yx)) * vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0); }}
+vec2 basinSkyMapUv(vec3 ray) {{
+    vec2 p = ray.xz / (abs(ray.x) + abs(ray.y) + abs(ray.z));
+    if (ray.y < 0.0) p = basinSkyMapFold(p);
+    return 0.5 + 0.5 * p * float(NEON_SKY_MAP_SIZE - 1) / float(NEON_SKY_MAP_SIZE);
+}}
+vec3 basinSkyMapRay(ivec2 at) {{
+    vec2 p = 2.0 * vec2(at) / float(NEON_SKY_MAP_SIZE - 1) - 1.0;
+    float up = 1.0 - abs(p.x) - abs(p.y);
+    if (up < 0.0) p = basinSkyMapFold(p);
+    return normalize(vec3(p.x, up, p.y));
+}}
+"""
+
 NEON_CELESTIAL_GLSL = SCENE3D_SKY_GLSL + r"""
 uniform vec3 uBodyPosition;
 uniform float uBodySize;
@@ -119,7 +142,8 @@ uniform vec4 uHorizonColor;
 uniform vec4 uClouds;      // volumetric clouds: coverage, softness, scale, opacity (opacity 0 = off)
 uniform vec2 uCloudDrift;  // their drift so far, on the scene's animation clock
 uniform vec4 uNebula;      // intensity (0 = off), scale, filaments, dust
-uniform float uNebulaTurn; // its turn about the vertical: Nebula Position plus its drift on the animation clock
+uniform float uNebulaTurn; // its turn about the vertical: Nebula Position
+uniform float uNebulaDrift; // how far its gas has streamed, in radians of sky, on the animation clock
 uniform vec4 uNebulaColorA;
 uniform vec4 uNebulaColorB;
 
@@ -393,10 +417,12 @@ vec2 basinStarGrid(vec3 ray) {
 // the bright stars' coarse one. Taken by the caller in uniform control flow, before any lane can leave (R-210:
 // Vulkan ends a discarded lane, so a width taken after it reads a lane that is gone), and passed in.
 struct BasinStarWidths { vec2 grid; vec2 fine; vec2 coarse; };
+#ifndef BASIN_NO_DERIVATIVES
 BasinStarWidths basinStarWidths(vec3 ray) {
     vec2 grid = basinStarGrid(ray);
     return BasinStarWidths(fwidth(grid), fwidth(grid * 1.7 + vec2(0.37, 0.71)), fwidth(grid / 16.0));
 }
+#endif
 
 // crowd: 0..1, how much denser the field is here (inside a nebula); tone: a per-star 0..1 for tinting.
 float basinStarField(vec3 ray, float crowd, BasinStarWidths widths, out float tone) {
@@ -441,12 +467,15 @@ float basinStarField(vec3 ray, float crowd, BasinStarWidths widths, out float to
             vec2 cellOffset = coarse - centre;
             vec2 offset = cellOffset / coarseScale;
             float r2 = dot(offset, offset);
-            float strength = 1.3 * (0.30 + 0.70 * pow(fract(bigHash * 53.0), 2.0));
+            float rank = fract(bigHash * 53.0);
+            float strength = 1.3 * (0.30 + 0.70 * rank * rank);
+            // Most are points; the sky's few great stars have a small hot core in a wide glow, not only more light.
+            float great = pow(rank, 7.0);
             // A soft bright core in a gentle glow, no spikes (the mocks' bright stars have no diffraction cross),
             // the glow reaching a few pixels and ending inside a cell's reach.
             float reach = 1.0 - smoothstep(0.55, 0.95, length(cellOffset));
-            float light = strength * (exp(-r2 / 1.1) + 0.32 * exp(-r2 / 5.0)
-                                      + 0.06 * strength * exp(-r2 / 22.0) * reach);
+            float light = strength * (exp(-r2 / (1.1 + 3.4 * great)) + 0.32 * exp(-r2 / (5.0 + 20.0 * great))
+                                      + 0.06 * strength * exp(-r2 / (22.0 + 150.0 * great)) * reach);
             if (light > bright) brightTone = fract(bigHash * 61.0);
             bright += light;
         }
@@ -538,8 +567,6 @@ float basinShaftSource(vec3 eye, vec3 view, vec3 ray) {      // the picture's ow
 
 // Straight-alpha sky radiance.  The independent enable gate makes the sky
 // transparent when disabled; the Sun/Moon remains a separate body pass.
-// detail: the clouds' and nebula's octaves are full for the visible sky (1) and two for reflections (0),
-// which glass samples five times per fragment and roughness blurs anyway.
 // The land's horizon in this heading: the steepest sight line from the eye to the distant ground (far hills
 // falling away with the world's curvature), as a ray's y. The horizon glow rises from it, so it stays at the
 // visible horizon whatever the eye's height (terrain reaching the horizon hides the sky below it).
@@ -561,12 +588,8 @@ float basinHorizonElevation(vec3 eye, vec3 ray) {
 // Without the land (standalone sky programs and probes): the old fixed horizon.
 float basinHorizonElevation(vec3 eye, vec3 ray) { return -0.5; }
 #endif
-// widths: basinStarWidths of this ray made unit (worldRay / length(worldRay)), the caller's.
-vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,int detail,BasinStarWidths widths) {
-    if (uSkyEnabled == 0 || uSkyStrength <= 0.0) return vec4(0.0);
-    float rayLength = length(worldRay);
-    if (rayLength <= 1e-8) return vec4(0.0);
-    vec3 ray = worldRay / rayLength;
+// The night air along a unit ray: the sky's colour, the horizon's dusk and the thin cloud bands.
+vec3 basinSkyAir(vec3 eye, vec3 ray) {
     float latitude = asin(clamp(ray.y, -1.0, 1.0));
     // The horizon glow rises well above the land's horizon line (terrain to the horizon hides everything below
     // it), so the haze stands behind the ranges as atmosphere rather than a thin line at their feet.
@@ -575,7 +598,8 @@ vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,int detail,B
     vec3 colour = max(uSkyColor.rgb, vec3(0.0)) * (0.65 + 0.35 * dusk);
     colour += max(uHorizonColor.rgb, vec3(0.0)) *
               clamp(uHorizonColor.a, 0.0, 1.0) * dusk;
-
+    // The bands lie well below the horizon (their highest edge at -0.255), and volumetric clouds replace them.
+    if (latitude > -0.25 || uClouds.w > 0.0 || uCloudColor.a <= 0.0) return colour;
     float longitude = atan(ray.x, -ray.z);
     float clouds = 0.0;
     for (int band = 0; band < 3; ++band) {
@@ -596,47 +620,58 @@ vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,int detail,B
         float density = 0.5 + 0.5 * sin(ray.y * 170.0 + longitude * 7.0);
         clouds += shape * broken * density;
     }
-    // Volumetric clouds replace the thin bands.
-    if (uClouds.w <= 0.0)
-        colour += max(uCloudColor.rgb, vec3(0.0)) *
-                  clamp(uCloudColor.a, 0.0, 1.0) * clamp(clouds, 0.0, 1.0);
-    vec3 nebulaRay = vec3(ray.x * cos(uNebulaTurn) - ray.z * sin(uNebulaTurn), ray.y,
-                          ray.x * sin(uNebulaTurn) + ray.z * cos(uNebulaTurn));
-    vec3 rim = max(uNebulaColorA.rgb, vec3(0.0)) * uNebulaColorA.a;
-    vec3 core = max(uNebulaColorB.rgb, vec3(0.0)) * uNebulaColorB.a;
+    return colour + max(uCloudColor.rgb, vec3(0.0)) * clamp(uCloudColor.a, 0.0, 1.0) * clamp(clouds, 0.0, 1.0);
+}
+vec3 basinNebulaRim() { return max(uNebulaColorA.rgb, vec3(0.0)) * uNebulaColorA.a; }
+vec3 basinNebulaCore() { return max(uNebulaColorB.rgb, vec3(0.0)) * uNebulaColorB.a; }
+// The nebula along a unit ray (skyNebula): gathered toward the sky the card faces (above the far shore), then turned by
+// Nebula Position; its gas streams along its band by Nebula Drift.
+vec4 basinSkyGas(vec3 ray, int octaves, out float region) {
+    vec3 turned = vec3(ray.x * cos(uNebulaTurn) - ray.z * sin(uNebulaTurn), ray.y,
+                       ray.x * sin(uNebulaTurn) + ray.z * cos(uNebulaTurn));
+    return skyNebula(turned, basinNebulaRim(), basinNebulaCore(), uNebula, vec3(0.0, 0.33, -0.944), uNebulaDrift, 29u, octaves,
+                     region);
+}
+// The volumetric clouds in front of everything else in the sky.
+vec3 basinSkyClouded(vec3 colour, vec3 ray) {
+    if (uClouds.w <= 0.0) return colour;
+    // Lit from the body's side; a dimmer, cooler underside. Clouds pass in front of the stars.
+    vec3 bodyColour = uSunEnabled == 1 ? (uBodyKind == 0 ? uSunColor.rgb : uMoonColor.rgb) : uCloudColor.rgb;
+    vec3 lit = mix(uCloudColor.rgb, bodyColour, 0.6);
+    vec3 shade = uCloudColor.rgb * 0.55 + max(uSkyColor.rgb, vec3(0.0)) * 0.3;
+    vec4 cloud = skyClouds(ray, normalize(uBodyPosition + vec3(0.0, 1e-3, 0.0)),
+                           vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)), uCloudDrift,
+                           shade, lit, 17u, 5);
+    return colour * (1.0 - cloud.a) + cloud.rgb;
+}
+// Keep sky alpha continuous across the camera. The old latitude-based opacity transition created a ruler-straight
+// wallpaper seam unrelated to the terrain skyline, especially when the distant skirt faded out. Dusk/horizon atmosphere
+// varies in *colour* above, not in coverage. Terrain owns its fade/occlusion independently, so no second horizon
+// authority is needed in the sky shader.
+float basinSkyAlpha() { return uSkyEnabled == 0 ? 0.0 : clamp(uSkyColor.a * uSkyStrength, 0.0, 1.0); }
+// What the lake and the glass mirror along a unit ray (neon_sky_map): all of the sky but its stars.
+vec3 basinSkyMirrored(vec3 eye, vec3 ray) {
     float region;
-    // Gathered toward the sky the card faces (above the far shore), then turned by Nebula Position and drift.
-    vec4 nebula = skyNebula(nebulaRay, rim, core, uNebula, vec3(0.0, 0.33, -0.944), 29u, detail == 1 ? 5 : 2,
-                            region);
-
+    vec4 gas = basinSkyGas(ray, 2, region);
+    return basinSkyClouded(basinSkyAir(eye, ray) * (1.0 - gas.a) + gas.rgb, ray);
+}
+// widths: basinStarWidths of this ray made unit (worldRay / length(worldRay)), the caller's.
+vec4 basinSkyBackground(vec3 eye,vec3 worldRay,float starVisibility,BasinStarWidths widths) {
+    if (uSkyEnabled == 0 || uSkyStrength <= 0.0) return vec4(0.0);
+    float rayLength = length(worldRay);
+    if (rayLength <= 1e-8) return vec4(0.0);
+    vec3 ray = worldRay / rayLength;
+    vec3 colour = basinSkyAir(eye, ray);
+    float region, tone = 0.0;
+    vec4 nebula = basinSkyGas(ray, 5, region);
     // Inside a nebula the field crowds and takes on its colours; its dust swallows stars and sky alike.
-    float tone = 0.0;
-    // Reflections (detail 0) leave the stars out: rippled water and glass smear them into a scatter of
-    // single-pixel sparks across the whole surface.
-    float stars = detail == 1 ? basinStarField(ray, region, widths, tone) * clamp(uStarColor.a, 0.0, 1.0) * starVisibility
-                              : 0.0;
+    float stars = basinStarField(ray, region, widths, tone) * clamp(uStarColor.a, 0.0, 1.0) * starVisibility;
     vec3 starColour = max(uStarColor.rgb, vec3(0.0));
-    colour += mix(starColour, starColour * (0.55 + 0.9 * mix(rim, core, tone)), region * 0.3) * stars;
+    starColour *= mix(vec3(1.14, 0.97, 0.80), vec3(0.84, 0.97, 1.14), tone);       // each a little warmer or cooler
+    colour += mix(starColour, starColour * (0.55 + 0.9 * mix(basinNebulaRim(), basinNebulaCore(), tone)), region * 0.3) * stars;
     colour = colour * (1.0 - nebula.a) + nebula.rgb;
     colour += max(basinBeatStarColour(), vec3(0.0)) * basinBeatStarLight(eye,ray,uStarGlow,starVisibility,widths.grid);
-    if (uClouds.w > 0.0) {
-        // Lit from the body's side; a dimmer, cooler underside. Clouds pass in front of the stars.
-        vec3 bodyColour = uSunEnabled == 1 ? (uBodyKind == 0 ? uSunColor.rgb : uMoonColor.rgb) : uCloudColor.rgb;
-        vec3 lit = mix(uCloudColor.rgb, bodyColour, 0.6);
-        vec3 shade = uCloudColor.rgb * 0.55 + max(uSkyColor.rgb, vec3(0.0)) * 0.3;
-        vec4 cloud = skyClouds(ray, normalize(uBodyPosition + vec3(0.0, 1e-3, 0.0)),
-                               vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)), uCloudDrift,
-                               shade, lit, 17u, detail == 1 ? 5 : 2);
-        colour = colour * (1.0 - cloud.a) + cloud.rgb;
-    }
-    // Keep sky alpha continuous across the camera. The old latitude-based
-    // opacity transition created a ruler-straight wallpaper seam unrelated
-    // to the terrain skyline, especially when the distant skirt faded out.
-    // Dusk/horizon atmosphere varies in *colour* above, not in coverage.
-    // Terrain owns its fade/occlusion independently, so no second horizon
-    // authority is needed in the sky shader.
-    float alpha = clamp(uSkyColor.a * uSkyStrength, 0.0, 1.0);
-    return vec4(colour, alpha);
+    return vec4(basinSkyClouded(colour, ray), basinSkyAlpha());
 }
 
 // Premultiplied radiance for reflection.  The caller supplies the exact visible

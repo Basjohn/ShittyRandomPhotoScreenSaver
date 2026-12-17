@@ -1049,12 +1049,12 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   feeds the analysis spectrum and asks for no music when the land cannot move. `tests/test_neon_lake_reaction.py` GL
   probe: the reaction reshapes dry land both up and down while water, its membership and the shoreline stay exact, and
   dry land stays within the floor share and the bounded lift.
-- `tests/test_scene3d_sky.py` — the shared sky library's noise and octave sums equal
-  their CPU mirrors on the GPU (negative cells included, a drifted mirror caught); clouds follow coverage and opacity,
-  stay premultiplied and off the ground, drift moves them and the light side shades them; the nebula comes in regions
-  with empty sky between them (nothing outside its region), shows both rim and core colours, is linear in intensity,
-  changes with scale and filaments, gathers around its focus, and its dust absorbs and only ever dims.
-  `tests/test_neon_glow_and_sky_composition.py` and
+- `tests/test_scene3d_sky.py` — the shared sky library's noise and octave sums equal their CPU mirrors on the GPU
+  (negative cells included, a drifted mirror caught); clouds follow coverage and opacity, stay premultiplied and off the
+  ground, drift moves them and the light side shades them; the nebula comes in regions with empty sky between them
+  (nothing outside its region), shows both rim and core colours, is linear in intensity, changes with scale and
+  filaments, streams with its drift and stands without it, keeps a mirror's gas smooth and in the same places, gathers
+  around its focus, and its dust absorbs and only ever dims. `tests/test_neon_glow_and_sky_composition.py` and
   `tests/test_neon_skyline_occlusion_and_starscape.py` hold the beat stars' swell-in (zero at the onset, rising to a
   peak, then fading); `tests/test_neon_lake_renderer.py` keeps a star behind the solid Moon from showing any of its
   burst.
@@ -1065,6 +1065,10 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   own summit (with the unsettled lattice as control), no two sites share a summit, level land keeps the lattice, a long
   steep slope carries none; the record's `growth_ground` follows the land and Growth's settings alone; the native core
   dispatches the two entries once a change and never for the music.
+- `tests/test_neon_sky_map.py` — the sky Neon Lake mirrors: the native core draws its map once and again only for
+  another sky, the record's `sky_map` follows what the map shows alone and moves in small steps with a drift, a
+  direction is read where it was drawn and the map's edge folds onto itself; and the skyline's look ahead keeps to each
+  point's column of the screen (R-297).
 - `tests/test_neon_vertex_trace.py` — Vertex Trace: its controls, which hits launch a front and how one runs and leaves,
   pace and depth that ease and never pin, no starvation over a long loud stretch, off collecting nothing, the curving
   ground's horizon, the lake's middle, and native pixels: each Trace Start runs the way it says, deeper with the front

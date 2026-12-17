@@ -33,7 +33,7 @@ PROGRAMS = ("sky", "basin", "skyline")
 #: The per-draw flips, each a compile-time variant of the native pass (never a record or settings value).
 VARIANT_MEMBERS = frozenset({"uPass", "uMarks", "uDepthOnly", "uSkyPass"})
 _POSE = frozenset({"uEye", "uRight", "uUp", "uBack"})
-_CELESTIAL_TIME = frozenset({"uBodyPosition", "uBodySize", "uCloudDrift", "uNebulaTurn"})
+_CELESTIAL_TIME = frozenset({"uBodyPosition", "uBodySize", "uCloudDrift", "uNebulaDrift"})
 _REACTION_STATE = frozenset({"uReaction", "uReactionBands", "uReactionPhase", "uReactionForms", "uReactionDrives",
                              "uEventCount"})
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
@@ -429,6 +429,30 @@ def growth_ground(parameters, basin: dict) -> int:
     return zlib.crc32(settings, _ground_mark(parameter(parameters, "shockwave_grid_terrain"))) & 0x7FFFFFFF or 1
 
 
+#: The steps the mirrored sky's map follows a drift in: the nebula's in radians of sky, the clouds' on their plane. Each is
+#: under a tenth of the map's texel, so the mirror flows.
+SKY_MAP_STEPS = (0.0015, 0.0008)
+
+
+def sky_map(basin: dict) -> int:
+    """What the mirrored sky's map shows, as one number (``neon_sky_map``): the settings it reads and how far its gas
+    and clouds have drifted. The core draws the map again when it changes; 0 while there is no sky to mirror."""
+    if not basin["uSkyEnabled"] or basin["uSkyStrength"] <= 0.0:
+        return 0
+    terms = [*basin["uSkyColor"], *basin["uHorizonColor"], *basin["uCloudColor"], basin["uLand"][0],
+             basin["uHalfWidth"], *basin["uTraceCentre"], *basin["uClouds"], basin["uNebula"][0]]
+    if basin["uNebula"][0] > 0.0:
+        terms += [*basin["uNebula"], *basin["uNebulaColorA"], *basin["uNebulaColorB"], basin["uNebulaTurn"],
+                  basin["uNebulaDrift"] // SKY_MAP_STEPS[0]]
+    if basin["uClouds"][3] > 0.0:
+        # Lit from the body's side: its direction as seen from far off, to about a degree.
+        length = max(math.sqrt(sum(v * v for v in basin["uBodyPosition"])), 1e-6)
+        terms += [basin["uCloudDrift"][0] // SKY_MAP_STEPS[1], basin["uSunEnabled"],
+                  *basin["uMoonColor" if basin["uBodyKind"] else "uSunColor"],
+                  *(round(64.0 * v / length) for v in basin["uBodyPosition"])]
+    return zlib.crc32(struct.pack(f"<{len(terms)}d", *terms)) & 0x7FFFFFFF or 1
+
+
 def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     """The frame's state members by program and the record's own fields: the events' std430 rows (at least one, as
     the renderer binds), the shaft light, and the skips (``drawn``: the content fades in and has an area;
@@ -452,7 +476,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[
         "events": bytes(rows), "events_floats": len(rows) // 4, "drawn": drawn,
         "reflections": int(drawn and float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0
                            and terms["view"].eye[1] > 0.001),
-        "growth_ground": growth_ground(parameters, values["basin"]),
+        "growth_ground": growth_ground(parameters, values["basin"]), "sky_map": sky_map(values["basin"]),
         **shaft}
     return members, fields
 

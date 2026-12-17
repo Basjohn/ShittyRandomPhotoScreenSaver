@@ -91,6 +91,11 @@ def growth_pack_name(entry: str, *, grown: bool) -> str:
     return f"neon_growth_{entry}{'' if grown or entry == 'settle' else '_ungrown'}.comp"
 
 
+def sky_map_pack_name(*, grown: bool) -> str:
+    """The source name of the pack that draws the mirrored sky's map (``neon_sky_map``)."""
+    return f"neon_sky_map{'' if grown else '_ungrown'}.comp"
+
+
 def rays_pack_name(name: str) -> str:
     """A shafts pass's fragment pack (``neon_rays_down.frag``); their vertex pack is ``neon_rays.vert``."""
     return f"neon_{name}.frag"
@@ -237,8 +242,8 @@ def skyline_vertex(text: str) -> str:
     """The skyline's vertex stage: its lift and rise taken in OpenGL's clip form, its copy pushed back by
     ``SKYLINE_DEPTH_BIAS``, the clip depth the target's."""
     text = _replaced(text, "    vec4 clip=basinClip(world);\n", "    vec4 clip=neonGlForm(basinClip(world));\n")
-    text = _replaced(text, "    vec4 next=basinClip(basinSkylinePoint(aUv+toward));\n",
-                     "    vec4 next=neonGlForm(basinClip(basinSkylinePoint(aUv+toward)));\n")
+    text = _replaced(text, "vec4 next=basinClip(basinSkylinePoint(aUv+toward*walked));\n",
+                     "vec4 next=neonGlForm(basinClip(basinSkylinePoint(aUv+toward*walked)));\n")
     text = _replaced(text, "    gl_Position=clip;\n",
                      f"    clip.z+={SKYLINE_DEPTH_BIAS}*clip.w;\n    gl_Position=neonGlForm(clip);\n")
     return _depth_wrapped(text, _GL_FORM)
@@ -293,6 +298,7 @@ def shader_files() -> dict[str, str]:
     """Every native pack's source name and text."""
     from rendering.gl_programs.neon_growth_sites import growth_sources
     from rendering.gl_programs.neon_lake_basin_program import neon_program
+    from rendering.gl_programs.neon_sky_map import sky_map_source
 
     files: dict[str, str] = {}
     for grown in (True, False):
@@ -316,6 +322,7 @@ def shader_files() -> dict[str, str]:
                         scene_fragment(fragment, program, variant, emission=emission), program, constants, comment)
         for entry, text in growth_sources(grown).items():
             files[growth_pack_name(entry, grown=grown)] = _native(text, "basin", {}, f"Growth's {entry} entry")
+        files[sky_map_pack_name(grown=grown)] = _native(sky_map_source(grown), "basin", {}, "the mirrored sky's map")
     files.update(_rays_files())
     return files
 
@@ -334,5 +341,5 @@ def pack(name: str) -> bytes:
     return path.read_bytes()
 
 
-__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "SHARED_VERTEX", "basin_vertex", "fragment_pack_name", "growth_pack_name", "pack",
+__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "SHARED_VERTEX", "basin_vertex", "fragment_pack_name", "growth_pack_name", "sky_map_pack_name", "pack",
            "pass_name", "rays_pack_name", "scene_fragment", "shader_files", "skyline_vertex", "vertex_pack_name"]

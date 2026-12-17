@@ -109,12 +109,12 @@
           95,
           255
         ],
-        "shockwave_grid_nebula_drift": 0.0,
+        "shockwave_grid_nebula_drift": 0.25,
         "shockwave_grid_nebula_dust": 0.5,
         "shockwave_grid_nebula_enabled": true,
         "shockwave_grid_nebula_filaments": 0.9,
-        "shockwave_grid_nebula_intensity": 0.4,
-        "shockwave_grid_nebula_position": 0.9,
+        "shockwave_grid_nebula_intensity": 0.32,
+        "shockwave_grid_nebula_position": 0.1,
         "shockwave_grid_nebula_scale": 0.8,
         "shockwave_grid_notch_positions_linear": [
           [

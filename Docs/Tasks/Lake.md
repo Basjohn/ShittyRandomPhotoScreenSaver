@@ -5,8 +5,8 @@
 ## Summary
 
 The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
-than tearing it down, with one preparation-bound item left. The main body is Neon Lake's sky (once a frame, moving and
-richer), with its own proof and lead review. Last, a direct Sun/Moon drag in the Studio preview.
+than tearing it down, with one preparation-bound item left. Then Neon Lake: the blocky water at its shore, and a direct
+Sun/Moon drag in the Studio preview.
 
 ## Index
 
@@ -17,8 +17,7 @@ richer), with its own proof and lead review. Last, a direct Sun/Moon drag in the
     order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
   - [Growth hardly stands on some loud songs (side defect, 16 Dec; the operator's
     call)](#growth-hardly-stands-on-some-loud-songs-side-defect-16-dec-the-operators-call)
-  - [The sky once a frame, moving and richer (operator, 16
-    Dec)](#the-sky-once-a-frame-moving-and-richer-operator-16-dec)
+  - [Blocky water at the shore (operator, 17 Dec)](#blocky-water-at-the-shore-operator-17-dec)
   - [Drag the Sun/Moon in the Studio preview (operator, 6 Nov)](#drag-the-sunmoon-in-the-studio-preview-operator-6-nov)
 
 ## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
@@ -60,35 +59,19 @@ richer), with its own proof and lead review. Last, a direct Sun/Moon drag in the
   hits themselves are even (median 0.27 to 0.47 on all nine). The drive reads the passage's intensity through
   `FORMS_PASSAGE` (0.10 to 0.90). This is accepted reactivity: nothing changes unless the operator asks.
 
-### The sky once a frame, moving and richer (operator, 16 Dec)
+### Blocky water at the shore (operator, 17 Dec)
 
-**Context**
-
-- Operator, 16 Dec: Neon Lake "is already surprisingly expensive at times"; the sky saving goes "right after Vertex
-  Trace. Though visual uplift is always welcome in all modes and the sky could use it ... It's better than it used to be
-  but a bit lacking, I also never see the nebulas drift or move despite being sure that was worked out long ago."
-
-- [ ] The saving: [Performance 8.3](Performance.md#83-neon-lake), round 2 (the reflected sky worked out once a frame by
-  the core into a map the glass, the water and the sky pass read).
-  - Read 17 Dec, to be measured first: `basinSkyBackground` runs for every glass and water fragment (five times on rough
-    glass) from that fragment's own place. Its likely cost is `basinHorizonElevation` (14 marches over the far hills),
-    then the nebula's noise. The horizon depends only on heading once one eye stands for the lake; the nebula's gas
-    depends only on its settings once the lookup is turned instead of the gas, so its map is worked out when they
-    change, as Growth's sites are, not once a frame. The Sun/Moon stays worked out per fragment, sharp.
-  - `.artifacts/scratch/lake/sky.py <variant>` bakes the lake with one part of the sky left out and times it against
-    `base` (nohorizon, noreflgas, noreflsky, novisgas, nostars, nobeat, nobands). It was stopped before its first figure
-    (the operator's restart): run it first. Delete that folder when the sky lands.
-- [ ] The nebula's drift: the record already sends its turn (`uNebulaTurn`, `uCloudDrift`). Find why it is never seen
-  (the speed, the presets, or a term nothing moves), with frames a minute apart on each preset, then make it read as a
-  slow drift.
-  - Cause found 17 Dec, nothing changed yet: the term works, the speed is far too low. `bind_celestial` turns it
-    0.004 x Nebula Drift radians a second, so Presets 1 and 2 (0.03) turn 0.4 degrees a minute, a full circle in about
-    15 hours; Presets 3 and 4 are authored at 0, and Preset 5 has its nebula off. The scale needs raising in the code,
-    not only in the presets.
-- [ ] The uplift, spent from what the map saves: a still sheet of today's sky on each preset first, then depth and finer
-  structure in the nebula and the horizon, with the frame's cost no higher than before the saving.
-- [ ] Side defect, seen 17 Dec with no trace running: thick solid streaks where Preset 3's hills meet the near shore,
-  and a white streak on Preset 4's near land. Look at what draws them while the sheets are up.
+- [ ] With the shore colours on, moving water on Presets 1 and 2 shows "sharp blocks instead of water like smooth
+      curves".
+  - Found 17 Dec: the stored distance to the bank is measured from the painted cells, so it is blocky, and Preset 2's
+    very shallow cells (under the visible shoreline's height) count as bank there while the water covers them: the glow
+    starts at their square edge. Elsewhere the visible contour wobbles once per cell, and the land's foot rises at
+    square cells.
+  - Fix: one smooth signed distance to the visible shoreline, worked out by the native core once per land change (as
+    Growth's sites are), read by the line, the glow, the rings, the waves' ease and the land's foot. Coasts move less
+    than half a cell; small islands stay. Cost no higher than now.
+- [ ] Then the presets a step nearer their goal pictures, only where the gap can be closed and nothing better is lost
+  (operator, 17 Dec), and one showcase WebP for the Moon, the sky and the water together.
 
 ### Drag the Sun/Moon in the Studio preview (operator, 6 Nov)
 

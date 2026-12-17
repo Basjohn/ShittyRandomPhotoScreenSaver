@@ -88,9 +88,9 @@ def test_cloud_light_comes_from_the_light_side(probe):
     assert np.abs(toward[:, :3] - away[:, :3]).max() > 0.05
 
 
-def _nebula(probe, rays, nebula, out="vec4(n.rgb, n.a)", focus=(0.0, 0.0, 0.0)):
+def _nebula(probe, rays, nebula, out="vec4(n.rgb, n.a)", focus=(0.0, 0.0, 0.0), drift=0.0, octaves=5):
     body = ("vec4 a = arg(0); float region; vec4 n = skyNebula(a.xyz, vec3(1.0, 0.1, 0.4), vec3(0.1, 0.4, 1.0), vec4("
-            + ",".join(map(str, nebula)) + "), vec3(" + ",".join(map(str, focus)) + "), 5u, 5, region); FragColor = " + out + ";")
+            + ",".join(map(str, nebula)) + "), vec3(" + ",".join(map(str, focus)) + f"), {float(drift)}, 5u, {octaves}, region); FragColor = {out};")
     return probe.run(body, [[r] for r in rays], DECL)
 
 
@@ -118,6 +118,30 @@ def test_nebula_dust_absorbs_and_only_ever_dims(probe):
     assert dusty[:, 3].max() > 0.3 and np.all((dusty[:, 3] >= 0.0) & (dusty[:, 3] <= 1.0))
     assert np.all(dusty[:, :3] <= clear[:, :3] + 1e-6)
     assert (dusty[:, :3].sum(axis=1) < clear[:, :3].sum(axis=1) - 0.02).any()
+
+
+def test_the_gas_streams_with_its_drift_and_stands_without_it(probe):
+    rays = _rays(random.Random(21), 1024)
+    for octaves in (5, 2):                                  # the sky itself, and the broad gas a mirror shows
+        still = _nebula(probe, rays, (1.0, 0.5, 0.5, 0.0), octaves=octaves)[:, :3].sum(axis=1)
+        assert np.array_equal(still, _nebula(probe, rays, (1.0, 0.5, 0.5, 0.0), octaves=octaves)[:, :3].sum(axis=1))
+        moved = [np.abs(_nebula(probe, rays, (1.0, 0.5, 0.5, 0.0), drift=d, octaves=octaves)[:, :3].sum(axis=1) - still)
+                 for d in (0.0005, 0.25)]
+        assert moved[0].max() < 0.05, "a small drift never jumps"
+        assert moved[1].mean() > 0.1 * still.mean(), "a longer one is another sky"
+
+
+def test_a_mirrors_gas_is_the_skys_without_its_threads(probe):
+    """Two octaves draw the same clouds in the same places, smoother than the sky's own, with no dust to absorb."""
+    rays = _rays(random.Random(22), 2048)
+    near = [tuple(np.asarray(r) + (0.004, 0.0, 0.0)) for r in rays]
+    full, broad = (_nebula(probe, rays, (1.0, 0.5, 0.9, 0.5), octaves=o) for o in (5, 2))
+    assert np.all(broad[:, 3] == 0.0)
+    glow, soft = full[:, :3].sum(axis=1), broad[:, :3].sum(axis=1)
+    assert np.corrcoef(glow, soft)[0, 1] > 0.4
+    step = [np.abs(_nebula(probe, near, (1.0, 0.5, 0.9, 0.5), octaves=o)[:, :3].sum(axis=1) - lit).sum() / lit.sum()
+            for o, lit in ((5, glow), (2, soft))]
+    assert step[1] < 0.5 * step[0]
 
 
 def test_nebula_gathers_around_its_focus(probe):

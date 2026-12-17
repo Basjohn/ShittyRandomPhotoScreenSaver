@@ -23,7 +23,7 @@ from core.constants.neon_lake_world import (
 from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL, HEIGHTFIELD_WIRE_GLSL
 from rendering.gl_programs.heightfield_volume_glsl import HEIGHTFIELD_VOLUME_GLSL
 from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL as _SKY_HEIGHTFIELD_GLSL
-from rendering.gl_programs.neon_celestial import NEON_CELESTIAL_GLSL
+from rendering.gl_programs.neon_celestial import NEON_CELESTIAL_GLSL, NEON_SKY_MAP_GLSL
 from rendering.gl_programs.neon_terrain_reaction import REACTION_GLSL
 from rendering.gl_programs.neon_vertex_trace import TRACE_EDGE_GLSL, TRACE_GLSL, TRACE_LIGHT, TRACE_MARK_GROWTH
 from rendering.gl_programs.neon_lake_basin_options import NEON_LAKE_MAX_BANDS
@@ -368,6 +368,20 @@ float basinCurve(vec2 uv) {
 #: The ground alone, for a program that draws nothing (after ``HEIGHTFIELD_GLSL``).
 NEON_GROUND_GLSL = _GRID_GLSL + _FAR_LAND_GLSL + _GROUND_GLSL
 
+_DISTANT_DROP_GLSL = """
+// The shallow convex distant world: everything past the authored basin's immediate continuation falls away
+// toward a real horizon, water included (a stream carried on from the grid's edge stayed flat while the land
+// beside it fell, and stood above it as a long raised causeway to the horizon).
+float basinDistantDrop(vec2 uv) {
+    float distance=max(0.0,basinOutside(uv)-DISTANT_FLAT);
+    return DISTANT_CURVATURE*distance*distance;
+}
+// Programs that read the distant land let the sky's horizon glow follow its real horizon (neon_celestial).
+#define BASIN_HAS_DISTANT_LAND 1
+"""
+# The far land alone, for what needs only the horizon it makes (``neon_sky_map``).
+NEON_FAR_GROUND_GLSL = _GRID_GLSL + _FAR_LAND_GLSL + _DISTANT_DROP_GLSL
+
 _TERRAIN = _SHORE_HEIGHT_GLSL + REACTION_GLSL + _GROUND_GLSL + """
 uniform vec2 uLand; // height, static detail
 uniform float uTime;
@@ -398,16 +412,7 @@ float basinEnergy(vec2 uv) {
     float level=mix(uBars[i0],uBars[i1],fract(f));
     return clamp(pow(clamp(level,0.0,1.0),1.15)*clamp(uHeightScale,1.0,1.85),0.0,1.0)*uHorizon/0.6;
 }
-// The shallow convex distant world: everything past the authored basin's immediate continuation falls away
-// toward a real horizon, water included (a stream carried on from the grid's edge stayed flat while the land
-// beside it fell, and stood above it as a long raised causeway to the horizon).
-float basinDistantDrop(vec2 uv) {
-    float distance=max(0.0,basinOutside(uv)-DISTANT_FLAT);
-    return DISTANT_CURVATURE*distance*distance;
-}
-// Programs that read the distant land let the sky's horizon glow follow its real horizon (neon_celestial).
-#define BASIN_HAS_DISTANT_LAND 1
-const vec2 SPIRE_HIT = vec2(0.05, 0.85);
+""" + _DISTANT_DROP_GLSL + """const vec2 SPIRE_HIT = vec2(0.05, 0.85);
 // How far Growth raised the last land point asked for (Spire Glow's measure): 0 to 1 for the tallest spires, less for
 // mounds (they stand lower), and eased against Growth's own amount, so a low Growth still shows its glow.
 float basinRaised = 0.0;
@@ -499,13 +504,6 @@ vec3 basinSurface(vec2 uv, out float crest, out float energy, out float curved) 
 """
 
 _BODY_VISIBILITY = f"""
-// What a sky radiance query along one ray differentiates (the Sun's cut phase, the star lattices), its widths taken
-// by the caller in uniform control flow, before any lane can leave (R-210), and passed in.
-struct BasinSkyWidths {{ float stripe; BasinStarWidths stars; }};
-BasinSkyWidths basinSkyWidths(vec3 eye,vec3 worldRay) {{
-    return BasinSkyWidths(fwidth(basinCelestialStripePhase(eye,worldRay)),
-                          basinStarWidths(worldRay/max(length(worldRay),1e-8)));
-}}
 vec4 basinVisibleBody(vec3 eye,vec3 ray,float stripeWidth,out vec3 hitPoint) {{
     vec4 body=basinCelestial(eye,ray,stripeWidth,hitPoint);
     if (body.a>0.0) {{
@@ -517,12 +515,6 @@ vec4 basinVisibleBody(vec3 eye,vec3 ray,float stripeWidth,out vec3 hitPoint) {{
         }}
     }}
     return body;
-}}
-vec3 basinVisibleSkyRadiance(vec3 eye,vec3 ray,BasinSkyWidths widths) {{
-    vec3 hitPoint;
-    vec4 body=basinVisibleBody(eye,ray,widths.stripe,hitPoint);
-    float starVisibility=uBeatStarCount>0 ? 1.0-basinCelestialSkyMask(eye,ray) : 1.0;    // only beat stars are mirrored
-    return basinCompositeSkyBody(basinSkyBackground(eye,ray,starVisibility,0,widths.stars),body);
 }}
 """
 
@@ -576,6 +568,17 @@ void main() {
 """
 )
 
+# What the glass and the water see along a mirrored ray: the sky from its map (``neon_sky_map``), the Sun or Moon in front
+# of it worked out here, sharp.
+_MIRRORED_SKY_GLSL = NEON_SKY_MAP_GLSL + """
+uniform sampler2D uSkyMap;
+vec3 basinVisibleSkyRadiance(vec3 eye,vec3 ray) {
+    vec3 hitPoint;
+    vec4 body=basinVisibleBody(eye,ray,0.0,hitPoint), sky=vec4(0.0,0.0,0.0,basinSkyAlpha());
+    if (sky.a>0.0) sky.rgb=textureLod(uSkyMap,basinSkyMapUv(ray),0.0).rgb;
+    return basinCompositeSkyBody(sky,body);
+}
+"""
 _SHORELINE_GLSL = _SHORE_HEIGHT_GLSL + """
 // curvedPerPixel: fwidth(curved), the caller's, taken in uniform control flow (R-210).
 float basinShoreLight(vec2 uv, float base, float curved, float curvedPerPixel) {
@@ -611,7 +614,7 @@ const float SPIRE_RIDGE_LIGHT = 1.4;
 
 NEON_FRAGMENT_SOURCE = (
     "#version 460 core\nlayout(location=0) out vec4 FragColor;\nlayout(location=1) out vec4 Emission;\n"
-    + _SPIRE_GLSL + TRACE_EDGE_GLSL + f"const float TRACE_LIGHT = {TRACE_LIGHT!r};\n" + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_WIRE_GLSL + _PROJECTION + HEIGHTFIELD_VOLUME_GLSL + SHOCKWAVE_WAVE_GLSL + _POSE + _TERRAIN + NEON_CELESTIAL_GLSL + _BODY_VISIBILITY + _SHORELINE_GLSL + _SURFACE_NORMAL_GLSL
+    + _SPIRE_GLSL + TRACE_EDGE_GLSL + f"const float TRACE_LIGHT = {TRACE_LIGHT!r};\n" + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_WIRE_GLSL + _PROJECTION + HEIGHTFIELD_VOLUME_GLSL + SHOCKWAVE_WAVE_GLSL + _POSE + _TERRAIN + NEON_CELESTIAL_GLSL + _BODY_VISIBILITY + _MIRRORED_SKY_GLSL + _SHORELINE_GLSL + _SURFACE_NORMAL_GLSL
     + """
 in vec3 vWorld;
 in vec2 vUv;
@@ -768,10 +771,6 @@ void main() {
     float waveContour=0.0, waveContourWidth=0.0, sheenPerPixel=0.0, ringPerPixel=0.0;
     float glassWeight=(uWireDisplay&4)!=0 ? uGlass.x*uGlassTint.a : 0.0;
     float roughness=clamp(uGlass.y,0.045,0.5);
-    BasinStarWidths noStars=BasinStarWidths(vec2(0.0),vec2(0.0),vec2(0.0));
-    BasinSkyWidths reflectedWidths=BasinSkyWidths(0.0,noStars);
-    BasinSkyWidths roughWidths[4]=BasinSkyWidths[4](reflectedWidths,reflectedWidths,reflectedWidths,reflectedWidths);
-    BasinSkyWidths mirrorWidths=reflectedWidths;
     if (uDepthOnly==0 && uMarks==0) {
         landContourPerPixel=fwidth(landContour);
         uvPerPixel=fwidth(vUv);
@@ -818,34 +817,6 @@ void main() {
                        +0.45*sin(-rq.x*4.9+rq.y*4.1+0.06*uTime));
             reactWidthA=fwidth(reactA);
             reactWidthB=fwidth(reactB);
-        }
-        // The rays the surface pass reads the sky along (the glass's environment, the water's mirror): the code
-        // below draws them again from the same values.
-        if (uPass==1 && (glassWeight>0.0 || uWaterShine>0.0)) {
-            vec3 n=basinSurfaceNormal(glassWeight>0.0 ? vSurfaceNormal : worldArea);
-            vec3 view=normalize(uEye-vWorld);
-            n=faceforward(n,-view,n);
-            if (glassWeight>0.0) {
-                vec3 reflected=reflect(-view,n);
-                reflectedWidths=basinSkyWidths(vWorld,reflected);
-                if (roughness>0.12) {
-                    vec3 tangent=normalize(cross(reflected,abs(reflected.y)<0.9 ? vec3(0.0,1.0,0.0) : vec3(1.0,0.0,0.0)));
-                    vec3 bitangent=cross(reflected,tangent);
-                    roughWidths[0]=basinSkyWidths(vWorld,normalize(reflected+tangent*roughness));
-                    roughWidths[1]=basinSkyWidths(vWorld,normalize(reflected-tangent*roughness));
-                    roughWidths[2]=basinSkyWidths(vWorld,normalize(reflected+bitangent*roughness));
-                    roughWidths[3]=basinSkyWidths(vWorld,normalize(reflected-bitangent*roughness));
-                }
-            }
-            if (uWaterShine>0.0) {
-                vec2 rp=vWorld.xz*vec2(9.0,13.0)+vec2(uTime*0.06,-uTime*0.045);
-                vec3 ripple=vec3(sin(rp.x)+0.5*sin(rp.y*1.7),0.0,cos(rp.y)+0.5*cos(rp.x*1.3));
-                vec3 calm=normalize(mix(vec3(0.0,1.0,0.0),n,0.08));
-                vec3 wn=normalize(calm+0.04*uWaterDetail*ripple+vec3(-rippleSlope.x,0.0,-rippleSlope.y)*mix(8.0,18.0,smoothstep(0.15,0.4,uWaterDetail))*uWaterDetail);
-                vec3 mirror=reflect(-view,wn);
-                mirror.y=abs(mirror.y);
-                mirrorWidths=basinSkyWidths(vWorld,mirror);
-            }
         }
     }
     if (distanceFade<0.001) discard;
@@ -1054,15 +1025,15 @@ void main() {
     if (glassWeight>0.0 && detailFade>0.001) {
         SceneMaterial material=SceneMaterial(uGlassTint.rgb,roughness,0.0,0.5,vec3(0.0));
         vec3 reflected=reflect(-view,n);
-        vec3 environment=basinVisibleSkyRadiance(vWorld,reflected,reflectedWidths);
+        vec3 environment=basinVisibleSkyRadiance(vWorld,reflected);
         if (basinOutside(vUv)<1e-6 && roughness>0.12) {
             vec3 tangent=normalize(cross(reflected,abs(reflected.y)<0.9 ? vec3(0.0,1.0,0.0) : vec3(1.0,0.0,0.0)));
             vec3 bitangent=cross(reflected,tangent);
             environment=(environment*2.0
-                         +basinVisibleSkyRadiance(vWorld,normalize(reflected+tangent*roughness),roughWidths[0])
-                         +basinVisibleSkyRadiance(vWorld,normalize(reflected-tangent*roughness),roughWidths[1])
-                         +basinVisibleSkyRadiance(vWorld,normalize(reflected+bitangent*roughness),roughWidths[2])
-                         +basinVisibleSkyRadiance(vWorld,normalize(reflected-bitangent*roughness),roughWidths[3]))/6.0;
+                         +basinVisibleSkyRadiance(vWorld,normalize(reflected+tangent*roughness))
+                         +basinVisibleSkyRadiance(vWorld,normalize(reflected-tangent*roughness))
+                         +basinVisibleSkyRadiance(vWorld,normalize(reflected+bitangent*roughness))
+                         +basinVisibleSkyRadiance(vWorld,normalize(reflected-bitangent*roughness)))/6.0;
         }
         // Emissive neon sky is a lighting source: retain dark face interiors
         // while the shared Fresnel response exposes continuous grazing curves.
@@ -1094,7 +1065,7 @@ void main() {
         vec3 wn=normalize(calm+0.04*uWaterDetail*ripple+vec3(-rippleSlope.x,0.0,-rippleSlope.y)*mix(8.0,18.0,smoothstep(0.15,0.4,uWaterDetail))*uWaterDetail);
         vec3 mirror=reflect(-view,wn);
         mirror.y=abs(mirror.y);                       // the mirror shows the sky above the water
-        vec3 sky=basinVisibleSkyRadiance(vWorld,mirror,mirrorWidths);
+        vec3 sky=basinVisibleSkyRadiance(vWorld,mirror);
         // The land and its glowing skyline in the mirror, as strong as Water Reflection; ripples break it up.
         if (uReflection>0.0) {
             float rim;
@@ -1239,16 +1210,24 @@ void main() {
 # lattice shifted up just over one physical pixel, slightly farther in depth.
 # The existing terrain depth hides all interior fragments. No projected-column
 # max and no separate guessed mountain topology; output only where land meets sky.
+#: The way over the ground (x, z) that keeps a point's own column of the screen, for a camera without roll: the camera's
+#: heading in the middle of the picture, fanning out toward its sides. side: the point's view x over its depth.
+COLUMN_AWAY_GLSL = """
+vec2 basinColumnAway(vec3 right, vec3 back, float side) {
+    return normalize(normalize(-back.xz+vec2(1e-5,0.0))+right.xz*side*length(back.xz));
+}
+"""
 NEON_SKYLINE_VERTEX_SOURCE = (
     "#version 460 core\nlayout(location=0) in vec2 aUv;\n"
     + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_GLSL
-    + _PROJECTION + SHOCKWAVE_WAVE_GLSL + _POSE + _DEPTH_SCALE + _TERRAIN
+    + _PROJECTION + SHOCKWAVE_WAVE_GLSL + _POSE + _DEPTH_SCALE + _TERRAIN + COLUMN_AWAY_GLSL
     + """
 out vec2 vUv;
 out float vContourFade;
 out float vTerrainBase;
 out float vRidgeVary;
 out float vRidgeNear;
+out float vRidgeOver;                 // how far the land still climbs above this point on screen, in lifts
 out float vSpire;
 uniform float uOutlineLiftNdc; // physical-pixel lift, supplied by renderer viewport
 uniform float uHorizonThickness;
@@ -1295,17 +1274,31 @@ void main() {
     // reaches over the lift: the surface's own depth per NDC height, three quarters of a cell farther from the eye.
     // At a crest the land beyond falls away on screen, so no extra offset applies and the ridge stays in front of
     // farther land (a whole cell also swallowed interior crests in front of the next dune: Preset 3's near bands).
-    vec2 away=normalize(-uBack.xz+vec2(1e-5,0.0));
+    // Looking along the camera's heading instead, hills at the picture's sides kept solid patches (17 Dec).
+    vec2 away=basinColumnAway(uRight,uBack,basinViewPoint(world).x/max(clip.w,1e-4));
     vec2 toward=vec2(away.x/(2.0*uHalfWidth),-away.y/SHOCKWAVE_DEPTH);
     toward*=0.75/(float(uTerrainSize-1)*uTerrainGrid.z*max(abs(toward.x),abs(toward.y)));
-    vec4 next=basinClip(basinSkylinePoint(aUv+toward));
-    float rise=next.y/max(next.w,1e-4)-(clip.y-uOutlineLiftNdc*width*clip.w)/max(clip.w,1e-4);
-    // Only where the face climbs on past the lift (a cell rising further on screen than the lift): a crest within
-    // the lift is a silhouette, whose copy must stay in front of the land beyond it. Eased in, never popped.
-    float lift=uOutlineLiftNdc*width;
-    float extra=0.0;
-    if (rise>lift && next.w>clip.w)
-        extra=min(1.5*lift*(next.w-clip.w)/rise,0.5*clip.w)*smoothstep(1.0,2.0,rise/max(lift,1e-6));
+    // Only where the face climbs on past the lift (rising further on screen than the lift): a crest within the lift is a
+    // silhouette, whose copy must stay in front of the land beyond it. Eased in, never popped. A broad near dune climbs
+    // the lift over several cells, so near land looks further ahead: one cell alone took such a slope for a crest, and
+    // the copy painted solid patches with torn ends over its face (Preset 3 and 5's near hills, 17 Dec).
+    float lift=uOutlineLiftNdc*width, from=(clip.y-lift*clip.w)/max(clip.w,1e-4);
+    float extra=0.0, highest=0.0, lastRise=0.0, lastDepth=clip.w, walked=1.0;
+    int looks=vRidgeNear>0.0 ? 7 : 1;
+    for (int ahead=0; ahead<looks; ++ahead) {
+        vec4 next=basinClip(basinSkylinePoint(aUv+toward*walked));
+        float rise=next.y/max(next.w,1e-4)-from;
+        // Over the top, hiding land behind it: what rises beyond is other land, and this is a crest with a line. A dip
+        // that hides less than half a lift is only a ripple in the slope.
+        if (next.w<=clip.w || rise<highest-0.5*lift) break;
+        if (rise>lift && highest<=lift)
+            extra=min(1.5*(mix(lastDepth,next.w,clamp((lift-lastRise)/max(rise-lastRise,1e-6),0.0,1.0))-clip.w),0.5*clip.w);
+        highest=max(highest,rise);
+        if (highest>3.0*lift) break;                                // climbed well past it
+        lastRise=rise; lastDepth=next.w; walked*=1.5;
+    }
+    vRidgeOver=min(highest/max(lift,1e-6),3.0);
+    extra*=smoothstep(1.0,2.0,vRidgeOver);
     float behind=clip.w*((farPlane+BASIN_NEAR)-2.0*farPlane*BASIN_NEAR/max(clip.w+extra,1e-4))/(farPlane-BASIN_NEAR);
     clip.z=max(max(clip.z+0.0012*clip.w,farther),behind);
     gl_Position=clip;
@@ -1330,6 +1323,7 @@ in float vContourFade;
 in float vTerrainBase;
 in float vRidgeVary;
 in float vRidgeNear;
+in float vRidgeOver;
 in float vSpire;
 uniform vec4 uSpireGlowColor;
 uniform sampler2D uTerrain;
@@ -1345,6 +1339,8 @@ void main() {
     if ((!outside && vTerrainBase<0.035) || vContourFade<0.005) discard;
     // Fading where the ridge thins; near ridges are a softer, translucent core whose bloom carries them.
     float alpha=uCrestColor.a*vContourFade*mix(0.3,1.0,smoothstep(0.05,0.8,vRidgeVary))*(1.0-0.35*vRidgeNear);
+    // A near hill's line ends at its crest: what would lie on the face below it (more than a lift still to climb) fades.
+    alpha*=1.0-smoothstep(0.0,0.15,vRidgeNear)*smoothstep(1.0,1.4,vRidgeOver);
     // Broad near ridges breathe with the midband half as much: their wide glow pumping read as busy foreground.
     float midband=clamp(uMidband,0.0,1.0)*(1.0-0.5*vRidgeNear);
     vec3 colour=min(uCrestColor.rgb*(0.78+0.16*midband),vec3(1.0));
@@ -1532,7 +1528,7 @@ void main() {
         // One celestial coverage evaluation for ordinary stars AND the
         // independent beat-star emission attachment. No duplicate ray hits.
         float starVisibility=1.0-basinCelestialSkyMask(eye,bodyRay);
-        FragColor=basinSkyBackground(eye,ray,starVisibility,1,starWidths);
+        FragColor=basinSkyBackground(eye,ray,starVisibility,starWidths);
         if (FragColor.a<0.0001) discard;
         // The sky's slow dark gradient into the 8-bit scene colour: one output step of dither (no contour bands).
         FragColor.rgb=max(FragColor.rgb+sceneOutputDither(ivec2(gl_FragCoord.xy)),vec3(0.0));
@@ -1554,8 +1550,9 @@ void main() {
 # held them and packs them for each draw.
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
-NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_GROWTH_UNIT = 4, 5, 6
-NEON_SAMPLERS = {"uTerrain": NEON_HEIGHT_UNIT, "uTerrainDelta": NEON_OVERLAY_UNIT, "uGrowthSites": NEON_GROWTH_UNIT}
+NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_GROWTH_UNIT, NEON_SKY_MAP_UNIT = 4, 5, 6, 7
+NEON_SAMPLERS = {"uTerrain": NEON_HEIGHT_UNIT, "uTerrainDelta": NEON_OVERLAY_UNIT, "uGrowthSites": NEON_GROWTH_UNIT,
+                 "uSkyMap": NEON_SKY_MAP_UNIT}
 # What a uniform declared with an initialiser read before any draw set it.
 NEON_DEFAULTS = {"uTerrainGrid": (0.0, 0.0, 1.0), "uTerrainOrigin": (0.0, 0.0, 1.0, 1.0), "uWaterLines": (1.0, 1.0)}
 _INITIALISED = re.compile(r"^([ \t]*uniform[ \t]+\w+[ \t]+(\w+))[ \t]*=[^;\n]*;", re.M)
@@ -1618,5 +1615,5 @@ __all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_
            "NEON_BASIN_VERTEX_SOURCE", "NEON_BASIN_FRAGMENT_SOURCE",
            "NEON_SKY_VERTEX_SOURCE", "NEON_SKY_FRAGMENT_SOURCE", "NEON_SKYLINE_VERTEX_SOURCE", "NEON_SKYLINE_FRAGMENT_SOURCE",
            "NEON_BLOCK", "NEON_SKYLINE_BLOCK", "NEON_SKY_BLOCK", "NEON_DEFAULTS", "NEON_HEIGHT_UNIT", "NEON_OVERLAY_UNIT",
-           "NEON_GROUND_GLSL", "NEON_GROWTH_UNIT", "NEON_SAMPLERS", "neon_program", "ungrown_source",
+           "NEON_FAR_GROUND_GLSL", "NEON_GROUND_GLSL", "NEON_GROWTH_UNIT", "NEON_SAMPLERS", "NEON_SKY_MAP_UNIT", "neon_program", "ungrown_source",
            "without_initialisers"]

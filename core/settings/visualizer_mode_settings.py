@@ -1076,7 +1076,7 @@ _SHOCKWAVE_GRID = ModeSettings(
                "Where around the sky the nebula sits; 0 is above the far shore.", bucket="sky", when=_NEBULA,
                enabled_when=_NEBULA),
         Slider("shockwave_grid_nebula_drift", "Nebula Drift:", 0.0, 1.0,
-               "How fast the nebula turns slowly across the sky; 0 holds it still.", bucket="sky", when=_NEBULA,
+               "How fast the gas streams along its bands, folding as it goes; 0 holds it still.", bucket="sky", when=_NEBULA,
                enabled_when=_NEBULA),
         Colour("shockwave_grid_nebula_color_a", "Nebula Rim Colour:", "Choose Nebula Rim Colour",
                "The outer gas and its filaments.", bucket="sky", when=_NEBULA, enabled_when=_NEBULA),

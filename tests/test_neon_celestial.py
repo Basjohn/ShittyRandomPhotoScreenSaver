@@ -44,7 +44,7 @@ void main() {{
     vec3 hitPoint;
     vec4 body = basinCelestial(uEye, ray, fwidth(basinCelestialStripePhase(uEye, ray)), hitPoint);
     float starVisibility=1.0-basinCelestialSkyMask(uEye,normalize(ray));
-    vec4 sky = basinSkyBackground(uEye,ray,starVisibility,1,basinStarWidths(ray/max(length(ray),1e-8)));
+    vec4 sky = basinSkyBackground(uEye,ray,starVisibility,basinStarWidths(ray/max(length(ray),1e-8)));
     vec3 radiance = basinCompositeSkyBody(sky, body);
     if (uProbeMode == 0) FragColor = body;
     else if (uProbeMode == 1) FragColor = sky;

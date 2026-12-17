@@ -1676,7 +1676,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'shockwave_grid_moon_style': 'Disc',
                                     'shockwave_grid_nebula_color_a': [255, 80, 180, 255],
                                     'shockwave_grid_nebula_color_b': [80, 140, 255, 255],
-                                    'shockwave_grid_nebula_drift': 0.0,
+                                    'shockwave_grid_nebula_drift': 0.35,
                                     'shockwave_grid_nebula_dust': 0.4,
                                     'shockwave_grid_nebula_enabled': False,
                                     'shockwave_grid_nebula_filaments': 0.5,

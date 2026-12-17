@@ -165,7 +165,8 @@ def test_the_core_settles_the_sites_once_and_not_again_for_the_music(native_core
     from tools.neon_lake_capture import _draw, open_capture
 
     size = (320, 200)
-    grown = {_T + "reaction_enabled": True, _T + "reaction_strength": 1.0, _T + "growth": 1.0}
+    grown = {_T + "reaction_enabled": True, _T + "reaction_strength": 1.0, _T + "growth": 1.0,
+             "shockwave_grid_sky_enabled": False}                         # the mirrored sky is another entry
     capture = open_capture(size, 1.0)
 
     def dispatched(snapshot, hits) -> int:
@@ -176,6 +177,7 @@ def test_the_core_settles_the_sites_once_and_not_again_for_the_music(native_core
         return bootstrap.native_core().composite_live()["compute_dispatches"] - before
 
     try:
+        dispatched(_snapshot(**{**grown, _T + "growth": 0.0}), (0.2,))  # a fresh program runs each entry once
         first = _snapshot(**grown, **{_T + "growth_shape": 0.2})
         assert dispatched(first, (0.2,)) == 2                          # climb, then settle
         assert dispatched(first, (0.4, 0.6, 0.9, 0.3)) == 0            # the music moves nothing in them

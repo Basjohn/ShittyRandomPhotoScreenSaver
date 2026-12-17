@@ -133,8 +133,8 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **9 — Studio controls (operator, 16 Dec: "focus on finishing up the added controls for the studios").** First
-  [Neon Lake's sky](Docs/Tasks/Lake.md#the-sky-once-a-frame-moving-and-richer-operator-16-dec), then [the Sun/Moon
-  drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
+      [Neon Lake's blocky water](Docs/Tasks/Lake.md#blocky-water-at-the-shore-operator-17-dec), then [the Sun/Moon
+      drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
   - [ ] Side defect (16 Dec): a Studio ignores the registry's `enabled_when`, so a row Settings greys out (Waveform's
     Zoom Amount with Auto-Zoom off) still looks live there. `ui/studio/schema.py` `spec_properties` carries only `when`.
   - [ ] Extruded Bubble's microbubble Drift, confirmed in the Studio and made clear there

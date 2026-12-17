@@ -120,7 +120,7 @@ def test_sky_alpha_is_continuous_while_real_terrain_controls_distant_silhouette(
     # The Python renderer is gone (5a023f75b): the native program declares the passes, the values its terms.
     program=(ROOT/'rendering/native/shockwave_grid_program.py').read_text()
     values=(ROOT/'rendering/native/shockwave_grid_values.py').read_text()
-    assert 'float alpha = clamp(uSkyColor.a * uSkyStrength, 0.0, 1.0);' in sky
+    assert 'return uSkyEnabled == 0 ? 0.0 : clamp(uSkyColor.a * uSkyStrength, 0.0, 1.0);' in sky
     assert 'horizonAtmosphere' not in sky
     assert 'float broken = smoothstep(0.33, 0.66, gaps);' in sky
     assert 'vContourFade=basinDistanceFade(aUv);' in terrain

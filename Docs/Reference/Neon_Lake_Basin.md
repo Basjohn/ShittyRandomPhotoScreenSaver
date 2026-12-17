@@ -502,14 +502,30 @@ Colour** to **Nebula Core Colour** and toward white at its densest, ridged brigh
 strands at 1), and **Dust** lanes that absorb the stars and sky behind them. Intensity, Detail, **Position** (where
 around the sky it sits) and Drift complete it. Highlights roll off rather than clip, and the octave sums turn each
 octave against the last so the lattice never shows as blocks. Inside a nebula the ordinary star field crowds (up to
-three times as many stars) and takes on the nebula's colours. Drift is the shared animation clock only: cloud drift
-slides the cloud plane, nebula drift turns the nebula about the vertical; at zero the sky is still, and no drift asks
-for frames on its own. The visible sky takes the full detail; reflections, which glass samples five times per
-fragment and roughness blurs, take two-octave clouds and only the nebula's broad gas and colour
-(`basinSkyBackground(eye, ray, visibility, detail, widths)`; the star widths are the caller's, taken before any
-lane can leave, R-210). Measured at 684×418 with GL_TIME_ELAPSED, flushed per frame
-(GPU 74-98% busy with other work, 2760 MHz): plain 0.262 ms, clouds 0.294, nebula 0.361, both 0.405 ms median; the
-nebula with full reflections had cost 0.858 ms. No new render target, pass, timer or texture is admitted.
+three times as many stars) and takes on the nebula's colours. Drift is the shared animation clock only: cloud
+drift slides the cloud plane, and **Nebula Drift** streams the gas along its own bands, folding as it goes (at 1 two
+thirds of a degree of sky a second; the bands keep their place, the patches round them follow at a quarter of the pace,
+the threads run a little ahead). At zero the sky is still, and no drift asks for frames on its own. Until 17 Dec 2026
+Drift turned the whole nebula instead, at most 0.004 radians a second: a preset's 0.03 took 15 hours to go round, so
+nobody ever saw it move.
+
+**The gas's look** (17 Dec 2026): bright ropes glow into the gas round them, threads burn where they cross a rope, the
+lanes between are darker, and fainter streams run beside the main band over the rest of the sky (operator: it "shouldn't
+feel so limited in area"; the old sky held one band, bare beyond it). Each star is a little warmer or cooler than its
+neighbours, and the few great ones have a wide glow. Presets 1, 2 and 4 drift at 0.35, Preset 3 at 0.25 with its streams
+moved to the right of the Sun.
+
+**The sky the lake mirrors** (`rendering/gl_programs/neon_sky_map.py`, 17 Dec 2026). Glass and water used to make the
+sky again for every mirrored ray, five times a fragment on rough glass; that was half of Preset 3's frame. Now one
+compute entry of the native core draws it for every direction into a 256 x 256 map (octahedral, its edge folded onto
+itself), and the lake reads the map. It is drawn again only when what it shows changes: the record's `sky_map` number,
+made of the sky's settings and the drifts in steps under a tenth of a map texel, so a still sky is drawn once. The Sun
+and Moon are still worked out per fragment, sharp, in front of it. Liberties, each too small to see: the mirrored
+horizon's dusk is the one seen from the lake's middle just over the water; the mirror shows the gas's broad body without
+its threads (drawn in full they broke into marbled streaks on curved glass); beat stars are no longer mirrored (they
+never lit a reflected pixel by more than 2 of 255). Whole frame against the sky before it, uplift included, 1300 x 750,
+paired, RTX 4090 at 585 MHz and 32 % busy: Preset 1 0.94, Preset 2 0.85, Preset 3 0.55, Preset 4 0.72, Preset 5 0.94.
+Evidence: `.artifacts/evidence/visualizers/shockwave_grid/20261217_sky/`.
 
 **Light Rays** (2026-10-17; the invisible heightfield-volume haze pass retired from Neon, the shared primitive
 stays dormant with its own tests) are screen-space light shafts from the shared `rendering/quick/scene3d/shafts.py`.
@@ -617,6 +633,10 @@ camera angles, zoom scales, card aspect ratios and Glass+Vertices surfaces. Main
 accepted mountain and lake contours while repairing the far-right horizon. Compilation
 alone cannot establish visual correctness; approval requires agent review of rendered
 pixels or operator acceptance.
+
+The lifted copy belongs at crests alone. Each point looks over the land behind it, along its own column of the screen
+(`basinColumnAway`), until that land has risen past the lift (the point lies on a face: its copy is pushed behind and
+fades) or fallen away (a crest: the line stays). R-297 holds how the line once swelled into solid patches.
 
 ## Runtime lifetime, tests and acceptance
 

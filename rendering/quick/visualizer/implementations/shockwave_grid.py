@@ -129,6 +129,10 @@ def bind_reaction(values, parameters, mode_state, terrain) -> None:
         float(BASIN_GROWTH_REGIONS.get(str(parameter(parameters, "shockwave_grid_terrain_growth_region")), 0)))
 
 
+#: Nebula Drift at 1, in radians of sky a second.
+NEBULA_STREAM = 0.012
+
+
 def bind_celestial(values,parameters,half_width,animation_time,view):
     authored=basin_body_position(*(float(parameter(parameters,"shockwave_grid_sun_"+axis)) for axis in "xyz"),
                                  half_width,float(animation_time),bool(parameter(parameters,"shockwave_grid_sun_orbit_enabled")),
@@ -158,8 +162,9 @@ def bind_celestial(values,parameters,half_width,animation_time,view):
                        if bool(parameter(parameters,"shockwave_grid_nebula_enabled")) else 0.0,
                        *(float(parameter(parameters,"shockwave_grid_nebula_"+part))
                          for part in ("scale","filaments","dust")))
-    values["uNebulaTurn"]=(2.0*math.pi*float(parameter(parameters,"shockwave_grid_nebula_position"))
-                           +0.004*float(parameter(parameters,"shockwave_grid_nebula_drift"))*float(animation_time))
+    values["uNebulaTurn"]=2.0*math.pi*float(parameter(parameters,"shockwave_grid_nebula_position"))
+    # The gas streams along its band: at most two thirds of a degree of sky a second.
+    values["uNebulaDrift"]=NEBULA_STREAM*float(parameter(parameters,"shockwave_grid_nebula_drift"))*float(animation_time)
     return position,size
 
 

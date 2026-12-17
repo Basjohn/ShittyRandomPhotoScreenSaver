@@ -204,11 +204,7 @@ is historical. Separate runs do not establish the cause of the difference.
   surface is 3.78 ms a frame at 4K expanded and boost clocks (7 Dec attribution above; 6.60 in the 29 Nov survey). Split
   it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). Its draw rate is
   89.6 a second at idle (63 on 29 Nov); use game60 if a load run is needed.
-  - [ ] Round 2 (a successor from the journal): the reflected sky is a function of direction, so
-    evaluate it once a frame into a direction-parameterised sky map the glass and water sample (and the sky background
-    pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
-    the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
-    same way if it shares the sky. Cost per frame only; cadence untouched.
+    - Since 17 Dec the mirrored sky is drawn once into a map (Neon Lake's reference, "The sky the lake mirrors").
 
 ## 8.4 Extruded Bubble
 

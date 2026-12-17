@@ -33,11 +33,11 @@ def test_sky_opacity_has_no_independent_angular_cut_and_outline_never_revives_fa
     sky = (ROOT/'rendering/gl_programs/neon_celestial.py').read_text()
     land = (ROOT/'rendering/gl_programs/neon_lake_basin_program.py').read_text()
     owner = (ROOT/'rendering/quick/visualizer/implementations/shockwave_grid.py').read_text()
-    assert 'float alpha = clamp(uSkyColor.a * uSkyStrength, 0.0, 1.0);' in sky
+    assert 'return uSkyEnabled == 0 ? 0.0 : clamp(uSkyColor.a * uSkyStrength, 0.0, 1.0);' in sky
     assert 'float horizonAtmosphere' not in sky
     assert 'float broken = smoothstep(0.33, 0.66, gaps);' in sky
     assert 'basinStarField(ray, region, widths, tone) * clamp(uStarColor.a, 0.0, 1.0) * starVisibility' in sky
-    assert 'float starVisibility=1.0-basinCelestialSkyMask(eye,ray);' in land
+    assert 'float starVisibility=1.0-basinCelestialSkyMask(eye,bodyRay);' in land
     assert 'vContourFade=basinDistanceFade(aUv);' in land
     assert 'vContourFade=max(' not in land
     # The outline's alpha is the faded coverage times bounded (<=1) ridge shaping, never a revived floor.

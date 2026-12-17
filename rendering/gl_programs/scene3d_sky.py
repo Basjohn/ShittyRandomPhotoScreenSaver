@@ -92,52 +92,68 @@ vec4 skyClouds(vec3 ray, vec3 toLight, vec4 cloud, vec2 drift, vec3 shade, vec3 
 }
 // nebula: intensity, scale, filaments, dust (0..1). rim: the outer gas and its filaments; core: the dense heart,
 // which burns toward white. focus: a unit direction the gas gathers around and thins away from (zero: anywhere).
-// octaves: as for the clouds (5 for a visible sky). At 2 or fewer (a reflection, which roughness blurs) only the
-// gas's broad body and colour are drawn: no warp, filaments or dust. Returns additive light (rgb) and the dust's
-// absorption of whatever lies behind (a); region is how deep in a nebula the ray is.
-vec4 skyNebula(vec3 ray, vec3 rim, vec3 core, vec4 nebula, vec3 focus, uint seed, int octaves, out float region) {
+// drift: how far the gas has streamed along its own flow, in radians of sky (0: still). Its band keeps its place; the
+// gas flows along it, the wisps slowly folding as they go, and the patches round it follow at a quarter of the pace.
+// octaves: as for the clouds (5 for a visible sky). At 2 or fewer (a mirror, whose curves and ripples would draw its ropes
+// out into marbled streaks) only the gas's broad body and colour are drawn: no warp, filaments or dust. Returns additive
+// light (rgb) and the dust's absorption of whatever lies behind (a); region is how deep in a nebula the ray is.
+vec4 skyNebula(vec3 ray, vec3 rim, vec3 core, vec4 nebula, vec3 focus, float drift, uint seed, int octaves, out float region) {
     region = 0.0;
     if (nebula.x <= 0.0) return vec4(0.0);
-    vec3 p = ray * mix(0.9, 3.2, nebula.y);
+    float detail = mix(0.9, 3.2, nebula.y);
+    vec3 p = ray * detail;
     // Streams of gas with dark space between them, ragged at their edges, rather than a fill: the regions are
     // drawn out along one flowing direction (detail a third as fast along it), so the gas lies in long bands.
     vec3 flow = normalize(vec3(0.84, 0.54, 0.04));
-    vec3 a = p - flow * dot(p, flow) * 0.66;
+    float streamed = drift * detail * 0.34;        // what a step along the drawn-out flow is in the noise's own space
+    vec3 a = p - flow * (dot(p, flow) * 0.66 + 0.25 * streamed);
     float gather = 0.3 * dot(ray, focus) - 0.12 * length(focus);
     // The gas crowds along one great circle (a galactic band rising diagonally from the horizon), meandering
     // and ragged, with only sparse patches away from it, as a real night sky's nebulae lie along its plane.
     vec3 bandNormal = normalize(cross(vec3(0.200, 0.110, -0.974), vec3(-0.100, 0.000, -0.995)));
-    float across = dot(ray, bandNormal) + 0.8 * (skyFbm3(a * 0.55 + vec3(2.3, 5.1, 0.7), octaves <= 2 ? 1 : 3, seed + 50u) - 0.5);
+    float meander = skyFbm3(a * 0.55 + vec3(2.3, 5.1, 0.7), octaves <= 2 ? 1 : 3, seed + 50u) - 0.5;
+    float across = dot(ray, bandNormal) + 0.8 * meander;
     float band = exp(-across * across / 0.008);
     // Layered streams: a second, thinner strand beside the main one and a faint wide veil round both, so the band
     // reads as several clouds at different depths rather than one ribbon.
     float strand2 = exp(-(across - 0.09) * (across - 0.09) / 0.003);
     float veil = exp(-across * across / 0.05);
+    // Fainter streams run beside it, one after another over the sky, meandering with it, so the sky beyond the band is
+    // not bare (operator, 17 Dec: it "shouldn't feel so limited in area").
+    float beside = 0.5 + 0.5 * cos(6.28318531 * (1.5 * dot(ray, bandNormal) + 0.3) - 3.5 * meander);
+    beside *= beside * beside;
     region = smoothstep(0.50, 0.78, skyFbm3(a * 0.62 + vec3(3.1, 7.7, 1.3), min(octaves, 3), seed + 40u) + gather
-                                    + 0.45 * max(band, 0.75 * strand2) + 0.12 * veil - 0.12);
+                                    + 0.45 * max(band, max(0.75 * strand2, 0.74 * beside)) + 0.12 * veil - 0.12);
     if (region <= 0.0) return vec4(0.0);
+    // The same drawn-out space for the gas itself, so it streams in long wisps rather than round billows; a
+    // warp makes the streams meander and fold.
     if (octaves <= 2) {
-        float broad = smoothstep(0.32, 0.80, skyFbm3(p * 1.4, octaves, seed) * (0.35 + 0.85 * region));
+        float broad = smoothstep(0.32, 0.80, skyFbm3((p - flow * streamed) * 1.4, octaves, seed) * (0.35 + 0.85 * region));
         vec3 glow = mix(rim, core, smoothstep(0.30, 1.0, broad)) * broad * mix(0.85, 0.3, nebula.z);
         return vec4(glow / (1.0 + 0.6 * max(max(glow.r, glow.g), glow.b)) * nebula.x, 0.0);
     }
-    // The same drawn-out space for the gas itself, so it streams in long wisps rather than round billows; a
-    // warp makes the streams meander and fold.
-    vec3 warp = vec3(skyNoise3(a * 1.2, seed + 3u), skyNoise3(a * 1.2 + vec3(5.2, 1.3, 2.8), seed + 4u),
-                     skyNoise3(a * 1.2 + vec3(9.1, 4.4, 7.6), seed + 5u)) - 0.5;
+    a -= flow * 0.75 * streamed;
+    vec3 fold = a * 1.2 + vec3(0.0, 0.0, 0.5 * streamed);      // across the flow, so the warp changes as it travels
+    vec3 warp = vec3(skyNoise3(fold, seed + 3u), skyNoise3(fold + vec3(5.2, 1.3, 2.8), seed + 4u),
+                     skyNoise3(fold + vec3(9.1, 4.4, 7.6), seed + 5u)) - 0.5;
     vec3 q = a + warp * 1.3;
     float body = smoothstep(0.32, 0.80, skyFbm3(q * 1.4, octaves, seed) * (0.35 + 0.85 * region));
     // Filaments: thin bright ridges where a second sum crosses its middle, sharper as they rise, and a finer
     // family of strands threading through them.
-    float strand = 1.0 - abs(2.0 * skyFbm3(q * 2.2 + vec3(1.7), max(1, octaves - 1), seed + 7u) - 1.0);
-    float fine = 1.0 - abs(2.0 * skyFbm3(q * 4.6 + vec3(6.3), max(1, octaves - 2), seed + 9u) - 1.0);
-    // The finest wisps: hair-thin threads through the brighter gas, the filament detail of a real nebula.
-    float hair = 1.0 - abs(2.0 * skyFbm3(q * 9.5 + vec3(2.2, 8.1, 4.4), 2, seed + 11u) - 1.0);
+    float ridge = 1.0 - abs(2.0 * skyFbm3(q * 2.2 + vec3(1.7), max(1, octaves - 1), seed + 7u) - 1.0);
+    // The threads lie nearer than the ropes: they stream a little faster, so the gas has depth as it moves.
+    vec3 near = q - flow * 0.3 * streamed;
+    float fine = 1.0 - abs(2.0 * skyFbm3(near * 4.6 + vec3(6.3), max(1, octaves - 2), seed + 9u) - 1.0);
+    // The finest wisps: hair-thin, through the brighter gas, the filament detail of a real nebula.
+    float hair = 1.0 - abs(2.0 * skyFbm3(near * 9.5 + vec3(2.2, 8.1, 4.4), 2, seed + 11u) - 1.0);
     float edge = smoothstep(0.0, 0.5, region);
     // The gas's own fill gathers round the filaments (soft ropes with dark lanes between them), not an even wash.
-    float rope = 0.25 + 0.75 * pow(strand, 4.0);
-    strand = (pow(strand, mix(3.0, 14.0, nebula.z)) + 0.45 * pow(fine, mix(6.0, 22.0, nebula.z)) * body
-              + 0.30 * pow(hair, mix(10.0, 30.0, nebula.z)) * smoothstep(0.1, 0.6, body)) * edge;
+    float rope = 0.12 + 0.88 * pow(ridge, 5.0);
+    float strand = (pow(ridge, mix(3.0, 18.0, nebula.z)) + 0.45 * pow(fine, mix(6.0, 22.0, nebula.z)) * body
+                    + 0.30 * pow(hair, mix(10.0, 30.0, nebula.z)) * smoothstep(0.1, 0.6, body)) * edge;
+    // Each rope glows into the gas round it, and where a strand crosses a rope in dense gas it burns: a bright knot.
+    float sheath = pow(ridge, 7.0) * edge * (0.25 + 0.75 * body);
+    float knot = pow(ridge * fine, 14.0) * smoothstep(0.25, 0.8, body) * edge;
     float dust = nebula.w <= 0.0 ? 0.0
                : smoothstep(0.46, 0.64, skyFbm3(q * 2.8 + vec3(4.3, 2.1, 8.8), 3, seed + 13u))
                  * nebula.w * smoothstep(0.0, 0.4, region);
@@ -149,7 +165,8 @@ vec4 skyNebula(vec3 ray, vec3 rim, vec3 core, vec4 nebula, vec3 focus, uint seed
     float midTint = smoothstep(0.4, 0.7, skyNoise3(q * 0.3 + vec3(7.4), seed + 23u));
     vec3 tint = mix(mix(rim, core, clamp(0.65 * hue + 0.35 * heat, 0.0, 1.0)), 0.5 * (rim + core), 0.45 * midTint);
     vec3 light = tint * body * region * rope * mix(0.45, 0.12, nebula.z)
-               + mix(tint, core, heat * 0.4) * strand * mix(0.35, 1.1, nebula.z)
+               + mix(tint, core, heat * 0.4) * strand * mix(0.35, 1.5, nebula.z)
+               + tint * sheath * mix(0.12, 0.62, nebula.z) + mix(tint, vec3(1.0), 0.5) * knot * 1.5
                + mix(core, vec3(1.0), 0.4) * heat * heat * heat * 0.45 * rope * rope
                // The veil: faint soft light round the streams, deeper and wider than the gas itself.
                + 0.5 * (rim + core) * 0.03 * veil * smoothstep(0.3, 0.7, skyFbm3(a * 0.35 + vec3(4.1), 2, seed + 27u));
