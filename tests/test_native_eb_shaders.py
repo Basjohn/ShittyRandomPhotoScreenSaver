@@ -274,6 +274,27 @@ def test_only_a_scene_with_atmosphere_draws_the_clear_bubbles_and_the_rest_keep_
     assert drawn["trails"].pack == pack("eb_trails.frag")
 
 
+def test_what_overlaps_counts_by_how_solid_it_is():
+    """R-305: a bubble fading out at the eye kept its weight in the averaged overlap, so the solid bubble behind it took
+    its dark. The packs' own weight, worked out here for a layer with next to nothing left right at the eye."""
+    from rendering.native.extruded_bubble_shaders import CLEAR, TRANSPARENT, shader_files
+
+    files = shader_files()
+    for name in (*TRANSPARENT, *(f"{program}_clear" for program in CLEAR)):
+        body = files[f"eb_{name}.frag"].split("void sceneTransparent(", 1)[1].split("\n}\n", 1)[0]
+        lines = [line.strip() for line in body.splitlines() if line.strip().startswith(("float z", "float weight", "weight"))]
+
+        def weight(alpha: float, depth: float) -> float:
+            scope = {"alpha": alpha, "viewDepth": depth, "clamp": lambda v, a, b: min(max(v, a), b)}
+            for line in lines:
+                if "premultiplied" not in line:                    # the half-float guard, not the rule
+                    exec(line.split("//")[0].rstrip("; ").removeprefix("float "), {"abs": abs, "pow": pow, "min": min}, scope)
+            return scope["weight"]
+
+        faded, solid = 0.02 * weight(0.02, 0.4), 0.5 * weight(0.5, 10.0)
+        assert faded < 0.1 * solid, name
+
+
 def test_the_committed_packs_are_what_the_texts_bake_to():
     pytest.importorskip("PySide6")
     from tools.eb_native_shaders import statuses

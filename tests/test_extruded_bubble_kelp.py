@@ -290,6 +290,21 @@ def test_a_held_passage_leans_the_kelp_and_a_hit_shakes_the_leaves():
     assert hit[3] > quiet[3] == 0.0 and hit[:3] == quiet[:3]
 
 
+def _light_place(**parameters):
+    knobs = {"mode": parameters.pop("mode", "surface"), "surface": 7.0, "sun_below": (0.3, 0.9, -0.3), "light": (1.0, 1.0, 1.0)}
+    return values._placed_light(knobs, {f"extruded_bubble_{name}": value for name, value in parameters.items()})["light_place"]
+
+
+def test_the_fixed_light_has_a_place_and_the_wavelets_alone_only_a_look():
+    plain, wavelets, fixed = _light_place(), _light_place(wavelets=True), _light_place(light_fixed=True)
+    assert plain == (0.0, 0.0, 0.0, 0.0)
+    # Below nothing: no program takes it for a light with a place, and the surface reads its width.
+    assert wavelets[3] < 0.0 and wavelets[:3] == (0.0, 0.0, 0.0)
+    assert fixed[3] > 0.0 and fixed[1] > 7.0 and fixed[0] > 0.0 > fixed[2]                   # under the sun, over the water
+    assert _light_place(light_fixed=True, wavelets=True) == fixed
+    assert _light_place(mode="deep", light_fixed=True, wavelets=True) == plain                # a deep light has no surface
+
+
 def test_without_the_habitat_the_program_has_none_of_it():
     from rendering.native.extruded_bubble_program import program
 
