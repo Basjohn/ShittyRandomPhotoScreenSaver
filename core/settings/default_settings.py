@@ -1457,6 +1457,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_kelp_height': 1.0,
                                     'extruded_bubble_kelp_layout': 1,
                                     'extruded_bubble_kelp_leaf_size': 1.0,
+                                    'extruded_bubble_kelp_near': 'Withers',
                                     'extruded_bubble_kelp_slopes': 1.0,
                                     'extruded_bubble_large_bubbles': [6, 14],
                                     'extruded_bubble_large_size': 1.0,

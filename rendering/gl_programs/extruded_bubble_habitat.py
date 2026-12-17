@@ -27,7 +27,7 @@ from rendering.gl_programs.extruded_bubble_light_grid import (
 )
 from rendering.gl_programs.extruded_bubble_relief import BLADE_GLSL, RELIEF_COMPUTE, STONE_GLSL
 from rendering.gl_programs.portable import portable_family
-from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
+from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, SCENE_OIT_GLSL
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
 
@@ -45,6 +45,8 @@ STAND, TUFT_STAND = 3, 9
 WIRY = 0.88
 #: The strips: rings along a stalk, rows along a leaf.
 STEM_RINGS, LEAF_ROWS, LEAF_COLUMNS = 30, 28, 4
+#: The rows of a strip the lens blurs, a stalk's and a leaf's alike.
+NEAR_ROWS = 30
 #: A plant's record and a ground node's (vec4s).
 PLANT_ROWS, GROUND_ROWS = 3, 2
 #: The storage the two entries write and the draws read (block bindings: the beads' drift and wakes, unused here).
@@ -65,6 +67,15 @@ def stem_vertices() -> int:
 def leaf_vertices() -> int:
     """A leaf's columns as one strip, each joined to the next by two repeated points."""
     return LEAF_COLUMNS * 2 * (LEAF_ROWS + 1) + 2 * (LEAF_COLUMNS - 1)
+
+
+def near_vertices() -> int:
+    return 2 * (NEAR_ROWS + 1)
+
+
+def near_strips(stems: int) -> int:
+    """The strips the lens may blur: each stalk's leaves and the stalk."""
+    return stems * (STEM_LEAVES + 1)
 
 
 def tuft_strips() -> int:
@@ -302,18 +313,19 @@ uniform vec4 uKelpCurrent;   // the sway's phase, how far the current leans the 
 uniform vec2 uKelpAlong;     // the current's way across the world (unit, x and z)
 uniform float uKelpDensity;  // Kelp Density: the stands grow one after another, so moving it never pops one in
 uniform float uKelpLeaf;     // Leaf Size
+uniform float uKelpNear;     // Near Kelp: 0 it withers out of the eye's way, 1 it stands and the lens blurs it
 """
 _STEM_GLSL = f"""
 layout(std430, binding = {PLANTS_BINDING}) readonly buffer EbKelpPlants {{ vec4 kelpPlants[]; }};
 const int PLANT_ROWS = {PLANT_ROWS};
 """ + """
 struct KelpPlant { vec3 root; float height; vec2 lean; float yaw; float seed; float rocks; float radius; float leaf;
-                   float stand; };
+                   float stand; float sunk; };      // sunk: how far its foot follows the rock down, its crown staying
 KelpPlant kelpPlant(int i) {
     vec4 a = kelpPlants[i * PLANT_ROWS], b = kelpPlants[i * PLANT_ROWS + 1], c = kelpPlants[i * PLANT_ROWS + 2];
     float stands = float(i < STEMS ? STEMS / STAND : TUFTS / TUFT_STAND);
     float grown = clamp(uKelpDensity * stands - float(i < STEMS ? i / STAND : (i - STEMS) / TUFT_STAND), 0.0, 1.0);
-    return KelpPlant(a.xyz, a.w * grown, b.xy, b.z, b.w, c.x, c.y * grown, c.z * grown, c.w);
+    return KelpPlant(a.xyz, a.w * grown, b.xy, b.z, b.w, c.x, c.y * grown, c.z * grown, c.w, 0.0);
 }
 // The stalk's point at s (0 its root, 1 its tip): a slow S at rest, leaned and swayed by the current, more toward the
 // tip and later than at the root, its length kept; a tip that would break the surface lies along under it.
@@ -328,6 +340,7 @@ vec3 kelpStem(KelpPlant k, float s) {
     vec2 off = k.lean * s + curve + bent;
     float up = s - 0.5 * dot(off, off) / max(s, 0.15);
     vec3 p = k.root + k.height * vec3(off.x, up, off.y);
+    p.y -= k.sunk * (1.0 - s) * (1.0 - s) * (1.0 - s);
     float over = max(p.y - 8.0, 0.0);
     p.y -= over - 0.45 * (1.0 - exp(-over / 0.45));
     p.xz += uKelpAlong * over * 0.7;
@@ -335,14 +348,25 @@ vec3 kelpStem(KelpPlant k, float s) {
 }
 """
 
-# A plant on the ground as it is drawn: it goes down with the rock that gives way, and is gone before it stands in the way.
+# A plant on the ground as it is drawn: it goes down with the rock that gives way, and withers before it stands in the
+# eye's way; or only its foot goes down and it stands, for the lens to blur (``uKelpNear``).
 _SEEN_GLSL = """
 KelpPlant kelpSeen(int i) {
     KelpPlant k = kelpPlant(i);
     float cap = kelpCap(k.root.xz), bank = k.root.y - k.rocks;
-    float left = smoothstep(1.4, 3.2, kelpAside(k.root.xz));
-    k.root.y = kelpStands(cap, bank, kelpKept(cap, bank)) + k.rocks * kelpRocksKept(k.root.xz); k.height *= left; k.leaf *= left; k.radius *= left;
+    float left = max(smoothstep(1.4, 3.2, kelpAside(k.root.xz)), uKelpNear);
+    float down = k.root.y - kelpStands(cap, bank, kelpKept(cap, bank)) - k.rocks * kelpRocksKept(k.root.xz);
+    k.sunk = down * uKelpNear; k.root.y -= down - k.sunk; k.height *= left; k.leaf *= left; k.radius *= left;
     return k;
+}
+"""
+
+# The stalk's half width: swollen a little where each leaf leaves it, thinner toward the tip, held to the rock by a foot.
+_RADIUS_GLSL = """
+float stemRadius(KelpPlant k, float s) {
+    return k.radius * mix(1.15, 0.22, s) * (1.0 + 0.8 * exp(-s * k.height * 3.2))
+         * (1.0 + 0.62 * pow(0.5 + 0.5 * cos(6.2831853 * s * float(STEM_LEAVES)), 9.0)
+                + 0.30 * (1.0 - fract(s * float(STEM_LEAVES))) + 0.55 * (skyNoise2(vec2(s * k.height * 2.3, 31.0 * k.seed), 769u) - 0.5));
 }
 """
 
@@ -375,6 +399,8 @@ vec3 leafPoint(KelpLeaf l, float t, float v) {
                                      + 0.07 * uKelpCurrent.w * sin(phase * 5.0 - 7.0 * t));
     return p;
 }
+// How much light a stalk's leaf takes in its stand, by its own chance.
+float leafPlace(vec4 r) { return 0.50 + 0.60 * r.x * r.x + 1.4 * pow(r.x, 6.0); }
 // Leaf number ``leaf`` of a plant: where it leaves its stalk, which way, how long and wide. ``r``: its own chance.
 KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
     uint key = uint(plant) * 64u + uint(leaf);
@@ -430,7 +456,7 @@ void main() {
 
 STEM_VERTEX = "#version 460 core\n" + _VIEW_GLSL + _GRID_GLSL + _STEM_UNIFORMS_GLSL + _STEM_GLSL + f"""
 const int STEM_RINGS = {STEM_RINGS};
-""" + _PLACE_GLSL + _GIVES_GLSL + _SEEN_GLSL + """
+""" + _PLACE_GLSL + _GIVES_GLSL + _SEEN_GLSL + _RADIUS_GLSL + """
 out vec3 vWorld;
 out vec3 vAcross;
 out vec3 vToward;
@@ -442,10 +468,7 @@ void main() {
     vec3 along = normalize(kelpStem(k, s + 0.012) - kelpStem(k, max(s - 0.012, 0.0)) + vec3(0.0, 1e-5, 0.0));
     vec3 sight = normalize(p - uEye);
     vec3 across = normalize(cross(along, sight) + vec3(1e-5, 0.0, 0.0));
-    // Swollen a little where each leaf leaves it, thinner toward the tip, held to the rock by a spread foot.
-    float radius = k.radius * mix(1.15, 0.22, s) * (1.0 + 0.8 * exp(-s * k.height * 3.2))
-                 * (1.0 + 0.62 * pow(0.5 + 0.5 * cos(6.2831853 * s * float(STEM_LEAVES)), 9.0)
-                        + 0.30 * (1.0 - fract(s * float(STEM_LEAVES))) + 0.55 * (skyNoise2(vec2(s * k.height * 2.3, 31.0 * k.seed), 769u) - 0.5));
+    float radius = stemRadius(k, s);
     vWorld = p + across * side * radius;
     vAcross = across;
     vToward = normalize(cross(across, along));
@@ -466,6 +489,7 @@ out vec3 vWorld;
 out vec3 vNormal;
 out vec3 vAlong;
 out vec4 vLeaf;      // along (0..1), across (-1..1), seed, how much light its place in the stand takes (below 0: wiry weed)
+out float vStalked;  // 1 a stalk's leaf
 """ + _LEAF_GLSL + """
 void main() {
     int stemLeaves = uKelpStems * STEM_LEAVES, id = gl_InstanceID;
@@ -494,7 +518,8 @@ void main() {
     vWorld = p;
     vAlong = normalize(dt + vec3(0.0, 1e-6, 0.0));
     vNormal = normalize(cross(dt, dv) + vec3(0.0, 1e-7, 0.0));
-    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < WIRY ? -1.25 * (0.30 + 0.70 * kept) : 0.6) : 0.50 + 0.60 * r.x * r.x + 1.4 * pow(r.x, 6.0));
+    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < WIRY ? -1.25 * (0.30 + 0.70 * kept) : 0.6) : leafPlace(r));
+    vStalked = tuft ? 0.0 : 1.0;
     gl_Position = k.height > 0.0 ? kelpClip(p) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
@@ -511,6 +536,7 @@ layout(std140, binding = """ + str(COMPUTE_BLOCK_BINDING) + """) uniform EbKelpS
     float habitat_u_kelp_leaf;
     vec3 habitat_u_eye;
     vec3 habitat_u_kelp_place;
+    float habitat_u_kelp_near;
 };
 #define uKelpCurrent habitat_u_kelp_current
 #define uKelpAlong habitat_u_kelp_along
@@ -518,6 +544,7 @@ layout(std140, binding = """ + str(COMPUTE_BLOCK_BINDING) + """) uniform EbKelpS
 #define uKelpLeaf habitat_u_kelp_leaf
 #define uEye habitat_u_eye
 #define uKelpPlace habitat_u_kelp_place
+#define uKelpNear habitat_u_kelp_near
 """ + SCENE3D_HASH_GLSL + SHADE_GRID_GLSL + _GRID_GLSL + _GIVES_GLSL
 SHADE_COUNT_COMPUTE = (_SHADE_HEAD % "layout(local_size_x = 32) in;") + _STEM_GLSL + _SEEN_GLSL + _LEAF_GLSL + f"""
 layout(std430, binding = {SHADE_COUNT_BINDING}) buffer EbKelpShadeCount {{ uint kelpCount[]; }};
@@ -629,8 +656,6 @@ uniform vec3 uKelpLight;         // the bright window in the surface over the va
 uniform vec3 uKelpPlace;         // where its rays meet, above it
 uniform vec3 uKelpLens;          // the bubbles' own lens: focus, aperture, its circle's scale in pixels
 uniform sampler3D uKelpShade;    // how much of the light arrives (``SHADE_GRID_GLSL``)
-layout(location=0) out vec4 FragColor;
-layout(location=1) out vec4 Emission;
 """ + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + BASIN_MEDIUM_GLSL + SHADE_GRID_GLSL + """
 float habitatArrives = 1.0;     // the share of the light nothing stands in, at the surface being lit
 float habitatOpen = 1.0;        // the light there if nothing stood in it
@@ -656,23 +681,36 @@ float habitatLight(vec3 p, float gather, out vec3 toward) {
          * mix(0.80, 0.18 + 1.9 * smoothstep(0.46, 0.72, patches * 0.75 + fine * 0.25), gather);
     return habitatArrives * habitatOpen;
 }
-const float KELP_LENS_WIDEST = 32.0;      // pixels: what an alpha of nothing means
-// ``cover``: how much of the pixel the surface fills (two samples a pixel).
-void habitatWrite(vec3 colour, vec3 p, float cover) {
+// A surface's light through the water in front of it. ``behind``: the water the backdrop draws along this ray.
+vec3 habitatSeen(vec3 colour, vec3 p, out vec3 behind) {
     vec3 sight = p - uEye;
     float far = length(sight);
     vec3 ray = sight / max(far, 1e-4);
-    // The water the backdrop draws along this ray, as far as the surface in the way lets it gather. The mist builds with
+    // That water, as far as the surface in the way lets it gather. The mist builds with
     // distance: what is near stands dark and clear, what is far goes into the lit water. It takes all colours nearly
     // alike, so a far leaf turns to a silhouette, never to pure green.
-    vec3 behind = basinMedium(ray, habitatShafts());
+    behind = basinMedium(ray, habitatShafts());
     vec3 gathered = mix(basinMedium(ray, 0.0), behind, 1.0 - exp(-far * far * 0.0045));
     // Silt hangs over the floor: the water thickens low down, and under the opening the light stands in it.
     float low = smoothstep(-0.5, -6.0, p.y);
     vec2 under = p.xz - uKelpLight.xz;
     gathered += uShaftColour * uLightStrength * low * (0.010 + 0.030 * exp(-dot(under, under) * 0.012));
     vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);
-    vec3 seen = waterMedium(colour, far * (0.20 + far * far * 0.0029) * (1.0 + 0.45 * low), absorb, gathered);
+    return waterMedium(colour, far * (0.20 + far * far * 0.0029) * (1.0 + 0.45 * low), absorb, gathered);
+}
+"""
+# A solid surface's way into the scene.
+_SCENE_GLSL = """
+layout(location=0) out vec4 FragColor;
+layout(location=1) out vec4 Emission;
+uniform float uKelpNear;
+// 1 where the scene holds a stalk and its leaves, 0 where the lens blurs them (``NEAR_FRAGMENT``).
+float kelpSharp(vec3 p) { return uKelpNear > 0.5 && distance(uEye, p) < uKelpLens.x ? 0.0 : 1.0; }
+const float KELP_LENS_WIDEST = 32.0;      // pixels: what an alpha of nothing means
+// ``cover``: how much of the pixel the surface fills (two samples a pixel).
+void habitatWrite(vec3 colour, vec3 p, float cover) {
+    vec3 behind, seen = habitatSeen(colour, p, behind);
+    float far = distance(uEye, p);
     // Something dark stands behind as often as water does: an edge only ever fades to the darker of the two.
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
     // How far the lens spreads it, kept where the scene's alpha stands at one; the pass that smooths the outlines reads
@@ -700,7 +738,7 @@ float wetSky(vec3 n, vec3 eye, vec3 p) {
     return exp(-dot(at, at) / 90.0) * (0.035 + 0.65 * pow(1.0 - max(dot(n, eye), 0.0), 5.0));
 }
 """
-_FRAGMENT_HEAD = "#version 460 core\n" + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _WET_GLSL
+_FRAGMENT_HEAD = "#version 460 core\n" + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _SCENE_GLSL + _WET_GLSL
 
 ROCK_FRAGMENT = _FRAGMENT_HEAD + STONE_GLSL + """
 in vec3 vWorld;
@@ -765,47 +803,111 @@ void main() {
 }
 """
 
-STEM_FRAGMENT = _FRAGMENT_HEAD + STONE_GLSL + """
+# A stalk's and a leaf's own light, for the draw that stands them in the scene and the one the lens blurs (``NEAR_FRAGMENT``).
+# Neither takes a derivative: the caller says how wide a look at the surface takes in.
+_COLOUR_GLSL = """
+uniform vec3 uKelpColour;
+"""
+_STEM_LIGHT_GLSL = STONE_GLSL + """
+// ``s``: along the stalk (0..1), ``along``: the same in world units, ``x``: across it (-1..1), ``n``: the way its round
+// side faces there; ``fine``, ``span``: how much of the stone's relief, and of its own half width, one look takes in.
+vec3 stemLight(vec3 p, vec3 across, vec3 front, vec3 eye, float s, float along, float seed, float x, float fine, float span) {
+    vec3 n = normalize(across * x + front * sqrt(1.0 - x * x)), toward;
+    float light = habitatLight(p, 1.0, toward);
+    light += 0.22 * habitatOpen * (1.0 - habitatArrives);
+    // Nearly black, rough and slick: what shows it is the light its ridges and nubs mirror.
+    float knot = pow(0.5 + 0.5 * cos(6.2831853 * (s * 9.0 + seed)), 10.0), turn = asin(x);
+    vec4 bark = stoneTile(vec2(turn * 0.16 + 3.0 * seed, along * 0.55 + 7.0 * seed), fine);
+    vec3 up = normalize(cross(front, across));
+    n = normalize(n - 0.55 * (bark.x * across + bark.y * up));
+    float open_ = bark.z;
+    vec3 skin = mix(uKelpColour * vec3(0.22, 0.26, 0.30), uKelpColour * vec3(0.60, 0.70, 0.50), 0.6 * s + 0.4 * knot) * (0.30 + 1.2 * open_);
+    vec3 colour = skin * (uLightColour * light * (0.9 * max(dot(n, toward), 0.0) + 0.05) + basinMedium(n, 0.0) * 1.8 * mix(0.35, 1.0, habitatArrives));
+    // At its edge a little light comes through the soft skin.
+    float edge = pow(abs(x), 6.0) * smoothstep(-0.2, 0.8, dot(across * sign(x), toward));
+    colour += uKelpColour * vec3(0.85, 1.0, 0.60) * uLightColour * light * edge * 0.9 * (0.2 + 1.2 * open_);
+    // Gone where the stalk is thinner than its knots' light could show: never a row of dots.
+    colour += uLightColour * light * (0.5 + 1.6 * knot * smoothstep(0.45, 0.15, span)) * wetShine(n, eye, toward, 0.32, bark.w + 0.6 * span * span) * 8.0;
+    return colour;
+}
+"""
+_LEAF_LIGHT_GLSL = BLADE_GLSL + """
+uniform float uKelpGlow;         // Leaf Glow: the light that comes through a leaf
+uniform float uKelpLeafGrain;    // the veins' relief
+// The blade as it lies at a point of a leaf: its relief, the way it faces with it, its gathered margin, and where in the
+// surface's net of light it stands.
+struct LeafSkin { vec4 blade; vec3 n; float gather; vec2 drawn; };
+LeafSkin leafSkin(vec3 p, float t, float v, float edge, float seed, vec3 n, vec3 along, float fine) {
+    LeafSkin k;
+    float side = v < 0.0 ? 0.0 : 1.0;
+    // The blade's own relief, each leaf its own stretch of it, either way up.
+    float pick = fract(seed * 7.31), up = pick < 0.5 ? 1.0 : -1.0;
+    vec2 at = vec2(clamp(t * mix(0.86, 1.0, fract(seed * 13.7)) + 0.08 * fract(seed * 5.1), 0.0, 1.0), 0.5 + 0.5 * up * sign(v) * edge);
+    k.blade = bladeTile(at, fine);
+    vec3 outward = normalize(cross(n, along));
+    // The margin is gathered into small waves of its own, finer than the blade's: their crests catch the light.
+    k.gather = cos(t * 68.0 + 9.0 * skyNoise2(vec2(t * 7.0 + 31.0 * seed, side * 9.0), 743u) + 2.0 * side);
+    k.n = normalize(n - (along * (k.blade.x + 0.85 * k.gather * edge * edge * edge) + outward * up * k.blade.y) * 1.25 * uKelpLeafGrain);
+    vec3 toward = normalize(uKelpLight - p);
+    k.drawn = (p.xz + p.y * toward.xz / max(toward.y, 0.3)) * 2.3 + 0.12 * p.y;
+    k.drawn += 0.28 * vec2(sin(k.drawn.y * 2.1 + 0.50 * uSurfaceTravel), sin(k.drawn.x * 1.7 - 0.43 * uSurfaceTravel + 1.1));
+    return k;
+}
+// How much one look at the leaf takes in: of the net, of the leaf's length, and how unevenly its skin lies in it.
+struct LeafLook { float net; float along; float uneven; };
+vec3 leafLight(vec3 p, vec3 eye, float t, float v, float edge, float seed, float place, LeafSkin k, LeafLook look) {
+    float side = v < 0.0 ? 0.0 : 1.0;
+    vec3 toward;
+    // A leaf's neighbours let some of it through: in their shade it still glows, dimly.
+    float light = habitatLight(p, 0.80, toward);
+    light = (light + 0.20 * habitatOpen * (1.0 - habitatArrives)) * abs(place);
+    // The moving surface gathers it into a net of fine bright lines that slides over the blades; between them it is dim.
+    float strand = 1.0 - abs(2.0 * skyNoise2(k.drawn + vec2(0.10, -0.07) * uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(k.drawn * 1.7 - 0.09 * uSurfaceTravel + 13.0, 769u) - 1.0);
+    float net = pow(strand, 7.0) + 0.6 * pow(cross_, 9.0);
+    light *= 0.36 + 2.1 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);
+    float facing = dot(k.n, toward), lit = max(facing, 0.0);
+    // Through it: green-gold where the blade is thin, all but nothing where it is not; older toward the tip.
+    float broad = skyNoise2(vec2(t * 2.6 + 40.0 * seed, v * 1.1 + 9.0 * seed), 733u);
+    float thin = clamp(mix(0.42, k.blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
+    vec3 deep = uKelpColour * vec3(0.12, 0.25, 0.36), gold = uKelpColour * mix(vec3(0.62, 0.84, 0.70), vec3(1.24, 1.06, 0.56), smoothstep(0.22, 0.95, thin));
+    if (place < 0.0) thin = 0.95;
+    if (place < 0.0) gold = mix(0.42, 1.0, smoothstep(3.0, 8.0, distance(uEye, p))) * uKelpColour * mix(vec3(0.62, 0.52, 0.34), vec3(1.75, 1.22, 0.62), t * t) * (0.70 + 3.6 * pow(skyNoise2(vec2(t * 9.0 + 60.0 * seed, 3.0 * seed), 787u), 2.5));
+    float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
+    vec3 colour = uLightColour * light * (gold * thin * through * forward * 2.9 * uKelpGlow + deep * (0.14 + 0.9 * lit))
+                + deep * basinMedium(k.n, 0.0) * (1.3 + 0.8 * k.n.y) * mix(0.35, 1.0, habitatArrives);
+    // Slick skin: the opening and the lit surface mirrored in every fold.
+    float slick = wetShine(k.n, eye, toward, 0.42, look.uneven);
+    colour += uLightColour * light * slick * 4.5 * vec3(1.0, 1.0, 0.72) + uShaftColour * habitatArrives * uLightStrength * wetSky(k.n, eye, p) * 0.55 / (1.0 + 12.0 * look.uneven);
+    // Beads of light on the crests of the gathered margin: one here, one there, as each turns to the opening.
+    float crest = smoothstep(0.90, 1.0, k.gather) * smoothstep(0.88, 0.97, edge);
+    if (crest > 0.0) crest *= smoothstep(0.46, 0.74, skyNoise2(vec2(t * 24.0 + 50.0 * seed, side * 11.0 + 0.4 * uSurfaceTravel), 773u));
+    colour += uLightColour * mix(vec3(1.0), uKelpColour * 2.4, 0.62) * crest * light * 1.2 * (1.0 - smoothstep(0.010, 0.030, look.along)) * step(0.0, place);
+    return colour;
+}
+"""
+
+STEM_FRAGMENT = _FRAGMENT_HEAD + _COLOUR_GLSL + _STEM_LIGHT_GLSL + """
 in vec3 vWorld;
 in vec3 vAcross;
 in vec3 vToward;
 in vec4 vStem;
-uniform vec3 uKelpColour;
 void main() {
     // Its outline is never a tube's: small nubs where leaves were, each side its own.
     float way = vStem.w * 5.5 + 40.0 * vStem.z, nub = skyNoise2(vec2(way, vStem.x < 0.0 ? 3.0 : 8.0), 773u);
     float limit = 1.0 - 0.22 * (1.0 - smoothstep(0.30, 0.75, nub)), x = vStem.x / limit, span = max(fwidth(x), 1e-4);
-    float cover = clamp((1.0 - abs(x)) / span + 0.5, 0.0, 1.0);
-    if (cover <= 0.25) discard;
-    x = clamp(x, -1.0, 1.0);
-    vec3 n = normalize(vAcross * x + vToward * sqrt(1.0 - x * x)), toward, eye = normalize(uEye - vWorld);
-    float light = habitatLight(vWorld, 1.0, toward);
-    light += 0.22 * habitatOpen * (1.0 - habitatArrives);
-    // Nearly black, rough and slick: what shows it is the light its ridges and nubs mirror.
-    float knot = pow(0.5 + 0.5 * cos(6.2831853 * (vStem.y * 9.0 + vStem.z)), 10.0), turn = asin(x);
-    vec4 bark = stoneTile(vec2(turn * 0.16 + 3.0 * vStem.z, vStem.w * 0.55 + 7.0 * vStem.z), 0.5 * length(fwidth(vWorld)));
-    vec3 up = normalize(cross(vToward, vAcross));
-    n = normalize(n - 0.55 * (bark.x * vAcross + bark.y * up));
-    float open_ = bark.z;
-    vec3 skin = mix(uKelpColour * vec3(0.22, 0.26, 0.30), uKelpColour * vec3(0.60, 0.70, 0.50), 0.6 * vStem.y + 0.4 * knot) * (0.30 + 1.2 * open_);
-    vec3 colour = skin * (uLightColour * light * (0.9 * max(dot(n, toward), 0.0) + 0.05) + basinMedium(n, 0.0) * 1.8 * mix(0.35, 1.0, habitatArrives));
-    // At its edge a little light comes through the soft skin.
-    float edge = pow(abs(x), 6.0) * smoothstep(-0.2, 0.8, dot(vAcross * sign(x), toward));
-    colour += uKelpColour * vec3(0.85, 1.0, 0.60) * uLightColour * light * edge * 0.9 * (0.2 + 1.2 * open_);
-    // Gone where the stalk is thinner than its knots' light could show: never a row of dots.
-    colour += uLightColour * light * (0.5 + 1.6 * knot * smoothstep(0.45, 0.15, span)) * wetShine(n, eye, toward, 0.32, bark.w + 0.6 * span * span) * 8.0;
+    float cover = clamp((1.0 - abs(x)) / span + 0.5, 0.0, 1.0) * kelpSharp(vWorld);
+    vec3 colour = stemLight(vWorld, vAcross, vToward, normalize(uEye - vWorld), vStem.y, vStem.w, vStem.z, clamp(x, -1.0, 1.0),
+                            0.5 * length(fwidth(vWorld)), span);
     habitatWrite(colour, vWorld, cover);
 }
 """
 
-LEAF_FRAGMENT = _FRAGMENT_HEAD + BLADE_GLSL + """
+LEAF_FRAGMENT = _FRAGMENT_HEAD + _COLOUR_GLSL + _LEAF_LIGHT_GLSL + """
 in vec3 vWorld;
 in vec3 vNormal;
 in vec3 vAlong;
 in vec4 vLeaf;
-uniform vec3 uKelpColour;
-uniform float uKelpGlow;         // Leaf Glow: the light that comes through a leaf
-uniform float uKelpLeafGrain;    // the veins' relief
+in float vStalked;               // 1: a stalk's leaf, 0: a tuft's, which stays on its rock whatever the lens does
 void main() {
     vec3 eye = normalize(uEye - vWorld), n = normalize(vNormal), along = normalize(vAlong);
     if (dot(n, eye) < 0.0) n = -n;
@@ -815,46 +917,110 @@ void main() {
     float tooth = fract(notch), deep_ = 0.02 + 0.08 * skyNoise2(vec2(floor(notch) * 3.7, side * 3.0 + seed * 17.0), 739u);
     deep_ *= 1.0 - smoothstep(0.04, 0.16, fwidth(edge));
     float limit = 0.985 - deep_ * (1.0 - sqrt(max(sin(3.1415927 * pow(tooth, 0.75)), 0.0)));
-    float span = max(fwidth(edge), 1e-4), cover = clamp((limit - edge) / span + 0.5, 0.0, 1.0);
-    if (cover <= 0.25) discard;
+    float span = max(fwidth(edge), 1e-4), cover = clamp((limit - edge) / span + 0.5, 0.0, 1.0) * max(kelpSharp(vWorld), 1.0 - vStalked);
     edge = min(edge / limit, 1.0);
-    // The blade's own relief, each leaf its own stretch of it, either way up.
-    float pick = fract(seed * 7.31), up = pick < 0.5 ? 1.0 : -1.0;
-    vec2 at = vec2(clamp(t * mix(0.86, 1.0, fract(seed * 13.7)) + 0.08 * fract(seed * 5.1), 0.0, 1.0), 0.5 + 0.5 * up * sign(v) * edge);
-    vec4 blade = bladeTile(at, max(fwidth(t), 0.25 * span));
-    vec3 outward = normalize(cross(n, along));
-    // The margin is gathered into small waves of its own, finer than the blade's: their crests catch the light.
-    float gather = cos(t * 68.0 + 9.0 * skyNoise2(vec2(t * 7.0 + 31.0 * seed, side * 9.0), 743u) + 2.0 * side);
-    vec3 bumped = normalize(n - (along * (blade.x + 0.85 * gather * edge * edge * edge) + outward * up * blade.y) * 1.25 * uKelpLeafGrain);
-    vec3 toward;
-    // A leaf's neighbours let some of it through: in their shade it still glows, dimly.
-    float light = habitatLight(vWorld, 0.80, toward);
-    light = (light + 0.20 * habitatOpen * (1.0 - habitatArrives)) * abs(vLeaf.w);
-    // The moving surface gathers it into a net of fine bright lines that slides over the blades; between them it is dim.
-    vec2 drawn = (vWorld.xz + vWorld.y * toward.xz / max(toward.y, 0.3)) * 2.3 + 0.12 * vWorld.y;
-    drawn += 0.28 * vec2(sin(drawn.y * 2.1 + 0.50 * uSurfaceTravel), sin(drawn.x * 1.7 - 0.43 * uSurfaceTravel + 1.1));
-    float strand = 1.0 - abs(2.0 * skyNoise2(drawn + vec2(0.10, -0.07) * uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(drawn * 1.7 - 0.09 * uSurfaceTravel + 13.0, 769u) - 1.0);
-    float net = pow(strand, 7.0) + 0.6 * pow(cross_, 9.0);
-    light *= 0.36 + 2.1 * net * (1.0 - smoothstep(0.02, 0.10, max(fwidth(drawn.x), fwidth(drawn.y))) * 0.8);
-    float facing = dot(bumped, toward), lit = max(facing, 0.0);
-    // Through it: green-gold where the blade is thin, all but nothing where it is not; older toward the tip.
-    float broad = skyNoise2(vec2(t * 2.6 + 40.0 * seed, v * 1.1 + 9.0 * seed), 733u);
-    float thin = clamp(mix(0.42, blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
-    vec3 deep = uKelpColour * vec3(0.12, 0.25, 0.36), gold = uKelpColour * mix(vec3(0.62, 0.84, 0.70), vec3(1.24, 1.06, 0.56), smoothstep(0.22, 0.95, thin));
-    if (vLeaf.w < 0.0) thin = 0.95;
-    if (vLeaf.w < 0.0) gold = mix(0.42, 1.0, smoothstep(3.0, 8.0, distance(uEye, vWorld))) * uKelpColour * mix(vec3(0.62, 0.52, 0.34), vec3(1.75, 1.22, 0.62), t * t) * (0.70 + 3.6 * pow(skyNoise2(vec2(t * 9.0 + 60.0 * seed, 3.0 * seed), 787u), 2.5));
-    float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
-    vec3 colour = uLightColour * light * (gold * thin * through * forward * 2.9 * uKelpGlow + deep * (0.14 + 0.9 * lit))
-                + deep * basinMedium(bumped, 0.0) * (1.3 + 0.8 * bumped.y) * mix(0.35, 1.0, habitatArrives);
-    // Slick skin: the opening and the lit surface mirrored in every fold.
-    vec3 tilts = fwidth(bumped);                                        // within a pixel: folded edges never sparkle
-    float uneven = 1.5 * blade.w + 0.5 * dot(tilts, tilts), slick = wetShine(bumped, eye, toward, 0.42, uneven);
-    colour += uLightColour * light * slick * 4.5 * vec3(1.0, 1.0, 0.72) + uShaftColour * habitatArrives * uLightStrength * wetSky(bumped, eye, vWorld) * 0.55 / (1.0 + 12.0 * uneven);
-    // Beads of light on the crests of the gathered margin: one here, one there, as each turns to the opening.
-    float crest = smoothstep(0.90, 1.0, gather) * smoothstep(0.88, 0.97, edge);
-    if (crest > 0.0) crest *= smoothstep(0.46, 0.74, skyNoise2(vec2(t * 24.0 + 50.0 * seed, side * 11.0 + 0.4 * uSurfaceTravel), 773u));
-    colour += uLightColour * mix(vec3(1.0), uKelpColour * 2.4, 0.62) * crest * light * 1.2 * (1.0 - smoothstep(0.010, 0.030, fwidth(t))) * step(0.0, vLeaf.w);
-    habitatWrite(colour, vWorld, cover);
+    LeafSkin skin = leafSkin(vWorld, t, v, edge, seed, n, along, max(fwidth(t), 0.25 * span));
+    vec3 tilts = fwidth(skin.n);                                        // within a pixel: folded edges never sparkle
+    LeafLook look = LeafLook(max(fwidth(skin.drawn.x), fwidth(skin.drawn.y)), fwidth(t), 1.5 * skin.blade.w + 0.5 * dot(tilts, tilts));
+    habitatWrite(leafLight(vWorld, eye, t, v, edge, seed, vLeaf.w, skin, look), vWorld, cover);
+}
+"""
+
+# Near Kelp, Blurs: the stalks and their leaves nearer than the lens is focused, drawn with the glass instead of in the
+# scene, each spread by the lens over its own strip. Light that passes a thing nearer than the focus spreads, where the
+# thing stands, over a disc as wide as the lens times its share of the way to the focus: what is thinner than the disc
+# lets the scene through, so nothing has to go out of the eye's way.
+KELP_LENS_WIDE = 0.16             # the lens's radius (world units) for each unit of Aperture as the lens takes it
+NEAR_VERTEX = "#version 460 core\n" + SCENE3D_HASH_GLSL + _VIEW_GLSL + _GRID_GLSL + _STEM_UNIFORMS_GLSL + _STEM_GLSL + f"""
+const int NEAR_ROWS = {NEAR_ROWS};
+const float KELP_LENS_WIDE = {KELP_LENS_WIDE};
+""" + _PLACE_GLSL + _GIVES_GLSL + _SEEN_GLSL + _RADIUS_GLSL + """
+uniform vec3 uKelpLens;
+out vec3 vWorld;
+out vec3 vNormal;    // a leaf's: the way its face lies; a stalk's: toward the eye
+out vec3 vAlong;
+out vec3 vAcross;
+out vec4 vLeaf;      // along (0..1); the side ``across`` is, by its sign; seed; a leaf's light, a stalk's way along
+out vec4 vSoft;      // across from its middle, half its width, the lens's disc there (world units); 2 a stalk, else how much of the leaf there is
+""" + _LEAF_GLSL + """
+void main() {
+    int own = STEM_LEAVES + 1, plant = gl_InstanceID / own, leaf = gl_InstanceID % own;
+    bool stalk = leaf == STEM_LEAVES;
+    KelpPlant k = kelpSeen(plant);
+    vWorld = vNormal = vAlong = vAcross = vec3(0.0);
+    vLeaf = vSoft = vec4(0.0);
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    if (k.height <= 0.0) return;
+    float s = float(gl_VertexID >> 1) / float(NEAR_ROWS), side = float(gl_VertexID & 1) * 2.0 - 1.0, focus = uKelpLens.x, seed = k.seed, wide, turned = 1.0, place, kept = 2.0;
+    vec3 p, along, across, front;
+    if (stalk) {
+        if (distance(k.root.xz, uEye.xz) > focus + 4.5) return;                  // none of it can lean this near
+        p = kelpStem(k, s);
+        along = normalize(kelpStem(k, s + 0.012) - kelpStem(k, max(s - 0.012, 0.0)) + vec3(0.0, 1e-5, 0.0));
+        across = normalize(cross(along, normalize(p - uEye)) + vec3(1e-5, 0.0, 0.0));
+        wide = stemRadius(k, s);
+        front = cross(across, along);
+        place = s * k.height;
+    } else {
+        vec4 r;
+        KelpLeaf l = kelpLeaf(k, plant, leaf, false, r);
+        if (distance(l.base, uEye) - 1.1 * l.length_ > focus + 0.6) return;
+        float ahead = s < 0.5 ? 0.02 : -0.02;
+        p = leafPoint(l, s, 0.0);
+        along = normalize((leafPoint(l, s + ahead, 0.0) - p) * sign(ahead) + vec3(0.0, 1e-6, 0.0));
+        vec3 one = leafPoint(l, s, -1.0), other = leafPoint(l, s, 1.0), half_ = 0.5 * (other - one);
+        across = normalize(cross(along, normalize(p - uEye)) + vec3(1e-5, 0.0, 0.0));
+        wide = max(abs(dot(half_, across)), 0.22 * length(half_));               // as wide as the eye sees it; its folds keep it from a line
+        // Where it runs straight at the eye it has no side to spread to: it thins out there, never a fan of spikes.
+        kept = 1.0 - smoothstep(0.80, 0.96, abs(dot(along, normalize(p - uEye))));
+        turned = dot(half_, across) < 0.0 ? -1.0 : 1.0;
+        p = mix(p, 0.5 * (one + other), 0.5);
+        front = cross(along, half_) + vec3(0.0, 1e-7, 0.0);
+        place = leafPlace(r);
+        seed = l.seed;
+    }
+    float far = distance(p, uEye), disc = KELP_LENS_WIDE * uKelpLens.y * max(1.0 - far / max(focus, 0.1), 0.0);
+    float reach = far < focus + 1.6 ? wide + max(disc, 0.004 * far) : 0.0;       // nothing to draw past the focus
+    vWorld = p + across * side * reach;
+    vAlong = along;
+    vAcross = across;
+    vNormal = normalize(front);
+    if (stalk && dot(vNormal, p - uEye) > 0.0) vNormal = -vNormal;
+    vLeaf = vec4(s, turned, seed, place);
+    vSoft = vec4(side * reach, wide, disc, kept);
+    gl_Position = kelpClip(vWorld);
+}
+"""
+NEAR_FRAGMENT = "#version 460 core\n" + SCENE_OIT_GLSL + "layout(location=2) out vec4 Emission;\n" + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _WET_GLSL + _COLOUR_GLSL + _STEM_LIGHT_GLSL + _LEAF_LIGHT_GLSL + """
+in vec3 vWorld;
+in vec3 vNormal;
+in vec3 vAlong;
+in vec3 vAcross;
+in vec4 vLeaf;
+in vec4 vSoft;
+void main() {
+    float far = distance(uEye, vWorld), pixel = 0.7 * length(fwidth(vWorld)), wide = max(vSoft.y, 1e-4), disc = max(vSoft.z, pixel);
+    // The strip seen through the lens's disc: its two edges, each as soft as the disc is wide.
+    float cover = smoothstep(-1.0, 1.0, (wide - vSoft.x) / disc) + smoothstep(-1.0, 1.0, (wide + vSoft.x) / disc) - 1.0;
+    // The scene holds it where it is in focus; there the two draws pass it over without a seam. At the lens it is gone.
+    cover *= (1.0 - smoothstep(uKelpLens.x, uKelpLens.x + 0.5, far)) * smoothstep(0.5, 4.5, far) * min(vSoft.w, 1.0);
+    vec3 eye = normalize(uEye - vWorld), colour;
+    // Across it, the light of its whole width runs out over the disc: its edges are nowhere but in the cover.
+    float t = clamp(vLeaf.x, 0.0, 1.0), seed = vLeaf.z, soft = disc / wide, x = clamp(vSoft.x / (wide + disc), -1.0, 1.0) * mix(1.0, 0.75, min(soft, 1.0));
+    if (vSoft.w > 1.5) colour = stemLight(vWorld, vAcross, normalize(vNormal), eye, t, vLeaf.w, seed, x, max(pixel, disc), soft);
+    else {
+        vec3 n = normalize(vNormal);
+        if (dot(n, eye) < 0.0) n = -n;
+        float v = x * sign(vLeaf.y), long_ = disc * 0.4;
+        LeafSkin skin = leafSkin(vWorld, t, v, abs(v), seed, n, normalize(vAlong), max(long_, 0.12 * soft));
+        // Its veins go before its colour does.
+        float gone = min(1.6 * soft, 1.0);
+        skin.n = normalize(mix(skin.n, n, gone)); skin.gather *= 1.0 - gone; skin.blade.z = mix(skin.blade.z, 0.55, gone);
+        colour = leafLight(vWorld, eye, t, v, abs(v), seed, vLeaf.w, skin, LeafLook(2.3 * max(disc, pixel), long_, 1.5 * skin.blade.w + 0.2 * min(soft, 1.0)));
+    }
+    vec3 behind;
+    sceneTransparent(habitatSeen(colour, vWorld, behind) * cover, cover, far);
+    Emission = vec4(0.0);
 }
 """
 
@@ -943,11 +1109,15 @@ void main() {
 
 _FAMILY, HABITAT_BLOCK = portable_family(
     {"rock_vertex": ROCK_VERTEX, "stem_vertex": STEM_VERTEX, "leaf_vertex": LEAF_VERTEX,
-     "rock": ROCK_FRAGMENT, "stem": STEM_FRAGMENT, "leaf": LEAF_FRAGMENT},
-    (("rock_vertex", ("rock",)), ("stem_vertex", ("stem",)), ("leaf_vertex", ("leaf",))),
+     "near_vertex": NEAR_VERTEX,
+     "rock": ROCK_FRAGMENT, "stem": STEM_FRAGMENT, "leaf": LEAF_FRAGMENT, "near": NEAR_FRAGMENT},
+    (("rock_vertex", ("rock",)), ("stem_vertex", ("stem",)), ("leaf_vertex", ("leaf",)), ("near_vertex", ("near",))),
     block="EbHabitat", samplers=EB_SAMPLERS)
+# The module's own texts are the converted ones, as the program module's are.
+ROCK_VERTEX, STEM_VERTEX, LEAF_VERTEX, NEAR_VERTEX, ROCK_FRAGMENT, STEM_FRAGMENT, LEAF_FRAGMENT, NEAR_FRAGMENT = (
+    _FAMILY[key] for key in ("rock_vertex", "stem_vertex", "leaf_vertex", "near_vertex", "rock", "stem", "leaf", "near"))
 #: Each draw's (vertex, fragment) text over the family's one block.
-HABITAT_DRAWS = {name: (_FAMILY[f"{name}_vertex"], _FAMILY[name]) for name in ("rock", "stem", "leaf")}
+HABITAT_DRAWS = {name: (_FAMILY[f"{name}_vertex"], _FAMILY[name]) for name in ("rock", "stem", "leaf", "near")}
 HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE, "shade_count": SHADE_COUNT_COMPUTE,
                    "shade_sweep": SHADE_SWEEP_COMPUTE,
                    **RELIEF_COMPUTE}
@@ -955,4 +1125,4 @@ HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE, "shade_co
 __all__ = ["EDGES_FRAGMENT", "EDGES_VERTEX", "GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "LAYOUT_MEMBERS", "PLACE_RISE", "PLACE_WIDTH", "PLANTS", "SHADE", "SHADE_COUNT",
            "SHADE_GRID_GLSL", "SHADE_SIZE",
            "STEMS", "STEM_LEAVES", "TUFTS", "TUFT_LEAVES", "buffer_bytes", "ground_rows", "ground_vertices",
-           "leaf_vertices", "shade_groups", "stem_vertices", "tuft_strips"]
+           "leaf_vertices", "near_strips", "near_vertices", "shade_groups", "stem_vertices", "tuft_strips"]

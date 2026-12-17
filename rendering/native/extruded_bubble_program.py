@@ -122,8 +122,9 @@ def habitat_fields() -> list[str]:
 
 def _habitat(pack, replace, shafts) -> tuple:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
-    ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room) and its buffers, the light
-    grid's image and the sampler every reader of it takes."""
+    ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room), what
+    the lens blurs of it (its geometry and samplers), its buffers, the light grid's image and the sampler every reader
+    of it takes."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp, extruded_bubble_relief as relief
     from rendering.native.mode import (
         ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, PassSampler, StorageBuffer,
@@ -168,7 +169,11 @@ def _habitat(pack, replace, shafts) -> tuple:
              draw("stem", strip("stem", kelp.stem_vertices(), "kelp_stems", "EbKelpPlants", kelp.PLANTS)),
              draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
                                cull="back"))]
-    return (entries, draws, [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items()],
+    # What the lens blurs, for the glass's own target: it reads what the leaves and the stalks read.
+    near = (PassGeometry(pack("eb_kelp_near.vert"), topology="triangle_strip", vertices=kelp.near_vertices(),
+                         instances="kelp_near_strips", storage=(("EbKelpPlants", kelp.PLANTS),)),
+            (shafts, shade, *tiles["stone"], *tiles["blade"]))
+    return (entries, draws, near, [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items()],
             [StorageImage(kelp.SHADE, kelp.SHADE_SIZE, "r16f"),
              *(StorageImage(name, size, relief.RELIEF_FORMAT) for name, size in relief.RELIEF_IMAGES.items())], shade)
 
@@ -209,7 +214,7 @@ def program(variant: tuple) -> dict:
     kelp_draws: list = []
     images: list = []
     if habitat:
-        entries, kelp_draws, kelp_buffers, images, shade = _habitat(qsb, replace, shafts)
+        entries, kelp_draws, kelp_near, kelp_buffers, images, shade = _habitat(qsb, replace, shafts)
         passes, buffers = passes + entries, buffers + kelp_buffers
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb("eb_probe_backdrop.frag"), "replace", target=PROBE,
@@ -257,8 +262,10 @@ def program(variant: tuple) -> dict:
                            (background, probe)),
                transparent("trails", PassGeometry(qsb("eb_trails.vert"), topology="triangle_strip",
                                                   vertices=2 * (TRAIL_SEGMENTS + 1), instances="trail_instances",
-                                                  storage=(("EbWakes", "wakes"),)), (background,), look=""),
-               TransparencyResolve("glass_resolve", GLASS)]
+                                                  storage=(("EbWakes", "wakes"),)), (background,), look="")]
+    if habitat:                                              # last, the nearest, where nothing sorts them
+        passes.append(transparent("kelp_near", *kelp_near, look=""))
+    passes.append(TransparencyResolve("glass_resolve", GLASS))
     near = (PassOutput(True, "premultiplied"), PassOutput(True, maximum))
     # Clear bubbles soften by themselves (``EB_CLEAR_GLASS``): no near layer, no gather over the whole frame.
     passes += [] if clear else [

@@ -63,7 +63,10 @@ CLEAR = ("shells", "clusters", "beads")
 #: Python program draws them), and their three packs share one block's members under this one name, so the record holds
 #: each member once.
 HABITAT = "habitat"
-HABITAT_DRAWS = ("rock", "stem", "leaf")
+HABITAT_DRAWS = ("rock", "stem", "leaf", "near")
+#: The one of them drawn into the transparency target: what stands nearer than the lens is focused (it ships a sorted
+#: pack too).
+HABITAT_TRANSPARENT = "near"
 #: The programs drawn into the probe's cube (one attachment: no emission output).
 CUBE = ("probe_backdrop", "proxies")
 
@@ -108,6 +111,15 @@ def block_members(program: str) -> tuple[str, ...]:
 #: solid bubble seen through it took its dark: a flat black disc. Each counts by how much of it there is instead.
 _WEIGHT = "    weight *= clamp(alpha * 10.0, 0.0, 1.0) + 0.01;\n"
 _OWN_WEIGHT = "    weight = min(weight, 60.0) * (alpha * alpha + 0.001);\n"
+
+
+def _own_weight(fragment: str) -> str:
+    """A transparent fragment whose light counts by how much of it there is (``_OWN_WEIGHT``)."""
+    if fragment.count(_WEIGHT) != 1:
+        raise ValueError("a transparent program's fragment weighs its light once, as SCENE_OIT_GLSL does")
+    return fragment.replace(_WEIGHT, _OWN_WEIGHT)
+
+
 _SORTED_GLSL = """
 layout(location = 0) out vec4 SceneColour;
 void sceneTransparent(vec3 premultiplied, float alpha, float viewDepth) {
@@ -381,9 +393,7 @@ def shader_files() -> dict[str, str]:
         vertex, located = _located(vertex, fragment)
         files[f"eb_{name}.vert"] = _instanced(_renamed(vertex, program), program)
         if program in TRANSPARENT:          # what overlaps counts by how much of it there is (``_OWN_WEIGHT``)
-            if located.count(_WEIGHT) != 1:
-                raise ValueError("a transparent program's fragment weighs its light once, as SCENE_OIT_GLSL does")
-            located = located.replace(_WEIGHT, _OWN_WEIGHT)
+            located = _own_weight(located)
         files[f"eb_{name}.frag"] = _instanced(_renamed(located, program), program)
         if program == "shafts":             # the same rays, stopped by what stands in the Kelp Habitat's light grid
             files["eb_shafts_kelp.frag"] = files["eb_shafts.frag"].replace(_VERSION, _VERSION + "#define KELP_LIGHT_GRID\n", 1)
@@ -408,9 +418,13 @@ def _habitat_files() -> dict[str, str]:
     for draw in HABITAT_DRAWS:
         vertex, fragment = kelp.HABITAT_DRAWS[draw]
         vertex, fragment = placed_vertex(vertex), placed_fragment(fragment)
-        vertex, fragment = _located(_unread_removed(vertex, fragment), fragment)
+        vertex, located = _located(_unread_removed(vertex, fragment), fragment)
         files[f"eb_kelp_{draw}.vert"] = _instanced(_renamed(vertex, HABITAT), HABITAT)
-        files[f"eb_kelp_{draw}.frag"] = _instanced(_renamed(fragment, HABITAT), HABITAT)
+        if draw == HABITAT_TRANSPARENT:
+            files[f"eb_kelp_{draw}_sorted.frag"] = _instanced(
+                _renamed(_located(vertex, sorted_text(fragment))[1], HABITAT), HABITAT)
+            located = _own_weight(located)
+        files[f"eb_kelp_{draw}.frag"] = _instanced(_renamed(located, HABITAT), HABITAT)
     return files
 
 

@@ -2151,6 +2151,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Set how far a held loud passage leans the kelp over; it rises again as the passage ends.'),
         Slider("extruded_bubble_kelp_flutter", "Hit Flutter:", 0.0, 1.0, bucket="habitat", when=_EB_KELP,
                tooltip='Set how much a hit in the music shakes the leaves.'),
+        Choice("extruded_bubble_kelp_near", "Near Kelp:", ("Withers", "Blurs"), bucket="habitat", when=_EB_KELP,
+               tooltip="Choose what kelp does as it comes between you and the scene. Withers: it sinks away into the rock and grows back behind you. Blurs: it keeps its place, and the lens softens it until you see through it. Focus sets where the blur begins, Aperture how far it spreads."),
         Slider("extruded_bubble_kelp_slopes", "Rock Slopes:", 0.2, 1.6, bucket="habitat", when=_EB_KELP,
                tooltip='Set how steeply the rock climbs at both sides of the valley.'),
         Slider("extruded_bubble_kelp_boulders", "Boulders:", 0.0, 1.5, bucket="habitat", when=_EB_KELP,

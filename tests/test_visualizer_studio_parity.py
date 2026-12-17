@@ -361,6 +361,8 @@ def test_studio_edits_save_and_reload_every_plain_control_through_settings(studi
         key = prop.path[0]
         if len(prop.path) != 1 or prop.view_pose or key not in settings_keys(mode):
             continue
+        if not prop.enabled:                             # greyed: this run cannot draw its effect
+            continue
         if key not in plain | _technical_keys(mode) | _family_keys(mode):
             continue
         if prop.instrument not in (SCALAR, SWITCH, CHOICE):
