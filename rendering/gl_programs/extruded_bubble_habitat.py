@@ -41,8 +41,8 @@ STEM_LEAVES, TUFT_LEAVES = 9, 7
 STAND, TUFT_STAND = 3, 6
 #: The strips: rings along a stalk, rows along a leaf.
 STEM_RINGS, LEAF_ROWS, LEAF_COLUMNS = 30, 28, 4
-#: A plant's record (vec4s).
-PLANT_ROWS = 3
+#: A plant's record and a ground node's (vec4s).
+PLANT_ROWS, GROUND_ROWS = 3, 2
 #: The storage the two entries write and the draws read (block bindings: the beads' drift and wakes, unused here).
 GROUND, PLANTS = "kelp_ground", "kelp_plants"
 GROUND_BINDING, PLANTS_BINDING = 6, 7
@@ -72,31 +72,13 @@ def ground_rows() -> int:
 
 
 def buffer_bytes() -> dict[str, int]:
-    return {GROUND: 16 * GROUND_NODES[0] * GROUND_NODES[1], PLANTS: 16 * PLANT_ROWS * (STEMS + TUFTS),
+    return {GROUND: 16 * GROUND_ROWS * GROUND_NODES[0] * GROUND_NODES[1], PLANTS: 16 * PLANT_ROWS * (STEMS + TUFTS),
             SHADE_COUNT: 4 * SHADE_SIZE[0] * SHADE_SIZE[1] * SHADE_SIZE[2]}
 
 
 def shade_groups() -> dict[str, tuple[int, int, int]]:
     """The light grid's two entries' groups: every plant, every column."""
     return {"count": (-(-(STEMS + TUFTS) // 32), 1, 1), "sweep": (-(-SHADE_SIZE[0] // 8), -(-SHADE_SIZE[1] // 8), 1)}
-
-
-_GRID_GLSL = f"""
-const ivec3 SHADE_SIZE = ivec3({SHADE_SIZE[0]}, {SHADE_SIZE[1]}, {SHADE_SIZE[2]});
-const float SHADE_RISE = {PLACE_RISE:.2f};
-""" + """
-const float SHADE_DEEP = 17.5;      // the deepest row, under the surface
-const float SHADE_TURN = 1.22;      // the widest way the columns lean (radians)
-vec3 shadeAt(vec3 p, vec3 place) {
-    float below = max(place.y - p.y, 0.25);
-    vec2 turn = atan((p.xz - place.xz) / below) / SHADE_TURN;
-    return vec3(turn * 0.5 + 0.5, (below - SHADE_RISE) / SHADE_DEEP);
-}
-vec3 shadePlace(vec3 at, vec3 place) {
-    float below = SHADE_RISE + at.z * SHADE_DEEP;
-    return place + vec3(tan((at.x * 2.0 - 1.0) * SHADE_TURN) * below, -below, tan((at.y * 2.0 - 1.0) * SHADE_TURN) * below);
-}
-"""
 
 
 _GRID_GLSL = f"""
@@ -109,6 +91,7 @@ const int STEM_LEAVES = {STEM_LEAVES};
 const int TUFT_LEAVES = {TUFT_LEAVES};
 const int STAND = {STAND};
 const int TUFT_STAND = {TUFT_STAND};
+const int GROUND_ROWS = {GROUND_ROWS};
 """ + """
 vec2 groundPlace(ivec2 node) {
     // Fine in the middle, wide at the rim: never a step between two densities.
@@ -117,10 +100,17 @@ vec2 groundPlace(ivec2 node) {
 }
 """
 
-# The height of the ground at any place (the entries alone call it: the draws read the grid).
+# The height of the ground at any place (the entries alone call it: the draws read the grid). It is a bank and the
+# boulders on it, kept apart: where the eye needs room the bank gives way, and the same boulders stand on it lower down.
 _HEIGHT_GLSL = """
 float kelpRandom(uint key, uint salt) { return sceneRandom(key, salt, 977u + kelp_seed); }
-// Rounded stones packed in warped cells: the highest dome over a place, 0 between them.
+float kelpMost(float a, float b, float k) {          // the higher of two, joined softly
+    float m = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
+    return mix(b, a, m) + k * m * (1.0 - m);
+}
+float kelpLeast(float a, float b, float k) { return -kelpMost(-a, -b, k); }
+// Boulders packed in warped cells: rounded blocks, each broken along two flat faces of its own and lying its own way.
+// How high they stand over a place, 0 between them.
 float kelpStones(vec2 p, float cell, float most, uint salt) {
     vec2 q = p / cell;
     ivec2 home = ivec2(floor(q));
@@ -131,36 +121,48 @@ float kelpStones(vec2 p, float cell, float most, uint salt) {
         vec4 r = vec4(kelpRandom(key, salt), kelpRandom(key, salt + 1u), kelpRandom(key, salt + 2u),
                       kelpRandom(key, salt + 3u));
         if (r.w > most) continue;
+        vec4 f = vec4(kelpRandom(key, salt + 4u), kelpRandom(key, salt + 5u), kelpRandom(key, salt + 6u), kelpRandom(key, salt + 7u));
         vec2 d = q - (vec2(at) + 0.2 + 0.6 * r.xy);
-        float turn = 6.2831853 * r.z;                           // longer one way than the other, each its own way
-        d = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * d * vec2(0.8, 1.25);
-        float size = 0.34 + 0.34 * r.z, away = length(d) / size;
-        top = max(top, size * (0.55 + 0.6 * r.x) * sqrt(max(1.0 - away * away * away, 0.0)));
+        float turn = 6.2831853 * r.z;
+        d = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * d * vec2(0.78, 1.28);
+        float size = 0.40 + 0.34 * f.x, away = length(d) / size;
+        if (away >= 1.0) continue;
+        float high = size * (0.46 + 0.34 * f.y), dome = high * pow(1.0 - away * away * away, 0.62);
+        // Its top lies in a plane of its own, and one side is sheared off.
+        float lid = high * (0.80 + 0.10 * f.z) + dot(d, vec2(0.42 * (f.z - 0.5), 0.50 * (f.w - 0.5)) * 1.6);
+        float side = 6.2831853 * f.w, shear = high * 1.15 - 1.3 * max(dot(d, vec2(cos(side), sin(side))) - 0.30 * size, 0.0);
+        dome = kelpLeast(kelpLeast(dome, lid, 0.05 * size), shear, 0.04 * size);
+        top = kelpMost(top, max(dome, 0.0), 0.035);
     }
-    return top * cell;
+    return max(top - 0.009, 0.0) * cell;
 }
-float kelpHeight(vec2 p) {
+// The bank: a valley that wanders along the view, past its floor climbing at both sides, never through the surface.
+float kelpBank(vec2 p) {
     uint s = 401u + kelp_seed * 31u;
-    vec2 warp = vec2(skyFbm2(p * 0.12, 3, s), skyFbm2(p * 0.12 + 7.3, 3, s + 7u)) - 0.5;
-    vec2 w = p + 4.0 * warp;
-    // The valley wanders along the view; past its floor the ground climbs at both sides, never through the surface.
+    vec2 warp = vec2(skyFbm2(p * 0.12, 3, s), skyFbm2(p * 0.12 + 7.3, 3, s + 7u)) - 0.5, w = p + 4.0 * warp;
     float across = w.x - 1.1 * sin(p.y * 0.16 + 1.3), out_ = max(abs(across) - 2.4, 0.0);
-    float climb = kelp_slope * (0.80 * out_ + 0.070 * out_ * out_);
-    climb = 12.5 * (1.0 - exp(-climb / 12.5));
-    float h = -7.2 + climb + 0.9 * (skyFbm2(p * 0.21 + 3.1, 3, s + 13u) - 0.5) * (1.0 + 0.35 * out_);
-    // Ledges: the slope steps where the rock is layered.
-    float step_ = 1.35, layer = h / step_ + 0.9 * skyFbm2(p * 0.17, 2, s + 19u);
-    float tread = floor(layer) + smoothstep(0.50, 0.98, fract(layer));
-    h += (tread - layer) * step_ * 0.55 * smoothstep(0.0, 1.6, out_) * kelp_boulders;
-    vec2 grit = p + 0.5 * (vec2(skyFbm2(p * 0.8, 3, s + 23u), skyFbm2(p * 0.8 + 5.1, 3, s + 29u)) - 0.5);
-    h += kelp_boulders * (1.15 * kelpStones(grit, 3.6, 0.62, 11u) + 0.72 * kelpStones(grit, 1.55, 0.75, 17u)
-                          + 0.50 * kelpStones(grit, 0.62, 0.75, 23u));
-    h += kelp_boulders * 0.28 * (skyFbm2(p * 1.9, 4, s + 37u) - 0.5);
+    float climb = kelp_slope * (0.46 * out_ + 0.035 * out_ * out_);
+    climb = 8.6 * (1.0 - exp(-climb / 8.6));
+    // The middle of the scene lies deepest, so from every side the eye looks over a rim and down.
+    float h = -7.0 - 2.4 * exp(-dot(p, p) / 160.0) + climb + 1.0 * (skyFbm2(p * 0.15 + 3.1, 2, s + 13u) - 0.5) * (1.0 + 0.30 * out_);
     // A clear bowl round the home view, whatever the layout: the eye never starts inside a rock.
-    float bowl = -6.5 + 0.85 * max(length((p - vec2(0.0, 15.0)) * vec2(1.0, 0.8)) - 1.6, 0.0), k = 0.9;
-    float m = clamp(0.5 + 0.5 * (bowl - h) / k, 0.0, 1.0);
-    return mix(bowl, h, m) - k * m * (1.0 - m);
+    float bowl = -6.9 + 0.75 * max(length((p - vec2(0.0, 15.0)) * vec2(1.0, 0.8)) - 1.6, 0.0);
+    return kelpLeast(bowl, h, 1.6);
 }
+// What lies on it: great boulders, smaller ones between and on them, rubble in their hollows, layered and worn.
+float kelpRocks(vec2 p) {
+    uint s = 401u + kelp_seed * 31u;
+    vec2 grit = p + 0.55 * (vec2(skyFbm2(p * 0.7, 3, s + 23u), skyFbm2(p * 0.7 + 5.1, 3, s + 29u)) - 0.5);
+    float h = 1.25 * kelpStones(grit, 4.8, 0.80, 11u);
+    h = kelpMost(h, 0.62 * h + kelpStones(grit + 9.3, 2.3, 0.80, 19u), 0.10);
+    h = kelpMost(h, 0.86 * h + 0.85 * kelpStones(grit + 4.1, 0.95, 0.70, 31u), 0.05);
+    h = kelpMost(h, 0.97 * h + 0.70 * kelpStones(p + 0.06 * grit, 0.36, 0.62, 43u), 0.02);
+    // Layers: each rock's own bedding shows as low steps in its sides.
+    float bed = h * 4.2 + dot(p, vec2(0.55, 0.35)) + 1.6 * skyFbm2(p * 0.5, 2, s + 41u), worn = skyFbm2(p * 3.1, 4, s + 37u) - 0.5;
+    h += 0.085 * (smoothstep(0.55, 0.95, fract(bed)) - fract(bed)) * smoothstep(0.1, 0.5, h) + 0.16 * worn;
+    return kelp_boulders * h;
+}
+float kelpHeight(vec2 p) { return kelpBank(p) + kelpRocks(p); }
 """
 
 
@@ -184,18 +186,21 @@ void main() {
     vec2 p = groundPlace(node);
     vec2 e = 0.5 * (groundPlace(min(node + 1, GROUND_NODES - 1)) - groundPlace(max(node - 1, ivec2(0))));
     e = max(e, vec2(0.05));
-    float h = kelpHeight(p);
-    float left = kelpHeight(p - vec2(e.x, 0.0)), right = kelpHeight(p + vec2(e.x, 0.0));
-    float near = kelpHeight(p - vec2(0.0, e.y)), far = kelpHeight(p + vec2(0.0, e.y));
-    vec3 n = normalize(vec3((left - right) / (2.0 * e.x), 1.0, (near - far) / (2.0 * e.y)));
-    // How hollow it lies: the ground round it against its own height, near and a little further out. Above 1 it is a
-    // crest: the ground falls away from it all round.
+    float h = kelpRocks(p);
+    vec2 bank = vec2(kelpBank(p + vec2(e.x, 0.0)) - kelpBank(p - vec2(e.x, 0.0)),
+                     kelpBank(p + vec2(0.0, e.y)) - kelpBank(p - vec2(0.0, e.y))) / (2.0 * e);
+    vec2 rocks = vec2(kelpRocks(p + vec2(e.x, 0.0)) - kelpRocks(p - vec2(e.x, 0.0)),
+                      kelpRocks(p + vec2(0.0, e.y)) - kelpRocks(p - vec2(0.0, e.y))) / (2.0 * e);
+    // How hollow it lies: the rock round it against its own height, near and a little further out. Above 1 it is a
+    // crest: the rock falls away from it all round.
     float hollow = 0.0;
-    for (int i = 0; i < 12; ++i) {
-        float turn = 2.3999632 * float(i), reach = 0.25 + 0.14 * float(i);
-        hollow += clamp((kelpHeight(p + reach * vec2(cos(turn), sin(turn))) - h) / reach, -0.8, 1.2) / 12.0;
+    for (int i = 0; i < 16; ++i) {
+        float turn = 2.3999632 * float(i), reach = 0.14 + 0.011 * float(i * i);
+        hollow += clamp((kelpRocks(p + reach * vec2(cos(turn), sin(turn))) - h) / reach, -0.8, 1.2) / 16.0;
     }
-    kelpGround[node.y * GROUND_NODES.x + node.x] = vec4(h, n.x, n.z, clamp(1.0 - 1.15 * hollow, 0.08, 1.4));
+    int at = GROUND_ROWS * (node.y * GROUND_NODES.x + node.x);
+    kelpGround[at] = vec4(kelpBank(p), bank, h);
+    kelpGround[at + 1] = vec4(rocks, clamp(1.0 - 1.15 * hollow, 0.08, 1.4), 0.0);
 }
 """)
 
@@ -243,7 +248,7 @@ void main() {
                   + 0.10 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5) - vec2(0.010 * p.x, 0.0);
         rows[0] = vec4(p.x, h - 0.12, p.y, tall);
         rows[1] = vec4(lean, 6.2831853 * kelpRandom(own, 52u), seed);
-        rows[2] = vec4(tuft ? 1.0 : 0.0, tuft ? 0.0 : young ? 0.026 : mix(0.040, 0.088, pow(kelpRandom(own, 53u), 1.6)),
+        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.026 : mix(0.040, 0.088, pow(kelpRandom(own, 53u), 1.6)),
                        tuft ? tall * 1.25 : young ? tall * 0.55 : mix(2.3, 4.4, kelpRandom(own, 54u)), kelpRandom(uint(stand), 55u));
         break;
     }
@@ -262,27 +267,21 @@ vec4 kelpClip(vec3 p) { return uProjection * vec4(uWorldToView * (p - uEye), 1.0
 
 # The ground as it is drawn (and what stands on it): no view starts inside a slope.
 _GIVES_GLSL = SCENE3D_SKY_GLSL + """
-// The rock gives way under the eye and along the eye's line to the middle of the scene: how high it may stand there.
-float kelpStonesHere(vec2 p) {
-    // Rounded stones there too, never a smooth bank.
-    vec2 w = p + 0.8 * vec2(skyNoise2(p * 0.7, 761u), skyNoise2(p * 0.7 + 5.3, 769u));
-    float big = abs(2.0 * skyNoise2(w * 0.46, 701u) - 1.0), mid = abs(2.0 * skyNoise2(w * 1.15 + 3.7, 709u) - 1.0);
-    return 1.55 * sqrt(big + 0.02) + 0.55 * sqrt(mid + 0.02) + 0.12 * abs(2.0 * skyNoise2(p * 2.9 + 8.1, 719u) - 1.0);
-}
+// The bank gives way under the eye and along the eye's line to the middle of the scene: how high it may stand there.
 float kelpAside(vec2 p) {
     vec2 a = uEye.xz;
     return length(p - a * (1.0 - clamp(dot(p - a, -a) / max(dot(a, a), 1e-3), 0.0, 1.0)));
 }
 float kelpCap(vec2 p) {
     vec2 a = uEye.xz;
-    float t = clamp(dot(p - a, -a) / max(dot(a, a), 1e-3), 0.0, 1.0);
-    float aside = max(length(p - a * (1.0 - t)) - 1.2, 0.0);
-    float stones = kelpStonesHere(p);
-    return uEye.y - 4.6 - 1.6 * t + aside * (0.40 + 0.018 * aside) + stones * min(0.4 + 0.4 * aside, 1.25);
+    float t = clamp(dot(p - a, -a) / max(dot(a, a), 1e-3), 0.0, 1.0), aside = max(kelpAside(p) - 1.2, 0.0);
+    return uEye.y - 5.0 - 2.6 * t + aside * (0.58 + 0.012 * aside);
 }
 const float KELP_CAP_SOFT = 0.8;
 float kelpKept(float cap, float h) { return clamp(0.5 + 0.5 * (cap - h) / KELP_CAP_SOFT, 0.0, 1.0); }  // 1: as it lies
 float kelpStands(float cap, float h, float kept) { return mix(cap, h, kept) - KELP_CAP_SOFT * kept * (1.0 - kept); }
+// The boulders' share of their height there: lower right under the eye.
+float kelpRocksKept(vec2 p) { return mix(0.45, 1.0, smoothstep(0.5, 3.0, kelpAside(p))); }
 """
 
 # The plants' rest pose and its bend, for the stalk and the leaves alike.
@@ -296,7 +295,7 @@ _STEM_GLSL = f"""
 layout(std430, binding = {PLANTS_BINDING}) readonly buffer EbKelpPlants {{ vec4 kelpPlants[]; }};
 const int PLANT_ROWS = {PLANT_ROWS};
 """ + """
-struct KelpPlant { vec3 root; float height; vec2 lean; float yaw; float seed; float tuft; float radius; float leaf;
+struct KelpPlant { vec3 root; float height; vec2 lean; float yaw; float seed; float rocks; float radius; float leaf;
                    float stand; };
 KelpPlant kelpPlant(int i) {
     vec4 a = kelpPlants[i * PLANT_ROWS], b = kelpPlants[i * PLANT_ROWS + 1], c = kelpPlants[i * PLANT_ROWS + 2];
@@ -328,9 +327,9 @@ vec3 kelpStem(KelpPlant k, float s) {
 _SEEN_GLSL = """
 KelpPlant kelpSeen(int i) {
     KelpPlant k = kelpPlant(i);
-    float cap = kelpCap(k.root.xz), given = k.root.y - kelpStands(cap, k.root.y, kelpKept(cap, k.root.y));
+    float cap = kelpCap(k.root.xz), bank = k.root.y - k.rocks;
     float left = smoothstep(1.4, 3.2, kelpAside(k.root.xz));
-    k.root.y -= given; k.height *= left; k.leaf *= left; k.radius *= left;
+    k.root.y = kelpStands(cap, bank, kelpKept(cap, bank)) + k.rocks * kelpRocksKept(k.root.xz); k.height *= left; k.leaf *= left; k.radius *= left;
     return k;
 }
 """
@@ -392,15 +391,15 @@ out vec3 vNormal;
 out float vHollow;
 void main() {
     ivec2 node = ivec2(gl_VertexID >> 1, gl_InstanceID + (gl_VertexID & 1));
-    vec4 g = kelpGround[node.y * GROUND_NODES.x + node.x];
+    int at = GROUND_ROWS * (node.y * GROUND_NODES.x + node.x);
+    vec4 g = kelpGround[at], rocks = kelpGround[at + 1];
     vec2 p = groundPlace(node);
-    float cap = kelpCap(p), kept = kelpKept(cap, g.x);
-    vec2 rise = -g.yz / sqrt(max(1.0 - dot(g.yz, g.yz), 1e-3));
+    float cap = kelpCap(p), kept = kelpKept(cap, g.x), share = kelpRocksKept(p);
     vec2 capRise = vec2(kelpCap(p + vec2(0.05, 0.0)) - cap, kelpCap(p + vec2(0.0, 0.05)) - cap) / 0.05;
-    rise = mix(capRise, rise, kept);
-    vWorld = vec3(p.x, kelpStands(cap, g.x, kept), p.y);
+    vec2 rise = mix(capRise, g.yz, kept) + rocks.xy * share;
+    vWorld = vec3(p.x, kelpStands(cap, g.x, kept) + g.w * share, p.y);
     vNormal = normalize(vec3(-rise.x, 1.0, -rise.y));
-    vHollow = mix(0.55 + 0.85 * smoothstep(0.80, 1.85, kelpStonesHere(p)), g.w, kept);
+    vHollow = rocks.z;
     gl_Position = kelpClip(vWorld);
 }
 """
@@ -544,11 +543,11 @@ float groundHere(vec2 p) {
     for (int i = 0; i < 3; ++i) u -= (u * (0.36 + 0.64 * u * u) - w) / (0.36 + 1.92 * u * u);
     vec2 q = clamp((sign(a) * u * 0.5 + 0.5) * vec2(GROUND_NODES - 1), vec2(0.0), vec2(GROUND_NODES) - 1.001), f = fract(q);
     ivec2 n = ivec2(q);
-    int at = n.y * GROUND_NODES.x + n.x;
-    float h = mix(mix(kelpGround[at].x, kelpGround[at + 1].x, f.x),
-                  mix(kelpGround[at + GROUND_NODES.x].x, kelpGround[at + GROUND_NODES.x + 1].x, f.x), f.y);
+    int at = GROUND_ROWS * (n.y * GROUND_NODES.x + n.x), down = GROUND_ROWS * GROUND_NODES.x;
+    vec2 h = mix(mix(kelpGround[at].xw, kelpGround[at + GROUND_ROWS].xw, f.x),
+                 mix(kelpGround[at + down].xw, kelpGround[at + down + GROUND_ROWS].xw, f.x), f.y);
     float cap = kelpCap(p);
-    return kelpStands(cap, h, kelpKept(cap, h));
+    return kelpStands(cap, h.x, kelpKept(cap, h.x)) + h.y * kelpRocksKept(p);
 }
 void main() {
     ivec2 column = ivec2(gl_GlobalInvocationID.xy);
@@ -626,7 +625,7 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 behind = basinMedium(ray, habitatShafts());
     vec3 gathered = mix(basinMedium(ray, 0.0), behind, 1.0 - exp(-far * far * 0.0045));
     vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);
-    vec3 seen = waterMedium(colour, far * far * 0.075, absorb, gathered);
+    vec3 seen = waterMedium(colour, far * far * far * 0.0036, absorb, gathered);
     // Something dark stands behind as often as water does: an edge only ever fades to the darker of the two.
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
     FragColor = vec4(mix(min(behind, seen), seen, smoothstep(0.0, 1.0, cover)), 1.0);
@@ -658,29 +657,15 @@ in vec3 vWorld;
 in vec3 vNormal;
 in float vHollow;
 uniform float uRockWet;
-// Lattice noise in space and the way it rises: (slope, value).
-vec4 rockNoise(vec3 p, uint seed) {
-    vec3 cell = floor(p), f = p - cell, u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
-    ivec3 c = ivec3(cell);
-    float v000 = skyLattice3(c, seed), v100 = skyLattice3(c + ivec3(1, 0, 0), seed);
-    float v010 = skyLattice3(c + ivec3(0, 1, 0), seed), v110 = skyLattice3(c + ivec3(1, 1, 0), seed);
-    float v001 = skyLattice3(c + ivec3(0, 0, 1), seed), v101 = skyLattice3(c + ivec3(1, 0, 1), seed);
-    float v011 = skyLattice3(c + ivec3(0, 1, 1), seed), v111 = skyLattice3(c + ivec3(1, 1, 1), seed);
-    float x00 = mix(v000, v100, u.x), x10 = mix(v010, v110, u.x), x01 = mix(v001, v101, u.x), x11 = mix(v011, v111, u.x);
-    float y0 = mix(x00, x10, u.y), y1 = mix(x01, x11, u.y);
-    vec3 rise = vec3(mix(mix(v100 - v000, v110 - v010, u.y), mix(v101 - v001, v111 - v011, u.y), u.z),
-                     mix(x10 - x00, x11 - x01, u.z), y1 - y0);
-    return vec4(rise * du, mix(y0, y1, u.z));
-}
-// The stone's relief from the three sides it is laid on from: how it rises there (world), its height, its unevenness.
-struct Stone { vec3 rise; float height; float uneven; };
+// The stone's relief from the three sides it is laid on from: how it rises there (world), how open it lies, its unevenness.
+struct Stone { vec3 rise; float open_; float uneven; };
 Stone stoneAt(vec3 p, vec3 n, float footprint) {
     vec3 w = pow(abs(n), vec3(5.0));
     w /= w.x + w.y + w.z;
     Stone s = Stone(vec3(0.0), 0.0, 0.0);
-    if (w.x > 0.02) { vec4 r = stoneTile(p.zy + 1.7, footprint); s.rise += w.x * vec3(0.0, r.y, r.x); s.height += w.x * r.z; s.uneven += w.x * r.w; }
-    if (w.y > 0.02) { vec4 r = stoneTile(p.xz, footprint); s.rise += w.y * vec3(r.x, 0.0, r.y); s.height += w.y * r.z; s.uneven += w.y * r.w; }
-    if (w.z > 0.02) { vec4 r = stoneTile(p.xy + 0.9, footprint); s.rise += w.z * vec3(r.x, r.y, 0.0); s.height += w.z * r.z; s.uneven += w.z * r.w; }
+    if (w.x > 0.02) { vec4 r = stoneTile(p.zy + 1.7, footprint); s.rise += w.x * vec3(0.0, r.y, r.x); s.open_ += w.x * r.z; s.uneven += w.x * r.w; }
+    if (w.y > 0.02) { vec4 r = stoneTile(p.xz, footprint); s.rise += w.y * vec3(r.x, 0.0, r.y); s.open_ += w.y * r.z; s.uneven += w.y * r.w; }
+    if (w.z > 0.02) { vec4 r = stoneTile(p.xy + 0.9, footprint); s.rise += w.z * vec3(r.x, r.y, 0.0); s.open_ += w.z * r.z; s.uneven += w.z * r.w; }
     return s;
 }
 void main() {
@@ -691,24 +676,24 @@ void main() {
     vec3 turned = vec3(0.8 * vWorld.x - 0.6 * vWorld.z, vWorld.y, 0.6 * vWorld.x + 0.8 * vWorld.z) * 0.31 + 5.3;
     Stone broad = stoneAt(turned, normalize(vec3(0.8 * lie.x - 0.6 * lie.z, lie.y, 0.6 * lie.x + 0.8 * lie.z)), footprint * 0.31);
     vec3 wide = vec3(0.8 * broad.rise.x + 0.6 * broad.rise.z, broad.rise.y, -0.6 * broad.rise.x + 0.8 * broad.rise.z);
-    vec3 rise = 1.15 * fine.rise + 0.85 * wide;
+    vec3 rise = 1.1 * fine.rise + 0.8 * wide;
     vec3 n = normalize(lie - (rise - lie * dot(rise, lie)));
-    float uneven = 1.3 * fine.uneven + 0.7 * broad.uneven;
+    float uneven = 1.2 * fine.uneven + 0.6 * broad.uneven;
     float light = habitatLight(vWorld, 0.45, toward);
     // Light rarely reaches into a hollow, of the stone's own or between stones.
-    float open_ = smoothstep(0.06, 0.26, 0.75 * fine.height + 0.5 * broad.height), lies = min(vHollow, 1.0), crest = smoothstep(0.98, 1.32, vHollow);
-    float growth = skyFbm2(vWorld.xz * 0.9 + vWorld.y * 0.3, 3, 653u), weed = smoothstep(0.46, 0.66, growth + 0.35 * (broad.height - 0.15)) * smoothstep(0.1, 0.7, lie.y);
+    float open_ = 0.55 * fine.open_ + 0.45 * broad.open_, lies = min(vHollow, 1.0), crest = smoothstep(0.98, 1.32, vHollow);
+    float growth = skyFbm2(vWorld.xz * 0.9 + vWorld.y * 0.3, 3, 653u), weed = smoothstep(0.46, 0.66, growth + 0.20 * (broad.open_ - 0.5)) * smoothstep(0.1, 0.7, lie.y);
     vec3 stone = mix(vec3(0.016, 0.020, 0.023), vec3(0.030, 0.027, 0.020), smoothstep(0.35, 0.65, skyNoise2(vWorld.xz * 2.3, 661u)));
     stone = mix(stone, vec3(0.040, 0.044, 0.010), weed) * (0.35 + 0.95 * open_);
     float face = max(dot(n, toward), 0.0);
     vec3 round_ = basinMedium(n, 0.0) * (1.2 + 1.6 * n.y) * mix(0.35, 1.0, habitatArrives);
-    vec3 colour = stone * (uLightColour * light * face * 2.6 + round_ * 2.2) * lies * lies * (0.25 + 0.75 * open_);
+    vec3 colour = stone * (uLightColour * light * face * 6.0 + round_ * 3.4) * lies * lies * (0.25 + 0.75 * open_);
     // The wet skin: its light comes from its own tilts, so it breaks into points along every edge that turns to the
     // opening and leaves the faces black.
     float wet = uRockWet * lies * (0.30 + 0.70 * open_) * (0.40 + 0.60 * crest) * mix(1.0, 0.55, weed);
     vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
-    colour += warm * light * wet * wetShine(n, eye, toward, 0.40, uneven) * 1.5
-            + uShaftColour * wet * habitatArrives * uLightStrength * wetSky(n, eye, vWorld) * 1.1;
+    colour += warm * light * wet * wetShine(n, eye, toward, 0.36, uneven) * 11.0
+            + uShaftColour * wet * habitatArrives * uLightStrength * wetSky(n, eye, vWorld) * 3.2;
     habitatWrite(colour, vWorld, 1.0);
 }
 """
@@ -733,13 +718,13 @@ void main() {
     vec4 bark = stoneTile(vec2(turn * 0.16 + 3.0 * vStem.z, vStem.w * 0.55 + 7.0 * vStem.z), 0.5 * length(fwidth(vWorld)));
     vec3 up = normalize(cross(vToward, vAcross));
     n = normalize(n - 0.55 * (bark.x * vAcross + bark.y * up));
-    float open_ = smoothstep(0.05, 0.28, bark.z);
+    float open_ = bark.z;
     vec3 skin = mix(uKelpColour * vec3(0.16, 0.20, 0.16), uKelpColour * vec3(0.36, 0.46, 0.26), 0.6 * vStem.y + 0.4 * knot) * (0.35 + 1.0 * open_);
     vec3 colour = skin * (uLightColour * light * (0.9 * max(dot(n, toward), 0.0) + 0.05) + basinMedium(n, 0.0) * 0.9 * mix(0.35, 1.0, habitatArrives));
     // At its edge a little light comes through the soft skin.
     float edge = pow(abs(x), 6.0) * smoothstep(-0.2, 0.8, dot(vAcross * sign(x), toward));
     colour += uKelpColour * vec3(0.85, 1.0, 0.45) * uLightColour * light * edge * 0.30 * (0.3 + open_);
-    colour += uLightColour * light * (0.5 + 0.6 * knot) * wetShine(n, eye, toward, 0.40, bark.w) * 0.9;
+    colour += uLightColour * light * (0.5 + 0.6 * knot) * wetShine(n, eye, toward, 0.36, bark.w) * 7.0;
     habitatWrite(colour, vWorld, cover);
 }
 """
@@ -775,13 +760,13 @@ void main() {
     // Through it: green-gold where the blade is thin, all but nothing where it is not; older toward the tip.
     float broad = skyNoise2(vec2(t * 2.6 + 40.0 * seed, v * 1.1 + 9.0 * seed), 733u);
     float thin = clamp(blade.z * (0.45 + 1.1 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
-    vec3 deep = uKelpColour * vec3(0.10, 0.20, 0.13), gold = uKelpColour * mix(vec3(0.72, 1.05, 0.40), vec3(1.30, 1.10, 0.34), smoothstep(0.35, 0.95, thin));
+    vec3 deep = uKelpColour * vec3(0.10, 0.20, 0.13), gold = uKelpColour * mix(vec3(0.62, 0.86, 0.50), vec3(1.15, 1.06, 0.48), smoothstep(0.30, 0.95, thin));
     float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
     vec3 colour = uLightColour * light * (gold * thin * through * forward * 1.55 * uKelpGlow + deep * (0.35 + 1.2 * lit))
                 + deep * basinMedium(bumped, 0.0) * (2.6 + 1.4 * bumped.y) * mix(0.35, 1.0, habitatArrives);
     // Slick skin: the opening and the lit surface mirrored in every fold.
     float slick = wetShine(bumped, eye, toward, 0.42, 1.5 * blade.w);
-    colour += uLightColour * light * slick * 0.55 * vec3(0.95, 1.0, 0.80) + uShaftColour * habitatArrives * uLightStrength * wetSky(bumped, eye, vWorld) * 0.5;
+    colour += uLightColour * light * slick * 4.5 * vec3(0.95, 1.0, 0.80) + uShaftColour * habitatArrives * uLightStrength * wetSky(bumped, eye, vWorld) * 1.2;
     habitatWrite(colour, vWorld, cover);
 }
 """

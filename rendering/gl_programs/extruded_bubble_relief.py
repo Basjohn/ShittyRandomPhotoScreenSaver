@@ -8,7 +8,7 @@ record's ``kelp_layout``) and the habitat's draws read them:
 - **blade**: one kelp blade laid flat (its length across, both halves up), midrib, forward-sweeping veins, the uneven
   swellings between them and the fine net in them, with one smaller copy.
 
-Each texel: how the surface rises (two slopes), its height (the stone) or how much light comes through (the blade), and
+Each texel: how the surface rises (two slopes), how open it lies (the stone) or how much light comes through (the blade), and
 how uneven the slopes under it were (a smaller copy is rougher, not smoother: the light its lost shapes broke).
 """
 from __future__ import annotations
@@ -47,31 +47,39 @@ vec2 reliefCells(vec2 p, int period, uint seed) {
 """
 
 _STONE_GLSL = _NOISE_GLSL + """
-// Rock at one place of its tile (0..1 each way): its height in world units.
-float reliefHeight(vec2 uv) {
-    vec2 q = uv + 0.030 * (vec2(reliefNoise(uv * 5.0, 5, 11u), reliefNoise(uv * 5.0 + 0.5, 5, 13u)) - 0.5)
+// Rock at one place of its tile (0..1 each way), worn by water: (height in world units, how open it lies 0..1). Every
+// size adds about the same slope, gentle ones: the boulders' own edges are to catch the light, the relief to break it.
+vec2 reliefRock(vec2 uv) {
+    vec2 q = uv + 0.034 * (vec2(reliefNoise(uv * 5.0, 5, 11u), reliefNoise(uv * 5.0 + 0.5, 5, 13u)) - 0.5)
                 + 0.012 * (vec2(reliefNoise(uv * 17.0, 17, 17u), reliefNoise(uv * 17.0 + 0.5, 17, 19u)) - 0.5);
-    // Sharp crests over rounded hollows; each size is rougher where the one before it stood high.
-    float sum = 0.0, a = 0.50, weight = 1.0;
-    int f = 4;
-    for (int i = 0; i < 7; ++i) {
-        float n = 1.0 - abs(2.0 * reliefNoise(q * float(f), f, 23u + uint(i)) - 1.0);
-        n *= n * weight;
-        sum += a * n;
-        weight = clamp(n * 1.9 + 0.18, 0.0, 1.0);
-        a *= 0.56; f = f * 2 + (i == 1 ? 1 : 0);
+    // Rounded swellings with narrow seams between them, half as high at each finer size.
+    float h = 0.0, open_ = 0.0, size = 0.052, total = 0.0;
+    int f = 5;
+    for (int i = 0; i < 6; ++i) {
+        float n = reliefNoise(q * float(f) + float(i) * 0.37, f, 23u + uint(i));
+        n = sqrt(abs(2.0 * n - 1.0) + 0.006) * 0.62 + 0.38 * n;
+        h += size * n; open_ += size * n; total += size;
+        size *= 0.47; f = f * 2 + (i == 1 ? 1 : 0);
     }
-    // Split along cracks into plates, each sitting a little higher or lower.
-    vec2 wide = reliefCells(q * 6.0, 6, 37u), fine = reliefCells(q * 19.0, 19, 41u);
-    float crack = smoothstep(0.0, 0.10, wide.y - wide.x), split = smoothstep(0.0, 0.16, fine.y - fine.x);
-    float grain = reliefNoise(q * 90.0, 90, 43u) * 0.6 + reliefNoise(q * 190.0, 190, 47u) * 0.4;
-    return 0.30 * sum * (0.55 + 0.45 * crack) + 0.035 * crack + 0.014 * split * (0.4 + sum) + 0.010 * grain;
+    // Water has drawn thin runs along the bed, strongest in bands.
+    float bed = reliefNoise(vec2(q.x * 4.0, q.y * 46.0 + 3.0 * reliefNoise(q * 6.0, 6, 61u) * 6.0), 46, 53u);
+    float band = smoothstep(0.45, 0.75, reliefNoise(q * 4.0 + 0.2, 4, 57u));
+    h += 0.014 * band * (1.0 - abs(2.0 * bed - 1.0));
+    // It split once along a few lines, long worn; most of the net of cracks never opened.
+    vec2 wide = reliefCells(q * 4.0, 4, 37u);
+    float split = (1.0 - smoothstep(0.0, 0.055, wide.y - wide.x)) * smoothstep(0.52, 0.70, reliefNoise(q * 3.0, 3, 67u));
+    h -= 0.030 * split;
+    // Pits, and the grain.
+    vec2 pit = reliefCells(q * 31.0, 31, 41u);
+    h -= 0.010 * (1.0 - smoothstep(0.10, 0.42, pit.x)) * smoothstep(0.5, 0.75, reliefNoise(q * 9.0, 9, 71u));
+    h += 0.0022 * reliefNoise(q * 230.0, 230, 47u);
+    return vec2(h, clamp((open_ / total - 0.42) * 2.6, 0.0, 1.0) * (1.0 - 0.8 * split));
 }
 vec4 reliefAt(vec2 uv) {
-    float e = 1.0 / 1400.0, h = reliefHeight(uv);
-    vec2 rise = vec2(reliefHeight(uv + vec2(e, 0.0)) - reliefHeight(uv - vec2(e, 0.0)),
-                     reliefHeight(uv + vec2(0.0, e)) - reliefHeight(uv - vec2(0.0, e))) / (2.0 * e * """ + f"{STONE_SIDE:.2f}" + """);
-    return vec4(rise, h, 0.0);
+    float e = 1.0 / 1400.0;
+    vec2 rise = vec2(reliefRock(uv + vec2(e, 0.0)).x - reliefRock(uv - vec2(e, 0.0)).x,
+                     reliefRock(uv + vec2(0.0, e)).x - reliefRock(uv - vec2(0.0, e)).x) / (2.0 * e * """ + f"{STONE_SIDE:.2f}" + """);
+    return vec4(rise, reliefRock(uv).y, 0.0);
 }
 """
 
@@ -81,7 +89,7 @@ vec2 reliefBlade(vec2 uv) {
     float t = uv.x, v = uv.y * 2.0 - 1.0, e = abs(v), side = v < 0.0 ? 0.0 : 1.0;
     // Veins leave the midrib alternately and sweep forward, no two alike.
     float sway = reliefNoise(vec2(t * 9.0 + side * 31.0, e * 2.0 + side * 5.0), 64, 51u) - 0.5;
-    float c = t * 19.0 - 2.1 * pow(e, 0.85) + 0.42 * side + 1.1 * sway, own = floor(c), at = fract(c);
+    float c = t * 12.0 - 1.5 * pow(e, 0.85) + 0.42 * side + 1.3 * sway, own = floor(c), at = fract(c);
     float away = min(at, 1.0 - at), vein = exp(-away * away / 0.0036) * smoothstep(1.02, 0.55, e);
     float swell = 0.35 + 1.1 * skyLattice2(ivec2(int(own) + 64, int(side)), 53u);
     float hump = pow(max(sin(3.1415927 * at), 0.0), 0.8) * swell * smoothstep(0.0, 0.30, e) * (1.0 - 0.35 * e);
@@ -91,13 +99,13 @@ vec2 reliefBlade(vec2 uv) {
     float fold = reliefNoise(vec2(c * 13.0, e * 9.0 + side * 13.0), 512, 61u) - 0.5;
     vec2 net = reliefCells(vec2(c * 3.3, e * 11.0 + side * 17.0), 256, 67u);
     float mesh = smoothstep(0.0, 0.22, net.y - net.x), rib = exp(-v * v / 0.0022);
-    float height = 0.046 * hump - 0.018 * vein + 0.075 * buckle + 0.022 * crease + 0.008 * fold + 0.004 * mesh - 0.030 * rib;
+    float height = 0.095 * hump - 0.014 * vein + 0.110 * buckle + 0.020 * crease + 0.005 * fold + 0.002 * mesh - 0.030 * rib;
     // Where it is thin light comes through: in the swellings, in patches, at the margin; never through rib or vein.
     float patch_ = reliefNoise(vec2(t * 13.0 + 3.0, v * 2.3 + 20.0), 64, 71u) * 0.6 + reliefNoise(vec2(t * 37.0, v * 6.0 + 40.0), 128, 73u) * 0.4;
     float spot = smoothstep(0.62, 0.86, reliefNoise(vec2(t * 61.0 + 5.0, v * 9.0 + 60.0), 256, 79u));
-    float through = 0.16 + 0.95 * smoothstep(0.34, 0.74, patch_) * (0.45 + 0.75 * hump) + 0.35 * spot * patch_
-                  + 0.18 * smoothstep(0.80, 1.0, e) - 0.22 * vein;
-    through *= (0.70 + 0.30 * mesh) * (0.75 + 0.8 * (crease + 0.5) * 0.6) * (1.0 - 0.80 * rib);
+    float through = 0.14 + 0.80 * smoothstep(0.30, 0.78, 0.62 * patch_ + 0.40 * hump) * (0.40 + 0.70 * hump) + 0.20 * spot * patch_
+                  + 0.16 * smoothstep(0.80, 1.0, e) - 0.12 * vein;
+    through *= (0.88 + 0.12 * mesh) * (0.80 + 0.36 * (crease + 0.5)) * (1.0 - 0.75 * rib);
     return vec2(height, clamp(through, 0.0, 1.5));
 }
 vec4 reliefAt(vec2 uv) {

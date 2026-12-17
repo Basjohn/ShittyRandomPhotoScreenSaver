@@ -610,8 +610,8 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         vec2 q = (p.xz - uLightPlace.xz) * rise / ((rise + below) * uLightPlace.w);
         // Under the cone a low mist keeps the light that has spread out.
         float lit = (0.80 * exp(-dot(q, q) * 1.9) + 0.20 * exp(-dot(q, q) * 0.35)) * rise / (rise + below)
-                  + 0.16 * smoothstep(2.0, 14.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 190.0);
-        body += lit * placedArrives(p) * exp(-below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
+                  + 0.34 * smoothstep(2.0, 12.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
+        body += lit * placedArrives(p) * exp(-0.6 * below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
     float pixel = 2.0 * uTan.y / max(u_target_px.y, 1.0), sum = 0.0;

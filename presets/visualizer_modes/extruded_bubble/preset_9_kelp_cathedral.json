@@ -93,7 +93,7 @@
                 "extruded_bubble_iridescence": 0.1,
                 "extruded_bubble_kelp": true,
                 "extruded_bubble_kelp_bend": 0.55,
-                "extruded_bubble_kelp_boulders": 1.2,
+                "extruded_bubble_kelp_boulders": 1.0,
                 "extruded_bubble_kelp_colour": [
                     152,
                     152,
@@ -107,7 +107,7 @@
                 "extruded_bubble_kelp_height": 1.0,
                 "extruded_bubble_kelp_layout": 1,
                 "extruded_bubble_kelp_leaf_size": 1.0,
-                "extruded_bubble_kelp_slopes": 1.6,
+                "extruded_bubble_kelp_slopes": 1.0,
                 "extruded_bubble_large_bubbles": [
                     3,
                     4
