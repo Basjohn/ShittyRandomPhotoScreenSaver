@@ -645,11 +645,15 @@ stops answering the question it exists for.
 - **A newer feature gets its own proof by admission.** Its sentinel or window is admitted (2.3 and 4) and captured
   with its names. The older captures are never re-taken to include it; that would be a re-baseline, and a new
   feature is not a ground for one (9.2).
-- **Captures stored before names (format 1)** hold digests only. Each is converted once to the named format by
-  re-running its exact material with every newer feature off. The record column must match the stored one at every
-  input first, which proves that reactivity is unchanged; the converted run is written only then, with the old
-  file kept beside its evidence. This is a format migration that leaves the judged reactivity as captured, not a
-  re-baseline. The operator ordered it on 18 Dec 2026.
+- **Captures stored before names (format 1)** hold digests only. Until they are converted, a check against one
+  judges the record and geometry columns (the music-driven state) with every newer feature held off, and reports the
+  settings, card and blocks columns as not judged: the capture predates names. That still answers whether the
+  reactivity moved.
+- **Converting them is the operator's call, at a re-baseline.** Re-running every capture is system-intensive and
+  slow, so it waits for the operator, who orders one only after using the new settings for some time (18 Dec 2026:
+  not before the current miscellaneous tasks are done and look right, or one or two more primitives have landed).
+  At that point each run converts with its record column matching the stored one at every input first, and the old
+  file is kept beside its evidence.
 
 ---
 
