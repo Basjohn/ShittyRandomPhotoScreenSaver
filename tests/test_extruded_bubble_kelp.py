@@ -156,7 +156,7 @@ def _places() -> tuple[np.ndarray, np.ndarray]:
     out = []
     for count, reach, middle in zip(kelp.GROUND_NODES, kelp.GROUND_REACH, kelp.GROUND_MIDDLE):
         u = np.linspace(-1.0, 1.0, count)
-        out.append(middle + reach * np.sign(u) * np.abs(u) * (0.36 + 0.64 * u * u))
+        out.append(middle + reach * u * (kelp.GROUND_SPREAD[0] + kelp.GROUND_SPREAD[1] * u ** 4))
     return out[0], out[1]
 
 
@@ -172,8 +172,8 @@ def test_every_plant_is_rooted_on_the_rock_and_leaves_the_middle_open(habitat, l
         near = ground[max(j - 2, 0):j + 3, max(i - 2, 0):i + 3]
         assert near.min() - cell <= root[1] <= near.max() + 0.05         # on the rock, never over it
     stems = plants[:kelp.STEMS]
-    tall = stems[stems[:, 0, 3] > 6.0]
-    assert len(tall) > 20 and np.abs(tall[:, 0, 0]).min() > 3.0          # the bubbles' way stays clear of tall kelp
+    tops, middle = stems[:, 0, 1] + stems[:, 0, 3], np.abs(stems[:, 0, 0]) < 3.0
+    assert middle.any() and tops[middle].max() < 2.0 < 6.0 < tops[~middle].max()   # the lit middle holds low kelp alone
     home = np.hypot(grown[:, 0, 0], grown[:, 0, 2] - 15.0)
     assert home.min() > 2.0                                              # nothing grows in the home view's face
 

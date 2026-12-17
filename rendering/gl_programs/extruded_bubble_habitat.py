@@ -39,7 +39,7 @@ GROUND_MIDDLE = (0.0, 0.0)
 GROUND_SPREAD = (0.55, 0.45)
 #: The most plants of each kind, the leaves each carries, and how many plants make a stand.
 STEMS, TUFTS = 360, 900
-STEM_LEAVES, TUFT_LEAVES = 9, 16
+STEM_LEAVES, TUFT_LEAVES = 9, 24
 STAND, TUFT_STAND = 3, 9
 #: The share of tufts that are fine wiry weed; the rest are small kelp.
 WIRY = 0.88
@@ -65,6 +65,11 @@ def stem_vertices() -> int:
 def leaf_vertices() -> int:
     """A leaf's columns as one strip, each joined to the next by two repeated points."""
     return LEAF_COLUMNS * 2 * (LEAF_ROWS + 1) + 2 * (LEAF_COLUMNS - 1)
+
+
+def tuft_strips() -> int:
+    """The strips a tuft is drawn with: its leaves are narrow, one to each of a strip's columns."""
+    return TUFT_LEAVES // LEAF_COLUMNS
 
 
 def ground_vertices() -> int:
@@ -255,7 +260,7 @@ void main() {
                   + (tuft ? 0.10 : 0.26) * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5) - vec2(0.010 * p.x, 0.0);
         rows[0] = vec4(p.x, h - 0.12, p.y, tall);
         rows[1] = vec4(lean, 6.2831853 * kelpRandom(own, 52u), seed);
-        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.034 : mix(0.042, 0.074, pow(kelpRandom(own, 53u), 1.6)),
+        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.048 : mix(0.056, 0.104, pow(kelpRandom(own, 53u), 1.6)),
                        tuft ? tall * 1.25 : young ? clamp(tall * 0.52, 1.2, 3.2) : mix(1.9, 3.5, kelpRandom(own, 54u)), kelpRandom(uint(stand), 55u));
         break;
     }
@@ -359,7 +364,7 @@ vec3 leafPoint(KelpLeaf l, float t, float v) {
     float width = l.width * 2.75 * pow(t + 0.004, 0.62) * pow(max(1.0 - t, 0.0), 0.95);
     float waves = l.length_ / l.width * 0.27;
     width *= 1.0 + 0.10 * v * v * sin(t * waves * 12.9 + 23.0 * l.seed + (v > 0.0 ? 0.0 : 1.7));
-    float ruffle = v * v * 0.21 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5)
+    float ruffle = v * v * 0.27 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5)
                                    + 0.6 * sin(t * waves * 9.3 + 11.0 * l.seed + v));
     vec3 p = l.base + outward * arc.x + vec3(0.0, arc.y, 0.0) + across * v * width + up * width * (ruffle - 0.26 * v * v);
     // A slow wave runs down the leaf toward its tip; a hit shakes it.
@@ -386,9 +391,9 @@ KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
         l.base += vec3(spot.x, -0.10 * k.height, spot.y);
         l.out_ = vec2(cos(41.0 * r.y), sin(41.0 * r.y));
     }
-    l.length_ = k.leaf * (tuft ? mix(0.55, 1.15, r.z) : mix(0.16, 1.20, r.z)) * grown * uKelpLeaf;
+    l.length_ = k.leaf * (tuft ? mix(0.55, 1.15, r.z) : mix(k.radius < 0.05 ? 0.45 : 0.18, 1.20, r.z)) * grown * uKelpLeaf;
     // Most tufts are fine wiry growth on the rock, the rest small kelp.
-    l.width = (tuft ? (k.seed < WIRY ? 0.0095 : 0.050) : 0.060) * l.length_ * mix(0.75, 1.25, r.w);
+    l.width = (tuft ? (k.seed < WIRY ? 0.0095 : 0.050) : 0.070) * l.length_ * mix(0.75, 1.25, r.w);
     l.rise = (tuft ? mix(0.85, 1.75, r.y) : mix(0.85, 1.32, r.x)) - 0.25 * uKelpCurrent.y;
     l.curl = tuft ? mix(1.8, 5.6, r.z * r.y + 0.3 * r.w) : mix(1.5, 2.7, r.y);
     l.roll = (r.w - 0.5) * 1.3;
@@ -460,8 +465,8 @@ out vec4 vLeaf;      // along (0..1), across (-1..1), seed, how much light its p
 void main() {
     int stemLeaves = uKelpStems * STEM_LEAVES, id = gl_InstanceID;
     bool tuft = id >= stemLeaves;
-    int plant = tuft ? STEMS + (id - stemLeaves) / TUFT_LEAVES : id / STEM_LEAVES;
-    int leaf = tuft ? (id - stemLeaves) % TUFT_LEAVES : id % STEM_LEAVES;
+    const int BUNCH = TUFT_LEAVES / LEAF_COLUMNS;
+    int plant = tuft ? STEMS + (id - stemLeaves) / BUNCH : id / STEM_LEAVES;
     KelpPlant k = kelpSeen(plant);
     vec4 r;
     // Where on the strip: the columns side by side, joined by repeated points.
@@ -469,18 +474,22 @@ void main() {
     if (within >= 2 * (LEAF_ROWS + 1)) {                        // the join: this column's last point, the next's first
         if (within == 2 * (LEAF_ROWS + 1)) within -= 1; else { ++column; within = 0; }
     }
-    float t = float(within >> 1) / float(LEAF_ROWS), v = float(column + (within & 1)) / float(LEAF_COLUMNS) * 2.0 - 1.0;
+    // A stalk's leaf is all the columns side by side; a tuft's are narrow, so each column is a leaf of its own.
+    int leaf = tuft ? (id - stemLeaves) % BUNCH * LEAF_COLUMNS + column : id % STEM_LEAVES;
+    float t = float(within >> 1) / float(LEAF_ROWS);
+    float v = (tuft ? float(within & 1) : float(column + (within & 1)) / float(LEAF_COLUMNS)) * 2.0 - 1.0;
     KelpLeaf l = kelpLeaf(k, plant, leaf, tuft, r);
     // A far thread keeps the width of a pixel, and gives up its light instead.
     float thread = 1.5 * length(l.base - uEye) / (uProjection[1][1] * uFrameSize.y), kept = min(l.width / thread, 1.0);
     l.width = max(l.width, thread);
     vec3 p = leafPoint(l, t, v);
-    vec3 dt = leafPoint(l, min(t + 0.02, 1.0), v) - leafPoint(l, max(t - 0.02, 0.0), v);
-    vec3 dv = leafPoint(l, clamp(t, 0.03, 0.97), v + 0.05) - leafPoint(l, clamp(t, 0.03, 0.97), v - 0.05);
+    float ahead = t < 0.5 ? 0.02 : -0.02, inner = clamp(t, 0.03, 0.97), over = v < 0.0 ? 0.06 : -0.06;
+    vec3 dt = (leafPoint(l, t + ahead, v) - p) * sign(ahead);
+    vec3 dv = (leafPoint(l, inner, v + over) - (inner == t ? p : leafPoint(l, inner, v))) * sign(over);
     vWorld = p;
     vAlong = normalize(dt + vec3(0.0, 1e-6, 0.0));
     vNormal = normalize(cross(dt, dv) + vec3(0.0, 1e-7, 0.0));
-    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < WIRY ? -2.1 * (0.30 + 0.70 * kept) : 0.6) : mix(0.45, 2.0, r.x * r.x));
+    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < WIRY ? -1.25 * (0.30 + 0.70 * kept) : 0.6) : mix(0.45, 2.0, r.x * r.x));
     gl_Position = k.height > 0.0 ? kelpClip(p) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
@@ -638,7 +647,7 @@ float habitatLight(vec3 p, float gather, out vec3 toward) {
     // A little toward the light, out of the cell the surface itself stands in.
     habitatArrives = textureLod(uKelpShade, shadeAt(p + toward * 0.45, uKelpPlace), 0.0).r;
     habitatOpen = uLightStrength * exp(-max(way.y, 0.0) * 0.062) / (1.0 + aside)
-         * mix(0.80, 0.14 + 2.3 * smoothstep(0.46, 0.72, patches * 0.75 + fine * 0.25), gather);
+         * mix(0.80, 0.18 + 1.9 * smoothstep(0.46, 0.72, patches * 0.75 + fine * 0.25), gather);
     return habitatArrives * habitatOpen;
 }
 // ``cover``: how much of the pixel the surface fills (two samples a pixel).
@@ -652,7 +661,7 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 behind = basinMedium(ray, habitatShafts());
     vec3 gathered = mix(basinMedium(ray, 0.0), behind, 1.0 - exp(-far * far * 0.0045));
     vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);
-    vec3 seen = waterMedium(colour, far * (0.30 + far * far * 0.0030), absorb, gathered);
+    vec3 seen = waterMedium(colour, far * (0.20 + far * far * 0.0029), absorb, gathered);
     // Something dark stands behind as often as water does: an edge only ever fades to the darker of the two.
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
     FragColor = vec4(mix(min(behind, seen), seen, smoothstep(0.0, 1.0, cover)), 1.0);
@@ -707,8 +716,8 @@ void main() {
     vec3 n = normalize(lie - (rise - lie * dot(rise, lie)));
     float uneven = 1.2 * fine.uneven + 0.6 * broad.uneven;
     // What catches the light on wet stone is small: the points of its grain, gone where a pixel cannot hold them.
-    float beads = smoothstep(0.52, 0.78, skyNoise3(vWorld * 13.0, 701u)) + 0.6 * smoothstep(0.55, 0.80, skyNoise3(vWorld * 27.0, 709u));
-    beads = mix(0.12 + 1.5 * beads, 0.65, smoothstep(0.015, 0.05, footprint));
+    float beads = 1.6 * smoothstep(0.64, 0.80, skyNoise3(vWorld * 17.0, 701u)) + smoothstep(0.66, 0.82, skyNoise3(vWorld * 34.0, 709u));
+    beads = mix(0.05 + 3.2 * beads, 0.50, smoothstep(0.012, 0.045, footprint));
     float light = habitatLight(vWorld, 0.45, toward);
     light += 0.30 * habitatOpen * (1.0 - habitatArrives);                 // what comes through the kelp and round it
     // Light rarely reaches into a hollow, of the stone's own or between stones.
@@ -725,9 +734,9 @@ void main() {
     float clean = smoothstep(0.40, 0.72, skyNoise2(vWorld.xz * 1.7 + vWorld.y * 0.9, 677u) * 0.6 + 0.4 * broad.open_);
     // ... most where the rock turns away from the eye, toward the light behind it: a thin lit line along every back.
     float back = smoothstep(0.60, 0.985, 1.0 - max(dot(lie, eye), 0.0));
-    float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.16 + 0.45 * crest, 1.0, back) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
+    float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.16 + 0.75 * crest, 1.0, back) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
     vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
-    float shine = wet * beads * smoothstep(0.35, 0.85, fine.open_) * wetShine(n, eye, toward, 0.30, uneven) * 110.0;
+    float shine = wet * beads * wetShine(n, eye, toward, 0.30, uneven) * 110.0;
     colour += warm * light * shine / (1.0 + 0.45 * shine)
             + uShaftColour * wet * habitatArrives * uLightStrength * wetSky(n, eye, vWorld) * 9.0;
     // Seen almost along it, wet stone mirrors the bright water beyond: a line on every back, broken into points by the
@@ -787,7 +796,7 @@ void main() {
     float t = vLeaf.x, v = vLeaf.y, side = v < 0.0 ? 0.0 : 1.0, edge = abs(v), seed = vLeaf.z;
     // The margin: uneven scallops leaning toward the tip.
     float notch = t * 13.0 + 3.0 * seed + 1.7 * side + 1.6 * skyNoise2(vec2(t * 5.0, side * 5.0 + seed * 30.0), 727u);
-    float tooth = fract(notch), deep_ = 0.04 + 0.11 * skyNoise2(vec2(floor(notch) * 3.7, side * 3.0 + seed * 17.0), 739u);
+    float tooth = fract(notch), deep_ = 0.02 + 0.08 * skyNoise2(vec2(floor(notch) * 3.7, side * 3.0 + seed * 17.0), 739u);
     deep_ *= 1.0 - smoothstep(0.04, 0.16, fwidth(edge));
     float limit = 0.985 - deep_ * (1.0 - sqrt(max(sin(3.1415927 * pow(tooth, 0.75)), 0.0)));
     float span = max(fwidth(edge), 1e-4), cover = clamp((limit - edge) / span + 0.5, 0.0, 1.0);
@@ -811,7 +820,7 @@ void main() {
     float thin = clamp(mix(0.42, blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
     vec3 deep = uKelpColour * vec3(0.12, 0.25, 0.36), gold = uKelpColour * mix(vec3(0.62, 0.84, 0.70), vec3(1.15, 1.12, 0.62), smoothstep(0.22, 0.95, thin));
     if (vLeaf.w < 0.0) thin = 0.95;
-    if (vLeaf.w < 0.0) gold = uKelpColour * mix(vec3(0.95, 0.66, 0.40), vec3(2.05, 1.45, 0.70), t);
+    if (vLeaf.w < 0.0) gold = uKelpColour * mix(vec3(0.95, 0.66, 0.40), vec3(1.90, 1.25, 0.70), t);
     float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
     vec3 colour = uLightColour * light * (gold * thin * through * forward * 2.5 * uKelpGlow + deep * (0.35 + 1.2 * lit))
                 + deep * basinMedium(bumped, 0.0) * (2.6 + 1.4 * bumped.y) * mix(0.35, 1.0, habitatArrives);
@@ -882,4 +891,4 @@ HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE, "shade_co
 __all__ = ["EDGES_FRAGMENT", "EDGES_VERTEX", "GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "LAYOUT_MEMBERS", "PLACE_RISE", "PLACE_WIDTH", "PLANTS", "SHADE", "SHADE_COUNT",
            "SHADE_GRID_GLSL", "SHADE_SIZE",
            "STEMS", "STEM_LEAVES", "TUFTS", "TUFT_LEAVES", "buffer_bytes", "ground_rows", "ground_vertices",
-           "leaf_vertices", "shade_groups", "stem_vertices"]
+           "leaf_vertices", "shade_groups", "stem_vertices", "tuft_strips"]

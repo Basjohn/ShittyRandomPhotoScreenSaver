@@ -319,7 +319,7 @@ def kelp_counts(parameters) -> dict[str, int]:
     density = max(0.0, min(1.0, float(_kelp(parameters, "_density", 0.5))))
     stems = math.ceil(density * kelp.STEMS / kelp.STAND) * kelp.STAND
     tufts = math.ceil(density * kelp.TUFTS / kelp.TUFT_STAND) * kelp.TUFT_STAND
-    return {"kelp_stems": stems, "kelp_leaves": stems * kelp.STEM_LEAVES + tufts * kelp.TUFT_LEAVES}
+    return {"kelp_stems": stems, "kelp_leaves": stems * kelp.STEM_LEAVES + tufts * kelp.tuft_strips()}
 
 
 def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
