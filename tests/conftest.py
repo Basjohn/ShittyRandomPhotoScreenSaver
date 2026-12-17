@@ -266,6 +266,27 @@ def pytest_runtest_makereport(item, call):
         report.longrepr = (str(item.path), int(item.location[1] or 0), f"Skipped: {blocked}")
 
 
+@pytest.fixture
+def run_on(monkeypatch):
+    """``run_on(api, missing)``: this process draws on ``api`` with a device known to lack ``missing``.
+
+    What a run can draw is learnt when its Qt Quick backend starts, once a process (an unstarted one reports OpenGL), so
+    whether Vulkan-only controls and presets are offered otherwise depends on which test ran first. A test whose
+    subject depends on it states the run it assumes."""
+    from rendering.quick import bootstrap
+
+    def use(api: str, missing: frozenset[str] | None = frozenset()) -> None:
+        monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: api)
+        monkeypatch.setattr(bootstrap._owner, "missing_abilities", missing)
+    return use
+
+
+@pytest.fixture
+def vulkan_run(run_on):
+    """The product's primary run: Vulkan, with every device ability."""
+    run_on("vulkan")
+
+
 @pytest.fixture(autouse=True)
 def _no_unpatched_modal_popup():
     _POPUP_GUARD["shown"].clear()

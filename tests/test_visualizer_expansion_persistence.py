@@ -175,7 +175,7 @@ def test_runtime_activation_payload_keeps_the_intent(mode):
 
 
 @pytest.mark.parametrize("mode", [m for m in ACTIVE_MODES if get_preset_count(m) >= 2])
-def test_runtime_preset_cycle_keeps_the_intent_out_of_the_custom_cache(mode):
+def test_runtime_preset_cycle_keeps_the_intent_out_of_the_custom_cache(mode, vulkan_run):
     config = _section()
     config.update({"mode": mode, KEY: _flipped(), get_preset_key(mode): get_custom_preset_index(mode)})
     cache: dict = {}

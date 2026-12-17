@@ -36,7 +36,7 @@ def _build(spec, **kwargs):
 
 # ------------------------------------------------------------------------- every registered Studio, one rule set
 @pytest.mark.parametrize("mode", MODES)
-def test_every_spec_control_row_follows_the_shared_rule(mode):
+def test_every_spec_control_row_follows_the_shared_rule(mode, vulkan_run):
     schema = create_adapter(mode).schema()
     by_id = {prop.id: prop for prop in schema.properties}
     spec = require_mode_settings(mode)

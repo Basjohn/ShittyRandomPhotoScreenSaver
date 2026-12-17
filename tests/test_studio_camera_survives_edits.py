@@ -19,7 +19,7 @@ import pytest
 from ui.studio.registry import create_adapter, studio_modes
 from tests.test_studio_exit_every_mode import light_adapter
 
-pytestmark = pytest.mark.usefixtures("native_core")
+pytestmark = pytest.mark.usefixtures("native_core", "vulkan_run")
 
 CAMERA_MODES = sorted(entry.mode_id for entry in studio_modes() if create_adapter(entry.mode_id).capabilities().camera)
 AXES = ("orbit_h", "orbit_v", "zoom", "dolly", "pan_x", "pan_y")
