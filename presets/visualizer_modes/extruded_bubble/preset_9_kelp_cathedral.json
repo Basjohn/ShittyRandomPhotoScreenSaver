@@ -19,7 +19,7 @@
                     4,
                     6
                 ],
-                "extruded_bubble_bead_scatter": 0.34,
+                "extruded_bubble_bead_scatter": 0.22,
                 "extruded_bubble_bead_size": 0.6,
                 "extruded_bubble_beam_width": 1.0,
                 "extruded_bubble_breathing": [
@@ -45,7 +45,7 @@
                 "extruded_bubble_depth_colour": [
                     1,
                     30,
-                    34,
+                    39,
                     255
                 ],
                 "extruded_bubble_doublets": 0.0,
@@ -101,7 +101,7 @@
                     255
                 ],
                 "extruded_bubble_kelp_current": 0.5,
-                "extruded_bubble_kelp_density": 0.62,
+                "extruded_bubble_kelp_density": 0.55,
                 "extruded_bubble_kelp_flutter": 0.5,
                 "extruded_bubble_kelp_glow": 1.0,
                 "extruded_bubble_kelp_height": 1.0,
@@ -210,8 +210,8 @@
                 "extruded_bubble_wake_trails": 0.0,
                 "extruded_bubble_water_colour": [
                     1,
-                    17,
                     16,
+                    19,
                     255
                 ],
                 "mode": "extruded_bubble",

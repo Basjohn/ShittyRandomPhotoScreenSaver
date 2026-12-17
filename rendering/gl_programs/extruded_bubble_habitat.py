@@ -144,7 +144,7 @@ float kelpBank(vec2 p) {
     float climb = kelp_slope * (0.62 * out_ + 0.030 * out_ * out_);
     climb = 6.4 * (1.0 - exp(-climb / 6.4));
     // The middle of the scene lies deepest, so from every side the eye looks over a rim and down.
-    float h = mix(-9.2, -3.6, smoothstep(3.0, 14.0, length(p))) + climb + 1.0 * (skyFbm2(p * 0.15 + 3.1, 2, s + 13u) - 0.5) * (1.0 + 0.30 * out_);
+    float h = mix(-6.4, -3.6, smoothstep(4.0, 14.0, length(p))) + climb + 1.0 * (skyFbm2(p * 0.15 + 3.1, 2, s + 13u) - 0.5) * (1.0 + 0.30 * out_);
     // A clear bowl round the home view, whatever the layout: the eye never starts inside a rock.
     float bowl = -4.2 + 0.75 * max(length((p - vec2(0.0, 15.0)) * vec2(1.0, 0.8)) - 1.6, 0.0);
     return kelpLeast(bowl, h, 1.6);
@@ -349,8 +349,8 @@ vec3 leafPoint(KelpLeaf l, float t, float v) {
     // A ribbon: narrow where it leaves the stalk, long at its full width, drawn out to a fine tip.
     float width = l.width * 2.75 * pow(t + 0.004, 0.62) * pow(max(1.0 - t, 0.0), 0.95);
     float waves = l.length_ / l.width * 0.27;
-    width *= 1.0 + 0.13 * v * v * sin(t * waves * 12.9 + 23.0 * l.seed + (v > 0.0 ? 0.0 : 1.7));
-    float ruffle = v * v * 0.30 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5)
+    width *= 1.0 + 0.10 * v * v * sin(t * waves * 12.9 + 23.0 * l.seed + (v > 0.0 ? 0.0 : 1.7));
+    float ruffle = v * v * 0.21 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5)
                                    + 0.6 * sin(t * waves * 9.3 + 11.0 * l.seed + v));
     vec3 p = l.base + outward * arc.x + vec3(0.0, arc.y, 0.0) + across * v * width + up * width * (ruffle - 0.26 * v * v);
     // A slow wave runs down the leaf toward its tip; a hit shakes it.
@@ -419,7 +419,7 @@ void main() {
     vec3 sight = normalize(p - uEye);
     vec3 across = normalize(cross(along, sight) + vec3(1e-5, 0.0, 0.0));
     // Swollen a little where each leaf leaves it, thinner toward the tip, held to the rock by a spread foot.
-    float radius = k.radius * mix(1.15, 0.22, s) * (1.0 + 1.6 * exp(-s * k.height * 3.2))
+    float radius = k.radius * mix(1.15, 0.22, s) * (1.0 + 0.8 * exp(-s * k.height * 3.2))
                  * (1.0 + 0.34 * pow(0.5 + 0.5 * cos(6.2831853 * s * float(STEM_LEAVES)), 6.0)
                         + 0.40 * (skyNoise2(vec2(s * k.height * 2.3, 31.0 * k.seed), 769u) - 0.5));
     vWorld = p + across * side * radius;
@@ -699,7 +699,7 @@ void main() {
     // Wet in runs and patches; a broad face is dull with silt, an edge the water keeps clean shines.
     float clean = smoothstep(0.40, 0.72, skyNoise2(vWorld.xz * 1.7 + vWorld.y * 0.9, 677u) * 0.6 + 0.4 * broad.open_);
     // ... most where the rock turns away from the eye, toward the light behind it: a thin lit line along every back.
-    float back = smoothstep(0.52, 0.97, 1.0 - max(dot(lie, eye), 0.0));
+    float back = smoothstep(0.60, 0.985, 1.0 - max(dot(lie, eye), 0.0));
     float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.10 + 0.25 * crest, 1.0, back) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
     vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
     float shine = wet * wetShine(n, eye, toward, 0.34, uneven) * 90.0;
