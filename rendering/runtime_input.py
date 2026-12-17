@@ -24,7 +24,8 @@ def suppress_runtime_pointer_input(
     *,
     reason: str = "",
 ) -> None:
-    """Arm the process-wide pointer guard across a runtime replacement."""
+    """Arm the process-wide pointer guard across a runtime replacement, or past a click that did its one thing: no press
+    reaches a window's own actions or its scene."""
 
     global _pointer_input_suppressed_until_ts
     global _pointer_input_suppression_reason
@@ -94,7 +95,7 @@ def note_auto_resume() -> None:
 
     now = time.monotonic()
     _wake_until = max(_wake_until, now + WAKE_GUARD_S)
-    _clicks_until = now + RESUME_CLICK_GUARD_S
+    _clicks_until = max(_clicks_until, now + RESUME_CLICK_GUARD_S)
 
 
 def note_display_power(on: bool) -> None:

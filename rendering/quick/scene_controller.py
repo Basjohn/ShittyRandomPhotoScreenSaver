@@ -670,6 +670,7 @@ class QuickSceneController(QObject):
         window.bind_semantic_middle_click_hit_test(
             self._semantic_middle_click_hit_test
         )
+        window.bind_taken_input_shield(self._drop_input_at_hand)
         window.bind_plain_orbit_target(self._plain_orbit_target_at,
                                        grabber_blocks=self._plain_orbit_grabber_blocks)
         custom_layout_overlay_item = root.findChild(
@@ -3097,6 +3098,13 @@ class QuickSceneController(QObject):
         self._window.set_paused_shield(value)
         return True
 
+    def _drop_input_at_hand(self) -> None:
+        """The window took a press or wheel Qt is about to deliver here (decisions 17 and 20): the scene's topmost
+        ``takenInputShield`` takes it and stands down again by itself."""
+        root = self._scene_root
+        if root is not None and _qobject_is_alive(root):
+            root.setProperty("inputTaken", True)
+
     def set_paused_spot(self, spot: int, opacity: float) -> bool:
         """PAUSED's burn-in spot on this display (0 the centre, 1-4 the quadrant centres; decision 16 of
         ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``) and its own opacity 0-1 during a move's dip; the dim
@@ -3356,6 +3364,7 @@ class QuickSceneController(QObject):
             return
         self._window.bind_semantic_double_click_hit_test(None)
         self._window.bind_semantic_middle_click_hit_test(None)
+        self._window.bind_taken_input_shield(None)
         self._window.bind_plain_orbit_target(None)
         self._visualizer_double_click_admission = None
         self._visualizer_middle_click_admission = None

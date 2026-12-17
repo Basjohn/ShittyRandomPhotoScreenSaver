@@ -83,6 +83,7 @@ class QuickDisplayWindow(QQuickWindow):
         self._semantic_double_click_hit_test: Callable[[QPointF], bool] | None = None
         self._semantic_middle_click_hit_test: Callable[[QPointF], bool] | None = None
         self._paused_shield = False         # the saver is paused: nothing passes through PAUSED (set_paused_shield)
+        self._shield_scene: Callable[[], None] | None = None    # keeps the event at hand from the scene
         self._custom_layout_input_blocked = False
         self._plain_orbit_target = None
         self._plain_orbit_grabber_blocks = None
@@ -278,6 +279,10 @@ class QuickDisplayWindow(QQuickWindow):
         hit_test: Callable[[QPointF], bool] | None,
     ) -> None:
         self._semantic_middle_click_hit_test = hit_test
+
+    def bind_taken_input_shield(self, shield_scene: Callable[[], None] | None) -> None:
+        """``shield_scene()`` makes the scene drop the press or wheel this window is handling (``takenInputShield``)."""
+        self._shield_scene = shield_scene
 
     def set_custom_layout_input_blocked(self, blocked: bool) -> None:
         """Let CUSTOM Edit own pointer delivery without runtime semantic leakage.
@@ -910,19 +915,31 @@ class QuickDisplayWindow(QQuickWindow):
         # retained overlay/replacement boundary into QML semantic actions.
         from rendering.runtime_input import runtime_pointer_input_is_suppressed
 
-        return self._waking_pointer_event(source) or runtime_pointer_input_is_suppressed(
-            source,
-            screen_index=self._screen_index,
-        )
+        if self._waking_pointer_event(source):
+            return True
+        taken = runtime_pointer_input_is_suppressed(source, screen_index=self._screen_index)
+        if taken:
+            self._keep_from_scene(source)
+        return taken
+
+    def _keep_from_scene(self, source: str) -> None:
+        """Qt delivers an event to the scene after this window's handler whether or not the handler accepted it (R-299),
+        so the scene is told to drop the one this window took. A release always reaches it: it ends whatever holds its
+        press."""
+        if source != "mouseReleaseEvent" and self._shield_scene is not None:
+            self._shield_scene()
 
     def _waking_pointer_event(self, source: str) -> bool:
-        """The click or wheel that wakes the displays reaches nothing (``runtime_input.waking_input``). Where a click
-        exits the saver it still does."""
+        """The click or wheel that wakes the displays, or only ended a pause, reaches nothing
+        (``runtime_input.waking_input``). Where a click exits the saver it still does."""
         from rendering.runtime_input import waking_input
 
         controller = self._input_controller
-        return (controller is not None and controller.clicks_reach_scene()
-                and waking_input(source, screen_index=self._screen_index))
+        taken = (controller is not None and controller.clicks_reach_scene()
+                 and waking_input(source, screen_index=self._screen_index))
+        if taken:
+            self._keep_from_scene(source)
+        return taken
 
     @property
     def qt_screen(self) -> QScreen | None:

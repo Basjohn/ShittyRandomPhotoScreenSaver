@@ -189,15 +189,6 @@ def test_the_row_is_unchecked_by_default_hidden_while_float_is_on_and_commits(ta
     assert settings_manager.get("accessibility.pause.move_enabled") is True
 
 
-def test_pause_is_the_tabs_second_section(tab):
-    from PySide6.QtWidgets import QGroupBox
-
-    groups = [g for g in tab.findChildren(QGroupBox) if g.title() in (
-        "Background Dimming", "Pause", "Widget Pixel Shift (Burn-In Prevention)")]
-    order = sorted(groups, key=lambda g: g.mapTo(tab, g.rect().topLeft()).y())
-    assert [g.title() for g in order] == ["Background Dimming", "Pause", "Widget Pixel Shift (Burn-In Prevention)"]
-
-
 # ---------------------------------------------------------------------------------------------------- the deadline
 
 

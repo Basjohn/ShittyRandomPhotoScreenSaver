@@ -133,6 +133,7 @@ Item {
     readonly property bool pausedShieldUp: pausedShielded && pausedInputAdmitted
     readonly property bool pausedClickResumes: pausedResumable && pausedInputAdmitted
     signal pausedResumeClicked()
+    property bool inputTaken: false                  // the press or wheel about to arrive is spent (takenInputShield)
     // The overlay control glyphs (Pause_Controls_and_Hidden_Work decisions 6, 7, 11; rendering/quick/overlay_controls):
     // the product's set, each glyph's tooltip and the role's colour and resting opacity, written by the display manager
     // with the PAUSED look. Nothing per frame.
@@ -1134,6 +1135,20 @@ Item {
                 font.weight: Font.Medium
             }
         }
+    }
+
+    // The click or wheel that only woke the displays, or only ended a pause (decisions 17 and 20): the window raises
+    // this just before Qt delivers that event here, above everything, the corner glyphs and the menu too. It takes the
+    // one press and its release, or the one wheel, and stands down.
+    MouseArea {
+        objectName: "takenInputShield"
+        anchors.fill: parent
+        z: 1100
+        enabled: displayScene.inputTaken
+        acceptedButtons: Qt.AllButtons
+        onReleased: displayScene.inputTaken = false
+        onCanceled: displayScene.inputTaken = false
+        onWheel: wheel => { wheel.accepted = true; displayScene.inputTaken = false }
     }
 
     Rectangle {

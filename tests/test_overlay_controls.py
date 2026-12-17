@@ -218,7 +218,7 @@ def test_main_wires_restore_and_follows_the_minimized_reason():
 # ---------------------------------------------------------------------------------------------------- a real click
 
 _LANE_START = "    // The overlay control glyphs (decision 7): a root sibling above PAUSED"
-_LANE_END = "    Rectangle {\n        id: perfHud\n"
+_LANE_END = "    // The click or wheel that only woke the displays"           # takenInputShield: test_waking_input.py's
 
 
 def _lane_text():

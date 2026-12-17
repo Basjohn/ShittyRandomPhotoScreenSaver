@@ -236,3 +236,134 @@ def test_outside_interaction_mode_the_waking_click_exits_as_always(display, cloc
     note_display_power(False)
     _mouse(window, QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton)
     assert reached == ["exit"]
+
+
+# ---------------------------------------------------------------------------------------------------- the scene's clicks
+#
+# Qt delivers a click to the scene after the window's handler, accepted there or not (R-299), so what the window takes is
+# proved on a real display's own scene under real input: shown and exposed, never on screen.
+
+
+@pytest.fixture
+def shown(qt_app, qtbot):
+    """A real display, its corner glyphs revealed under the pointer, and a card beneath them all; what each heard."""
+    from PySide6.QtCore import QByteArray, QUrl
+    from PySide6.QtQml import QQmlComponent
+    from PySide6.QtTest import QTest
+
+    from rendering.quick.overlay_controls import CONTROL_TIPS, controls_for_role, resolve_overlay_controls_look
+    from rendering.quick.runtime import QuickDisplayRuntime
+    from rendering.quick.scene_controller import QuickSceneFactory
+    from tests._invisible_windows import keep_off_screen, keep_on_own_screen
+
+    runtime_input.forget_display_wake()
+    runtime_input.clear_runtime_pointer_input_suppression()
+    factory = QuickSceneFactory()
+    runtime = QuickDisplayRuntime(screen_index=0, runtime_generation=902, screen=qt_app.primaryScreen(),
+                                  scene_factory=factory,
+                                  window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False))
+    scene, window, heard = runtime.scene_controller, runtime.window, []
+    component = QQmlComponent(factory._engine)
+    component.setData(QByteArray(b"import QtQuick\nItem { id: card; z: 1; property int heard: 0\n"
+                                 b"  MouseArea { width: card.width; height: card.height / 2\n"
+                                 b"    onPressed: card.heard++; onWheel: card.heard++ }\n"
+                                 b"  Item { y: card.height / 2; width: card.width; height: card.height / 2\n"
+                                 b"    TapHandler { onTapped: card.heard++ } } }"), QUrl())
+    card = component.create()
+    try:
+        runtime.input_controller.set_interaction_mode_enabled(True)
+        scene.apply_input_state(runtime.input_controller.input_state)
+        policy = QuickWindowPolicy()
+        scene.set_overlay_controls(controls_for_role(policy.role), CONTROL_TIPS, resolve_overlay_controls_look())
+        root = scene.scene_root
+        root.overlayControlClicked.connect(heard.append)
+        keep_off_screen(window)
+        keep_on_own_screen(window)
+        window.show()
+        qtbot.waitUntil(window.isExposed, timeout=5000)
+        card.setParentItem(root)
+        card.setSize(root.size())
+        corner = next(item for item in root.childItems() if item.objectName() == "overlayControls")
+        QTest.mouseMove(window, QPoint(int(window.width() - 3), 3))
+        qtbot.waitUntil(lambda: corner.property("presence") > 0.5, timeout=5000)
+        pending, glyph = [corner], None
+        while glyph is None:
+            item = pending.pop()
+            glyph = item if item.objectName() == "overlayControl_pause" else None
+            pending += item.childItems()
+        at = glyph.mapToScene(QPointF(glyph.width() / 2, glyph.height() / 2)).toPoint()
+        yield SimpleNamespace(window=window, root=root, card=card, heard=heard, glyph=at,
+                              area=QPoint(window.width() // 2, window.height() // 3),
+                              tap=QPoint(window.width() // 2, window.height() * 2 // 3))
+    finally:
+        runtime_input.forget_display_wake()
+        card.deleteLater()
+        runtime.close_runtime()
+        factory.deleteLater()
+        qt_app.processEvents()
+
+
+def _click_at(shown, at, *, double=False):
+    from PySide6.QtTest import QTest
+
+    (QTest.mouseDClick if double else QTest.mouseClick)(shown.window, Qt.MouseButton.LeftButton, NONE, at)
+
+
+@pytest.mark.parametrize("told", ["auto-resume", "wake", "suppressed"])    # the last: a menu, a glyph, PAUSED, a rebuild
+def test_a_spent_click_reaches_no_glyph_and_no_card_and_the_next_one_does(shown, clock, told):
+    """17 Dec, in a real run: the click that ended a pause by Auto-Resume also pressed the Pause glyph, and paused."""
+    from PySide6.QtTest import QTest
+
+    if told == "auto-resume":
+        runtime_input.note_auto_resume()
+    elif told == "wake":
+        note_display_power(False)
+        note_display_power(True)
+    else:
+        runtime_input.suppress_runtime_pointer_input(700, reason="overlay_control")
+    wheels = told != "suppressed"                               # that guard is the clicks' alone
+    for at in (shown.glyph, shown.area, shown.tap):
+        _click_at(shown, at)
+        _click_at(shown, at, double=True)
+        if wheels:
+            QTest.wheelEvent(shown.window, at.toPointF(), QPoint(0, 120))
+        _click_at(shown, at)
+    assert shown.heard == [] and shown.card.property("heard") == 0
+    assert shown.root.property("inputTaken") is False           # stood down by itself: nothing outlives the guard
+    clock[0] += runtime_input.RESUME_CLICK_GUARD_S
+    _click_at(shown, shown.glyph)
+    assert shown.heard == ["pause"]
+    _click_at(shown, shown.area)
+    _click_at(shown, shown.tap)
+    QTest.wheelEvent(shown.window, shown.area.toPointF(), QPoint(0, 120))
+    assert shown.card.property("heard") == 3                    # each control's own way of hearing it
+
+
+def test_a_double_click_on_the_pause_glyph_pauses_once(shown, clock):
+    """The glyph's route arms the 700 ms guard at its click (``_route_overlay_control``)."""
+    shown.root.overlayControlClicked.connect(
+        lambda _control: runtime_input.suppress_runtime_pointer_input(700, reason="overlay_control"))
+    _click_at(shown, shown.glyph)
+    _click_at(shown, shown.glyph)
+    assert shown.heard == ["pause"]
+
+
+@pytest.mark.parametrize("button", [Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton])
+def test_the_other_buttons_spent_press_reaches_no_card_either(shown, clock, button):
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+
+    area = next(item for item in shown.card.childItems() if item.property("acceptedButtons") is not None)
+    assert isinstance(area, QQuickItem) and area.setProperty("acceptedButtons", Qt.MouseButton.AllButtons)
+    runtime_input.note_auto_resume()
+    QTest.mouseClick(shown.window, button, NONE, shown.area)
+    assert shown.card.property("heard") == 0 and shown.root.property("inputTaken") is False
+
+
+def test_a_drag_begun_before_the_guard_still_ends_at_its_release(shown, clock):
+    from PySide6.QtTest import QTest
+
+    QTest.mousePress(shown.window, Qt.MouseButton.LeftButton, NONE, shown.area)
+    runtime_input.note_auto_resume()
+    QTest.mouseRelease(shown.window, Qt.MouseButton.LeftButton, NONE, shown.area)
+    assert shown.window.mouseGrabberItem() is None and shown.root.property("inputTaken") is False

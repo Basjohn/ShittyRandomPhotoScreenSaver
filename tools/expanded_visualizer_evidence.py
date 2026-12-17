@@ -281,6 +281,7 @@ class HiddenDisplayHost:
 
             def bind_semantic_double_click_hit_test(self, _test) -> None: pass
             def bind_semantic_middle_click_hit_test(self, _test) -> None: pass
+            def bind_taken_input_shield(self, _drop) -> None: pass
             def bind_plain_orbit_target(self, _target, grabber_blocks=None) -> None: pass
             def watch_plain_orbit_card(self, _card) -> None: pass
             def set_custom_layout_input_blocked(self, _blocked) -> None: pass

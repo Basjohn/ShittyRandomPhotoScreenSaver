@@ -101,6 +101,12 @@ effective backend/device result without rewriting the stored user choice. Lazy S
 pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup has
 failed and remains pending; the retained cleanup may be retried. Ordinary wheel events retain their gesture lifetime.
 
+**Taking an event from the scene:** accepting a press or wheel in a `QuickDisplayWindow` handler does not keep it from
+the scene; Qt delivers it there next either way (R-299). Only the scene's stacking order does: the window raises
+`DisplayScene.qml`'s `takenInputShield` for that one event (`QuickDisplayWindow._keep_from_scene`), for the waking input
+and for every press inside the 700 ms pointer guard. Prove such a rule with real input on a shown scene and a control
+under it, never by asking the handler.
+
 **Bubble fullscreen outline:** Bubble's fullscreen presentation must firm its authored hero outlines with the
 drawn size, using the existing bounded stroke rule and ceiling. Ordinary and adjusted viewport rules and authored
 border controls remain unchanged.
