@@ -144,7 +144,8 @@ vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     // How far round its place the light plays: a wider beam comes through many gaps, its bright heart hardly larger.
     float patch_ = 8.64 * pow(uLightPlace.w / 3.6, 0.35), area = patch_ * patch_;
     float broad_ = 1.0 - 3.6 / max(uLightPlace.w, 3.6);                      // a broad light leaves soft edges
-    float t = uSurfaceTravel, amplitude = 0.25, wave = 0.46, turn = 0.35, swell = 0.0, curve = 0.0;
+    // Its light takes the longer waves with it, where a near one picks out the short.
+    float longer = mix(1.0, 3.2, broad_), t = uSurfaceTravel, amplitude = 0.25 * longer, wave = 0.46 * longer, turn = 0.35, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 4; ++i) {
         float keep = 1.0 - smoothstep(0.22, 0.60, footprint / wave);
         if (keep <= 0.0) break;
@@ -154,7 +155,7 @@ vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
         rise += keep * amplitude * ((w.yz * stretch) * m);
         swell += keep * amplitude * (w.x - 0.5);
         curve += keep * amplitude * 2.2 / (wave * wave);
-        amplitude *= i == 0 ? 0.46 : 0.36; wave *= 0.54; turn = 0.35 + 0.62 * (i % 2 == 0 ? -1.0 : 1.0) * (1.0 + 0.35 * float(i));
+        amplitude *= i == 0 ? 0.46 : 0.36; wave *= 0.54; turn = 0.35 + (0.62 + 0.75 * broad_) * (i % 2 == 0 ? -1.0 : 1.0) * (1.0 + 0.35 * float(i));
     }
     float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
     vec2 seen = off * 0.78 + rise * 5.6;
@@ -166,7 +167,7 @@ vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     // Further out the same wavelets still catch it, dimmer and bluer, fewer with the distance, each with its own edge.
     vec2 wide = off * 0.28 + rise * 5.0;
     soft = clamp(apart / 0.1183, mix(0.07, 0.80, broad_), 0.9);
-    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * 0.32);
+    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * mix(0.32, 0.75, broad_));
     vec3 water = medium * (mix(0.30, 0.90, broad_) + 1.00 * face * face) + mix(uSkyTint, uShaftColour, 0.9) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
     return water + white * uSurfaceGain * (2.9 * hot * (0.34 + 1.25 * exp(-near_ * 4.0) + 1.9 * exp(-near_ * 18.0)) + 0.08 * halo * exp(-near_ * 2.2)

@@ -413,10 +413,10 @@ accessibility):**
 
 | Bucket | Controls | Shown when |
 | --- | --- | --- |
-| Light | Light Type (Sunlit Surface / Deep Light); Light Direction (direction mapper); Light Colour; Light Strength | always |
+| Light | Light Type (Sunlit Surface / Deep Light); Light Direction (direction mapper); Light Colour; Light Strength; Fixed Light Place, Opening Width | Fixed Light Place only for Sunlit Surface, Opening Width only with it |
 | Light → Rays | Light Rays (range); Ray Style (Fan / Beams); Ray Softness; Ray Reach; Ray Reaction (intensity, spread, flicker) | Light Rays on; Fan options only for Sunlit Surface |
 | Light → Surface | Surface Brightness; Ripples | Light Type = Sunlit Surface |
-| Water | Water Colour; Depth Colour; Haze; Light Veils (amount, threads) | Veils' detail only when Veils on |
+| Water | Water Colour; Depth Colour; Haze; Murk; Water Surface (Ripples / Wavelets); Light Veils (amount, threads) | Veils' detail only when Veils on |
 | Glass | Clarity; Rim Glow; Iridescence (amount, colour band); Softness; Sparkle | Iridescence band only when Iridescence on |
 | Bubbles → Population | Large Bubbles, Small Bubbles, Bead Chains (ranges); Size Variety; Columns | always |
 | Bubbles → Motion | Stream Direction (direction mapper); Stream Speed (range); Drift; Sway; Swirl (with its direction) | Swirl replaces Stream Direction while on |

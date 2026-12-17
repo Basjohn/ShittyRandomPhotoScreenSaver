@@ -75,13 +75,18 @@ break the surface trails along under it. Nothing here feeds back into the bubble
 **One light with a place.** Fixed Light Place (light bucket, its own setting) stands the opening over one place of the
 water. Surface, rays, habitat and bubbles all take that place, so the scene holds together from every side. The rays are
 one body of light with brighter parts in it, worked out along the view ray and never drawn in screen space. With the
-habitat, mist hangs low over the rock.
+habitat, mist hangs low over the rock; in open water the preset's Haze brings it.
+
+**Opening Width** says how wide the light comes in. The kelp's narrow one (1x) is a near light: crisp slivers over
+it, thin beams, points of light inside the glass. A wide one lies under a farther light. Its beams run wider and more
+alike, the surface has soft edges, its bright heart hardly grows, and each bubble's glint moves out to the rim. That
+last part decides whether an older preset keeps its character: lit from close by, Night Water's bubbles showed two
+points inside, like eyes. Ray Softness past a third takes the thin threads and the fine grain out of the beams.
 
 **The surface and the murk** serve either light. Under a light with a place, Wavelets bring the kelp's own look: white
 slivers gathered over the opening (`waveletSurface`). Under the far sun they are only better-shaped waves
 (`waveletNormal`) and the light through them is the ripples' (`sunThrough`), so a preset keeps its colour, its calm and
-its narrow band. Laid over Night Water, the kelp's look read as cloud and drowned the rays: a surface is judged in the
-light it stands in. Murk at four depths of the world dims and clears the rays as the view turns.
+its narrow band. Murk at four depths of the world dims and clears the rays as the view turns.
 
 **How much arrives.** The light grid is a 3D image whose columns follow the light from where the rays meet, through the
 opening, down. Each record `shade_count` lays the bent leaves and stalks into it and `shade_sweep` runs down every
@@ -123,8 +128,9 @@ Kelp Habitat (on or off), Kelp Density, Kelp Height, Leaf Size, Kelp Colour, Lea
 Flutter, Rock Slopes, Boulders and Layout (24 arrangements). Only Layout, Rock Slopes, Boulders and Kelp Height settle
 the habitat again; the rest are read as it is drawn.
 
-Made for it and open to every preset, each on its own: Fixed Light Place (light), Water Surface and Murk (water),
-Atmosphere (glass) and Lane Count (bubbles). None switches another on; the kelp's preset simply holds a value for each.
+Made for it and open to every preset, each on its own: Fixed Light Place and its Opening Width (light), Water Surface
+and Murk (water), Atmosphere (glass) and Lane Count (bubbles). None switches another on; the kelp's preset simply holds
+a value for each.
 
 ## Rules for changing it
 

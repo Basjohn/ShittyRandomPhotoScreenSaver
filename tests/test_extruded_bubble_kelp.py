@@ -291,14 +291,31 @@ def test_a_held_passage_leans_the_kelp_and_a_hit_shakes_the_leaves():
 
 
 def _light_place(**parameters):
-    knobs = {"mode": parameters.pop("mode", "surface"), "surface": 7.0, "sun_below": (0.3, 0.9, -0.3), "light": (1.0, 1.0, 1.0)}
-    return values._placed_light(knobs, {f"extruded_bubble_{name}": value for name, value in parameters.items()})["light_place"]
+    return _lit(**parameters)["light_place"]
+
+
+def _lit(**parameters):
+    knobs = {"mode": parameters.pop("mode", "surface"), "surface": 7.0, "sun_below": (0.3, 0.9, -0.3),
+             "light_source": (0.0, 7.0, -2.0), "light_end": (0.0, -7.0, 2.0)}
+    return values._placed_light(knobs, {f"extruded_bubble_{name}": value for name, value in parameters.items()})
 
 
 def test_the_fixed_light_has_a_place_over_the_water_and_a_deep_light_none():
     assert _light_place() == (0.0, 0.0, 0.0, 0.0) == _light_place(mode="deep", light_fixed=True)
     fixed = _light_place(light_fixed=True)
     assert fixed[3] > 0.0 and fixed[1] > 7.0 and fixed[0] > 0.0 > fixed[2]                   # under the sun, over the water
+
+
+def test_a_wider_opening_lies_under_a_farther_light_over_the_same_place():
+    near, wide = _lit(light_fixed=True), _lit(light_fixed=True, light_width=2.0)
+    assert (near["light_place"][0], near["light_place"][2]) == (wide["light_place"][0], wide["light_place"][2])
+    assert wide["light_place"][3] > near["light_place"][3] and wide["light_place"][1] > near["light_place"][1]
+    assert wide["light_source"][1] > near["light_source"][1] and wide["light_seen"] == near["light_seen"]
+
+
+def test_the_shadows_under_a_fixed_light_start_where_its_rays_meet():
+    look = values._kelp_look({}, _lit(light_fixed=True, light_width=2.0))
+    assert look["uKelpPlace"] == _light_place(light_fixed=True, light_width=2.0)[:3]
 
 
 def test_each_gain_is_a_control_of_its_own_and_undrawn_by_default():

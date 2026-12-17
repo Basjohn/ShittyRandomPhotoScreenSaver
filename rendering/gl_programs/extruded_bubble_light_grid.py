@@ -13,8 +13,8 @@ from widgets.spotify_visualizer.extruded_bubble_geometry import WATER_SURFACE_Y
 SHADE_COUNT, SHADE = "kelp_shade_count", "kelp_shade"
 #: Columns across and along, rows down.
 SHADE_SIZE = (160, 160, 48)
-#: How far above the surface the rays of a fixed light meet, and how wide the opening is there (world units), at Beam
-#: Width 1.
+#: How far above the surface the rays of a fixed light meet, and how wide the opening is there (world units), at
+#: Opening Width 1.
 PLACE_RISE, PLACE_WIDTH = 4.5, 3.6
 
 #: Where a place in the water lies in the grid (x and y: which way from where the rays meet, finest straight down; z:

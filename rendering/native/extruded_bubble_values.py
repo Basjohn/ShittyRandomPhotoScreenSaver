@@ -242,7 +242,7 @@ def _placed_light(knobs: dict, parameters) -> dict:
     """Fixed Light Place on a sunlit surface: the light stands over one place of the water (where its axis, through the
     middle of Light Source to End, meets the surface), for every program alike; without it the knobs as they are.
 
-    Beam Width widens its patch of the surface. A wider one lies under a farther light: its rays run more alike, and the
+    Opening Width widens its patch of the surface. A wider one lies under a farther light: its rays run more alike, and the
     glass sees it from farther off along the axis, so each bubble's glint stands at its rim, as under the open sky."""
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE, PLACE_WIDTH
 
@@ -252,7 +252,7 @@ def _placed_light(knobs: dict, parameters) -> dict:
     middle = [0.5 * (float(a) + float(b)) for a, b in zip(knobs["light_source"], knobs["light_end"])]
     rise = (surface - middle[1]) / max(below[1], 0.35)
     x, z = middle[0] + below[0] * rise, middle[2] + below[2] * rise
-    wide = float(knobs["beam_width"])
+    wide = float(parameters.get("extruded_bubble_light_width", 1.0))
     far = _PLACE_LIGHT * wide ** 3
     return {**knobs, "light_place": (x, surface + PLACE_RISE * wide, z, PLACE_WIDTH * wide), "glow": 0.6,
             "light_seen": (x, surface + _PLACE_LIGHT, z),
@@ -609,7 +609,7 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
     colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour", (150, 150, 22, 255)))[:3]]
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
 
-    # Its rays meet over the same window: a fixed light's own, so shadow and ray agree at any Beam Width.
+    # Its rays meet over the same window: a fixed light's own, so shadow and ray agree at any Opening Width.
     place = (tuple(knobs["light_place"][:3]) if knobs["light_place"][3] > 0.0
              else (light[0], float(knobs["surface"]) + PLACE_RISE, light[2]))
     return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),

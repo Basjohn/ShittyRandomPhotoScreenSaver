@@ -1474,6 +1474,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_light_strength': 1.0,
                                     'extruded_bubble_light_tint': 0.45,
                                     'extruded_bubble_light_type': 'Sunlit Surface',
+                                    'extruded_bubble_light_width': 1.0,
                                     'extruded_bubble_lit_glass': 0.0,
                                     'extruded_bubble_lighting_coverage': 'BEAM',
                                     'extruded_bubble_manual_floor': 0.12,
