@@ -17,7 +17,7 @@
                 "extruded_bubble_bar_count": 32,
                 "extruded_bubble_bead_chains": [
                     4,
-                    6
+                    5
                 ],
                 "extruded_bubble_bead_scatter": 0.12,
                 "extruded_bubble_bead_size": 0.6,
@@ -44,8 +44,8 @@
                 "extruded_bubble_decay": 0.4,
                 "extruded_bubble_depth_colour": [
                     1,
-                    31,
-                    37,
+                    30,
+                    33,
                     255
                 ],
                 "extruded_bubble_doublets": 0.0,
@@ -211,7 +211,7 @@
                 "extruded_bubble_water_colour": [
                     1,
                     16,
-                    19,
+                    17,
                     255
                 ],
                 "mode": "extruded_bubble",

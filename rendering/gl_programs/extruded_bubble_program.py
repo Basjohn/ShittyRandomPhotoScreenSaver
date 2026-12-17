@@ -140,7 +140,7 @@ vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (
 vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
     float patch_ = 2.4 * uLightPlace.w, area = patch_ * patch_;             // how far round its place the light plays
-    float t = uSurfaceTravel, amplitude = 0.80, wave = 1.15, turn = 1.7, swell = 0.0, curve = 0.0;
+    float t = uSurfaceTravel, amplitude = 1.0, wave = 1.75, turn = 1.7, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 6; ++i) {
         float keep = 1.0 - smoothstep(0.16, 0.42, footprint / wave);
         if (keep <= 0.0) break;
@@ -150,7 +150,7 @@ vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
         rise += keep * amplitude * ((w.yz * stretch) * m);
         swell += keep * amplitude * (w.x - 0.5);
         curve += keep * amplitude * 2.2 / (wave * wave);
-        amplitude *= i == 0 ? 0.62 : 0.44; wave *= 0.50; turn += 1.3;
+        amplitude *= i == 0 ? 0.55 : 0.36; wave *= 0.50; turn += 1.3;
     }
     float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
     vec2 seen = off * 0.50 + rise * 3.6;
@@ -188,7 +188,8 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
         vec3 sum = vec3(0.0);
         for (int i = 0; i < steps; ++i)
             sum += min(placedSurface(hit + strip * ((float(i) + 0.5) / float(steps) - 0.5), medium, ray, foot), vec3(8.0));
-        return waterMedium(sum / float(steps), distance_ * (0.24 + 0.030 * distance_), uAbsorb, medium);
+        return waterMedium(sum / float(steps), distance_ * (0.24 + 0.030 * distance_),
+                           mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65), medium);     // toward grey, as the kelp is seen
     }
     vec3 n = rippleNormal(hit, uSurfaceTravel, footprint);
     // Light from above leaves through the surface where the slope lets it; the sun's broad lobe through tilted

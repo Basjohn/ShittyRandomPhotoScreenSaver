@@ -706,7 +706,7 @@ void main() {
     stone = mix(stone, vec3(0.040, 0.044, 0.010), weed) * (0.35 + 0.95 * open_);
     float face = max(dot(n, toward), 0.0);
     vec3 round_ = basinMedium(n, 0.0) * (1.2 + 1.6 * n.y) * mix(0.35, 1.0, habitatArrives);
-    vec3 colour = stone * (uLightColour * light * face * 6.0 + round_ * 6.5) * lies * lies * (0.25 + 0.75 * open_);
+    vec3 colour = stone * (uLightColour * light * face * 6.0 + round_ * 12.0) * lies * lies * (0.25 + 0.75 * open_);
     // The wet skin: its light comes from its own tilts, so it breaks into points along every edge that turns to the
     // opening and leaves the faces black.
     // Wet in runs and patches; a broad face is dull with silt, an edge the water keeps clean shines.
@@ -722,7 +722,7 @@ void main() {
     // relief where it tips toward the light.
     float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * back, tips = pow(max(dot(n, toward), 0.0), 2.0);
     float points = smoothstep(0.70, 1.02, dot(n, normalize(toward + 0.5 * eye)) + 0.75 * (fine.open_ - 0.5));
-    colour += (uShaftColour * habitatArrives * uLightStrength * 0.035 * tips + warm * light * 9.0 * points * points * points * (0.3 + 0.7 * clean))
+    colour += (uShaftColour * habitatArrives * uLightStrength * 0.07 * tips + warm * light * 9.0 * points * points * points * (0.3 + 0.7 * clean))
             * graze * uRockWet * lies * (0.25 + 0.75 * open_);
     habitatWrite(colour, vWorld, 1.0);
 }
