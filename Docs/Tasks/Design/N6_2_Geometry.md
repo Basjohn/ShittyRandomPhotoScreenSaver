@@ -135,10 +135,12 @@ its one flaw is that a few bubbles are missing close to us (below).
     of eyes (the operator asked for one) compares the frame with the mock area by area; its findings are worked off
     here.
 - [ ] **Before the merge (operator, 17 Dec): "if your merges would change existing effects you must show me and get me
-  to accept a webp of Preset 1 and Preset 8 first with those changes."** Off must be pixel-identical for every other
-  preset. Anything offered to Presets 1 and 8 (Fixed Light Place is the candidate) is shown as a WebP of each and waits
-  for the operator's yes.
+  to accept a webp of Preset 1 and Preset 8 first with those changes."** And: "Older presets differing is not bad", "the
+  important thing is to show me the difference and I can approve or disapprove it with the webps". Offered to the older
+  presets as uplift: Fixed Light Place with its murky water and sliver surface, Atmosphere (clear bubbles that soften by
+  themselves) and Lanes. Shown as before and after WebPs of Presets 1 and 8; nothing of it lands in an older preset
+  before the operator's yes.
 - [ ] Most of the picture is dark: check the gradients for banding on an SDR display, and that silhouettes still
   separate from the water at card size.
-- [ ] Capture habitat off and on with one seed and camera: off is pixel-identical to EB today. Judge the full
-  composition against the PNG above. [Canopy Cut](N4_h_Shadows.md) isolates directional shadows only.
+- [ ] Capture habitat off and on with one seed and camera: off draws EB as it does today. Judge the full composition
+      against the PNG above. [Canopy Cut](N4_h_Shadows.md) isolates directional shadows only.

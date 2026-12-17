@@ -140,33 +140,33 @@ vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (
 vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
     float patch_ = 2.4 * uLightPlace.w, area = patch_ * patch_;             // how far round its place the light plays
-    float t = uSurfaceTravel, amplitude = 0.75, wave = 1.60, turn = 1.7, swell = 0.0, curve = 0.0;
+    float t = uSurfaceTravel, amplitude = 0.25, wave = 0.46, turn = 0.35, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 6; ++i) {
-        float keep = 1.0 - smoothstep(0.16, 0.42, footprint / wave);
+        float keep = 1.0 - smoothstep(0.22, 0.60, footprint / wave);
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
-        vec2 stretch = vec2(1.0, 1.25) / wave;
+        vec2 stretch = vec2(1.0, 0.54) / wave;                 // its crests run long across its way
         vec3 w = placedWave((m * hit) * stretch + vec2(0.31, 0.17) * t * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave) + 7.3 * float(i), 907u + uint(i));
         rise += keep * amplitude * ((w.yz * stretch) * m);
         swell += keep * amplitude * (w.x - 0.5);
         curve += keep * amplitude * 2.2 / (wave * wave);
-        amplitude *= i == 0 ? 0.72 : 0.42; wave *= i == 0 ? 0.56 : 0.50; turn += 1.3;
+        amplitude *= i == 0 ? 0.46 : 0.36; wave *= 0.54; turn = 0.35 + 0.62 * (i % 2 == 0 ? -1.0 : 1.0) * (1.0 + 0.35 * float(i));
     }
     float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
     vec2 seen = off * 0.62 + rise * 5.0;
     float open_ = dot(seen, seen) / (0.020 * area), apart = 5.0 * curve * footprint / patch_;   // a pixel's change
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
-    float soft = clamp(apart / 0.1414, 0.14, 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
+    float soft = clamp(apart / 0.1414, 0.07, 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
     // Everywhere else the water's own light, lighter on the faces turned to the opening.
     float lean = dot(rise, -off / max(length(off), 1e-3)), face = mix(clamp(0.5 + 0.55 * lean + 0.5 * swell, 0.0, 1.0), 0.5, smoothstep(0.03, 0.14, footprint));
     // Further out the same wavelets still catch it, dimmer and bluer, fewer with the distance, each with its own edge.
     vec2 wide = off * 0.28 + rise * 5.0;
-    soft = clamp(apart / 0.1183, 0.12, 0.9);
+    soft = clamp(apart / 0.1183, 0.07, 0.9);
     float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * 0.32);
-    vec3 water = medium * (0.42 + 0.95 * face * face) + mix(uSkyTint, uShaftColour, 0.9) * uSurfaceGain * 0.60 * glow_ * (0.45 + 1.1 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
+    vec3 water = medium * (0.30 + 1.00 * face * face) + mix(uSkyTint, uShaftColour, 0.9) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
-    return water + white * uSurfaceGain * (2.9 * hot * (0.30 + 1.25 * exp(-near_ * 4.0) + 2.6 * exp(-near_ * 16.0)) + 0.20 * halo * exp(-near_ * 2.2)
-                                           + 0.55 * exp(-near_ * 22.0));
+    return water + white * uSurfaceGain * (2.9 * hot * (0.30 + 1.25 * exp(-near_ * 4.0) + 2.6 * exp(-near_ * 16.0)) + 0.11 * halo * exp(-near_ * 2.2)
+                                           + 0.28 * exp(-near_ * 22.0));
 }
 vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     vec3 medium = basinMedium(ray, shafts);
@@ -188,7 +188,7 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
         vec3 sum = vec3(0.0);
         for (int i = 0; i < steps; ++i)
             sum += min(placedSurface(hit + strip * ((float(i) + 0.5) / float(steps) - 0.5), medium, ray, foot), vec3(8.0));
-        return waterMedium(sum / float(steps), distance_ * (0.24 + 0.030 * distance_),
+        return waterMedium(sum / float(steps), distance_ * (0.17 + 0.034 * distance_),
                            mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65), medium);     // toward grey, as the kelp is seen
     }
     vec3 n = rippleNormal(hit, uSurfaceTravel, footprint);
