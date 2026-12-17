@@ -114,16 +114,16 @@ float kelpHeight(vec2 p) {
     vec2 w = p + 4.0 * warp;
     // The valley wanders along the view; past its floor the ground climbs at both sides, never through the surface.
     float across = w.x - 1.1 * sin(p.y * 0.16 + 1.3), out_ = max(abs(across) - 2.6, 0.0);
-    float climb = kelp_slope * (0.62 * out_ + 0.055 * out_ * out_);
+    float climb = kelp_slope * (0.50 * out_ + 0.050 * out_ * out_);
     climb = 12.5 * (1.0 - exp(-climb / 12.5));
     float h = -7.2 + climb + 0.9 * (skyFbm2(p * 0.21 + 3.1, 3, s + 13u) - 0.5) * (1.0 + 0.35 * out_);
     // Ledges: the slope steps where the rock is layered.
     float step_ = 1.35, layer = h / step_ + 0.9 * skyFbm2(p * 0.17, 2, s + 19u);
-    float tread = floor(layer) + smoothstep(0.35, 0.95, fract(layer));
-    h += (tread - layer) * step_ * 0.55 * smoothstep(0.2, 2.5, out_) * kelp_boulders;
+    float tread = floor(layer) + smoothstep(0.50, 0.98, fract(layer));
+    h += (tread - layer) * step_ * 0.85 * smoothstep(0.0, 1.6, out_) * kelp_boulders;
     vec2 grit = p + 0.5 * (vec2(skyFbm2(p * 0.8, 3, s + 23u), skyFbm2(p * 0.8 + 5.1, 3, s + 29u)) - 0.5);
-    h += kelp_boulders * (1.05 * kelpStones(grit, 3.6, 0.55, 11u) + 0.95 * kelpStones(grit, 1.55, 0.75, 17u)
-                          + 0.75 * kelpStones(grit, 0.62, 0.75, 23u));
+    h += kelp_boulders * (0.80 * kelpStones(grit, 3.6, 0.55, 11u) + 0.62 * kelpStones(grit, 1.55, 0.75, 17u)
+                          + 0.50 * kelpStones(grit, 0.62, 0.75, 23u));
     h += kelp_boulders * 0.28 * (skyFbm2(p * 1.9, 4, s + 37u) - 0.5);
     // A clear bowl round the home view, whatever the layout: the eye never starts inside a rock.
     float bowl = -6.5 + 0.85 * max(length((p - vec2(0.0, 15.0)) * vec2(1.0, 0.8)) - 1.6, 0.0), k = 0.9;
@@ -484,11 +484,11 @@ vec4 rockNoise(vec3 p, uint seed) {
                      mix(x10 - x00, x11 - x01, u.z), y1 - y0);
     return vec4(rise * du, mix(y0, y1, u.z));
 }
-// The stone's grain: cracked ridges at up to eight scales, each gone before it nears a pixel. (slope, height)
+// The stone's grain: cracked ridges at up to six scales, each gone before it nears a pixel. (slope, height)
 vec4 rockGrain(vec3 p, float footprint) {
     vec4 sum = vec4(0.0);
     float a = 0.42, f = 1.9;
-    for (int i = 0; i < 8 && footprint * f < 0.9; ++i) {
+    for (int i = 0; i < 6 && footprint * f < 0.9; ++i) {
         vec4 n = rockNoise(p * f + 3.7 * float(i), 641u + uint(i));
         float way = 2.0 * n.w - 1.0, keep = a * (1.0 - smoothstep(0.3, 0.9, footprint * f));
         sum += keep * vec4(-2.0 * sign(way) * n.xyz * smoothstep(0.0, 0.12, abs(way)), (1.0 - abs(way)));
@@ -509,16 +509,19 @@ void main() {
     float growth = skyFbm2(vWorld.xz * 0.9 + vWorld.y * 0.3, 3, 653u);
     vec3 stone = mix(vec3(0.020, 0.024, 0.026), vec3(0.027, 0.033, 0.022), smoothstep(0.45, 0.7, growth));
     stone *= 0.55 + 0.9 * h * 2.0;
-    vec3 colour = stone * (uLightColour * light * face * 3.0 + basinMedium(n, 0.0) * (4.0 + 4.0 * n.y)) * vHollow;
+    vec3 colour = stone * (uLightColour * light * face * 3.0 + basinMedium(n, 0.0) * (2.0 + 3.0 * n.y)) * vHollow * vHollow;
     // Wet stone mirrors the bright window where a ledge turns away from the eye under it: a broad sheen along the
     // ledge's lip, broken into sharp points by the grain.
     float wet = smoothstep(0.25, 0.75, rockNoise(vWorld * vec3(1.5, 2.6, 1.5), 659u).w);
     float mirrored = max(dot(reflect(-eye, skin), toward), 0.0);
     float graze = 0.06 + 0.94 * pow(1.0 - max(dot(n, eye), 0.0), 3.0);
     float sheen = 0.10 * pow(mirrored, 4.0) + (0.15 + 1.9 * wet * wet) * pow(mirrored, 40.0);
-    colour += uLightColour * light * sheen * graze * 7.5 * uRockWet * vHollow;
-    float net = waterCaustics(vWorld.xz * 0.55, uSurfaceTravel * 0.3);
-    colour += stone * uLightColour * light * pow(net, 3.0) * 3.0 * max(n.y, 0.0) * vHollow;
+    colour += mix(uLightColour, vec3(1.0, 0.92, 0.80), 0.6) * light * sheen * graze * 9.0 * uRockWet * vHollow * vHollow;
+    // The net of light the surface throws: where the folds of two drifting noises meet.
+    vec2 q = vWorld.xz * 1.15 + 0.35 * grain.w, drift = uSurfaceTravel * vec2(0.16, 0.11);
+    float folds = abs(2.0 * skyNoise2(q + drift, 661u) - 1.0) + abs(2.0 * skyNoise2(q * 1.31 + 9.0 - drift.yx, 673u) - 1.0);
+    float net = max(1.0 - 1.15 * folds, 0.0);
+    colour += stone * uLightColour * light * net * net * 7.0 * max(n.y, 0.0) * vHollow;
     habitatWrite(colour, vWorld);
 }
 """

@@ -122,7 +122,7 @@ def habitat_fields() -> list[str]:
 
 def _habitat(pack, replace, shafts) -> tuple[list, list, list]:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
-    ``kelp_layout``, its three draws into the scene (the water behind them replaced, its glow too) and its buffers."""
+    ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room) and its buffers."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp
     from rendering.native.mode import ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, StorageBuffer
 
@@ -142,10 +142,11 @@ def _habitat(pack, replace, shafts) -> tuple[list, list, list]:
         return PassGeometry(pack(f"eb_kelp_{name}.vert"), topology="triangle_strip", vertices=vertices,
                             instances=instances, storage=((block, buffer),), cull=cull)
 
-    draws = [draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
-                               cull="back")),
+    # Front to back, as near as whole kinds can be: what a leaf covers is never shaded.
+    draws = [draw("leaf", strip("leaf", kelp.leaf_vertices(), "kelp_leaves", "EbKelpPlants", kelp.PLANTS)),
              draw("stem", strip("stem", kelp.stem_vertices(), "kelp_stems", "EbKelpPlants", kelp.PLANTS)),
-             draw("leaf", strip("leaf", kelp.leaf_vertices(), "kelp_leaves", "EbKelpPlants", kelp.PLANTS))]
+             draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
+                               cull="back"))]
     return entries, draws, [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items()]
 
 
@@ -198,12 +199,12 @@ def program(variant: tuple) -> dict:
                ModePass("blur_y", qsb("eb_blur.frag"), "replace", target=SHAFTS_A, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_B}.colour", **linear),))]
     # The scene: colour replaced and emission added (``SceneTarget.emission_writes``); the scope leaves the depth test
-    # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does, and with it drawn the specks
-    # are tested against it as the glass always is.
-    passes += [ModePass("backdrop", qsb("eb_backdrop.frag"), "replace", target=SCENE,
+    # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
+    # and the specks are tested against it, as the glass always is.
+    passes += [*kelp_draws,
+               ModePass("backdrop", qsb("eb_backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
-                        samplers=(shafts,)),
-               *kelp_draws,
+                        samplers=(shafts,), depth_test="less" if habitat else None),
                ModePass("specks", qsb("eb_specks.frag"), light, target=SCENE,
                         outputs=(PassOutput(True, light), PassOutput(True, "additive")),
                         depth_test="less" if habitat else None,
