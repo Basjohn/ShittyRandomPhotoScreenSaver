@@ -234,24 +234,29 @@ def _scene_of(parameters) -> dict:
 _scene = _ReadMemo(_scene_of)
 
 
-#: Fixed Light Place (world): how far above the surface its rays meet, how wide a patch of the surface lets them in,
-#: and how far above it the glass sees the light.
+#: Fixed Light Place (world): how far above the surface the light stands that the water and the glass see.
 _PLACE_LIGHT = 2.0
 
 
 def _placed_light(knobs: dict, parameters) -> dict:
-    """Fixed Light Place on a sunlit surface: the light stands over one place of the water (where its axis through the
-    middle of the scene meets the surface), for every program alike; without it the knobs as they are."""
+    """Fixed Light Place on a sunlit surface: the light stands over one place of the water (where its axis, through the
+    middle of Light Source to End, meets the surface), for every program alike; without it the knobs as they are.
+
+    Beam Width widens its patch of the surface. A wider one lies under a farther light: its rays run more alike, and the
+    glass sees it from farther off along the axis, so each bubble's glint stands at its rim, as under the open sky."""
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE, PLACE_WIDTH
 
     if knobs["mode"] != "surface" or not parameters.get("extruded_bubble_light_fixed", False):
         return {**knobs, "light_place": (0.0, 0.0, 0.0, 0.0)}
-    below, surface = knobs["sun_below"], float(knobs["surface"])
-    rise = surface / max(float(below[1]), 0.35)
-    x, z = float(below[0]) * rise, float(below[2]) * rise
-    wide = float(parameters.get("extruded_bubble_beam_width", 1.0))          # a wider opening lies under a farther light
+    below, surface = [float(v) for v in knobs["sun_below"]], float(knobs["surface"])
+    middle = [0.5 * (float(a) + float(b)) for a, b in zip(knobs["light_source"], knobs["light_end"])]
+    rise = (surface - middle[1]) / max(below[1], 0.35)
+    x, z = middle[0] + below[0] * rise, middle[2] + below[2] * rise
+    wide = float(knobs["beam_width"])
+    far = _PLACE_LIGHT * wide ** 3
     return {**knobs, "light_place": (x, surface + PLACE_RISE * wide, z, PLACE_WIDTH * wide), "glow": 0.6,
-            "light_source": (x, surface + _PLACE_LIGHT * wide, z), "speck_warm": knobs["light"]}
+            "light_seen": (x, surface + _PLACE_LIGHT, z),
+            "light_source": (x + below[0] * far, surface + below[1] * far, z + below[2] * far), "speck_warm": knobs["light"]}
 
 
 def _positional(knobs: dict) -> bool:
@@ -262,7 +267,7 @@ def _deep(knobs: dict, eye) -> dict:
     """A light with a place (the deep emitter, the fixed opening): its direction from the eye."""
     if not _positional(knobs):
         return knobs
-    to_emitter = tuple(float(p) - float(e) for p, e in zip(knobs["light_source"], eye))
+    to_emitter = tuple(float(p) - float(e) for p, e in zip(knobs.get("light_seen", knobs["light_source"]), eye))
     distance = math.sqrt(sum(v * v for v in to_emitter))
     return {**knobs, "sun_below": tuple(v / distance for v in to_emitter)} if distance > 1e-6 else knobs
 
@@ -597,14 +602,16 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
     deep scene's emitter), the current's way and the leaves' look."""
     below = knobs["sun_below"]
     if _positional(knobs):
-        light = tuple(float(v) for v in knobs["light_source"])
+        light = tuple(float(v) for v in knobs.get("light_seen", knobs["light_source"]))
     else:
         rise = (float(knobs["surface"]) + 2.0) / max(float(below[1]), 0.2)
         light = tuple(float(v) * rise for v in below)
     colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour", (150, 150, 22, 255)))[:3]]
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
 
-    place = (light[0], float(knobs["surface"]) + PLACE_RISE, light[2])       # its rays meet over the same window
+    # Its rays meet over the same window: a fixed light's own, so shadow and ray agree at any Beam Width.
+    place = (tuple(knobs["light_place"][:3]) if knobs["light_place"][3] > 0.0
+             else (light[0], float(knobs["surface"]) + PLACE_RISE, light[2]))
     return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),
             "uKelpGlow": float(_kelp(parameters, "_glow", 1.0)), "uKelpLeafGrain": 1.0,
             "uKelpLeaf": float(_kelp(parameters, "_leaf_size", 1.0)), "uRockWet": 1.0,

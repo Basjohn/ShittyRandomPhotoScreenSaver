@@ -143,6 +143,7 @@ vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
     // How far round its place the light plays: a wider beam comes through many gaps, its bright heart hardly larger.
     float patch_ = 8.64 * pow(uLightPlace.w / 3.6, 0.35), area = patch_ * patch_;
+    float broad_ = 1.0 - 3.6 / max(uLightPlace.w, 3.6);                      // a broad light leaves soft edges
     float t = uSurfaceTravel, amplitude = 0.25, wave = 0.46, turn = 0.35, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 4; ++i) {
         float keep = 1.0 - smoothstep(0.22, 0.60, footprint / wave);
@@ -159,14 +160,14 @@ vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 seen = off * 0.78 + rise * 5.6;
     float open_ = dot(seen, seen) / (0.020 * area), apart = 5.0 * curve * footprint / patch_;   // a pixel's change
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
-    float soft = clamp(apart / 0.1414, 0.07, 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
+    float soft = clamp(apart / 0.1414, mix(0.07, 0.50, broad_), 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
     // Everywhere else the water's own light, lighter on the faces turned to the opening.
     float lean = dot(rise, -off / max(length(off), 1e-3)), face = mix(clamp(0.5 + 0.55 * lean + 0.5 * swell, 0.0, 1.0), 0.5, smoothstep(0.03, 0.14, footprint));
     // Further out the same wavelets still catch it, dimmer and bluer, fewer with the distance, each with its own edge.
     vec2 wide = off * 0.28 + rise * 5.0;
-    soft = clamp(apart / 0.1183, 0.07, 0.9);
+    soft = clamp(apart / 0.1183, mix(0.07, 0.80, broad_), 0.9);
     float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * 0.32);
-    vec3 water = medium * (0.30 + 1.00 * face * face) + mix(uSkyTint, uShaftColour, 0.9) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
+    vec3 water = medium * (mix(0.30, 0.90, broad_) + 1.00 * face * face) + mix(uSkyTint, uShaftColour, 0.9) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
     return water + white * uSurfaceGain * (2.9 * hot * (0.34 + 1.25 * exp(-near_ * 4.0) + 1.9 * exp(-near_ * 18.0)) + 0.08 * halo * exp(-near_ * 2.2)
                                            + 0.12 * exp(-near_ * 26.0));
@@ -630,7 +631,7 @@ uniform sampler3D uKelpShade;
 float placedArrives(vec3 p) { return textureLod(uKelpShade, shadeAt(p, uLightPlace.xyz), 0.0).r; }
 const float PLACED_MIST = 1.90;     // what hangs low over the rock
 #else
-const float PLACED_MIST = 0.25;     // open water has no floor to hold it
+#define PLACED_MIST (0.25 + 1.6 * uMist)     // open water has no floor to hold it: what its Haze brings
 float placedArrives(vec3 p) { return 1.0; }
 #endif
 // The water is never clean: cloudier and clearer parts of it hang in the light, at four depths, each where it is in the
@@ -662,6 +663,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         body += lit * placedArrives(p) * exp(-0.6 * below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
+    float smooth_ = max(uShaftSoft - 0.35, 0.0) / 0.65;          // softer still: no thread is thin and none finely grained
     float pixel = 2.0 * uTan.y / max(u_target_px.y, 1.0), sum = 0.0;
     for (int i = 0; i < PLACED_LINES; ++i) {
         float n = float(i), seedA = fract(n * 0.754877 + 0.31), seedB = fract(n * 0.569840 + 0.17), seedC = fract(n * 0.618034 + 0.53);
@@ -675,7 +677,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         if (down <= 0.0) continue;
         float below = -along.y * down - rise, spread = max(rise + below, 0.5) / rise;
         float broad = i % 5 == 0 ? 1.0 : 0.0;
-        float width = mix(mix(0.035, 0.19, seedB * seedB), mix(0.45, 0.95, seedB), broad) * spread * (uLightPlace.w / 3.6);     // as wide as the opening, and widening
+        float width = mix(mix(0.035, 0.19, seedB * seedB) + 0.20 * smooth_, mix(0.45, 0.95, seedB), broad) * spread * (uLightPlace.w / 3.6);     // as wide as the opening, and widening
         vec3 away = from + ray * s - along * down;
         float gone = dot(away, away) / (width * width);
         if (gone > 6.0) continue;
@@ -688,12 +690,12 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         // Inside a part the light varies softly across, finer than itself, never to nothing.
         float foot = pixel * s / width, run = down * 0.09 - uTime * 0.02;
         float texture_ = 0.50 * skyNoise2(vec2(x * 2.4 + n * 17.0, run), 89u)
-                       + 0.38 * mix(0.5, skyNoise2(vec2(x * 6.5 + n * 31.0, run * 1.4), 97u), 1.0 - smoothstep(0.05, 0.15, foot))
-                       + 0.22 * mix(0.5, skyNoise2(vec2(x * 15.0 + n * 43.0, run * 1.9), 101u), 1.0 - smoothstep(0.025, 0.07, foot));
+                       + 0.38 * mix(0.5, skyNoise2(vec2(x * 6.5 + n * 31.0, run * 1.4), 97u), (1.0 - 0.6 * smooth_) * (1.0 - smoothstep(0.05, 0.15, foot)))
+                       + 0.22 * mix(0.5, skyNoise2(vec2(x * 15.0 + n * 43.0, run * 1.9), 101u), (1.0 - smooth_) * (1.0 - smoothstep(0.025, 0.07, foot)));
         texture_ *= texture_;
         // It gives out sooner than the body round it, and unevenly along its way.
         own *= (0.45 + 1.1 * skyNoise2(vec2(down * 0.21 + n * 9.0, uTime * 0.03), 109u)) * exp(-0.8 * below / reach);
-        sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
+        sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8 + 2.0 * smooth_, 5.0 + 5.0 * smooth_, s) * exp(-s * 0.030 - below / reach)
              * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.55, broad) / sqrt(spread);
     }
     return body * mix(0.010, 0.023, uShaftSoft) + sum * mix(0.80, 0.25, uShaftSoft);
