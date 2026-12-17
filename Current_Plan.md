@@ -138,11 +138,12 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
   targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2
   validation and cost checks. Require host parity and Studio acceptance before artistic integration. Include N6.1 and
-  meet the N6.8 ice mock goal, then prove [N6.7](Docs/Tasks/Design/N6_7_Mesh.md), before closing.
-  **Every primitive's gains are offered to the older presets as uplift** (operator, 17 Dec: "many of your changes could
-  provide visual uplift for older presets, this will be true for all primitives going forward"). A primitive closes with
-  a box naming what each older preset could take from it. Older presets may change, but only once the operator has
-  accepted the change from before and after WebPs; until then they draw as they did.
+  meet the N6.8 ice mock goal, then prove [N6.7](Docs/Tasks/Design/N6_7_Mesh.md), before closing. **Every primitive's
+  gains are offered to the older presets as uplift** (operator, 17 Dec: "many of your changes could provide visual
+  uplift for older presets, this will be true for all primitives going forward"). A primitive closes with a box naming
+  what each older preset could take from it. Older presets may change, but only once the operator has accepted the
+  change from before and after WebPs; until then they draw as they did. How it is done without tangling the spec: [one
+  control for each gain](Docs/Tasks/Design/README.md#how-a-primitives-gains-reach-the-other-presets).
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost
   in [8.V and 8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside
   affected work. Controls and primitives take priority.

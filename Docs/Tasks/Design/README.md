@@ -11,6 +11,7 @@ completion; no second progress log is kept here.
 
 - [Scope and status](#scope-and-status)
 - [Dependency order](#dependency-order)
+- [How a primitive's gains reach the other presets](#how-a-primitives-gains-reach-the-other-presets)
 - [Shared proof for primitive sheets](#shared-proof-for-primitive-sheets)
 
 ## Scope and status
@@ -58,6 +59,22 @@ for the full control and visual requirements. Independent harnesses need no arti
 - **Parked** until a real consumer is admitted per the [catalogue](../../Reference/Primitives.md) are
   [N6.4 photo shells](N6_4_Photo.md), [N6.5 deformable sheet](N6_5_Sheet.md) and
   [N6.6 lightning](N6_6_Lightning.md). No implementation or schedule is implied.
+
+## How a primitive's gains reach the other presets
+
+Operator, 17 Dec: gains must be "usable without making an utter mess of our systems and spec", and an older preset
+changes only after a yes on its before and after clips. So every gain a primitive brings follows these rules:
+
+- **One control for each thing one can see**, declared once in `core/settings/visualizer_mode_settings.py`, with its
+  `Needs` and a default that draws what was drawn before. A new way to draw something that exists is a new entry in a
+  choice (Water Surface: Ripples or Wavelets), never a second switch beside it.
+- **No control switches another on.** Any preset may take one and leave the rest; every combination draws.
+- **Code reads values, never a preset or a neighbour.** No test for Kelp, a preset's name or its number. What a preset
+  needs is in its own file, so tuning one cannot change another.
+- **The old way stays untouched until nothing uses it, then it goes.** A look that needs other shader text is a pack of
+  its own, so presets without it keep theirs to the pixel. A fault found on the way (R-305) is fixed for all.
+- **Order:** build it on the primitive's own preset; offer it to the older ones with clips from the same music and
+  moment, old beside new; have a critical second pair of eyes compare them blind; land it on the operator's yes.
 
 ## Shared proof for primitive sheets
 

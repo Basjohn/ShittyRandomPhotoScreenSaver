@@ -28,7 +28,7 @@ mode draws as it always did and the control says why. The goal picture, the open
 | Shader texts, grid and counts | `rendering/gl_programs/extruded_bubble_habitat.py` |
 | The stone's and the blade's fine relief | `rendering/gl_programs/extruded_bubble_relief.py` |
 | The light grid, and the fixed light's height and width | `rendering/gl_programs/extruded_bubble_light_grid.py` |
-| Fixed Light Place: surface, rays, murk; the clear glass | `rendering/gl_programs/extruded_bubble_program.py` (`placedSurface`, `placedShafts`, `placedMurk`, `clearGlass`) |
+| Fixed Light Place: surface, rays, murk; the clear glass | `rendering/gl_programs/extruded_bubble_program.py` (`waveletSurface`, `placedShafts`, `placedMurk`, `clearGlass`) |
 | Packs (`eb_kelp_*.qsb`, `eb_shafts_kelp`, `eb_*_clear*`), member names (one name, `habitat`, for all three draws) | `rendering/native/extruded_bubble_shaders.py`; bake with `tools/eb_native_shaders.py --write` |
 | Passes, buffers, images, the variants | `rendering/native/extruded_bubble_program.py` (`variant_of`: samples, habitat, clear bubbles) |
 | Settings to values, the layout key, the current, the lens | `rendering/native/extruded_bubble_values.py` (`kelp_layout`, `kelp_current`, `kelp_counts`, `_placed_light`) |
@@ -74,8 +74,11 @@ break the surface trails along under it. Nothing here feeds back into the bubble
 
 **One light with a place.** Fixed Light Place (light bucket, its own setting) stands the opening over one place of the
 water. Surface, rays, habitat and bubbles all take that place, so the scene holds together from every side. The rays are
-one body of light with brighter parts in it, worked out along the view ray and never drawn in screen space. Murk at four
-depths of the world dims and clears them as the view turns. The kelp's preset keeps mist low over the rock.
+one body of light with brighter parts in it, worked out along the view ray and never drawn in screen space. With the
+habitat, mist hangs low over the rock.
+
+**The surface and the murk** serve either light. Wavelets gather round the opening: the fixed place, or where a far sun
+stands from the eye, then calmer and finer. Murk at four depths of the world dims and clears the rays as the view turns.
 
 **How much arrives.** The light grid is a 3D image whose columns follow the light from where the rays meet, through the
 opening, down. Each record `shade_count` lays the bent leaves and stalks into it and `shade_sweep` runs down every
@@ -117,8 +120,8 @@ Kelp Habitat (on or off), Kelp Density, Kelp Height, Leaf Size, Kelp Colour, Lea
 Flutter, Rock Slopes, Boulders and Layout (24 arrangements). Only Layout, Rock Slopes, Boulders and Kelp Height settle
 the habitat again; the rest are read as it is drawn.
 
-Made for it and open to every preset: Fixed Light Place, Crisp Wavelets (its surface alone, over any sunlit scene),
-Atmosphere and Lane Count.
+Made for it and open to every preset, each on its own: Fixed Light Place (light), Water Surface and Murk (water),
+Atmosphere (glass) and Lane Count (bubbles). None switches another on; the kelp's preset simply holds a value for each.
 
 ## Rules for changing it
 

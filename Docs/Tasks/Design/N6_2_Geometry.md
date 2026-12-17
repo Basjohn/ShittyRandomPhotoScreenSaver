@@ -67,8 +67,9 @@ its one flaw is that a few bubbles are missing close to us (below).
   surface, no rock before the eye. Left: the full turn and the tilt range in one clip, watched for pops.
 - [ ] **What lands in older presets (operator, 17 Dec):** "the important thing is to show me the difference and I can
   approve or disapprove it with the webps". Night Water with the whole new look was refused ("generally a loss outside
-  of the better surface"), so it is offered Crisp Wavelets alone, its own rays and bubbles kept. Deep Red Ocean is
-  offered Atmosphere ("no degradation", "possible gain even"). Both wait for a yes on their before and after WebPs; the
-  other older presets follow the same way.
+  of the better surface"), so it is offered the Wavelets surface alone, its own rays and bubbles kept, tuned against the
+  operator's own older clip. **Nothing is merged or pushed before it is at Parity+** (operator, 17 Dec). Deep Red Ocean
+  is offered Atmosphere ("no degradation", "possible gain even"). Both wait for a yes on their before and after WebPs;
+  the other older presets follow the same way.
 - [ ] Most of the picture is dark: check the gradients for banding on an SDR display, and that silhouettes still
   separate from the water at card size.

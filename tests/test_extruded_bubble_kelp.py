@@ -295,14 +295,23 @@ def _light_place(**parameters):
     return values._placed_light(knobs, {f"extruded_bubble_{name}": value for name, value in parameters.items()})["light_place"]
 
 
-def test_the_fixed_light_has_a_place_and_the_wavelets_alone_only_a_look():
-    plain, wavelets, fixed = _light_place(), _light_place(wavelets=True), _light_place(light_fixed=True)
-    assert plain == (0.0, 0.0, 0.0, 0.0)
-    # Below nothing: no program takes it for a light with a place, and the surface reads its width.
-    assert wavelets[3] < 0.0 and wavelets[:3] == (0.0, 0.0, 0.0)
+def test_the_fixed_light_has_a_place_over_the_water_and_a_deep_light_none():
+    assert _light_place() == (0.0, 0.0, 0.0, 0.0) == _light_place(mode="deep", light_fixed=True)
+    fixed = _light_place(light_fixed=True)
     assert fixed[3] > 0.0 and fixed[1] > 7.0 and fixed[0] > 0.0 > fixed[2]                   # under the sun, over the water
-    assert _light_place(light_fixed=True, wavelets=True) == fixed
-    assert _light_place(mode="deep", light_fixed=True, wavelets=True) == plain                # a deep light has no surface
+
+
+def test_each_gain_is_a_control_of_its_own_and_undrawn_by_default():
+    """A preset takes one without the others: none of them switches another on, and each rests where nothing changes."""
+    from core.settings.default_contract import require_canonical_default
+    from core.settings.visualizer_mode_settings import control_condition, spec_control
+
+    gains = ("surface_style", "murk", "light_fixed", "atmosphere", "lane_count", "kelp")
+    defaults = require_canonical_default("widgets.spotify_visualizer")
+    for gain in gains:
+        control = spec_control(f"extruded_bubble_{gain}")
+        assert defaults[control.key] == control.needs.off
+        assert not {key for key, *_rest in control_condition(control)} & {f"extruded_bubble_{other}" for other in gains}
 
 
 def test_without_the_habitat_the_program_has_none_of_it():
