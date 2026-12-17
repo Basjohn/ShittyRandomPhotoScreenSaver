@@ -238,6 +238,9 @@ def program(variant: tuple) -> dict:
                                               instances="speck_count",
                                               storage=(("EbMaterialDrift", DRIFT_OUT),))),
                CapturePass("background", SCENE)]
+    if habitat:                                              # its outlines smoothed, from the copy just taken
+        passes.append(ModePass("kelp_edges", qsb("eb_kelp_edges.frag"), "replace", target=SCENE, geometry=full("kelp_edges"),
+                               outputs=(PassOutput(True, replace), PassOutput(False)), samplers=(background,)))
     glass = (PassOutput(True), PassOutput(True), PassOutput(True, "additive"))
 
     def transparent(name, geometry, samplers):

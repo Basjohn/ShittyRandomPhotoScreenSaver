@@ -95,9 +95,9 @@
                 "extruded_bubble_kelp_bend": 0.55,
                 "extruded_bubble_kelp_boulders": 1.0,
                 "extruded_bubble_kelp_colour": [
-                    152,
-                    152,
-                    22,
+                    122,
+                    142,
+                    72,
                     255
                 ],
                 "extruded_bubble_kelp_current": 0.5,

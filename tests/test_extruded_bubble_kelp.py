@@ -88,7 +88,7 @@ class _Habitat:
         gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, kelp.COMPUTE_BLOCK_BINDING, self.buffers["block"])
 
     def _seen(self, eye, density: float) -> None:
-        self._block(struct.pack("<4f 2f f f 3fx4x 3fx4x".replace("x4x", "f"), 0.0, 0.0, 0.0, 0.0, 0.94, 0.342, density, 1.0,
+        self._block(struct.pack("<16f", 0.0, 0.0, 0.0, 0.0, 0.94, 0.342, density, 1.0,
                                 *eye, 0.0, *_PLACE, 0.0))
 
     def lit(self, eye=(0.0, 2.4, 15.0), *, density: float = 1.0) -> np.ndarray:

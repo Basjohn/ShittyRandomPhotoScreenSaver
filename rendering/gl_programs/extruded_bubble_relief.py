@@ -28,7 +28,7 @@ _NOISE_GLSL = SCENE3D_SKY_GLSL + """
 // Smooth noise that repeats after ``period`` cells each way.
 float reliefNoise(vec2 p, ivec2 period, uint seed) {
     vec2 cell = floor(p), f = p - cell, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    ivec2 a = ((ivec2(cell) % period) + period) % period, b = (a + 1) % period;
+    ivec2 a = (ivec2(cell) + 64 * period) % period, b = (a + 1) % period;       // never % of a negative: it is undefined
     return mix(mix(skyLattice2(a, seed), skyLattice2(ivec2(b.x, a.y), seed), u.x),
                mix(skyLattice2(ivec2(a.x, b.y), seed), skyLattice2(b, seed), u.x), u.y);
 }
@@ -38,7 +38,7 @@ vec2 reliefCells(vec2 p, int period, uint seed) {
     ivec2 home = ivec2(floor(p));
     vec2 best = vec2(9.0);
     for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {
-        ivec2 c = home + ivec2(i, j), at = ((c % period) + period) % period;
+        ivec2 c = home + ivec2(i, j), at = (c + 64 * period) % period;
         vec2 d = vec2(c) + vec2(skyLattice2(at, seed), skyLattice2(at, seed + 5u)) - p;
         float away = dot(d, d);
         if (away < best.x) best = vec2(away, best.x); else if (away < best.y) best.y = away;
@@ -90,7 +90,7 @@ vec2 reliefBlade(vec2 uv) {
     float t = uv.x, v = uv.y * 2.0 - 1.0, e = abs(v), side = v < 0.0 ? 0.0 : 1.0;
     // Veins leave the midrib alternately and sweep forward, no two alike.
     float sway = reliefNoise(vec2(t * 9.0 + side * 31.0, e * 2.0 + side * 5.0), 64, 51u) - 0.5;
-    float c = t * 12.0 - 1.5 * pow(e, 0.85) + 0.42 * side + 2.6 * sway, own = floor(c), at = fract(c);
+    float c = t * 15.0 - 2.1 * pow(e, 0.9) + 0.42 * side + 0.55 * sway, own = floor(c), at = fract(c);
     float away = min(at, 1.0 - at), vein = exp(-away * away / 0.0036) * smoothstep(1.02, 0.55, e);
     float swell = 0.35 + 1.1 * skyLattice2(ivec2(int(own) + 64, int(side)), 53u);
     float hump = pow(max(sin(3.1415927 * at), 0.0), 0.8) * swell * smoothstep(0.0, 0.30, e) * (1.0 - 0.35 * e);
@@ -100,13 +100,13 @@ vec2 reliefBlade(vec2 uv) {
     float fold = reliefNoise(vec2(c * 13.0, e * 9.0 + side * 13.0), 512, 61u) - 0.5;
     vec2 net = reliefCells(vec2(c * 3.3, e * 11.0 + side * 17.0), 256, 67u);
     float mesh = smoothstep(0.0, 0.22, net.y - net.x), rib = exp(-v * v / 0.0022);
-    float height = 0.070 * hump - 0.014 * vein + 0.110 * buckle + 0.020 * crease + 0.005 * fold + 0.002 * mesh - 0.030 * rib;
+    float height = 0.042 * hump - 0.010 * vein + 0.120 * buckle + 0.008 * crease + 0.003 * fold + 0.002 * mesh - 0.030 * rib;
     // Where it is thin light comes through: in the swellings, in patches, at the margin; never through rib or vein.
     float patch_ = reliefNoise(vec2(t * 13.0 + 3.0, v * 2.3 + 20.0), 64, 71u) * 0.6 + reliefNoise(vec2(t * 37.0, v * 6.0 + 40.0), 128, 73u) * 0.4;
     float spot = smoothstep(0.62, 0.86, reliefNoise(vec2(t * 61.0 + 5.0, v * 9.0 + 60.0), 256, 79u));
-    float through = 0.14 + 0.80 * smoothstep(0.28, 0.86, 0.74 * patch_ + 0.30 * hump) * (0.52 + 0.50 * hump) + 0.20 * spot * patch_
-                  + 0.16 * smoothstep(0.80, 1.0, e) - 0.12 * vein;
-    through *= (0.88 + 0.12 * mesh) * (0.80 + 0.36 * (crease + 0.5)) * (1.0 - 0.75 * rib);
+    float through = 0.22 + 0.70 * smoothstep(0.30, 0.86, 0.90 * patch_ + 0.12 * hump) * (0.78 + 0.22 * hump) + 0.14 * spot * patch_
+                  + 0.30 * smoothstep(0.84, 1.0, e) - 0.12 * vein;
+    through *= (0.88 + 0.12 * mesh) * (0.92 + 0.16 * (crease + 0.5)) * (1.0 - 0.75 * rib);
     return vec2(height, clamp(through, 0.0, 1.5));
 }
 vec4 reliefAt(vec2 uv) {
