@@ -30,7 +30,7 @@ mode draws as it always did and the control says why. The goal picture, the open
 | The stone's and the blade's fine relief | `rendering/gl_programs/extruded_bubble_relief.py` |
 | The light grid, and the fixed light's height and width | `rendering/gl_programs/extruded_bubble_light_grid.py` |
 | Fixed Light Place: surface, rays, murk; the clear glass | `rendering/gl_programs/extruded_bubble_program.py` (`waveletSurface`, `placedShafts`, `placedMurk`, `clearGlass`) |
-| Packs (`eb_kelp_*.qsb`, `eb_shafts_kelp`, `eb_*_clear*`), member names (one name, `habitat`, for all three draws) | `rendering/native/extruded_bubble_shaders.py`; bake with `tools/eb_native_shaders.py --write` |
+| Packs (`eb_kelp_*.qsb`, `eb_shafts_kelp`, `eb_*_clear*`), member names (one name, `habitat`, for all four draws) | `rendering/native/extruded_bubble_shaders.py`; bake with `tools/eb_native_shaders.py --write` |
 | Passes, buffers, images, the variants | `rendering/native/extruded_bubble_program.py` (`variant_of`: samples, habitat, clear bubbles) |
 | Settings to values, the layout key, the current, the lens | `rendering/native/extruded_bubble_values.py` (`kelp_layout`, `kelp_current`, `kelp_counts`, `_placed_light`) |
 | Record fields (version 3) | `core/visualizer_engine/extruded_bubble_native_schema.py` |
@@ -38,7 +38,8 @@ mode draws as it always did and the control says why. The goal picture, the open
 
 Python sends the layout key, the current's four numbers and the settings. It builds no geometry and sends no mesh. With
 the habitat off the program has none of its passes, buffers or images, and the record's habitat fields are declared
-unread. With it on, and clear bubbles, the mode uses 45 of the core's 48 passes.
+unread. With it on the mode uses 45 of the core's 48 passes with clear bubbles and all 48 without (Atmosphere at 0
+brings the near layer's three), so the next pass this mode wants needs one merged first or a higher limit in the core.
 
 ## The ground
 
@@ -66,10 +67,11 @@ strip, a hundredth as wide, winding from a spot of its own in the tangle.
 
 ## The current
 
-`kelpStem` bends the rest pose each frame from four numbers: the sway's phase (the scene's own motion phase, so the kelp
-rests when the scene does), the lean (Current, and Phrase Bend with the held passages), the sway's width and the flutter
-(Hit Flutter with the hits). A root never moves, the tip moves most and latest, the length is kept, and kelp that would
-break the surface trails along under it. Nothing here feeds back into the bubbles, and no existing follower was changed.
+`kelpStem` bends the rest pose each frame from four numbers: the sway's phase (the scene's own motion phase at one pace,
+so the kelp rests when the scene does and never jumps as Current moves), the lean (Current, and Phrase Bend with the
+held passages), the sway's width and the flutter (Hit Flutter with the hits). A root never moves, the tip moves most and
+latest, the length is kept, and kelp that would break the surface trails along under it. Nothing here feeds back into
+the bubbles, and no existing follower was changed.
 
 ## Light and water
 
@@ -101,8 +103,8 @@ in the rays beside it always agree.
 **What each surface does with it.** A blade is dark olive, lit in patches: the moving surface gathers the light into a
 net that slides over it, light behind it comes through gold (Leaf Glow), and the crests of its gathered margin carry
 points. A few blades take most of it. Rock has black faces; only its backs and crests, where they turn up toward the
-light, carry fine points of its grain. Both have relief tiles the core works out once a change (`stone`, `blade`), each
-with smaller copies, so detail never shimmers with distance.
+light, carry fine points of its grain. Both have relief tiles the core works out once a change (one entry, `relief`, for
+stone and blade), each with smaller copies, so detail never shimmers with distance.
 
 **The water between.** `habitatWrite` veils every surface through `basinMedium`, the one function the backdrop draws its
 own water with. Silt hangs low: the water thickens toward the floor, and under the opening the light stands in it.
