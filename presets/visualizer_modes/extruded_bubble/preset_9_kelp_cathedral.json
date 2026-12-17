@@ -170,7 +170,7 @@
                     -1.0,
                     0.0
                 ],
-                "extruded_bubble_ray_reach": 0.5,
+                "extruded_bubble_ray_reach": 0.85,
                 "extruded_bubble_ray_shimmer": 0.3,
                 "extruded_bubble_ray_softness": 0.35,
                 "extruded_bubble_rays": [

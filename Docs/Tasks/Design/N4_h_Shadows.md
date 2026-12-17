@@ -28,6 +28,10 @@ shadows. Counted 17 Dec: Extruded Bubble already declares all 6 targets a progra
 space (`worldShafts`), so the one shadow map can darken the rays behind the leaves as well as the rocks under them:
 judge that before any second occluder is built ([N4.k](N4_k_Shafts.md)).
 
+Decided 17 Dec: Kelp Cathedral does not wait for this map. Its source is a broad opening, so it has a light grid of its
+own ([N6.2](N6_2_Geometry.md#habitat-design-17-dec)) that its surfaces and its rays share. Canopy Cut is judged with
+that grid; this map stays for Shadow Theatre and other narrow lights.
+
 - [ ] Trace `rendering/native/mode.py` target, sampler and pass declarations through
   `native/core/src/mode_schema.cpp`, `mode_content.cpp` and `scene_targets.cpp`. Add the smallest missing
   depth-only D32F target and single linear compare sampler support. Prove one-texel compare direction and

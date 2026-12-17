@@ -139,7 +139,7 @@ vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (
 vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
     float patch_ = 2.4 * uLightPlace.w, area = patch_ * patch_;             // how far round its place the light plays
-    float t = uSurfaceTravel, amplitude = 1.0, wave = 1.5, turn = 0.4, swell = 0.0;
+    float t = uSurfaceTravel, amplitude = 1.0, wave = 1.5, turn = 0.4, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 5; ++i) {
         float keep = 1.0 - smoothstep(0.30, 0.75, footprint / wave);
         if (keep <= 0.0) break;
@@ -148,18 +148,20 @@ vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
         vec3 w = placedWave((m * hit) * stretch + vec2(0.31, 0.17) * t * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave) + 7.3 * float(i), 907u + uint(i));
         rise += keep * amplitude * ((w.yz * stretch) * m);
         swell += keep * amplitude * (w.x - 0.5);
+        curve += keep * amplitude * 2.2 / (wave * wave);
         amplitude *= 0.40; wave *= 0.52; turn += 1.3;
     }
     float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
     vec2 seen = off * 0.80 + rise * 3.6;
-    float open_ = dot(seen, seen) / (0.020 * area);
+    float open_ = dot(seen, seen) / (0.020 * area), apart = 3.6 * curve * footprint / patch_;   // a pixel's change
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
-    float edge = 0.10 + 2.0 * footprint, hot = smoothstep(1.05 + edge, 0.55 - edge, open_) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
+    float soft = clamp(apart / 0.1414, 0.14, 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
     // Everywhere else the water's own light, lighter on the faces turned to the opening.
     float lean = dot(rise, -off / max(length(off), 1e-3)), face = clamp(0.5 + 0.55 * lean + 0.5 * swell, 0.0, 1.0);
     // Further out the same wavelets still catch it, dimmer and bluer, fewer with the distance, each with its own edge.
     vec2 wide = off * 0.30 + rise * 3.6;
-    float glow_ = smoothstep(1.10 + edge, 0.80 - edge, dot(wide, wide) / (0.014 * area)) * exp(-near_ * 0.55);
+    soft = clamp(apart / 0.1183, 0.12, 0.9);
+    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * 0.55);
     vec3 water = medium * (0.42 + 0.95 * face * face) + mix(uSkyTint, uShaftColour, 0.5) * uSurfaceGain * 0.42 * glow_ * (0.45 + 1.1 * w0) + uSkyTint * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
     return water + white * uSurfaceGain * (2.9 * hot * (0.30 + 1.25 * exp(-near_ * 4.0)) + 0.20 * halo * exp(-near_ * 2.2)
@@ -597,7 +599,9 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         float below = uShaftY - p.y;
         if (below <= 0.0) continue;
         vec2 q = (p.xz - uLightPlace.xz) * rise / ((rise + below) * uLightPlace.w);
-        float lit = (0.80 * exp(-dot(q, q) * 1.9) + 0.20 * exp(-dot(q, q) * 0.35)) * rise / (rise + below);
+        // Under the cone a low mist keeps the light that has spread out.
+        float lit = (0.80 * exp(-dot(q, q) * 1.9) + 0.20 * exp(-dot(q, q) * 0.35)) * rise / (rise + below)
+                  + 0.16 * smoothstep(2.0, 14.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 190.0);
         body += lit * exp(-below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
@@ -624,7 +628,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         // Inside a part the light varies softly across, finer than itself, never to nothing.
         float foot = pixel * s / width, run = down * 0.09 - uTime * 0.02;
         float texture_ = 0.60 * skyNoise2(vec2(x * 2.4 + n * 17.0, run), 89u)
-                       + 0.40 * mix(0.5, skyNoise2(vec2(x * 6.5 + n * 31.0, run * 1.4), 97u), 1.0 - smoothstep(0.05, 0.15, foot));
+                       + 0.50 * mix(0.5, skyNoise2(vec2(x * 7.5 + n * 31.0, run * 1.4), 97u), 1.0 - smoothstep(0.05, 0.15, foot));
         sum += exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
              * own * (0.45 + 1.1 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.5, seedB) / sqrt(spread);
     }

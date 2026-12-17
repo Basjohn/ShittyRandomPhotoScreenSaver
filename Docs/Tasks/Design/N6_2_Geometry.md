@@ -68,6 +68,17 @@ surface, window of light and rays already carry the picture's water; it is too b
   raised). Meshes: none. No C++ change for this step.
 - **Known gaps.** The bubbles' mirror cube has no depth, so kelp is not reflected in them; the blurred near layer is
   composed after the scene, so a near bubble always covers a leaf. Judge both on the finished picture first.
+- **Blocked light (17 Dec, after the operator's "still cartoonish and amateurish compared to the mock").** Nothing in
+  the scene shadowed anything: a leaf was lit through the leaves over it, the rays went through the stands. The source
+  is an opening several units wide a few units up, so its shadows are soft by nature and a depth map's hard edge would
+  have to be blurred away again. Kelp therefore gets a **light grid**: a 3D image whose columns follow the light from
+  where the rays meet, through the opening, down. Each record one compute entry lays the bent leaves, stalks and tufts
+  into it, a second runs down every column (rock blocks too) and leaves how much light arrives at each place. Rock,
+  stalks, leaves and the rays all read that one image, so they always agree. Compute, storage images and their sampling
+  exist (the Ribbons' fog): no core change. [N4.h](N4_h_Shadows.md)'s depth map stays for its own consumers.
+- **Relief worked out once (17 Dec).** Per-pixel noise cannot carry enough sizes of detail without shimmer and cost.
+  The stone's and the leaf's fine relief are tiles the core computes once a change, each with its smaller copies, read
+  by the draws; their shine comes from that relief and not from drawn lines.
 - [ ] Record the mode's cost today at 4K, then set the whole mode's **GPU ceiling** with the habitat on here.
 
 ## Kelp Cathedral
@@ -123,6 +134,10 @@ its one flaw is that a few bubbles are missing close to us (below).
   - "You are FAR too quick to think you have parity in all respects!" Before parity is claimed, a critical second pair
     of eyes (the operator asked for one) compares the frame with the mock area by area; its findings are worked off
     here.
+- [ ] **Before the merge (operator, 17 Dec): "if your merges would change existing effects you must show me and get me
+  to accept a webp of Preset 1 and Preset 8 first with those changes."** Off must be pixel-identical for every other
+  preset. Anything offered to Presets 1 and 8 (Fixed Light Place is the candidate) is shown as a WebP of each and waits
+  for the operator's yes.
 - [ ] Most of the picture is dark: check the gradients for banding on an SDR display, and that silhouettes still
   separate from the water at card size.
 - [ ] Capture habitat off and on with one seed and camera: off is pixel-identical to EB today. Judge the full
