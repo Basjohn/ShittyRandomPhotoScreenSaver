@@ -141,7 +141,7 @@ vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
     float patch_ = 2.4 * uLightPlace.w, area = patch_ * patch_;             // how far round its place the light plays
     float t = uSurfaceTravel, amplitude = 0.25, wave = 0.46, turn = 0.35, swell = 0.0, curve = 0.0;
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 4; ++i) {
         float keep = 1.0 - smoothstep(0.22, 0.60, footprint / wave);
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
@@ -182,7 +182,7 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     // The glitter carries on far down the surface, as light on moving water does.
     if (uLightPlace.w > 0.0) {
         // Seen along it, a pixel covers a long strip of it: looked up in steps down the strip, so far wavelets stay crisp.
-        int steps = detail > 0.5 ? int(clamp(ceil(max(stripX.z, stripY.z) / max(min(stripX.z, stripY.z), 1e-4)), 1.0, 5.0)) : 1;
+        int steps = detail > 0.5 ? int(clamp(ceil(max(stripX.z, stripY.z) / max(min(stripX.z, stripY.z), 1e-4)), 1.0, 3.0)) : 1;
         vec2 strip = stripX.z > stripY.z ? stripX.xy : stripY.xy;
         float foot = detail > 0.5 ? max(min(stripX.z, stripY.z), max(stripX.z, stripY.z) / float(steps)) : footprint;
         vec3 sum = vec3(0.0);
