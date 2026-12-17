@@ -141,7 +141,8 @@ vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (
 }
 vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
-    float patch_ = 2.4 * uLightPlace.w, area = patch_ * patch_;             // how far round its place the light plays
+    // How far round its place the light plays: a wider beam comes through many gaps, its bright heart hardly larger.
+    float patch_ = 8.64 * pow(uLightPlace.w / 3.6, 0.35), area = patch_ * patch_;
     float t = uSurfaceTravel, amplitude = 0.25, wave = 0.46, turn = 0.35, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 4; ++i) {
         float keep = 1.0 - smoothstep(0.22, 0.60, footprint / wave);

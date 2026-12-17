@@ -249,8 +249,9 @@ def _placed_light(knobs: dict, parameters) -> dict:
     below, surface = knobs["sun_below"], float(knobs["surface"])
     rise = surface / max(float(below[1]), 0.35)
     x, z = float(below[0]) * rise, float(below[2]) * rise
-    return {**knobs, "light_place": (x, surface + PLACE_RISE, z, PLACE_WIDTH), "glow": 0.6,
-            "light_source": (x, surface + _PLACE_LIGHT, z), "speck_warm": knobs["light"]}
+    wide = float(parameters.get("extruded_bubble_beam_width", 1.0))          # a wider opening lies under a farther light
+    return {**knobs, "light_place": (x, surface + PLACE_RISE * wide, z, PLACE_WIDTH * wide), "glow": 0.6,
+            "light_source": (x, surface + _PLACE_LIGHT * wide, z), "speck_warm": knobs["light"]}
 
 
 def _positional(knobs: dict) -> bool:
