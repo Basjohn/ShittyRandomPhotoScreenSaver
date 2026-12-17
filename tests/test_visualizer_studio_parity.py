@@ -452,6 +452,38 @@ def test_conditional_rows_hide_and_show_live_in_the_studio(studio_on, mode):
                 not term_holds for term_holds in (bridge.values.get(k) in a for k, a in prop.when)), prop.id
 
 
+@pytest.mark.parametrize("mode", MODES)
+def test_dependent_rows_are_greyed_live_and_say_what_they_wait_for(studio_on, mode):
+    """The registry's ``enabled_when``: the row stays, its value is kept, and it comes back with its driver."""
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    _tab, controller = studio_on(mode)
+    bridge = controller.bridge
+    schema = controller.session.schema
+    declared = {control.key for control in require_mode_settings(mode).body_controls
+                if getattr(control, "enabled_when", ())}
+    dependent = [prop for prop in schema.properties if prop.enabled_when]
+    assert declared & {prop.path[0] for prop in schema.properties} <= {prop.path[0] for prop in dependent}
+    if not dependent:
+        pytest.skip(f"{mode} has no dependent Studio rows")
+    seen = set()
+    for prop in dependent:
+        for key, accepted in prop.enabled_when:
+            rejected = _rejected(schema, key, accepted)
+            if (key, accepted) in seen or rejected is None:
+                continue
+            seen.add((key, accepted))
+            kept = controller.session.get(prop.path)
+            for other, values in prop.enabled_when:
+                bridge.commitValue(other, 0, _accepted(schema, other, values))
+            assert prop.id not in bridge.conditionWaiting, prop.id
+            bridge.commitValue(key, 0, rejected)
+            assert schema.find(key).label in bridge.conditionWaiting[prop.id], prop.id
+            assert controller.session.get(prop.path) == kept, prop.id
+            bridge.commitValue(key, 0, _accepted(schema, key, accepted))
+            assert prop.id not in bridge.conditionWaiting, prop.id
+    assert seen
+
+
 # ----------------------------------------------------------------------------------- the Settings body itself
 # Before the flip, this file proved the Studios against the bodies users had (commit 2f44e510): every row each body
 # collected and every row its spec and hand-written conditions hid (Bubble's Swirl and Particles rules, now

@@ -136,8 +136,6 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
       [Neon Lake's presets nearer their goal
       pictures](Docs/Tasks/Lake.md#presets-nearer-their-goal-pictures-operator-17-dec), then [the Sun/Moon
       drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
-  - [ ] Side defect (16 Dec): a Studio ignores the registry's `enabled_when`, so a row Settings greys out (Waveform's
-    Zoom Amount with Auto-Zoom off) still looks live there. `ui/studio/schema.py` `spec_properties` carries only `when`.
   - [ ] Extruded Bubble's microbubble Drift, confirmed in the Studio and made clear there
     ([Performance](Docs/Tasks/Performance.md), the 30 Nov side defect). Nothing else is taken from later steps
     (operator, 16 Dec: "the parts of 2 that are genuinely needed and then begin new primitive work").

@@ -522,6 +522,11 @@ when both toolbar groups cannot fit side by side.
 - **Conditions.** A property's `when` terms must all hold, its `when_any` terms at least one (Settings' former OR
   rules, e.g. Bubble's particle rows while any population is on); `ui/studio/schema.condition_hidden` is the one
   evaluation the bridge's `conditionHidden` uses.
+  A property whose `enabled_when` terms (the registry's, the same shape) do not all hold stays shown with its value
+  but is greyed out and takes no input; hovering it says what it waits for ("Works while Auto-Zoom is Follow Loudness
+  or Follow Pulse."). `condition_waiting` is the one evaluation behind the bridge's `conditionWaiting`, for every
+  Studio: an adapter that builds its own row from `common` passes `enabled_when` on. From the Settings bodies' move
+  into the Studios until 17 Dec 2026 nothing read these terms, so no dependent row was greyed anywhere.
 - **Shape instrument (`SHAPE`, 11 Nov; operator: "converted music visual shape editing controls into sliders.
   That is a design regression").** A node curve with frequency lanes is edited on one canvas, never as rows of
   sliders. One instrument serves every such shape: Spectrum's and Extruded Spectrum's silhouette, Neon Lake's

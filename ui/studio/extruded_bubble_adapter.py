@@ -148,7 +148,7 @@ def _path_rows(control, _label: str, common: dict) -> list[StudioProperty]:
                            label=f"{'Source' if index < 3 else 'End'} {_AXES[index % 3]}", workspace="scene",
                            group=PATH_GROUP, instrument=SCALAR, minimum=low, maximum=high, decimals=3,
                            tooltip=common["tooltip"], object_scope=scope, targets=(scope,), priority=index,
-                           when=common["when"])
+                           when=common["when"], enabled_when=common["enabled_when"])
             for index in range(6)]
 
 

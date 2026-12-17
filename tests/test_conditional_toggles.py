@@ -62,7 +62,7 @@ def test_every_studio_schema_condition_names_a_property_and_a_value_it_can_hold(
         schema = create_adapter(entry.mode_id).schema()
         properties = {prop.id: prop for prop in schema.properties}
         for prop in schema.properties:
-            for key, accepted in (*prop.when, *prop.when_any):
+            for key, accepted in (*prop.when, *prop.when_any, *prop.enabled_when):
                 driver = properties.get(key)
                 assert driver is not None, (entry.mode_id, prop.id, key)
                 if driver.instrument == SWITCH:

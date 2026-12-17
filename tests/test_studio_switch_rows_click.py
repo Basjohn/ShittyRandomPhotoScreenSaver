@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
+from PySide6.QtTest import QTest
 
 from tests.test_waveform_studio_lifecycle import (          # noqa: F401  (fixtures and the light adapter)
     LightAdapter, MODE, _surfaces, dialog_tab, no_gl_checks, settings_manager)
@@ -84,7 +85,7 @@ def test_every_live_switch_row_toggles_on_a_real_click_and_saves(qt_app, dialog_
     bridge = controller.bridge
     clicked = []
     for prop in _switches(controller):
-        if bridge.conditionHidden.get(prop.id):
+        if bridge.conditionHidden.get(prop.id) or bridge.conditionWaiting.get(prop.id):
             continue                                   # a condition that does not hold is covered below
         row = _show(controller, surface, prop)
         if not row.isVisible():
@@ -161,4 +162,40 @@ def test_conditional_switch_is_hidden_and_unclickable_while_its_condition_fails(
     before = controller.session.get(prop.path)
     _press(surface, _centre(_hit(row)))
     assert controller.session.get(prop.path) is (not before)
+    controller.close()
+
+
+def test_a_row_waiting_for_another_is_greyed_untouchable_and_comes_back(qt_app, dialog_tab, no_gl_checks):
+    """Its value is kept, its controls take no input, and its tooltip says what it waits for."""
+    controller, surface = _open(dialog_tab()[1])
+    bridge, schema = controller.bridge, controller.session.schema
+    prop = next(p for p in schema.properties if p.enabled_when and not p.when and p.instrument == "scalar")
+    key, accepted = prop.enabled_when[0]
+    driver = schema.find(key)
+    label = dict(zip(driver.choice_values or driver.choices, driver.choices))
+    rejected = next(value for value in label if value not in accepted)
+
+    def settle(value):
+        bridge.commitValue(key, 0, label[value])
+        bridge.revealProperty(prop.id)                 # its group may be folded
+        row = _show(controller, surface, prop)
+        for _ in range(100):                           # the fade runs on the window's clock
+            if row.opacity() == (1.0 if value in accepted else 0.45):
+                break
+            QTest.qWait(10)
+            surface.pump()
+        hint = next((i for i in _walk(row) if i.objectName() == "unavailableControlHint"), None)
+        return row, hint
+
+    row, hint = settle(accepted[0])
+    assert row.opacity() == 1.0 and row.property("item").isEnabled() and hint is None
+    before = controller.session.get(prop.path)
+    row, hint = settle(rejected)
+    assert row.isVisible() and row.opacity() < 0.6
+    assert not row.property("item").isEnabled() and hint is not None
+    assert driver.label in bridge.conditionWaiting[prop.id]
+    _press(surface, QPointF(row.mapToScene(QPointF(row.width() * 0.6, row.height() / 2.0))))
+    assert controller.session.get(prop.path) == before
+    row, hint = settle(accepted[0])
+    assert row.opacity() == 1.0 and row.property("item").isEnabled() and hint is None
     controller.close()

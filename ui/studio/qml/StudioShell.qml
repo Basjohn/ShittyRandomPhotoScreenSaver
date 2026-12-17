@@ -2185,12 +2185,16 @@ Rectangle {
                     visible: studio.conditionHidden[modelData.id] !== true
                     height: visible && item ? item.implicitHeight || item.height : 0
                     property var rowData: modelData
-                    opacity: rowData.enabled === false ? 0.45 : 1.0
+                    // Shown but not editable: unavailable in this build, or waiting for another row's value.
+                    readonly property string waitsFor: studio.conditionWaiting[modelData.id] || ""
+                    readonly property bool greyed: rowData.enabled === false || waitsFor !== ""
+                    opacity: greyed ? 0.45 : 1.0
+                    Behavior on opacity { NumberAnimation { duration: 180 } }
                     Binding {
                         target: inspectorRow.item
                         property: "enabled"
                         value: false
-                        when: inspectorRow.item !== null && rowData.enabled === false
+                        when: inspectorRow.item !== null && inspectorRow.greyed
                         restoreMode: Binding.RestoreBindingOrValue
                     }
                     sourceComponent: {
@@ -2207,14 +2211,15 @@ Rectangle {
                     }
                     Loader {
                         anchors.fill: parent
-                        active: rowData.enabled === false
-                        property var rowData: parent.rowData
+                        active: inspectorRow.greyed
+                        readonly property string hint: [inspectorRow.waitsFor, parent.rowData.tooltip || ""]
+                                                       .filter(function (line) { return line !== "" }).join("\n")
                         sourceComponent: MouseArea {
                             objectName: "unavailableControlHint"
                             hoverEnabled: true
                             acceptedButtons: Qt.AllButtons
-                            C.ToolTip.visible: containsMouse && rowData.tooltip !== ""
-                            C.ToolTip.text: rowData.tooltip
+                            C.ToolTip.visible: containsMouse && parent.hint !== ""
+                            C.ToolTip.text: parent.hint
                             C.ToolTip.delay: 600
                         }
                     }

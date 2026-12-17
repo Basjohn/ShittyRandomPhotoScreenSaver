@@ -84,6 +84,9 @@ class StudioProperty:
     actions: tuple["StudioAction", ...] = ()
     # Availability to author, independent of conditional visibility. Tooltip explains an unavailable control.
     enabled: bool = True
+    # Shown but greyed out, its value kept, until every term holds (same term shape as ``when``): the registry's
+    # ``enabled_when``, e.g. an amount whose feature is off.
+    enabled_when: tuple = ()
 
     def __post_init__(self) -> None:
         if self.instrument not in INSTRUMENTS:
@@ -387,19 +390,25 @@ class StudioSchema:
 
     @property
     def condition_keys(self) -> frozenset[str]:
-        """Every key a property's visibility condition reads."""
-        return frozenset(key for prop in self.properties for key, _accepted in (*prop.when, *prop.when_any))
+        """Every key that decides whether a property is shown or greyed out."""
+        return frozenset(key for prop in self.properties
+                         for key, _accepted in (*prop.when, *prop.when_any, *prop.enabled_when))
+
+
+def _term_holds(values, key, accepted) -> bool | None:
+    """Whether a condition's term holds on ``values``; None when they lack its key (it is then not judged)."""
+    try:
+        return values[key] in accepted
+    except (KeyError, TypeError):
+        return None
 
 
 def condition_hidden(schema: StudioSchema, values) -> dict[str, bool]:
     """Property id -> True for every property whose condition fails on ``values`` (Settings' conditional rows).
 
-    ``when``: every term must hold; ``when_any``: at least one. A term whose key the values lack is not judged."""
+    ``when``: every term must hold; ``when_any``: at least one."""
     def holds(key, accepted):
-        try:
-            return values[key] in accepted
-        except (KeyError, TypeError):
-            return None
+        return _term_holds(values, key, accepted)
 
     hidden = {}
     for prop in schema.properties:
@@ -412,15 +421,37 @@ def condition_hidden(schema: StudioSchema, values) -> dict[str, bool]:
     return hidden
 
 
+def condition_waiting(schema: StudioSchema, values) -> dict[str, str]:
+    """Property id -> what it waits for, for every property greyed out on ``values`` (its ``enabled_when``)."""
+    labels = None
+    waiting = {}
+    for prop in schema.properties:
+        for key, accepted in prop.enabled_when:
+            if _term_holds(values, key, accepted) is not False:
+                continue
+            labels = labels or {row.id: row for row in schema.properties}
+            waiting[prop.id] = _waits_for(labels.get(key), key, accepted)
+            break
+    return waiting
+
+
+def _waits_for(driver: StudioProperty | None, key: str, accepted) -> str:
+    """"Works while Auto-Zoom is Follow Loudness or Follow Pulse."""
+    shown = dict(zip(driver.choice_values, driver.choices)) if driver is not None and driver.choice_values else {}
+    names = ["on" if value is True else "off" if value is False else str(shown.get(value, value)) for value in accepted]
+    label = driver.label if driver is not None else key.replace("_", " ").title()
+    return f"Works while {label} is {' or '.join(names)}."
+
+
 # ------------------------------------------------------------------------------- spec -> Studio translator
 def settings_label(text: str) -> str:
     """A Settings row label as a Studio label (its trailing colon dropped)."""
     return str(text).rstrip(":").strip()
 
 
-def control_condition(control) -> tuple:
-    """A registry control's ``when`` as Studio terms: ((key, (accepted values...)), ...)."""
-    when = getattr(control, "when", None)
+def control_condition(control, attribute: str = "when") -> tuple:
+    """A registry control's ``when`` (or ``enabled_when``) as Studio terms: ((key, (accepted values...)), ...)."""
+    when = getattr(control, attribute, None)
     if not when:
         return ()
     terms = (when,) if isinstance(when[0], str) else when
@@ -512,7 +543,7 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
     control in (workspace, group) by key. ``conditions`` adds Settings' hand-written ``when`` / ``when_any`` terms to
     the registry's; ``overrides`` replaces fields of the control's whole-value row (``label`` also titles its
     derived rows); ``expand`` builds the rows of a control type the mode owns: ``(control, label, common)`` ->
-    properties, ``common`` holding workspace, group, tooltip, when, when_any, priority and icon.
+    properties, ``common`` holding workspace, group, tooltip, when, when_any, enabled_when, priority and icon.
 
     A control with no Settings owner, or of a type nobody builds, raises: no Settings control silently vanishes."""
     from core.settings.visualizer_mode_settings import Choice, Colour, Gradient, Range, Slider, Toggle
@@ -541,6 +572,7 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
         if not enabled:
             override.update(enabled=False, tooltip=control.availability[1])
         common = dict(workspace=workspace, group=group, enabled=enabled,
+                      enabled_when=control_condition(control, "enabled_when"),
                       tooltip=control_tooltip(control, label) if enabled else control.availability[1],
                       when=control_condition(control) + tuple(terms.get("when", ())),
                       when_any=tuple(terms.get("when_any", ())), priority=priority.get(key, 100),
@@ -591,6 +623,6 @@ __all__ = [
     "ResponseCell", "ResponseSource", "ResponseTarget", "StudioResponse",
     "CHOICE", "COLOUR", "COUNT", "INSTRUMENTS", "RANGE", "SCALAR", "SHAPE", "SHAPE_BANDS", "SHAPE_BLEND",
     "SWITCH", "SceneObject", "ShapeLayout", "ShapeSpec", "StudioAction", "StudioProperty", "StudioSchema",
-    "Workspace", "choice_entries", "condition_hidden", "control_available", "control_bucket", "control_condition",
+    "Workspace", "choice_entries", "condition_hidden", "condition_waiting", "control_available", "control_bucket", "control_condition",
     "control_label", "control_tooltip", "place_groups", "settings_label", "slider_decimals", "spec_properties",
 ]
