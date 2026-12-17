@@ -124,7 +124,11 @@ Step by step:
 | N4.b to N4.m | built: N4.b, N4.c, N4.f1, N4.g, N4.i, N4.l and the parts their modes use of N4.d, N4.e, N4.j, N4.k; open: N4.f2, N4.h, N4.m and the extensions in `Docs/Tasks/Design/` | ported with first consumer, or on the primitives track |
 | N6.1 to N6.8 | open (`Docs/Tasks/Design/`); N6.2 has its retained-scene harness (12 Dec) | native only |
 
-## 3. Existing primitives (Python OpenGL renderer today)
+## 3. Existing primitives
+
+In the product the native core draws whatever is built of these (each entry's status says what is not). The Python
+modules named below hold the shader texts, layouts and values the core's packs are baked from; their OpenGL owners run
+only in tools, labs and tests (checked 17 Dec: the route, all nine modes and the transitions load without PyOpenGL).
 
 Every entry: module; what it does; consumers (grepped imports, 12 Nov; modes and transitions by display name, never
 by preset); harness or test; native-ladder id and potential class; notes. All are context-local, lazy, released at

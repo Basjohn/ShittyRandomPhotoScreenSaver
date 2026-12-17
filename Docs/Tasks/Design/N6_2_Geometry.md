@@ -22,8 +22,12 @@ and the resource keys in `rendering/native/shockwave_grid_program.py` show the m
 16 Dec): EB's first retained mesh, its keys and its own geometry pass (EB draws only streams today, Neon Lake's
 `meshes()` is the one precedent); rock slope, stalk and frond builders in `core/scene_geometry.py`, which builds only a
 floor and wall corner; and a choice about EB's probe, whose cube has no depth, so kelp would not show in reflections.
-Bend state stays derived from the record: EB registers no `on_state_lost`. Preserve EB's accepted camera and framing.
-Later chamber or street consumers do not justify building whole modes here.
+Bend state stays derived from the record: EB registers no `on_state_lost`. To settle before code (17 Dec): those
+builders would make the habitat in Python, which the [native core first](../../Guardrails.md#non-negotiable-boundaries)
+rule does not allow. A small fixed template mesh sent once is data; where the rock rises, where a root stands and how a
+stalk curves and bends are the core's, worked out once a change and bent from the record's few numbers, as Neon Lake's
+Growth settles its sites. EB has 10 of 48 passes, 3 of 16 storage buffers and all 8 meshes free. Preserve EB's accepted
+camera and framing. Later chamber or street consumers do not justify building whole modes here.
 
 - [ ] Rerun the static scene round with validation: `mesh_buffer_check.py --apis opengl vulkan --rounds static_scene
   --require-validation --layer-path

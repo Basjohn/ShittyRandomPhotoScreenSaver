@@ -11,7 +11,7 @@ one selected physical display
 -> one QuickDisplayRuntime
 -> one standalone threaded QQuickWindow
 -> one retained Quick scene
--> inline custom GL for transitions/visualizer
+-> the native core's inline items for the background, transitions and visualizer (Vulkan; OpenGL selectable)
 -> retained Quick ordinary widgets / CUSTOM / auxiliary pixels
 ```
 
