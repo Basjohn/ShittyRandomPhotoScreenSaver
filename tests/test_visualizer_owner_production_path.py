@@ -29,13 +29,16 @@ def _modes():
 
 @pytest.mark.qt
 @pytest.mark.parametrize("mode", _modes())
-def test_the_in_process_production_owner_path_ticks_the_offline_replays_frames(qt_app, mode):
+def test_the_in_process_production_owner_path_ticks_the_offline_replays_frames(qt_app, mode, monkeypatch):
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay.owner_production_replay import production_owner_replay
     from widgets.spotify_visualizer.feature_replay import offline_activation_request
     from core.settings.default_contract import require_canonical_default
     from widgets.spotify_visualizer.visualizer_host_binding import resolve_visualizer_card_shadow_kwargs
 
+    # What the run can draw is fixed for the test (OpenGL: none of the Vulkan-only effects): it is learnt from the backend
+    # when one starts, and another test in the process may have started one, so it is never left to the order.
+    monkeypatch.setattr("core.settings.graphics_abilities._run_abilities", lambda: frozenset({"opengl"}))
     clip = evidence.shipped_clip(1.5)
     bar_count = offline_activation_request(mode)["settings_model"].resolve_bar_count(mode)
     production = production_owner_replay(clip, mode)

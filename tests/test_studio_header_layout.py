@@ -52,8 +52,8 @@ def header(qt_app):
         controller.evaluator = adapter.create_evaluator()
         if dirty:
             from ui.studio.schema import SCALAR
-            prop = next(p for p in controller.session.schema.properties
-                        if p.instrument == SCALAR and len(p.path) == 1 and not p.view_pose)
+            prop = next(p for p in controller.session.schema.properties          # one that can be edited as it stands
+                        if p.instrument == SCALAR and len(p.path) == 1 and not p.view_pose and p.enabled)
             current = controller.session.values[prop.path[0]]
             target = prop.minimum if current != prop.minimum else prop.maximum
             controller.session.set(prop.path, target, "Header edit")

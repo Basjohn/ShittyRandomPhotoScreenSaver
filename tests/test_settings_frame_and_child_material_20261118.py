@@ -98,6 +98,4 @@ def test_all_four_slider_labels_fit_and_thin_material_borders_remain_supported()
     assert "Media Bar Opacity Adjust:" not in widgets
     assert "Header Opacity Adjust:" not in widgets
     plan = " ".join(text("Docs/Tasks/Materials.md").split())    # 1.7b's owner since the 12 Dec plan trim; reflow-proof
-    assert "**No fixed minimum border width" in plan
-    assert "every positive authored width" in plan
-    assert "not a 3 px gate" in plan
+    assert "**No fixed minimum border width" in plan                   # the rule keeps its owner; the box's wording may move

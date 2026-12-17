@@ -36,6 +36,11 @@ vec3 basinMedium(vec3 ray, float shafts) {
 """
 
 COMMON = FRAMED_CAMERA_GLSL + """
+// The angle round the scene jumps from +pi to -pi directly behind the start view, so a pattern laid out by it breaks
+// there on a straight line. Near that line a second reading counts on past pi and the two are blended over it
+// (``aroundBehind``): the line is gone and every other direction keeps its pattern exactly.
+float aroundBehind(vec3 ray) { return smoothstep(2.6, 3.1, abs(atan(ray.x, -ray.z))); }
+float aroundOn(vec3 ray) { float a = atan(ray.x, -ray.z); return a < 0.0 ? a + 6.2831853 : a; }
 uniform mat3 uViewToWorld;
 uniform vec3 uEye;         // translated camera origin in the fixed world
 uniform vec2 uTan;
@@ -260,10 +265,10 @@ float speckLayer(vec2 px, float cell, float size, float density, uint salt, out 
     float lit = step(1.0 - density, fract(h * 7.91));
     return lit * exp(-d * d / (size * size)) * (0.35 + 0.65 * fract(h * 13.3));
 }
-// The particulate seen along a view ray: (light-coloured, neutral) amounts.
-vec2 waterSpecks(vec3 ray, vec2 framePx) {
+// The particulate seen along a view ray at an angle round the scene: (light-coloured, neutral) amounts.
+vec2 waterSpecksAt(float around, vec3 ray, vec2 framePx) {
     float pxPerRadian = framePx.y / (2.0 * uTan.y);
-    vec2 angular = vec2(atan(ray.x, -ray.z), asin(clamp(ray.y, -1.0, 1.0))) * pxPerRadian;
+    vec2 angular = vec2(around, asin(clamp(ray.y, -1.0, 1.0))) * pxPerRadian;
     vec2 along = normalize(uStreak + vec2(1e-4));
     vec2 rotated = vec2(dot(angular, along), dot(angular, vec2(-along.y, along.x)));
     float cloud = skyFbm2(rotated * vec2(0.0018, 0.008) + vec2(uTime * 0.01, 0.0), 4, 131u);
@@ -276,6 +281,11 @@ vec2 waterSpecks(vec3 ray, vec2 framePx) {
     float warm = a * step(0.3, hueA) + b * step(0.25, hueB) + c * step(0.3, hueC);
     float cool = a * (1.0 - step(0.3, hueA)) + b * (1.0 - step(0.25, hueB)) + c * (1.0 - step(0.3, hueC));
     return vec2(warm, cool) * (0.6 + 0.6 * clouds);
+}
+vec2 waterSpecks(vec3 ray, vec2 framePx) {
+    vec2 specks = waterSpecksAt(atan(ray.x, -ray.z), ray, framePx);
+    float behind = aroundBehind(ray);
+    return behind > 0.0 ? mix(specks, waterSpecksAt(aroundOn(ray), ray, framePx), behind) : specks;
 }
 """
 SHAFT_SAMPLING_GLSL = """
@@ -295,6 +305,37 @@ vec2 shaftSampleUv(vec2 contentUv, vec2 allocation, vec2 content) {
 """
 _BACKDROP_BODY = ("uniform vec2 uFrameSize;\n" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + COMMON
                   + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + """
+// The dust's clouds and the streaks inside them, seen at an angle round the scene: (cloud, streaks).
+vec2 dustAngles(float around, vec3 ray) {           // the view's angles turned to run along the stream
+    vec2 angular = vec2(around, asin(clamp(ray.y, -1.0, 1.0)));
+    vec2 along = normalize(uStreak + vec2(1e-4));
+    return vec2(dot(angular, along), dot(angular, vec2(-along.y, along.x)));
+}
+vec2 dustNoise(float around, vec3 ray) {
+    vec2 rotated = dustAngles(around, ray);
+    return vec2(skyFbm2(rotated * vec2(1.6, 6.5) + vec2(uTime * 0.02, 0.0), 5, 67u),
+                skyFbm2(rotated * vec2(3.5, 24.0) + vec2(uTime * 0.03, 0.0), 4, 71u));
+}
+// Ember Grain's patterns at an angle round the scene: (strands, spark, torn, grit). Sized in pixels (a few px),
+// filaments run along the stream; all drift with the water. ``body`` is how thick the smoke is there.
+vec4 emberGrainAt(float around, vec3 ray, float body) {
+    float pxPerRadian = uFrameSize.y / (2.0 * uTan.y);
+    vec2 px = dustAngles(around, ray) * pxPerRadian + vec2(uTime * 6.0, 0.0);
+    // Wisps: thin smoke strands drawn out along the stream (tens of px long, a few px across).
+    float strands = smoothstep(0.48, 0.82, skyFbm2(px * vec2(0.011, 0.07), 4, 79u));
+    // Sparks: sparse 1-2 px burning grains, gathered where the smoke is thick.
+    vec2 cell = floor(px / 5.0);
+    float h = sceneRandom(uint(int(cell.x) + 65536) * 0x8da6b343u ^ uint(int(cell.y) + 65536) * 0xd8163841u, 89u, 7u);
+    vec2 centre = (cell + 0.2 + 0.6 * vec2(fract(h * 57.31), fract(h * 91.17))) * 5.0;
+    float d = distance(px, centre);
+    float lit = step(1.0 - 0.55 * smoothstep(0.1, 0.9, body * (0.4 + strands)), fract(h * 7.91));
+    float spark = lit * exp(-d * d / 0.9) * (0.4 + 0.6 * fract(h * 13.3));
+    // Torn: the cloud's body breaks into ragged patches (tens of px) and inside them into grit of a few px,
+    // so it reads as burning debris rather than as brush strokes along the stream.
+    float torn = smoothstep(0.40, 0.70, skyFbm2(px * vec2(0.022, 0.05) + vec2(0.0, uTime * 0.4), 4, 83u));
+    float grit = smoothstep(0.42, 0.80, skyFbm2(px * vec2(0.28, 0.40), 3, 97u));
+    return vec4(strands, spark, torn, grit);
+}
 void main() {
     vec3 ray = uViewToWorld * framedRayDirection(vNdc, uTan);
     vec3 rayOrigin = uEye + uViewToWorld * framedRayOrigin(vNdc, uTan);
@@ -313,14 +354,16 @@ void main() {
     if (uMist > 0.0) {
         float haze = pow(1.0 - abs(ray.y), 3.0);
         float drift = skyFbm2(vec2(atan(ray.x, -ray.z) * 2.5, ray.y * 3.0) + vec2(uTime * 0.01, 0.0), 3, 61u);
+        float behind = aroundBehind(ray);
+        if (behind > 0.0) drift = mix(drift, skyFbm2(vec2(aroundOn(ray) * 2.5, ray.y * 3.0) + vec2(uTime * 0.01, 0.0), 3, 61u), behind);
         colour += uWater * 0.8 * uMist * haze * (0.35 + 0.9 * drift);
     }
     if (uDust > 0.0) {
         // Glowing clouds of fine dust (the 3D particulate gives their grain), stretched along the streaming.
-        vec2 angular = vec2(atan(ray.x, -ray.z), asin(clamp(ray.y, -1.0, 1.0)));
-        vec2 along = normalize(uStreak + vec2(1e-4));
-        vec2 rotated = vec2(dot(angular, along), dot(angular, vec2(-along.y, along.x)));
-        float cloud = skyFbm2(rotated * vec2(1.6, 6.5) + vec2(uTime * 0.02, 0.0), 5, 67u);
+        vec2 smoke = dustNoise(atan(ray.x, -ray.z), ray);
+        float behind = aroundBehind(ray);
+        if (behind > 0.0) smoke = mix(smoke, dustNoise(aroundOn(ray), ray), behind);
+        float cloud = smoke.x;
         float dust = smoothstep(0.38, 0.85, cloud);
         if (uDustBands.z > 0.0) {
             // Gathered with the specks: the same world-space bands, sampled at three depths along the ray, so the
@@ -335,7 +378,7 @@ void main() {
             dust = mix(dust, smoothstep(0.25, 0.8, cloud) * 2.4 * banded, uDustBands.z);
         }
         // Fine smouldering streaks drawn out along the stream inside the clouds (smoke, not a smooth glow).
-        float streaks = skyFbm2(rotated * vec2(3.5, 24.0) + vec2(uTime * 0.03, 0.0), 4, 71u);
+        float streaks = smoke.y;
         dust *= 0.35 + 1.3 * smoothstep(0.35, 0.75, streaks);
         if (uEmberBand.w > 0.0) {
             // Ember Band (deep red ocean goal): the embers burn in a band along the stream's own axis and the water
@@ -360,29 +403,15 @@ void main() {
         colour += ember * uDust * dust * dust * 1.2 * toward * (0.5 + 0.5 * uLightStrength);
         if (uEmberGrain > 0.0) {
             // Ember Grain (deep red ocean goal): the cloud breaks into burning grit and torn filaments with dark
-            // water between them, deep red where it smoulders and orange only at hot cores. Grain is sized in
-            // pixels (a few px), filaments run along the stream; both drift with the water.
-            float pxPerRadian = uFrameSize.y / (2.0 * uTan.y);
-            vec2 px = rotated * pxPerRadian + vec2(uTime * 6.0, 0.0);
-            // Wisps: thin smoke strands drawn out along the stream (tens of px long, a few px across).
-            float wisp = skyFbm2(px * vec2(0.011, 0.07), 4, 79u);
-            float strands = smoothstep(0.48, 0.82, wisp);
+            // water between them, deep red where it smoulders and orange only at hot cores.
             float body = clamp(dust * 1.4, 0.0, 1.6);
-            // Sparks: sparse 1-2 px burning grains, gathered where the smoke is thick.
-            vec2 cell = floor(px / 5.0);
-            float h = sceneRandom(uint(int(cell.x) + 65536) * 0x8da6b343u ^ uint(int(cell.y) + 65536) * 0xd8163841u, 89u, 7u);
-            vec2 centre = (cell + 0.2 + 0.6 * vec2(fract(h * 57.31), fract(h * 91.17))) * 5.0;
-            float d = distance(px, centre);
-            float lit = step(1.0 - 0.55 * smoothstep(0.1, 0.9, body * (0.4 + strands)), fract(h * 7.91));
-            float spark = lit * exp(-d * d / 0.9) * (0.4 + 0.6 * fract(h * 13.3));
+            vec4 grain = emberGrainAt(atan(ray.x, -ray.z), ray, body);
+            if (behind > 0.0) grain = mix(grain, emberGrainAt(aroundOn(ray), ray, body), behind);
+            float strands = grain.x, spark = grain.y, torn = grain.z, grit = grain.w;
             vec3 smoulder = ember * 0.8;
             vec3 hot = mix(ember, vec3(1.0, 0.55, 0.2), 0.35);
             // Embers burn by themselves: they lean only gently toward the light, unlike the lit smoke.
             float gain = uDust * (0.9 + 0.25 * (toward - 0.5)) * (0.5 + 0.5 * uLightStrength);
-            // Torn: the cloud's body breaks into ragged patches (tens of px) and inside them into grit of a few px,
-            // so it reads as burning debris rather than as brush strokes along the stream.
-            float torn = smoothstep(0.40, 0.70, skyFbm2(px * vec2(0.022, 0.05) + vec2(0.0, uTime * 0.4), 4, 83u));
-            float grit = smoothstep(0.42, 0.80, skyFbm2(px * vec2(0.28, 0.40), 3, 97u));
             vec3 grained = (smoulder * body * body * (0.22 + 0.35 * torn + torn * (1.1 * strands + 1.6 * grit * grit))
                             + hot * spark * 3.5 * min(body, 1.0)) * gain;
             // Ember Grain 0 keeps the expression above untouched (pixel-identical); otherwise it blends toward grit.
