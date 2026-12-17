@@ -71,7 +71,7 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
 
 - [ ] **AC-14 Dead code and dead settings sweep** (A-16 + A-17 + A-18 + unrelated defect 4). Severity low, reward low,
   effort S. **Confirmed by a production-import scan (7 Nov):** no production module imports `core/lifecycle.py`,
-  `core/threading/thread_stall_detector.py`, `core/windows/media_key_rawinput.py`, `ui/widgets/edit_history.py`,
+  `core/threading/thread_stall_detector.py`, `ui/widgets/edit_history.py`,
   `utils/image_loader.py`, `utils/profiler.py`, `utils/text_utils.py` (only tests/tools or nothing).
   `ImageWorker._handle_decode` (`IMAGE_DECODE`) has no production sender either; it returns a whole RGBA source through
   the queue (13 Dec: now under the decode cap; 14 Dec: a refusal reports `undecodable` like the live handlers, and the

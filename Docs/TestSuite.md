@@ -2085,6 +2085,13 @@ binding isolation, linked-program sampler lifetime, immutable reflection/scene/p
 retirement, and real reflection/multisample state restoration on failures. `test_scene3d_dsa_targets.py` checks named
 target construction and allocation failure cleanup.
 
+**Pause, AUTO-PAUSE and Auto-Resume:** `test_pause_owner.py` (the one owner and its composition), `test_auto_pause.py`
+(the triggers on a manual clock), `test_auto_resume.py` (what may end an automatic pause, random event orders that
+never end a user, Settings or Minimize pause, the guard behind the resuming input, and the real Raw Input registration
+with one posted message: no test injects input into the PC), `test_display_power.py`, `test_waking_input.py`,
+`test_paused_click_resume.py` and `test_accessibility_pause_section.py` (the rows). A real hand on the mouse and a real
+display wake need the displays on.
+
 ### 6.8 Caches, prefetch and long-lived workers
 
 

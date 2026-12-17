@@ -64,7 +64,7 @@ HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
 HUD_PIXEL_SHIFT = "hud_pixel_shift"    # L7-a: pixel shift (the auxiliary controller's, re-callable)
 HUD_PAUSE_LOOK = "hud_pause_look"      # 13.6: the PAUSED indicator's look (re-projected with the HUD)
-AUTO_PAUSE_READ = "auto_pause_read"    # 13.6: AUTO-PAUSE's switches and minutes, read from the store when evaluated
+AUTO_PAUSE_READ = "auto_pause_read"    # 13.6: AUTO-PAUSE's and Auto-Resume's keys, read from the store when evaluated
 SOURCES = "sources"                    # L3-c: the engine's image sources, rebuilt in place at the close (not a display key)
 DIALOG_READ = "dialog_read"            # L3-c: read by the Settings dialog or onboarding only; nothing to present
 THEME = "theme"                        # L4: one close-time commit to retained Widget-theme consumers
@@ -171,8 +171,8 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
         "border_thickness", "dim_opacity", "float_enabled", "float_speed", "float_trail", "font_family", "font_size",
         "move_enabled", "resume_glow_enabled", "resume_glow_strength", "text_color", "text_opacity")},
     **{f"accessibility.pause.{leaf}": AUTO_PAUSE_READ for leaf in (
-        "auto_display_enabled", "auto_enabled", "auto_idle_enabled", "auto_idle_minutes", "auto_time_enabled",
-        "auto_time_minutes")},
+        "auto_display_enabled", "auto_enabled", "auto_idle_enabled", "auto_idle_minutes", "auto_resume_activity_enabled",
+        "auto_resume_display_enabled", "auto_resume_enabled", "auto_time_enabled", "auto_time_minutes")},
     # Which transitions may run. Every rotation reads the pool from the store (``_transition_rotation_pool``; a reserved
     # Random pick is taken only while still in it) and every request resolves against it
     # (``resolve_quick_transition_spec``, failing closed on a deactivated pick); the context menu's transition rows are

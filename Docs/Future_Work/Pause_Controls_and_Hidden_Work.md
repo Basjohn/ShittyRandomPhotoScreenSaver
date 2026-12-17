@@ -565,6 +565,8 @@ frame-time jitter never flips it. The frames between return at once. A working t
       (decision 19).
     - Settings: the bucket sits in the Auto-Pause bucket and shows only while Enable Auto-Pause is on. Enable
       Auto-Resume is off by default; its two switches are on, so one click gives both.
+    - Limit: Windows tells nobody about input while a program running as administrator is in front. Moving over the
+      saver still counts then (`AutoPause.note_move`).
     - Other platforms: no PC-wide input source yet, so Resume On Activity is hidden there and inert. On Display Wake
       follows the display-power backend.
     - Proof: `tests/test_auto_resume.py` (the rule on an injected clock, the guard, the real registration and its one

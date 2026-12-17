@@ -16,7 +16,7 @@ from tests.test_settings_live_family_presence_l3a import frig, two_displays  # n
 from tests.test_settings_session_l2_journal import rig  # noqa: F401  (fixture)
 
 KEYS = ("auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",
-        "auto_display_enabled")
+        "auto_display_enabled", "auto_resume_enabled", "auto_resume_activity_enabled", "auto_resume_display_enabled")
 
 
 class _Sink:
@@ -37,7 +37,7 @@ class _Rig:
     """The AutoPause on a manual clock and a manual single-shot scheduler: ``tick(minutes)`` moves time and fires the
     deadlines that fall due, in order, exactly as the one timer would (no rotation tick exists any more)."""
 
-    def __init__(self, *, schedule_fires: bool = True, activity=None, **values) -> None:
+    def __init__(self, *, schedule_fires: bool = True, activity=None, watch=None, **values) -> None:
         self.screens: set[str] = set()                  # the screen keys in the screen list (decision 19)
         self.now = 1000.0
         self.reads: list[str] = []
@@ -49,7 +49,7 @@ class _Rig:
         self.owner = PauseOwner()
         self.owner.bind(_Sink())
         self.auto = AutoPause(self.owner, self._read, clock=lambda: self.now, schedule=self._schedule,
-                              activity=activity, present=lambda key: key in self.screens)
+                              activity=activity, present=lambda key: key in self.screens, watch=watch)
         self.auto.begin_run()
 
     def _schedule(self, seconds: float, callback):
@@ -85,10 +85,10 @@ class _Rig:
             if not due:
                 break
             timer = min(due, key=lambda t: t.due)
-            self.now = max(self.now, timer.due)
+            self.now = max(self.now, timer.due + 1e-6)      # past the rounding: a real clock moves on by itself
             timer.cancelled = True
             timer.callback()
-        self.now = target
+        self.now = max(self.now, target)
 
 
 def test_defaults_are_off():
@@ -823,7 +823,7 @@ def test_the_deadline_is_the_nearest_of_the_two_triggers():
     assert rig.arms == [300.0]
     rig.tick(5)
     assert PAUSE_AUTO_IDLE in rig.owner.reasons and PAUSE_AUTO_TIME not in rig.owner.reasons
-    assert rig.armed and rig.arms[-1] == 1500.0                             # then the time trigger's remaining 25 minutes
+    assert rig.armed and rig.arms[-1] == pytest.approx(1500.0)                             # then the time trigger's remaining 25 minutes
     rig.tick(25)
     assert PAUSE_AUTO_TIME in rig.owner.reasons and not rig.armed           # nothing pending: disarmed
 

@@ -47,6 +47,8 @@ PAUSE_MINIMIZED = "minimized"
 #: the user's own pause and every AUTO-PAUSE reason. Never ``settings_session`` (only the session's close), ``minimized``
 #: or the console display power.
 MANUAL_RESUME_REASONS = ("user", "auto_time", "auto_idle", "auto_display")
+#: The reasons AUTO-PAUSE alone adds: a pause held by nothing else is what Auto-Resume may end (decision 20).
+AUTO_PAUSE_REASONS = frozenset((PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY))
 PAUSE_REASONS = (PAUSE_SETTINGS_SESSION, PAUSE_USER, PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY,
                  PAUSE_MINIMIZED)
 
@@ -210,6 +212,7 @@ class PauseOwner:
 
 
 __all__ = [
+    "AUTO_PAUSE_REASONS",
     "MANUAL_RESUME_REASONS",
     "PAUSE_AUTO_DISPLAY",
     "PAUSE_AUTO_IDLE",

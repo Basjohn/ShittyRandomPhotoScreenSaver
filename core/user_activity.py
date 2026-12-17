@@ -1,7 +1,9 @@
-"""How long the user has been idle anywhere on the PC, for the idle pause (``engine.auto_pause``; decision 18 of
-``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``).
+"""The user's activity anywhere on the PC, for AUTO-PAUSE (``engine.auto_pause``): how long they have been idle
+(decision 18 of ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``) and, while an automatic pause holds, their next
+input (``watch_user_activity``; decision 20, ``core.windows.input_activity``).
 
-Asked once per idle deadline, never between deadlines: no timer, no thread, no polling here.
+The idle time is asked once per idle deadline, never between deadlines, and the next input is told, never asked for: no
+timer, no thread, no polling here.
 
 * **Windows:** the session's last keyboard or mouse input (``GetLastInputInfo``, against ``GetTickCount``; both wrap
   every 49.7 days, so their difference is taken modulo 2**32), or 0 while any app holds the display on (the
@@ -86,4 +88,21 @@ def system_idle_seconds() -> float | None:
         return None
 
 
-__all__ = ["ES_DISPLAY_REQUIRED", "system_idle_seconds"]
+def can_watch_user_activity() -> bool:
+    """Whether this platform tells the next input anywhere on the PC (Windows so far)."""
+    return os.name == "nt"
+
+
+def watch_user_activity(on_input: Callable[[], bool]):
+    """Tell ``on_input`` each mouse or keyboard use anywhere on the PC, on this thread, until it answers True (taken);
+    the returned watch's ``cancel`` ends it. None when the platform cannot say, or refused."""
+    if not can_watch_user_activity():
+        logger.info("[PLATFORM] No PC-wide input notice on %s: Auto-Resume On Activity does nothing", os.name)
+        return None
+    from core.windows.input_activity import WindowsInputActivityWatch
+
+    watch = WindowsInputActivityWatch(on_input)
+    return watch if watch.start() else None
+
+
+__all__ = ["ES_DISPLAY_REQUIRED", "can_watch_user_activity", "system_idle_seconds", "watch_user_activity"]

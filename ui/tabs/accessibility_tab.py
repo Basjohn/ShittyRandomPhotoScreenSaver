@@ -3,8 +3,8 @@ Accessibility configuration tab for settings dialog.
 
 Three sections, each behind its pill (``ui.tabs.section_pills``):
 - Background Dimming: Adds a semi-transparent black overlay behind widgets
-- Pause: Auto-Pause and the PAUSED indicator's look (``Docs/Future_Work/
-  Pause_Controls_and_Hidden_Work.md`` decision 10)
+- Pause: Auto-Pause with its Auto-Resume, and the PAUSED indicator's look (``Docs/Future_Work/
+  Pause_Controls_and_Hidden_Work.md`` decisions 10 and 20)
 - Pixel Shift: Subtle periodic movement to prevent burn-in on older displays
 """
 from typing import Optional
@@ -17,6 +17,7 @@ from PySide6.QtGui import QColor, QFont
 
 from core.settings.settings_manager import SettingsManager
 from core.settings.default_contract import require_canonical_default
+from core.user_activity import can_watch_user_activity
 from core.logging.logger import get_logger
 from ui.tabs import shared_styles
 from ui.tabs.section_pills import SectionPills
@@ -227,33 +228,43 @@ class AccessibilityTab(SectionPills, QWidget):
         return group
     
     # ------------------------------------------------------------------------------------------------- PAUSE
-    # One row table: (key leaf, kind, label, options, shown-when). Rows are hidden by their condition, never merely
-    # disabled; the defaults are the spec owner's (``accessibility.pause.*``), the live apply is the store's.
-    _PAUSE_ROWS = (
+    # One row table a bucket: (key leaf, kind, label, options, shown-when). Rows are hidden by their condition, never
+    # merely disabled; the defaults are the spec owner's (``accessibility.pause.*``), the live apply is the store's.
+    _AUTO_PAUSE_ROWS = (
         ("auto_enabled", "check", "Enable Auto-Pause", {}, None),
-        ("auto_time_enabled", "check", "Pause After A Time", {}, "auto_enabled"),
-        ("auto_time_minutes", "slider", "Minutes Until Pause:", {"range": (1, 240), "suffix": " min"}, "auto_time"),
         ("auto_idle_enabled", "check", "Pause When Idle", {}, "auto_enabled"),
         ("auto_idle_minutes", "slider", "Idle Minutes:", {"range": (1, 120), "suffix": " min"}, "auto_idle"),
+        ("auto_time_enabled", "check", "Pause After A Time", {}, "auto_enabled"),
+        ("auto_time_minutes", "slider", "Minutes Until Pause:", {"range": (1, 240), "suffix": " min"}, "auto_time"),
         ("auto_display_enabled", "check", "Pause When A Display Disconnects", {}, "auto_enabled"),
+    )
+    # Its own bucket at the foot of Auto-Pause's, there only while Auto-Pause is on.
+    _AUTO_RESUME_ROWS = (
+        ("auto_resume_enabled", "check", "Enable Auto-Resume", {}, None),
+        ("auto_resume_activity_enabled", "check", "Resume On Activity", {}, "auto_resume_activity"),
+        ("auto_resume_display_enabled", "check", "Resume On Display Wake", {}, "auto_resume"),
+    )
+    # The label, its border, the picture behind it, the glow, then how it moves.
+    _INDICATOR_ROWS = (
+        ("font_family", "font", "Paused Font:", {}, None),
+        ("font_size", "slider", "Paused Font Size:", {"range": (24, 240), "suffix": " px"}, None),
+        ("text_color", "color", "Paused Text Colour:", {}, None),
+        ("text_opacity", "slider", "Paused Text Opacity:", {"range": (10, 100), "suffix": "%"}, None),
         ("border_enabled", "check", "Show Paused Border", {}, None),
         ("border_scale_with_resolution", "check", "Scale Border With Resolution", {}, "border_enabled"),
         ("border_thickness", "slider", "Border Thickness:", {"range": (1, 24), "suffix": " px"}, "border_fixed"),
         ("border_color", "color", "Border Colour:", {}, "border_enabled"),
         ("border_opacity", "slider", "Border Opacity:", {"range": (0, 100), "suffix": "%"}, "border_enabled"),
         ("border_radius", "slider", "Border Roundness:", {"range": (0, 50), "suffix": "%"}, "border_enabled"),
-        ("font_family", "font", "Paused Font:", {}, None),
-        ("font_size", "slider", "Paused Font Size:", {"range": (24, 240), "suffix": " px"}, None),
-        ("text_color", "color", "Paused Text Colour:", {}, None),
-        ("text_opacity", "slider", "Paused Text Opacity:", {"range": (10, 100), "suffix": "%"}, None),
         ("dim_opacity", "slider", "Paused Dim:", {"range": (0, 90), "suffix": "%"}, None),
         ("resume_glow_enabled", "check", "Pause Glow", {}, None),
         ("resume_glow_strength", "slider", "Glow Strength:", {"range": (5, 100), "suffix": "%"}, "glow"),
-        ("move_enabled", "check", "Move Every 10 Minutes", {}, "no_float"),
         ("float_enabled", "check", "Float", {}, None),
         ("float_speed", "spin", "Float Speed:", {"range": (1, 10)}, "float"),
         ("float_trail", "spin", "Motion Trail:", {"range": (0, 10), "special": "Off"}, "float"),
+        ("move_enabled", "check", "Move Every 10 Minutes", {}, "no_float"),
     )
+    _PAUSE_ROWS = _AUTO_PAUSE_ROWS + _AUTO_RESUME_ROWS + _INDICATOR_ROWS
 
     def _pause_key(self, leaf: str) -> str:
         return f"accessibility.pause.{leaf}"
@@ -262,9 +273,17 @@ class AccessibilityTab(SectionPills, QWidget):
         "auto_enabled": "Lets the saver pause itself on the triggers below. Off by default; nothing is checked while off.",
         "auto_time_enabled": "Pauses once, this long after the saver started. Space resumes it, and it stays resumed for the run.",
         "auto_time_minutes": "Minutes after the saver starts.",
-        "auto_idle_enabled": "Pauses after a period with no keyboard or mouse use anywhere on the PC (a game or video keeping the display on counts as use), and stays paused until you resume it. Time spent in Settings does not count.",
+        "auto_idle_enabled": "Pauses after a period with no keyboard or mouse use anywhere on the PC (a game or video keeping the display on counts as use), and stays paused until you resume it or Auto-Resume does. Time spent in Settings does not count.",
         "auto_idle_minutes": "Minutes without keyboard or mouse use on the PC.",
-        "auto_display_enabled": "Pauses when a monitor disconnects, so nothing runs on a changed layout. Space resumes it.",
+        "auto_display_enabled": "Pauses when a monitor the saver is shown on disconnects, so nothing runs on a changed "
+                                "layout. It resumes when that monitor comes back, or with Space.",
+        "auto_resume_enabled": "Lets the saver end its own pauses, just as a click on Pause would. It never ends a pause "
+                               "you made yourself or the one Settings holds.",
+        "auto_resume_activity_enabled": "Resumes at the next mouse or keyboard use anywhere on the PC, whichever trigger "
+                                        "paused it. It costs nothing while you are away: Windows tells the saver, which "
+                                        "never has to check.",
+        "auto_resume_display_enabled": "Resumes when the displays wake, or when a monitor that disconnected comes back, "
+                                       "whichever trigger paused it.",
         "border_enabled": "Draws a rounded border around the PAUSED label.",
         "border_scale_with_resolution": "Keeps the border the same apparent thickness on every display: 6 px at 1080, 8 at 1440, 12 at 2160.",
         "border_thickness": "Border thickness in pixels when it does not scale with the resolution.",
@@ -288,14 +307,10 @@ class AccessibilityTab(SectionPills, QWidget):
         "float_trail": "How many soft, fading copies of PAUSED follow it as it floats; more copies sit closer together. "
                        "Off draws none.",
     }
-    _PAUSE_AUTO_LEAVES = frozenset({
-        "auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",
-        "auto_display_enabled",
-    })
-
     def _create_pause_group(self) -> QGroupBox:
-        """Create the Pause group: one sentence, then two closed buckets, Auto-Pause and Indicator (the Steam page's
-        bucket UX; the buckets are one accordion and open closed every time Settings opens)."""
+        """Create the Pause group: one sentence, then two closed buckets, Auto-Pause (with Auto-Resume's own inside it)
+        and Indicator (the Steam page's bucket UX; the two are one accordion and open closed every time Settings
+        opens)."""
         from ui.tabs.shared_styles import build_bucket_toggle
 
         group = QGroupBox("Pause")
@@ -307,15 +322,21 @@ class AccessibilityTab(SectionPills, QWidget):
         self._pause_controls: dict[str, QWidget] = {}
         self._pause_rows: dict[str, QWidget] = {}
         self._pause_value_labels: dict[str, QLabel] = {}
-        self._pause_buckets = {}
         auto_toggle, _auto_body, auto_layout = build_bucket_toggle(
             layout, "Auto-Pause", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
         look_toggle, _look_body, look_layout = build_bucket_toggle(
             layout, "Indicator", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
-        self._pause_buckets = {"auto": auto_toggle, "indicator": look_toggle}
-        for leaf, kind, label, options, shown_when in self._PAUSE_ROWS:
+        self._add_pause_rows(auto_layout, self._AUTO_PAUSE_ROWS)
+        resume_toggle, _resume_body, resume_layout = build_bucket_toggle(
+            auto_layout, "Auto-Resume", expanded=False, accordion_owner=self, accordion_scope="accessibility_auto_resume")
+        self._add_pause_rows(resume_layout, self._AUTO_RESUME_ROWS)
+        self._add_pause_rows(look_layout, self._INDICATOR_ROWS)
+        self._pause_buckets = {"auto": auto_toggle, "resume": resume_toggle, "indicator": look_toggle}
+        return group
+
+    def _add_pause_rows(self, layout: QVBoxLayout, rows) -> None:
+        for leaf, kind, label, options, _shown_when in rows:
             key = self._pause_key(leaf)
-            layout = auto_layout if leaf in self._PAUSE_AUTO_LEAVES else look_layout
             if kind == "check":
                 row = QCheckBox(label)
                 row.setProperty("circleIndicator", True)
@@ -360,7 +381,6 @@ class AccessibilityTab(SectionPills, QWidget):
             control.setToolTip(tip)
             self._pause_controls[leaf] = control
             self._pause_rows[leaf] = row
-        return group
 
     def _pause_flag(self, leaf: str) -> bool:
         control = self._pause_controls.get(leaf)
@@ -371,18 +391,26 @@ class AccessibilityTab(SectionPills, QWidget):
         self._commit_setting(key, value)
 
     def _update_pause_row_visibility(self) -> None:
-        """Rows are hidden by their condition: a trigger's minutes only under its switch, the triggers only under the
-        master, the border rows only with the border, the fixed thickness only when the scaling is off, Float's
-        spinboxes only with Float, Move Every 10 Minutes only without it."""
+        """Rows are hidden by their condition: a trigger's minutes only under its switch, the triggers and the
+        Auto-Resume bucket only under the master, its two edges only under its own switch (activity only where the
+        platform tells it), the border rows only with the border, the fixed thickness only when the scaling is off,
+        Float's spinboxes only with Float, Move Every 10 Minutes only without it."""
         if not getattr(self, "_pause_rows", None):
             return
         master = self._pause_flag("auto_enabled")
         border = self._pause_flag("border_enabled")
+        resume = master and self._pause_flag("auto_resume_enabled")
+        bucket = self._pause_buckets["resume"]
+        if not master and bucket.isChecked():
+            bucket.setChecked(False)
+        bucket.setVisible(master)
         visible = {
             None: True,
             "auto_enabled": master,
             "auto_time": master and self._pause_flag("auto_time_enabled"),
             "auto_idle": master and self._pause_flag("auto_idle_enabled"),
+            "auto_resume": resume,
+            "auto_resume_activity": resume and can_watch_user_activity(),
             "border_enabled": border,
             "border_fixed": border and not self._pause_flag("border_scale_with_resolution"),
             "glow": self._pause_flag("resume_glow_enabled"),

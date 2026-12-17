@@ -48,6 +48,38 @@ def test_the_auto_pause_rows_are_hidden_not_disabled_until_their_switches_are_on
     assert tab._pause_controls["auto_time_minutes"].isEnabled()             # hidden, not disabled
 
 
+def test_the_auto_resume_bucket_is_there_only_with_auto_pause_and_its_rows_only_with_auto_resume(tab, qapp):
+    from core.user_activity import can_watch_user_activity
+
+    tab._section_group.button(tab._section_keys.index("pause")).click()
+    tab._pause_buckets["auto"].setChecked(True)
+    bucket = tab._pause_buckets["resume"]
+    assert bucket.isHidden()
+    tab._pause_controls["auto_enabled"].setChecked(True)
+    assert not bucket.isHidden() and not bucket.isChecked()                 # there, and closed
+    assert tab._pause_controls["auto_resume_enabled"].isChecked() is False  # off by default
+    bucket.setChecked(True)
+    qapp.processEvents()
+    assert tab._pause_buckets["auto"].isChecked()                           # it lives inside Auto-Pause's
+    assert tab._pause_rows["auto_resume_enabled"].isVisible()
+    edges = ("auto_resume_activity_enabled", "auto_resume_display_enabled")
+    assert not any(_shown(tab, leaf) for leaf in edges)
+    tab._pause_controls["auto_resume_enabled"].setChecked(True)
+    assert [_shown(tab, leaf) for leaf in edges] == [can_watch_user_activity(), True]
+    assert all(tab._pause_controls[leaf].isChecked() for leaf in edges)     # one click gives both
+    tab._pause_controls["auto_enabled"].setChecked(False)
+    assert bucket.isHidden() and not bucket.isChecked() and not any(_shown(tab, leaf) for leaf in edges)
+
+
+def test_a_platform_that_cannot_tell_input_offers_no_resume_on_activity(tab, monkeypatch):
+    import ui.tabs.accessibility_tab as module
+
+    monkeypatch.setattr(module, "can_watch_user_activity", lambda: False)
+    tab._pause_controls["auto_enabled"].setChecked(True)
+    tab._pause_controls["auto_resume_enabled"].setChecked(True)
+    assert not _shown(tab, "auto_resume_activity_enabled") and _shown(tab, "auto_resume_display_enabled")
+
+
 def test_the_sections_are_pills_one_page_at_a_time_and_the_chosen_one_is_remembered(tab, settings_manager, qapp):
     from ui.tabs.accessibility_tab import AccessibilityTab
 
@@ -112,10 +144,10 @@ def test_negative_control_loading_commits_nothing(tab, settings_manager):
     assert seen == []
 
 
-def test_the_pause_section_is_two_closed_buckets_with_one_sentence_and_a_tip_on_every_row(tab):
+def test_the_pause_sections_buckets_start_closed_with_a_tip_on_every_row(tab):
     toggles = tab._pause_buckets
-    assert set(toggles) == {"auto", "indicator"}
-    assert not toggles["auto"].isChecked() and not toggles["indicator"].isChecked()      # closed by default
+    assert set(toggles) == {"auto", "resume", "indicator"}
+    assert not any(toggle.isChecked() for toggle in toggles.values())        # closed by default
     assert all(tab._pause_rows[leaf].toolTip() for leaf in tab._pause_rows)
     assert all(tab._pause_controls[leaf].toolTip() for leaf in tab._pause_controls)
     toggles["auto"].setChecked(True)

@@ -132,11 +132,10 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
-- [ ] **First — Accessibility and Auto-Resume (operator, 17 Dec; the displays are off until later that day).** The
-      Accessibility tab's three sections as pills, then
-      [Auto-Resume](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md) (decision 20) with its bucket and a tidy of the
-      Auto-Pause section, then a Sonnet High audit.
-  - [ ] With the displays on (operator's word): the real runs decision 20 names, then delete this box.
+- [ ] **First — Auto-Resume (operator, 17 Dec): built, held at its display tests until the displays are on.**
+      [Decision 20](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md) names the real runs owed. With them: one
+      `d1_run --private-desktop` Settings run on the Accessibility tab. Then delete this box.
+  - [ ] Sonnet High audit of the change.
 - [ ] **9 — Studio controls (operator, 16 Dec: "focus on finishing up the added controls for the studios").** First
       [Neon Lake's presets nearer their goal
       pictures](Docs/Tasks/Lake.md#presets-nearer-their-goal-pictures-operator-17-dec), then [the Sun/Moon

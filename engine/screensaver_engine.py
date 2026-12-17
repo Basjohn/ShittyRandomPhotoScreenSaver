@@ -292,8 +292,9 @@ class ScreensaverEngine(QObject):
         self._work_held = False             # PauseState.work_held as last applied (``_apply_work_held``)
         self.pause_owner.observe(self._apply_work_held)
         self._settings_bridge = None        # (signal, slot) of the store's change connection, kept to disconnect at cleanup
-        # AUTO-PAUSE (13.6): its three triggers enter through the owner; the settings manager is read when evaluated.
-        from core.user_activity import system_idle_seconds
+        # AUTO-PAUSE (13.6) and Auto-Resume: the triggers enter through the owner, the counters end them as a click on
+        # Pause would; the settings manager is read when evaluated.
+        from core.user_activity import system_idle_seconds, watch_user_activity
         from engine.auto_pause import AutoPause
 
         self.auto_pause = AutoPause(
@@ -301,6 +302,8 @@ class ScreensaverEngine(QObject):
             schedule=self._schedule_auto_pause_deadline,
             activity=system_idle_seconds,       # the PC's own idle time, asked at the idle deadline (decision 18)
             present=self._screen_key_present,   # a lost display's return (decision 19)
+            watch=watch_user_activity,          # the next input on the PC while an automatic pause holds (decision 20)
+            resume=self._auto_resume_pause,
         )
         # The application-service tier (core.application_services): created in
         # initialize(), excluded from every non-terminal stop (Settings, CUSTOM,
@@ -1796,6 +1799,13 @@ class ScreensaverEngine(QObject):
         fires a hair early still finds the deadline passed (or re-arms for the sliver)."""
         manager = self.thread_manager
         return None if manager is None else manager.single_shot(int(seconds * 1000) + 1, callback)
+
+    def _auto_resume_pause(self) -> bool:
+        """Auto-Resume's one resume: the manual one, and the input behind it does nothing else (decision 20)."""
+        from rendering.runtime_input import note_auto_resume
+
+        note_auto_resume()
+        return self.pause_owner.manual_resume()
 
     def _stop_auto_pause(self) -> None:
         self.auto_pause.close()

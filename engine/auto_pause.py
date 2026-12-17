@@ -19,6 +19,16 @@ period. It is disarmed when AUTO-PAUSE or the trigger is switched off,
 at display power off (re-armed at on, what came due in the dark decided just before: ``settle_before_wake``), while Settings holds its pause (re-armed at its exit, with the idle stamp taken
 there) and at ``close()``. Nothing is evaluated while off. Each reason is cleared by a manual resume
 (``PauseOwner.manual_resume``); a time trigger fires once per run and an idle trigger re-arms at the resume.
+
+AUTO-RESUME (decision 20, default OFF) is that manual resume made by the saver itself (``resume``), on either of two
+edges and only while ``auto_*`` reasons alone hold the pause: never over a user, Settings or Minimize one.
+
+* ``auto_resume_activity_enabled``: the next mouse or keyboard use anywhere on the PC, which the platform tells
+  (``watch``, ``core.user_activity.watch_user_activity``). It is listened for exactly while such a pause holds, and
+  nothing arrives while nobody is there, so a paused saver does no more than without it.
+* ``auto_resume_display_enabled``: the displays' power coming back (settled in the dark, before the wake is applied) or
+  a lost display returning.
+
 Settings are read from the store when evaluated, so an edit applies at once. Qt-free; the clock and the scheduler are
 injectable.
 """
@@ -28,7 +38,9 @@ import time
 from typing import Any, Callable
 
 from core.logging.logger import get_logger
-from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_SETTINGS_SESSION, PauseOwner
+from engine.pause_owner import (
+    AUTO_PAUSE_REASONS, PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_SETTINGS_SESSION, PauseOwner,
+)
 
 
 def _truthy(value: Any) -> bool:
@@ -48,6 +60,9 @@ _PREFIX = "accessibility.pause."
 #: 3-6 s apart (decision 19).
 DISPLAY_LOSS_GRACE_S = 15.0
 
+#: A pause's first moments count no activity: one that begins under a moving hand is seen before it ends.
+ACTIVITY_RESUME_DELAY_S = 1.5
+
 
 class AutoPause:
     def __init__(
@@ -59,6 +74,8 @@ class AutoPause:
         schedule: Callable[[float, Callable[[], None]], Any] | None = None,
         activity: Callable[[], float | None] | None = None,
         present: Callable[[str], bool] | None = None,
+        watch: Callable[[Callable[[], bool]], Any] | None = None,
+        resume: Callable[[], bool] | None = None,
     ) -> None:
         self._owner = owner
         self._read = read
@@ -66,7 +83,13 @@ class AutoPause:
         self._schedule = schedule
         self._activity = activity       # seconds the PC has been idle, or None; asked at the idle deadline only
         self._present = present         # is the display with this screen key in the screen list? (decision 19)
-        self._lost: set[str] = set()    # the displays a pending grace or a held auto_display waits for
+        self._watch = watch             # tells the next input anywhere on the PC until it is taken (decision 20)
+        self._resume = resume or owner.manual_resume
+        self._listening = False         # an automatic pause waits for activity
+        self._listen_from = 0.0
+        self._watching: Any = None      # the platform's watch while listening; None where there is none
+        self._activity_resume: Any = None       # the resume owed to the input just taken
+        self._lost: set[str] = set()    # the displays a grace, a held auto_display or Auto-Resume waits for
         self._grace: Any = None
         self._started = clock()
         self._begun = False
@@ -138,6 +161,7 @@ class AutoPause:
         self._closed = True
         self._cancel()
         self._forget_lost()
+        self._sync_listening()
 
     def _on_deadline(self) -> None:
         self._handle = None
@@ -150,12 +174,23 @@ class AutoPause:
         """The displays are about to return (the engine, before it tells the pause owner): a trigger that came due in the
         dark pauses now, so the wake is one edge, to a paused saver. Decided after it, everything resumed and was paused
         again about 1 ms later (C9). Where the platform has no idle time the return itself is the activity: somebody woke
-        the displays."""
+        the displays. With Auto-Resume On Display Wake the wake is one edge to a running saver instead: the pause ends
+        now, and what came due in the dark never pauses."""
         state = self._owner.state
         if (self._closed or state.display_power_on or PAUSE_SETTINGS_SESSION in state.reasons
                 or not self._on("auto_enabled")):
             return
+        if self._resumes_on("auto_resume_display_enabled"):
+            if self._time_due(self._clock()):
+                self._time_fired = True         # its one pause was this one
+            self._stamp()
+            self._auto_resume("the displays' wake")
+            return
         self._fire_due(answer_missing=self._stamp)
+
+    def _time_due(self, now: float) -> bool:
+        return (not self._time_fired and self._on("auto_time_enabled")
+                and now - self._started >= self._seconds("auto_time_minutes"))
 
     def _fire_due(self, answer_missing: Callable[[], None] | None = None) -> None:
         """Add the reason of every time trigger due now. ``answer_missing``: the PC's idle time is unknown."""
@@ -164,7 +199,7 @@ class AutoPause:
         if idle_pending and now - self._last_move >= self._seconds("auto_idle_minutes"):
             if not self._take_platform_activity(now) and answer_missing is not None:
                 answer_missing()
-        if not self._time_fired and self._on("auto_time_enabled") and now - self._started >= self._seconds("auto_time_minutes"):
+        if self._time_due(now):
             self._time_fired = True
             logger.info("[AUTO_PAUSE] time trigger")
             self._owner.set_reason(PAUSE_AUTO_TIME, True)
@@ -172,6 +207,56 @@ class AutoPause:
             self._idle_fired = True
             logger.info("[AUTO_PAUSE] idle trigger")
             self._owner.set_reason(PAUSE_AUTO_IDLE, True)
+
+    # ------------------------------------------------------------------------------------------------ Auto-Resume
+    def _resumes_on(self, key: str) -> bool:
+        return self._on("auto_enabled") and self._on("auto_resume_enabled") and self._on(key)
+
+    def _only_auto_holds(self) -> bool:
+        reasons = self._owner.state.reasons
+        return bool(reasons) and reasons <= AUTO_PAUSE_REASONS
+
+    def _auto_resume(self, cause: str) -> bool:
+        """The manual resume, made by the saver: only while nothing but AUTO-PAUSE holds the pause. Whether it ended
+        one."""
+        if self._closed or not self._only_auto_holds():
+            return False
+        logger.info("[AUTO_PAUSE] resume: %s", cause)
+        return bool(self._resume())
+
+    def _sync_listening(self) -> None:
+        """Listen for activity exactly while AUTO-PAUSE alone holds the pause and Resume On Activity is on."""
+        wanted = (not self._closed and self._only_auto_holds() and self._resumes_on("auto_resume_activity_enabled"))
+        if wanted == self._listening:
+            return
+        self._listening = wanted
+        if wanted:
+            self._listen_from = self._clock() + ACTIVITY_RESUME_DELAY_S
+            self._watching = None if self._watch is None else self._watch(self._on_activity)
+            return
+        owed, self._activity_resume = self._activity_resume, None
+        watching, self._watching = self._watching, None
+        for handle in (owed, watching):
+            if handle is not None:
+                try:
+                    handle.cancel()
+                except Exception:
+                    logger.debug("[AUTO_PAUSE] activity watch did not end cleanly", exc_info=True)
+
+    def _on_activity(self) -> bool:
+        """Input somewhere on the PC while listening: whether it was taken (the platform's watch then hears no more).
+        The resume follows from the event loop, never from inside the watch's own window procedure."""
+        if self._activity_resume is not None:
+            return True                 # already taken, its resume is on its way
+        if not self._listening or self._clock() < self._listen_from:
+            return False
+        self._activity_resume = None if self._schedule is None else self._schedule(0.0, self._resume_for_activity)
+        return self._activity_resume is not None
+
+    def _resume_for_activity(self) -> None:
+        self._activity_resume = None
+        if self._listening:
+            self._auto_resume("activity")
 
     # ------------------------------------------------------------------------------------------------ edges
     def _stamp(self) -> None:
@@ -195,7 +280,8 @@ class AutoPause:
     def _on_reason_edge(self, reason: str, active: bool) -> None:
         """The owner's edges: Settings' pause holding disarms the deadline; its clearing stamps the idle clock (input
         inside the dialog never reached the saver) and re-arms; the displays' power does the same without the stamp.
-        The idle reason clearing (a manual resume, or the trigger switched off) restarts the idle clock and re-arms."""
+        The idle reason clearing (a manual resume, or the trigger switched off) restarts the idle clock and re-arms.
+        Every edge settles whether activity is listened for."""
         if reason == PAUSE_AUTO_DISPLAY:
             if not active:
                 self._forget_lost()     # a manual resume, the switch-off, or the display's return
@@ -214,11 +300,14 @@ class AutoPause:
             elif self._lost:
                 self._arm_grace()
             self.rearm()
+        self._sync_listening()
 
     def note_move(self) -> None:
-        """One input move: the idle stamp, nothing else. An idle pause holds until a manual resume (decision 12, revised
-        by the operator, 13 Dec)."""
+        """One input move over the saver: the idle stamp, and activity while an automatic pause listens for it. Without
+        Auto-Resume an idle pause holds until a manual resume (decision 12, revised by the operator, 13 Dec)."""
         self._stamp()
+        if self._listening:
+            self._on_activity()
 
     _OFF_CLEARS = {
         "auto_enabled": (PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY),
@@ -239,12 +328,14 @@ class AutoPause:
             if PAUSE_AUTO_DISPLAY in self._OFF_CLEARS[key[len(_PREFIX):]]:
                 self._forget_lost()     # a grace still pending ends too
         self.rearm()
+        self._sync_listening()
 
     def on_display_lost(self, key: str) -> None:
         """A display SRPSS is shown on disconnected (its screen key; ``screenRemoved`` or a topology-loss reconcile).
         The first loss arms the one grace; a loss while the grace runs or the pause holds joins the displays waited
-        for."""
-        if self._closed or not (self._on("auto_enabled") and self._on("auto_display_enabled")):
+        for. Auto-Resume On Display Wake waits for its return whether or not the loss pauses."""
+        if self._closed or not self._on("auto_enabled") or not (
+                self._on("auto_display_enabled") or self._resumes_on("auto_resume_display_enabled")):
             return
         self._lost.add(str(key))
         if not self._owner.state.display_power_on:
@@ -253,7 +344,8 @@ class AutoPause:
         self._arm_grace()
 
     def _arm_grace(self) -> None:
-        if self._grace is not None or PAUSE_AUTO_DISPLAY in self._owner.state.reasons:
+        if (self._grace is not None or PAUSE_AUTO_DISPLAY in self._owner.state.reasons
+                or not self._on("auto_display_enabled")):
             return
         logger.info("[AUTO_PAUSE] display lost keys=%s: %.0f s grace", ",".join(sorted(self._lost)),
                     DISPLAY_LOSS_GRACE_S)
@@ -288,12 +380,15 @@ class AutoPause:
 
     def on_displays_changed(self) -> None:
         """A settled topology change or a generation's ready edge: when every display waited for is back, a pending
-        grace ends and a held ``auto_display`` clears (the resume glow plays); a different display does nothing."""
+        grace ends and a held ``auto_display`` clears (the resume glow plays); with Auto-Resume On Display Wake every
+        automatic pause ends. A different display does nothing."""
         if self._closed or not self._lost or not all(self._is_present(key) for key in self._lost):
             return
         held = PAUSE_AUTO_DISPLAY in self._owner.state.reasons
         logger.info("[AUTO_PAUSE] display back keys=%s%s", ",".join(sorted(self._lost)), ": resume" if held else "")
         self._forget_lost()
+        if self._resumes_on("auto_resume_display_enabled") and self._auto_resume("a display's return"):
+            return
         if held:
             self._owner.set_reason(PAUSE_AUTO_DISPLAY, False)
 
@@ -311,4 +406,4 @@ class AutoPause:
         self._cancel_grace()
 
 
-__all__ = ["AutoPause", "DISPLAY_LOSS_GRACE_S"]
+__all__ = ["ACTIVITY_RESUME_DELAY_S", "AutoPause", "DISPLAY_LOSS_GRACE_S"]

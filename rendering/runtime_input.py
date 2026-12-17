@@ -79,6 +79,22 @@ _wake_dark = False          # the displays are off
 _wake_taken = False         # this dark spell's first key or click has been taken
 _wake_until = 0.0
 
+#: How long after an Auto-Resume a click or wheel still belongs to it: PAUSED is still lifting, and a hand on its way to
+#: it would press what lies beneath, or pause again on the Pause glyph. Keys keep ``WAKE_GUARD_S``.
+RESUME_CLICK_GUARD_S = 1.5
+
+_clicks_until = 0.0
+
+
+def note_auto_resume() -> None:
+    """An Auto-Resume is ending a pause (decision 20): the input that ended it does nothing else (``waking_input``)."""
+
+    global _wake_until, _clicks_until
+
+    now = time.monotonic()
+    _wake_until = max(_wake_until, now + WAKE_GUARD_S)
+    _clicks_until = now + RESUME_CLICK_GUARD_S
+
 
 def note_display_power(on: bool) -> None:
     """The console display power edge (``ScreensaverEngine._on_display_power_changed``), for ``waking_input``."""
@@ -95,14 +111,14 @@ def note_display_power(on: bool) -> None:
 def forget_display_wake() -> None:
     """No dark spell and no guard (deterministic tests)."""
 
-    global _wake_dark, _wake_taken, _wake_until
+    global _wake_dark, _wake_taken, _wake_until, _clicks_until
 
-    _wake_dark, _wake_taken, _wake_until = False, False, 0.0
+    _wake_dark, _wake_taken, _wake_until, _clicks_until = False, False, 0.0, 0.0
 
 
 def waking_input(source: str, *, screen_index: int | str = "?") -> bool:
     """Whether this key, click or wheel only wakes the displays (decision 17 of
-    ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``).
+    ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``) or only ended a pause (decision 20).
 
     Windows may deliver the waking input before or after it says the displays are on, so the first one of a dark spell
     is taken, and any within ``WAKE_GUARD_S`` of it or of the displays' return. Only the first: a display state that is
@@ -114,9 +130,9 @@ def waking_input(source: str, *, screen_index: int | str = "?") -> bool:
     if _wake_dark and not _wake_taken:
         _wake_taken = True
         _wake_until = now + WAKE_GUARD_S
-    if now >= _wake_until:
+    if now >= (_wake_until if source == "keyPressEvent" else max(_wake_until, _clicks_until)):
         return False
-    logger.info("[INPUT_GUARD] %s on screen=%s only woke the displays", source, screen_index)
+    logger.info("[INPUT_GUARD] %s on screen=%s only woke the displays or ended the pause", source, screen_index)
     return True
 
 
