@@ -159,7 +159,7 @@ determinism, population across its quiet..loud counts, stream direction, breathi
 outcome alone, Off and scope, idle, and the runtime's logical-time, onset-once and activation fences.
 `test_extruded_bubble_kelp.py` runs the Kelp Habitat's compute entries and its bend in OpenGL on its own numbers:
 every plant rooted on the rock and out of the bubbles' way, the home view in open water in all 24 layouts, roots that
-never move, leaves that stay on their bent stalk, density that grows the stands one by one, light that only ever lessens behind what stands in it, relief tiles that
+never move, leaves that stay on their bent stalk, density that grows the stands one by one, light that only ever lessens behind what stands in it, kelp in the eye's way that withers or keeps its place and crown, relief tiles that
 repeat, what settles it again and what never does, the fixed light's place, every gain as a control of its own that rests undrawn, and a program
 without it that has none of it.
 `test_visual_controls.py` covers the shared visual controls: spec admission (order, clamp, normalise, wrap), real

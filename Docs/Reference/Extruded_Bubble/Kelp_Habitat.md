@@ -17,6 +17,7 @@ mode draws as it always did and the control says why. The goal picture, the open
 - [The current](#the-current)
 - [Light and water](#light-and-water)
 - [The bubbles in it](#the-bubbles-in-it)
+- [Kelp before the eye](#kelp-before-the-eye)
 - [Order in the frame](#order-in-the-frame)
 - [Controls](#controls)
 - [Rules for changing it](#rules-for-changing-it)
@@ -114,23 +115,45 @@ shows what stands behind it, softened by its own width, with an uneven rim of wh
 the opening. It dims away from the light, is veiled by distance, and takes the colour of the light it stands in. It
 softens near the eye by itself, so a clear scene has no near layer and is cheaper for it.
 
+A coloured light stands in a clear bubble a second time, deep inside and across from where it enters, in its own fire; a
+pale one shows its ordinary far glint instead (`glassPale`). Iridescence turns a thin band inside the rim through the
+soap film's colours.
+
 One lens serves all: the same focus and aperture soften near leaves. `habitatWrite` keeps the blur in the scene's alpha
 and the edge pass spreads it.
+
+## Kelp before the eye
+
+Kelp stands all round the bubbles, so an eye that circles them passes through it. **Near Kelp** says what it does there:
+
+- **Withers:** a plant within three units of the line from the eye to the middle shrinks into the rock and grows back
+  behind the eye (`kelpSeen`). It costs nothing: no second draw, fewer leaves.
+- **Blurs:** it keeps its place and its crown; only its foot follows the rock down (`sunk`). What stands nearer than
+  Focus leaves the scene's own draws (`kelpSharp`) and is drawn with the glass, in one pass of soft strips
+  (`NEAR_VERTEX`, `NEAR_FRAGMENT`). Each strip is widened by the lens's disc at its distance and its cover worked out
+  across it, so a stalk thinner than the disc lets the scene through. No pass reads the whole frame. Both draws share
+  one shading (`stemLight`, `leafLight`), and past the focus the two overlap without a seam.
+
+  A plant standing at the lens, and a leaf that would cover more than about a tenth of the frame, fade out whole and
+  are then not drawn (operator, 17 Dec: the closest should be culled if they take up most of the screen). It costs 0.1
+  ms at 4K.
+
+The rock gives way under the eye in both.
 
 ## Order in the frame
 
 The light grid, then leaves, stalks, rock, the backdrop, specks and the captured copy. `kelp_edges` then reads that
 copy, softens what is close to the eye and smooths the outlines, and the glass is drawn over it. Near things come first
 because each writes its depth, and the backdrop (surface, rays and all) is then worked out only where nothing stands.
-The target is larger than the scene, so the
-edge pass keeps every look inside the scene's own rectangle (`u_scene_item`). The bubbles' mirror cube has no depth, so
-the kelp is not in it; a clear bubble mirrors the captured frame beside it instead.
+The blurred kelp comes last among the glass. The target is larger than the scene, so the edge pass keeps every look
+inside the scene's own rectangle (`u_scene_item`). The bubbles' mirror cube has no depth, so the kelp is not in it; a
+clear bubble mirrors the captured frame beside it instead.
 
 ## Controls
 
 Kelp Habitat (on or off), Kelp Density, Kelp Height, Leaf Size, Kelp Colour, Leaf Glow, Current, Phrase Bend, Hit
-Flutter, Rock Slopes, Boulders and Layout (24 arrangements). Only Layout, Rock Slopes, Boulders and Kelp Height settle
-the habitat again; the rest are read as it is drawn.
+Flutter, Near Kelp, Rock Slopes, Boulders and Layout (24 arrangements). Only Layout, Rock Slopes, Boulders and Kelp
+Height settle the habitat again; the rest are read as it is drawn.
 
 Made for it and open to every preset, each on its own: Fixed Light Place and its Opening Width (light), Water Surface
 and Murk (water), Atmosphere (glass) and Lane Count (bubbles). None switches another on; the kelp's preset simply holds

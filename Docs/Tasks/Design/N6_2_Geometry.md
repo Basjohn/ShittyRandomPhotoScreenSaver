@@ -35,11 +35,13 @@ justify building whole modes here.
 ## Kelp Cathedral
 
 How the habitat is made, its controls and its rules: [Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md).
-Preset: Kelp Cathedral. Milestones on the branch to go back to: tags `kelp-cathedral-milestone-1` and `-2`.
+Presets: Kelp Cathedral and Kelp Cathedral Soft Focus. Milestones on the branch to go back to: tags
+`kelp-cathedral-milestone-1` and `-2`.
 
 - **GPU ceiling, whole mode at 4K with the habitat on: 5.5 ms** median, timestamps over 240 frames. Measured 17 Dec at
-  full clock: 5.09 ms, 90th percentile 5.65, against 3.99 without the habitat. Night Water's new look at its loudest
-  moment: 9.50 ms against the shipped 9.33.
+  full clock: 5.11 ms, 90th percentile 5.87, and 5.24 and 6.00 with the near kelp blurred (4.07 and 4.32 from its two
+  densest sides), against 3.99 without the habitat. Night Water's new look at its loudest moment: 9.50 ms against the
+  shipped 9.33.
 - Mesh-only detail stays out: it needs a capability admission under [N6.7](N6_7_Mesh.md), which Kelp does not bring
   forward. [N4.h](N4_h_Shadows.md)'s depth map stays for its own consumers; the light grid serves Kelp.
 
@@ -58,21 +60,12 @@ its one flaw is that a few bubbles are missing close to us (below).
   - leaves: broad twisted ribbons with a plain midrib, one or two of them the brightest things in the frame;
   - microbubbles: clustered strands that wobble, with small rings among the dots;
   - stalks: thicker, waving, with sheaths; rays: mottled, wider, reaching two thirds of the way down.
-- [ ] **Operator's review of the clips, 17 Dec ("Very good work overall").** Night Water: haze and murk kept, the dark
-  gaps gone. Three things to do before the merge:
-  - **Deep Red Ocean:** an improvement, but the second glint on the far side of each bubble is nearly gone, "so it seems
-    like it has less depth". Give `clearGlass` the light's second image back: deep in the glass opposite the light
-    (about 0.6 of the radius), hot at its heart, in the light's own colour. It shows with a fire-coloured light and
-    fades out with a pale one (`glassPale`), so the kelp's glass stays as it is.
-  - **Kelp near the camera:** today what stands between the eye and the middle goes down with the rock (`kelpSeen`,
-    `left`); it costs nothing and the operator finds it "a very interesting feature". Make it a choice in the Studio,
-    **Near Kelp: Withers or Blurs**, and ship **two presets**, the same scene with each. Blurs: nobody shrinks; a plant
-    nearer than about 7 units leaves the solid draws and is drawn with the glass instead (`GLASS`, weighted overlap),
-    softened by itself like the clear bubbles: leaf and stalk strips widened by the lens circle, their cover worked out
-    across the strip, fading to nothing close to the eye. Two more passes (47 of the core's 48), no gather over the
-    frame. The light grid's count follows the same choice. Measure both against the 5.5 ms ceiling.
-  - **More bubbles in the kelp:** about 10 % more big and small ones; first count them over the first minute, since the
-    operator wonders whether the clip was simply too early.
+- [ ] **Operator's review of the clips, 17 Dec ("Very good work overall").** Night Water keeps its haze and murk without
+  the dark gaps. Built since, and waiting for their yes on new clips: Deep Red Ocean's second glint (a coloured light
+  shows again deep in the glass) and a little iridescence in its rims; **Near Kelp**, the choice between withering out
+  of the eye's way and the lens blurring it, with a preset for each (Kelp Cathedral, Kelp Cathedral Soft Focus); about a
+  tenth more bubbles in both. The old clip showed the first nine seconds, when 3 to 13 bubbles are in view; from 15
+  seconds on it was 18 and is now 20.
 - [ ] **In front, close to us, 2 or 3 big bubbles and 7 or 8 small ones, no more (operator, 17 Dec).** At the home view
   this holds at most moments; count it over a minute, and thin the dozen big ones that gather in views from the side.
 - [ ] "You are FAR too quick to think you have parity in all respects!" Judge each area at 3x beside the picture, never
@@ -85,10 +78,8 @@ its one flaw is that a few bubbles are missing close to us (below).
   approve or disapprove it with the webps". Night Water with the whole new look was refused ("generally a loss outside
   of the better surface"), so it is offered the fixed light with a wide opening, the Wavelets and Murk, tuned against
   the operator's own older clip: broad soft beams that neither stand out nor smudge, its own glass kept. **Nothing is
-  merged or pushed before it is at Parity+** (operator, 17 Dec). Blind comparison of the settled version: ahead
-of the shipped one in seven points, level in two, behind only in likeness to the old picture. The clips wait for the
-operator's yes. Deep Red Ocean is offered Atmosphere ("no degradation",
-  "possible gain even"). Both wait for a yes on their before and after WebPs; the other older presets follow the same
-  way.
+  merged or pushed before it is at Parity+.** Blind comparison: ahead of the shipped one in seven points, level in two,
+  behind only in likeness to the old picture. Deep Red Ocean is offered Atmosphere ("an improvement otherwise"). Both
+  wait for a yes on their clips; the other older presets follow the same way.
 - [ ] Most of the picture is dark: check the gradients for banding on an SDR display, and that silhouettes still
   separate from the water at card size.

@@ -122,6 +122,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
   is absent, never a silent black. It is evidence presentation, not a pixel golden.
 
+- [ ] A shipped preset more moves a stored Custom choice (side defect, 17 Dec): `preset_<mode>` holds an index and Custom
+  is the one after the last preset, so whoever was on Custom starts on the added preset after the update. Their Custom
+  values are kept, and choosing Custom again brings them back. Store Custom as Custom, not as a number.
 - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
 - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
   Borders").
