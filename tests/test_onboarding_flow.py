@@ -330,6 +330,109 @@ def test_borderless_choice_is_independent_of_the_media_center_interaction_rule(q
         page.deleteLater()
 
 
+def _pause_wizard(settings):
+    from ui.onboarding.wizard import GuidedSetupPanel
+    settings.set("sources.folders", ["C:/Pictures"])
+    settings.writes.clear()
+    wizard = GuidedSetupPanel(settings)
+    wizard.show_page("pause")
+    return wizard, wizard.pages["pause"][0]
+
+
+def _pause_switches():
+    from ui.tabs.accessibility_tab import AccessibilityTab
+    return [(leaf, label) for leaf, kind, label, _options, _shown in
+            (*AccessibilityTab.AUTO_PAUSE_ROWS, *AccessibilityTab.AUTO_RESUME_ROWS) if kind == "check"]
+
+
+def test_the_pause_page_offers_every_auto_pause_and_auto_resume_choice_settings_has(qapp, settings):
+    """Its rows are the Accessibility page's own tables: a trigger added there must be explained here."""
+    from ui.tabs.accessibility_tab import AccessibilityTab
+    wizard, page = _pause_wizard(settings)
+    try:
+        assert list(page.checks) == [leaf for leaf, _label in _pause_switches()]
+        for leaf, label in _pause_switches():
+            name, detail = page.checks[leaf].text().split("\n")
+            assert name == label and detail.strip(), leaf
+        ranges = {leaf: options["range"] for leaf, kind, _label, options, _shown in AccessibilityTab.AUTO_PAUSE_ROWS
+                  if kind == "slider"}
+        assert {leaf: (row.minimum(), row.maximum()) for leaf, row in page.sliders.items()} == ranges
+        assert settings.writes == [] and not wizard.settings.pending        # looking at it changes nothing
+    finally:
+        wizard.deleteLater()
+
+
+def test_the_pause_page_edits_only_the_draft_and_finish_saves_it(qapp, settings):
+    wizard, page = _pause_wizard(settings)
+    try:
+        page.checks["auto_enabled"].click()
+        # A switch that does nothing is no choice: the first trigger comes on with it.
+        assert page.checks["auto_idle_enabled"].isChecked()
+        page.sliders["auto_idle_minutes"].valueCommitted.emit(25)
+        page.checks["auto_resume_enabled"].click()
+        written = {key for key, _value in wizard.settings._entries}
+        assert written and all(key.startswith("accessibility.pause.auto_") for key in written)
+        assert settings.writes == [] and not settings.get("accessibility.pause.auto_enabled")
+        wizard.finish()
+        assert settings.get("accessibility.pause.auto_enabled") is True
+        assert settings.get("accessibility.pause.auto_idle_minutes") == 25
+    finally:
+        wizard.deleteLater()
+
+
+def test_a_trigger_already_chosen_is_not_added_to_by_enabling_auto_pause(qapp, settings):
+    for leaf, _label in _pause_switches():
+        settings.set(f"accessibility.pause.{leaf}", leaf == "auto_display_enabled")
+    wizard, page = _pause_wizard(settings)
+    try:
+        page.checks["auto_enabled"].click()
+        assert [leaf for leaf, check in page.checks.items() if check.isChecked()] == [
+            "auto_enabled", "auto_display_enabled"]
+    finally:
+        wizard.deleteLater()
+
+
+def test_pause_choices_show_only_under_the_switch_that_uses_them(qapp, settings):
+    for leaf, _label in _pause_switches():
+        settings.set(f"accessibility.pause.{leaf}", True)
+    wizard, page = _pause_wizard(settings)
+    try:
+        minutes = page.sliders["auto_idle_minutes"]
+        assert all(widget.isVisibleTo(page) for widget in (page.pause_rows, page.resume_rows, minutes))
+        page.checks["auto_idle_enabled"].click()
+        assert not minutes.isVisibleTo(page) and page.sliders["auto_time_minutes"].isVisibleTo(page)
+        page.checks["auto_resume_enabled"].click()
+        assert not page.resume_rows.isVisibleTo(page) and page.checks["auto_resume_enabled"].isVisibleTo(page)
+        page.checks["auto_enabled"].click()
+        assert not page.pause_rows.isVisibleTo(page) and not page.resume_section.isVisibleTo(page)
+    finally:
+        wizard.deleteLater()
+
+
+def test_the_pause_story_and_the_ready_page_say_what_was_chosen(qapp, settings):
+    from PySide6.QtWidgets import QLabel
+    for leaf, _label in _pause_switches():
+        settings.set(f"accessibility.pause.{leaf}", False)
+    wizard, page = _pause_wizard(settings)
+    try:
+        by_hand = page.story.steps()
+        assert [len(step) for step in by_hand] == [1, 1]                   # nothing chosen: one way each, by hand
+        page.checks["auto_enabled"].click()
+        page.sliders["auto_idle_minutes"].valueCommitted.emit(7)
+        assert "7" in page.story.steps()[0][0] and page.story.steps()[1] == by_hand[1]
+        page.checks["auto_resume_enabled"].click()
+        if not page.checks["auto_resume_activity_enabled"].isChecked():
+            page.checks["auto_resume_activity_enabled"].click()
+        assert page.story.steps()[1] != by_hand[1]
+        for step in (*page.story.steps()[0], *page.story.steps()[1]):
+            assert step in page.story.accessibleDescription()
+        wizard.show_page("ready")
+        ready = " ".join(label.text() for label in wizard.pages["ready"][0].findChildren(QLabel)).lower()
+        assert "7 minutes idle" in ready and "auto-resume" in ready
+    finally:
+        wizard.deleteLater()
+
+
 def test_display_selection_keeps_one_connected_screen_and_hydration_is_read_only(qapp, settings, monkeypatch):
     from PySide6.QtCore import QRect
     from ui.onboarding import basic_pages
@@ -605,7 +708,7 @@ def test_wizard_never_saves_until_finish(qapp, settings):
         wizard.pages["sources"][0].custom_feed.setText("https://example.org/feed.rss")
         wizard.pages["sources"][0].add_custom_feed()
         wizard.settings.set("widgets.weather.location", "Cape Town")
-        for key in ("displays", "interaction", "transitions", "ready"):
+        for key in ("displays", "interaction", "pause", "transitions", "ready"):
             wizard.show_page(key)
         assert settings.writes == []
         assert settings.get("sources.rss_feeds") == []

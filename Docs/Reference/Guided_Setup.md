@@ -35,6 +35,12 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   one display selected routes every widget the saver could not show onto it (`route_widgets_to_single_monitor`:
   numbered routes elsewhere move; `ALL` stays; authored restore routes follow).
 - Interaction: Dashboard builds keep interaction on, so the screensaver-only choice is greyed with a tooltip.
+- Pause (17 Dec, `ui/onboarding/pause_page.py`): Auto-Pause and Auto-Resume side by side, under a strip that draws the
+  result (Playing, what pauses it, PAUSED, what resumes it, Playing; by hand where nothing is chosen). The rows are the
+  Accessibility page's own tables (`AccessibilityTab.AUTO_PAUSE_ROWS`, `AUTO_RESUME_ROWS`, `PAUSE_TIPS`), each with one
+  line on what it does, so a trigger added there needs its line in `DETAILS`. A choice is hidden while the switch above
+  it is off. Turning Auto-Pause on with no trigger chosen also turns on Pause When Idle. How PAUSED looks stays in
+  Accessibility. The Ready page says what was chosen (`state.py:auto_pause_choice`, gated as the runtime's is).
 - Widget Setup (large buckets) includes Clocks: the shared analogue/digital face and a timezone per enabled clock.
   Choosing a face clears per-display face overrides so the choice shows everywhere.
 - Large buckets are `build_bucket_toggle(..., large=True)`: the theme QSS keys a quarter-larger geometry on the
@@ -49,6 +55,7 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
 
 Displays use the existing ALL or 1-based monitor selection. The theme page and full Themes tab share
 `ui/settings_theme_selection.py`; the existing Keep Synced relationship alone controls Widget Theme changes.
+Pause writes `accessibility.pause.auto_*` alone.
 Interaction writes `input.interaction_mode`. The same page offers Borderless: two rendered stills of the Media card
 (`borderless_off.png`, `borderless_on.png`, same wallpaper and theme, listed under `borderless` in the onboarding
 manifest and rendered by `tools/onboarding_preview_foundry.py --widgets-only --family borderless`, wallpaper recorded
@@ -266,7 +273,7 @@ Setup/Quick Start concern or when requesting fresh installed proof:
 - [ ] Widget Setup: Clocks face/timezones, Weather location and Show 5-Day Forecast, Steam shows a saved connection,
   Gmail notification sound + Test;
 - [ ] Hide This From Now On (wizard) / Hide Guided Setup From Now On (Quick Start) → old no-source popup;
-- [ ] live Theme switch; monitor selection; Interaction demo;
+- [ ] live Theme switch; monitor selection; Interaction demo; Pause choices and their strip;
 - [ ] widget previews and selections;
 - [ ] one Steam/Gmail/Weather/Reddit/FEEDS setup path, including the D1 message when started by Windows as the
       screensaver;

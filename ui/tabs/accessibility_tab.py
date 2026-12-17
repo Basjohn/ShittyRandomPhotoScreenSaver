@@ -229,7 +229,8 @@ class AccessibilityTab(SectionPills, QWidget):
     # ------------------------------------------------------------------------------------------------- PAUSE
     # One row table a bucket: (key leaf, kind, label, options, shown-when). Rows are hidden by their condition, never
     # merely disabled; the defaults are the spec owner's (``accessibility.pause.*``), the live apply is the store's.
-    _AUTO_PAUSE_ROWS = (
+    # The public tables are also Guided Setup's Pause step (``ui/onboarding/pause_page.py``).
+    AUTO_PAUSE_ROWS = (
         ("auto_enabled", "check", "Enable Auto-Pause", {}, None),
         ("auto_idle_enabled", "check", "Pause When Idle", {}, "auto_enabled"),
         ("auto_idle_minutes", "slider", "Idle Minutes:", {"range": (1, 120), "suffix": " min"}, "auto_idle"),
@@ -238,7 +239,7 @@ class AccessibilityTab(SectionPills, QWidget):
         ("auto_display_enabled", "check", "Pause When A Display Disconnects", {}, "auto_enabled"),
     )
     # Its own bucket at the foot of Auto-Pause's, there only while Auto-Pause is on.
-    _AUTO_RESUME_ROWS = (
+    AUTO_RESUME_ROWS = (
         ("auto_resume_enabled", "check", "Enable Auto-Resume", {}, None),
         ("auto_resume_activity_enabled", "check", "Resume On Activity", {}, "auto_resume"),
         ("auto_resume_display_enabled", "check", "Resume On Display Wake", {}, "auto_resume"),
@@ -263,12 +264,12 @@ class AccessibilityTab(SectionPills, QWidget):
         ("float_trail", "spin", "Motion Trail:", {"range": (0, 10), "special": "Off"}, "float"),
         ("move_enabled", "check", "Move Every 10 Minutes", {}, "no_float"),
     )
-    _PAUSE_ROWS = _AUTO_PAUSE_ROWS + _AUTO_RESUME_ROWS + _INDICATOR_ROWS
+    _PAUSE_ROWS = AUTO_PAUSE_ROWS + AUTO_RESUME_ROWS + _INDICATOR_ROWS
 
     def _pause_key(self, leaf: str) -> str:
         return f"accessibility.pause.{leaf}"
 
-    _PAUSE_TIPS = {
+    PAUSE_TIPS = {
         "auto_enabled": "Lets the saver pause itself on the triggers below. Off by default; nothing is checked while off.",
         "auto_time_enabled": "Pauses once, this long after the saver started. Space resumes it, and it stays resumed for the run.",
         "auto_time_minutes": "Minutes after the saver starts.",
@@ -326,10 +327,10 @@ class AccessibilityTab(SectionPills, QWidget):
             layout, "Auto-Pause", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
         look_toggle, _look_body, look_layout = build_bucket_toggle(
             layout, "Indicator", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
-        self._add_pause_rows(auto_layout, self._AUTO_PAUSE_ROWS)
+        self._add_pause_rows(auto_layout, self.AUTO_PAUSE_ROWS)
         resume_toggle, _resume_body, resume_layout = build_bucket_toggle(
             auto_layout, "Auto-Resume", expanded=False, accordion_owner=self, accordion_scope="accessibility_auto_resume")
-        self._add_pause_rows(resume_layout, self._AUTO_RESUME_ROWS)
+        self._add_pause_rows(resume_layout, self.AUTO_RESUME_ROWS)
         self._add_pause_rows(look_layout, self._INDICATOR_ROWS)
         self._pause_buckets = {"auto": auto_toggle, "resume": resume_toggle, "indicator": look_toggle}
         return group
@@ -376,7 +377,7 @@ class AccessibilityTab(SectionPills, QWidget):
                     control.currentFontChanged.connect(lambda f, k=key: self._on_pause_changed(k, f.family()))
                     content.addWidget(control)
                     content.addStretch()
-            tip = self._PAUSE_TIPS[leaf]
+            tip = self.PAUSE_TIPS[leaf]
             row.setToolTip(tip)
             control.setToolTip(tip)
             self._pause_controls[leaf] = control

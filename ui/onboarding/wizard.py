@@ -24,7 +24,7 @@ class GuidedSetupPanel(QWidget):
 
     STEPS = (
         ("welcome", "Welcome"), ("sources", "Sources"), ("displays", "Displays"),
-        ("theme", "Theme"), ("interaction", "Interaction"), ("widgets", "Widgets"),
+        ("theme", "Theme"), ("interaction", "Interaction"), ("pause", "Pause"), ("widgets", "Widgets"),
         ("setup", "Widget Setup"), ("visualizer", "Visualizer"),
         ("transitions", "Transitions"), ("arrange", "Arrange"), ("ready", "Ready"),
     )
@@ -80,6 +80,9 @@ class GuidedSetupPanel(QWidget):
         elif key == "arrange":
             from ui.onboarding.arrange import ArrangePage
             cls = ArrangePage
+        elif key == "pause":
+            from ui.onboarding.pause_page import PausePage
+            cls = PausePage
         elif key == "setup":
             from ui.onboarding.setup_page import SetupPage
             cls = SetupPage
