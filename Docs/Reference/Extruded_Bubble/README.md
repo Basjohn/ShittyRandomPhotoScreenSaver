@@ -4,7 +4,8 @@
 durable target/investigation/regression reference; reopen only a concrete reproduced defect. The accepted follow-up contract
 lives in [Motion, reactivity and viewport plan](Motion_Reactivity_Viewport_Plan.md), the performance investigation's
 acceptance rules below (the investigation itself, closed 31 Oct, was deleted 11 Dec and is in git history), and the
-explicitly deferred vectorised rewrite in `Future_Work.md`.
+explicitly deferred vectorised rewrite in `Future_Work.md`. The optional rock and kelp round the bubbles have their own
+page: [Kelp Habitat](Kelp_Habitat.md).
 
 The dated notices below are historical evidence. They do not restore the retired recovery queue or imply that an old
 source-level defect remains present today. [Additional source-audit findings and falsifiers](Additional_Source_Audit_2026-10-22.md)

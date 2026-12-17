@@ -203,6 +203,7 @@ handbook do.
 | transitions and material surfaces (accepted work; new graphics decomposition) | `Docs/Reference/Transitions.md`; `Docs/Guides/Transition_Change_Checklist.md` |
 | Accepted original Bubble Settings/replay and musical response reference | `Docs/Reference/Visualizer_Reference.md` → Settings declarations; `Docs/Reference/Harness_Index.md`; `Spec.md` |
 | Original Bubble two-node gradient, named recipe compatibility and gesture undo | `Docs/Reference/Bubble_Gradient.md`; `core/gradient_geometry.py`; `ui/widgets/visual_controls.py` |
+| EB Kelp Habitat: rock, rooted kelp, current, controls and who does what | `Docs/Reference/Extruded_Bubble/Kelp_Habitat.md`; `rendering/gl_programs/extruded_bubble_habitat.py` |
 | EB accepted baseline, targets and historical recovery | `Docs/Reference/Extruded_Bubble/README.md`; `Current_Plan.md` §0 |
 | EB drift/stream, framed viewport, Perspective camera, pause/resume and rays | `Docs/Reference/Extruded_Bubble/Motion_Reactivity_Viewport_Plan.md` (accepted reference; reopen only on a concrete defect) |
 | EB R42 surface retirement, birth clustering and Bounce next repair; glyph native test audit | retired EB-R42 history; `Docs/Reference/R42_EB_Surface_Birth_Glyph_Test_Audit.md` |
