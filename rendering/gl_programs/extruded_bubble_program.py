@@ -1154,32 +1154,37 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec3 leaves;
     vec3 bent = sceneSphereRefraction(rayView, normalView, 1.17, leaves);
     vec3 here = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
-    // The bend crowds the view toward the edge: four points of the pixel there, so what it holds never sparkles.
-    vec3 spread = across * uPixelSize * max(-pointView.z, 0.1) * (1.0 + 6.0 * r * r * r), rise_ = upward * length(spread);
-    vec3 far_ = pointView + bent * 5.0;
-    vec4 behind = 0.25 * (behindAt(far_ + spread * 0.9 + rise_ * 0.3, 0.0) + behindAt(far_ - spread * 0.9 - rise_ * 0.3, 0.0)
-                          + behindAt(far_ + rise_ * 0.9 - spread * 0.3, 0.0) + behindAt(far_ - rise_ * 0.9 + spread * 0.3, 0.0));
-    vec3 seen = mix(here, behind.rgb / max(behind.a, 1e-3), smoothstep(0.0, 0.6, behind.a) * smoothstep(3.0, 9.0, pixels));
+    // As soft as the bubble is wide, for the bend squeezes a wide view into it: light and colour come through, never a
+    // drawn line (a ray behind it bent into a sharp meridian, and the bubble read as a glass marble).
+    vec4 behind = behindAt(pointView + bent * 5.0, clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0));
+    vec3 seen = mix(here, behind.rgb, behind.a * smoothstep(3.0, 9.0, pixels));
     // Lit a little from within, darkest in the ring where the light turns away.
-    float band = exp(-pow((r - 0.875) / 0.075, 2.0)) * smoothstep(5.0, 12.0, pixels);
-    vec3 colour = seen * (1.02 + 0.16 * (1.0 - smoothstep(0.15, 0.80, r)) * glassLight - 0.60 * band);
-    float alpha = mix(0.75, 0.98, smoothstep(0.30, 0.85, r));
+    float band = exp(-pow((r - 0.885) / 0.060, 2.0)) * smoothstep(5.0, 12.0, pixels) * (0.45 + 0.75 * skyNoise2(vec2(atan(at.y, at.x) * 2.5 + 9.0, seed * 53.0), 137u));
+    vec3 colour = seen * (1.02 + 0.16 * (1.0 - smoothstep(0.15, 0.80, r)) * glassLight - 0.46 * band);
+    float alpha = mix(0.80, 0.98, smoothstep(0.30, 0.85, r));
     // Its skin, where it mirrors: what stands beside it in the frame, the water's own light where the frame ends.
     vec3 mirrored = reflect(rayView, normalView);
     vec3 round_ = textureLod(uProbe, uViewToWorld * mirrored, max(uProbeLevels - 5.0, 0.0)).rgb;
-    vec4 beside = behindAt(pointView + mirrored * 4.0, 0.0);
+    vec4 beside = behindAt(pointView + mirrored * 4.0, clamp(pixels * 0.10, 1.0, 12.0));
     round_ = mix(round_, beside.rgb, beside.a * 0.85);
     float lit = 0.5 + 0.5 * dot(at / max(r, 1e-3), side), under = 1.0 - lit;
     vec3 water = mix(uSkyTint, uShaftColour, 0.75);
     // Never the same twice along it: heavy toward the light and opposite it, broken in between.
     float way = atan(at.y, at.x) * 1.2732395, uneven = skyNoise2(vec2(way * 2.0 + 40.0, seed * 37.0), 113u);
-    float broken = smoothstep(0.34, 0.62, skyNoise2(vec2(way * 3.6 + 60.0, seed * 91.0), 127u));
-    float line = clamp(0.020 * pixels, 0.65, 1.6) * (0.60 + 0.9 * pow(lit, 4.0) + 0.5 * pow(under, 5.0));
+    float broken = smoothstep(0.46, 0.72, skyNoise2(vec2(way * 3.6 + 60.0, seed * 91.0), 127u));
+    float line = clamp(0.015 * pixels, 0.55, 1.3) * (0.60 + 0.9 * pow(lit, 4.0) + 0.5 * pow(under, 5.0));
     float rim = exp(-pow((edge - line) / line, 2.0));
-    float arc = exp(-pow((edge - (0.075 + 0.030 * uneven) * pixels) / max(0.016 * pixels, 0.6), 2.0)) * smoothstep(9.0, 18.0, pixels);
-    vec3 edgeLight = (round_ * 1.5 + water * 0.10 * (0.4 + 0.6 * glassLight)) * (0.50 + 1.5 * pow(lit, 4.0) + 0.9 * pow(under, 6.0)) * (0.40 + 1.2 * uneven);
-    edgeLight = min(edgeLight, vec3(1.1));
-    vec3 glow = edgeLight * (rim * 1.5 + arc * (0.15 + 1.15 * broken) * (0.35 + lit * lit + under * under));
+    float arc = exp(-pow((edge - (0.050 + 0.085 * uneven) * pixels) / max(0.016 * pixels, 0.6), 2.0)) * smoothstep(9.0, 18.0, pixels);
+    vec3 edgeLight = (round_ * 1.5 + water * 0.10 * (0.4 + 0.6 * glassLight)) * (0.30 + 1.9 * pow(lit, 4.0) + 1.1 * pow(under, 6.0)) * (0.15 + 1.5 * uneven * uneven);
+    edgeLight = min(mix(edgeLight, vec3(dot(edgeLight, vec3(0.30, 0.45, 0.25))) * vec3(0.88, 1.0, 0.97), 0.35), vec3(1.1));
+    vec3 glow = edgeLight * (rim * 1.5 + arc * (0.04 + 1.25 * broken * broken) * (0.35 + lit * lit + under * under));
+    // Small bits of what stands round it, caught just inside the edge: kelp keeps its green, open water its pale light.
+    for (int i = 0; i < 5; ++i) {
+        float n = float(i), where_ = 6.2831853 * fract(seed * 17.9 + n * 0.754877 + 0.31 * n * n), kind = fract(seed * 67.0 + n * 0.569840);
+        vec3 caught = mix(beside.rgb, vec3(dot(beside.rgb, vec3(0.30, 0.45, 0.25))) * vec3(0.90, 1.0, 0.96), 0.45);
+        vec2 d = (at - (0.845 + 0.045 * kind) * vec2(cos(where_), sin(where_))) / (mix(0.030, 0.062, kind) + 0.8 / max(pixels, 1.0));
+        glow += exp(-dot(d, d)) * smoothstep(8.0, 16.0, pixels) * (caught * 1.9 + vec3(glassLight * (kind < 0.4 ? 0.22 : 0.02))) * (0.15 + 0.85 * kind * kind);
+    }
     // Light gathered by the far wall: a soft crescent away from the opening, and the faint fall of it through the middle.
     glow += water * glassLight * (0.14 * pow(under, 3.0) * exp(-pow((r - 0.80) / 0.11, 2.0)));
     // The opening, mirrored: a patch inside, an arc on the edge and the neck between, torn as the surface is.
@@ -1191,13 +1196,14 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         if (i == 1) lead = -(lead + 0.28 * (pick - 0.5) * vec2(-lead.y, lead.x));
         vec2 q = vec2(dot(at, lead), dot(at, vec2(-lead.y, lead.x)));            // toward it, and along the edge
         float along = atan(q.y, q.x);
-        vec2 d = (q - vec2(0.755, 0.05 * (pick - 0.5))) / (vec2(0.050, 0.095) * scale + soft);
+        vec2 d = (q - vec2(0.765, 0.05 * (pick - 0.5))) / (vec2(0.036, 0.078) * scale + soft);
         float patch_ = exp(-dot(d, d));
-        float arc_ = exp(-pow((r - 0.945) / (0.026 + soft), 2.0)) * exp(-pow((along - 0.25 * (pick - 0.5)) / (0.42 * scale), 2.0));
+        float arc_ = exp(-pow((r - 0.945) / (0.026 + soft), 2.0)) * exp(-pow((along - 0.25 * (pick - 0.5)) / (0.34 * scale), 2.0));
         float neck = exp(-pow((q.y - 0.02) / (0.030 * scale + soft), 2.0)) * smoothstep(0.70, 0.80, q.x) * smoothstep(0.99, 0.93, r);
         float torn = 0.45 + 1.1 * skyNoise2(at * mix(9.0, 6.0, smoothstep(30.0, 10.0, pixels)) + 70.0 * seed + 31.0 * float(i), 131u);
-        float shape = (patch_ + 0.80 * arc_ + 0.55 * neck) * torn, crisp = clamp(3.0 * soft, 0.10, 0.45);
-        glints += (smoothstep(0.50 - crisp, 0.50 + crisp, shape) + 0.10 * shape) * (i == 0 ? 1.0 : 0.85);
+        // Blown out at its heart, running out soft and uneven.
+        float shape = (patch_ + 0.75 * arc_ + 0.40 * neck * (patch_ + arc_)) * torn;
+        glints += shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72) + 0.06 * shape;
     }
     vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4;
     glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);
