@@ -69,6 +69,10 @@ changes only after a yes on its before and after clips. So every gain a primitiv
 - **One control for each thing one can see**, declared once in `core/settings/visualizer_mode_settings.py`, with its
   `Needs` and a default that draws what was drawn before. A new way to draw something that exists is a new entry in a
   choice (Water Surface: Ripples or Wavelets), never a second switch beside it.
+- **A control does one thing.** Atmosphere once also set how far the bead chains wander; that is Stream Wander now, and
+  the presets that had it hold it themselves.
+- **The renderer keeps no defaults.** It reads each setting with `parameter` (`implementation_values.py`); a frame
+  without one is a fault, never a value made up on the spot.
 - **No control switches another on.** Any preset may take one and leave the rest; every combination draws.
 - **Code reads values, never a preset or a neighbour.** No test for Kelp, a preset's name or its number. What a preset
   needs is in its own file, so tuning one cannot change another.

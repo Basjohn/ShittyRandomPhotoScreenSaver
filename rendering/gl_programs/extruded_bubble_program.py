@@ -1989,7 +1989,7 @@ uniform int uBeadsPerChain;
 uniform int uBeadCount;        // chains x beads; instances past it are marine snow
 uniform float uBeadSize;       // bead size scale
 uniform float uBeadScatter;    // 0 single-file chains .. 1 loose plumes widening as they rise
-uniform float uStreamWander;   // Atmosphere: how far moving water carries a chain off its line (0: none)
+uniform float uStreamWander;   // Stream Wander: how far moving water carries a chain off its line (0: none)
 uniform float uLaneCount;      // how many lanes there are
 uniform float uStreamLanes;    // 0 chains wherever their inlet falls .. 1 gathered into a few lanes near the stream's axis
 uniform float uParticleSpread; // free chains and snow only: 1.0 original physical width

@@ -246,13 +246,13 @@ def _placed_light(knobs: dict, parameters) -> dict:
     glass sees it from farther off along the axis, so each bubble's glint stands at its rim, as under the open sky."""
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE, PLACE_WIDTH
 
-    if knobs["mode"] != "surface" or not parameters.get("extruded_bubble_light_fixed", False):
+    if knobs["mode"] != "surface" or not _own(parameters, "light_fixed"):
         return {**knobs, "light_place": (0.0, 0.0, 0.0, 0.0)}
     below, surface = [float(v) for v in knobs["sun_below"]], float(knobs["surface"])
     middle = [0.5 * (float(a) + float(b)) for a, b in zip(knobs["light_source"], knobs["light_end"])]
     rise = (surface - middle[1]) / max(below[1], 0.35)
     x, z = middle[0] + below[0] * rise, middle[2] + below[2] * rise
-    wide = float(parameters.get("extruded_bubble_light_width", 1.0))
+    wide = float(_own(parameters, "light_width"))
     far = _PLACE_LIGHT * wide ** 3
     return {**knobs, "light_place": (x, surface + PLACE_RISE * wide, z, PLACE_WIDTH * wide), "glow": 0.6,
             "light_seen": (x, surface + _PLACE_LIGHT, z),
@@ -291,21 +291,28 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     return common, view, {**common, "uWorldToView": _floats(world_to_view)}
 
 
-def _kelp(parameters, name: str, default: Any = 0.0) -> Any:
-    return parameters.get(f"extruded_bubble_kelp{name}", default)
+def _own(parameters, name: str) -> Any:
+    """One of the mode's settings. A frame without it is a fault, never a default of this file's (``parameter``)."""
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    return parameter(parameters, f"extruded_bubble_{name}")
+
+
+def _kelp(parameters, name: str) -> Any:
+    return _own(parameters, f"kelp{name}")
 
 
 def kelp_layout_values(parameters) -> dict[str, Any]:
     """What the habitat's two entries work from (their block's members, by name)."""
-    return {"kelp_seed": int(_kelp(parameters, "_layout", 1)), "kelp_slope": float(_kelp(parameters, "_slopes", 1.0)),
-            "kelp_boulders": float(_kelp(parameters, "_boulders", 1.0)),
-            "kelp_height": float(_kelp(parameters, "_height", 1.0))}
+    return {"kelp_seed": int(_kelp(parameters, "_layout")), "kelp_slope": float(_kelp(parameters, "_slopes")),
+            "kelp_boulders": float(_kelp(parameters, "_boulders")),
+            "kelp_height": float(_kelp(parameters, "_height"))}
 
 
 def kelp_layout(parameters) -> int:
     """One number for the settled habitat (the record's ``kelp_layout``, the entries' trigger): it changes with what they
     work from and with nothing else, and is one number while the habitat is off."""
-    if not _kelp(parameters, "", False):
+    if not _kelp(parameters, ""):
         return 0
     return 1 + zlib.crc32(repr(tuple(kelp_layout_values(parameters).items())).encode()) % (2 ** 31 - 2)
 
@@ -313,23 +320,23 @@ def kelp_layout(parameters) -> int:
 def kelp_current(parameters, state: Any) -> tuple[float, float, float, float]:
     """The current as the bend reads it: (the sway's phase, the lean, the sway's width, the flutter). The phase is the
     scene's own (music-owned, still in silence but for Idle); the lean follows the held passages, the flutter the hits."""
-    current = float(_kelp(parameters, "_current", 0.5))
-    lean = 0.10 * current + 0.16 * float(_kelp(parameters, "_bend", 0.5)) * max(0.0, min(1.0, float(state.sustain)))
+    current = float(_kelp(parameters, "_current"))
+    lean = 0.10 * current + 0.16 * float(_kelp(parameters, "_bend")) * max(0.0, min(1.0, float(state.sustain)))
     # One pace whatever the current: a pace of its own would throw the phase, long run up, at each move of the slider.
     return (float(state.motion_phase) * 0.6, lean, 0.05 * current,
-            float(_kelp(parameters, "_flutter", 0.5)) * max(0.0, min(1.0, float(state.flash))))
+            float(_kelp(parameters, "_flutter")) * max(0.0, min(1.0, float(state.flash))))
 
 
 def kelp_blurs(parameters) -> bool:
     """Near Kelp, Blurs: what stands near the eye keeps its place and the lens spreads it."""
-    return _kelp(parameters, "_near", "Withers") == "Blurs"
+    return _kelp(parameters, "_near") == "Blurs"
 
 
 def kelp_counts(parameters) -> dict[str, int]:
     """The plants and leaves Kelp Density draws, whole stands at a time (the last one part grown)."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp
 
-    density = max(0.0, min(1.0, float(_kelp(parameters, "_density", 0.5))))
+    density = max(0.0, min(1.0, float(_kelp(parameters, "_density"))))
     stems = math.ceil(density * kelp.STEMS / kelp.STAND) * kelp.STAND
     tufts = math.ceil(density * kelp.TUFTS / kelp.TUFT_STAND) * kelp.TUFT_STAND
     return {"kelp_stems": stems, "kelp_leaves": stems * kelp.STEM_LEAVES + tufts * kelp.tuft_strips(),
@@ -504,8 +511,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     axis = tuple(0.5 * (s + e) for s, e in zip(scene["source"], scene["end"]))
     common.update({"uDustBands": (float(knobs["band_freq"]), float(WORLD_UNIT), float(knobs["band_gather"])),
                    "uEmberBand": (*axis, float(knobs.get("ember_band", 0.0))), "uLightPlace": knobs["light_place"],
-                   "uWavelets": float(parameters.get("extruded_bubble_surface_style") == "Wavelets"),
-                   "uMurk": float(parameters.get("extruded_bubble_murk", 0.0)),
+                   "uWavelets": float(_own(parameters, "surface_style") == "Wavelets"),
+                   "uMurk": float(_own(parameters, "murk")),
                    "uPositionalLight": 1.0 if _positional(knobs) else 0.0})
     for program in PROGRAMS:
         if program != "blur":
@@ -521,7 +528,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     for program in _GLASS:
         put(program, {**view, **eb._glass(knobs, program in ("near", "near_clusters")), "uNearCoc": near_coc,
                       "uNearMax": near_max,
-                      "uAtmosphere": float(parameters.get("extruded_bubble_atmosphere", 0.0))})
+                      "uAtmosphere": float(_own(parameters, "atmosphere"))})
     put("trails", {**view, "uFocus": float(knobs.get("focus", 4.2)), "uAperture": float(knobs.get("aperture", 3.0)),
                    "uNearCoc": near_coc, "uNearMax": near_max})
     spread = float(parameter(parameters, "extruded_bubble_particle_spread"))
@@ -529,9 +536,9 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                   "uStreamEnd": scene["end"], "uParticleSpread": spread, "uSceneEmission": scene["scene_emission"],
                   "uBeadsPerChain": eb._BEADS_PER_CHAIN,
                   "uBeadScatter": float(parameter(parameters, "extruded_bubble_bead_scatter")),
-                  "uStreamWander": float(parameters.get("extruded_bubble_atmosphere", 0.0)),
+                  "uStreamWander": float(_own(parameters, "stream_wander")),
                   "uStreamLanes": float(knobs.get("stream_lanes", 0.0)),
-                  "uLaneCount": float(parameters.get("extruded_bubble_lane_count", 12)), "uTrailFizz": scene["trail_fizz"]})
+                  "uLaneCount": float(_own(parameters, "lane_count")), "uTrailFizz": scene["trail_fizz"]})
     for program in ("trails", "beads"):
         put(program, {"uTrails": scene["trails"]})
     put("specks", {"uRowMajor": 0, "uProjection": floats(projection),
@@ -555,7 +562,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     for program in (*_GLASS, "trails"):
         put(program, {"uTargetSize": allocation})
 
-    habitat = bool(_kelp(parameters, "", False))
+    habitat = bool(_kelp(parameters, ""))
     if habitat:
         values[HABITAT] = _defaults(HABITAT)
         put(HABITAT, {**common, "uProjection": floats(projection), "uFrameSize": (float(width), float(height)),
@@ -583,7 +590,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     if habitat:
         out.update(kelp_layout_values(parameters), **kelp_counts(parameters))
     # Bubbles with Atmosphere soften by themselves: their program has no near layer to fill.
-    clear = float(parameters.get("extruded_bubble_atmosphere", 0.0)) > 0.0
+    clear = float(_own(parameters, "atmosphere")) > 0.0
     for program in values:
         if clear and program in SAME_STATE:
             continue
@@ -613,7 +620,7 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
     else:
         rise = (float(knobs["surface"]) + 2.0) / max(float(below[1]), 0.2)
         light = tuple(float(v) * rise for v in below)
-    colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour", (150, 150, 22, 255)))[:3]]
+    colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour"))[:3]]
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
     from widgets.spotify_visualizer.extruded_bubble_geometry import WATER_SURFACE_Y
 
@@ -622,11 +629,11 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
     place = (tuple(knobs["light_place"][:3]) if knobs["light_place"][3] > 0.0
              else (light[0], min(float(knobs["surface"]), float(WATER_SURFACE_Y)) + PLACE_RISE, light[2]))
     return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),
-            "uKelpGlow": float(_kelp(parameters, "_glow", 1.0)),
-            "uKelpLeaf": float(_kelp(parameters, "_leaf_size", 1.0)),
+            "uKelpGlow": float(_kelp(parameters, "_glow")),
+            "uKelpLeaf": float(_kelp(parameters, "_leaf_size")),
             "uKelpNear": 1.0 if kelp_blurs(parameters) else 0.0,
             "uKelpStems": kelp_counts(parameters)["kelp_stems"],
-            "uKelpDensity": max(0.0, min(1.0, float(_kelp(parameters, "_density", 0.5))))}
+            "uKelpDensity": max(0.0, min(1.0, float(_kelp(parameters, "_density"))))}
 
 
 def _plain(value: Any) -> Any:

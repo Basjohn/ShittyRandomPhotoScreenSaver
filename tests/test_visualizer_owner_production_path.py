@@ -42,7 +42,11 @@ def test_the_in_process_production_owner_path_ticks_the_offline_replays_frames(q
     # Match the binding's real chrome rather than the evidence tool's deliberately
     # different specimen border. Spectrum's filter measures travel in drawn pixels.
     card = resolve_visualizer_card_shadow_kwargs({}, require_canonical_default("widgets.shadows"))
-    offline = evidence.owner_replay(clip, mode, generation=9001, bar_count=bar_count,
+    # The product settles what this run cannot draw before anything runs (``resolve_visualizer_mode_activation``); the
+    # offline replay is handed those settings, so both draw the same preset the same way.
+    from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
+    resolved = resolve_visualizer_mode_activation({"mode": mode, f"preset_{mode}": 0}, mode).activation.resolved_config
+    offline = evidence.owner_replay(clip, mode, generation=9001, bar_count=bar_count, settings=dict(resolved),
                                     card_shadow_kwargs=card)["digests"]
     assert len(production) == len(clip.frames) > 30
     assert production == offline, (mode, next(i for i, (a, b) in enumerate(zip(production, offline)) if a != b))

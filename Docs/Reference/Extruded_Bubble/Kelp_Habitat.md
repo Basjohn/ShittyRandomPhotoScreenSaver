@@ -167,8 +167,8 @@ Flutter, Near Kelp, Rock Slopes, Boulders and Layout (24 arrangements). Only Lay
 Height settle the habitat again; the rest are read as it is drawn.
 
 Made for it and open to every preset, each on its own: Fixed Light Place and its Opening Width (light), Water Surface
-and Murk (water), Atmosphere (glass) and Lane Count (bubbles). None switches another on; the kelp's preset simply holds
-a value for each.
+and Murk (water), Atmosphere (glass), Lane Count and Stream Wander (bubbles). None switches another on; the kelp's
+preset simply holds a value for each.
 
 ## What others can take
 

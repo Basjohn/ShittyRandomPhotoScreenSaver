@@ -216,6 +216,7 @@
                 ],
                 "mode": "extruded_bubble",
                 "extruded_bubble_lane_count": 6,
+                "extruded_bubble_stream_wander": 0.6,
                 "extruded_bubble_light_fixed": true,
                 "extruded_bubble_light_width": 1.0,
                 "extruded_bubble_atmosphere": 0.6,

@@ -1511,6 +1511,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_softness': 0.1,
                                     'extruded_bubble_sparkle': 1.0,
                                     'extruded_bubble_stream_lanes': 0.0,
+                                    'extruded_bubble_stream_wander': 0.0,
                                     'extruded_bubble_stream_direction': [-0.0,
                                                                          -1.0,
                                                                          0.0,

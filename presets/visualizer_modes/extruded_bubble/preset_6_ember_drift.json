@@ -208,6 +208,7 @@
           0.25,
           0.8
         ],
+        "extruded_bubble_stream_wander": 0.0,
         "extruded_bubble_surface_brightness": 0.7,
         "extruded_bubble_surface_style": "Ripples",
         "extruded_bubble_sustained": 0.6,

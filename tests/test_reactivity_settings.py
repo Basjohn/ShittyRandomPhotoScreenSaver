@@ -127,9 +127,9 @@ def test_actual_owner_initial_and_target_activation_select_native_program_sample
             variant,build=GENERIC_MODE_PROGRAM_VARIANTS[mode]
             program=build(variant(snapshot))
             scene=next(target for target in program['targets'] if target.name==SCENE)
-            return variant(snapshot),scene.samples
+            return variant(snapshot)[0],scene.samples      # the variant leads with the scene's samples
         expected=scene_samples(scene3d_detail(tier),at_least=1)
-        assert samples()==((expected,),expected)
+        assert samples()==(expected,expected)
         # The target tier's count differs, so only a replaced presentation passes.
         other='High' if tier=='Performance' else 'Performance'
         assert expected!=scene_samples(scene3d_detail(other),at_least=1)
@@ -141,7 +141,7 @@ def test_actual_owner_initial_and_target_activation_select_native_program_sample
         assert 'scene3d_detail' not in inputs['resolved_activation'].resolved_config
         assert owner.request_preset_change(mode,**inputs)
         owner._activate_pending_mode(2.)
-        assert samples()==((expected,),expected)
+        assert samples()==(expected,expected)
     finally:
         rig.close()
 

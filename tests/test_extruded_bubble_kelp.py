@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from OpenGL import GL as gl
 
+from core.settings.default_contract import require_canonical_default
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.native import extruded_bubble_values as values
 
@@ -50,6 +51,7 @@ void main() {
 }
 """
 _ENTRIES = ("ground", "plants", "shade_count", "shade_sweep")
+_SETTINGS = {key: value for key, value in require_canonical_default("widgets.spotify_visualizer").items() if key.startswith("extruded_bubble_")}
 _PLACE = (0.0, 13.0, -2.0)                              # where the light's rays meet, over a surface at 8.5
 
 
@@ -248,7 +250,7 @@ def test_the_nearest_stalks_are_drawn_first_and_every_one_of_them_once(habitat, 
 def test_only_what_the_lens_blurs_is_drawn_a_second_time():
     from rendering.native.extruded_bubble_values import kelp_counts
 
-    withers, blurs = (kelp_counts({"extruded_bubble_kelp_near": near, "extruded_bubble_kelp_density": 0.5}) for near in ("Withers", "Blurs"))
+    withers, blurs = (kelp_counts({**_SETTINGS, "extruded_bubble_kelp_near": near, "extruded_bubble_kelp_density": 0.5}) for near in ("Withers", "Blurs"))
     assert withers["kelp_near_strips"] == 0 < blurs["kelp_near_strips"]
     assert {k: v for k, v in withers.items() if k != "kelp_near_strips"} == {k: v for k, v in blurs.items() if k != "kelp_near_strips"}
 
@@ -331,7 +333,7 @@ def test_density_grows_the_stands_one_after_another(habitat):
 
 # --- what asks the core to settle it --------------------------------------------------------------------------------
 
-_ON = {"extruded_bubble_kelp": True}
+_ON = {**_SETTINGS, "extruded_bubble_kelp": True}
 
 
 @pytest.mark.parametrize("key, value", [("_layout", 5), ("_slopes", 1.4), ("_boulders", 0.3), ("_height", 0.8)])
@@ -343,7 +345,8 @@ def test_the_look_the_density_and_the_music_settle_nothing_again():
     for key, value in (("_density", 0.2), ("_colour", [1, 2, 3, 255]), ("_glow", 0.1), ("_current", 1.0),
                        ("_bend", 1.0), ("_flutter", 1.0), ("_leaf_size", 1.5)):
         assert values.kelp_layout({**_ON, f"extruded_bubble_kelp{key}": value}) == values.kelp_layout(_ON)
-    assert values.kelp_layout({}) == values.kelp_layout({"extruded_bubble_kelp_layout": 5}) == 0      # off: one number
+    off = {**_SETTINGS, "extruded_bubble_kelp": False}
+    assert values.kelp_layout(off) == values.kelp_layout({**off, "extruded_bubble_kelp_layout": 5}) == 0      # off: one number
 
 
 def test_a_held_passage_leans_the_kelp_and_a_hit_shakes_the_leaves():
@@ -362,7 +365,7 @@ def _light_place(**parameters):
 def _lit(**parameters):
     knobs = {"mode": parameters.pop("mode", "surface"), "surface": 7.0, "sun_below": (0.3, 0.9, -0.3),
              "light_source": (0.0, 7.0, -2.0), "light_end": (0.0, -7.0, 2.0)}
-    return values._placed_light(knobs, {f"extruded_bubble_{name}": value for name, value in parameters.items()})
+    return values._placed_light(knobs, {**_SETTINGS, **{f"extruded_bubble_{name}": value for name, value in parameters.items()}})
 
 
 def test_the_fixed_light_has_a_place_over_the_water_and_a_deep_light_none():
@@ -379,7 +382,7 @@ def test_a_wider_opening_lies_under_a_farther_light_over_the_same_place():
 
 
 def test_the_shadows_under_a_fixed_light_start_where_its_rays_meet():
-    look = values._kelp_look({}, _lit(light_fixed=True, light_width=2.0))
+    look = values._kelp_look(_SETTINGS, _lit(light_fixed=True, light_width=2.0))
     assert look["uKelpPlace"] == _light_place(light_fixed=True, light_width=2.0)[:3]
 
 
@@ -388,7 +391,7 @@ def test_each_gain_is_a_control_of_its_own_and_undrawn_by_default():
     from core.settings.default_contract import require_canonical_default
     from core.settings.visualizer_mode_settings import control_condition, spec_control
 
-    gains = ("surface_style", "murk", "light_fixed", "atmosphere", "lane_count", "kelp")
+    gains = ("surface_style", "murk", "light_fixed", "atmosphere", "lane_count", "stream_wander", "kelp")
     defaults = require_canonical_default("widgets.spotify_visualizer")
     for gain in gains:
         control = spec_control(f"extruded_bubble_{gain}")

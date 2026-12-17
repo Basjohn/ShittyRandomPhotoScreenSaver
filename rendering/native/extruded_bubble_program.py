@@ -303,11 +303,12 @@ def variant_of(snapshot: Any) -> tuple:
     """The program variant of the drawn snapshot: its scene's samples (the tier's, ``_scene_samples``), whether it draws
     the Kelp Habitat (off: the program without it, to the pass) and whether its bubbles belong to their water
     (Atmosphere; 0: the packs every scene without it runs)."""
+    from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.extruded_bubble import _scene_samples
 
     parameters = snapshot.logical.mode_state.parameters
-    return (int(_scene_samples(parameters)), bool(parameters.get("extruded_bubble_kelp", False)),
-            float(parameters.get("extruded_bubble_atmosphere", 0.0)) > 0.0)
+    return (int(_scene_samples(parameters)), bool(parameter(parameters, "extruded_bubble_kelp")),
+            float(parameter(parameters, "extruded_bubble_atmosphere")) > 0.0)
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
