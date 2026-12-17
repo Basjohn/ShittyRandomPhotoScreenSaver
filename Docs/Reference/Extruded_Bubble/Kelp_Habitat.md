@@ -81,7 +81,9 @@ habitat, mist hangs low over the rock; in open water the preset's Haze brings it
 thin beams, points of light inside the glass. A wide one lies under a farther light. Its beams run wider and more alike,
 the surface is long, calm waves with soft edges, its bright heart hardly grows, and each bubble's glint moves out to the
 rim. That last part decides whether an older preset keeps its character: lit from close by, Night Water's bubbles showed
-two points inside, like eyes. Ray Softness past a third takes the thin threads and the fine grain out of the beams.
+two points inside, like eyes. Ray Softness past a third takes the thin threads and the fine grain out of the beams. A
+bubble more than eight radii from a fixed light is aimed at it once, from its centre (`glassAim`): aiming every
+reflected path from its own exit cost 0.8 ms at 4K and looked the same.
 
 **The surface and the murk** serve either light. Under a light with a place, Wavelets bring the kelp's own look: white
 slivers gathered over the opening (`waveletSurface`). Under the far sun they are only better-shaped waves

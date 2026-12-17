@@ -37,8 +37,9 @@ justify building whole modes here.
 How the habitat is made, its controls and its rules: [Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md).
 Preset: Kelp Cathedral. Milestones on the branch to go back to: tags `kelp-cathedral-milestone-1` and `-2`.
 
-- **GPU ceiling, whole mode at 4K with the habitat on: 5.5 ms** median, timestamps over 240 frames (the mode without it
-  draws in about 4.3 to 5 ms on the same card).
+- **GPU ceiling, whole mode at 4K with the habitat on: 5.5 ms** median, timestamps over 240 frames. Measured 17 Dec at
+  full clock: 5.09 ms, 90th percentile 5.65, against 3.99 without the habitat. Night Water's new look at its loudest
+  moment: 9.50 ms against the shipped 9.33.
 - Mesh-only detail stays out: it needs a capability admission under [N6.7](N6_7_Mesh.md), which Kelp does not bring
   forward. [N4.h](N4_h_Shadows.md)'s depth map stays for its own consumers; the light grid serves Kelp.
 
