@@ -138,7 +138,8 @@ vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (
 }
 vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     vec2 off = hit - uLightPlace.xz, rise = vec2(0.0);
-    float t = uSurfaceTravel, amplitude = 1.0, wave = 1.9, turn = 0.4, swell = 0.0;
+    float patch_ = 2.4 * uLightPlace.w, area = patch_ * patch_;             // how far round its place the light plays
+    float t = uSurfaceTravel, amplitude = 1.0, wave = 1.5, turn = 0.4, swell = 0.0;
     for (int i = 0; i < 5; ++i) {
         float keep = 1.0 - smoothstep(0.30, 0.75, footprint / wave);
         if (keep <= 0.0) break;
@@ -147,16 +148,19 @@ vec3 placedSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
         vec3 w = placedWave((m * hit) * stretch + vec2(0.31, 0.17) * t * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave) + 7.3 * float(i), 907u + uint(i));
         rise += keep * amplitude * ((w.yz * stretch) * m);
         swell += keep * amplitude * (w.x - 0.5);
-        amplitude *= 0.50; wave *= 0.50; turn += 1.3;
+        amplitude *= 0.40; wave *= 0.52; turn += 1.3;
     }
-    float near_ = dot(off, off) / (uLightPlace.w * uLightPlace.w);
+    float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
     vec2 seen = off * 0.80 + rise * 3.6;
-    float open_ = dot(seen, seen) / (0.020 * uLightPlace.w * uLightPlace.w);
+    float open_ = dot(seen, seen) / (0.020 * area);
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
     float edge = 0.10 + 2.0 * footprint, hot = smoothstep(1.05 + edge, 0.55 - edge, open_) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
     // Everywhere else the water's own light, lighter on the faces turned to the opening.
     float lean = dot(rise, -off / max(length(off), 1e-3)), face = clamp(0.5 + 0.55 * lean + 0.5 * swell, 0.0, 1.0);
-    vec3 water = medium * (0.42 + 0.95 * face * face) + uSkyTint * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
+    // Further out the same wavelets still catch it, dimmer and bluer, fewer with the distance, each with its own edge.
+    vec2 wide = off * 0.30 + rise * 3.6;
+    float glow_ = smoothstep(1.10 + edge, 0.80 - edge, dot(wide, wide) / (0.014 * area)) * exp(-near_ * 0.55);
+    vec3 water = medium * (0.42 + 0.95 * face * face) + mix(uSkyTint, uShaftColour, 0.5) * uSurfaceGain * 0.42 * glow_ * (0.45 + 1.1 * w0) + uSkyTint * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
     return water + white * uSurfaceGain * (2.9 * hot * (0.30 + 1.25 * exp(-near_ * 4.0)) + 0.20 * halo * exp(-near_ * 2.2)
                                            + 0.12 * exp(-near_ * 14.0));
@@ -171,7 +175,7 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     // Below: the abyss, darkening with depth (operator: no ocean floor).
     if (ray.y <= 0.015) return medium;
     // The glitter carries on far down the surface, as light on moving water does.
-    if (uLightPlace.w > 0.0) return waterMedium(placedSurface(hit, medium, ray, footprint), distance_ * 0.55, uAbsorb, medium);
+    if (uLightPlace.w > 0.0) return waterMedium(placedSurface(hit, medium, ray, footprint), distance_ * 0.75, uAbsorb, medium);
     vec3 n = rippleNormal(hit, uSurfaceTravel, footprint);
     // Light from above leaves through the surface where the slope lets it; the sun's broad lobe through tilted
     // wavelets makes the bright patches, the sky between them the dimmer light, total reflection the deep.
@@ -578,12 +582,12 @@ float sceneLightSupport(vec3 p) {
     }
     return inside * lit;
 }
-// Fixed Light Place: one broad body of light under the opening, unbroken, brighter in some parts than others. The body
-// is gathered along the ray (smooth: no grain at sixteen depths) and grows with the water looked through, so distance
-// is misty. What is brighter follows straight lines from where the rays meet, through the moving surface, down: each
-// line is solved at the view ray's closest approach and keeps its place from every side. The lines only weigh the
-// light that is there (their own average), so they never leave a gap and never stand alone.
-const int PLACED_LINES = 30;
+// Fixed Light Place: one broad body of light under the opening, unbroken, with brighter parts in it. The body is
+// gathered along the ray (smooth: no grain at sixteen depths). The brighter parts are light that comes through single
+// gaps of the moving surface: soft cones from where the rays meet, wide and overlapping, few of them strong, each
+// solved at the view ray's closest approach, so it keeps its place from every side. Light adds: no part ever darkens
+// another or leaves a gap in the body.
+const int PLACED_LINES = 28;
 float placedShafts(vec3 ray, vec3 rayOrigin) {
     float rise = max(uLightPlace.y - uShaftY, 0.5), reach = 4.0 + 18.0 * uFanReach;
     float body = 0.0;
@@ -597,9 +601,9 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         body += lit * exp(-below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
-    float pixel = 2.0 * uTan.y / max(u_target_px.y, 1.0), sum = 0.5 * 0.06, weight = 0.06;
+    float pixel = 2.0 * uTan.y / max(u_target_px.y, 1.0), sum = 0.0;
     for (int i = 0; i < PLACED_LINES; ++i) {
-        float n = float(i), seedA = fract(n * 0.754877 + 0.31), seedB = fract(n * 0.569840 + 0.17);
+        float n = float(i), seedA = fract(n * 0.754877 + 0.31), seedB = fract(n * 0.569840 + 0.17), seedC = fract(n * 0.618034 + 0.53);
         // The gap this part falls through wanders slowly with the surface; the gaps fill the opening evenly.
         float ring = sqrt((n + 0.5) / float(PLACED_LINES)) * uLightPlace.w;
         float turn = n * 2.39996323 + 0.22 * sin(uTime * (0.05 + 0.05 * seedA) + 6.2832 * seedB);
@@ -608,24 +612,23 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         float b = dot(ray, along), dRay = dot(ray, from), dAlong = dot(along, from), across = max(1.0 - b * b, 0.02);
         float s = max((b * dAlong - dRay) / across, 0.0), down = dot(from + ray * s, along);
         if (down <= 0.0) continue;
-        float below = -along.y * down - rise, width = mix(0.9, 2.2, seedB) * (0.4 + 0.6 * down / rise);
+        float below = -along.y * down - rise, spread = max(rise + below, 0.5) / rise;
+        float width = mix(0.12, 0.55, seedB * seedB) * spread;                         // at the surface, and as it widens
         vec3 away = from + ray * s - along * down;
         float gone = dot(away, away) / (width * width);
-        if (gone > 5.0) continue;
+        if (gone > 6.0) continue;
         float x = dot(away, cross(ray, along)) * inversesqrt(across) / width;
-        float own = 0.15 + 0.85 * skyNoise2(vec2(n * 3.7, uTime * 0.045), 83u);
+        // A few strong ones, many faint: each brightens and fades in its own time.
+        float own = 0.10 + 1.5 * seedC * seedC * seedC * (0.45 + 1.1 * skyNoise2(vec2(n * 3.7, uTime * 0.045), 83u));
         own *= 1.0 + uFlicker * 1.6 * (skyNoise2(vec2(n * 1.9, uShimmer * 1.3), 107u) - 0.5);
-        // Inside a part the light varies at three widths, the finest gone before it nears a pixel.
-        float foot = pixel * s / width, run = down * 0.11 - uTime * 0.02;
-        float texture_ = 0.40 * skyNoise2(vec2(x * 2.2 + n * 17.0, run), 89u) + 0.33 * skyNoise2(vec2(x * 6.0 + n * 31.0, run * 1.3), 97u)
-                       + 0.27 * mix(0.5, skyNoise2(vec2(x * 15.0 + n * 47.0, run * 1.8), 101u), 1.0 - smoothstep(0.03, 0.08, foot));
-        float here = exp(-gone) * smoothstep(-1.0, 0.5, below) * smoothstep(1.0, 6.0, s) * exp(-s * 0.05) * min(inversesqrt(across), 2.0);
-        sum += here * (0.45 * own + 0.55 * smoothstep(0.22, 0.80, texture_));
-        weight += here;
+        // Inside a part the light varies softly across, finer than itself, never to nothing.
+        float foot = pixel * s / width, run = down * 0.09 - uTime * 0.02;
+        float texture_ = 0.60 * skyNoise2(vec2(x * 2.4 + n * 17.0, run), 89u)
+                       + 0.40 * mix(0.5, skyNoise2(vec2(x * 6.5 + n * 31.0, run * 1.4), 97u), 1.0 - smoothstep(0.05, 0.15, foot));
+        sum += exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
+             * own * (0.45 + 1.1 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.5, seedB) / sqrt(spread);
     }
-    // How much brighter or dimmer than the body this part is: never dark, at its softest barely there.
-    float brighter = smoothstep(0.22, 0.74, sum / weight);
-    return body * 0.066 * (1.0 + mix(1.15, 0.30, uShaftSoft) * (2.05 * brighter - 0.74));
+    return body * mix(0.022, 0.050, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
 }
 const float SCENE_SIDE_SCATTER = 2.0;   // side views of sunlit SCENE shafts (share of the world march)
 float worldShafts(vec3 ray, vec3 rayOrigin, float jitter, out float contributingDistance, out float coverage) {

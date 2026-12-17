@@ -235,7 +235,7 @@ _scene = _ReadMemo(_scene_of)
 
 #: Fixed Light Place (world): how far above the surface its rays meet, how wide a patch of the surface lets them in,
 #: and how far above it the glass sees the light.
-_PLACE_RISE, _PLACE_WIDTH, _PLACE_LIGHT = 10.0, 8.5, 2.0
+_PLACE_RISE, _PLACE_WIDTH, _PLACE_LIGHT = 4.5, 3.6, 2.0
 
 
 def _placed_light(knobs: dict, parameters) -> dict:
@@ -247,7 +247,7 @@ def _placed_light(knobs: dict, parameters) -> dict:
     rise = surface / max(float(below[1]), 0.35)
     x, z = float(below[0]) * rise, float(below[2]) * rise
     return {**knobs, "light_place": (x, surface + _PLACE_RISE, z, _PLACE_WIDTH), "glow": 0.6,
-            "light_source": (x, surface + _PLACE_LIGHT, z)}
+            "light_source": (x, surface + _PLACE_LIGHT, z), "speck_warm": knobs["light"]}
 
 
 def _positional(knobs: dict) -> bool:
