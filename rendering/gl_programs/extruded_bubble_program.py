@@ -660,7 +660,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
              * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.55, broad) / sqrt(spread);
     }
-    return body * mix(0.013, 0.031, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
+    return body * mix(0.011, 0.026, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
 }
 const float SCENE_SIDE_SCATTER = 2.0;   // side views of sunlit SCENE shafts (share of the world march)
 float worldShafts(vec3 ray, vec3 rayOrigin, float jitter, out float contributingDistance, out float coverage) {
@@ -1008,7 +1008,8 @@ void glassStandsAt(vec3 centreView, float seed) {
 vec3 glassHaze(vec3 colour, vec3 pointView) {
     if (uAtmosphere <= 0.0) return colour;
     float far = length(pointView);
-    return waterMedium(colour, far * uAtmosphere, uAbsorb, basinMedium(uViewToWorld * (pointView / max(far, 1e-4)), 0.0));
+    vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);       // toward grey, as the kelp is seen
+    return waterMedium(colour, far * uAtmosphere, absorb, basinMedium(uViewToWorld * (pointView / max(far, 1e-4)), 0.0));
 }
 uniform float uReflect;          // reflections' share (near giants: their glass dims what they mirror)
 uniform float uFrameShare;       // what is seen through: the frame (1) or the probe (0)        // blur of the scene seen through a bubble, a share of its radius in pixels
@@ -1328,7 +1329,7 @@ void main() {
             // Each its own size and light, most of them faint: a loose cloud, not a string of equal beads.
             float own_ = glint * 2.857 - 1.857, size = mix(0.42, 1.0, own_);
             at /= size;
-            float round_ = max(pixels * size, 0.8), r = length(at), lean = dot(at / max(r, 1e-3), side), wide = smoothstep(1.8, 4.0, round_);
+            float round_ = max(pixels * size, 0.8), r = length(at), lean = dot(at / max(r, 1e-3), side), wide = smoothstep(3.0, 5.5, round_);
             // Its outline and its ring are never sharper than a pixel: a dot stays round and a ring unbroken.
             float seen_ = 1.0 - smoothstep(1.0 - 0.9 / round_, 1.0 + 0.3 / round_, r), ring = exp(-pow((r - 1.0 + 0.8 / round_) * round_ / 0.75, 2.0));
             float arc = ring * (0.10 + 1.6 * pow(0.5 + 0.5 * lean, 6.0) + 0.40 * pow(0.5 - 0.5 * lean, 9.0));

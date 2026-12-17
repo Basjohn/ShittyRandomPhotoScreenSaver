@@ -716,8 +716,10 @@ void main() {
     vec3 n = normalize(lie - (rise - lie * dot(rise, lie)));
     float uneven = 1.2 * fine.uneven + 0.6 * broad.uneven;
     // What catches the light on wet stone is small: the points of its grain, gone where a pixel cannot hold them.
-    float beads = 1.6 * smoothstep(0.64, 0.80, skyNoise3(vWorld * 17.0, 701u)) + smoothstep(0.66, 0.82, skyNoise3(vWorld * 34.0, 709u));
-    beads = mix(0.05 + 3.2 * beads, 0.50, smoothstep(0.012, 0.045, footprint));
+    // Two sizes of grain, the finer taking over as the eye comes near, so a point stays a few pixels wide.
+    float grain = clamp(log2(0.125 / footprint), 3.0, 7.0), size = exp2(floor(grain));
+    float beads = mix(smoothstep(0.64, 0.80, skyNoise3(vWorld * size, 701u)), smoothstep(0.64, 0.80, skyNoise3(vWorld * size * 2.0, 701u)), fract(grain));
+    beads = mix(0.05 + 5.0 * beads, 0.50, smoothstep(0.015, 0.045, footprint));
     float light = habitatLight(vWorld, 0.45, toward);
     light += 0.30 * habitatOpen * (1.0 - habitatArrives);                 // what comes through the kelp and round it
     // Light rarely reaches into a hollow, of the stone's own or between stones.
