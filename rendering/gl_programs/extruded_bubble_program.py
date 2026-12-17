@@ -143,7 +143,7 @@ vec3 waveletSurface(vec2 hit, vec2 place, float wide_, float calm, vec3 medium, 
     vec2 off = hit - place, rise = vec2(0.0);
     float patch_ = 2.4 * wide_, area = patch_ * patch_;             // how far round its place the light plays
     float t = uSurfaceTravel, amplitude = 0.25, wave = 0.46, turn = 0.35, swell = 0.0, curve = 0.0;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < (calm > 0.5 ? 7 : 4); ++i) {        // under a far sun the eye comes nearer to it: finer ones too
         float keep = 1.0 - smoothstep(0.22, 0.60, footprint / wave);
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
@@ -152,10 +152,10 @@ vec3 waveletSurface(vec2 hit, vec2 place, float wide_, float calm, vec3 medium, 
         rise += keep * amplitude * ((w.yz * stretch) * m);
         swell += keep * amplitude * (w.x - 0.5);
         curve += keep * amplitude * 2.2 / (wave * wave);
-        amplitude *= i == 0 ? 0.46 : 0.36; wave *= 0.54; turn = 0.35 + 0.62 * (i % 2 == 0 ? -1.0 : 1.0) * (1.0 + 0.35 * float(i));
+        amplitude *= i == 0 ? 0.46 : i < 2 ? 0.36 : mix(0.36, 0.47, calm); wave *= 0.54; turn = 0.35 + 0.62 * (i % 2 == 0 ? -1.0 : 1.0) * (1.0 + 0.35 * float(i));
     }
     float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
-    vec2 seen = off * mix(0.78, 0.40, calm) + rise * 5.6;
+    vec2 seen = off * mix(0.78, 0.54, calm) + rise * mix(5.6, 4.6, calm);
     float open_ = dot(seen, seen) / (0.020 * area), apart = 5.0 * curve * footprint / patch_;   // a pixel's change
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
     float soft = clamp(apart / 0.1414, 0.07, 0.9), hot = smoothstep(0.95 + soft, 0.95 - soft, sqrt(open_)) * (0.55 + 0.45 * exp(-open_)), halo = exp(-open_ * 0.35);
@@ -164,12 +164,12 @@ vec3 waveletSurface(vec2 hit, vec2 place, float wide_, float calm, vec3 medium, 
     // Further out the same wavelets still catch it, dimmer and bluer, fewer with the distance, each with its own edge.
     vec2 wide = off * 0.28 + rise * 5.0;
     soft = clamp(apart / 0.1183, 0.07, 0.9);
-    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * mix(0.32, 1.5, calm));
-    face = mix(face, 0.62, 0.75 * calm);                       // under a far sun the water between its glints lies calm
-    vec3 water = medium * (0.30 + 1.00 * face * face) + mix(mix(uSkyTint, uShaftColour, 0.9), vec3(0.95, 1.0, 1.0), 0.35 * calm) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
+    float glow_ = smoothstep(1.0 + soft, 1.0 - soft, length(wide) / (0.1183 * patch_)) * exp(-near_ * mix(0.32, 0.85, calm));
+    face = mix(face, 0.55, 0.35 * calm);                       // under a far sun the water between its glints lies calm
+    vec3 water = medium * (0.30 + 1.00 * face * face) + mix(mix(uSkyTint, uShaftColour, 0.9), vec3(0.95, 1.0, 1.0), 0.18 * calm) * uSurfaceGain * 0.78 * glow_ * (0.35 + 1.3 * w0) + mix(uSkyTint, uShaftColour, 0.8) * uSurfaceGain * 0.10 * face * face * face * exp(-near_ * 0.7);
     vec3 white = mix(uSkyTint, vec3(1.0), 0.80);
-    water += white * uSurfaceGain * calm * 0.34 * exp(-near_ * 5.0);          // the far sun's own light, through the whole opening
-    return water + white * uSurfaceGain * (2.9 * hot * (0.34 + 1.25 * exp(-near_ * 4.0) + 1.9 * exp(-near_ * 18.0)) + 0.08 * halo * exp(-near_ * 2.2)
+    water += white * uSurfaceGain * calm * 0.16 * exp(-near_ * 7.0);          // the far sun's own light, through the whole opening
+    return water + white * uSurfaceGain * (mix(2.9, 4.2, calm) * hot * (0.34 + 1.25 * exp(-near_ * 4.0) + 1.9 * exp(-near_ * 18.0)) + 0.08 * halo * exp(-near_ * 2.2)
                                            + 0.12 * exp(-near_ * 26.0));
 }
 vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
