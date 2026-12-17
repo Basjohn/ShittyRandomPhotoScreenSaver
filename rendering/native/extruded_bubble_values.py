@@ -18,10 +18,11 @@ renderer's own (its module's helpers are called, never copied).
 from __future__ import annotations
 
 import math
+import zlib
 from collections.abc import Mapping
 from typing import Any
 
-from rendering.native.extruded_bubble_shaders import PROGRAMS, block_layout, member_name
+from rendering.native.extruded_bubble_shaders import HABITAT, PROGRAMS, block_layout, member_name
 
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
 _COMMON_STATE = frozenset({"uTime", "uSurfaceTravel", "uRays", "uFanReach", "uStreak", "uDustAlong", "uDustAcross"})
@@ -50,6 +51,8 @@ STATE_MEMBERS: dict[str, frozenset] = {
         "uWorldToView", "uSpecks", "uSpeckBloom", "uParticleActivity", "uParticleRadiusShare", "uStreamWorld",
         "uStreamAcross", "uSpeckTravel", "uSceneFaces"},
     "trails": _COMMON_STATE | _VIEW_POSE | {"uTrailTime"},
+    # The Kelp Habitat's three draws (one name for all): the pose, the light in the water and the current's numbers.
+    HABITAT: frozenset({"uEye", "uWorldToView", "uSunBelow", "uRays", "uSurfaceTravel", "uKelpCurrent"}),
 }
 #: The programs whose block takes a pass of its own per draw (the native passes' names).
 FACE_PASSES = tuple(f"probe_backdrop_f{face}" for face in range(6))
@@ -72,7 +75,7 @@ def block_members(program: str) -> dict[str, str]:
 def state_fields() -> tuple[tuple[str, str, str], ...]:
     """(record field, program, member) of every state member a program's block declares, in program order."""
     out = []
-    for program in PROGRAMS:
+    for program in (*PROGRAMS, HABITAT):
         members = block_members(program)
         out += [(member_name(program, m), program, m) for m in members if m in STATE_MEMBERS[program]]
     return tuple(out)
@@ -258,6 +261,44 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     return common, view, {**common, "uWorldToView": _floats(world_to_view)}
 
 
+def _kelp(parameters, name: str, default: Any = 0.0) -> Any:
+    return parameters.get(f"extruded_bubble_kelp{name}", default)
+
+
+def kelp_layout_values(parameters) -> dict[str, Any]:
+    """What the habitat's two entries work from (``extruded_bubble_habitat.LAYOUT_MEMBERS``)."""
+    return {"kelp_seed": int(_kelp(parameters, "_layout", 1)), "kelp_slope": float(_kelp(parameters, "_slopes", 1.0)),
+            "kelp_boulders": float(_kelp(parameters, "_boulders", 1.0)),
+            "kelp_height": float(_kelp(parameters, "_height", 1.0))}
+
+
+def kelp_layout(parameters) -> int:
+    """One number for the settled habitat (the record's ``kelp_layout``, the entries' trigger): it changes with what they
+    work from and with nothing else, and is one number while the habitat is off."""
+    if not _kelp(parameters, "", False):
+        return 0
+    return 1 + zlib.crc32(repr(tuple(kelp_layout_values(parameters).items())).encode()) % (2 ** 31 - 2)
+
+
+def kelp_current(parameters, state: Any) -> tuple[float, float, float, float]:
+    """The current as the bend reads it: (the sway's phase, the lean, the sway's width, the flutter). The phase is the
+    scene's own (music-owned, still in silence but for Idle); the lean follows the held passages, the flutter the hits."""
+    current = float(_kelp(parameters, "_current", 0.5))
+    lean = 0.10 * current + 0.16 * float(_kelp(parameters, "_bend", 0.5)) * max(0.0, min(1.0, float(state.sustain)))
+    return (float(state.motion_phase) * (0.35 + 0.5 * current), lean, 0.05 * current,
+            float(_kelp(parameters, "_flutter", 0.5)) * max(0.0, min(1.0, float(state.flash))))
+
+
+def kelp_counts(parameters) -> dict[str, int]:
+    """The plants and leaves Kelp Density draws, whole stands and tufts at a time."""
+    from rendering.gl_programs import extruded_bubble_habitat as kelp
+
+    density = max(0.0, min(1.0, float(_kelp(parameters, "_density", 0.6))))
+    stems = round(density * kelp.STEMS / kelp.STAND) * kelp.STAND
+    tufts = round(density * kelp.TUFTS / 4) * 4
+    return {"kelp_stems": stems, "kelp_leaves": stems * kelp.STEM_LEAVES + tufts * kelp.TUFT_LEAVES}
+
+
 def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
     """The frame's state members by program, its counts (the draws' instances, the near layer's gate, each drift
     family's capacity, output offset, carry and groups) and its instance streams' float32 rows (each truncated to its
@@ -344,11 +385,13 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         mine.update({"shafts": shafts, "beads": bead_values, "specks": {**speck_pose, **speck_values},
                      "trails": {"uTrailTime": float(state.motion_phase)}}.get(program, {}))
         values[program] = {m: v for m, v in mine.items() if m in members and m in STATE_MEMBERS[program]}
+    habitat = {**common, **view_pose, "uKelpCurrent": kelp_current(parameters, state)}
+    values[HABITAT] = {m: habitat[m] for m in STATE_MEMBERS[HABITAT]}
 
     counts: dict[str, Any] = {
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
-        "near_layer": 1 if shell_count or cluster_count else 0}
+        "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters)}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
@@ -469,6 +512,12 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     for program in (*_GLASS, "trails"):
         put(program, {"uTargetSize": allocation})
 
+    habitat = bool(_kelp(parameters, "", False))
+    if habitat:
+        values[HABITAT] = _defaults(HABITAT)
+        put(HABITAT, {**common, "uProjection": floats(projection), "uFrameSize": (float(width), float(height)),
+                      "uShaftContentPx": floats(geometry["shafts"]), **_kelp_look(parameters, knobs)})
+
     # Each pass's own: the cube faces' views and the blur's directions (scoped; the unscoped member is no pass's).
     scoped: dict[str, Any] = {}
     face_projection = floats(scene3d_probe_projection(0.05, 200.0))
@@ -484,7 +533,9 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
         values[program].pop(member, None)
 
     out: dict[str, Any] = {}
-    for program in PROGRAMS:
+    if habitat:
+        out.update(kelp_layout_values(parameters), **kelp_counts(parameters))
+    for program in values:
         for member, value in values[program].items():
             if member not in STATE_MEMBERS[program]:
                 out[member_name(program, member)] = _plain(value)
@@ -499,6 +550,22 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                 "u_defocus_highlight": _HIGHLIGHT,
                 "u_defocus_level": max(int(math.floor(math.log2(max(math.sqrt(tap_area), 1.0)))), 0)})
     return out
+
+
+def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
+    """The habitat's own members the Settings decide: its light (the bright window in the surface over the valley, or the
+    deep scene's emitter), the current's way and the leaves' look."""
+    below = knobs["sun_below"]
+    if knobs["mode"] == "deep":
+        light = tuple(float(v) for v in knobs["light_source"])
+    else:
+        rise = (float(knobs["surface"]) + 2.0) / max(float(below[1]), 0.2)
+        light = tuple(float(v) * rise for v in below)
+    colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour", (92, 128, 18, 255)))[:3]]
+    return {"uKelpLight": light, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),
+            "uKelpGlow": float(_kelp(parameters, "_glow", 1.0)), "uKelpLeafGrain": 1.0,
+            "uKelpLeaf": float(_kelp(parameters, "_leaf_size", 1.0)), "uRockWet": 1.0,
+            "uKelpStems": kelp_counts(parameters)["kelp_stems"]}
 
 
 def _plain(value: Any) -> Any:

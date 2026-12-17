@@ -62,7 +62,7 @@ from importlib import import_module
 from types import MappingProxyType
 from typing import Union
 
-from core.settings.graphics_abilities import Needs
+from core.settings.graphics_abilities import VULKAN, Needs
 from rendering.gl_programs.extruded_spectrum_options import EXTRUDED_COLOURINGS
 from rendering.gl_programs.spectrum_options import (
     SPECTRUM_GEOMETRIC_PATTERNS, SPECTRUM_GHOST_COLOUR_SOURCES, SPECTRUM_MAX_BARS, SPECTRUM_PATTERN_ANCHORS,
@@ -1906,6 +1906,7 @@ _EB_SURFACE_RAYS = (_EB_RAYS, _EB_SURFACE)
 _EB_BANDS = ("extruded_bubble_particle_bands", True)
 _EB_BEAM_EMISSION = ("extruded_bubble_emission_geometry", "BEAM")   # greyed under SCENE (whole inlet faces)
 _EB_AUTO_ROTATE = ("extruded_bubble_auto_rotate", True)
+_EB_KELP = ("extruded_bubble_kelp", True)
 
 _EXTRUDED_BUBBLE = ModeSettings(
     "extruded_bubble",
@@ -1918,6 +1919,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Bucket("reaction", "Reaction", "Breathing, pulse and the response to sustained loud passages."),
         Bucket("collision", "Collision", "What happens when bubbles meet: fuse, pop or bounce."),
         Bucket("camera", "Camera", "Turn the view slowly on its own after a while without camera input.", advanced=True),
+        Bucket("habitat", "Kelp Habitat", "Rock slopes with rooted kelp on the seabed, and how the current moves it."),
         Bucket("water", "Water", "The water's colours, haze and veils of light.", advanced=True),
         Bucket("glass", "Glass", "How the bubbles' glass looks: clarity, rim glow, iridescence.", advanced=True),
         Bucket("particles", "Particles", "Specks, dust and their glow, quiet to loud.", advanced=True),
@@ -2115,6 +2117,30 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Set how strongly bubbles nearer than the Focus distance soften; 0 keeps everything sharp.'),
         Slider("extruded_bubble_exposure", "Exposure:", 0.5, 1.5, bucket="lens",
                tooltip='Scale the overall scene exposure/brightness; it does not alter musical input gain, sensitivity or ray-response timing.'),
+        Toggle("extruded_bubble_kelp", "", "Kelp Habitat", bucket="habitat", needs=Needs(VULKAN, off=False),
+               tooltip='Stand the bubbles in a kelp forest: rock slopes climb at both sides of an open valley, with rooted kelp on them.'),
+        Slider("extruded_bubble_kelp_density", "Kelp Density:", 0.0, 1.0, bucket="habitat", when=_EB_KELP,
+               tooltip='Set how many stands of kelp and low tufts grow. 0 leaves bare rock.'),
+        Slider("extruded_bubble_kelp_height", "Kelp Height:", 0.4, 1.4, bucket="habitat", when=_EB_KELP,
+               tooltip='Set how far the kelp reaches for the surface. Kelp that reaches it trails along under it.'),
+        Slider("extruded_bubble_kelp_leaf_size", "Leaf Size:", 0.5, 1.6, bucket="habitat", when=_EB_KELP,
+               tooltip='Set the size of the leaves, on the kelp and the low tufts alike.'),
+        Colour("extruded_bubble_kelp_colour", "Kelp Colour:", "Kelp Colour", bucket="habitat", alpha=False,
+               when=_EB_KELP, tooltip='Choose the colour of the kelp where the light comes through it.'),
+        Slider("extruded_bubble_kelp_glow", "Leaf Glow:", 0.0, 2.0, bucket="habitat", when=_EB_KELP,
+               tooltip='Set how strongly light shines through a leaf that stands between you and the light.'),
+        Slider("extruded_bubble_kelp_current", "Current:", 0.0, 1.0, bucket="habitat", when=_EB_KELP,
+               tooltip='Set how far and how fast the water sways the kelp. 0 keeps it still between the music\'s own moves.'),
+        Slider("extruded_bubble_kelp_bend", "Phrase Bend:", 0.0, 1.0, bucket="habitat", when=_EB_KELP,
+               tooltip='Set how far a held loud passage leans the kelp over; it rises again as the passage ends.'),
+        Slider("extruded_bubble_kelp_flutter", "Hit Flutter:", 0.0, 1.0, bucket="habitat", when=_EB_KELP,
+               tooltip='Set how much a hit in the music shakes the leaves.'),
+        Slider("extruded_bubble_kelp_slopes", "Rock Slopes:", 0.2, 1.6, bucket="habitat", when=_EB_KELP,
+               tooltip='Set how steeply the rock climbs at both sides of the valley.'),
+        Slider("extruded_bubble_kelp_boulders", "Boulders:", 0.0, 1.5, bucket="habitat", when=_EB_KELP,
+               tooltip='Set how broken the rock is: 0 smooth slopes, higher values ledges and packed boulders.'),
+        Slider("extruded_bubble_kelp_layout", "Layout:", 1, 24, scale=1, integer=True, decimals=0, bucket="habitat", when=_EB_KELP,
+               tooltip='Choose another arrangement of rocks and kelp.'),
         # The live view pose (set by orbiting, scrolling and panning inside the card, not from the body).
         Slider("extruded_bubble_turn", "", -1.0, 1.0, bucket=""),
         Slider("extruded_bubble_tilt", "", -0.5, 0.5, bucket=""),

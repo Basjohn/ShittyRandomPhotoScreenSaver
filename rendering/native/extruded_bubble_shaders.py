@@ -56,6 +56,11 @@ PROGRAMS = ("backdrop", "probe_backdrop", "shafts", "blur", "shells", "clusters"
             "proxies", "specks", "trails")
 #: The programs drawn into the transparency target (each ships a sorted pack).
 TRANSPARENT = ("shells", "clusters", "beads", "trails")
+#: The Kelp Habitat's draws (``extruded_bubble_habitat``), in the order they are drawn. They are the core's alone (no
+#: Python program draws them), and their three packs share one block's members under this one name, so the record holds
+#: each member once.
+HABITAT = "habitat"
+HABITAT_DRAWS = ("rock", "stem", "leaf")
 #: The programs drawn into the probe's cube (one attachment: no emission output).
 CUBE = ("probe_backdrop", "proxies")
 
@@ -75,6 +80,10 @@ def member_name(program: str, member: str) -> str:
 
 def block_layout(program: str):
     """The program's family block layout (``portable_family``'s)."""
+    if program == HABITAT:
+        from rendering.gl_programs.extruded_bubble_habitat import HABITAT_BLOCK
+
+        return HABITAT_BLOCK
     return _texts()[program][2]
 
 
@@ -358,6 +367,22 @@ def shader_files() -> dict[str, str]:
     from rendering.native.extruded_bubble_drift import compute_texts
 
     files.update(compute_texts())       # the drift entries (eb_drift_*.comp)
+    files.update(_habitat_files())
+    return files
+
+
+def _habitat_files() -> dict[str, str]:
+    """The Kelp Habitat's packs: its two compute entries (``eb_kelp_<entry>.comp``, their texts whole) and its draws
+    (``eb_kelp_<draw>.vert`` / ``.frag``), placed in the scene's bucket as every scene program is."""
+    from rendering.gl_programs import extruded_bubble_habitat as kelp
+
+    files = {f"eb_kelp_{entry}.comp": text for entry, text in kelp.HABITAT_COMPUTE.items()}
+    for draw in HABITAT_DRAWS:
+        vertex, fragment = kelp.HABITAT_DRAWS[draw]
+        vertex, fragment = placed_vertex(vertex), placed_fragment(fragment)
+        vertex, fragment = _located(_unread_removed(vertex, fragment), fragment)
+        files[f"eb_kelp_{draw}.vert"] = _instanced(_renamed(vertex, HABITAT), HABITAT)
+        files[f"eb_kelp_{draw}.frag"] = _instanced(_renamed(fragment, HABITAT), HABITAT)
     return files
 
 
@@ -375,6 +400,6 @@ def pack(name: str) -> bytes:
     return path.read_bytes()
 
 
-__all__ = ["CUBE", "PACK_FOLDER", "PLACED", "PLACEMENT_MEMBERS", "PROGRAMS", "TRANSPARENT", "block_layout",
+__all__ = ["CUBE", "HABITAT", "HABITAT_DRAWS", "PACK_FOLDER", "PLACED", "PLACEMENT_MEMBERS", "PROGRAMS", "TRANSPARENT", "block_layout",
            "block_members", "instance_name", "member_name", "pack", "placed_fragment", "placed_vertex", "shader_files",
            "sorted_text", "unemitted_text"]

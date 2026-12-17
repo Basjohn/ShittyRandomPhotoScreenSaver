@@ -19,6 +19,21 @@ from rendering.gl_programs.scene3d_defocus import SCENE_DEFOCUS_GLSL
 from rendering.gl_programs.scene3d_probe import SCENE3D_PROBE_GLSL
 from widgets.spotify_visualizer.extruded_bubble_material_paths import SCENE_CYCLE_FLOOR
 
+# The water's own colour along a ray and the shafts in it: the backdrop's, and what veils anything standing in the water
+# (``extruded_bubble_habitat``). It reads the uniforms ``COMMON`` declares (a user of it alone declares them).
+BASIN_MEDIUM_GLSL = """
+vec3 basinMedium(vec3 ray, float shafts) {
+    float glow = max(dot(ray, uSunBelow), 0.0);
+    vec3 medium = mix(uDeep * smoothstep(-1.0, -0.2, ray.y) * 0.8 + uDeep * 0.2, uWater,
+                      pow(smoothstep(-0.5, 0.9, ray.y), 1.5))
+                + uShaftColour * (pow(glow, 4.0) * 0.08 * (uGlow - 1.0) + pow(glow, 10.0) * 0.22 * uGlow
+                                  + pow(glow, 60.0) * 0.6) * uLightStrength;
+    if (shafts > 0.0)
+        medium += mix(uShaftColour, vec3(0.9), uShaftWhite) * shafts * (0.4 + 1.9 * pow(glow, 2.5));
+    return medium;
+}
+"""
+
 COMMON = FRAMED_CAMERA_GLSL + """
 uniform mat3 uViewToWorld;
 uniform vec3 uEye;         // translated camera origin in the fixed world
@@ -105,15 +120,10 @@ vec3 basinSky(vec3 dir) {
     vec3 sky = uSkyTint * (0.45 + 0.6 * pow(sun, 3.0)) * smoothstep(-0.05, 0.3, dir.y);
     return sky + vec3(pow(sun, 350.0) * 30.0 + pow(sun, 40.0) * 1.8 + pow(sun, 10.0) * 0.45);
 }
+""" + BASIN_MEDIUM_GLSL + """
 // The water along a ray from the eye (world y up). detail 1: everything; lower in blurred lookups.
 vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
-    float glow = max(dot(ray, uSunBelow), 0.0);
-    vec3 medium = mix(uDeep * smoothstep(-1.0, -0.2, ray.y) * 0.8 + uDeep * 0.2, uWater,
-                      pow(smoothstep(-0.5, 0.9, ray.y), 1.5))
-                + uShaftColour * (pow(glow, 4.0) * 0.08 * (uGlow - 1.0) + pow(glow, 10.0) * 0.22 * uGlow
-                                  + pow(glow, 60.0) * 0.6) * uLightStrength;
-    if (shafts > 0.0)
-        medium += mix(uShaftColour, vec3(0.9), uShaftWhite) * shafts * (0.4 + 1.9 * pow(glow, 2.5));
+    vec3 medium = basinMedium(ray, shafts);
     // The surface hit and its footprint in every lane, before any lane leaves (a derivative after a non-uniform
     // return is undefined; a lane below the horizon lends its neighbours the horizon's hit).
     float distance_ = (SURFACE_Y - rayOrigin.y) / max(ray.y, 0.015);
@@ -186,7 +196,7 @@ vec2 waterSpecks(vec3 ray, vec2 framePx) {
     return vec2(warm, cool) * (0.6 + 0.6 * clouds);
 }
 """
-_SHAFT_SAMPLING_GLSL = """
+SHAFT_SAMPLING_GLSL = """
 vec2 shaftContentOrigin(vec2 allocation, vec2 content) {
 #ifdef SRPSS_NATIVE_CORE
     // SceneTargets puts the content at the bottom of the target's memory rows.
@@ -202,7 +212,7 @@ vec2 shaftSampleUv(vec2 contentUv, vec2 allocation, vec2 content) {
 }
 """
 _BACKDROP_BODY = ("uniform vec2 uFrameSize;\n" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + COMMON
-                  + SRPSS_CONVENTIONS_FRAGMENT_GLSL + _SHAFT_SAMPLING_GLSL + """
+                  + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + """
 void main() {
     vec3 ray = uViewToWorld * framedRayDirection(vNdc, uTan);
     vec3 rayOrigin = uEye + uViewToWorld * framedRayOrigin(vNdc, uTan);
@@ -612,7 +622,7 @@ out vec4 FragColor;
 uniform sampler2D uSource;
 uniform vec2 uStep;
 uniform vec2 u_target_px;  // the explicit content size shared by the ping-pong targets
-""" + SRPSS_CONVENTIONS_FRAGMENT_GLSL + _SHAFT_SAMPLING_GLSL + """
+""" + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + """
 void main() {
     // Both blur targets have the same allocation and content.
     vec2 allocation = vec2(textureSize(uSource, 0));
@@ -2109,6 +2119,7 @@ def block_defaults(layout) -> bytes:
 
 __all__ = [
     "BACKDROP_FRAGMENT",
+    "BASIN_MEDIUM_GLSL",
     "PROBE_BACKDROP_FRAGMENT",
     "BEAD_VERTEX",
     "BLUR_FRAGMENT",
@@ -2131,6 +2142,7 @@ __all__ = [
     "PARTICLE_VERTEX",
     "SHADE_GLSL",
     "SHAFT_FRAGMENT",
+    "SHAFT_SAMPLING_GLSL",
     "SPECK_VERTEX",
     "SPECKS_GLSL",
     "TRAIL_FRAGMENT",

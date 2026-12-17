@@ -112,8 +112,45 @@ def _drift_passes(pack) -> tuple[list, list]:
     return passes, buffers
 
 
+def habitat_fields() -> list[str]:
+    """The record's fields the Kelp Habitat alone reads: the program without it reads none of them."""
+    from rendering.native.extruded_bubble_shaders import HABITAT
+    from rendering.native.extruded_bubble_values import state_fields
+
+    return [name for name, program, _member in state_fields() if program == HABITAT] + ["kelp_layout"]
+
+
+def _habitat(pack, replace, shafts) -> tuple[list, list, list]:
+    """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
+    ``kelp_layout``, its three draws into the scene (the water behind them replaced, its glow too) and its buffers."""
+    from rendering.gl_programs import extruded_bubble_habitat as kelp
+    from rendering.native.mode import ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, StorageBuffer
+
+    nodes = tuple(-(-count // 8) for count in kelp.GROUND_NODES)
+    entries = [ComputePass("kelp_ground", pack("eb_kelp_ground.comp"), groups=(*nodes, 1), trigger="kelp_layout",
+                           bindings=(ComputeBinding("EbKelpGround", kelp.GROUND, access="write"),)),
+               ComputePass("kelp_plants", pack("eb_kelp_plants.comp"),
+                           groups=(-(-(kelp.STEMS + kelp.TUFTS) // 64), 1, 1), trigger="kelp_layout",
+                           bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS, access="write"),))]
+
+    def draw(name, geometry):
+        return ModePass(f"kelp_{name}", pack(f"eb_kelp_{name}.frag"), "replace", target=SCENE, samplers=(shafts,),
+                        outputs=(PassOutput(True, replace), PassOutput(True, replace)), depth_test="less",
+                        depth_write=True, geometry=geometry)
+
+    def strip(name, vertices, instances, block, buffer, cull="none"):
+        return PassGeometry(pack(f"eb_kelp_{name}.vert"), topology="triangle_strip", vertices=vertices,
+                            instances=instances, storage=((block, buffer),), cull=cull)
+
+    draws = [draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
+                               cull="back")),
+             draw("stem", strip("stem", kelp.stem_vertices(), "kelp_stems", "EbKelpPlants", kelp.PLANTS)),
+             draw("leaf", strip("leaf", kelp.leaf_vertices(), "kelp_leaves", "EbKelpPlants", kelp.PLANTS))]
+    return entries, draws, [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items()]
+
+
 def program(variant: tuple) -> dict:
-    """The program for ``variant`` (``variant_of``: the scene's samples)."""
+    """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
     from rendering.native.extruded_bubble_shaders import pack
     from rendering.native.mode import (
@@ -122,7 +159,7 @@ def program(variant: tuple) -> dict:
         TransparencyTarget,
     )
 
-    (samples,) = variant
+    samples, habitat = variant
 
     def qsb(name):
         return pack(name)
@@ -135,6 +172,7 @@ def program(variant: tuple) -> dict:
     replace = BlendState(("add", "one", "zero"), ("add", "one", "zero"))
     linear = dict(filter="linear", wrap="clamp")
     background = PassSampler("uBackground", f"{SCENE}.capture_colour", **linear)
+    shafts = PassSampler("uShafts", f"{SHAFTS_A}.colour", **linear)
     probe = PassSampler("uProbe", f"{PROBE}.colour", "linear", "clamp", "linear")
 
     def full(program_key):
@@ -144,6 +182,10 @@ def program(variant: tuple) -> dict:
         return PassGeometry(qsb(f"eb_{program_key}.vert"), topology="triangle_strip", vertices=4, **counts)
 
     passes, buffers = _drift_passes(qsb)
+    kelp_draws: list = []
+    if habitat:
+        entries, kelp_draws, kelp_buffers = _habitat(qsb, replace, shafts)
+        passes, buffers = passes + entries, buffers + kelp_buffers
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb("eb_probe_backdrop.frag"), "replace", target=PROBE,
                             face=face, geometry=full("probe_backdrop")),
@@ -156,12 +198,15 @@ def program(variant: tuple) -> dict:
                ModePass("blur_y", qsb("eb_blur.frag"), "replace", target=SHAFTS_A, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_B}.colour", **linear),))]
     # The scene: colour replaced and emission added (``SceneTarget.emission_writes``); the scope leaves the depth test
-    # off, so neither the backdrop nor the specks write depth.
+    # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does, and with it drawn the specks
+    # are tested against it as the glass always is.
     passes += [ModePass("backdrop", qsb("eb_backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
-                        samplers=(PassSampler("uShafts", f"{SHAFTS_A}.colour", **linear),)),
+                        samplers=(shafts,)),
+               *kelp_draws,
                ModePass("specks", qsb("eb_specks.frag"), light, target=SCENE,
                         outputs=(PassOutput(True, light), PassOutput(True, "additive")),
+                        depth_test="less" if habitat else None,
                         geometry=PassGeometry(qsb("eb_specks.vert"), topology="triangle_strip", vertices=4,
                                               instances="speck_count",
                                               storage=(("EbMaterialDrift", DRIFT_OUT),))),
@@ -208,14 +253,16 @@ def program(variant: tuple) -> dict:
                 ModeStream("drift_steps", "drift_stream", "storage", used="drift_stream_used")]
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers,
-            "unread": ["drift_first_step"]}
+            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields())}
 
 
 def variant_of(snapshot: Any) -> tuple:
-    """The program variant of the drawn snapshot: its scene's samples (the tier's, ``_scene_samples``)."""
+    """The program variant of the drawn snapshot: its scene's samples (the tier's, ``_scene_samples``) and whether it
+    draws the Kelp Habitat (off: the program without it, to the pass)."""
     from rendering.quick.visualizer.implementations.extruded_bubble import _scene_samples
 
-    return (int(_scene_samples(snapshot.logical.mode_state.parameters)),)
+    parameters = snapshot.logical.mode_state.parameters
+    return int(_scene_samples(parameters)), bool(parameters.get("extruded_bubble_kelp", False))
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
