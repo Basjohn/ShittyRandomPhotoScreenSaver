@@ -256,7 +256,7 @@ def _placed_light(knobs: dict, parameters) -> dict:
     far = _PLACE_LIGHT * wide ** 3
     return {**knobs, "light_place": (x, surface + PLACE_RISE * wide, z, PLACE_WIDTH * wide), "glow": 0.6,
             "light_seen": (x, surface + _PLACE_LIGHT, z),
-            "light_source": (x + below[0] * far, surface + below[1] * far, z + below[2] * far), "speck_warm": knobs["light"]}
+            "light_source": (x + below[0] * far, surface + below[1] * far, z + below[2] * far)}
 
 
 def _positional(knobs: dict) -> bool:
