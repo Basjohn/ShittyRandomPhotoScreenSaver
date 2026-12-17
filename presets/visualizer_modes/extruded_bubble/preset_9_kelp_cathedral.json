@@ -44,8 +44,8 @@
                 "extruded_bubble_decay": 0.4,
                 "extruded_bubble_depth_colour": [
                     1,
-                    30,
-                    37,
+                    27,
+                    32,
                     255
                 ],
                 "extruded_bubble_doublets": 0.0,
@@ -210,8 +210,8 @@
                 "extruded_bubble_wake_trails": 0.0,
                 "extruded_bubble_water_colour": [
                     1,
-                    16,
-                    17,
+                    14,
+                    15,
                     255
                 ],
                 "mode": "extruded_bubble",

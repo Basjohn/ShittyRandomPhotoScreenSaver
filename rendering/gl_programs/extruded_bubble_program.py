@@ -622,7 +622,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         vec2 q = (p.xz - uLightPlace.xz) * rise / ((rise + below) * uLightPlace.w);
         // Under the cone a low mist keeps the light that has spread out.
         float lit = (0.80 * exp(-dot(q, q) * 1.9) + 0.20 * exp(-dot(q, q) * 0.35)) * rise / (rise + below)
-                  + 1.70 * smoothstep(6.5, 13.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
+                  + 1.90 * smoothstep(6.5, 13.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
         body += lit * placedArrives(p) * exp(-0.6 * below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
@@ -660,7 +660,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
              * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.55, broad) / sqrt(spread);
     }
-    return body * mix(0.010, 0.023, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
+    return body * mix(0.010, 0.023, uShaftSoft) + sum * mix(0.80, 0.25, uShaftSoft);
 }
 const float SCENE_SIDE_SCATTER = 2.0;   // side views of sunlit SCENE shafts (share of the world march)
 float worldShafts(vec3 ray, vec3 rayOrigin, float jitter, out float contributingDistance, out float coverage) {
@@ -1205,7 +1205,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         float shape = (patch_ + 0.75 * arc_ + 0.40 * neck * (patch_ + arc_)) * torn;
         glints += shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72) + 0.06 * shape;
     }
-    vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4;
+    vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4 * mix(0.40, 1.0, smoothstep(7.0, 24.0, pixels));
     glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);
     float own = clamp(dot(glow, vec3(0.3333)) * 1.2, 0.0, 1.0);
     vec3 veil = glassHaze(vec3(0.0), pointView);
