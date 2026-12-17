@@ -611,6 +611,20 @@ float placedArrives(vec3 p) { return textureLod(uKelpShade, shadeAt(p, uLightPla
 #else
 float placedArrives(vec3 p) { return 1.0; }
 #endif
+// The water is never clean: cloudier and clearer parts of it hang in the light, at four depths, each where it is in the
+// world (so they pass one another as the view turns), drawn out downward as the light falls and slowly drifting.
+float placedMurk(vec3 ray, vec3 rayOrigin) {
+    float sum = 0.0, weight = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        float s = 4.0 * pow(1.62, float(i)), lean = i % 2 == 0 ? 1.0 : -1.0, w = 1.0 - 0.14 * float(i);
+        vec3 p = rayOrigin + ray * s;
+        vec2 q = p.xz + p.y * vec2(0.30, 0.24 * lean) + vec2(0.11, 0.07 * lean) * uTime + 31.0 * float(i);
+        q += 0.45 * vec2(skyNoise2(vec2(p.y * 0.9, q.x * 0.6), 139u), skyNoise2(vec2(q.y * 0.6, p.y * 0.8), 149u));
+        float n = 0.46 * skyNoise2(q * 0.85, 151u) + 0.32 * skyNoise2(q * 2.1 + 3.7, 157u) + 0.22 * skyNoise2(q * 5.3 + 9.1, 163u);
+        sum += w * n; weight += w;
+    }
+    return 0.52 + 1.02 * smoothstep(0.28, 0.72, sum / weight);
+}
 float placedShafts(vec3 ray, vec3 rayOrigin) {
     float rise = max(uLightPlace.y - uShaftY, 0.5), reach = 4.0 + 18.0 * uFanReach;
     float body = 0.0;
@@ -660,7 +674,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
              * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.55, broad) / sqrt(spread);
     }
-    return body * mix(0.010, 0.023, uShaftSoft) + sum * mix(0.80, 0.25, uShaftSoft);
+    return (body * mix(0.010, 0.023, uShaftSoft) + sum * mix(0.80, 0.25, uShaftSoft)) * placedMurk(ray, rayOrigin);
 }
 const float SCENE_SIDE_SCATTER = 2.0;   // side views of sunlit SCENE shafts (share of the world march)
 float worldShafts(vec3 ray, vec3 rayOrigin, float jitter, out float contributingDistance, out float coverage) {
@@ -841,6 +855,7 @@ uniform float uCrisp;
 uniform float uNearLayer;      // 1: drawing front-of-focus ordinary shells through shared defocus
 uniform float uNearCoc;        // near lens circle scale, shared by both passes
 uniform float uNearMax;        // existing defocus compositor budget in framebuffer pixels
+uniform float uAtmosphere;
 uniform vec2 uFrameSize;
 out vec2 vCorner;
 flat out vec4 vSphere;
@@ -869,6 +884,10 @@ void main() {
     if (aExtra.y < 0.5) vOpacity *= lens.y;
     if (vOpacity <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     bool near_ = aExtra.y < 0.5 && coc > 1.5;
+    if (uAtmosphere > 0.0) {                                   // a clear bubble softens by itself, with no second layer
+        near_ = false;
+        if (aExtra.y < 0.5) blur = max(blur, min(0.5 * coc * uPixel * framedPixelDepth(depth), aSphere.w * 0.3));
+    }
     if (near_) blur = uPixel * framedPixelDepth(depth) * 0.5;  // sharp in its layer; the lens blurs it
     if (near_ != (uNearLayer > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     // At least half a pixel across so specks resolve; their light is scaled back to their true size.
@@ -992,6 +1011,7 @@ uniform float uSpeckGlow;        // light a pixel-sized bubble mirrors
 uniform float uAtmosphere;
 float glassLight = 1.0;          // the share of the scene's light that reaches this bubble
 float glassSeed = 0.5;
+float glassSoft = 0.0;           // how far the lens spreads its lines, in pixels
 void glassStandsAt(vec3 centreView, float seed) {
     if (uAtmosphere <= 0.0) return;
     glassSeed = fract(seed * 17.31);
@@ -1172,9 +1192,10 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     // Never the same twice along it: heavy toward the light and opposite it, broken in between.
     float way = atan(at.y, at.x) * 1.2732395, uneven = skyNoise2(vec2(way * 2.0 + 40.0, seed * 37.0), 113u);
     float broken = smoothstep(0.46, 0.72, skyNoise2(vec2(way * 3.6 + 60.0, seed * 91.0), 127u));
-    float line = clamp(0.015 * pixels, 0.55, 1.3) * (0.60 + 0.9 * pow(lit, 4.0) + 0.5 * pow(under, 5.0));
-    float rim = exp(-pow((edge - line) / line, 2.0));
-    float arc = exp(-pow((edge - (0.050 + 0.085 * uneven) * pixels) / max(0.016 * pixels, 0.6), 2.0)) * smoothstep(9.0, 18.0, pixels);
+    float line = clamp(0.015 * pixels, 0.55, 1.3) * (0.60 + 0.9 * pow(lit, 4.0) + 0.5 * pow(under, 5.0)), wider = length(vec2(line, glassSoft));
+    float rim = exp(-pow((edge - wider) / wider, 2.0)) * line / wider;          // spread by the lens, its light the same
+    float arc = exp(-pow((edge - (0.050 + 0.085 * uneven) * pixels) / length(vec2(max(0.016 * pixels, 0.6), glassSoft)), 2.0)) * smoothstep(9.0, 18.0, pixels)
+              / sqrt(1.0 + pow(glassSoft / max(0.016 * pixels, 0.6), 2.0));
     vec3 edgeLight = (round_ * 1.5 + water * 0.10 * (0.4 + 0.6 * glassLight)) * (0.30 + 1.9 * pow(lit, 4.0) + 1.1 * pow(under, 6.0)) * (0.15 + 1.5 * uneven * uneven);
     edgeLight = min(mix(edgeLight, vec3(dot(edgeLight, vec3(0.30, 0.45, 0.25))) * vec3(0.88, 1.0, 0.97), 0.35), vec3(1.1));
     vec3 glow = edgeLight * (rim * 1.5 + arc * (0.04 + 1.25 * broken * broken) * (0.35 + lit * lit + under * under));
@@ -1188,7 +1209,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     // Light gathered by the far wall: a soft crescent away from the opening, and the faint fall of it through the middle.
     glow += water * glassLight * (0.14 * pow(under, 3.0) * exp(-pow((r - 0.80) / 0.11, 2.0)));
     // The opening, mirrored: a patch inside, an arc on the edge and the neck between, torn as the surface is.
-    float turn = (seed - 0.5) * 0.7, c = cos(turn), s = sin(turn), soft = 1.1 / max(pixels, 1.0), glints = 0.0;
+    float turn = (seed - 0.5) * 0.7, c = cos(turn), s = sin(turn), soft = (1.1 + glassSoft) / max(pixels, 1.0), glints = 0.0;
     vec2 lead = mat2(c, s, -s, c) * side;
     for (int i = 0; i < 2; ++i) {
         // The near wall's, toward the light; the far wall's, across from it, smaller and a little askew.
@@ -1203,7 +1224,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         float torn = 0.45 + 1.1 * skyNoise2(at * mix(9.0, 6.0, smoothstep(30.0, 10.0, pixels)) + 70.0 * seed + 31.0 * float(i), 131u);
         // Blown out at its heart, running out soft and uneven.
         float shape = (patch_ + 0.75 * arc_ + 0.40 * neck * (patch_ + arc_)) * torn;
-        glints += shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72) + 0.06 * shape;
+        glints += (shape * shape * shape * 2.6 * (i == 0 ? 1.0 : 0.72) + 0.06 * shape) / (1.0 + 0.35 * glassSoft);
     }
     vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.4 * mix(0.40, 1.0, smoothstep(7.0, 24.0, pixels));
     glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);
@@ -1286,6 +1307,7 @@ void main() {
     float soft = clamp(vBlur / max(vSphere.w, 1e-3), 0.0, 1.0);
     float pixels = vSphere.w / (uPixelSize * framedPixelDepth(max(-front.z, 0.1)));
     glassStandsAt(vSphere.xyz, vExtra.x);
+    glassSoft = vBlur / (uPixelSize * framedPixelDepth(max(-vSphere.z, 0.1)));
     if (vExtra.y > 0.5 && vExtra.y < 1.5) {
         float a = coverage * 0.45 * vExtra.z * (1.0 - soft * 0.7) * vOpacity;
         float glitter = 1.0 + uSparkle * 7.0 * step(0.86, fract(vExtra.x * 31.7)) * uLightStrength;
@@ -1340,12 +1362,17 @@ void main() {
             // Each its own size and light, most of them faint: a loose cloud, not a string of equal beads.
             float own_ = glint * 2.857 - 1.857, size = mix(0.42, 1.0, own_);
             at /= size;
+            // Rising, the small ones flatten and roll: no two lie alike.
+            float roll = 6.2831853 * fract(vExtra.x * 53.7);
+            float flat_ = mix(1.0, mix(1.9, 1.18, smoothstep(1.9, 4.5, pixels * size)), fract(vExtra.x * 97.3));
+            vec2 over = vec2(cos(roll), sin(roll));
+            at += over * dot(at, over) * (flat_ - 1.0);
             float round_ = max(pixels * size, 0.8), r = length(at), lean = dot(at / max(r, 1e-3), side), wide = smoothstep(1.9, 3.4, round_);
             // Its outline and its ring are never sharper than a pixel: a dot stays round and a ring unbroken.
             float seen_ = 1.0 - smoothstep(1.0 - 0.9 / round_, 1.0 + 0.3 / round_, r), ring = exp(-pow((r - 1.0 + 0.8 / round_) * round_ / 0.75, 2.0));
             float arc = ring * (0.10 + 1.6 * pow(0.5 + 0.5 * lean, 6.0) + 0.40 * pow(0.5 - 0.5 * lean, 9.0));
             float spark = 0.9 * exp(-dot(at - side * 0.50, at - side * 0.50) * 26.0);
-            float shone = mix((0.30 + 2.2 * own_ * own_) * exp(-2.3 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
+            float shone = mix((0.24 + 2.6 * own_ * own_) * exp(-2.6 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
             vec3 tiny = mix(uShaftColour, vec3(1.0), 0.65) * shone * (0.35 + 1.0 * glassLight);
             float clear_ = smoothstep(0.0, 0.5, uAtmosphere), own = clamp(0.02 * seen_ + shone * 0.85, 0.0, 1.0);
             light = mix(light, tiny / max(own, 1e-3) * (0.45 + 0.55 * own), clear_);
@@ -1412,7 +1439,7 @@ void main() {
     sceneDefocusWrite(shaded.rgb * alpha * uNearGain, alpha * uNearGain, vLensCircle);
 #else
     sceneTransparent(shaded.rgb * alpha, alpha, -front.z);
-    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * smoothstep(3.0, 10.0, pixels) * (1.0 - soft * 0.8);
+    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * smoothstep(3.0, 10.0, pixels) * (1.0 - soft * 0.8) * (1.0 - 0.9 * glassVeiled);
     Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
 #endif
 }
@@ -1483,7 +1510,7 @@ void main() {
     if (max(vAlphas.x, max(vAlphas.y, vAlphas.z)) <= 0.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
-    if ((coc > 1.5) != (uNearLayer > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if ((coc > 1.5 && uAtmosphere <= 0.0) != (uNearLayer > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     vView = sceneSphereCorner(vBound.xyz, vBound.w, 0.0, corner);
     gl_Position = sceneSphereClipCorner(vBound.xyz, vBound.w, corner, uProjection);
 }
@@ -1535,6 +1562,7 @@ void main() {
     vec4 tangent = vec4(rayOrigin + point - normal * r, r);
     float localPixels = r / (uPixelSize * framedPixelDepth(max(-point.z, 0.1)));
     glassStandsAt(vBound.xyz, vInfo.z);
+    glassSoft = min(0.5 * vLensCircle, 0.3 * localPixels);
     vec4 shaded = shadeBubble(rayOrigin, ray, tangent, localPixels, 0.0, rayOrigin + point);
     shaded.rgb = mix(glassHaze(shaded.rgb, point), shaded.rgb, glassVeiled);
     if (uDiag == 5) shaded = vec4(vec3(coverage), 1.0);
@@ -1574,7 +1602,7 @@ void main() {
     sceneDefocusWrite(shaded.rgb * alpha * uNearGain, alpha * uNearGain, circle);
 #else
     sceneTransparent(shaded.rgb * alpha, alpha, -point.z);
-    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6;
+    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * (1.0 - 0.9 * glassVeiled);
     Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
 #endif
 }

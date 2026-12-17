@@ -622,6 +622,7 @@ uniform vec2 uShaftContentPx;
 uniform sampler2D uShafts;
 uniform vec3 uKelpLight;         // the bright window in the surface over the valley (world)
 uniform vec3 uKelpPlace;         // where its rays meet, above it
+uniform vec3 uKelpLens;          // the bubbles' own lens: focus, aperture, its circle's scale in pixels
 uniform sampler3D uKelpShade;    // how much of the light arrives (``SHADE_GRID_GLSL``)
 layout(location=0) out vec4 FragColor;
 layout(location=1) out vec4 Emission;
@@ -650,6 +651,7 @@ float habitatLight(vec3 p, float gather, out vec3 toward) {
          * mix(0.80, 0.18 + 1.9 * smoothstep(0.46, 0.72, patches * 0.75 + fine * 0.25), gather);
     return habitatArrives * habitatOpen;
 }
+const float KELP_LENS_WIDEST = 32.0;      // pixels: what an alpha of nothing means
 // ``cover``: how much of the pixel the surface fills (two samples a pixel).
 void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 sight = p - uEye;
@@ -664,7 +666,10 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 seen = waterMedium(colour, far * (0.20 + far * far * 0.0029), absorb, gathered);
     // Something dark stands behind as often as water does: an edge only ever fades to the darker of the two.
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
-    FragColor = vec4(mix(min(behind, seen), seen, smoothstep(0.0, 1.0, cover)), 1.0);
+    // How far the lens spreads it, kept where the scene's alpha stands at one; the pass that smooths the outlines reads
+    // it there and puts the one back (``EDGES_FRAGMENT``).
+    float circle = min(uKelpLens.z * (uKelpLens.y / 3.0) * max(uKelpLens.x - far, 0.0) / max(far, 1.6), KELP_LENS_WIDEST);
+    FragColor = vec4(mix(min(behind, seen), seen, smoothstep(0.0, 1.0, cover)), 1.0 - circle / KELP_LENS_WIDEST);
     Emission = vec4(0.0, 0.0, 0.0, 0.0);
 }
 """
@@ -848,11 +853,41 @@ float seen(vec2 at) {                       // as bright as the eye takes it: th
     float l = dot(textureLod(uBackground, at, 0.0).rgb, vec3(0.25, 0.65, 0.10));
     return sqrt(l / (1.0 + l));
 }
+const float KELP_LENS_WIDEST = 32.0;
+// What stands too near the eye is spread by the lens, over what is behind it too. Each point of the disc counts as far
+// as its own circle reaches this pixel, as light does; where nothing near stands this is a few looks and no more.
+bool spread(vec2 at, vec2 px, vec4 mine) {
+    float widest = 0.0085 / px.y, own = (1.0 - mine.a) * KELP_LENS_WIDEST, reach = own;
+    const float turn = 2.39996323;
+    for (int i = 0; i < 6; ++i) {
+        float r = (float(i) + 0.6) / 6.0 * widest, a = turn * float(i);
+        reach = max(reach, (1.0 - textureLod(uBackground, at + vec2(cos(a), sin(a)) * r * px, 0.0).a) * KELP_LENS_WIDEST);
+    }
+    if (reach < 0.6) return false;
+    reach = min(reach, widest);
+    vec4 near_ = vec4(0.0), behind = vec4(mine.rgb, 1.0) * step(own, 0.6);
+    for (int i = 0; i < 20; ++i) {
+        float r = sqrt((float(i) + 0.5) / 20.0) * reach, a = turn * float(i);
+        vec4 c = textureLod(uBackground, at + vec2(cos(a), sin(a)) * r * px, 0.0);
+        float circle = (1.0 - c.a) * KELP_LENS_WIDEST;
+        if (circle < 0.6) { behind += vec4(c.rgb, 1.0) * 0.15; continue; }
+        near_ += vec4(c.rgb, 1.0) * clamp(circle - r + 1.0, 0.0, 1.0) * reach * reach / (20.0 * circle * circle);
+    }
+    vec3 back = behind.a > 0.0 ? behind.rgb / behind.a : mine.rgb;
+    FragColor = vec4(mix(back, near_.rgb / max(near_.a, 1e-4), min(near_.a, 1.0)), 1.0);
+    return true;
+}
 void main() {
     vec2 px = 1.0 / vec2(textureSize(uBackground, 0)), at = gl_FragCoord.xy * px, x = vec2(px.x, 0.0), y = vec2(0.0, px.y);
+    vec4 mine = textureLod(uBackground, at, 0.0);
+    if (spread(at, px, mine)) return;
     float m = seen(at), n = seen(at - y), s = seen(at + y), w = seen(at - x), e = seen(at + x);
     float high = max(m, max(max(n, s), max(w, e))), low = min(m, min(min(n, s), min(w, e))), range = high - low;
-    if (range < max(0.022, 0.09 * high)) discard;
+    if (range < max(0.022, 0.09 * high)) {
+        if (mine.a > 0.9999) discard;
+        FragColor = vec4(mine.rgb, 1.0);
+        return;
+    }
     float nw = seen(at - x - y), ne = seen(at + x - y), sw = seen(at - x + y), se = seen(at + x + y);
     bool level = abs(nw + sw - 2.0 * w) + 2.0 * abs(n + s - 2.0 * m) + abs(ne + se - 2.0 * e)
               >= abs(nw + ne - 2.0 * n) + 2.0 * abs(w + e - 2.0 * m) + abs(sw + se - 2.0 * s);
@@ -875,7 +910,7 @@ void main() {
     float shift = (m < mean) != (off < 0.0) ? 0.5 - nearest / (reach.x + reach.y) : 0.0;
     float round_ = (2.0 * (n + s + w + e) + nw + ne + sw + se) / 12.0, speck = clamp(abs(round_ - m) / range, 0.0, 1.0);
     speck = speck * speck * (3.0 - 2.0 * speck);
-    FragColor = textureLod(uBackground, at + across * max(shift, 0.55 * speck * speck), 0.0);
+    FragColor = vec4(textureLod(uBackground, at + across * max(shift, 0.55 * speck * speck), 0.0).rgb, 1.0);
 }
 """
 

@@ -414,7 +414,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     counts: dict[str, Any] = {
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
-        "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters)}
+        "near_layer": 1 if (shell_count or cluster_count) and not float(parameters.get("extruded_bubble_atmosphere", 0.0)) else 0, "kelp_layout": kelp_layout(parameters)}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
@@ -543,7 +543,9 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     if habitat:
         values[HABITAT] = _defaults(HABITAT)
         put(HABITAT, {**common, "uProjection": floats(projection), "uFrameSize": (float(width), float(height)),
-                      "uShaftContentPx": floats(geometry["shafts"]), **_kelp_look(parameters, knobs)})
+                      "uShaftContentPx": floats(geometry["shafts"]),
+                      "uKelpLens": (float(knobs.get("focus", 4.2)), float(knobs.get("aperture", 3.0)), 0.6 * near_coc),
+                      **_kelp_look(parameters, knobs)})
 
     # Each pass's own: the cube faces' views and the blur's directions (scoped; the unscoped member is no pass's).
     scoped: dict[str, Any] = {}
