@@ -185,7 +185,7 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
         bool own = uLightPlace.w > 0.0;
         float sunward = (SURFACE_Y - rayOrigin.y) / max(uSunBelow.y, 0.15);
         vec2 place = own ? uLightPlace.xz : rayOrigin.xz + uSunBelow.xz * sunward;
-        float wide_ = own ? uLightPlace.w : 0.68 * sunward;             // the sun's: as wide to the eye however far it lies
+        float wide_ = own ? uLightPlace.w : 0.60 * sunward;             // the sun's: as wide to the eye however far it lies
         // Seen along it, a pixel covers a long strip of it: looked up in steps down the strip, so far wavelets stay crisp.
         int steps = detail > 0.5 ? int(clamp(ceil(max(stripX.z, stripY.z) / max(min(stripX.z, stripY.z), 1e-4)), 1.0, 3.0)) : 1;
         vec2 strip = stripX.z > stripY.z ? stripX.xy : stripY.xy;
