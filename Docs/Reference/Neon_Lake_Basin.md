@@ -153,16 +153,11 @@ no terrain normalization/packing. Equal full configurations reuse the frozen pay
 once at configuration. Captures retain that same payload by identity; they do not copy or pack the control grid. A
 shared lazy `HeightfieldTexture` supports R32F heights or explicit two-component (RGBA32F storage since N1.7)
 height/bank-distance storage; Neon uses the latter as one representation. The distance transform is derived once at
-configuration, leaving exact authored-zero water ownership unchanged. Water displacement tapers over a narrow bank band
-so a crest meets the solid shore continuously. The mode binds a half-cell bank band (`0.5/min(cells)`): nearby water
-retains attack/release motion and is fully reactive by the next mesh cell. Conservative zero-distance junctions are
-refined locally against the real bilinear-positive support rather than leaving whole water cells flat. The rendered
-shoreline follows the existing cubic `.018` contour, beyond the square zero-height control cells: the same water waves
-and detail fade through that already water-coloured shallow fringe, reaching zero at the visible contour. Authored
-height data and exact-zero membership are unchanged; dry land and its growth behavior are unchanged. A broad multi-cell
-attenuation strip is not part of the shoreline contract. The texture uploads only changed authored data and fences
-unpack/texture/sampler state. Allocation/deletion failures stay loud and owned for retry. It creates no clock or global
-texture cache.
+configuration, leaving exact authored-zero water ownership unchanged. The shoreline, the waves' ease onto it and the
+land's foot come from one smooth curve near the painted cells, traced by the native core (**The shoreline** below).
+Authored height data and exact-zero membership are unchanged; dry land and its growth behavior are unchanged. The
+texture uploads only changed authored data and fences unpack/texture/sampler state. Allocation/deletion failures stay
+loud and owned for retry. It creates no clock or global texture cache.
 
 The existing Scene3D bendable mesh samples an opt-in positive cubic B-spline surface, and its height/vertex coordinates
 are shared across triangles and points. The three present-day surface styles do not enable general-purpose wire edges.
@@ -515,6 +510,26 @@ feel so limited in area"; the old sky held one band, bare beyond it). Each star 
 neighbours, and the few great ones have a wide glow. Presets 1, 2 and 4 drift at 0.35, Preset 3 at 0.25 with its streams
 moved to the right of the Sun.
 
+**The shoreline** (`rendering/gl_programs/neon_shore.py`, 17 Dec 2026, R-298). The land is painted in square cells, and
+the water's edge used to follow them, so moving water beside a lit shore showed sharp blocks. Three compute entries of
+the native core now turn the painted land into one image (512 x 512 over the grid): the signed distance, in cells, to a
+smooth shoreline, above 0 over water. The shoreline's light, Shore Glow, the rings, the waves and the land's foot all
+read it, so they always agree. It is worked out again only when the land changes (the record's `shore_ground`), never
+for the music.
+- The curve stays within `HOLD` (0.4) of a cell of the painted contour, so islands, coves and two-cell inlets stay. Land
+  painted lower than the visible shoreline is water: its own square edge is no shore.
+- The waves settle over the last cell before it (`SHORE_WAVE`) and the land rises over the first 1.2 cells behind it
+  (`SHORE_FOOT`). A small island so stands lower than before; the operator prefers it (17 Dec: "it is fine being a bit
+  more subtle as you made it").
+- A grid grown with Extend traces its shore at its own spacing, a hair (under 0.005 of height) from the smaller grid's.
+- Past the authored origin the land rises over its own stored height instead (`FAR_BANK`), so growing the grid moves no
+  far hill.
+- The Studio's terrain brush picks and draws its ring on the same foot, before the curve's smoothing
+  (`neon_terrain_surface.scene_surface`).
+- Whole frame against the old edge, 1300 x 750, paired, RTX 4090 at 600 MHz and 28 % busy: Preset 1 0.95, Preset 2 0.92,
+  Preset 3 0.90, Preset 4 0.87, Preset 5 0.93: each place reads one image instead of a four-sample box over the cubic.
+Tests: `tests/test_neon_shore.py`. Evidence: `.artifacts/evidence/visualizers/shockwave_grid/20261217_shore/`.
+
 **The sky the lake mirrors** (`rendering/gl_programs/neon_sky_map.py`, 17 Dec 2026). Glass and water used to make the
 sky again for every mirrored ray, five times a fragment on rough glass; that was half of Preset 3's frame. Now one
 compute entry of the native core draws it for every direction into a 256 x 256 map (octahedral, its edge folded onto
@@ -774,7 +789,7 @@ off at 0 (the earlier picture, at the renderer's run-to-run noise floor):
   authored physical-pixel size at `BASIN_DEPTH_REFERENCE` (2.4) scene units to at most `BASIN_DEPTH_GROWTH_MAX` (3x)
   nearer. Farther marks keep their size; lattice membership never changes.
 - **Shore Glow** + **Shore Glow Colour** (Glow): item 3 below, the water-edge glow. Light along the visible
-  shoreline in screen pixels (bilinear cached bank distance over open water, the .018 contour on land), a short
+  shoreline in screen pixels (from **The shoreline** above), a short
   lip up the bank, swelling with ridge energy; colour mixes in by alpha over the shoreline palette; its bloom
   follows Surface Glow. Tall/raised water does not exist yet, so only flat water is covered.
 - **Sun / Moon Path** (Water, 0..1): an artistic glitter column on the water under the body on screen (it does not
@@ -799,10 +814,8 @@ crests are real silhouettes. Contracts: the Python test `test_neon_fidelity_cont
   few pixels apart; the mirror shows the land and its glowing skyline (`basinMirrorLand`, a 30-step horizon-profile
   march); the wavelet network is broad enough to draw instead of fading; the mirror never drops below a floor
   looking down (a neon lake is a dark mirror).
-- *Shoreline*: sampled per fragment from a cell-wide box over the cubic contour (vertex interpolation beaded the
-  line into a chain of arcs; the raw cubic on painted cells scalloped once per cell); water within the cubic's reach
-  draws its share of the line and the glow eases from the cached bank distance into the same contour, and the wet
-  fringe takes water's fill and alpha, so no square cell shows as a block beside an island or cove.
+- *Shoreline*: a cell-wide box over the cubic contour, sampled per fragment; replaced on 17 Dec by the traced curve
+  (**The shoreline** above).
 - *Marks* light with the land's relief toward the authored Sun/Moon direction (bright facing slopes, dark troughs).
 Presets 1 and 3 were re-authored toward their mocks (Preset 1: new extended-grid terrain with dune crests, Moon
 above the far hills, dark navy ground with small pale marks and Depth Scale 0, opaque sky, band nebula; Preset 3:
@@ -814,7 +827,7 @@ glass, goal parity is the bar).** Shared:
   the high land's real slopes, fading where they would crowd, in the palette leaning slightly to the ridge colour
   and brightening with the spectrum. Crests themselves are the skyline pass's silhouettes, whose glow now swells
   with the midband.
-- **Lake**: rings lapping out from every shore (concentric round islands) from the cached bank distance; the
+- **Lake**: rings lapping out from every shore (concentric round islands); the
   wave-line network is drawn down to about 5 px apart and runs on its own slow clock (not carried by Scroll);
   water clocks run at about a third of their old pace; the mirror leans only 15% with the mesh's facets (their
   tilting triangles made the reflection jump in blotches); the Sun/Moon path is narrower and brighter and only
@@ -890,8 +903,7 @@ Motion on real music (4 s from 30 s): Preset 1 1.17 -> 1.30 /255 per frame (the 
   rises at about the mocks' diagonal.
 - *Moon*: an even luminous face; replaced on 17 Dec by Moon Style's Disc (see the Sun and Moon contract above).
 - *Fine band*: extending the 2x near band to basin v 0.25 changed 217 pixels and left the crest's curvature measure
-  unchanged (15.7 -> 15.5); not taken. The kink before the lake is where one dune's ridge ends, and the far shore's
-  sawtooth is the bank's own triangle silhouette (it survives Shore Glow 0 and a wider per-fragment contour).
+  unchanged (15.7 -> 15.5); not taken. The kink before the lake is where one dune's ridge ends.
 Preset 1: navy sky [5,7,34] and horizon [14,18,66], bluer nebula core (the soft blue stream upper left), whiter Moon
 [228,228,252] with a tighter halo (1.4), brighter column (0.8), gentler waves (0.06); Preset 2 follows. Preset 3:
 cooler sky/horizon, smaller halo (1.1) and rays (0.45), stronger and softer wisps, darker water, calmer water lights
@@ -928,9 +940,8 @@ line-mesh contrast, the island and the shore per rendered frame over the song's 
   from the eye); crests within the lift keep their copy in front of the land beyond. The test's ridge band falls from
   95 px to 26; the same Python test then covered that corner. It also trims near ridges seen grazing in
   Presets 1, 3 and 4 (239 px changed in Preset 4).
-- *Far-shore sawtooth*: not the skyline (per-fragment bank classification there changed nothing) but the shoreline
-  line itself (crest alpha 0 removes it, Shore Glow 0 does not); a grazing-derivative fade did not remove it either.
-  Still open, see `Current_Plan.md`.
+- *Far-shore sawtooth*: the land's foot rising at the painted cells' square edge; gone with the traced shoreline
+  (R-298).
 Presets: Water Reaction 1.0 on Presets 1 and 2, 0.25 on Preset 3 (its mock's high-react lake is lit swells, not a net)
 with Water Detail 0.06 -> 0.03, so its motion stays at pass 6's (0.231 against 0.232 /255 on heavy1); Presets 4 and 5 at
 0 (pixel-identical apart from the skyline fix). GPU (RTX 4090, PairedBench, pass 6 and pass 7 alternated in one session,

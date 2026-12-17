@@ -299,7 +299,6 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     basin["uLand"] = sky["uLand"]
     basin["uTime"] = float(state.animation_time)
     basin["uWaterDetail"] = float(parameter(parameters, "shockwave_grid_water_detail"))
-    basin["uWaterBankBand"] = ng.basin_water_bank_band(cells)
     basin["uReflection"] = float(parameter(parameters, "shockwave_grid_water_reflection"))
     # The marks' diameter in physical pixels (``_draw_scene``; the card's own scale, the marks' style).
     basin["uPointPx"] = (1.9 if style & 4 else (2.1 if style == 2 else 1.7)) * geometry["pixel_scale"]
@@ -429,6 +428,14 @@ def growth_ground(parameters, basin: dict) -> int:
     return zlib.crc32(settings, _ground_mark(parameter(parameters, "shockwave_grid_terrain"))) & 0x7FFFFFFF or 1
 
 
+def shore_ground(parameters) -> int:
+    """The land the smooth shoreline is worked out from, as one number (``neon_shore``): the core works it out again when
+    it changes."""
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    return _ground_mark(parameter(parameters, "shockwave_grid_terrain")) & 0x7FFFFFFF or 1
+
+
 #: The steps the mirrored sky's map follows a drift in: the nebula's in radians of sky, the clouds' on their plane. Each is
 #: under a tenth of the map's texel, so the mirror flows.
 SKY_MAP_STEPS = (0.0015, 0.0008)
@@ -477,6 +484,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[
         "reflections": int(drawn and float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0
                            and terms["view"].eye[1] > 0.001),
         "growth_ground": growth_ground(parameters, values["basin"]), "sky_map": sky_map(values["basin"]),
+        "shore_ground": shore_ground(parameters),
         **shaft}
     return members, fields
 

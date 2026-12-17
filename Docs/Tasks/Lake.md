@@ -5,8 +5,8 @@
 ## Summary
 
 The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
-than tearing it down, with one preparation-bound item left. Then Neon Lake: the blocky water at its shore, and a direct
-Sun/Moon drag in the Studio preview.
+than tearing it down, with one preparation-bound item left. Then Neon Lake: its presets nearer their goal pictures, and
+a direct Sun/Moon drag in the Studio preview.
 
 ## Index
 
@@ -17,7 +17,7 @@ Sun/Moon drag in the Studio preview.
     order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
   - [Growth hardly stands on some loud songs (side defect, 16 Dec; the operator's
     call)](#growth-hardly-stands-on-some-loud-songs-side-defect-16-dec-the-operators-call)
-  - [Blocky water at the shore (operator, 17 Dec)](#blocky-water-at-the-shore-operator-17-dec)
+  - [Presets nearer their goal pictures (operator, 17 Dec)](#presets-nearer-their-goal-pictures-operator-17-dec)
   - [Drag the Sun/Moon in the Studio preview (operator, 6 Nov)](#drag-the-sunmoon-in-the-studio-preview-operator-6-nov)
 
 ## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
@@ -59,19 +59,11 @@ Sun/Moon drag in the Studio preview.
   hits themselves are even (median 0.27 to 0.47 on all nine). The drive reads the passage's intensity through
   `FORMS_PASSAGE` (0.10 to 0.90). This is accepted reactivity: nothing changes unless the operator asks.
 
-### Blocky water at the shore (operator, 17 Dec)
+### Presets nearer their goal pictures (operator, 17 Dec)
 
-- [ ] With the shore colours on, moving water on Presets 1 and 2 shows "sharp blocks instead of water like smooth
-      curves".
-  - Found 17 Dec: the stored distance to the bank is measured from the painted cells, so it is blocky, and Preset 2's
-    very shallow cells (under the visible shoreline's height) count as bank there while the water covers them: the glow
-    starts at their square edge. Elsewhere the visible contour wobbles once per cell, and the land's foot rises at
-    square cells.
-  - Fix: one smooth signed distance to the visible shoreline, worked out by the native core once per land change (as
-    Growth's sites are), read by the line, the glow, the rings, the waves' ease and the land's foot. Coasts move less
-    than half a cell; small islands stay. Cost no higher than now.
-- [ ] Then the presets a step nearer their goal pictures, only where the gap can be closed and nothing better is lost
-  (operator, 17 Dec), and one showcase WebP for the Moon, the sky and the water together.
+- [ ] The presets a step nearer their goal pictures (`references/NeonLakeGoalPreset1.png`, `…3.png`), only where the gap
+  can be closed and nothing better is lost (operator, 17 Dec), and one showcase WebP for the Moon, the sky and the water
+  together.
 
 ### Drag the Sun/Moon in the Studio preview (operator, 6 Nov)
 

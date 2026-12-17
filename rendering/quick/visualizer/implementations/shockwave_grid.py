@@ -86,11 +86,6 @@ def bind_trace(values, parameters, mode_state, view, half_width) -> None:
         max(0.05, float(parameter(parameters, "shockwave_grid_vertex_trace_length"))), trace_horizon(view, half_width), 0.0)
 
 
-def basin_water_bank_band(cells: tuple[int, int]) -> float:
-    """Join the bank within one mesh cell without flattening a broad water strip."""
-    return 0.5/min(cells)
-
-
 def bind_wave(values, parameters, mode_state, half_width) -> None:
     """The lake's travelling waves and idle swell (``shockwaveHeight``)."""
     values["uWave"] = (shockwave_amplitude(float(parameter(parameters, "shockwave_grid_wave_height"))),
@@ -247,5 +242,5 @@ def _rays_admitted(parameters):
                 and float(parameter(parameters,"shockwave_grid_sun_rays_strength"))>0.0)
 
 
-__all__ = ["basin_water_bank_band", "bind_celestial", "bind_reaction", "bind_trace", "bind_wave", "shockwave_quality",
+__all__ = ["bind_celestial", "bind_reaction", "bind_trace", "bind_wave", "shockwave_quality",
            "spire_glow_amount", "water_lines_amount"]

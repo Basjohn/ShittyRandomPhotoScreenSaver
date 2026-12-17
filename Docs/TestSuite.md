@@ -90,58 +90,47 @@ The independently runnable Neon mesh/projection regression avoids the shared fix
 This command has no environment-variable manipulation. It validates pure mesh/projection
 geometry only, not Qt/OpenGL pixels, visual acceptance or full suite status.
 
-Focused GL tests that own their storage and lifetimes may explicitly load
-`-p tools.pytest_qt_noenv --noconftest`. This supplies only `qt_app` via public Qt APIs;
-it does not supply the ordinary suite's storage, QML or runtime cleanup fixtures.
-`tests/test_waveform_ribbon_reactivity.py` exercises the lab's deterministic four-candidate logical producer: varied
-render-delivery partitions produce identical logical knots, events consume once, silence cannot replay events,
-fixed-loudness head differentials remain distinct and geometry stays bounded. Snapshot tests reject scaled copies of
-one motion profile, verify packet travel/smooth retirement and distinguish PCM-envelope detail from a constant source.
+Focused GL tests that own their storage and lifetimes may explicitly load `-p tools.pytest_qt_noenv --noconftest`. This
+supplies only `qt_app` via public Qt APIs; it does not supply the ordinary suite's storage, QML or runtime cleanup
+fixtures. `tests/test_waveform_ribbon_reactivity.py` exercises the lab's deterministic four-candidate logical producer:
+varied render-delivery partitions produce identical logical knots, events consume once, silence cannot replay events,
+fixed-loudness head differentials remain distinct and geometry stays bounded. Snapshot tests reject scaled copies of one
+motion profile, verify packet travel/smooth retirement and distinguish PCM-envelope detail from a constant source.
 `tests/test_waveform_ribbon_lab.py` crosses the GL seam: retained-history captures neither rebuild nor append knots,
-disabled accents do not draw, and already-visible body geometry can react before a new head knot is admitted.
-These checks do not certify real music, production source reachability or native visual acceptance.
-`tests/test_neon_presentation.py` checks item-matrix physical pixel mapping across
-window sizes/DPR and executes the production shoreline and normal helpers on real GL:
-continued land cannot emit a false lake contour, authored shoreline admission remains,
-and zero-area derivatives cannot seed NaN emission and a black bloom rectangle.
-`tests/test_neon_lake_renderer.py` checks actual GPU point shape, small-marker survival
-at fractional pixel positions and true item/DPR mapping without population thinning.
-It also checks inherited horizon colour and independent thickness, low-body terrain occlusion,
-solid phase coverage, a full exterior Moon halo at every phase and finite surface emission.
-`tests/test_neon_celestial.py` holds the Moon's two styles: the Disc's face is even and its shaded side takes the
-sky's colour; the Crescent shows no dark side, fills evenly, closes its opening and lets stars through it.
-Synthetic fixtures distinguish
-faint New from bright Full and require Halo OFF to remove emission without removing albedo.
-The composed bright-face check covers maximum glow/reactivity with test-owned art,
-so a finite MRT value alone cannot conceal a white-clipped Moon after bloom.
-`tests/test_neon_celestial_response.py` checks the default-OFF rim experiment's canonical
-round-trip and real-GL bounded halo response, zero-reactivity stability and phase-limited marks.
-Its production exterior-annulus check requires source emission in all four quadrants
-at New, thin crescents, quarters and Full, separately from illuminated-only rim marks.
-`tests/test_neon_water_layers.py` also proves the water's mirror shows only land, never the water's own rest level
-from a swell trough (all-water basin under heavy waves at a low view; negative control: counting water as land
-changes about 6% of pixels).
-`tests/test_neon_visible_stars_and_horizon.py` also proves a lit beat star keeps its world direction when the
-camera later turns or tilts (negative control: choosing again from the new view lands it on different sky).
-`tests/test_neon_lake_camera_limits.py` pushes the loosened Neon camera (27 extreme turn/tilt/scale poses, four
-Camera Positions each) down over a spiky test-owned terrain and requires the eye a near plane above every drawable
-surface within twice the near plane of it (a zero collision radius fails), and pins the slider ranges to the world
-constants. `tests/test_neon_presentation.py` keeps the shoreline GLSL off continuation and deep water while water the
-cubic contour runs through draws its share of the line.
-`tests/test_neon_lake_reaction.py` checks nearby water attack/release against the same
-untapered production wave at each quality/style, with unchanged authored membership/interior
-response, moving concave water junctions and continuity through the shallow fringe to the
-stationary visible cubic shore. Dry land stays unchanged. The beat-star projection tests require
-three deterministic spaced cells across upper/middle/lower sky, slower release, bounded
-body/terrain avoidance and at most two events. The renderer tests also force a star behind
-transparent terrain: both colour and emission vanish; restoring the old emission blend leaks it.
-Framed input/orbit tests cover zoom-aware sky-facing pan, persisted gesture settlement and
-unchanged card geometry; actual QSG pixel checks cover the expanded sky view with rounded
-card clipping and nested parent scissor still enforced.
-`test_visualizer_preset_starting_view.py` crosses actual Save Preset As file output, catalogue/override parsing,
-repair preservation, runtime cycling, the presentation applier and real Settings selection. It requires complete
-finite framed-only camera metadata, rejects malformed files loudly, preserves adjusted views through ordinary
-hydration, and keeps pose leaves out of artwork/Custom snapshots. All art inputs and output paths are test-owned.
+disabled accents do not draw, and already-visible body geometry can react before a new head knot is admitted. These
+checks do not certify real music, production source reachability or native visual acceptance.
+`tests/test_neon_presentation.py` checks item-matrix physical pixel mapping across window sizes/DPR and executes the
+production shoreline and normal helpers on real GL: continued land cannot emit a false lake contour, authored shoreline
+admission remains, and zero-area derivatives cannot seed NaN emission and a black bloom rectangle.
+`tests/test_neon_lake_renderer.py` checks actual GPU point shape, small-marker survival at fractional pixel positions
+and true item/DPR mapping without population thinning. It also checks inherited horizon colour and independent
+thickness, low-body terrain occlusion, solid phase coverage, a full exterior Moon halo at every phase and finite surface
+emission. `tests/test_neon_celestial.py` holds the Moon's two styles: the Disc's face is even and its shaded side takes
+the sky's colour; the Crescent shows no dark side, fills evenly, closes its opening and lets stars through it. Synthetic
+fixtures distinguish faint New from bright Full and require Halo OFF to remove emission without removing albedo. The
+composed bright-face check covers maximum glow/reactivity with test-owned art, so a finite MRT value alone cannot
+conceal a white-clipped Moon after bloom. `tests/test_neon_celestial_response.py` checks the default-OFF rim
+experiment's canonical round-trip and real-GL bounded halo response, zero-reactivity stability and phase-limited marks.
+Its production exterior-annulus check requires source emission in all four quadrants at New, thin crescents, quarters
+and Full, separately from illuminated-only rim marks. `tests/test_neon_water_layers.py` also proves the water's mirror
+shows only land, never the water's own rest level from a swell trough (all-water basin under heavy waves at a low view;
+negative control: counting water as land changes about 6% of pixels). `tests/test_neon_visible_stars_and_horizon.py`
+also proves a lit beat star keeps its world direction when the camera later turns or tilts (negative control: choosing
+again from the new view lands it on different sky). `tests/test_neon_lake_camera_limits.py` pushes the loosened Neon
+camera (27 extreme turn/tilt/scale poses, four Camera Positions each) down over a spiky test-owned terrain and requires
+the eye a near plane above every drawable surface within twice the near plane of it (a zero collision radius fails), and
+pins the slider ranges to the world constants. `tests/test_neon_presentation.py` keeps the shoreline GLSL off
+continuation and deep water. `tests/test_neon_lake_reaction.py` checks the waves' travel, the authored membership,
+moving concave water junctions and continuity through the shallow fringe to the stationary visible shore. Dry land stays
+unchanged. The beat-star projection tests require three deterministic spaced cells across upper/middle/lower sky, slower
+release, bounded body/terrain avoidance and at most two events. The renderer tests also force a star behind transparent
+terrain: both colour and emission vanish; restoring the old emission blend leaks it. Framed input/orbit tests cover
+zoom-aware sky-facing pan, persisted gesture settlement and unchanged card geometry; actual QSG pixel checks cover the
+expanded sky view with rounded card clipping and nested parent scissor still enforced.
+`test_visualizer_preset_starting_view.py` crosses actual Save Preset As file output, catalogue/override parsing, repair
+preservation, runtime cycling, the presentation applier and real Settings selection. It requires complete finite
+framed-only camera metadata, rejects malformed files loudly, preserves adjusted views through ordinary hydration, and
+keeps pose leaves out of artwork/Custom snapshots. All art inputs and output paths are test-owned.
 
 ### EB R34 focused Windows regression (without the shared env-mutating fixture)
 
@@ -1065,6 +1054,9 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   own summit (with the unsettled lattice as control), no two sites share a summit, level land keeps the lattice, a long
   steep slope carries none; the record's `growth_ground` follows the land and Growth's settings alone; the native core
   dispatches the two entries once a change and never for the music.
+- `tests/test_neon_shore.py` — Neon Lake's shoreline (R-298): a coast painted as a staircase becomes a straight line,
+  the distance is signed and in cells, small islands, narrow inlets and water over shallow land stay, water and land
+  meet on it without a step at rest or under a wave, and the native core traces it once a land and never for the music.
 - `tests/test_neon_sky_map.py` — the sky Neon Lake mirrors: the native core draws its map once and again only for
   another sky, the record's `sky_map` follows what the map shows alone and moves in small steps with a drift, a
   direction is read where it was drawn and the map's edge folds onto itself; and the skyline's look ahead keeps to each

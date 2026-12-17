@@ -18,7 +18,8 @@ from functools import lru_cache
 from core.settings import framed_camera as fc
 from core.settings.neon_lake_camera import SPEC, floor_reaction, terrain_floor
 from core.constants.neon_lake_world import (
-    CONTINUATION_DESCENT, DISTANT_CURVATURE, DISTANT_FLAT, FAR_HILLS, FAR_PLANE, WATER_PEAK,
+    CONTINUATION_DESCENT, DISTANT_CURVATURE, DISTANT_FLAT, FAR_BANK, FAR_BANK_REACH, FAR_HILLS, FAR_PLANE, SHORE_FOOT, SHORE_HEIGHT,
+    WATER_PEAK,
 )
 from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL, HEIGHTFIELD_WIRE_GLSL
 from rendering.gl_programs.heightfield_volume_glsl import HEIGHTFIELD_VOLUME_GLSL
@@ -231,9 +232,9 @@ float basinDepthGrowth(float depth) {{
 }}
 """
 
-_SHORE_HEIGHT_GLSL = """
+SHORE_HEIGHT_GLSL = """
 #ifndef BASIN_SHORE_HEIGHT
-#define BASIN_SHORE_HEIGHT 0.018
+#define BASIN_SHORE_HEIGHT """ + str(SHORE_HEIGHT) + """
 #endif
 """
 
@@ -382,15 +383,23 @@ float basinDistantDrop(vec2 uv) {
 # The far land alone, for what needs only the horizon it makes (``neon_sky_map``).
 NEON_FAR_GROUND_GLSL = _GRID_GLSL + _FAR_LAND_GLSL + _DISTANT_DROP_GLSL
 
-_TERRAIN = _SHORE_HEIGHT_GLSL + REACTION_GLSL + _GROUND_GLSL + """
+_TERRAIN = SHORE_HEIGHT_GLSL + REACTION_GLSL + _GROUND_GLSL + """
 uniform vec2 uLand; // height, static detail
 uniform float uTime;
 uniform float uWaterDetail;
-uniform float uWaterBankBand;
+uniform sampler2D uShoreMap; // the visible shoreline as one smooth curve (neon_shore): cells from it, above 0 over water
 uniform int uPass; // 0 reflected land, 1 complete surface
 uniform int uMarks; // surface or unique displaced vertices
 uniform int uDepthOnly; // shared surface depth prepass for celestial transmission
 uniform float uPointPx;
+float basinShore(vec2 uv) { return textureLod(uShoreMap,basinGrid(uv),0.0).r; }
+// Whether water covers a place: up to the shoreline on the authored origin, by the generated land past it.
+bool basinWet(vec2 uv,float base,float shore) {
+    return basinOutside(uv)<1e-6 ? shore>0.0 : sceneHeightfieldWater(base);
+}
+const float SHORE_FOOT = """ + str(SHORE_FOOT) + """; // cells over which the land rises from the shoreline
+const float FAR_BANK = """ + str(FAR_BANK) + ", FAR_BANK_REACH = " + str(FAR_BANK_REACH) + """; // past the origin, over its own height instead
+const float SHORE_WAVE = 1.0; // cells over which the waves settle onto it
 float basinDetailFade(vec2 uv) {
     // Detail and glow carry well out over the land toward the horizon before settling into its haze.
     return 1.0-smoothstep(1.2,4.5,basinOutside(uv));
@@ -418,13 +427,16 @@ float basinEnergy(vec2 uv) {
 float basinRaised = 0.0;
 float basinLandHeight(vec2 uv,float base,float curved) {
     vec2 p=vec2((uv.x*2.0-1.0)*uHalfWidth,-uv.y*SHOCKWAVE_DEPTH);
-    float height=curved*smoothstep(0.0,0.015,base)*uLand.x*(1.0+0.16*uLand.y*basinDetail(p));
+    // The land rises from the smooth shoreline: from the painted cells' own edge its foot was a staircase of walls.
+    float foot=mix(smoothstep(0.0,SHORE_FOOT,-basinShore(uv)),smoothstep(0.0,FAR_BANK,base),
+                   smoothstep(0.0,FAR_BANK_REACH,basinOutside(uv)));
+    float height=curved*foot*uLand.x*(1.0+0.16*uLand.y*basinDetail(p));
     // Terrain Reaction reshapes the land by the music: zero at the shore, never below a floor
     // share of its authored height, faded with the distant continuation's detail.
     if (uReaction.x>0.0) {
         // Zero at the water and easing in up the bank over the smooth land's own rise: on the cells' height alone
         // it came in within a quarter of a cell, and a strong reshaping stood as a wall along the shore.
-        float land=smoothstep(0.0,0.08,base)*smoothstep(BASIN_SHORE_HEIGHT,0.10,curved)*basinDetailFade(uv);
+        float land=foot*smoothstep(0.0,0.08,base)*smoothstep(BASIN_SHORE_HEIGHT,0.10,curved)*basinDetailFade(uv);
         // Its patterns and Growth lift (or lower) the land.
         float authored=height;
         float room=(1.0-REACTION_FLOOR)*authored;
@@ -455,26 +467,7 @@ float basinLandHeight(vec2 uv,float base,float curved) {
 float basinSpireGlow() {
     return uReactionForms.w*smoothstep(SPIRE_HIT.x,SPIRE_HIT.y,uReactionDrives.z)*(1.0-exp(-2.4*basinRaised));
 }
-float basinBankDistance(vec2 uv) {
-    // Stored distances are in grid uv; the band and the result are in basin uv.
-    float cached=sceneHeightfieldBankDistance(uTerrain,uTerrainSize,basinGrid(uv))/uTerrainGrid.z;
-    if (cached>=uWaterBankBand) return cached;
-    // Interpolated conservative distances can be zero across an entire water
-    // cell at a concave bank junction. Resolve only this narrow band against
-    // the actual bilinear-positive support, not its expanded control samples.
-    vec2 p=basinGrid(uv)*float(uTerrainSize-1);
-    ivec2 cell=ivec2(floor(p));
-    float distance=1.0;
-    for (int y=-1;y<=2;++y) for (int x=-1;x<=2;++x) {
-        ivec2 site=clamp(cell+ivec2(x,y),ivec2(0),ivec2(uTerrainSize-1));
-        if (texelFetch(uTerrain,site,0).r>0.0) {
-            vec2 delta=max(abs(p-vec2(site))-1.0,vec2(0.0));
-            distance=min(distance,length(delta)/float(uTerrainSize-1));
-        }
-    }
-    return distance/uTerrainGrid.z;
-}
-vec3 basinSurface(vec2 uv, out float crest, out float energy, out float curved) {
+vec3 basinSurface(vec2 uv, out float crest, out float energy) {
     vec2 p = vec2((uv.x*2.0 - 1.0)*uHalfWidth, -uv.y*SHOCKWAVE_DEPTH);
     float base = basinBase(uv);
     float outer=basinOutside(uv);
@@ -484,20 +477,13 @@ vec3 basinSurface(vec2 uv, out float crest, out float energy, out float curved) 
     crest = min(wave.y, 2.5);
     energy = basinEnergy(uv)*(1.0-smoothstep(0.0,0.55,outer));
     float height;
-    // The visible shoreline is the existing .018 cubic contour, beyond the
-    // square bilinear-zero cells. Join waves through that already water-coloured
-    // shallow fringe instead of stopping at a jagged control-cell boundary.
-    // Deep water is farther than the cubic support, so needs no cubic sampling.
-    bool water=sceneHeightfieldWater(base);
-    curved=water && sceneHeightfieldBankDistance(uTerrain,uTerrainSize,basinGrid(uv))>=1.0/float(uTerrainSize-1)
-           ? 0.0 : basinCurve(uv);
-    float wet=outer<1e-6 ? 1.0-smoothstep(0.0,BASIN_SHORE_HEIGHT,curved) : 0.0;
-    float ripple=WATER_PEAK*tanh(wave.x/WATER_PEAK)+0.0025*uWaterDetail*sin(15.0*p.x+18.0*p.y+0.4*uTime);
-    if (water) {
-        float bank=smoothstep(0.0,uWaterBankBand,basinBankDistance(uv));
-        height = max(bank,wet)*ripple-basinDistantDrop(uv);
+    // The waves run up to the smooth shoreline and settle there, so the water's edge never moves and never shows a cell.
+    float shore=basinShore(uv);
+    if (basinWet(uv,base,shore)) {
+        float ripple=WATER_PEAK*tanh(wave.x/WATER_PEAK)+0.0025*uWaterDetail*sin(15.0*p.x+18.0*p.y+0.4*uTime);
+        height=smoothstep(0.0,SHORE_WAVE,shore)*ripple-basinDistantDrop(uv);
     } else {
-        height = basinLandHeight(uv,base,curved)+wet*ripple;
+        height=basinLandHeight(uv,base,basinCurve(uv));
     }
     return vec3(p.x, height, p.y);
 }
@@ -527,14 +513,13 @@ out vec3 vWorld;
 out vec2 vUv;
 out float vCrest;
 out float vEnergy;
-out float vCurvedBase;
 out vec3 vSurfaceNormal;
 out float vPointPx;
 out float vSpire;                        // Spire Glow at this point (0 = none)
 out float vTrace;                        // Vertex Trace at this point: how far it takes the trace's colour
 uniform int uSmoothGlass;
 void main() {
-    vec3 world = basinSurface(aUv, vCrest, vEnergy, vCurvedBase);
+    vec3 world = basinSurface(aUv, vCrest, vEnergy);
     vSpire = uReactionForms.w > 0.0 ? basinSpireGlow() : 0.0;   // of this point, before the normal's neighbours
     vTrace = uTraceCount > 0 ? basinTrace(aUv) : 0.0;
     vSurfaceNormal=vec3(0.0,1.0,0.0);
@@ -544,11 +529,11 @@ void main() {
         // only for glass. Interpolation removes per-triangle highlight steps;
         // water, shore taper, cubic land and growth retain one height owner.
         float step=0.25/(float(uTerrainSize-1)*uTerrainGrid.z);   // a quarter grid cell, in basin uv
-        float crest,energy,curved;
-        vec3 dx=basinSurface(aUv+vec2(step,0.0),crest,energy,curved)
-               -basinSurface(aUv-vec2(step,0.0),crest,energy,curved);
-        vec3 dz=basinSurface(aUv+vec2(0.0,step),crest,energy,curved)
-               -basinSurface(aUv-vec2(0.0,step),crest,energy,curved);
+        float crest,energy;
+        vec3 dx=basinSurface(aUv+vec2(step,0.0),crest,energy)
+               -basinSurface(aUv-vec2(step,0.0),crest,energy);
+        vec3 dz=basinSurface(aUv+vec2(0.0,step),crest,energy)
+               -basinSurface(aUv-vec2(0.0,step),crest,energy);
         vSurfaceNormal=normalize(cross(dx,dz));
     }
     if (uPass == 0) {
@@ -579,15 +564,12 @@ vec3 basinVisibleSkyRadiance(vec3 eye,vec3 ray) {
     return basinCompositeSkyBody(sky,body);
 }
 """
-_SHORELINE_GLSL = _SHORE_HEIGHT_GLSL + """
-// curvedPerPixel: fwidth(curved), the caller's, taken in uniform control flow (R-210).
-float basinShoreLight(vec2 uv, float base, float curved, float curvedPerPixel) {
-    // Only the authored grid draws a shore line. The positive rolling land
-    // outside it can cross the visual shore band without containing water.
-    // Water within the cubic's reach draws its share of the line too: the smoothed contour crosses the
-    // square water cells' edges, and stopping at them broke the line into dashes.
-    if ((sceneHeightfieldWater(base) && curved<=0.0) || basinOutside(uv)>1e-6) return 0.0;
-    float distance=abs(curved-BASIN_SHORE_HEIGHT)/max(curvedPerPixel,0.0001);
+_SHORELINE_GLSL = """
+// shore: basinShore here; shorePerPixel: its fwidth, the caller's, taken in uniform control flow (R-210).
+float basinShoreLight(vec2 uv, float shore, float shorePerPixel) {
+    // Only the authored grid draws a shore line: the rolling land outside it has its own water's edge, unlit.
+    if (basinOutside(uv)>1e-6) return 0.0;
+    float distance=abs(shore)/max(shorePerPixel,0.0001);
     return (1.0-smoothstep(0.45,1.15,distance))
            +0.12*exp(-pow(distance/2.8,2.0));
 }
@@ -620,7 +602,6 @@ in vec3 vWorld;
 in vec2 vUv;
 in float vCrest;
 in float vEnergy;
-in float vCurvedBase;
 in vec3 vSurfaceNormal;
 in float vPointPx;
 in float vSpire;
@@ -657,19 +638,11 @@ uniform float uWaterReact;        // Water Reaction times the music drive (shock
 // with the glow that belongs to each. 1 draws them as authored, 0 hides them and skips their work.
 uniform vec2 uWaterLines = vec2(1.0);
 vec4 sceneEmission(vec3 rgb) { return vec4(rgb, dot(rgb, vec3(0.2126,0.7152,0.0722))); }
-// Screen distance in physical pixels from a water or wet-fringe fragment to the visible shoreline (negative
-// up the dry bank): the bank distance across open water, the shoreline contour on land. Derivatives come from
-// the caller, taken in uniform control flow.
-float basinShorePixels(bool water,vec2 uv,float curved,vec2 uvPerPixel,float curvedPerPixel) {
-    // Open water reads the bilinear cached bank distance alone: the exact near-bank refinement measures to
-    // square control cells and would print their staircase into a soft glow.
-    float contour=(BASIN_SHORE_HEIGHT-curved)/max(curvedPerPixel,0.0001);
-    if (!water) return contour;
-    // Close to the shore, water measures to the same visible contour as the bank does, easing into the cached
-    // distance as the cubic fades to zero, so the glow runs on across the square cells' edges without a seam.
-    float cached=sceneHeightfieldBankDistance(uTerrain,uTerrainSize,basinGrid(uv))/uTerrainGrid.z
-                 /max(length(uvPerPixel),1e-6);
-    return mix(cached,contour,smoothstep(0.0,0.6*BASIN_SHORE_HEIGHT,curved));
+// Screen distance in physical pixels to the visible shoreline (negative up the dry bank). Far out, where the stored
+// distance runs level, the place's own step on the screen stands in for its width. Widths are the caller's.
+float basinShorePixels(float shore,float shorePerPixel,vec2 uvPerPixel) {
+    float cellsPerPixel=0.25*length(uvPerPixel)*float(uTerrainSize-1)*uTerrainGrid.z;
+    return shore/max(max(shorePerPixel,cellsPerPixel),1e-4);
 }
 // The land in the water's mirror, without a second render target: march the mirrored ray outward over the
 // coarse land height and keep the highest elevation the land reaches along it (a horizon profile for that
@@ -758,8 +731,8 @@ void main() {
     float landContour=vWorld.z/LAND_CONTOUR_SPACING;
     float landContourPerPixel=0.0;
     vec2 uvPerPixel=vec2(0.0);
-    float curvedBase=vCurvedBase;
-    float curvedPerPixel=0.0;
+    float shore=basinShore(vUv);
+    float shorePerPixel=0.0;
     float depthPerPixel=0.0;
     float screenPerPixel=0.0;
     vec2 rippleSlope=vec2(0.0);
@@ -774,18 +747,7 @@ void main() {
     if (uDepthOnly==0 && uMarks==0) {
         landContourPerPixel=fwidth(landContour);
         uvPerPixel=fwidth(vUv);
-        // The shore's cubic contour, sampled per fragment where it can matter: interpolated from the vertices it
-        // was linear across each mesh triangle, so the contour kinked at every triangle and its width (fwidth)
-        // jumped between them, beading the shoreline into a chain of arcs. Deep water and high land keep the
-        // vertex value (no shore within reach), so only the shore band pays for the cubic.
-        if (vCurvedBase>0.0 && vCurvedBase<0.2 && basinOutside(vUv)<1e-6) {
-            // A cell-wide box over the cubic: its contour on painted (square-celled) water still kinked once per
-            // cell into scallops; averaged over half-cell offsets it runs as one smooth curve.
-            float halfCell=0.5/(float(uTerrainSize-1)*uTerrainGrid.z);
-            curvedBase=0.25*(basinCurve(vUv+vec2(halfCell,halfCell))+basinCurve(vUv+vec2(-halfCell,halfCell))
-                             +basinCurve(vUv+vec2(halfCell,-halfCell))+basinCurve(vUv-vec2(halfCell)));
-        }
-        curvedPerPixel=fwidth(curvedBase);
+        shorePerPixel=fwidth(shore);
         depthPerPixel=fwidth(vWorld.z);
         vec3 viewHere=basinViewPoint(vWorld);
         screenPerPixel=fwidth(viewHere.y/min(viewHere.z*uTan.y,-1e-4));
@@ -804,7 +766,7 @@ void main() {
             waveCoordinateWidths=fwidth(waveCoordinates);
             waveContourWidth=fwidth(waveContour);
             sheenPerPixel=fwidth((vWorld.z+0.25*uScroll)*26.0+0.35*sin(vWorld.x*5.0)+vWorld.y*9.0);
-            float bankUv=sceneHeightfieldBankDistance(uTerrain,uTerrainSize,basinGrid(vUv))/uTerrainGrid.z;
+            float bankUv=max(shore,0.0)/(float(uTerrainSize-1)*uTerrainGrid.z);
             ringPerPixel=fwidth(bankUv*36.0-uTime*0.06);
         }
         if (uWaterReact>0.0 && uWaterLines.x>0.0) {
@@ -831,7 +793,7 @@ void main() {
     // Classification is sampled again at the fragment: interpolated displaced
     // heights cannot turn land into water or move a shore during a beat.
     float base = basinBase(vUv);
-    bool water = sceneHeightfieldWater(base);
+    bool water = basinWet(vUv,base,shore);
     vec3 reflectionPlane=vec3(0.0);
     if (uPass == 0) {
         if (water || uReflection <= 0.0) discard;
@@ -844,7 +806,7 @@ void main() {
         reflectionPlane=plane;
         vec2 uv = vec2(plane.x/(2.0*uHalfWidth)+0.5, -plane.z/SHOCKWAVE_DEPTH);
         // Reflections follow the water wherever it is, including a stream continuing past the grid.
-        if (!sceneHeightfieldWater(basinBase(uv))) discard;
+        if (!basinWet(uv,basinBase(uv),basinShore(uv))) discard;
     }
     if (uMarks == 1) {
         float radius=length(gl_PointCoord-0.5);
@@ -871,9 +833,8 @@ void main() {
             gain*=0.35+1.05*facing*facing;
         }
         // Marks belong to the land: a shining water surface replaces them (crests keep their curves).
-        // The wet fringe below the visible shoreline is water too: without this its marks stood in a
-        // staircase of square control cells along every shining shore.
-        float wetMark=water ? 1.0 : (basinOutside(vUv)<1e-6 ? 1.0-smoothstep(0.0,BASIN_SHORE_HEIGHT,vCurvedBase) : 0.0);
+        // They fade in over the bank's first half cell, so a shining shore never ends in a row of them.
+        float wetMark=water ? 1.0 : (basinOutside(vUv)<1e-6 ? 1.0-smoothstep(0.0,0.5,-shore) : 0.0);
         coverage*=1.0-smoothstep(0.0,0.6,uWaterShine)*wetMark;
         // Where Contour Lines draw the high land's slopes, the lines are its surface: the marks give way, so
         // ranges read as a contour wireframe and the dots stay on the dunes and gentle ground.
@@ -896,7 +857,7 @@ void main() {
         if (spire>0.0) Emission+=sceneEmission(uSpireGlowColor.rgb*spire*alpha*SPIRE_MARK_LIGHT);
         return;
     }
-    // The shore's cubic contour (curvedBase), the land lines' measures and every width are taken above.
+    // The shoreline (shore), the land lines' measures and every width are taken above.
     vec3 landLineGlow=vec3(0.0);
     // Shining water's lines: a network of interfering ripples drawn as thin lines (the lake reads as water,
     // not a ruled grid), brightening with the music's crests and spectrum energy.
@@ -908,10 +869,11 @@ void main() {
         // Where the lines would crowd closer than a few pixels they fade out instead of sparkling.
         rippleClarity=1.0-smoothstep(0.9,1.8,rippleChange);
     }
-    float shore=smoothstep(0.0,0.055,base);
+    // How far the land's own fill has taken over from the water's, inland from its edge.
+    float inland=basinOutside(vUv)<1e-6 ? smoothstep(0.0,1.0,-shore) : smoothstep(0.0,0.055,base);
     // The shoreline at its authored strength; Water Lines scales it where it is composed (after any clamp).
     float shoreLight=0.0;
-    if (uWaterLines.y>0.0) shoreLight=basinShoreLight(vUv,base,curvedBase,curvedPerPixel);
+    if (uWaterLines.y>0.0) shoreLight=basinShoreLight(vUv,shore,shorePerPixel);
     // Only water and its wet fringe draw lines here (the land's mesh wires are retired).
     float line=0.0;
     float crest = clamp(vCrest,0.0,2.5);
@@ -921,11 +883,10 @@ void main() {
     float light = 0.3 + 0.7*abs(dot(n,normalize(vec3(-0.4,1.0,0.5))));
     vec3 waterFill=uWaterColor.rgb*(0.60+0.10*light);
     vec3 landFill=uTerrainFillColor.rgb+palette*(0.025+0.055*light);
-    // Water reaches right up to the drawn shoreline: a fringe fading out from the cells' edge showed the
-    // square water cells as darker blocks wherever land (an island, a cove) sat within a cell of them.
-    float wetShore=basinOutside(vUv)<1e-6 ? 1.0-smoothstep(0.7*BASIN_SHORE_HEIGHT,BASIN_SHORE_HEIGHT,curvedBase) : 0.0;
+    // Water reaches right up to the drawn shoreline, its edge a pixel soft.
+    float wetShore=basinOutside(vUv)<1e-6 ? 1.0-smoothstep(0.0,max(shorePerPixel,0.05),-shore) : 0.0;
     float waterCoverage=water ? 1.0 : wetShore;
-    vec3 fill=water ? waterFill : mix(waterFill,landFill,shore*(1.0-wetShore));
+    vec3 fill=water ? waterFill : mix(waterFill,landFill,inland*(1.0-wetShore));
     // Water Reaction (pass 7): the mocks' high-react lake, a glowing net of two crossing ripple families (the
     // ripple colour one way, the crest colour the other, whitening where they cross) that lights with the music.
     // Its own slow clock (not Scroll); fades where its lines would crowd under ~5 px. Off (0) does no work.
@@ -966,7 +927,7 @@ void main() {
                       *(0.06+0.22*min(crest,1.5)+0.2*vEnergy)*min(3.0*uWaterDetail,1.4);   // Water Detail 0: none
         // Rings lapping out from every shore (concentric round an island), drifting slowly outward and
         // fading over open water; drawn as the network's lines, so they glow with it.
-        float bankUv=sceneHeightfieldBankDistance(uTerrain,uTerrainSize,basinGrid(vUv))/uTerrainGrid.z;
+        float bankUv=max(shore,0.0)/(float(uTerrainSize-1)*uTerrainGrid.z);
         float ringPhase=bankUv*36.0-uTime*0.06;
         float ringPx=abs(fract(ringPhase)-0.5)/max(ringPerPixel,1e-5);
         float rings=(1.0-smoothstep(0.0,1.1*uEdgePx,ringPx))*exp(-bankUv/0.06)
@@ -1162,7 +1123,7 @@ void main() {
     vec3 edgeColour=mix(shoreColour,uShoreGlowColor.rgb,uShoreGlowColor.a);
     // It belongs to the shoreline: Water Lines fades it with the line and skips it when the line is hidden.
     if (uShoreGlow>0.0 && uWaterLines.y>0.0 && basinOutside(vUv)<1e-6) {
-        float px=basinShorePixels(water,vUv,curvedBase,uvPerPixel,curvedPerPixel);
+        float px=basinShorePixels(shore,shorePerPixel,uvPerPixel);
         float reach=1.2+2.8*min(uShoreGlow,2.0);
         edgeGlow=(px>=0.0 ? exp(-px/reach) : exp(px/(0.35*reach)))*uShoreGlow*(0.75+0.5*vEnergy+0.8*uWaterReact);
         float edgeAlpha=clamp(0.45*edgeGlow,0.0,0.85)*uWaterLines.y;
@@ -1550,9 +1511,9 @@ void main() {
 # held them and packs them for each draw.
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
-NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_GROWTH_UNIT, NEON_SKY_MAP_UNIT = 4, 5, 6, 7
+NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_GROWTH_UNIT, NEON_SKY_MAP_UNIT, NEON_SHORE_UNIT = 4, 5, 6, 7, 8
 NEON_SAMPLERS = {"uTerrain": NEON_HEIGHT_UNIT, "uTerrainDelta": NEON_OVERLAY_UNIT, "uGrowthSites": NEON_GROWTH_UNIT,
-                 "uSkyMap": NEON_SKY_MAP_UNIT}
+                 "uSkyMap": NEON_SKY_MAP_UNIT, "uShoreMap": NEON_SHORE_UNIT}
 # What a uniform declared with an initialiser read before any draw set it.
 NEON_DEFAULTS = {"uTerrainGrid": (0.0, 0.0, 1.0), "uTerrainOrigin": (0.0, 0.0, 1.0, 1.0), "uWaterLines": (1.0, 1.0)}
 _INITIALISED = re.compile(r"^([ \t]*uniform[ \t]+\w+[ \t]+(\w+))[ \t]*=[^;\n]*;", re.M)
@@ -1615,5 +1576,6 @@ __all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_
            "NEON_BASIN_VERTEX_SOURCE", "NEON_BASIN_FRAGMENT_SOURCE",
            "NEON_SKY_VERTEX_SOURCE", "NEON_SKY_FRAGMENT_SOURCE", "NEON_SKYLINE_VERTEX_SOURCE", "NEON_SKYLINE_FRAGMENT_SOURCE",
            "NEON_BLOCK", "NEON_SKYLINE_BLOCK", "NEON_SKY_BLOCK", "NEON_DEFAULTS", "NEON_HEIGHT_UNIT", "NEON_OVERLAY_UNIT",
-           "NEON_FAR_GROUND_GLSL", "NEON_GROUND_GLSL", "NEON_GROWTH_UNIT", "NEON_SAMPLERS", "NEON_SKY_MAP_UNIT", "neon_program", "ungrown_source",
+           "NEON_FAR_GROUND_GLSL", "NEON_GROUND_GLSL", "NEON_GROWTH_UNIT", "NEON_SAMPLERS", "NEON_SHORE_UNIT", "NEON_SKY_MAP_UNIT",
+           "SHORE_HEIGHT_GLSL", "neon_program", "ungrown_source",
            "without_initialisers"]

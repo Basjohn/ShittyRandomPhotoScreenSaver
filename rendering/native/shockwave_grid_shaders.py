@@ -91,6 +91,12 @@ def growth_pack_name(entry: str, *, grown: bool) -> str:
     return f"neon_growth_{entry}{'' if grown or entry == 'settle' else '_ungrown'}.comp"
 
 
+def shore_pack_name(entry: str, *, grown: bool) -> str:
+    """The source name of a pack that works out the smooth shoreline (``neon_shore``: ``level`` alone reads the land,
+    so it alone has its grown and ungrown builds)."""
+    return f"neon_shore_{entry}{'' if grown or entry != 'level' else '_ungrown'}.comp"
+
+
 def sky_map_pack_name(*, grown: bool) -> str:
     """The source name of the pack that draws the mirrored sky's map (``neon_sky_map``)."""
     return f"neon_sky_map{'' if grown else '_ungrown'}.comp"
@@ -221,8 +227,8 @@ def basin_vertex(text: str, variant: str) -> str:
         text = _with_marks_members(text)
         text = _replaced(text, "layout(location=0) in vec2 aUv;\n",
                          "layout(location=0) in vec2 aUv;\nlayout(location=1) in vec2 aCorner;\n")
-        text = _replaced(text, "layout(location = 6) out float vPointPx;\n",
-                         "layout(location = 6) out float vPointPx;\nlayout(location = 9) out vec2 vCorner;\n")
+        text = _replaced(text, "layout(location = 5) out float vPointPx;\n",
+                         "layout(location = 5) out float vPointPx;\nlayout(location = 8) out vec2 vCorner;\n")
         text = _replaced(text, point, "    gl_Position = srpssSpriteClip(clip, aCorner, vPointPx, u_target_px);\n"
                                       "    vCorner = aCorner;\n")
         return _depth_wrapped(text, SRPSS_GEOMETRY_GLSL)
@@ -266,8 +272,8 @@ def scene_fragment(text: str, program: str, variant: str, *, emission: bool) -> 
     if program == "basin":
         if variant in MARKS:
             text = _with_marks_members(text)
-            text = _replaced(text, "layout(location = 6) in float vPointPx;\n",
-                             "layout(location = 6) in float vPointPx;\nlayout(location = 9) in vec2 vCorner;\n")
+            text = _replaced(text, "layout(location = 5) in float vPointPx;\n",
+                             "layout(location = 5) in float vPointPx;\nlayout(location = 8) in vec2 vCorner;\n")
             text = text.replace("gl_PointCoord", "vCorner")
         else:
             text = text.replace("gl_PointCoord", "vec2(0.5)")
@@ -298,6 +304,7 @@ def shader_files() -> dict[str, str]:
     """Every native pack's source name and text."""
     from rendering.gl_programs.neon_growth_sites import growth_sources
     from rendering.gl_programs.neon_lake_basin_program import neon_program
+    from rendering.gl_programs.neon_shore import shore_sources
     from rendering.gl_programs.neon_sky_map import sky_map_source
 
     files: dict[str, str] = {}
@@ -322,6 +329,8 @@ def shader_files() -> dict[str, str]:
                         scene_fragment(fragment, program, variant, emission=emission), program, constants, comment)
         for entry, text in growth_sources(grown).items():
             files[growth_pack_name(entry, grown=grown)] = _native(text, "basin", {}, f"Growth's {entry} entry")
+        for entry, text in shore_sources(grown).items():
+            files[shore_pack_name(entry, grown=grown)] = _native(text, "basin", {}, f"the shoreline's {entry} entry")
         files[sky_map_pack_name(grown=grown)] = _native(sky_map_source(grown), "basin", {}, "the mirrored sky's map")
     files.update(_rays_files())
     return files
@@ -341,5 +350,6 @@ def pack(name: str) -> bytes:
     return path.read_bytes()
 
 
-__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "SHARED_VERTEX", "basin_vertex", "fragment_pack_name", "growth_pack_name", "sky_map_pack_name", "pack",
+__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "SHARED_VERTEX", "basin_vertex", "fragment_pack_name", "growth_pack_name",
+           "shore_pack_name", "sky_map_pack_name", "pack",
            "pass_name", "rays_pack_name", "scene_fragment", "shader_files", "skyline_vertex", "vertex_pack_name"]

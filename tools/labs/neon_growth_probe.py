@@ -1,5 +1,6 @@
-"""Neon Lake's settled Growth sites for the OpenGL probes that evaluate the basin's own surface (``basinSurface``):
-the product's two compute texts (``neon_growth_sites``) run as the native core runs them, into the image the land reads.
+"""What the native core works out from Neon Lake's land, for the OpenGL probes that evaluate the basin's own surface
+(``basinSurface``): the product's compute texts run as the core runs them, into the images the land reads. Growth's
+settled sites (``neon_growth_sites``) and the smooth shoreline (``neon_shore``).
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from OpenGL import GL as gl
 from rendering.gl_programs.neon_growth_sites import (
     NEON_GROWTH_BLOCK, growth_groups, growth_image_size, growth_sources)
 from rendering.gl_programs.neon_lake_basin_program import NEON_DEFAULTS, NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT
+from rendering.gl_programs.neon_shore import NEON_SHORE_BLOCK, NEON_SHORE_SIZE, shore_groups, shore_sources
 from rendering.gl_programs.neon_terrain_reaction import GROWTH_BLOCK, GROWTH_PATCHES, GROWTH_SLOTS
 from rendering.gl_programs.portable import pack_block
 from rendering.quick.render.gl_resources import compile_compute_program, delete_program
@@ -77,4 +79,59 @@ class GrowthSettler:
         gl.glDeleteBuffers(1, [self._block])
 
 
-__all__ = ["GrowthSettler"]
+class ShoreTracer:
+    """Works out the smooth shoreline of a prepared heightfield in the current context and keeps its image."""
+
+    def __init__(self, *, grown: bool = False) -> None:
+        self._programs = [compile_compute_program(text, label=f"shore {name} probe")
+                          for name, text in shore_sources(grown).items()]
+        self._images = [int(name) for name in np.atleast_1d(gl.glGenTextures(3))]       # level, edge, shore
+        for image in self._images:
+            gl.glBindTexture(gl.GL_TEXTURE_2D, image)
+            gl.glTexStorage2D(gl.GL_TEXTURE_2D, 1, gl.GL_R32F, NEON_SHORE_SIZE, NEON_SHORE_SIZE)
+            for name in (gl.GL_TEXTURE_MIN_FILTER, gl.GL_TEXTURE_MAG_FILTER):
+                gl.glTexParameteri(gl.GL_TEXTURE_2D, name, gl.GL_LINEAR)
+            for name in (gl.GL_TEXTURE_WRAP_S, gl.GL_TEXTURE_WRAP_T):
+                gl.glTexParameteri(gl.GL_TEXTURE_2D, name, gl.GL_CLAMP_TO_EDGE)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
+        self._block = int(gl.glGenBuffers(1))
+        self._key: tuple | None = None
+
+    def trace(self, terrain, values: Mapping[str, object], overlay=None) -> int:
+        """The shoreline's image for ``terrain`` (``HeightfieldTexture``, prepared, as its overlay) placed by ``values``
+        (the basin's members by name), worked out again only when one of them changed."""
+        data = pack_block(NEON_SHORE_BLOCK, {**NEON_DEFAULTS, **values})
+        if self._key == (data, terrain, overlay):
+            return self._images[2]
+        gl.glBindBuffer(gl.GL_UNIFORM_BUFFER, self._block)
+        gl.glBufferData(gl.GL_UNIFORM_BUFFER, len(data), data, gl.GL_STREAM_DRAW)
+        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, COMPUTE_BLOCK_BINDING, self._block)
+        with terrain.bound(NEON_HEIGHT_UNIT), (overlay or terrain).bound(NEON_OVERLAY_UNIT):
+            for program, images in zip(self._programs, (self._images[:1], self._images[:2], self._images[1:])):
+                gl.glUseProgram(program)
+                for unit, image in enumerate(images):
+                    mode = gl.GL_WRITE_ONLY if image is images[-1] else gl.GL_READ_ONLY
+                    gl.glBindImageTexture(unit, image, 0, gl.GL_FALSE, 0, mode, gl.GL_R32F)
+                gl.glDispatchCompute(*shore_groups())
+                gl.glMemoryBarrier(gl.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | gl.GL_TEXTURE_FETCH_BARRIER_BIT
+                                   | gl.GL_TEXTURE_UPDATE_BARRIER_BIT)
+        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, COMPUTE_BLOCK_BINDING, 0)
+        gl.glUseProgram(0)
+        self._key = (data, terrain, overlay)
+        return self._images[2]
+
+    def shore(self) -> np.ndarray:
+        """The image's cells from the shoreline, ``[row, column]``, above 0 over water."""
+        gl.glBindTexture(gl.GL_TEXTURE_2D, self._images[2])
+        raw = gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RED, gl.GL_FLOAT)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
+        return np.frombuffer(bytes(raw), np.float32).reshape(NEON_SHORE_SIZE, NEON_SHORE_SIZE).copy()
+
+    def close(self) -> None:
+        for program in self._programs:
+            delete_program(program)
+        gl.glDeleteTextures(self._images)
+        gl.glDeleteBuffers(1, [self._block])
+
+
+__all__ = ["GrowthSettler", "ShoreTracer"]

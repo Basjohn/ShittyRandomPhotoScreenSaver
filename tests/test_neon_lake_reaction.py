@@ -26,10 +26,11 @@ class _SurfaceProbe:
 
     def __init__(self, terrain):
         from rendering.quick.render.gl_resources import compile_program
-        from tools.labs.neon_growth_probe import GrowthSettler
+        from tools.labs.neon_growth_probe import GrowthSettler, ShoreTracer
 
         self.capture = OffscreenRenderTarget(self.SIZE, self.SIZE)
         self.settler = GrowthSettler()
+        self.tracer = ShoreTracer()
         self.texture = HeightfieldTexture("basin reaction probe", components=2)
         self.stream = StreamRing("basin reaction events")
         self.terrain = terrain
@@ -43,8 +44,8 @@ class _SurfaceProbe:
         void main() {{
             vec2 uv = mix(uProbeUvRect.xy, uProbeUvRect.zw,
                           (gl_FragCoord.xy - vec2(0.5)) / {self.SIZE - 1}.0);
-            float crest, energy, curved;
-            vec3 surface = basinSurface(uv, crest, energy, curved);
+            float crest, energy;
+            vec3 surface = basinSurface(uv, crest, energy);
             FragColor = vec4(surface.y, sceneHeightfieldWater(basinBase(uv)) ? 1.0 : 0.0, energy, crest);
         }}
         """
@@ -59,13 +60,14 @@ class _SurfaceProbe:
         assert gl.glCheckFramebufferStatus(gl.GL_FRAMEBUFFER) == gl.GL_FRAMEBUFFER_COMPLETE
 
     def draw(self, events=(), *, level=0.0, movement=1.0, detail=0.0, water_detail=0.0, time=0.0,
-             bank_band=0.04, uv_rect=(0.0, 0.0, 1.0, 1.0), bands=None, amounts=(1.0, 1.0, 0.0), phase=0.0,
+             uv_rect=(0.0, 0.0, 1.0, 1.0), bands=None, amounts=(1.0, 1.0, 0.0), phase=0.0,
              shaper=None, forms=(0.0, 0.0, 0.0), drives=(0.0, 0.0), eye=(0.0, 0.0, 100.0), place=(1.0, 0.0)):
         # Growth's sites settled on this land by the product's own entries, as the core hands them to the surface.
         forms_now = (movement * forms[0], forms[1], movement * forms[2], 0.0)
         sites = self.settler.settle(self.texture, {
             "uTerrainSize": self.terrain["size"], "uHalfWidth": 1.7, "uLand": (1.5, detail), "uReactionForms": forms_now,
             "uGrowthPlace": place})
+        shore = self.trace_shore()
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self.fbo)
         gl.glViewport(0, 0, self.SIZE, self.SIZE)
         gl.glDisable(gl.GL_DEPTH_TEST)
@@ -76,6 +78,8 @@ class _SurfaceProbe:
         gl.glUniform1i(uniform("uTerrain"), 0)
         gl.glUniform1i(uniform("uGrowthSites"), 2)
         gl.glBindTextureUnit(2, sites)
+        gl.glUniform1i(uniform("uShoreMap"), 3)
+        gl.glBindTextureUnit(3, shore)
         gl.glUniform1i(uniform("uTerrainSize"), self.terrain["size"])
         gl.glUniform1f(uniform("uHalfWidth"), 1.7)
         gl.glUniform1i(uniform("uEventCount"), len(events))
@@ -105,7 +109,6 @@ class _SurfaceProbe:
         gl.glUniform3f(uniform("uEye"), *eye)                  # far from the probed land unless a test places it
         gl.glUniform1f(uniform("uTime"), time)
         gl.glUniform1f(uniform("uWaterDetail"), water_detail)
-        gl.glUniform1f(uniform("uWaterBankBand"), bank_band)
         gl.glUniform4f(uniform("uProbeUvRect"), *uv_rect)
         records = [{"age": age, "x": x, "z": z, "strength": strength} for age, x, z, strength in events]
         payload = SHOCKWAVE_EVENTS.pack(records or [{"age": 0.0, "x": 0.0, "z": 0.0, "strength": 0.0}])
@@ -115,12 +118,17 @@ class _SurfaceProbe:
         raw = gl.glReadPixels(0, 0, self.SIZE, self.SIZE, gl.GL_RGBA, gl.GL_FLOAT)
         return np.frombuffer(bytes(raw), dtype=np.float32).reshape(self.SIZE, self.SIZE, 4).copy()
 
+    def trace_shore(self) -> int:
+        """The smooth shoreline of this land, by the product's own entries."""
+        return self.tracer.trace(self.texture, {"uTerrainSize": self.terrain["size"]})
+
     def texture_bytes(self):
         with self.texture.bound(0):
             return bytes(gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RED, gl.GL_FLOAT))
 
     def close(self):
         self.settler.close()
+        self.tracer.close()
         self.stream.release()
         self.texture.release()
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, 0)
@@ -179,8 +187,19 @@ def test_gpu_water_membership_is_authored_and_both_materials_stay_bounded(surfac
     assert surface.texture_bytes() == packed
 
 
-def test_gpu_wave_travel_uses_existing_event_age_and_origin(surface):
+def test_gpu_wave_travel_uses_existing_event_age_and_origin(qt_app):
+    # A bank of real cells: the waves settle over the last cell before it, which on the five-cell land is a quarter lake.
+    surface = _SurfaceProbe(normalize_heightfield(
+        {"version": 1, "size": 65, "heights": [0.0 if x < 40 else 0.5 for _y in range(65) for x in range(65)]}))
+    try:
+        _assert_the_wave_travels(surface)
+    finally:
+        surface.close()
+
+
+def _assert_the_wave_travels(surface):
     water = surface.draw()[..., 1].astype(bool)
+    water[:, 38:] = False                       # the bank's foot, and the last cell the waves settle over
     peaks = []
     for age in (0.12, 0.60):
         events = [(age, -0.8, -1.2, 2.0)]
@@ -188,7 +207,7 @@ def test_gpu_wave_travel_uses_existing_event_age_and_origin(surface):
         expected_wave = np.asarray([[shockwave_height((x / 64.0 * 2.0 - 1.0) * 1.7,
                                                       -y / 64.0 * SHOCKWAVE_DEPTH, events, 0.34, 1.3)[0]
                                     for x in range(65)] for y in range(65)])
-        # The shared wave's interior peak is retained; banks taper to zero.
+        # The shared wave's interior peak is retained; only the bank's last cell tapers to zero.
         candidate = np.where(water, result[..., 0], -np.inf)
         peak = np.unravel_index(np.argmax(candidate), candidate.shape)
         assert expected_wave[peak] == pytest.approx(expected_wave[water].max(), abs=2e-5)
@@ -212,17 +231,6 @@ def test_zero_terrain_movement_freezes_geometry_while_ridge_energy_still_respond
     assert np.max(np.abs(active[..., 0][~land] - quiet[..., 0][~land])) > 0.001
 
 
-def test_water_reaches_past_the_control_cell_edge_without_changing_authored_membership(surface):
-    active = surface.draw([(0.4, -0.8, -1.2, 2.0)], water_detail=1.0, time=1.0)
-    quiet = surface.draw()
-    # The control-cell edge is not the visible cubic shore. The wet fringe
-    # joins it; dry/steep portions of this same bank remain anchored.
-    assert np.array_equal(active[..., 1], quiet[..., 1])
-    assert np.max(np.abs(active[:, 32, 0])) > 0.0001
-    assert np.max(np.abs(active[10:-10, 32, 0])) == 0.0
-    assert np.max(np.abs(active[:, 27, 0])) > 0.01
-
-
 def test_concave_shore_junction_has_no_dead_water_cell(qt_app):
     # Positive sites on opposite corners make every conservative distance
     # sample around this all-zero cell vanish, despite its open water interior.
@@ -233,11 +241,9 @@ def test_concave_shore_junction_has_no_dead_water_cell(qt_app):
     try:
         rect=(.5,.5,.75,.75)
         events=[(.4,.1,-1.2,2.)]
-        active=probe.draw(events,uv_rect=rect,bank_band=.01)
-        untapered=probe.draw(events,uv_rect=rect,bank_band=1e-6)
+        active=probe.draw(events,uv_rect=rect)
         assert np.all(active[...,1]==1.)
         assert np.max(np.abs(active[8:-8,8:-8,0]))>.01
-        assert np.allclose(active[8:-8,8:-8,0],untapered[8:-8,8:-8,0],atol=2e-6)
         assert np.isfinite(active).all()
     finally:
         probe.close()
@@ -274,52 +280,6 @@ def test_shallow_water_fringe_joins_the_visible_cubic_shore_and_leaves_dry_land_
         assert terrain['heights']==[0.,0.,0.,.01,.05]*5
     finally:
         probe.close()
-
-
-@pytest.mark.parametrize("quality", ["High", "Balanced", "Performance", "KAK"])
-@pytest.mark.parametrize("style", ["Glass", "Glass + Vertices"])
-def test_nearshore_water_follows_wave_attack_and_release_without_a_flat_strip(surface, quality, style):
-    from rendering.quick.visualizer.implementations.shockwave_grid import (
-        basin_water_bank_band, shockwave_quality,
-    )
-
-    cells = shockwave_quality({
-        "scene3d_detail": quality, "shockwave_grid_glow": 0.5,
-        "shockwave_grid_wire_display": style, "shockwave_grid_density": 0.45,
-    })[2]
-    # Magnify only the last two water-side columns (the denser mesh axis).
-    # This exercises the real packed bank channel and production basinSurface,
-    # without a screenshot or
-    # mesh-density-dependent raster sample accidentally skipping the near bank.
-    uv_rect = (0.5 - 2.0 / cells[0], 0.0, 0.5, 1.0)
-    draw = dict(uv_rect=uv_rect, bank_band=basin_water_bank_band(cells))
-    quiet = surface.draw(**draw)
-    assert np.max(np.abs(quiet[..., 0])) == 0.0
-    assert np.all(quiet[..., 1] == 1.0)
-    peaks = []
-    for age in (0.12, 0.4, 1.4):
-        events = [(age, 0.0, -1.2, 2.0)]
-        active = surface.draw(events, **draw)
-        # An infinitesimal bank band retains this exact wave at every sampled
-        # water point except the shoreline itself; no CPU wave mirror decides
-        # how much motion should be present.
-        untapered = surface.draw(events, uv_rect=uv_rect, bank_band=1e-6)
-        assert np.array_equal(active[..., 1], quiet[..., 1])
-        # Dry/steep banks stay pinned; the low wet fringe continues towards
-        # the visible curved shore instead of stopping at the square cell edge.
-        assert np.max(np.abs(active[10:-10, -1, 0])) == 0.0
-        for column, minimum_share in ((48, 0.65), (32, 0.95)):
-            reference = np.max(np.abs(untapered[:, column, 0]))
-            assert reference > 0.01
-            share = np.max(np.abs(active[:, column, 0])) / reference
-            assert share >= minimum_share, (quality, style, age, column, share)
-        # Two mesh cells away is ordinary reactive water, with no gain change.
-        assert np.allclose(active[:, 0, 0], untapered[:, 0, 0], atol=2e-6)
-        peaks.append(float(np.max(np.abs(active[..., 0]))))
-    assert peaks[-1] < 0.5 * max(peaks[:2])
-    birth = surface.draw([(0.0, 0.0, -1.2, 2.0)], **draw)
-    assert np.max(np.abs(birth[..., 0])) == 0.0
-    assert np.array_equal(surface.draw(**draw)[..., 0], quiet[..., 0])
 
 
 def test_terrain_reaction_reshapes_dry_land_both_ways_and_leaves_water_and_shore_alone(qt_app):

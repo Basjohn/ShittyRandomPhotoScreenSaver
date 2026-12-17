@@ -76,7 +76,7 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     assert surface.depth_write == (not prepared)
     assert surface.depth_test == ('less_equal' if prepared else 'less')
     assert {sampler.texture for sampler in surface.samplers} == (
-        {'terrain', 'terrain_delta', 'growth_sites'} if grown else {'terrain', 'growth_sites'})
+        {'terrain', 'growth_sites', 'shore', 'sky_map_image'} | ({'terrain_delta'} if grown else set()))
     assert ('bloom' in passes) == glow and 'composite' in passes
     for name in ('rays_down', 'rays_wide', 'rays_fine'):
         assert (name in passes) == rays

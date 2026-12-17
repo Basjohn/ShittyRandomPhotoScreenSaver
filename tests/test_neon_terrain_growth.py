@@ -333,23 +333,28 @@ def test_painted_cells_name_only_the_tiles_round_them():
 @pytest.mark.qt
 def test_an_unpainted_growth_draws_the_same_gpu_surface_on_the_grid_and_past_it(qt_app):
     """The production height function (``basinSurface``), evaluated over the basin and far past it: the same heights
-    and the same water before and after an unpainted growth; the authored extension moves them."""
+    and the same water before and after an unpainted growth; the authored extension moves them. The smooth shoreline
+    is traced over the whole grid, so a grown one may place the land's foot a hair differently."""
     from tests.test_neon_terrain_extent import _GridProbe
     terrain = _hilly()
     grown = grow_heightfield(terrain, 16, 16, 0, 32)
     extended = extend_heightfield(terrain, 16, 16, 0, 32)
     rects = ((0.05, 0.05, 0.95, 0.95), (-1.6, -0.9, 2.6, 3.4), (1.02, -0.4, 4.5, 1.4))
-    images = {}
+    images, shores = {}, {}
     for name, record in (("before", terrain), ("grown", grown), ("extended", extended)):
         probe = _GridProbe(record)                       # one GL context at a time
         try:
             images[name] = [probe.draw(uv_rect=rect) for rect in rects]
+            shores[name] = [np.abs(probe.shore_at(rect)) > 2.0 for rect in rects]
         finally:
             probe.close()
     changed = 0.0
-    for before, after, control in zip(images["before"], images["grown"], images["extended"]):
+    far = [a & b for a, b in zip(shores["before"], shores["grown"])]
+    for before, after, control, inland in zip(images["before"], images["grown"], images["extended"], far):
         assert np.array_equal(before[..., 1], after[..., 1])                    # the same water and land
-        assert np.abs(before[..., 0] - after[..., 0]).max() < 2e-5              # the same heights (float32 texels)
+        moved = np.abs(before[..., 0] - after[..., 0])
+        assert inland.any() and moved[inland].max() < 2e-5                      # the same heights (float32 texels)
+        assert np.percentile(moved, 95) < 0.01
         changed = max(changed, float(np.abs(before[..., 0] - control[..., 0]).max()))
     assert changed > 0.02                                                       # the control is not invisible
 
@@ -358,7 +363,7 @@ def test_an_unpainted_growth_draws_the_same_gpu_surface_on_the_grid_and_past_it(
 def test_paint_on_grown_land_is_drawn_by_the_gpu_as_the_cpu_surface_has_it(qt_app):
     """The brush picks on the CPU surface: with paint on grown cells (and on the grown grid's very edge) the GPU's
     drawn land is that surface, so the cursor and the stroke land where the picture shows them."""
-    from rendering.gl_programs.neon_terrain_surface import scene_surface
+    from rendering.gl_programs.neon_terrain_surface import scene_heights, scene_surface
     from tests.test_neon_terrain_extent import _GridProbe
     terrain = _hilly()
     n = terrain["size"]
@@ -373,6 +378,7 @@ def test_paint_on_grown_land_is_drawn_by_the_gpu_as_the_cpu_surface_has_it(qt_ap
     probe = _GridProbe(painted)
     try:
         image = probe.draw(uv_rect=rect)
+        far = np.abs(probe.shore_at(rect)) > 4.0
     finally:
         probe.close()
     span = n - 1
@@ -385,9 +391,13 @@ def test_paint_on_grown_land_is_drawn_by_the_gpu_as_the_cpu_surface_has_it(qt_ap
     flat, _water = scene_surface(np.zeros_like(stored), basin, gu, gv, origin)   # the distant curvature alone
     expected = 1.5 * (land - flat) + flat                              # the probe's Terrain Height scales the land
     assert np.array_equal(image[..., 1] > 0.5, water)
-    # Within the GPU's filtered reads (its bilinear weights are 8-bit; the steep bank ramp magnifies a step).
-    assert np.abs(image[..., 0] - expected)[~water].max() < 1.5e-3
-    assert np.median(np.abs(image[..., 0] - expected)[~water]) < 1e-5
+    # Within the GPU's filtered reads (its bilinear weights are 8-bit). The land's foot stands on the shoreline, which
+    # the CPU has before its smoothing: there the two agree to a share of the bank.
+    off = np.abs(image[..., 0] - expected)
+    _base, curve, _outside = scene_heights(stored, basin, gu, gv, origin)
+    risen = far & ~water & (land - flat > curve - 1e-9)
+    assert risen.mean() > 0.4 and off[risen].max() < 1.5e-3
+    assert np.median(off[~water]) < 1e-5 and np.percentile(off[~water], 95) < 0.06
     # The paint is in the picture: without it the same surface is lower by the mound and the edge's lift.
     plain, _water = scene_surface(np.asarray(grown["heights"]).reshape(m, m), basin, gu, gv, origin)
     assert (land - plain).max() > 0.15

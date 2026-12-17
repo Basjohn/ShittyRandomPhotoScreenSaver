@@ -40,6 +40,8 @@ BASIN_MESH, MARKS_MESH, SKY_MESH = "basin", "marks", "sky"
 TEXTURES = {"uTerrain": "terrain", "uTerrainDelta": "terrain_delta"}
 #: The image the core settles Growth's sites in, and what its first entry hands the second (``neon_growth_sites``).
 GROWTH_SITES, GROWTH_CLIMBED = "growth_sites", "growth_climbed"
+#: The image the core works the smooth shoreline out in, and what its entries hand on (``neon_shore``).
+SHORE, SHORE_LEVEL, SHORE_EDGE = "shore", "shore_level", "shore_edge"
 #: The image the core draws the mirrored sky in (``neon_sky_map``).
 SKY_MAP = "sky_map_image"
 #: The marks' quad corners, in triangle-strip order (``srpssSpriteClip``'s corner, ``gl_PointCoord``'s orientation).
@@ -104,7 +106,7 @@ def reads(variant: tuple) -> frozenset:
     v = _named(variant)
     programs = ["basin", "skyline"] + (["sky"] if v["sky"] or v["sun"] else [])
     names = {member_name(program, member) for program in programs for member in block_members(program)}
-    names |= {"events", "events_floats", "drawn", "growth_ground"}
+    names |= {"events", "events_floats", "drawn", "growth_ground", "shore_ground"}
     if _mirrored(v):
         names.add("reflections")
     if v["rays"]:
@@ -133,8 +135,10 @@ def program(variant: tuple) -> dict:
         PassGeometry, PassOutput, PassSampler, StorageImage, TargetAttachment,
     )
     from rendering.native.shockwave_grid_shaders import (
-        fragment_pack_name, growth_pack_name, pack, pass_name, rays_pack_name, sky_map_pack_name, vertex_pack_name)
+        fragment_pack_name, growth_pack_name, pack, pass_name, rays_pack_name, shore_pack_name, sky_map_pack_name,
+        vertex_pack_name)
     from rendering.gl_programs.neon_celestial import NEON_SKY_MAP_SIZE
+    from rendering.gl_programs.neon_shore import NEON_SHORE_SIZE, shore_groups
     from rendering.gl_programs.neon_sky_map import sky_map_groups
     from rendering.gl_programs.neon_growth_sites import growth_groups, growth_image_size
     from rendering.gl_programs.neon_terrain_reaction import GROWTH_BLOCK
@@ -149,7 +153,8 @@ def program(variant: tuple) -> dict:
     occlusion = BlendState(("add", "zero", "one_minus_src_alpha"), ("add", "zero", "one_minus_src_alpha"))
     ground = tuple(PassSampler(sampler, TEXTURES[sampler], **linear)
                    for sampler in (("uTerrain", "uTerrainDelta") if grown else ("uTerrain",)))
-    terrain = ground + (PassSampler("uGrowthSites", GROWTH_SITES, filter="nearest", wrap="clamp"),)
+    terrain = ground + (PassSampler("uGrowthSites", GROWTH_SITES, filter="nearest", wrap="clamp"),
+                        PassSampler("uShoreMap", SHORE, **linear))
     mirrored = (PassSampler("uSkyMap", SKY_MAP, **linear),)          # the basin alone mirrors the sky
 
     def outputs(colour, emission, shafts=PassOutput(False)):
@@ -184,6 +189,16 @@ def program(variant: tuple) -> dict:
                     trigger="growth_ground",
                     bindings=(ComputeBinding("uClimbed", climbed, "image", "read"),
                               ComputeBinding("uSites", GROWTH_SITES, "image", "write")))]
+    # The shoreline as one smooth curve, worked out again only when the land does (``shore_ground``).
+    stored = (PassSampler("uTerrain", TEXTURES["uTerrain"], **linear),)
+    for entry, samplers, bindings in (
+            ("level", ground, (ComputeBinding("uLevel", SHORE_LEVEL, "image", "write"),)),
+            ("edge", (), (ComputeBinding("uLevel", SHORE_LEVEL, "image", "read"),
+                          ComputeBinding("uEdge", SHORE_EDGE, "image", "write"))),
+            ("smooth", stored, (ComputeBinding("uEdge", SHORE_EDGE, "image", "read"),
+                                ComputeBinding("uShore", SHORE, "image", "write")))):
+        passes.append(ComputePass(f"shore_{entry}", pack(shore_pack_name(entry, grown=grown)), groups=shore_groups(),
+                                  trigger="shore_ground", samplers=samplers, bindings=bindings))
     # The sky the lake mirrors, drawn again only when something in it changed (``sky_map``: one number while Sky is off).
     passes.append(ComputePass("sky_map", pack(sky_map_pack_name(grown=grown)), groups=sky_map_groups(),
                               trigger="sky_map", bindings=(ComputeBinding("uMap", SKY_MAP, "image", "write"),)))
@@ -244,6 +259,8 @@ def program(variant: tuple) -> dict:
             "streams": [ModeStream("events", "events", "storage", used="events_floats")], "buffers": [],
             "images": [StorageImage(GROWTH_CLIMBED, GROWTH_BLOCK, "rgba32f"),
                        StorageImage(GROWTH_SITES, growth_image_size(), "rgba32f"),
+                       *(StorageImage(name, (NEON_SHORE_SIZE, NEON_SHORE_SIZE), "r32f")
+                         for name in (SHORE_LEVEL, SHORE_EDGE, SHORE)),
                        StorageImage(SKY_MAP, (NEON_SKY_MAP_SIZE, NEON_SKY_MAP_SIZE), "rgba16f")],
             "unread": unread(variant)}
 
@@ -332,6 +349,6 @@ def _memo():
 
 _resources = _memo()
 
-__all__ = ["BASIN_MESH", "EVENTS", "GROWTH_CLIMBED", "GROWTH_SITES", "MARKS_MESH", "MARK_CORNERS", "SCENE", "SKY_MAP", "SHAFTS_A", "SHAFTS_B", "SKY_MESH",
-           "TEXTURES", "meshes", "program", "reads", "resources", "target_sizes", "unread", "variant_of",
+__all__ = ["BASIN_MESH", "EVENTS", "GROWTH_CLIMBED", "GROWTH_SITES", "MARKS_MESH", "MARK_CORNERS", "SCENE", "SHAFTS_A",
+           "SHAFTS_B", "SHORE", "SKY_MAP", "SKY_MESH", "TEXTURES", "meshes", "program", "reads", "resources", "target_sizes", "unread", "variant_of",
            "variant_of_parameters"]

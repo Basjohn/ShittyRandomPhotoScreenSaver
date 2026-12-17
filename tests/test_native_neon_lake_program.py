@@ -97,8 +97,10 @@ def test_each_scene_draws_its_variant(scene):
 
 
 #: The renderer's order of a frame's passes (``render`` and ``_draw_scene``) and its post steps, after the entries that
-#: settle Growth's sites and draw the sky the lake mirrors (compute: they run only when the land or that sky changes).
-_ORDER = ("growth_climb", "growth_settle", "sky_map", "sky_background", "basin_prepass", "basin_mirror_lines", "basin_mirror_marks", "basin_surface",
+#: settle Growth's sites, trace the shoreline and draw the sky the lake mirrors (compute: they run only when the land or
+#: that sky changes).
+_ORDER = ("growth_climb", "growth_settle", "shore_level", "shore_edge", "shore_smooth", "sky_map",
+          "sky_background", "basin_prepass", "basin_mirror_lines", "basin_mirror_marks", "basin_surface",
           "basin_marks", "skyline", "sky_body", "sky_shaft_source", "rays_down", "rays_wide", "rays_fine", "bloom",
           "composite")
 
@@ -120,7 +122,7 @@ def test_the_passes_are_the_renderers_in_its_order(scene):
     assert ("basin_prepass" in names) == bool({"sky", "sun"} & drawn)
     assert ("rays_fine" in names) == ("rays" in drawn) == ("sky_shaft_source" in names)
     assert ("bloom" in names) == ("glow" in drawn)
-    assert {"growth_climb", "growth_settle", "sky_map", "basin_surface", "skyline", "composite"} <= set(names)
+    assert {"growth_climb", "growth_settle", "shore_smooth", "sky_map", "basin_surface", "skyline", "composite"} <= set(names)
 
 
 def test_control_a_pass_out_of_order_is_seen():

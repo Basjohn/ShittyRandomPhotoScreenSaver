@@ -23,6 +23,19 @@ def _stream_terrain(size=9):
     return normalize_heightfield({"version": 1, "size": size, "heights": heights})
 
 
+def _assert_the_same_surface(probes: list) -> None:
+    """The basin's interior is the same on both grids. The smooth shoreline is traced over the whole grid, so a grown
+    one places it a hair differently: only the land's foot, within a couple of cells of it, may follow that."""
+    (a, shore), (b, _grown) = probes
+    assert np.array_equal(a[..., 1], b[..., 1])                     # same water and land
+    far, difference = np.abs(shore) > 2.0, np.abs(a[..., 0] - b[..., 0])
+    assert far.any() and difference[far].max() < 1e-5               # same surface heights
+    assert difference.max() < 0.005
+
+
+_INSIDE = (0.15, 0.15, 0.85, 0.85)        # the basin's interior, away from its border cells
+
+
 class _GridProbe(_SurfaceProbe):
     """The production surface probe with the terrain's basin-to-grid transform bound, and for a grown grid its
     authored origin and its overlay on the generated land (as the renderer binds them)."""
@@ -31,6 +44,7 @@ class _GridProbe(_SurfaceProbe):
         from rendering.gl_programs.heightfield import heightfield_origin_rect
         from rendering.gl_programs.neon_terrain_extent import overlay_fields
         from rendering.quick.scene3d.heightfield import HeightfieldTexture
+        from tools.labs.neon_growth_probe import ShoreTracer
         gl.glUseProgram(self.program)
         gl.glUniform3f(gl.glGetUniformLocation(self.program, "uTerrainGrid"), *heightfield_grid_transform(self.terrain))
         gl.glUniform4f(gl.glGetUniformLocation(self.program, "uTerrainOrigin"), *heightfield_origin_rect(self.terrain))
@@ -40,10 +54,26 @@ class _GridProbe(_SurfaceProbe):
             return super().draw(*args, **kwargs)
         if getattr(self, "overlay", None) is None:
             self.overlay = HeightfieldTexture("basin overlay probe", components=1)
+            self.tracer.close()
+            self.tracer = ShoreTracer(grown=True)
         self.overlay.ensure(self.terrain["size"], overlay["delta"])
         gl.glUniform1i(gl.glGetUniformLocation(self.program, "uTerrainDelta"), 1)
         with self.overlay.bound(1):
             return super().draw(*args, **kwargs)
+
+    def trace_shore(self) -> int:
+        from rendering.gl_programs.heightfield import heightfield_origin_rect
+        return self.tracer.trace(self.texture, {
+            "uTerrainSize": self.terrain["size"], "uTerrainGrid": heightfield_grid_transform(self.terrain),
+            "uTerrainOrigin": heightfield_origin_rect(self.terrain)}, getattr(self, "overlay", None))
+
+    def shore_at(self, uv_rect):
+        """Cells from the smooth shoreline at every probed place (past the grid, at its edge), above 0 over water."""
+        shore, (x, y, scale) = self.tracer.shore(), heightfield_grid_transform(self.terrain)
+        column, row = (np.clip((np.linspace(low, high, self.SIZE) + offset) * scale, 0.0, 1.0) for low, high, offset in
+                       ((uv_rect[0], uv_rect[2], x), (uv_rect[1], uv_rect[3], y)))
+        at = [np.clip((along * len(shore)).astype(int), 0, len(shore) - 1) for along in (row, column)]
+        return shore[np.ix_(*at)]
 
     def close(self):
         if getattr(self, "overlay", None) is not None:
@@ -85,17 +115,14 @@ def test_an_extended_grid_keeps_the_basin_and_renders_it_unchanged(qt_app):
     # New cells start as the continuation already drawn there; the stream reaches the new back edge.
     assert extended["heights"][(m - 1) * m + x0 + 4] == 0.0
     assert extended["heights"][(m - 1) * m + 0] > 0.0
-    rect = (0.15, 0.15, 0.85, 0.85)        # the basin's interior, away from its border cells
     images = []
     for record in (terrain, extended):      # one GL context at a time
         probe = _GridProbe(record)
         try:
-            images.append(probe.draw(uv_rect=rect))
+            images.append((probe.draw(uv_rect=_INSIDE), probe.shore_at(_INSIDE)))
         finally:
             probe.close()
-    a, b = images
-    assert np.array_equal(a[..., 1], b[..., 1])                     # same water and land
-    assert np.abs(a[..., 0] - b[..., 0]).max() < 1e-5              # same surface heights
+    _assert_the_same_surface(images)
 
 
 def test_a_full_size_basin_extended_past_65_cells_uploads_and_renders_unchanged(qt_app):
@@ -110,12 +137,10 @@ def test_a_full_size_basin_extended_past_65_cells_uploads_and_renders_unchanged(
     for record in (terrain, extended):
         probe = _GridProbe(record)
         try:
-            images.append(probe.draw(uv_rect=(0.15, 0.15, 0.85, 0.85)))
+            images.append((probe.draw(uv_rect=_INSIDE), probe.shore_at(_INSIDE)))
         finally:
             probe.close()
-    a, b = images
-    assert np.array_equal(a[..., 1], b[..., 1])
-    assert np.abs(a[..., 0] - b[..., 0]).max() < 1e-5
+    _assert_the_same_surface(images)
 
 
 def test_extension_is_bounded_and_keeps_cells_square():

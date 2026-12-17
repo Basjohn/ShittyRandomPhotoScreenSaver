@@ -256,8 +256,8 @@ uniform int uProbeSize;
 out vec4 FragColor;
 void main() {
     vec2 uv = mix(uProbeUvRect.xy, uProbeUvRect.zw, (gl_FragCoord.xy - vec2(0.5)) / float(uProbeSize - 1));
-    float crest, energy, curved;
-    vec3 surface = basinSurface(uv, crest, energy, curved);
+    float crest, energy;
+    vec3 surface = basinSurface(uv, crest, energy);
     FragColor = vec4(surface.y, sceneHeightfieldWater(basinBase(uv)) ? 1.0 : 0.0, 0.0, 1.0);
 }
 """
@@ -317,7 +317,7 @@ class _LandHeights:
         from rendering.quick.render.gl_resources import compile_program
         from rendering.quick.scene3d.heightfield import HeightfieldTexture
         from rendering.quick.scene3d.stream import StreamRing
-        from tools.labs.neon_growth_probe import GrowthSettler
+        from tools.labs.neon_growth_probe import GrowthSettler, ShoreTracer
         from tools.labs.render_target import OffscreenRenderTarget
 
         self.gl, self.size, self.parameters = gl, int(size), parameters
@@ -331,6 +331,7 @@ class _LandHeights:
             self.overlay = HeightfieldTexture("land height probe overlay", components=1)
             self.overlay.ensure(terrain["size"], terrain["delta"])
         self.settler = GrowthSettler(grown=self.overlay is not None)
+        self.tracer = ShoreTracer(grown=self.overlay is not None)
         self.stream = StreamRing("land height probe events")
         declarations = NEON_VERTEX_SOURCE.partition("out vec3 vWorld;")[0].replace(
             "layout(location=0) in vec2 aUv;", "")
@@ -368,7 +369,6 @@ class _LandHeights:
 
         parameters = self.parameters
         values = dict(NEON_DEFAULTS)
-        _samples, _glow, cells = renderer.shockwave_quality(parameters)
         terrain = self.terrain
         values["uTerrainGrid"] = tuple(float(v) for v in terrain.get("grid", (0.0, 0.0, 1.0)))
         values["uTerrainOrigin"] = tuple(float(v) for v in terrain.get("origin_rect", (0.0, 0.0, 1.0, 1.0)))
@@ -384,12 +384,12 @@ class _LandHeights:
         values["uTerrain"] = 0
         values["uTerrainDelta"] = 1 if self.overlay is not None else 0
         values["uGrowthSites"] = 2
+        values["uShoreMap"] = 3
         values["uTerrainSize"] = int(terrain["size"])
         values["uLand"] = (float(parameter(parameters, "shockwave_grid_terrain_height")),
                            float(parameter(parameters, "shockwave_grid_terrain_detail")))
         values["uTime"] = float(mode_state.animation_time)
         values["uWaterDetail"] = float(parameter(parameters, "shockwave_grid_water_detail"))
-        values["uWaterBankBand"] = renderer.basin_water_bank_band(cells)
         records = SHOCKWAVE_EVENTS.pack(events or [{"age": 0.0, "x": 0.0, "z": 0.0, "strength": 0.0}])
         return values, records
 
@@ -401,6 +401,7 @@ class _LandHeights:
         gl = self.gl
         values, records = self._values(mode_state, reaction)
         gl.glBindTextureUnit(2, self.settler.settle(self.texture, values, self.overlay))
+        gl.glBindTextureUnit(3, self.tracer.trace(self.texture, values, self.overlay))
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self.fbo)
         gl.glViewport(0, 0, self.size, self.size)
         gl.glDisable(gl.GL_DEPTH_TEST)
@@ -427,6 +428,7 @@ class _LandHeights:
         from rendering.quick.render.gl_resources import delete_program
         gl = self.gl
         self.settler.close()
+        self.tracer.close()
         self.stream.release()
         self.texture.release()
         if self.overlay is not None:

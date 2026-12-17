@@ -22,6 +22,14 @@ DISTANT_FLAT = 0.20
 # skyline streak wherever the camera looks along an edge), so it settles within about a third of the basin.
 CONTINUATION_DESCENT = (0.02, 0.30)
 DISTANT_CURVATURE = 0.22
+# The land height the visible shoreline stands at, and the cells over which the land rises from it; a small island
+# stands low by it (operator, 17 Dec: "it is fine being a bit more subtle").
+SHORE_HEIGHT = 0.018
+SHORE_FOOT = 1.2
+# Past the authored origin the land rises over its own stored height instead, so growing the grid moves nothing: the
+# height it is full at, and the basin uv over which the one rise becomes the other.
+FAR_BANK = 0.015
+FAR_BANK_REACH = 0.04
 # How far the overscan mesh reaches past the basin (left, right, front, back) in basin uv.
 FAR_OVERSCAN = (12.0, 12.0, 8.0, 20.0)   # the eye box reaches about 5.3 basin uv in front
 # The camera's far plane, in scene units: beyond the farthest overscan seen from the loosest eye.

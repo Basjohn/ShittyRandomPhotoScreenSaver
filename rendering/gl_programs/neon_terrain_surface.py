@@ -21,7 +21,8 @@ from __future__ import annotations
 import numpy as np
 
 from core.constants.neon_lake_world import (
-    CONTINUATION_DESCENT, DEPTH, DISTANT_CURVATURE, DISTANT_FLAT, FAR_HILLS, NOMINAL_HALF_WIDTH,
+    CONTINUATION_DESCENT, DEPTH, DISTANT_CURVATURE, DISTANT_FLAT, FAR_BANK, FAR_BANK_REACH, FAR_HILLS, NOMINAL_HALF_WIDTH,
+    SHORE_FOOT, SHORE_HEIGHT,
 )
 
 _LAND_FLOOR = 1e-6      # carried land never becomes authored water (exactly zero)
@@ -177,12 +178,31 @@ def scene_heights(grid, basin, gu, gv, origin=None, delta=None):
     return base, curve, outside
 
 
+# Where the shoreline's distance reads the land round a point, in cells (``_shore_cells``): the point, then the corners
+# of a cell-wide box (``neon_shore``'s ``level``) on it and a fifth of a cell to each side.
+_SHORE_STEP = 0.2
+_SHORE_READS = np.array([(0.0, 0.0)] + [(x + a, y + b) for x, y in (
+    (0.0, 0.0), (_SHORE_STEP, 0.0), (-_SHORE_STEP, 0.0), (0.0, _SHORE_STEP), (0.0, -_SHORE_STEP))
+    for a in (-0.5, 0.5) for b in (-0.5, 0.5)])
+
+
 def scene_surface(grid, basin, gu, gv, origin=None, delta=None):
     """(land height at Terrain Height 1, water) of the scene at grid uv, inside the grid or past it: the CPU mirror
-    of ``basinBase`` / ``basinCurve`` / ``basinLandHeight`` (without the music's reaction or fine detail)."""
-    base, curve, outside = scene_heights(grid, basin, gu, gv, origin, delta)
+    of ``basinBase`` / ``basinCurve`` / ``basinLandHeight`` (without the music's reaction or fine detail). The land's
+    foot rises from ``neon_shore``'s shoreline before its smoothing, which moves that within ``HOLD`` of a cell, and past
+    the origin from its own height."""
+    grid = np.asarray(grid, dtype=np.float64)
+    gu, gv = np.asarray(gu, dtype=np.float64), np.asarray(gv, dtype=np.float64)
+    reads = _SHORE_READS.reshape((-1, 2) + (1,) * gu.ndim) / (grid.shape[0] - 1)
+    bases, curves, outsides = scene_heights(grid, basin, gu + reads[:, 0], gv + reads[:, 1], origin, delta)
+    base, curve, outside = bases[0], curves[0], outsides[0]
+    level, right, left, back, front = np.cbrt(
+        np.maximum(curves[1:].reshape((5, 4) + gu.shape), 0.0).mean(axis=1))
+    rise = np.hypot(right - left, back - front) / (2.0 * _SHORE_STEP)                      # over one cell
+    inland = (level - np.cbrt(SHORE_HEIGHT)) / np.maximum(rise, 1e-4)                      # cells up from the shoreline
     water = base == 0.0
-    land = curve * _smoothstep(0.0, 0.015, base)
+    past = _smoothstep(0.0, FAR_BANK_REACH, outside)
+    land = curve * (_smoothstep(0.0, SHORE_FOOT, inland) * (1.0 - past) + _smoothstep(0.0, FAR_BANK, base) * past)
     # The scene's shallow convex distant world: land and water alike fall away toward a real horizon.
     drop = DISTANT_CURVATURE * np.maximum(0.0, outside - DISTANT_FLAT) ** 2
     return np.where(water, -drop, land - drop), water
