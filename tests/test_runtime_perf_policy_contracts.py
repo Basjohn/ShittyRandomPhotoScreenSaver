@@ -412,7 +412,10 @@ def test_cursor_halo_uses_native_cursor_and_cached_semantic_input():
     assert "self._window.setCursor(cursor)" in cursor_controller
     assert '"pointer_owner": "native_qcursor"' in cursor_controller
     assert '"scene_position_binding": False' in cursor_controller
-    assert "QQuickItem" not in cursor_controller
+    # Its one scene item is empty and still (R-304): it holds the hidden cursor, is never placed and paints nothing.
+    assert cursor_controller.count("QQuickItem(") == 1
+    for moved_or_drawn in (".setX(", ".setY(", ".setPosition(", "ItemHasContents", "QQuickPaintedItem", "updatePaintNode"):
+        assert moved_or_drawn not in cursor_controller, moved_or_drawn
     assert "requestUpdate" not in cursor_controller
 
     # The two-second inactivity contract is deadline-based. Mouse polling only

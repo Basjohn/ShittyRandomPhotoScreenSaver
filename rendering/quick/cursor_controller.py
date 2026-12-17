@@ -25,7 +25,7 @@ from PySide6.QtGui import (
     QPolygonF,
     QRadialGradient,
 )
-from PySide6.QtQuick import QQuickWindow
+from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from .auxiliary import QuickAuxiliaryState
 
@@ -72,6 +72,12 @@ class QuickCursorController(QObject):
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._on_timer)
+        # Topmost and empty, taking no input: it holds the cursor while the Halo fades or hides (_apply_cursor).
+        root = window.contentItem()
+        self._rest_cover = None if root is None else QQuickItem(root)
+        if self._rest_cover is not None:
+            self._rest_cover.setObjectName("cursorRestCover")
+            self._rest_cover.setZ(1_000_000.0)
         self._apply_cursor(force=True)
 
     @property
@@ -329,6 +335,25 @@ class QuickCursorController(QObject):
                 root.unsetCursor()
             else:
                 root.setCursor(cursor)
+        # A pointer at rest hides over a control too. Set on the window alone, the hidden cursor outlasted the control's:
+        # Qt sets a control's shape only when the pointer comes to it, so moving on over the same link or resize edge
+        # showed the Halo (R-304). Held by the cover, Qt goes back to whatever lies under the pointer when it lets go.
+        cover = self._rest_cover
+        if cover is not None:
+            if self._closed:
+                self._rest_cover = None
+                cover.unsetCursor()
+                cover.setParentItem(None)
+                cover.deleteLater()
+            elif not self._admission_open:
+                cover.unsetCursor()
+            elif self._orbit_fade or (self._halo_enabled and (self._fade_step or not self._motion_visible)):
+                cover.setSize(root.size())
+                cover.setCursor(cursor)
+            else:
+                self._window.setCursor(cursor)
+                cover.unsetCursor()                 # last: what lies under the pointer has the final word
+                return
         self._window.setCursor(cursor)
 
     def _halo_cursor(self, shape: str, fade_step: int) -> QCursor:
