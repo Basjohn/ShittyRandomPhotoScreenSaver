@@ -111,13 +111,18 @@ its one flaw is that a few bubbles are missing close to us (below).
   fades into the haze with distance as a leaf beside it does. No bright ring where the water round it is dark.
 - [ ] **Match the mock close up (operator, 17 Dec, from the frames).** Judge each at 3x beside the mock, never only the
   whole frame:
-  - rays: "You cannot compromise coverage or quality of rays." Many fine streaks over the whole fan, strongest at the
-    surface, gone about two thirds down, the same from every side;
+  - rays: "You cannot compromise coverage or quality of rays." "Light is broad with some parts of it being brighter
+    making streaks seem to appear but not compromising coverage, it also has a depth mist of sorts the deeper you go
+    into the distance." One unbroken volume of light, brighter in parts, never separate streaks with dark gaps; the
+    water veils what stands further off;
   - leaves: "worse than in the mock on the leaves, their details and colours. Their shape and lighting has a lot of
     room to improve." A clean lance shape with a long tip, finely scalloped lit margins, one dark midrib, veins sweeping
     forward, deep green to yellow-green where light comes through;
   - microbubble streams: the mode's own, at least four dense columns of small rings;
   - rock: rounded near-black boulders, light only in fine points along the wet lips, weed on the tops.
+  - "You are FAR too quick to think you have parity in all respects!" Before parity is claimed, a critical second pair
+    of eyes (the operator asked for one) compares the frame with the mock area by area; its findings are worked off
+    here.
 - [ ] Most of the picture is dark: check the gradients for banding on an SDR display, and that silhouettes still
   separate from the water at card size.
 - [ ] Capture habitat off and on with one seed and camera: off is pixel-identical to EB today. Judge the full
