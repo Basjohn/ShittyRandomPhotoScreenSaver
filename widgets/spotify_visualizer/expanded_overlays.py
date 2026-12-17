@@ -91,8 +91,9 @@ def active_preset_display_name_keys(mode: Any) -> tuple[str, ...]:
 
 
 def resolve_active_preset_display_name(section: Mapping[str, Any] | None, mode: str | None = None) -> str:
-    """The active preset's name for ``mode`` (default: the section's mode) in Title Case; "" when there is none."""
+    """The playing preset's name for ``mode`` (default: the section's mode) in Title Case; "" when there is none."""
 
+    from core.settings.visualizer_drawable import drawable_preset_index
     from core.settings.visualizer_mode_registry import coerce_visualizer_mode_id
     from core.settings.visualizer_presets import get_preset_names, resolve_preset_index_from_mapping
     from utils.text_utils import title_case
@@ -101,7 +102,7 @@ def resolve_active_preset_display_name(section: Mapping[str, Any] | None, mode: 
         return ""
     try:
         mode_id = coerce_visualizer_mode_id(str(mode if mode is not None else section.get("mode", "")))
-        index = int(resolve_preset_index_from_mapping(mode_id, section))
+        index = drawable_preset_index(mode_id, int(resolve_preset_index_from_mapping(mode_id, section)))
         names = get_preset_names(mode_id)
     except (KeyError, TypeError, ValueError):
         return ""

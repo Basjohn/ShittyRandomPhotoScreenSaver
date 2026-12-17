@@ -68,11 +68,9 @@ Rules (owned here; item 8b's standing rules link to them):
    and simulation arithmetic; a test adds a settings-only uniform and draws it with no module rebuild. Then the Python
    renderer and its shaders are deleted in the same change (a transition's at the background family's switch, N5.2h).
    Never two permanent renderers.
-7. **D5.3's mandatory OpenGL twin is for original existing-mode port parity** (item 8b,
-   D5.3's 23 Nov supersession). Additional optional Vulkan-only fidelity features
-   may sit on an already accepted mode without cloning the extra effect for OpenGL;
-   original mode appearance and its OpenGL fallback stay intact. No such optional
-   integration is a blocker for native N5.8 Studio migration or NF.
+7. **Everything new here is Vulkan only** ([Vulkan first](../Guardrails.md#non-negotiable-boundaries); operator, 17
+   Dec). D5.3's OpenGL twin was for porting the modes that already existed. A new feature on one of those modes is off
+   on OpenGL, and the mode's original look stays intact there.
 8. **Ids**: the old `S3D-n` ids map to N-ids as in section 5's table (item 8b, standing rules).
 
 ## 2. When primitive work happens
@@ -665,13 +663,11 @@ proof of reactivity. Operator signs off live music response and editable authore
   Rendered WebPs, native live sessions and the new editable demonstration preset are **human review
   and artistic evidence only**, never automated image or value goldens. A Studio Save To Preset
   explicitly creates a *new* editable demonstration, preserving all existing authored files.
-- **Portability:** a new optional feature that truly requires mesh shaders may be exposed on
-  Vulkan only, with specific capability reason and disabled/inapplicable controls on OpenGL;
-  the existing base mode retains its original OpenGL/Vulkan parity. Do not fabricate a
-  lower-quality OpenGL twin just for the new feature; where shared cross-backend primitives
-  already suffice, use them. Versioned lifetime, warm-up, quality tier and bounded populations
-  follow the established native core. A primitive may land first with its harness; it counts
-  as a *finished approved visual integration* only with the Studio and new preset.
+- **Portability:** a new feature is Vulkan only and says what it needs; on OpenGL its controls are greyed with the
+  reason, presets that turn it on are stepped over, and the base mode draws as it did. A feature needing mesh shaders
+  says so, and is off the same way on a Vulkan card without them. Versioned lifetime, warm-up, quality tier and bounded
+  populations follow the established native core. A primitive may land first with its harness; it counts as a *finished
+  approved visual integration* only with the Studio and new preset.
 
 - **Do not convert the above checkboxes into mere request fulfilment screenshots.**
 - Their art targets are concrete quality bars for the live, editable, reactive Studio/production-renderer behaviour;
@@ -684,25 +680,26 @@ proof of reactivity. Operator signs off live music response and editable authore
 
 **1. Extruded Bubble: Kelp Cathedral (N6.7 mesh shaders if valuable, N6.2 geometry, N4.h shadows, existing N4.k
 shafts).** Use the operator-selected [darker Kelp Cathedral
-goal](Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png) as the primary composition and fidelity target.
-Keep the near-black rock slopes, slender kelp lit on its blade edges over silhouetted stands, deep teal water, one small
-pale core of light with a dim broken fan of rays, and small single bubbles at multiple depths. Canopy Cut isolates
-directional shadows only. Build a genuine small underwater kelp habitat in the same scene coordinate frame as the
-bubbles: individually rooted and tapered curved stalks with physically attached fronds, coherent variation in height,
-spacing, branching, shape, leaf size, curl, translucency, surface normals, light interception and real depth/occlusion.
-Spatial composition should leave clear routes for the bubbles instead of turning the entire view into a green curtain;
-near and distant kelp should separate naturally as the framed camera moves. Stalk bases resist displacement while tips
-sweep; fronds inherit host-stalk velocity and attachment, lag with their own bending/recoil and gradually settle. Water
-current varies continuously across the environment rather than all stalks performing an identical sine-wave dance.
-Reactivity: distinct mappings for slow background current, sustained phrase-driven bending and bounded phrase/onset
-flourishes in tip speed/leaf flutter; quiet scene remains alive, peaks have headroom and recovery retains inertia. Never
-detach leaves, tunnel stalks through bubbles without depth, billboard them to the camera, reset old stalks on a hit, or
-conflate their motion with newly spawned bubbles only. Studio: enable, habitat coverage, root zones, stalk
-count/spacing, height, thickness/taper, curvature/stiffness, frond density/size/curl, tint/material/transmission,
-optional shadow/shaft influence and orientation; current direction/base speed, sustained bend quiet-to-peak range, onset
-influence, leaf flutter/lag, response attack/relax, spatial coherence and turbulence limit. Segments, draw dispatch and
-shadow participation are bounded by quality. **Mesh-shader kelp is a genuine optional Vulkan-only feature if that
-fidelity warrants it; the existing accepted EB remains untouched on OpenGL.**
+goal](Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png) as the primary composition and fidelity target,
+with 2 or 3 big and 7 or 8 small bubbles added close to us (operator, 17 Dec). Keep the near-black rock slopes, slender
+kelp lit on its blade edges over silhouetted stands, deep teal water, one small pale core of light with a dim broken fan
+of rays, and small single bubbles at multiple depths. Canopy Cut isolates directional shadows only. Build a genuine
+small underwater kelp habitat in the same scene coordinate frame as the bubbles: individually rooted and tapered curved
+stalks with physically attached fronds, coherent variation in height, spacing, branching, shape, leaf size, curl,
+translucency, surface normals, light interception and real depth/occlusion. Spatial composition should leave clear
+routes for the bubbles instead of turning the entire view into a green curtain; near and distant kelp should separate
+naturally as the framed camera moves. Stalk bases resist displacement while tips sweep; fronds inherit host-stalk
+velocity and attachment, lag with their own bending/recoil and gradually settle. Water current varies continuously
+across the environment rather than all stalks performing an identical sine-wave dance. Reactivity: distinct mappings for
+slow background current, sustained phrase-driven bending and bounded phrase/onset flourishes in tip speed/leaf flutter;
+quiet scene remains alive, peaks have headroom and recovery retains inertia. Never detach leaves, tunnel stalks through
+bubbles without depth, billboard them to the camera, reset old stalks on a hit, or conflate their motion with newly
+spawned bubbles only. Studio: enable, habitat coverage, root zones, stalk count/spacing, height, thickness/taper,
+curvature/stiffness, frond density/size/curl, tint/material/transmission, optional shadow/shaft influence and
+orientation; current direction/base speed, sustained bend quiet-to-peak range, onset influence, leaf flutter/lag,
+response attack/relax, spatial coherence and turbulence limit. Segments, draw dispatch and shadow participation are
+bounded by quality. **Mesh-shader kelp is a genuine optional Vulkan-only feature if that fidelity warrants it; the
+existing accepted EB remains untouched on OpenGL.**
 
 **2. Waveform Ribbon: Smoke Signals (N6.3 advected smoke, N4.f2 reduced-res volumes).**
 Real volumetric smoke emerges from art-directable sources ON the moving ribbons
@@ -860,12 +857,12 @@ from each.
 merely speed). **Two distinct consumers, with different compatibility contracts:**
 - **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL ->
   native Vulkan parity and all accepted rendering. If mesh shaders subsequently **accelerate/rewrite
-  that original accepted rendering**, its QRhi/indirect or compute-cull + indirect twin must
-  preserve the same original picture on OpenGL and Vulkan without the feature. Candidates
+  that original accepted rendering**, the route drawn today stays, unchanged, for OpenGL and for Vulkan cards without
+  them; no new twin is built (operator, 17 Dec). Candidates
   remain existing EB beads/bubbles, Neon Lake terrain/culling and Waveform ribbons.
-  Proof: original-mode visual parity with the twin, N2.6 GPU median/p90, clean validation.
+  Proof: the same picture as the route it replaces, N2.6 GPU median/p90, clean validation.
   A **new** optional artistic effect ADDED after native port acceptance (approved N6 Kelp
-  Cathedral, for example) may instead be feature-gated Vulkan-only, with no OpenGL
+  Cathedral, for example) is Vulkan only, with no OpenGL
   reproduction of its *new art*, and disabled without perturbing the base mode.
   Neither class changes existing presets or holds up the native Studio or NF flip.
   N6.2 scene geometry and N6.3 smoke remain shared primitive candidates; their

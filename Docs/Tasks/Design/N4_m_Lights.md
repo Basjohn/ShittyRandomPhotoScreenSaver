@@ -21,7 +21,7 @@ irradiance from up to 96 sources. Preserve squared radius, integrated RGB flux a
 
 - [ ] Convert the loose arrays to the production pass-block layout using existing packing and reflection.
   Verify vec3 stride, shader offsets, total range and active count through `native/core/src/program_blocks.cpp`.
-  Refuse invalid counts and non-finite inputs. Check zero, one, last slot and full capacity on both APIs.
+  Refuse invalid counts and non-finite inputs. Check zero, one, last slot and full capacity on Vulkan.
 - [ ] Compare a receiver grid to a CPU calculation for facing, grazing, back-facing, coincident and distant
   lights. Change one radius and poison unused entries. Measure block traffic and fragment cost by count,
   deriving quality caps before enabling any scene.

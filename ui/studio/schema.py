@@ -14,6 +14,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping
 
+from core.settings.visualizer_mode_settings import control_condition
+
 # Instruments the shell knows how to draw. A mode picks one per property; the
 # framework never infers an instrument from the storage shape alone (brief §9).
 SCALAR = "scalar"            # one bounded number: compact slider + exact entry
@@ -449,15 +451,6 @@ def settings_label(text: str) -> str:
     return str(text).rstrip(":").strip()
 
 
-def control_condition(control, attribute: str = "when") -> tuple:
-    """A registry control's ``when`` (or ``enabled_when``) as Studio terms: ((key, (accepted values...)), ...)."""
-    when = getattr(control, attribute, None)
-    if not when:
-        return ()
-    terms = (when,) if isinstance(when[0], str) else when
-    return tuple((key, tuple(value) if isinstance(value, tuple) else (value,)) for key, value in terms)
-
-
 def control_available(control) -> bool:
     """The spec's availability rule (a control's ``availability`` flag, resolved by
     ``spec_mode_builder.resolve_spec_reference``): unavailable controls remain visible but cannot be edited."""
@@ -465,6 +458,15 @@ def control_available(control) -> bool:
         return True
     from ui.tabs.media.spec_mode_builder import resolve_spec_reference
     return bool(resolve_spec_reference(control.availability[0]))
+
+
+def control_unavailable_reason(spec, control) -> str:
+    """Why ``control`` is shown greyed, or "": its availability flag is down, or this run cannot draw its effect
+    (``visualizer_drawable``; ``Docs/Contracts.md``, "What this run can draw")."""
+    if not control_available(control):
+        return control.availability[1]
+    from core.settings.visualizer_drawable import control_unmet_reason
+    return control_unmet_reason(spec, control)
 
 
 def _toggle_text(control) -> str:
@@ -568,12 +570,13 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
         override = dict(overrides.get(key, {}))
         label = override.pop("label", None) or control_label(control, prefix)
         terms = conditions.get(key, {})
-        enabled = control_available(control)
-        if not enabled:
-            override.update(enabled=False, tooltip=control.availability[1])
+        reason = control_unavailable_reason(spec, control)
+        enabled = not reason
+        if reason:
+            override.update(enabled=False, tooltip=reason)
         common = dict(workspace=workspace, group=group, enabled=enabled,
                       enabled_when=control_condition(control, "enabled_when"),
-                      tooltip=control_tooltip(control, label) if enabled else control.availability[1],
+                      tooltip=reason or control_tooltip(control, label),
                       when=control_condition(control) + tuple(terms.get("when", ())),
                       when_any=tuple(terms.get("when_any", ())), priority=priority.get(key, 100),
                       icon=icons.get(key[len(prefix):], ""))
@@ -623,6 +626,7 @@ __all__ = [
     "ResponseCell", "ResponseSource", "ResponseTarget", "StudioResponse",
     "CHOICE", "COLOUR", "COUNT", "INSTRUMENTS", "RANGE", "SCALAR", "SHAPE", "SHAPE_BANDS", "SHAPE_BLEND",
     "SWITCH", "SceneObject", "ShapeLayout", "ShapeSpec", "StudioAction", "StudioProperty", "StudioSchema",
-    "Workspace", "choice_entries", "condition_hidden", "condition_waiting", "control_available", "control_bucket", "control_condition",
-    "control_label", "control_tooltip", "place_groups", "settings_label", "slider_decimals", "spec_properties",
+    "Workspace", "choice_entries", "condition_hidden", "condition_waiting", "control_available", "control_bucket",
+    "control_condition", "control_label", "control_tooltip", "control_unavailable_reason", "place_groups",
+    "settings_label", "slider_decimals", "spec_properties",
 ]

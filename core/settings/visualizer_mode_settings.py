@@ -44,6 +44,12 @@ border and border opacity; Rainbow: Taste the Rainbow and its speed) are spec en
 ``bar_appearance`` and ``rainbow`` buckets (``shared_family_entries``), for each mode the registry says owns them.
 A control may also be shown only while another control holds a value (``when``), so a group that only
 matters while its toggle is on hides with it.
+
+``needs`` (``core.settings.graphics_abilities.Needs``) goes on the one control that turns a new effect on: what the
+effect needs to draw and the value that leaves it undrawn. Everything new is Vulkan only. Where the run cannot draw it
+the effect runs at that value, this control and those waiting on it are greyed with the reason, and presets turning it
+on are stepped over (``core/settings/visualizer_drawable.py``); what is stored stays. A choice with only some looks that
+need it splits: the new look is its own switch.
 """
 from __future__ import annotations
 
@@ -56,6 +62,7 @@ from importlib import import_module
 from types import MappingProxyType
 from typing import Union
 
+from core.settings.graphics_abilities import Needs
 from rendering.gl_programs.extruded_spectrum_options import EXTRUDED_COLOURINGS
 from rendering.gl_programs.spectrum_options import (
     SPECTRUM_GEOMETRIC_PATTERNS, SPECTRUM_GHOST_COLOUR_SOURCES, SPECTRUM_MAX_BARS, SPECTRUM_PATTERN_ANCHORS,
@@ -135,6 +142,7 @@ class Slider:
     runtime_low: float | None = None
     runtime_high: float | None = None
     display_multiplier: float = 1.0
+    needs: Needs | None = None
 
     def position(self, value: object) -> int:
         # The nearest position: a value the slider stored (position / scale) maps back to that same position. A
@@ -203,6 +211,7 @@ class Toggle:
     enabled_when: EnabledWhen = ()
     runtime_bool: bool = False
     also_presentation: bool = False
+    needs: Needs | None = None
 
     def admit(self, value: object, default: object) -> bool:
         if isinstance(value, bool):
@@ -258,6 +267,7 @@ class Choice:
     # The persisted values are the whole numbers in ``choices`` themselves (an audio block size), shown by
     # ``labels``; a stored number outside them becomes the default.
     numeric: bool = False
+    needs: Needs | None = None
 
     def _normalize(self, value: object) -> object:
         if self.normalizer:
@@ -363,6 +373,7 @@ class Range:
     source: bool = False
     availability: tuple[str, str] = ()
     scalar: bool = False
+    needs: Needs | None = None
 
     def admit(self, value: object, default: object) -> list[float | int]:
         if self.scalar and not isinstance(value, (list, tuple, bool)) and _finite(value) is not None:
@@ -620,6 +631,11 @@ class ModeSettings:
     @cached_property
     def controls(self) -> tuple[Control, ...]:
         return tuple(entry for entry in self.entries if not isinstance(entry, Custom))
+
+    @cached_property
+    def needing_controls(self) -> tuple[Control, ...]:
+        """The controls that turn on an effect not every run can draw (``needs``)."""
+        return tuple(control for control in self.controls if getattr(control, "needs", None) is not None)
 
     @cached_property
     def body_entries(self) -> tuple[Entry, ...]:
@@ -2408,6 +2424,15 @@ def spec_control(key: str) -> Control | None:
         if control.key == key:
             return control
     return None
+
+
+def control_condition(control: Control, attribute: str = "when") -> tuple:
+    """A control's ``when`` (or ``enabled_when``) as terms that must all hold: ((key, (accepted values...)), ...)."""
+    when = getattr(control, attribute, None)
+    if not when:
+        return ()
+    terms = (when,) if isinstance(when[0], str) else when
+    return tuple((key, tuple(value) if isinstance(value, tuple) else (value,)) for key, value in terms)
 
 
 def control_runtime_attr(control: Control) -> str:

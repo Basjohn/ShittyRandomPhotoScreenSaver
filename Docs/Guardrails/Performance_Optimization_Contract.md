@@ -249,8 +249,9 @@ and stale completions. Worker retirement cancels callbacks and releases transpor
 Qt/Quick/GPU state.
 
 Startup/recreation may prepare deterministic current-generation work while hidden, but reveal is readiness-owned rather
-than fixed-sleep-owned. Native code is admitted only for a measured local bottleneck and remains subordinate to the one
-Quick-window-per-display topology.
+than fixed-sleep-owned. Drawing and the work derived from it belong to the native core from the start ([native core
+first](../Guardrails.md#non-negotiable-boundaries)); other native code still needs a measured local bottleneck. Both
+stay inside the one Quick-window-per-display topology.
 
 ## 4. 2026-09-01 reference envelopes — evidence, not hard SLAs
 
@@ -439,9 +440,11 @@ Preserve that failing condition first. Do not schedule synthetic soak/probe camp
 percentile. If a real defect is reproduced, use existing diagnostics before adding instrumentation, then add only the
 smallest missing measurement needed to localize it.
 
-Stable CPU/GPU/cache/thread/handle numbers and small distributed driver/GL costs remain non-targets unless the failing
-evidence shows avoidable work or growth. Any reopened work still owes the full freshness/reactivity/latency-tail
-acceptance contract above.
+Stable cache/thread/handle numbers and small distributed driver costs remain non-targets unless the failing evidence
+shows avoidable work or growth. **A mode's steady GPU cost is a target in its own right** (operator, 16 Dec, of Neon
+Lake: "already surprisingly expensive at times"): a mode over its design note's ceiling, or one the operator calls
+expensive, is worked on without a stall to show for it. Any reopened work still owes the full
+freshness/reactivity/latency-tail acceptance contract above.
 
 
 ## Instrumentation/tool ownership

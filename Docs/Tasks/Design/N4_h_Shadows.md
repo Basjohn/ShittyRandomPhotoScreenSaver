@@ -4,7 +4,7 @@
 
 The checklist for one shared directional shadow map, built harness first and independent of any mode. It adds the
 smallest missing depth target and compare sampler, fits and stabilises the light frustum, and proves bias, acne and
-crawl behaviour on both graphics APIs. Waveform strip shadows (Shadow Theatre) and Kelp leaf shadows (Canopy Cut) are
+crawl behaviour on Vulkan. Waveform strip shadows (Shadow Theatre) and Kelp leaf shadows (Canopy Cut) are
 the first consumers.
 
 ## Index
@@ -31,9 +31,9 @@ judge that before any second occluder is built ([N4.k](N4_k_Shafts.md)).
 - [ ] Trace `rendering/native/mode.py` target, sampler and pass declarations through
   `native/core/src/mode_schema.cpp`, `mode_content.cpp` and `scene_targets.cpp`. Add the smallest missing
   depth-only D32F target and single linear compare sampler support. Prove one-texel compare direction and
-  near/far conventions on OpenGL and Vulkan before relying on them. Reject invalid target/sampler combinations.
+  near/far conventions on Vulkan before relying on them. Reject invalid target/sampler combinations.
 - [ ] Fit one directional light frustum to admitted caster/receiver bounds, stabilise its texel origin and
-  handle outside coordinates explicitly. Measure per-backend pipeline depth bias and bounded softness taps
+  handle outside coordinates explicitly. Measure pipeline depth bias and bounded softness taps
   on sloped, touching and separated geometry. Compare resolution tiers, depth memory and caster cost.
 - [ ] Sweep light, zoom and orbit through overlapping casters. Require a stable contact edge, no acne,
   detached shadow, frustum-edge strip or crawl. Disable a caster and a receiver independently, then all.

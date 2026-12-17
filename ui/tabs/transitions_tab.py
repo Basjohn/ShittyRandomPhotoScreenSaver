@@ -37,6 +37,7 @@ from rendering.transition_settings import (
 from rendering.transition_registry import (
     canonicalize_transition_name,
     is_transition_available,
+    is_transition_available_on_backend,
     transition_unavailability_reason,
     get_transition_setting_names,
 )
@@ -1426,18 +1427,21 @@ class TransitionsTab(QWidget):
                 continue
             available = is_transition_available(name)
             activated = self._transition_activated(name)
+            # One this run cannot draw stays listed, greyed, with its reason; a withdrawn one is not listed at all.
+            drawn = available and is_transition_available_on_backend(name)
+            reason = transition_unavailability_reason(name)
             button.setVisible(available and activated)
-            button.setEnabled(available and activated)
-            button.setToolTip(transition_unavailability_reason(name) if not available else "")
+            button.setEnabled(drawn and activated)
+            button.setToolTip(reason)
             pool_row = getattr(self, "_pool_checkboxes", {}).get(name)
             if pool_row is not None:
                 pool_row.setVisible(available and activated)
-                pool_row.setEnabled(available and activated)
-                pool_row.setToolTip(transition_unavailability_reason(name) if not available else "")
+                pool_row.setEnabled(drawn and activated)
+                pool_row.setToolTip(reason)
             activation_row = getattr(self, "_activation_checkboxes", {}).get(name)
             if activation_row is not None:
-                activation_row.setEnabled(available)
-                activation_row.setToolTip(transition_unavailability_reason(name) if not available else "")
+                activation_row.setEnabled(drawn)
+                activation_row.setToolTip(reason)
             if not activated and name == current:
                 deactivated_current = True
         if not getattr(self, "_loading", False) and deactivated_current:

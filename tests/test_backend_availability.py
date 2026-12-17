@@ -1,10 +1,10 @@
-"""The "available on this backend" answer of the capability registries (D10 point 2, Current_Plan.md item 8b N2.7).
+"""The "available on this backend" answer of the capability registries (``Docs/Contracts.md``, "What this run can draw").
 
 A mode without a renderer on the process's backend is not offered there (never started, activated or cycled to);
 a transition without one runs as Crossfade; the background and backdrop come from the native core on
 every backend (N5.2h). The process's backend is the one owner's (``rendering.quick.bootstrap``);
-these tests answer "vulkan" from it without changing Qt. Which modes and transitions are ported is read from each
-descriptor, never listed here: a port is simulated by giving one descriptor the backend.
+these tests answer "vulkan" from it without changing Qt. What each mode and transition draws on is read from its
+descriptor, never listed here. Device abilities, effects and presets: ``tests/test_run_drawable.py``.
 """
 from __future__ import annotations
 
@@ -48,15 +48,20 @@ def _enabled() -> tuple[str, ...]:
 # ---------------------------------------------------------------------------------------------------------- OpenGL
 
 
-def test_on_opengl_every_mode_and_transition_has_its_renderer_and_nothing_changes():
-    # The pytest process runs the product path: the owner chose OpenGL.
+def test_on_opengl_what_declares_it_is_offered_and_nothing_about_it_changes():
+    # The pytest process runs the product path: the owner chose OpenGL. New modes and transitions are Vulkan only.
+    kept = [d for d in modes.iter_all_visualizer_mode_descriptors() if "opengl" in d.renderer_backends]
+    assert kept, "the OpenGL fallback draws no mode at all"
     for descriptor in modes.iter_all_visualizer_mode_descriptors():
-        assert "opengl" in descriptor.renderer_backends
-        assert modes.is_mode_available_on_backend(descriptor.mode_id)
-        assert modes.resolve_backend_mode(descriptor.mode_id, None) == modes.resolve_effective_mode(
-            descriptor.mode_id, None)[0]
+        assert modes.is_mode_available_on_backend(descriptor.mode_id) == (descriptor in kept)
+    for descriptor in kept:
+        effective = modes.resolve_effective_mode(descriptor.mode_id, None)[0]
+        if modes.is_mode_available_on_backend(effective):
+            assert modes.resolve_backend_mode(descriptor.mode_id, None) == effective
     for descriptor in transitions.iter_transition_descriptors():
-        assert transitions.resolve_backend_transition_name(descriptor.setting_name) == descriptor.setting_name
+        runs = transitions.resolve_backend_transition_name(descriptor.setting_name)
+        assert runs == (descriptor.setting_name if "opengl" in descriptor.renderer_backends
+                        else transitions.BACKEND_FALLBACK_TRANSITION)
     assert not modes.is_mode_available_on_backend("no_such_mode", "opengl")
 
 

@@ -6,6 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Dict, Mapping
 
+from core.settings.visualizer_drawable import drawable_preset_index, step_preset_index
 from core.settings.visualizer_mode_registry import (
     coerce_visualizer_mode_id,
     get_preset_key,
@@ -45,7 +46,8 @@ def resolve_next_visualizer_runtime_preset(
     mode: str | None = None,
     direction: int = 1,
 ) -> VisualizerRuntimePresetCycleTarget:
-    """Resolve exactly one directional preset step without mutating either input.
+    """Resolve exactly one directional preset step without mutating either input: from the preset that plays to the
+    next one this run draws (``visualizer_drawable``).
 
     A missing per-mode Custom snapshot is seeded from the persisted raw section
     before any curated replacement.  This makes first use deterministic while
@@ -72,7 +74,9 @@ def resolve_next_visualizer_runtime_preset(
     source = deepcopy(dict(visualizer_config))
     source["mode"] = mode_key
     source_index = resolve_preset_index_from_mapping(mode_key, source)
-    target_index = (source_index + direction) % preset_count
+    target_index = step_preset_index(mode_key, drawable_preset_index(mode_key, source_index), direction, preset_count)
+    if target_index == source_index:
+        raise ValueError(f"visualizer mode has no other preset this run draws: {mode_key}")
     custom_index = get_custom_preset_index(mode_key)
 
     # Only this mode's snapshot is read or replaced; the others pass through as stored.

@@ -590,10 +590,9 @@ Retired state cannot enter a replacement Quick scene, trigger reveal, or mutate 
 
 ## 16. Native renderer rule
 
-A native/C++ visualizer renderer is not a default optimization step.
-
-Only consider localized native code if profiling of the current Quick implementation proves a
-specific Python render callback materially limits the result.
+The native core draws every Visualizer, and new drawn work starts there ([native core first; Vulkan
+first](../Guardrails.md#non-negotiable-boundaries)). No profile has to prove a Python route too slow first: there is no
+Python route.
 
 Keep the same logical contract and the same display `QQuickWindow`.
 

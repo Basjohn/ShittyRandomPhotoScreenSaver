@@ -10,6 +10,10 @@ wins when the two differ. D17 describes the N3.4 stages; the live follow-ups are
 
 ## How to use it
 
+**This is for porting something that already has a picture.** New work has none to match and no OpenGL side: it uses the
+port checklist (section 1) and its primitive's own section here, and its whole proof is the [shared proof for primitive
+sheets](../Tasks/Design/README.md#shared-proof-for-primitive-sheets).
+
 A port brief names the sections it uses ("follow Native Port Playbook: the port checklist, the standard proof, E3 and
 E10") and does not restate them. The catalogue entry for each primitive (what it is for, who uses it, today's
 numbers) is `Docs/Reference/Primitives.md`; each section below links to its entry. A trap is a defect class an audit
@@ -63,8 +67,9 @@ found in this kind of code: the port proves it absent, with the negative control
     same frame; everything is released with the content on the render thread; a content made again tells its owner
     once (D14 point 3; D15 point 2; D16 point 7 and choice I).
 14. **Anything that appears or disappears fades**; a refused frame keeps the last drawn one (D12 point 5).
-15. **A native route beside QRhi needs the lead's line first**, with its OpenGL twin; agents stop and report the
-    measurement (Handbook section 8; D15 point 7; D16 point 5).
+15. **A native route beside QRhi needs the lead's line first**; agents stop and report the measurement (Handbook section
+    8; D15 point 7; D16 point 5). New work owes it no OpenGL twin; where it replaces something OpenGL draws today,
+    today's route stays as OpenGL's.
 16. **Convert the Python shader first**, in the Python renderer, with stills before and after; the core then draws the
     same file, and parity is judged against that conversion (D15 point 5, choice F).
 17. **Formats and conventions**: no RG16F, RG32F or R11G11B10F in QRhi (widen, or two R16F, Plan formats box and

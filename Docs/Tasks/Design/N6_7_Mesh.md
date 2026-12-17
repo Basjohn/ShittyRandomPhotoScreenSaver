@@ -26,6 +26,10 @@ Rain](../../Future_Work/Concrete_Rain.md) follows. Preserve the separate compati
   the mesh round of `device_loss_check.py`. Distinguish advertised, enabled, command-resolved and usable.
   Check actual output and workgroup limits. Require mesh support, and task support only for a task stage.
   Use `device_without_mesh_shader` to prove refusal before any raw pipeline creation.
+- [ ] Give the product the answer before a device exists: today it comes from the first hosted window's device, so
+  Settings opened on its own cannot grey a mesh shader control until a Studio or display window has run. The core reads
+  it from the chosen physical device when the instance starts; `quick_backend_abilities` in
+  `rendering/quick/bootstrap.py` is the one reader.
 - [ ] Add Vulkan-only GLSL .mesh and optional .task compilation to SPIR-V with SPV_EXT_mesh_shader,
   validation and embedded native packs. Include an intentionally invalid source and an over-limit declaration.
   Keep ordinary .vert/.frag/.comp QSB validation unchanged. Check the packaged shader identity.
@@ -41,8 +45,8 @@ Rain](../../Future_Work/Concrete_Rain.md) follows. Preserve the separate compati
 
 - [ ] Prove real producer/consumer barriers, bounds, resize, retirement, device loss/recovery and fidelity
   against its authored goal with the mode. Show a precise availability reason on unsupported devices.
-  New Vulkan-only modes need no invented OpenGL twin. An acceleration of existing rendering must retain an
-  equivalent non-mesh route. A genuinely new optional effect may be unavailable while the base mode stays intact.
+  New modes and effects need no OpenGL twin. An acceleration of existing rendering leaves today's route in place for
+  devices without mesh shaders. A new optional effect may be unavailable while the base mode stays intact.
 
 ## New-mode views after harness admission
 

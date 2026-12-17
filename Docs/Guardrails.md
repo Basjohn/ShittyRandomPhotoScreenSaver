@@ -39,16 +39,24 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   control. Automatic fallbacks warn/error with their reason; capacity violations never fall back.
   One owner of logical state: never keep a main-side engine or tick copy beside the worker, never block the
   GUI on a worker reply, and keep the worker importing QtCore only ([Contracts](Contracts.md) "Process path").
-- **Graphics backend (decided 5 Nov 2026, [decision](Future_Work/Graphics_Backend_Decision_2026-11-05.md); on 12 Nov
-  2026 the native core was admitted as `Current_Plan.md` item 8b, Vulkan the default and OpenGL selectable, see the
-  decision's addendum and `Future_Work/Native_Core_P3_Decisions.md`):** Vulkan (or any non-GL API) is a **native
-  (compiled) render core that renders into targets it owns and reaches the window through a scene-graph texture node
-  with a material of its own (not a `QSGRenderNode`), hosted by Qt Quick on its RHI backend**: that is better than today
-  (no GIL on the render thread; DLSS/FSR via the RHI native handles). A Python-driven Vulkan/D3D port is forbidden: far
-  more API calls per frame, each fighting for the GIL, so it is worse than today's GL. The operator withdrew the
-  DLSS/FSR ban on 1 Dec now that Vulkan is in use; the current [performance
-  contract](Guardrails/Performance_Optimization_Contract.md) owns eligibility and proof. Investigate waste, churn and
-  Vulkan-specific costs before upscaling. New GPU code follows the port-readiness rules in the backend decision.
+- **Vulkan first, OpenGL is only the fallback (operator, 17 Dec 2026: "Vulkan is the primary, OGL is only a fallback for
+  everything new we skip OGL. Only keeping it alive and stable as an existing fallback. We do not let OGL hobble us and
+  make full use of Vulkan and the native core for best fidelity and performance").** How the core reaches the window and
+  why: [the decision](Future_Work/Graphics_Backend_Decision_2026-11-05.md).
+  - **New work the core draws is Vulkan only:** a mode, transition, primitive, effect or control is designed for Vulkan
+    and everything the core can do there, with no OpenGL version, proof or cost figure. Never choose a smaller design,
+    format, count or shader feature so that OpenGL could follow.
+  - **OpenGL keeps what it draws today, alive and stable:** it starts, draws those modes and transitions as they are and
+    is fixed when it breaks. A change to a pass both draw is checked on it once. One more value in such a pass works
+    there by itself and needs no gate; OpenGL is never the reason to shape it.
+  - **What this run cannot draw is declared once and skipped, never faked, degraded or silently dropped.** A mode or
+    transition names its backends (Vulkan alone unless it says otherwise); a control names what it needs. A mode or
+    preset that needs more than this run has is stepped over, shown greyed with its reason, and the stored choice is
+    never rewritten. Owner: [What this run can draw](Contracts.md#what-this-run-can-draw).
+  - **A Vulkan card may lack an ability too** (mesh shaders): the same declaration covers it, and a declared limit is
+    read from the device, never assumed from this machine's card.
+  - A Python-driven Vulkan or D3D renderer stays forbidden. Lossy methods (variable rate shading, DLSS, FSR) follow the
+    [performance contract](Guardrails/Performance_Optimization_Contract.md).
 - **Native core first (operator, 16 Dec 2026: "We moved to the core for a reason, we built it for a reason, to avoid
   waiting on threads or contention or gui stalls etc and to have more optimization potential").** It holds for every new
   feature, control, primitive, mode and optimisation, and is settled in its design note, before code:
@@ -62,13 +70,18 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
     change and a lookup every frame; the core does it on the very texture it draws, from one record number.
   - A CPU copy of something the core holds, a per-frame Python loop over drawn things, a grab or a read-back is the sign
     the work is on the wrong side. When the core lacks the ability, look for it in the existing mechanisms first, then
-    extend the core generally (both backends, Linux at parity, its ABI and checks); never a mode's own workaround.
+    extend the core generally (for Vulkan, Linux at parity, with its ABI and checks); never a mode's own workaround.
+  - **Small fixed data is not geometry work:** one template mesh (a blade, a pebble, a card) that Python builds and
+    sends once is data. Whatever is grown, scattered, placed, bent or moved from it is the core's.
   - An optimisation asks in this order: need it be done at all, can it run once a change, can it move off Python and the
     GUI or render thread into the core, and only then can it be made faster where it is.
   - Python keeps what suits it: Settings and files, networks and providers, authoring tools, tests, and the existing
     logical tick in the engine worker. A part that works is not ported for its own sake.
-  - A new feature's note states its Python cost a frame (its record fields, nothing else), its GPU cost on and off, and
-    that off skips it.
+  - A new feature's design note states, before code: its Python cost a frame (its record fields, nothing else); that off
+    skips it; which of the core's declared limits it takes and what its mode then has left (targets, passes, buffers,
+    images, meshes: the `MAX_` figures in `rendering/native/mode.py`); and its **GPU ceiling**, in milliseconds at 4K
+    for the whole mode with it on, beside what the mode costs today. Over the ceiling it is made cheaper, or the
+    operator chooses with both pictures and both figures in front of them; it is never accepted in silence.
 - Settings remembers only the active tab/pill editing path and necessary ancestors. Inactive buckets close; Settings
   values and presets remain freely editable.
 - Use the present virtual environment and bounded focused tests. **No environment-variable flags or toggles (feature

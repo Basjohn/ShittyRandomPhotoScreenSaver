@@ -41,7 +41,7 @@ from core.settings.visualizer_mode_registry import (
     iter_visualizer_mode_descriptors,
     iter_all_visualizer_mode_descriptors,
     is_mode_active,
-    is_mode_available_on_backend,
+    mode_unmet_reason,
     resolve_effective_enabled_modes,
     resolve_effective_mode,
 )
@@ -105,8 +105,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._last_vis_mode_section = None
         self._mode_pills: dict[str, QPushButton] = {}
         self._mode_admission_checkboxes: dict[str, QCheckBox] = {}
-        # D10 point 2 on the diagnostic backend (the Vulkan rehearsal): a mode with no renderer there is greyed, with
-        # its reason. On OpenGL every mode has one and this is empty. Read once: the backend never changes.
+        # A mode this run cannot draw is greyed with its reason (``Docs/Contracts.md``, "What this run can draw").
+        # Read once: the backend never changes.
         self._modes_without_renderer = self._resolve_modes_without_renderer()
 
         self._initialize_visualizer_settings_context_state()
@@ -125,14 +125,11 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
     @staticmethod
     def _resolve_modes_without_renderer() -> dict[str, str]:
-        """{mode id: the one-line reason} for every active mode with no renderer on the process's backend."""
-        from rendering.quick.bootstrap import QuickBackend, quick_backend_api
-
-        backend = QuickBackend(api=quick_backend_api()).qt_graphics_api
+        """{mode id: the one-line reason} for every active mode this run cannot draw."""
         return {
-            descriptor.mode_id: f"No {backend} renderer yet: the saver skips this mode on the {backend} backend."
+            descriptor.mode_id: f"{reason} The saver skips this mode; your choice is kept."
             for descriptor in iter_all_visualizer_mode_descriptors()
-            if is_mode_active(descriptor.mode_id) and not is_mode_available_on_backend(descriptor.mode_id)
+            if is_mode_active(descriptor.mode_id) and (reason := mode_unmet_reason(descriptor.mode_id))
         }
 
     def _load_widget_defaults(self) -> Dict[str, Dict[str, Any]]:
@@ -291,16 +288,13 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         shared_styles.apply_shared_label_style(mode_intro, "INFO_LABEL_STYLE")
         behavior_layout.addWidget(mode_intro)
         if self._modes_without_renderer:
-            # Only on the diagnostic backend: one line for the greyed modes; each says why in its tooltip.
-            from rendering.quick.bootstrap import QuickBackend, quick_backend_api
-
-            backend = QuickBackend(api=quick_backend_api()).qt_graphics_api
-            unported = QLabel(f"Greyed modes have no {backend} renderer yet: the saver skips them on the "
-                              f"{backend} backend.")
-            unported.setObjectName("visualizerModesWithoutRenderer")
-            unported.setWordWrap(True)
-            shared_styles.apply_shared_label_style(unported, "INFO_LABEL_STYLE")
-            behavior_layout.addWidget(unported)
+            # One line for the greyed modes; each says why in its tooltip.
+            greyed = QLabel("Greyed modes cannot be drawn with the graphics in use, so the saver skips them. Hover one "
+                            "to see what it needs.")
+            greyed.setObjectName("visualizerModesWithoutRenderer")
+            greyed.setWordWrap(True)
+            shared_styles.apply_shared_label_style(greyed, "INFO_LABEL_STYLE")
+            behavior_layout.addWidget(greyed)
 
         for descriptor in iter_all_visualizer_mode_descriptors():
             if not is_mode_active(descriptor.mode_id):

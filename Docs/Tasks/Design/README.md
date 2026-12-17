@@ -61,22 +61,29 @@ for the full control and visual requirements. Independent harnesses need no arti
 
 ## Shared proof for primitive sheets
 
-Apply the [port playbook](../../Guides/Native_Port_Playbook.md) and
-[native proof guide](../../Guides/Native_Parity_And_Timing_Proof.md). Paths below and in sheets start at repo root.
-Harness basenames resolve under `native/core/python/`. Recheck source before acting on historical catalogue statuses.
-Keep each measurement runnable by an agent from this checkout with the native cores. Use hidden hosts,
-private inputs and CLI options. Record a repeatable command, revision, core identity, input, camera and
-seed, backend, output path and pass criteria. A missing measurement needs a harness check. Leave package
-and installer work outside the measurement path.
+**This list is a new primitive's whole proof, on Vulkan** ([Vulkan
+first](../../Guardrails.md#non-negotiable-boundaries)). It has no old picture to match, so the parity rules,
+recorded-take coverage and OpenGL halves of the [port playbook](../../Guides/Native_Port_Playbook.md) and [native proof
+guide](../../Guides/Native_Parity_And_Timing_Proof.md) do not apply: use the playbook's port checklist and the
+primitive's own section, and the guide only for timing in the running saver. OpenGL owes one check: the host mode, with
+the feature off, draws there as before. Paths below and in sheets start at repo root. Harness basenames resolve under
+`native/core/python/`. Recheck source before acting on historical catalogue statuses. Keep each measurement runnable by
+an agent from this checkout with the native cores. Use hidden hosts, private inputs and CLI options. Record a repeatable
+command, revision, core identity, input, camera and seed, backend, output path and pass criteria. A missing measurement
+needs a harness check. Leave package and installer work outside the measurement path.
 
+- [ ] State in the sheet, before code, the core limits the primitive takes and what its host mode has left, and the GPU
+  ceiling for the whole mode at 4K with it on ([the rule](../../Guardrails.md#non-negotiable-boundaries)).
 - [ ] Start with a small deterministic failing scene and a negative control for the named defect. Compare to the
   original component harness where available. Keep new rendering native, in the existing program, resource and
   frame owners. Use triangle lists or degenerate strips, instanced quads for points and lines, no restart indices.
-- [ ] Prove supported native APIs with shader validation, pixel probes and motion, then resize, quality switch,
-  teardown and device loss. Measure CPU and GPU p50/p90 and tails, allocation and work counts at card and 4K.
+- [ ] Prove it on Vulkan with shader validation, pixel probes and motion, then resize, quality switch, teardown and
+  device loss. Measure CPU and GPU p50/p90 and tails, allocation and work counts at card and 4K.
   Record workload, clocks in MHz, utilisation and delivered frames alongside those costs.
   Disabled features must match the original frame with no effect-only resources, analysis, passes or simulation.
-- [ ] For **each integration**, declare typed controls in `core/settings/visualizer_mode_settings.py`, route through
+- [ ] For **each integration**, declare typed controls in `core/settings/visualizer_mode_settings.py`, with what the
+  feature `needs` on its switch or amount ([What this run can draw](../../Contracts.md#what-this-run-can-draw)), route
+  through
   the mode bucket and `ui/studio/schema.py` (`spec_properties`) and existing adapter to production. Reuse that
   mode's clock and audio snapshot. Exercise each control, off, extremes, quiet, sustained, accent and recovery.
   Cover preview, undo/redo, Save/Cancel, Custom, Settings and restart with synthetic, test-owned settings.

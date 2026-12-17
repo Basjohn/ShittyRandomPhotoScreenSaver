@@ -24,6 +24,8 @@ of it.
   (milestone…](#addendum-12-nov-2026-the-operators-direction-and-what-it-supersedes-here-milestone-audit)
 - [Addendum, 23 Nov 2026: separate port parity from new Vulkan-native
   art](#addendum-23-nov-2026-separate-port-parity-from-new-vulkan-native-art)
+- [Addendum, 17 Dec 2026: Vulkan is the primary, OpenGL only a
+  fallback](#addendum-17-dec-2026-vulkan-is-the-primary-opengl-only-a-fallback)
 - [Addendum, 23 Nov 2026 (later operator sequencing supersession): defer SMP behind the
   art…](#addendum-23-nov-2026-later-operator-sequencing-supersession-defer-smp-behind-the-art-and-qol-programme)
 
@@ -358,6 +360,16 @@ This addendum overrides the 12 Nov phrases “Only an opt-in extra that changes 
 Vulkan alone” and “each service ... must ship its OpenGL twin” **only for newly authored post-flip
 Vulkan-exclusive modes**; it changes nothing about the parity gates for existing ports or their accepted looks.
 The executable order and full acceptance list remain in `Current_Plan.md` N6.7, §7.2 and §7.3.
+
+
+## Addendum, 17 Dec 2026: Vulkan is the primary, OpenGL only a fallback
+
+**Operator:** "Vulkan is the primary, OGL is only a fallback for everything new we skip OGL. Only keeping it alive and
+stable as an existing fallback. We do not let OGL hobble us and make full use of Vulkan and the native core for best
+fidelity and performance." This widens the 23 Nov addendum above from new modes to **everything new**: effects,
+controls, primitives and transitions, on the existing modes too. No new OpenGL twin is owed for an acceleration either;
+the route drawn today stays as OpenGL's. The rule is in [Guardrails](../Guardrails.md#non-negotiable-boundaries), the
+gate in [Contracts](../Contracts.md#what-this-run-can-draw).
 
 
 ## Addendum, 23 Nov 2026 (later operator sequencing supersession): defer SMP behind the art and QoL programme

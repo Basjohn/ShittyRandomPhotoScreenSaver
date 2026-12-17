@@ -10,6 +10,7 @@ result against the operator-selected target.
 ## Index
 
 - [Scope and status](#scope-and-status)
+- [Habitat design (17 Dec)](#habitat-design-17-dec)
 - [Kelp Cathedral](#kelp-cathedral)
 - [Operator-selected primary goal · Kelp Cathedral](#operator-selected-primary-goal--kelp-cathedral)
 
@@ -26,10 +27,11 @@ Bend state stays derived from the record: EB registers no `on_state_lost`. To se
 builders would make the habitat in Python, which the [native core first](../../Guardrails.md#non-negotiable-boundaries)
 rule does not allow. A small fixed template mesh sent once is data; where the rock rises, where a root stands and how a
 stalk curves and bends are the core's, worked out once a change and bent from the record's few numbers, as Neon Lake's
-Growth settles its sites. EB has 10 of 48 passes, 3 of 16 storage buffers and all 8 meshes free. Preserve EB's accepted
-camera and framing. Later chamber or street consumers do not justify building whole modes here.
+Growth settles its sites. EB has 10 of 48 passes, 3 of 16 storage buffers and all 8 meshes free. Kelp is Vulkan only:
+its enable control names the need, and on OpenGL EB draws as it does today. Preserve EB's accepted camera and framing.
+Later chamber or street consumers do not justify building whole modes here.
 
-- [ ] Rerun the static scene round with validation: `mesh_buffer_check.py --apis opengl vulkan --rounds static_scene
+- [ ] Rerun the static scene round with validation: `mesh_buffer_check.py --apis vulkan --rounds static_scene
   --require-validation --layer-path
   D:\Temp\Scratch\SRPSS\native_spike\validation_layers\extracted` (the layer is on this machine; the stored run,
   `native_core/n3_2/20261212_n62_corner_final`, went without it). That run proves retained uploads, resize, loss/resend,
@@ -38,6 +40,35 @@ camera and framing. Later chamber or street consumers do not justify building wh
 - [ ] Reuse `core/scene_geometry.py`'s Y-up, CCW and unfolded-receiver conventions for the admitted
   consumer. Measure upload bytes, card and 4K performance at the selected detail tiers before integration.
   Extend the construction to skyline or tunnel slices only for a scheduled consumer.
+
+## Habitat design (17 Dec)
+
+Settled before code, against the goal picture and Extruded Bubble's own frame (drawn 17 Dec with the goal's camera: its
+surface, window of light and rays already carry the picture's water; it is too bright and has no ground).
+
+- **Who does what.** Two compute entries settle the habitat once a change: the ground (a world grid's heights and
+  normals) and the plants (each root stands on that ground). The vertex stages draw rock, stalks and blades straight
+  from those two buffers, with no mesh, and bend them each frame. Python sends one layout key, the draw counts and the
+  current's phase, bend and flutter: at most eight fields, all read from followers the simulation already has. No new
+  simulation and no change to the bubbles' music response.
+- **Ground.** One height function in the fixed world: a valley under the open middle, slopes climbing at both sides,
+  boulders and ledges from warped noise. The grid is fixed in the world, denser inside the tank, so nothing swims when
+  the camera moves. Back faces are culled, so a camera inside a slope sees the water.
+- **Plants.** A seeded sequence tries places until one is admitted by slope, root zone and the open corridor. A stalk
+  is a ribbon shaded round. A blade is a strip four columns wide, curved in closed form, ruffled more toward its
+  margins and attached at its stalk's own bent point, so it can never come loose. Tufts are plants without a stalk.
+- **Light.** Everything is lit from the bright window in the surface, so both sides are lit from the middle, as in the
+  goal. A blade is thin: light behind it comes through yellow-green, its margins and ripples brightest, its midrib dark.
+  Rock is near black with small wet highlights. Water between the eye and a surface veils it toward the same water
+  colour and rays the backdrop draws, from one shared function.
+- **Order in the frame.** After the backdrop and before the specks, writing the scene's depth: specks, glass and trails
+  then test against it, and the glass refracts the habitat. With the habitat off the program is today's, to the pass.
+- **Core limits.** One of each is left over on purpose. Passes: 5 of the 10 free (two compute, three draws), leaving
+  5 for the shadow map (N4.h). Storage buffers: 2 of the 3 free. Targets: none (a shadow target needs the limit
+  raised). Meshes: none. No C++ change for this step.
+- **Known gaps.** The bubbles' mirror cube has no depth, so kelp is not reflected in them; the blurred near layer is
+  composed after the scene, so a near bubble always covers a leaf. Judge both on the finished picture first.
+- [ ] Record the mode's cost today at 4K, then set the whole mode's **GPU ceiling** with the habitat on here.
 
 ## Kelp Cathedral
 
@@ -53,14 +84,17 @@ camera and framing. Later chamber or street consumers do not justify building wh
 ## [Operator-selected primary goal · Kelp Cathedral](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png)
 
 The operator replaced the first, brighter goal with this darker one on 16 Dec (the old picture is kept as
-`Kelp_CathedralOLD.png`, no longer a target).
+`Kelp_CathedralOLD.png`, no longer a target). Operator, 17 Dec: hold it strictly to the picture's fidelity in the end;
+its one flaw is that a few bubbles are missing close to us (below).
 
 - [ ] Match the upward view with Camera Position and Camera Field of View. Keep Sunlit Surface overhead with one small
   pale core just right of centre, its ripples falling to black before the corners. The water is deep teal in the middle
   and near black at the sides. The rays are a dim, broken fan that dissolves about two thirds of the way down.
-- [ ] Bubbles stay small and single: about a dozen thin-rimmed ones (the largest about 3 % of the card's width) and some
-  six thin chains of tiny beads, via Stream Source → End, Bubble Spread and Stream Lanes. No doublets and no large
-  blurred bubble near the eye.
+- [ ] In the water behind, bubbles stay small and single: about a dozen thin-rimmed ones (the largest about 3 % of the
+  card's width) and some six thin chains of tiny beads, via Stream Source → End, Bubble Spread and Stream Lanes. **In
+  front, close to us, add what the picture lacks (operator, 17 Dec): 2 or 3 big bubbles and 7 or 8 small ones, no
+  more.** They are the same clear, thin-rimmed glass, sharp enough to read, off the lit middle, and at different depths.
+  No doublets.
 - [ ] In `rendering/native/extruded_bubble_program.py` add rough rock slopes climbing into both lower corners, with a
   low valley between them, nearly black with small wet highlights, and planted root zones on them. Kelp is slender, with
   long narrow ruffled blades: a few near stands at each side catch green light on their upper edges only, the stands

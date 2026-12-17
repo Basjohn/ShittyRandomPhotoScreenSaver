@@ -192,11 +192,12 @@ class VisualizerModeDescriptor:
     # intent is ``widgets.spotify_visualizer.expanded_display_requested``. Read it through
     # ``resolve_expanded_display_capable`` so a disabled, gated or unregistered mode can never force expansion.
     supports_expanded_display: bool = False
-    # The graphics backends the mode has a renderer on (D10 point 2, Current_Plan.md item 8b N2.7): on a backend
-    # without one the mode is not offered and no surface of it is created (``is_mode_available_on_backend``). Every
-    # mode has its Python OpenGL renderer; a native port adds "vulkan". The migration's only mechanism: it goes when
-    # the last Python renderer goes.
-    renderer_backends: tuple[str, ...] = ("opengl",)
+    # The graphics backends the core draws the mode on. A new mode is Vulkan only (``Docs/Guardrails.md``, Vulkan
+    # first); the ones OpenGL draws too, as the fallback, say so. Where the mode cannot draw it is skipped and greyed
+    # with its reason and no surface of it is created (``mode_unmet_reason``). Permanent: never a porting leftover.
+    renderer_backends: tuple[str, ...] = ("vulkan",)
+    # Device abilities the mode cannot draw without (``core.settings.graphics_abilities``, e.g. ``MESH_SHADERS``).
+    needs: tuple[str, ...] = ()
 
     @property
     def preset_key(self) -> str:
@@ -1117,19 +1118,21 @@ def resolve_effective_mode(
     return enabled[0], True
 
 
+def mode_unmet_reason(mode_id: object, backend: str | None = None) -> str:
+    """Why this run cannot draw ``mode_id`` (one sentence), or "" where it can. ``backend`` asks about another backend
+    than the one this process runs."""
+
+    from core.settings.graphics_abilities import backend_unmet_reason
+
+    descriptor = get_visualizer_mode_descriptor(str(mode_id or "").strip().lower())
+    return backend_unmet_reason(descriptor.renderer_backends, descriptor.needs, backend=backend)
+
+
 def is_mode_available_on_backend(mode_id: object, backend: str | None = None) -> bool:
-    """Whether ``mode_id`` has a renderer on ``backend`` (D10 point 2): the process's backend, as the one backend
-    owner chose it (``rendering.quick.bootstrap``), when None. Unknown modes answer False. On OpenGL every mode does;
-    on Vulkan only a ported one, and a mode that is not ported is not offered there."""
+    """Whether this run (or ``backend``) draws ``mode_id`` (``mode_unmet_reason``). Unknown modes answer False."""
 
     requested = str(mode_id or "").strip().lower()
-    if requested not in VISUALIZER_MODE_IDS:
-        return False
-    if backend is None:
-        from rendering.quick.bootstrap import quick_backend_api
-
-        backend = quick_backend_api()
-    return str(backend) in get_visualizer_mode_descriptor(requested).renderer_backends
+    return requested in VISUALIZER_MODE_IDS and not mode_unmet_reason(requested, backend)
 
 
 def resolve_backend_mode(
@@ -1140,7 +1143,7 @@ def resolve_backend_mode(
     """The mode the Visualizer starts in on ``backend`` (the process's when None), or None when no enabled mode has a
     renderer there: then no Visualizer is created (D10 point 2: never a surface without a renderer).
 
-    :func:`resolve_effective_mode`'s answer when it has a renderer on the backend (always, on OpenGL); else the next
+    :func:`resolve_effective_mode`'s answer when it has a renderer on the backend; else the next
     enabled mode in canonical order that has one. Never re-enables a disabled mode. Pure."""
 
     effective, _substituted = resolve_effective_mode(requested_mode, mode_activation)

@@ -305,6 +305,9 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
     class Host:
         handle, closed = 7, False
 
+        def state(self):
+            return {}                                   # no device has answered yet
+
         def set_gpu_timer(self, enabled=True, **_controls):
             calls.append(("timer", enabled))
 
@@ -347,7 +350,7 @@ def test_windows_vulkan_host_does_not_install_the_linux_surface_failure_receiver
     def unexpected(window):
         raise AssertionError("Linux surface failure receiver constructed on Windows")
 
-    host = SimpleNamespace(handle=31, close=lambda: None)
+    host = SimpleNamespace(handle=31, close=lambda: None, state=dict)
     bootstrap._owner.backend = bootstrap.QuickBackend("vulkan", "vulkan")
     bootstrap._owner.core = SimpleNamespace(attach_host=lambda window: host)
     monkeypatch.setattr(bootstrap, "_connect_linux_vulkan_failure", unexpected)

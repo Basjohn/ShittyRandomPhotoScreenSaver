@@ -59,8 +59,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - No new floor, capture/DSP, renderer-side simulation, timers/polling or camera-following replacement populations.
 - Preserve authored presets (mutable, never test-pinned), the stored Bubble references, accepted timings, parallel work
   and strict retirement barriers.
-- Native core first: new features, controls, primitives, modes and optimisations put their drawing and derived work in
-  the core, not Python ([the rule](Docs/Guardrails.md#non-negotiable-boundaries); operator, 16 Dec).
+- Native core first, Vulkan first: new features, controls, primitives, modes and optimisations put their drawing and
+  derived work in the core, not Python, and are Vulkan only; OpenGL stays alive and stable with what it draws today
+  ([both rules](Docs/Guardrails.md#non-negotiable-boundaries); operator, 16 and 17 Dec).
 - CLI/sidecars, never environment-variable configuration.
 - Tests: the smallest meaningful focused checks; no full suite without an operator request or a major architecture
   change. File-isolated execution is opt-in diagnosis, not a routine gate.
@@ -133,8 +134,8 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
-  Melt Pool").** Next, and it starts on the operator's word, with Kelp Cathedral's: N6.2, N4.h, N4.k. [Follow the
-  dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
+  Melt Pool").** Started 17 Dec with Kelp Cathedral's: N6.2, then N4.h, then N4.k, held strictly to its goal picture.
+  [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
   targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2
   validation and cost checks. Require host parity and Studio acceptance before artistic integration. Include N6.1 and
   meet the N6.8 ice mock goal, then prove [N6.7](Docs/Tasks/Design/N6_7_Mesh.md), before closing.

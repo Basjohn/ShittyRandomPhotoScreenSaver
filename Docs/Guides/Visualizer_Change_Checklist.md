@@ -68,13 +68,11 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
       still an absolute gate. Derived declaration membership is immutable/cached; configuration-owned bundles stay off
       per-frame rebuild paths. Recommended slider marks never supply defaults.
 
-## New bordered 3D Visualizers | shared-camera / graphics preflight## Approved post-flip optional primitive features and demonstration presets (operator, 23 Nov)
+## New optional features and demonstration presets (operator, 23 Nov)
 
-- [ ] For any of the **six approved visualizer enhancements** in Current Plan's N4/N6 artistic
-  integration box, do not begin production integration until its existing host mode is
-  accepted on native Vulkan, the native Studio N5.8 migration and the NF Vulkan-default
-  flip have passed. Primitive harness work is independent and non-blocking before then.
-  None of these features or demonstration presets is an NF/port-parity gate.
+- [ ] Declare the feature Vulkan only: its switch or amount names what it needs (`needs` in
+  `core/settings/visualizer_mode_settings.py`), and its other controls wait on it (`enabled_when`). It is then off,
+  greyed and skipped wherever it cannot draw ([What this run can draw](../Contracts.md#what-this-run-can-draw)).
 - [ ] Deliver a mode-local **optional feature** through canonical typed settings and
   the SAME production-renderer Studio. Its Studio exposes real, independently useful
   appearance/shape/material/placement parameters AND musical reactivity, attack/decay,
@@ -84,8 +82,8 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
 - [ ] Compare feature OFF with the accepted original mode using **synthetic test-owned
   settings**, not an operator preset. Test each control's effect, bounded population,
   response continuity to test-controlled music, performance at 4K/card, dormancy,
-  backend availability and device-loss/host retirement. A Vulkan-only mesh option must
-  never make the pre-existing OpenGL mode unavailable.
+  backend availability and device-loss/host retirement. A Vulkan only option must
+  never make a mode OpenGL draws today unavailable there: with the option off, that mode draws as before.
 - [ ] Only after independent proof, use actual production authoring to ADD a new
   **freely mutable** demonstration preset. It is an operator-editable artistic
   example and must **never** be read, depended on, snapshotted, pinned, restored
@@ -187,14 +185,14 @@ after:
       population or effects. No `FLAG` lines, or each one explained in the mode's own doc with the run's `summary.json`.
       Never iterate through or load real preset files for these tests.
 - [ ] **Logical tick budget:** median 2.5 ms or less live at the ~90 Hz cadence (about a quarter of the GIL). Under a
-      game the live tick runs ~1.4x its offline single-thread time. Every millisecond counts twice: each GL call
-      releases the GIL, and while pure-Python logical work runs a waiting render or GUI thread gets about one call
-      through per 5 ms switch interval, so a ~4.5 ms frame spread to ~10.7 ms behind a ~5.8 ms tick.
+      game the live tick runs ~1.4x its offline single-thread time, and while it runs the GUI thread waits for the
+      interpreter up to a 5 ms switch interval at a time.
 - [ ] **No per-object Python over hundreds of objects per tick.** Vectorize from the start, or integrate on the GPU from
       a step log (EB's free drift had to be rebuilt that way after the fact). Pure-Python per-bubble motion, collision
       and wake loops are what remain of EB's tick.
-- [ ] **Render thread:** render-mode time 8 ms or less live (half a 60 Hz period). Count GL calls (each one is a GIL
-      handoff), keep Python packing out of the frame, and never read GL state per call.
+- [ ] **Render thread:** no Python on it in normal drawing (the native core records the frame); a change that puts a
+      Python slot there is refused. What Python still costs a frame is the record it encodes on the GUI thread: count
+      its fields. GPU cost is the core's per-pass timers against the design note's ceiling, at card size and 4K.
 - [ ] **Payloads:** hand the renderer bytes or arrays, not long Python float tuples that each boundary converts and
       validates again (EB's ~6,000-float wake tuple was converted three times per tick).
 - [ ] **Freshness is infrastructure:** the Quick sync admits the newest logical revision itself
@@ -206,6 +204,8 @@ after:
 - [ ] **Smoothing that does nothing (repeat bug, R-55):** if smoothing strengths draw identical bars, the reset edge
       (`first_frame`) is stuck. Restore its writer; never retune the filter. When retiring code, check every reader of
       the state it wrote.
+- [ ] **Tools draw on Vulkan:** a tool or harness that names no backend runs on OpenGL, where nothing new draws. Pass
+      `--graphics-backend=vulkan` (or its own `--api`) for anything built after 17 Dec 2026.
 - [ ] **Measurement hygiene:** a tool that runs the saver must apply `main.py`'s preamble before importing OpenGL
       (`tools/eb_live_phases.production_startup`), or PyOpenGL's per-call error checking inflates every render timing.
       Record conditions with every result and change one variable per A/B.

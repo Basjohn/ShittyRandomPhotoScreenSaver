@@ -82,11 +82,11 @@ owner).
 | Settings UI | existing QWidget/settings owners |
 | Settings theme semantics/backdrop contract | `Docs/Architecture/Settings_Theme_Architecture.md`; `SettingsThemeSpec` + Settings renderers + `core/windows/dwm_blur.py` |
 
-**Settings construction contract:** SettingsManager repairs the OpenGL-only backend and acceleration before the dialog
-exists. The dialog constructs its selected/restored page immediately, warms only Display/Transitions after visibility
-with bounded, cancellable callbacks, and constructs other tabs only when visited. Pre-UI Settings/Widget Theme
-activation, first-visit reload, built-only reset/import and close durability are independent of hidden pages. No silent
-hidden-tab normalization or speculative About/Scene3D artwork construction.
+**Settings construction contract:** SettingsManager repairs an unsupported graphics backend and the acceleration flag
+before the dialog exists. The dialog constructs its selected/restored page immediately, warms only Display/Transitions
+after visibility with bounded, cancellable callbacks, and constructs other tabs only when visited. Pre-UI
+Settings/Widget Theme activation, first-visit reload, built-only reset/import and close durability are independent of
+hidden pages. No silent hidden-tab normalization or speculative About/Scene3D artwork construction.
 
 **Admitted 3D Quality expansion contract (operator 4 Dec 2026; implementation pending, `Docs/Tasks/Performance.md`
 8.10):** `Docs/Future_Work/Scene3D_Quality_Architecture.md` owns the target split between the existing inherited 3D
@@ -1098,6 +1098,36 @@ not change Sphere, Bubble, Visualizer cadence or the single-surface presentation
 
 Transitions: canonical registry/settings -> activation/admission -> immutable request/run -> lazy Quick implementation
 (scene/block values) -> the native core's display item. Old compositor transition pixels are debris after caller proof.
+
+### What this run can draw
+
+Vulkan first, OpenGL as the fallback ([the rule](Guardrails.md#non-negotiable-boundaries)): a mode, transition, effect
+or preset may need more than this run has. One declaration and one answer each; nothing is tagged by hand on a preset.
+
+| Question | Owner |
+| --- | --- |
+| What has this run got (Vulkan, mesh shaders)? | `quick_backend_abilities` (`rendering/quick/bootstrap.py`) |
+| The abilities' names and the reasons people read | `core/settings/graphics_abilities.py` |
+| What does a mode or transition need? | its descriptor: `renderer_backends` (Vulkan alone by default) and, for a mode, `needs` |
+| What does an effect need? | `needs` on the control that turns it on, with the value that leaves it undrawn |
+| What does a preset need? | worked out from the values it holds, never declared (`core/settings/visualizer_drawable.py`) |
+
+- **A mode it cannot draw** is skipped by double-click, left out of the right-click menu, refused by a direct request
+  and greyed with its reason in Settings and the first-run guide; a stored one starts the next enabled mode that draws.
+- **A transition it cannot draw** is left out of the menu, the cycle and the random pool, and greyed with its reason.
+  One already chosen runs as Crossfade.
+- **An effect it cannot draw** runs at its undrawn value, and its control, with those that wait on it, is greyed with
+  its reason.
+- **A preset that turns such an effect on** is stepped over by middle-click, the arrows, the Settings slider and the
+  Studio's list, where it is shown greyed. A stored one stays shown in Settings and plays as the next preset that draws;
+  with none left it plays without its effects. An effect marked `optional` does not count: its preset plays without it.
+  Custom always plays.
+- **Stored choices are never rewritten** by any of this, so the same profile is complete again on Vulkan. All of it is
+  settled in one place, where stored settings become what runs (`resolve_visualizer_mode_activation`), so the engine
+  worker and the core only ever get what can be drawn. The preset list itself is never shortened: a list missing a
+  preset reads as that preset deleted, and the next save would replace the stored choice.
+
+### Visualizer ownership
 
 Visualizer logical/source/presentation ownership is bounded and single-instance at product level:
 

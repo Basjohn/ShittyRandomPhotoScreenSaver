@@ -385,13 +385,10 @@ class VisualizerHostBinding:
             )
             return False
 
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
         from core.settings.visualizer_mode_registry import (
             resolve_backend_mode,
             resolve_effective_visualizer_section,
-        )
-        from core.settings.visualizer_presets import (
-            resolve_visualizer_activation_payload,
         )
 
         # Resolve a disabled/stale persisted mode to an enabled one BEFORE the
@@ -409,9 +406,8 @@ class VisualizerHostBinding:
                 requested_mode,
                 effective_mode,
             )
-        # D10 point 2: on a backend where the mode has no renderer the next
-        # enabled mode with one starts instead, and with none no Visualizer is
-        # created. On OpenGL every mode has one and this changes nothing.
+        # Where this run cannot draw the mode, the next enabled one it can
+        # starts instead, and with none no Visualizer is created.
         backend_mode = resolve_backend_mode(effective_mode, section.get("mode_activation"))
         if backend_mode is None:
             services.set_construct_outcome(
@@ -421,19 +417,14 @@ class VisualizerHostBinding:
             return False
         if backend_mode != effective_mode:
             logger.info(
-                "[SPOTIFY_VIS] Visualizer mode %r has no renderer on this "
-                "graphics backend; starting %r instead",
+                "[SPOTIFY_VIS] This run cannot draw visualizer mode %r; "
+                "starting %r instead",
                 effective_mode,
                 backend_mode,
             )
             section = {**section, "mode": backend_mode}
 
-        activation = resolve_visualizer_activation_payload(section)
-        model = SpotifyVisualizerSettings.from_mapping(
-            activation.resolved_config,
-            apply_preset_overlay=False,
-            resolve_preset_indices=False,
-        )
+        activation, model = resolve_visualizer_mode_activation(section, backend_mode)
         if not bool(model.enabled):
             services.set_construct_outcome(
                 "rejected",

@@ -16,9 +16,10 @@ from core.settings.capability_activation import (
     set_transition_activated, set_widget_family_activated,
 )
 from core.settings.visualizer_mode_registry import (iter_visualizer_mode_descriptors,
-    iter_all_visualizer_mode_descriptors, is_mode_active, resolve_admissible_enabled_modes, resolve_effective_mode)
+    iter_all_visualizer_mode_descriptors, is_mode_active, mode_unmet_reason, resolve_admissible_enabled_modes,
+    resolve_effective_mode)
 from core.settings.widget_family_catalog import get_widget_family_descriptors, get_widget_member_label
-from rendering.transition_registry import iter_transition_descriptors
+from rendering.transition_registry import iter_transition_descriptors, transition_unavailability_reason
 from ui.onboarding.common import Page, ImagePanel, action, asset_bytes, asset_path, checkbox, CheckList, text_label, font_with_point_delta
 from ui.tabs import shared_styles
 from ui.onboarding.state import current_setup_summary, saved_account_states
@@ -238,8 +239,10 @@ class VisualizerPage(Page):
                                    else Qt.CheckState.Unchecked)
                 self.rows.addItem(item)
                 check = self.rows.itemWidget(item)
-                # Previews stay browsable even while the Visualizer family is off.
-                check.setEnabled(effective)
+                # Previews stay browsable even while the Visualizer family is off, or the run cannot draw the mode.
+                reason = mode_unmet_reason(mode.mode_id)
+                check.setEnabled(effective and not reason)
+                check.setToolTip(reason)
                 self._default_tags[mode.mode_id] = self._add_default_tag(check)
             self.rows.setCurrentRow(max(0, min(selected, self.rows.count() - 1)))
         # Narrow, but never truncating a mode name or its Default tag: fit the longest row.
@@ -282,6 +285,7 @@ class VisualizerPage(Page):
         # Only an enabled mode can be the default.
         self.make_default.setEnabled(
             mode_id in resolve_admissible_enabled_modes(section["mode_activation"])
+            and not mode_unmet_reason(mode_id)
             and is_widget_family_effective(self.settings.get("widgets"), "visualizers"))
 
     def _make_default(self, checked):
@@ -547,6 +551,10 @@ class TransitionsPage(Page):
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Checked if is_transition_activated(cfg, descriptor.setting_name) else Qt.CheckState.Unchecked)
                 self.rows.addItem(item)
+                reason = transition_unavailability_reason(descriptor.setting_name)
+                check = self.rows.itemWidget(item)
+                check.setEnabled(not reason)
+                check.setToolTip(reason)
             self.rows.setCurrentRow(max(0, min(selected, self.rows.count()-1)))
         self.more.setText(f"{self.rows.count()} transitions: scroll the list to see them all.")
         self._show(self.rows.currentItem(), None)

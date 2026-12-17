@@ -38,6 +38,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 import atexit
 import json
 import os
@@ -511,6 +512,9 @@ class _BackendOwner:
         # The windows the core refused to host on OpenGL: each shows the degraded display alone (per window; the
         # core stays loaded for every other window).
         self.unhosted_windows: weakref.WeakSet[Any] = weakref.WeakSet()
+        # The device abilities (``core.settings.graphics_abilities``) the core's Vulkan device is known not to have;
+        # None until a window has been hosted on one.
+        self.missing_abilities: frozenset[str] | None = None
 
 
 _owner = _BackendOwner()
@@ -524,6 +528,34 @@ def active_quick_backend() -> QuickBackend:
 def quick_backend_api() -> str:
     """``"opengl"`` or ``"vulkan"``: the capability registries' "available on this backend" reads this."""
     return _owner.backend.api
+
+
+@lru_cache(maxsize=None)
+def _abilities(api: str, missing: frozenset[str]) -> frozenset[str]:
+    from core.settings.graphics_abilities import MESH_SHADERS, VULKAN
+
+    return frozenset((api, MESH_SHADERS)) - missing if api == VULKAN else frozenset((api,))
+
+
+def quick_backend_abilities() -> frozenset[str]:
+    """What this run draws with, in ``core.settings.graphics_abilities``'s names: its backend and, on Vulkan, every
+    device ability not known to be missing (before the first hosted window there is no device to ask, and none is).
+    The same object for the same answer, so a result kept for it is compared by identity."""
+    return _abilities(quick_backend_api(), _owner.missing_abilities or frozenset())
+
+
+def _learn_device_abilities(host: Any) -> None:
+    """What the device under ``host`` lacks, read from the core's own probe once a process (Vulkan only)."""
+    if _owner.missing_abilities is not None or _owner.backend.api != "vulkan":
+        return
+    from core.settings.graphics_abilities import MESH_SHADERS
+
+    mesh = ((host.state() or {}).get("device") or {}).get("mesh_shader") or {}
+    if "available" not in mesh:
+        return
+    _owner.missing_abilities = frozenset() if mesh["available"] else frozenset((MESH_SHADERS,))
+    if not mesh["available"]:
+        _logger().info("[QUICK_BACKEND] This Vulkan device draws no mesh shaders: %s", mesh.get("why_unavailable"))
 
 
 def native_core() -> Any:
@@ -965,6 +997,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         receiver = _completion_receiver()
         window.frameSwapped.connect(receiver.frame_presented, Qt.ConnectionType.QueuedConnection)
         _owner.completion_windows.append(weakref.ref(window))
+    _learn_device_abilities(host)
     _admit_gpu_pass_timing(window, host)
     return host
 

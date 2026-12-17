@@ -28,10 +28,10 @@ class TransitionDescriptor:
     random_pool_name: Optional[str] = None
     legacy_names: tuple[str, ...] = ()
     section_key: Optional[str] = None
-    # The graphics backends this transition has a renderer on (D10 point 2, Current_Plan.md item 8b N2.7): on a
-    # backend without one it runs as Crossfade (``resolve_backend_transition_name``). Every transition has its Python
-    # OpenGL renderer; a native port adds "vulkan". Goes when the last Python renderer goes.
-    renderer_backends: tuple[str, ...] = ("opengl",)
+    # The graphics backends the core draws this transition on. A new one is Vulkan only (``Docs/Guardrails.md``, Vulkan
+    # first); the ones OpenGL draws too, as the fallback, say so. Where it cannot draw it is left out of the menu, the
+    # cycle and the random pool, and a stored one runs as Crossfade (``resolve_backend_transition_name``).
+    renderer_backends: tuple[str, ...] = ("vulkan",)
 
     @property
     def settings_section(self) -> str:
@@ -328,10 +328,13 @@ def resolve_transition_pool_names(names: Iterable[str]) -> list[str]:
 
 
 def is_transition_available_for_hw(setting_name: str, hw_accel_enabled: bool) -> bool:
+    """Whether a run may choose the transition now: admitted, drawn on this run's backend and allowed by the
+    acceleration setting."""
     descriptor = get_transition_descriptor(setting_name)
     if descriptor is None:
         return False
-    return descriptor.available and (hw_accel_enabled or not descriptor.requires_hw_accel)
+    return (descriptor.available and (hw_accel_enabled or not descriptor.requires_hw_accel)
+            and is_transition_available_on_backend(descriptor.setting_name))
 
 
 def is_transition_available(setting_name: str) -> bool:
@@ -342,30 +345,31 @@ def is_transition_available(setting_name: str) -> bool:
 
 #: The transition every other one becomes on a backend where it has no renderer (D10 point 2).
 BACKEND_FALLBACK_TRANSITION = "Crossfade"
-def _backend(backend: str | None) -> str:
-    if backend is None:
-        from rendering.quick.bootstrap import quick_backend_api
-
-        return quick_backend_api()
-    return str(backend)
 
 
 def is_transition_available_on_backend(setting_name: str, backend: str | None = None) -> bool:
     """Whether the transition has a renderer on ``backend`` (the process's, from the backend owner, when None)."""
+    from core.settings.graphics_abilities import backend_unmet_reason
+
     descriptor = get_transition_descriptor(setting_name)
-    return descriptor is not None and _backend(backend) in descriptor.renderer_backends
+    return descriptor is not None and not backend_unmet_reason(descriptor.renderer_backends, backend=backend)
 
 
 def resolve_backend_transition_name(setting_name: str, backend: str | None = None) -> str:
-    """The transition that runs for ``setting_name`` on ``backend``: itself where it has a renderer (every one on
-    OpenGL), else Crossfade. Selection, activation and pools are decided before this; it only maps the result."""
+    """The transition that runs for ``setting_name`` on ``backend``: itself where it has a renderer, else Crossfade (a
+    stored choice this run cannot draw; the menu, the cycle and the random pool never pick one)."""
     if is_transition_available_on_backend(setting_name, backend):
         return setting_name
     return BACKEND_FALLBACK_TRANSITION
 
 
 def transition_unavailability_reason(setting_name: str) -> str:
+    """Why the transition is not offered (withdrawn, or not drawn on this run's backend), or ""."""
+    from core.settings.graphics_abilities import backend_unmet_reason
+
     descriptor = get_transition_descriptor(setting_name)
-    if descriptor is None or descriptor.available:
+    if descriptor is None:
         return ""
-    return descriptor.unavailable_reason or "This transition is unavailable."
+    if not descriptor.available:
+        return descriptor.unavailable_reason or "This transition is unavailable."
+    return backend_unmet_reason(descriptor.renderer_backends)

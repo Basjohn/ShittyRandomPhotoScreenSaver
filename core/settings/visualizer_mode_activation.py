@@ -12,7 +12,7 @@ active mode, ``ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS``, which no normalisation 
   stored value is never changed in place, ``JsonSettingsStore.peek``, so identity and ``same_stored_value`` over the
   keys whose objects changed decide it in what changed, not a walk of the section);
 * every mode's preset list is the object it was (``visualizer_presets.catalogue_token``: a reload or a Studio save
-  replaces a mode's list).
+  replaces a mode's list), and the run draws with the same abilities (known once its first window has a device).
 
 Any other change (a Settings edit, a preset selection, a profile reload or import whose section differs) drops every
 mode's result. The owner is ``SettingsManager.resolve_visualizer_mode_activation``, under its lock, per store.
@@ -43,13 +43,22 @@ class ResolvedModeActivation(NamedTuple):
 
 
 def resolve_visualizer_mode_activation(section: Mapping[str, Any], mode: str) -> ResolvedModeActivation:
-    """The activation of ``section`` with ``mode`` active (uncached). ``section`` must be the caller's own copy."""
+    """What runs for ``section`` with ``mode`` active (uncached): the one way from stored settings to a running mode.
+    ``section`` must be the caller's own copy.
+
+    A preset or effect this run cannot draw is settled here and nowhere later (``visualizer_drawable``): the next
+    preset that draws plays instead, and an undrawn effect is off in what the runtime and the engine worker get. The
+    stored section is not changed."""
     from core.settings import visualizer_presets
     from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.visualizer_drawable import drawn_settings, with_drawable_preset
 
     candidate = dict(section)
     candidate["mode"] = mode
-    activation = visualizer_presets.resolve_visualizer_activation_payload(candidate)
+    activation = visualizer_presets.resolve_visualizer_activation_payload(with_drawable_preset(mode, candidate))
+    drawn = drawn_settings(activation.mode, activation.resolved_config)
+    if drawn is not activation.resolved_config:
+        activation = replace(activation, resolved_config=drawn)
     model = SpotifyVisualizerSettings.from_mapping(
         activation.resolved_config,
         apply_preset_overlay=False,
@@ -71,6 +80,14 @@ def _differs_only_in_mode(current: Mapping[str, Any], previous: Mapping[str, Any
     ignored = _mode_write_keys()
     return all(key in ignored or same_stored_value(current[key], previous[key])
                for key in changed_keys(current, previous))
+
+
+def _inputs_token() -> tuple:
+    """What a result depends on besides the section, compared by identity."""
+    from core.settings.visualizer_presets import catalogue_token
+    from rendering.quick.bootstrap import quick_backend_abilities
+
+    return (*catalogue_token(), quick_backend_abilities())
 
 
 def _same_token(a: tuple, b: tuple) -> bool:
@@ -100,8 +117,6 @@ class VisualizerModeActivationMemo:
 
     def lookup(self, section: Mapping[str, Any], mode: str) -> ResolvedModeActivation | None:
         """``mode``'s result while ``section`` (the stored one) and the catalogue are its inputs, else None."""
-        from core.settings.visualizer_presets import catalogue_token
-
         if self._section is None:
             return None
         if section is not self._section:
@@ -109,7 +124,7 @@ class VisualizerModeActivationMemo:
                 self.clear()
                 return None
             self._section = section          # the next lookup is an identity check again
-        if not _same_token(catalogue_token(), self._token):
+        if not _same_token(_inputs_token(), self._token):
             self.clear()
             return None
         hit = self._entries.get(mode)
@@ -119,9 +134,7 @@ class VisualizerModeActivationMemo:
 
     def remember(self, section: Mapping[str, Any], mode: str, resolved: ResolvedModeActivation) -> None:
         """Keep ``resolved``, resolved from ``section`` (the stored object) under the catalogue loaded now."""
-        from core.settings.visualizer_presets import catalogue_token
-
-        token = catalogue_token()
+        token = _inputs_token()
         if (self._section is None or not _same_token(token, self._token)
                 or (section is not self._section and not _differs_only_in_mode(section, self._section))):
             self._entries = {}

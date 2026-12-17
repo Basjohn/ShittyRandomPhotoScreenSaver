@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
 )
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QPainter, QPen, QPalette
+from PySide6.QtGui import QColor, QPainter, QPen, QPalette
 from ui.tabs.shared_styles import (
     NoWheelSlider,
     add_section_label,
@@ -36,6 +36,7 @@ from ui.tabs.shared_styles import (
 )
 
 from core.logging.logger import get_logger
+from core.settings.visualizer_drawable import preset_unmet_reason, step_preset_index
 from core.settings.visualizer_presets import (
     get_custom_preset_index,
     get_preset_count,
@@ -65,6 +66,7 @@ class _PresetNotchBar(QWidget):
     def __init__(self, notch_count: int, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._notch_count = max(0, notch_count)
+        self._dimmed: frozenset[int] = frozenset()
         self.setFixedHeight(10)
         policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setSizePolicy(policy)
@@ -72,6 +74,12 @@ class _PresetNotchBar(QWidget):
     def set_notch_count(self, count: int) -> None:
         if count != self._notch_count:
             self._notch_count = max(0, count)
+            self.update()
+
+    def set_dimmed(self, notches: frozenset[int]) -> None:
+        """The presets this run cannot draw: their notches are drawn faint."""
+        if notches != self._dimmed:
+            self._dimmed = notches
             self.update()
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
@@ -83,7 +91,10 @@ class _PresetNotchBar(QWidget):
         color = palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
         pen = QPen(color)
         pen.setWidth(2)
-        painter.setPen(pen)
+        faint = QPen(pen)
+        faint_color = QColor(color)
+        faint_color.setAlphaF(color.alphaF() * 0.35)
+        faint.setColor(faint_color)
         total_width = max(1, self.width() - 1)
         height = self.height()
         span = self._notch_count - 1
@@ -93,6 +104,7 @@ class _PresetNotchBar(QWidget):
                 x = self._H_MARGIN
             else:
                 x = self._H_MARGIN + round((i / span) * usable)
+            painter.setPen(faint if i in self._dimmed else pen)
             painter.drawLine(x, 0, x, height)
         painter.end()
 
@@ -157,15 +169,15 @@ class VisualizerPresetSlider(QWidget):
         self._slider.setPageStep(1)
         self._slider.setSingleStep(1)
         self._slider.setMinimumHeight(FORM_LABEL_HEIGHT)
-        self._slider.setToolTip(
-            "Choose a visualizer preset. Custom (rightmost) shows all settings."
-        )
+        self._last_index = 0
         self._slider.valueChanged.connect(self._on_slider_changed)
         slider_column.addWidget(self._slider)
 
         self._notch_bar = _PresetNotchBar(self._preset_count)
+        self._read_unavailable()
         slider_column.addWidget(self._notch_bar)
         row.addLayout(slider_column, 1)
+        self._show_name(0)
 
         from ui.widgets.outlined_button import OutlinedButton
         self._row = row
@@ -220,7 +232,7 @@ class VisualizerPresetSlider(QWidget):
         self._slider.blockSignals(True)
         self._slider.setValue(idx)
         self._slider.blockSignals(False)
-        self._value_label.setText(self._preset_names[idx])
+        self._show_name(idx)
         self._update_advanced_visibility()
         self.advanced_toggled.emit(idx == self._custom_index)
 
@@ -246,9 +258,36 @@ class VisualizerPresetSlider(QWidget):
     # Internal
     # ------------------------------------------------------------------
 
+    def _read_unavailable(self) -> None:
+        """Which presets this run cannot draw, and why (``visualizer_drawable``): stepped over, never removed."""
+        self._unavailable = {index: reason for index in range(self._preset_count)
+                             if (reason := preset_unmet_reason(self._mode, index))}
+        self._notch_bar.set_dimmed(frozenset(self._unavailable))
+
+    def _show_name(self, idx: int) -> None:
+        """The shown preset's name. A stored one this run cannot draw stays shown, greyed, with the reason."""
+        self._last_index = idx
+        reason = self._unavailable.get(idx, "")
+        self._value_label.setText(self._preset_names[idx])
+        self._value_label.setEnabled(not reason)
+        self._value_label.setToolTip(reason)
+        tip = "Choose a visualizer preset. Custom (rightmost) shows all settings."
+        if reason:
+            tip = f"{reason} The next preset that can be drawn plays instead; your choice is kept."
+        elif self._unavailable:
+            tip += f" Faint marks are skipped: {next(iter(self._unavailable.values()))}"
+        self._slider.setToolTip(tip)
+
     def _on_slider_changed(self, value: int) -> None:
         idx = max(0, min(self._preset_count - 1, value))
-        self._value_label.setText(self._preset_names[idx])
+        if idx in self._unavailable:
+            # Dragged onto a preset this run cannot draw: on to the next one the same way. Custom, the last, always
+            # draws; at the left end it is the nearest one to the right.
+            after = range(idx + 1, self._preset_count)
+            order = after if idx >= self._last_index else (*range(idx - 1, -1, -1), *after)
+            self._slider.setValue(next(i for i in order if i not in self._unavailable))
+            return
+        self._show_name(idx)
         self._update_advanced_visibility()
         # Guard: tell the parent tab this change came from the preset slider
         # so _auto_switch_preset_to_custom doesn't re-trigger.
@@ -263,9 +302,7 @@ class VisualizerPresetSlider(QWidget):
     def _cycle_by(self, delta: int) -> None:
         if self._preset_count <= 0 or not delta:
             return
-        current = self._slider.value()
-        next_idx = (current + delta) % self._preset_count
-        self._slider.setValue(next_idx)
+        self._slider.setValue(step_preset_index(self._mode, self._slider.value(), delta, self._preset_count))
 
     def _find_tab(self):
         """Walk up to the shared Visualizer Settings owner."""
@@ -510,8 +547,9 @@ class VisualizerPresetSlider(QWidget):
             target_index = max(0, min(self._preset_count - 1, desired_index))
         self._slider.setValue(target_index)
         self._slider.blockSignals(False)
-        self._value_label.setText(self._preset_names[target_index])
         self._notch_bar.set_notch_count(self._preset_count)
+        self._read_unavailable()
+        self._show_name(target_index)
         self._update_advanced_visibility()
         return target_index
 

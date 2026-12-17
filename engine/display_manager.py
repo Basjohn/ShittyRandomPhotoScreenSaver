@@ -35,6 +35,7 @@ from rendering.display_modes import DisplayMode
 from rendering.transition_registry import (
     canonicalize_transition_name,
     is_transition_available_for_hw,
+    is_transition_available_on_backend,
 )
 from rendering.quick.context_menu import (
     build_quick_context_menu_entries,
@@ -1496,7 +1497,9 @@ class DisplayManager(QObject):
         pres = owner.controller.presentation_state
         # One key, not the whole section: a section read copied it (9 ms of the reset's own 17 ms, 29 Nov).
         from core.settings.visualizer_mode_registry import get_preset_key
-        preset_index = int(settings.get(f"widgets.spotify_visualizer.{get_preset_key(mode)}", 0))
+        from core.settings.visualizer_drawable import drawable_preset_index
+        preset_index = drawable_preset_index(
+            mode, int(settings.get(f"widgets.spotify_visualizer.{get_preset_key(mode)}", 0)))
         # The one home record (framed_camera.home_view): the pose AND the lens/eye offset the preset's save wrote.
         camera = home_view(mode, preset_index)
         pose_keys = frozenset(get_visualizer_view_pose_keys(mode))
@@ -2443,12 +2446,13 @@ class DisplayManager(QObject):
         if visualizer_available:
             from core.settings.visualizer_mode_registry import (
                 get_visualizer_mode_descriptor,
+                is_mode_available_on_backend,
                 resolve_effective_enabled_modes,
             )
 
-            # V3: the context menu lists only the effective enabled modes, so a
-            # disabled mode is not reachable through direct menu selection. With
-            # every mode enabled (today's default) this is the full canonical set.
+            # V3: the context menu lists only the effective enabled modes this
+            # run can draw, so neither a disabled nor an undrawable mode is
+            # reachable through direct menu selection.
             _vis_model = getattr(visualizer.controller, "settings_model", None)
             _enabled_ids = resolve_effective_enabled_modes(
                 getattr(_vis_model, "mode_activation", None)
@@ -2456,6 +2460,7 @@ class DisplayManager(QObject):
             visualizer_modes = tuple(
                 (mode_id, get_visualizer_mode_descriptor(mode_id).display_name)
                 for mode_id in _enabled_ids
+                if is_mode_available_on_backend(mode_id)
             )
             current_visualizer = str(visualizer.controller.mode_id)
         else:
@@ -2470,7 +2475,8 @@ class DisplayManager(QObject):
                 require_canonical_default("accessibility.dimming.enabled")
             )
         entries = build_quick_context_menu_entries(
-            transition_names=get_activated_transition_names(transitions),
+            transition_names=tuple(name for name in get_activated_transition_names(transitions)
+                                   if is_transition_available_on_backend(name)),
             current_transition=current,
             random_enabled=random_enabled,
             random_selectable=random_selectable,
@@ -2702,6 +2708,7 @@ class DisplayManager(QObject):
         from core.settings.visualizer_mode_registry import (
             coerce_visualizer_mode_id,
             is_mode_active,
+            mode_unmet_reason,
             resolve_effective_enabled_modes,
         )
         from widgets.spotify_visualizer.technical_config import build_technical_cache
@@ -2728,6 +2735,9 @@ class DisplayManager(QObject):
                 target,
                 ",".join(enabled_modes),
             )
+            return False
+        if reason := mode_unmet_reason(target):
+            logger.info("[VISUALIZER] Rejected runtime request for mode=%s: %s", target, reason)
             return False
         controller = getattr(owner, "controller", None)
         current_mode = getattr(controller, "mode_id", None)
@@ -2833,11 +2843,8 @@ class DisplayManager(QObject):
         if owner is None or settings is None or owner.is_retired:
             return False
 
-        from core.settings.models import SpotifyVisualizerSettings
-        from core.settings.visualizer_presets import (
-            VISUALIZER_CUSTOM_STORAGE_KEY,
-            resolve_visualizer_activation_payload,
-        )
+        from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
+        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
         from core.settings.visualizer_runtime_preset_cycle import (
             resolve_next_visualizer_runtime_preset,
         )
@@ -2857,15 +2864,7 @@ class DisplayManager(QObject):
                 mode=owner.controller.mode_id,
                 direction=direction,
             )
-            activation = resolve_visualizer_activation_payload(
-                target.visualizer_config,
-                mode=target.mode,
-            )
-            model = SpotifyVisualizerSettings.from_mapping(
-                activation.resolved_config,
-                apply_preset_overlay=False,
-                resolve_preset_indices=False,
-            )
+            activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
             technical_cache = build_technical_cache(None, model)
         except (TypeError, ValueError):
             logger.warning(

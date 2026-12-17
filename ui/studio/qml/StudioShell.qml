@@ -2778,22 +2778,33 @@ Rectangle {
                                 return 0
                             }
                             keyNavigationEnabled: true
-                            Keys.onReturnPressed: { presetMenu.close(); Qt.callLater(studio.selectPreset, studio.presets[currentIndex].index) }
-                            Keys.onSpacePressed: { presetMenu.close(); Qt.callLater(studio.selectPreset, studio.presets[currentIndex].index) }
+                            Keys.onReturnPressed: pick(studio.presets[currentIndex])
+                            Keys.onSpacePressed: pick(studio.presets[currentIndex])
+                            // A preset this run cannot draw stays listed, greyed, with its reason in its tooltip.
+                            function pick(preset) {
+                                if (preset.unavailable) return
+                                presetMenu.close()
+                                Qt.callLater(studio.selectPreset, preset.index)
+                            }
                             delegate: Rectangle {
                                 objectName: "presetItem"
                                 width: presetList.width; height: 32; radius: 6
-                                color: ListView.isCurrentItem || itemMouse.containsMouse ? shell.cAccentSoft : "transparent"
+                                readonly property bool offered: !modelData.unavailable
+                                color: offered && (ListView.isCurrentItem || itemMouse.containsMouse) ? shell.cAccentSoft : "transparent"
                                 Row {
                                     x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 10
+                                    opacity: offered ? 1 : 0.45
                                     StudioIcon { name: "check"; width: 14; height: 14; color: shell.cAccent
                                                  opacity: modelData.current ? 1 : 0; anchors.verticalCenter: parent.verticalCenter }
                                     Text { text: modelData.label; color: shell.cText; font.pixelSize: shell.fontBase
                                            font.bold: modelData.current; anchors.verticalCenter: parent.verticalCenter }
                                 }
                                 MouseArea { id: itemMouse; anchors.fill: parent; hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: { presetMenu.close(); Qt.callLater(studio.selectPreset, modelData.index) } }
+                                            cursorShape: parent.offered ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                            onClicked: presetList.pick(modelData) }
+                                C.ToolTip.visible: !offered && itemMouse.containsMouse
+                                C.ToolTip.text: modelData.unavailable || ""
+                                C.ToolTip.delay: 400
                             }
                           }
                           // The rest of Settings' preset row: the same actions, offered where they apply.

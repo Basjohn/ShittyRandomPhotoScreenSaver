@@ -861,10 +861,11 @@ Retained visualizer double-click means cycle visualizer mode. The global display
 no retained family/visualizer semantic hit consumes it.
 
 Retained visualizer **middle-click** is a separate runtime action: advance exactly one preset in the current mode,
-wrapping through that mode's curated slots and Custom without changing mode identity. `Custom` is a user-owned snapshot,
-not an ordinary preset payload: leaving it snapshots the exact current Custom state and returning restores that state.
-Runtime preset cycling persists only the visualizer settings subtree and must not refresh unrelated Media/widget state.
-Quick/QML may report the retained hit; Python owns preset resolution, activation and persistence.
+wrapping through that mode's curated slots and Custom without changing mode identity. Presets and modes this run cannot
+draw are stepped over ([What this run can draw](../Contracts.md#what-this-run-can-draw)). `Custom` is a user-owned
+snapshot, not an ordinary preset payload: leaving it snapshots the exact current Custom state and returning restores
+that state. Runtime preset cycling persists only the visualizer settings subtree and must not refresh unrelated
+Media/widget state. Quick/QML may report the retained hit; Python owns preset resolution, activation and persistence.
 
 "Exact current Custom state" means the mode-owned authored payload only. Widget admission, `position`, `monitor`, and
 outer CUSTOM geometry are separate live authorities and must remain unchanged while a preset or Custom snapshot is

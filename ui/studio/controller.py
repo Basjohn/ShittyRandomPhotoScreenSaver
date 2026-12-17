@@ -226,8 +226,10 @@ class StudioBridge(QObject):
             return []
         current = getattr(store, "preset_index", lambda: -1)()
         listed = list(names())
-        return [{"index": i, "label": name, "current": i == current, "custom": i == len(listed) - 1}
-                for i, name in enumerate(listed)]
+        from core.settings.visualizer_drawable import preset_unmet_reason
+        mode = self._c.adapter.mode_id
+        return [{"index": i, "label": name, "current": i == current, "custom": i == len(listed) - 1,
+                 "unavailable": preset_unmet_reason(mode, i)} for i, name in enumerate(listed)]
 
     def _save_preset_target(self) -> str:
         reader = getattr(self._c.store, "save_target_label", None)
@@ -1847,6 +1849,11 @@ class StudioController(QObject):
         current = getattr(self.store, "preset_index", lambda: -1)()
         if int(index) == int(current):
             return
+        from core.settings.visualizer_drawable import preset_unmet_reason
+        if reason := preset_unmet_reason(self.adapter.mode_id, int(index)):
+            if self.bridge is not None:
+                self.bridge.notify(reason)
+            return
         self.session.cancel_gesture()
         if not self.settle_draft(interactive=True):     # unsaved edits of the current preset: ask first
             return
@@ -2104,7 +2111,7 @@ class StudioController(QObject):
             return
         import hashlib
         from ui.studio.session import write_path
-        values = self.evaluation_values()
+        values = self.drawn_values()
         baseline = self.session.baseline_values
         selected = self.bridge.selectedObject
         framing = next((f for f in self.framings if f.id == self.bridge.framingId), None)
@@ -2248,6 +2255,12 @@ class StudioController(QObject):
             values.update(self._pose)
         return values
 
+    def drawn_values(self) -> dict[str, Any]:
+        """``evaluation_values`` as this run draws them: an effect it cannot draw is off in the preview, while its
+        rows still show what is stored (``visualizer_drawable``)."""
+        from core.settings.visualizer_drawable import drawn_settings
+        return drawn_settings(self.adapter.mode_id, self.evaluation_values())
+
     def evaluation_time(self) -> float:
         """The time the evaluator is asked for: the transport's time into the clip, or, for a seamless loop, its
         unrolled time (passes played plus the time into this one), so the evaluator plays on through the wrap."""
@@ -2291,7 +2304,7 @@ class StudioController(QObject):
                     # While playing, a change whose exact replay would chase the moving instant restarts the pass.
                     playing(self.transport.playing and not live)
                 started = time.perf_counter()
-                frame = self.evaluator.evaluate(self.evaluation_time(), self.evaluation_values(), exact=not live,
+                frame = self.evaluator.evaluate(self.evaluation_time(), self.drawn_values(), exact=not live,
                                                 revision=revision)
                 evaluated = time.perf_counter() - started
                 restarted = getattr(self.evaluator, "take_restart", None)

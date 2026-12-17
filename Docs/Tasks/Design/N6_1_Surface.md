@@ -27,7 +27,7 @@ The native compute declarations live in `rendering/native/mode.py` and `native/c
   shore conditions, damping and reset on genuinely replaced domains.
 - [ ] Compare a tiny grid against a CPU calculation in a compute harness. Probe zero input, a central strike,
   interference, a shore strike, a large elapsed gap and return to calm. Verify finite state, bounded energy,
-  no land leakage and no new step on a repeated presentation. Check compute-to-vertex visibility on both APIs.
+  no land leakage and no new step on a repeated presentation. Check compute-to-vertex visibility on Vulkan.
 - [ ] Displace the shared grid. Derive normals from actual neighbouring heights and world cell spacing.
   Show a reflected asymmetric marker bending with the slope. Check flat restoration, oblique camera,
   non-square grids and domain resize. Record storage, dispatch, vertex and receiver cost by resolution.
