@@ -8,7 +8,7 @@ writes the index.
 ## Summary
 
 This plan orders all live SRPSS work: the screensaver, the Dashboard, their widgets and the music visualizers. Work runs
-in this order: the remaining Studio controls (9), primitives for the existing modes (10), product fixes and quality of
+in this order: primitives for the existing modes (10), product fixes and quality of
 life (11), appearance and themes (14), then new modes (12). Vulkan performance (8), switch gaps (6) and Studio latency
 (13) run alongside. Loose defects and checks are listed by scope below the order. The music player (SMP) is deferred,
 and accepted reactivity stays closed.
@@ -132,15 +132,9 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
-- [ ] **9 — Studio controls (operator, 16 Dec: "focus on finishing up the added controls for the studios").** Only the
-      audit is left; nothing else is taken from later steps (operator, 16 Dec: "the parts of 2 that are genuinely needed
-      and then begin new primitive work").
-  - [ ] One audit of the new controls (Spire Glow, Vertex Trace, Moon Style, the Bead's Idle Speed,
-    Breathing Intensity and Speed Reactivity, the greyed rows, the Sun / Moon drag and Extruded Bubble's Population
-    Drift) with one `d1_run --private-desktop` Settings run. Then
-    pause: step 10 starts on the operator's word (17 Dec: "Pausing only when we're ready for Kelp to start").
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
-  Melt Pool").** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
+  Melt Pool").** Next, and it starts on the operator's word, with Kelp Cathedral's: N6.2, N4.h, N4.k. [Follow the
+  dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
   targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2
   validation and cost checks. Require host parity and Studio acceptance before artistic integration. Include N6.1 and
   meet the N6.8 ice mock goal, then prove [N6.7](Docs/Tasks/Design/N6_7_Mesh.md), before closing.

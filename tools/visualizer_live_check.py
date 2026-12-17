@@ -1040,6 +1040,7 @@ def _prepare_profile(out: Path, mode: str | None, preset: int | None, overrides:
     # The copy is edited through the store's public calls (the profile is the v3 owner files, or a one-file profile
     # the manager migrates): never by reading or writing a profile file here.
     from core.settings import SettingsManager
+    from core.settings.visualizer_mode_registry import build_visualizer_mode_activation, resolve_effective_enabled_modes
     from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
     folder = profile / settings_folder
     if not any((folder / name).is_file() for name in ("settings_v3.json", "settings_v2.json")):
@@ -1048,6 +1049,9 @@ def _prepare_profile(out: Path, mode: str | None, preset: int | None, overrides:
     manager = SettingsManager(application=application, storage_base_dir=profile)
     visualizer = dict(manager.get("widgets.spotify_visualizer") or {})
     visualizer["mode"] = mode
+    # A mode the profile has switched off would start another one in its place (the product's rule), so it is on here.
+    visualizer["mode_activation"] = build_visualizer_mode_activation(
+        [*resolve_effective_enabled_modes(visualizer.get("mode_activation")), mode])
     if preset is not None:
         visualizer[f"preset_{mode}"] = preset - 1
     if overrides:

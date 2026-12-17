@@ -319,6 +319,23 @@ def test_a_set_step_writes_a_setting_or_a_member_live_through_the_savers_own_man
         assert driver.results[-1]["ok"] is False
 
 
+def test_the_mode_asked_for_is_the_one_the_saver_starts(tmp_path):
+    """A mode the profile has switched off is switched on in the copy; the saver would start another in its place."""
+    from core.settings.visualizer_mode_registry import build_visualizer_mode_activation, resolve_effective_enabled_modes
+    from tools.visualizer_live_check import _prepare_profile
+
+    appdata = _fake_appdata(tmp_path)
+    file = appdata / "SRPSS_MC" / "settings_v2.json"
+    stored = json.loads(file.read_text())
+    section = stored["snapshot"].setdefault("widgets", {}).setdefault("spotify_visualizer", {})
+    section["mode_activation"] = build_visualizer_mode_activation(["bubble"])
+    file.write_text(json.dumps(stored))
+    root = _prepare_profile(tmp_path / "run", "shockwave_grid", None, {}, appdata_root=appdata)
+    copy = json.loads((root / "SRPSS_Dashboard" / "settings_v3.visualizer.json").read_text())["snapshot"]["widgets"]
+    enabled = resolve_effective_enabled_modes(copy["spotify_visualizer"]["mode_activation"])
+    assert set(enabled) == {"bubble", "shockwave_grid"}
+
+
 def test_the_main_entry_edits_its_own_profile_and_the_source_is_never_touched(tmp_path):
     from tools.visualizer_live_check import _prepare_profile
 
