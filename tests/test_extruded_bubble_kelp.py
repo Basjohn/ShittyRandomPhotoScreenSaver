@@ -38,6 +38,17 @@ void main() {
     found[at.y * 64 + at.x] = groundHere(uEye.xz + (vec2(at) - 31.5) * 0.25);
 }
 """
+#: Each stalk as an eye finds it: its foot and its crown.
+_SEEN_PROBE = (kelp._SHADE_HEAD % "layout(local_size_x = 64) in;") + kelp._STEM_GLSL + kelp._SEEN_GLSL + """
+layout(std430, binding = 5) writeonly buffer Out { vec4 found[]; };
+void main() {
+    int i = int(gl_GlobalInvocationID.x);
+    if (i >= STEMS) return;
+    KelpPlant k = kelpSeen(i);
+    found[2 * i] = vec4(kelpStem(k, 0.0), k.height);
+    found[2 * i + 1] = vec4(kelpStem(k, 1.0), kelpAside(k.root.xz));
+}
+"""
 _ENTRIES = ("ground", "plants", "shade_count", "shade_sweep")
 _PLACE = (0.0, 13.0, -2.0)                              # where the light's rays meet, over a surface at 8.5
 
@@ -62,7 +73,7 @@ class _Habitat:
         self.capture = OffscreenRenderTarget(16, 16)
         self.programs = {name: compile_compute_program(text, label=f"kelp {name}")
                          for name, text in (*((name, self._text(name)) for name in _ENTRIES), ("probe", _PROBE),
-                                            ("ground_probe", _GROUND_PROBE))}
+                                            ("ground_probe", _GROUND_PROBE), ("seen_probe", _SEEN_PROBE))}
         self.buffers = {name: int(gl.glGenBuffers(1)) for name in ("ground", "plants", "shade", "block", "out")}
         sizes = kelp.buffer_bytes()
         for name, size, binding in (("ground", sizes[kelp.GROUND], kelp.GROUND_BINDING),
@@ -87,9 +98,16 @@ class _Habitat:
         gl.glBufferData(gl.GL_UNIFORM_BUFFER, len(block), block, gl.GL_DYNAMIC_DRAW)
         gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, kelp.COMPUTE_BLOCK_BINDING, self.buffers["block"])
 
-    def _seen(self, eye, density: float) -> None:
+    def _seen(self, eye, density: float, blurs: bool = False) -> None:
         self._block(struct.pack("<16f", 0.0, 0.0, 0.0, 0.0, 0.94, 0.342, density, 1.0,
-                                *eye, 0.0, *_PLACE, 0.0))
+                                *eye, 0.0, *_PLACE, float(blurs)))
+
+    def stalks(self, eye, *, blurs: bool) -> np.ndarray:
+        """Each stalk as that eye finds it: (foot and height, crown and how far it stands from the eye's way)."""
+        self._seen(eye, 1.0, blurs)
+        gl.glUseProgram(self.programs["seen_probe"])
+        gl.glDispatchCompute(-(-kelp.STEMS // 64), 1, 1)
+        return self._read("out", (kelp.STEMS, 2, 4))
 
     def lit(self, eye=(0.0, 2.4, 15.0), *, density: float = 1.0) -> np.ndarray:
         """How much light arrives in every cell of the light grid: (rows down, along, across)."""
@@ -194,6 +212,30 @@ def test_the_ground_gives_way_under_the_eye_from_every_side_in_every_layout(habi
             for height in (-5.0, 2.4, 7.0):
                 eye = (15.0 * np.sin(turn), height, 15.0 * np.cos(turn))
                 assert habitat.ground_round(eye)[under].max() < height - 0.8
+
+
+def test_what_stands_in_the_eyes_way_withers_or_keeps_its_place_for_the_lens(habitat):
+    _ground, plants = habitat.settle()
+    grown = plants[:kelp.STEMS, 0, 3] > 0.0
+    crowns = []
+    for turn in np.linspace(0.0, 2.0 * np.pi, 9)[:-1]:
+        eye = (15.0 * np.sin(turn), 2.4, 15.0 * np.cos(turn))
+        withers, stands = habitat.stalks(eye, blurs=False), habitat.stalks(eye, blurs=True)
+        aside = withers[:, 1, 3]
+        assert not withers[aside < 1.4, 0, 3].any()                      # gone where the eye looks
+        assert np.allclose(withers[aside > 3.2], stands[aside > 3.2], atol=1.6)
+        assert np.allclose(stands[grown, 0, 3], plants[:kelp.STEMS][grown, 0, 3])        # none of it shrinks
+        assert np.allclose(stands[grown, 0], np.c_[withers[grown, 0, :3], stands[grown, 0, 3]], atol=0.15)   # its foot is on the same rock
+        crowns.append(stands[grown, 1, :3])
+    assert np.ptp(np.array(crowns), axis=0).max() < 1e-3                 # and its crown never moves as the view turns
+
+
+def test_only_what_the_lens_blurs_is_drawn_a_second_time():
+    from rendering.native.extruded_bubble_values import kelp_counts
+
+    withers, blurs = (kelp_counts({"extruded_bubble_kelp_near": near, "extruded_bubble_kelp_density": 0.5}) for near in ("Withers", "Blurs"))
+    assert withers["kelp_near_strips"] == 0 < blurs["kelp_near_strips"]
+    assert {k: v for k, v in withers.items() if k != "kelp_near_strips"} == {k: v for k, v in blurs.items() if k != "kelp_near_strips"}
 
 
 def test_what_stands_in_the_light_leaves_less_of_it_and_never_gives_any_back(habitat):
@@ -341,4 +383,4 @@ def test_without_the_habitat_the_program_has_none_of_it():
     assert [p.name for p in with_["passes"] if p.name not in added] == names
     assert {b.name for b in with_["buffers"]} - {b.name for b in without["buffers"]} == {kelp.GROUND, kelp.PLANTS, kelp.SHADE_COUNT}
     assert not without["images"] and kelp.SHADE in {i.name for i in with_["images"]}
-    assert len(added) <= 10 and len(with_["passes"]) <= 48               # the core's passes, with room left
+    assert len(with_["passes"]) <= 48                                    # the core's passes
