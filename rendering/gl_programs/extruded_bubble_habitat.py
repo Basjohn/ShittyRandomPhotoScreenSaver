@@ -241,7 +241,7 @@ void main() {
         float h = kelpHeight(p);
         vec2 slope = vec2(kelpHeight(p + vec2(0.15, 0.0)) - h, kelpHeight(p + vec2(0.0, 0.15)) - h) / 0.15;
         bool open = abs(p.x) < (tuft || young ? 0.0 : kelpOpen(p) - 0.6);
-        bool eye = length(p - vec2(0.0, 15.0)) < (tuft ? 2.2 : young ? 6.0 : 3.4);     // never in the home camera's face
+        bool eye = length(p - vec2(0.0, 15.0)) < (tuft ? 2.2 : young ? 9.0 : 3.4);     // never in the home camera's face
         if (open || eye || length(slope) > (tuft ? 1.7 : 2.8) || h > 4.0) continue;
         if (tuft) {                                  // undergrowth holds to the tops, where the light finds it
             float round_ = 0.25 * (kelpHeight(p + vec2(0.45, 0.0)) + kelpHeight(p - vec2(0.45, 0.0))
