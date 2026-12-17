@@ -678,8 +678,11 @@ class ReadyPage(Page):
             return f"{value} {noun}" + ("" if value == 1 else "s")
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         modes = ", ".join(get_visualizer_mode_descriptor(mode).display_name for mode in state["visualizer_modes"])
+        pauses, resumes = state["auto_pause"]
         lines = [f"Displays: {displays}", f"Sources: {count(state['folders'], 'folder')} · {count(state['feeds'], 'wallpaper feed')}",
                  "Interaction: " + ("Always on" if state["interaction"] else "Hold Ctrl when needed"),
+                 "Auto-Pause: " + (" · ".join(pauses) or "Off"),
+                 *(["Auto-Resume: " + (" · ".join(resumes) or "Off")] if pauses else []),
                  f"Widget families selected: {state['families']}",
                  "Steam: " + ("Saved connection" if accounts['steam'] else "Needs setup"),
                  "Gmail: " + ("Saved connection" if accounts['gmail'] else "Needs setup"),

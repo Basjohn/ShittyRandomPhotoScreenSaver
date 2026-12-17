@@ -104,6 +104,34 @@ def saved_account_states(settings) -> dict[str, bool]:
     }
 
 
+PAUSE_PREFIX = "accessibility.pause."
+
+
+def auto_pause_choice(settings, *, master: bool | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """What pauses the saver by itself and what resumes it, in a few words each; empty where nothing does. The same
+    gates as the runtime's (``engine.auto_pause``): nothing without Auto-Pause, no resume without Auto-Resume.
+    ``master`` answers as if Auto-Pause were on or off."""
+    from core.settings.settings_manager import SettingsManager
+
+    def on(leaf: str) -> bool:
+        return SettingsManager.to_bool(settings.get(PAUSE_PREFIX + leaf))
+
+    def minutes(leaf: str) -> str:
+        value = int(settings.get(PAUSE_PREFIX + leaf))
+        return f"{value} minute" + ("" if value == 1 else "s")
+
+    if not (on("auto_enabled") if master is None else master):
+        return (), ()
+    pauses = [text for leaf, text in (
+        ("auto_idle_enabled", f"{minutes('auto_idle_minutes')} idle"),
+        ("auto_time_enabled", f"{minutes('auto_time_minutes')} after it starts"),
+        ("auto_display_enabled", "A display disconnects")) if on(leaf)]
+    resumes = [text for leaf, text in (
+        ("auto_resume_activity_enabled", "You are back"),
+        ("auto_resume_display_enabled", "Your displays are back")) if on("auto_resume_enabled") and on(leaf)]
+    return tuple(pauses), tuple(resumes)
+
+
 def current_setup_summary(settings) -> dict[str, object]:
     from sources.rss.pools import online_source_count
     widgets = _widgets(settings)
@@ -128,4 +156,4 @@ def current_setup_summary(settings) -> dict[str, object]:
         and bool(visualizer.get("enabled"))
         and is_widget_family_effective(widgets, "visualizers")
     )
-    return {"sources": sources, "folders": len(settings.get("sources.folders") or ()), "feeds": online_source_count(settings), "displays": display, "unavailable_displays": unavailable_displays, "interaction": effective_interaction_mode(settings.get("input.interaction_mode")), "families": enabled, "accounts": saved_account_states(settings), "visualizer_modes": modes if visualizer_active else (), "transitions": sum(bool(value) for value in activation.values()) if isinstance(activation, Mapping) else 0}
+    return {"sources": sources, "folders": len(settings.get("sources.folders") or ()), "feeds": online_source_count(settings), "displays": display, "unavailable_displays": unavailable_displays, "interaction": effective_interaction_mode(settings.get("input.interaction_mode")), "auto_pause": auto_pause_choice(settings), "families": enabled, "accounts": saved_account_states(settings), "visualizer_modes": modes if visualizer_active else (), "transitions": sum(bool(value) for value in activation.values()) if isinstance(activation, Mapping) else 0}
