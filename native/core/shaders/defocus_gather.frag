@@ -85,5 +85,6 @@ void main() {
     }
     // Sharp pixels (no circle) stay where they are.
     if (ownRadius < 0.5) sum += own;
-    FragColor = sum;
+    // The taps' shares sum to a little over full cover: past it, light behind would be taken away (black specks).
+    FragColor = vec4(sum.rgb, min(sum.a, 1.0));
 }
