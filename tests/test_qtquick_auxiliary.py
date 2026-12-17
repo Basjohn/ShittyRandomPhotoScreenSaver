@@ -598,10 +598,10 @@ def test_the_halo_returns_when_the_pointer_leaves_a_link(qt_app, destroyed: bool
 
     def move(x: float, y: float):
         at = QPointF(x, y)
+        cursor.note_pointer_motion()                # the display window's handler, which Qt calls before its scene
         QCoreApplication.sendEvent(window, QMouseEvent(
             QEvent.Type.MouseMove, at, at, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton,
             Qt.KeyboardModifier.NoModifier))
-        cursor.note_pointer_motion()
         qt_app.processEvents()
         return window.cursor().shape()
 

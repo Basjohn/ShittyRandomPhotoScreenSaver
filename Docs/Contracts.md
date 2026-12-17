@@ -108,7 +108,8 @@ and for every press inside the 700 ms pointer guard. Prove such a rule with real
 under it, never by asking the handler.
 
 **Who holds the pointer's shape:** Qt Quick shows the cursor of the topmost item under the pointer that has one. The
-root item holds the Halo (R-295) and a control its own shape. A
+root item holds the Halo (R-295), a control its own shape, and `QuickCursorController`'s empty topmost item the fading
+or hidden cursor of a pointer at rest, over a control too; the next motion gives the control its shape back. A
 `MouseArea` has an arrow from birth, even disabled, so one laid over other controls to take input sets
 `cursorShape: undefined` (R-304, `tests/test_cursor_shapes_over_controls.py`).
 

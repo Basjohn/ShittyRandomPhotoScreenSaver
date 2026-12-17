@@ -94,6 +94,15 @@ def edit(display, qtbot):
     return display
 
 
+def _rest(display):
+    """The pointer stays still until the Halo has faded and nothing is drawn."""
+    cursor = display.runtime.cursor_controller
+    cursor._last_motion_ns = 1
+    while cursor.describe()["motion_visible"]:
+        cursor._on_timer()
+    assert display.window.cursor().shape() == Shape.BlankCursor
+
+
 def test_a_live_control_shows_its_hand_and_the_halo_returns(live):
     assert live.at(*live.empty) == HALO
     assert live.over("overlayControl_pause") == Shape.PointingHandCursor
@@ -118,3 +127,29 @@ def test_the_halo_stays_over_the_paused_shield(display):
     display.root.setProperty("settingsPausedOpacity", 1.0)
     assert _find(display.root, "pausedShield").isVisible()
     assert display.at(*display.empty) == HALO
+
+
+def test_a_live_control_has_its_hand_again_after_the_pointer_rested_on_it(live):
+    """The pointer at rest hides over a control too; the next motion on that control shows the control's shape."""
+    assert live.over("overlayControl_pause") == Shape.PointingHandCursor
+    _rest(live)
+    assert live.over("overlayControl_pause", dx=1) == Shape.PointingHandCursor
+    _rest(live)
+    assert live.at(*live.empty) == HALO
+
+
+def test_a_resize_edge_has_its_arrow_again_after_the_pointer_rested_on_it(edit):
+    assert edit.over("customLayoutResize-clock-top_left") == Shape.SizeFDiagCursor
+    _rest(edit)
+    assert edit.over("customLayoutResize-clock-top_left", dx=1) == Shape.SizeFDiagCursor
+
+
+@pytest.mark.parametrize("retired", ["auxiliary", "cursor"])
+def test_a_display_retired_under_a_resting_pointer_ends_on_the_arrow(live, retired):
+    """Letting go of the hidden cursor must not give the control its hand back on a retiring window (R-183)."""
+    assert live.over("overlayControl_pause") == Shape.PointingHandCursor
+    _rest(live)
+    live.runtime.auxiliary_controller.close()
+    if retired == "cursor":
+        live.runtime.cursor_controller.close()
+    assert live.window.cursor().shape() == Shape.ArrowCursor
