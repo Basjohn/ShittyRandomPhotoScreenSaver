@@ -9,7 +9,7 @@
         "mode": "shockwave_grid",
         "shockwave_grid_adaptive_sensitivity": false,
         "shockwave_grid_agc_strength": 0.15,
-        "shockwave_grid_audio_block_size": 256,
+        "shockwave_grid_audio_block_size": 512,
         "shockwave_grid_auto_rotate": false,
         "shockwave_grid_auto_rotate_after": 20,
         "shockwave_grid_auto_rotate_speed": 4,
@@ -21,8 +21,8 @@
           0.0
         ],
         "shockwave_grid_celestial_glow_enabled": true,
-        "shockwave_grid_celestial_glow_reactivity": 2.0,
-        "shockwave_grid_celestial_glow_strength": 1.3,
+        "shockwave_grid_celestial_glow_reactivity": 1.3034623217922607,
+        "shockwave_grid_celestial_glow_strength": 0.8418194161575011,
         "shockwave_grid_celestial_rim_vertices": false,
         "shockwave_grid_cloud_color": [
           255,
@@ -43,10 +43,10 @@
           255
         ],
         "shockwave_grid_density": 0.5,
-        "shockwave_grid_depth_scale": 0.5,
+        "shockwave_grid_depth_scale": 0.7739307535641547,
         "shockwave_grid_drop_speed": 1.25,
         "shockwave_grid_dynamic_floor": false,
-        "shockwave_grid_dynamic_range_enabled": false,
+        "shockwave_grid_dynamic_range_enabled": true,
         "shockwave_grid_floor": 1.0,
         "shockwave_grid_glass_roughness": 0.14,
         "shockwave_grid_glass_strength": 0.7,
@@ -56,8 +56,8 @@
           190,
           255
         ],
-        "shockwave_grid_glow": 0.45,
-        "shockwave_grid_horizon": 0.75,
+        "shockwave_grid_glow": 0.4725050916496945,
+        "shockwave_grid_horizon": 0.12763068567549213,
         "shockwave_grid_horizon_color": [
           168,
           66,
@@ -79,7 +79,7 @@
           "Bass": 0.12820512820512966,
           "Low-Mid": 0.7,
           "Mid": 0.564102564102567,
-          "Vocal": 0.6923076923076923
+          "Vocal": 0.766
         },
         "shockwave_grid_line_color": [
           60,
@@ -157,12 +157,12 @@
           ]
         ],
         "shockwave_grid_profile_floor": 0.1,
-        "shockwave_grid_scroll": 0.25,
-        "shockwave_grid_sensitivity": 1.22,
+        "shockwave_grid_scroll": 0.23285811269517986,
+        "shockwave_grid_sensitivity": 2.1198489010988997,
         "shockwave_grid_shape_nodes": [
           [
-            0.0,
-            0.6509433962264162
+            0.0129,
+            0.9102
           ],
           [
             0.3110119047619048,
@@ -177,7 +177,7 @@
             0.6257861635220129
           ]
         ],
-        "shockwave_grid_shore_glow": 1.0,
+        "shockwave_grid_shore_glow": 1.4799728445349623,
         "shockwave_grid_shore_glow_color": [
           255,
           160,
@@ -203,7 +203,7 @@
           255,
           214,
           140,
-          0
+          122
         ],
         "shockwave_grid_star_glow_reactivity": 1.85,
         "shockwave_grid_star_glow_strength": 0.7,
@@ -226,9 +226,9 @@
           255
         ],
         "shockwave_grid_sun_rays_enabled": true,
-        "shockwave_grid_sun_rays_length": 0.5,
+        "shockwave_grid_sun_rays_length": 0.8458927359131023,
         "shockwave_grid_sun_rays_spread": 0.6,
-        "shockwave_grid_sun_rays_strength": 0.4,
+        "shockwave_grid_sun_rays_strength": 0.40325865580448067,
         "shockwave_grid_sun_size": 0.24,
         "shockwave_grid_sun_x": 0.0,
         "shockwave_grid_sun_y": 0.44,
@@ -13013,38 +13013,31 @@
             64
           ]
         },
-        "shockwave_grid_terrain_detail": 0.12,
+        "shockwave_grid_terrain_detail": 0.31025118805159535,
         "shockwave_grid_terrain_fill_color": [
           14,
           8,
           34,
           255
         ],
-        "shockwave_grid_terrain_growth": 0.45,
-        "shockwave_grid_terrain_growth_attack": 0.27,
-        "shockwave_grid_terrain_growth_density": 0.5,
+        "shockwave_grid_terrain_growth": 0.8145604395604393,
+        "shockwave_grid_terrain_growth_attack": 0.08,
+        "shockwave_grid_terrain_growth_density": 0.1387362637362637,
         "shockwave_grid_terrain_growth_region": "Everywhere",
-        "shockwave_grid_terrain_growth_release": 0.3,
+        "shockwave_grid_terrain_growth_release": 0.2,
         "shockwave_grid_terrain_growth_shape": 0.1,
-        "shockwave_grid_terrain_height": 1.0,
-        "shockwave_grid_terrain_indents": 0.45,
-        "shockwave_grid_terrain_motion_speed": 0.5,
-        "shockwave_grid_terrain_peaks": 0.1,
-        "shockwave_grid_terrain_pulses": 0.5,
+        "shockwave_grid_terrain_height": 1.5,
+        "shockwave_grid_terrain_indents": 0.28434065934065933,
+        "shockwave_grid_terrain_motion_speed": 0.9134615384615382,
+        "shockwave_grid_terrain_peaks": 0.16895604395604394,
+        "shockwave_grid_terrain_pulses": 1.0,
         "shockwave_grid_terrain_reaction_enabled": true,
         "shockwave_grid_terrain_reaction_strength": 0.5,
         "shockwave_grid_terrain_shaper": {
-          "lanes": {
-            "Bass": 0.2692307692307692,
-            "Hi-Mid": 0.85,
-            "Low-Mid": 0.85,
-            "Treble": 0.8,
-            "Vocal": 1.0
-          },
           "nodes": [
             [
               0.0,
-              0.5786163522012582
+              0.412
             ],
             [
               0.2529761904761904,
@@ -13055,8 +13048,8 @@
               1.0
             ],
             [
-              0.8400297619047618,
-              0.7452830188679256
+              0.8772,
+              0.9305
             ],
             [
               1.0,
@@ -13084,23 +13077,30 @@
               0.88,
               "Treble"
             ]
-          ]
+          ],
+          "lanes": {
+            "Bass": 0.2692307692307692,
+            "Low-Mid": 0.85,
+            "Vocal": 1.0,
+            "Hi-Mid": 1.0,
+            "Treble": 0.8
+          }
         },
-        "shockwave_grid_terrain_spire_glow": 0.0,
+        "shockwave_grid_terrain_spire_glow": 0.05357142857142857,
         "shockwave_grid_terrain_spire_glow_color": [
           255,
           70,
           210,
           255
         ],
-        "shockwave_grid_terrain_swell": 0.15,
+        "shockwave_grid_terrain_swell": 0.28983516483516475,
         "shockwave_grid_transient_clamp": 1.5,
         "shockwave_grid_transient_pulse_gain": 1.0,
         "shockwave_grid_vertex_accent_color": [
           255,
           150,
           170,
-          255
+          178
         ],
         "shockwave_grid_vertex_color": [
           140,
@@ -13114,15 +13114,15 @@
           255,
           255
         ],
-        "shockwave_grid_vertex_trace": 0.0,
+        "shockwave_grid_vertex_trace": 0.11126373626373626,
         "shockwave_grid_vertex_trace_color": [
           255,
           196,
           64,
-          255
+          154
         ],
-        "shockwave_grid_vertex_trace_length": 0.35,
-        "shockwave_grid_vertex_trace_start": "Left To Right",
+        "shockwave_grid_vertex_trace_length": 0.9641483516483516,
+        "shockwave_grid_vertex_trace_start": "Back To Front",
         "shockwave_grid_visual_smoothing": 0.5,
         "shockwave_grid_visual_smoothing_enabled": false,
         "shockwave_grid_volumetric_clouds": true,
@@ -13132,32 +13132,32 @@
           70,
           255
         ],
-        "shockwave_grid_water_detail": 0.45,
-        "shockwave_grid_water_glint": 1.0,
-        "shockwave_grid_water_line_glow": 1.0,
+        "shockwave_grid_water_detail": 0.34012219959266804,
+        "shockwave_grid_water_glint": 0.536999321113374,
+        "shockwave_grid_water_line_glow": 0.769857433808554,
         "shockwave_grid_water_line_glow_color": [
           90,
           240,
           235,
           200
         ],
-        "shockwave_grid_water_lines": 0.3,
+        "shockwave_grid_water_lines": 0.3550577053632043,
         "shockwave_grid_water_reaction": 1.0,
-        "shockwave_grid_water_reflection": 1.0,
-        "shockwave_grid_water_shine": 0.7,
-        "shockwave_grid_wave_amplitude": 0.85,
-        "shockwave_grid_wave_height": 0.06,
-        "shockwave_grid_wave_speed": 0.35,
+        "shockwave_grid_water_reflection": 0.7746096401900882,
+        "shockwave_grid_water_shine": 0.42294636795655116,
+        "shockwave_grid_wave_amplitude": 1.0,
+        "shockwave_grid_wave_height": 0.23828920570264767,
+        "shockwave_grid_wave_speed": 0.4691106585200271,
         "shockwave_grid_wire_display": "Vertices"
       }
     }
   },
   "starting_view": {
-    "shockwave_grid_turn": -0.0029629629629628522,
-    "shockwave_grid_tilt": 0.07855555555555561,
+    "shockwave_grid_turn": 0.00925925925925927,
+    "shockwave_grid_tilt": 0.0537037037037043,
     "shockwave_grid_scene_scale": 1.2,
-    "shockwave_grid_scene_pan_x": 0.01398285972034286,
-    "shockwave_grid_scene_pan_y": 0.2446482718508968
+    "shockwave_grid_scene_pan_x": -0.013268035351826786,
+    "shockwave_grid_scene_pan_y": 0.48281887096284104
   },
   "visualizer_preset_mode": "shockwave_grid",
   "visualizer_preset_override": true
