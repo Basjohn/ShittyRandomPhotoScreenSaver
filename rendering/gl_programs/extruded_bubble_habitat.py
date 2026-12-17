@@ -25,6 +25,7 @@ from rendering.gl_programs.extruded_bubble_program import (
 from rendering.gl_programs.extruded_bubble_light_grid import (
     PLACE_RISE, PLACE_WIDTH, SHADE, SHADE_COUNT, SHADE_GRID_GLSL, SHADE_SIZE,
 )
+from rendering.gl_programs.extruded_bubble_relief import BLADE_GLSL, RELIEF_COMPUTE, STONE_GLSL
 from rendering.gl_programs.portable import portable_family
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
@@ -632,9 +633,27 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     Emission = vec4(0.0, 0.0, 0.0, 0.0);
 }
 """
-_FRAGMENT_HEAD = "#version 460 core\n" + SCENE3D_WATER_GLSL + _LIGHT_GLSL
+_WET_GLSL = """
+// Wet skin mirrors the opening: how much of its light the skin's own small tilts send to the eye (GGX). ``rough``: the
+// skin's roughness, with the opening's own width in it; ``uneven``: how much its slopes vary within the pixel.
+float wetShine(vec3 n, vec3 eye, vec3 toward, float rough, float uneven) {
+    vec3 halfway = normalize(toward + eye);
+    float a = min(rough * rough + 0.5 * uneven, 0.6), nh = max(dot(n, halfway), 0.0), nl = max(dot(n, toward), 0.0);
+    float d = a * a / (3.1415927 * pow(nh * nh * (a * a - 1.0) + 1.0, 2.0));
+    float fresnel = 0.035 + 0.965 * pow(1.0 - max(dot(eye, halfway), 0.0), 5.0), nv = max(dot(n, eye), 0.0);
+    return d * fresnel * nl / (4.0 * mix(nl, 1.0, a) * mix(nv, 1.0, a) + 0.05);
+}
+// ... and the lit surface round it, wide and dim.
+float wetSky(vec3 n, vec3 eye, vec3 p) {
+    vec3 r = reflect(-eye, n);
+    if (r.y <= 0.04) return 0.0;
+    vec2 at = p.xz + r.xz * (max(uKelpLight.y - p.y, 0.0) / r.y) - uKelpLight.xz;
+    return exp(-dot(at, at) / 90.0) * (0.035 + 0.65 * pow(1.0 - max(dot(n, eye), 0.0), 5.0));
+}
+"""
+_FRAGMENT_HEAD = "#version 460 core\n" + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _WET_GLSL
 
-ROCK_FRAGMENT = _FRAGMENT_HEAD + """
+ROCK_FRAGMENT = _FRAGMENT_HEAD + STONE_GLSL + """
 in vec3 vWorld;
 in vec3 vNormal;
 in float vHollow;
@@ -653,70 +672,48 @@ vec4 rockNoise(vec3 p, uint seed) {
                      mix(x10 - x00, x11 - x01, u.z), y1 - y0);
     return vec4(rise * du, mix(y0, y1, u.z));
 }
-// The stone's grain: cracked ridges at up to six scales, each gone before it nears a pixel. (slope, height)
-vec4 rockGrain(vec3 p, float footprint) {
-    vec4 sum = vec4(0.0);
-    float a = 0.42, f = 1.9;
-    for (int i = 0; i < 6 && footprint * f < 0.9; ++i) {
-        vec4 n = rockNoise(p * f + 3.7 * float(i), 641u + uint(i));
-        float way = 2.0 * n.w - 1.0, keep = a * (1.0 - smoothstep(0.3, 0.9, footprint * f));
-        sum += keep * vec4(-2.0 * sign(way) * n.xyz * smoothstep(0.0, 0.12, abs(way)), (1.0 - abs(way)));
-        a *= 0.78; f *= 2.07;
-    }
-    return sum;
+// The stone's relief from the three sides it is laid on from: how it rises there (world), its height, its unevenness.
+struct Stone { vec3 rise; float height; float uneven; };
+Stone stoneAt(vec3 p, vec3 n, float footprint) {
+    vec3 w = pow(abs(n), vec3(5.0));
+    w /= w.x + w.y + w.z;
+    Stone s = Stone(vec3(0.0), 0.0, 0.0);
+    if (w.x > 0.02) { vec4 r = stoneTile(p.zy + 1.7, footprint); s.rise += w.x * vec3(0.0, r.y, r.x); s.height += w.x * r.z; s.uneven += w.x * r.w; }
+    if (w.y > 0.02) { vec4 r = stoneTile(p.xz, footprint); s.rise += w.y * vec3(r.x, 0.0, r.y); s.height += w.y * r.z; s.uneven += w.y * r.w; }
+    if (w.z > 0.02) { vec4 r = stoneTile(p.xy + 0.9, footprint); s.rise += w.z * vec3(r.x, r.y, 0.0); s.height += w.z * r.z; s.uneven += w.z * r.w; }
+    return s;
 }
 void main() {
-    float footprint = length(fwidth(vWorld));
-    vec4 grain = rockGrain(vWorld, footprint);
-    vec3 n = normalize(vNormal);
-    vec3 lie = n;                                            // the stone's own shape, before its grain
-    float h = 0.42 * grain.w;
-    vec3 across = grain.xyz - n * dot(grain.xyz, n), skin = normalize(n - 0.50 * across);   // the wet skin is rougher
-    n = normalize(n - 0.55 * across);
-    vec3 toward, eye = normalize(uEye - vWorld);
+    float footprint = 0.5 * length(fwidth(vWorld));
+    vec3 lie = normalize(vNormal), eye = normalize(uEye - vWorld), toward;
+    // The same rock at two sizes, turned against each other, so the tile never shows.
+    Stone fine = stoneAt(vWorld, lie, footprint);
+    vec3 turned = vec3(0.8 * vWorld.x - 0.6 * vWorld.z, vWorld.y, 0.6 * vWorld.x + 0.8 * vWorld.z) * 0.31 + 5.3;
+    Stone broad = stoneAt(turned, normalize(vec3(0.8 * lie.x - 0.6 * lie.z, lie.y, 0.6 * lie.x + 0.8 * lie.z)), footprint * 0.31);
+    vec3 wide = vec3(0.8 * broad.rise.x + 0.6 * broad.rise.z, broad.rise.y, -0.6 * broad.rise.x + 0.8 * broad.rise.z);
+    vec3 rise = 1.15 * fine.rise + 0.85 * wide;
+    vec3 n = normalize(lie - (rise - lie * dot(rise, lie)));
+    float uneven = 1.3 * fine.uneven + 0.7 * broad.uneven;
     float light = habitatLight(vWorld, 0.45, toward);
+    // Light rarely reaches into a hollow, of the stone's own or between stones.
+    float open_ = smoothstep(0.06, 0.26, 0.75 * fine.height + 0.5 * broad.height), lies = min(vHollow, 1.0), crest = smoothstep(0.98, 1.32, vHollow);
+    float growth = skyFbm2(vWorld.xz * 0.9 + vWorld.y * 0.3, 3, 653u), weed = smoothstep(0.46, 0.66, growth + 0.35 * (broad.height - 0.15)) * smoothstep(0.1, 0.7, lie.y);
+    vec3 stone = mix(vec3(0.016, 0.020, 0.023), vec3(0.030, 0.027, 0.020), smoothstep(0.35, 0.65, skyNoise2(vWorld.xz * 2.3, 661u)));
+    stone = mix(stone, vec3(0.040, 0.044, 0.010), weed) * (0.35 + 0.95 * open_);
     float face = max(dot(n, toward), 0.0);
-    float growth = skyFbm2(vWorld.xz * 0.9 + vWorld.y * 0.3, 3, 653u);
-    vec3 stone = mix(vec3(0.020, 0.024, 0.026), vec3(0.027, 0.033, 0.022), smoothstep(0.45, 0.7, growth));
-    stone *= 0.55 + 0.9 * h * 2.0;
-    float lies = min(vHollow, 1.0), crest = smoothstep(1.06, 1.34, vHollow);
-    vec3 colour = stone * (uLightColour * light * face * 3.0 + basinMedium(n, 0.0) * (3.0 + 5.0 * n.y) * (0.4 + 2.2 * h)) * lies * lies;
-    // Where the stone turns over toward the light.
-    vec3 halfway = normalize(toward + eye);
-    float on = max(dot(lie, halfway), 0.0), lip = smoothstep(0.50, 0.97, on) * (0.08 + 0.92 * crest);
-    // Weed on the tops: short dark strands, green-gold where the light finds them.
-    float strand = abs(2.0 * rockNoise(vWorld * vec3(8.0, 2.0, 8.0) + 1.2 * rockNoise(vWorld * 2.1, 691u).xyz, 683u).w - 1.0);
-    float hair = max(0.09, 20.0 * footprint);
-    float weed = (1.0 - smoothstep(0.0, hair, strand)) * 0.09 / hair * smoothstep(0.46, 0.64, growth)
-               * smoothstep(0.15, 0.6, lie.y) * (1.0 - smoothstep(0.02, 0.05, footprint));
-    colour += weed * vec3(0.155, 0.135, 0.020) * uLightColour * light * (0.25 + face) * (0.6 + 4.0 * lip) * lies;
-    // Wet stone: the opening mirrored where the stone turns over, in fine broken lines that follow its own edges and
-    // cracks, thick along the crests, single glints down the faces; the faces themselves stay near black.
-    vec3 q3 = vWorld + 0.22 * (rockNoise(vWorld * 1.3, 743u).xyz) + 0.05 * rockNoise(vWorld * 5.0, 751u).xyz;
-    float lines = 0.0, f3 = 1.6, a3 = 1.0;
-    for (int i = 0; i < 5; ++i) {
-        // A fold of the noise is a line; as wide as the stone's edge is, or as a pixel, whichever is more.
-        float px = 2.6 * footprint * f3, thin = max(0.028, 0.9 * px);
-        float off_ = abs(2.0 * rockNoise(q3 * f3 + 5.1 * float(i), 739u + uint(i)).w - 1.0);
-        lines += a3 * (1.0 - smoothstep(0.0, thin, off_)) * 0.028 / thin * (1.0 - smoothstep(0.25, 0.60, px));
-        f3 *= 1.75; a3 *= 0.92;
-    }
-    // Broken along their length: most of a line is faint, short stretches of it catch the light.
-    float run_ = rockNoise(vWorld * 6.0, 757u).w, broken = smoothstep(0.50, 0.86, mix(run_, 0.66, smoothstep(0.04, 0.12, footprint)));
-    float sheen = pow(max(dot(skin, halfway), 0.0), 14.0), gild = smoothstep(0.50, 0.66, growth);
-    vec3 wetLight = mix(mix(uShaftColour, uLightColour, 0.6), vec3(1.0, 0.78, 0.34), 0.70 * gild);
-    colour += wetLight * light * uRockWet * lies * (lip * lines * (0.14 + 2.6 * broken) * 3.4 + lines * (0.02 + 0.22 * broken)
-                                                   + lip * sheen * (0.012 + 0.07 * h));
-    // The net of light the surface throws: where the folds of two drifting noises meet.
-    vec2 q = vWorld.xz * 1.15 + 0.35 * grain.w, drift = uSurfaceTravel * vec2(0.16, 0.11);
-    float folds = abs(2.0 * skyNoise2(q + drift, 661u) - 1.0) + abs(2.0 * skyNoise2(q * 1.31 + 9.0 - drift.yx, 673u) - 1.0);
-    float net = max(1.0 - 1.15 * folds, 0.0);
-    colour += stone * uLightColour * light * net * net * 7.0 * max(n.y, 0.0) * vHollow;
+    vec3 round_ = basinMedium(n, 0.0) * (1.2 + 1.6 * n.y) * mix(0.35, 1.0, habitatArrives);
+    vec3 colour = stone * (uLightColour * light * face * 2.6 + round_ * 2.2) * lies * lies * (0.25 + 0.75 * open_);
+    // The wet skin: its light comes from its own tilts, so it breaks into points along every edge that turns to the
+    // opening and leaves the faces black.
+    float wet = uRockWet * lies * (0.30 + 0.70 * open_) * (0.40 + 0.60 * crest) * mix(1.0, 0.55, weed);
+    vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
+    colour += warm * light * wet * wetShine(n, eye, toward, 0.40, uneven) * 1.5
+            + uShaftColour * wet * habitatArrives * uLightStrength * wetSky(n, eye, vWorld) * 1.1;
     habitatWrite(colour, vWorld, 1.0);
 }
 """
 
-STEM_FRAGMENT = _FRAGMENT_HEAD + """
+STEM_FRAGMENT = _FRAGMENT_HEAD + STONE_GLSL + """
 in vec3 vWorld;
 in vec3 vAcross;
 in vec3 vToward;
@@ -731,19 +728,23 @@ void main() {
     x = clamp(x, -1.0, 1.0);
     vec3 n = normalize(vAcross * x + vToward * sqrt(1.0 - x * x)), toward, eye = normalize(uEye - vWorld);
     float light = habitatLight(vWorld, 1.0, toward);
-    // Nearly black: what shows it is its lit edge, a wet glint on the nubs, and a little of the water round it.
-    float knot = pow(0.5 + 0.5 * cos(6.2831853 * (vStem.y * 9.0 + vStem.z)), 10.0), skinny = skyNoise2(vec2(way * 1.7, x * 2.2 + 9.0 * vStem.z), 787u);
-    vec3 skin = mix(uKelpColour * vec3(0.20, 0.27, 0.22), uKelpColour * vec3(0.42, 0.52, 0.34), vStem.y) * (0.45 + 1.1 * skinny);
-    float edge = pow(1.0 - max(dot(n, eye), 0.0), 2.2) * smoothstep(-0.35, 0.75, dot(n, toward));
-    vec3 colour = skin * (uLightColour * light * (0.55 * max(dot(n, toward), 0.0) + 0.06) + basinMedium(n, 0.0) * 0.8)
-                + uKelpColour * vec3(0.95, 1.05, 0.55) * uLightColour * light * edge * (0.18 + 0.9 * skinny * skinny + 0.5 * knot);
-    float wet = pow(max(dot(normalize(n + 0.5 * (skinny - 0.5) * vAcross), normalize(toward + eye)), 0.0), 60.0);
-    colour += uLightColour * light * wet * (0.10 + 0.9 * skinny * skinny * skinny + 0.5 * knot);
+    // Nearly black, rough and slick: what shows it is the light its ridges and nubs mirror.
+    float knot = pow(0.5 + 0.5 * cos(6.2831853 * (vStem.y * 9.0 + vStem.z)), 10.0), turn = asin(x);
+    vec4 bark = stoneTile(vec2(turn * 0.16 + 3.0 * vStem.z, vStem.w * 0.55 + 7.0 * vStem.z), 0.5 * length(fwidth(vWorld)));
+    vec3 up = normalize(cross(vToward, vAcross));
+    n = normalize(n - 0.55 * (bark.x * vAcross + bark.y * up));
+    float open_ = smoothstep(0.05, 0.28, bark.z);
+    vec3 skin = mix(uKelpColour * vec3(0.16, 0.20, 0.16), uKelpColour * vec3(0.36, 0.46, 0.26), 0.6 * vStem.y + 0.4 * knot) * (0.35 + 1.0 * open_);
+    vec3 colour = skin * (uLightColour * light * (0.9 * max(dot(n, toward), 0.0) + 0.05) + basinMedium(n, 0.0) * 0.9 * mix(0.35, 1.0, habitatArrives));
+    // At its edge a little light comes through the soft skin.
+    float edge = pow(abs(x), 6.0) * smoothstep(-0.2, 0.8, dot(vAcross * sign(x), toward));
+    colour += uKelpColour * vec3(0.85, 1.0, 0.45) * uLightColour * light * edge * 0.30 * (0.3 + open_);
+    colour += uLightColour * light * (0.5 + 0.6 * knot) * wetShine(n, eye, toward, 0.40, bark.w) * 0.9;
     habitatWrite(colour, vWorld, cover);
 }
 """
 
-LEAF_FRAGMENT = _FRAGMENT_HEAD + """
+LEAF_FRAGMENT = _FRAGMENT_HEAD + BLADE_GLSL + """
 in vec3 vWorld;
 in vec3 vNormal;
 in vec3 vAlong;
@@ -762,32 +763,25 @@ void main() {
     float span = max(fwidth(edge), 1e-4), cover = clamp((limit - edge) / span + 0.5, 0.0, 1.0);
     if (cover <= 0.25) discard;
     edge = min(edge / limit, 1.0);
-    // The blade between its veins swells and sinks in soft, uneven folds that sweep forward from the midrib to the
-    // margin, deeper toward it; finer creases run with them.
-    float warp = skyNoise2(vec2(t * 3.5, edge * 1.4 + side * 7.0 + seed * 40.0), 701u);
-    float way = t * 8.5 - edge * 1.15 + 1.5 * warp + seed * 9.0 + 0.4 * side;
-    float fade = 1.0 - smoothstep(0.15, 0.55, fwidth(way)), turn = 6.2831853 * way;
-    float fold = (0.5 + 0.5 * sin(turn)) * fade + 0.5 * (1.0 - fade), slope = cos(turn) * fade * (0.35 + 0.65 * edge);
-    float crease = skyNoise2(vec2(way * 5.0, edge * 2.2 + side * 11.0 + seed * 60.0), 709u);
-    float patch_ = skyNoise2(vec2(way * 0.75 + 3.0, edge * 2.1 + side * 9.0 + seed * 50.0), 733u);
-    float spots = skyNoise2(vec2(way * 2.1, edge * 4.5 + side * 13.0 + seed * 70.0), 743u);
-    vec3 outward = normalize(cross(n, along)) * (side * 2.0 - 1.0);
-    vec3 bumped = normalize(n + (along * (slope * 0.55 + (crease - 0.5) * 0.5) - outward * 0.20 * smoothstep(0.0, 0.25, edge)) * uKelpLeafGrain);
+    // The blade's own relief, each leaf its own stretch of it, either way up.
+    float pick = fract(seed * 7.31), up = pick < 0.5 ? 1.0 : -1.0;
+    vec2 at = vec2(clamp(t * mix(0.86, 1.0, fract(seed * 13.7)) + 0.08 * fract(seed * 5.1), 0.0, 1.0), 0.5 + 0.5 * up * sign(v) * edge);
+    vec4 blade = bladeTile(at, max(fwidth(t), 0.25 * span));
+    vec3 outward = normalize(cross(n, along));
+    vec3 bumped = normalize(n - (along * blade.x + outward * up * blade.y) * 1.25 * uKelpLeafGrain);
     vec3 toward;
     float light = habitatLight(vWorld, 0.85, toward) * vLeaf.w;
     float facing = dot(bumped, toward), lit = max(facing, 0.0);
-    float rib = 1.0 - smoothstep(0.012, 0.045 + span, edge);
-    // Thin in places: there the light comes through green-gold, more toward the tip; the rest is deep and dark.
-    float clear_ = smoothstep(0.50, 0.80, 0.50 * patch_ + 0.28 * spots + 0.22 * fold + 0.30 * (t - 0.40));
-    vec3 deep = uKelpColour * vec3(0.10, 0.20, 0.13), gold = uKelpColour * vec3(1.15, 1.12, 0.42);
-    float forward = 0.60 + 0.9 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.30 + 0.70 * abs(facing);
-    vec3 blade = mix(deep, gold, clear_ * (0.35 + 0.65 * fold)) * (1.0 - 0.65 * rib) * (0.60 + 0.80 * crease);
-    vec3 colour = uLightColour * light * blade * (through * forward * 1.45 * uKelpGlow + 0.40 * lit)
-                + deep * basinMedium(bumped, 0.0) * (3.2 + 1.6 * bumped.y);
-    // The lit margin: a hair-thin pale line, broken into glints, and a wet sheen along the folds.
-    float hem = smoothstep(1.0 - 2.2 * span, 1.0 - 1.0 * span, edge) * smoothstep(0.30, 0.02, span);
-    float bright = spots * spots * patch_, shine = pow(max(dot(bumped, normalize(toward + eye)), 0.0), 32.0) * (0.20 + 2.4 * spots * spots * spots);
-    colour += uLightColour * light * (hem * (0.03 + 1.7 * bright) * vec3(0.90, 1.0, 0.52) + 0.40 * shine * vec3(0.92, 1.0, 0.78));
+    // Through it: green-gold where the blade is thin, all but nothing where it is not; older toward the tip.
+    float broad = skyNoise2(vec2(t * 2.6 + 40.0 * seed, v * 1.1 + 9.0 * seed), 733u);
+    float thin = clamp(blade.z * (0.45 + 1.1 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
+    vec3 deep = uKelpColour * vec3(0.10, 0.20, 0.13), gold = uKelpColour * mix(vec3(0.72, 1.05, 0.40), vec3(1.30, 1.10, 0.34), smoothstep(0.35, 0.95, thin));
+    float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
+    vec3 colour = uLightColour * light * (gold * thin * through * forward * 1.55 * uKelpGlow + deep * (0.35 + 1.2 * lit))
+                + deep * basinMedium(bumped, 0.0) * (2.6 + 1.4 * bumped.y) * mix(0.35, 1.0, habitatArrives);
+    // Slick skin: the opening and the lit surface mirrored in every fold.
+    float slick = wetShine(bumped, eye, toward, 0.42, 1.5 * blade.w);
+    colour += uLightColour * light * slick * 0.55 * vec3(0.95, 1.0, 0.80) + uShaftColour * habitatArrives * uLightStrength * wetSky(bumped, eye, vWorld) * 0.5;
     habitatWrite(colour, vWorld, cover);
 }
 """
@@ -800,7 +794,8 @@ _FAMILY, HABITAT_BLOCK = portable_family(
 #: Each draw's (vertex, fragment) text over the family's one block.
 HABITAT_DRAWS = {name: (_FAMILY[f"{name}_vertex"], _FAMILY[name]) for name in ("rock", "stem", "leaf")}
 HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE, "shade_count": SHADE_COUNT_COMPUTE,
-                   "shade_sweep": SHADE_SWEEP_COMPUTE}
+                   "shade_sweep": SHADE_SWEEP_COMPUTE,
+                   **RELIEF_COMPUTE}
 
 __all__ = ["GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "LAYOUT_MEMBERS", "PLACE_RISE", "PLACE_WIDTH", "PLANTS", "SHADE", "SHADE_COUNT",
            "SHADE_GRID_GLSL", "SHADE_SIZE",

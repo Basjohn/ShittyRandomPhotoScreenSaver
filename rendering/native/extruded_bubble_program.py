@@ -124,7 +124,7 @@ def _habitat(pack, replace, shafts) -> tuple:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
     ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room) and its buffers, the light
     grid's image and the sampler every reader of it takes."""
-    from rendering.gl_programs import extruded_bubble_habitat as kelp
+    from rendering.gl_programs import extruded_bubble_habitat as kelp, extruded_bubble_relief as relief
     from rendering.native.mode import (
         ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, PassSampler, StorageBuffer,
         StorageImage,
@@ -144,10 +144,18 @@ def _habitat(pack, replace, shafts) -> tuple:
                            bindings=(ComputeBinding("EbKelpShadeCount", kelp.SHADE_COUNT, access="read_write"),
                                      ComputeBinding("EbKelpGround", kelp.GROUND),
                                      ComputeBinding("uKelpShadeOut", kelp.SHADE, "image", "write")))]
+    # The stone's and the blade's fine relief, each tile and its smaller copies, worked out when the habitat settles.
+    entries += [ComputePass(f"kelp_{tile}", pack(f"eb_kelp_{tile}.comp"), over=copies[0][0], trigger="kelp_layout",
+                            bindings=tuple(ComputeBinding(f"uReliefOut{i}", copy[0], "image", "write")
+                                           for i, copy in enumerate(copies)))
+                for tile, copies in relief.RELIEF_TILES.items()]
     shade = PassSampler("uKelpShade", kelp.SHADE, filter="linear", wrap="clamp")
+    tiles = {tile: tuple(PassSampler(sampler, name, filter="linear", wrap=wrap) for name, sampler, *_size in copies)
+             for tile, copies, wrap in (("stone", relief.STONE, "repeat"), ("blade", relief.BLADE, "clamp"))}
+    read = {"leaf": tiles["blade"], "stem": tiles["stone"], "rock": tiles["stone"]}
 
     def draw(name, geometry):
-        return ModePass(f"kelp_{name}", pack(f"eb_kelp_{name}.frag"), "replace", target=SCENE, samplers=(shafts, shade),
+        return ModePass(f"kelp_{name}", pack(f"eb_kelp_{name}.frag"), "replace", target=SCENE, samplers=(shafts, shade, *read[name]),
                         outputs=(PassOutput(True, replace), PassOutput(True, replace)), depth_test="less",
                         depth_write=True, geometry=geometry)
 
@@ -161,7 +169,8 @@ def _habitat(pack, replace, shafts) -> tuple:
              draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
                                cull="back"))]
     return (entries, draws, [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items()],
-            [StorageImage(kelp.SHADE, kelp.SHADE_SIZE, "r16f")], shade)
+            [StorageImage(kelp.SHADE, kelp.SHADE_SIZE, "r16f"),
+             *(StorageImage(name, size, relief.RELIEF_FORMAT) for name, size in relief.RELIEF_IMAGES.items())], shade)
 
 
 def program(variant: tuple) -> dict:

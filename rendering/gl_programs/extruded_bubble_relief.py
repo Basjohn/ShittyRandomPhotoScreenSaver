@@ -1,0 +1,166 @@
+"""Extruded Bubble's relief tiles: the fine shape of wet stone and of a kelp blade, worked out once (N6.2).
+
+A surface looks real by the small shapes that break its light, and noise worked out per pixel can afford neither
+enough sizes of them nor a clean average from afar. The core computes two tiles when the habitat is settled (the
+record's ``kelp_layout``) and the habitat's draws read them:
+
+- **stone**: a square that repeats without a seam, ridged and cracked rock at eight sizes, with two smaller copies;
+- **blade**: one kelp blade laid flat (its length across, both halves up), midrib, forward-sweeping veins, the uneven
+  swellings between them and the fine net in them, with one smaller copy.
+
+Each texel: how the surface rises (two slopes), its height (the stone) or how much light comes through (the blade), and
+how uneven the slopes under it were (a smaller copy is rougher, not smoother: the light its lost shapes broke).
+"""
+from __future__ import annotations
+
+from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
+
+#: Each tile's copies, finest first: (image name, sampler name, width, height, samples a side a texel averages).
+STONE = (("kelp_stone", "uKelpStone", 1024, 1024, 1), ("kelp_stone_mid", "uKelpStoneMid", 256, 256, 3),
+         ("kelp_stone_far", "uKelpStoneFar", 64, 64, 6))
+BLADE = (("kelp_blade", "uKelpBlade", 1024, 512, 1), ("kelp_blade_far", "uKelpBladeFar", 256, 128, 3))
+RELIEF_FORMAT = "rgba16f"
+#: The stone tile's side in the world, and a blade's length over its half width as its slopes are counted.
+STONE_SIDE, BLADE_ASPECT = 3.2, 9.0
+RELIEF_BINDING = 13
+
+_NOISE_GLSL = SCENE3D_SKY_GLSL + """
+// Smooth noise that repeats after ``period`` cells.
+float reliefNoise(vec2 p, int period, uint seed) {
+    vec2 cell = floor(p), f = p - cell, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    ivec2 a = ((ivec2(cell) % period) + period) % period, b = (a + 1) % period;
+    return mix(mix(skyLattice2(a, seed), skyLattice2(ivec2(b.x, a.y), seed), u.x),
+               mix(skyLattice2(ivec2(a.x, b.y), seed), skyLattice2(b, seed), u.x), u.y);
+}
+// The two nearest of one point a cell: (nearest, second) distances.
+vec2 reliefCells(vec2 p, int period, uint seed) {
+    ivec2 home = ivec2(floor(p));
+    vec2 best = vec2(9.0);
+    for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {
+        ivec2 c = home + ivec2(i, j), at = ((c % period) + period) % period;
+        vec2 d = vec2(c) + vec2(skyLattice2(at, seed), skyLattice2(at, seed + 5u)) - p;
+        float away = dot(d, d);
+        if (away < best.x) best = vec2(away, best.x); else if (away < best.y) best.y = away;
+    }
+    return sqrt(best);
+}
+"""
+
+_STONE_GLSL = _NOISE_GLSL + """
+// Rock at one place of its tile (0..1 each way): its height in world units.
+float reliefHeight(vec2 uv) {
+    vec2 q = uv + 0.030 * (vec2(reliefNoise(uv * 5.0, 5, 11u), reliefNoise(uv * 5.0 + 0.5, 5, 13u)) - 0.5)
+                + 0.012 * (vec2(reliefNoise(uv * 17.0, 17, 17u), reliefNoise(uv * 17.0 + 0.5, 17, 19u)) - 0.5);
+    // Sharp crests over rounded hollows; each size is rougher where the one before it stood high.
+    float sum = 0.0, a = 0.50, weight = 1.0;
+    int f = 4;
+    for (int i = 0; i < 7; ++i) {
+        float n = 1.0 - abs(2.0 * reliefNoise(q * float(f), f, 23u + uint(i)) - 1.0);
+        n *= n * weight;
+        sum += a * n;
+        weight = clamp(n * 1.9 + 0.18, 0.0, 1.0);
+        a *= 0.56; f = f * 2 + (i == 1 ? 1 : 0);
+    }
+    // Split along cracks into plates, each sitting a little higher or lower.
+    vec2 wide = reliefCells(q * 6.0, 6, 37u), fine = reliefCells(q * 19.0, 19, 41u);
+    float crack = smoothstep(0.0, 0.10, wide.y - wide.x), split = smoothstep(0.0, 0.16, fine.y - fine.x);
+    float grain = reliefNoise(q * 90.0, 90, 43u) * 0.6 + reliefNoise(q * 190.0, 190, 47u) * 0.4;
+    return 0.30 * sum * (0.55 + 0.45 * crack) + 0.035 * crack + 0.014 * split * (0.4 + sum) + 0.010 * grain;
+}
+vec4 reliefAt(vec2 uv) {
+    float e = 1.0 / 1400.0, h = reliefHeight(uv);
+    vec2 rise = vec2(reliefHeight(uv + vec2(e, 0.0)) - reliefHeight(uv - vec2(e, 0.0)),
+                     reliefHeight(uv + vec2(0.0, e)) - reliefHeight(uv - vec2(0.0, e))) / (2.0 * e * """ + f"{STONE_SIDE:.2f}" + """);
+    return vec4(rise, h, 0.0);
+}
+"""
+
+_BLADE_GLSL = _NOISE_GLSL + """
+// A blade at one place: ``uv.x`` along it, ``uv.y`` across both halves. (height, how much light comes through)
+vec2 reliefBlade(vec2 uv) {
+    float t = uv.x, v = uv.y * 2.0 - 1.0, e = abs(v), side = v < 0.0 ? 0.0 : 1.0;
+    // Veins leave the midrib alternately and sweep forward, no two alike.
+    float sway = reliefNoise(vec2(t * 9.0 + side * 31.0, e * 2.0 + side * 5.0), 64, 51u) - 0.5;
+    float c = t * 19.0 - 2.1 * pow(e, 0.85) + 0.42 * side + 1.1 * sway, own = floor(c), at = fract(c);
+    float away = min(at, 1.0 - at), vein = exp(-away * away / 0.0036) * smoothstep(1.02, 0.55, e);
+    float swell = 0.35 + 1.1 * skyLattice2(ivec2(int(own) + 64, int(side)), 53u);
+    float hump = pow(max(sin(3.1415927 * at), 0.0), 0.8) * swell * smoothstep(0.0, 0.30, e) * (1.0 - 0.35 * e);
+    // The margin has more blade than the midrib has length: it buckles.
+    float buckle = (reliefNoise(vec2(t * 23.0 + side * 41.0, 1.5 + side * 3.0), 128, 57u) - 0.5) * smoothstep(0.45, 1.0, e);
+    float crease = reliefNoise(vec2(c * 5.0 + 11.0, e * 5.0 + side * 9.0), 256, 59u) - 0.5;
+    float fold = reliefNoise(vec2(c * 13.0, e * 9.0 + side * 13.0), 512, 61u) - 0.5;
+    vec2 net = reliefCells(vec2(c * 3.3, e * 11.0 + side * 17.0), 256, 67u);
+    float mesh = smoothstep(0.0, 0.22, net.y - net.x), rib = exp(-v * v / 0.0022);
+    float height = 0.046 * hump - 0.018 * vein + 0.075 * buckle + 0.022 * crease + 0.008 * fold + 0.004 * mesh - 0.030 * rib;
+    // Where it is thin light comes through: in the swellings, in patches, at the margin; never through rib or vein.
+    float patch_ = reliefNoise(vec2(t * 13.0 + 3.0, v * 2.3 + 20.0), 64, 71u) * 0.6 + reliefNoise(vec2(t * 37.0, v * 6.0 + 40.0), 128, 73u) * 0.4;
+    float spot = smoothstep(0.62, 0.86, reliefNoise(vec2(t * 61.0 + 5.0, v * 9.0 + 60.0), 256, 79u));
+    float through = 0.16 + 0.95 * smoothstep(0.34, 0.74, patch_) * (0.45 + 0.75 * hump) + 0.35 * spot * patch_
+                  + 0.18 * smoothstep(0.80, 1.0, e) - 0.22 * vein;
+    through *= (0.70 + 0.30 * mesh) * (0.75 + 0.8 * (crease + 0.5) * 0.6) * (1.0 - 0.80 * rib);
+    return vec2(height, clamp(through, 0.0, 1.5));
+}
+vec4 reliefAt(vec2 uv) {
+    vec2 e = vec2(1.0 / 1400.0, 1.0 / 700.0), here = reliefBlade(uv);
+    // True slopes: the height counted in half widths, the blade BLADE_ASPECT of them long.
+    float along = (reliefBlade(uv + vec2(e.x, 0.0)).x - reliefBlade(uv - vec2(e.x, 0.0)).x) / (2.0 * e.x);
+    float over = (reliefBlade(uv + vec2(0.0, e.y)).x - reliefBlade(uv - vec2(0.0, e.y)).x) / (2.0 * e.y * 2.0);
+    return vec4(along / """ + f"{BLADE_ASPECT:.1f}" + """, over, here.y, 0.0);
+}
+"""
+
+def _copy(index: int, taps: int) -> str:
+    """One copy's texel in ``main``: the mean of ``taps`` by ``taps`` places under it."""
+    return f"""    size = imageSize(uReliefOut{index});
+    if (all(lessThan(texel, size))) {{
+        vec4 sum = vec4(0.0);
+        float uneven = 0.0, n = float({taps * taps});
+        for (int j = 0; j < {taps}; ++j) for (int i = 0; i < {taps}; ++i) {{
+            vec4 here = reliefAt((vec2(texel) + (vec2(i, j) + 0.5) / float({taps})) / vec2(size));
+            sum += here;
+            uneven += dot(here.xy, here.xy);
+        }}
+        sum /= n;
+        imageStore(uReliefOut{index}, texel, vec4(sum.xyz, max(uneven / n - dot(sum.xy, sum.xy), 0.0)));
+    }}
+"""
+
+
+def _tile(body: str, copies: tuple) -> str:
+    """One entry makes a tile and its smaller copies: a program holds 48 passes, and this mode needs most of them."""
+    images = "".join(f"layout({RELIEF_FORMAT}, binding = {RELIEF_BINDING + i}) uniform writeonly image2D uReliefOut{i};\n"
+                     for i in range(len(copies)))
+    return ("#version 460 core\nlayout(local_size_x = 8, local_size_y = 8) in;\n" + images + body
+            + "void main() {\n    ivec2 texel = ivec2(gl_GlobalInvocationID.xy), size;\n"
+            + "".join(_copy(i, copy[4]) for i, copy in enumerate(copies)) + "}\n")
+
+
+#: Each tile's entry: its compute text, and the images it writes (``uReliefOut0`` and on) by the tile's name.
+RELIEF_COMPUTE = {"stone": _tile(_STONE_GLSL, STONE), "blade": _tile(_BLADE_GLSL, BLADE)}
+RELIEF_TILES = {"stone": STONE, "blade": BLADE}
+RELIEF_IMAGES = {name: (w, h) for tile in (STONE, BLADE) for name, _sampler, w, h, _taps in tile}
+
+#: Reading the tiles: ``footprint``: how wide a pixel is, in world units (stone) or shares of the blade's length.
+STONE_GLSL = """
+uniform sampler2D uKelpStone;
+uniform sampler2D uKelpStoneMid;
+uniform sampler2D uKelpStoneFar;
+""" + f"const float STONE_SIDE = {STONE_SIDE:.2f};\n" + """
+vec4 stoneTile(vec2 at, float footprint) {
+    vec2 uv = at / STONE_SIDE;
+    float level = log2(max(footprint / STONE_SIDE * 1024.0, 1.0)) * 0.5;          // four times smaller a copy
+    vec4 near_ = textureLod(uKelpStone, uv, 0.0), mid = textureLod(uKelpStoneMid, uv, 0.0);
+    if (level <= 1.0) return mix(near_, mid, level);
+    return mix(mid, textureLod(uKelpStoneFar, uv, 0.0), min(level - 1.0, 1.0));
+}
+"""
+BLADE_GLSL = """
+uniform sampler2D uKelpBlade;
+uniform sampler2D uKelpBladeFar;
+vec4 bladeTile(vec2 uv, float footprint) {
+    float level = log2(max(footprint * 1024.0, 1.0)) * 0.5;
+    return mix(textureLod(uKelpBlade, uv, 0.0), textureLod(uKelpBladeFar, uv, 0.0), min(level, 1.0));
+}
+"""
+
+__all__ = ["BLADE", "BLADE_GLSL", "RELIEF_COMPUTE", "RELIEF_FORMAT", "RELIEF_IMAGES", "RELIEF_TILES", "STONE", "STONE_GLSL", "STONE_SIDE"]
