@@ -22,6 +22,9 @@ from __future__ import annotations
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.extruded_bubble_program import (
     BASIN_MEDIUM_GLSL, EB_SAMPLERS, SHAFT_SAMPLING_GLSL)
+from rendering.gl_programs.extruded_bubble_light_grid import (
+    PLACE_RISE, PLACE_WIDTH, SHADE, SHADE_COUNT, SHADE_GRID_GLSL, SHADE_SIZE,
+)
 from rendering.gl_programs.portable import portable_family
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
@@ -42,6 +45,8 @@ PLANT_ROWS = 3
 #: The storage the two entries write and the draws read (block bindings: the beads' drift and wakes, unused here).
 GROUND, PLANTS = "kelp_ground", "kelp_plants"
 GROUND_BINDING, PLANTS_BINDING = 6, 7
+#: The light grid's counting buffer and its image as the two entries bind them (``extruded_bubble_light_grid``).
+SHADE_COUNT_BINDING, SHADE_IMAGE_BINDING = 12, 13
 #: The compute entries' own block.
 COMPUTE_BLOCK_BINDING = 14
 #: What the two entries work from: the settings' names, in their block's order.
@@ -66,7 +71,31 @@ def ground_rows() -> int:
 
 
 def buffer_bytes() -> dict[str, int]:
-    return {GROUND: 16 * GROUND_NODES[0] * GROUND_NODES[1], PLANTS: 16 * PLANT_ROWS * (STEMS + TUFTS)}
+    return {GROUND: 16 * GROUND_NODES[0] * GROUND_NODES[1], PLANTS: 16 * PLANT_ROWS * (STEMS + TUFTS),
+            SHADE_COUNT: 4 * SHADE_SIZE[0] * SHADE_SIZE[1] * SHADE_SIZE[2]}
+
+
+def shade_groups() -> dict[str, tuple[int, int, int]]:
+    """The light grid's two entries' groups: every plant, every column."""
+    return {"count": (-(-(STEMS + TUFTS) // 32), 1, 1), "sweep": (-(-SHADE_SIZE[0] // 8), -(-SHADE_SIZE[1] // 8), 1)}
+
+
+_GRID_GLSL = f"""
+const ivec3 SHADE_SIZE = ivec3({SHADE_SIZE[0]}, {SHADE_SIZE[1]}, {SHADE_SIZE[2]});
+const float SHADE_RISE = {PLACE_RISE:.2f};
+""" + """
+const float SHADE_DEEP = 17.5;      // the deepest row, under the surface
+const float SHADE_TURN = 1.22;      // the widest way the columns lean (radians)
+vec3 shadeAt(vec3 p, vec3 place) {
+    float below = max(place.y - p.y, 0.25);
+    vec2 turn = atan((p.xz - place.xz) / below) / SHADE_TURN;
+    return vec3(turn * 0.5 + 0.5, (below - SHADE_RISE) / SHADE_DEEP);
+}
+vec3 shadePlace(vec3 at, vec3 place) {
+    float below = SHADE_RISE + at.z * SHADE_DEEP;
+    return place + vec3(tan((at.x * 2.0 - 1.0) * SHADE_TURN) * below, -below, tan((at.y * 2.0 - 1.0) * SHADE_TURN) * below);
+}
+"""
 
 
 _GRID_GLSL = f"""
@@ -256,13 +285,16 @@ float kelpStands(float cap, float h, float kept) { return mix(cap, h, kept) - KE
 """
 
 # The plants' rest pose and its bend, for the stalk and the leaves alike.
+_STEM_UNIFORMS_GLSL = """
+uniform vec4 uKelpCurrent;   // the sway's phase, how far the current leans the kelp, the sway's width, the flutter
+uniform vec2 uKelpAlong;     // the current's way across the world (unit, x and z)
+uniform float uKelpDensity;  // Kelp Density: the stands grow one after another, so moving it never pops one in
+uniform float uKelpLeaf;     // Leaf Size
+"""
 _STEM_GLSL = f"""
 layout(std430, binding = {PLANTS_BINDING}) readonly buffer EbKelpPlants {{ vec4 kelpPlants[]; }};
 const int PLANT_ROWS = {PLANT_ROWS};
 """ + """
-uniform vec4 uKelpCurrent;   // the sway's phase, how far the current leans the kelp, the sway's width, the flutter
-uniform vec2 uKelpAlong;     // the current's way across the world (unit, x and z)
-uniform float uKelpDensity;  // Kelp Density: the stands grow one after another, so moving it never pops one in
 struct KelpPlant { vec3 root; float height; vec2 lean; float yaw; float seed; float tuft; float radius; float leaf;
                    float stand; };
 KelpPlant kelpPlant(int i) {
@@ -326,6 +358,29 @@ vec3 leafPoint(KelpLeaf l, float t, float v) {
                                      + 0.07 * uKelpCurrent.w * sin(phase * 5.0 - 7.0 * t));
     return p;
 }
+// Leaf number ``leaf`` of a plant: where it leaves its stalk, which way, how long and wide. ``r``: its own chance.
+KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
+    uint key = uint(plant) * 64u + uint(leaf);
+    r = vec4(sceneRandom(key, 3u, 71u), sceneRandom(key, 5u, 73u), sceneRandom(key, 7u, 79u),
+                  sceneRandom(key, 11u, 83u));
+    float at = tuft ? 0.0 : 0.10 + 0.90 * (float(leaf) + 0.55 + 0.3 * r.x) / float(STEM_LEAVES);
+    KelpLeaf l;
+    l.base = kelpStem(k, at);
+    // Leaves leave the stalk side by side, turning slowly round it, and trail with the current.
+    float turn = tuft ? 6.2831853 * (float(leaf) + r.x) / float(TUFT_LEAVES)
+                      : k.yaw + 3.1415927 * float(leaf & 1) + 0.33 * float(leaf) + 1.1 * (r.y - 0.5);
+    vec2 way = vec2(cos(turn), sin(turn)) + uKelpAlong * (0.3 + 1.2 * uKelpCurrent.y);
+    l.out_ = normalize(way + vec2(1e-4));
+    float grown = tuft ? 1.0 : smoothstep(0.0, 0.16, at) * mix(1.0, 0.62, at * at) * (leaf % 4 == 3 ? 0.45 : 1.0);
+    l.length_ = k.leaf * mix(0.55, 1.15, r.z) * grown * uKelpLeaf;
+    // Half the tufts are fine wiry growth on the rock, the rest small kelp.
+    l.width = (tuft ? (k.seed < 0.6 ? 0.013 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
+    l.rise = (tuft ? mix(1.15, 1.5, r.y) : mix(0.75, 1.30, r.x)) - 0.25 * uKelpCurrent.y;
+    l.curl = tuft ? mix(0.7, 2.6, r.z) : mix(1.7, 3.1, r.y);
+    l.roll = (r.w - 0.5) * 1.3;
+    l.seed = r.z;
+    return l;
+}
 """
 
 ROCK_VERTEX = "#version 460 core\n" + _VIEW_GLSL + _GRID_GLSL + f"""
@@ -349,7 +404,7 @@ void main() {
 }
 """
 
-STEM_VERTEX = "#version 460 core\n" + _VIEW_GLSL + _GRID_GLSL + _STEM_GLSL + f"""
+STEM_VERTEX = "#version 460 core\n" + _VIEW_GLSL + _GRID_GLSL + _STEM_UNIFORMS_GLSL + _STEM_GLSL + f"""
 const int STEM_RINGS = {STEM_RINGS};
 """ + _PLACE_GLSL + _GIVES_GLSL + _SEEN_GLSL + """
 out vec3 vWorld;
@@ -376,12 +431,11 @@ void main() {
 }
 """
 
-LEAF_VERTEX = "#version 460 core\n" + SCENE3D_HASH_GLSL + _VIEW_GLSL + _GRID_GLSL + _STEM_GLSL + f"""
+LEAF_VERTEX = "#version 460 core\n" + SCENE3D_HASH_GLSL + _VIEW_GLSL + _GRID_GLSL + _STEM_UNIFORMS_GLSL + _STEM_GLSL + f"""
 const int LEAF_ROWS = {LEAF_ROWS};
 const int LEAF_COLUMNS = {LEAF_COLUMNS};
 """ + """
 uniform int uKelpStems;      // the stalked plants drawn; a tuft's leaves follow theirs
-uniform float uKelpLeaf;     // Leaf Size
 """ + _PLACE_GLSL + _GIVES_GLSL + _SEEN_GLSL + """
 out vec3 vWorld;
 out vec3 vNormal;
@@ -394,31 +448,14 @@ void main() {
     int plant = tuft ? STEMS + (id - stemLeaves) / TUFT_LEAVES : id / STEM_LEAVES;
     int leaf = tuft ? (id - stemLeaves) % TUFT_LEAVES : id % STEM_LEAVES;
     KelpPlant k = kelpSeen(plant);
-    uint key = uint(plant) * 64u + uint(leaf);
-    vec4 r = vec4(sceneRandom(key, 3u, 71u), sceneRandom(key, 5u, 73u), sceneRandom(key, 7u, 79u),
-                  sceneRandom(key, 11u, 83u));
+    vec4 r;
     // Where on the strip: the columns side by side, joined by repeated points.
     int column = gl_VertexID / (2 * (LEAF_ROWS + 1) + 2), within = gl_VertexID % (2 * (LEAF_ROWS + 1) + 2);
     if (within >= 2 * (LEAF_ROWS + 1)) {                        // the join: this column's last point, the next's first
         if (within == 2 * (LEAF_ROWS + 1)) within -= 1; else { ++column; within = 0; }
     }
     float t = float(within >> 1) / float(LEAF_ROWS), v = float(column + (within & 1)) / float(LEAF_COLUMNS) * 2.0 - 1.0;
-    float at = tuft ? 0.0 : 0.10 + 0.90 * (float(leaf) + 0.55 + 0.3 * r.x) / float(STEM_LEAVES);
-    KelpLeaf l;
-    l.base = kelpStem(k, at);
-    // Leaves leave the stalk side by side, turning slowly round it, and trail with the current.
-    float turn = tuft ? 6.2831853 * (float(leaf) + r.x) / float(TUFT_LEAVES)
-                      : k.yaw + 3.1415927 * float(leaf & 1) + 0.33 * float(leaf) + 1.1 * (r.y - 0.5);
-    vec2 way = vec2(cos(turn), sin(turn)) + uKelpAlong * (0.3 + 1.2 * uKelpCurrent.y);
-    l.out_ = normalize(way + vec2(1e-4));
-    float grown = tuft ? 1.0 : smoothstep(0.0, 0.16, at) * mix(1.0, 0.62, at * at) * (leaf % 4 == 3 ? 0.45 : 1.0);
-    l.length_ = k.leaf * mix(0.55, 1.15, r.z) * grown * uKelpLeaf;
-    // Half the tufts are fine wiry growth on the rock, the rest small kelp.
-    l.width = (tuft ? (k.seed < 0.6 ? 0.013 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
-    l.rise = (tuft ? mix(1.15, 1.5, r.y) : mix(0.75, 1.30, r.x)) - 0.25 * uKelpCurrent.y;
-    l.curl = tuft ? mix(0.7, 2.6, r.z) : mix(1.7, 3.1, r.y);
-    l.roll = (r.w - 0.5) * 1.3;
-    l.seed = r.z;
+    KelpLeaf l = kelpLeaf(k, plant, leaf, tuft, r);
     vec3 p = leafPoint(l, t, v);
     vec3 dt = leafPoint(l, min(t + 0.02, 1.0), v) - leafPoint(l, max(t - 0.02, 0.0), v);
     vec3 dv = leafPoint(l, clamp(t, 0.03, 0.97), v + 0.05) - leafPoint(l, clamp(t, 0.03, 0.97), v - 0.05);
@@ -427,6 +464,106 @@ void main() {
     vNormal = normalize(cross(dt, dv) + vec3(0.0, 1e-7, 0.0));
     vLeaf = vec4(t, v, l.seed, tuft && k.seed < 0.6 ? 3.0 : mix(0.45, 2.2, r.x * r.x));
     gl_Position = k.height > 0.0 ? kelpClip(p) : vec4(2.0, 2.0, 2.0, 1.0);
+}
+"""
+
+# The light grid (``SHADE_GRID_GLSL``), made again with each record: the first entry lays every bent leaf, stalk and tuft
+# into the columns it stands in, as the share of a column's width it covers; the second runs down every column, takes
+# away what each row holds (the ground holds it all) and leaves how much light arrives. Its members are the habitat's
+# own, under the names the record gives them (``extruded_bubble_shaders.member_name``).
+_SHADE_HEAD = "#version 460 core\n" + """%s
+layout(std140, binding = """ + str(COMPUTE_BLOCK_BINDING) + """) uniform EbKelpShade {
+    vec4 habitat_u_kelp_current;
+    vec2 habitat_u_kelp_along;
+    float habitat_u_kelp_density;
+    float habitat_u_kelp_leaf;
+    vec3 habitat_u_eye;
+    vec3 habitat_u_kelp_place;
+};
+#define uKelpCurrent habitat_u_kelp_current
+#define uKelpAlong habitat_u_kelp_along
+#define uKelpDensity habitat_u_kelp_density
+#define uKelpLeaf habitat_u_kelp_leaf
+#define uEye habitat_u_eye
+#define uKelpPlace habitat_u_kelp_place
+""" + SCENE3D_HASH_GLSL + SHADE_GRID_GLSL + _GRID_GLSL + _GIVES_GLSL
+SHADE_COUNT_COMPUTE = (_SHADE_HEAD % "layout(local_size_x = 32) in;") + _STEM_GLSL + _SEEN_GLSL + _LEAF_GLSL + f"""
+layout(std430, binding = {SHADE_COUNT_BINDING}) buffer EbKelpShadeCount {{ uint kelpCount[]; }};
+""" + """
+// Lay ``area`` (world units squared, as the light sees it) at a place, shared by the eight cells round it.
+void shadeLay(vec3 p, float area) {
+    vec3 at = shadeAt(p, uKelpPlace);
+    if (any(lessThanEqual(at, vec3(0.0))) || any(greaterThanEqual(at, vec3(1.0)))) return;
+    float below = uKelpPlace.y - p.y;
+    vec2 lean = tan((at.xy * 2.0 - 1.0) * SHADE_TURN), cell = below * (1.0 + lean * lean) * 2.0 * SHADE_TURN / vec2(SHADE_SIZE.xy);
+    float share = min(area / (cell.x * cell.y), 4.0) * 4096.0;
+    vec3 q = at * vec3(SHADE_SIZE) - 0.5, f = fract(q);
+    ivec3 base = ivec3(floor(q));
+    for (int i = 0; i < 8; ++i) {
+        ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2), c = base + o;
+        if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, SHADE_SIZE))) continue;
+        vec3 w = mix(1.0 - f, f, vec3(o));
+        uint own = uint(share * w.x * w.y * w.z);
+        if (own > 0u) atomicAdd(kelpCount[(c.z * SHADE_SIZE.y + c.y) * SHADE_SIZE.x + c.x], own);
+    }
+}
+void main() {
+    int plant = int(gl_GlobalInvocationID.x);
+    if (plant >= STEMS + TUFTS) return;
+    KelpPlant k = kelpSeen(plant);
+    if (k.height <= 0.0) return;
+    bool tuft = plant >= STEMS;
+    const int along = 18, places = 6;
+    if (!tuft) for (int i = 0; i < along; ++i) {
+        float s = (float(i) + 0.5) / float(along);
+        shadeLay(kelpStem(k, s), k.height / float(along) * 1.4 * k.radius * mix(1.0, 0.34, s));
+    }
+    int leaves = tuft ? TUFT_LEAVES : STEM_LEAVES;
+    for (int leaf = 0; leaf < leaves; ++leaf) {
+        vec4 r;
+        KelpLeaf l = kelpLeaf(k, plant, leaf, tuft, r);
+        if (l.length_ <= 0.0) continue;
+        for (int i = 0; i < places; ++i) {
+            float t = (float(i) + 0.5) / float(places);
+            // Twice its half width, as wide as a lance is there, turned to the light on average two thirds.
+            float wide = 8.0 * l.width * pow(t, 0.72) * pow(1.0 - t, 1.35);
+            shadeLay(leafPoint(l, t, 0.0), l.length_ / float(places) * wide * 0.66);
+        }
+    }
+}
+"""
+SHADE_SWEEP_COMPUTE = (_SHADE_HEAD % "layout(local_size_x = 8, local_size_y = 8) in;") + f"""
+layout(std430, binding = {SHADE_COUNT_BINDING}) buffer EbKelpShadeCount {{ uint kelpCount[]; }};
+layout(std430, binding = {GROUND_BINDING}) readonly buffer EbKelpGround {{ vec4 kelpGround[]; }};
+layout(r16f, binding = {SHADE_IMAGE_BINDING}) uniform writeonly image3D uKelpShadeOut;
+""" + """
+// The drawn ground's height at any place: the node grid's own widening undone (its one root, by three steps).
+float groundHere(vec2 p) {
+    vec2 a = (p - GROUND_MIDDLE) / GROUND_REACH, w = min(abs(a), vec2(1.0)), u = min(w / 0.36, pow(w / 0.64 + 1e-6, vec2(1.0 / 3.0)));
+    for (int i = 0; i < 3; ++i) u -= (u * (0.36 + 0.64 * u * u) - w) / (0.36 + 1.92 * u * u);
+    vec2 q = clamp((sign(a) * u * 0.5 + 0.5) * vec2(GROUND_NODES - 1), vec2(0.0), vec2(GROUND_NODES) - 1.001), f = fract(q);
+    ivec2 n = ivec2(q);
+    int at = n.y * GROUND_NODES.x + n.x;
+    float h = mix(mix(kelpGround[at].x, kelpGround[at + 1].x, f.x),
+                  mix(kelpGround[at + GROUND_NODES.x].x, kelpGround[at + GROUND_NODES.x + 1].x, f.x), f.y);
+    float cap = kelpCap(p);
+    return kelpStands(cap, h, kelpKept(cap, h));
+}
+void main() {
+    ivec2 column = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(column, SHADE_SIZE.xy))) return;
+    vec2 lean = tan(((vec2(column) + 0.5) / vec2(SHADE_SIZE.xy) * 2.0 - 1.0) * SHADE_TURN);
+    float slant = sqrt(1.0 + dot(lean, lean)), taken = 0.0;
+    for (int row = 0; row < SHADE_SIZE.z; ++row) {
+        int at = (row * SHADE_SIZE.y + column.y) * SHADE_SIZE.x + column.x;
+        float held = float(kelpCount[at]) / 4096.0;
+        kelpCount[at] = 0u;                                                  // ready for the next record
+        vec3 p = shadePlace(vec3((vec2(column) + 0.5) / vec2(SHADE_SIZE.xy), (float(row) + 0.5) / float(SHADE_SIZE.z)), uKelpPlace);
+        taken += 0.5 * held * slant;
+        taken += 3.0 * smoothstep(0.15, 0.9, groundHere(p.xz) - p.y);        // stone takes all of it, past its skin
+        imageStore(uKelpShadeOut, ivec3(column, row), vec4(exp(-taken)));
+        taken += 0.5 * held * slant;
+    }
 }
 """
 
@@ -450,9 +587,12 @@ uniform vec2 u_target_px;
 uniform vec2 uShaftContentPx;
 uniform sampler2D uShafts;
 uniform vec3 uKelpLight;         // the bright window in the surface over the valley (world)
+uniform vec3 uKelpPlace;         // where its rays meet, above it
+uniform sampler3D uKelpShade;    // how much of the light arrives (``SHADE_GRID_GLSL``)
 layout(location=0) out vec4 FragColor;
 layout(location=1) out vec4 Emission;
-""" + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + BASIN_MEDIUM_GLSL + """
+""" + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + BASIN_MEDIUM_GLSL + SHADE_GRID_GLSL + """
+float habitatArrives = 1.0;     // the share of the light nothing stands in, at the surface being lit
 float habitatShafts() {
     vec2 pixel = fragPixel(u_target_px) - shaftContentOrigin(u_target_px, uFrameSize);
     vec2 allocation = vec2(textureSize(uShafts, 0));
@@ -469,7 +609,9 @@ float habitatLight(vec3 p, float gather, out vec3 toward) {
     float patches = skyFbm2(crossing * 0.55 + vec2(uSurfaceTravel * 0.05, -uSurfaceTravel * 0.03), 3, 619u);
     float fine = skyNoise2(p.xz * 1.9 + p.y * vec2(0.7, 0.4) + vec2(-uSurfaceTravel * 0.11, uSurfaceTravel * 0.08), 631u);
     float aside = dot(way.xz, way.xz) / 700.0;
-    return uLightStrength * exp(-max(way.y, 0.0) * 0.062) / (1.0 + aside)
+    // A little toward the light, out of the cell the surface itself stands in.
+    habitatArrives = textureLod(uKelpShade, shadeAt(p + toward * 0.45, uKelpPlace), 0.0).r;
+    return habitatArrives * uLightStrength * exp(-max(way.y, 0.0) * 0.062) / (1.0 + aside)
          * mix(0.80, 0.14 + 2.3 * smoothstep(0.46, 0.72, patches * 0.75 + fine * 0.25), gather);
 }
 // ``cover``: how much of the pixel the surface fills (two samples a pixel).
@@ -657,8 +799,10 @@ _FAMILY, HABITAT_BLOCK = portable_family(
     block="EbHabitat", samplers=EB_SAMPLERS)
 #: Each draw's (vertex, fragment) text over the family's one block.
 HABITAT_DRAWS = {name: (_FAMILY[f"{name}_vertex"], _FAMILY[name]) for name in ("rock", "stem", "leaf")}
-HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE}
+HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE, "shade_count": SHADE_COUNT_COMPUTE,
+                   "shade_sweep": SHADE_SWEEP_COMPUTE}
 
-__all__ = ["GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "LAYOUT_MEMBERS", "PLANTS",
+__all__ = ["GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "LAYOUT_MEMBERS", "PLACE_RISE", "PLACE_WIDTH", "PLANTS", "SHADE", "SHADE_COUNT",
+           "SHADE_GRID_GLSL", "SHADE_SIZE",
            "STEMS", "STEM_LEAVES", "TUFTS", "TUFT_LEAVES", "buffer_bytes", "ground_rows", "ground_vertices",
-           "leaf_vertices", "stem_vertices"]
+           "leaf_vertices", "shade_groups", "stem_vertices"]

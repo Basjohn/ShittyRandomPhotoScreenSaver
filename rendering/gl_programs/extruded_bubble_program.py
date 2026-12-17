@@ -10,6 +10,7 @@ from __future__ import annotations
 from core.constants.extruded_bubble_world import (WAKE_COUNT, WAKE_LEAD, WAKE_PATH, WAKE_POINTS, WAKE_RADIUS,
                                                   WAKE_SPACING, WAKE_STRIDE, WAKE_WATER)
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
+from rendering.gl_programs.extruded_bubble_light_grid import SHADE_GRID_GLSL
 from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
 from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_SPHERES_VERTEX_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
@@ -590,6 +591,14 @@ float sceneLightSupport(vec3 p) {
 // solved at the view ray's closest approach, so it keeps its place from every side. Light adds: no part ever darkens
 // another or leaves a gap in the body.
 const int PLACED_LINES = 28;
+#ifdef KELP_LIGHT_GRID
+""" + SHADE_GRID_GLSL + """
+uniform sampler3D uKelpShade;
+// How much of the light still stands in the water there, past the kelp and the rock.
+float placedArrives(vec3 p) { return textureLod(uKelpShade, shadeAt(p, uLightPlace.xyz), 0.0).r; }
+#else
+float placedArrives(vec3 p) { return 1.0; }
+#endif
 float placedShafts(vec3 ray, vec3 rayOrigin) {
     float rise = max(uLightPlace.y - uShaftY, 0.5), reach = 4.0 + 18.0 * uFanReach;
     float body = 0.0;
@@ -602,7 +611,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         // Under the cone a low mist keeps the light that has spread out.
         float lit = (0.80 * exp(-dot(q, q) * 1.9) + 0.20 * exp(-dot(q, q) * 0.35)) * rise / (rise + below)
                   + 0.16 * smoothstep(2.0, 14.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 190.0);
-        body += lit * exp(-below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
+        body += lit * placedArrives(p) * exp(-below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
     float pixel = 2.0 * uTan.y / max(u_target_px.y, 1.0), sum = 0.0;
@@ -629,7 +638,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         float foot = pixel * s / width, run = down * 0.09 - uTime * 0.02;
         float texture_ = 0.60 * skyNoise2(vec2(x * 2.4 + n * 17.0, run), 89u)
                        + 0.50 * mix(0.5, skyNoise2(vec2(x * 7.5 + n * 31.0, run * 1.4), 97u), 1.0 - smoothstep(0.05, 0.15, foot));
-        sum += exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
+        sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
              * own * (0.45 + 1.1 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.5, seedB) / sqrt(spread);
     }
     return body * mix(0.022, 0.050, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
@@ -2290,7 +2299,7 @@ void main() {
 from rendering.gl_programs.portable import pack_block, portable_family  # noqa: E402
 
 # The traced-glass vertex stage also binds material drift at 6 and wake storage at 7.
-EB_SAMPLERS = {"uShafts": 4, "uBackground": 5, "uProbe": 8, "uSource": 0}
+EB_SAMPLERS = {"uShafts": 4, "uBackground": 5, "uProbe": 8, "uSource": 0, "uKelpShade": 9}
 # The water, the shafts and their blur over the fullscreen triangle.
 _FULLSCREEN, FULLSCREEN_BLOCK = portable_family(
     {"vertex": FULL_VERTEX, "backdrop": BACKDROP_FRAGMENT, "probe_backdrop": PROBE_BACKDROP_FRAGMENT,

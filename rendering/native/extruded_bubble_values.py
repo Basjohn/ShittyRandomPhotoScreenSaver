@@ -235,7 +235,7 @@ _scene = _ReadMemo(_scene_of)
 
 #: Fixed Light Place (world): how far above the surface its rays meet, how wide a patch of the surface lets them in,
 #: and how far above it the glass sees the light.
-_PLACE_RISE, _PLACE_WIDTH, _PLACE_LIGHT = 4.5, 3.6, 2.0
+_PLACE_LIGHT = 2.0
 
 
 def _placed_light(knobs: dict, parameters) -> dict:
@@ -243,10 +243,12 @@ def _placed_light(knobs: dict, parameters) -> dict:
     middle of the scene meets the surface), for every program alike; without it the knobs as they are."""
     if knobs["mode"] != "surface" or not parameters.get("extruded_bubble_light_fixed", False):
         return {**knobs, "light_place": (0.0, 0.0, 0.0, 0.0)}
+    from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE, PLACE_WIDTH
+
     below, surface = knobs["sun_below"], float(knobs["surface"])
     rise = surface / max(float(below[1]), 0.35)
     x, z = float(below[0]) * rise, float(below[2]) * rise
-    return {**knobs, "light_place": (x, surface + _PLACE_RISE, z, _PLACE_WIDTH), "glow": 0.6,
+    return {**knobs, "light_place": (x, surface + PLACE_RISE, z, PLACE_WIDTH), "glow": 0.6,
             "light_source": (x, surface + _PLACE_LIGHT, z), "speck_warm": knobs["light"]}
 
 
@@ -588,7 +590,10 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
         rise = (float(knobs["surface"]) + 2.0) / max(float(below[1]), 0.2)
         light = tuple(float(v) * rise for v in below)
     colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour", (150, 150, 22, 255)))[:3]]
-    return {"uKelpLight": light, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),
+    from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
+
+    place = (light[0], float(knobs["surface"]) + PLACE_RISE, light[2])       # its rays meet over the same window
+    return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),
             "uKelpGlow": float(_kelp(parameters, "_glow", 1.0)), "uKelpLeafGrain": 1.0,
             "uKelpLeaf": float(_kelp(parameters, "_leaf_size", 1.0)), "uRockWet": 1.0,
             "uKelpStems": kelp_counts(parameters)["kelp_stems"],

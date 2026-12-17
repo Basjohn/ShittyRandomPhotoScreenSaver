@@ -120,21 +120,34 @@ def habitat_fields() -> list[str]:
     return [name for name, program, _member in state_fields() if program == HABITAT] + ["kelp_layout"]
 
 
-def _habitat(pack, replace, shafts) -> tuple[list, list, list]:
+def _habitat(pack, replace, shafts) -> tuple:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
-    ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room) and its buffers."""
+    ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room) and its buffers, the light
+    grid's image and the sampler every reader of it takes."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp
-    from rendering.native.mode import ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, StorageBuffer
+    from rendering.native.mode import (
+        ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, PassSampler, StorageBuffer,
+        StorageImage,
+    )
 
     nodes = tuple(-(-count // 8) for count in kelp.GROUND_NODES)
     entries = [ComputePass("kelp_ground", pack("eb_kelp_ground.comp"), groups=(*nodes, 1), trigger="kelp_layout",
                            bindings=(ComputeBinding("EbKelpGround", kelp.GROUND, access="write"),)),
                ComputePass("kelp_plants", pack("eb_kelp_plants.comp"),
                            groups=(-(-(kelp.STEMS + kelp.TUFTS) // 64), 1, 1), trigger="kelp_layout",
-                           bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS, access="write"),))]
+                           bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS, access="write"),)),
+               # The light grid, made again with each record from the plants as they bend.
+               ComputePass("kelp_shade_count", pack("eb_kelp_shade_count.comp"), groups=kelp.shade_groups()["count"],
+                           bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS),
+                                     ComputeBinding("EbKelpShadeCount", kelp.SHADE_COUNT, access="read_write"))),
+               ComputePass("kelp_shade_sweep", pack("eb_kelp_shade_sweep.comp"), groups=kelp.shade_groups()["sweep"],
+                           bindings=(ComputeBinding("EbKelpShadeCount", kelp.SHADE_COUNT, access="read_write"),
+                                     ComputeBinding("EbKelpGround", kelp.GROUND),
+                                     ComputeBinding("uKelpShadeOut", kelp.SHADE, "image", "write")))]
+    shade = PassSampler("uKelpShade", kelp.SHADE, filter="linear", wrap="clamp")
 
     def draw(name, geometry):
-        return ModePass(f"kelp_{name}", pack(f"eb_kelp_{name}.frag"), "replace", target=SCENE, samplers=(shafts,),
+        return ModePass(f"kelp_{name}", pack(f"eb_kelp_{name}.frag"), "replace", target=SCENE, samplers=(shafts, shade),
                         outputs=(PassOutput(True, replace), PassOutput(True, replace)), depth_test="less",
                         depth_write=True, geometry=geometry)
 
@@ -147,7 +160,8 @@ def _habitat(pack, replace, shafts) -> tuple[list, list, list]:
              draw("stem", strip("stem", kelp.stem_vertices(), "kelp_stems", "EbKelpPlants", kelp.PLANTS)),
              draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
                                cull="back"))]
-    return entries, draws, [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items()]
+    return (entries, draws, [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items()],
+            [StorageImage(kelp.SHADE, kelp.SHADE_SIZE, "r16f")], shade)
 
 
 def program(variant: tuple) -> dict:
@@ -184,8 +198,9 @@ def program(variant: tuple) -> dict:
 
     passes, buffers = _drift_passes(qsb)
     kelp_draws: list = []
+    images: list = []
     if habitat:
-        entries, kelp_draws, kelp_buffers = _habitat(qsb, replace, shafts)
+        entries, kelp_draws, kelp_buffers, images, shade = _habitat(qsb, replace, shafts)
         passes, buffers = passes + entries, buffers + kelp_buffers
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb("eb_probe_backdrop.frag"), "replace", target=PROBE,
@@ -193,7 +208,9 @@ def program(variant: tuple) -> dict:
                    ModePass(f"proxies_f{face}", qsb("eb_proxies.frag"), light, target=PROBE, face=face,
                             geometry=quads("proxies", instance_from="proxies"))]
     passes.append(PrefilterStep("probe_prefilter", PROBE))
-    passes += [ModePass("shafts", qsb("eb_shafts.frag"), "replace", target=SHAFTS_A, geometry=full("shafts")),
+    # With the habitat drawn the rays stop at what stands in its light grid.
+    passes += [ModePass("shafts", qsb("eb_shafts_kelp.frag" if habitat else "eb_shafts.frag"), "replace",
+                        target=SHAFTS_A, geometry=full("shafts"), samplers=(shade,) if habitat else ()),
                ModePass("blur_x", qsb("eb_blur.frag"), "replace", target=SHAFTS_B, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_A}.colour", **linear),)),
                ModePass("blur_y", qsb("eb_blur.frag"), "replace", target=SHAFTS_A, geometry=full("blur"),
@@ -253,7 +270,7 @@ def program(variant: tuple) -> dict:
                 # The drift window (``pack_drift_stream``), the record's ``drift_stream`` field.
                 ModeStream("drift_steps", "drift_stream", "storage", used="drift_stream_used")]
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
-    return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers,
+    return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
             "unread": ["drift_first_step"] + ([] if habitat else habitat_fields())}
 
 

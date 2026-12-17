@@ -361,6 +361,8 @@ def shader_files() -> dict[str, str]:
         vertex, located = _located(vertex, fragment)
         files[f"eb_{program}.vert"] = _instanced(_renamed(vertex, program), program)
         files[f"eb_{program}.frag"] = _instanced(_renamed(located, program), program)
+        if program == "shafts":             # the same rays, stopped by what stands in the Kelp Habitat's light grid
+            files["eb_shafts_kelp.frag"] = files["eb_shafts.frag"].replace(_VERSION, _VERSION + "#define KELP_LIGHT_GRID\n", 1)
         if program in TRANSPARENT:
             files[f"eb_{program}_sorted.frag"] = _instanced(
                 _renamed(_located(vertex, sorted_text(fragment))[1], program), program)
