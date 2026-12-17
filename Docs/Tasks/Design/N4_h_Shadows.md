@@ -24,13 +24,15 @@ Checked 16 Dec: a scene target already carries a D32F depth a pass can sample, w
 in the core: a depth-only target (a target needs 1 to 4 colour attachments) and a comparison sampler. The light's
 frustum fit, bias and softening are new too. Sphere's and Exploding Tiles' silhouette shadows cannot be reused for leaf
 shadows. Counted 17 Dec: Extruded Bubble already declares all 6 targets a program may hold (`kMaxSceneTargets`,
-`MAX_TARGETS`), so a shadow target there needs that limit raised in the same core change. Its shafts march through world
-space (`worldShafts`), so the one shadow map can darken the rays behind the leaves as well as the rocks under them:
-judge that before any second occluder is built ([N4.k](N4_k_Shafts.md)).
+`MAX_TARGETS`), so a shadow target there needs that limit raised in the same core change. With Kelp it is also at all 48
+passes (with Atmosphere at 0) and all 16 storage buffers. Raise the three together, in one ABI step: passes to 64 (the
+missing-mesh mask already holds a bit for each, `mode_content.h`), buffers to 24, targets to 8. Its shafts march through
+world space (`worldShafts`), so the one shadow map can darken the rays behind the leaves as well as the rocks under
+them: judge that before any second occluder is built ([N4.k](N4_k_Shafts.md)).
 
 Decided 17 Dec: Kelp Cathedral does not wait for this map. Its source is a broad opening, so it has a light grid of its
-own ([N6.2](N6_2_Geometry.md#habitat-design-17-dec)) that its surfaces and its rays share. Canopy Cut is judged with
-that grid; this map stays for Shadow Theatre and other narrow lights.
+own ([Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)) that its surfaces and its rays
+share. Canopy Cut is judged with that grid; this map stays for Shadow Theatre and other narrow lights.
 
 - [ ] Trace `rendering/native/mode.py` target, sampler and pass declarations through
   `native/core/src/mode_schema.cpp`, `mode_content.cpp` and `scene_targets.cpp`. Add the smallest missing

@@ -20,6 +20,7 @@ mode draws as it always did and the control says why. The goal picture, the open
 - [Kelp before the eye](#kelp-before-the-eye)
 - [Order in the frame](#order-in-the-frame)
 - [Controls](#controls)
+- [What others can take](#what-others-can-take)
 - [Rules for changing it](#rules-for-changing-it)
 
 ## Who does what
@@ -153,9 +154,11 @@ The rock gives way under the eye in both.
 The light grid, then leaves, stalks, rock, the backdrop, specks and the captured copy. `kelp_edges` then reads that
 copy, softens what is close to the eye and smooths the outlines, and the glass is drawn over it. Near things come first
 because each writes its depth, and the backdrop (surface, rays and all) is then worked out only where nothing stands.
-The blurred kelp comes last among the glass. The target is larger than the scene, so the edge pass keeps every look
-inside the scene's own rectangle (`u_scene_item`). The bubbles' mirror cube has no depth, so the kelp is not in it; a
-clear bubble mirrors the captured frame beside it instead.
+Among the stalks the nearest is drawn first (the light grid's first entry works the order out each frame, behind the
+plants in their buffer), and the rock's rows start from the eye's side. The blurred kelp comes last among the glass. The
+target is larger than the scene, so the edge pass keeps every look inside the scene's own rectangle (`u_scene_item`).
+The bubbles' mirror cube has no depth, so the kelp is not in it; a clear bubble mirrors the captured frame beside it
+instead.
 
 ## Controls
 
@@ -166,6 +169,18 @@ Height settle the habitat again; the rest are read as it is drawn.
 Made for it and open to every preset, each on its own: Fixed Light Place and its Opening Width (light), Water Surface
 and Murk (water), Atmosphere (glass) and Lane Count (bubbles). None switches another on; the kelp's preset simply holds
 a value for each.
+
+## What others can take
+
+Each part below is Extruded Bubble's own today. Move one out when a second mode asks for it, not before, and say then
+which of its assumptions go with it.
+
+| Part | What it does | What ties it here |
+| --- | --- | --- |
+| Light grid (`extruded_bubble_light_grid.py`, `kelp_shade_*`) | Soft shadows of thousands of moving things from one broad opening, shared by surfaces and rays, 0.2 ms | the fan stands under the water's surface; what is laid in it is kelp |
+| Relief tiles (`extruded_bubble_relief.py`) | Fine detail worked out once, with smaller copies that get rougher instead of smoother | nothing but the two recipes: the nearest to a shared primitive |
+| Near layer (`NEAR_*`) | Solid things before the focus, blurred at their own place without a second scene | strips with a known half width |
+| Grown plants (`kelp_plants`, `kelpStem`, `kelpLeaf`) | A population settled in compute once and bent in the vertex stage; nothing is sent per frame but the current | the rock's shape, the corridor the bubbles keep |
 
 ## Rules for changing it
 

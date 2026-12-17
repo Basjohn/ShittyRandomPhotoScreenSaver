@@ -47,7 +47,7 @@ WIRY = 0.88
 STEM_RINGS, LEAF_ROWS, LEAF_COLUMNS = 30, 28, 4
 #: The rows of a strip the lens blurs, a stalk's and a leaf's alike.
 NEAR_ROWS = 30
-#: A plant's record and a ground node's (vec4s).
+#: A plant's record and a ground node's (vec4s); after the plants' records stands the order the stalks are drawn in.
 PLANT_ROWS, GROUND_ROWS = 3, 2
 #: The storage the two entries write and the draws read (block bindings: the beads' drift and wakes, unused here).
 GROUND, PLANTS = "kelp_ground", "kelp_plants"
@@ -90,7 +90,7 @@ def ground_rows() -> int:
 
 
 def buffer_bytes() -> dict[str, int]:
-    return {GROUND: 16 * GROUND_ROWS * GROUND_NODES[0] * GROUND_NODES[1], PLANTS: 16 * PLANT_ROWS * (STEMS + TUFTS),
+    return {GROUND: 16 * GROUND_ROWS * GROUND_NODES[0] * GROUND_NODES[1], PLANTS: 16 * (PLANT_ROWS * (STEMS + TUFTS) + STEMS),
             SHADE_COUNT: 4 * SHADE_SIZE[0] * SHADE_SIZE[1] * SHADE_SIZE[2]}
 
 
@@ -325,6 +325,9 @@ KelpPlant kelpPlant(int i) {
     float grown = clamp(uKelpDensity * stands - float(i < STEMS ? i / STAND : (i - STEMS) / TUFT_STAND), 0.0, 1.0);
     return KelpPlant(a.xyz, a.w * grown, b.xy, b.z, b.w, c.x, c.y * grown, c.z * grown, c.w, 0.0);
 }
+// The stalked plant drawn at this place, from the nearest to the farthest (``kelpOrder``), so what a near leaf hides is
+// never shaded.
+int kelpNth(int place) { return int(kelpPlants[(STEMS + TUFTS) * PLANT_ROWS + place].x); }
 // The stalk's point at s (0 its root, 1 its tip): a slow S at rest, leaned and swayed by the current, more toward the
 // tip and later than at the root, its length kept; a tip that would break the surface lies along under it.
 vec3 kelpStem(KelpPlant k, float s) {
@@ -438,7 +441,9 @@ out vec3 vWorld;
 out vec3 vNormal;
 out float vHollow;
 void main() {
-    ivec2 node = ivec2(gl_VertexID >> 1, gl_InstanceID + (gl_VertexID & 1));
+    // The rows from the eye's side on: a hill hides those behind it before they are shaded.
+    int line = uEye.z > GROUND_MIDDLE.y ? GROUND_NODES.y - 2 - gl_InstanceID : gl_InstanceID;
+    ivec2 node = ivec2(gl_VertexID >> 1, line + (gl_VertexID & 1));
     int at = GROUND_ROWS * (node.y * GROUND_NODES.x + node.x);
     vec4 g = kelpGround[at], rocks = kelpGround[at + 1];
     vec2 p = groundPlace(node);
@@ -493,7 +498,7 @@ void main() {
     int stemLeaves = uKelpStems * STEM_LEAVES, id = gl_InstanceID;
     bool tuft = id >= stemLeaves;
     const int BUNCH = TUFT_LEAVES / LEAF_COLUMNS;
-    int plant = tuft ? STEMS + (id - stemLeaves) / BUNCH : id / STEM_LEAVES;
+    int plant = tuft ? STEMS + (id - stemLeaves) / BUNCH : kelpNth(id / STEM_LEAVES);
     KelpPlant k = kelpSeen(plant);
     vec4 r;
     // Where on the strip: the columns side by side, joined by repeated points.
@@ -544,7 +549,7 @@ layout(std140, binding = """ + str(COMPUTE_BLOCK_BINDING) + """) uniform EbKelpS
 #define uKelpPlace habitat_u_kelp_place
 #define uKelpNear habitat_u_kelp_near
 """ + SCENE3D_HASH_GLSL + SHADE_GRID_GLSL + _GRID_GLSL + _GIVES_GLSL
-SHADE_COUNT_COMPUTE = (_SHADE_HEAD % "layout(local_size_x = 32) in;") + _STEM_GLSL + _SEEN_GLSL + _LEAF_GLSL + f"""
+SHADE_COUNT_COMPUTE = (_SHADE_HEAD % "layout(local_size_x = 32) in;") + _STEM_GLSL.replace("readonly buffer", "buffer") + _SEEN_GLSL + _LEAF_GLSL + f"""
 layout(std430, binding = {SHADE_COUNT_BINDING}) buffer EbKelpShadeCount {{ uint kelpCount[]; }};
 """ + """
 // Lay ``area`` (world units squared, as the light sees it) at a place, shared by the eight cells round it.
@@ -564,9 +569,26 @@ void shadeLay(vec3 p, float area) {
         if (own > 0u) atomicAdd(kelpCount[(c.z * SHADE_SIZE.y + c.y) * SHADE_SIZE.x + c.x], own);
     }
 }
+// How far a stalk stands from the eye (squared); one Density leaves out, from ``drawn`` on, stands behind every other.
+float kelpAway(int i, int drawn) {
+    vec4 root = kelpPlants[i * PLANT_ROWS];
+    vec2 off = root.xz - uEye.xz;
+    return root.w > 0.0 && i < drawn ? dot(off, off) : 1e6;
+}
+// Each stalk counts those before it and takes its place: the order has every one of them once.
+void kelpOrder(int plant) {
+    int drawn = int(ceil(uKelpDensity * float(STEMS / STAND))) * STAND, place = 0;
+    float own = kelpAway(plant, drawn);
+    for (int i = 0; i < STEMS; ++i) {
+        float other = kelpAway(i, drawn);
+        if (other < own || (other == own && i < plant)) ++place;
+    }
+    kelpPlants[(STEMS + TUFTS) * PLANT_ROWS + place] = vec4(float(plant), 0.0, 0.0, 0.0);
+}
 void main() {
     int plant = int(gl_GlobalInvocationID.x);
     if (plant >= STEMS + TUFTS) return;
+    if (plant < STEMS) kelpOrder(plant);
     KelpPlant k = kelpSeen(plant);
     if (k.height <= 0.0) return;
     bool tuft = plant >= STEMS;
@@ -710,6 +732,12 @@ float lensCircle(float far) { return min(uKelpLens.z * (uKelpLens.y / 3.0) * max
 // A surface the lens will spread shows no detail finer than that: the spreading looks at it in few places, and a fleck
 // between them would come out as a pattern of dots.
 float lensSoft(vec3 p) { return 1.0 + 0.7 * lensCircle(distance(uEye, p)); }
+// A surface without an edge of its own. It leaves the samples alone, so the depth test can turn a hidden one away early.
+void habitatSolid(vec3 colour, vec3 p) {
+    vec3 behind, seen = habitatSeen(colour, p, behind);
+    FragColor = vec4(seen, 1.0 - lensCircle(distance(uEye, p)) / KELP_LENS_WIDEST);
+    Emission = vec4(0.0, 0.0, 0.0, 0.0);
+}
 // ``cover``: how much of the pixel the surface fills (two samples a pixel).
 void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 behind, seen = habitatSeen(colour, p, behind);
@@ -801,7 +829,7 @@ void main() {
     float points = smoothstep(0.70, 1.02, dot(n, normalize(toward + 0.5 * eye)) + 0.75 * (fine.open_ - 0.5));
     colour += (uShaftColour * (0.3 + 0.7 * habitatArrives) * uLightStrength * 0.09 * tips + warm * light * 12.0 * beads * points * points * (0.3 + 0.7 * clean))
             * graze * lies * (0.25 + 0.75 * open_);
-    habitatWrite(colour, vWorld, 1.0);
+    habitatSolid(colour, vWorld);
 }
 """
 

@@ -12,6 +12,7 @@ completion; no second progress log is kept here.
 - [Scope and status](#scope-and-status)
 - [Dependency order](#dependency-order)
 - [How a primitive's gains reach the other presets](#how-a-primitives-gains-reach-the-other-presets)
+- [What the first primitive taught](#what-the-first-primitive-taught)
 - [Shared proof for primitive sheets](#shared-proof-for-primitive-sheets)
 
 ## Scope and status
@@ -75,6 +76,26 @@ changes only after a yes on its before and after clips. So every gain a primitiv
   its own, so presets without it keep theirs to the pixel. A fault found on the way (R-305) is fixed for all.
 - **Order:** build it on the primitive's own preset; offer it to the older ones with clips from the same music and
   moment, old beside new; have a critical second pair of eyes compare them blind; land it on the operator's yes.
+
+## What the first primitive taught
+
+From Kelp Cathedral, 16 and 17 Dec. The sheets name techniques; the picture named what was missing, and the two were not
+the same list: the planned shadow map and retained mesh were not needed, a light with a place, glass that belongs to its
+water and fine relief were.
+
+- **Read the goal picture before the sheet.** List what it shows by area (light, depth, surfaces, each material, what
+  stands near), then take from the catalogue what serves that. A primitive the picture does not need waits for a picture
+  that does.
+- **Light and depth first, objects second.** Better leaves and bubbles looked pasted in until they took their light,
+  haze and dimness from the same water.
+- **The builder never judges alone.** At each milestone someone who did not build it compares blind, area by area at 3x,
+  against the picture and the last accepted version, with a score for each. Every claim of parity made without that was
+  wrong.
+- **Orbit early.** What is made for the home view (rays, surface, where bubbles come from) fell apart when turned.
+- **Count every variant's passes, buffers and targets**, not only the shipped presets'. Kelp with Atmosphere at 0 needed
+  49 of 48 passes and only a test of that variant showed it.
+- **Measure cost from several sides, with the camera as the product admits it**, and find which draw costs before
+  changing one: "the leaves" were mostly rock.
 
 ## Shared proof for primitive sheets
 

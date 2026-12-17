@@ -137,9 +137,9 @@ def _habitat(pack, replace, shafts) -> tuple:
                ComputePass("kelp_plants", pack("eb_kelp_plants.comp"),
                            groups=(-(-(kelp.STEMS + kelp.TUFTS) // 64), 1, 1), trigger="kelp_layout",
                            bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS, access="write"),)),
-               # The light grid, made again with each record from the plants as they bend.
+               # The light grid, made again with each record from the plants as they bend; and the order they are drawn in.
                ComputePass("kelp_shade_count", pack("eb_kelp_shade_count.comp"), groups=kelp.shade_groups()["count"],
-                           bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS),
+                           bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS, access="read_write"),
                                      ComputeBinding("EbKelpShadeCount", kelp.SHADE_COUNT, access="read_write"))),
                ComputePass("kelp_shade_sweep", pack("eb_kelp_shade_sweep.comp"), groups=kelp.shade_groups()["sweep"],
                            bindings=(ComputeBinding("EbKelpShadeCount", kelp.SHADE_COUNT, access="read_write"),

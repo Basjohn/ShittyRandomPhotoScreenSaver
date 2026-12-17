@@ -19,7 +19,7 @@ Both modes have native passes. `rendering/native/shockwave_grid_program.py` reso
 half-size levels. `rendering/native/extruded_bubble_program.py` marches at half resolution and blurs before the
 backdrop. Preserve both physical source models. Checked 16 Dec: neither shaft pass takes an occluder or a depth input,
 so shafts interrupted by kelp are new work in EB's pass (they read
-Kelp's light grid, [N6.2](N6_2_Geometry.md#habitat-design-17-dec)). Kelp
+Kelp's light grid, [Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)). Kelp
 needs no factoring into one owner, only EB's shaft stage cost recorded before it changes.
 
 - [ ] Capture asymmetric source and receiver frames in each mode. Compare target sizing, content versus

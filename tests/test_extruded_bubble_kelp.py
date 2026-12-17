@@ -230,6 +230,21 @@ def test_what_stands_in_the_eyes_way_withers_or_keeps_its_place_for_the_lens(hab
     assert np.ptp(np.array(crowns), axis=0).max() < 1e-3                 # and its crown never moves as the view turns
 
 
+@pytest.mark.parametrize("density", [1.0, 0.45])
+def test_the_nearest_stalks_are_drawn_first_and_every_one_of_them_once(habitat, density):
+    _ground, plants = habitat.settle()
+    for turn in (0.0, 2.1, 4.4):
+        eye = (15.0 * np.sin(turn), 2.4, 15.0 * np.cos(turn))
+        habitat.lit(eye, density=density)                                # its first entry works the order out
+        rows = habitat._read("plants", (len(plants) * kelp.PLANT_ROWS + kelp.STEMS, 4))
+        order = rows[len(plants) * kelp.PLANT_ROWS:, 0].astype(int)
+        assert sorted(order) == list(range(kelp.STEMS))
+        drawn = [i for i in order if plants[i, 0, 3] > 0.0 and i // kelp.STAND < density * kelp.STEMS / kelp.STAND]
+        assert list(order[:len(drawn)]) == drawn                         # what is left out stands behind them
+        away = np.hypot(plants[drawn, 0, 0] - eye[0], plants[drawn, 0, 2] - eye[2])
+        assert (np.diff(away) > -1e-3).all()
+
+
 def test_only_what_the_lens_blurs_is_drawn_a_second_time():
     from rendering.native.extruded_bubble_values import kelp_counts
 
