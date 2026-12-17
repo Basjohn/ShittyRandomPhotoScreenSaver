@@ -37,7 +37,7 @@ GROUND_REACH = (34.0, 42.0)
 GROUND_MIDDLE = (0.0, 6.0)
 #: The most plants of each kind, the leaves each carries, and how many plants make a stand.
 STEMS, TUFTS = 180, 720
-STEM_LEAVES, TUFT_LEAVES = 9, 7
+STEM_LEAVES, TUFT_LEAVES = 9, 13
 STAND, TUFT_STAND = 3, 6
 #: The strips: rings along a stalk, rows along a leaf.
 STEM_RINGS, LEAF_ROWS, LEAF_COLUMNS = 30, 28, 4
@@ -159,7 +159,7 @@ float kelpRocks(vec2 p) {
     h = kelpMost(h, 0.97 * h + 0.80 * kelpStones(p + 0.06 * grit, 0.30, 0.62, 43u), 0.02);
     // Layers: each rock's own bedding shows as low steps in its sides.
     float bed = h * 4.2 + dot(p, vec2(0.55, 0.35)) + 1.6 * skyFbm2(p * 0.5, 2, s + 41u), worn = skyFbm2(p * 3.1, 4, s + 37u) - 0.5;
-    h += 0.085 * (smoothstep(0.55, 0.95, fract(bed)) - fract(bed)) * smoothstep(0.1, 0.5, h) + 0.16 * worn;
+    h += 0.085 * (smoothstep(0.55, 0.95, fract(bed)) - fract(bed)) * smoothstep(0.1, 0.5, h) + 0.24 * worn;
     return kelp_boulders * h;
 }
 float kelpHeight(vec2 p) { return kelpBank(p) + kelpRocks(p); }
@@ -373,10 +373,10 @@ KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
     l.out_ = normalize(way + vec2(1e-4));
     float grown = tuft ? 1.0 : smoothstep(0.0, 0.16, at) * mix(1.0, 0.62, at * at) * (leaf % 4 == 3 ? 0.45 : 1.0);
     l.length_ = k.leaf * mix(0.55, 1.15, r.z) * grown * uKelpLeaf;
-    // Half the tufts are fine wiry growth on the rock, the rest small kelp.
-    l.width = (tuft ? (k.seed < 0.6 ? 0.013 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
+    // Most tufts are fine wiry growth on the rock, the rest small kelp.
+    l.width = (tuft ? (k.seed < 0.8 ? 0.011 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
     l.rise = (tuft ? mix(1.15, 1.5, r.y) : mix(0.75, 1.30, r.x)) - 0.25 * uKelpCurrent.y;
-    l.curl = tuft ? mix(0.7, 2.6, r.z) : mix(1.7, 3.1, r.y);
+    l.curl = tuft ? mix(1.0, 4.6, r.z * r.y + 0.3 * r.w) : mix(1.7, 3.1, r.y);
     l.roll = (r.w - 0.5) * 1.3;
     l.seed = r.z;
     return l;
@@ -462,7 +462,7 @@ void main() {
     vWorld = p;
     vAlong = normalize(dt + vec3(0.0, 1e-6, 0.0));
     vNormal = normalize(cross(dt, dv) + vec3(0.0, 1e-7, 0.0));
-    vLeaf = vec4(t, v, l.seed, tuft && k.seed < 0.6 ? 3.0 : mix(0.45, 2.2, r.x * r.x));
+    vLeaf = vec4(t, v, l.seed, tuft && k.seed < 0.8 ? 2.0 : mix(0.45, 2.2, r.x * r.x));
     gl_Position = k.height > 0.0 ? kelpClip(p) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
@@ -625,7 +625,7 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 behind = basinMedium(ray, habitatShafts());
     vec3 gathered = mix(basinMedium(ray, 0.0), behind, 1.0 - exp(-far * far * 0.0045));
     vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);
-    vec3 seen = waterMedium(colour, far * far * far * 0.0036, absorb, gathered);
+    vec3 seen = waterMedium(colour, far * far * far * 0.0030, absorb, gathered);
     // Something dark stands behind as often as water does: an edge only ever fades to the darker of the two.
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
     FragColor = vec4(mix(min(behind, seen), seen, smoothstep(0.0, 1.0, cover)), 1.0);
@@ -703,7 +703,7 @@ void main() {
     // relief where it tips toward the light.
     float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * back, tips = pow(max(dot(n, toward), 0.0), 2.0);
     float points = smoothstep(0.45, 0.95, dot(n, normalize(toward + 0.5 * eye)) + 0.25 * (open_ - 0.5));
-    colour += (uShaftColour * habitatArrives * uLightStrength * 0.55 * tips + warm * light * 3.2 * points * (0.3 + 0.7 * clean))
+    colour += (uShaftColour * habitatArrives * uLightStrength * 0.34 * tips + warm * light * 4.2 * points * points * (0.3 + 0.7 * clean))
             * graze * uRockWet * lies * (0.25 + 0.75 * open_);
     habitatWrite(colour, vWorld, 1.0);
 }

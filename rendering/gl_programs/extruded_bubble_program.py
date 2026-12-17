@@ -610,7 +610,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         vec2 q = (p.xz - uLightPlace.xz) * rise / ((rise + below) * uLightPlace.w);
         // Under the cone a low mist keeps the light that has spread out.
         float lit = (0.80 * exp(-dot(q, q) * 1.9) + 0.20 * exp(-dot(q, q) * 0.35)) * rise / (rise + below)
-                  + 0.34 * smoothstep(2.0, 12.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
+                  + 0.34 * smoothstep(5.0, 14.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
         body += lit * placedArrives(p) * exp(-0.6 * below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
@@ -636,10 +636,12 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         own *= 1.0 + uFlicker * 1.6 * (skyNoise2(vec2(n * 1.9, uShimmer * 1.3), 107u) - 0.5);
         // Inside a part the light varies softly across, finer than itself, never to nothing.
         float foot = pixel * s / width, run = down * 0.09 - uTime * 0.02;
-        float texture_ = 0.60 * skyNoise2(vec2(x * 2.4 + n * 17.0, run), 89u)
-                       + 0.50 * mix(0.5, skyNoise2(vec2(x * 7.5 + n * 31.0, run * 1.4), 97u), 1.0 - smoothstep(0.05, 0.15, foot));
+        float texture_ = 0.50 * skyNoise2(vec2(x * 2.4 + n * 17.0, run), 89u)
+                       + 0.38 * mix(0.5, skyNoise2(vec2(x * 6.5 + n * 31.0, run * 1.4), 97u), 1.0 - smoothstep(0.05, 0.15, foot))
+                       + 0.22 * mix(0.5, skyNoise2(vec2(x * 15.0 + n * 43.0, run * 1.9), 101u), 1.0 - smoothstep(0.025, 0.07, foot));
+        texture_ *= texture_;
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
-             * own * (0.45 + 1.1 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.5, seedB) / sqrt(spread);
+             * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.5, seedB) / sqrt(spread);
     }
     return body * mix(0.022, 0.050, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
 }
@@ -1140,19 +1142,26 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec4 behind = 0.25 * (behindAt(far_ + spread * 0.9 + rise_ * 0.3, 0.0) + behindAt(far_ - spread * 0.9 - rise_ * 0.3, 0.0)
                           + behindAt(far_ + rise_ * 0.9 - spread * 0.3, 0.0) + behindAt(far_ - rise_ * 0.9 + spread * 0.3, 0.0));
     vec3 seen = mix(here, behind.rgb, behind.a * smoothstep(3.0, 9.0, pixels));
-    float band = exp(-pow((1.0 - r) / 0.16, 2.0));                      // darkest just inside the edge
-    vec3 colour = seen * (0.90 - 0.45 * band);
-    float alpha = mix(0.35, 0.92, smoothstep(0.35, 0.95, r));
+    float band = exp(-pow((1.0 - r) / 0.20, 2.0));                      // darkest just inside the edge
+    vec3 colour = seen * (0.82 - 0.50 * band);
+    float alpha = mix(0.50, 0.96, smoothstep(0.30, 0.90, r));
     // The edge and its inner arc.
     vec3 round_ = textureLod(uProbe, uViewToWorld * reflect(rayView, normalView), max(uProbeLevels - 5.0, 0.0)).rgb;
     float lit = 0.5 + 0.5 * dot(at / max(r, 1e-3), side), under = 1.0 - lit;
     // Drawn as with a pen: heavier toward the light and opposite it, a hair between.
-    float line = clamp(0.022 * pixels, 0.7, 1.5) * (0.75 + 1.0 * lit * lit * lit + 0.5 * pow(under, 4.0));
+    float line = clamp(0.016 * pixels, 0.6, 1.3) * (0.65 + 1.1 * lit * lit * lit + 0.6 * pow(under, 4.0));
     float rim = exp(-pow((edge - line) / line, 2.0));
-    float arc = exp(-pow((edge - 0.105 * pixels) / max(0.016 * pixels, 0.7), 2.0)) * smoothstep(9.0, 20.0, pixels);
+    float arc = exp(-pow((edge - 0.085 * pixels) / max(0.012 * pixels, 0.6), 2.0)) * smoothstep(9.0, 20.0, pixels);
     vec3 water = mix(uSkyTint, uShaftColour, 0.5);
-    vec3 edgeLight = min((round_ * 0.8 + water * 0.12) * (0.40 + 1.2 * lit * lit * lit + 0.8 * pow(under, 4.0)), vec3(0.95));
-    vec3 glow = rim * edgeLight * 1.80 + arc * edgeLight * 0.45 * (lit * lit + 0.5 * under * under);
+    // It mirrors all the light round it at once, so it is nearly colourless, and never the same twice along it.
+    float way = atan(at.y, at.x) * 1.2732395, uneven = skyNoise2(vec2(way * 2.0 + 40.0, seed * 37.0), 113u);
+    vec3 edgeLight = round_ * 0.8 + water * 0.12;
+    edgeLight = mix(edgeLight, vec3(dot(edgeLight, vec3(0.30, 0.45, 0.25))) * vec3(0.86, 1.0, 0.98), 0.65);
+    edgeLight = min(edgeLight * (0.26 + 1.9 * pow(lit, 5.0) + 1.2 * pow(under, 6.0)) * (0.45 + 1.1 * uneven), vec3(0.95));
+    vec3 glow = rim * edgeLight * 1.9 + arc * edgeLight * 0.60 * (0.25 + lit * lit + 0.6 * under * under);
+    // Bits of the light and the dark round it, caught small just inside the edge.
+    float bits = smoothstep(0.60, 0.80, skyNoise2(vec2(way * 5.0 + 60.0, seed * 91.0), 127u));
+    glow += edgeLight * bits * exp(-pow((r - 0.88) / 0.035, 2.0)) * 1.3 * smoothstep(9.0, 20.0, pixels);
     // Light gathered by the far wall: a faint crescent away from the opening.
     glow += water * 0.16 * pow(under, 3.0) * exp(-pow((r - 0.86) / 0.07, 2.0));
     // The opening, mirrored: slivers along the curve of the glass, split as the moving surface splits it.
@@ -1165,12 +1174,13 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
         bool back = i > 1;                                              // two on the near wall, two on the far one
         float out_ = back ? -(0.78 + 0.11 * (n - 2.0)) : (0.70 + 0.19 * n), swing = (back ? 0.16 : 0.12) * (pick - 0.5) * 2.0;
         vec2 d = at - (lead * out_ + cross_ * (swing + (back ? 0.10 : -0.08) * mod(n, 2.0)));
-        vec2 size = vec2(mix(0.022, 0.036, pick), mix(0.070, 0.14, pick)) * (i == 0 ? 1.25 : i == 2 ? 1.0 : 0.75);
+        vec2 size = vec2(mix(0.026, 0.044, pick), mix(0.050, 0.105, pick)) * (i == 0 ? 1.15 : i == 2 ? 1.0 : 0.65);
         vec2 wide = size + soft;
         // Widened to a pixel on small shells, at the light they had.
         float kept = size.x * size.y / (wide.x * wide.y);
         float shape = dot(vec2(dot(d, lead), dot(d, cross_)) / wide, vec2(dot(d, lead), dot(d, cross_)) / wide);
-        glints += exp(-shape * shape) * mix(kept, 1.0, 0.5) * (i == 0 ? 1.0 : i == 2 ? 0.8 : 0.5);
+        // A white heart with its light running out round it, not a flat patch.
+        glints += (exp(-shape * 1.6) * 2.2 + 0.10 / (1.0 + shape)) * smoothstep(9.0, 1.0, shape) * mix(kept, 1.0, 0.5) * (i == 0 ? 1.0 : i == 2 ? 0.8 : 0.5);
     }
     vec3 spark = mix(uLightColour, vec3(1.0), 0.6) * glints * (0.35 + 0.65 * uLightStrength) * min(uSparkle, 1.5) * 2.6;
     glow = glow * sqrt(glassLight) + spark * (0.35 + 0.65 * glassLight);
