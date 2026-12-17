@@ -223,6 +223,20 @@ _PLACE_GLSL = """
 vec4 kelpClip(vec3 p) { return uProjection * vec4(uWorldToView * (p - uEye), 1.0); }
 """
 
+# The ground as it is drawn (and what stands on it): no view starts inside a slope.
+_GIVES_GLSL = """
+// The rock gives way under the eye and along the eye's line to the middle of the scene: how high it may stand there.
+float kelpCap(vec2 p) {
+    vec2 a = uEye.xz;
+    float t = clamp(dot(p - a, -a) / max(dot(a, a), 1e-3), 0.0, 1.0);
+    float aside = max(length(p - a * (1.0 - t)) - 1.2, 0.0);
+    return uEye.y - 1.0 - 1.2 * t + aside * (0.7 + 0.15 * aside);
+}
+const float KELP_CAP_SOFT = 0.8;
+float kelpKept(float cap, float h) { return clamp(0.5 + 0.5 * (cap - h) / KELP_CAP_SOFT, 0.0, 1.0); }  // 1: as it lies
+float kelpStands(float cap, float h, float kept) { return mix(cap, h, kept) - KELP_CAP_SOFT * kept * (1.0 - kept); }
+"""
+
 # The plants' rest pose and its bend, for the stalk and the leaves alike.
 _STEM_GLSL = f"""
 layout(std430, binding = {PLANTS_BINDING}) readonly buffer EbKelpPlants {{ vec4 kelpPlants[]; }};
@@ -259,6 +273,17 @@ vec3 kelpStem(KelpPlant k, float s) {
 }
 """
 
+# A plant on the ground as it is drawn: it goes down with the rock that gives way, and is gone before it stands in the way.
+_SEEN_GLSL = """
+KelpPlant kelpSeen(int i) {
+    KelpPlant k = kelpPlant(i);
+    float cap = kelpCap(k.root.xz), given = k.root.y - kelpStands(cap, k.root.y, kelpKept(cap, k.root.y));
+    float left = 1.0 - smoothstep(0.25, 2.0, given);
+    k.root.y -= given; k.height *= left; k.leaf *= left; k.radius *= left;
+    return k;
+}
+"""
+
 # One leaf from the stalk's point it grows at.
 _LEAF_GLSL = """
 struct KelpLeaf { vec3 base; vec2 out_; float rise; float curl; float length_; float width; float roll; float seed; };
@@ -286,7 +311,7 @@ vec3 leafPoint(KelpLeaf l, float t, float v) {
 
 ROCK_VERTEX = "#version 460 core\n" + _VIEW_GLSL + _GRID_GLSL + f"""
 layout(std430, binding = {GROUND_BINDING}) readonly buffer EbKelpGround {{ vec4 kelpGround[]; }};
-""" + _PLACE_GLSL + """
+""" + _PLACE_GLSL + _GIVES_GLSL + """
 out vec3 vWorld;
 out vec3 vNormal;
 out float vHollow;
@@ -294,8 +319,12 @@ void main() {
     ivec2 node = ivec2(gl_VertexID >> 1, gl_InstanceID + (gl_VertexID & 1));
     vec4 g = kelpGround[node.y * GROUND_NODES.x + node.x];
     vec2 p = groundPlace(node);
-    vWorld = vec3(p.x, g.x, p.y);
-    vNormal = vec3(g.y, sqrt(max(1.0 - g.y * g.y - g.z * g.z, 0.0)), g.z);
+    float cap = kelpCap(p), kept = kelpKept(cap, g.x);
+    vec2 rise = -g.yz / sqrt(max(1.0 - dot(g.yz, g.yz), 1e-3));
+    vec2 capRise = vec2(kelpCap(p + vec2(0.05, 0.0)) - cap, kelpCap(p + vec2(0.0, 0.05)) - cap) / 0.05;
+    rise = mix(capRise, rise, kept);
+    vWorld = vec3(p.x, kelpStands(cap, g.x, kept), p.y);
+    vNormal = normalize(vec3(-rise.x, 1.0, -rise.y));
     vHollow = g.w;
     gl_Position = kelpClip(vWorld);
 }
@@ -303,13 +332,13 @@ void main() {
 
 STEM_VERTEX = "#version 460 core\n" + _VIEW_GLSL + _GRID_GLSL + _STEM_GLSL + f"""
 const int STEM_RINGS = {STEM_RINGS};
-""" + _PLACE_GLSL + """
+""" + _PLACE_GLSL + _GIVES_GLSL + _SEEN_GLSL + """
 out vec3 vWorld;
 out vec3 vAcross;
 out vec3 vToward;
 out vec3 vStem;      // across (-1..1), along (0..1), seed
 void main() {
-    KelpPlant k = kelpPlant(gl_InstanceID);
+    KelpPlant k = kelpSeen(gl_InstanceID);
     float s = float(gl_VertexID >> 1) / float(STEM_RINGS), side = float(gl_VertexID & 1) * 2.0 - 1.0;
     vec3 p = kelpStem(k, s);
     vec3 along = normalize(kelpStem(k, s + 0.012) - kelpStem(k, max(s - 0.012, 0.0)) + vec3(0.0, 1e-5, 0.0));
@@ -333,7 +362,7 @@ const int LEAF_COLUMNS = {LEAF_COLUMNS};
 """ + """
 uniform int uKelpStems;      // the stalked plants drawn; a tuft's leaves follow theirs
 uniform float uKelpLeaf;     // Leaf Size
-""" + _PLACE_GLSL + """
+""" + _PLACE_GLSL + _GIVES_GLSL + _SEEN_GLSL + """
 out vec3 vWorld;
 out vec3 vNormal;
 out vec3 vAlong;
@@ -344,7 +373,7 @@ void main() {
     bool tuft = id >= stemLeaves;
     int plant = tuft ? STEMS + (id - stemLeaves) / TUFT_LEAVES : id / STEM_LEAVES;
     int leaf = tuft ? (id - stemLeaves) % TUFT_LEAVES : id % STEM_LEAVES;
-    KelpPlant k = kelpPlant(plant);
+    KelpPlant k = kelpSeen(plant);
     uint key = uint(plant) * 64u + uint(leaf);
     vec4 r = vec4(sceneRandom(key, 3u, 71u), sceneRandom(key, 5u, 73u), sceneRandom(key, 7u, 79u),
                   sceneRandom(key, 11u, 83u));
@@ -478,9 +507,9 @@ void main() {
     float light = habitatLight(vWorld, 0.45, toward);
     float face = max(dot(n, toward), 0.0);
     float growth = skyFbm2(vWorld.xz * 0.9 + vWorld.y * 0.3, 3, 653u);
-    vec3 stone = mix(vec3(0.020, 0.026, 0.028), vec3(0.030, 0.042, 0.022), smoothstep(0.45, 0.7, growth));
+    vec3 stone = mix(vec3(0.020, 0.024, 0.026), vec3(0.027, 0.033, 0.022), smoothstep(0.45, 0.7, growth));
     stone *= 0.55 + 0.9 * h * 2.0;
-    vec3 colour = stone * (uLightColour * light * face * 4.2 + basinMedium(n, 0.0) * (4.0 + 4.0 * n.y)) * vHollow;
+    vec3 colour = stone * (uLightColour * light * face * 3.0 + basinMedium(n, 0.0) * (4.0 + 4.0 * n.y)) * vHollow;
     // Wet stone mirrors the bright window where a ledge turns away from the eye under it: a broad sheen along the
     // ledge's lip, broken into sharp points by the grain.
     float wet = smoothstep(0.25, 0.75, rockNoise(vWorld * vec3(1.5, 2.6, 1.5), 659u).w);
