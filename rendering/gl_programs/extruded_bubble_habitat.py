@@ -242,14 +242,15 @@ void main() {
         float room = 8.5 - h;
         float tall = tuft ? mix(0.35, 1.15, vary * vary) : clamp(room * mix(0.62, 1.08, vary), 1.5, 15.0);
         if (young) tall = min(mix(3.4, 7.2, vary), max(-0.4 - h, 2.0));        // never into the lit middle
+        if (tuft && seed < 0.8) tall *= 0.62;                  // wiry weed is a low tangle
         tall *= tuft ? mix(1.0, kelp_height, 0.5) : kelp_height;
         // Stands lean together, a little toward the light over the valley.
         vec2 lean = 0.10 * vec2(kelpRandom(uint(stand), 48u) - 0.5, kelpRandom(uint(stand), 49u) - 0.5)
                   + 0.10 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5) - vec2(0.010 * p.x, 0.0);
         rows[0] = vec4(p.x, h - 0.12, p.y, tall);
         rows[1] = vec4(lean, 6.2831853 * kelpRandom(own, 52u), seed);
-        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.028 : mix(0.042, 0.080, pow(kelpRandom(own, 53u), 1.6)),
-                       tuft ? tall * 1.25 : young ? tall * 0.42 : mix(2.3, 4.4, kelpRandom(own, 54u)), kelpRandom(uint(stand), 55u));
+        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.040 : mix(0.042, 0.080, pow(kelpRandom(own, 53u), 1.6)),
+                       tuft ? tall * 1.25 : young ? tall * 0.52 : mix(2.3, 4.4, kelpRandom(own, 54u)), kelpRandom(uint(stand), 55u));
         break;
     }
     for (int r = 0; r < PLANT_ROWS; ++r) kelpPlants[i * PLANT_ROWS + r] = rows[r];
@@ -374,9 +375,9 @@ KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
     float grown = tuft ? 1.0 : smoothstep(0.0, 0.16, at) * mix(1.0, 0.62, at * at) * (leaf % 4 == 3 ? 0.45 : 1.0);
     l.length_ = k.leaf * mix(0.55, 1.15, r.z) * grown * uKelpLeaf;
     // Most tufts are fine wiry growth on the rock, the rest small kelp.
-    l.width = (tuft ? (k.seed < 0.8 ? 0.011 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
+    l.width = (tuft ? (k.seed < 0.8 ? 0.017 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
     l.rise = (tuft ? mix(1.15, 1.5, r.y) : mix(0.75, 1.30, r.x)) - 0.25 * uKelpCurrent.y;
-    l.curl = tuft ? mix(1.0, 4.6, r.z * r.y + 0.3 * r.w) : mix(1.7, 3.1, r.y);
+    l.curl = tuft ? mix(1.8, 5.6, r.z * r.y + 0.3 * r.w) : mix(1.7, 3.1, r.y);
     l.roll = (r.w - 0.5) * 1.3;
     l.seed = r.z;
     return l;
@@ -631,7 +632,7 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     vec3 behind = basinMedium(ray, habitatShafts());
     vec3 gathered = mix(basinMedium(ray, 0.0), behind, 1.0 - exp(-far * far * 0.0045));
     vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);
-    vec3 seen = waterMedium(colour, far * far * far * 0.0034, absorb, gathered);
+    vec3 seen = waterMedium(colour, far * far * far * 0.0026, absorb, gathered);
     // Something dark stands behind as often as water does: an edge only ever fades to the darker of the two.
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
     FragColor = vec4(mix(min(behind, seen), seen, smoothstep(0.0, 1.0, cover)), 1.0);
@@ -709,7 +710,7 @@ void main() {
     // relief where it tips toward the light.
     float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * back, tips = pow(max(dot(n, toward), 0.0), 2.0);
     float points = smoothstep(0.62, 0.98, dot(n, normalize(toward + 0.5 * eye)) + 0.45 * (fine.open_ - 0.5));
-    colour += (uShaftColour * habitatArrives * uLightStrength * 0.13 * tips + warm * light * 9.0 * points * points * (0.3 + 0.7 * clean))
+    colour += (uShaftColour * habitatArrives * uLightStrength * 0.13 * tips + warm * light * 7.0 * points * points * (0.3 + 0.7 * clean))
             * graze * uRockWet * lies * (0.25 + 0.75 * open_);
     habitatWrite(colour, vWorld, 1.0);
 }
