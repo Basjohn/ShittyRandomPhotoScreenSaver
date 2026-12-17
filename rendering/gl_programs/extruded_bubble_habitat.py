@@ -140,23 +140,23 @@ float kelpStones(vec2 p, float cell, float most, uint salt) {
 float kelpBank(vec2 p) {
     uint s = 401u + kelp_seed * 31u;
     vec2 warp = vec2(skyFbm2(p * 0.12, 3, s), skyFbm2(p * 0.12 + 7.3, 3, s + 7u)) - 0.5, w = p + 4.0 * warp;
-    float across = w.x - 1.1 * sin(p.y * 0.16 + 1.3), out_ = max(abs(across) - 2.4, 0.0);
-    float climb = kelp_slope * (0.46 * out_ + 0.035 * out_ * out_);
-    climb = 8.6 * (1.0 - exp(-climb / 8.6));
+    float across = w.x - 1.1 * sin(p.y * 0.16 + 1.3), out_ = max(abs(across) - 1.6, 0.0);
+    float climb = kelp_slope * (0.62 * out_ + 0.030 * out_ * out_);
+    climb = 6.4 * (1.0 - exp(-climb / 6.4));
     // The middle of the scene lies deepest, so from every side the eye looks over a rim and down.
-    float h = -7.0 - 2.4 * exp(-dot(p, p) / 160.0) + climb + 1.0 * (skyFbm2(p * 0.15 + 3.1, 2, s + 13u) - 0.5) * (1.0 + 0.30 * out_);
+    float h = mix(-9.2, -3.6, smoothstep(3.0, 14.0, length(p))) + climb + 1.0 * (skyFbm2(p * 0.15 + 3.1, 2, s + 13u) - 0.5) * (1.0 + 0.30 * out_);
     // A clear bowl round the home view, whatever the layout: the eye never starts inside a rock.
-    float bowl = -6.9 + 0.75 * max(length((p - vec2(0.0, 15.0)) * vec2(1.0, 0.8)) - 1.6, 0.0);
+    float bowl = -4.2 + 0.75 * max(length((p - vec2(0.0, 15.0)) * vec2(1.0, 0.8)) - 1.6, 0.0);
     return kelpLeast(bowl, h, 1.6);
 }
 // What lies on it: great boulders, smaller ones between and on them, rubble in their hollows, layered and worn.
 float kelpRocks(vec2 p) {
     uint s = 401u + kelp_seed * 31u;
     vec2 grit = p + 0.55 * (vec2(skyFbm2(p * 0.7, 3, s + 23u), skyFbm2(p * 0.7 + 5.1, 3, s + 29u)) - 0.5);
-    float h = 1.25 * kelpStones(grit, 4.8, 0.80, 11u);
-    h = kelpMost(h, 0.62 * h + kelpStones(grit + 9.3, 2.3, 0.80, 19u), 0.10);
-    h = kelpMost(h, 0.86 * h + 0.85 * kelpStones(grit + 4.1, 0.95, 0.70, 31u), 0.05);
-    h = kelpMost(h, 0.97 * h + 0.70 * kelpStones(p + 0.06 * grit, 0.36, 0.62, 43u), 0.02);
+    float h = 1.35 * kelpStones(grit, 3.7, 0.80, 11u);
+    h = kelpMost(h, 0.66 * h + 1.1 * kelpStones(grit + 9.3, 1.75, 0.80, 19u), 0.08);
+    h = kelpMost(h, 0.86 * h + 0.95 * kelpStones(grit + 4.1, 0.74, 0.70, 31u), 0.04);
+    h = kelpMost(h, 0.97 * h + 0.80 * kelpStones(p + 0.06 * grit, 0.30, 0.62, 43u), 0.02);
     // Layers: each rock's own bedding shows as low steps in its sides.
     float bed = h * 4.2 + dot(p, vec2(0.55, 0.35)) + 1.6 * skyFbm2(p * 0.5, 2, s + 41u), worn = skyFbm2(p * 3.1, 4, s + 37u) - 0.5;
     h += 0.085 * (smoothstep(0.55, 0.95, fract(bed)) - fract(bed)) * smoothstep(0.1, 0.5, h) + 0.16 * worn;
@@ -248,7 +248,7 @@ void main() {
                   + 0.10 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5) - vec2(0.010 * p.x, 0.0);
         rows[0] = vec4(p.x, h - 0.12, p.y, tall);
         rows[1] = vec4(lean, 6.2831853 * kelpRandom(own, 52u), seed);
-        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.026 : mix(0.040, 0.088, pow(kelpRandom(own, 53u), 1.6)),
+        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.024 : mix(0.034, 0.070, pow(kelpRandom(own, 53u), 1.6)),
                        tuft ? tall * 1.25 : young ? tall * 0.55 : mix(2.3, 4.4, kelpRandom(own, 54u)), kelpRandom(uint(stand), 55u));
         break;
     }
@@ -275,7 +275,7 @@ float kelpAside(vec2 p) {
 float kelpCap(vec2 p) {
     vec2 a = uEye.xz;
     float t = clamp(dot(p - a, -a) / max(dot(a, a), 1e-3), 0.0, 1.0), aside = max(kelpAside(p) - 1.2, 0.0);
-    return uEye.y - 5.0 - 2.6 * t + aside * (0.58 + 0.012 * aside);
+    return uEye.y - 4.1 - 4.2 * t + aside * (0.66 + 0.012 * aside);
 }
 const float KELP_CAP_SOFT = 0.8;
 float kelpKept(float cap, float h) { return clamp(0.5 + 0.5 * (cap - h) / KELP_CAP_SOFT, 0.0, 1.0); }  // 1: as it lies
@@ -669,7 +669,7 @@ Stone stoneAt(vec3 p, vec3 n, float footprint) {
     return s;
 }
 void main() {
-    float footprint = 0.5 * length(fwidth(vWorld));
+    float wideX = length(dFdx(vWorld)), wideY = length(dFdy(vWorld)), footprint = mix(min(wideX, wideY), max(wideX, wideY), 0.25);
     vec3 lie = normalize(vNormal), eye = normalize(uEye - vWorld), toward;
     // The same rock at two sizes, turned against each other, so the tile never shows.
     Stone fine = stoneAt(vWorld, lie, footprint);
@@ -690,10 +690,21 @@ void main() {
     vec3 colour = stone * (uLightColour * light * face * 6.0 + round_ * 3.4) * lies * lies * (0.25 + 0.75 * open_);
     // The wet skin: its light comes from its own tilts, so it breaks into points along every edge that turns to the
     // opening and leaves the faces black.
-    float wet = uRockWet * lies * (0.30 + 0.70 * open_) * (0.40 + 0.60 * crest) * mix(1.0, 0.55, weed);
+    // Wet in runs and patches; a broad face is dull with silt, an edge the water keeps clean shines.
+    float clean = smoothstep(0.40, 0.72, skyNoise2(vWorld.xz * 1.7 + vWorld.y * 0.9, 677u) * 0.6 + 0.4 * broad.open_);
+    // ... most where the rock turns away from the eye, toward the light behind it: a thin lit line along every back.
+    float back = smoothstep(0.45, 0.95, 1.0 - max(dot(lie, eye), 0.0));
+    float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.10 + 0.25 * crest, 1.0, back) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
     vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
-    colour += warm * light * wet * wetShine(n, eye, toward, 0.36, uneven) * 11.0
-            + uShaftColour * wet * habitatArrives * uLightStrength * wetSky(n, eye, vWorld) * 3.2;
+    float shine = wet * wetShine(n, eye, toward, 0.34, uneven) * 90.0;
+    colour += warm * light * shine / (1.0 + 0.45 * shine)
+            + uShaftColour * wet * habitatArrives * uLightStrength * wetSky(n, eye, vWorld) * 9.0;
+    // Seen almost along it, wet stone mirrors the bright water beyond: a line on every back, broken into points by the
+    // relief where it tips toward the light.
+    float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * back, tips = pow(max(dot(n, toward), 0.0), 2.0);
+    float points = smoothstep(0.45, 0.95, dot(n, normalize(toward + 0.5 * eye)) + 0.25 * (open_ - 0.5));
+    colour += (uShaftColour * habitatArrives * uLightStrength * 0.55 * tips + warm * light * 3.2 * points * (0.3 + 0.7 * clean))
+            * graze * uRockWet * lies * (0.25 + 0.75 * open_);
     habitatWrite(colour, vWorld, 1.0);
 }
 """
