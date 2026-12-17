@@ -1325,7 +1325,9 @@ void main() {
             // point of light inside; a bead too small for that is one soft dot of the same light.
             vec3 toLight = uLightDir;
             if (uPositionalLight > 0.5) toLight = normalize(uLightSource - (uEye + uViewToWorld * vSphere.xyz));
-            vec2 side = normalize((toLight * uViewToWorld).xy + vec2(1e-4)), at = normalV.xy;
+            vec2 side = normalize((toLight * uViewToWorld).xy + vec2(1e-4));
+            // Where the ray passes the bead, in radii: past its edge too, where a pixel still holds some of it.
+            vec2 at = (ray * dot(relative, ray) - relative).xy / vSphere.w;
             // Each its own size and light, most of them faint: a loose cloud, not a string of equal beads.
             float own_ = glint * 2.857 - 1.857, size = mix(0.42, 1.0, own_);
             at /= size;
