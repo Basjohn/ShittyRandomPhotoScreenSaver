@@ -260,7 +260,7 @@ void main() {
                   + (tuft ? 0.10 : 0.26) * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5) - vec2(0.010 * p.x, 0.0);
         rows[0] = vec4(p.x, h - 0.12, p.y, tall);
         rows[1] = vec4(lean, 6.2831853 * kelpRandom(own, 52u), seed);
-        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.048 : mix(0.056, 0.104, pow(kelpRandom(own, 53u), 1.6)),
+        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.054 : mix(0.056, 0.104, pow(kelpRandom(own, 53u), 1.6)),
                        tuft ? tall * 1.25 : young ? clamp(tall * 0.52, 1.2, 3.2) : mix(1.9, 3.5, kelpRandom(own, 54u)), kelpRandom(uint(stand), 55u));
         break;
     }
@@ -391,9 +391,9 @@ KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
         l.base += vec3(spot.x, -0.10 * k.height, spot.y);
         l.out_ = vec2(cos(41.0 * r.y), sin(41.0 * r.y));
     }
-    l.length_ = k.leaf * (tuft ? mix(0.55, 1.15, r.z) : mix(k.radius < 0.05 ? 0.45 : 0.18, 1.20, r.z)) * grown * uKelpLeaf;
+    l.length_ = k.leaf * (tuft ? mix(0.55, 1.15, r.z) : mix(k.radius < 0.055 ? 0.55 : 0.18, 1.20, r.z)) * grown * uKelpLeaf;
     // Most tufts are fine wiry growth on the rock, the rest small kelp.
-    l.width = (tuft ? (k.seed < WIRY ? 0.0095 : 0.050) : 0.070) * l.length_ * mix(0.75, 1.25, r.w);
+    l.width = (tuft ? (k.seed < WIRY ? 0.0095 : 0.050) : k.radius < 0.055 ? 0.058 : 0.070) * l.length_ * mix(0.75, 1.25, r.w);
     l.rise = (tuft ? mix(0.85, 1.75, r.y) : mix(0.85, 1.32, r.x)) - 0.25 * uKelpCurrent.y;
     l.curl = tuft ? mix(1.8, 5.6, r.z * r.y + 0.3 * r.w) : mix(1.5, 2.7, r.y);
     l.roll = (r.w - 0.5) * 1.3;

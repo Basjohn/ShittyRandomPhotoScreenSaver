@@ -16,11 +16,11 @@
                 "extruded_bubble_band_gather": 0.0,
                 "extruded_bubble_bar_count": 32,
                 "extruded_bubble_bead_chains": [
-                    4,
-                    5
+                    5,
+                    7
                 ],
                 "extruded_bubble_bead_scatter": 0.12,
-                "extruded_bubble_bead_size": 0.6,
+                "extruded_bubble_bead_size": 0.66,
                 "extruded_bubble_beam_width": 1.0,
                 "extruded_bubble_breathing": [
                     0.5,

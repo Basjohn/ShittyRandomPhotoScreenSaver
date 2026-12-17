@@ -660,7 +660,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
              * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.55, broad) / sqrt(spread);
     }
-    return body * mix(0.011, 0.026, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
+    return body * mix(0.010, 0.023, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
 }
 const float SCENE_SIDE_SCATTER = 2.0;   // side views of sunlit SCENE shafts (share of the world march)
 float worldShafts(vec3 ray, vec3 rayOrigin, float jitter, out float contributingDistance, out float coverage) {
@@ -1340,12 +1340,12 @@ void main() {
             // Each its own size and light, most of them faint: a loose cloud, not a string of equal beads.
             float own_ = glint * 2.857 - 1.857, size = mix(0.42, 1.0, own_);
             at /= size;
-            float round_ = max(pixels * size, 0.8), r = length(at), lean = dot(at / max(r, 1e-3), side), wide = smoothstep(3.0, 5.5, round_);
+            float round_ = max(pixels * size, 0.8), r = length(at), lean = dot(at / max(r, 1e-3), side), wide = smoothstep(1.9, 3.4, round_);
             // Its outline and its ring are never sharper than a pixel: a dot stays round and a ring unbroken.
             float seen_ = 1.0 - smoothstep(1.0 - 0.9 / round_, 1.0 + 0.3 / round_, r), ring = exp(-pow((r - 1.0 + 0.8 / round_) * round_ / 0.75, 2.0));
             float arc = ring * (0.10 + 1.6 * pow(0.5 + 0.5 * lean, 6.0) + 0.40 * pow(0.5 - 0.5 * lean, 9.0));
             float spark = 0.9 * exp(-dot(at - side * 0.50, at - side * 0.50) * 26.0);
-            float shone = mix((0.20 + 2.1 * own_ * own_ * own_) * exp(-2.2 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
+            float shone = mix((0.30 + 2.2 * own_ * own_) * exp(-2.3 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
             vec3 tiny = mix(uShaftColour, vec3(1.0), 0.65) * shone * (0.35 + 1.0 * glassLight);
             float clear_ = smoothstep(0.0, 0.5, uAtmosphere), own = clamp(0.02 * seen_ + shone * 0.85, 0.0, 1.0);
             light = mix(light, tiny / max(own, 1e-3) * (0.45 + 0.55 * own), clear_);
