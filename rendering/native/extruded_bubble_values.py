@@ -296,7 +296,7 @@ def _kelp(parameters, name: str, default: Any = 0.0) -> Any:
 
 
 def kelp_layout_values(parameters) -> dict[str, Any]:
-    """What the habitat's two entries work from (``extruded_bubble_habitat.LAYOUT_MEMBERS``)."""
+    """What the habitat's two entries work from (their block's members, by name)."""
     return {"kelp_seed": int(_kelp(parameters, "_layout", 1)), "kelp_slope": float(_kelp(parameters, "_slopes", 1.0)),
             "kelp_boulders": float(_kelp(parameters, "_boulders", 1.0)),
             "kelp_height": float(_kelp(parameters, "_height", 1.0))}
@@ -315,7 +315,8 @@ def kelp_current(parameters, state: Any) -> tuple[float, float, float, float]:
     scene's own (music-owned, still in silence but for Idle); the lean follows the held passages, the flutter the hits."""
     current = float(_kelp(parameters, "_current", 0.5))
     lean = 0.10 * current + 0.16 * float(_kelp(parameters, "_bend", 0.5)) * max(0.0, min(1.0, float(state.sustain)))
-    return (float(state.motion_phase) * (0.35 + 0.5 * current), lean, 0.05 * current,
+    # One pace whatever the current: a pace of its own would throw the phase, long run up, at each move of the slider.
+    return (float(state.motion_phase) * 0.6, lean, 0.05 * current,
             float(_kelp(parameters, "_flutter", 0.5)) * max(0.0, min(1.0, float(state.flash))))
 
 
@@ -614,13 +615,15 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
         light = tuple(float(v) * rise for v in below)
     colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour", (150, 150, 22, 255)))[:3]]
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
+    from widgets.spotify_visualizer.extruded_bubble_geometry import WATER_SURFACE_Y
 
-    # Its rays meet over the same window: a fixed light's own, so shadow and ray agree at any Opening Width.
+    # Its rays meet over the same window: a fixed light's own, so shadow and ray agree at any Opening Width. A deep light
+    # has no window (its surface lies far above): the grid stands over the emitter, as high as it always does.
     place = (tuple(knobs["light_place"][:3]) if knobs["light_place"][3] > 0.0
-             else (light[0], float(knobs["surface"]) + PLACE_RISE, light[2]))
+             else (light[0], min(float(knobs["surface"]), float(WATER_SURFACE_Y)) + PLACE_RISE, light[2]))
     return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),
-            "uKelpGlow": float(_kelp(parameters, "_glow", 1.0)), "uKelpLeafGrain": 1.0,
-            "uKelpLeaf": float(_kelp(parameters, "_leaf_size", 1.0)), "uRockWet": 1.0,
+            "uKelpGlow": float(_kelp(parameters, "_glow", 1.0)),
+            "uKelpLeaf": float(_kelp(parameters, "_leaf_size", 1.0)),
             "uKelpNear": 1.0 if kelp_blurs(parameters) else 0.0,
             "uKelpStems": kelp_counts(parameters)["kelp_stems"],
             "uKelpDensity": max(0.0, min(1.0, float(_kelp(parameters, "_density", 0.5))))}

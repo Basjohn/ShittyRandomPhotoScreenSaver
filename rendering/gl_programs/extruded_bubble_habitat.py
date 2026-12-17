@@ -23,7 +23,7 @@ from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.extruded_bubble_program import (
     BASIN_MEDIUM_GLSL, EB_SAMPLERS, SHAFT_SAMPLING_GLSL)
 from rendering.gl_programs.extruded_bubble_light_grid import (
-    PLACE_RISE, PLACE_WIDTH, SHADE, SHADE_COUNT, SHADE_GRID_GLSL, SHADE_SIZE,
+    SHADE, SHADE_COUNT, SHADE_GRID_GLSL, SHADE_SIZE,
 )
 from rendering.gl_programs.extruded_bubble_relief import BLADE_GLSL, RELIEF_COMPUTE, STONE_GLSL
 from rendering.gl_programs.portable import portable_family
@@ -56,8 +56,6 @@ GROUND_BINDING, PLANTS_BINDING = 6, 7
 SHADE_COUNT_BINDING, SHADE_IMAGE_BINDING = 12, 13
 #: The compute entries' own block.
 COMPUTE_BLOCK_BINDING = 14
-#: What the two entries work from: the settings' names, in their block's order.
-LAYOUT_MEMBERS = ("kelp_seed", "kelp_slope", "kelp_boulders", "kelp_height")
 
 
 def stem_vertices() -> int:
@@ -744,7 +742,6 @@ ROCK_FRAGMENT = _FRAGMENT_HEAD + STONE_GLSL + """
 in vec3 vWorld;
 in vec3 vNormal;
 in float vHollow;
-uniform float uRockWet;
 // The stone's relief from the three sides it is laid on from: how it rises there (world), how open it lies, its unevenness.
 struct Stone { vec3 rise; float open_; float uneven; };
 Stone stoneAt(vec3 p, vec3 n, float footprint) {
@@ -788,7 +785,7 @@ void main() {
     float clean = smoothstep(0.40, 0.72, skyNoise2(vWorld.xz * 1.7 + vWorld.y * 0.9, 677u) * 0.6 + 0.4 * broad.open_);
     // ... most where the rock turns away from the eye, toward the light behind it: a thin lit line along every back.
     float back = smoothstep(0.52, 0.94, 1.0 - max(dot(lie, eye), 0.0)), upward = smoothstep(0.05, 0.55, lie.y);
-    float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.02 + 0.22 * crest * upward, 1.0, back * upward) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
+    float wet = lies * (0.15 + 0.85 * open_ * open_) * mix(0.02 + 0.22 * crest * upward, 1.0, back * upward) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
     vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
     float shine = wet * beads * wetShine(n, eye, toward, 0.30, uneven) * 110.0;
     colour += warm * light * shine / (1.0 + 0.45 * shine)
@@ -798,7 +795,7 @@ void main() {
     float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * back, tips = pow(max(dot(n, toward), 0.0), 2.0);
     float points = smoothstep(0.70, 1.02, dot(n, normalize(toward + 0.5 * eye)) + 0.75 * (fine.open_ - 0.5));
     colour += (uShaftColour * (0.3 + 0.7 * habitatArrives) * uLightStrength * 0.09 * tips + warm * light * 12.0 * beads * points * points * (0.3 + 0.7 * clean))
-            * graze * uRockWet * lies * (0.25 + 0.75 * open_);
+            * graze * lies * (0.25 + 0.75 * open_);
     habitatWrite(colour, vWorld, 1.0);
 }
 """
@@ -833,7 +830,6 @@ vec3 stemLight(vec3 p, vec3 across, vec3 front, vec3 eye, float s, float along, 
 """
 _LEAF_LIGHT_GLSL = BLADE_GLSL + """
 uniform float uKelpGlow;         // Leaf Glow: the light that comes through a leaf
-uniform float uKelpLeafGrain;    // the veins' relief
 // The blade as it lies at a point of a leaf: its relief, the way it faces with it, its gathered margin, and where in the
 // surface's net of light it stands.
 struct LeafSkin { vec4 blade; vec3 n; float gather; vec2 drawn; };
@@ -847,7 +843,7 @@ LeafSkin leafSkin(vec3 p, float t, float v, float edge, float seed, vec3 n, vec3
     vec3 outward = normalize(cross(n, along));
     // The margin is gathered into small waves of its own, finer than the blade's: their crests catch the light.
     k.gather = cos(t * 68.0 + 9.0 * skyNoise2(vec2(t * 7.0 + 31.0 * seed, side * 9.0), 743u) + 2.0 * side);
-    k.n = normalize(n - (along * (k.blade.x + 0.85 * k.gather * edge * edge * edge) + outward * up * k.blade.y) * 1.25 * uKelpLeafGrain);
+    k.n = normalize(n - (along * (k.blade.x + 0.85 * k.gather * edge * edge * edge) + outward * up * k.blade.y) * 1.25);
     vec3 toward = normalize(uKelpLight - p);
     k.drawn = (p.xz + p.y * toward.xz / max(toward.y, 0.3)) * 2.3 + 0.12 * p.y;
     k.drawn += 0.28 * vec2(sin(k.drawn.y * 2.1 + 0.50 * uSurfaceTravel), sin(k.drawn.x * 1.7 - 0.43 * uSurfaceTravel + 1.1));
@@ -958,7 +954,9 @@ void main() {
     float stands = smoothstep(2.8, 5.0, distance(k.root.xz, uEye.xz));
     if (stands <= 0.0) return;
     if (stalk) {
-        if (distance(k.root.xz, uEye.xz) > focus + 4.5) return;                  // none of it can lean this near
+        // The nearest it comes, from foot to crown: a tall one far off may lean this way.
+        vec2 foot = k.root.xz - uEye.xz, lean = kelpStem(k, 1.0).xz - uEye.xz - foot;
+        if (length(foot + lean * clamp(-dot(foot, lean) / max(dot(lean, lean), 1e-4), 0.0, 1.0)) > focus + 2.0) return;
         p = kelpStem(k, s);
         along = normalize(kelpStem(k, s + 0.012) - kelpStem(k, max(s - 0.012, 0.0)) + vec3(0.0, 1e-5, 0.0));
         across = normalize(cross(along, normalize(p - uEye)) + vec3(1e-5, 0.0, 0.0));
@@ -1131,9 +1129,9 @@ ROCK_VERTEX, STEM_VERTEX, LEAF_VERTEX, NEAR_VERTEX, ROCK_FRAGMENT, STEM_FRAGMENT
 HABITAT_DRAWS = {name: (_FAMILY[f"{name}_vertex"], _FAMILY[name]) for name in ("rock", "stem", "leaf", "near")}
 HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE, "shade_count": SHADE_COUNT_COMPUTE,
                    "shade_sweep": SHADE_SWEEP_COMPUTE,
-                   **RELIEF_COMPUTE}
+                   "relief": RELIEF_COMPUTE}
 
-__all__ = ["EDGES_FRAGMENT", "EDGES_VERTEX", "GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "LAYOUT_MEMBERS", "PLACE_RISE", "PLACE_WIDTH", "PLANTS", "SHADE", "SHADE_COUNT",
+__all__ = ["EDGES_FRAGMENT", "EDGES_VERTEX", "GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "PLANTS", "SHADE", "SHADE_COUNT",
            "SHADE_GRID_GLSL", "SHADE_SIZE",
            "STEMS", "STEM_LEAVES", "TUFTS", "TUFT_LEAVES", "buffer_bytes", "ground_rows", "ground_vertices",
            "leaf_vertices", "near_strips", "near_vertices", "shade_groups", "stem_vertices", "tuft_strips"]

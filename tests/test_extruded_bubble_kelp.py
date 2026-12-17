@@ -223,7 +223,7 @@ def test_what_stands_in_the_eyes_way_withers_or_keeps_its_place_for_the_lens(hab
         withers, stands = habitat.stalks(eye, blurs=False), habitat.stalks(eye, blurs=True)
         aside = withers[:, 1, 3]
         assert not withers[aside < 1.4, 0, 3].any()                      # gone where the eye looks
-        assert np.allclose(withers[aside > 3.2], stands[aside > 3.2], atol=1.6)
+        assert np.allclose(withers[aside > 3.2, 0], stands[aside > 3.2, 0], atol=0.15)      # beside it nothing changes
         assert np.allclose(stands[grown, 0, 3], plants[:kelp.STEMS][grown, 0, 3])        # none of it shrinks
         assert np.allclose(stands[grown, 0], np.c_[withers[grown, 0, :3], stands[grown, 0, 3]], atol=0.15)   # its foot is on the same rock
         crowns.append(stands[grown, 1, :3])
@@ -249,27 +249,35 @@ def test_what_stands_in_the_light_leaves_less_of_it_and_never_gives_any_back(hab
     assert np.array_equal(habitat.lit(density=0.0), bare)                # nothing of one record is left for the next
 
 
-@pytest.mark.parametrize("tile", ["stone", "blade"])
-def test_a_relief_tile_is_worn_rock_or_a_blade_and_the_stone_repeats(habitat, tile):
-    from rendering.gl_programs.extruded_bubble_relief import RELIEF_BINDING, RELIEF_COMPUTE, RELIEF_TILES
+@pytest.fixture
+def relief(habitat):
+    """Every relief copy as the one entry writes it, by the image's name."""
+    from rendering.gl_programs.extruded_bubble_relief import RELIEF_BINDING, RELIEF_COMPUTE, RELIEF_COPIES
     from rendering.quick.render.gl_resources import compile_compute_program
 
-    text, made = RELIEF_COMPUTE[tile], []
-    for i, (_name, _sampler, width, height, _taps) in enumerate(RELIEF_TILES[tile]):
+    text = RELIEF_COMPUTE
+    for i in range(len(RELIEF_COPIES)):
         text = text.replace(f"binding = {RELIEF_BINDING + i})", f"binding = {i})")
-        made.append(_texture(tile, i, (width, height)))
-    program = compile_compute_program(text, label=tile)
+    made = [_texture("relief", i, (width, height)) for i, (_n, _s, width, height, _t) in enumerate(RELIEF_COPIES)]
+    program = compile_compute_program(text, label="relief")
     gl.glUseProgram(program)
-    _n, _s, width, height, _t = RELIEF_TILES[tile][0]
-    gl.glDispatchCompute(-(-width // 8), -(-height // 8), 1)
+    gl.glDispatchCompute(-(-RELIEF_COPIES[0][2] // 8), -(-RELIEF_COPIES[0][3] // 8), 1)
     gl.glMemoryBarrier(gl.GL_ALL_BARRIER_BITS)
-    copies = []
-    for texture, (_name, _sampler, width, height, _taps) in zip(made, RELIEF_TILES[tile]):
+    copies = {}
+    for texture, (name, _sampler, width, height, _taps) in zip(made, RELIEF_COPIES):
         gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
-        copies.append(np.frombuffer(bytes(gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, gl.GL_FLOAT)),
-                                    np.float32).reshape(height, width, 4))
+        copies[name] = np.frombuffer(bytes(gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, gl.GL_FLOAT)),
+                                     np.float32).reshape(height, width, 4)
     gl.glDeleteTextures(len(made), made)
     gl.glDeleteProgram(program)
+    return copies
+
+
+@pytest.mark.parametrize("tile", ["stone", "blade"])
+def test_a_relief_tile_is_worn_rock_or_a_blade_and_the_stone_repeats(relief, tile):
+    from rendering.gl_programs.extruded_bubble_relief import RELIEF_TILES
+
+    copies = [relief[copy[0]] for copy in RELIEF_TILES[tile]]
     fine, small = copies[0], copies[-1]
     assert np.isfinite(fine).all() and fine[..., :2].std() > 0.05        # it has relief
     assert not fine[..., 3].any() and small[..., 3].mean() > 0.0         # a smaller copy knows what it lost

@@ -146,10 +146,9 @@ def _habitat(pack, replace, shafts) -> tuple:
                                      ComputeBinding("EbKelpGround", kelp.GROUND),
                                      ComputeBinding("uKelpShadeOut", kelp.SHADE, "image", "write")))]
     # The stone's and the blade's fine relief, each tile and its smaller copies, worked out when the habitat settles.
-    entries += [ComputePass(f"kelp_{tile}", pack(f"eb_kelp_{tile}.comp"), over=copies[0][0], trigger="kelp_layout",
-                            bindings=tuple(ComputeBinding(f"uReliefOut{i}", copy[0], "image", "write")
-                                           for i, copy in enumerate(copies)))
-                for tile, copies in relief.RELIEF_TILES.items()]
+    entries.append(ComputePass("kelp_relief", pack("eb_kelp_relief.comp"), over=relief.RELIEF_COPIES[0][0], trigger="kelp_layout",
+                               bindings=tuple(ComputeBinding(f"uReliefOut{i}", copy[0], "image", "write")
+                                              for i, copy in enumerate(relief.RELIEF_COPIES))))
     shade = PassSampler("uKelpShade", kelp.SHADE, filter="linear", wrap="clamp")
     tiles = {tile: tuple(PassSampler(sampler, name, filter="linear", wrap=wrap) for name, sampler, *_size in copies)
              for tile, copies, wrap in (("stone", relief.STONE, "repeat"), ("blade", relief.BLADE, "clamp"))}
