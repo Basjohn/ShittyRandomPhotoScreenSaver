@@ -69,7 +69,9 @@ its one flaw is that a few bubbles are missing close to us (below).
   approve or disapprove it with the webps". Night Water with the whole new look was refused ("generally a loss outside
   of the better surface"), so it is offered the fixed light with a wide opening, the Wavelets and Murk, tuned against
   the operator's own older clip: broad soft beams that neither stand out nor smudge, its own glass kept. **Nothing is
-  merged or pushed before it is at Parity+** (operator, 17 Dec). Deep Red Ocean is offered Atmosphere ("no degradation",
+  merged or pushed before it is at Parity+** (operator, 17 Dec). Blind comparison of the settled version: ahead
+of the shipped one in seven points, level in two, behind only in likeness to the old picture. The clips wait for the
+operator's yes. Deep Red Ocean is offered Atmosphere ("no degradation",
   "possible gain even"). Both wait for a yes on their before and after WebPs; the other older presets follow the same
   way.
 - [ ] Most of the picture is dark: check the gradients for banding on an SDR display, and that silhouettes still

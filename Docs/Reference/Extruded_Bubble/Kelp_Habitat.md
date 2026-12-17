@@ -77,16 +77,18 @@ water. Surface, rays, habitat and bubbles all take that place, so the scene hold
 one body of light with brighter parts in it, worked out along the view ray and never drawn in screen space. With the
 habitat, mist hangs low over the rock; in open water the preset's Haze brings it.
 
-**Opening Width** says how wide the light comes in. The kelp's narrow one (1x) is a near light: crisp slivers over
-it, thin beams, points of light inside the glass. A wide one lies under a farther light. Its beams run wider and more
-alike, the surface has soft edges, its bright heart hardly grows, and each bubble's glint moves out to the rim. That
-last part decides whether an older preset keeps its character: lit from close by, Night Water's bubbles showed two
-points inside, like eyes. Ray Softness past a third takes the thin threads and the fine grain out of the beams.
+**Opening Width** says how wide the light comes in. The kelp's narrow one (1x) is a near light: crisp slivers over it,
+thin beams, points of light inside the glass. A wide one lies under a farther light. Its beams run wider and more alike,
+the surface is long, calm waves with soft edges, its bright heart hardly grows, and each bubble's glint moves out to the
+rim. That last part decides whether an older preset keeps its character: lit from close by, Night Water's bubbles showed
+two points inside, like eyes. Ray Softness past a third takes the thin threads and the fine grain out of the beams.
 
 **The surface and the murk** serve either light. Under a light with a place, Wavelets bring the kelp's own look: white
 slivers gathered over the opening (`waveletSurface`). Under the far sun they are only better-shaped waves
 (`waveletNormal`) and the light through them is the ripples' (`sunThrough`), so a preset keeps its colour, its calm and
-its narrow band. Murk at four depths of the world dims and clears the rays as the view turns.
+its narrow band. Murk at four depths of the world dims and clears the rays as the view turns. Under a wide light it
+falls along the beams and stays gentle: patches going their own way cut dark smudges into broad light (operator, 17 Dec:
+keep the haze and the murk, lose the gaps).
 
 **How much arrives.** The light grid is a 3D image whose columns follow the light from where the rays meet, through the
 opening, down. Each record `shade_count` lays the bent leaves and stalks into it and `shade_sweep` runs down every
