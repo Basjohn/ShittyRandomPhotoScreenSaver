@@ -369,7 +369,7 @@ def _core():
     return core
 
 
-def _admit(core, mutate=None):
+def _admit(core, mutate=None, snapshot=None):
     """The built core's admission of the program with a frame's record and its settings (``mode_blocks``)."""
     from core.visualizer_engine import extruded_bubble_native_schema as schema
     from rendering.native import extruded_bubble_program as program_module
@@ -377,7 +377,7 @@ def _admit(core, mutate=None):
     from rendering.native.mode import _card as card_json, _settings as settings_json, program_json, schema_table_entry
     from rendering.quick.visualizer.native_route import _ModeContent
 
-    snapshot = _snapshot()
+    snapshot = _snapshot() if snapshot is None else snapshot
     card = _card(snapshot.presentation)
     values = settings(snapshot, card)
     program = program_module.program(program_module.variant_of(snapshot))
@@ -398,7 +398,17 @@ def test_the_built_core_admits_the_program_with_its_record_and_settings(qt_app):
     from rendering.native import extruded_bubble_program as program_module
 
     blocks, _facts = _admit(_core())
-    assert len(blocks) == len(program_module.program((4,))["passes"])
+    assert len(blocks) == len(program_module.program((4, False))["passes"])
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
+def test_the_built_core_admits_the_program_with_the_kelp_habitat(qt_app):
+    plain = _snapshot()
+    parameters = {**dict(plain.logical.mode_state.parameters), "extruded_bubble_kelp": True}
+    blocks, _facts = _admit(_core(), snapshot=_snapshot(parameters=parameters))
+    without, _facts = _admit(_core(), snapshot=plain)
+    assert len(blocks) > len(without)
 
 
 @pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")

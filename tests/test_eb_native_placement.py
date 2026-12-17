@@ -13,11 +13,14 @@ from rendering.native import extruded_bubble_shaders as shaders
 _CLIP = "gl_Position = srpssTargetClip(gl_Position, u_scene_item.zw, u_target_px);"
 _ITEM_ONLY = "srpssItemOnly(u_scene_item.zw, u_target_px);"
 
+_HABITAT = tuple(f"kelp_{draw}" for draw in shaders.HABITAT_DRAWS)     # always drawn into the scene's bucket
+_PLACED = (*shaders.PLACED, *_HABITAT)
+
 
 def _passes_and_targets():
     from rendering.native import extruded_bubble_program as program
 
-    built = program.program((4,))
+    built = program.program((4, True))         # with the habitat: every pass the mode can draw
     return built["passes"], built["targets"]
 
 
@@ -25,21 +28,21 @@ def test_every_pass_into_a_bucketed_target_is_placed():
     passes, targets = _passes_and_targets()
     exact = {t.name for t in targets if getattr(t, "allocation", None) == "exact"}
     drawn = [p for p in passes if type(p).__name__ == "ModePass"]
-    assert {p.name for p in drawn if p.target not in exact} == set(shaders.PLACED)
-    assert not {p.name for p in drawn if p.target in exact} & set(shaders.PLACED)
+    assert {p.name for p in drawn if p.target not in exact} == set(_PLACED)
+    assert not {p.name for p in drawn if p.target in exact} & set(_PLACED)
 
 
 def _main(text: str) -> str:
     return text[text.rindex("void main() {"):]
 
 
-@pytest.mark.parametrize("program", shaders.PROGRAMS)
+@pytest.mark.parametrize("program", (*shaders.PROGRAMS, *_HABITAT))
 def test_placed_texts_clip_into_the_scene_pixels(program):
     files = shaders.shader_files()
     vertex, fragments = files[f"eb_{program}.vert"], [files[f"eb_{program}.frag"]]
     if program in shaders.TRANSPARENT:
         fragments.append(files[f"eb_{program}_sorted.frag"])
-    placed = program in shaders.PLACED
+    placed = program in _PLACED
     assert (_CLIP in _main(vertex)) is placed
     for fragment in fragments:
         assert (_main(fragment).startswith("void main() {\n    " + _ITEM_ONLY)) is placed

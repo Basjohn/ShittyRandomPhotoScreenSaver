@@ -19,7 +19,7 @@ def test_rule_a_single_samples_the_native_scene_as_pythons():
     assert product[0] > 1
     with parity.single_sample_scene_targets():
         single = program.variant_of(_snapshot(tier))
-        assert single == (1,)
+        assert single == (1, *product[1:])
         scene = next(t for t in program.program(single)["targets"] if getattr(t, "name", None) == program.SCENE)
         assert scene.samples == 1
     # Negative control: after the block the tier's samples are back, so the product never draws single-sampled.

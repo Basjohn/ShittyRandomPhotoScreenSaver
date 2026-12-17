@@ -91,6 +91,23 @@
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_input_gain": 1.0,
         "extruded_bubble_iridescence": 0.9,
+        "extruded_bubble_kelp": false,
+        "extruded_bubble_kelp_bend": 0.5,
+        "extruded_bubble_kelp_boulders": 1.0,
+        "extruded_bubble_kelp_colour": [
+          150,
+          150,
+          22,
+          255
+        ],
+        "extruded_bubble_kelp_current": 0.5,
+        "extruded_bubble_kelp_density": 0.5,
+        "extruded_bubble_kelp_flutter": 0.5,
+        "extruded_bubble_kelp_glow": 1.0,
+        "extruded_bubble_kelp_height": 1.0,
+        "extruded_bubble_kelp_layout": 1,
+        "extruded_bubble_kelp_leaf_size": 1.0,
+        "extruded_bubble_kelp_slopes": 1.0,
         "extruded_bubble_large_bubbles": [
           16,
           16
