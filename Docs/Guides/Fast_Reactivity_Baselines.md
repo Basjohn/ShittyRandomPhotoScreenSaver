@@ -480,10 +480,10 @@ never cleared, every P reference summed translucent pixels across frames, and th
 **The second ground** is an intended visible change to one mode that the operator has judged and accepted (8 Dec: MSAA
 2x, the Extruded Bubble formation fix): only that mode's P is re-captured, its L passing first, and only the layer the
 change was meant to move. Nothing else is a ground: not a moved hash from a change meant to be faster or architecturally
-different (an optimisation keeps the hashes); not a failure nobody
-has attributed; not a new mode, window or sentinel (that is admission, 2.3 and 4); not a driver, Qt or ABI change (a
-compare is permitted across those, 11); not a run that is inconvenient or nondeterministic (no tolerance is
-broadened, 15). 11.1 opens only on the operator's ruling on one of the two grounds.
+different (an optimisation keeps the hashes); not a failure nobody has attributed; not a new mode, window or sentinel
+(that is admission, 2.3 and 4); not a driver, Qt or ABI change (a compare is permitted across those, 11); not a feature
+added after the capture (the check leaves it out, 11.2); not a run that is inconvenient or nondeterministic (no
+tolerance is broadened, 15). 11.1 opens only on the operator's ruling on one of the two grounds.
 
 **Conditions for the first ground, all required, in this order** (what 9.1 did; the second ground needs its L compare
 and the operator's acceptance):
@@ -556,6 +556,7 @@ Its header records enough to prove that the comparison itself is valid before sp
 - acceptance-fixture identity and SHA-256;
 - discrete branch/variant identity where applicable;
 - native module ABI, source commit and pyd SHA-256;
+- the names each run's settings, card and blocks digests cover, and its variant parts (11.2);
 - Vulkan driver, GPU and Qt version for P;
 - measured wall time per component so future runs can estimate themselves before starting.
 
@@ -624,6 +625,32 @@ Unsupported P presentation policies refuse before rendering and must be proved b
 documents future intentional changes; it does not authorize replacing an unexplained mismatch or claim that the
 current replacement set has already been admitted.
 
+### 11.2 Features newer than a capture (the one owner of this rule)
+
+A capture judges what existed when it was taken. A setting, a uniform block member, a card key or a program variant
+part added after it is not in it, so the check leaves that feature out instead of calling the run changed (operator,
+18 Dec 2026). Without this, every feature a mode gains moves its settings, card and blocks digests from the first
+input, even with the feature off. The check then says "changed" for a run whose reactivity is the captured one, and
+stops answering the question it exists for.
+
+- **A capture names what it digested.** Beside its digests, each stored run records the settings keys, each block's
+  members, the card keys and the number of program variant parts it covered. The settings, card and blocks columns
+  are digested by name over exactly those names: a block by its members' values, not its packed bytes, so a member
+  added anywhere in the layout moves nothing. A name the capture holds that the run lacks (removed or renamed) still
+  makes the column differ. Variant parts are only ever appended, so the capture's parts are a prefix of the run's.
+- **The run holds newer features off.** A setting the capture does not name takes its off value: the `off` of its
+  `Needs`, else its canonical default. A run that sets a newer feature to anything else is refused before replay,
+  because the capture cannot judge what that feature does. The record and geometry columns, the music-driven state,
+  are compared whole as before: they carry no names and gain no members.
+- **A newer feature gets its own proof by admission.** Its sentinel or window is admitted (2.3 and 4) and captured
+  with its names. The older captures are never re-taken to include it; that would be a re-baseline, and a new
+  feature is not a ground for one (9.2).
+- **Captures stored before names (format 1)** hold digests only. Each is converted once to the named format by
+  re-running its exact material with every newer feature off. The record column must match the stored one at every
+  input first, which proves that reactivity is unchanged; the converted run is written only then, with the old
+  file kept beside its evidence. This is a format migration that leaves the judged reactivity as captured, not a
+  re-baseline. The operator ordered it on 18 Dec 2026.
+
 ---
 
 ## 12. What this catches, and what it deliberately does not claim
@@ -644,6 +671,7 @@ current replacement set has already been admitted.
 - a defect already accepted into the baseline;
 - an unrepresented settings branch: the sentinel coverage check must expose this rather than pretending the canonical
   fixture covers it;
+- a feature added after the capture, until its own sentinel or window is admitted (11.2);
 - OpenGL fallback regressions unless the change can touch OpenGL and an explicit fallback proof is run.
 
 A failed hash means **changed**, not **bad**. Diagnose the first difference; do not regenerate the baseline merely
