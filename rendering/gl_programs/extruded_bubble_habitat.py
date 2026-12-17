@@ -130,7 +130,7 @@ float kelpStones(vec2 p, float cell, float most, uint salt) {
         d = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * d * vec2(0.78, 1.28);
         float size = 0.40 + 0.34 * f.x, away = length(d) / size;
         if (away >= 1.0) continue;
-        float high = size * (0.46 + 0.34 * f.y), dome = high * pow(1.0 - away * away * away, 0.62);
+        float high = size * (0.46 + 0.34 * f.y), dome = high * pow(1.0 - away * away, 0.70);
         // Its top lies in a plane of its own, and one side is sheared off.
         float lid = high * (0.80 + 0.10 * f.z) + dot(d, vec2(0.42 * (f.z - 0.5), 0.50 * (f.w - 0.5)) * 1.6);
         float side = 6.2831853 * f.w, shear = high * 1.15 - 1.3 * max(dot(d, vec2(cos(side), sin(side))) - 0.30 * size, 0.0);
@@ -252,8 +252,8 @@ void main() {
                   + (tuft ? 0.10 : 0.26) * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5) - vec2(0.010 * p.x, 0.0);
         rows[0] = vec4(p.x, h - 0.12, p.y, tall);
         rows[1] = vec4(lean, 6.2831853 * kelpRandom(own, 52u), seed);
-        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.030 : mix(0.030, 0.056, pow(kelpRandom(own, 53u), 1.6)),
-                       tuft ? tall * 1.25 : young ? clamp(tall * 0.46, 1.2, 2.8) : mix(1.9, 3.5, kelpRandom(own, 54u)), kelpRandom(uint(stand), 55u));
+        rows[2] = vec4(kelpRocks(p), tuft ? 0.0 : young ? 0.034 : mix(0.042, 0.074, pow(kelpRandom(own, 53u), 1.6)),
+                       tuft ? tall * 1.25 : young ? clamp(tall * 0.52, 1.2, 3.2) : mix(1.9, 3.5, kelpRandom(own, 54u)), kelpRandom(uint(stand), 55u));
         break;
     }
     for (int r = 0; r < PLANT_ROWS; ++r) kelpPlants[i * PLANT_ROWS + r] = rows[r];
@@ -378,9 +378,9 @@ KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
     vec2 way = vec2(cos(turn), sin(turn)) + uKelpAlong * (0.3 + 1.2 * uKelpCurrent.y);
     l.out_ = normalize(way + vec2(1e-4));
     float grown = tuft ? 1.0 : smoothstep(0.0, 0.16, at) * mix(1.0, 0.62, at * at) * (leaf % 4 == 3 ? 0.45 : 1.0);
-    l.length_ = k.leaf * mix(0.55, 1.15, r.z) * grown * uKelpLeaf;
+    l.length_ = k.leaf * (tuft ? mix(0.55, 1.15, r.z) : mix(0.16, 1.20, r.z)) * grown * uKelpLeaf;
     // Most tufts are fine wiry growth on the rock, the rest small kelp.
-    l.width = (tuft ? (k.seed < 0.8 ? 0.0095 : 0.050) : 0.072) * l.length_ * mix(0.75, 1.25, r.w);
+    l.width = (tuft ? (k.seed < 0.8 ? 0.0095 : 0.050) : 0.060) * l.length_ * mix(0.75, 1.25, r.w);
     l.rise = (tuft ? mix(1.15, 1.5, r.y) : mix(0.85, 1.32, r.x)) - 0.25 * uKelpCurrent.y;
     l.curl = tuft ? mix(1.8, 5.6, r.z * r.y + 0.3 * r.w) : mix(1.5, 2.7, r.y);
     l.roll = (r.w - 0.5) * 1.3;
@@ -472,7 +472,7 @@ void main() {
     vWorld = p;
     vAlong = normalize(dt + vec3(0.0, 1e-6, 0.0));
     vNormal = normalize(cross(dt, dv) + vec3(0.0, 1e-7, 0.0));
-    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < 0.8 ? -1.9 * (0.35 + 0.65 * kept) : 0.6) : mix(0.45, 2.0, r.x * r.x));
+    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < 0.8 ? -2.4 * (0.35 + 0.65 * kept) : 0.6) : mix(0.45, 2.0, r.x * r.x));
     gl_Position = k.height > 0.0 ? kelpClip(p) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
@@ -698,6 +698,9 @@ void main() {
     vec3 rise = 1.45 * fine.rise + 1.0 * wide;
     vec3 n = normalize(lie - (rise - lie * dot(rise, lie)));
     float uneven = 1.2 * fine.uneven + 0.6 * broad.uneven;
+    // What catches the light on wet stone is small: the points of its grain, gone where a pixel cannot hold them.
+    float beads = smoothstep(0.52, 0.78, skyNoise3(vWorld * 13.0, 701u)) + 0.6 * smoothstep(0.55, 0.80, skyNoise3(vWorld * 27.0, 709u));
+    beads = mix(0.12 + 1.5 * beads, 0.65, smoothstep(0.015, 0.05, footprint));
     float light = habitatLight(vWorld, 0.45, toward);
     light += 0.30 * habitatOpen * (1.0 - habitatArrives);                 // what comes through the kelp and round it
     // Light rarely reaches into a hollow, of the stone's own or between stones.
@@ -716,14 +719,14 @@ void main() {
     float back = smoothstep(0.60, 0.985, 1.0 - max(dot(lie, eye), 0.0));
     float wet = uRockWet * lies * (0.15 + 0.85 * open_ * open_) * mix(0.16 + 0.45 * crest, 1.0, back) * (0.25 + 0.75 * clean) * mix(1.0, 0.45, weed);
     vec3 warm = mix(mix(uShaftColour, uLightColour, 0.65), vec3(1.0, 0.82, 0.42), 0.45 * weed);
-    float shine = wet * smoothstep(0.35, 0.85, fine.open_) * wetShine(n, eye, toward, 0.30, uneven) * 110.0;
+    float shine = wet * beads * smoothstep(0.35, 0.85, fine.open_) * wetShine(n, eye, toward, 0.30, uneven) * 110.0;
     colour += warm * light * shine / (1.0 + 0.45 * shine)
             + uShaftColour * wet * habitatArrives * uLightStrength * wetSky(n, eye, vWorld) * 9.0;
     // Seen almost along it, wet stone mirrors the bright water beyond: a line on every back, broken into points by the
     // relief where it tips toward the light.
     float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * back, tips = pow(max(dot(n, toward), 0.0), 2.0);
     float points = smoothstep(0.70, 1.02, dot(n, normalize(toward + 0.5 * eye)) + 0.75 * (fine.open_ - 0.5));
-    colour += (uShaftColour * (0.3 + 0.7 * habitatArrives) * uLightStrength * 0.09 * tips + warm * light * 9.0 * points * points * points * (0.3 + 0.7 * clean))
+    colour += (uShaftColour * (0.3 + 0.7 * habitatArrives) * uLightStrength * 0.09 * tips + warm * light * 12.0 * beads * points * points * (0.3 + 0.7 * clean))
             * graze * uRockWet * lies * (0.25 + 0.75 * open_);
     habitatWrite(colour, vWorld, 1.0);
 }
@@ -751,7 +754,7 @@ void main() {
     vec3 up = normalize(cross(vToward, vAcross));
     n = normalize(n - 0.55 * (bark.x * vAcross + bark.y * up));
     float open_ = bark.z;
-    vec3 skin = mix(uKelpColour * vec3(0.12, 0.17, 0.22), uKelpColour * vec3(0.34, 0.46, 0.36), 0.6 * vStem.y + 0.4 * knot) * (0.30 + 1.2 * open_);
+    vec3 skin = mix(uKelpColour * vec3(0.22, 0.26, 0.30), uKelpColour * vec3(0.60, 0.70, 0.50), 0.6 * vStem.y + 0.4 * knot) * (0.30 + 1.2 * open_);
     vec3 colour = skin * (uLightColour * light * (0.9 * max(dot(n, toward), 0.0) + 0.05) + basinMedium(n, 0.0) * 1.8 * mix(0.35, 1.0, habitatArrives));
     // At its edge a little light comes through the soft skin.
     float edge = pow(abs(x), 6.0) * smoothstep(-0.2, 0.8, dot(vAcross * sign(x), toward));
@@ -776,6 +779,7 @@ void main() {
     // The margin: uneven scallops leaning toward the tip.
     float notch = t * 13.0 + 3.0 * seed + 1.7 * side + 1.6 * skyNoise2(vec2(t * 5.0, side * 5.0 + seed * 30.0), 727u);
     float tooth = fract(notch), deep_ = 0.04 + 0.11 * skyNoise2(vec2(floor(notch) * 3.7, side * 3.0 + seed * 17.0), 739u);
+    deep_ *= 1.0 - smoothstep(0.04, 0.16, fwidth(edge));
     float limit = 0.985 - deep_ * (1.0 - sqrt(max(sin(3.1415927 * pow(tooth, 0.75)), 0.0)));
     float span = max(fwidth(edge), 1e-4), cover = clamp((limit - edge) / span + 0.5, 0.0, 1.0);
     if (cover <= 0.25) discard;
@@ -795,9 +799,9 @@ void main() {
     float facing = dot(bumped, toward), lit = max(facing, 0.0);
     // Through it: green-gold where the blade is thin, all but nothing where it is not; older toward the tip.
     float broad = skyNoise2(vec2(t * 2.6 + 40.0 * seed, v * 1.1 + 9.0 * seed), 733u);
-    float thin = clamp(blade.z * (0.45 + 1.1 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
-    vec3 deep = uKelpColour * vec3(0.10, 0.25, 0.42), gold = uKelpColour * mix(vec3(0.42, 0.74, 0.95), vec3(1.30, 1.16, 0.60), smoothstep(0.22, 0.95, thin));
-    if (vLeaf.w < 0.0) gold = uKelpColour * mix(vec3(0.80, 0.50, 0.40), vec3(1.90, 1.15, 0.60), t);
+    float thin = clamp(mix(0.42, blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
+    vec3 deep = uKelpColour * vec3(0.12, 0.25, 0.36), gold = uKelpColour * mix(vec3(0.62, 0.84, 0.70), vec3(1.15, 1.12, 0.62), smoothstep(0.22, 0.95, thin));
+    if (vLeaf.w < 0.0) gold = uKelpColour * mix(vec3(1.10, 0.62, 0.35), vec3(2.60, 1.55, 0.65), t);
     float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);
     vec3 colour = uLightColour * light * (gold * thin * through * forward * 2.5 * uKelpGlow + deep * (0.35 + 1.2 * lit))
                 + deep * basinMedium(bumped, 0.0) * (2.6 + 1.4 * bumped.y) * mix(0.35, 1.0, habitatArrives);
