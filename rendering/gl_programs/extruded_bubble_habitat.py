@@ -241,7 +241,7 @@ void main() {
         float h = kelpHeight(p);
         vec2 slope = vec2(kelpHeight(p + vec2(0.15, 0.0)) - h, kelpHeight(p + vec2(0.0, 0.15)) - h) / 0.15;
         bool open = abs(p.x) < (tuft || young ? 0.0 : kelpOpen(p) - 0.6);
-        bool eye = length(p - vec2(0.0, 15.0)) < (tuft ? 2.2 : 3.4);     // never in the home camera's face
+        bool eye = length(p - vec2(0.0, 15.0)) < (tuft ? 2.2 : young ? 6.0 : 3.4);     // never in the home camera's face
         if (open || eye || length(slope) > (tuft ? 1.7 : 2.8) || h > 4.0) continue;
         if (tuft) {                                  // undergrowth holds to the tops, where the light finds it
             float round_ = 0.25 * (kelpHeight(p + vec2(0.45, 0.0)) + kelpHeight(p - vec2(0.45, 0.0))
@@ -494,7 +494,7 @@ void main() {
     vWorld = p;
     vAlong = normalize(dt + vec3(0.0, 1e-6, 0.0));
     vNormal = normalize(cross(dt, dv) + vec3(0.0, 1e-7, 0.0));
-    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < WIRY ? -1.25 * (0.30 + 0.70 * kept) : 0.6) : 0.48 + 0.75 * r.x * r.x + 2.1 * pow(r.x, 7.0));
+    vLeaf = vec4(t, v, l.seed, tuft ? (k.seed < WIRY ? -1.25 * (0.30 + 0.70 * kept) : 0.6) : 0.50 + 0.60 * r.x * r.x + 1.4 * pow(r.x, 6.0));
     gl_Position = k.height > 0.0 ? kelpClip(p) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 """
@@ -667,8 +667,12 @@ void habitatWrite(vec3 colour, vec3 p, float cover) {
     // alike, so a far leaf turns to a silhouette, never to pure green.
     vec3 behind = basinMedium(ray, habitatShafts());
     vec3 gathered = mix(basinMedium(ray, 0.0), behind, 1.0 - exp(-far * far * 0.0045));
+    // Silt hangs over the floor: the water thickens low down, and under the opening the light stands in it.
+    float low = smoothstep(-0.5, -6.0, p.y);
+    vec2 under = p.xz - uKelpLight.xz;
+    gathered += uShaftColour * uLightStrength * low * (0.010 + 0.030 * exp(-dot(under, under) * 0.012));
     vec3 absorb = mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65);
-    vec3 seen = waterMedium(colour, far * (0.20 + far * far * 0.0029), absorb, gathered);
+    vec3 seen = waterMedium(colour, far * (0.20 + far * far * 0.0029) * (1.0 + 0.45 * low), absorb, gathered);
     // Something dark stands behind as often as water does: an edge only ever fades to the darker of the two.
     gl_SampleMask[0] = cover > 0.75 ? 3 : cover > 0.25 ? 1 : 0;
     // How far the lens spreads it, kept where the scene's alpha stands at one; the pass that smooths the outlines reads
@@ -831,12 +835,12 @@ void main() {
     drawn += 0.28 * vec2(sin(drawn.y * 2.1 + 0.50 * uSurfaceTravel), sin(drawn.x * 1.7 - 0.43 * uSurfaceTravel + 1.1));
     float strand = 1.0 - abs(2.0 * skyNoise2(drawn + vec2(0.10, -0.07) * uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(drawn * 1.7 - 0.09 * uSurfaceTravel + 13.0, 769u) - 1.0);
     float net = pow(strand, 7.0) + 0.6 * pow(cross_, 9.0);
-    light *= 0.62 + 1.35 * net * (1.0 - smoothstep(0.02, 0.10, max(fwidth(drawn.x), fwidth(drawn.y))) * 0.8);
+    light *= 0.36 + 2.1 * net * (1.0 - smoothstep(0.02, 0.10, max(fwidth(drawn.x), fwidth(drawn.y))) * 0.8);
     float facing = dot(bumped, toward), lit = max(facing, 0.0);
     // Through it: green-gold where the blade is thin, all but nothing where it is not; older toward the tip.
     float broad = skyNoise2(vec2(t * 2.6 + 40.0 * seed, v * 1.1 + 9.0 * seed), 733u);
     float thin = clamp(mix(0.42, blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);
-    vec3 deep = uKelpColour * vec3(0.12, 0.25, 0.36), gold = uKelpColour * mix(vec3(0.62, 0.84, 0.70), vec3(1.15, 1.12, 0.62), smoothstep(0.22, 0.95, thin));
+    vec3 deep = uKelpColour * vec3(0.12, 0.25, 0.36), gold = uKelpColour * mix(vec3(0.62, 0.84, 0.70), vec3(1.24, 1.06, 0.56), smoothstep(0.22, 0.95, thin));
     if (vLeaf.w < 0.0) thin = 0.95;
     if (vLeaf.w < 0.0) gold = mix(0.42, 1.0, smoothstep(3.0, 8.0, distance(uEye, vWorld))) * uKelpColour * mix(vec3(0.62, 0.52, 0.34), vec3(1.75, 1.22, 0.62), t * t) * (0.70 + 3.6 * pow(skyNoise2(vec2(t * 9.0 + 60.0 * seed, 3.0 * seed), 787u), 2.5));
     float forward = 0.55 + 1.0 * pow(max(dot(-eye, toward), 0.0), 3.0), through = 0.22 + 0.78 * abs(facing);

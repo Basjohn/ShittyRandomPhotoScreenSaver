@@ -1242,7 +1242,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec2 lead = mat2(c, s, -s, c) * side;
     for (int i = 0; i < 2; ++i) {
         // The near wall's, toward the light; the far wall's, across from it, smaller and a little askew.
-        float pick = fract(seed * 23.17 + 0.618034 * float(i)), scale = (i == 0 ? 1.0 : 0.80) * mix(0.75, 1.15, pick);
+        float pick = fract(seed * 23.17 + 0.618034 * float(i)), scale = (i == 0 ? 1.0 : 0.80) * mix(0.55, 1.15, pick) * mix(0.62, 1.0, sqrt(glassLight));
         if (i == 1) lead = -(lead + 0.28 * (pick - 0.5) * vec2(-lead.y, lead.x));
         vec2 q = vec2(dot(at, lead), dot(at, vec2(-lead.y, lead.x)));            // toward it, and along the edge
         float along = atan(q.y, q.x);
