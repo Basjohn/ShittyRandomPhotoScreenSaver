@@ -8,6 +8,7 @@
       "spotify_visualizer": {
         "extruded_bubble_adaptive_sensitivity": true,
         "extruded_bubble_aperture": 0.5,
+        "extruded_bubble_atmosphere": 0.0,
         "extruded_bubble_audio_block_size": 512,
         "extruded_bubble_auto_rotate": false,
         "extruded_bubble_auto_rotate_after": 20,
@@ -108,6 +109,7 @@
         "extruded_bubble_kelp_layout": 1,
         "extruded_bubble_kelp_leaf_size": 1.0,
         "extruded_bubble_kelp_slopes": 1.0,
+        "extruded_bubble_lane_count": 12,
         "extruded_bubble_large_bubbles": [
           16,
           16
@@ -127,9 +129,11 @@
           -1.0,
           0.6847
         ],
+        "extruded_bubble_light_fixed": false,
         "extruded_bubble_light_strength": 1.0,
         "extruded_bubble_light_tint": 0.45,
         "extruded_bubble_light_type": "Sunlit Surface",
+        "extruded_bubble_light_width": 1.0,
         "extruded_bubble_lighting_coverage": "BEAM",
         "extruded_bubble_lit_glass": 0.0,
         "extruded_bubble_manual_floor": 0.12,
@@ -141,6 +145,7 @@
           150,
           150
         ],
+        "extruded_bubble_murk": 0.0,
         "extruded_bubble_particle_bands": false,
         "extruded_bubble_particle_colour": [
           255,
@@ -203,6 +208,7 @@
           0.8
         ],
         "extruded_bubble_surface_brightness": 1.25,
+        "extruded_bubble_surface_style": "Ripples",
         "extruded_bubble_sustained": 0.6,
         "extruded_bubble_sway": 0.4,
         "extruded_bubble_veils": 0.0,

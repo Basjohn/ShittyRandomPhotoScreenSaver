@@ -637,17 +637,22 @@ float placedArrives(vec3 p) { return 1.0; }
 #endif
 // The water is never clean: cloudier and clearer parts of it hang in the light, at four depths, each where it is in the
 // world (so they pass one another as the view turns), drawn out downward as the light falls and slowly drifting.
+// Under a wide light they follow its beams down and stay gentle: patches of their own way cut dark holes into broad light.
 float placedMurk(vec3 ray, vec3 rayOrigin) {
-    float sum = 0.0, weight = 0.0;
+    float sum = 0.0, weight = 0.0, along = smoothstep(0.0, 0.4, 1.0 - 3.6 / max(uLightPlace.w, 3.6)), rise = uLightPlace.y - uShaftY;
     for (int i = 0; i < 4; ++i) {
         float s = 4.0 * pow(1.62, float(i)), lean = i % 2 == 0 ? 1.0 : -1.0, w = 1.0 - 0.14 * float(i);
         vec3 p = rayOrigin + ray * s;
         vec2 q = p.xz + p.y * vec2(0.30, 0.24 * lean) + vec2(0.11, 0.07 * lean) * uTime + 31.0 * float(i);
         q += 0.45 * vec2(skyNoise2(vec2(p.y * 0.9, q.x * 0.6), 139u), skyNoise2(vec2(q.y * 0.6, p.y * 0.8), 149u));
+        if (along > 0.0) {       // where the beam through here entered the water
+            vec2 entered = (p.xz - uLightPlace.xz) * rise / max(uLightPlace.y - p.y, 0.5);
+            q = mix(q, entered * 0.9 + 0.10 * p.y + vec2(0.07, 0.05 * lean) * uTime + 31.0 * float(i), along);
+        }
         float n = 0.46 * skyNoise2(q * 0.85, 151u) + 0.32 * skyNoise2(q * 2.1 + 3.7, 157u) + 0.22 * skyNoise2(q * 5.3 + 9.1, 163u);
         sum += w * n; weight += w;
     }
-    return 0.52 + 1.02 * smoothstep(0.28, 0.72, sum / weight);
+    return mix(0.52, 0.72, along) + mix(1.02, 0.62, along) * smoothstep(mix(0.28, 0.20, along), mix(0.72, 0.80, along), sum / weight);
 }
 float placedShafts(vec3 ray, vec3 rayOrigin) {
     float rise = max(uLightPlace.y - uShaftY, 0.5), reach = 4.0 + 18.0 * uFanReach;
