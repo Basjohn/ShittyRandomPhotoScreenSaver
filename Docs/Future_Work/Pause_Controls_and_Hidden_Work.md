@@ -322,8 +322,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
 12. **What ends each AUTO-PAUSE reason (lead, 12 Dec, revisitable).**
     - `auto_idle` holds until a manual resume (operator, 13 Dec, revising the lead's 12 Dec rule that input movement
       ended it). Movement only stamps the idle clock; the resume clears the reason and restarts the idle clock there
-      (the owner's edge, `PauseOwner.observe`), so the next idle period pauses again. A "Resume On Movement" option is
-      not built unless the operator asks. A `user` pause beside it stays.
+      (the owner's edge, `PauseOwner.observe`), so the next idle period pauses again. Auto-Resume (decision 20) is the
+      option that ends it on activity. A `user` pause beside it stays.
     - `auto_time` holds until a manual resume (decision 11); movement never clears it. Settings opening ends every
       `auto_*` reason too (decision 11).
     - `auto_display` ends when every display it fired for comes back, or at a manual resume (operator, 13 Dec, revising
@@ -540,6 +540,37 @@ frame-time jitter never flips it. The frames between return at once. A working t
       an unselected one's nothing), the grace (back within it: no pause; past it: the pause), the return (the same
       display clears it, a different one does not, a user pause stays), the forgetting at a manual resume and the
       trigger's switch-off, the ready edge.
+
+20. **Auto-Resume (operator, 17 Dec): the counters to AUTO-PAUSE, off by default.**
+    - What ends: any pause held by `auto_*` reasons alone. "A non-manual or settings pause is just a pause", so either
+      counter ends one that any trigger began. While a `user`, `settings_session` or `minimized` reason also holds,
+      neither does anything: "Auto-Resume cannot break a settings pause or Manual Pause!"
+    - How: the manual resume itself (`PauseOwner.manual_resume`, decision 11), as if Pause had been clicked: the same
+      one edge, the renewed Visualizer, the glow and the lift. The idle clock restarts there.
+    - **On Activity** ("cheap without timers or polling, without increasing the cost of our paused environment
+      noticeably"): mouse or keyboard use anywhere on the PC, as the idle pause counts it (decision 18). While such a
+      pause holds, and only then, Windows tells one message-only window that input arrived (Raw Input,
+      `core/windows/input_activity.py`). The first message ends the registration and the resume follows. With nobody
+      there no message comes, so the paused saver does nothing more than before. What was typed or where the mouse went
+      is never read. A pause's first 1.5 s (`ACTIVITY_RESUME_DELAY_S`) count nothing, so one that begins under a moving
+      hand is seen before it ends.
+    - The input that resumed does nothing else: for 0.7 s a key, and for 1.5 s a click or wheel, reaches nothing
+      (`runtime_input.note_auto_resume`, beside the waking input's guard). Without it a Space would resume and then
+      play, and a click on the Pause glyph would resume and then pause. What exits still exits.
+    - **On Display Wake:** the displays' power coming back, or a lost display returning (decision 19's presence rule,
+      now also followed while Pause When A Display Disconnects is off). At a wake it is settled just before the wake is
+      applied (`AutoPause.settle_before_wake`), so the wake is one edge, to a running saver: what came due in the dark
+      never pauses, the time trigger is spent and the idle clock restarts.
+    - Without Auto-Resume nothing changes: a display that comes back still ends the pause its own loss began
+      (decision 19).
+    - Settings: the bucket sits in the Auto-Pause bucket and shows only while Enable Auto-Pause is on. Enable
+      Auto-Resume is off by default; its two switches are on, so one click gives both.
+    - Other platforms: no PC-wide input source yet, so Resume On Activity is hidden there and inert. On Display Wake
+      follows the display-power backend.
+    - Proof: `tests/test_auto_resume.py` (the rule on an injected clock, the guard, the real registration and its one
+      message), `tests/test_accessibility_pause_section.py`. Owed with the displays on: a real idle pause ended by a
+      real mouse move and by a key, on the saver and on another monitor; a real wake over an idle pause; the paused cost
+      with the watch registered against without.
 
 ## 4. Proof
 
