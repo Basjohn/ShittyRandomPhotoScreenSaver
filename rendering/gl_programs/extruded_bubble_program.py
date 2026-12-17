@@ -178,7 +178,7 @@ vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     // Below: the abyss, darkening with depth (operator: no ocean floor).
     if (ray.y <= 0.015) return medium;
     // The glitter carries on far down the surface, as light on moving water does.
-    if (uLightPlace.w > 0.0) return waterMedium(placedSurface(hit, medium, ray, footprint), distance_ * 0.75, uAbsorb, medium);
+    if (uLightPlace.w > 0.0) return waterMedium(placedSurface(hit, medium, ray, footprint), distance_ * (0.55 + 0.030 * distance_), uAbsorb, medium);
     vec3 n = rippleNormal(hit, uSurfaceTravel, footprint);
     // Light from above leaves through the surface where the slope lets it; the sun's broad lobe through tilted
     // wavelets makes the bright patches, the sky between them the dimmer light, total reflection the deep.
@@ -590,7 +590,7 @@ float sceneLightSupport(vec3 p) {
 // gaps of the moving surface: soft cones from where the rays meet, wide and overlapping, few of them strong, each
 // solved at the view ray's closest approach, so it keeps its place from every side. Light adds: no part ever darkens
 // another or leaves a gap in the body.
-const int PLACED_LINES = 28;
+const int PLACED_LINES = 44;
 #ifdef KELP_LIGHT_GRID
 """ + SHADE_GRID_GLSL + """
 uniform sampler3D uKelpShade;
@@ -610,7 +610,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         vec2 q = (p.xz - uLightPlace.xz) * rise / ((rise + below) * uLightPlace.w);
         // Under the cone a low mist keeps the light that has spread out.
         float lit = (0.80 * exp(-dot(q, q) * 1.9) + 0.20 * exp(-dot(q, q) * 0.35)) * rise / (rise + below)
-                  + 0.34 * smoothstep(5.0, 14.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
+                  + 0.62 * smoothstep(5.0, 14.0, below) * exp(-dot(p.xz - uLightPlace.xz, p.xz - uLightPlace.xz) / 230.0);
         body += lit * placedArrives(p) * exp(-0.6 * below / reach) * exp(-s * 0.030) * (0.16 + 0.31 * float(i));
     }
     vec3 from = rayOrigin - uLightPlace.xyz;
@@ -626,13 +626,13 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         float s = max((b * dAlong - dRay) / across, 0.0), down = dot(from + ray * s, along);
         if (down <= 0.0) continue;
         float below = -along.y * down - rise, spread = max(rise + below, 0.5) / rise;
-        float width = mix(0.12, 0.55, seedB * seedB) * spread;                         // at the surface, and as it widens
+        float width = mix(0.055, 0.46, seedB * seedB) * spread;                         // at the surface, and as it widens
         vec3 away = from + ray * s - along * down;
         float gone = dot(away, away) / (width * width);
         if (gone > 6.0) continue;
         float x = dot(away, cross(ray, along)) * inversesqrt(across) / width;
         // A few strong ones, many faint: each brightens and fades in its own time.
-        float own = 0.10 + 1.5 * seedC * seedC * seedC * (0.45 + 1.1 * skyNoise2(vec2(n * 3.7, uTime * 0.045), 83u));
+        float own = 0.08 + 1.35 * seedC * seedC * seedC * (0.45 + 1.1 * skyNoise2(vec2(n * 3.7, uTime * 0.045), 83u));
         own *= 1.0 + uFlicker * 1.6 * (skyNoise2(vec2(n * 1.9, uShimmer * 1.3), 107u) - 0.5);
         // Inside a part the light varies softly across, finer than itself, never to nothing.
         float foot = pixel * s / width, run = down * 0.09 - uTime * 0.02;
@@ -641,7 +641,7 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
                        + 0.22 * mix(0.5, skyNoise2(vec2(x * 15.0 + n * 43.0, run * 1.9), 101u), 1.0 - smoothstep(0.025, 0.07, foot));
         texture_ *= texture_;
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8, 5.0, s) * exp(-s * 0.030 - below / reach)
-             * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.5, seedB) / sqrt(spread);
+             * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.42, seedB) / sqrt(spread);
     }
     return body * mix(0.022, 0.050, uShaftSoft) + sum * mix(0.92, 0.28, uShaftSoft);
 }
