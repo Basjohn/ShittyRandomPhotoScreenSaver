@@ -79,9 +79,12 @@ def _hover_long_tip(surface):
                                           item.mapToScene(QPointF(0.0, 0.0)).y()))
     label.setProperty("tip", LONG_TIP)
     settle(surface, 0.2)
-    Pointer(surface, label).hover(label.width() / 2.0, label.height() / 2.0)
-    deadline = time.perf_counter() + 5.0
+    pointer, deadline, moved, aside = Pointer(surface, label), time.perf_counter() + 10.0, 0.0, 0.0
     while time.perf_counter() < deadline:
+        if time.perf_counter() - moved > 2.0:  # a machine under load can lay the panel out again under a resting pointer
+            aside = 1.0 - aside
+            pointer.hover(label.width() / 2.0 + aside, label.height() / 2.0)
+            moved = time.perf_counter()
         surface.pump()
         backgrounds = [item for item in _items(surface.window.contentItem())
                        if item.objectName() == "studioTipBackground" and _shown(item)]

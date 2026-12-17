@@ -398,4 +398,8 @@
 // there, so job outputs retired by the nodes of a window whose driver detached first (the Studio's retirement) waited
 // for frames that never came and held a destruction barrier to its timeout. job_counts gains
 // "job_images_released_at_invalidation". Backward compatible.
-#define SRPSS_NATIVE_CORE_ABI 63
+// 64 (R-302): a compute entry triggered by a record field also dispatches when an item texture sampled by an entry of
+// the same field has changed since its last dispatch. A texture switches once its upload job is done, records after the
+// one that named it, so before 64 work done once per land (Neon Lake's shoreline, Growth's sites) was done over the land
+// before it and kept. Nothing changes for entries that sample no item texture. Backward compatible.
+#define SRPSS_NATIVE_CORE_ABI 64

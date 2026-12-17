@@ -43,7 +43,7 @@ PAUSE_AUTO_TIME = "auto_time"
 PAUSE_AUTO_IDLE = "auto_idle"
 PAUSE_AUTO_DISPLAY = "auto_display"
 PAUSE_MINIMIZED = "minimized"
-#: The reasons a manual resume (Space, the context menu's Pause row, the overlay Pause glyph) clears (design decision 11):
+#: The reasons a manual resume (Space or the overlay Pause glyph) clears (design decision 11):
 #: the user's own pause and every AUTO-PAUSE reason. Never ``settings_session`` (only the session's close), ``minimized``
 #: or the console display power.
 MANUAL_RESUME_REASONS = ("user", "auto_time", "auto_idle", "auto_display")

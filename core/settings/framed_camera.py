@@ -111,26 +111,32 @@ def FRAMED_CAMERA_SPECS() -> tuple[FramedCameraSpec, ...]:
 LENS_SUFFIXES = ('camera_fov', 'camera_position')
 
 
-def home_view(mode_id: str, preset_index: int) -> dict[str, object]:
+def home_view(mode_id: str, preset_index: int, *, custom: Mapping[str, object] | None = None) -> dict[str, object]:
     """The ONE camera home of a mode's preset slot: what Reset Camera returns to and what selecting the preset seeds.
 
     A curated preset's home is the record its save wrote (Studio Save To Preset, Save Preset As): the pose from its
     ``starting_view`` and, for a framed camera, the lens (``camera_fov``) and eye offset (``camera_position``) from
-    the same preset's authored settings, canonical where the preset leaves one out. Custom, a missing slot and a
-    preset without a starting view use the canonical home. Read-only: no preset or Custom snapshot is touched.
+    the same preset's authored settings, canonical where the preset leaves one out. A missing slot and a preset
+    without a starting view use the canonical home. Custom's is the camera last saved for it in Settings or the Studio
+    (``custom``: its cache entry, or ``custom_slot_camera``'s part of it), with Custom's own lens; canonical until one
+    is saved. Read-only: no preset or Custom snapshot is touched.
     Before this owner Reset took the pose from the preset and the lens from the canonical defaults, so a saved
     camera came back somewhere else (operator, 22 Nov)."""
     from core.settings.default_contract import require_canonical_default
-    from core.settings.visualizer_presets import get_custom_preset_index, get_presets
-    from core.settings.visualizer_view_orbit import starting_camera_pose
+    from core.settings.visualizer_presets import custom_slot_home, get_custom_preset_index, get_presets
+    from core.settings.visualizer_view_orbit import get_visualizer_view_pose_keys, starting_camera_pose
     home: dict[str, object] = dict(starting_camera_pose(mode_id, preset_index))
+    is_custom = preset_index == get_custom_preset_index(mode_id)
+    saved = custom_slot_home(mode_id, custom) if is_custom else None
+    if saved is not None:
+        home.update({key: saved[key] for key in get_visualizer_view_pose_keys(mode_id)})
     spec = spec_for_mode(mode_id)
     if spec is None:
         return home
     presets = get_presets(mode_id)
-    curated = 0 <= preset_index < len(presets) and preset_index != get_custom_preset_index(mode_id)
-    authored = presets[preset_index].settings if curated else {}
-    has_view = curated and presets[preset_index].starting_view is not None
+    curated = 0 <= preset_index < len(presets) and not is_custom
+    authored = presets[preset_index].settings if curated else {**(custom or {}), **(saved or {})} if is_custom else {}
+    has_view = saved is not None or curated and presets[preset_index].starting_view is not None
     for suffix in LENS_SUFFIXES:
         key = spec.key(suffix)
         # The eye offset is relative to the pose, so it belongs to the saved view: a preset saved without its
@@ -140,6 +146,18 @@ def home_view(mode_id: str, preset_index: int) -> dict[str, object]:
             value = require_canonical_default('widgets.spotify_visualizer.' + key)
         home[key] = float(value) if suffix == 'camera_fov' else [float(v) for v in value]
     return home
+
+
+def custom_slot_camera(mode_id: str, read: Callable[[str], object]) -> dict[str, object]:
+    """What ``home_view`` needs of the Custom slot while Custom is the running preset, read key by key
+    (``SettingsManager.get``: the slot's cache entry holds the whole artwork): its saved camera and its own lens."""
+    from core.settings.visualizer_presets import CUSTOM_HOME_KEY, VISUALIZER_CUSTOM_STORAGE_KEY
+    slot = {CUSTOM_HOME_KEY: read(f'{VISUALIZER_CUSTOM_STORAGE_KEY}.{mode_id}.{CUSTOM_HOME_KEY}')}
+    spec = spec_for_mode(mode_id)
+    if spec is not None:
+        key = spec.key('camera_fov')
+        slot[key] = read('widgets.spotify_visualizer.' + key)
+    return {key: value for key, value in slot.items() if value is not None}
 
 
 def pitch_radians(spec: FramedCameraSpec, tilt: float) -> float:

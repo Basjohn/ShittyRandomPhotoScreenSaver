@@ -271,3 +271,37 @@ def test_save_camera_persists_actual_custom_camera_and_later_edits_keep_it(
     _assert_same_view(session.view(), moved, "after Save Camera and a later edit")
     resolved = vp.resolve_visualizer_activation_payload(tab._settings.get("widgets.spotify_visualizer")).resolved_config
     assert {key: resolved[key] for key in keys} == pytest.approx({key: moved[key] for key in keys})
+    home = _custom_home(tab, mode)
+    assert {key: home[key] for key in keys} == pytest.approx({key: moved[key] for key in keys}), \
+        "Reset Camera must return to the camera saved for Custom"
+
+
+def _custom_home(tab, mode) -> dict:
+    from core.settings import visualizer_presets as vp
+    return vp.custom_slot_home(mode, tab._settings.get(vp.VISUALIZER_CUSTOM_STORAGE_KEY)[mode])
+
+
+@pytest.mark.parametrize("mode", CAMERA_MODES)
+def test_custom_made_from_a_preset_keeps_the_view_it_was_made_with(qt_app, mode_dialog, no_gl_checks, mode):
+    """An edit that turns a preset into Custom makes the camera on the card Custom's home; a later save of another
+    setting keeps that home, whatever view was flown in the saver meanwhile."""
+    from core.settings.framed_camera import home_view
+    from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
+    tab = mode_dialog(mode, "curated")
+    keys = get_visualizer_view_pose_keys(mode)
+    preset = home_view(mode, 0)
+    tab._settings.write_visualizer_view(mode, {key: preset[key] for key in keys})
+    tab._force_visualizer_preset_to_custom(mode)
+    tab._save_settings_now()
+    home = _custom_home(tab, mode)
+    assert {key: home[key] for key in keys} == pytest.approx({key: preset[key] for key in keys})
+    spec = next(control for control in _settings_spec(mode).controls if control.key == keys[0])
+    flown = {**{key: preset[key] for key in keys}, keys[0]: round((preset[keys[0]] + spec.high) / 2.0, 4)}
+    tab._settings.write_visualizer_view(mode, flown)
+    tab._save_settings_now()
+    assert _custom_home(tab, mode) == home, "flying in the saver moved Custom's home"
+
+
+def _settings_spec(mode):
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    return require_mode_settings(mode)

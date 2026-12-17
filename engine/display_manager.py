@@ -1481,7 +1481,7 @@ class DisplayManager(QObject):
 
         R and the card glyph share this single generation-scoped route. A reset
         also cancels held orbit/inertia, pending scene pan/zoom and auto-rotation.
-        Preset starting_view is read but NEVER mutated; Custom uses canonical home.
+        Preset starting_view is read but NEVER mutated; Custom's home is the camera last saved for it.
         """
         owner = self._quick_visualizer_owner
         settings = self.settings_manager
@@ -1491,8 +1491,9 @@ class DisplayManager(QObject):
         from core.settings.visualizer_mode_registry import visualizer_camera_reset_offered
         if not visualizer_camera_reset_offered(mode):
             return
-        from core.settings.framed_camera import home_view
+        from core.settings.framed_camera import custom_slot_camera, home_view
         from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
+        from core.settings.visualizer_presets import get_custom_preset_index
         from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
         pres = owner.controller.presentation_state
         # One key, not the whole section: a section read copied it (9 ms of the reset's own 17 ms, 29 Nov).
@@ -1501,7 +1502,8 @@ class DisplayManager(QObject):
         preset_index = drawable_preset_index(
             mode, int(settings.get(f"widgets.spotify_visualizer.{get_preset_key(mode)}", 0)))
         # The one home record (framed_camera.home_view): the pose AND the lens/eye offset the preset's save wrote.
-        camera = home_view(mode, preset_index)
+        custom = custom_slot_camera(mode, settings.get) if preset_index == get_custom_preset_index(mode) else None
+        camera = home_view(mode, preset_index, custom=custom)
         pose_keys = frozenset(get_visualizer_view_pose_keys(mode))
         home = {key: value for key, value in camera.items() if key in pose_keys}
         lens = {key: value for key, value in camera.items() if key not in pose_keys}

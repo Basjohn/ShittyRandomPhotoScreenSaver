@@ -26,7 +26,7 @@ logical capture evaluates it at its frame time, so the swivel costs no timer, po
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 import math
 from typing import Any, Dict, Mapping
 
@@ -121,6 +121,10 @@ class ViewOrbitMotion:
     since: float
 
 
+def _floor_left_behind(_x: float, _z: float) -> float:
+    raise RuntimeError("a flight from another process has no floor until local_view_record() gives it this one's")
+
+
 @dataclass(frozen=True, slots=True)
 class FramedFlightMotion:
     """One immutable keyboard gesture for a framed physical camera, evaluated on capture time."""
@@ -148,6 +152,22 @@ class FramedFlightMotion:
             # This endpoint depends only on the immutable gesture, not frame
             # time. Resolve once at publication, not on every later capture.
             object.__setattr__(self, 'pitch_limit_offset', _changing_pitch_flight(self, limit))
+
+    def __getstate__(self):
+        """A flight crosses to the engine worker without its floor: that is a function of the mode's settings, which
+        the other side holds (Neon Lake's closes over its whole land, which cannot be pickled: R-303)."""
+        # The dataclass's own state (its fields in order, which its __setstate__ reads back).
+        return [_floor_left_behind if f.name == 'floor' and self.floor is not None else getattr(self, f.name)
+                for f in fields(self)]
+
+
+def local_view_record(host: Any, record: Any) -> Any:
+    """``record`` (a view record another process sent) as this process evaluates it: a flight gets the floor of
+    ``host``'s own settings. Called before the record is published on ``host``, so no reader sees one without it."""
+    if isinstance(record, FramedFlightMotion) and record.floor is _floor_left_behind:
+        spec = _spec(record.mode_id)
+        object.__setattr__(record, 'floor', spec.floor(_camera_values(host, spec)))
+    return record
 
 
 def _spec(mode_id):

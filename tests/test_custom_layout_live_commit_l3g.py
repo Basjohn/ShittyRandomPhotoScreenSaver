@@ -257,8 +257,10 @@ def _retire_a_displaced_card(rig, qtbot, widget_id, *, fenced: bool):
     is the real teardown signal, nothing here emits it. Returns the result, the card ids the authored-layout observer
     was handed and the exceptions raised at the Qt boundary."""
     presenter = rig.units[1].presenter
-    presenter.set_external_stack_obstacles([DisplayStackObstacle("block", 1200, 600, 507, 360)])
     own = dict(presenter._geometry_bindings)[widget_id]
+    rect = own.current_geometry                               # wherever the stored layout puts the card
+    presenter.set_external_stack_obstacles(
+        [DisplayStackObstacle("block", rect.x - 40, rect.y - 40, rect.width + 80, rect.height + 80)])
     assert presenter.geometry_for(widget_id) != own.current_geometry, "stacking must hold the card off its own rect"
     observed = []
     presenter.set_layout_observer(lambda identity, _geometry: observed.append(identity) if identity == widget_id else None)

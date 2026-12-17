@@ -32,7 +32,7 @@ GROWTH_SHARPNESS = (1.0, 2.6)   # the site profile's power: a rounded dome to a 
 GROWTH_BLOCK = (32, 24)
 GROWTH_FIRST = (-(GROWTH_BLOCK[0] // 2), 3 - GROWTH_BLOCK[1])
 # The settled sites are handed to the land by patch: this many patches along a cell, each with the sites that reach it
-# (a patch's point can only be reached from its 3 x 3 cells, so never more than nine).
+# (two of them stand at least ``SHARED_SUMMIT`` apart or share one height, so nine hold all that can reach a patch).
 GROWTH_PATCHES = 4
 GROWTH_SLOTS = 9
 # Growth Density (0..1, 0.5 the usual): the site cell scales by 2^(1 - 2 x density), twice as wide at 0 and half at 1.

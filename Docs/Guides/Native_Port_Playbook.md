@@ -211,7 +211,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   (D16 points 1 to 8; choices A, C, E, G).
 - Traps: a program without storage keeps the earlier program's buffers (audit 5 M1); `fresh` per content restarts a
   stateful entry while its buffer is kept (audit 5 M2); one resource bound twice with two accesses in one entry
-  (audit 5 M3; QRhi keeps one access a pass); a trigger consumed by a record that dispatches nothing (audit 5 L2); no
+  (audit 5 M3; QRhi keeps one access a pass); a trigger consumed by a record that dispatches nothing (audit 5 L2);
+  work keyed on a field done before the texture it reads had arrived (R-302: since ABI 64 a field entry also reruns
+  when an item texture its field's entries sample changes); no
   byte bound on image storage (audit 5 L4); a resize's replaced buffer released inside the record that copied it
   (D16 "as built"); no indirect dispatch in QRhi 6.12 (D16 point 5); NVIDIA hid a missing barrier (Lessons).
 - Proof: standard; `compute_pass_check.py` (every resource exact; the triggers: a re-record dispatches nothing and the
