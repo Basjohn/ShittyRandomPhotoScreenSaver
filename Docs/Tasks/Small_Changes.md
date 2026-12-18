@@ -124,6 +124,12 @@ The operator's items:
         plain reorder is not identical; it needs the opaque core (fade 1) marked apart (a stencil bit or a second
         depth-only draw), without moving what the skyline and marks test against. Then prove with
         `native_stream_player --against` and measure the scene run unit (6) hidden on D1.
+  - **Neon Lake's scene run split by ablation (Vulkan, hidden, D1 display-wide 4K, frozen; 18 Dec).** Neon is light: ~35
+    % at ~1.1 GHz, frame 3.5-3.7 ms (~4000 ms x MHz), scene run (unit 6) ~3600. Without the basin surface 2480 (the
+    surface is about a third); without mirror lines 3273 (~9 %); without the sky background no change within noise (so
+    the sky reorder above is not worth its marking). At this load the clock ramps, so each arm reads ms x MHz, back to
+    back. The surface (box 8.3 already took its depth write) is the one target left there: shader work. Evidence
+    `shockwave_grid/live_check/20261218_neon_abl_*`.
 - [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
       docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
       only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so
