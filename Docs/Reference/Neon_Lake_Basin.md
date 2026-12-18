@@ -722,14 +722,15 @@ Moon is dragged itself on the preview in the Studio's Sky & Light workspace (`ui
 viewpoint, and Position X / Y / Z follow in one edit. Its distance, which only sets how large it looks, is kept; where a
 slider's range ends first, the nearest distance inside it is taken and Size keeps the body as large as it was, and gets
 its own value back with the distance. How a stroke paints is one owner, `rendering/gl_programs/heightfield_brush.py`
-(Raise, Lower, Flatten, Water; radius in grid uv, strength, falloff, flatten height; dabs every 0.15 radii along the
-path, so pointer speed never changes a stroke; exact-zero water only from the Water mode). A pointer is picked on the
-drawn ground through the frame's production framed camera: the ray from the eye meets the CPU mirror of the drawn land
-(`rendering/gl_programs/ neon_terrain_surface.py:
-scene_surface`, the mirror of `basinCurve` / `basinLandHeight`: the smooth cubic land at the scene's Terrain Height,
-without the music's reaction or fine detail), so a hill hides what is behind it. During a stroke points are picked on
-the ground as it was when the stroke began, or a raised ridge would catch every next point on its face and climb toward
-the camera.
+(Raise, Lower, Flatten, Smooth, Water; Smooth eases each land cell toward the mean of the land around it, as the dab
+found it, so blocky, sharp land rounds out without rising or sinking as a whole, and water and land stay as they are
+(operator, 18 Dec); radius in grid uv, strength, falloff, flatten height; dabs every 0.15 radii along the path, so
+pointer speed never changes a stroke; exact-zero water only from the Water mode). A pointer is picked on the drawn
+ground through the frame's production framed camera: the ray from the eye meets the CPU mirror of the drawn land
+(`rendering/gl_programs/ neon_terrain_surface.py: scene_surface`, the mirror of `basinCurve` / `basinLandHeight`: the
+smooth cubic land at the scene's Terrain Height, without the music's reaction or fine detail), so a hill hides what is
+behind it. During a stroke points are picked on the ground as it was when the stroke began, or a raised ridge would
+catch every next point on its face and climb toward the camera.
 
 **All visible land is paintable (2026-11-11, 1B.5).** Land the scene draws past the stored grid (the continuation and
 far hills: on presets 1/2 dollied back 13-20% of the land on screen, on preset 3 26% at its start view and 87% dollied

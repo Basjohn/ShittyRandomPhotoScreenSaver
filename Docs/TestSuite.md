@@ -1035,8 +1035,10 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
 
 - `tests/test_heightfield.py`, `tests/test_scene3d_heightfield.py`, `tests/test_heightfield_brush.py`,
   `tests/test_neon_lake_settings.py` — strict authored terrain, exact-zero water, CPU/GL sampling, upload-on-change and
-  state restoration, the brush's path-not-speed strokes and profile, lazy spec bodies, migration and pose/art
-  separation (the Studio brush's stroke-batched save, Undo and reload: `tests/test_visualizer_studio_parity.py`);
+  state restoration, the brush's path-not-speed strokes and profile, Smooth rounding a cliff without raising or lowering
+  the land and keeping water and land, lazy spec bodies, migration and pose/art separation (the Studio brush's
+  stroke-batched save, Undo and reload: `tests/test_visualizer_studio_parity.py`); the brush box folding into a button
+  and opening again through real clicks: `tests/test_studio_brush_panel.py`);
 - `tests/test_framed_scene_input.py`, `tests/test_neon_lake_renderer.py`, `tests/test_neon_lake_reaction.py` — actual
   native WASD/Alt input, five-key settlement/reload with fixed card/viewport, production QSG rounded stencil plus
   inherited scissor, warm resource reuse and two independent contexts, GPU quiet/onset/sustained classification and

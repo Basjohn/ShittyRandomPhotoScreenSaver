@@ -145,3 +145,57 @@ def test_the_studio_slider_takes_the_radius_range_from_the_brush():
     shell = (Path(__file__).resolve().parents[1] / "ui" / "studio" / "qml" / "StudioShell.qml").read_text("utf-8")
     row = shell[shell.index('name: "radius"'):shell.index('name: "strength"')]
     assert "radius_range" in row and f"{RADIUS_RANGE[1]}" not in row.replace("[0.0, 1.0]", "")
+
+
+def _blocky(size=25):
+    """A square plateau at 0.6 on land at 0.2, with a moat of water round the board's edge."""
+    heights = []
+    for y in range(size):
+        for x in range(size):
+            if min(x, y, size - 1 - x, size - 1 - y) < 2:
+                heights.append(0.0)
+            elif 8 <= x <= 16 and 8 <= y <= 16:
+                heights.append(0.6)
+            else:
+                heights.append(0.2)
+    return {"version": 1, "size": size, "heights": heights}
+
+
+def _steepest(heights, size=25):
+    """The largest height step between two neighbouring land cells."""
+    return max(abs(heights[y * size + x] - heights[y * size + x + 1])
+               for y in range(size) for x in range(size - 1)
+               if heights[y * size + x] > 0.0 and heights[y * size + x + 1] > 0.0)
+
+
+def test_smooth_rounds_a_sharp_edge_without_raising_or_lowering_the_land():
+    blocky = _blocky()
+    smooth = BrushSettings(mode="Smooth", radius=RADIUS_RANGE[1], falloff=0.0, strength=1.0)
+    rounded = _stroke(blocky, smooth, [(0.3, 0.5), (0.7, 0.5)])["heights"]
+    assert _steepest(rounded) < 0.75 * _steepest(blocky["heights"])     # the cliff becomes a slope
+    land = [i for i, h in enumerate(blocky["heights"]) if h > 0.0]
+    before, after = (sum(blocky["heights"][i] for i in land) / len(land), sum(rounded[i] for i in land) / len(land))
+    assert after == pytest.approx(before, abs=0.01)                      # rounded, not raised or lowered
+    assert min(rounded[i] for i in land) >= 0.2 - 1e-9 and max(rounded) <= 0.6 + 1e-9
+
+
+def test_smooth_keeps_water_and_land_and_leaves_a_plain_slope_as_it_is():
+    blocky = _blocky()
+    smooth = BrushSettings(mode="Smooth", radius=RADIUS_RANGE[1], falloff=0.0, strength=1.0)
+    rounded = _stroke(blocky, smooth, [(0.05, 0.05), (0.95, 0.95)])["heights"]
+    water = [i for i, h in enumerate(blocky["heights"]) if h == 0.0]
+    assert all(rounded[i] == 0.0 for i in water)                         # water stays exact water
+    assert all(rounded[i] >= MIN_LAND for i, h in enumerate(blocky["heights"]) if h > 0.0)
+    slope = {"version": 1, "size": 25, "heights": [0.1 + 0.02 * x for _y in range(25) for x in range(25)]}
+    kept = _stroke(slope, smooth, [(0.5, 0.5)])["heights"]
+    interior = [y * 25 + x for y in range(1, 24) for x in range(1, 24)]
+    assert max(abs(kept[i] - slope["heights"][i]) for i in interior) < 1e-9
+
+
+def test_smooth_reads_the_land_as_the_dab_found_it():
+    blocky = _blocky()
+    once = HeightfieldStroke(blocky, BrushSettings(mode="Smooth", radius=RADIUS_RANGE[1], falloff=0.0))
+    once.press((0.5, 0.5))
+    heights = once.record()["heights"]
+    mirrored = [heights[y * 25 + (24 - x)] for y in range(25) for x in range(25)]
+    assert heights == pytest.approx(mirrored)                            # a symmetric field stays symmetric

@@ -3612,20 +3612,37 @@ Rectangle {
                         Rectangle {
                             id: brushPanel
                             objectName: "brushPanel"
+                            // Folded, the box is one small button that opens it again (operator, 18 Dec: it takes up
+                            // a lot of the room). Brush, mode and settings stay as they are either way.
+                            property bool folded: false
                             visible: brushLayer.visible
                             x: 10; y: Math.max(toolbarLeft.y + toolbarLeft.height,
                                               toolbarRightBacking.y + toolbarRightBacking.height) + 6; z: 3
-                            width: 286; height: brushColumn.implicitHeight + 20
+                            width: folded ? 36 : 286; height: folded ? 36 : brushColumn.implicitHeight + 20
                             radius: 8; color: shell.opaque(shell.cPanel)
                             border.width: shell.cardBorder; border.color: shell.cOutlineSoft
                             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons
                                         onWheel: function(w) { w.accepted = true } }      // the panel is not the scene
+                            StudioButton { objectName: "brushPanelOpen"; visible: brushPanel.folded
+                                           anchors.fill: parent; icon: "brush"; iconSize: 18
+                                           tip: "Show the " + (studio.brushState.label || "") + " brush's settings"
+                                           onClicked: brushPanel.folded = false }
                             Column {
                                 id: brushColumn
-                                x: 10; y: 10; width: parent.width - 20
+                                objectName: "brushColumn"
+                                visible: !brushPanel.folded
+                                x: 10; y: 10; width: 266
                                 spacing: 8
-                                Text { text: (studio.brushState.label || "") + " Brush"; color: shell.cText
-                                       font.pixelSize: shell.fontBase; font.bold: true }
+                                Item {
+                                    width: parent.width; height: 24
+                                    Text { text: (studio.brushState.label || "") + " Brush"; color: shell.cText
+                                           anchors.verticalCenter: parent.verticalCenter
+                                           font.pixelSize: shell.fontBase; font.bold: true }
+                                    StudioButton { objectName: "brushPanelFold"; anchors.right: parent.right
+                                                   width: 24; height: 24; icon: "collapse"; iconSize: 12
+                                                   tip: "Fold the brush's settings into a button"
+                                                   onClicked: brushPanel.folded = true }
+                                }
                                 Flow {
                                     width: parent.width; spacing: 6
                                     Repeater {

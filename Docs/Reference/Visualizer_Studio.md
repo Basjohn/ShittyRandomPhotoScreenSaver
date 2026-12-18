@@ -506,36 +506,36 @@ never takes the live preview's arena or history, and a replay starts the stream 
   on the authored heightfield. The heightfield's cells are painted with
   the shared brush (below); the session carries the record (undo, save, Save To <Preset>) through an
   `instrument_only` schema marker.
-- **Brush (`capabilities().brush`, Neon Lake's terrain).** The viewport toolbar's brush button (or B) turns the
-  viewport into a brush: left-drag paints, right / middle drag still pans and the wheel zooms; a floating panel holds
-  the mode (Raise, Lower, Flatten, Water), Radius, Strength, Falloff and Flatten Height (tool state, never saved), and
-  the footprint (reach ring, dashed core) is drawn on the ground under the pointer. The adapter's `BrushTarget` names
-  the record and picks a presented-frame point on the drawn ground through the frame's production camera (Neon Lake:
-  `basin_view` at the card's content field, the ray met with `neon_terrain_surface`). Pointer points are held and
+- **Brush (`capabilities().brush`, Neon Lake's terrain).** The viewport toolbar's brush button (or B) turns the viewport
+  into a brush: left-drag paints, right / middle drag still pans and the wheel zooms; a floating panel holds (it folds
+  into one small brush button and opens again from it, operator 18 Dec; the brush stays on and keeps its settings) the
+  mode (Raise, Lower, Flatten, Smooth, Water), Radius, Strength, Falloff and Flatten Height (tool state, never saved),
+  and the footprint (reach ring, dashed core) is drawn on the ground under the pointer. The adapter's `BrushTarget`
+  names the record and picks a presented-frame point on the drawn ground through the frame's production camera (Neon
+  Lake: `basin_view` at the card's content field, the ray met with `neon_terrain_surface`). Pointer points are held and
   painted at the next frame start, all of them in order (the path decides a stroke, not the event rate), with one
   preview per frame; release commits once (one save, one undo entry, "Paint Terrain (<mode>)"); Esc drops the stroke.
   During a stroke points are picked on the ground as it was when it began. `tests/test_visualizer_studio_parity.py`
   proves the pick against the production camera, the coalesced stroke, its save through Settings' owners, reload and
   Undo; `tools/waveform_studio_capture.py --brush` renders a stroke (evidence
-  `.artifacts/evidence/studio/completion/20261106_completion/brush/`).
-  **Radius** is a size on the ground, a share of the basin's side (`heightfield_brush.RADIUS_RANGE`), the same
-  wherever the brush paints and however far the grid reaches (until 11 Nov it was a share of the grid, so an extended
-  grid had a larger brush). Rescaled 12 Nov: the old default covered 0.21 of the basin on Presets 1 and 2 (their grid
-  is 1.75 basins a side) and 0.12 on Preset 3; one ground size now serves all three, so the default
-  (`RADIUS_DEFAULT` 0.16) sits between them (0.76x and 1.33x) and the range (0.03..0.6) keeps the old finest brush and
-  Presets 1 and 2's old largest. The panel's Radius row reads that range from `brushState.radius_range` (it kept its
-  own copy before).
-  **Land past the stored grid (11 Nov, 1B.5).** A target may give `BrushTarget.grow` / `reachable` / `refusal`
-  (Neon Lake: all the land the scene draws). `pick` then returns the ground point anywhere (outside 0..1 past the
-  grid); when the brush would reach past the record's edge `StudioBrush._placed` asks the target for the record grown
-  under it (`neon_terrain_extent.grow_heightfield`, whole `GROW_STEP` cells, square), carries the stroke on over it
-  (`HeightfieldStroke.regrid`) and re-maps every later point picked on the stroke's first record, so the path stays
-  where it was on the ground. Still one preview a frame and one commit: the growth and the paint are one undo step.
-  A growth changes nothing on screen until paint lands (`Neon_Lake_Basin.md` "Terrain brush"). Past the largest
-  grid's reach the brush refuses out loud: `brushState.refused` while the pointer is over such land (the footprint is
-  drawn struck through in the danger colour under a forbidden pointer) and the target's one-line notice when a press
-  or a stroke lands there; nothing is painted or saved. At the cap a footprint that pokes past the edge is clipped,
-  not refused. `tests/test_neon_lake_brush_reach.py` drives all of it through the bridge.
+  `.artifacts/evidence/studio/completion/20261106_completion/brush/`). **Radius** is a size on the ground, a share of
+  the basin's side (`heightfield_brush.RADIUS_RANGE`), the same wherever the brush paints and however far the grid
+  reaches (until 11 Nov it was a share of the grid, so an extended grid had a larger brush). Rescaled 12 Nov: the old
+  default covered 0.21 of the basin on Presets 1 and 2 (their grid is 1.75 basins a side) and 0.12 on Preset 3; one
+  ground size now serves all three, so the default (`RADIUS_DEFAULT` 0.16) sits between them (0.76x and 1.33x) and the
+  range (0.03..0.6) keeps the old finest brush and Presets 1 and 2's old largest. The panel's Radius row reads that
+  range from `brushState.radius_range` (it kept its own copy before). **Land past the stored grid (11 Nov, 1B.5).** A
+  target may give `BrushTarget.grow` / `reachable` / `refusal` (Neon Lake: all the land the scene draws). `pick` then
+  returns the ground point anywhere (outside 0..1 past the grid); when the brush would reach past the record's edge
+  `StudioBrush._placed` asks the target for the record grown under it (`neon_terrain_extent.grow_heightfield`, whole
+  `GROW_STEP` cells, square), carries the stroke on over it (`HeightfieldStroke.regrid`) and re-maps every later point
+  picked on the stroke's first record, so the path stays where it was on the ground. Still one preview a frame and one
+  commit: the growth and the paint are one undo step. A growth changes nothing on screen until paint lands
+  (`Neon_Lake_Basin.md` "Terrain brush"). Past the largest grid's reach the brush refuses out loud: `brushState.refused`
+  while the pointer is over such land (the footprint is drawn struck through in the danger colour under a forbidden
+  pointer) and the target's one-line notice when a press or a stroke lands there; nothing is painted or saved. At the
+  cap a footprint that pokes past the edge is clipped, not refused. `tests/test_neon_lake_brush_reach.py` drives all of
+  it through the bridge.
 - **Conditions.** A property's `when` terms must all hold, its `when_any` terms at least one (Settings' former OR
   rules, e.g. Bubble's particle rows while any population is on); `ui/studio/schema.condition_hidden` is the one
   evaluation the bridge's `conditionHidden` uses.

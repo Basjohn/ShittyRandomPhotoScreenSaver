@@ -15,11 +15,12 @@ from typing import Any, Mapping
 
 from rendering.gl_programs.heightfield import heightfield_basin, heightfield_origin, normalize_heightfield
 
-MODES = ("Raise", "Lower", "Flatten", "Water")
+MODES = ("Raise", "Lower", "Flatten", "Smooth", "Water")
 DAB_SPACING = 0.15        # radii between dabs along a stroke
 PRESS_DEPOSIT = 0.25      # a press that never moves applies this much stroke (in radii), once
 MAX_RATE = 0.5            # height Raise/Lower add per radius of stroke at 100% strength
 FLATTEN_RATE = 6.0        # Flatten's approach per radius of stroke at 100% (100% itself snaps the core)
+SMOOTH_RATE = 6.0         # Smooth's approach to the local mean per radius of stroke at 100% (operator, 18 Dec)
 MIN_LAND = 0.005          # Lower never turns land into water; only the Water brush authors exact zero
 # The brush radius, as a share of the basin's side (``heightfield_basin``; the whole grid's side when the grid is
 # only its basin): a size on the scene's ground, the same however far the grid reaches or grows. Before 1B.5 it was a
@@ -56,9 +57,17 @@ def stroke_rate(strength: float) -> float:
 
 
 def apply_brush(old: float, mode: str, weight: float, amount: float, strength: float, target: float) -> float:
-    """One dab's effect on one height; ``amount`` is the stroke length it stands for, in radii."""
+    """One dab's effect on one height; ``amount`` is the stroke length it stands for, in radii. Smooth's ``target`` is
+    the cell's local mean (``HeightfieldStroke.dab``)."""
     if weight <= 0.0:
         return old
+    if mode == "Smooth":
+        # Rounds blocky, sharp land: each cell eases toward the mean of the land around it. Water stays water and
+        # land stays land, so it never fights Water or Lower; a plain slope or a flat stays as it is.
+        if old <= 0.0:
+            return old
+        share = 1.0 - math.exp(-SMOOTH_RATE * strength * strength * weight * amount)
+        return max(MIN_LAND, min(1.0, old + (float(target) - old) * share))
     if mode == "Water":
         return 0.0 if weight >= 0.5 else old   # water is authored zero, inside the brush's half-weight contour
     if mode == "Flatten":
@@ -171,14 +180,28 @@ class HeightfieldStroke:
         lower_y, upper_y = max(0, math.floor((v - reach) * (n - 1))), min(n - 1, math.ceil((v + reach) * (n - 1)))
         strength = max(STRENGTH_FLOOR, min(1.0, float(settings.strength)))
         heights = self._heights
+        smooth = settings.mode == "Smooth"
+        before = list(heights) if smooth else heights     # Smooth reads the land as the dab found it, in any order
         for y in range(lower_y, upper_y + 1):
             for x in range(lower_x, upper_x + 1):
                 weight = brush_weight(self._physical(x / (n - 1) - u, y / (n - 1) - v), settings.falloff)
                 if weight > 0.0:
                     index = y * n + x
-                    heights[index] = apply_brush(heights[index], settings.mode, weight, amount, strength,
-                                                 settings.flatten_height)
+                    target = self._land_mean(before, x, y) if smooth else settings.flatten_height
+                    heights[index] = apply_brush(heights[index], settings.mode, weight, amount, strength, target)
         self.dabs += 1
+
+    def _land_mean(self, heights: list, x: int, y: int) -> float:
+        """The mean of the land among a cell and its eight neighbours (water and the grid's edge left out)."""
+        n = self._size
+        total = count = 0
+        for yy in range(max(0, y - 1), min(n - 1, y + 1) + 1):
+            for xx in range(max(0, x - 1), min(n - 1, x + 1) + 1):
+                height = heights[yy * n + xx]
+                if height > 0.0:
+                    total += height
+                    count += 1
+        return total / count if count else heights[y * n + x]
 
     def press(self, uv: tuple[float, float]) -> None:
         self._last = (float(uv[0]), float(uv[1]))
@@ -206,5 +229,6 @@ class HeightfieldStroke:
 
 __all__ = [
     "BrushSettings", "DAB_SPACING", "FLATTEN_RATE", "HeightfieldStroke", "MAX_RATE", "MIN_LAND", "MODES",
+    "SMOOTH_RATE",
     "PRESS_DEPOSIT", "RADIUS_DEFAULT", "RADIUS_RANGE", "apply_brush", "brush_reach", "brush_weight", "stroke_rate",
 ]
