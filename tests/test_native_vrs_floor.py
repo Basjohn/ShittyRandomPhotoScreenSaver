@@ -25,6 +25,11 @@ def flags():
     ef._ACTIVE = before
 
 
+def _rate(entry):
+    """A draw pass's shading rate (compute entries and steps draw no fragments and carry none)."""
+    return getattr(entry, "shading_rate", None)
+
+
 def _floor_declaration(ef, argv):
     from rendering.native.mode import program_json
     from rendering.quick.visualizer.native_route import waveform_program, waveform_variant
@@ -51,9 +56,9 @@ def test_only_the_floor_asks_for_a_coarse_rate_and_only_under_the_experiment(fla
     passes, declared = _floor_declaration(flags, ["--vrs"])
     assert passes["floor"].shading_rate == "2x2"
     # The VRS matrix: ribbons, strands, sparks and beads stay at full rate.
-    assert {name for name, p in passes.items() if p.shading_rate is not None} == {"floor"}
+    assert {name for name, p in passes.items() if _rate(p) is not None} == {"floor"}
     plain_passes, plain = _floor_declaration(flags, [])
-    assert all(p.shading_rate is None for p in plain_passes.values())
+    assert all(_rate(p) is None for p in plain_passes.values())
     assert '"shading_rate"' not in plain and '"shading_rate"' in declared
     # Negative control: the two programs differ by that key alone.
     assert declared.replace(', "shading_rate": "2x2"', "") == plain
