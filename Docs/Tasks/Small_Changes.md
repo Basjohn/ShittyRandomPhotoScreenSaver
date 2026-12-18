@@ -20,9 +20,6 @@ Left from the Kelp Habitat merge, done first:
 
 - [ ] The Debian WSL2 check at ABI 65 (the lead's call; probe the displays first): import, hidden Vulkan drawing, and
   Extruded Bubble with Kelp on Linux.
-- [ ] Retire the finished worktrees with `tools/agent_handover.py --retire` (never remove one holding a junction): the
-  near-specks one and `agent-a7c73588d63e6034e`; delete the merged branches `fix-cursor-shapes`,
-  `worktree-agent-a7c73588d63e6034e`, `setup-pause` and `fix-near-specks`. Keep `bead-base` until these boxes land.
 
 The operator's items:
 
