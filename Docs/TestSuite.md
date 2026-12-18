@@ -1082,9 +1082,14 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   direction is read where it was drawn and the map's edge folds onto itself; and the skyline's look ahead keeps to each
   point's column of the screen (R-297).
 - `tests/test_neon_vertex_trace.py` — Vertex Trace: its controls, which hits launch a front and how one runs and leaves,
-  pace and depth that ease and never pin, no starvation over a long loud stretch, off collecting nothing, the curving
-  ground's horizon, the lake's middle, and native pixels: each Trace Start runs the way it says, deeper with the front
-  and the amount, nothing at 0.
+  a pace the voice sets (a crawl on a soft voice, fast on a loud one, the drive never pinned, silence driving nothing),
+  launches spaced by how far the newest front has run, depth by the hit, no starvation over a long loud stretch, off
+  collecting nothing, the sky drifting at most 30 % faster with the music and never slower, the curving ground's
+  horizon, the lake's middle, and native pixels: each Trace Start runs the way it says, deeper with the front and the
+  amount, nothing at 0.
+
+- `tests/test_vocal_tracking.py` — the vocal-tracking tool's own measures: the PCM vocal band hears the voice's
+  range and not the bass or the air, and the front speed matches each front to itself across a launch and a leaving.
 - `tests/test_neon_spire_glow.py` — Spire Glow: its controls beside Growth, the hit's ramp and release, the shaders'
   amount only while there is something to light, and the native pixels' chosen colour on a hit.
 - `tests/test_neon_celestial.py` holds beat stars to the Stars colour at Star Glow Colour alpha 0, to that colour at

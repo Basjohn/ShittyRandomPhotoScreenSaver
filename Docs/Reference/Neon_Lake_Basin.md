@@ -308,12 +308,30 @@ same patterns move the land without the tears, a little less on banks and land u
     seen); Center Out is the distance from the middle of the lake's water over the ground; Random is a fixed scatter of
     each point's own place, the same every frame.
   - **The fronts** live in the frame runtime on the capture clock (`_advance_trace`, `ShockwaveGridFrame.terrain_trace`,
-    at most `TRACE_FRONTS` 8): how far each has run and how deep its colour goes. An onset launches one when it stands
-    out for its passage (`trace_hit`: loudness on the fixed scale times how sharply it came; the bar rises from 0.22 to
-    0.47 with the passage's intensity) and at least 0.5 s (quiet) to 0.26 s (loud) after the last. Intensity gives a
-    front its pace for life (2.6 s to run through in silence, easing toward 0.9 s) and the hit its depth (0.2 easing
-    toward 0.95). Nine recordings: 19 to 39 launches a 20 s third, level across the thirds, three alive on average;
-    crossing p10/50/90 1.2 to 2.6 s, depth 0.55 to 0.84; neither reaches its limit. A stopped song's fronts run out.
+    at most `TRACE_FRONTS` 8): how far each has run and how deep its colour goes. The voice sets their pace (operator,
+    18 Dec: "crawl during soft and speed up during high. Best linked to vocals or mids ... big swings are always
+    wanted"): every front alive runs at the music drive's pace of the moment, from 18 s through the whole order at no
+    drive to 0.6 s at full drive, by equal ratios (`trace_crossing`), so the fronts slow and race together with the
+    singing. An onset launches one when it stands out for its passage (`trace_hit`: loudness on the fixed scale times
+    how sharply it came; the bar rises from 0.22 to 0.47 with the passage's intensity) and the newest front has run 0.3
+    of the order (`TRACE_GAP`), so a soft voice spaces them far apart. The hit gives a front its depth (0.2 easing
+    toward 0.95). A stopped song's fronts finish at the pace they had.
+  - **The music drive** (`music_drive_target`, eased 0.25 s up and 0.4 s down by `advance_music_drive`; read only while
+    the trace or a drifting sky runs) is the analysis spectrum's bands whose centres lie in the voice's range, 300 to
+    3400 Hz (`VOICE_BAND`; `raw_audio_scale.analysis_band_centres`), by frequency and not by a share of the bands, which
+    moves with the block: at 512 samples the Low-Mid lane sat at 280 to 860 Hz and lost a vocal song (r -0.23). The
+    voice is brought to the 256-sample reference block (a 512-sample block reads it 7 % higher:
+    `MUSIC_DRIVE_BLOCK_EXPONENT` 0.15) and read on a fixed scale, 0 at 1.1 and 1 at 2.9 (`MUSIC_DRIVE_SCALE`), easing
+    toward 1 above 0.8 so it never pins, and gated only by audibility on the absolute scale. Nothing learned from the
+    track.
+  - **Measured** with `tools/visualizer_replay/vocal_tracking.py` on the nine recordings (18 Dec; evidence
+    `visualizers/shockwave_grid/vertex_trace/20261218_voice_*`). Before, on Signal Shore: the pace came from the passage
+    intensity at launch, which sat above 0.7 on half the music, so a front crossed in 1.2 to 2.2 s (p5 to p95) and its
+    speed followed the recordings' own vocal band at r +0.27 (median; the least -0.50): the land was always swept and
+    never crawled. After: crossings 8.6 / 4.9 / 3.3 / 2.1 / 1.3 s (p5 / p25 / p50 / p75 / p95), the speed following the
+    vocal band at r +0.83 (the least +0.76); at a 512-sample block (Cloud Haven) the same spread, r +0.84 (the least
+    +0.56, Rag Doll).
+
   - **The look.** A point takes the colour as the front reaches it and lets go over the tail (Trace Length). Fronts that
     overlap show the deeper, never their sum. The front's edge adds light to the bloom and swells the marks a little,
     both falling with distance, where crowded marks' lights added up to a solid block. Where Spire Glow lights the same
@@ -496,23 +514,25 @@ there is no second mesh, surface lattice, phase or glow owner.
 
 ### Clouds and nebula (2026-10-17)
 
-Both are optional, non-reactive and live in the Sky bucket under the sky toggle; with the sky off they draw nothing.
-They come from the shared sky library `rendering/gl_programs/scene3d_sky.py` (lattice noise and octave sums on the
-Scene3D integer hash, `skyClouds`, `skyNebula`, each with a CPU mirror proved equal on the GPU), so another 3D mode can
-take the same sky without copying it. **Volumetric Clouds** replace the flat cloud bands while on: Coverage, Softness,
-Scale, Opacity and Drift; their look is below. **Nebula** (rebuilt 2026-10-17 after operator reference photographs: the
-Bubble and Veil nebulae, a cyan-cored nebula with red filaments, soft violet star clouds) is emission gas in regions
-with dark space between them, gathered toward the sky the card faces above the far shore: warped, billowing gas that
-burns from **Nebula Rim Colour** to **Nebula Core Colour** and toward white at its densest, ridged bright **Filaments**
-(soft gas at 0, thin strands at 1), and **Dust** lanes that absorb the stars and sky behind them. Intensity, Detail,
-**Position** (where around the sky it sits) and Drift complete it. Highlights roll off rather than clip, and the octave
-sums turn each octave against the last so the lattice never shows as blocks. Inside a nebula the ordinary star field
-crowds (up to three times as many stars) and takes on the nebula's colours. Drift is the shared animation clock only:
-cloud drift slides the cloud plane, and **Nebula Drift** streams the gas along its own bands, folding as it goes (at 1
-two thirds of a degree of sky a second; the bands keep their place, the patches round them follow at a quarter of the
-pace, the threads run a little ahead). At zero the sky is still, and no drift asks for frames on its own. Until 17 Dec
-2026 Drift turned the whole nebula instead, at most 0.004 radians a second: a preset's 0.03 took 15 hours to go round,
-so nobody ever saw it move.
+Both are optional, react to the music only in their drift (below), and live in the Sky bucket under the sky toggle; with
+the sky off they draw nothing. They come from the shared sky library `rendering/gl_programs/scene3d_sky.py` (lattice
+noise and octave sums on the Scene3D integer hash, `skyClouds`, `skyNebula`, each with a CPU mirror proved equal on the
+GPU), so another 3D mode can take the same sky without copying it. **Volumetric Clouds** replace the flat cloud bands
+while on: Coverage, Softness, Scale, Opacity and Drift; their look is below. **Nebula** (rebuilt 2026-10-17 after
+operator reference photographs: the Bubble and Veil nebulae, a cyan-cored nebula with red filaments, soft violet star
+clouds) is emission gas in regions with dark space between them, gathered toward the sky the card faces above the far
+shore: warped, billowing gas that burns from **Nebula Rim Colour** to **Nebula Core Colour** and toward white at its
+densest, ridged bright **Filaments** (soft gas at 0, thin strands at 1), and **Dust** lanes that absorb the stars and
+sky behind them. Intensity, Detail, **Position** (where around the sky it sits) and Drift complete it. Highlights roll
+off rather than clip, and the octave sums turn each octave against the last so the lattice never shows as blocks. Inside
+a nebula the ordinary star field crowds (up to three times as many stars) and takes on the nebula's colours. Drift runs
+on its own clock (`ShockwaveGridFrame.sky_drift_time`, `advance_sky_drift`): the animation clock, run up to 30 % faster
+at full music drive (the voice, as Vertex Trace's pace; `SKY_MUSIC_DRIFT`, operator, 18 Dec) and never slower, so
+silence drifts as authored; measured 6 to 23 % faster over music (p5 to p95). Cloud drift slides the cloud plane, and
+**Nebula Drift** streams the gas along its own bands, folding as it goes (at 1 two thirds of a degree of sky a second;
+the bands keep their place, the patches round them follow at a quarter of the pace, the threads run a little ahead). At
+zero the sky is still, and no drift asks for frames on its own. Until 17 Dec 2026 Drift turned the whole nebula instead,
+at most 0.004 radians a second: a preset's 0.03 took 15 hours to go round, so nobody ever saw it move.
 
 **The gas's look** (17 Dec 2026): bright ropes glow into the gas round them, threads burn where they cross a rope, the
 lanes between are darker, and fainter streams run beside the main band over the rest of the sky (operator: it "shouldn't

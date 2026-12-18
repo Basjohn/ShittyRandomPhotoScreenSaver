@@ -17,7 +17,9 @@ from core.settings.visualizer_mode_settings import Choice, Colour, Slider, requi
 from rendering.gl_programs.neon_lake_basin_options import BASIN_TRACE_STARTS
 from rendering.gl_programs.neon_vertex_trace import TRACE_FRONTS, trace_horizon
 from rendering.native import loader
-from widgets.spotify_visualizer.shockwave_frame_runtime import ShockwaveGridFrameRuntime, trace_crossing, trace_depth
+from widgets.spotify_visualizer.raw_audio_scale import analysis_band_centres
+from widgets.spotify_visualizer.shockwave_frame_runtime import (
+    VOICE_BAND, ShockwaveGridFrameRuntime, music_drive_target, trace_crossing, trace_depth)
 from widgets.spotify_visualizer.transient_bus import MUSICAL_USUAL_LOUDNESS
 
 _P = "shockwave_grid_vertex_trace"
@@ -38,15 +40,15 @@ class _Song:
         self.runtime, self.now, self.serial, self.length = ShockwaveGridFrameRuntime(), 100.0, 0, length
         self.step()
 
-    def step(self, onsets=(), intensity=0.5, playing=True, dt=1.0 / 60.0):
+    def step(self, onsets=(), intensity=0.5, playing=True, dt=1.0 / 60.0, drive=0.6):
         self.now += dt
         self.runtime.record_onsets(onsets=onsets, now_ts=self.now, playing=playing, passage_intensity=intensity)
         self.last = self.runtime.advance_terrain_reaction(
             (), now_ts=self.now, playing=playing, identity=(1, 2, 3), source_identity=(2, 3), attack=0.3, release=1.0,
-            motion_speed=0.5, trace=self.length, passage_intensity=intensity)
+            motion_speed=0.5, trace=self.length, passage_intensity=intensity, music_drive=drive)
         return self.last.trace
 
-    def play(self, seconds, hits=(), *, intensity=0.5, playing=True):
+    def play(self, seconds, hits=(), *, intensity=0.5, playing=True, drive=0.6):
         start, pending, seen = self.now, sorted(hits), []
         while self.now - start < seconds - 1e-9:
             onsets = []
@@ -55,8 +57,14 @@ class _Song:
                 self.serial += 1
                 onsets.append(SimpleNamespace(serial=self.serial, timestamp=start + when, loudness=loudness,
                                               magnitude=1.0, presence=1.0, kind="kick"))
-            seen.append(self.step(onsets, intensity, playing))
+            seen.append(self.step(onsets, intensity, playing, drive=drive))
         return seen
+
+
+def _voice(level: float, bins: int = 128, count: int = 35) -> tuple[float, ...]:
+    """An analysis spectrum of ``count`` bands over ``bins`` whose voice-range bands (and nothing else) hold ``level``."""
+    return tuple(level if VOICE_BAND[0] <= centre <= VOICE_BAND[1] else 0.0
+                 for centre in analysis_band_centres(count, bins))
 
 
 def _launches(seen) -> int:
@@ -89,28 +97,94 @@ def test_a_hit_that_stands_out_sends_one_front_that_runs_through_and_leaves():
     assert len(depths) == 1 and 0.0 < depths.pop() < 1.0
 
 
-def test_louder_music_runs_faster_and_deeper_and_neither_reaches_its_limit():
+def test_the_voice_sets_the_pace_from_a_crawl_to_a_race_and_harder_hits_go_deeper():
     levels = np.linspace(0.0, 1.0, 11)
     crossing, depth = [trace_crossing(v) for v in levels], [trace_depth(v) for v in levels]
     assert crossing == sorted(crossing, reverse=True) and depth == sorted(depth)
-    assert min(abs(np.diff(crossing))) > 0.0 and min(np.diff(depth)) > 0.0   # still moving at the loudest
-    assert crossing[-1] > 0.8 and depth[-1] < 1.0
+    assert crossing[0] > 12.0 and crossing[-1] < 1.5                     # a crawl on no voice, a race on a full one
+    ratios = np.asarray(crossing[1:]) / np.asarray(crossing[:-1])
+    assert np.ptp(ratios) < 1e-9                                         # every step of the drive, the same share
+    assert min(np.diff(depth)) > 0.0 and depth[-1] < 1.0
 
 
-def test_dense_loud_music_keeps_launching_within_the_fronts_there_are():
+def test_the_music_drive_reads_the_voice_on_a_fixed_scale_and_never_pins():
+    loud = MUSICAL_USUAL_LOUDNESS
+    lanes = np.linspace(0.0, 8.0, 33)
+    drive = [music_drive_target(_voice(lane), 128, loud) for lane in lanes]
+    assert drive[0] == 0.0 and drive == sorted(drive)
+    assert drive[-1] < 1.0 and drive[-1] - drive[-2] > 0.0                # still rising on the loudest, never at 1
+    middle = music_drive_target(_voice(2.0), 128, loud)
+    assert 0.3 < middle < 0.7                                            # an ordinary voice sits mid-range
+    assert music_drive_target(_voice(6.0), 128, 0.0) == 0.0              # near-silence drives nothing
+    assert music_drive_target((), 128, loud) == 0.0
+    # The voice is a range of frequencies, not a share of the bands: other bands move nothing, at any block.
+    for bins in (128, 256, 512):
+        outside = tuple(0.0 if VOICE_BAND[0] <= centre <= VOICE_BAND[1] else 9.0
+                        for centre in analysis_band_centres(35, bins))
+        assert music_drive_target(outside, bins, loud) == 0.0 < music_drive_target(_voice(2.0, bins), bins, loud)
+    # A longer block reads the same voice a little higher (median 2.08 at 512 samples, 1.94 at 256, nine recordings);
+    # the drive reads it at the reference block.
+    assert abs(music_drive_target(_voice(2.08, 256), 256, loud) - music_drive_target(_voice(1.94), 128, loud)) < 0.03
+
+
+def test_the_drive_follows_the_voice_now_and_learns_nothing_from_before():
+    runtime = ShockwaveGridFrameRuntime()
+    now = 100.0
+    for target, seconds in ((0.9, 10.0), (0.3, 10.0)):
+        for _ in range(int(seconds * 60)):
+            now += 1.0 / 60.0
+            drive = runtime.advance_music_drive(target, now_ts=now)
+    fresh = ShockwaveGridFrameRuntime()
+    for k in range(600):
+        settled = fresh.advance_music_drive(0.3, now_ts=100.0 + k / 60.0)
+    assert drive == pytest.approx(0.3, abs=1e-3) and settled == pytest.approx(drive, abs=1e-3)
+    rises = [runtime.advance_music_drive(1.0, now_ts=now + k / 60.0) for k in range(1, 61)]
+    assert rises == sorted(rises) and rises[-1] > 0.9                    # a louder voice is met within a second
+    assert runtime.advance_music_drive(0.5, now_ts=now - 5.0) == 0.0     # a clock that went back starts from rest
+    with pytest.raises(ValueError):
+        runtime.advance_music_drive(1.2, now_ts=now)
+
+
+def test_every_front_slows_and_races_with_the_voice():
     song = _Song(length=1.0)
-    thirds = [_launches(song.play(10.0, [(0.1 * k, 2.0 * MUSICAL_USUAL_LOUDNESS) for k in range(100)], intensity=1.0))
-              for _third in range(3)]
-    assert min(thirds) >= 20 and max(thirds) - min(thirds) <= 2          # a long loud stretch starves nothing
+    song.play(1.2, [(0.1, 2.0 * MUSICAL_USUAL_LOUDNESS), (0.9, 2.0 * MUSICAL_USUAL_LOUDNESS)], drive=1.0)
+    assert len(song.last.trace) == 2
+    paces = []
+    for drive in (1.0, 0.0, 1.0):
+        before = song.last.trace
+        after = song.step(drive=drive)
+        steps = [now - then for (now, _), (then, _) in zip(after, before)]
+        assert steps[0] == pytest.approx(steps[1]) and steps[0] > 0.0     # all at one pace, and a crawl still moves
+        paces.append(steps[0])
+    assert paces[1] < paces[0] / 10.0 and paces[2] == pytest.approx(paces[0])
+
+
+def test_launches_wait_for_the_newest_front_and_a_long_loud_stretch_starves_nothing():
+    hits = [(0.1 * k, 2.0 * MUSICAL_USUAL_LOUDNESS) for k in range(100)]
+    song = _Song(length=1.0)
+    thirds = [_launches(song.play(10.0, hits, intensity=1.0, drive=1.0)) for _third in range(3)]
+    assert min(thirds) >= 15 and max(thirds) - min(thirds) <= 2
     assert len(song.last.trace) <= TRACE_FRONTS
+    crawl = _Song(length=1.0)
+    assert _launches(crawl.play(10.0, hits, intensity=1.0, drive=0.0)) <= 3   # a soft voice spaces them far apart
 
 
-def test_a_stopped_song_lets_its_fronts_finish_and_sends_no_more():
+def test_a_stopped_song_lets_its_fronts_finish_at_their_pace_and_sends_no_more():
     song = _Song()
-    assert song.play(0.4, [(0.1, 2.0 * MUSICAL_USUAL_LOUDNESS)])[-1]
-    seen = song.play(6.0, [(1.0, 2.0 * MUSICAL_USUAL_LOUDNESS)], playing=False)
-    assert seen[0] and _launches(seen[1:]) <= 1 and not seen[-1]
+    assert song.play(0.4, [(0.1, 2.0 * MUSICAL_USUAL_LOUDNESS)], drive=0.6)[-1]
+    seen = song.play(6.0, [(1.0, 2.0 * MUSICAL_USUAL_LOUDNESS)], playing=False, drive=0.0)
+    assert seen[0] and _launches(seen) == 1 and not seen[-1]             # the pace it had, not the silence's crawl
     assert song.last.pending is False                                    # and the clock may rest
+
+
+def test_the_sky_drifts_up_to_a_third_faster_with_the_music_and_never_slower():
+    runtime = ShockwaveGridFrameRuntime()
+    assert runtime.advance_sky_drift(5.0, 0.0) == 5.0                    # it starts where the animation clock is
+    assert runtime.advance_sky_drift(6.0, 0.0) == pytest.approx(6.0)     # silence: the authored drift
+    assert runtime.advance_sky_drift(7.0, 1.0) == pytest.approx(7.3)     # full drive: 30 % faster
+    assert runtime.advance_sky_drift(8.0, 0.5) == pytest.approx(8.45)
+    assert runtime.advance_sky_drift(8.0, 1.0) == pytest.approx(8.45)    # no animation time, no drift
+    assert runtime.advance_sky_drift(1.0, 1.0) == 1.0                    # a clock that went back: followed there
 
 
 def test_off_collects_nothing_and_starts_from_rest():
@@ -199,22 +273,28 @@ def test_the_colour_goes_as_deep_as_the_front_and_the_amount_say_and_zero_draws_
     assert np.abs(off - rest).max() <= 2 and np.abs(drawn([(0.6, 0.9)], **{_P: 0.5}) - deep).max() > 30
 
 
-def test_the_capture_runs_the_trace_alone_and_reads_no_level_and_no_spectrum(monkeypatch):
+def test_the_capture_reads_the_voice_only_while_the_trace_or_a_drifting_sky_runs(monkeypatch):
     from tests.test_neon_terrain_forms import _capture
     from tests.test_neon_terrain_reaction import _reaction_parameters
 
     parameters = _reaction_parameters(shockwave_grid_terrain_peaks=0.0, shockwave_grid_terrain_pulses=0.0,
                                       shockwave_grid_terrain_reaction_strength=0.0, shockwave_grid_vertex_trace=0.5)
     capture, widget, engine, context, runtime, _reads, _spectrum, _controller = _capture(parameters, monkeypatch)
-    engine.get_musical_level = lambda: pytest.fail("the trace must not read the loudness / presence level")
-    engine.get_pre_agc_analysis_spectrum = lambda: pytest.fail("the trace must not read the spectrum")
+    engine.get_musical_level = lambda: (MUSICAL_USUAL_LOUDNESS, 1.0)
+    engine.get_pre_agc_analysis_spectrum = lambda: _voice(2.8)
+    engine.get_analysis_fft_bins = lambda: 128
     frame, _extra = capture._capture_shockwave_grid(widget, engine, context(10.0))
     assert runtime._trace_on and frame.terrain_trace == () and frame.terrain_bands == (0.0,) * 5
     runtime._trace_onset = 1.0                                           # an onset that stands out was taken
     frame, extra = capture._capture_shockwave_grid(widget, engine, context(10.1))
     assert len(frame.terrain_trace) == 1 and extra["_quick_mode_changed"] and runtime.terrain_reaction_pending
+    assert runtime._music_drive > 0.0                                    # the voice is driving it
     with pytest.raises(ValueError):
         replace(frame, terrain_trace=((0.1, 0.5),) * (TRACE_FRONTS + 1))
-    parameters.update(shockwave_grid_terrain_reaction_enabled=False)
+    with pytest.raises(ValueError):
+        replace(frame, sky_drift_time=-1.0)
+    parameters.update(shockwave_grid_terrain_reaction_enabled=False)    # the trace off and the sky still: no reads
+    engine.get_musical_level = lambda: pytest.fail("nothing that runs needs the level")
+    engine.get_pre_agc_analysis_spectrum = lambda: pytest.fail("nothing that runs needs the spectrum")
     frame, _extra = capture._capture_shockwave_grid(widget, engine, context(10.2))
     assert frame.terrain_trace == () and not runtime._trace_on

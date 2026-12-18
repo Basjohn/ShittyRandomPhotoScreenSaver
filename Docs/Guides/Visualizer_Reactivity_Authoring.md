@@ -151,12 +151,22 @@ always keep an eye on though as well as of course the waveform reaction trace to
   twist, sparks, strands) instead.
 - **Rejected on measurement:** a dedicated 2048-sample 30-150 Hz bass lane (it drowned the vocals: Human +.55 ->
   +.15); rebalancing the phrase-energy weights toward mids (+.03 only).
-- **Method for every candidate routing:** score a vocal band taken from the recording's own PCM (the lead audit used
-  300-3400 Hz energy over the newest 2048 samples of each feature frame's capture history, correlated in 1 s means
-  over music seconds) beside the song's own music trace (`tools/visualizer_replay/waveform_music_response.py`, the
-  waveform reaction trace tool: loudness tracking, saturation, dead and spurious shares), and kick-lock the swell rise
-  on kicks inside sustained bass (PCM bass in the song's top third). Judge whole songs in continuous play on several
-  recordings, including a vocal song with little bass and a bass-led one.
+- **Method for every candidate routing:** score a vocal band taken from the recording's own PCM (300-3400 Hz energy over
+  the newest 2048 samples of each feature frame's capture history, correlated in 1 s means over music seconds) beside
+  the song's own music trace (`tools/visualizer_replay/waveform_music_response.py`, the waveform reaction trace tool:
+  loudness tracking, saturation, dead and spurious shares), and kick-lock the swell rise on kicks inside sustained bass
+  (PCM bass in the song's top third). Judge whole songs in continuous play on several recordings, including a vocal song
+  with little bass and a bass-led one.
+- **The tool for the vocal score (18 Dec, kept for every mode and later diagnostics):**
+  `tools/visualizer_replay/vocal_tracking.py` replays the recordings through the mode on production DSP
+  (`ProductionLaneEngine`) and scores the mode's own drives (its `DRIVES` entry) and the engine's candidate signals
+  against that vocal band, each with its spread over music frames (p5 to p95, the shares above 0.7 and below 0.2). Over
+  the nine recordings (Neon Lake, 18 Dec): the analysis spectrum's bands in the voice's range by frequency
+  (`voice_band`, 300 to 3400 Hz) follow the voice best (median r +0.93 at a 256-sample block, +0.97 at 512; the least
+  +0.82, +0.68), then the fixed-scale body mid (+0.87, the least +0.28); a lane taken as a share of the bands moves in
+  frequency with the block (the Low-Mid lane +0.91 at 256, -0.23 on one song at 512); the passage intensity follows it
+  least (+0.63, -0.45) and sits above 0.7 on half the music.
+
 - **Author routing in the canonical routing matrix** (the Studio's response tuner, then Save To Preset), never as a
   hidden code lane: the change above is three routing values per curated preset, set through the Studio, nothing in
   code. Routing is preset content the operator owns and retunes.

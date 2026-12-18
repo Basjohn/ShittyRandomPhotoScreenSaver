@@ -417,9 +417,16 @@ class ShockwaveGridFrame(SpectrumFrame):
     # Vertex Trace: each front alive as (how far it has run through the land's order, how deep its colour goes), the
     # newest first; none while the trace is off or the music is silent.
     terrain_trace: tuple[tuple[float, float], ...] = ()
+    # The clouds' and the nebula's drift clock: the animation clock, run up to 30 % faster with the music
+    # (``ShockwaveGridFrameRuntime.advance_sky_drift``).
+    sky_drift_time: float = 0.0
 
     def __post_init__(self) -> None:
         SpectrumFrame.__post_init__(self)
+        sky = _finite(self.sky_drift_time, name="sky drift time")
+        if sky < 0.0:
+            raise ValueError("sky drift time must be non-negative")
+        object.__setattr__(self, "sky_drift_time", sky)
         bands = _float_tuple(self.terrain_bands, name="terrain bands")
         if len(bands) != 5 or any(value < 0.0 or value > 1.0 for value in bands):
             raise ValueError("terrain reaction requires five lane drives within 0..1")

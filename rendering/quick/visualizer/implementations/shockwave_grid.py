@@ -128,7 +128,7 @@ def bind_reaction(values, parameters, mode_state, terrain) -> None:
 NEBULA_STREAM = 0.012
 
 
-def bind_celestial(values,parameters,half_width,animation_time,view):
+def bind_celestial(values,parameters,half_width,animation_time,view,drift_time):
     authored=basin_body_position(*(float(parameter(parameters,"shockwave_grid_sun_"+axis)) for axis in "xyz"),
                                  half_width,float(animation_time),bool(parameter(parameters,"shockwave_grid_sun_orbit_enabled")),
                                  float(parameter(parameters,"shockwave_grid_sun_orbit_speed")))
@@ -151,7 +151,8 @@ def bind_celestial(values,parameters,half_width,animation_time,view):
     values["uClouds"]=(*(float(parameter(parameters,"shockwave_grid_cloud_"+part))
                          for part in ("coverage","softness","scale")),
                        float(parameter(parameters,"shockwave_grid_cloud_opacity")) if clouds else 0.0)
-    drift=0.03*float(parameter(parameters,"shockwave_grid_cloud_drift"))*float(animation_time)
+    # The clouds and the nebula drift on their own clock, the animation clock sped up by the music (``drift_time``).
+    drift=0.03*float(parameter(parameters,"shockwave_grid_cloud_drift"))*float(drift_time)
     values["uCloudDrift"]=(drift,0.37*drift)
     values["uNebula"]=(float(parameter(parameters,"shockwave_grid_nebula_intensity"))
                        if bool(parameter(parameters,"shockwave_grid_nebula_enabled")) else 0.0,
@@ -159,7 +160,7 @@ def bind_celestial(values,parameters,half_width,animation_time,view):
                          for part in ("scale","filaments","dust")))
     values["uNebulaTurn"]=2.0*math.pi*float(parameter(parameters,"shockwave_grid_nebula_position"))
     # The gas streams along its band: at most two thirds of a degree of sky a second.
-    values["uNebulaDrift"]=NEBULA_STREAM*float(parameter(parameters,"shockwave_grid_nebula_drift"))*float(animation_time)
+    values["uNebulaDrift"]=NEBULA_STREAM*float(parameter(parameters,"shockwave_grid_nebula_drift"))*float(drift_time)
     return position,size
 
 

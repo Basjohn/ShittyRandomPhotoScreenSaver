@@ -1006,8 +1006,9 @@ _SHOCKWAVE_GRID = ModeSettings(
                "Dents pressed into the land with the music: hollows open in loud passages and deepen on each hit, "
                "never below the land's floor. 0 turns it off.", bucket="reaction", when=_TERRAIN_REACTION),
         Slider("shockwave_grid_vertex_trace", "Vertex Trace:", 0.0, 1.0,
-               "Hits send a front of colour through the land's points and contour lines, faster and deeper the louder "
-               "the music. This is how far they take the colour. 0 turns it off.", bucket="reaction",
+               "Hits send fronts of colour through the land's points and contour lines: the voice sets their pace, a "
+               "crawl when it is soft and a race when it soars, and each hit how deep the colour goes. This is how far "
+               "they take the colour. 0 turns it off.", bucket="reaction",
                when=_TERRAIN_REACTION),
         Colour("shockwave_grid_vertex_trace_color", "Trace Colour:", "Choose Trace Colour",
                "The colour a trace runs in.", bucket="reaction", when=_TERRAIN_REACTION),
@@ -1076,7 +1077,8 @@ _SHOCKWAVE_GRID = ModeSettings(
                bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
         Slider("shockwave_grid_cloud_opacity", "Cloud Opacity:", 0.0, 1.0, "How solid the clouds are.",
                bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
-        Slider("shockwave_grid_cloud_drift", "Cloud Drift:", 0.0, 1.0, "How fast the clouds drift; 0 holds them still.",
+        Slider("shockwave_grid_cloud_drift", "Cloud Drift:", 0.0, 1.0,
+               "How fast the clouds drift, up to a third faster while the music swells; 0 holds them still.",
                bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
         Toggle("shockwave_grid_nebula_enabled", "Nebula:", "Paint a nebula into the sky",
                "Wisps of two colours behind the stars.", bucket="sky", when=_SKY, enabled_when=_SKY),
@@ -1093,7 +1095,8 @@ _SHOCKWAVE_GRID = ModeSettings(
                "Where around the sky the nebula sits; 0 is above the far shore.", bucket="sky", when=_NEBULA,
                enabled_when=_NEBULA),
         Slider("shockwave_grid_nebula_drift", "Nebula Drift:", 0.0, 1.0,
-               "How fast the gas streams along its bands, folding as it goes; 0 holds it still.", bucket="sky", when=_NEBULA,
+               "How fast the gas streams along its bands, folding as it goes, up to a third faster while the music "
+               "swells; 0 holds it still.", bucket="sky", when=_NEBULA,
                enabled_when=_NEBULA),
         Colour("shockwave_grid_nebula_color_a", "Nebula Rim Colour:", "Choose Nebula Rim Colour",
                "The outer gas and its filaments.", bucket="sky", when=_NEBULA, enabled_when=_NEBULA),

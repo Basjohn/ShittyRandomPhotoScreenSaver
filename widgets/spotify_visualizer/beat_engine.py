@@ -1592,6 +1592,11 @@ class _SpotifyBeatEngine(QObject):
         self._pre_agc_analysis_spectrum_requested = True
         return self._pre_agc_analysis_spectrum
 
+    def get_analysis_fft_bins(self) -> int:
+        """The FFT bins the latest analysis used (0 before any): the analysis spectrum's and the raw lanes' scale grows
+        with them, so a fixed-scale reader brings them to a reference block (``raw_audio_scale.raw_at_reference_fft``)."""
+        return int(getattr(self._audio_worker, "_last_raw_fft_bins", 0) or 0)
+
     def get_live_pre_agc_energy_bands(self) -> EnergyBands:
         """Return unsmoothed post-floor, pre-AGC live energy for causal controls.
 

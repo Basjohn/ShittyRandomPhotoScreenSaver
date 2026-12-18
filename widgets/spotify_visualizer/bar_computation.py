@@ -218,12 +218,9 @@ def fft_to_bars(worker: "SpotifyVisualizerAudioWorker", fft) -> List[float]:
             min_freq_idx = 1
             max_freq_idx = n
 
-            log_edges = np.logspace(
-                np.log10(min_freq_idx),
-                np.log10(max_freq_idx),
-                bands + 1,
-                dtype="float32"
-            ).astype("int32")
+            from widgets.spotify_visualizer.raw_audio_scale import analysis_band_edges
+
+            log_edges = analysis_band_edges(bands, max_freq_idx)
 
             worker._band_cache_key = cache_key
             worker._band_edges = log_edges

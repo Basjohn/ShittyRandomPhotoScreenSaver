@@ -140,13 +140,16 @@ def _with_drift_history(snapshot, history: list[tuple[bytes, bytes]]):
 
 
 def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset: int = 0, overrides=None,
-                snapshots_at=(), settings=None, viewport_extent=None, framed_presentation=None):
+                snapshots_at=(), settings=None, viewport_extent=None, framed_presentation=None,
+                engine_class=None):
     """Replay ``clip`` through ``mode`` (curated ``preset``, or ``settings``: frozen complete settings, a mapping
     or ``mode -> mapping``; with optional Settings-model ``overrides``). ``snapshots_at``: frame indices whose published Quick snapshot is returned
     (``result["snapshots"]``, index -> snapshot) for renderer captures. ``viewport_extent``: a committed CUSTOM
     world (width, height) hydrated exactly as a persisted card is, presented at uniform scale 1; ``None`` keeps
     the canonical baseline. ``framed_presentation`` supplies the eventual drawn card's authoritative camera before
-    simulation when a capture will present the replay at a different physical size."""
+    simulation when a capture will present the replay at a different physical size. ``engine_class``: the replay
+    engine (``ReplayBeatEngine`` by default; ``feature_replay.ProductionLaneEngine`` runs production DSP on the
+    clip's PCM, as ``vocal_tracking`` does)."""
     if mode not in (*(descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()), "control") or present_every < 1:
         raise ValueError("invalid replay mode or presentation interval")
     if mode in REAL_SCALE_MODES and any(frame.real is None for frame in clip.frames):
@@ -156,7 +159,7 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
     presentation_trace = []
     travel_rates = []
     with deterministic_clock() as clock:
-        engine = ReplayBeatEngine(32)
+        engine = (engine_class or ReplayBeatEngine)(32)
         controller = VisualizerRuntimeController(
             runtime_generation=0, initial_mode=clip.frames[0].mode if mode == "control" else mode,
             engine_factory=lambda _count: engine,

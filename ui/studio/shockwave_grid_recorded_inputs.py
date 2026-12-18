@@ -17,10 +17,11 @@ from ui.studio import engine_answers
 from ui.studio.engine_answers import frame_digest, to_inputs  # noqa: F401  (re-exported)
 
 MODE = "shockwave_grid"
-# Terrain Reaction (a mode-owned switch and amounts) reads these only while it is on; recorded every tick so turning
-# it on in the Studio replays from the record (``_capture_shockwave_grid``).
+# Terrain Reaction (a mode-owned switch and amounts) and the music drive (Vertex Trace, a drifting sky) read these only
+# while they run; recorded every tick so turning one on in the Studio replays from the record (``_capture_shockwave_grid``).
 NEON_LAKE = engine_answers.EngineAnswerMode(
-    MODE, conditional_reads=("get_musical_level", "get_pre_agc_analysis_spectrum"), production_lanes=True)
+    MODE, conditional_reads=("get_musical_level", "get_pre_agc_analysis_spectrum", "get_analysis_fft_bins"),
+    production_lanes=True)
 
 
 def extract(source: str | Path, settings: Mapping[str, Any], **options) -> dict:

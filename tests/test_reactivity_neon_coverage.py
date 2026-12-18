@@ -281,7 +281,8 @@ def test_record_gates_use_actual_draw_geometry_fade_and_view():
     terms = values.frame_terms(snapshot.logical, geometry)
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
     body, _size = ng.bind_celestial({}, snapshot.logical.mode_state.parameters, terms['half_width'],
-                                  snapshot.logical.mode_state.animation_time, terms['view'])
+                                  snapshot.logical.mode_state.animation_time, terms['view'],
+                                  snapshot.logical.mode_state.sky_drift_time)
     record = schema.decode(schema.encode_drawn(snapshot))
     assert snapshot.presentation.content_fade > 0 and min(geometry['field'][2:]) > 0
     assert record['drawn'] == 1

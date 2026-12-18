@@ -31,8 +31,10 @@ def _snapshot(at: float = 0.0, **settings):
     from tests.test_neon_lake_renderer import _snapshot as preview
 
     snapshot = preview(**{**_SKY, **settings})
+    # In silence the clouds' and the nebula's drift clock is the animation clock.
     return replace(snapshot, logical=replace(snapshot.logical, mode_state=replace(snapshot.logical.mode_state,
-                                                                                   animation_time=at)))
+                                                                                   animation_time=at,
+                                                                                   sky_drift_time=at)))
 
 
 # The core's own test comes first: the GL probe's module-long context must not outlive a core opened after it.

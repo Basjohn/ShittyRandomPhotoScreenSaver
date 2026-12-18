@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from functools import lru_cache
 
 from rendering.gl_programs.shockwave_grid_program import (
     SHOCKWAVE_EVENT_MEMORY,
@@ -78,12 +79,24 @@ def forms_hit(loudness: float) -> float:
     return audible(loudness) * (musical_emphasis(loudness) / FORMS_HIT_FULL) ** FORMS_HIT_CURVE
 
 
-# Vertex Trace reads the same fixed scale. An onset that stands out launches a front; what the music gives a front is
-# settled at its launch: how fast it runs and how deep its colour goes, each easing toward its end, never reaching it.
+# Vertex Trace: an onset that stands out launches a front, and its hit settles how deep the front's colour goes. The voice
+# sets how fast every front alive runs (operator, 18 Dec: "crawl during soft and speed up during high. Best linked to
+# vocals or mids"): the music drive below, read every step, so the fronts slow and race together with the singing.
 TRACE_HIT = (0.22, 0.47)      # the weakest hit (``trace_hit``) that stands out, in a silent and in the loudest passage
-TRACE_CROSSING = (2.6, 0.9)   # seconds to run through the whole order: in silence, and the loudest music's limit
-TRACE_SPACING = (0.5, 0.26)   # the least seconds between two launches, in a silent and in the loudest passage
+TRACE_CROSSING = (18.0, 0.6)  # seconds to run through the whole order: at no drive (a crawl), and at full drive
+TRACE_GAP = 0.3               # how far the newest front has run (a share of the order) before a hit sends another
 TRACE_DEPTH = (0.2, 0.95)     # how deep the colour goes: the faintest front, and the hardest hit's limit
+
+# The music drive (Vertex Trace's pace, the clouds' and the nebula's drift): the analysis spectrum's bands in the voice's
+# range, by frequency (a lane by index moves with the block: at 512 samples the Low-Mid lane sat at 280-860 Hz and lost
+# a vocal song), read on a fixed scale, never a level learned from the track. Measured with
+# ``tools/visualizer_replay/vocal_tracking.py`` on nine recordings (18 Dec): it follows the recordings' own vocal band
+# (median r +0.93 at a 256-sample block, +0.97 at 512; the least +0.82, +0.68) and spreads the same at both.
+VOICE_BAND = (300.0, 3400.0)       # Hz: the bands whose centres lie here make the voice
+MUSIC_DRIVE_SCALE = (1.1, 2.9)     # the voice at the reference block where the drive is 0 and where it would reach 1
+MUSIC_DRIVE_BLOCK_EXPONENT = 0.15  # a 512-sample block reads the voice 7 % higher; this brings it to the reference
+MUSIC_DRIVE_EASE = (0.25, 0.4)     # seconds to rise toward a louder voice and to settle from it
+SKY_MUSIC_DRIFT = 0.3              # the clouds and the nebula drift up to this much faster at full drive
 
 
 def trace_hit(loudness: float, magnitude: float) -> float:
@@ -91,10 +104,40 @@ def trace_hit(loudness: float, magnitude: float) -> float:
     return forms_hit(loudness) * (0.4 + 0.6 * max(0.0, min(1.0, float(magnitude))))
 
 
-def trace_crossing(intensity: float) -> float:
-    """The seconds a front launched in a passage of ``intensity`` takes through the whole order."""
+def trace_crossing(drive: float) -> float:
+    """The seconds a front takes through the whole order at the music ``drive`` (0..1): from a crawl to a race, by
+    equal ratios, so every step of the drive changes the pace by the same share."""
     slow, fast = TRACE_CROSSING
-    return fast + (slow - fast) * math.exp(-1.6 * max(0.0, float(intensity)))
+    return slow * (fast / slow) ** max(0.0, min(1.0, float(drive)))
+
+
+@lru_cache(maxsize=16)
+def _voice_bands(count: int, fft_bins: int) -> tuple[int, ...]:
+    from widgets.spotify_visualizer.raw_audio_scale import analysis_band_centres
+
+    low, high = VOICE_BAND
+    return tuple(band for band, centre in enumerate(analysis_band_centres(count, fft_bins)) if low <= centre <= high)
+
+
+def music_drive_target(spectrum, fft_bins: int, loudness: float) -> float:
+    """The music drive's target, 0..1, from the analysis spectrum (``get_pre_agc_analysis_spectrum``) analysed over
+    ``fft_bins`` (``get_analysis_fft_bins``; 0: unknown, read as the reference block) at ``loudness`` (the bus's
+    absolute level): the mean of its ``VOICE_BAND`` bands, linear on ``MUSIC_DRIVE_SCALE`` up to 0.8, then easing
+    toward 1 without reaching it, so a loud voice never pins; near-silence (``audible``) drives nothing."""
+    from widgets.spotify_visualizer.raw_audio_scale import WAVEFORM_REFERENCE_FFT, raw_at_reference_fft
+
+    reference = WAVEFORM_REFERENCE_FFT // 2
+    bins = int(fft_bins) if fft_bins > 0 else reference
+    bands = _voice_bands(len(spectrum), bins) if spectrum else ()
+    if not bands:
+        return 0.0
+    voice = sum(float(spectrum[band]) for band in bands) / len(bands)
+    voice = raw_at_reference_fft(max(0.0, voice), reference / bins, MUSIC_DRIVE_BLOCK_EXPONENT)
+    low, high = MUSIC_DRIVE_SCALE
+    level = max(0.0, (voice - low) / (high - low))
+    if level > 0.8:
+        level = 0.8 + 0.2 * (1.0 - math.exp(-(level - 0.8) / 0.2))
+    return min(1.0, level) * audible(float(loudness))
 
 
 def trace_depth(hit: float) -> float:
@@ -136,6 +179,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._onset_serial = 0
         self._last_event_ts = float("-inf")
         self._reset_terrain_reaction()
+        self._reset_music_drive()
 
     def rebase_clock(self) -> None:
         """Display power resumed after a park: the next step integrates no parked gap (state stays warm)."""
@@ -143,6 +187,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         with self._retirement_lock:
             if not self._retired:
                 self._terrain_last_ts = None
+                self._music_drive_ts = None
 
     def reset(self) -> None:
         super().reset()
@@ -151,6 +196,52 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._onset_serial = 0
         self._last_event_ts = float("-inf")
         self._reset_terrain_reaction()
+        self._reset_music_drive()
+
+    def _reset_music_drive(self) -> None:
+        # The music drive and its capture time; the sky's drift clock and the animation time it last followed.
+        self._music_drive = 0.0
+        self._music_drive_ts: float | None = None
+        self._sky_time = 0.0
+        self._sky_clock: float | None = None
+
+    @retirement_fenced
+    def advance_music_drive(self, target: float, *, now_ts: float) -> float:
+        """Ease the music drive toward ``target`` (``music_drive_target``) on the capture clock: ``MUSIC_DRIVE_EASE``
+        to rise and to settle. A clock that went back (a new activation) starts from rest."""
+        now, target = float(now_ts), float(target)
+        if not math.isfinite(now) or not math.isfinite(target) or not 0.0 <= target <= 1.0:
+            raise ValueError("the music drive needs a finite time and a target within 0..1")
+        last = self._music_drive_ts
+        if last is None or now < last:
+            if last is not None:
+                self._reset_music_drive()
+            dt = 0.0
+        else:
+            dt = now - last
+        if dt > 0.0:
+            rise, settle = MUSIC_DRIVE_EASE
+            tau = rise if target > self._music_drive else settle
+            self._music_drive = target + (self._music_drive - target) * math.exp(-dt / tau)
+            if abs(self._music_drive - target) < 0.0001:
+                self._music_drive = target
+        self._music_drive_ts = now
+        return self._music_drive
+
+    @retirement_fenced
+    def advance_sky_drift(self, animation_time: float, drive: float) -> float:
+        """The clouds' and the nebula's drift clock: the animation clock, run up to ``SKY_MUSIC_DRIFT`` faster at full
+        ``drive``, never slower. Silence keeps it with the animation clock; a clock that went back follows it there."""
+        clock, drive = float(animation_time), float(drive)
+        if not math.isfinite(clock) or clock < 0.0 or not math.isfinite(drive):
+            raise ValueError("the sky's drift needs a finite animation time and drive")
+        last = self._sky_clock
+        if last is None or clock < last:
+            self._sky_time = clock
+        else:
+            self._sky_time += (clock - last) * (1.0 + SKY_MUSIC_DRIFT * max(0.0, min(1.0, drive)))
+        self._sky_clock = clock
+        return self._sky_time
 
     def _reset_terrain_reaction(self) -> None:
         from rendering.gl_programs.neon_terrain_reaction import REACTION_LANES
@@ -170,12 +261,12 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._forms_hit = 0.0
         self._forms_onset = 0.0
         self._forms = (0.0, 0.0, 0.0)
-        # Vertex Trace: the fronts alive, newest first, as [how far it has run, its pace, its depth]; the seconds since
-        # the last launch; and the hardest onset taken since the last step (collected only while the trace is on).
+        # Vertex Trace: the fronts alive, newest first, as [how far it has run, its depth]; and the hardest onset taken
+        # since the last step (collected only while the trace is on).
         self._trace_on = False
         self._trace_fronts: list[list[float]] = []
-        self._trace_rest = math.inf
         self._trace_onset = 0.0
+        self._trace_drive = 0.0      # the drive the fronts run at: the music's while it plays, held once it stops
 
     @property
     def terrain_reaction_pending(self) -> bool:
@@ -187,11 +278,13 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
                                  identity: tuple[int, int, int], source_identity: tuple[int, int],
                                  attack: float, release: float, motion_speed: float, enabled: bool = True,
                                  musical_gain: float = 1.0, forms: bool = False, trace: float = 0.0,
-                                 passage_intensity: float = 0.0) -> TerrainReactionResolved | None:
+                                 passage_intensity: float = 0.0, music_drive: float = 0.0
+                                 ) -> TerrainReactionResolved | None:
         """Five lane drives eased on the capture clock, the landforms' wander phase, and with ``forms`` the
         Growth and Indents drives (the passage's fixed-scale intensity eased by Rise / Settle, each onset's hit
         on top: ``forms_level`` / ``forms_hit``) and that hit by itself, which lights Spire Glow. ``trace`` above 0
-        (Trace Length) runs Vertex Trace's fronts too (``_advance_trace``).
+        (Trace Length) runs Vertex Trace's fronts too (``_advance_trace``) at the pace of ``music_drive``
+        (``advance_music_drive``).
 
         The phase advances only while the music drives the land, so silence holds the land still.
         Disabled, nothing is kept or computed; re-enabling starts from rest.
@@ -246,7 +339,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._terrain_bands = tuple(bands)
         self._terrain_last_ts = now
         forms_pending = self._advance_forms(dt, attack, release, playing, bool(forms), float(passage_intensity))
-        fronts = self._advance_trace(dt, playing, float(trace), float(passage_intensity))
+        fronts = self._advance_trace(dt, playing, float(trace), float(passage_intensity), float(music_drive))
         self._terrain_pending = (rate > 0.0 or forms_pending or bool(fronts)
                                  or any(abs(a - b) >= 0.0001 for a, b in zip(bands, targets)))
         changed = bool(fronts) or previous != (self._terrain_bands, self._terrain_phase, self._forms)
@@ -288,27 +381,29 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
                        max(0.0, min(1.0, hit)))
         return level != target or self._forms_hit_target > 0.0 or hit > 0.0
 
-    def _advance_trace(self, dt: float, playing: bool, length: float, intensity: float):
-        """Run Vertex Trace's fronts on the capture clock and launch one when an onset stands out; the fronts alive.
-        A front keeps the pace and depth it was launched with and leaves once its tail (``length``) has run out, so a
-        song that stops lets its last fronts finish. Off, nothing is kept and no onset is collected."""
+    def _advance_trace(self, dt: float, playing: bool, length: float, intensity: float, drive: float):
+        """Run Vertex Trace's fronts on the capture clock, all at the pace of the music ``drive`` now, and launch one
+        when an onset stands out and the newest front has run ``TRACE_GAP`` of the order; the fronts alive. A front
+        keeps the depth its hit gave it and leaves once its tail (``length``) has run out; a song that stops lets its
+        last fronts finish at the pace they had. Off, nothing is kept and no onset is collected."""
         if length <= 0.0:
             self._trace_on = False
-            self._trace_fronts, self._trace_rest, self._trace_onset = [], math.inf, 0.0
+            self._trace_fronts, self._trace_onset, self._trace_drive = [], 0.0, 0.0
             return ()
         self._trace_on = True
         hit, self._trace_onset = self._trace_onset, 0.0
+        if playing:
+            self._trace_drive = drive
+        step = dt * (1.0 + TRACE_LEAD) / trace_crossing(self._trace_drive)
         for front in self._trace_fronts:
-            front[0] += dt * front[1]
+            front[0] += step
         self._trace_fronts = [front for front in self._trace_fronts if front[0] < 1.0 + length]
-        self._trace_rest += dt
-        level = max(0.0, min(1.0, intensity))
-        rest, stands_out = (quiet + (loud - quiet) * level for quiet, loud in (TRACE_SPACING, TRACE_HIT))
-        if playing and hit >= stands_out and self._trace_rest >= rest and len(self._trace_fronts) < TRACE_FRONTS:
-            self._trace_fronts.insert(0, [-TRACE_LEAD, (1.0 + TRACE_LEAD) / trace_crossing(intensity),
-                                          trace_depth(hit)])
-            self._trace_rest = 0.0
-        return tuple((head, depth) for head, _pace, depth in self._trace_fronts)
+        quiet, loud = TRACE_HIT
+        stands_out = quiet + (loud - quiet) * max(0.0, min(1.0, intensity))
+        room = not self._trace_fronts or self._trace_fronts[0][0] >= TRACE_GAP
+        if playing and hit >= stands_out and room and len(self._trace_fronts) < TRACE_FRONTS:
+            self._trace_fronts.insert(0, [-TRACE_LEAD, trace_depth(hit)])
+        return tuple((head, depth) for head, depth in self._trace_fronts)
 
     @property
     def onset_serial(self) -> int:

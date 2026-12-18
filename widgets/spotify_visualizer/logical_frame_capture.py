@@ -359,6 +359,11 @@ def _capture_shockwave_grid(
                                         for part in ("growth", "indents"))
     trace_enabled = (bool(parameters["shockwave_grid_terrain_reaction_enabled"])
                      and float(parameters["shockwave_grid_vertex_trace"]) > 0.0)
+    sky_drifting = (bool(parameters["shockwave_grid_sky_enabled"])
+                    and ((bool(parameters["shockwave_grid_volumetric_clouds"])
+                          and float(parameters["shockwave_grid_cloud_drift"]) > 0.0)
+                         or (bool(parameters["shockwave_grid_nebula_enabled"])
+                             and float(parameters["shockwave_grid_nebula_drift"]) > 0.0)))
     reaction_enabled = lanes_enabled or forms_enabled or trace_enabled
     reaction_gain = 0.0
     reaction_spectrum = ()
@@ -387,6 +392,21 @@ def _capture_shockwave_grid(
     if captured is None:
         return None
     frame, extra = captured
+    # The music drive (the voice: Vertex Trace's pace, the sky's drift) is read only while one of them runs.
+    music_drive = 0.0
+    if trace_enabled or sky_drifting:
+        from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
+
+        target = 0.0
+        if context.playing:
+            spectrum = reaction_spectrum if lanes_enabled else engine.get_pre_agc_analysis_spectrum()
+            target = music_drive_target(spectrum, engine.get_analysis_fft_bins(), engine.get_musical_level()[0])
+        music_drive = runtime.advance_music_drive(target, now_ts=context.now_ts)
+        if music_drive is None:
+            return None
+    sky_time = runtime.advance_sky_drift(frame.animation_time, music_drive)
+    if sky_time is None:
+        return None
     reaction = runtime.advance_terrain_reaction(
         reaction_spectrum, now_ts=context.now_ts, playing=context.playing,
         identity=(context.runtime_generation, context.engine_generation, context.activation_id),
@@ -399,12 +419,13 @@ def _capture_shockwave_grid(
         forms=forms_enabled,
         trace=float(parameters["shockwave_grid_vertex_trace_length"]) if trace_enabled else 0.0,
         passage_intensity=intensity,
+        music_drive=music_drive,
     )
     if reaction is None or controller.peek_logical_mode_state("shockwave_grid") is not runtime:
         return None
     extra["_quick_mode_changed"] = bool(extra.get("_quick_mode_changed", False) or reaction.changed)
     return replace(frame, terrain_bands=reaction.bands, terrain_phase=reaction.phase,
-                   terrain_forms=reaction.forms, terrain_trace=reaction.trace), extra
+                   terrain_forms=reaction.forms, terrain_trace=reaction.trace, sky_drift_time=sky_time), extra
 
 
 def _capture_extruded_bubble(

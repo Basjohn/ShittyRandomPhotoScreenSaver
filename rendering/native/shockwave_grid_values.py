@@ -232,7 +232,8 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     sky, basin, skyline = out["sky"], out["basin"], out["skyline"]
 
     bind_view(sky)
-    body_position, body_size = ng.bind_celestial(sky, parameters, half_width, state.animation_time, view)
+    body_position, body_size = ng.bind_celestial(sky, parameters, half_width, state.animation_time, view,
+                                                 state.sky_drift_time)
     sky["uMidband"] = terms["midband"]
     sky["uHalfWidth"] = half_width
     sky["uLand"] = (float(parameter(parameters, "shockwave_grid_terrain_height")),
@@ -251,7 +252,7 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     sky["uShaftSpread"] = float(parameter(parameters, "shockwave_grid_sun_rays_spread"))
 
     bind_view(basin)
-    ng.bind_celestial(basin, parameters, half_width, state.animation_time, view)
+    ng.bind_celestial(basin, parameters, half_width, state.animation_time, view, state.sky_drift_time)
     basin["uHalfWidth"] = half_width
     basin["uEventCount"] = len(terms["events"])
     ng.bind_wave(basin, parameters, state, half_width)
