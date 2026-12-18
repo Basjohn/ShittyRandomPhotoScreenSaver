@@ -231,10 +231,14 @@ Primary current sources:
 
 VRS is a **shading-density optimisation, not a new renderer and not a quality tier by itself**.
 
-**Operator, 18 Dec 2026 (Waveform's 4K floor, Small_Changes box 2.2):** "Then it is a good idea either way. We can
-use it to absorb costs here and other places when needed and remove contention when we find it as well." VRS is a
-standing tool for absorbing fragment cost where this matrix allows it; it never replaces removing a contention or
-cost at its source. The rules below still govern each use.
+**Operator, 18 Dec 2026 (Waveform's 4K floor, Small_Changes box 2.2):** "Then it is a good idea either way. We can use
+it to absorb costs here and other places when needed and remove contention when we find it as well." VRS is a standing
+tool for absorbing fragment cost where this matrix allows it; it never replaces removing a contention or cost at its
+source. The rules below still govern each use. **Its setting (operator, 18 Dec 2026):** "Important that VRS is a
+toggle-able setting in 3D Quality. Default will be on though, even on high unless I say otherwise." One boolean in the
+`scene3d` section on the 3D Quality tab, on by default at every tier, read live; a pass's coarse rate applies only
+while it is on and the device supports the rate at the pass's sample count. It reaches Settings as the ownership rule
+below requires: a shared 3D Quality feature, never a mode-local key or bespoke row.
 
 **Product-surface ownership:** this document decides whether a renderer/pass earns VRS. User-facing persistence,
 inheritance and Settings controls belong to `Docs/Future_Work/Scene3D_Quality_Architecture.md` / Current Plan 8.10.

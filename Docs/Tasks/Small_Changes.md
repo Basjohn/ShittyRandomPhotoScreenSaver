@@ -42,14 +42,23 @@ The operator's items:
   test batch then, a game) pushes it into waits. Per-frame GPU at 4K display-wide (`--gpu-units`, hidden, about 80 fps):
   frozen set 4.10 ms, Silk Bands 4.33 ms, Silk Bands at the operator's pose 4.32 ms, Silk Bands with Floor Give 0 4.03
   ms; 7-8 Dec it was 3.2-3.5 ms (`Performance.md`). The floor is the biggest unit (Silk Bands: `floor` 2.0 ms, 0.85 ms
-  without Give; `floor_prepass`, the 1920x1080 reflection term, 0.66-0.90 ms). **Next: cut the floor's 4K cost** First
-  the per-draw VRS A/B on the `floor` pass alone (operator, 18 Dec: "Would VRS help for this?"; rules and verdicts:
-  [Vulkan performance research
-  6.2-6.4](../Future_Work/Native_Core_Vulkan_Performance_Research.md#62-vrs-architecture-rule): the floor is
-  conditional, the mist a prime candidate, ribbons and strands never; 1x1 against 2x2, VRS the only variable, lossy so
-  the operator accepts it); then, if needed, (Floor Give and the floor at a reduced resolution where the picture allows,
-  the prepass cap at display-wide), proved on the frozen set with `--gpu-units` and a 3x sheet, then re-run the test
-  batch beside a display-wide D1 run. Evidence: `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`,
+  without Give; `floor_prepass`, the 1920x1080 reflection term, 0.66-0.90 ms). **Next: cut the floor's 4K cost** VRS
+  will be a 3D Quality toggle, on by default at every tier (operator, 18 Dec), through the existing rules. First the
+  per-draw VRS A/B on the `floor` pass alone (operator, 18 Dec: "Would VRS help for this?"; rules and verdicts: [Vulkan
+  performance research 6.2-6.4](../Future_Work/Native_Core_Vulkan_Performance_Research.md#62-vrs-architecture-rule): the
+  floor is conditional, the mist a prime candidate, ribbons and strands never; 1x1 against 2x2, VRS the only variable,
+  lossy so the operator accepts it); then, if needed, (Floor Give and the floor at a reduced resolution where the
+  picture allows, the prepass cap at display-wide), proved on the frozen set with `--gpu-units` and a 3x sheet, then
+  re-run the test batch beside a display-wide D1 run. **VRS change set (mapped 18 Dec):** `rendering/native/mode.py`
+  `ModePass` gains `shading_rate` (emitted only when set, as `viewport`); `native_route.py` sets 2x2 on `floor` only;
+  `native/core/src/mode_content.h/.cpp` parse it (key whitelist, near the `viewport` parse, echoed), the pass pipeline
+  helper sets `UsesShadingRate`, every draw sets its rate (1x1 for every other pass) gated on
+  `QRhi::VariableRateShading` and `supportedShadingRates(samples)` (the scene target is 2x MSAA); the A/B is a renderer
+  experiment with no Settings change; once accepted, the toggle enters 3D Quality as the first feature of the
+  quality-feature registry ([Scene3D_Quality_Architecture
+  3.2](../Future_Work/Scene3D_Quality_Architecture.md#32-new-quality-feature-registry), not built yet; on by default at
+  every tier), never a one-off key; ABI 65 -> 66 (`abi.h`, `loader.py`); native build on GitHub only; proof packet per
+  research 6.4. Evidence: `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`,
   `display/d1_run/20261218_tv_*`. Evidence: `.artifacts/evidence/display/d1_run/20261218_stall_*`,
   `.artifacts/evidence/visualizers/waveform_ribbon/live_check/20261218_stall_game60`.
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
