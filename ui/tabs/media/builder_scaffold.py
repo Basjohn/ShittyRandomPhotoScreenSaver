@@ -266,9 +266,13 @@ def build_mode_body(
     from core.settings.scene3d_quality import scene3d_entry_key
     from ui.tabs.scene3d_tab import Scene3DQualityControls, scene3d_quality_rows
     quality_rows = scene3d_quality_rows()
-    quality_key = scene3d_entry_key(mode_key)
-    if quality_key in quality_rows:
-        quality = Scene3DQualityControls(tab._settings, (quality_rows[quality_key],))
+    from core.settings.scene3d_quality_features import mode_quality_features, scene3d_feature_key
+    # The mode's own tier row and its 3D quality features' rows: views of the 3D Quality page's keys.
+    quality_keys = [key for key in (scene3d_entry_key(mode_key),
+                                    *(scene3d_feature_key(mode_key, f) for f, _recipe in mode_quality_features(mode_key)))
+                    if key in quality_rows]
+    if quality_keys:
+        quality = Scene3DQualityControls(tab._settings, tuple(quality_rows[key] for key in quality_keys))
         quality.setObjectName(f"{mode_key}_quality_controls")
         layout.addWidget(quality)
         setattr(tab, f"_{mode_key}_quality_controls", quality)

@@ -688,10 +688,12 @@ def _neon_variant_of_configuration(configuration) -> tuple:
 
 
 def _waveform_variants() -> dict[tuple, str]:
-    """The sole reachable code-owned backdrop; stages and fixed samples are not program axes."""
+    """The sole reachable code-owned backdrop, at full rate; stages and fixed samples are not program axes. The
+    references draw with VRS off (the 3D Quality toggle's other program): a coarse rate is lossy and the device's,
+    so a reference holds on every device."""
     from core.waveform_ribbon_scene import Recipe
 
-    return {(tuple(float(c) for c in Recipe().environment.backdrop),): 'production compiler backdrop'}
+    return {(tuple(float(c) for c in Recipe().environment.backdrop), False): 'production compiler backdrop, full rate'}
 
 
 def _waveform_variant_of_configuration(configuration) -> tuple:
@@ -706,7 +708,9 @@ def _waveform_variant_of_configuration(configuration) -> tuple:
         compiled = projected_waveform_configuration(configuration)
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         raise Refused(f'waveform_ribbon: incomplete or changed frame configuration projection: {error}') from error
-    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(scene=compiled.base)))
+    # References draw at full rate (``_waveform_variants``): the frame's resolved VRS toggle off.
+    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(scene=compiled.base,
+                                                                                  parameters={'scene3d_vrs': False})))
     variant_of, _build = GENERIC_MODE_PROGRAM_VARIANTS[mode]
     return variant_of(snapshot)
 

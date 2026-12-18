@@ -43,7 +43,7 @@ def test_one_code_owned_program_uses_real_capture_compiler_and_registered_predic
     actual = store._waveform_variant_of_configuration(configuration)
     assert len(configured) == len(predicates) == 1
     assert configured[0]['waveform_ribbon_mist_enabled'] == configuration.visualizer['waveform_ribbon_mist_enabled']
-    assert actual == (Recipe().environment.backdrop,) and set(store._waveform_variants()) == {actual}
+    assert actual == (Recipe().environment.backdrop, False) and set(store._waveform_variants()) == {actual}
     program = build(actual)
     scene = next(target for target in program['targets'] if target.name == route.WAVEFORM_SCENE)
     assert scene.samples == SCENE_SAMPLES
@@ -99,7 +99,8 @@ def actual_dynamic_state():
     return WaveformRibbonFrame(snapshot.packet, compiled.scene(snapshot), snapshot.time, snapshot.travel,
         snapshot.rotation_angle, snapshot.rotation_speed, snapshot.drives, snapshot.realized,
         ready=snapshot.ready, particles=snapshot.particles, particle_origin=snapshot.particle_origin,
-        particle_serial=snapshot.particle_serial, passage=snapshot.passage, parameters=freeze_render_fields(camera),
+        particle_serial=snapshot.particle_serial, passage=snapshot.passage,
+        parameters=freeze_render_fields({**camera, 'scene3d_vrs': False}),
         strands=snapshot.strands, strand_origin=snapshot.strand_origin, zoom=snapshot.zoom,
         pulse=snapshot.pulse, framed_view=(1.5, 1., 1.))
 

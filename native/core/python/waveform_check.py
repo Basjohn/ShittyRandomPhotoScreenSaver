@@ -130,15 +130,23 @@ def _defaults() -> tuple:
     from core.waveform_ribbon_scene import Environment, Floor
 
     floor = Floor()
-    return ((tuple(float(c) for c in Environment().backdrop),),
+    return ((tuple(float(c) for c in Environment().backdrop), False),   # the backdrop, at full rate (VRS off)
             (str(floor.albedo), str(floor.roughness), str(floor.height)))
 
 
 _DEFAULT_VARIANT: dict = {"variant": _defaults()[0]}
 
 
+def delivered_variant(variant) -> tuple:
+    """A delivered Waveform variant as the program reads it: (backdrop, VRS). A delivery recorded before the 3D
+    Quality VRS toggle (ABI 66) carries the backdrop alone and drew at full rate."""
+    variant = tuple(variant or _defaults()[0])
+    backdrop, vrs = (variant[0], False) if len(variant) == 1 else variant
+    return tuple(float(c) for c in backdrop), bool(vrs)
+
+
 def _variant_key(entry: dict) -> tuple:
-    return tuple(tuple(float(c) for c in part) for part in (entry.get("variant") or _defaults()[0]))
+    return delivered_variant(entry.get("variant"))
 
 
 def _floor_key(entry: dict) -> tuple:

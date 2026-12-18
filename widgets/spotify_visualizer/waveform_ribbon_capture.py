@@ -65,7 +65,7 @@ def capture_waveform_ribbon(widget,engine,context):
     frame=WaveformRibbonFrame(snapshot.packet,configuration.scene(snapshot),snapshot.time,snapshot.travel,
         snapshot.rotation_angle,snapshot.rotation_speed,snapshot.drives,snapshot.realized,
         ready=snapshot.ready,particles=snapshot.particles,particle_origin=snapshot.particle_origin,
-        particle_serial=snapshot.particle_serial,passage=snapshot.passage,parameters=runtime.parameter_fields.freeze(camera),
+        particle_serial=snapshot.particle_serial,passage=snapshot.passage,parameters=runtime.parameter_fields.freeze({**camera,'scene3d_vrs':bool(pres._scene3d_vrs)}),
         strands=snapshot.strands,strand_origin=snapshot.strand_origin,zoom=snapshot.zoom,truck=snapshot.truck,pulse=snapshot.pulse,
         beads=snapshot.beads,
         framed_view=() if controller.framed_view is None else tuple(controller.framed_view))

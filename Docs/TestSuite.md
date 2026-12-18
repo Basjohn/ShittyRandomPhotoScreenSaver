@@ -1178,10 +1178,15 @@ structure, never authored values:
   sides (its negative control) stays unfolded; the reflection pass draws a point where the main pass draws its mirror
   image (a reference on the axis itself fails it); the packet-rebased frame draws as the world frame; the renderer's
   culled span holds every point drawn in the frame (the true frustum's misses them on a turned camera).
-- `tests/test_native_vrs_floor.py` — the floor VRS A/B's contract (Small_Changes box 2.2): a pass declares a shading
-  rate only when it asks for one, only the floor asks and only under `--vrs` (the program without it is unchanged, the
-  two differing by that key alone), the flag is kept out of the saver's arguments, and the core admits the rate per
-  device, flags both pass builders and returns to 1x1 after the pass. The device's half is the A/B on a built module.
+- `tests/test_native_vrs_floor.py` — Waveform's floor VRS (Small_Changes box 2.2): a pass declares a shading rate only
+  when it asks for one; only the floor asks, at `WAVEFORM_FLOOR_SHADING_RATE`, and only while the frame's resolved
+  `scene3d_vrs` is on (off, the program differs by that key alone); the variant carries the toggle; the core admits
+  Python's rates, flags both pass builders and returns to 1x1 after the pass. The device's half is the A/B on a built
+  module.
+- `tests/test_scene3d_quality_features.py` — the 3D quality features: every mode's membership has its canonical
+  `scene3d.<mode>_<feature>` value and nothing else does; VRS Auto is On at every tier, a choice wins, a malformed value
+  means Auto and a non-member never has it; the activation hands the mode its resolved `scene3d_vrs`; the 3D Quality row
+  shows what resolves and the tier reads Custom while a choice departs.
 - `tests/test_waveform_no_twitch.py` — velocity-continuous body motion on strong beats with the production constants;
 - `tests/test_waveform_trough_clearance.py` — the floor is never hit and the floor rule only lifts a ribbon as a whole;
 - `tests/test_waveform_dynamic_zoom.py` — Auto-Zoom: the Choice admits the former toggle, Follow Loudness's

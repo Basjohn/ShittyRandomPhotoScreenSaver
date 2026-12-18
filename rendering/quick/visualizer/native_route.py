@@ -42,7 +42,6 @@ from typing import Any, Callable, NamedTuple
 
 from PySide6.QtCore import QObject
 
-from core.diagnostics.experiment_flags import vrs_admitted
 from core.logging.logger import get_logger, is_viz_diagnostics_enabled
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
@@ -419,8 +418,12 @@ def waveform_variant(snapshot: Any) -> tuple:
     new program, D17 choice E). Every stage's passes are in the one program, each drawing nothing while its stage is
     off (its count 0: ``waveform_settings_values``, the record's counts), so a Setting turning a stage on or off builds
     nothing: the core's unread list holds at most 16 record fields, and a program leaving a stage out would leave its
-    members' fields unread."""
-    return (tuple(float(c) for c in snapshot.logical.mode_state.scene.environment.backdrop),)
+    members' fields unread. And whether its floor shades at a coarse rate (``scene3d_vrs``, the 3D Quality toggle
+    resolved at the activation: Small_Changes box 2.2), a new program at that Settings edge."""
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    return (tuple(float(c) for c in snapshot.logical.mode_state.scene.environment.backdrop),
+            bool(parameter(snapshot.logical.mode_state.parameters, "scene3d_vrs")))
 
 
 def waveform_program(variant: tuple) -> dict:
@@ -451,7 +454,7 @@ def waveform_program(variant: tuple) -> dict:
     )
     from rendering.quick.scene3d.waveform_plan import SCENE_SAMPLES
 
-    (backdrop,) = variant
+    backdrop, vrs = variant
     pack = _shader_pack
     add = BlendState(("add", "one", "one"), ("add", "one", "one"))
     light = BlendState(("add", "one", "one"), ("add", "zero", "one"))
@@ -577,9 +580,9 @@ def waveform_program(variant: tuple) -> dict:
                  samplers=floor_samplers(PassSampler("uSpecular", f"{WAVEFORM_PREPASS}.colour", **linear)),
                  geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
                                        storage=(("Paths", "ribbon_knots"),)),
-                 # The floor VRS A/B (Small_Changes box 2.2) under ``--vrs`` only: two pixels wide, one tall, since its
-                 # ripples and reflections run along the rows (2x2 coarsened the streaks at 3x, 18 Dec).
-                 shading_rate=WAVEFORM_FLOOR_SHADING_RATE if vrs_admitted() else None)]
+                 # VRS (3D Quality, ``scene3d.waveform_ribbon_vrs``): two pixels wide, one tall, since its ripples and
+                 # reflections run along the rows (2x2 coarsened the streaks at 3x, 18 Dec).
+                 shading_rate=WAVEFORM_FLOOR_SHADING_RATE if vrs else None)]
     # The Bead: glass over the opaque scene with its own depth, so the ribbons are hidden behind it and cross in front
     # of it. Its glass bends a small picture of the ribbons' light, drawn first and only while a bead is on screen. Its
     # halo hangs in the air: no depth test.
@@ -727,7 +730,7 @@ def _prepare_waveform() -> Callable[[], None]:
             waveform_prefetch.fill(reservation, lambda: prefetched_floor_images(Floor()))
         # The shader packs its program reads (plan 13.2t): the build here fills ``_shader_pack``'s memory, its result
         # dropped; the GUI thread's own build then reads none of them from disk.
-        waveform_program(((0.0, 0.0, 0.0),))
+        waveform_program(((0.0, 0.0, 0.0), True))
 
     return work
 

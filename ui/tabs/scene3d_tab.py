@@ -3,8 +3,10 @@
 Three pills over one ``scene3d`` settings section, each level storing only its own choice:
 **General** (the tier for everything 3D; Auto picks by the GPU), **3D Transitions** and
 **3D Visualizers** (a family tier, or Use General), and under 3D Visualizers one row per 3D mode
-(its own tier, or Auto to follow the family). ``core/settings/scene3d_quality.py`` is the one
-resolver; every "Now:" label shows what it resolves to, so the inheritance is visible.
+(its own tier, or Auto to follow the family) and one per 3D quality feature a mode admits (Auto, Off or On:
+``core/settings/scene3d_quality_features.py``, Waveform Ribbon's VRS first). ``core/settings/scene3d_quality.py``
+is the one tier resolver; every "Now:" label shows what it resolves to, so the inheritance is visible, and a tier
+whose modes depart from what it gives (VRS Off where Auto is On) reads Custom.
 A 3D transition's own Anti-aliasing, Bloom and Motion Blur stay on its Transitions page.
 """
 from __future__ import annotations
@@ -33,6 +35,14 @@ from core.settings.scene3d_quality import (
     resolve_scene3d_tier,
     scene3d_auto_tier,
     scene3d_entry_key,
+)
+from core.settings.scene3d_quality_features import (
+    FEATURE_CHOICES,
+    QUALITY_FEATURES,
+    feature_departures,
+    mode_quality_features,
+    resolve_quality_feature,
+    scene3d_feature_key,
 )
 from core.settings.settings_manager import SettingsManager
 from ui.flow_layout import FlowContainer
@@ -63,6 +73,17 @@ def scene3d_visualizer_entries() -> tuple[tuple[str, str], ...]:
                  if scene3d_entry_key(mode) in canonical and is_mode_active(mode))
 
 
+def scene3d_feature_entries() -> tuple[tuple[str, str, str, str, str], ...]:
+    """(row key, mode id, display name, feature id, the mode's recipe) for each 3D quality feature an active mode
+    admits (its descriptor's membership)."""
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_visualizer_mode_descriptor, is_mode_active
+
+    return tuple((scene3d_feature_key(mode, feature), mode, get_visualizer_mode_descriptor(mode).display_name, feature,
+                  recipe)
+                 for mode in VISUALIZER_MODE_IDS if is_mode_active(mode)
+                 for feature, recipe in mode_quality_features(mode))
+
+
 def scene3d_quality_rows() -> dict[str, tuple]:
     """One UI description for the existing scene3d keys on every Settings surface."""
     rows = {
@@ -77,6 +98,10 @@ def scene3d_quality_rows() -> dict[str, tuple]:
         key = scene3d_entry_key(mode)
         rows[key] = (key, name + ":", SCENE3D_ENTRY_CHOICES,
                      f"The detail {name} draws with. Auto follows 3D Visualizers.")
+    for key, _mode, name, feature_id, recipe in scene3d_feature_entries():
+        feature = QUALITY_FEATURES[feature_id]
+        rows[key] = (key, f"{name} {feature.short}:", FEATURE_CHOICES,
+                     f"{feature.label} for {name}: {recipe}.\n\n{feature.tip}")
     return rows
 
 
@@ -147,11 +172,23 @@ class Scene3DQualityControls(QWidget):
         logger.debug("[SCENE3D_TAB] %s = %s", key, value)
         self.scene3d_changed.emit()
 
+    def _custom(self, section: dict, modes, tier: str, gpu) -> str:
+        """``tier``, or Custom naming the features of ``modes`` that depart from what it gives."""
+        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+        departed = [f"{get_visualizer_mode_descriptor(mode).display_name} {QUALITY_FEATURES[f].short} "
+                    f"{'On' if resolve_quality_feature(section, mode, f, gpu=gpu) else 'Off'}"
+                    for mode in modes for f in feature_departures(section, mode, gpu=gpu)]
+        return f"Custom ({tier}; {', '.join(departed)})" if departed else tier
+
     def _refresh_now(self) -> None:
-        from rendering.quick.bootstrap import last_validated_gpu
+        from rendering.quick.bootstrap import last_validated_gpu, quick_backend_api
 
         gpu = last_validated_gpu()
         section = self._section()
+        features = {key: (mode, feature) for key, mode, _name, feature, _recipe in scene3d_feature_entries()}
+        canonical = get_default_setting(SCENE3D_SECTION, missing=None) or {}
+        family_modes = [mode for mode, _feature in features.values() if scene3d_entry_key(mode) not in canonical]
         for key, label in self._now_labels.items():
             if key == "detail":
                 tier = scene3d_auto_tier(gpu) if section.get(key) == "Auto" else section.get(key)
@@ -160,10 +197,17 @@ class Scene3DQualityControls(QWidget):
             elif key == "transitions_detail":
                 label.setText(f"Now: {resolve_scene3d_tier(section, 'transitions', gpu=gpu)}")
             elif key == "visualizers_detail":
-                label.setText(f"Now: {resolve_scene3d_tier(section, 'visualizers', gpu=gpu)}")
+                tier = resolve_scene3d_tier(section, 'visualizers', gpu=gpu)
+                label.setText(f"Now: {self._custom(section, family_modes, tier, gpu)}")
+            elif key in features:
+                mode, feature = features[key]
+                on = resolve_quality_feature(section, mode, feature, gpu=gpu)
+                full_rate = on and feature == "vrs" and quick_backend_api() != "vulkan"
+                label.setText("Now: Off (OpenGL draws at full rate)" if full_rate else f"Now: {'On' if on else 'Off'}")
             else:
                 entry = key[: -len("_detail")]
-                label.setText(f"Now: {resolve_scene3d_tier(section, 'visualizers', entry, gpu=gpu)}")
+                tier = resolve_scene3d_tier(section, 'visualizers', entry, gpu=gpu)
+                label.setText(f"Now: {self._custom(section, (entry,) if entry in dict(features.values()) else (), tier, gpu)}")
 
 
 class Scene3DTab(QWidget):
@@ -261,4 +305,5 @@ class Scene3DTab(QWidget):
             editor.load_from_settings()
 
 
-__all__ = ["PAGES", "Scene3DTab", "Scene3DQualityControls", "scene3d_quality_rows", "scene3d_visualizer_entries"]
+__all__ = ["PAGES", "Scene3DTab", "Scene3DQualityControls", "scene3d_feature_entries", "scene3d_quality_rows",
+           "scene3d_visualizer_entries"]

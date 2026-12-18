@@ -34,7 +34,7 @@ def _state(values, configuration, snapshot, pulse=None):
     from widgets.spotify_visualizer.render_state import WaveformRibbonFrame, freeze_render_fields
     return WaveformRibbonFrame(snapshot.packet, configuration.scene(snapshot), snapshot.time, snapshot.travel,
         snapshot.rotation_angle, snapshot.rotation_speed, snapshot.drives, snapshot.realized, ready=True,
-        parameters=freeze_render_fields(_camera(values)), pulse=snapshot.pulse if pulse is None else pulse)
+        parameters=freeze_render_fields({**_camera(values), "scene3d_vrs": False}), pulse=snapshot.pulse if pulse is None else pulse)
 
 
 def _settled(**overrides):

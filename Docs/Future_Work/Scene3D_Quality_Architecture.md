@@ -275,7 +275,9 @@ scene3d:
 ```
 
 The exact physical JSON shape may be adjusted once against the current Settings persistence/migration contract, but
-the ownership above is binding:
+the ownership above is binding (18 Dec 2026, the first feature: flat `scene3d.<mode>_<feature>` keys beside the
+`<mode>_detail` tiers, so the section's leaves, live-apply class and repair stay one shape; built in
+`core/settings/scene3d_quality_features.py` with VRS for Waveform Ribbon, Small_Changes box 2.2):
 
 - one canonical scene3d store;
 - stable feature IDs;
@@ -356,7 +358,13 @@ my approval for acceptance since it's a toggle, if I dislike it we can rework it
 Quality no? After it has landed I would measure with and without it and then look for other cut areas and consider FSR
 & DLSS but only if you cannot find pixel identical cuts after VRS is in." So Auto resolves On at every tier, and a
 mode's VRS recipe needs no operator acceptance gate: Off is one toggle away. A recipe still passes the research's A/B
-(a measured saving, VRS the only variable) before the mode gains the row (Q4).
+(a measured saving, VRS the only variable) before the mode gains the row (Q4). Later the same day: "Until we can get
+Waveform to ~40 usage or less at fullscreen on my 4090 it needs to be on including high by default, there is only one
+better GPU than the 4090 and most people do not have either. ... Also we can have High switch to Custom when VRS is
+toggled if you prefer." The standing target is Waveform at about 40 % GPU or less, fullscreen on the RTX 4090, read
+with its clock (Performance.md); Auto stays On at High at least until then. A granular choice that departs from what
+the resolved tier gives (VRS Off under Auto's On, say) shows the tier as Custom, so High never silently means two
+things; returning every choice to Auto shows the tier again.
 
 ### 5.3 UI status examples
 

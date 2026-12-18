@@ -2953,11 +2953,14 @@ class DisplayManager(QObject):
         """The activation's presentation values: the model's, plus the 3D Detail tier the 3D
         Settings resolve for ``mode_id`` (renderers never read Settings themselves)."""
         from core.settings.scene3d_quality import read_scene3d_section, resolve_visualizer_tier
+        from core.settings.scene3d_quality_features import resolved_quality_features
         from rendering.quick.bootstrap import last_validated_gpu
 
         section = None if self.settings_manager is None else read_scene3d_section(self.settings_manager.get)
-        return {**asdict(model),
-                "scene3d_detail": resolve_visualizer_tier(section, str(mode_id), gpu=last_validated_gpu())}
+        gpu = last_validated_gpu()
+        # And each 3D quality feature the mode admits, resolved (``scene3d_vrs``: Small_Changes box 2.2).
+        return {**asdict(model), "scene3d_detail": resolve_visualizer_tier(section, str(mode_id), gpu=gpu),
+                **resolved_quality_features(section, str(mode_id), gpu=gpu)}
 
     def _complete_quick_visualizer_mode_change(self, mode_id: str) -> None:
         """Persist one fully presented target activation and refresh menu truth."""

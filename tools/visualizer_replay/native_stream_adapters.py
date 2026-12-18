@@ -32,6 +32,10 @@ def program_item(mode, item, entry, first, images=()):
         if variant is None:
             raise ValueError(f"{mode} delivery lacks its program variant; regenerate deliveries")
         variant = tuple(variant)
+        if mode == "waveform_ribbon":
+            from native.core.python.waveform_check import delivered_variant
+
+            variant = delivered_variant(variant)   # a delivery from before the VRS toggle drew at full rate
         if mode == "sphere":
             from rendering.native.sphere_program import front_face
 

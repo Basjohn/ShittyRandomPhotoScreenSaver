@@ -93,6 +93,10 @@ class VisualizerModeDescriptor:
     # preset-authorable, and a mode that starts reading one drops it from here. This is the one offered/hidden
     # mechanism (the Kick Lane Gain / Transient Pulse mode filters folded in here).
     technical_hidden_suffixes: tuple[str, ...] = ()
+    # (feature id, the mode's recipe as the 3D Quality page states it) for each 3D quality feature the mode admits
+    # (core/settings/scene3d_quality_features.py; Scene3D_Quality_Architecture 3.3): membership only, never the
+    # feature's choices or policy. Its value is ``scene3d.<mode>_<feature>`` in the canonical defaults.
+    quality_features: tuple[tuple[str, str], ...] = ()
     # Whether this mode participates in the shared per-mode Rainbow settings
     # contract. Experimental modes may deliberately omit that product surface;
     # callers must consult the descriptor rather than assume every mode owns
@@ -486,6 +490,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         technical_setting_suffixes=('bar_count','audio_block_size','input_gain'),
         rainbow_controls=False,shared_bar_appearance=False,
         raw_musical_signals=True,
+        # VRS (Small_Changes box 2.2): the floor's ripples run along the rows, so it shades two pixels wide.
+        quality_features=(('vrs', 'the floor shaded two pixels wide; ribbons, beads and sparks at full rate'),),
         view_orbit_settings=('waveform_ribbon_turn','waveform_ribbon_tilt'),
         view_orbit_steps=(2./180.,2./90.),view_orbit_inertia=True,view_orbit_turn_wraps=False,
         view_auto_rotate_settings=('waveform_ribbon_auto_rotate','waveform_ribbon_auto_rotate_after','waveform_ribbon_auto_rotate_speed'),

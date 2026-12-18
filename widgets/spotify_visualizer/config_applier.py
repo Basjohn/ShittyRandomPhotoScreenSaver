@@ -241,6 +241,8 @@ def apply_presentation_vis_mode_kwargs(host: Any, kwargs: Dict[str, Any]) -> Non
         from rendering.gl_programs.scene3d import scene3d_detail
 
         host._scene3d_detail = scene3d_detail(kwargs['scene3d_detail']).name   # resolved upstream
+    if 'scene3d_vrs' in kwargs:
+        host._scene3d_vrs = bool(kwargs['scene3d_vrs'])   # the 3D Quality VRS toggle, resolved upstream
 
     # --- Spec'd modes' renderer-only controls (core/settings/visualizer_mode_settings.py) ---
     _apply_spec_controls(host, kwargs, logical=False)

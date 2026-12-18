@@ -509,6 +509,12 @@ operator (18 Dec): "waveform tests and the reactivity hashes will likely be out 
 we'll rebaseline much later after the github build at the earliest." So a Waveform P difference attributed to it is
 not chased or re-captured until the operator rules the re-baseline on the second ground; no other mode moves.
 
+**Waveform references draw at full rate (18 Dec 2026).** The 3D Quality toggle `scene3d.waveform_ribbon_vrs` (Auto:
+On) shades Waveform's floor at a coarse rate on Vulkan where the device supports it (Small_Changes box 2.2). A coarse
+rate is lossy and the device's, so the references and every replay draw the toggle's other program, VRS off
+(`reactivity_store._waveform_variants`; a delivery recorded before the toggle reads as full rate). The frame's
+parameters gained `scene3d_vrs`; whether Waveform's L covers them is checked at its rebaseline, already due above.
+
 ---
 
 ## 10. P readback cost: preserve coverage, reduce transport

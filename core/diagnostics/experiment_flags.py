@@ -91,9 +91,6 @@ class ExperimentFlags:
     only_display: int | None = None
     # ``--gpu-pass-timing``: the native core's per-pass GPU timer, into the frame trace (N2.6).
     gpu_pass_timing: bool = False
-    # ``--vrs``: the floor VRS A/B (Small_Changes box 2.2): Waveform's floor pass asks for a 2x2 shading rate. A
-    # renderer experiment, off unless admitted, until the operator accepts it into 3D Quality's registry.
-    vrs: bool = False
     # ``--graphics-backend=<name>``: the Qt Quick graphics backend asked for (one of GRAPHICS_BACKENDS); None is the
     # default (Vulkan). The backend owner (``rendering.quick.bootstrap``) decides what the process actually runs.
     graphics_backend: str | None = None
@@ -110,7 +107,6 @@ class ExperimentFlags:
 
 ONLY_DISPLAY_FLAG = "--only-display"
 GPU_PASS_TIMING_FLAG = "--gpu-pass-timing"
-VRS_FLAG = "--vrs"
 GRAPHICS_BACKEND_FLAG = "--graphics-backend"
 #: The backends ``--graphics-backend`` may name (``rendering.quick.bootstrap.QUICK_BACKENDS`` is the same pair).
 GRAPHICS_BACKENDS = ("opengl", "vulkan")
@@ -165,7 +161,6 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
     visualizer_engine_worker: bool | None = None
     in_process_chosen = False
     gpu_pass_timing = False
-    vrs = False
     graphics_backend: str | None = None
     for index, arg in enumerate(args):
         if arg == "--viz-switch-telemetry":
@@ -177,9 +172,6 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
             continue
         if arg == GPU_PASS_TIMING_FLAG:
             gpu_pass_timing = True
-            continue
-        if arg == VRS_FLAG:
-            vrs = True
             continue
         if arg == "--viz-engine-worker":
             visualizer_engine_worker = True
@@ -243,7 +235,6 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
         visualizer_engine_worker=visualizer_engine_worker,
         only_display=only_display,
         gpu_pass_timing=gpu_pass_timing,
-        vrs=vrs,
         graphics_backend=graphics_backend,
     )
 
@@ -262,7 +253,6 @@ def experiment_flag_tokens(argv: Sequence[str]) -> tuple[str, ...]:
         if (
             arg == "--viz-switch-telemetry"
             or arg == GPU_PASS_TIMING_FLAG
-            or arg == VRS_FLAG
             or arg == "--viz-engine-worker"
             or arg == "--viz-in-process"
             or arg == "--profile-cpu"
@@ -364,12 +354,6 @@ def gpu_pass_timing_admitted() -> bool:
     return active_experiment_flags().gpu_pass_timing
 
 
-def vrs_admitted() -> bool:
-    """True when ``--vrs`` admitted the floor VRS A/B (the native core still applies a rate only where the device
-    supports it at the pass's sample count)."""
-    return active_experiment_flags().vrs
-
-
 def graphics_backend_request() -> str | None:
     """The Qt Quick backend ``--graphics-backend`` asked for (``"opengl"`` or ``"vulkan"``), or None (the product
     start then runs the Graphics Backend setting). Read once, by the backend owner
@@ -402,8 +386,6 @@ __all__ = [
     "only_display_index",
     "GPU_PASS_TIMING_FLAG",
     "gpu_pass_timing_admitted",
-    "VRS_FLAG",
-    "vrs_admitted",
     "GRAPHICS_BACKEND_FLAG",
     "GRAPHICS_BACKENDS",
     "graphics_backend_request",

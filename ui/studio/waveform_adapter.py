@@ -566,7 +566,9 @@ def build_frame(configuration, snapshot, values: Mapping[str, Any]):
         if field.name == "scene":
             kwargs["scene"] = configuration.scene(snapshot)
         elif field.name == "parameters":
-            kwargs["parameters"] = freeze_render_fields(camera_parameters(values))
+            # The camera and the 3D Quality VRS toggle the Studio's settings link resolved (full rate without one).
+            kwargs["parameters"] = freeze_render_fields({**camera_parameters(values),
+                                                        "scene3d_vrs": bool(values.get("scene3d_vrs", False))})
         elif hasattr(snapshot, field.name):
             kwargs[field.name] = getattr(snapshot, field.name)
     return WaveformRibbonFrame(**kwargs)

@@ -133,6 +133,7 @@ class VisualizerSettingsStore:
         from ui.tabs.media.spec_mode_builder import technical_values
         config.update(technical_values(tab, self._mode))
         config["scene3d_detail"] = self._scene3d_detail()
+        config.update(self._scene3d_features())
         return config
 
     def _scene3d_detail(self) -> str:
@@ -143,6 +144,16 @@ class VisualizerSettingsStore:
         manager = getattr(self._tab, "_settings", None)
         section = read_scene3d_section(manager.get) if manager is not None and hasattr(manager, "get") else None
         return resolve_visualizer_tier(section, self._mode, gpu=last_validated_gpu())
+
+    def _scene3d_features(self) -> dict[str, bool]:
+        """The mode's 3D quality features as the stored 3D Settings resolve them (``scene3d_vrs``), as the display
+        manager hands them to the visualizer's presentation. A render context, not an edited value."""
+        from core.settings.scene3d_quality import read_scene3d_section
+        from core.settings.scene3d_quality_features import resolved_quality_features
+        from rendering.quick.bootstrap import last_validated_gpu
+        manager = getattr(self._tab, "_settings", None)
+        section = read_scene3d_section(manager.get) if manager is not None and hasattr(manager, "get") else None
+        return resolved_quality_features(section, self._mode, gpu=last_validated_gpu())
 
     def commit(self, values: Mapping[str, Any], changed: frozenset[str]) -> dict[str, Any]:
         from ui.tabs.media import framed_camera_editor as fce

@@ -59,7 +59,8 @@ def test_one_program_holds_every_stage_with_nothing_unread():
     from rendering.quick.visualizer.native_route import waveform_program, waveform_variant
 
     variant = waveform_variant(_snapshot())
-    assert len(variant) == 1                       # the backdrop alone: a Setting turning a stage off builds nothing
+    # The backdrop and the VRS toggle alone: a Setting turning a stage off builds nothing.
+    assert len(variant) == 2 and isinstance(variant[1], bool)
     program = waveform_program(variant)
     names = {p.name for p in program["passes"]}
     assert {pass_id for _file, _body, pass_id in PASS_FILES} - {"ribbon"} <= names
@@ -69,7 +70,7 @@ def test_one_program_holds_every_stage_with_nothing_unread():
                                     images=program["images"])
     assert '"passes"' in declared
     # Negative control: another backdrop is another program (its clear is declared).
-    other = waveform_program(((0.5, 0.0, 0.0),))
+    other = waveform_program(((0.5, 0.0, 0.0), variant[1]))
     assert program_json(other["passes"], other["targets"], other["streams"], images=other["images"])[0] != declared
 
 
@@ -138,7 +139,7 @@ def test_rule_a_single_samples_the_routes_scene_as_pythons():
     from tools.visualizer_replay import owner_render_parity as parity
 
     def scene_samples():
-        program = route.waveform_program(((0.0, 0.0, 0.0),))
+        program = route.waveform_program(((0.0, 0.0, 0.0), False))
         scene = next(t for t in program["targets"] if t.name == route.WAVEFORM_SCENE)
         return scene.samples
 
@@ -261,7 +262,7 @@ def test_waveforms_first_entry_never_imports_the_gl_renderer():
     probe = (
         "import sys\n"
         "from rendering.quick.visualizer import native_route as r\n"
-        "r.waveform_program(((0.0, 0.0, 0.0),))\n"
+        "r.waveform_program(((0.0, 0.0, 0.0), False))\n"
         "from rendering.quick.scene3d.waveform_plan import BURST_QUAD, SCENE_SAMPLES, floor_vertices\n"
         "bad = [m for m in ('OpenGL.GL', 'rendering.quick.scene3d.waveform', 'rendering.quick.scene3d.ribbon_bursts')"
         " if m in sys.modules]\n"
@@ -561,7 +562,7 @@ def test_the_shader_packs_are_read_from_disk_once_and_the_pool_warms_them(monkey
     warmed = len(reads)
     assert warmed > 0
     reads.clear()
-    native_route.waveform_program(((0.0, 0.0, 0.0),))            # the GUI thread's build
+    native_route.waveform_program(((0.0, 0.0, 0.0), True))       # the GUI thread's build
     assert reads == []
 
 

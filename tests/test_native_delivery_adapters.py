@@ -38,7 +38,9 @@ def test_program_adapter_uses_delivered_variant_canonical_program_and_image_size
     entry = {"variant": [[0.2, 0.4, 0.7]], "settings": {"delivered": 12}, "sizes": {"fog": [3, 4, 5], "scene": [9, 7]}}
     base.program_item(item, entry, 1.0, True)
     base.program_item(item, dict(entry, settings={"delivered": 15}), 1.0, False)
-    assert builds == [([0.2, 0.4, 0.7],)]
+    assert builds == [((0.2, 0.4, 0.7), False)]          # a delivery from before the VRS toggle: full rate
+    base.program_item(item, dict(entry, variant=[[0.2, 0.4, 0.7], True]), 1.0, True)
+    assert builds[-1] == ((0.2, 0.4, 0.7), True)        # a current delivery keeps its toggle
     assert calls[0] == ("program", (["pass"], {"delivered": 12}),
                         {"targets": ["target"], "streams": ["stream"], "images": [SimpleNamespace(name="fog")],
                          "unread": ["unused"]})
