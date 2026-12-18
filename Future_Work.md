@@ -104,6 +104,12 @@ combining (no physics engine, no extra animation clock):
 
 ## 4. Deferred maintenance / product work
 
+- Settings architecture for growth (operator, 19 Dec: "take note of any architectural suggestions you have for our
+  settings system to prevent further issues as we add more items"): per-mode slices, writes that declare what they
+  change, immutable stored values, one model per mode, migrations at load only, one control registry, no CPU work
+  on GUI-process threads, no disk on the GUI thread, SMP's own root, cost contracts as tests:
+  [Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md).
+
 - Live Settings independent-family projection while an unrelated unsupported key is held: current blocking protects
   whole-snapshot consistency. Reopen only for demonstrated usability/cost, with dependency isolation proved first;
   not a required correctness repair or a reason to weaken unknown-key recovery.

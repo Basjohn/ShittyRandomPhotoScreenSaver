@@ -1,0 +1,149 @@
+# Settings architecture for growth (proposals, 19 Dec 2026)
+
+[Return to Future Work](../../Future_Work.md) · Deferred: nothing here is admitted until the operator or
+`Current_Plan.md` promotes it.
+
+## Summary
+
+The operator asked (19 Dec) for architectural suggestions that keep the settings system cheap and safe as primitives,
+modes and eventually SMP add keys. Today's cost comes from one shape: every Visualizer change goes through one whole
+section of every mode's ~774 keys, built into one flat model and copied whole for safety. R-212, R-216 and R-308 each
+cut one path of that cost, but each new path pays it again until it is cut too. The proposals below change the shape
+so a change pays for what it changes by construction. They are ordered by value against risk; each names the proof it
+would need. The evidence is the preset-click work of 18-19 Dec (`Docs/Tasks/Performance.md`, box "A preset or mode
+click pays for what it changes"; R-308).
+
+## Index
+
+- [What today's cost is made of](#what-todays-cost-is-made-of)
+- [Proposals](#proposals)
+  - [1. A slice per mode](#1-a-slice-per-mode)
+  - [2. Writes declare what they change](#2-writes-declare-what-they-change)
+  - [3. Immutable stored values](#3-immutable-stored-values)
+  - [4. One model per mode](#4-one-model-per-mode)
+  - [5. Migrations at load only](#5-migrations-at-load-only)
+  - [6. One control registry generates everything](#6-one-control-registry-generates-everything)
+  - [7. No Python worker threads for CPU work in the GUI
+    process](#7-no-python-worker-threads-for-cpu-work-in-the-gui-process)
+  - [8. No disk on the GUI thread](#8-no-disk-on-the-gui-thread)
+  - [9. SMP gets its own root](#9-smp-gets-its-own-root)
+  - [10. Cost contracts as tests](#10-cost-contracts-as-tests)
+- [Suggested order](#suggested-order)
+
+## What today's cost is made of
+
+A preset click, measured 18-19 Dec on the frozen Extruded Bubble section, quiet machine, single thread:
+
+- **One whole pass** (`normalize_visualizer_section_mapping`) runs a dozen migrations, then builds the flat
+  `SpotifyVisualizerSettings` model from all ~774 keys, then serialises it back (~9-10 ms).
+- **The model is built again** for the activation (~5 ms).
+- **Safety copies** of whole sections: memos keep private deep copies and hand out fresh ones, and reads copy what
+  they return.
+- **Whole-model `asdict` copies** for the runtime and the presentation.
+
+A whole pass beside two render threads costs about twice its quiet time. The prepared steps of 19 Dec take the
+click's share off the GUI thread. But the work is the same, and a Python worker holds the GIL against the GUI
+thread (below).
+
+## Proposals
+
+### 1. A slice per mode
+
+Store the Visualizer section as shared keys plus one slice per mode, rather than one flat mapping. Normalising,
+comparing, copying and digesting a slice costs that mode's keys only. A preset step, a mode's Settings edit or a
+Studio edit then touches one slice. Mode-to-mode reads (lenders, active-mode mirrors) become declared dependencies of
+the shared slice.
+
+Proof: per mode, the whole section's canonical form equals the shared slice plus every mode slice, each normalised
+alone. Use the frozen settings and the fixed-point harness of `tests/test_visualizer_canonical_outputs.py`. Migration
+is a one-time split at load.
+
+### 2. Writes declare what they change
+
+Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
+Give each key's normaliser its dependencies, so canonicalising a write means normalising the dependency closure of the
+changed keys. R-212's key-local derivation (`normalize_visualizer_section_from_canonical`) is the special case with an
+empty closure.
+
+Listeners get the same delta, so a runtime re-applies only what changed. Today a same-mode preset or settings change is
+a whole re-activation of the engine session; `_activate_pending_mode_on_worker` already names a resolved settings delta
+as the next slice.
+
+### 3. Immutable stored values
+
+Store settings as frozen structures: mapping proxies over tuples and frozen dataclasses. Two things follow:
+
+- identity means equality, which today rests on a convention (`JsonSettingsStore.peek`: never changed in place);
+- memos and readers need no defensive deep copies.
+
+The canonical-output memo, the prepared steps and the activation memo all copy today to stay poison-proof. A large
+share of a click's remaining cost is those copies.
+
+Proof: a mutation of anything a reader receives raises, store-wide.
+
+### 4. One model per mode
+
+Replace the flat model with one typed model per mode plus a shared one. The engine worker needs only the active mode's
+kwargs, so the activation builds one small model, and pickles and `asdict` copies shrink with it. A primitive's new
+controls add fields to one mode's model, not to a class every mode pays for.
+
+### 5. Migrations at load only
+
+`_normalize_visualizer_section_whole` runs about twelve migration passes on every normalisation, click paths included.
+Run them once when a profile, an import or a preset file is loaded, and stamp the schema version. Then a hot path never
+meets a legacy key, and a stray one is refused rather than migrated quietly.
+
+### 6. One control registry generates everything
+
+The 3D quality-feature registry (`core/settings/scene3d_quality_features.py`) shows the pattern. Each control is
+declared once: its key, scope (mode, shared, display), default, coercion, dependencies and UI row. From that declaration
+come:
+
+- the normaliser;
+- the Settings and Studio rows;
+- the reactivity digest's names;
+- Custom and preset membership.
+
+A new primitive then adds declarations instead of hand-wiring six places, and a test can check that every stored key
+has exactly one declaration.
+
+### 7. No Python worker threads for CPU work in the GUI process
+
+Measured 19 Dec: the preset steps' preparation job (~50 ms of pure Python on a COMPUTE thread) ran beside the apply's
+GUI work in every click. The GUI thread waited at each GIL reacquisition, about 5 ms each time a CPU-bound thread runs,
+which is the convoy effect. That was R-104's lesson for feeds as well. The settle wait reduces the overlap but not the
+convoy.
+
+CPU-heavy settings work belongs in a process: the engine worker already holds each mode's logical state, and could
+resolve a mode's activation from the stored slice it is sent. Otherwise make the work small enough (1-5) not to need a
+thread.
+
+### 8. No disk on the GUI thread
+
+Settings `sync()`, preset file checks (`get_preset_file_path` → `is_file`), shader pack reads and folder resolution all
+ran on the GUI thread until each was found in a stall stack. Give every file read and write in settings and presets
+one owner off the GUI thread (the ordered writer for writes; a catalogue loaded at startup and on change for reads),
+and add a test that fails when the settings package touches the file system from the GUI thread.
+
+### 9. SMP gets its own root
+
+When SMP is admitted, give it its own settings root, canonical owner, slices and registry entries from the start,
+never keys inside the Visualizer section. It inherits proposals 1-8 instead of retrofitting them.
+
+### 10. Cost contracts as tests
+
+`tests/test_settings_visualizer_route_write_cost.py` counts whole passes per click. Grow it into a declared cost
+contract per hot path: a route write, a preset step, a mode step, a Studio edit, a Settings edit. Each names its
+allowed passes, model builds and deep copies, counted rather than timed. A new path that pays the whole section
+then fails a test instead of an operator run.
+
+## Suggested order
+
+1. **Proposal 10 first:** cheap, and it pins today's gains.
+2. **Then 5 and 8:** small and local.
+3. **Then 3:** it removes the copies the memos rely on.
+4. **Then 1 with 4:** the structural change, proved slice by slice.
+5. **Then 2 and 6.**
+6. **Proposal 9** waits for SMP's admission.
+7. **Proposal 7** becomes moot once 1-4 make the work small. If it is still needed then, it moves the resolution into
+   the engine worker.

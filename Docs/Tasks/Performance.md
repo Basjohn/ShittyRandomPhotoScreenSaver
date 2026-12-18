@@ -136,8 +136,13 @@ is historical. Separate runs do not establish the cause of the difference.
   log's samples are all on the apply), each click left one gap (the apply, 50-100 ms) where the baseline had two, and
   the first click was cold (164 ms; the admission now prepares it). A hidden run shows the click's GUI stall in the
   stall log only, never in `PERF_HUD` dt_max (the render thread keeps presenting); the operator's visible run showed
-  both. Still to measure on a quiet machine: the settle wait (no stall beside the job) and the steady-state cost of the
-  job itself (the GUI's per-frame GIL waits while it runs).
+  both. Measured with the settle wait and the admission's preparation (hidden D1, quiet,
+  `20261219_preset_click_settled`): the first click made no settings stall (164 ms before); of clicks 2-6 three made no
+  GUI stall of 40 ms or more at all and two made one each (47-49 ms: a native route arm, a frame with no Python); the
+  job ran beside a stall twice in the run. The GUI side of a preset click is done. What a click still shows is the
+  render side's apply: a 57-88 ms frame gap per click (`PERF_HUD` dt_max), the core's program change and first records
+  at the new activation, and a 176 ms frame with no Python at the first click. Next: attribute that in the core (the box
+  below, "Attribute shared program changes on D1"), and measure the mode click (double-click) with the warmed next mode.
 
   The hidden D1 baseline (`display/d1_run/20261219_preset_click_baseline`, EB frozen, six middle-clicks): each click
   stalled the GUI 50-97 ms at the click (the settings work above) and again about a second later, at the apply, 56-108
