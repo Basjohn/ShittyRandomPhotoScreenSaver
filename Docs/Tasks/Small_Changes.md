@@ -17,6 +17,19 @@ tests' waste and design, then a full project build from GitHub. The boxes own th
 
 ## Boxes
 
+Left from the Kelp Habitat merge, done first:
+
+- [ ] Split `rendering/gl_programs/extruded_bubble_program.py` (2,628 lines): the file stays the assembler; the
+  backdrop and shafts, the glass shading, and the drift, beads and trails bodies move to modules of their own. The
+  assembled shader texts stay byte-identical, which the packs test guards.
+- [ ] The Debian WSL2 check at ABI 65 (the lead's call; probe the displays first): import, hidden Vulkan drawing, and
+  Extruded Bubble with Kelp on Linux.
+- [ ] Retire the finished worktrees with `tools/agent_handover.py --retire` (never remove one holding a junction): the
+  near-specks one and `agent-a7c73588d63e6034e`; delete the merged branches `fix-cursor-shapes`,
+  `worktree-agent-a7c73588d63e6034e`, `setup-pause` and `fix-near-specks`. Keep `bead-base` until these boxes land.
+
+The operator's items:
+
 - [ ] **1. Neon Lake Vertex Trace follows the music.** Operator: "is it responding to sound since it doesn't seem like
   it, it seems like it just moves on its own accord ... Even at the slowest its still quite fast as well, we want it to
   be able to crawl during soft and speed up during high. Best linked to vocals or mids like most reactivity is and avoid
