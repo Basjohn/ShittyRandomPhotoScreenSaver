@@ -62,6 +62,9 @@ def test_only_the_floor_asks_for_a_coarse_rate_and_only_under_the_experiment(fla
 def test_the_experiment_flag_is_parsed_and_kept_out_of_the_saver_arguments(flags):
     assert flags.parse_experiment_flags(["--vrs"]).vrs is True
     assert flags.parse_experiment_flags([]).vrs is False
+    both = flags.parse_experiment_flags(["--gpu-pass-timing", "--vrs"])
+    assert both.gpu_pass_timing and both.vrs                         # each flag its own branch
+    assert not flags.parse_experiment_flags(["--gpu-pass-timing"]).vrs
     assert flags.experiment_flag_tokens(["/s", "--vrs"]) == ("--vrs",)
     flags.activate_experiment_flags(flags.parse_experiment_flags(["--vrs"]))
     assert flags.vrs_admitted() is True

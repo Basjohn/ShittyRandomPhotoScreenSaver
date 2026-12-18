@@ -266,6 +266,8 @@ after 8.10a/b exists.
    Do not stack them casually.
 9. Treat VRS as **lossy** even when no difference is immediately visible. Operator visual acceptance is required
    before it becomes a product/default quality path.
+   Waived for VRS by the operator, 18 Dec 2026: it ships as a 3D Quality toggle that turns it off
+   ([Scene3D_Quality_Architecture 5.2](Scene3D_Quality_Architecture.md#52-initial-auto-policy)).
 
 ### 6.3 VRS suitability matrix
 

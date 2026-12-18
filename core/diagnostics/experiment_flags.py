@@ -177,6 +177,7 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
             continue
         if arg == GPU_PASS_TIMING_FLAG:
             gpu_pass_timing = True
+            continue
         if arg == VRS_FLAG:
             vrs = True
             continue

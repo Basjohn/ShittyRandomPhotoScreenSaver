@@ -46,21 +46,28 @@ The operator's items:
   will be a 3D Quality toggle, on by default at every tier (operator, 18 Dec), through the existing rules. First the
   per-draw VRS A/B on the `floor` pass alone (operator, 18 Dec: "Would VRS help for this?"; rules and verdicts: [Vulkan
   performance research 6.2-6.4](../Future_Work/Native_Core_Vulkan_Performance_Research.md#62-vrs-architecture-rule): the
-  floor is conditional, the mist a prime candidate, ribbons and strands never; 1x1 against 2x2, VRS the only variable,
-  lossy so the operator accepts it); then, if needed, (Floor Give and the floor at a reduced resolution where the
-  picture allows, the prepass cap at display-wide), proved on the frozen set with `--gpu-units` and a 3x sheet, then
-  re-run the test batch beside a display-wide D1 run. **VRS change set (mapped 18 Dec):** `rendering/native/mode.py`
-  `ModePass` gains `shading_rate` (emitted only when set, as `viewport`); `native_route.py` sets 2x2 on `floor` only;
+  floor is conditional, the mist a prime candidate, ribbons and strands never; 1x1 against 2x2, VRS the only variable;
+  no acceptance gate, since the toggle turns it off (operator, 18 Dec)); then, if needed, (Floor Give and the floor at a
+  reduced resolution where the picture allows, the prepass cap at display-wide), proved on the frozen set with
+  `--gpu-units` and a 3x sheet, then re-run the test batch beside a display-wide D1 run. **After VRS lands (operator, 18
+  Dec):** "You won't need my approval for acceptance since it's a toggle, if I dislike it we can rework it and I can
+  just turn it off in 3D Quality no? After it has landed I would measure with and without it and then look for other cut
+  areas and consider FSR & DLSS but only if you cannot find pixel identical cuts after VRS is in." The operator measures
+  with and without; the next cuts sought are pixel-identical ones; DLSS and FSR (Scene3D_Quality_Architecture Q5) only
+  if none remain. **VRS change set (mapped 18 Dec):** `rendering/native/mode.py` `ModePass` gains `shading_rate`
+  (emitted only when set, as `viewport`); `native_route.py` sets 2x2 on `floor` only;
   `native/core/src/mode_content.h/.cpp` parse it (key whitelist, near the `viewport` parse, echoed), the pass pipeline
   helper sets `UsesShadingRate`, every draw sets its rate (1x1 for every other pass) gated on
   `QRhi::VariableRateShading` and `supportedShadingRates(samples)` (the scene target is 2x MSAA); the A/B is a renderer
-  experiment with no Settings change; once accepted, the toggle enters 3D Quality as the first feature of the
-  quality-feature registry ([Scene3D_Quality_Architecture
+  experiment with no Settings change; once it measures a saving, the toggle enters 3D Quality as the first feature of
+  the quality-feature registry ([Scene3D_Quality_Architecture
   3.2](../Future_Work/Scene3D_Quality_Architecture.md#32-new-quality-feature-registry), not built yet; on by default at
   every tier), never a one-off key; the A/B admits it with `--vrs` (`core/diagnostics/experiment_flags.py`,
-  `--app-arg=--vrs` in the live check); ABI 65 -> 66 (`abi.h`, `loader.py`); native build on GitHub only; proof packet
-  per research 6.4. Evidence: `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`,
-  `display/d1_run/20261218_tv_*`. Evidence: `.artifacts/evidence/display/d1_run/20261218_stall_*`,
+  `--app-arg=--vrs` in the live check); the flag exists for the A/B alone: it is deleted when the toggle lands and the
+  3D Quality toggle (on by default) replaces it, never a standing A/B toggle (decision style, 30 Aug); ABI 65 -> 66
+  (`abi.h`, `loader.py`); native build on GitHub only; proof packet per research 6.4. Evidence:
+  `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`, `display/d1_run/20261218_tv_*`. Evidence:
+  `.artifacts/evidence/display/d1_run/20261218_stall_*`,
   `.artifacts/evidence/visualizers/waveform_ribbon/live_check/20261218_stall_game60`.
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
   tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there. Replace

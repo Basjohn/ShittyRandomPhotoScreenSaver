@@ -345,14 +345,18 @@ Until mode-specific measurements justify another policy:
 
 | Resolved 3D Detail | VRS Auto |
 | --- | --- |
-| High | Off |
+| High | On (operator, 18 Dec 2026; Off before) |
 | Balanced | On, accepted conservative recipe only |
 | Performance | On |
 | KAK | On |
 
-A mode may override this only as part of that mode's VRS admission evidence. If future testing demonstrates a VRS
-recipe that is visually indistinguishable at High and the operator accepts it, High may later use it; do not assume
-that up front.
+A mode may override this only as part of that mode's VRS admission evidence. **Operator, 18 Dec 2026** (Waveform's
+floor, Small_Changes box 2.2): "Default will be on though, even on high unless I say otherwise." and "You won't need
+my approval for acceptance since it's a toggle, if I dislike it we can rework it and I can just turn it off in 3D
+Quality no? After it has landed I would measure with and without it and then look for other cut areas and consider FSR
+& DLSS but only if you cannot find pixel identical cuts after VRS is in." So Auto resolves On at every tier, and a
+mode's VRS recipe needs no operator acceptance gate: Off is one toggle away. A recipe still passes the research's A/B
+(a measured saving, VRS the only variable) before the mode gains the row (Q4).
 
 ### 5.3 UI status examples
 
