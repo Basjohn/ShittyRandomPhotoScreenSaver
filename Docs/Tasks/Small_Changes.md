@@ -64,16 +64,21 @@ The operator's items:
   can rework it and I can just turn it off in 3D Quality no? After it has landed I would measure with and without it and
   then look for other cut areas and consider FSR & DLSS but only if you cannot find pixel identical cuts after VRS is
   in." **Target (operator, 18 Dec):** Waveform at about 40 % GPU or less, fullscreen on the 4090, read with its clock;
-  VRS On by default at every tier until then. **Pixel-identical cuts (18 Dec, in hand):** per pass at display-wide 4K
-  (frozen, VRS Off, `20261218_vrs21_off`): floor 0.92 ms, prepass 0.91, OIT resolve 0.57, sky 0.46, ribbon body 0.25,
-  beads 0.20. (1) The sky shaded the whole scene, its run then ended and the floor's run reloaded the 4K 2x attachments
-  to overwrite everything below the horizon: the floor now draws first and the sky after it in the same run, at the far
-  plane under `less_equal`, so early depth rejects it wherever the floor wrote (D32F keeps the floor's clamp below 1.0);
-  its emission, always zero, is no longer added. Proof: native frames before and after hashed by
-  `native_stream_player.py --against`, no frame changed. (2) Next: the resolve runs once per sample over the whole scene
-  to discard empty ones; a stencil mark from the ribbon body would keep those from starting (the scene's depth is D32F,
-  no stencil: a native change). Evidence: `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`,
-  `20261218_vrs_*`, `display/d1_run/20261218_tv_*`. Evidence: `.artifacts/evidence/display/d1_run/20261218_stall_*`,
+  VRS On by default at every tier until then. **Pixel-identical cuts (18 Dec):** per pass at display-wide 4K (frozen,
+  VRS Off, `20261218_vrs21_off`): floor 0.92 ms, prepass 0.91, OIT resolve 0.57, sky 0.46, ribbon body 0.25, beads 0.20.
+  (1) The sky shaded the whole scene, its run then ended and the floor's run reloaded the 4K 2x attachments to overwrite
+  everything below the horizon: the floor now draws first and the sky after it in the same run, at the far plane under
+  `less_equal`, so early depth rejects it wherever the floor wrote (D32F keeps the floor's clamp below 1.0); its
+  emission, always zero, is no longer added. Proof: native frames before and after hashed by
+  `native_stream_player.py --against`: 1138 judged, none changed (the control, `less`, changed them from frame 7).
+  Measured visible on D1, display-wide 4K, frozen, VRS on, back to back (`live_check/20261218_sky_vis_before`,
+  `_after`): frame work 5606 -> 5143 ms x MHz (-8.3 %), utilisation x clock -7.1 %, sky and floor 1644 -> 1267 (-23 %),
+  the pre-pass unchanged; the driver again took it as clock (1485 -> 1380 MHz at 38 %), about 0.31 ms a frame at a fixed
+  1485 MHz. Landed with its guard (`test_native_waveform_route.py`). (2) Next: the resolve runs once per sample over the
+  whole scene to discard empty ones; a stencil mark from the ribbon body would keep those from starting (the scene's
+  depth is D32F, no stencil: a native change). Evidence:
+  `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`, `20261218_vrs_*`, `display/d1_run/20261218_tv_*`.
+  Evidence: `.artifacts/evidence/display/d1_run/20261218_stall_*`,
   `.artifacts/evidence/visualizers/waveform_ribbon/live_check/20261218_stall_game60`.
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
   tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there. Replace

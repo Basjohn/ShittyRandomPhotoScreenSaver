@@ -1178,6 +1178,13 @@ structure, never authored values:
   sides (its negative control) stays unfolded; the reflection pass draws a point where the main pass draws its mirror
   image (a reference on the axis itself fails it); the packet-rebased frame draws as the world frame; the renderer's
   culled span holds every point drawn in the frame (the true frustum's misses them on a turned camera).
+- `tests/test_native_waveform_route.py` — Waveform's native route: one program holds every stage with nothing
+  unread; the pre-pass reads the reflection with its own mips; a frame publishes only for its drawn card's view
+  and an unready ribbon is held; the scene composites in the core's rows; the glass sits under the ribbons and
+  its glow over them; the sky follows the floor in the same run at the far plane under `less_equal`, its
+  emission unwritten and its mirror untouched (Small_Changes box 2.2: early depth keeps it off the floor); a
+  stage off draws nothing through its counts; the floor maps are prepared once on the pool, reused, released
+  with their last consumer and never kept for a dropped request; shader packs are read from disk once.
 - `tests/test_native_vrs_floor.py` — Waveform's floor VRS (Small_Changes box 2.2): a pass declares a shading rate only
   when it asks for one; only the floor asks, at `WAVEFORM_FLOOR_SHADING_RATE`, and only while the frame's resolved
   `scene3d_vrs` is on (off, the program differs by that key alone); the variant carries the toggle; the core admits

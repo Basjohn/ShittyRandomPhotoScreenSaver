@@ -59,10 +59,12 @@ def test_every_file_is_its_python_text(monkeypatch):
         defines = [line for line in lines if line.startswith("#define ") and line.split()[-1] in named
                    and len(line.split()) == 3]
         assert len(defines) == len(members), wrapper
-        # A pass into a target with fewer attachments than the scene's defines exactly its FILE_DEFINES.
+        # Every pass file defines exactly its FILE_DEFINES (its target's attachments, rows and the sky's depth).
         own = [f"#define {name}" for name in files.FILE_DEFINES.get(wrapper, ())]
-        assert [line for line in lines if line.startswith(("#define SRPSS_NO_", "#define SRPSS_SCENE_ITEM_ONLY", "#define SRPSS_GL_FORM_TARGET",
-                                                                      "#define SRPSS_FLOOR_CACHE"))] == own, wrapper
+        # The wrapper's own bare ``#define SRPSS_<NAME>`` lines (a member's rename has a value; the body's own defines
+        # are not the wrapper's).
+        header = (_folder() / wrapper).read_text(encoding="utf-8").splitlines()
+        assert [line for line in header if line.startswith("#define SRPSS_") and len(line.split()) == 2] == own, wrapper
         kept = [line for line in lines if line not in defines and not line.startswith("// Waveform Ribbon")
                 and line not in own]
         assert "\n".join(kept) == files._bodies()[body], wrapper

@@ -198,6 +198,24 @@ def test_the_beads_glass_is_under_the_ribbons_and_its_glow_over_them():
     assert any(sampler.texture.startswith("ribbon_behind.") for sampler in glass.samplers)
 
 
+def test_the_sky_follows_the_floor_in_its_run_where_the_floor_left_the_clear_depth():
+    """The scene's sky draws right after the floor, in the same run, at the far plane under less_equal: early depth
+    keeps it off every pixel the floor drew, and its emission (always zero) is not written. Its mirror keeps its own
+    depth."""
+    from rendering.gl_programs.waveform_shader_files import FILE_DEFINES
+    from rendering.quick.visualizer.native_route import waveform_program, waveform_variant
+
+    passes = waveform_program(waveform_variant(_snapshot()))["passes"]
+    order = [p.name for p in passes]
+    by_name = {p.name: p for p in passes}
+    sky, floor = by_name["sky"], by_name["floor"]
+    assert order.index("sky") == order.index("floor") + 1 and sky.target == floor.target
+    assert floor.depth_write and sky.depth_test == "less_equal" and not sky.depth_write
+    assert [output.write for output in sky.outputs] == [True, False]
+    assert "SRPSS_SKY_FAR" in FILE_DEFINES["waveform_sky.vert"]
+    assert "SRPSS_SKY_FAR" not in FILE_DEFINES.get("waveform_sky_mirror.vert", ())
+
+
 def test_the_record_fits_the_cores_field_limit():
     from core.visualizer_engine.waveform_native_schema import LAYOUT
 
