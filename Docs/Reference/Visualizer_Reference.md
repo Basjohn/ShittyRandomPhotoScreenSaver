@@ -651,6 +651,10 @@ beyond the local viewport without inventing a card or second presentation owner.
 
 Frameless does not mean display-global or separate-window rendering.
 
+Frameless omits only the mode's own frame. The Expanded Visualizer's overlay cards (Now Playing, the preset name) still
+draw the widget cards' chrome: a frameless record carries it, authored and scale-free, as `overlay_chrome`
+(`resolve_visualizer_presentation`; resize and every display style keep it). Side defect, 19 Dec 2026.
+
 ## 11. Canonical aspect, scale and viewport extent
 
 Quick deliberately retires the pre-Quick per-mode preferred-height/growth customization:

@@ -1082,8 +1082,9 @@ class ResolvedVisualizerPresentation:
     # card). Never persisted.
     display_style: str = "default"
     # The chrome the full-display overlays' own optional cards draw (border width, corner radius, shadow) when the
-    # display style handed the resolver another frame: the widget cards' chrome, kept whatever the expanded card's
-    # frame is. Empty: the frame's own (every record but a non-Default display-wide one). Never persisted.
+    # card's frame is not it: the widget cards' chrome, kept whatever the expanded card's frame is. Set on a frameless
+    # shell's records (its frame draws no chrome; authored, scale-free) and on a non-Default display-wide record.
+    # Empty: the frame's own (a card shell's records but those). Never persisted.
     overlay_chrome: FrozenFields = FrozenFields()
 
     def __post_init__(self) -> None:

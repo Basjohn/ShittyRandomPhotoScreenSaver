@@ -244,6 +244,17 @@ def resolve_visualizer_presentation(
             ),
         }
     )
+    # A frameless shell draws none of the card chrome above, but the full-display overlays' own cards (Now Playing,
+    # the preset name) still draw the widget cards' chrome (19 Dec: Now Playing lost its border over Sphere): the
+    # record carries it as authored, scale-free, as every widget card draws it. A card shell's frame is that chrome.
+    overlay_chrome = {} if is_card else {
+        "border_width": authored_border,
+        "corner_radius": authored_radius,
+        "shadow_enabled": bool(shadow_enabled),
+        "shadow_color": tuple(shadow_color),
+        "shadow_blur": authored_shadow_blur,
+        "shadow_offset": authored_shadow_offset,
+    }
 
     return ResolvedVisualizerPresentation(
         shell_policy=policy.shell_policy,
@@ -263,6 +274,7 @@ def resolve_visualizer_presentation(
         content_rotation_quarters=rotation_quarters,
         shell_style=style,
         expanded_display=bool(expanded_display),
+        overlay_chrome=freeze_render_fields(overlay_chrome),
     )
 
 
@@ -383,7 +395,7 @@ def resize_visualizer_presentation(
 
     shadow_offset = style["shadow_offset"]
     shadow_extensions = style["shadow_extensions"]
-    return resolve_visualizer_presentation(
+    resized = resolve_visualizer_presentation(
         policy=policy,
         display_size=display_size,
         outer_origin=outer_origin,
@@ -412,6 +424,9 @@ def resize_visualizer_presentation(
             float(value) / baseline_scale for value in shadow_extensions
         ),
     )
+    # A frameless shell's style holds none of the widget cards' chrome (its frame draws none): the scale-free chrome
+    # the overlays' cards draw goes with the record unchanged.
+    return replace(resized, overlay_chrome=baseline.overlay_chrome)
 
 
 def expanded_card_inset(ordinary: ResolvedVisualizerPresentation) -> float:
@@ -476,7 +491,8 @@ def resolve_expanded_visualizer_presentation(
     border width and colour with square outer corners (lead, 12 Nov; the border's inner arc follows
     ``inner_corner_radius``, here 0), ``hide_borders`` hands it no border and square corners, so the content rect is
     the display. Neither draws the card shadow (nothing of it could reach the display). Their record carries the
-    style and, for the full-display overlays' own cards, the ordinary chrome (``overlay_chrome``).
+    style and, for the full-display overlays' own cards, the ordinary chrome (``overlay_chrome``). A frameless shell's
+    record carries its ordinary record's ``overlay_chrome`` (the widget cards' chrome) in every style.
     """
 
     from core.settings.fullscreen_overlays import (
@@ -554,6 +570,9 @@ def resolve_expanded_visualizer_presentation(
         shadow_spread=_as_drawn(style["shadow_spread"]),
         shadow_extensions=tuple(_as_drawn(value) for value in style["shadow_extensions"]),
     )
+    if len(ordinary.overlay_chrome) > 0:
+        # A frameless shell: the record carries the widget cards' chrome for the overlays' own cards, in every style.
+        return replace(record, display_style=display_style, overlay_chrome=ordinary.overlay_chrome)
     if not edge_to_edge:
         return record
     # The full-display overlays' own cards keep the widget cards' chrome (the card as it draws it at Default).

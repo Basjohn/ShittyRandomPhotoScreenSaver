@@ -40,14 +40,14 @@ def host(qt_app):
         display.close()
 
 
-def _records(style: str, dpr: float = 1.25, card: dict | None = None):
+def _records(style: str, dpr: float = 1.25, card: dict | None = None, mode: str = "devcurve"):
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from widgets.spotify_visualizer.presentation_geometry import (
         resolve_expanded_visualizer_presentation,
         resolve_visualizer_presentation,
     )
 
-    ordinary = resolve_visualizer_presentation(policy=get_visualizer_presentation_policy("devcurve"),
+    ordinary = resolve_visualizer_presentation(policy=get_visualizer_presentation_policy(mode),
                                                display_size=DISPLAY, outer_origin=(24.0, 300.0), dpr=dpr,
                                                **(CARD if card is None else card))
     return ordinary, resolve_expanded_visualizer_presentation(ordinary, display_size=DISPLAY, dpr=dpr,
@@ -243,3 +243,42 @@ def test_now_playing_borderless_has_no_feather_but_other_shadows_remain(
     for _ in range(4):
         host.render()
     assert not numpy.array_equal(zero_blur, host.read())
+
+
+@pytest.mark.parametrize("style", DISPLAY_STYLES)
+@pytest.mark.parametrize("mode", ["sphere", "extruded_spectrum", "devcurve"])
+def test_now_playing_keeps_the_bordered_widget_chrome_over_a_frameless_mode(host, mode, style):
+    """Side defect 19 Dec: over a frameless mode (Sphere, Extruded Spectrum) the expanded Now Playing card lost its
+    border under a bordered Widget Theme (the frameless frame's zero border was handed to the overlays' cards). Its
+    card draws the widget cards' chrome whatever the mode's shell; the mode's own frame stays as it was (a frameless
+    shell draws none). A carded mode is the control. Read from the card the Now Playing slot draws."""
+    from PySide6.QtQuick import QQuickItem
+
+    from core.settings.default_contract import resolve_card_border_width_px
+    from core.settings.visualizer_mode_registry import VisualizerShellPolicy, get_visualizer_presentation_policy
+    from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
+
+    theme_width = resolve_card_border_width_px({"global": {"borderless": False, "card_border_width_px": 3}})
+    assert theme_width > 0.0                                                      # the bordered theme
+    _ordinary, record = _records(style, card=dict(CARD, border_width=theme_width), mode=mode)
+    scene = host.scene
+    scene.apply_visualizer_presentation(record, active=True)
+    value = canonical_fullscreen_overlays()
+    value["now_playing"].update(card=True, always_show=True, corner="bottom_left")
+    scene.set_visualizer_expanded_overlay_config(resolve_expanded_overlay_config({"fullscreen_overlays": value}))
+    scene.set_visualizer_expanded_overlays_drawn(True)
+    stage = scene._expanded_overlay_stage()
+    assert stage is not None, "the overlays did not load"
+    stage.setProperty("editing", True)                                            # Now Playing shows (a placeholder)
+    for _ in range(4):
+        host.render()
+    slot = stage.findChild(QQuickItem, "expandedOverlayNowPlaying")
+    card = slot.findChild(QQuickItem, "expandedOverlayCard").property("item")
+    assert card is not None, "Now Playing drew no card"
+    assert float(card.property("borderWidth")) == theme_width
+    assert float(card.property("cornerRadius")) > 0.0 and card.property("shadowEnabled") is True
+    # The mode's own frame is untouched: a frameless shell draws no border, a card its own.
+    frameless = get_visualizer_presentation_policy(mode).shell_policy is VisualizerShellPolicy.FRAMELESS
+    root_border = float(scene._visualizer_root.property("cardBorderWidth"))
+    assert root_border == record.border_width
+    assert (root_border == 0.0) is (frameless or style == "hide_borders")

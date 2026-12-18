@@ -66,8 +66,12 @@ def _mismatches(baseline, *, display_style=None):
             wrong.append(label)
             continue
         # A field added since (the style's own record facts) holds its dataclass default: the record is the same.
+        # The one exception draws no frame pixel: a frameless shell carries the widget cards' chrome for the
+        # overlays' own cards (``overlay_chrome``, 19 Dec), its ordinary record's.
         for name in set(fields) - set(expected):
-            if getattr(expanded, name) != defaults[name]:
+            default = (record.overlay_chrome if name == "overlay_chrome"
+                       and record.shell_policy is not VisualizerShellPolicy.CARD else defaults[name])
+            if getattr(expanded, name) != default:
                 wrong.append(label)
                 break
     return wrong
@@ -330,3 +334,32 @@ def test_negative_control_a_card_sized_from_the_window_leaves_the_monitor():
             if device != monitor:
                 escaped.append((name, dpr))
     assert len(escaped) == len(LAYOUTS) * len(LAYOUT_DPRS), escaped
+
+
+@pytest.mark.parametrize("mode", ["sphere", "extruded_spectrum"])
+def test_a_frameless_shell_carries_the_widget_chrome_for_the_overlay_cards_through_resize_and_every_style(mode):
+    """Side defect 19 Dec: a frameless shell draws no frame, but the overlays' own cards still draw the widget cards'
+    chrome. The ordinary record carries it (not its frame's zeros), a resize keeps it, and every display style's
+    record hands it on; the frame itself stays frameless."""
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+    from widgets.spotify_visualizer.presentation_geometry import resize_visualizer_presentation
+    from tests._visualizer_presentation import resolve_presentation
+
+    size, dpr = DISPLAYS["1920x1080_125"]
+    chrome = CHROMES["shadow_se"]
+    base = resolve_presentation(policy=get_visualizer_presentation_policy(mode), display_size=size, dpr=dpr,
+                                outer_origin=(32.0, 400.0), **chrome)
+    assert base.shell_policy is VisualizerShellPolicy.FRAMELESS and base.border_width == 0.0
+    carried = base.overlay_chrome
+    assert carried["border_width"] == chrome["border_width"] > 0.0
+    assert carried["corner_radius"] > 0.0 and carried["shadow_enabled"] is True
+    resized = resize_visualizer_presentation(base, display_size=size, outer_origin=(32.0, 400.0), relative_scale=1.4)
+    assert resized.overlay_chrome == carried and resized.border_width == 0.0
+    for style in DISPLAY_STYLES:
+        expanded = resolve_expanded_visualizer_presentation(base, display_size=size, dpr=dpr, display_style=style)
+        assert expanded.overlay_chrome == carried, style
+        assert expanded.border_width == 0.0 and expanded.shell_style["shadow_enabled"] is False, style
+    # Control: a card shell's frame is the widget chrome; its ordinary record carries nothing extra.
+    card = resolve_presentation(policy=get_visualizer_presentation_policy("devcurve"), display_size=size, dpr=dpr,
+                                outer_origin=(32.0, 400.0), **chrome)
+    assert len(card.overlay_chrome) == 0
