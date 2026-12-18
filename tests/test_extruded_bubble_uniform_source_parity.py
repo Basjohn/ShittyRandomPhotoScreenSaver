@@ -9,11 +9,12 @@ from pathlib import Path
 import struct
 import sys
 import unittest
-from tests._eb_program_source import program_source
 
 ROOT = Path(__file__).resolve().parents[1]
 if __name__ == '__main__':
     sys.path.insert(0, str(ROOT))
+
+from tests._eb_program_source import program_source  # noqa: E402  (after the direct run's path)
 
 RENDER = ROOT / 'rendering/native/extruded_bubble_values.py'     # the native route's values own the stream terms
 

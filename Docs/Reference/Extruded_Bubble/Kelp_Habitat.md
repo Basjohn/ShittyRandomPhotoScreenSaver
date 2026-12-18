@@ -30,7 +30,7 @@ mode draws as it always did and the control says why. The goal picture, the open
 | Shader texts, grid and counts | `rendering/gl_programs/extruded_bubble_habitat.py` |
 | The stone's and the blade's fine relief | `rendering/gl_programs/extruded_bubble_relief.py` |
 | The light grid, and the fixed light's height and width | `rendering/gl_programs/extruded_bubble_light_grid.py` |
-| Fixed Light Place: surface, rays, murk; the clear glass | `rendering/gl_programs/extruded_bubble_program.py` (`waveletSurface`, `placedShafts`, `placedMurk`, `clearGlass`) |
+| Fixed Light Place: surface, rays, murk; the clear glass | `rendering/gl_programs/extruded_bubble_water_glsl.py` (`waveletSurface`, `placedShafts`, `placedMurk`); `extruded_bubble_shade_glsl.py` (`clearGlass`) |
 | Packs (`eb_kelp_*.qsb`, `eb_shafts_kelp`, `eb_*_clear*`), member names (one name, `habitat`, for all four draws) | `rendering/native/extruded_bubble_shaders.py`; bake with `tools/eb_native_shaders.py --write` |
 | Passes, buffers, images, the variants | `rendering/native/extruded_bubble_program.py` (`variant_of`: samples, habitat, clear bubbles) |
 | Settings to values, the layout key, the current, the lens | `rendering/native/extruded_bubble_values.py` (`kelp_layout`, `kelp_current`, `kelp_counts`, `_placed_light`) |

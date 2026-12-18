@@ -390,8 +390,9 @@ extent), no input picture (`native_fields.py` `propagation_recipe`; playbook
 `rendering/gl_programs/scene3d_spheres.py`, `scene3d_optics.py`, `scene3d_water.py`, `scene3d_sky.py` (import-safe GLSL
 plus CPU mirrors, no resources). Exact sphere silhouettes from one quad per instance with true surface depth; exact
 Fresnel, thin film, sphere refraction and hollow-sphere light-path tracing (up to eight paths); deep-water waves,
-caustics, Snell's window and medium absorption. Consumers: Extruded Bubble (`extruded_bubble_program.py:13-15`,
-`extruded_bubble_scene.py:33`); the sky functions by Neon Lake (`neon_celestial.py:11`). Tests:
+caustics, Snell's window and medium absorption. Consumers: Extruded Bubble (`extruded_bubble_glass_glsl.py:12-15`,
+`extruded_bubble_populations_glsl.py:14-16`, `extruded_bubble_scene.py:33`); the sky functions by Neon Lake
+(`neon_celestial.py:11`). Tests:
 `test_scene3d_spheres.py`, `test_scene3d_spheres_mirrors.py`, `test_scene3d_optics_water.py`, `test_scene3d_sky.py`,
 `test_scene3d_glsl_mirrors.py`. Native: **N4.g** ("sphere impostors, shared optics and underwater light (Extruded
 Bubble)"). No class stated. Notes: rough transmission and dispersion were evaluated and recorded unnecessary for the

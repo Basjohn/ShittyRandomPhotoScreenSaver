@@ -33,7 +33,12 @@ def _vertex_stages() -> dict[str, str]:
                 for target in node.targets:
                     if isinstance(target, ast.Name):
                         named[target.id] = _literal_fragments(node.value, named)
-    return {name: named[name] for name in ('FULL_VERTEX', 'BUBBLE_VERTEX', 'CLUSTER_VERTEX', 'PARTICLE_VERTEX')}
+    stages = {name: named[name] for name in ('FULL_VERTEX', 'BUBBLE_VERTEX', 'CLUSTER_VERTEX', 'PARTICLE_VERTEX')}
+    # A body resolved out of order (a module read after the one that joins it in) would leave a stage empty, and every
+    # check below would pass on nothing: each stage has to carry its own main and position.
+    for name, text in stages.items():
+        assert 'void main()' in text and 'gl_Position' in text, f'{name}: its body did not resolve'
+    return stages
 
 
 class ExtrudedBubbleShaderContractTests(unittest.TestCase):
