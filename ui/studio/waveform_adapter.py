@@ -879,9 +879,10 @@ def ribbon_world_points(frame, index):
 
 
 def _project(matrix, points, size):
+    """Screen positions of ribbon-attached world points, drawn as the renderer draws them (``axial_clip``)."""
     import numpy as np
-    homogeneous = np.c_[points[:, :3], np.ones(len(points))]
-    clip = homogeneous @ matrix.T
+    from core.waveform_ribbon_view import axial_clip
+    clip = axial_clip(matrix, points)
     w = clip[:, 3:4]
     ndc = clip[:, :3] / np.where(np.abs(w) < 1e-9, 1e-9, w)
     screen = np.c_[(ndc[:, 0] + 1.0) * .5 * size[0], (1.0 - ndc[:, 1]) * .5 * size[1]]

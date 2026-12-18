@@ -93,6 +93,19 @@ bool srpssOutsideItem(vec2 viewport, vec2 targetPx) {
 #endif
 #endif
 
+const vec2 AXIAL_REST=vec2(0.0,0.0);
+vec4 axialClip(mat4 mvp, vec3 p) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,0.5,2.0);
+    return clip;
+}
+vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
+    vec4 plain=mvp*vec4(anchor,1.0), shifted=axialClip(mvp,anchor);
+    if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
+    return clip;
+}
+
 
 
 
@@ -257,7 +270,7 @@ float behind() { return 0.6+2.5*vBall.w; }
 vec3 around(vec3 from, vec3 way, vec3 facing, float level) {
     float away=-dot(way,facing);
     float travel=clamp((behind()+dot(from-vBall.xyz,facing))/max(away,0.12),0.0,16.0);
-    vec4 clip=uMvp*vec4(from+way*travel,1.0);
+    vec4 clip=axialClip(uMvp,from+way*travel);   // the ribbons' picture is drawn axially
     vec2 uv=ndcToUv(clip.xy/max(clip.w,1e-3));
     vec2 inside=smoothstep(vec2(0.0),vec2(0.06),uv)*smoothstep(vec2(0.0),vec2(0.06),1.0-uv);
     vec3 light=textureLod(uBehind,clamp(uv,vec2(0.0),vec2(1.0)),level).rgb;
@@ -265,7 +278,7 @@ vec3 around(vec3 from, vec3 way, vec3 facing, float level) {
 }
 // The ribbons' light a little way from the ball, spread wide: what falls on it from that side.
 vec3 fallingFrom(vec3 at, float level) {
-    vec4 clip=uMvp*vec4(at,1.0);
+    vec4 clip=axialClip(uMvp,at);
     return min(textureLod(uBehind,clamp(ndcToUv(clip.xy/max(clip.w,1e-3)),vec2(0.0),vec2(1.0)),level).rgb,vec3(8.0));
 }
 void main() {

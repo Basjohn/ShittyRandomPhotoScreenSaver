@@ -99,6 +99,19 @@ bool srpssOutsideItem(vec2 viewport, vec2 targetPx) {
 #endif
 #endif
 
+const vec2 AXIAL_REST=vec2(0.0,0.0);
+vec4 axialClip(mat4 mvp, vec3 p) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,0.5,2.0);
+    return clip;
+}
+vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
+    vec4 plain=mvp*vec4(anchor,1.0), shifted=axialClip(mvp,anchor);
+    if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
+    return clip;
+}
+
 layout(location=0) in vec2 aPosition;
 struct Burst { vec4 p; vec4 velocity; vec4 colour; vec4 look; };
 layout(std430,binding=1) readonly buffer Bursts { Burst particles[]; };
@@ -119,7 +132,7 @@ void main() {
     if(life<=0.0 || age<0.0 || age>=life) return;
     vec3 world=b.p.xyz+b.velocity.xyz*age/(1.0+0.5*age);
     world.y=max(0.03,world.y);
-    vec4 clip=uMvp*vec4(world,1.0);
+    vec4 clip=axialClip(uMvp,world);
     if(clip.w<=1e-6) return;
     vUv=aPosition*2.0-1.0;vWorld=world;
     vGlow=b.look.w;

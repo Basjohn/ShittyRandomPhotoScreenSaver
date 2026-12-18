@@ -1172,6 +1172,12 @@ structure, never authored values:
   Mode and the flow rule (no curvature reversal, no inward bend, along-curve surge only);
 - `tests/test_waveform_pulse_coupling.py` — saturation, swell-carried particles within Spark Count headroom, restrained
   strands;
+- `tests/test_waveform_axial_projection.py` — the axial projection (18 Dec): on the authored camera at the live card's
+  aspect, plain and turned, the reference line, height and depth project as the true perspective does; a frontal camera
+  draws every cross-section where its reference point projects; a twisted edge the true perspective folds at the frame's
+  sides (its negative control) stays unfolded; the reflection pass draws a point where the main pass draws its mirror
+  image (a reference on the axis itself fails it); the packet-rebased frame draws as the world frame; the renderer's
+  culled span holds every point drawn in the frame (the true frustum's misses them on a turned camera).
 - `tests/test_waveform_no_twitch.py` — velocity-continuous body motion on strong beats with the production constants;
 - `tests/test_waveform_trough_clearance.py` — the floor is never hit and the floor rule only lifts a ribbon as a whole;
 - `tests/test_waveform_dynamic_zoom.py` — Auto-Zoom: the Choice admits the former toggle, Follow Loudness's

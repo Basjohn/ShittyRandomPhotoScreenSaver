@@ -1,4 +1,7 @@
-"""Independent oriented-strip expansion and its filament material; no mode, simulation or camera owner.
+"""Independent oriented-strip expansion and its filament material; no mode, simulation or camera owner. Its points are
+drawn by Waveform's axial projection (``axial_clip_glsl``), whose packet frame assumes the packet origin on Waveform's
+rest axis (``core.waveform_ribbon_view.PACKET_REST``); another producer's ribbons are flattened about a line beside
+its own first sample.
 
 Three fragment programs share one vertex stage:
 
@@ -18,6 +21,33 @@ from core.waveform_ribbon_dynamics import PULSE_GRID
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.mist import MIST_GLSL
 from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL, SCENE_OIT_GLSL
+from core.waveform_ribbon_view import AXIAL_RATIO, AXIAL_REST, AXIAL_REST_PACKET
+
+#: Every ribbon-attached point's projection (``core.waveform_ribbon_view.axial_clip``, its arithmetic and its
+#: owner): screen x at the depth of the reference line beside the point (the rest axis's foot on the mirror plane),
+#: height and depth the true perspective's. A program text includes the variant of its matrix's frame, once:
+#: ``AXIAL_CLIP_WORLD_GLSL`` for world (history-axis) points (beads, bursts), ``AXIAL_CLIP_PACKET_GLSL`` for a
+#: packet-rebased matrix (the ribbons, sparks, strays). ``axialShift`` moves a billboard's corner by its anchor's
+#: shift, so a ball or a burst keeps its true shape.
+def axial_clip_glsl(rest):
+    return f"""
+const vec2 AXIAL_REST=vec2({float(rest[0])!r},{float(rest[1])!r});
+vec4 axialClip(mat4 mvp, vec3 p) {{
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,{AXIAL_RATIO[0]!r},{AXIAL_RATIO[1]!r});
+    return clip;
+}}
+vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {{
+    vec4 plain=mvp*vec4(anchor,1.0), shifted=axialClip(mvp,anchor);
+    if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
+    return clip;
+}}
+"""
+
+
+AXIAL_CLIP_WORLD_GLSL = axial_clip_glsl(AXIAL_REST)
+AXIAL_CLIP_PACKET_GLSL = axial_clip_glsl(AXIAL_REST_PACKET)
 
 # The grade in three parts so a compute program can carry its two uniforms in a block (``RIBBON_GRADE_FIELDS``) while
 # the draws keep ``RIBBON_GRADE_GLSL`` as it is.
@@ -85,7 +115,7 @@ vec2 floorGiveGradient(vec2 xz) {
 }
 """
 
-_RIBBON_SURFACE_GLSL = FLOOR_GIVE_GLSL + """
+_RIBBON_SURFACE_GLSL = FLOOR_GIVE_GLSL + AXIAL_CLIP_PACKET_GLSL + """
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share
 uniform vec2 uSurface;     // camber in half-widths; transverse subdivision count
 uniform vec3 uSweepAxis;   // zero: transported width; otherwise fixed cross-section plane
@@ -296,7 +326,7 @@ void main() {
     vColour=paths[owner].colourA;
     vColourB=paths[owner].colourB;
     vTint=mix(left.tint,right.tint,u);
-    gl_Position=srpssTargetClip(uMvp*vec4(vWorld,1),uViewport,u_target_px);
+    gl_Position=srpssTargetClip(axialClip(uMvp,vWorld),uViewport,u_target_px);
     vCoverage=1.0; vExpanded=0.0; vFaceScale=1.0;
     // An edge-on sheet projects narrower than a pixel and MSAA catches it in dashes. Keep at least uRim.w pixels
     // across the screen-space tangent. Light per unit length must stay that of the real sheet through the fold:
@@ -305,10 +335,11 @@ void main() {
     float minimum=uSurface.x>0.0?0.0:uRim.w;
     if(minimum>0.0) {
         vec3 lo=next?l1:l0, hi=next?r1:r0;
-        vec4 clo=uMvp*vec4(lo,1.0), chi=uMvp*vec4(hi,1.0), cc=uMvp*vec4((lo+hi)*0.5,1.0);
+        vec4 clo=axialClip(uMvp,lo), chi=axialClip(uMvp,hi),
+             cc=axialClip(uMvp,(lo+hi)*0.5);
         vec2 half_=0.5*uViewport;
         float drawn=length((chi.xy/chi.w-clo.xy/clo.w)*half_);
-        vec4 ca=uMvp*vec4((l0+r0)*0.5,1.0), cb=uMvp*vec4((l1+r1)*0.5,1.0);
+        vec4 ca=axialClip(uMvp,(l0+r0)*0.5), cb=axialClip(uMvp,(l1+r1)*0.5);
         vec2 along=(cb.xy/cb.w-ca.xy/ca.w)*half_;
         if(drawn<minimum && dot(along,along)>1e-8) {
             vec3 middle=(lo+hi)*0.5;
@@ -324,7 +355,8 @@ void main() {
             vec3 across=cross(view,(l1+r1)*0.5-(l0+r0)*0.5);
             if(dot(across,across)>1e-24) {
                 across=normalize(across)*0.5*length(hi-lo);
-                vec4 fa=uMvp*vec4(middle+across,1.0), fb=uMvp*vec4(middle-across,1.0);
+                vec4 fa=axialClip(uMvp,middle+across),
+                     fb=axialClip(uMvp,middle-across);
                 vFaceScale=length((fa.xy/fa.w-fb.xy/fb.w)*half_)/minimum;
                 vExpanded=1.0;
             }
@@ -389,7 +421,7 @@ void continuationMain(int owner,int crossDiv) {
     vPhase=paths[owner].meta.z+vLocal/paths[owner].meta.w;
     vColour=paths[owner].colourA;vColourB=paths[owner].colourB;vTint=mix(k0.tint,k1.tint,share);
     vCoverage=1.0;vExpanded=0.0;vFaceScale=1.0;
-    gl_Position=srpssTargetClip(uMvp*vec4(vWorld,1),uViewport,u_target_px);
+    gl_Position=srpssTargetClip(axialClip(uMvp,vWorld),uViewport,u_target_px);
 }
 """
 # The main strip draws only the anchored history [tail anchor, head anchor]; the continuation draws the rest.
@@ -483,7 +515,7 @@ void main() {
     vec4 tint=mix(k.tint,n.tint,r3);
     vColour=mix(mix(paths[owner].colourA.rgb,paths[owner].colourB.rgb,r2),tint.rgb,clamp(tint.a,0.0,1.0));
     vWorld=position;
-    gl_Position=uMvp*vec4(position,1.0);
+    gl_Position=axialClip(uMvp,position);
 }
 """).replace('MAX_KNOTS', str(MAX_PATH_SAMPLES))
 
@@ -581,7 +613,8 @@ void main() {
     vec3 here=strayPoint(p,side,normal,s,peel,theta,r3);
     vec3 ahead=strayPoint(pq,sq,nq,min(s+ds,1.0),peel,theta,r3);
     vec3 behind=strayPoint(pr,sr,nr,max(s-ds,0.0),peel,theta,r3);
-    vec4 c=uMvp*vec4(here,1.0), ca=uMvp*vec4(ahead,1.0), cb=uMvp*vec4(behind,1.0);
+    vec4 c=axialClip(uMvp,here), ca=axialClip(uMvp,ahead),
+         cb=axialClip(uMvp,behind);
     vec2 half_=0.5*uViewport;
     vec2 along=(ca.xy/ca.w-cb.xy/cb.w)*half_;
     if(dot(along,along)<1e-10) return;

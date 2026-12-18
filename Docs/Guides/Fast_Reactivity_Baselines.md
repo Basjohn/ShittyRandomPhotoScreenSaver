@@ -501,6 +501,14 @@ commit or ABI, and this section; the passing L compare receipts; the failing com
 references, preserved first (11.1 step 2); the one compare against the published files (11.1 steps 3-4); and the
 changed reference files with their evidence in the commit (11.1 step 5). The procedure itself is 11.1.
 
+**Known out of date (18 Dec 2026): Waveform's frame references.** Waveform's axial projection (`Ribbon_Path.md`,
+"Axial projection") is a genuine fix of a visible fault the operator reported (the ribbon's sides warped): it moves
+where every ribbon-attached point is drawn toward the frame's sides, so Waveform's P references, and any Waveform frame
+digest in the suite, predate it and are expected to differ. Its L is untouched (the logical capture draws nothing). The
+operator (18 Dec): "waveform tests and the reactivity hashes will likely be out of date because of this genuine fix,
+we'll rebaseline much later after the github build at the earliest." So a Waveform P difference attributed to it is
+not chased or re-captured until the operator rules the re-baseline on the second ground; no other mode moves.
+
 ---
 
 ## 10. P readback cost: preserve coverage, reduce transport

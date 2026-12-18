@@ -21,7 +21,7 @@ from core.waveform_ribbon_beads import SLEEP, WAKE, BeadControls, WaveformBeads,
 from core.settings.waveform_ribbon_camera import AUTO_ZOOM_OFF
 from core.waveform_ribbon_reach import (FLOOR_GIVE_LIFT_MAX, SHEET_CENTRE_SOFT, SHEET_HALF_WIDTH_SOFT,
                                        STATIC_HEIGHT_LIFT, TILT_MAX, TROUGH_LIFT_MAX)
-from core.waveform_ribbon_view import axis_line, axis_reach, axis_window, span_line, truck_room
+from core.waveform_ribbon_view import PACKET_REST, axis_line, axis_reach, axis_window, span_line, truck_room
 
 
 def unit(value):
@@ -2015,7 +2015,9 @@ class WaveformDynamics:
             alpha = np.clip(share/.1,0.,1.)
             tint[:,:,3] = alpha*alpha*(3.-2.*alpha)
         self._fade_ribbons(data,rows)
-        packet = RibbonPacket(data.tobytes(),raw.instances,raw.vertices,(raw.world_origin[0],2.,0.),raw.coordinate_origin)
+        # The origin's y and z are the rest axis's (``PACKET_REST``: the axial projection's packet frame is placed by it).
+        packet = RibbonPacket(data.tobytes(),raw.instances,raw.vertices,(raw.world_origin[0],*PACKET_REST),
+                              raw.coordinate_origin)
         self._snapshot = HybridSnapshot(packet,self.time,self.travel,self.angle,self.angular_speed,self.twist_phase,
             tuple(self.drive.items()),tuple(values.items()),self.ready,passage=self.passage,
             head_x=self.controls.scene.flow.head_x,zoom=self.zoom,truck=self.truck,direction=self.direction,

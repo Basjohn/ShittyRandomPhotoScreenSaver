@@ -101,6 +101,19 @@ bool srpssOutsideItem(vec2 viewport, vec2 targetPx) {
 #define srpssItemOnly(viewport, targetPx)
 #endif
 #endif
+
+const vec2 AXIAL_REST=vec2(0.0,0.0);
+vec4 axialClip(mat4 mvp, vec3 p) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,0.5,2.0);
+    return clip;
+}
+vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
+    vec4 plain=mvp*vec4(anchor,1.0), shifted=axialClip(mvp,anchor);
+    if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
+    return clip;
+}
 const bool HALO=true;
 
 layout(location=0) in vec2 aPosition;
@@ -150,5 +163,6 @@ void main() {
     vDye=own?vec4(uBeadColour.rgb,0.0):vec4(b.colour.rgb,1.0);
     vGlow=vec4(glowOwn?uBeadGlowColour.rgb:vDye.rgb,uBeadLook.x*(1.0+GLOW_GAIN*drive)*b.glow.y);
     vState=vec4(b.colour.w,pixel,reach,glowOwn?0.0:vDye.w);
-    gl_Position=srpssTargetClip(uMvp*vec4(vWorld,1.0),uViewport,u_target_px);
+    // The ball moves as its centre's axial projection does (``axialShift``), round as it is.
+    gl_Position=srpssTargetClip(axialShift(uMvp,centre,uMvp*vec4(vWorld,1.0)),uViewport,u_target_px);
 }

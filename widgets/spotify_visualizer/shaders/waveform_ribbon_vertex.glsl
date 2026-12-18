@@ -156,6 +156,19 @@ vec2 floorGiveGradient(vec2 xz) {
                 zDifference)/(2.0*e);
 }
 
+const vec2 AXIAL_REST=vec2(-2.0,0.0);
+vec4 axialClip(mat4 mvp, vec3 p) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,0.5,2.0);
+    return clip;
+}
+vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
+    vec4 plain=mvp*vec4(anchor,1.0), shifted=axialClip(mvp,anchor);
+    if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
+    return clip;
+}
+
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share
      // camber in half-widths; transverse subdivision count
    // zero: transported width; otherwise fixed cross-section plane
@@ -396,7 +409,7 @@ void main() {
     vColour=paths[owner].colourA;
     vColourB=paths[owner].colourB;
     vTint=mix(left.tint,right.tint,u);
-    gl_Position=srpssTargetClip(uMvp*vec4(vWorld,1),uViewport,u_target_px);
+    gl_Position=srpssTargetClip(axialClip(uMvp,vWorld),uViewport,u_target_px);
     vCoverage=1.0; vExpanded=0.0; vFaceScale=1.0;
     // An edge-on sheet projects narrower than a pixel and MSAA catches it in dashes. Keep at least uRim.w pixels
     // across the screen-space tangent. Light per unit length must stay that of the real sheet through the fold:
@@ -405,10 +418,11 @@ void main() {
     float minimum=uSurface.x>0.0?0.0:uRim.w;
     if(minimum>0.0) {
         vec3 lo=next?l1:l0, hi=next?r1:r0;
-        vec4 clo=uMvp*vec4(lo,1.0), chi=uMvp*vec4(hi,1.0), cc=uMvp*vec4((lo+hi)*0.5,1.0);
+        vec4 clo=axialClip(uMvp,lo), chi=axialClip(uMvp,hi),
+             cc=axialClip(uMvp,(lo+hi)*0.5);
         vec2 half_=0.5*uViewport;
         float drawn=length((chi.xy/chi.w-clo.xy/clo.w)*half_);
-        vec4 ca=uMvp*vec4((l0+r0)*0.5,1.0), cb=uMvp*vec4((l1+r1)*0.5,1.0);
+        vec4 ca=axialClip(uMvp,(l0+r0)*0.5), cb=axialClip(uMvp,(l1+r1)*0.5);
         vec2 along=(cb.xy/cb.w-ca.xy/ca.w)*half_;
         if(drawn<minimum && dot(along,along)>1e-8) {
             vec3 middle=(lo+hi)*0.5;
@@ -424,7 +438,8 @@ void main() {
             vec3 across=cross(view,(l1+r1)*0.5-(l0+r0)*0.5);
             if(dot(across,across)>1e-24) {
                 across=normalize(across)*0.5*length(hi-lo);
-                vec4 fa=uMvp*vec4(middle+across,1.0), fb=uMvp*vec4(middle-across,1.0);
+                vec4 fa=axialClip(uMvp,middle+across),
+                     fb=axialClip(uMvp,middle-across);
                 vFaceScale=length((fa.xy/fa.w-fb.xy/fb.w)*half_)/minimum;
                 vExpanded=1.0;
             }
@@ -577,5 +592,5 @@ void continuationMain(int owner,int crossDiv) {
     vPhase=paths[owner].meta.z+vLocal/paths[owner].meta.w;
     vColour=paths[owner].colourA;vColourB=paths[owner].colourB;vTint=mix(k0.tint,k1.tint,share);
     vCoverage=1.0;vExpanded=0.0;vFaceScale=1.0;
-    gl_Position=srpssTargetClip(uMvp*vec4(vWorld,1),uViewport,u_target_px);
+    gl_Position=srpssTargetClip(axialClip(uMvp,vWorld),uViewport,u_target_px);
 }

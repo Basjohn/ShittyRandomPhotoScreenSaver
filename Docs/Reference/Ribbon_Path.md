@@ -309,6 +309,32 @@ miscomputed grazing light. Sparks sample the same surface evaluator at birth, in
 break guards. Both paths use the same sweep axis and material. Cross-curved sheets retain physical geometry through
 folds rather than applying the flat strip's pixel widening.
 
+### Axial projection (18 Dec 2026)
+
+Waveform draws every ribbon-attached point (the sheet, its edge-on widening and continuation, sparks, strays, bursts,
+beads and their mirrored passes) with its screen x taken at the depth of a reference line beside it: the rest axis (the
+line along x through the camera pivot) dropped onto the floor's mirror plane, at the point's own axial x. Height and
+depth stay the true perspective's. Why: the lens is vertical, so the wide live card (7.7:1) looks 18.6° off axis at its
+sides, where the true perspective turned a cross-section's depth (twist, depth weave, the bundle's separation) into 8–16
+px of sideways shift on a 2128 px frame (2–3 px at the centre): the ripples leaned and twisted edges folded into cusps
+(operator: "the side edges looked warped ... on both sides"). Why the floor's line: the reflection draws the unmirrored
+scene through the mirrored camera, and the mirror leaves that line where it is, so a ribbon and its reflection take one
+reference depth and meet at the floor (a reference on the axis itself split them by up to about 14 px at the sides); its
+depth differs from the axis's by under 1 %. One owner: `core/waveform_ribbon_view.py` `axial_clip` and `axial_w_row`
+(the Studio's handles use them), mirrored by `axial_clip_glsl` in `rendering/gl_programs/ribbon.py`, built from the same
+constants. A program text includes the variant of its matrix's frame once: world for the beads and bursts,
+packet-rebased for the sheet, sparks and strays (their matrix carries the packet origin, which the dynamics publishes on
+the rest axis, `PACKET_REST`). `axialShift` moves a billboard (a bead, a burst) by its anchor's shift so it stays round,
+and the bead's glass looks the ribbons' light picture up axially, as that picture is drawn. The renderer culls the
+continuation's span on the axial side planes (`frustum_axial_span(..., side_w)`), so a turned camera never cuts the
+drawn ribbon short. Left true on purpose: the fog, and the floor with its light pools, which stay under the ribbons'
+true depth (at the card's sides a pool can sit up to about 2–4 % of the half-width off a ribbon swung 1.5–3 units in
+depth: soft light, no edge), and the logical bounds that feed the dynamics (`visible_span`, Auto-Zoom's `truck_room`),
+which this never moves; so Follow Pulse at its bound can show up to about 4 % of the frame's half-width more ribbon past
+the authored side than the bound assumed. Proof:
+`.artifacts/evidence/visualizers/waveform_ribbon/edge_warp/20261218_after`; test:
+`tests/test_waveform_axial_projection.py`.
+
 Filament gather uses a monotone rational stretch instead of an additive warp that could reverse the material
 coordinate. `strand_variation` (0..1, default 0) controls the contrast of fine and dominant lines at equal average
 energy. Exact periodic box integration preserves still-resolved lines; unresolved lines fade to mean density.

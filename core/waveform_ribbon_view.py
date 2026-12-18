@@ -16,6 +16,51 @@ from core.settings.waveform_ribbon_camera import NEAR, FAR
 from core.waveform_ribbon_scene import SPEC
 from core.waveform_ribbon_reach import CONTENT_ABOVE, CONTENT_BELOW, CONTENT_DEPTH
 
+#: The wet floor's mirror plane: the floor's planar reflection mirrors the scene across y = MIRROR_PLANE_Y. The
+#: floor's own shader draws its plane at y = 0 (``rendering.gl_programs.waveform_ribbon``): the two move together.
+MIRROR_PLANE_Y = 0.
+#: The published packet's origin y and z (``WaveformDynamics``): the scene's rest axis, the line along world x
+#: through the camera pivot.
+PACKET_REST = (float(SPEC.pivot[1]), float(SPEC.pivot[2]))
+#: The axial projection's reference line, world y and z: the rest axis's foot on the mirror plane. The mirror leaves it
+#: where it is, so a ribbon and its reflection take one reference depth and meet at the floor; its depth differs from
+#: the axis's own by under 1 % at the authored distance. ``AXIAL_REST_PACKET``: the same line in a packet-rebased frame.
+AXIAL_REST = (MIRROR_PLANE_Y, PACKET_REST[1])
+AXIAL_REST_PACKET = (AXIAL_REST[0] - PACKET_REST[0], AXIAL_REST[1] - PACKET_REST[1])
+#: The depth ratios the axial projection admits (a point's depth over its axis point's). The scene's cross-sections
+#: stay near 1 (about 1 +- 0.05 at the authored distance); the bound only keeps a point finite whose axis point is at
+#: the eye's plane.
+AXIAL_RATIO = (.5, 2.)
+
+
+def axial_w_row(matrix, rest=AXIAL_REST):
+    """The clip w the axial projection divides a point's x by, as a row over (x, y, z, 1): the reference line's w at
+    the point's own x. A frustum's side planes under the axial projection are this row +- the x row (still planes),
+    so culling follows the drawn frame exactly."""
+    row = np.asarray(matrix, float)[3]
+    return np.array((row[0], 0., 0., row[1] * rest[0] + row[2] * rest[1] + row[3]))
+
+
+def axial_clip(matrix, points, rest=AXIAL_REST):
+    """Clip positions of ribbon-attached world ``points`` (N x 3+) under the axial projection (operator, 18 Dec: "the
+    side edges looked warped ... on both sides"). Each point's screen x is taken at the depth of the scene's rest axis
+    beside it (the rest line at the point's own x), so a cross-section's depth (twist, depth weave, the bundle's
+    separation) never turns into sideways parallax toward the frame's sides, where the 7.7:1 card looks 18.6 degrees
+    off axis and the true perspective leaned and cusped the ripples. Height and depth stay the true perspective's; a
+    point on the reference line (``AXIAL_REST``) projects as it always did. The shaders' ``axialClip``
+    (``rendering.gl_programs.ribbon.axial_clip_glsl``) is this arithmetic. ``rest``: the reference line's y and z in
+    the points' frame (world: ``AXIAL_REST``; a packet-rebased one: ``AXIAL_REST_PACKET``). The logical bounds
+    (``visible_span``, ``truck_room``) stay on the true perspective: they feed the dynamics, which this never moves."""
+    matrix = np.asarray(matrix, float)
+    points = np.atleast_2d(np.asarray(points, float))[:, :3]
+    ones = np.ones(len(points))
+    clip = np.c_[points, ones] @ matrix.T
+    rest = np.c_[points[:, 0], ones] @ axial_w_row(matrix, rest)[[0, 3]]
+    admitted = (rest > 0.) & (clip[:, 3] > 0.)
+    ratio = np.clip(clip[:, 3] / np.where(admitted, rest, 1.), *AXIAL_RATIO)
+    clip[:, 0] *= np.where(admitted, ratio, 1.)
+    return clip
+
 
 def axis_window(line, scale=1.):
     """World x interval (low, high) of the scene axis inside the frame zoomed to ``scale`` (1 the authored frame;

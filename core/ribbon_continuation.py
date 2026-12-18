@@ -211,19 +211,21 @@ def continuation_bounds(packet, translation, camber):
     return (0.,float(high[0]+.5)),(float(low[1]),float(high[1]))
 
 
-def frustum_axial_span(mvp, transverse):
+def frustum_axial_span(mvp, transverse, side_w=None):
     """Conservative x interval of a clipped view intersecting a fixed y/z slab.
 
     Only culling/tessellation depends on the view. Surface values never do.
     Each frustum half-space is bounded over the slab's four corners; this can
     overdraw, but cannot clip an admitted surface or miss an end-on view.
+    ``side_w``: the w row the side planes use when x is drawn with another w (Waveform's axial projection,
+    ``core.waveform_ribbon_view.axial_w_row``); None for the true perspective.
     """
     matrix=np.asarray(mvp,float).reshape(4,4)
     corners=np.array([(y,z,1.) for y in transverse[0] for z in transverse[1]])
     low,high=-np.inf,np.inf
     for axis in range(3):
         for sign in (-1,1):
-            plane=matrix[3]+sign*matrix[axis]
+            plane=(matrix[3] if axis or side_w is None else np.asarray(side_w,float))+sign*matrix[axis]
             if abs(plane[0])<1e-12:continue
             limits=-(corners@plane[1:])/plane[0]
             if plane[0]>0:low=max(low,float(limits.min()))

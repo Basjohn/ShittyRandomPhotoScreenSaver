@@ -1,7 +1,7 @@
 """Analytic event-owned ribbon sparks; birth records are authored once on the logical clock."""
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT, MIST_GLSL
 from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.ribbon import RIBBON_GRADE_GLSL
+from rendering.gl_programs.ribbon import AXIAL_CLIP_WORLD_GLSL, RIBBON_GRADE_GLSL
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL
 
@@ -27,7 +27,7 @@ void main() {
     if(life<=0.0 || age<0.0 || age>=life) return;
     vec3 world=b.p.xyz+b.velocity.xyz*age/(1.0+0.5*age);
     world.y=max(0.03,world.y);
-    vec4 clip=uMvp*vec4(world,1.0);
+    vec4 clip=axialClip(uMvp,world);
     if(clip.w<=1e-6) return;
     vUv=aPosition*2.0-1.0;vWorld=world;
     vGlow=b.look.w;
@@ -70,7 +70,8 @@ void main() {
 """
 
 # Binding plan: the bursts' storage 1, the mist volume its unit (8), the pass block 18.
-VERTEX, (FRAGMENT,), BURSTS_BLOCK = portable_program("#version 460 core\n" + SRPSS_TARGET_CLIP_VERTEX_GLSL + _VERTEX,
+VERTEX, (FRAGMENT,), BURSTS_BLOCK = portable_program("#version 460 core\n" + SRPSS_TARGET_CLIP_VERTEX_GLSL
+                                                     + AXIAL_CLIP_WORLD_GLSL + _VERTEX,
                                                      ("#version 460 core\n" + _FRAGMENT,),
                                                      block="RibbonBurstDraw",
                                                      samplers={"uFogVolume": FOG_TEXTURE_UNIT})

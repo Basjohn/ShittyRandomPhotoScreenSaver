@@ -20,7 +20,7 @@ tests and the lab, draws no beads.
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT, MIST_GLSL
 from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.ribbon import RIBBON_GRADE_GLSL
+from rendering.gl_programs.ribbon import AXIAL_CLIP_WORLD_GLSL, RIBBON_GRADE_GLSL
 from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL
 
 #: How the glow drive opens the halo, at Glow Reactivity 1: brighter and further the livelier the waveform.
@@ -75,7 +75,8 @@ void main() {
     vDye=own?vec4(uBeadColour.rgb,0.0):vec4(b.colour.rgb,1.0);
     vGlow=vec4(glowOwn?uBeadGlowColour.rgb:vDye.rgb,uBeadLook.x*(1.0+GLOW_GAIN*drive)*b.glow.y);
     vState=vec4(b.colour.w,pixel,reach,glowOwn?0.0:vDye.w);
-    gl_Position=srpssTargetClip(uMvp*vec4(vWorld,1.0),uViewport,u_target_px);
+    // The ball moves as its centre's axial projection does (``axialShift``), round as it is.
+    gl_Position=srpssTargetClip(axialShift(uMvp,centre,uMvp*vec4(vWorld,1.0)),uViewport,u_target_px);
 }
 """
 
@@ -116,7 +117,7 @@ vec3 glowLight() {
 }
 """
 
-_GLASS_FRAGMENT = SRPSS_TARGET_CLIP_FRAGMENT_GLSL + """
+_GLASS_FRAGMENT = SRPSS_TARGET_CLIP_FRAGMENT_GLSL + AXIAL_CLIP_WORLD_GLSL + """
 uniform mat4 uMvp;
 uniform vec3 uBackdrop;
 uniform vec4 uBeadLook;
@@ -131,7 +132,7 @@ float behind() { return 0.6+2.5*vBall.w; }
 vec3 around(vec3 from, vec3 way, vec3 facing, float level) {
     float away=-dot(way,facing);
     float travel=clamp((behind()+dot(from-vBall.xyz,facing))/max(away,0.12),0.0,16.0);
-    vec4 clip=uMvp*vec4(from+way*travel,1.0);
+    vec4 clip=axialClip(uMvp,from+way*travel);   // the ribbons' picture is drawn axially
     vec2 uv=ndcToUv(clip.xy/max(clip.w,1e-3));
     vec2 inside=smoothstep(vec2(0.0),vec2(0.06),uv)*smoothstep(vec2(0.0),vec2(0.06),1.0-uv);
     vec3 light=textureLod(uBehind,clamp(uv,vec2(0.0),vec2(1.0)),level).rgb;
@@ -139,7 +140,7 @@ vec3 around(vec3 from, vec3 way, vec3 facing, float level) {
 }
 // The ribbons' light a little way from the ball, spread wide: what falls on it from that side.
 vec3 fallingFrom(vec3 at, float level) {
-    vec4 clip=uMvp*vec4(at,1.0);
+    vec4 clip=axialClip(uMvp,at);
     return min(textureLod(uBehind,clamp(ndcToUv(clip.xy/max(clip.w,1e-3)),vec2(0.0),vec2(1.0)),level).rgb,vec3(8.0));
 }
 void main() {
@@ -265,10 +266,11 @@ BEHIND_UNIT = 2
 _HEAD = "#version 460 core\n"
 # Binding plan: the records' storage 1, the mist volume 8, the ribbons' picture 2, the pass block 18.
 GLASS_VERTEX, (GLASS_FRAGMENT,), GLASS_BLOCK = portable_program(
-    _HEAD + SRPSS_TARGET_CLIP_VERTEX_GLSL + "const bool HALO=false;\n" + _VERTEX, (_HEAD + _GLASS_FRAGMENT,),
+    _HEAD + SRPSS_TARGET_CLIP_VERTEX_GLSL + AXIAL_CLIP_WORLD_GLSL + "const bool HALO=false;\n" + _VERTEX,
+    (_HEAD + _GLASS_FRAGMENT,),
     block="WaveformBeads", samplers={"uFogVolume": FOG_TEXTURE_UNIT, "uBehind": BEHIND_UNIT})
 HALO_VERTEX, (HALO_FRAGMENT, HALO_MIRROR_FRAGMENT), HALO_BLOCK = portable_program(
-    _HEAD + SRPSS_TARGET_CLIP_VERTEX_GLSL + "const bool HALO=true;\n" + _VERTEX,
+    _HEAD + SRPSS_TARGET_CLIP_VERTEX_GLSL + AXIAL_CLIP_WORLD_GLSL + "const bool HALO=true;\n" + _VERTEX,
     (_HEAD + _HALO_FRAGMENT, _HEAD + _HALO_MIRROR_FRAGMENT), block="WaveformBeadGlow",
     samplers={"uFogVolume": FOG_TEXTURE_UNIT})
 

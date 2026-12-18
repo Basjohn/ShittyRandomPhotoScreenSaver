@@ -144,6 +144,19 @@ vec2 floorGiveGradient(vec2 xz) {
                 zDifference)/(2.0*e);
 }
 
+const vec2 AXIAL_REST=vec2(-2.0,0.0);
+vec4 axialClip(mat4 mvp, vec3 p) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,0.5,2.0);
+    return clip;
+}
+vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
+    vec4 plain=mvp*vec4(anchor,1.0), shifted=axialClip(mvp,anchor);
+    if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
+    return clip;
+}
+
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share
      // camber in half-widths; transverse subdivision count
    // zero: transported width; otherwise fixed cross-section plane
@@ -379,7 +392,8 @@ void main() {
     vec3 here=strayPoint(p,side,normal,s,peel,theta,r3);
     vec3 ahead=strayPoint(pq,sq,nq,min(s+ds,1.0),peel,theta,r3);
     vec3 behind=strayPoint(pr,sr,nr,max(s-ds,0.0),peel,theta,r3);
-    vec4 c=uMvp*vec4(here,1.0), ca=uMvp*vec4(ahead,1.0), cb=uMvp*vec4(behind,1.0);
+    vec4 c=axialClip(uMvp,here), ca=axialClip(uMvp,ahead),
+         cb=axialClip(uMvp,behind);
     vec2 half_=0.5*uViewport;
     vec2 along=(ca.xy/ca.w-cb.xy/cb.w)*half_;
     if(dot(along,along)<1e-10) return;

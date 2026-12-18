@@ -22,6 +22,7 @@ import numpy as np
 
 from core.ribbon_continuation import continuation_bounds, frustum_axial_span
 from core.waveform_ribbon_scene import FLOOR_CONTACT, SPEC
+from core.waveform_ribbon_view import MIRROR_PLANE_Y, axial_w_row
 from rendering.gl_programs.mist import FOG_OFF
 from rendering.gl_programs.scene3d import scene_samples
 from rendering.gl_programs.reflection import mirror_view
@@ -195,9 +196,12 @@ def frame_geometry(packet, *, capacity, now, travel, recipe, size, view, project
     ribbon_mvp = tuple((projection @ ribbon_view).flatten(order='F'))
     continuation_origin = tuple(np.asarray(packet.world_origin)+scroll[:3, 3])
     transverse = continuation_bounds(packet, scroll[:3, 3], recipe.material.cross_curve)
-    main_span = frustum_axial_span(projection@history_view, transverse)
-    mirrored = mirror_view(view, 0.)
-    reflected_span = frustum_axial_span(projection@(mirrored if mirror is None else mirrored@mirror), transverse)
+    # The span is culled as the ribbons are drawn: their x by the axial projection's w (``axial_w_row``).
+    main = projection@history_view
+    main_span = frustum_axial_span(main, transverse, axial_w_row(main))
+    mirrored = mirror_view(view, MIRROR_PLANE_Y)
+    reflected = projection@(mirrored if mirror is None else mirrored@mirror)
+    reflected_span = frustum_axial_span(reflected, transverse, axial_w_row(reflected))
     span = (min(main_span[0], reflected_span[0]), max(main_span[1], reflected_span[1]))
     draw = dict(view=tuple(ribbon_view.flatten(order='F')), material=recipe.material,
                 sweep_axis=(1., 0., 0.), floor=FLOOR_CONTACT,
