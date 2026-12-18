@@ -799,7 +799,16 @@ class NativeDigests:
     The producer of ``reactivity_store``'s digest record (side ``native``). ``mode`` names the run's mode: Spectrum's
     card is its own program's (``spectrum_presentation``), digested as its JSON, not as a generic mode's card."""
 
-    def __init__(self, mode: str = "") -> None:
+    #: The columns digested by name (Fast_Reactivity_Baselines.md 11.2); geometry stays whole.
+    NAMED = ("record", "settings", "card", "blocks")
+
+    def __init__(self, mode: str = "", *, names: Any = None, legacy: bool = False) -> None:
+        """``names``: None, the unnamed digests a capture stored before names is judged by; "collect" (a capture), every
+        column digested by name over every name the run delivers, the names kept for ``entry``; or a stored run's
+        ``names`` (a compare), digested over exactly those: a stored name the run lacks moves its column, a name the run
+        adds is left out (``left_out``), so a feature added after the capture moves nothing. ``legacy``: with names,
+        the unnamed digests too (a conversion judges the old capture by them). ``record_layout``/``block_layouts`` are
+        set by the mirror (the schema's record fields; each pass's block members)."""
         from tools.visualizer_replay import reactivity_store
 
         self._store = reactivity_store
@@ -807,18 +816,141 @@ class NativeDigests:
         self.columns: dict[str, list[str]] = {name: [] for name in reactivity_store.L_COLUMNS}
         self._writes: list[bytes] = []
         self.arena = False
+        self.named = names is not None
+        self.collect = names == "collect"
+        self.names: dict[str, set] = {c: (set() if self.collect or not self.named else set(names.get(c) or ()))
+                                      for c in self.NAMED}
+        self.left_out: dict[str, set] = {c: set() for c in self.NAMED}
+        self.legacy = {name: [] for name in reactivity_store.L_COLUMNS} if (self.named and legacy) else None
+        self.record_layout: Any = None
+        self.block_layouts: dict = {}
+        self._cache: dict = {}
 
     def write(self, family: int, bank: int, key: tuple, payload: bytes) -> None:
         self._writes.append(struct.pack("<ii", int(family), int(bank)) + json.dumps([int(v) for v in key]).encode()
                             + bytes(payload))
 
     def add(self, native: dict) -> None:
+        digest, zero = self._store.digest, self._store.ZERO
+        writes, self._writes = self._writes, []
+        geometry = digest(*writes) if writes else zero
+        if not self.named:
+            self._add_unnamed(native, self.columns, geometry)
+            return
+        if self.legacy is not None:
+            self._add_unnamed(native, self.legacy, geometry)
+        if not native["drawn"]:
+            for name in self.NAMED:
+                self.columns[name].append(zero)
+        else:
+            for name, items in (("record", self._record_items(native)), ("settings", self._settings_items(native)),
+                                ("card", self._card_items(native)), ("blocks", self._block_items(native))):
+                self.columns[name].append(self._named(name, items))
+        self.columns["geometry"].append(geometry)
+
+    def _named(self, column: str, items: dict) -> str:
+        """``items`` (name -> exact bytes or text) digested by name over the column's names, in name order."""
+        allowed = self.names[column]
+        if self.collect:
+            allowed.update(items)
+            chosen = sorted(items)
+        else:
+            chosen = sorted(n for n in items if n in allowed)
+            if len(chosen) != len(items):
+                self.left_out[column].update(n for n in items if n not in allowed)
+        parts: list = []
+        for name in chosen:
+            parts += [name, items[name]]
+        return self._store.digest(*parts)
+
+    def _memo(self, slot: str, key: str, build) -> dict:
+        """The items built last time when ``key`` (the value's exact encoded text, immutable) is equal: settings and
+        cards rarely change per input."""
+        cached = self._cache.get(slot)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        items = build()
+        self._cache[slot] = (key, items)
+        return items
+
+    @staticmethod
+    def _value(value: Any) -> str:
+        return json.dumps(_jsonable(value), separators=(",", ":"), sort_keys=True)
+
+    def _record_items(self, native: dict) -> dict:
+        record = bytes(native["record"])
+        if self.record_layout is None:
+            return {"*": record}
+        return {f.name: record[f.offset:f.offset + f.size] for f in self.record_layout.fields}
+
+    def _settings_items(self, native: dict) -> dict:
+        from rendering.native.program_values import settings_json
+
+        settings = dict(native.get("settings") or {})
+        key = native.get("settings_json") or settings_json(settings)
+        return self._memo("settings", key, lambda: {str(k): self._value(v) for k, v in settings.items()})
+
+    def _card_items(self, native: dict) -> dict:
+        """The card as it reaches the core (Spectrum: its own program's card, its settings aside), its sizes and each
+        program variant part by position (parts are only ever appended)."""
+        from rendering.native.mode import MODE_CARD_KEYS, MODE_CARD_ORIENTED_KEYS
+
+        card = dict(native.get("card") or {})
+        if self.mode == "spectrum":
+            card = {k: v for k, v in card.items() if k != "settings"}
+        elif card:
+            card = {k: card[k] for k in MODE_CARD_KEYS + MODE_CARD_ORIENTED_KEYS if k in card}
+        sizes = dict(native.get("sizes") or {})
+        variant = native.get("variant")
+        key = "\x00".join((self._value(card), self._value(sizes), self._value(variant)))
+
+        def build() -> dict:
+            items = {f"card:{k}": self._value(v) for k, v in card.items()}
+            items.update({f"size:{k}": self._value(v) for k, v in sizes.items()})
+            if isinstance(variant, (list, tuple)):
+                items.update({f"variant:{i}": self._value(part) for i, part in enumerate(variant)})
+            elif variant is not None:
+                items["variant"] = self._value(variant)
+            return items
+
+        return self._memo("card", key, build)
+
+    def _block_items(self, native: dict) -> dict:
+        """Each pass's block by member (``pass.member``: the member's own bytes); a pass without a known layout whole;
+        a pass that packs no block marked absent."""
+        items: dict = {}
+        for name, block in (native.get("blocks") or {}).items():
+            if block is None:
+                items[str(name)] = b"\x00"
+                continue
+            data = bytes(block)
+            members = self.block_layouts.get(name)
+            if not members:
+                items[str(name)] = b"\x01" + data
+                continue
+            cached = self._cache.get(("block", name))
+            if cached is not None and cached[0] == data:
+                items.update(cached[1])
+                continue
+            mine = {f"{name}.{member}": data[offset:offset + size] for member, (offset, size, _t) in members.items()}
+            self._cache[("block", name)] = (data, mine)
+            items.update(mine)
+        return items
+
+    def _add_unnamed(self, native: dict, columns: dict, geometry: str) -> None:
+        """The digests a capture stored before names (format 1): each column over its whole packed value."""
         from rendering.native.mode import _card
         from rendering.native.program_values import settings_json
 
         digest, zero = self._store.digest, self._store.ZERO
-        writes, self._writes = self._writes, []
-        geometry = digest(*writes) if writes else zero
+        self_columns, self.columns = self.columns, columns
+        try:
+            self._add_unnamed_columns(native, digest, zero, settings_json, _card)
+        finally:
+            self.columns = self_columns
+        columns["geometry"].append(geometry)
+
+    def _add_unnamed_columns(self, native, digest, zero, settings_json, _card) -> None:
         if not native["drawn"]:
             for name in ("record", "settings", "card", "blocks"):
                 self.columns[name].append(zero)
@@ -843,13 +975,20 @@ class NativeDigests:
             for name, block in (native.get("blocks") or {}).items():
                 parts += [name, b"\x00" if block is None else b"\x01" + bytes(block)]
             self.columns["blocks"].append(digest(*parts))
-        self.columns["geometry"].append(geometry)
 
     def entry(self) -> dict:
-        """The run's stored columns (hex); ``geometry`` only for a mode with an arena."""
+        """The run's stored columns (hex); ``geometry`` only for a mode with an arena. A named run adds ``names`` (a
+        capture: every name it digested; a compare: the stored ones) and ``left_out`` (names the run delivered that the
+        capture does not hold); with ``legacy``, ``legacy_columns`` (the unnamed digests)."""
         names = [n for n in self._store.L_COLUMNS if n != "geometry" or self.arena]
-        return {"inputs": len(self.columns["record"]),
-                "columns": {name: "".join(self.columns[name]) for name in names}}
+        out = {"inputs": len(self.columns["record"]),
+               "columns": {name: "".join(self.columns[name]) for name in names}}
+        if self.named:
+            out["names"] = {c: sorted(self.names[c]) for c in self.NAMED}
+            out["left_out"] = {c: sorted(v) for c, v in self.left_out.items() if v}
+        if self.legacy is not None:
+            out["legacy_columns"] = {name: "".join(self.legacy[name]) for name in names}
+        return out
 
 
 # ------------------------------------------------------------------------------- module closures
@@ -1035,14 +1174,19 @@ class IdentityMirror:
 
     def __init__(self, declaration: LMode, core: Any, *, switch_input: int, out: Path | None,
                  controls: tuple[tuple[str, int], ...] = (), window: tuple[int, int] | None = None,
-                 delivery_only: bool = False, virtual_display: Any = None, response_only: bool = False) -> None:
+                 delivery_only: bool = False, virtual_display: Any = None, response_only: bool = False,
+                 digest_names: Any = None, legacy_digests: bool = False) -> None:
         self.declaration = declaration
         self.delivery_only = delivery_only
         self.response_only = response_only
         self.response = None
         self.virtual_display = virtual_display
         self.blocks = None if delivery_only or response_only else NativeBlocks(declaration, core)
-        self.digests = None if delivery_only or response_only else NativeDigests(declaration.mode_id)
+        self.digests = None if delivery_only or response_only else NativeDigests(
+            declaration.mode_id, names=digest_names, legacy=legacy_digests)
+        if self.digests is not None and self.blocks is not None:
+            self.digests.record_layout = self.blocks.schema.layout
+            self.digests.block_layouts = self.blocks.layouts
         self.captured_inputs = 0
         self.resource_failures = 0
         self.runtime: Any = None
@@ -1323,7 +1467,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         placement: str = "display", expect: dict | None = None, settings_file: Path | None = None,
         acceptance: bool = False, full_deliveries: bool = False,
         delivery_presentation: dict | None = None, delivery_only: bool = False,
-        capture_end_input: int | None = None, collect_response: bool = False, response_only: bool = False) -> dict:
+        capture_end_input: int | None = None, collect_response: bool = False, response_only: bool = False,
+        digest_names: Any = None, legacy_digests: bool = False) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only): each input's native digests (``NativeDigests``, the stored baselines' layer L) in the report's
     ``digests``, judged against a stored run by ``reactivity_store.compare_l`` (``baseline_runs``). ``module_dir``: the
@@ -1428,7 +1573,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     if keep is not None and not (0 <= keep[0] < keep[1]):
         raise ValueError(f"invalid input window {keep!r}")
     mirror = IdentityMirror(MODES[mode], core, switch_input=switch_input, out=out, controls=controls, window=keep,
-                            delivery_only=delivery_only, virtual_display=virtual_display, response_only=response_only)
+                            delivery_only=delivery_only, virtual_display=virtual_display, response_only=response_only,
+                            digest_names=digest_names, legacy_digests=legacy_digests)
     if collect_response:
         from tools.visualizer_replay.response_view import ResponseView
 
@@ -1635,8 +1781,12 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
                   reason: str | None = None, scratch: Path | None = None, full: bool = False,
-                  milestone_reason: str | None = None) -> dict:
-    """Compare references or publish a complete staged set with an interruption marker."""
+                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None) -> dict:
+    """Compare references or publish a complete staged set with an interruption marker. ``convert`` (a capture of L
+    only): each stored run is replayed once and re-stored with named digests under its own key, only when every column
+    the old capture judges is identical at every input, or, where it judges none, ``proof`` (a comparison report) holds
+    a passing P compare of the same material (Fast_Reactivity_Baselines.md 11.2); a run that cannot convert keeps its
+    stored digests and is reported (``not_converted``); the old file is kept in ``out``."""
     import shutil
     import tempfile
     from tools.visualizer_replay import reactivity_store as rs
@@ -1649,6 +1799,16 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
         raise rs.Refused('capture requires a nonempty rebaseline reason')
     if action == 'capture' and (controls or shader_control):
         raise rs.Refused('negative controls are permitted only on comparison, never capture')
+    if (convert or proof is not None) and (action != 'capture' or tuple(layers) != ('L',)):
+        raise rs.Refused('--convert is a capture of layer L only (--store capture --layers L)')
+    if proof is not None and not convert:
+        raise rs.Refused('--proof goes with --convert')
+    if convert:
+        before_file = rs.path(mode, 'L', store=target)
+        if not before_file.is_file():
+            raise rs.Refused(f'{before_file}: no stored L to convert')
+        Path(out).mkdir(parents=True, exist_ok=True)
+        shutil.copy2(before_file, Path(out) / before_file.name.replace('.json.xz', '.before.json.xz'))
     apis = tuple(apis) if apis else rs.P_APIS.get(mode, ())
     runs = tuple(runs)
     if 'P' in layers:
@@ -1658,7 +1818,7 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
             raise rs.Refused(f'{mode}: layer P has no native stream player adapter')
     kwargs = dict(out=out, module_dir=module_dir, layers=layers, apis=apis, controls=controls,
                   shader_control=shader_control, reason=reason, scratch=scratch, full=full,
-                  milestone_reason=milestone_reason)
+                  milestone_reason=milestone_reason, convert=convert, proof=proof)
     files = []
     file_layers = {}
     if any(isinstance(item, dict) and 'L' in item.get('layers', ()) for item in runs) and 'L' in layers:
@@ -1822,11 +1982,45 @@ def _response_failure(mode, accepted, *, recording, seconds, run_key, window, fi
                 'wall_s': round(time.perf_counter() - started, 1)}
 
 
+def _conversion_problem(mode: str, key: str, old: dict | None, digests: dict, proof: Path | None) -> str | None:
+    """Why a stored run cannot be converted to named digests from this replay (None: it can). The replay's unnamed
+    digests must equal every column the old capture judges at every input; a capture judging none needs ``proof``,
+    a comparison report holding a passing P compare of the same material key."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    if old is None:
+        return f"the store holds no run {key!r} to convert"
+    if old.get("names"):
+        return "the stored run already names what it digested"
+    legacy = digests.get("legacy_columns") or {}
+    if int(old["inputs"]) != int(digests["inputs"]):
+        return f"{digests['inputs']} inputs against the stored {old['inputs']}"
+    judged = sorted(rs.judged_columns(old, mode) or ())
+    for name in judged:
+        stored, now = rs.split(old["columns"][name]), rs.split(legacy.get(name, ""))
+        differing = [i for i, (a, b) in enumerate(zip(stored, now)) if a != b]
+        if differing or len(stored) != len(now):
+            first = differing[0] if differing else min(len(stored), len(now))
+            return f"{name} differs from the stored run from input {first} ({len(differing)} inputs)"
+    if judged:
+        return None
+    if proof is None:
+        return "the stored run judges no column (11.2): converting it needs --proof, a passing P compare of it"
+    try:
+        report = json.loads(Path(proof).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return f"{proof}: unreadable ({error})"
+    p_entry = ((report.get("runs") or {}).get(key) or {}).get("P") or {}
+    if report.get("mode") != mode or report.get("action") != "compare" or p_entry.get("pass") is not True:
+        return f"{proof}: holds no passing P compare of {key}"
+    return None
+
+
 def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
                   reason: str | None = None, scratch: Path | None = None, full: bool = False,
-                  milestone_reason: str | None = None) -> dict:
+                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None) -> dict:
     """The stored reactivity baselines (``reactivity_store``) of structured manifest material ``runs``, each native
     only: layer L's digests from ``run`` and, with ``"P" in layers``, its delivery stream played by
     ``native_stream_player.py --store`` per API. ``action``: ``capture`` stores them, ``compare`` judges them against
@@ -1964,7 +2158,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     started = time.perf_counter()
     l_file = rs.path(mode, "L", store=store)
     needs_l = 'L' in layers and any('L' in item['layers'] for item in runs)
-    stored_l = rs.check(rs.load(l_file))["runs"] if action == "compare" and needs_l else {}
+    stored_l = rs.check(rs.load(l_file))["runs"] if (action == "compare" or convert) and needs_l else {}
     for item, timed_item in zip(runs, timed):
         take, run_key, seconds = item['recording'], item['run'], timed_item['_seconds']
         key = rs.material_key(item)
@@ -1980,12 +2174,16 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             old = stored_l.get(key)
             # Ordinary L has its own owner; no expanded settings/resources/card or delivery capture reaches it.
             judged = None if old is None else rs.judged_columns(old, mode)
-            expect = None if old is None else {name: rs.split(value) for name, value in old["columns"].items()
+            expect = None if old is None or action == "capture" else {name: rs.split(value)
+                                                                      for name, value in old["columns"].items()
                                                if judged is None or name in judged}
             t0 = time.perf_counter()
+            # A capture digests by name (11.2) and keeps the names; a compare against a capture that names what it
+            # digested digests over exactly its names; one stored before names is judged by the unnamed digests.
+            names = "collect" if action == "capture" else (old or {}).get("names")
             result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
                          run_key=run_key, expect=expect, window=window, settings_file=fixture, acceptance=True,
-                         collect_response=action == 'capture')
+                         collect_response=action == 'capture', digest_names=names, legacy_digests=convert)
             digests = result["digests"]
             stopped = result.get("stopped_at")
             entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
@@ -1993,8 +2191,17 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                           "stopped_at": stopped,
                           "halves": {name: {k: h[k] for k in ("expected", "compared", "both_undrawn")}
                                      for name, h in result["halves"].items()}}
+            conversion = (_conversion_problem(mode, key, stored_l.get(key), digests, proof)
+                          if convert and result["complete"] else None)
+            digests = {k: v for k, v in digests.items() if k not in ("legacy_columns", "left_out")} \
+                if action == "capture" else digests
+            if digests.get("left_out"):
+                entry["L"]["left_out"] = digests["left_out"]          # names delivered that the capture predates
             if action == "capture" and not result["complete"]:
                 entry["L"]["error"] = "the run did not judge every input of its shown span: not stored"
+            elif conversion is not None:
+                # This run keeps its stored (unnamed) digests, judged as before; the others still convert.
+                entry["L"]["not_converted"] = conversion
             elif action == "capture":
                 from tools.visualizer_replay.response_view import compare_views
 
@@ -2011,6 +2218,11 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                           "clip_frames": result["clip_frames"],
                           "module": rs.module_identity(result["module"] or {}, module_dir),
                           "provenance": identities[key], "response_view": view}
+                if convert:
+                    old = stored_l[key]
+                    stored["converted_from"] = {"stored": old.get("stored"), "reason": old.get("reason"),
+                                                "module": old.get("module"),
+                                                "judged": sorted(rs.judged_columns(old, mode) or ()) or "P (--proof)"}
                 entry["L"]["stored_bytes"] = rs.store_run(l_file, mode=mode, layer="L", api=None, key=key,
                                                           entry=stored, reason=reason)
             else:
@@ -2036,7 +2248,9 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                         entry['L']['response_diagnostic'] = diagnostic
                         print(f"[RESPONSE DIAGNOSTIC] {mode} {key}: {json.dumps(diagnostic)}", flush=True)
             print(f"[BASELINE L] {mode} {key}: {digests['inputs']} inputs in {entry['L']['wall_s']} s; "
-                  + (f"stored ({entry['L'].get('stored_bytes')} bytes in {l_file.name})" if action == "capture" else
+                  + (f"NOT CONVERTED (kept as stored): {conversion}" if conversion is not None else
+                     f"stored ({entry['L'].get('stored_bytes')} bytes in {l_file.name})"
+                     + (" converted to names" if convert else "") if action == "capture" else
                      f"first differing input {entry['L'].get('first_differing_input')}, "
                      f"{entry['L'].get('differing_inputs')} differing"
                      + (f" (stopped there, {stopped['column']})" if stopped else "")
@@ -2194,6 +2408,13 @@ def main(argv=None) -> int:
     parser.add_argument("--store", choices=("capture", "compare"), default=None,
                         help="the stored reactivity baselines (reactivity_store.py): capture stores this take's (or with --stored every accepted run's) digests, "
                              "compare judges them against the store")
+    parser.add_argument("--convert", action="store_true",
+                        help="with --store capture --layers L: re-store each stored run with named digests (11.2), only "
+                             "where every column the old capture judges is identical at every input; the old file is "
+                             "kept in --out")
+    parser.add_argument("--proof", type=Path, default=None,
+                        help="with --convert: a comparison report (reactivity_baselines.json) whose passing P compare "
+                             "proves a run whose old L judges no column")
     parser.add_argument("--stored", action="store_true",
                         help="with --store: all declared material for the requested layers; refuses unselected windows")
     parser.add_argument("--window", help="manifest window name for a scoped acceptance run")
@@ -2292,7 +2513,8 @@ def main(argv=None) -> int:
                                    store=args.store_dir, layers=tuple(args.layers),
                                    apis=tuple(args.apis) if args.apis else None, controls=tuple(args.control),
                                    shader_control=args.shader_control, reason=args.reason, scratch=args.scratch,
-                                   full=args.full, milestone_reason=args.milestone_reason)
+                                   full=args.full, milestone_reason=args.milestone_reason,
+                                   convert=args.convert, proof=args.proof)
         except reactivity_store.Refused as refused:
             print(refused, flush=True)
             del app
