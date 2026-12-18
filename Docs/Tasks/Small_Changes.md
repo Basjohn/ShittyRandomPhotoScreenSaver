@@ -57,6 +57,16 @@ The operator's items:
   dropdown protections, no second selector). Presets are mutable and change often: no preset manifests, pinned names
   or counts, and no tests of the lists; the lists are built from the owner without churn (no rebuild per open when
   nothing changed). The context menu builder (the pill itself) may come now or stay in QoL; decide when there.
+  Found (18 Dec): the only preset switch is Settings' slider handler (`ui/tabs/visualizer_settings_context.py`
+  `_on_visualizer_preset_changed`, `_snapshot_custom_visualizer_mode`, `_restore_custom_visualizer_mode`), bound to
+  its widgets. Design: move its config work to one core owner in `core/settings/visualizer_presets.py` (snapshot
+  Custom when leaving it, restore Custom when returning, else the curated preset with REPLACE semantics, its index
+  and its starting view); Settings delegates to it with its live widget config, and the saver's menu calls it with
+  the stored config, then saves through the settings manager (the live path applies it). The menu: a Select Preset
+  submenu beside Change Visualizer for the current mode (`engine/display_manager.py` `_refresh_quick_context_menu`,
+  `rendering/quick/context_menu.py` `build_quick_context_menu_entries`), names from `get_preset_names`, the active
+  index checked; its action routes through `_handle_quick_context_action` like `visualizer`. Click guard: the menu's
+  admitted-action path. No-churn: the names come from the owner's cached catalogue (`catalogue_token`).
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine
   the tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there.
 - [ ] **4.1 Ctrl+\ saves the whole screen to `captures/` in script runs** (operator, 18 Dec: "I take screen shots very
