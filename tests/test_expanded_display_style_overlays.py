@@ -308,3 +308,5 @@ def test_the_overlay_card_is_borderless_by_the_widget_themes_colour_not_the_fram
     widget_corner = float(ordinary.shell_style["corner_radius"])
     expected = widget_corner if chrome_open else widget_corner * BORDERLESS_RADIUS_SCALE
     assert float(card.property("cornerRadius")) == pytest.approx(expected)
+    # And it is drawn with the colour it is judged by: the chrome's, never the frame's.
+    assert card.property("borderColor").alpha() == (255 if chrome_open else 0)
