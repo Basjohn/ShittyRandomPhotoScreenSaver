@@ -130,15 +130,15 @@ The operator's items:
     the sky reorder above is not worth its marking). At this load the clock ramps, so each arm reads ms x MHz, back to
     back. The surface (box 8.3 already took its depth write) is the one target left there: shader work. Evidence
     `shockwave_grid/live_check/20261218_neon_abl_*`.
-  - [ ] **Next pixel-identical cut: the defocus gather's empty early-out (EB `near_defocus`, 1.11 ms of 6.83 on frozen;
-        18 Dec).** `near_layer` is 1 whenever any shell exists (`extruded_bubble_values.py` ~438), so
-        `native/core/shaders/defocus_gather.frag` runs 64 + 32 taps over the whole frame even where nothing near the
-        lens drew. Where every tap's circle is under 0.5 px it returns exactly `vec4(own.rgb, min(own.a, 1.0))` (sum 0
-        plus own, ownRadius 0). Early-out: read the circle layer's coverage (`.y`) at a coarse mip whose texel is at
-        least the reach (uMaxRadius + 2^(level+1) px, one more level for odd mip sizes), the 2x2 block nearest the
-        pixel; if all are exactly 0.0 (an average of non-negative values), return that value. First check the circle
-        target's mip chain (post_stages.cpp) reaches that level. Core shader: GitHub native build, then
-        `native_stream_player --against` on EB (frozen and Kelp) and a hidden D1 A/B; any mode with a DefocusStep gains.
+  - [ ] **Next pixel-identical cut: skip the near layer when no bubble is near the lens (EB `near_defocus`, 1.11 ms of
+        6.83 on frozen; 18 Dec).** `near_layer` is 1 whenever any shell exists (`extruded_bubble_values.py` ~438), so
+        the near draws and `defocus_gather.frag` (64 + 32 taps, whole frame) run even when nothing draws there. A shell
+        enters the near layer only when `aExtra.y < 0.5 && coc > 1.5` after `ebLens` (`extruded_bubble_glass_glsl.py`
+        ~52-60; clusters likewise): mirror `ebLens` on the CPU, conservatively (a margin), and gate `near_layer` on it.
+        Prove an empty near layer composites to the scene exactly (`native_stream_player --against`, EB frozen and Kelp)
+        and first count how many frames have no near shell (the gain is those frames only). Ruled out: a coarse-mip
+        early-out in the gather, since Vulkan's odd-size linear-blit levels (3840 x 2112 is odd at level 6) can drop
+        texels, so an all-zero coarse level proves nothing.
 - [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
       docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
       only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so
