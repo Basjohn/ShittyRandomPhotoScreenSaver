@@ -8,9 +8,10 @@ The operator's small changes of 18 Dec 2026, done after the Kelp Habitat merge, 
 the merge left. Landed: Neon Lake's Vertex Trace and sky drift following the voice, the terrain's Smooth brush, the
 Waveform ribbon idling at half speed with its Studio gradient blocks moving both ways, Select Preset in the context
 menu, Ctrl+\ saving the whole screen in script runs, the Waveform ribbon's sides drawn without the lens's warp, and
-camera saves that rebuild no context menu. Left: Waveform's 4K display-wide floor cost behind the operator's stalls (VRS
-first), the in-process test suite moves onto Vulkan with a review of the tests' waste and design, then a full project
-build from GitHub. The boxes own the status.
+camera saves that rebuild no context menu, and the full build of 18 Dec (5.2.0, every GitHub run green). Left: the
+pixel-identical cuts on Extruded Bubble and Neon Lake, the in-process test suite onto Vulkan with a review of the tests'
+waste and design, and the reactivity digests' leftovers. The WSL2 check and the next full build wait until the defect
+and stall list is solved (operator, 19 Dec). The boxes own the status.
 
 ## Index
 
@@ -20,8 +21,10 @@ build from GitHub. The boxes own the status.
 
 Left from the Kelp Habitat merge, done first:
 
-- [ ] The Debian WSL2 check at ABI 65 (the lead's call; probe the displays first): import, hidden Vulkan drawing, and
-  Extruded Bubble with Kelp on Linux.
+- [ ] The Debian WSL2 check of Extruded Bubble with Kelp drawing hidden on Vulkan (probe the displays first). Import,
+  the Linux-only tests, the saver and Settings passed at ABI 66 on 18 Dec ([Linux_Plan](../../Linux_Plan.md)). **Held
+  until the defect and stall list is solved** (operator, 19 Dec: "don't bother the full build or WSL2 check until we
+  solve the list of defects and stalls").
 
 The operator's items:
 
@@ -92,17 +95,18 @@ The operator's items:
       (including toggle VRS) on EB and Neon. Then Linux WSL2, then a full build and while the build goes you start on
       the test suite. Be sure to document any other potential cuts you eyeball as you work for later on possibilities
       and any useful measurements. You can go back to offscreen runs now if the results match."; "EB Kelp is very
-      visually good though so we must be careful for pixel matches"). Order: this box, then WSL2, box 5's build, box 4
-      during it. **VRS:** each mode joins the 3D Quality feature `vrs` (`core/settings/scene3d_quality_features.py`;
-      Auto On at every tier, its own `scene3d.<mode>_vrs` value and row), its coarse passes chosen from its profile and
-      judged at 3x; references and replay draw at full rate and the VRS-off variant stays today's exactly, so L never
-      moves. **Profiles (D1, display-wide 4K, 18 Dec; ms a frame, `live_check/20261218_*`):** Extruded Bubble frozen
-      6.83 ms at 2760 MHz, 66 % (18855 ms x MHz): the glass run (shells, clusters, beads, trails) 3.60, near defocus
-      1.11, backdrop 0.80, shafts 0.77, probe prefilter 0.28, glass resolve 0.19; Kelp Cathedral (preset 9) 4.74 ms at
-      2775 MHz, 45 % (13161): the kelp run (leaf, stem, rock, backdrop, specks) 1.87, shafts 0.95, the glass run 0.51,
-      probe prefilter 0.28, kelp edges 0.25, kelp shade sweep 0.20, glass resolve 0.16; Neon Lake frozen 3.96 ms at 1080
-      MHz, 35 % (4279): the scene run (sky background, basin pre-pass, mirror lines, basin surface, skyline, sky body,
-      shaft source) 3.18, rays 0.18 and 0.15. Waveform for scale: 5143 ms x MHz after the sky cut.
+      visually good though so we must be careful for pixel matches"). Order (operator, 19 Dec): the defect and stall
+      list first (Performance's click box, SideDefects), then this box and box 4; WSL2 and the next full build after.
+      **VRS:** each mode joins the 3D Quality feature `vrs` (`core/settings/scene3d_quality_features.py`; Auto On at
+      every tier, its own `scene3d.<mode>_vrs` value and row), its coarse passes chosen from its profile and judged at
+      3x; references and replay draw at full rate and the VRS-off variant stays today's exactly, so L never moves.
+      **Profiles (D1, display-wide 4K, 18 Dec; ms a frame, `live_check/20261218_*`):** Extruded Bubble frozen 6.83 ms at
+      2760 MHz, 66 % (18855 ms x MHz): the glass run (shells, clusters, beads, trails) 3.60, near defocus 1.11, backdrop
+      0.80, shafts 0.77, probe prefilter 0.28, glass resolve 0.19; Kelp Cathedral (preset 9) 4.74 ms at 2775 MHz, 45 %
+      (13161): the kelp run (leaf, stem, rock, backdrop, specks) 1.87, shafts 0.95, the glass run 0.51, probe prefilter
+      0.28, kelp edges 0.25, kelp shade sweep 0.20, glass resolve 0.16; Neon Lake frozen 3.96 ms at 1080 MHz, 35 %
+      (4279): the scene run (sky background, basin pre-pass, mirror lines, basin surface, skyline, sky body, shaft
+      source) 3.18, rays 0.18 and 0.15. Waveform for scale: 5143 ms x MHz after the sky cut.
   - [x] **EB VRS toggle, landed (18 Dec; Sonnet audit clean; the stored EB L is refused for stale recording provenance,
         so off is proven structurally: same 3-tuple variant, no new parameter, no rate).** `scene3d.extruded_bubble_vrs`
         (Auto On), `extruded_bubble_program.SHADING_RATES`: shafts 2x2, backdrop 2x1, kelp_rock 2x1; the glass at 2x1
@@ -210,7 +214,3 @@ The operator's items:
         system, after the defects and settings bugs with their stalls are dealt with (operator, 18 Dec).
   - [ ] Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum convert with `--convert` when the operator orders
         it (the same late, idle window); their record column is judged, so each is proven by its own replay.
-
-- [ ] **5. A full project build from GitHub** after the WSL2 check, box 4 starting while it runs (operator, 18 Dec:
-  "Then Linux WSL2, then a full build and while the build goes you start on the test suite"): both products, Windows and
-  Linux, through `tools/github_remote_build.py` from the pushed commit, run in the background and its artifacts checked.
