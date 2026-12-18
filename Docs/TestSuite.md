@@ -1041,6 +1041,9 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   and opening again through real clicks: `tests/test_studio_brush_panel.py`);
 - `tests/test_studio_gradient_drag.py` — a Studio gradient node follows the pointer both ways through real drags on
   the strip and keeps its place on release (the node delegates survive the drag; the original QML fails both ways).
+- `tests/test_r38_capture_native.py` — also Ctrl+\\ (18 Dec): the saver's input asks for the whole screen with Ctrl
+  and for the hovered widget without, one edge each; the whole screen is saved uncropped and one at a time; Settings
+  and the Studio get the shortcut only where capture is allowed.
 - `tests/test_framed_scene_input.py`, `tests/test_neon_lake_renderer.py`, `tests/test_neon_lake_reaction.py` — actual
   native WASD/Alt input, five-key settlement/reload with fixed card/viewport, production QSG rounded stencil plus
   inherited scissor, warm resource reuse and two independent contexts, GPU quiet/onset/sustained classification and

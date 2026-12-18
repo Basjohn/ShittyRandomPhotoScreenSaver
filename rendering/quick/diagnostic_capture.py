@@ -56,6 +56,59 @@ def _write_and_release(image, destination: Path) -> None:
         _capture_busy.release()
 
 
+def _schedule_write(frame, *, screen_index: int, region: str) -> Path:
+    """Name the PNG and hand the detached image to the one-shot writer (the caller holds ``_capture_busy``)."""
+    destination = capture_directory() / capture_filename(
+        moment=datetime.now(), screen_index=screen_index, region=region, suffix=time_ns() & 0xffffffff,
+    )
+    Thread(target=_write_and_release, args=(frame, destination), daemon=True, name="SRPSSCapturePNG").start()
+    return destination
+
+
+def capture_whole_screen(*, screen, screen_index: int) -> Path | None:
+    """Ctrl+\\ (operator, 18 Dec): the whole display ``screen``, uncropped, from any SRPSS window on it. Gated
+    like \\ (``capture_allowed``); one key edge, the PNG written off the GUI thread."""
+    if not capture_allowed() or screen is None or not _capture_busy.acquire(blocking=False):
+        return None
+    scheduled = False
+    try:
+        pixmap = screen.grabWindow(0)
+        if pixmap.isNull():
+            logger.warning("[DIAGNOSTIC_CAPTURE] QScreen capture returned an empty image")
+            return None
+        frame = pixmap.toImage().copy()  # Detach before releasing Qt GUI-thread pixmap.
+        del pixmap
+        destination = _schedule_write(frame, screen_index=screen_index, region="screen")
+        scheduled = True
+        return destination
+    except Exception:
+        logger.exception("[DIAGNOSTIC_CAPTURE] Screen capture request failed")
+        return None
+    finally:
+        if not scheduled:
+            _capture_busy.release()
+
+
+def attach_screen_capture_shortcut(owner) -> object | None:
+    """Ctrl+\\ on a Settings or Studio window (a QWidget or QWindow): saves the whole display it is on. Nothing is
+    installed where capture is not allowed (a frozen release run)."""
+    if not capture_allowed():
+        return None
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
+
+    def capture() -> None:
+        screen = owner.screen()
+        screens = QGuiApplication.screens()
+        capture_whole_screen(screen=screen, screen_index=screens.index(screen) if screen in screens else 0)
+
+    shortcut = QShortcut(QKeySequence("Ctrl+\\"), owner)
+    shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+    shortcut.setAutoRepeat(False)
+    shortcut.activated.connect(capture)
+    return shortcut
+
+
 def capture_key_edge(*, window, scene, screen_index: int) -> Path | None:
     """One screenshot of the hovered widget, otherwise the owning physical display.
 
@@ -90,12 +143,7 @@ def capture_key_edge(*, window, scene, screen_index: int) -> Path | None:
         if rect is not None:
             frame = frame.copy(rect.x, rect.y, rect.width, rect.height)
         label = "display" if target is None or rect is None else target[0]
-        destination = capture_directory() / capture_filename(
-            moment=datetime.now(), screen_index=screen_index,
-            region=label, suffix=time_ns() & 0xffffffff,
-        )
-        Thread(target=_write_and_release, args=(frame, destination), daemon=True,
-               name="SRPSSCapturePNG").start()
+        destination = _schedule_write(frame, screen_index=screen_index, region=label)
         scheduled = True
         return destination
     except Exception:

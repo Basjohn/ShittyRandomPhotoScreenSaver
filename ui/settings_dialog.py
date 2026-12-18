@@ -806,6 +806,10 @@ class SettingsDialog(QDialog):
         from ui.settings_wallpaper_seed import SettingsWallpaperSeed
         self._wallpaper_seed = SettingsWallpaperSeed(self)
 
+        # Ctrl+\ saves the whole display Settings is on (script runs only; nothing installed in a frozen release).
+        from rendering.quick.diagnostic_capture import attach_screen_capture_shortcut
+        self._screen_capture_shortcut = attach_screen_capture_shortcut(self)
+
         logger.info("Settings dialog created")
 
     def _register_config_helper_threads(self) -> ThreadManager | None:

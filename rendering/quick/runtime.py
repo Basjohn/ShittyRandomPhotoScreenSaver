@@ -280,6 +280,7 @@ class QuickDisplayRuntime(QObject):
         self._input.scene_pan_requested.connect(self.scene_pan_requested.emit)
         self._input.scene_pan_finished.connect(self.scene_pan_finished.emit)
         self._input.diagnostic_capture_requested.connect(self._capture_diagnostic_key_edge)
+        self._input.screen_capture_requested.connect(self._capture_whole_screen)
         self._input.custom_layout_edit_requested.connect(
             self.custom_layout_edit_requested.emit
         )
@@ -308,6 +309,12 @@ class QuickDisplayRuntime(QObject):
         from .diagnostic_capture import capture_key_edge
         capture_key_edge(window=self._window, scene=self._scene,
                          screen_index=self._screen_index)
+
+    def _capture_whole_screen(self) -> None:
+        if self._phase in (QuickRuntimePhase.RETIRING, QuickRuntimePhase.RETIRED) or self._window is None:
+            return
+        from .diagnostic_capture import capture_whole_screen
+        capture_whole_screen(screen=self._window.bound_screen, screen_index=self._screen_index)
 
     @property
     def screen_index(self) -> int:

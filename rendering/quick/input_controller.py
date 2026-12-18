@@ -26,6 +26,7 @@ class QuickInputController(RuntimeInputOwner):
     custom_layout_undo_requested = Signal()
     custom_layout_lock_requested = Signal()
     diagnostic_capture_requested = Signal()
+    screen_capture_requested = Signal()        # Ctrl+\: the whole display, uncropped
     plain_orbit_cancel_requested = Signal(str)
     # Held-right pan over a pan-capable card (plan 1B.13): its start (rebase the press-scoped baseline), each move
     # (the pointer's global offset since the press) and its end (the live view pose's own save).
@@ -323,7 +324,10 @@ class QuickInputController(RuntimeInputOwner):
             from .diagnostic_capture import capture_allowed
             if capture_allowed():
                 if not event.isAutoRepeat():
-                    self.diagnostic_capture_requested.emit()
+                    if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                        self.screen_capture_requested.emit()
+                    else:
+                        self.diagnostic_capture_requested.emit()
                 return True
         return super().handle_key_press(event)
 

@@ -394,6 +394,11 @@ These requirements belong to this subsystem. They are not a second global guardr
   boundary; convert to an owned QImage immediately, then perform PNG encoding away from the GUI thread. `captures/` is
   ignored and excluded from distributed source payloads. Verify actual OpenGL scene pixels on Windows instead of
   assuming a successful PNG is correct.
+- **Ctrl+\\** (operator, 18 Dec) saves the **whole display** the focused SRPSS window is on, uncropped, under the
+  same gate (`capture_allowed`) and the same one-at-a-time lock and detached writer
+  (`rendering/quick/diagnostic_capture.py` `capture_whole_screen`): from a saver display through its input controller,
+  from Settings and the Studio through a window shortcut (`attach_screen_capture_shortcut`) that a frozen release
+  never installs. `\` alone still crops to the hovered widget. Tests: `tests/test_r38_capture_native.py`.
 - Glyph visibility is subject to **Interaction Mode or Ctrl-held admission**, never the ordinary exit-click path. Hover
   is event-driven and independent of Widget Glow on Hover/Jedi Mode. Every Edit-only glyph must eventually dispatch via
   the existing CustomLayoutSession and model, with one identity/generation, entry acknowledgment and fail-closed

@@ -371,6 +371,9 @@ class StudioWindowSurface(QObject):
         window.setPersistentSceneGraph(False)
         window.setPersistentGraphics(False)
         self.window = window
+        # Ctrl+\ saves the whole display the Studio is on (script runs only; nothing installed in a frozen release).
+        from rendering.quick.diagnostic_capture import attach_screen_capture_shortcut
+        self._screen_capture_shortcut = attach_screen_capture_shortcut(window)
         self._anchor = anchor
         self._presented = False
         self._retired = False
