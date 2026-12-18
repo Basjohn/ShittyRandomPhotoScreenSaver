@@ -5,7 +5,7 @@ import pytest
 
 from core.ribbon_frames import strip_path
 from core.ribbon_geometry import PathSample
-from core.ribbon_packet import RIBBON_BYTES
+from core.ribbon_packet import MAX_LOCAL_SPAN, RIBBON_BYTES
 from core.ribbon_packet import KNOT_ROWS
 from core.ribbon_ring import HEADER_ROWS, RibbonRing
 
@@ -133,7 +133,7 @@ def test_reversal_interval_is_not_drawable_until_reseeded():
 
 
 @pytest.mark.parametrize('bad', [
-    dict(coordinate=0.5), dict(coordinate=1. + 1e-6), dict(coordinate=math.nan), dict(coordinate=70.),
+    dict(coordinate=0.5), dict(coordinate=1. + 1e-6), dict(coordinate=math.nan), dict(coordinate=MAX_LOCAL_SPAN + 6.),
     dict(positions=[(math.inf, 0, 0)]), dict(positions=[(500., 0, -10)]), dict(half_widths=0.),
     dict(half_widths=1e-6), dict(twists=1e4), dict(positions=[(0, 0, 0), (1, 0, 0)])])
 def test_rejected_knots_leave_the_ring_untouched(bad):

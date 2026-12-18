@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from core.ribbon_geometry import PathSample
-from core.ribbon_packet import MAX_PACKET_BYTES, RIBBON_BYTES, pack_ribbons
+from core.ribbon_packet import MAX_LOCAL_SPAN, MAX_PACKET_BYTES, RIBBON_BYTES, pack_ribbons
 
 
 def path(n=2, origin=0):
@@ -39,7 +39,7 @@ def test_empty_and_gapped_input_have_no_hidden_population():
 
 
 @pytest.mark.parametrize('paths', [[path()]*9, [path(257)],
-    [([PathSample(0, (0, 0, -10)), PathSample(65, (1, 0, -10))], [(1, 0, 0)]*2, None)],
+    [([PathSample(0, (0, 0, -10)), PathSample(MAX_LOCAL_SPAN + 1, (1, 0, -10))], [(1, 0, 0)]*2, None)],
     [([PathSample(0, (100000.003, 0, -10)), PathSample(1, (102000.003, 0, -10))], [(1, 0, 0)]*2, None)]])
 def test_unrepresentable_or_over_budget_input_is_rejected(paths):
     with pytest.raises(ValueError):
