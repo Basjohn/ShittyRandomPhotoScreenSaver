@@ -7,7 +7,9 @@ from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
 
 
 def _snapshot(tier):
-    return SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters={"scene3d_detail": tier})))
+    # A frame carries every parameter the variant reads: the tier, and Kelp and Atmosphere (off here).
+    parameters = {"scene3d_detail": tier, "extruded_bubble_kelp": False, "extruded_bubble_atmosphere": 0.0}
+    return SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
 
 
 def test_rule_a_single_samples_the_native_scene_as_pythons():

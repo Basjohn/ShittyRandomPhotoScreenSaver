@@ -15,6 +15,7 @@ from OpenGL import GL as gl
 from core.settings.default_contract import require_canonical_default
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.native import extruded_bubble_values as values
+from rendering.quick.render.gl_resources import delete_program
 
 _PROBE = "#version 460 core\n" + kelp.SCENE3D_HASH_GLSL + kelp._GRID_GLSL + kelp._STEM_UNIFORMS_GLSL + kelp._STEM_GLSL + kelp._LEAF_GLSL + """
 layout(local_size_x = 64) in;
@@ -159,7 +160,7 @@ class _Habitat:
 
     def close(self) -> None:
         for program in self.programs.values():
-            gl.glDeleteProgram(program)
+            delete_program(program)
         gl.glDeleteBuffers(len(self.buffers), list(self.buffers.values()))
         self.capture.close()
 
@@ -286,7 +287,7 @@ def relief(habitat):
         copies[name] = np.frombuffer(bytes(gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, gl.GL_FLOAT)),
                                      np.float32).reshape(height, width, 4)
     gl.glDeleteTextures(len(made), made)
-    gl.glDeleteProgram(program)
+    delete_program(program)
     return copies
 
 
