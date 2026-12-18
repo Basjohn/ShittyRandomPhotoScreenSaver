@@ -115,6 +115,13 @@ The operator's items:
         ms) splits on Vulkan only by ablation, never on the OpenGL fallback (operator, 18 Dec). Eyeballed for later: the
         shafts already render at half size (their 0.95 ms is the light-grid march: fewer steps where the grid is empty);
         `kelp_edges` already discards smooth pixels.
+  - [ ] **Neon Lake: the sky behind the basin (next candidate, 18 Dec).** As Waveform's sky after its floor (-8.3 %):
+        `sky_background` shades the whole screen first, then the basin covers its lower part. Every scene pass blends
+        "alpha" and the prepass's "occlusion" blend scales the sky by (1 - a) under the basin, so the sky may move after
+        the opaque basin at the far plane (`less_equal`, no write) only where the prepass's alpha is exactly 1 and its
+        depth marks every such pixel; first read `neon` basin prepass alpha (edges, shore fade) in
+        `rendering/gl_programs` Neon shaders, then prove with `native_stream_player --against` and measure the scene run
+        unit (6) hidden on D1.
 - [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
       docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
       only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so
