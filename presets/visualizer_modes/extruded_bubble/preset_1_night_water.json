@@ -31,7 +31,7 @@
         "extruded_bubble_camera_fov": 45,
         "extruded_bubble_camera_position": [
           0.0,
-          0.0,
+          0.571968,
           -0.024923
         ],
         "extruded_bubble_clarity": 0.0,
@@ -227,11 +227,11 @@
     }
   },
   "starting_view": {
-    "extruded_bubble_scene_pan_x": 0.15562565720294427,
-    "extruded_bubble_scene_pan_y": 0.15017667844522967,
+    "extruded_bubble_turn": 0.00925925925926152,
+    "extruded_bubble_tilt": 0.0034814814814811764,
     "extruded_bubble_scene_scale": 1.0,
-    "extruded_bubble_tilt": 0.040518518518518024,
-    "extruded_bubble_turn": 0.009259259259260189
+    "extruded_bubble_scene_pan_x": 0.013438157202944251,
+    "extruded_bubble_scene_pan_y": -0.35
   },
   "visualizer_preset_mode": "extruded_bubble",
   "visualizer_preset_override": true
