@@ -227,6 +227,10 @@ def main() -> int:
 
     from PySide6.QtGui import QGuiApplication
 
+    if QGuiApplication.instance() is None:           # the transition capture's GL process, by name (Vulkan is the default)
+        from rendering.quick.bootstrap import configure_quick_graphics
+
+        configure_quick_graphics(backend="opengl", reason="overhead-baseline")
     QGuiApplication.instance() or QGuiApplication(sys.argv)
     width, height = (int(v) for v in args.size.lower().split("x"))
     size = (width, height)

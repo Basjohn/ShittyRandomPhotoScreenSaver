@@ -308,6 +308,10 @@ def main(argv=None):
     parser.add_argument('--out', type=artifact_paths.evidence_arg, required=True)
     args = parser.parse_args(argv)
     from PySide6.QtWidgets import QApplication
+    if QApplication.instance() is None:           # the owner replay's GL process, by name (Vulkan is the default)
+        from rendering.quick.bootstrap import configure_quick_graphics
+
+        configure_quick_graphics(backend="opengl", reason="spectrum-filter-diagnostic")
     app = QApplication.instance() or QApplication(['spectrum-filter-diagnostic', '-platform', 'offscreen'])
     result = run(args.recording, args.seconds, args.out, start_input=args.start_input, end_input=args.end_input, settings_file=args.settings_file)
     print(json.dumps(stdout_summary(result, args.out)), flush=True)

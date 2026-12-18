@@ -52,6 +52,13 @@ DIGEST_BYTES = 8
 SIDES = ("native", "python")
 ZERO = "00" * DIGEST_BYTES
 L_COLUMNS = ("record", "settings", "card", "blocks", "geometry")
+#: The columns a capture stored before names (format 1) cannot judge: every feature added after it moves them from the
+#: first input, even with that feature off (Fast_Reactivity_Baselines.md 11.2). Reported, never judged, until the
+#: operator's re-baseline converts the capture.
+UNNAMED_NOT_JUDGED = ("settings", "card", "blocks")
+NOT_JUDGED_WHY = "the capture predates names (Fast_Reactivity_Baselines.md 11.2): reported, not judged"
+RECORD_LAYOUT_WHY = ("the record's layout gained or lost members since the capture (its response view's layout "
+                     "fingerprint or schema id is not today's): reported, not judged until the capture is converted")
 #: The guide's margin over the two-run noise floor (OpenGL multisampled frames).
 FLOOR_MARGIN = 2
 #: Accepted speckle (the guide's section 9, "First capture determinism"): modes whose Vulkan draw does not repeat byte
@@ -904,12 +911,47 @@ def column_names(*column_sets) -> list[str]:
     return [n for n in L_COLUMNS if n in names] + sorted(names - set(L_COLUMNS))
 
 
-def compare_l(stored: dict, columns: dict[str, list[str]]) -> dict:
+def record_layout_unchanged(stored: dict, mode: str | None) -> bool:
+    """Whether ``mode``'s record layout is the one the capture digested: its stored response view names the layout
+    fingerprint and schema id, which a feature that adds state changes."""
+    view = stored.get("response_view") or {}
+    if mode is None or not view:
+        return False
+    from core.visualizer_engine.native_schema import schema_for_mode
+
+    schema = schema_for_mode(mode)
+    return view.get("layout_fingerprint") == schema.layout.fingerprint() and view.get("schema_id") == schema.schema_id
+
+
+def not_judged(stored: dict, mode: str | None) -> dict[str, str]:
+    """The columns a stored run cannot judge, each with why: none once it names what it digested; for a format 1
+    capture ``UNNAMED_NOT_JUDGED``, and the record when its layout changed since the capture (11.2)."""
+    if stored.get("names"):
+        return {}
+    why = {name: NOT_JUDGED_WHY for name in UNNAMED_NOT_JUDGED}
+    if not record_layout_unchanged(stored, mode):
+        why["record"] = RECORD_LAYOUT_WHY
+    return why
+
+
+def judged_columns(stored: dict, mode: str | None = None) -> set[str] | None:
+    """The columns a stored run judges: every one (None) once it names what it digested, else its columns but
+    ``not_judged``'s (a format 1 capture: the geometry, and the record while its layout is the captured one)."""
+    if stored.get("names"):
+        return None
+    skipped = not_judged(stored, mode)
+    return {name for name in stored.get("columns", {}) if name not in skipped}
+
+
+def compare_l(stored: dict, columns: dict[str, list[str]], mode: str | None = None) -> dict:
     """A run's per-input columns against a stored run's (either side's): byte identity on every column either names;
-    a column only one names differs at every input."""
+    a column only one names differs at every input. A capture stored before names judges only ``judged_columns``;
+    the others are reported under ``not_judged`` with why (``mode`` decides whether its record layout is unchanged).
+    Without ``mode`` (a run against a run of today's code, not a capture) every column is judged."""
     inputs = int(stored["inputs"])
     counts = {name: len(values) for name, values in columns.items()}
     result: dict = {"inputs": [inputs, max(counts.values(), default=0)], "columns": {}}
+    skipped = {} if mode is None else not_judged(stored, mode)
     differing: set[int] = set()
     for name in column_names(stored["columns"], columns):
         old = split(stored["columns"].get(name, ""))
@@ -918,13 +960,18 @@ def compare_l(stored: dict, columns: dict[str, list[str]]) -> dict:
         if len(old) != len(new):
             count += abs(len(old) - len(new))
             first = min(len(old), len(new)) if first is None else first
+        if name in skipped:
+            result.setdefault("not_judged", {})[name] = {"first": first, "count": count, "why": skipped[name]}
+            continue
         result["columns"][name] = {"first": first, "count": count}
         differing.update(i for i, (a, b) in enumerate(zip(old, new)) if a != b)
         if len(old) != len(new):
             differing.update(range(min(len(old), len(new)), max(len(old), len(new))))
     result["first_differing_input"] = min(differing) if differing else None
     result["differing_inputs"] = len(differing)
-    result["identical"] = not differing and inputs == result["inputs"][1] and inputs > 0
+    # A run none of whose columns this capture can judge is no judge (never identical): it waits for its conversion.
+    result["nothing_judged"] = not result["columns"]
+    result["identical"] = not differing and inputs == result["inputs"][1] and inputs > 0 and bool(result["columns"])
     return result
 
 

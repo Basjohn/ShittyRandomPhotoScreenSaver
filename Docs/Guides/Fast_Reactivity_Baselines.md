@@ -627,33 +627,38 @@ current replacement set has already been admitted.
 
 ### 11.2 Features newer than a capture (the one owner of this rule)
 
-A capture judges what existed when it was taken. A setting, a uniform block member, a card key or a program variant
-part added after it is not in it, so the check leaves that feature out instead of calling the run changed (operator,
-18 Dec 2026). Without this, every feature a mode gains moves its settings, card and blocks digests from the first
-input, even with the feature off. The check then says "changed" for a run whose reactivity is the captured one, and
-stops answering the question it exists for.
+A capture judges what existed when it was taken. A setting, a uniform block member, a card key or a program variant part
+added after it is not in it, so the check leaves that feature out instead of calling the run changed (operator, 18 Dec
+2026). Without this, every feature a mode gains moves its settings, card and blocks digests from the first input, even
+with the feature off. The check then says "changed" for a run whose reactivity is the captured one, and stops answering
+the question it exists for.
 
 - **A capture names what it digested.** Beside its digests, each stored run records the settings keys, each block's
-  members, the card keys and the number of program variant parts it covered. The settings, card and blocks columns
-  are digested by name over exactly those names: a block by its members' values, not its packed bytes, so a member
-  added anywhere in the layout moves nothing. A name the capture holds that the run lacks (removed or renamed) still
-  makes the column differ. Variant parts are only ever appended, so the capture's parts are a prefix of the run's.
+  members, the card keys and the number of program variant parts it covered. The settings, card and blocks columns are
+  digested by name over exactly those names: a block by its members' values, not its packed bytes, so a member added
+  anywhere in the layout moves nothing. The record (the music-driven state the core is given) is digested the same way,
+  by its members' values over the capture's member names: a feature that adds state adds record members too. A name the
+  capture holds that the run lacks (removed or renamed) still makes the column differ. Variant parts are only ever
+  appended, so the capture's parts are a prefix of the run's.
 - **The run holds newer features off.** A setting the capture does not name takes its off value: the `off` of its
   `Needs`, else its canonical default. A run that sets a newer feature to anything else is refused before replay,
-  because the capture cannot judge what that feature does. The record and geometry columns, the music-driven state,
-  are compared whole as before: they carry no names and gain no members.
-- **A newer feature gets its own proof by admission.** Its sentinel or window is admitted (2.3 and 4) and captured
-  with its names. The older captures are never re-taken to include it; that would be a re-baseline, and a new
-  feature is not a ground for one (9.2).
-- **Captures stored before names (format 1)** hold digests only. Until they are converted, a check against one
-  judges the record and geometry columns (the music-driven state) with every newer feature held off, and reports the
-  settings, card and blocks columns as not judged: the capture predates names. That still answers whether the
-  reactivity moved.
-- **Converting them is the operator's call, at a re-baseline.** Re-running every capture is system-intensive and
-  slow, so it waits for the operator, who orders one only after using the new settings for some time (18 Dec 2026:
-  not before the current miscellaneous tasks are done and look right, or one or two more primitives have landed).
-  At that point each run converts with its record column matching the stored one at every input first, and the old
-  file is kept beside its evidence.
+  because the capture cannot judge what that feature does. The geometry column, the drift's arena writes, carries no
+  names and is compared whole.
+- **A newer feature gets its own proof by admission.** Its sentinel or window is admitted (2.3 and 4) and captured with
+  its names. The older captures are never re-taken to include it; that would be a re-baseline, and a new feature is not
+  a ground for one (9.2).
+- **Captures stored before names (format 1)** hold digests only. Until they are converted, a check against one judges
+  the geometry column and, where the record's layout is unchanged since the capture, the record column (the stored
+  response view's layout fingerprint and schema id equal today's), with every newer feature held off. The settings, card
+  and blocks columns, and a record whose layout has gained or lost members, are reported as not judged. On 18 Dec 2026
+  that judges the record of Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum; Extruded Bubble, Shockwave
+  Grid and Waveform Ribbon have gained record members, so until their conversion Extruded Bubble's geometry alone is
+  judged, and the other two have no column left to judge: the check says NOTHING JUDGED, never identical.
+- **Converting them is the operator's call, at a re-baseline.** Re-running every capture is system-intensive and slow,
+  so it waits for the operator, who orders one only after using the new settings for some time (18 Dec 2026: not before
+  the current miscellaneous tasks are done and look right, or one or two more primitives have landed). At that point
+  each run converts with its record column matching the stored one at every input first, and the old file is kept beside
+  its evidence.
 
 ---
 

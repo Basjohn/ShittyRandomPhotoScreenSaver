@@ -1979,7 +1979,9 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
         if "L" in active_layers:
             old = stored_l.get(key)
             # Ordinary L has its own owner; no expanded settings/resources/card or delivery capture reaches it.
-            expect = None if old is None else {name: rs.split(value) for name, value in old["columns"].items()}
+            judged = None if old is None else rs.judged_columns(old, mode)
+            expect = None if old is None else {name: rs.split(value) for name, value in old["columns"].items()
+                                               if judged is None or name in judged}
             t0 = time.perf_counter()
             result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
                          run_key=run_key, expect=expect, window=window, settings_file=fixture, acceptance=True,
@@ -2022,7 +2024,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                         width = 2 * rs.DIGEST_BYTES * digests["inputs"]
                         against = {"inputs": digests["inputs"],
                                    "columns": {name: value[:width] for name, value in old["columns"].items()}}
-                    entry["L"].update(rs.compare_l(against, columns), stored_module=old.get("module"))
+                    against = {**against, "response_view": old.get("response_view"), "names": old.get("names")}
+                    entry["L"].update(rs.compare_l(against, columns, mode), stored_module=old.get("module"))
                     if window is not None and entry["L"].get("first_differing_input") is not None:
                         entry["L"]["first_differing_input"] += window[0]
                     entry["L"]["pass"] = entry["L"]["identical"] and stopped is None and result["complete"]
@@ -2037,7 +2040,10 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                      f"first differing input {entry['L'].get('first_differing_input')}, "
                      f"{entry['L'].get('differing_inputs')} differing"
                      + (f" (stopped there, {stopped['column']})" if stopped else "")
-                     + f": {'IDENTICAL' if entry['L'].get('pass') else 'CHANGED'}"), flush=True)
+                     + (f"; not judged: {', '.join(entry['L']['not_judged'])} (11.2: the capture predates them)"
+                        if entry['L'].get('not_judged') else "")
+                     + ": " + ("IDENTICAL" if entry['L'].get('pass') else
+                               "NOTHING JUDGED" if entry['L'].get('nothing_judged') else "CHANGED")), flush=True)
         l_failed = ('L' in active_layers and not entry['L'].get('pass' if action == 'compare' else 'complete'))
         if wants_p and l_failed:
             reason_skip = "ordinary layer L failed; expanded owner was not started"
@@ -2268,6 +2274,10 @@ def main(argv=None) -> int:
         pass
     from PySide6.QtWidgets import QApplication
 
+    if QApplication.instance() is None:           # the owner replay's GL process, by name (Vulkan is the default)
+        from rendering.quick.bootstrap import configure_quick_graphics
+
+        configure_quick_graphics(backend="opengl", reason="native-record-identity")
     app = QApplication.instance() or QApplication(["native-record-identity"])
     if args.store is not None:
         from tools.visualizer_replay import reactivity_store

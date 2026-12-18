@@ -1080,3 +1080,43 @@ def test_capture_refuses_staged_selected_provenance_from_another_manifest(tmp_pa
                                store=tmp_path, reason='test', layers=('L',))
     assert file.read_bytes() == b'original'
     assert not (tmp_path / f'.{mode}.publication-incomplete.json').exists()
+
+
+def _unnamed_capture(columns: dict[str, list[str]], mode: str, *, layout_moved: bool = False) -> dict:
+    from core.visualizer_engine.native_schema import schema_for_mode
+
+    schema = schema_for_mode(mode)
+    fingerprint = schema.layout.fingerprint() + ("x" if layout_moved else "")
+    return {**_l_entry(columns), "response_view": {"layout_fingerprint": fingerprint, "schema_id": schema.schema_id}}
+
+
+def test_a_capture_stored_before_names_judges_the_music_driven_state_and_reports_the_rest():
+    # 11.2: a feature added after a format 1 capture moves its settings, card and blocks from the first input even
+    # when off, so those are reported, never judged; the record is judged while its layout is the captured one.
+    columns = {name: _column(40, name[0]) for name in ("record", "settings", "card", "blocks")}
+    stored = _unnamed_capture(columns, "oscilloscope")
+    newer = {**columns, **{name: _column(40, name[0] + "+") for name in ("settings", "card", "blocks")}}
+    result = rs.compare_l(stored, newer, "oscilloscope")
+    assert result["identical"] and set(result["not_judged"]) == {"settings", "card", "blocks"}
+    assert result["not_judged"]["blocks"]["first"] == 0 and set(result["columns"]) == {"record"}
+    # Control: the music-driven state moved at one input is caught there.
+    moved = {**newer, "record": list(columns["record"])}
+    moved["record"][23] = rs.digest("other")
+    result = rs.compare_l(stored, moved, "oscilloscope")
+    assert not result["identical"] and result["first_differing_input"] == 23 and result["differing_inputs"] == 1
+
+
+def test_a_record_whose_layout_changed_since_the_capture_is_not_judged_and_nothing_left_is_never_identical():
+    columns = {name: _column(30, name[0]) for name in ("record", "settings", "card", "blocks")}
+    stored = _unnamed_capture(columns, "oscilloscope", layout_moved=True)
+    result = rs.compare_l(stored, columns, "oscilloscope")
+    assert "record" in result["not_judged"] and "layout" in result["not_judged"]["record"]["why"]
+    assert result["nothing_judged"] and not result["identical"]
+    # The geometry column (the drift's arena writes) is still judged where a mode has one.
+    with_geometry = {**columns, "geometry": _column(30, "g")}
+    result = rs.compare_l(_unnamed_capture(with_geometry, "oscilloscope", layout_moved=True), with_geometry,
+                          "oscilloscope")
+    assert set(result["columns"]) == {"geometry"} and result["identical"]
+    # Control: a run against a run of today's code (no mode) judges every column.
+    changed = {**columns, "blocks": _column(30, "z")}
+    assert not rs.compare_l(_l_entry(columns), changed)["identical"]
