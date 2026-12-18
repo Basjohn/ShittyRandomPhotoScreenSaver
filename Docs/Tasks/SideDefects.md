@@ -20,6 +20,15 @@ solely in the main checkout.
 
 ## 3. Side defects
 
+- [ ] **Three Linux-only tests fail at head on Debian (health check, 18 Dec; skipped on Windows, so no Windows run sees
+      them).** `test_linux_dashboard_build_contract.py`:
+      `test_linux_dashboard_only_appears_as_an_optional_github_remote_job` (asserts the Linux Dashboard job is not
+      default-selected; it now is) and `test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_together`
+      (IndexError at line 113: the gitpack list it indexes changed shape);
+      `test_linux_native_vulkan_admission.py::test_linux_bootstrap_installs_graphics_error_receiver_before_native_attach`
+      (its SimpleNamespace host lacks `.state`, which `bootstrap.host_quick_window` now reads at bootstrap.py:555).
+      Each: decide whether the product or the test moved, then rewrite against the current owner with a mutation
+      control.
 - [ ] **Extruded Bubble: a hard-edged dark sliver on some bubbles' inner top rim (Kelp Cathedral, 18 Dec).** A short
       dark crescent cut off by a horizontal edge, seen at 3x on orbiting Kelp stills
       (`extruded_bubble/live_check/20261218_ebvrs_kelp_orbit/orbit_pairs_3x.png`, the 23 s pair) and on the VRS-off

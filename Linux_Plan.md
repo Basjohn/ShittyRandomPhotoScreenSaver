@@ -98,7 +98,8 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 
 ### 8.20 closeout: native-core compatibility, Debian testing and packaged execution
 
-Source findings and environment limits: [`Linux_Native_Core_Investigation.md`](Docs/Future_Work/Linux_Native_Core_Investigation.md).
+Source findings and environment limits:
+[`Linux_Native_Core_Investigation.md`](Docs/Future_Work/Linux_Native_Core_Investigation.md).
 
 A-C below are retained as the evidence map for the completed port/product route and are not a dispatch queue.
 Do not replay them unless a changed boundary needs revalidation. Remaining live Linux work begins with the
@@ -175,18 +176,18 @@ Use selected profile/API cases with explicit capability limits and separately at
   (`srpss-dashboard`) retain distinct package IDs, launchers, settings roots and co-installability; no SMP
   work. Keep GitHub Linux jobs/output separate from Windows and optional in Build Runner; existing Windows
   defaults, commands, artifact retrieval and installation remain unchanged.
-- [ ] Audit actual dependencies of executable, native module, Qt plugins and sidecars (ELF dynamic imports,
-  dynamic plugin loads, audio/DBus, GL/Vulkan loader/ICD, fonts, glibc floor). Separate bundled libraries from
-  host driver/OS dependencies and required vs feature-optional tools. Use versioned host dependency
-  declarations, not a copy of the development apt list. Preserve redistribution notices/licenses; avoid
-  bundling a conflicting libc, host graphics driver or second incompatible Qt. Test missing-library negative
-  controls on a clean minimal baseline, not just the already provisioned Debian.
-  Use `tools/linux_payload_inventory.py` on each finished payload; its recursive ELF/name/version receipt is an
-  audit input, not loaded-origin or dependency-closure acceptance.
-  Use `tools/linux_deb_dependencies.py --stage <verified-deb-stage> --output <new-receipt.json>` on the
-  target Debian baseline for versioned linked Depends. Both final stages passed real owner analysis after
-  the licensed bzip2 alias/provider correction; the original incomplete payload remains a negative control. Debian `dpkg-shlibdeps`/binutils must be available explicitly;
-  private package downloads alone do not establish a working toolchain or dependency closure.
+- [ ] Audit actual dependencies of executable, native module, Qt plugins and sidecars (ELF dynamic imports, dynamic
+  plugin loads, audio/DBus, GL/Vulkan loader/ICD, fonts, glibc floor). Separate bundled libraries from host driver/OS
+  dependencies and required vs feature-optional tools. Use versioned host dependency declarations, not a copy of the
+  development apt list. Preserve redistribution notices/licenses; avoid bundling a conflicting libc, host graphics
+  driver or second incompatible Qt. Test missing-library negative controls on a clean minimal baseline, not just the
+  already provisioned Debian. Use `tools/linux_payload_inventory.py` on each finished payload; its recursive
+  ELF/name/version receipt is an audit input, not loaded-origin or dependency-closure acceptance. Use
+  `tools/linux_deb_dependencies.py --stage <verified-deb-stage> --output <new-receipt.json>` on the target Debian
+  baseline for versioned linked Depends. Both final stages passed real owner analysis after the licensed bzip2
+  alias/provider correction; the original incomplete payload remains a negative control. Debian
+  `dpkg-shlibdeps`/binutils must be available explicitly; private package downloads alone do not establish a working
+  toolchain or dependency closure.
 - [ ] **Finish DEB release integration:** local assembly, actual installed launchers (`/s` native Vulkan
   drawing/transition and `/c`), same-version reinstall, both installation/removal orders, tar coexistence with
   explicit keep-data flags and three authored-data preservation markers passed for both profiles in Debian 13.
@@ -200,13 +201,13 @@ Use selected profile/API cases with explicit capability limits and separately at
 - [ ] **Finish AppImage release integration:** use the implemented `linux_appimage_package.py` and
   `linux_appimage_extract.py` with the guide's selected-profile commands and central toolchain pins. Both images
   assembled from the existing payloads and passed exact extraction/inventory, hidden Vulkan AppRun `/s` and `/c`,
-  relocated-path and test-owned shared-data checks. Do not repeat these as source-only preparation.
-  The Build Runner's Linux job assembles, unpacks and smokes the image (Linux_Guide §7; 5.1.51 proved in run
-  48179791209). Remaining: replacement by a later-version image in the clean-baseline release check. Retain host prerequisites and
-  user-controlled idle/desktop integration; do not add an installer/initializer or automatic desktop writes.
-  Normal FUSE mount/launch is an environment watchlist item: Debian WSL has no suitable fusermount executable.
-  Extraction is explicitly separate evidence, not a FUSE pass; this unavailable environment check does not
-  require operator intervention or postpone Settings indefinitely.
+  relocated-path and test-owned shared-data checks. Do not repeat these as source-only preparation. The Build Runner's
+  Linux job assembles, unpacks and smokes the image (Linux_Guide §7; 5.1.51 proved in run 48179791209). Remaining:
+  replacement by a later-version image in the clean-baseline release check. Retain host prerequisites and
+  user-controlled idle/desktop integration; do not add an installer/initializer or automatic desktop writes. Normal FUSE
+  mount/launch is an environment watchlist item: Debian WSL has no suitable fusermount executable. Extraction is
+  explicitly separate evidence, not a FUSE pass; this unavailable environment check does not require operator
+  intervention or postpone Settings indefinitely.
 - [ ] **Flatpak third, bounded:** assess a local package for Dashboard first (Flathub discoverability and updates
   are its strongest benefit) and Screensaver separately. Start with the same validated payload; verify runtime
   ABI/glibc/Qt compatibility, graphics extensions and sidecars instead of assuming host binaries are visible.
@@ -248,7 +249,8 @@ Use selected profile/API cases with explicit capability limits and separately at
 ### Phase 1: boot
 
 - [x] rcc from the interpreter's wheel layout; `core/platform_paths.py` owns per-OS roots.
-- [x] Marked `requirements.txt`, `scripts/linux/setup.sh`, `.venv-linux`; headless env/runner/pytest wrapper; conftest isolates XDG.
+- [x] Marked `requirements.txt`, `scripts/linux/setup.sh`, `.venv-linux`; headless env/runner/pytest wrapper; conftest
+      isolates XDG.
 
 ### Phase 2: runtime correctness
 
@@ -313,7 +315,8 @@ Use selected profile/API cases with explicit capability limits and separately at
 
 ### Phase 3: test suite on Linux
 
-- [x] Collection error fixed (live-check harness); `test_s_hotkey_workflow.py` abort was a stale stub on every OS (fixed).
+- [x] Collection error fixed (live-check harness); `test_s_hotkey_workflow.py` abort was a stale stub on every OS
+      (fixed).
 - [x] Whole suite run on Linux (841 files): 765 pass; the 76 failing files all fail on pure `main` under Linux too.
   Fixed from the triage: Extruded Bubble vertex shaders used fragment-only `fwidth` (real cross-driver bug,
   66 tests), custom combo popups showed Fusion scroller strips, raw threads in sidecar readers, and
@@ -347,6 +350,11 @@ Use selected profile/API cases with explicit capability limits and separately at
   - Untriaged: group 13's Waveform floor and ribbon tests, widget-border, `surface_opacity_adjust`,
     `style_overrides_borderless`, the Studio composition and glyph tests, `text_shadow_geometry`, `scene3d`
     target/stream/compute.
+- Health check at head, 18 Dec (`071d0e3af`, the GitHub Linux module ABI 66 of `ad19ab2a`; Linux_Guide §10): the
+  Linux-only tests 181 pass, 3 fail, all stale tests (filed in SideDefects, 18 Dec): two Linux Dashboard build-contract
+  fakes (the job is now default-selected; the gitpack fan-out's shape moved) and the graphics-error receiver test's host
+  stand-in, which lacks `.state`. The saver ran 25 s on Xvfb (crossfades, a burn transition, widgets) and Settings 15 s,
+  drawn, with no log finding (`.artifacts/evidence/display/linux_headless/20261218_run_172242`, `_172316`).
 - Health check at head, 7 Dec (`7c5029ced`, the GitHub Linux module of run 47842560685 at `4e428eaba`, ABI 58;
   Linux_Guide §10): the Linux-only tests 170 pass; four stale build-contract fakes failed and were rewritten that day
   against the current tooling (native identity, installed probe, dispatch-only launcher; 18 pass in Debian, each with
@@ -366,8 +374,10 @@ runtime and frozen-product checks. WSLg evidence does not establish physical des
 
 ### Phase 5: build and desktop integration
 
-- [x] `tools/linux_build.py` / `scripts/linux/build.sh` product + `install.sh`; local build and `tools/linux_smoke_dist.py` pass.
-- [~] `.github/workflows/linux-build.yml`: screensaver and Dashboard selectable (`profile` input or `linux-build/dashboard-*` tag); neither profile's updated workflow has yet received a GitHub acceptance run.
+- [x] `tools/linux_build.py` / `scripts/linux/build.sh` product + `install.sh`; local build and
+      `tools/linux_smoke_dist.py` pass.
+- [~] `.github/workflows/linux-build.yml`: screensaver and Dashboard selectable (`profile` input or
+      `linux-build/dashboard-*` tag); neither profile's updated workflow has yet received a GitHub acceptance run.
 - [~] **Dashboard Linux build:** `tools/linux_build.py --profile dashboard` compiles `main_dashboard.py` as
   `srpss-dashboard`; per-profile tarball, desktop entry, installed settings isolation and shared curated-data
   ownership. Source-contract tests passed; operator's 5.1.4 WSL2 install exposed the absent Linux native core.
@@ -476,7 +486,8 @@ resurrect a parallel long-lived branch, reset main or rewrite history.
 
 ## 7. Unrelated findings (not Linux work)
 
-- `tests/test_visualizer_presets.py`: 3 failures on HEAD (Waveform preset JSON lacks `mode`; Sine pill disabled — Sine since retired).
+- `tests/test_visualizer_presets.py`: 3 failures on HEAD (Waveform preset JSON lacks `mode`; Sine pill disabled — Sine
+  since retired).
 - Stale tests failing on every OS (seen in the Linux suite, not Linux work): authored preset/content drift
   (`test_visualizer_preset_completeness` 13, `test_defaults_schema_authority`, `test_onboarding_selection` missing
   `visualizer_waveform_ribbon.png`, Sine-disabled dormancy/enable/technical-sync tests, Waveform/Shockwave pose and
