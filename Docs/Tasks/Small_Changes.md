@@ -176,22 +176,6 @@ The operator's items:
         (`bubble_judder.py`'s alternation count), and each path's smoothing settings side by side, then a report to the
         operator.
 
-  - [ ] **Deep Red's dots on every bubble (18 Dec, in progress).** Operator: "The embers are wanted, it's the dots that
-        need reduction and the dots are absolutely other bubbles"; "Then it could occlude them in a cheap way perhaps?
-        Or make them blur drawn through it? If it's the particles or dots distant. It is not wake trails." Each large
-        bubble shows ~60-80 small sharp dots, stretched along the rim (a reflection or refraction mapping). Ruled out by
-        D1 hidden runs at 24 s (`extruded_bubble/live_check/20261218_eb_deepred_*`): the probe's glint proxies (capped
-        to 8: unchanged), the 3D particulate (Particles 0), Wake Trails 0, Bead Scatter 0, Ember Grain 0; the probe
-        backdrop's only point term is the one sun glint. Left: what the glass refracts (`behindAt` reads `uBackground`,
-        the scene before the bubbles: which populations are drawn before the capture?) and the bead chains, small
-        bubbles and snow. Read 18 Dec: before `CapturePass "background"` stand the kelp draws, `backdrop` and `specks`
-        (`extruded_bubble_program.py` ~240-256), so the glass refracts the specks, minified by the air bubble's lens:
-        the rim stretching fits. Particles 0 removed the glowing embers but not every fine speck: check `speck_amount`
-        (what still draws). Fix candidate matching the operator's "blur them drawn through it": filter the refracted
-        lookup (`behindAt`'s `blurPx`) by the lens's minification footprint (proper texture filtering, not the blanket
-        inner blur Target C09 warns against); prove Kelp unchanged or better at 3x against
-        `Kelp_Cathedral_DarkerGoal.png`; the fix is the operator's (occlude cheaply, or blur what is seen through the
-        glass), Kelp untouched (its values differ: scatter 0.12, no trails, no grain).
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
   tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there. Replace
   brittleness with durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its

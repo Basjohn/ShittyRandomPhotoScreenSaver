@@ -64,6 +64,35 @@ is historical. Separate runs do not establish the cause of the difference.
 
 ## Shared runtime and mode switching
 
+- [ ] **A preset or mode click pays for what it changes (R-212's rule on the runtime steps; operator, 18 Dec: "This
+  was supposed to be fixed ages ago. See to it we do it properly and architecturally robustly so we don't fall into
+  this again").** The operator's run (17:25-17:36, D1) stalled the GUI thread 105-145 ms on each middle-click preset
+  step and ~60 ms on each double-click mode step (`logs/gui_stall_stacks.log`: `mousePressEvent` ->
+  `resolve_next_visualizer_runtime_preset` -> `normalize_visualizer_section_mapping` -> `from_mapping` -> `admit`),
+  then 55-100 ms more in `quick_presentation_sync._deliver` -> `_sync_present_owed`. One click today:
+  - three whole-section normalisations (every mode's ~550 keys): the resolve
+    (`visualizer_runtime_preset_cycle.py`), the completion's `_normalized_runtime_preset_state` and the store write
+    (`_store_widgets_root_locked`, whose R-212 derivation covers only key-local keys);
+  - a model build again from the normalised section (`resolve_visualizer_mode_activation`), two whole-model `asdict`
+    copies (`logical_kwargs`, `presentation_kwargs`) and a settings `sync()` to disk, all on the GUI thread.
+
+  Landed 18 Dec (cost of one step on the frozen EB section, quiet machine: 33 -> 10.4 ms): the step no longer
+  normalises the Custom snapshot it never reads (only a step leaving or landing on Custom does); `from_mapping` reads
+  its fallbacks from a defaults model built once per defaults profile (a read-only view that copies every mutable
+  value it hands out), not a fresh model per pass (whole pass 13.7 -> 8.4 ms); a flat list or mapping default is
+  copied shallowly (`default_contract.get_canonical_default`); a canonical heightfield is remembered by its whole
+  input, types included (0.64 -> 0.16 ms a call, twice a pass).
+
+  Next (the architecture): the click resolves its section once through the store, the way Studio writes do
+  (`SettingsManager.prepare_visualizer_section_for_write`, ce048f335): the store normalises and remembers the
+  canonical value, so the completion and the write derive from it (no second or third pass); the activation reuses
+  the model that pass built; the `asdict` copies become one shared read-only snapshot or go; the disk `sync()` leaves
+  the GUI thread (the ordered writer). Mind the two parameterisations (`resolve_preset_indices` False in the runtime
+  write, True in the store's memo): prove them equal on canonical sections or keep the memo per parameterisation.
+  Regression bar, beside `tests/test_settings_visualizer_route_write_cost.py`: a preset step and a mode step call at
+  most one whole-section normalisation and one model build from click to stored write, and the stored section equals
+  the full normalisation value for value and type for type for every mode's every curated preset (red on today's
+  code). Then measure the apply side (`_sync_present_owed`) on the same click.
 - [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing

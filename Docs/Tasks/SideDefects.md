@@ -52,6 +52,17 @@ of the expanded Visualizer card.
   faces as a cross at level 0 and the blurred levels, on both APIs, to name the flipped face; (3) fix at the owner (the
   probe capture's face rotation or the prefilter's row read), prove with `native_stream_player --against` the OpenGL
   frame and judge against `Kelp_Cathedral_DarkerGoal.png`.
+- [ ] **Extruded Bubble Lit Glass: the rim's hot points all reshuffle each time a shell's cell count steps (18 Dec,
+  Sonnet audit of 6a75c49bf; pre-existing).** `litGlassLight` places the rim points in `floor(count)` cells round the
+  rim, and `count` follows the shell's radius in pixels, so as a shell breathes or moves in depth every rim point jumps
+  at each integer step: every 1.43 px of radius before 6a75c49bf, every 3.3 px past 30 px after it (rarer, not gone).
+  Fix: key the rim cells to something a breathing shell keeps (the shell's seed and world radius, or a count
+  quantised with hysteresis), then judge a breathing large shell at 3x before and after.
+- [ ] **Two GUI stalls the trace cannot attribute (the operator's run, 18 Dec 17:28:22-24, D1).** 260 and 298 ms, the
+  GUI thread inside `app.exec()` (native) with the silence between the native draw and its swap, so a present held
+  outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
+  and import-checking native modules at 17:28:04-10). Next: `tools/gpu_present_trace.py` beside a D1 run with a build
+  download and import check running, to see whether that reproduces it.
 - [ ] **Waveform's validation round is not clean on Vulkan** (18 Dec, found beside Small_Changes box 2.2):
       `native/core/python/waveform_check.py --require-validation` reports 10 unexplained errors with the ABI 66 module
       before and after the stencil trial (`native_core/n5_4_waveform/20261218_stencil_validation*`): a WRITE_AFTER_WRITE
