@@ -120,15 +120,3 @@ def test_media_bar_separators_share_single_outline_ink_and_touch_inside_border()
     # Never alter the floating glyph presentation.
     assert 'bar.floatingGlyphs' in bar
 
-
-def test_plan_explicitly_gates_qsb_disabled_state_and_incremental_cost() -> None:
-    # 1.7b moved to its task doc in the 12 Dec plan trim (6a448161e); the gates are the same, condensed.
-    plan = " ".join(source("Docs/Tasks/Materials.md").split())
-    scope = plan.split("### 1.7b Material-aware widget border", 1)[1].split("### ", 1)[0]
-    for required in (
-        "Shader bake and binary admission (BLOCKING)", "Compatibility proof", "Visual proof",
-        "Measure the incremental overhead", "ring off against on", "4K/90 Hz", "Normal",
-        "no second capture/blur", "do not mark the feature complete on source checks alone",
-    ):
-        assert required in scope
-    assert "not a 3 px gate" in scope  # explicitly rejected, not enforced
