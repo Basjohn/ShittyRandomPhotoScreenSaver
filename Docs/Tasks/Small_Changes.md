@@ -6,10 +6,10 @@
 
 The operator's small changes of 18 Dec 2026, done after the Kelp Habitat merge, the reworked presets 2–7 and the debt
 the merge left (reactivity check, core ceilings, Soft Focus cost, the Extruded Bubble program split), and before the
-next primitive and its preset. Neon Lake's Vertex Trace, its sky drift and the terrain's Smooth brush have landed;
-the Waveform ribbon idles at half speed and its Studio gradient blocks
-move both ways, presets join the context menu, and the in-process test suite moves onto Vulkan with a review of the
-tests' waste and design, then a full project build from GitHub. The boxes own the status.
+next primitive and its preset. Neon Lake's Vertex Trace, its sky drift and the terrain's Smooth brush have landed; the
+Waveform ribbon idles at half speed and its Studio gradient blocks move both ways, presets join the context menu, and
+the in-process test suite moves onto Vulkan with a review of the tests' waste and design, then a full project build from
+GitHub. The boxes own the status.
 
 ## Index
 
