@@ -103,14 +103,22 @@ is historical. Separate runs do not establish the cause of the difference.
   14.8, activation 8.5, two `asdict` copies 1.5, store write 8.0 ms. Proofs
   `tests/test_visualizer_canonical_outputs.py`; evidence `.artifacts/evidence/settings/preset_click_cost/20261218/`.
 
-  Next: the activation reuses the model the pass built (`resolve_visualizer_mode_activation` builds it once more from
-  the canonical section, ~5 ms); the store write's 8 ms (its deep copies and the Custom cache pass in
-  `_normalized_runtime_preset_state`); the two whole-model `asdict` copies become one shared read-only snapshot or go;
-  the disk `sync()` leaves the GUI thread (the ordered writer); the mode click (measured 18 Dec after e95c2a971, fresh
-  default store: activation 12-32 ms with 0-2 whole passes, a revisited mode hitting the canonical-output memo; the
-  store write ~5 ms with no pass after the first, via `_differs_only_in_mode`): its first visit to a mode still pays two
-  passes in the activation (the section under the new mode, then the overlaid preset), the next cut there; then measure
-  the apply side (`_sync_present_owed`, 55-100 ms a click in the operator's run).
+  The operator's next run (18 Dec 20:09-20:33, after e95c2a971; `logs/gui_stall_stacks.log`, one GUI stack sampled per
+  stall) still stalled 45-109 ms on clicks, the sample often at the GUI thread touching the disk or handing off the GIL:
+  Neon Lake's shader pack read (`shockwave_grid_shaders.pack` -> `read_bytes`, 109 ms, apply side), the fragment pack
+  path resolved (`mode_fragment_pack_path` -> `realpath`, 76 ms, engine reply), `get_preset_file_path` (57 ms), deep
+  copies (67-78 ms), `config_applier` -> `heightfield` (49-53 ms), `native_route.unbind` -> `shared_memory.close` (49-51
+  ms, mode switch), `_arm_transition_deadline` -> `single_shot` (45-56 ms), Reddit's `replace_rows` (107 ms). Landed 18
+  Dec: every mode's shader pack is read once per file version and its folder resolved once
+  (`rendering/native/shader_packs.py`; `tests/test_shader_packs.py`). Next: the activation reuses the model the pass
+  built (`resolve_visualizer_mode_activation` builds it once more from the canonical section, ~5 ms); the store write's
+  8 ms (its deep copies and the Custom cache pass in `_normalized_runtime_preset_state`); the two whole-model `asdict`
+  copies become one shared read-only snapshot or go; the disk `sync()` leaves the GUI thread (the ordered writer); the
+  mode click (measured 18 Dec after e95c2a971, fresh default store: activation 12-32 ms with 0-2 whole passes, a
+  revisited mode hitting the canonical-output memo; the store write ~5 ms with no pass after the first, via
+  `_differs_only_in_mode`): its first visit to a mode still pays two passes in the activation (the section under the new
+  mode, then the overlaid preset), the next cut there; then measure the apply side (`_sync_present_owed`, 55-100 ms a
+  click in the operator's run).
 - [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing

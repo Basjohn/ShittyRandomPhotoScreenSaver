@@ -208,12 +208,9 @@ PACK_FOLDER = ("widgets", "spotify_visualizer", "shaders", "sphere")
 def pack(name: str) -> bytes:
     """A baked pack (``<source name>.qsb``) of ``PACK_FOLDER``; ``tools/sphere_native_shaders.py --write`` bakes
     them."""
-    from pathlib import Path
+    from rendering.native.shader_packs import folder_pack
 
-    path = Path(__file__).resolve().parents[2].joinpath(*PACK_FOLDER, f"{name}.qsb")
-    if not path.is_file():
-        raise FileNotFoundError(f"{path.name} is missing: run tools/sphere_native_shaders.py --write")
-    return path.read_bytes()
+    return folder_pack(PACK_FOLDER, name, "run tools/sphere_native_shaders.py --write")
 
 
 __all__ = ["PACK_FOLDER", "VERTEX_PACKS", "fragment_pack_name", "native_block_layout", "native_fragment",

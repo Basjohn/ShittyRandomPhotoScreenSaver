@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -28,15 +29,22 @@ def mode_fragment_pack_path(mode_id: str) -> Path:
     filename = shaders._ALL_SHADER_FILES.get(str(mode_id))
     if filename is None:
         raise KeyError(f"no fragment shader for mode {mode_id!r}")
-    return Path(shaders.__file__).resolve().parent / f"{filename}.qsb"
+    return _shaders_folder() / f"{filename}.qsb"
+
+
+@lru_cache(maxsize=1)
+def _shaders_folder() -> Path:
+    """The fragment packs' folder, resolved once (a ``realpath`` per program build held the GUI thread)."""
+    from widgets.spotify_visualizer import shaders
+
+    return Path(shaders.__file__).resolve().parent
 
 
 def mode_fragment_pack(mode_id: str) -> bytes:
     """``mode_id``'s fragment pack (a serialized QShader); raises when it was never baked."""
-    path = mode_fragment_pack_path(mode_id)
-    if not path.is_file():
-        raise FileNotFoundError(f"{path.name} is missing: run tools/regen_qrc.py --shaders")
-    return path.read_bytes()
+    from rendering.native.shader_packs import read_pack
+
+    return read_pack(mode_fragment_pack_path(mode_id), "run tools/regen_qrc.py --shaders")
 
 
 def _plain(value: Any) -> Any:

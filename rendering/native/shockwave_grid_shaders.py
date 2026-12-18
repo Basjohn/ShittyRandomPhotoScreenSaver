@@ -342,12 +342,9 @@ PACK_FOLDER = ("widgets", "spotify_visualizer", "shaders", "shockwave_grid")
 
 def pack(name: str) -> bytes:
     """A baked pack (``<source name>.qsb``) of ``PACK_FOLDER``; ``tools/neon_native_shaders.py --write`` bakes them."""
-    from pathlib import Path
+    from rendering.native.shader_packs import folder_pack
 
-    path = Path(__file__).resolve().parents[2].joinpath(*PACK_FOLDER, f"{name}.qsb")
-    if not path.is_file():
-        raise FileNotFoundError(f"{path.name} is missing: run tools/neon_native_shaders.py --write")
-    return path.read_bytes()
+    return folder_pack(PACK_FOLDER, name, "run tools/neon_native_shaders.py --write")
 
 
 __all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "SHARED_VERTEX", "basin_vertex", "fragment_pack_name", "growth_pack_name",

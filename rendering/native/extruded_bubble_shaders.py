@@ -434,12 +434,9 @@ PACK_FOLDER = ("widgets", "spotify_visualizer", "shaders", "extruded_bubble")
 
 def pack(name: str) -> bytes:
     """A baked pack (``<source name>.qsb``) of ``PACK_FOLDER``; ``tools/eb_native_shaders.py --write`` bakes them."""
-    from pathlib import Path
+    from rendering.native.shader_packs import folder_pack
 
-    path = Path(__file__).resolve().parents[2].joinpath(*PACK_FOLDER, f"{name}.qsb")
-    if not path.is_file():
-        raise FileNotFoundError(f"{path.name} is missing: run tools/eb_native_shaders.py --write")
-    return path.read_bytes()
+    return folder_pack(PACK_FOLDER, name, "run tools/eb_native_shaders.py --write")
 
 
 __all__ = ["CUBE", "HABITAT", "HABITAT_DRAWS", "PACK_FOLDER", "PLACED", "PLACEMENT_MEMBERS", "PROGRAMS", "TRANSPARENT", "block_layout",
