@@ -3626,7 +3626,7 @@ Rectangle {
                             StudioButton { objectName: "brushPanelOpen"; visible: brushPanel.folded
                                            anchors.fill: parent; icon: "brush"; iconSize: 18
                                            tip: "Show the " + (studio.brushState.label || "") + " brush's settings"
-                                           onClicked: brushPanel.folded = false }
+                                           onClicked: { brushPanel.folded = false; shell.forceActiveFocus() } }
                             Column {
                                 id: brushColumn
                                 objectName: "brushColumn"
@@ -3641,7 +3641,7 @@ Rectangle {
                                     StudioButton { objectName: "brushPanelFold"; anchors.right: parent.right
                                                    width: 24; height: 24; icon: "collapse"; iconSize: 12
                                                    tip: "Fold the brush's settings into a button"
-                                                   onClicked: brushPanel.folded = true }
+                                                   onClicked: { brushPanel.folded = true; shell.forceActiveFocus() } }
                                 }
                                 Flow {
                                     width: parent.width; spacing: 6

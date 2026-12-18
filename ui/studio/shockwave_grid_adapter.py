@@ -19,7 +19,7 @@ Truthfulness: the Studio changes no Neon Lake simulation, timing, engine or rend
 * **Environment.** Neon Lake draws its own scene (sky, Sun / Moon, terrain, lake) and its descriptor declares no
   backdrop setting: the renderer reads no wallpaper, so the Studio hands it none (``set_environment`` is inert).
 * **Terrain.** The authored heightfield is painted on the preview with the Studio's shared brush instrument
-  (``ui.studio.brush``: Raise, Lower, Flatten, Water; radius, strength, falloff, flatten height), its strokes painted
+  (``ui.studio.brush``: Raise, Lower, Flatten, Smooth, Water; radius, strength, falloff, flatten height), its strokes painted
   by the one brush owner (``rendering.gl_programs.heightfield_brush``). A pointer lands on the drawn ground through
   the frame's production framed camera (``basin_view``: the ray from the eye through the point, met with the scene's
   land, ``rendering.gl_programs.neon_terrain_surface``). The session carries the record (Undo, saving, Save To

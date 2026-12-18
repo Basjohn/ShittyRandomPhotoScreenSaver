@@ -2,6 +2,8 @@
 authored terrain, used by the Studio's brush instrument. Pure: no Qt, no window."""
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from rendering.gl_programs.heightfield_brush import (
@@ -192,10 +194,50 @@ def test_smooth_keeps_water_and_land_and_leaves_a_plain_slope_as_it_is():
     assert max(abs(kept[i] - slope["heights"][i]) for i in interior) < 1e-9
 
 
+def _ring(x, y):
+    """A lake (water) rising to a plateau that drops by a cliff to flat land well inside the brush's rim."""
+    d = math.hypot(x / 24 - 0.5, y / 24 - 0.5)
+    return 0.0 if d < 0.08 else 0.2 + 3.0 * (d - 0.08) if d < 0.25 else 0.71 if d < 0.3 else 0.4
+
+
+def _ridge(x, y):
+    """A ridge against the grid's left edge, flat land everywhere else."""
+    return 0.8 if x <= 2 and 8 <= y <= 16 else 0.4
+
+
+@pytest.mark.parametrize("shape, centre", [(_ring, (0.5, 0.5)), (_ridge, (0.0, 0.5))])
+def test_smooth_holds_the_land_s_total_at_a_coast_and_the_grid_s_edge(shape, centre):
+    """Cells share height only with land (water and the grid's edge reflect), so under an even brush the land's total
+    holds exactly where a one-sided mean lifts a coast or pulls the edge inward."""
+    heights = [shape(x, y) for y in range(25) for x in range(25)]
+    smooth = BrushSettings(mode="Smooth", radius=RADIUS_RANGE[1], falloff=0.0, strength=1.0)
+    once = HeightfieldStroke({"version": 1, "size": 25, "heights": heights}, smooth)
+    once.press(centre)
+    rounded = once.record()["heights"]
+    assert sum(rounded) == pytest.approx(sum(heights), abs=1e-9)
+    assert _steepest(rounded) < _steepest(heights)
+    assert all(r == 0.0 for r, h in zip(rounded, heights) if h == 0.0)
+
+
+def test_smooth_paints_only_under_the_brush_and_depends_on_its_path():
+    big = 49
+    plateau = {"version": 1, "size": big, "heights": [0.6 if 20 <= x <= 28 and 20 <= y <= 28 else 0.2
+                                                      for y in range(big) for x in range(big)]}
+    small = BrushSettings(mode="Smooth", radius=RADIUS_RANGE[0], falloff=0.0, strength=1.0)
+    touched = _stroke(plateau, small, [(20 / 48, 0.5)])["heights"]
+    changed = {i for i, (a, b) in enumerate(zip(touched, plateau["heights"])) if a != b}
+    assert changed and all(abs(i % big - 20) <= 3 and abs(i // big - 24) <= 3 for i in changed)
+    results = [_stroke(plateau, BrushSettings(mode="Smooth"), [(0.3 + 0.4 * i / steps, 0.5) for i in range(steps + 1)])
+               ["heights"] for steps in (1, 4, 23)]
+    assert results[0] != plateau["heights"]
+    assert all(max(abs(a - b) for a, b in zip(results[0], other)) < 1e-9 for other in results[1:])
+
+
 def test_smooth_reads_the_land_as_the_dab_found_it():
     blocky = _blocky()
     once = HeightfieldStroke(blocky, BrushSettings(mode="Smooth", radius=RADIUS_RANGE[1], falloff=0.0))
     once.press((0.5, 0.5))
     heights = once.record()["heights"]
     mirrored = [heights[y * 25 + (24 - x)] for y in range(25) for x in range(25)]
-    assert heights == pytest.approx(mirrored)                            # a symmetric field stays symmetric
+    flipped = [heights[(24 - y) * 25 + x] for y in range(25) for x in range(25)]
+    assert heights == pytest.approx(mirrored) and heights == pytest.approx(flipped)   # symmetric both ways

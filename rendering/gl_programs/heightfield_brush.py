@@ -62,8 +62,9 @@ def apply_brush(old: float, mode: str, weight: float, amount: float, strength: f
     if weight <= 0.0:
         return old
     if mode == "Smooth":
-        # Rounds blocky, sharp land: each cell eases toward the mean of the land around it. Water stays water and
-        # land stays land, so it never fights Water or Lower; a plain slope or a flat stays as it is.
+        # Rounds blocky, sharp land: each cell eases toward the mean of the land around it (``_land_means``, over
+        # the terrain's own cells). Water stays water and land stays land, so it never fights Water or Lower; a
+        # plain slope or a flat stays as it is.
         if old <= 0.0:
             return old
         share = 1.0 - math.exp(-SMOOTH_RATE * strength * strength * weight * amount)
@@ -180,28 +181,37 @@ class HeightfieldStroke:
         lower_y, upper_y = max(0, math.floor((v - reach) * (n - 1))), min(n - 1, math.ceil((v + reach) * (n - 1)))
         strength = max(STRENGTH_FLOOR, min(1.0, float(settings.strength)))
         heights = self._heights
-        smooth = settings.mode == "Smooth"
-        before = list(heights) if smooth else heights     # Smooth reads the land as the dab found it, in any order
+        # Smooth reads the land as the dab found it (all its means first), so no cell sees a neighbour's new height.
+        means = (self._land_means(lower_x, upper_x, lower_y, upper_y) if settings.mode == "Smooth" else None)
         for y in range(lower_y, upper_y + 1):
             for x in range(lower_x, upper_x + 1):
                 weight = brush_weight(self._physical(x / (n - 1) - u, y / (n - 1) - v), settings.falloff)
                 if weight > 0.0:
                     index = y * n + x
-                    target = self._land_mean(before, x, y) if smooth else settings.flatten_height
+                    target = settings.flatten_height if means is None else means[y - lower_y][x - lower_x]
                     heights[index] = apply_brush(heights[index], settings.mode, weight, amount, strength, target)
         self.dabs += 1
 
-    def _land_mean(self, heights: list, x: int, y: int) -> float:
-        """The mean of the land among a cell and its eight neighbours (water and the grid's edge left out)."""
+    def _land_means(self, lower_x: int, upper_x: int, lower_y: int, upper_y: int) -> list:
+        """Each cell's mean over itself and its eight neighbours, where a neighbour that is water or past the grid's
+        edge counts as the cell's own height (a reflecting boundary): cells share height only with land, so a coast
+        is not lifted by its inland or pulled down by the water, and under an even brush the land's total holds."""
+        import numpy as np
+
         n = self._size
-        total = count = 0
-        for yy in range(max(0, y - 1), min(n - 1, y + 1) + 1):
-            for xx in range(max(0, x - 1), min(n - 1, x + 1) + 1):
-                height = heights[yy * n + xx]
-                if height > 0.0:
-                    total += height
-                    count += 1
-        return total / count if count else heights[y * n + x]
+        top, bottom = max(0, lower_y - 1), min(n - 1, upper_y + 1)
+        left, right = max(0, lower_x - 1), min(n - 1, upper_x + 1)
+        window = np.array([self._heights[y * n + left:y * n + right + 1] for y in range(top, bottom + 1)], "float64")
+        padded = np.full((window.shape[0] + 2, window.shape[1] + 2), np.nan)
+        padded[1:-1, 1:-1] = window
+        rows, columns = window.shape
+        total = np.zeros_like(window)
+        for dy in (0, 1, 2):
+            for dx in (0, 1, 2):
+                neighbour = padded[dy:dy + rows, dx:dx + columns]
+                total += np.where(neighbour > 0.0, neighbour, window)          # NaN (past the edge) is not land
+        means = total / 9.0
+        return means[lower_y - top:upper_y - top + 1, lower_x - left:upper_x - left + 1].tolist()
 
     def press(self, uv: tuple[float, float]) -> None:
         self._last = (float(uv[0]), float(uv[1]))

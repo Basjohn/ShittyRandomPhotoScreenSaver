@@ -19,8 +19,9 @@ def test_the_brush_box_folds_into_a_button_and_opens_again(studio):  # noqa: F81
     assert panel.isVisible() and fold.isVisible() and not open_.isVisible()
     wide = panel.width()
     click(surface, fold)
-    assert panel.width() < wide / 4 and open_.isVisible() and not fold.isVisible()
-    assert controller.bridge.brushState["active"] is True and controller.bridge.brushState["mode"] == "Smooth"
+    assert panel.width() < wide / 4 and open_.isVisible() and not fold.isVisible() and not column.isVisible()
+    assert surface.host.root.hasActiveFocus()                            # B, Space, Esc and Ctrl+Z still reach it
     click(surface, open_)
-    assert panel.width() == wide and fold.isVisible() and not open_.isVisible()
+    assert panel.width() == wide and fold.isVisible() and column.isVisible() and not open_.isVisible()
+    assert surface.host.root.hasActiveFocus()
     assert "Smooth" in controller.bridge.brushState["modes"]

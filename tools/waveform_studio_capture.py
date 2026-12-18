@@ -251,7 +251,7 @@ def main() -> int:
                              "presented frame (fractions of its width and height) "
                              "before the workspace captures (the in-memory store takes it; nothing is saved), "
                              "leaving the brush active with its footprint at the stroke's end")
-    parser.add_argument("--brush-mode", default="Raise", help="With --brush: Raise, Lower, Flatten or Water")
+    parser.add_argument("--brush-mode", default="Raise", help="With --brush: Raise, Lower, Flatten, Smooth or Water")
     parser.add_argument("--brush-strength", type=float, default=None, help="With --brush: 0..1")
     parser.add_argument("--brush-radius", type=float, default=None, help="With --brush: grid uv share")
     args = parser.parse_args()

@@ -41,6 +41,14 @@ The operator's items:
   minimisable: a click shrinks it to a small button, a click on the button expands it to the panel again.
 - [ ] **2. The Waveform ribbon idles at half speed**, for the whole mode (every preset), and ramps gently to playback
   speed when music starts (check that the ramp exists; add it if not).
+  Found (18 Dec): idle travel is Stream Speed's quiet end (`core/waveform_ribbon_dynamics.py` ~line 920: `stream`
+  follows the level, `speed = low + (high - low) * stream`); there is no idle state, so silence travels at the quiet
+  end. Design: an awake follower of the presence the model already gets (audible loudness while live, 0 otherwise),
+  eased like the idle bead's (`waveform_ribbon_beads.WAKE, SLEEP` = .35 s / 2.2 s), scales the speed by
+  `.5 + .5 * awake`; the head rate follows the speed, so the wave keeps its shape. Check before landing: the ring holds
+  42.5 s of knots (256 at 6 Hz), so at half the 0.8 floor the history spans half the distance (continuation owner
+  `core/ribbon_continuation.py`); the 0.8 floor exists because slower streams threw arcs past the frame's top
+  (`visualizer_mode_settings.py` ~2288). Prime the idle history at the idle speed. Capture idle at the floor.
   - [ ] Spot-check the ribbon's gradient controls in the Studio. Defect (operator): a block moves right but not left.
     Reproduce it, fix it at its owner and test the behaviour.
 - [ ] **3. Presets in the context menu by default, with a click guard.** This promotes the Select Preset row of
