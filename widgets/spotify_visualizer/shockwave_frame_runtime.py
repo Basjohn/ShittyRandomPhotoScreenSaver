@@ -121,7 +121,8 @@ def _voice_bands(count: int, fft_bins: int) -> tuple[int, ...]:
 
 def music_drive_target(spectrum, fft_bins: int, loudness: float) -> float:
     """The music drive's target, 0..1, from the analysis spectrum (``get_pre_agc_analysis_spectrum``) analysed over
-    ``fft_bins`` (``get_analysis_fft_bins``; 0: unknown, read as the reference block) at ``loudness`` (the bus's
+    ``fft_bins`` (``get_analysis_fft_bins``; 0: unknown, read as the reference block: only a replay of recorded lanes
+    without their PCM, which judges nothing by this drive) at ``loudness`` (the bus's
     absolute level): the mean of its ``VOICE_BAND`` bands, linear on ``MUSIC_DRIVE_SCALE`` up to 0.8, then easing
     toward 1 without reaching it, so a loud voice never pins; near-silence (``audible``) drives nothing."""
     from widgets.spotify_visualizer.raw_audio_scale import WAVEFORM_REFERENCE_FFT, raw_at_reference_fft
@@ -215,7 +216,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         last = self._music_drive_ts
         if last is None or now < last:
             if last is not None:
-                self._reset_music_drive()
+                self._music_drive = 0.0          # the drive starts from rest; the sky's clock keeps its own course
             dt = 0.0
         else:
             dt = now - last

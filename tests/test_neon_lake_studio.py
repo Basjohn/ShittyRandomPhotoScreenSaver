@@ -346,7 +346,7 @@ def test_reaction_reads_are_recorded_even_while_it_is_off_negative_control(qt_ap
     bare = engine_answers.EngineAnswerMode(MODE)
     lacking = engine_answers.extract(bare, clip, values, seconds=0.5)
     full = extract(clip, values, seconds=0.5)
-    for name in ("get_musical_level", "get_pre_agc_analysis_spectrum"):
+    for name in ("get_musical_level", "get_pre_agc_analysis_spectrum", "get_analysis_fft_bins"):
         assert all(name in s["answers"] for s in full["steps"]), name
         assert not any(name in s["answers"] for s in lacking["steps"]), name
 

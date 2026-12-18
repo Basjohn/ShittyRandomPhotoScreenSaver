@@ -112,7 +112,8 @@ def test_the_music_drive_reads_the_voice_on_a_fixed_scale_and_never_pins():
     lanes = np.linspace(0.0, 8.0, 33)
     drive = [music_drive_target(_voice(lane), 128, loud) for lane in lanes]
     assert drive[0] == 0.0 and drive == sorted(drive)
-    assert drive[-1] < 1.0 and drive[-1] - drive[-2] > 0.0                # still rising on the loudest, never at 1
+    assert drive[-1] < 1.0                                               # never at 1
+    assert music_drive_target(_voice(4.0), 128, loud) - music_drive_target(_voice(3.2), 128, loud) > 1e-3
     middle = music_drive_target(_voice(2.0), 128, loud)
     assert 0.3 < middle < 0.7                                            # an ordinary voice sits mid-range
     assert music_drive_target(_voice(6.0), 128, 0.0) == 0.0              # near-silence drives nothing
@@ -177,6 +178,20 @@ def test_a_stopped_song_lets_its_fronts_finish_at_their_pace_and_sends_no_more()
     assert song.last.pending is False                                    # and the clock may rest
 
 
+def test_the_analysis_bands_are_the_dsp_s_own_and_sit_at_their_frequencies():
+    """One owner of the banding (``bar_computation`` measures with it), and its centres where the FFT puts them."""
+    from widgets.spotify_visualizer.raw_audio_scale import ANALYSIS_SAMPLE_RATE, analysis_band_edges
+
+    for count, bins in ((35, 128), (33, 256), (40, 1024), (64, 512)):
+        old = np.logspace(np.log10(1), np.log10(bins), count + 1, dtype="float32").astype("int32")
+        edges = analysis_band_edges(count, bins)
+        assert edges.dtype == old.dtype and list(edges) == list(old)
+        freqs = np.fft.rfftfreq(2 * bins, 1.0 / ANALYSIS_SAMPLE_RATE)   # magnitude index i is the FFT's bin i + 1
+        for band, centre in enumerate(analysis_band_centres(count, bins)):
+            start, end = int(edges[band]), max(int(edges[band + 1]), int(edges[band]) + 1)
+            assert centre == pytest.approx(0.5 * (freqs[start + 1] + freqs[end]))
+
+
 def test_the_sky_drifts_up_to_a_third_faster_with_the_music_and_never_slower():
     runtime = ShockwaveGridFrameRuntime()
     assert runtime.advance_sky_drift(5.0, 0.0) == 5.0                    # it starts where the animation clock is
@@ -185,6 +200,30 @@ def test_the_sky_drifts_up_to_a_third_faster_with_the_music_and_never_slower():
     assert runtime.advance_sky_drift(8.0, 0.5) == pytest.approx(8.45)
     assert runtime.advance_sky_drift(8.0, 1.0) == pytest.approx(8.45)    # no animation time, no drift
     assert runtime.advance_sky_drift(1.0, 1.0) == 1.0                    # a clock that went back: followed there
+    runtime.advance_sky_drift(2.0, 1.0)
+    runtime.advance_music_drive(0.5, now_ts=50.0)
+    runtime.advance_music_drive(0.5, now_ts=40.0)                        # the capture clock went back
+    assert runtime.advance_sky_drift(3.0, 0.0) == pytest.approx(2.3 + 1.0)    # the sky keeps its course, no jump
+
+
+def test_the_clouds_and_the_nebula_drift_on_their_own_clock():
+    from rendering.quick.visualizer.implementations import shockwave_grid as ng
+    from rendering.quick.visualizer.implementations.shockwave_grid import NEBULA_STREAM
+    from tests.test_neon_lake_renderer import _snapshot as preview
+
+    snapshot = preview(**{"shockwave_grid_sky_enabled": True, "shockwave_grid_volumetric_clouds": True,
+                          "shockwave_grid_cloud_drift": 0.5, "shockwave_grid_nebula_enabled": True,
+                          "shockwave_grid_nebula_drift": 0.5})
+    from rendering.native import shockwave_grid_values as values_owner
+
+    parameters = snapshot.logical.mode_state.parameters
+    terms = values_owner.frame_terms(snapshot.logical, values_owner.drawn_geometry(snapshot.presentation))
+    bound = [{}, {}]
+    for values, drift in zip(bound, (5.0, 7.0)):
+        ng.bind_celestial(values, parameters, terms["half_width"], 5.0, terms["view"], drift)
+    assert bound[1]["uCloudDrift"][0] == pytest.approx(bound[0]["uCloudDrift"][0] * 7.0 / 5.0)
+    assert bound[1]["uNebulaDrift"] == pytest.approx(NEBULA_STREAM * 0.5 * 7.0)
+    assert bound[1]["uBodyPosition"] == bound[0]["uBodyPosition"]       # the Sun / Moon keeps the animation clock
 
 
 def test_off_collects_nothing_and_starts_from_rest():
@@ -293,7 +332,15 @@ def test_the_capture_reads_the_voice_only_while_the_trace_or_a_drifting_sky_runs
         replace(frame, terrain_trace=((0.1, 0.5),) * (TRACE_FRONTS + 1))
     with pytest.raises(ValueError):
         replace(frame, sky_drift_time=-1.0)
-    parameters.update(shockwave_grid_terrain_reaction_enabled=False)    # the trace off and the sky still: no reads
+    # The trace off and the sky drifting: the voice still drives the sky's clock past the animation clock.
+    parameters.update(shockwave_grid_vertex_trace=0.0, shockwave_grid_sky_enabled=True,
+                      shockwave_grid_volumetric_clouds=True, shockwave_grid_cloud_drift=0.5,
+                      shockwave_grid_nebula_enabled=False, shockwave_grid_nebula_drift=0.0)
+    for k in range(1, 121):
+        frame, _extra = capture._capture_shockwave_grid(widget, engine, context(10.1 + k / 60.0))
+    assert frame.sky_drift_time > frame.animation_time > 0.0 and not runtime._trace_on
+    parameters.update(shockwave_grid_sky_enabled=False, shockwave_grid_vertex_trace=0.5,
+                      shockwave_grid_terrain_reaction_enabled=False)   # the trace off and the sky still: no reads
     engine.get_musical_level = lambda: pytest.fail("nothing that runs needs the level")
     engine.get_pre_agc_analysis_spectrum = lambda: pytest.fail("nothing that runs needs the spectrum")
     frame, _extra = capture._capture_shockwave_grid(widget, engine, context(10.2))

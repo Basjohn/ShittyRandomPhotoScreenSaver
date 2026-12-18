@@ -184,6 +184,7 @@ LOUDNESS_MAX = 17.0
 PRESENCE_EASE = 1.0 - math.exp(-STEP / 6.0)     # the bus's LOUDNESS_REFERENCE_SECONDS follower per tick
 PRESENCE_MAX = 2.0
 ANALYSIS_BANDS = 35              # the recorded clips' analysis-spectrum length (the recorder engine's bar count)
+SYNTHETIC_BLOCK = 2048           # the samples a synthetic fixture's analysis spectrum is taken over
 
 
 def analysis_spectrum(samples, bands: int = ANALYSIS_BANDS) -> tuple[float, ...]:
@@ -192,7 +193,9 @@ def analysis_spectrum(samples, bands: int = ANALYSIS_BANDS) -> tuple[float, ...]
     smoothed FFT magnitudes over logarithmic band edges, after ``compute_bars_from_samples``' peak gain), so a
     synthetic fixture carries what a recording carries (Neon Lake's Terrain Reaction reads it)."""
     import numpy as np
-    mono = np.asarray(samples, dtype=np.float32)[-2048:]
+    from widgets.spotify_visualizer.raw_audio_scale import analysis_band_edges
+
+    mono = np.asarray(samples, dtype=np.float32)[-SYNTHETIC_BLOCK:]
     peak = float(np.abs(mono).max()) if mono.size else 0.0
     if peak < 1e-3:
         return (0.0,) * bands
@@ -203,7 +206,7 @@ def analysis_spectrum(samples, bands: int = ANALYSIS_BANDS) -> tuple[float, ...]
     if magnitude.size > 4:
         magnitude = np.convolve(magnitude, np.array([0.25, 0.5, 0.25], dtype=np.float32), mode="same")
     n = int(magnitude.size)
-    edges = np.logspace(0.0, np.log10(n), bands + 1, dtype="float32").astype("int32")
+    edges = analysis_band_edges(bands, n)
     out = []
     for b in range(bands):
         start, end = int(edges[b]), int(edges[b + 1])
@@ -336,7 +339,12 @@ class EngineAnswerMode:
             from widgets.spotify_visualizer.feature_replay import lane_engine
             return lane_engine(frames, bar_count)
         from widgets.spotify_visualizer.feature_replay import ReplayBeatEngine
-        return ReplayBeatEngine(bar_count)
+        engine = ReplayBeatEngine(bar_count)
+        if synthetic:
+            # The fixture's analysis spectrum is taken over ``SYNTHETIC_BLOCK`` samples; its engine says so, so a
+            # reader that places the bands by frequency (Neon Lake's music drive) reads them where they are.
+            engine._audio_worker._last_raw_fft_bins = SYNTHETIC_BLOCK // 2
+        return engine
 
     @property
     def worker(self) -> str:

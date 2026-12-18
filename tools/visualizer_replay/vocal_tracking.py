@@ -177,6 +177,9 @@ def report(result: dict) -> str:
     rs = {name: [] for name in names}
     for clip, signals in result.items():
         music = (signals["playing"] > 0) & (signals["loudness"] > MUSIC_LOUDNESS)
+        if music.sum() < 3:
+            lines.append(f"{clip[:32]:32} (no music to score)")
+            continue
         t = signals["t"][music]
         vocal = _seconds(t, signals["vocal"][music])
         row = f"{clip[:32]:32}"
