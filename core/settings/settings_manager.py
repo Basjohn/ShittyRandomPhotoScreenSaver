@@ -58,7 +58,9 @@ from core.settings.visualizer_mode_activation import (
     ResolvedModeActivation,
     VisualizerModeActivationMemo,
     resolve_visualizer_mode_activation,
+    same_inputs_token,
 )
+from core.settings.visualizer_prepared_steps import PreparedPresetStep, PreparedPresetSteps
 from core.settings.transition_retired import RETIRED_ROOT_SETTING_KEYS, strip_retired_transition_settings
 from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
 from core.settings.visualizer_settings_contract import (
@@ -87,7 +89,26 @@ _VISUALIZER_NORMALIZATION_MEMOS: "weakref.WeakKeyDictionary[object, tuple[Any, t
 _VISUALIZER_ACTIVATION_MEMOS: "weakref.WeakKeyDictionary[object, VisualizerModeActivationMemo]" = (
     weakref.WeakKeyDictionary()
 )
+# Per store: the preset steps prepared for the next click - see prepare_visualizer_preset_steps.
+_VISUALIZER_PREPARED_STEPS: "weakref.WeakKeyDictionary[object, PreparedPresetSteps]" = weakref.WeakKeyDictionary()
 _PLAIN_SCALARS = frozenset((str, int, float, bool, type(None)))   # immutable: a copy may share them
+
+
+def _prepare_visualizer_section(section: Mapping[str, Any]) -> tuple[Dict[str, Any], tuple | None]:
+    """One whole-section pass for a write: (the canonical section, the caller's own; (catalogue, a private copy of it)
+    for the write to derive from, or None when the preset catalogue changed during the pass). Pure: no store state."""
+    try:
+        before = catalogue_state()
+    except Exception:
+        before = None
+    canonical = normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
+    private = deepcopy(canonical)
+    try:
+        after = catalogue_state()
+    except Exception:
+        after = None
+    # Never label a result with a catalogue that changed while it was prepared.
+    return canonical, ((before, private) if before is not None and before == after else None)
 
 
 class SettingsManager(QObject):
@@ -615,23 +636,97 @@ class SettingsManager(QObject):
         # The pass is a pure function of ``section`` and the catalogue, so it runs outside the store's lock (a preset
         # click prepares on the GUI thread; other threads' settings reads must not wait the pass out); only the
         # memo is recorded under it.
-        try:
-            before = catalogue_state()
-        except Exception:
-            before = None
-        canonical = normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
-        private = deepcopy(canonical)
-        try:
-            after = catalogue_state()
-        except Exception:
-            after = None
+        canonical, write_pair = _prepare_visualizer_section(section)
         with self._lock:
-            if before is not None and before == after:
-                _VISUALIZER_NORMALIZATION_MEMOS[self._settings] = (before, ((private, private),))
-            else:
-                # Never label a result with a catalogue that changed while it was prepared.
-                _VISUALIZER_NORMALIZATION_MEMOS.pop(self._settings, None)
+            self._record_visualizer_write_pair_locked(write_pair)
         return canonical
+
+    def _record_visualizer_write_pair_locked(self, write_pair: tuple | None) -> None:
+        """Remember a prepared (catalogue, private canonical) section for the next write to derive from; None (the
+        catalogue changed while it was prepared) forgets the store's pair instead of labelling it wrongly."""
+        if write_pair is not None:
+            catalogue, private = write_pair
+            _VISUALIZER_NORMALIZATION_MEMOS[self._settings] = (catalogue, ((private, private),))
+        else:
+            _VISUALIZER_NORMALIZATION_MEMOS.pop(self._settings, None)
+
+    def prepare_visualizer_preset_steps(self, mode: str, directions: tuple[int, ...] = (1, -1)) -> int:
+        """Resolve the preset steps ``mode``'s next click may make from the stored section now, for that click to take
+        (``take_prepared_visualizer_preset_step``; ``core.settings.visualizer_prepared_steps``). For a worker thread:
+        the resolution runs outside the store's lock on private copies; a step is kept only if the stored section,
+        Custom cache, catalogue and abilities it was resolved from are still current. Steps already prepared from the
+        current inputs are not resolved again. Returns how many steps were prepared."""
+        from core.settings.visualizer_mode_activation import inputs_token
+        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+        from core.settings.visualizer_runtime_preset_cycle import resolve_next_visualizer_runtime_preset
+
+        mode_key = str(mode)
+        with self._lock:
+            widgets = self._peek_locked('widgets')
+            section = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
+            # Compared by identity, so an absent cache is None here (a default {} would be a new object every read).
+            custom = self._peek_locked(VISUALIZER_CUSTOM_STORAGE_KEY)
+            if not isinstance(section, Mapping) or not isinstance(custom, (Mapping, type(None))):
+                return 0
+            steps = _VISUALIZER_PREPARED_STEPS.get(self._settings)
+            if steps is None:
+                steps = _VISUALIZER_PREPARED_STEPS[self._settings] = PreparedPresetSteps()
+            token = inputs_token()
+            missing = steps.missing(section, custom, token, mode_key, tuple(directions))
+            if not missing:
+                return 0
+            # The resolution never changes its inputs (``visualizer_runtime_preset_cycle``), so both directions read
+            # one private copy.
+            section_copy = self._plain_copy(section)
+            custom_copy = {} if custom is None else self._plain_copy(custom)
+        prepared = 0
+        for direction in missing:
+            pairs: list[tuple | None] = []
+
+            def normalize(candidate: Mapping[str, Any]) -> Dict[str, Any]:
+                canonical, write_pair = _prepare_visualizer_section(candidate)
+                pairs.append(write_pair)
+                return canonical
+
+            try:
+                target = resolve_next_visualizer_runtime_preset(
+                    section_copy, custom_copy, mode=mode_key, direction=direction, normalize_section=normalize,
+                )
+                activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
+            except (TypeError, ValueError):
+                # No step to prepare (a mode with one drawable preset, a malformed section): the click resolves it,
+                # and reports it, itself.
+                continue
+            step = PreparedPresetStep(target, activation, model, pairs[-1] if pairs else None)
+            with self._lock:
+                widgets = self._peek_locked('widgets')
+                current = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
+                if (current is not section or self._peek_locked(VISUALIZER_CUSTOM_STORAGE_KEY) is not custom
+                        or not same_inputs_token(inputs_token(), token)):
+                    return prepared          # a write or a catalogue change came first: nothing prepared is current
+                steps.offer(section, custom, token, mode_key, direction, step)
+            prepared += 1
+        return prepared
+
+    def take_prepared_visualizer_preset_step(self, mode: str, direction: int) -> PreparedPresetStep | None:
+        """The preset step ``prepare_visualizer_preset_steps`` resolved for ``mode`` and ``direction``, while the
+        stored section, Custom cache, catalogue and abilities are the ones it was resolved from; None otherwise (the
+        click resolves it then). Taken once. Its write derives from the step's canonical section, as a click that
+        prepared its own would (``prepare_visualizer_section_for_write``)."""
+        from core.settings.visualizer_mode_activation import inputs_token
+        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+
+        with self._lock:
+            steps = _VISUALIZER_PREPARED_STEPS.get(self._settings)
+            if steps is None:
+                return None
+            widgets = self._peek_locked('widgets')
+            section = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
+            custom = self._peek_locked(VISUALIZER_CUSTOM_STORAGE_KEY)
+            step = steps.take(section, custom, inputs_token(), str(mode), int(direction))
+            if step is not None:
+                self._record_visualizer_write_pair_locked(step.write_pair)
+            return step
 
     def _normalize_visualizer_section_locked(self, section: Mapping[str, Any]) -> Dict[str, Any]:
         """The canonical Visualizer section, re-normalising only what changed since a known canonical one.

@@ -114,15 +114,30 @@ is historical. Separate runs do not establish the cause of the difference.
   (`replace_visualizer_runtime_preset_state`) reads by `peek` and hands over without copying (the store keeps none of
   the containers it is handed), copying only what listeners get: 7.1 -> 4.1 ms a click (single-threaded, frozen EB). Not
   a cut: Neon Lake's surface bytes cost 0.8 ms warm (an earlier 10.9 ms reading carried numpy's first import); the
-  click's remembered-output copy (`_remember_canonical`) is the price of a poison-proof memo. Next: the activation
-  reuses the model the pass built (`resolve_visualizer_mode_activation` builds it once more from the canonical section,
-  ~5 ms); the store write's remaining 4 ms (`setValue`'s change comparison and the Custom cache pass); the two
-  whole-model `asdict` copies become one shared read-only snapshot or go; the disk `sync()` leaves the GUI thread (the
-  ordered writer); the mode click (measured 18 Dec after e95c2a971, fresh default store: activation 12-32 ms with 0-2
-  whole passes, a revisited mode hitting the canonical-output memo; the store write ~5 ms with no pass after the first,
-  via `_differs_only_in_mode`): its first visit to a mode still pays two passes in the activation (the section under the
-  new mode, then the overlaid preset), the next cut there; then measure the apply side (`_sync_present_owed`, 55-100 ms
-  a click in the operator's run).
+  click's remembered-output copy (`_remember_canonical`) is the price of a poison-proof memo.
+
+  Landed 19 Dec (the click side's architecture): what a click resolves is prepared before the click. After every
+  completed activation (`DisplayManager._finish_quick_visualizer_activation`, the mode completion) one COMPUTE job
+  resolves the next mode's activation into the store's memo and the active mode's preset step each way
+  (`SettingsManager.prepare_visualizer_preset_steps`; owner `core/settings/visualizer_prepared_steps.py`). The click
+  takes its step (`take_prepared_visualizer_preset_step`) while the stored section, Custom cache, catalogue and
+  abilities are the objects it was resolved from (identity: a stored value is never changed in place), once, and its
+  write derives from the step's own canonical copy; anything else resolves as before. Frozen EB, quiet machine: the
+  click's resolve and activation 23.5 -> 0.25 ms (the worker pays 49 ms for both directions); no whole pass from click
+  to stored write. Proofs `tests/test_visualizer_prepared_steps.py` (every steppable mode both ways equals the click's
+  own resolve, the write stores what the click's own write stores, stale inputs and a write mid-preparation keep
+  nothing, the display manager's click resolves nothing; mutation-checked). Samples land at a fixed ~40 ms into a
+  stall on a deterministic path, so a leaf such as `get_preset_file_path -> is_file` or `_arm_transition_deadline ->
+  single_shot` is where the click had got to, not a slow call (no other Python thread was busy at any of them).
+
+  The hidden D1 baseline (`display/d1_run/20261219_preset_click_baseline`, EB frozen, six middle-clicks): each click
+  stalled the GUI 50-97 ms at the click (the settings work above) and again about a second later, at the apply, 56-108
+  ms (`PERF_HUD` dt_max). Next, the apply side, measured on the same run: `native_route._sync -> encode ->
+  extruded_bubble_native_schema.encode_drawn -> project` (65 ms on the GUI thread at the activation's first sync), a
+  50-67 ms block with no Python frame at the reveal (Qt/native: attribute it in the frame trace before any fix), then
+  the completion's own GUI work (the store write ~4 ms, the snapshot's deep copy, the menu refresh). Remaining small
+  click costs: the technical cache (1.2 ms), the two `asdict` copies (1.5 ms), the disk `sync()` on the GUI thread
+  (the ordered writer).
 - [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing

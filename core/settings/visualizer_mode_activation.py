@@ -28,7 +28,9 @@ from core.settings.stored_values import changed_keys, same_stored_value
 __all__ = [
     "ResolvedModeActivation",
     "VisualizerModeActivationMemo",
+    "inputs_token",
     "resolve_visualizer_mode_activation",
+    "same_inputs_token",
 ]
 
 
@@ -82,7 +84,7 @@ def _differs_only_in_mode(current: Mapping[str, Any], previous: Mapping[str, Any
                for key in changed_keys(current, previous))
 
 
-def _inputs_token() -> tuple:
+def inputs_token() -> tuple:
     """What a result depends on besides the section, compared by identity."""
     from core.settings.visualizer_presets import catalogue_token
     from rendering.quick.bootstrap import quick_backend_abilities
@@ -90,7 +92,8 @@ def _inputs_token() -> tuple:
     return (*catalogue_token(), quick_backend_abilities())
 
 
-def _same_token(a: tuple, b: tuple) -> bool:
+def same_inputs_token(a: tuple, b: tuple) -> bool:
+    """Whether two ``inputs_token`` results hold the same objects (the same catalogue lists and abilities)."""
     return len(a) == len(b) and all(map(is_, a, b))
 
 
@@ -124,7 +127,7 @@ class VisualizerModeActivationMemo:
                 self.clear()
                 return None
             self._section = section          # the next lookup is an identity check again
-        if not _same_token(_inputs_token(), self._token):
+        if not same_inputs_token(inputs_token(), self._token):
             self.clear()
             return None
         hit = self._entries.get(mode)
@@ -134,8 +137,8 @@ class VisualizerModeActivationMemo:
 
     def remember(self, section: Mapping[str, Any], mode: str, resolved: ResolvedModeActivation) -> None:
         """Keep ``resolved``, resolved from ``section`` (the stored object) under the catalogue loaded now."""
-        token = _inputs_token()
-        if (self._section is None or not _same_token(token, self._token)
+        token = inputs_token()
+        if (self._section is None or not same_inputs_token(token, self._token)
                 or (section is not self._section and not _differs_only_in_mode(section, self._section))):
             self._entries = {}
         self._section = section

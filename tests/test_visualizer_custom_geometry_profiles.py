@@ -303,6 +303,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
         _refresh_all_quick_context_menus=lambda: None,
         _publish_quick_view_orbit_admission=lambda: None,
         _refresh_quick_visualizer_edit_content_envelope=lambda: None,
+        _prepare_quick_visualizer_next_steps=lambda: None,
     )
 
     DisplayManager._complete_quick_visualizer_mode_change(manager, "shockwave_grid")

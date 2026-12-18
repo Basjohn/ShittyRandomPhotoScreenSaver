@@ -49,6 +49,12 @@ multiplied it.
   - The activation skips its second pass when its overlays changed nothing and the mode is the section's own.
     Activation 25.4 -> 8.5 ms.
 - A click's settings stages now: read 1.3, resolve 14.8, activation 8.5, two `asdict` copies 1.5, store write 8.0 ms.
+- 19 Dec: a click's settings work is prepared before the click. After each completed activation one COMPUTE job
+  resolves the active mode's preset step each way and the next mode's activation
+  (`SettingsManager.prepare_visualizer_preset_steps`, `core/settings/visualizer_prepared_steps.py`); the click takes its
+  step while the stored objects, catalogue and abilities are the ones it was resolved from, once, and resolves as
+  before otherwise. The click's resolve and activation: 23.5 -> 0.25 ms (frozen EB, quiet machine). Proofs
+  `tests/test_visualizer_prepared_steps.py`.
 
 Regression bars:
 - `tests/test_settings_visualizer_route_write_cost.py`: one whole pass per click for every active mode; the stored

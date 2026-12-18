@@ -534,6 +534,10 @@ class DisplayManager(QObject):
         self._display_power_generation = 0
         # A live W/A/S/D view orbit not yet saved: (mode id, {setting: value}).
         self._quick_view_orbit_pending: tuple[str, dict[str, float]] | None = None
+        # The worker job that prepares the next click's settings (``_prepare_quick_visualizer_next_steps``): one at a
+        # time, and whether another was asked for while it ran.
+        self._quick_visualizer_next_steps_running = False
+        self._quick_visualizer_next_steps_again = False
         self._quick_view_pose_owner = None
         # Press-scoped internal pan baseline: owner, mode, generation, pan x/y.
         self._quick_scene_view_gesture = None
@@ -2380,6 +2384,65 @@ class DisplayManager(QObject):
 
         self._refresh_all_quick_context_menus()
         self._refresh_quick_visualizer_edit_content_envelope()
+        self._prepare_quick_visualizer_next_steps()
+
+    def _prepare_quick_visualizer_next_steps(self) -> None:
+        """After an activation, a worker resolves what the next click may ask for: the preset step either way and
+        the next mode of the cycle. The click then takes it instead of resolving it on the GUI thread (Performance.md,
+        "A preset or mode click pays for what it changes"; ``core.settings.visualizer_prepared_steps``). One job at a
+        time; asked again while one runs, one more job follows it. Best effort: a click that finds nothing prepared
+        resolves as before."""
+
+        owner = self._quick_visualizer_owner
+        settings = self.settings_manager
+        submit = getattr(self._thread_manager, "submit_compute_task", None)
+        prepare_steps = getattr(settings, "prepare_visualizer_preset_steps", None)
+        if self._retired or owner is None or owner.is_retired or not callable(submit) or not callable(prepare_steps):
+            return
+        if self._quick_visualizer_next_steps_running:
+            self._quick_visualizer_next_steps_again = True
+            return
+        mode = str(owner.controller.mode_id)
+        next_mode = None
+        resolve_mode = getattr(settings, "resolve_visualizer_mode_activation", None)
+        if callable(resolve_mode) and _takeover_coordinator(self) is None:
+            # The expanded view's cycle skips modes it cannot expand; its next mode is not prepared.
+            from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
+
+            model = getattr(owner.controller, "settings_model", None)
+            candidate = str(next_visualizer_mode_id(mode, getattr(model, "mode_activation", None)))
+            next_mode = candidate if candidate != mode else None
+        manager_ref = weakref.ref(self)
+
+        def prepare() -> None:
+            try:
+                # The next mode first: its first read may load its preset list, which changes the catalogue the
+                # preset steps are keyed by.
+                if next_mode is not None:
+                    resolve_mode(next_mode)
+                prepare_steps(mode)
+            except Exception:
+                logger.debug("[VIS_PRESETS] Preparing the next click's settings failed mode=%s", mode, exc_info=True)
+            finally:
+                from core.threading.manager import ThreadManager
+
+                ThreadManager.run_on_ui_thread(_prepared)
+
+        def _prepared() -> None:
+            manager = manager_ref()
+            if manager is None:
+                return
+            manager._quick_visualizer_next_steps_running = False
+            if manager._quick_visualizer_next_steps_again:
+                manager._quick_visualizer_next_steps_again = False
+                manager._prepare_quick_visualizer_next_steps()
+
+        self._quick_visualizer_next_steps_running = True
+        try:
+            submit(prepare, category="visualizer_next_click")
+        except Exception:
+            self._quick_visualizer_next_steps_running = False
+            logger.debug("[VIS_PRESETS] Could not submit the next click's preparation", exc_info=True)
 
     def _announce_quick_visualizer_activation_to_takeover(self) -> None:
         """An activation advances the activation id; the takeover (and an expanded view) stays and hears it."""
@@ -2895,35 +2958,42 @@ class DisplayManager(QObject):
         )
         from widgets.spotify_visualizer.technical_config import build_technical_cache
 
-        section = settings.get("widgets.spotify_visualizer")
-        custom_presets = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY, {})
-        if not isinstance(section, Mapping) or not isinstance(custom_presets, Mapping):
-            logger.warning(
-                "[VIS_PRESETS] Quick preset cycle rejected malformed settings roots"
-            )
-            return False
-        # The step's one whole-section pass goes through the store, which remembers it: the completion's write
-        # derives from it instead of normalising twice more (Performance.md, "A preset or mode click pays for
-        # what it changes").
-        prepare = getattr(settings, "prepare_visualizer_section_for_write", None)
+        # A step a worker prepared after the last activation (``_prepare_quick_visualizer_next_steps``) is taken
+        # while the settings it was resolved from are still the stored ones; anything else resolves here, as before
+        # (Performance.md, "A preset or mode click pays for what it changes").
+        take = getattr(settings, "take_prepared_visualizer_preset_step", None)
+        prepared = take(owner.controller.mode_id, direction) if index is None and callable(take) else None
         try:
-            if index is None:
-                target = resolve_next_visualizer_runtime_preset(
-                    section,
-                    custom_presets,
-                    mode=owner.controller.mode_id,
-                    direction=direction,
-                    normalize_section=prepare,
-                )
+            if prepared is not None:
+                target, activation, model = prepared.target, prepared.activation, prepared.model
             else:
-                target = resolve_visualizer_runtime_preset(
-                    section,
-                    custom_presets,
-                    mode=owner.controller.mode_id,
-                    index=index,
-                    normalize_section=prepare,
-                )
-            activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
+                section = settings.get("widgets.spotify_visualizer")
+                custom_presets = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY, {})
+                if not isinstance(section, Mapping) or not isinstance(custom_presets, Mapping):
+                    logger.warning(
+                        "[VIS_PRESETS] Quick preset cycle rejected malformed settings roots"
+                    )
+                    return False
+                # The step's one whole-section pass goes through the store, which remembers it: the completion's
+                # write derives from it instead of normalising twice more.
+                prepare = getattr(settings, "prepare_visualizer_section_for_write", None)
+                if index is None:
+                    target = resolve_next_visualizer_runtime_preset(
+                        section,
+                        custom_presets,
+                        mode=owner.controller.mode_id,
+                        direction=direction,
+                        normalize_section=prepare,
+                    )
+                else:
+                    target = resolve_visualizer_runtime_preset(
+                        section,
+                        custom_presets,
+                        mode=owner.controller.mode_id,
+                        index=index,
+                        normalize_section=prepare,
+                    )
+                activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
             technical_cache = build_technical_cache(None, model)
         except (TypeError, ValueError):
             logger.warning(
@@ -3030,6 +3100,7 @@ class DisplayManager(QObject):
         self._refresh_all_quick_context_menus()
         self._publish_quick_view_orbit_admission()
         self._refresh_quick_visualizer_edit_content_envelope()
+        self._prepare_quick_visualizer_next_steps()
         logger.info("[SPOTIFY_VIS] Persisted Quick visualizer mode=%s", mode_id)
         coordinator = _takeover_coordinator(self)
         if coordinator is not None:
