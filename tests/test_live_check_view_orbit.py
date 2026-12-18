@@ -28,9 +28,7 @@ def test_the_two_times_parse_in_order_and_are_forwarded_to_the_runner(tmp_path):
 def _state(commit_ms: float, *, reset_commits: bool = True) -> dict:
     ms = 1_000_000
     calls = [{"call": "_write_quick_visualizer_view", "gesture": "orbit", "depth": 0, "begin_ns": 100 * ms,
-              "end_ns": int((100 + commit_ms) * ms), "ms": commit_ms},
-             {"call": "_refresh_all_quick_context_menus", "gesture": "orbit", "depth": 1, "begin_ns": 101 * ms,
-              "end_ns": 102 * ms, "ms": 1.0}]
+              "end_ns": int((100 + commit_ms) * ms), "ms": commit_ms}]
     if reset_commits:
         calls.append({"call": "_write_quick_visualizer_view", "gesture": "reset", "depth": 0, "begin_ns": 300 * ms,
                       "end_ns": 302 * ms, "ms": 2.0})
@@ -78,13 +76,12 @@ def _fakes():
             self.runtime.view_orbit_finished.connect(lambda: self._persist_quick_visualizer_view())
             self.runtime.view_camera_reset_requested.connect(lambda: self._reset_quick_visualizer_camera())
 
+        # As the product (18 Dec): each gesture writes the view and refreshes no context menu.
         def _persist_quick_visualizer_view(self, *, settle_motion=True):
             self._write_quick_visualizer_view("mode", {})
-            self._refresh_all_quick_context_menus()
 
         def _reset_quick_visualizer_camera(self):
             self._write_quick_visualizer_view("mode", {})
-            self._refresh_all_quick_context_menus()
 
         def _write_quick_visualizer_view(self, mode_id, values):
             time.sleep(0.001)
@@ -128,10 +125,8 @@ def test_the_orbit_and_the_reset_go_through_the_runtime_signals_and_time_each_wr
     state = json.loads((tmp_path / "view_orbit.json").read_text("utf-8"))
     by_gesture = {kind: [(c["call"], c["depth"]) for c in state["calls"] if c["gesture"] == kind]
                   for kind in ("orbit", "reset")}
-    assert by_gesture["orbit"] == [("_write_quick_visualizer_view", 1), ("_refresh_all_quick_context_menus", 1),
-                                   ("_persist_quick_visualizer_view", 0)]
-    assert by_gesture["reset"] == [("_write_quick_visualizer_view", 1), ("_refresh_all_quick_context_menus", 1),
-                                   ("_reset_quick_visualizer_camera", 0)]
+    assert by_gesture["orbit"] == [("_write_quick_visualizer_view", 1), ("_persist_quick_visualizer_view", 0)]
+    assert by_gesture["reset"] == [("_write_quick_visualizer_view", 1), ("_reset_quick_visualizer_camera", 0)]
     around = [min(c["begin_ns"] for c in state["calls"]) - 1, max(c["end_ns"] for c in state["calls"]) + 1]
     summary = view_orbit.analyse_view_orbit(state, {0: around}, late_ms=25.0, returncode=0)
     assert summary["failures"] == []

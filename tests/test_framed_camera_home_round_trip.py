@@ -249,6 +249,30 @@ def test_the_in_saver_save_writes_the_flown_camera_and_leaves_the_home(manager, 
     assert _flat(_live_camera(controller, mode, home)) == _close((home))
 
 
+@pytest.mark.parametrize("mode", ORBITING)
+def test_a_camera_save_and_reset_write_the_view_and_refresh_no_context_menu(manager, mode):
+    """The context menu reads no camera value and builds its rows when opened, so neither gesture rebuilds it
+    (Settings_Bucket_Persistence_Contract, scoped camera saves: 1.6-2.5 ms of each gesture under game60). Both are
+    seen to write first, so a gesture that returned early cannot pass."""
+    from core.settings.framed_camera import home_view
+    from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
+    refreshed = []
+    manager._refresh_all_quick_context_menus = lambda: refreshed.append(True)
+    writes = []
+    write = manager._write_quick_visualizer_view
+    manager._write_quick_visualizer_view = lambda *args: writes.append(args[0]) or write(*args)
+    custom = vp.get_custom_preset_index(mode)      # Custom: no authored preset is read (presets are mutable)
+    controller = manager.own(mode, custom)
+    pose_keys = set(get_visualizer_view_pose_keys(mode))
+    flown = {key: value for key, value in _moved_camera(mode, home_view(mode, custom)).items() if key in pose_keys}
+    apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
+    manager._quick_view_orbit_pending = (mode, flown)
+    manager._persist_quick_visualizer_view(settle_motion=False)
+    manager._reset_quick_visualizer_camera()
+    assert writes == [mode, mode], f"{mode}: the save and the reset each write the view once"
+    assert refreshed == [], f"{mode}: a camera gesture rebuilt the context menus"
+
+
 FRAMED = tuple(mode for mode in ORBITING if spec_for_mode(mode) is not None)
 
 

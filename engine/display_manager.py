@@ -1522,9 +1522,10 @@ class DisplayManager(QObject):
         apply_presentation_vis_mode_kwargs(pres, {**home, **lens})
         logger.info("[VIS_ORBIT] Camera reset to preset home mode=%s index=%s view=%s lens=%s", mode, preset_index, home, lens)
 
+        # The view and nothing else: the context menu reads no camera value and builds its rows when it opens
+        # (Settings_Bucket_Persistence_Contract, scoped camera saves).
         self._write_quick_visualizer_view(mode, {**home, **lens})
         self._refresh_quick_visualizer_edit_content_envelope()
-        self._refresh_all_quick_context_menus()
 
     def _persist_quick_visualizer_view(self, *, settle_motion: bool = True) -> None:
         """Settle and save a finished orbit once (no key held and no drag on any more)."""
@@ -1568,8 +1569,7 @@ class DisplayManager(QObject):
             # curated preset: only a preset save moves the home (framed_camera.home_view) that Reset returns to.
             position_key = spec.key('camera_position')
             saved_view[position_key] = list(getattr(owner.controller.presentation_state, '_' + position_key))
-        if self._write_quick_visualizer_view(mode_id, saved_view) is not None:
-            self._refresh_all_quick_context_menus()
+        if self._write_quick_visualizer_view(mode_id, saved_view) is not None:   # no menu refresh: as the reset
             logger.info("[VIS_ORBIT] Saved mode=%s view=%s", mode_id, saved_view)
 
     def _write_quick_visualizer_view(self, mode_id: str, values: Mapping[str, Any]) -> dict | None:

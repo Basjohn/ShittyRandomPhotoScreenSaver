@@ -427,6 +427,11 @@ remains the existing recovery route when an exact entry replacement cannot be ma
 `write_visualizer_view` through the canonical Visualizer settings store. These are existing owner entries, not parallel
 persistence paths. The current preset file remains operator-authored.
 
+An in-saver orbit save and a camera reset write the view and nothing else on the GUI: they refresh no context menu.
+The menu reads no camera value and builds its rows when it is opened (`context_menu_requested`), so a refresh there
+was 1.6-2.5 ms of a 5.4-5.7 ms gesture under game60 (18 Dec 2026) for menus nobody had open
+(`tests/test_framed_camera_home_round_trip.py`; the live check's `--orbit-reset` times both gestures).
+
 Settings dialog and Themes-tab listeners use `core/settings/notice_keys.py` (`notice_touches`) to read affected leaves,
 rather than copying the entire widgets root for each notice. Preserve one committed change set and exact notice keys
 when changing these paths. Current measurement and UI-validation debt belongs only in `Current_Plan.md`.

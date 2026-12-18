@@ -9,8 +9,8 @@ makes the camera reset (``view_camera_reset_requested``: the R key and the card 
 
 * **Recorded per gesture** (``view_orbit.json``, written after every edge): when it fired, and every GUI call of the
   write's path with its ``perf_counter_ns`` begin and end (the frame trace's clock): the gesture's own handler
-  (``_persist_quick_visualizer_view``, ``_reset_quick_visualizer_camera``), the view write and the context-menu
-  refresh inside them.
+  (``_persist_quick_visualizer_view``, ``_reset_quick_visualizer_camera``), the view write inside them, and any
+  context-menu refresh (neither gesture makes one since 18 Dec: a recorded one is a regression).
 * **Read from the trace** (``analyse_view_orbit``): for each gesture's handler that holds a view write, the swap
   intervals on the GUI's screens that overlap it, the largest one, and whether it is past the budget (``LATE_MS`` of
   the live check).
