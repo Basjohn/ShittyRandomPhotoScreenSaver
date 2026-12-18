@@ -103,6 +103,21 @@ The operator's items:
       probe prefilter 0.28, kelp edges 0.25, kelp shade sweep 0.20, glass resolve 0.16; Neon Lake frozen 3.96 ms at 1080
       MHz, 35 % (4279): the scene run (sky background, basin pre-pass, mirror lines, basin surface, skyline, sky body,
       shaft source) 3.18, rays 0.18 and 0.15. Waveform for scale: 5143 ms x MHz after the sky cut.
+- [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
+      docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
+      only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so
+      "lossy is not a negative for it" but care has to be taken how we implement it for each mode. Ghosting or
+      distortion are the things we wouldn't accept from it if noticeable."). The design is [Scene3D_Quality_Architecture
+      section 5](../Future_Work/Scene3D_Quality_Architecture.md) (the Render Method row, Native by default, MSAA hidden
+      while a reconstruction is active, each mode admitted on its own). Per mode before any code: a temporal upscaler
+      (DLSS, FSR 2/3) needs depth and per-pixel motion vectors, which no mode writes today, plus reactive or
+      transparency masks for what has no stable depth (Waveform's OIT ribbons and sparks, Extruded Bubble's glass,
+      specks and shafts, Neon Lake's thin neon lines and rays): these are the ghosting and shimmer risks, judged in
+      motion at 3x; a spatial upscaler (FSR 1) needs neither and cannot ghost, only soften, so it is the first candidate
+      where a mode's motion vectors are not worth their cost. Integration is the native core's (Vulkan first; NVIDIA's
+      SDK through Streamline or NGX, AMD's FidelityFX SDK; licences and their size in the release checked first), Linux
+      at parity where the SDK allows. Measure each against Native at display-wide 4K on D1 (`live_check --gpu-units`, ms
+      x MHz).
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
   tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there. Replace
   brittleness with durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its
