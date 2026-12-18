@@ -120,7 +120,7 @@ def habitat_fields() -> list[str]:
     return [name for name, program, _member in state_fields() if program == HABITAT] + ["kelp_layout"]
 
 
-def _habitat(pack, replace, shafts) -> tuple:
+def _habitat(pack, replace, shafts, rate) -> tuple:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
     ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room), what
     the lens blurs of it (its geometry and samplers), its buffers, the light grid's image and the sampler every reader
@@ -157,7 +157,7 @@ def _habitat(pack, replace, shafts) -> tuple:
     def draw(name, geometry):
         return ModePass(f"kelp_{name}", pack(f"eb_kelp_{name}.frag"), "replace", target=SCENE, samplers=(shafts, shade, *read[name]),
                         outputs=(PassOutput(True, replace), PassOutput(True, replace)), depth_test="less",
-                        depth_write=True, geometry=geometry)
+                        depth_write=True, geometry=geometry, shading_rate=rate(f"kelp_{name}"))
 
     def strip(name, vertices, instances, block, buffer, cull="none"):
         return PassGeometry(pack(f"eb_kelp_{name}.vert"), topology="triangle_strip", vertices=vertices,
@@ -177,8 +177,15 @@ def _habitat(pack, replace, shafts) -> tuple:
              *(StorageImage(name, size, relief.RELIEF_FORMAT) for name, size in relief.RELIEF_IMAGES.items())], shade)
 
 
+#: Box 2.3: the passes the 3D Quality VRS toggle shades coarsely (``scene3d.extruded_bubble_vrs``): the light shafts
+#: (blurred after) in 2x2 blocks, the backdrop (its surface ripples run along the rows) and the rock two pixels wide.
+#: The glass stays at full rate: at 2x1 its rims, drawn by the shell shader, stepped at 3x (18 Dec).
+SHADING_RATES = {"shafts": "2x2", "backdrop": "2x1", "kelp_rock": "2x1"}
+
+
 def program(variant: tuple) -> dict:
-    """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn, the bubbles clear)."""
+    """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn, the bubbles clear;
+    a trailing True while VRS is on)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
     from rendering.native.extruded_bubble_shaders import pack
     from rendering.native.mode import (
@@ -187,7 +194,11 @@ def program(variant: tuple) -> dict:
         TransparencyTarget,
     )
 
-    samples, habitat, clear = variant
+    samples, habitat, clear, *coarse = variant
+    vrs = bool(coarse and coarse[0])
+
+    def rate(name):
+        return SHADING_RATES.get(name) if vrs else None
 
     def qsb(name):
         return pack(name)
@@ -213,7 +224,7 @@ def program(variant: tuple) -> dict:
     kelp_draws: list = []
     images: list = []
     if habitat:
-        entries, kelp_draws, kelp_near, kelp_buffers, images, shade = _habitat(qsb, replace, shafts)
+        entries, kelp_draws, kelp_near, kelp_buffers, images, shade = _habitat(qsb, replace, shafts, rate)
         passes, buffers = passes + entries, buffers + kelp_buffers
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb("eb_probe_backdrop.frag"), "replace", target=PROBE,
@@ -223,7 +234,8 @@ def program(variant: tuple) -> dict:
     passes.append(PrefilterStep("probe_prefilter", PROBE))
     # With the habitat drawn the rays stop at what stands in its light grid.
     passes += [ModePass("shafts", qsb("eb_shafts_kelp.frag" if habitat else "eb_shafts.frag"), "replace",
-                        target=SHAFTS_A, geometry=full("shafts"), samplers=(shade,) if habitat else ()),
+                        target=SHAFTS_A, geometry=full("shafts"), samplers=(shade,) if habitat else (),
+                        shading_rate=rate("shafts")),
                ModePass("blur_x", qsb("eb_blur.frag"), "replace", target=SHAFTS_B, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_A}.colour", **linear),)),
                ModePass("blur_y", qsb("eb_blur.frag"), "replace", target=SHAFTS_A, geometry=full("blur"),
@@ -234,7 +246,7 @@ def program(variant: tuple) -> dict:
     passes += [*kelp_draws,
                ModePass("backdrop", qsb("eb_backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
-                        samplers=(shafts,), depth_test="less" if habitat else None),
+                        samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
                ModePass("specks", qsb("eb_specks.frag"), light, target=SCENE,
                         outputs=(PassOutput(True, light), PassOutput(True, "additive")),
                         depth_test="less" if habitat else None,
@@ -251,7 +263,8 @@ def program(variant: tuple) -> dict:
 
     def transparent(name, geometry, samplers, look=own):
         return ModePass(name, qsb(f"eb_{name}{look}.frag"), "additive", target=GLASS, outputs=glass, depth_test="less",
-                        samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}{look}_sorted.frag"))
+                        samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}{look}_sorted.frag"),
+                        shading_rate=rate(name))
 
     passes += [transparent("shells", quads(f"shells{own}", instance_from="shells"), (background, probe)),
                transparent("clusters", quads(f"clusters{own}", instance_from="clusters"), (background, probe)),
@@ -307,8 +320,10 @@ def variant_of(snapshot: Any) -> tuple:
     from rendering.quick.visualizer.implementations.extruded_bubble import _scene_samples
 
     parameters = snapshot.logical.mode_state.parameters
-    return (int(_scene_samples(parameters)), bool(parameter(parameters, "extruded_bubble_kelp")),
+    base = (int(_scene_samples(parameters)), bool(parameter(parameters, "extruded_bubble_kelp")),
             float(parameter(parameters, "extruded_bubble_atmosphere")) > 0.0)
+    # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
+    return (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:

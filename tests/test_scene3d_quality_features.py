@@ -100,3 +100,28 @@ def test_the_row_shows_what_resolves_and_the_tier_reads_custom_when_it_departs(q
         assert tab._now_labels["visualizers_detail"].text() == "Now: High"
     finally:
         tab.deleteLater()
+
+
+
+def test_extruded_bubbles_vrs_shades_only_its_chosen_passes_and_leaves_the_full_rate_variant_as_it_was():
+    """Box 2.3: Extruded Bubble's toggle reaches the frame's parameters and the variant only while on (off, both are
+    today's exactly, so L never moves), and only its chosen passes ask for a rate, the glass never."""
+    from types import SimpleNamespace as Frame
+
+    from rendering.native import extruded_bubble_program as eb
+    from tests._settings_context_stub import canonical_widget_defaults
+    from ui.studio.extruded_bubble_adapter import render_parameters
+
+    values = {k: v for k, v in canonical_widget_defaults()["spotify_visualizer"].items()
+              if k.startswith("extruded_bubble_")}
+    variants = {}
+    for vrs in (False, True):
+        parameters = render_parameters({**values, "scene3d_detail": "High", "scene3d_vrs": vrs})
+        assert ("scene3d_vrs" in parameters) is vrs
+        frame = Frame(logical=Frame(mode_state=Frame(parameters=parameters)))
+        variants[vrs] = eb.variant_of(frame)
+    assert len(variants[False]) == 3 and variants[True] == (*variants[False], True)
+    assert not [p.name for p in eb.program(variants[False])["passes"] if getattr(p, "shading_rate", None)]
+    asked = {p.name: p.shading_rate for p in eb.program(variants[True])["passes"] if getattr(p, "shading_rate", None)}
+    assert asked == {name: rate for name, rate in eb.SHADING_RATES.items() if variants[True][1] or "kelp" not in name}
+    assert "shells" not in asked

@@ -47,11 +47,12 @@ def install_default_presentation_state(state: VisualizerPresentationState) -> No
     from rendering.quick.bootstrap import last_validated_gpu
 
     defaults["scene3d_detail"] = resolve_visualizer_tier(None, mode_id, gpu=last_validated_gpu())
-    # Every 3D quality feature's attribute exists (a mode's frame reads its own); the activation passes the stored one.
-    from core.settings.scene3d_quality_features import QUALITY_FEATURES, resolve_quality_feature
+    # Every 3D quality feature's attribute exists (a mode's frame reads its own), off until the activation passes the
+    # stored one: a frame drawn without it (the reference and replay harnesses) draws at full rate (box 2.3).
+    from core.settings.scene3d_quality_features import QUALITY_FEATURES
 
     for feature_id in QUALITY_FEATURES:
-        defaults[f"scene3d_{feature_id}"] = resolve_quality_feature(None, mode_id, feature_id, gpu=last_validated_gpu())
+        defaults[f"scene3d_{feature_id}"] = False
     apply_presentation_vis_mode_kwargs(state, defaults)
     if not hasattr(state, "_backdrop"):
         state._backdrop = None            # the reflected wallpaper, kept by the owner (backdrop.py)

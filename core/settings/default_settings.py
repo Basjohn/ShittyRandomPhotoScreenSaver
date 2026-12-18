@@ -64,7 +64,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
              'shockwave_grid_detail': 'Auto',
              'transitions_detail': 'General',
              'visualizers_detail': 'General',
-             'waveform_ribbon_vrs': 'Auto'},
+             'waveform_ribbon_vrs': 'Auto', 'extruded_bubble_vrs': 'Auto'},
  'sources': {'folders': [],
              'guided_setup_silenced': False,
              'local_ratio': 55,

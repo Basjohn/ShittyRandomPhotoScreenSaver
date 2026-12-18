@@ -395,6 +395,7 @@ def render_parameters(values: Mapping[str, Any]) -> dict[str, object]:
     config_applier._apply_spec_controls(host, {c.key: values[c.key] for c in spec.presentation_controls()},
                                         logical=False)
     host._scene3d_detail = scene3d_tier(values)
+    host._scene3d_vrs = bool(values.get("scene3d_vrs", False))   # the store's resolved toggle (settings_link)
     return config_applier.extruded_bubble_parameters(host, 0.0)
 
 

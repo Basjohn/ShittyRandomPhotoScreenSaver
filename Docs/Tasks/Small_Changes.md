@@ -103,6 +103,17 @@ The operator's items:
       probe prefilter 0.28, kelp edges 0.25, kelp shade sweep 0.20, glass resolve 0.16; Neon Lake frozen 3.96 ms at 1080
       MHz, 35 % (4279): the scene run (sky background, basin pre-pass, mirror lines, basin surface, skyline, sky body,
       shaft source) 3.18, rays 0.18 and 0.15. Waveform for scale: 5143 ms x MHz after the sky cut.
+  - [~] **EB VRS toggle, built and measured (18 Dec, not yet landed: L compare, Sonnet audit).**
+        `scene3d.extruded_bubble_vrs` (Auto On), `extruded_bubble_program.SHADING_RATES`: shafts 2x2, backdrop 2x1,
+        kelp_rock 2x1; the glass at 2x1 stepped its rims at 3x, so it stays at full rate. Off, the variant and the
+        parameters are today's (presentation features default False; the key is carried only while on). Kelp Cathedral
+        (preset 9), display-wide 4K on D1, hidden: off 4.659 ms at 2760 MHz (12860 ms x MHz, util 44 %); on 3.898 ms at
+        2512 MHz (9793, util 36 %): -24 %. Shafts unit 2620 -> 710, kelp run 5178 -> 3913. 3x sheets:
+        `extruded_bubble/live_check/20261218_ebvrs2_kelp_stills_on/eb_vrs2_off_on_3x.png`. Neon Lake: no VRS (stars
+        under 2x2, shader-drawn neon lines; the sky at 2x1 at most), pixel-identical cuts instead; its scene run (3.18
+        ms) splits on Vulkan only by ablation, never on the OpenGL fallback (operator, 18 Dec). Eyeballed for later: the
+        shafts already render at half size (their 0.95 ms is the light-grid march: fewer steps where the grid is empty);
+        `kelp_edges` already discards smooth pixels.
 - [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
       docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
       only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so

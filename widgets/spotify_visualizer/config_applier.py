@@ -329,6 +329,8 @@ def extruded_bubble_parameters(widget: Any, now_ts: float | None = None) -> Dict
     pres = _presentation_source(widget)
     values = spec_mode_parameters(pres, "extruded_bubble")
     values["scene3d_detail"] = str(pres._scene3d_detail)
+    if getattr(pres, "_scene3d_vrs", False):
+        values["scene3d_vrs"] = True     # the 3D Quality VRS toggle, carried only while on (box 2.3: L unchanged)
     if now_ts is not None:
         from widgets.spotify_visualizer.view_orbit import apply_view_orbit_motion
 

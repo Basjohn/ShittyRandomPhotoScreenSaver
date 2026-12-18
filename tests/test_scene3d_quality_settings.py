@@ -225,7 +225,9 @@ def test_visualizer_quality_views_share_3d_tab_keys_without_changing_art(qt_app,
     before_art = deepcopy(manager.get("widgets.spotify_visualizer"))
     before_custom = deepcopy(manager.get("visualizer_custom_presets"))
     try:
-        assert set(controls._combos) == {own_key}
+        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+        features = getattr(get_visualizer_mode_descriptor(mode), "quality_features", ()) or ()
+        assert set(controls._combos) == {own_key, *(f"{mode}_{feature}" for feature, _ in features)}
         general = page._combos["detail"]
         general.setCurrentIndex(general.findData("KAK"))
         own = controls._combos[own_key]
