@@ -285,14 +285,13 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
 
 
 def test_lazy_visualizer_root_retains_initial_hint_capability(qt_app):
-    from rendering.quick.scene_controller import QuickSceneFactory
-    from rendering.quick.state import QuickWindowPolicy
-    from rendering.quick.window import QuickDisplayWindow
-    factory = QuickSceneFactory()
-    window = QuickDisplayWindow(screen_index=0, runtime_generation=0, screen=qt_app.primaryScreen(),
-        policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False))
-    scene = QuickSceneController(window=window, factory=factory)
+    """The scene controller on the hidden production host (``HiddenDisplayHost``: a render-control container that is
+    never shown), not a display window of its own. A refusal of that host is an ordinary exception."""
+    from tools.expanded_visualizer_evidence import HiddenDisplayHost
+
+    host = HiddenDisplayHost(640, 400, dpr=1.0)
     try:
+        scene = host.scene
         assert scene._visualizer_root is None
         scene.set_visualizer_control_hints_available(True)
         scene._ensure_visualizer_items()
@@ -300,10 +299,7 @@ def test_lazy_visualizer_root_retains_initial_hint_capability(qt_app):
         scene.set_visualizer_control_hints_available(False)
         assert scene._visualizer_root.property("controlHintsAvailable") is False
     finally:
-        scene.quiesce_for_retirement()
-        window.deleteLater()
-        factory.deleteLater()
-        qt_app.processEvents()
+        host.close()
 
 
 def _shown(hint) -> bool:

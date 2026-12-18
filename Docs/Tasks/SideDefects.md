@@ -6,7 +6,7 @@
 
 The temporary checklist of side defects: tooling and lab follow-ups, a display that keeps the last 3D mode's content
 after the Visualizer moves away, Waveform tick-cut findings, the Settings dialog heap per open and close, Studio replay
-stalls for three modes that should take the frame budget, tests that still build real windows, and several lead reviews
+stalls for three modes that should take the frame budget, and several lead reviews
 of the expanded Visualizer card.
 
 ## Index
@@ -124,10 +124,6 @@ of the expanded Visualizer card.
   replay under the 8 ms budget (about 0.7 s on Waveform, 1 s on DevCurve, "Updating...") stays as it is. Investigated 18
   Dec (no code yet). `ui/studio/exact_replay.py:94` (`ExactReplay`) is Waveform's; route the three modes' paused-edit
   replay through it from their Studio adapters, then re-measure the 6 s Human edit (1.5, 0.3, 0.2 s before).
-- [ ] `tests/test_visualizer_control_hints.py::test_lazy_visualizer_root_retains_initial_hint_capability` still builds a
-  `QuickDisplayWindow` (it is never shown), which the probe rule forbids. Move it to the render-control pattern.
-  Investigated 18 Dec (no code yet). Still true (`QuickDisplayWindow` at lines 290-292); port it to the hidden
-  QQuickRenderControl host as `tests/test_visualizer_glyph_row.py` does.
 
 #### Expanded Visualizer: the lead's looks and one test
 
