@@ -18,6 +18,22 @@ of the expanded Visualizer card.
 
 ## 3. Side defects
 
+- [ ] **Two expanded-overlay findings (found fixing Now Playing's border over a frameless mode, 19 Dec; not fixed).**
+      (1) Under Hide Borders the overlay card decides it is borderless from the frame's border colour, not the widget
+      theme's (`rendering/quick/scene_controller.py` ~2839): the two are the same colour today, so nothing shows.
+      (2) `resize_visualizer_presentation` does not carry `display_style`, so a resized non-Default expanded record
+      would fall back to Default; check whether anything resizes an expanded record before fixing.
+- [ ] **GUI stalls in the operator's run of 18-19 Dec (23:41-00:34, Dashboard, D1) that are not preset or mode
+      clicks.** One stack is sampled ~40 ms into each stall, so the leaf is where the GUI had got to, not proof of a
+      slow call: measure each before cutting. An Arrange save's scene retire (`custom_layout_owner.save -> _finish ->
+      custom_layout_scene.retire`, 148 ms) and its session bind (`custom_layout_overlay.bind_session`, 54-66 ms); Feeds
+      scheduling a timer (`feed_runtime._default_schedule -> single_shot`, 159 ms) and committing rows (`feeds.py
+      replace_rows`, 77 ms); a Visualizer model build's heightfield during a GC heap census (`normalize_heightfield`,
+      184 ms, `--life`'s census); the verbose logger's value snapshot (`logger._safe_log_text`, 99 ms); Ctrl+\'s screen
+      grab (`capture_whole_screen`: `grabWindow` and the image copy stay on the GUI thread, 75-133 ms at 4K, the PNG
+      write is already off it); about ten 45-83 ms stalls with no Python frame (Qt/native). Settings opening at
+      00:34:03 (2 s, paused by design; the dialog built in 393 ms) is not a defect. Map:
+      `.artifacts/evidence/settings/preset_click_cost/20261219/stall_map.py logs/gui_stall_stacks.log`.
 - [ ] **Three Linux-only tests fail at head on Debian (health check, 18 Dec; skipped on Windows, so no Windows run sees
       them).** `test_linux_dashboard_build_contract.py`:
       `test_linux_dashboard_only_appears_as_an_optional_github_remote_job` (asserts the Linux Dashboard job is not
