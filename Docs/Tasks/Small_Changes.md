@@ -86,6 +86,23 @@ The operator's items:
   `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`, `20261218_vrs_*`, `display/d1_run/20261218_tv_*`.
   Evidence: `.artifacts/evidence/display/d1_run/20261218_stall_*`,
   `.artifacts/evidence/visualizers/waveform_ribbon/live_check/20261218_stall_game60`.
+- [ ] **2.3 Extruded Bubble and Neon Lake: the VRS toggle and two pixel-identical cuts** (operator, 18 Dec: "VRS can
+      still be tried on EB, remember it is a toggle, I can turn it off myself easily if it is genuinely lossy, I've
+      found you overfear the results from VRS extremely often." "Let's two more significant pixel identical cuts
+      (including toggle VRS) on EB and Neon. Then Linux WSL2, then a full build and while the build goes you start on
+      the test suite. Be sure to document any other potential cuts you eyeball as you work for later on possibilities
+      and any useful measurements. You can go back to offscreen runs now if the results match."; "EB Kelp is very
+      visually good though so we must be careful for pixel matches"). Order: this box, then WSL2, box 5's build, box 4
+      during it. **VRS:** each mode joins the 3D Quality feature `vrs` (`core/settings/scene3d_quality_features.py`;
+      Auto On at every tier, its own `scene3d.<mode>_vrs` value and row), its coarse passes chosen from its profile and
+      judged at 3x; references and replay draw at full rate and the VRS-off variant stays today's exactly, so L never
+      moves. **Profiles (D1, display-wide 4K, 18 Dec; ms a frame, `live_check/20261218_*`):** Extruded Bubble frozen
+      6.83 ms at 2760 MHz, 66 % (18855 ms x MHz): the glass run (shells, clusters, beads, trails) 3.60, near defocus
+      1.11, backdrop 0.80, shafts 0.77, probe prefilter 0.28, glass resolve 0.19; Kelp Cathedral (preset 9) 4.74 ms at
+      2775 MHz, 45 % (13161): the kelp run (leaf, stem, rock, backdrop, specks) 1.87, shafts 0.95, the glass run 0.51,
+      probe prefilter 0.28, kelp edges 0.25, kelp shade sweep 0.20, glass resolve 0.16; Neon Lake frozen 3.96 ms at 1080
+      MHz, 35 % (4279): the scene run (sky background, basin pre-pass, mirror lines, basin surface, skyline, sky body,
+      shaft source) 3.18, rays 0.18 and 0.15. Waveform for scale: 5143 ms x MHz after the sky cut.
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
   tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there. Replace
   brittleness with durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its
