@@ -297,6 +297,7 @@ def resolve_visualizer_activation_payload(
     if mode_key not in MODES:
         mode_key = "bubble"
 
+    live_mode = normalized_live.get("mode")
     normalized_live["mode"] = mode_key
     preset_index = resolve_preset_index_from_mapping(mode_key, normalized_live, prefix=prefix)
     resolved_config = apply_preset_to_config(mode_key, preset_index, dict(normalized_live))
@@ -307,12 +308,17 @@ def resolve_visualizer_activation_payload(
         resolved_config = apply_preset_starting_view(mode_key, preset_index, resolved_config)
     resolved_config = apply_lender_presets_to_config(mode_key, resolved_config, prefix=prefix)
     resolved_config["mode"] = mode_key
-    resolved_config = normalize_visualizer_section_mapping(
-        resolved_config,
-        prefix=prefix,
-        apply_preset_overlay=False,
-        resolve_preset_indices=False,
-    )
+    # When the overlays changed nothing (a preset step already applied this preset) and the mode is the section's own
+    # (the first pass derived the active mode's mirrored keys for it), the section is the canonical one above, a
+    # fixed point of this pass too (tests/test_visualizer_canonical_outputs.py), so it is not rebuilt.
+    from core.settings.visualizer_settings_snapshot import same_canonical_section
+    if live_mode != mode_key or not same_canonical_section(resolved_config, normalized_live):
+        resolved_config = normalize_visualizer_section_mapping(
+            resolved_config,
+            prefix=prefix,
+            apply_preset_overlay=False,
+            resolve_preset_indices=False,
+        )
     resolved_config["mode"] = mode_key
 
     preset_key = get_preset_key(mode_key)

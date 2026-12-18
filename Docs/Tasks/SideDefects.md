@@ -63,6 +63,12 @@ of the expanded Visualizer card.
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
   and import-checking native modules at 17:28:04-10). Next: `tools/gpu_present_trace.py` beside a D1 run with a build
   download and import check running, to see whether that reproduces it.
+- [ ] **The Visualizer normaliser with the preset overlay is not idempotent (Bubble; found 18 Dec by
+  `tests/test_visualizer_canonical_outputs.py`).** `normalize_visualizer_section_mapping(x, apply_preset_overlay=True)`
+  run on its own output changes Bubble's frozen section again; without the overlay every mode is a fixed point. The
+  canonical-output memo never serves overlay passes, so nothing new depends on it. Next: find which Bubble keys move
+  on the second pass (the overlay re-applies a preset over values the first pass already overlaid, or a Bubble
+  migration is not idempotent) and who still calls with the overlay (grep `apply_preset_overlay=`).
 - [ ] **Waveform's validation round is not clean on Vulkan** (18 Dec, found beside Small_Changes box 2.2):
       `native/core/python/waveform_check.py --require-validation` reports 10 unexplained errors with the ABI 66 module
       before and after the stencil trial (`native_core/n5_4_waveform/20261218_stencil_validation*`): a WRITE_AFTER_WRITE

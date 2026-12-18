@@ -83,17 +83,23 @@ is historical. Separate runs do not establish the cause of the difference.
   copied shallowly (`default_contract.get_canonical_default`); a canonical heightfield is remembered by its whole
   input, types included (0.64 -> 0.16 ms a call, twice a pass).
 
-  Next (the architecture): the click resolves its section once through the store, the way Studio writes do
-  (`SettingsManager.prepare_visualizer_section_for_write`, ce048f335): the store normalises and remembers the canonical
-  value, so the completion and the write derive from it (no second or third pass); the activation reuses the model that
-  pass built; the `asdict` copies become one shared read-only snapshot or go; the disk `sync()` leaves the GUI thread
-  (the ordered writer). Mind the two parameterisations (`resolve_preset_indices` False in the runtime write, True in the
-  store's memo): prove them equal on canonical sections or keep the memo per parameterisation. Regression bar, beside
-  `tests/test_settings_visualizer_route_write_cost.py`: a preset step and a mode step call at most one whole-section
-  normalisation and one model build from click to stored write, and the stored section equals the full normalisation
-  value for value and type for type, proven on each mode's frozen settings (`tests/fixtures/visualizer_frozen_settings`)
-  with its own keys perturbed, never on curated presets (they are mutable authored content) (red on today's code). Then
-  measure the apply side (`_sync_present_owed`) on the same click.
+  Landed 18 Dec (the architecture's first step): the click resolves its section once through the store
+  (`resolve_*_runtime_preset(normalize_section=SettingsManager.prepare_visualizer_section_for_write)`, Studio's route,
+  ce048f335), which remembers it; the completion (`_normalized_runtime_preset_state`) and the store write derive from
+  it (`_derive_visualizer_section_locked`), and a miss (another write or a catalogue change in between) falls back to
+  the whole pass. The preparation's pass now runs outside the store's lock (only the memo is recorded under it). One
+  click from resolve to stored write: 3 whole passes / 38.8 ms -> 1 / 23.3 ms. Regression bar in
+  `tests/test_settings_visualizer_route_write_cost.py`: one whole pass per click for every active mode; the stored
+  section and Custom cache equal the old path's (fresh default stores; a catalogue change between click and write
+  too). The step's section now carries stamped preset references from the start, so the in-memory snapshot matches
+  what is stored, and a stale reference whose slot equals the target can no longer resolve back to the source (a
+  latent bug of the old path; Sonnet audit).
+
+  Next: the activation reuses the model the pass built (`resolve_visualizer_mode_activation` builds it again); the
+  two whole-model `asdict` copies become one shared read-only snapshot or go; the disk `sync()` leaves the GUI thread
+  (the ordered writer); measure the mode click (`_complete_quick_visualizer_mode_change` sets the non-key-local
+  `mode` key, so likely one whole pass in the store) before changing it; then measure the apply side
+  (`_sync_present_owed`, 55-100 ms a click in the operator's run).
 - [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing

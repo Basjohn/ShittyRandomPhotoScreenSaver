@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import threading
 from typing import Any, Dict, Mapping
 
 from core.logging.logger import get_logger
@@ -227,6 +228,76 @@ def _resolve_per_mode_rainbow_mapping(
     return normalized
 
 
+# The normaliser's last few outputs, per (prefix, overlay, index resolution) and preset catalogue. The normaliser is
+# idempotent without the preset overlay (R-212; proven per mode in tests/test_visualizer_canonical_outputs.py; with the
+# overlay it is not, so overlay passes are never remembered), so an input equal to one of them,
+# value for value and type for type, is already canonical: it costs a comparison and a copy, not a rebuild (a preset
+# click re-normalised its canonical section in the activation twice more, 18 Dec). Poison-proof by construction:
+# only the normaliser's own outputs are kept, each as a private deep copy taken before anyone sees the result; a hit
+# hands out a fresh deep copy; a catalogue that changed during the pass stores nothing; a catalogue that changed
+# since misses; the comparison is type-strict (``same_stored_value``), so a retyped or nested edit misses.
+_CANONICAL_OUTPUTS: list[tuple[tuple, Any, int, Dict[str, Any]]] = []
+_SIGNATURE_SCALARS = (bool, int, float, str, type(None))
+_CANONICAL_OUTPUTS_SIZE = 4
+_CANONICAL_OUTPUTS_LOCK = threading.Lock()
+
+
+def _same_section(data: Mapping[str, Any], known: Mapping[str, Any]) -> bool:
+    if type(data) is not dict or data.keys() != known.keys():
+        return False
+    for key, value in data.items():
+        other = known[key]
+        if value is not other and not same_stored_value(value, other):
+            return False
+    return True
+
+
+def same_canonical_section(data: Mapping[str, Any], canonical: Mapping[str, Any]) -> bool:
+    """Whether ``data`` is ``canonical`` value for value and type for type (a plain dict with the same keys)."""
+    return type(canonical) is dict and _same_section(data, canonical)
+
+
+def _scalar_signature(data: Mapping[str, Any]) -> int:
+    """A cheap first test before a full comparison: the scalar values with their keys and types (a preset step
+    changes at least its preset index). Equal sections always share it; a full comparison still decides."""
+    return hash(tuple((key, type(value), value) for key, value in data.items() if type(value) in _SIGNATURE_SCALARS))
+
+
+def _known_canonical(params: tuple, catalogue: Any, data: Mapping[str, Any]) -> Dict[str, Any] | None:
+    if type(data) is not dict:
+        return None
+    signature = _scalar_signature(data)
+    with _CANONICAL_OUTPUTS_LOCK:
+        candidates = [output for key, state, sign, output in _CANONICAL_OUTPUTS
+                      if sign == signature and key == params and state == catalogue]
+    for output in reversed(candidates):
+        if _same_section(data, output):
+            return deepcopy(output)
+    return None
+
+
+def _remember_canonical(params: tuple, catalogue: Any, output: Mapping[str, Any]) -> None:
+    private = deepcopy(dict(output))
+    signature = _scalar_signature(private)
+    with _CANONICAL_OUTPUTS_LOCK:
+        _CANONICAL_OUTPUTS.append((params, catalogue, signature, private))
+        del _CANONICAL_OUTPUTS[:-_CANONICAL_OUTPUTS_SIZE]
+
+
+def forget_canonical_visualizer_sections() -> None:
+    """Drop every remembered output (tests that change what normalisation reads, e.g. canonical defaults)."""
+    with _CANONICAL_OUTPUTS_LOCK:
+        _CANONICAL_OUTPUTS.clear()
+
+
+def _catalogue_or_none() -> Any:
+    try:
+        from core.settings.visualizer_preset_indices import catalogue_state
+        return catalogue_state()
+    except Exception:
+        return None
+
+
 def normalize_visualizer_section_mapping(
     data: Mapping[str, Any] | None,
     *,
@@ -234,13 +305,38 @@ def normalize_visualizer_section_mapping(
     apply_preset_overlay: bool = False,
     resolve_preset_indices: bool = True,
 ) -> Dict[str, Any]:
-    """Return a canonical spotify_visualizer section mapping.
+    """Return a canonical spotify_visualizer section mapping (the caller's own, nested values included).
 
     Unknown/obsolete keys are intentionally dropped so reset/import/export and
-    repair-style flows all converge on the same persisted schema.
+    repair-style flows all converge on the same persisted schema. An input that is
+    one of the last outputs (same parameters and preset catalogue) is returned as a
+    copy of it without a rebuild (``_CANONICAL_OUTPUTS``).
     """
     if not isinstance(data, Mapping):
         return {}
+    params = (prefix, bool(apply_preset_overlay), bool(resolve_preset_indices))
+    # Only where idempotence is proven for every mode: the preset overlay is not (Bubble's section changes when
+    # normalised twice with it), so overlay passes are never remembered.
+    catalogue = None if apply_preset_overlay else _catalogue_or_none()
+    if catalogue is not None:
+        known = _known_canonical(params, catalogue, data)
+        if known is not None:
+            return known
+    result = _normalize_visualizer_section_whole(
+        data, prefix=prefix, apply_preset_overlay=apply_preset_overlay,
+        resolve_preset_indices=resolve_preset_indices)
+    if catalogue is not None and _catalogue_or_none() == catalogue:
+        _remember_canonical(params, catalogue, result)
+    return result
+
+
+def _normalize_visualizer_section_whole(
+    data: Mapping[str, Any],
+    *,
+    prefix: str,
+    apply_preset_overlay: bool,
+    resolve_preset_indices: bool,
+) -> Dict[str, Any]:
 
     migrated = migrate_legacy_visualizer_mode_activation_schema(data, prefix=prefix)
     migrated = migrate_legacy_sphere_finish_keys(migrated, prefix=prefix)

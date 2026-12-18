@@ -612,23 +612,26 @@ class SettingsManager(QObject):
         The caller owns the returned mapping, including its nested values. A later write still goes through
         normal admission: mutations or a changed preset catalogue invalidate canonical reuse.
         """
+        # The pass is a pure function of ``section`` and the catalogue, so it runs outside the store's lock (a preset
+        # click prepares on the GUI thread; other threads' settings reads must not wait the pass out); only the
+        # memo is recorded under it.
+        try:
+            before = catalogue_state()
+        except Exception:
+            before = None
+        canonical = normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
+        private = deepcopy(canonical)
+        try:
+            after = catalogue_state()
+        except Exception:
+            after = None
         with self._lock:
-            try:
-                before = catalogue_state()
-            except Exception:
-                before = None
-            canonical = normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
-            private = deepcopy(canonical)
-            try:
-                after = catalogue_state()
-            except Exception:
-                after = None
             if before is not None and before == after:
                 _VISUALIZER_NORMALIZATION_MEMOS[self._settings] = (before, ((private, private),))
             else:
                 # Never label a result with a catalogue that changed while it was prepared.
                 _VISUALIZER_NORMALIZATION_MEMOS.pop(self._settings, None)
-            return canonical
+        return canonical
 
     def _normalize_visualizer_section_locked(self, section: Mapping[str, Any]) -> Dict[str, Any]:
         """The canonical Visualizer section, re-normalising only what changed since a known canonical one.
@@ -638,18 +641,28 @@ class SettingsManager(QObject):
         only in key-local settings, the canonical section is derived from that pair; otherwise it is normalised
         whole. The pairs hold only for the preset catalogue they were made under.
         """
-        memo = _VISUALIZER_NORMALIZATION_MEMOS.get(self._settings)
-        if memo is not None:
-            try:
-                catalogue = catalogue_state()
-            except Exception:
-                catalogue = None
-            if catalogue is not None and catalogue == memo[0]:
-                for base_in, base_out in memo[1]:
-                    derived = normalize_visualizer_section_from_canonical(base_in, base_out, section)
-                    if derived is not None:
-                        return derived
+        derived = self._derive_visualizer_section_locked(section)
+        if derived is not None:
+            return derived
         return normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
+
+    def _derive_visualizer_section_locked(self, section: Mapping[str, Any]) -> Dict[str, Any] | None:
+        """The canonical section derived from a remembered (input, canonical) pair of this store under the current
+        preset catalogue, or None when none covers ``section`` (the caller then normalises whole)."""
+        memo = _VISUALIZER_NORMALIZATION_MEMOS.get(self._settings)
+        if memo is None:
+            return None
+        try:
+            catalogue = catalogue_state()
+        except Exception:
+            return None
+        if catalogue != memo[0]:
+            return None
+        for base_in, base_out in memo[1]:
+            derived = normalize_visualizer_section_from_canonical(base_in, base_out, section)
+            if derived is not None:
+                return derived
+        return None
 
     def _remember_canonical_visualizer_section_locked(
         self, pairs: tuple[tuple[Mapping[str, Any], Mapping[str, Any]], ...],
@@ -1443,11 +1456,16 @@ class SettingsManager(QObject):
             normalize_visualizer_custom_snapshot_cache,
         )
 
-        normalized_section = normalize_visualizer_section_mapping(
-            dict(visualizer_section),
-            apply_preset_overlay=False,
-            resolve_preset_indices=False,
-        )
+        # A step resolved through the store's preparation (``prepare_visualizer_section_for_write``) is derived from
+        # the canonical section the store remembered for it; anything else is normalised whole, as before.
+        with self._lock:
+            normalized_section = self._derive_visualizer_section_locked(visualizer_section)
+        if normalized_section is None:
+            normalized_section = normalize_visualizer_section_mapping(
+                dict(visualizer_section),
+                apply_preset_overlay=False,
+                resolve_preset_indices=False,
+            )
         with self._lock:
             stored_cache = self._peek_locked('visualizer_custom_presets', {})
         # Only snapshots that differ from the stored ones are normalized again.

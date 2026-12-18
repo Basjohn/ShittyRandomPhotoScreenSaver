@@ -2902,6 +2902,10 @@ class DisplayManager(QObject):
                 "[VIS_PRESETS] Quick preset cycle rejected malformed settings roots"
             )
             return False
+        # The step's one whole-section pass goes through the store, which remembers it: the completion's write
+        # derives from it instead of normalising twice more (Performance.md, "A preset or mode click pays for
+        # what it changes").
+        prepare = getattr(settings, "prepare_visualizer_section_for_write", None)
         try:
             if index is None:
                 target = resolve_next_visualizer_runtime_preset(
@@ -2909,6 +2913,7 @@ class DisplayManager(QObject):
                     custom_presets,
                     mode=owner.controller.mode_id,
                     direction=direction,
+                    normalize_section=prepare,
                 )
             else:
                 target = resolve_visualizer_runtime_preset(
@@ -2916,6 +2921,7 @@ class DisplayManager(QObject):
                     custom_presets,
                     mode=owner.controller.mode_id,
                     index=index,
+                    normalize_section=prepare,
                 )
             activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
             technical_cache = build_technical_cache(None, model)

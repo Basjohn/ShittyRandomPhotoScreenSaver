@@ -244,3 +244,71 @@ def test_prepared_merge_cannot_reuse_when_catalogue_lookup_fails(tmp_path, count
     widgets["spotify_visualizer"] = manager.prepare_visualizer_section_for_write(widgets["spotify_visualizer"])
     manager.set_widgets_map(widgets, emit_change=False)
     assert len(counted) == before + 2
+
+
+# --- A runtime preset step (a middle-click) pays for one whole-section pass (Performance.md, "A preset or mode click
+# pays for what it changes", 18 Dec). The step resolves its section through the store's preparation and the
+# completion's write derives from it; the stored result equals the old path's (normalise in the step, again in the
+# completion, again in the store write) value for value and type for type. Fresh default stores only: no preset
+# contents are named or pinned.
+
+def _steppable_modes():
+    from core.settings.visualizer_mode_registry import is_mode_active
+    from core.settings.visualizer_preset_indices import VISUALIZER_MODE_IDS
+    from core.settings.visualizer_presets import get_preset_count
+    return [mode for mode in VISUALIZER_MODE_IDS if is_mode_active(mode) and get_preset_count(mode) >= 2]
+
+
+def _step(manager, mode, *, through_store):
+    from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+    from core.settings.visualizer_runtime_preset_cycle import resolve_next_visualizer_runtime_preset
+    target = resolve_next_visualizer_runtime_preset(
+        manager.get("widgets.spotify_visualizer"), manager.get(VISUALIZER_CUSTOM_STORAGE_KEY, {}), mode=mode,
+        direction=1, normalize_section=manager.prepare_visualizer_section_for_write if through_store else None)
+    manager.replace_visualizer_runtime_preset_state(target.visualizer_config, target.custom_presets)
+    return deepcopy(manager.get_widgets_map()["spotify_visualizer"]), deepcopy(
+        manager.get(VISUALIZER_CUSTOM_STORAGE_KEY, {}))
+
+
+@pytest.mark.parametrize("mode", _steppable_modes())
+def test_a_runtime_preset_step_normalises_the_whole_section_once_from_click_to_stored_write(
+        tmp_path, counted, monkeypatch, mode):
+    from core.settings import visualizer_runtime_preset_cycle as cycle_module
+    original = cycle_module.normalize_visualizer_section_mapping
+
+    def counting(*args, **kwargs):
+        counted.append(1)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(cycle_module, "normalize_visualizer_section_mapping", counting)
+    manager = _manager(tmp_path)
+    before = len(counted)
+    _step(manager, mode, through_store=True)
+    assert len(counted) == before + 1
+
+
+@pytest.mark.parametrize("mode", _steppable_modes())
+def test_a_runtime_preset_step_through_the_store_stores_what_the_old_path_stored(tmp_path, mode):
+    old_section, old_cache = _step(_manager(tmp_path), mode, through_store=False)
+    new_section, new_cache = _step(_manager(tmp_path), mode, through_store=True)
+    assert _same_stored_value(new_section, old_section)
+    assert _same_stored_value(new_cache, old_cache)
+
+
+@pytest.mark.parametrize("mode", _steppable_modes()[:1])
+def test_a_catalogue_change_between_the_click_and_its_write_stores_what_the_old_path_stores(
+        tmp_path, monkeypatch, mode):
+    """The click resolves through the store; its completion runs after a visible transition. A catalogue that
+    changed in between voids the remembered pass, and the write falls back to the whole normalisation."""
+    from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+    from core.settings.visualizer_runtime_preset_cycle import resolve_next_visualizer_runtime_preset
+    old_section, old_cache = _step(_manager(tmp_path), mode, through_store=False)
+    manager = _manager(tmp_path)
+    target = resolve_next_visualizer_runtime_preset(
+        manager.get("widgets.spotify_visualizer"), manager.get(VISUALIZER_CUSTOM_STORAGE_KEY, {}), mode=mode,
+        direction=1, normalize_section=manager.prepare_visualizer_section_for_write)
+    current = settings_manager_module.catalogue_state()
+    monkeypatch.setattr(settings_manager_module, "catalogue_state", lambda: current + (("another",),))
+    manager.replace_visualizer_runtime_preset_state(target.visualizer_config, target.custom_presets)
+    monkeypatch.setattr(settings_manager_module, "catalogue_state", lambda: current)
+    assert _same_stored_value(manager.get_widgets_map()["spotify_visualizer"], old_section)
+    assert _same_stored_value(manager.get(VISUALIZER_CUSTOM_STORAGE_KEY, {}), old_cache)

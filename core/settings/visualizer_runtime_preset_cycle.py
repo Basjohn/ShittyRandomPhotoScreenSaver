@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Any, Dict, Mapping
+from typing import Any, Callable, Dict, Mapping
 
 from core.settings.visualizer_drawable import drawable_preset_index, step_preset_index
 from core.settings.visualizer_mode_registry import (
@@ -58,6 +58,7 @@ def resolve_next_visualizer_runtime_preset(
     *,
     mode: str | None = None,
     direction: int = 1,
+    normalize_section: Callable[[Mapping[str, Any]], Dict[str, Any]] | None = None,
 ) -> VisualizerRuntimePresetCycleTarget:
     """Resolve exactly one directional preset step without mutating either input: from the preset that plays to the
     next one this run draws (``visualizer_drawable``), then as ``resolve_visualizer_runtime_preset``."""
@@ -72,7 +73,8 @@ def resolve_next_visualizer_runtime_preset(
     target_index = step_preset_index(mode_key, drawable_preset_index(mode_key, source_index), direction, preset_count)
     if target_index == source_index:
         raise ValueError(f"visualizer mode has no other preset this run draws: {mode_key}")
-    return resolve_visualizer_runtime_preset(visualizer_config, custom_presets, mode=mode_key, index=target_index)
+    return resolve_visualizer_runtime_preset(visualizer_config, custom_presets, mode=mode_key, index=target_index,
+                                             normalize_section=normalize_section)
 
 
 def resolve_visualizer_runtime_preset(
@@ -81,6 +83,7 @@ def resolve_visualizer_runtime_preset(
     *,
     mode: str | None = None,
     index: int,
+    normalize_section: Callable[[Mapping[str, Any]], Dict[str, Any]] | None = None,
 ) -> VisualizerRuntimePresetCycleTarget:
     """Resolve the running saver's selection of preset ``index`` of the current mode (the preset step, the context
     menu's Select Preset) without mutating either input. The switch itself is the one owner's
@@ -89,6 +92,11 @@ def resolve_visualizer_runtime_preset(
     A missing per-mode Custom snapshot is seeded from the persisted raw section
     before any curated replacement.  This makes first use deterministic while
     preserving a previously authored Custom snapshot whenever one exists.
+
+    ``normalize_section`` is the store's preparation (``SettingsManager.prepare_visualizer_section_for_write``): the
+    one whole-section pass of the step, remembered by the store so the step's write derives from it instead of
+    normalising again (Performance.md, "A preset or mode click pays for what it changes"). Without it the section
+    is normalised here as before and the write normalises it again.
     """
 
     mode_key, source = _runtime_preset_source(visualizer_config, custom_presets, mode)
@@ -124,11 +132,14 @@ def resolve_visualizer_runtime_preset(
     candidate = selection.config
     candidate["mode"] = mode_key
     candidate[get_preset_key(mode_key)] = target_index
-    candidate = normalize_visualizer_section_mapping(
-        candidate,
-        apply_preset_overlay=False,
-        resolve_preset_indices=False,
-    )
+    if normalize_section is not None:
+        candidate = normalize_section(candidate)
+    else:
+        candidate = normalize_visualizer_section_mapping(
+            candidate,
+            apply_preset_overlay=False,
+            resolve_preset_indices=False,
+        )
     candidate["mode"] = mode_key
     candidate[get_preset_key(mode_key)] = target_index
 
