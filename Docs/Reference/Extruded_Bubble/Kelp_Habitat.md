@@ -39,8 +39,9 @@ mode draws as it always did and the control says why. The goal picture, the open
 
 Python sends the layout key, the current's four numbers and the settings. It builds no geometry and sends no mesh. With
 the habitat off the program has none of its passes, buffers or images, and the record's habitat fields are declared
-unread. With it on the mode uses 45 of the core's 48 passes with clear bubbles and all 48 without (Atmosphere at 0
-brings the near layer's three), so the next pass this mode wants needs one merged first or a higher limit in the core.
+unread. With it on the mode uses 45 passes with clear bubbles and 48 without (Atmosphere at 0 brings the near layer's
+three), of the core's 128 since ABI 65 (48 before; the limits were raised for the planned primitives,
+[N4.h](../../Tasks/Design/N4_h_Shadows.md)).
 
 ## The ground
 

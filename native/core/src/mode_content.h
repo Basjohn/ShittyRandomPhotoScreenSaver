@@ -205,6 +205,7 @@
 #include <rhi/qrhi.h>
 #include <rhi/qshader.h>
 
+#include <bitset>
 #include <memory>
 
 namespace srpss_core {
@@ -213,8 +214,11 @@ namespace srpss_core {
 // their own; Current_Plan.md N5.4's reading); 16 at ABI 32, 8 before N3.1. A pass's two mesh names are bits of a quint64
 // (missingMeshMask: 2 * 28 bits).
 // ABI 42 (N5.6): 48, Extruded Bubble's program (its cube's face passes, the prefilter and the check among them)
-// with room; the missing-mesh mask holds one bit a pass (missingMeshMask), so up to 64.
-constexpr int kMaxModePasses = 48;
+// with room. ABI 65: 128, sized for the planned primitives on top of Extruded Bubble's 48 (N4.h's shadows, N6.1's
+// surface field, N6.3's smoke, N6.8's frost, N4.k's shafts: about 71; Docs/Tasks/Design/N4_h_Shadows.md); the
+// missing-mesh mask is a bit set of this size (PassMask), so the limit is the only number.
+constexpr int kMaxModePasses = 128;
+using PassMask = std::bitset<kMaxModePasses>;
 constexpr int kMaxModeUnread = 16; // ABI 26: the record fields a program may leave unread
 
 struct ModeCard;
@@ -1029,8 +1033,9 @@ private:
     void fillArena();
     // N3.2: the drawn passes' meshes all uploaded.
     bool meshesReady() const;
-    // Which passes' meshes are missing (bit 2 * pass its mesh, the next its instance source; 0: none), read in place.
-    quint64 missingMeshMask() const;
+    // Which passes' meshes are missing (bit `pass` when its mesh or its instance source is; none set: none), read in
+    // place.
+    PassMask missingMeshMask() const;
     // N3.3 (D16): the storage at this record (made, kept or made again; its edge kernels recorded now, before any pass);
     // false with the reason (the content's failure, latched like a build's).
     bool syncStorage(QRhi *rhi, QRhiCommandBuffer *cb, const ColorTarget &target, QString *error);
@@ -1154,7 +1159,7 @@ private:
     bool m_waitingValid = false;
     quint64 m_waitingProgram = 0;
     int m_waitingJobs = 0;
-    quint64 m_waitingMeshes = 0;
+    PassMask m_waitingMeshes;
     QStringList m_waitingLost;
     bool m_waitingGeometry = false;          // ABI 42
     QString m_waitingReason;

@@ -79,14 +79,14 @@ TARGET_FORMATS = ("rgba8", "rgba16f", "r16f", "r32f", "r8")
 TARGET_RESOLVES = ("average", "nearest")
 DEPTH_TESTS = ("none", "never", "less", "equal", "less_equal", "greater", "not_equal", "greater_equal", "always")
 #: N3.1: the most targets a program declares, attachments a target holds, samples a target requests.
-MAX_TARGETS = 6     # ABI 42 (N5.6): Extruded Bubble's targets with its probe cube
+MAX_TARGETS = 12    # ABI 65: room for the planned primitives (ABI 42: 6, Extruded Bubble's with its probe cube)
 MAX_TARGET_COLOUR = 4
 MAX_TARGET_SAMPLES = 8
 #: ABI 33 (N5.4): a scene target's allocation rule (D14 point 2's 64 px buckets, or the content's exact size).
 TARGET_ALLOCATIONS = ("bucket", "exact")
 #: ABI 33 (N5.4): the most passes a program declares (``kMaxModePasses``; Waveform's 28, ABI 42 Extruded Bubble's
-#: with its cube faces, prefilter and check: 48).
-MAX_PASSES = 48
+#: with its cube faces, prefilter and check: 48; ABI 65: 128, room for the planned primitives).
+MAX_PASSES = 128
 #: ABI 33 (N5.4): an item texture's formats (``ModeTextureFormat``: RGBA8, or RGBA16F half floats).
 TEXTURE_FORMATS = ("rgba8", "rgba16f", "rgba32f", "r32f")
 #: ABI 37 (N5.2d): "rgba32f" (floats, 16 bytes a texel, never with mips: Crumble's motion table).
@@ -611,8 +611,8 @@ STORAGE_ACCESS = ("read", "write", "read_write")
 COMPUTE_TRIGGERS = ("frame", "draw", "once")
 COMPUTE_RESOURCES = ("buffer", "image", "stream", "mesh")
 STORAGE_IMAGE_FORMATS = ("rgba8", "rgba16f", "rgba32f", "r16f", "r32f")
-MAX_STORAGE_BUFFERS = 16              # ABI 44 (N5.6): declarations across the program
-MAX_STORAGE_IMAGES = 9                 # ABI 33 (N5.4): Waveform with Floor Give on
+MAX_STORAGE_BUFFERS = 32              # ABI 65 (ABI 44: 16): declarations across the program
+MAX_STORAGE_IMAGES = 16                # ABI 65 (ABI 33: 9, Waveform with Floor Give on)
 MAX_COMPUTE_BINDINGS = 8              # storage bindings in one compute entry
 #: The lost edge's prefix for storage a content made again found gone (``mode_content.h``).
 _STATE_LOST = "state:"

@@ -402,4 +402,8 @@
 // the same field has changed since its last dispatch. A texture switches once its upload job is done, records after the
 // one that named it, so before 64 work done once per land (Neon Lake's shoreline, Growth's sites) was done over the land
 // before it and kept. Nothing changes for entries that sample no item texture. Backward compatible.
-#define SRPSS_NATIVE_CORE_ABI 64
+// 65 (Docs/Tasks/Design/N4_h_Shadows.md, the limits): a program declares at most 128 passes (48 before), 32 storage
+// buffers (16), 12 scene targets (6) and 16 storage images (9), sized for the planned primitives on top of Extruded
+// Bubble's program; the missing-mesh mask is a bit set of the pass limit. The face's MAX_PASSES, MAX_STORAGE_BUFFERS,
+// MAX_TARGETS and MAX_STORAGE_IMAGES follow. Backward compatible: every program the older limits admitted is admitted.
+#define SRPSS_NATIVE_CORE_ABI 65

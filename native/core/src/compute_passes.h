@@ -57,9 +57,11 @@
 namespace srpss_core {
 
 // ABI 44 (N5.6): the program's collection, including geometry buffers. Each entry binds only its own resources.
-constexpr int kMaxStorageBuffers = 16;
+// ABI 65: 32, room for the planned primitives over Extruded Bubble's 16 (about 21; Docs/Tasks/Design/N4_h_Shadows.md).
+constexpr int kMaxStorageBuffers = 32;
 // ABI 33 (N5.4): Waveform with Floor Give on holds 9 (the world field 1, floor give 2, two fog volumes 3 each).
-constexpr int kMaxStorageImages = 9;
+// ABI 65: 16, room for the planned primitives (about 12 with Extruded Bubble's 6).
+constexpr int kMaxStorageImages = 16;
 constexpr int kMaxComputeBindings = 8; // storage buffers, images, streams and meshes in one compute entry
 constexpr qint64 kMaxStorageBufferBytes = qint64(256) << 20;
 constexpr int kMaxStorageImageSide2D = 16384;

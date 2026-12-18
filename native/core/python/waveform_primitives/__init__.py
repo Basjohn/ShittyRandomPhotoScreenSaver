@@ -551,14 +551,14 @@ def shape_program(packs: dict, layer_packs: dict, *, extra_pass: bool = False, e
     passes added, ABI 42 raised the limit past the shape), 9 storage images (10 with
     ``extra_image``), 4 targets. ``layer_packs`` are N3.4's transparent layer packs (``post_stages``: ``eb_layer1`` and
     its sorted pack), drawn on the transparency target as Waveform's ribbon body."""
-    from rendering.native.mode import (MAX_PASSES, BlendState, BloomStep, ComputeBinding, ComputePass, CompositeStep, ModePass,
-                                       ModeTarget,
-                                       PassOutput, PassSampler, StorageImage, TargetAttachment, TransparencyResolve,
-                                       TransparencyTarget)
+    from rendering.native.mode import (MAX_PASSES, MAX_STORAGE_IMAGES, BlendState, BloomStep, ComputeBinding,
+                                       ComputePass, CompositeStep, ModePass, ModeTarget, PassOutput, PassSampler,
+                                       StorageImage, TargetAttachment, TransparencyResolve, TransparencyTarget)
 
     images = [StorageImage(name, size, fmt) for name, size, fmt, _dims in SHAPE_IMAGES]
-    if extra_image:
-        images.append(StorageImage("one_past", (4, 4), "rgba16f"))
+    if extra_image:              # padded to one past the limit, whatever the limit is
+        images += [StorageImage(f"one_past_{i}", (4, 4), "rgba16f")
+                   for i in range(MAX_STORAGE_IMAGES + 1 - len(images))]
     scene = ModeTarget("scene", (TargetAttachment("colour", "rgba16f"), TargetAttachment("emission", "rgba16f")),
                        depth=True)
     reflection = ModeTarget("reflection", (TargetAttachment("colour", "rgba16f"),), size=REFLECTION, depth=True,

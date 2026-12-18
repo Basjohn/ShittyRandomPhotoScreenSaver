@@ -6620,16 +6620,15 @@ int ModeContent::batchCapacity(const ModePass &pass) const
 
 bool ModeContent::meshesReady() const
 {
-    return missingMeshMask() == 0;
+    return missingMeshMask().none();
 }
 
-quint64 ModeContent::missingMeshMask() const
+PassMask ModeContent::missingMeshMask() const
 {
     // Every record: the passes' mesh and instance source read in place (audit 4 L3: drawnMeshes() builds a list); bit
-    // `pass` when its mesh or its instance source is missing (ABI 42: one bit a pass, kMaxModePasses 48 of 64; the
-    // waiting reason names the meshes themselves, so the edge needs only which passes wait).
-    static_assert(kMaxModePasses <= 64, "a pass's missing meshes are a bit of a quint64");
-    quint64 mask = 0;
+    // `pass` when its mesh or its instance source is missing (ABI 42: one bit a pass; ABI 65: a bit set of
+    // kMaxModePasses; the waiting reason names the meshes themselves, so the edge needs only which passes wait).
+    PassMask mask;
     const ModeProgram &program = m_source->drawnProgram();
     const auto isStream = [&program](const QByteArray &name) {
         for (const StreamDeclaration &s : program.streams) {
@@ -6644,12 +6643,12 @@ quint64 ModeContent::missingMeshMask() const
         for (int slot = 0; slot < 2; ++slot) {
             const QByteArray &name = *names[slot];
             if (!name.isEmpty() && name != kBuiltinQuadMesh && !isStream(name) && !m_meshes.find(name))
-                mask |= quint64(1) << i;
+                mask.set(i);
         }
         // N3.3: a mesh a compute entry reads (a compute entry draws no mesh of its own: its bit is the pass's first).
         for (const ComputeBinding &b : pass.computeBindings) {
             if (b.kind == ComputeResource::Mesh && !m_meshes.find(b.resource))
-                mask |= quint64(1) << i;
+                mask.set(i);
         }
     }
     return mask;
@@ -8946,7 +8945,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         // the content waits): what it names is compared in place (the program, the jobs in flight, the lost textures,
         // and which passes' meshes are missing), and the reason kept is reused while that holds.
         const bool meshesWaiting = texturesReady() && !meshesReady();
-        const quint64 missingMask = meshesWaiting ? missingMeshMask() : 0u;
+        const PassMask missingMask = meshesWaiting ? missingMeshMask() : PassMask();
         const quint64 program = m_source->drawnProgram().generation;
         if (!m_waitingValid || m_waitingProgram != program || m_waitingJobs != m_report.jobsPending
             || m_waitingMeshes != missingMask || m_waitingLost != m_texturesLost

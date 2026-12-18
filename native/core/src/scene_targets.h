@@ -83,8 +83,10 @@ class QJsonValue;
 
 namespace srpss_core {
 
-// ABI 42 (N5.6): 6, Extruded Bubble's targets with its probe cube (Waveform's 4 within).
-constexpr int kMaxSceneTargets = 6;
+// ABI 42 (N5.6): 6, Extruded Bubble's targets with its probe cube (Waveform's 4 within). ABI 65: 12, room for the
+// planned primitives (about 9: a shadow depth target, smoke's half-resolution target;
+// Docs/Tasks/Design/N4_h_Shadows.md).
+constexpr int kMaxSceneTargets = 12;
 constexpr int kMaxTargetColour = 4;
 constexpr int kSceneBucket = 64;
 constexpr int kMaxSceneSamples = 8;

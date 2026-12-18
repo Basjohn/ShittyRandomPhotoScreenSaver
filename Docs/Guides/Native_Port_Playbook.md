@@ -196,6 +196,8 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   (Lessons).
 - ABI 42 (N5.6): at most 6 targets and 48 passes a program (the missing-mesh mask one bit a pass); a cube target
   (`"cube": true`, explicit square, one RGBA16F, exact) is E14's. Every colour prime takes every layer.
+- ABI 65: at most 128 passes, 32 storage buffers, 12 targets and 16 storage images a program, sized for the planned
+  primitives ([N4.h](../Tasks/Design/N4_h_Shadows.md)); the missing-mesh mask is a bit set of the pass limit.
 - Proof: standard; `scene_target_check.py` (analytic nearest depth within 8.7e-8 against the sample-0 control, the
   clamp, the drag across bucket edges against the no-hysteresis control, `--rounds prime_control` on Vulkan alone,
   `python_cost` and `cost_parts` at 4K; multisampled output judged repeat-relative, D14 point 8).

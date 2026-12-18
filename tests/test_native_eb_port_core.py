@@ -529,11 +529,11 @@ def limits_hold_extruded_bubble(mode_h: str, targets_h: str, mode_cpp: str) -> b
 
     passes = _int_constant(mode_h, "kMaxModePasses")
     targets = _int_constant(targets_h, "kMaxSceneTargets")
-    mask = _function(mode_cpp, "quint64 ModeContent::missingMeshMask() const", "\n}\n")
+    mask = _function(mode_cpp, "PassMask ModeContent::missingMeshMask() const", "\n}\n")
     return (passes >= EB_PASSES_WITH_CHECK and targets >= EB_TARGETS_WITH_CUBE
             and passes == mode.MAX_PASSES and targets == mode.MAX_TARGETS
-            and passes <= 64 and "static_assert(kMaxModePasses <= 64" in mask
-            and "(2 * i" not in mask and mask.count("mask |= quint64(1) << i;") == 2)
+            and "using PassMask = std::bitset<kMaxModePasses>;" in mode_h      # one bit a pass, whatever the limit
+            and "(2 * i" not in mask and mask.count("mask.set(i);") == 2)
 
 
 def test_the_limits_hold_extruded_bubbles_program_and_the_mesh_mask_holds_them():
@@ -542,14 +542,15 @@ def test_the_limits_hold_extruded_bubbles_program_and_the_mesh_mask_holds_them()
     # One past each limit is refused with its reason (the parse's own checks).
     assert "declared.isEmpty() || declared.size() > kMaxModePasses" in mode_cpp
     assert "targets.toArray().size() > kMaxSceneTargets" in mode_cpp
-    # Negative controls: Waveform's limits (28 passes, 4 targets) and the two-bit mesh mask (32 passes at most).
-    assert not limits_hold_extruded_bubble(mode_h.replace("kMaxModePasses = 48;", "kMaxModePasses = 28;"), targets_h,
+    # Negative controls: Waveform's limits (28 passes, 4 targets), a mask of fixed width and the two-bit mesh mask.
+    assert not limits_hold_extruded_bubble(re.sub(r"kMaxModePasses = \d+;", "kMaxModePasses = 28;", mode_h), targets_h,
                                            mode_cpp)
-    assert not limits_hold_extruded_bubble(mode_h, targets_h.replace("kMaxSceneTargets = 6;", "kMaxSceneTargets = 4;"),
-                                           mode_cpp)
+    assert not limits_hold_extruded_bubble(mode_h, re.sub(r"kMaxSceneTargets = \d+;", "kMaxSceneTargets = 4;",
+                                                          targets_h), mode_cpp)
+    assert not limits_hold_extruded_bubble(mode_h.replace("using PassMask = std::bitset<kMaxModePasses>;",
+                                                          "using PassMask = quint64;"), targets_h, mode_cpp)
     assert not limits_hold_extruded_bubble(mode_h, targets_h, mode_cpp.replace(
-        "mask |= quint64(1) << i;\n        }\n        // N3.3", "mask |= quint64(1) << (2 * i + slot);\n        }\n"
-        "        // N3.3"))
+        "mask.set(i);\n        }\n        // N3.3", "mask.set(2 * i + slot);\n        }\n        // N3.3"))
 
 
 def test_waveforms_one_past_programs_follow_the_raised_limits():
