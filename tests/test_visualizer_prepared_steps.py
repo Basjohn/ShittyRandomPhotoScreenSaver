@@ -227,3 +227,34 @@ def test_a_click_with_nothing_prepared_resolves_as_before(tmp_path, qt_app):
     assert manager._request_quick_visualizer_preset_change(-1) is True
     [request] = owner.requests
     assert request["resolved_activation"].preset_index == expected.target_index
+
+
+def test_the_preparation_starts_once_the_activation_has_presented_its_settling_frames(tmp_path, qt_app):
+    """Started at the completion, the preparation held the GIL against the apply's own GUI work (19 Dec hidden run):
+    it waits for the settling frames, and a new activation meanwhile starts the count again."""
+    from PySide6.QtCore import QCoreApplication, QObject, Signal
+
+    from engine.display_manager import _NEXT_CLICK_SETTLE_FRAMES
+
+    class _Window(QObject):
+        frameSwapped = Signal()
+
+    def present(count):
+        for _ in range(count):
+            window.frameSwapped.emit()
+            QCoreApplication.processEvents()
+
+    mode = _steppable_modes()[0]
+    manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
+    window = _Window()
+    manager._quick_visualizer_unit = SimpleNamespace(runtime=SimpleNamespace(window=window))
+    manager._prepare_quick_visualizer_next_steps()
+    present(_NEXT_CLICK_SETTLE_FRAMES - 1)
+    assert compute.submitted == []
+    manager._prepare_quick_visualizer_next_steps()                     # another activation: the count starts over
+    present(_NEXT_CLICK_SETTLE_FRAMES - 1)
+    assert compute.submitted == []
+    present(1)
+    assert compute.submitted == ["visualizer_next_click"]
+    present(_NEXT_CLICK_SETTLE_FRAMES)                                  # and the edge is disarmed after it
+    assert compute.submitted == ["visualizer_next_click"]

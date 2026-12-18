@@ -117,8 +117,9 @@ is historical. Separate runs do not establish the cause of the difference.
   click's remembered-output copy (`_remember_canonical`) is the price of a poison-proof memo.
 
   Landed 19 Dec (the click side's architecture): what a click resolves is prepared before the click. After every
-  completed activation (`DisplayManager._finish_quick_visualizer_activation`, the mode completion) one COMPUTE job
-  resolves the next mode's activation into the store's memo and the active mode's preset step each way
+  completed activation (`DisplayManager._finish_quick_visualizer_activation`, the mode completion) and at the owner's
+  admission (the first click), once the activation has presented `_NEXT_CLICK_SETTLE_FRAMES` (45) frames, one COMPUTE
+  job resolves the next mode's activation into the store's memo and the active mode's preset step each way
   (`SettingsManager.prepare_visualizer_preset_steps`; owner `core/settings/visualizer_prepared_steps.py`). The click
   takes its step (`take_prepared_visualizer_preset_step`) while the stored section, Custom cache, catalogue and
   abilities are the objects it was resolved from (identity: a stored value is never changed in place), once, and its
@@ -126,9 +127,17 @@ is historical. Separate runs do not establish the cause of the difference.
   click's resolve and activation 23.5 -> 0.25 ms (the worker pays 49 ms for both directions); no whole pass from click
   to stored write. Proofs `tests/test_visualizer_prepared_steps.py` (every steppable mode both ways equals the click's
   own resolve, the write stores what the click's own write stores, stale inputs and a write mid-preparation keep
-  nothing, the display manager's click resolves nothing; mutation-checked). Samples land at a fixed ~40 ms into a
-  stall on a deterministic path, so a leaf such as `get_preset_file_path -> is_file` or `_arm_transition_deadline ->
-  single_shot` is where the click had got to, not a slow call (no other Python thread was busy at any of them).
+  nothing, the display manager's click resolves nothing; mutation-checked). Samples land at a fixed ~40 ms into a stall
+  on a deterministic path, so a leaf such as `get_preset_file_path -> is_file` or `_arm_transition_deadline ->
+  single_shot` is where the click had got to, not a slow call (no other Python thread was busy at any of them). The job is pure Python: started at the completion it ran beside the apply's own GUI work in every click of the
+  hidden run and held the GIL against it (the GUI waits ~5 ms at each reacquisition while a CPU-bound thread runs), so
+  it waits for the settling frames; counting swaps waits out slow frames by itself. Hidden D1 after-run, clean
+  (`20261219_preset_click_prepared_clean`, before the settle wait): clicks 2-6 made no GUI stall at the click (the stall
+  log's samples are all on the apply), each click left one gap (the apply, 50-100 ms) where the baseline had two, and
+  the first click was cold (164 ms; the admission now prepares it). A hidden run shows the click's GUI stall in the
+  stall log only, never in `PERF_HUD` dt_max (the render thread keeps presenting); the operator's visible run showed
+  both. Still to measure on a quiet machine: the settle wait (no stall beside the job) and the steady-state cost of the
+  job itself (the GUI's per-frame GIL waits while it runs).
 
   The hidden D1 baseline (`display/d1_run/20261219_preset_click_baseline`, EB frozen, six middle-clicks): each click
   stalled the GUI 50-97 ms at the click (the settings work above) and again about a second later, at the apply, 56-108

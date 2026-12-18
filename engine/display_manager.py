@@ -153,7 +153,13 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         live._quick_visualizer_unit = unit
         if owner is None:
             # The one place an admission ends (retire, reload, Settings, topology, a failed construction).
+            edge = live._quick_visualizer_settle_edge
+            if edge is not None:
+                edge.disarm()
             _takeover_owner_retired(live)
+        else:
+            # The first click of a run is prepared too, once the first activation has settled.
+            live._prepare_quick_visualizer_next_steps()
 
     def _record_unit(unit: Any) -> None:
         _live()._quick_visualizer_unit = unit
@@ -337,6 +343,11 @@ SETTINGS_EXIT_PAUSED_LIFT_MS = 1500
 SETTINGS_EXIT_FADE_OUT_MS = 800
 
 #: The input an application-modal dialog keeps from every other window (``settings_session``: ``dialog.setModal(True)``).
+# Presented frames after a Visualizer activation before the next click's settings are prepared: the preparation is
+# pure Python on a worker, and started at the completion it held the GIL against the GUI thread's own apply work in
+# every click of the 19 Dec hidden run. Counting swaps waits out slow frames by itself (~0.5 s at 90 Hz).
+_NEXT_CLICK_SETTLE_FRAMES = 45
+
 _SETTINGS_HELD_INPUT = frozenset({
     QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride,
     QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
@@ -538,6 +549,9 @@ class DisplayManager(QObject):
         # time, and whether another was asked for while it ran.
         self._quick_visualizer_next_steps_running = False
         self._quick_visualizer_next_steps_again = False
+        # The countdown of presented frames before that job starts (an edge on the unit's window, re-armed per frame).
+        self._quick_visualizer_settle_edge: Any = None
+        self._quick_visualizer_settle_frames = 0
         self._quick_view_pose_owner = None
         # Press-scoped internal pan baseline: owner, mode, generation, pan x/y.
         self._quick_scene_view_gesture = None
@@ -2387,11 +2401,53 @@ class DisplayManager(QObject):
         self._prepare_quick_visualizer_next_steps()
 
     def _prepare_quick_visualizer_next_steps(self) -> None:
-        """After an activation, a worker resolves what the next click may ask for: the preset step either way and
-        the next mode of the cycle. The click then takes it instead of resolving it on the GUI thread (Performance.md,
-        "A preset or mode click pays for what it changes"; ``core.settings.visualizer_prepared_steps``). One job at a
-        time; asked again while one runs, one more job follows it. Best effort: a click that finds nothing prepared
+        """After an activation (and the first admission), a worker resolves what the next click may ask for: the preset
+        step either way and the next mode of the cycle. The click then takes it instead of resolving it on the GUI
+        thread (Performance.md, "A preset or mode click pays for what it changes";
+        ``core.settings.visualizer_prepared_steps``). The job starts once the activation has settled,
+        ``_NEXT_CLICK_SETTLE_FRAMES`` presented frames later, so it never holds the GIL against the apply's own GUI
+        work. Asked again meanwhile, the countdown starts over. Best effort: a click that finds nothing prepared
         resolves as before."""
+
+        if self._retired:
+            return
+        edge = self._quick_visualizer_settle_edge
+        if edge is None:
+            from rendering.quick.visualizer.native_route import _WindowEdge
+
+            edge = self._quick_visualizer_settle_edge = _WindowEdge("frameSwapped",
+                                                                   self._quick_visualizer_settle_frame)
+        self._quick_visualizer_settle_frames = _NEXT_CLICK_SETTLE_FRAMES
+        edge.disarm()
+        if not self._arm_quick_visualizer_settle_edge():
+            self._submit_quick_visualizer_next_steps()     # no window that presents: prepare now
+
+    def _arm_quick_visualizer_settle_edge(self) -> bool:
+        """Arm the countdown's edge on the admitted unit's window; False when there is none to arm on."""
+
+        unit = self._quick_visualizer_unit
+        try:
+            window = unit.runtime.window if unit is not None else None
+            if window is None or not hasattr(window, "frameSwapped"):
+                return False
+            self._quick_visualizer_settle_edge.arm(window)
+        except (AttributeError, RuntimeError, TypeError):
+            return False                                    # the unit's runtime or window has retired
+        return True
+
+    def _quick_visualizer_settle_frame(self) -> None:
+        """One presented frame of the countdown (``_prepare_quick_visualizer_next_steps``)."""
+
+        if self._retired:
+            return
+        self._quick_visualizer_settle_frames -= 1
+        if self._quick_visualizer_settle_frames > 0:
+            self._arm_quick_visualizer_settle_edge()
+            return
+        self._submit_quick_visualizer_next_steps()
+
+    def _submit_quick_visualizer_next_steps(self) -> None:
+        """The preparation job itself: one at a time; asked again while one runs, one more follows it."""
 
         owner = self._quick_visualizer_owner
         settings = self.settings_manager
@@ -2435,7 +2491,7 @@ class DisplayManager(QObject):
             manager._quick_visualizer_next_steps_running = False
             if manager._quick_visualizer_next_steps_again:
                 manager._quick_visualizer_next_steps_again = False
-                manager._prepare_quick_visualizer_next_steps()
+                manager._submit_quick_visualizer_next_steps()
 
         self._quick_visualizer_next_steps_running = True
         try:
