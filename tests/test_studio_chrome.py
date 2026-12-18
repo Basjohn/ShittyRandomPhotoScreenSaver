@@ -292,7 +292,7 @@ def test_normal_and_materials_follow_the_active_theme(studio, monkeypatch, mode)
     from ui.studio.theme import studio_theme
     theme = _theme_with_mode(mode)
     # The Windows contract: the material shows through the window surface (off Windows it is composed over the
-    # opaque underlay instead, tests/test_linux_settings_material_underlay.py).
+    # opaque underlay instead, tests/test_settings_material_underlay_non_windows.py).
     monkeypatch.setattr(platform_paths, "IS_WINDOWS", True)
     tokens = studio_theme(theme)
     assert tokens["backdrop"] == mode

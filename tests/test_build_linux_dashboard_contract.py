@@ -32,7 +32,7 @@ def test_linux_nuitka_profiles_share_declarations_but_not_entrypoint(tmp_path: P
     assert all("-linux" not in arg for arg in standard if arg.startswith("--output-filename="))
 
 
-def test_linux_dashboard_only_appears_as_an_optional_github_remote_job(tmp_path: Path, monkeypatch) -> None:
+def test_linux_dashboard_appears_only_as_a_github_remote_job(tmp_path: Path, monkeypatch) -> None:
     # Every Linux product run names the accepted native module run it carries (read from the staged manifest).
     monkeypatch.setattr(build_runner, "_linux_native_run_id", lambda _root: "4242")
     native = ["-NativeRunId", "4242"]
@@ -43,7 +43,7 @@ def test_linux_dashboard_only_appears_as_an_optional_github_remote_job(tmp_path:
     assert jobs["linux_dashboard"].expected_artifact.name.endswith("-linux-dashboard-x86_64.tar.gz")
     assert jobs["linux_screensaver"].expected_artifact != jobs["linux_dashboard"].expected_artifact
     assert jobs["linux_dashboard"].script == jobs["linux_screensaver"].script
-    assert not jobs["linux_dashboard"].default_selected
+    assert jobs["linux_dashboard"].default_selected and not jobs["linux_screensaver"].default_selected
     commit = SimpleNamespace(branch="main", sha="a" * 40)
     pinned = build_runner.PreflightResult(remote_commit=commit)
     assert build_runner._job_arguments(jobs["linux_screensaver"], pinned) == [
@@ -105,22 +105,61 @@ def test_workflow_and_dispatch_have_distinct_linux_artifact_authorities() -> Non
     assert "\"$($remoteSha):.github/workflows/linux-build.yml\"" in dispatcher
 
 
+def _workflow_jobs(workflow: str) -> dict[str, dict]:
+    """The workflow's job graph by its indentation (no YAML library ships with the project): each job's ``needs`` and
+    ``container`` scalars, its named steps in order and its own text."""
+    jobs: dict[str, dict] = {}
+    current: dict | None = None
+    in_jobs = False
+    for line in workflow.replace("\r\n", "\n").split("\n"):
+        if not line.strip() or line.lstrip().startswith("#"):
+            if current is not None:
+                current["text"] += line + "\n"
+            continue
+        if not line.startswith(" "):
+            in_jobs = line.rstrip() == "jobs:"
+            current = None
+            continue
+        if not in_jobs:
+            continue
+        if line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":"):
+            current = jobs.setdefault(line.strip()[:-1], {"steps": [], "text": ""})
+            continue
+        if current is None:
+            continue
+        current["text"] += line + "\n"
+        if line.startswith("    ") and not line.startswith("     ") and ":" in line:
+            key, _, value = line.strip().partition(":")
+            if key in ("needs", "container", "runs-on") and value.strip():
+                current[key] = value.strip()
+        stripped = line.strip()
+        if line.startswith("      - name:"):
+            current["steps"].append(stripped[len("- name:"):].strip())
+    return jobs
+
+
 def test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_together() -> None:
     """Operator, 9 Dec: the Build Runner's Linux build makes the DEB and AppImage, and they reach gitpack together."""
     workflow = (ROOT / ".github/workflows/linux-build.yml").read_text(encoding="utf-8")
     dispatcher = (ROOT / "scripts/linux/build_from_windows.ps1").read_text(encoding="utf-8")
-    jobs = workflow.split("\njobs:\n", 1)[1]
-    build = jobs.split("\n  build:\n", 1)[1].split("\n  deb:\n", 1)[0]
-    deb = jobs.split("\n  deb:\n", 1)[1].split("\n  deb-install:\n", 1)[0]
-    install = jobs.split("\n  deb-install:\n", 1)[1]
+    graph = _workflow_jobs(workflow)
+    assert list(graph) == ["build", "deb", "deb-install"]
+    build, deb, install = (graph[name]["text"] for name in ("build", "deb", "deb-install"))
     assert workflow.count("tools/linux_build.py") == 1 and "tools/linux_build.py" in build    # compiled once
     assert "for layout in deb appdir" in build and "tools/linux_package_stage.py" in build
     assert "tools/linux_appimage_package.py" in build and "tools/linux_appimage_extract.py" in build
     assert "--launcher build/packages/appimage-extracted/AppRun" in build
     # The DEB's dependencies are read on its named baseline, then it installs on a clean one before the run passes.
-    assert "    needs: build\n" in deb and "    container: debian:trixie\n" in deb
+    assert graph["deb"]["needs"] == "build" and graph["deb"]["container"] == "debian:trixie"
     assert "tools/linux_deb_dependencies.py" in deb and "tools/linux_deb_package.py" in deb
-    assert "    needs: deb\n" in install and "    container: debian:trixie\n" in install
+    assert graph["deb-install"]["needs"] == "deb" and graph["deb-install"]["container"] == "debian:trixie"
+    assert "needs" not in graph["build"]
+    assert "Read the linked dependencies and assemble the DEB" in graph["deb"]["steps"]
+    for name in ("Install the DEB on a clean Debian 13", "Install the probe's checker (after the package, so it cannot "
+                 "satisfy the DEB's Depends)", "Probe the installed launcher"):
+        assert name in graph["deb-install"]["steps"]
+    assert graph["deb-install"]["steps"].index("Install the DEB on a clean Debian 13") < graph["deb-install"]["steps"].index(
+        "Probe the installed launcher")
     assert install.index("./${packages[0]}") < install.index("python3")   # nothing provisioned before the DEB
     assert "run_probe(" in install and "launch_path=Path(f\"/usr/bin/{binary}\")" in install
     for name in ("srpss-linux-dashboard-appimage", "srpss-linux-screensaver-appimage",

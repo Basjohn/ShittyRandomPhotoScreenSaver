@@ -534,7 +534,7 @@ def test_native_harness_never_accepts_stale_or_failed_child_success(tool_name, f
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows handle/USER/private-byte series; Linux judges fds, "
-                    "threads and resident memory (tests/test_linux_native_process_measurements.py)")
+                    "threads and resident memory (tests/test_build_linux_native_process_measurements.py)")
 def test_the_lifecycle_judges_the_core_against_qt_alone_on_the_same_api():
     def series(handles, users, trough, span):
         return {"handle_slope_per_cycle": handles, "user_object_slope_per_cycle": users,
