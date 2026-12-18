@@ -50,5 +50,13 @@ The operator's items:
   nothing changed). The context menu builder (the pill itself) may come now or stay in QoL; decide when there.
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine
   the tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there.
-- [ ] **5. A full project build from GitHub** once boxes 1–4 have landed (operator, 18 Dec): both products, Windows and
-  Linux, through `tools/github_remote_build.py` from the pushed commit, run in the background and its artifacts checked.
+- [ ] **4.1 Ctrl+\ saves the whole screen to `captures/` in script runs** (operator, 18 Dec: "I take screen shots very
+      often and the snipping tool sucks"). With any SRPSS window focused (the saver, Settings, the Studio), Ctrl+\ saves
+      the whole display that window is on, uncropped, beside what `\` already saves
+      (`rendering/quick/diagnostic_capture.py`: the hovered widget or the visualizer's display). Script runs only, gated
+      like `\` (`capture_allowed`): a frozen run installs nothing and pays nothing, no filter, no shortcut, no import.
+      One key edge, no repeat; the PNG is written off the GUI thread as `\` writes it. Test the behaviour: the edge
+      saves one full-display image, repeats save none, a compiled run installs nothing.
+- [ ] **5. A full project build from GitHub** once boxes 1–4.1 have landed (operator, 18 Dec): both products, Windows
+  and Linux, through `tools/github_remote_build.py` from the pushed commit, run in the background and its artifacts
+  checked.
