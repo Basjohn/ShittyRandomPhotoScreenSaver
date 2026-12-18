@@ -184,21 +184,26 @@ vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, 
     float rim = exp(-pow(edge / line, 2.0)) * (0.35 + 2.4 * side * side * side)
               + exp(-pow((edge - 0.09 * pixels - 1.5) / 1.3, 2.0)) * (0.1 + 0.6 * side * side) * smoothstep(12.0, 30.0, pixels);
     // Mirrored embers: hot points along the inner rim, about one per 9 px of circumference, more toward the light,
-    // and sparse ones scattered over the face (the glass mirroring the burning water all round).
+    // and sparse ones scattered over the face (the glass mirroring the burning water all round). On large shells both
+    // grow more slowly than the shell: past 30 px of radius the rim's points thin out (and past ~47 px stay nearer the
+    // rim), and past 28 px the face's grid is fixed on the sphere (4 cells a radius), so a large shell holds about ten
+    // soft points that keep their places as it breathes, never hundreds of sharp ones (operator, 18 Dec: Deep Red's
+    // shells read as covered in other bubbles' dots). Shells under 28 px and beads keep the 9 px / 7 px grids.
     float around = atan(normalView.y, normalView.x) * 0.159155 + 0.5;
-    float count = max(floor(pixels * 0.7), 3.0);
+    float count = max(floor(min(pixels * 0.7, 12.0 + pixels * 0.3)), 3.0);
     float cell = around * count;
     uint key = uint(int(floor(cell)) + 4096) ^ uint(seed * 16777215.0) * 0x9e3779b9u;   // integer hash (R-94)
     float pick = sceneRandom(key, 211u, 3u), place = sceneRandom(key, 223u, 5u);
-    float inset = 1.5 + place * 0.22 * pixels;
+    float inset = 1.5 + place * min(0.22 * pixels, 6.6 + 0.08 * pixels);
     float along = (fract(cell) - 0.5) * 6.2832 * pixels / count;  // px along the rim from the point
     float embers = exp(-(along * along + pow(edge - inset, 2.0)) / 1.4) * step(0.5 - 0.4 * side, pick) * (0.4 + side);
-    vec2 face = normalView.xy * pixels / 7.0;
+    float facePx = max(7.0, 0.25 * pixels), faceSoft = min(facePx / 7.0, 3.0);
+    vec2 face = normalView.xy * pixels / facePx;
     uint faceKey = uint(int(floor(face.x)) + 4096) * 0x8da6b343u ^ uint(int(floor(face.y)) + 4096) * 0xd8163841u
                  ^ uint(seed * 16777215.0);
-    vec2 at = (floor(face) + 0.2 + 0.6 * vec2(sceneRandom(faceKey, 227u, 7u), sceneRandom(faceKey, 229u, 7u))) * 7.0;
-    float glimmer = exp(-dot(normalView.xy * pixels - at, normalView.xy * pixels - at) / 1.2)
-                  * step(0.86 - 0.1 * side, sceneRandom(faceKey, 233u, 7u)) * smoothstep(2.0, 5.0, edge);
+    vec2 at = (floor(face) + 0.2 + 0.6 * vec2(sceneRandom(faceKey, 227u, 7u), sceneRandom(faceKey, 229u, 7u))) * facePx;
+    float glimmer = exp(-dot(normalView.xy * pixels - at, normalView.xy * pixels - at) / (1.2 * faceSoft))
+                  / sqrt(faceSoft) * step(0.86 - 0.1 * side, sceneRandom(faceKey, 233u, 7u)) * smoothstep(2.0, 5.0, edge);
     float mirrored = max(dot(normalView, normalize(toLight - rayView)), 0.0), spot = pow(mirrored, 40.0 + 0.6 * pixels);
     // The focused light inside the far wall: a thin crescent opposite the light, never a fill.
     float crescent = pow(max(dot(normalView, -toLight), 0.0), 3.0) * exp(-pow((facing - 0.45) / 0.18, 2.0));
