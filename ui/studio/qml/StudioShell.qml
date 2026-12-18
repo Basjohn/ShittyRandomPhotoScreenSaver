@@ -782,13 +782,16 @@ Rectangle {
                 }
             }
             Repeater {
-                model: gr.shown
+                // A count, not the list: a drag replaces the list every move, and an array model would rebuild every
+                // node (and the MouseArea holding the drag) on each one, so a node never followed the pointer.
+                model: gr.shown.length
                 delegate: Rectangle {
                     id: node
-                    x: modelData.pos * (strip.width - 14)
+                    readonly property var nodeData: gr.shown[index] || ({"pos": 0, "hex": "#808080"})
+                    x: nodeData.pos * (strip.width - 14)
                     y: 0
                     width: 14; height: 30; radius: 3
-                    color: modelData.hex
+                    color: nodeData.hex
                     border.width: gr.selected === index ? 3 : 1.5
                     border.color: gr.selected === index ? shell.cFocus : "white"
                     activeFocusOnTab: true
@@ -799,14 +802,16 @@ Rectangle {
                         anchors.margins: -4
                         cursorShape: Qt.SizeHorCursor
                         preventStealing: true
-                        property real startX: 0
+                        property real grab: 0         // where on the node the pointer took it
                         property bool moved: false
-                        onPressed: function(m) { gr.selected = index; startX = node.x; moved = false
+                        onPressed: function(m) { gr.selected = index; grab = mapToItem(node, m.x, m.y).x; moved = false
                                                  gr.working = gr.tagged(); node.forceActiveFocus() }
                         onPositionChanged: function(m) {
                             if (!pressed) return
                             var list = gr.tagged()
-                            var p = Math.max(0, Math.min(1, (node.x + m.x - 7) / (strip.width - 14)))
+                            // The pointer on the strip, less the grab: the node stays under the pointer either way.
+                            var at = mapToItem(strip, m.x, m.y).x - grab
+                            var p = Math.max(0, Math.min(1, at / (strip.width - 14)))
                             var lo = index > 0 ? list[index - 1].pos + 0.001 : 0
                             var hi = index < list.length - 1 ? list[index + 1].pos - 0.001 : 1
                             list[index].pos = Math.max(lo, Math.min(hi, p))
