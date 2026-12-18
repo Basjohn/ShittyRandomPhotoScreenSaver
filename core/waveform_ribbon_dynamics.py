@@ -17,7 +17,7 @@ from core.waveform_ribbon_authoring import TARGETS, RIBBON_CAPACITY, clamp_sourc
 from core.waveform_ribbon_scene import Recipe
 from core.ribbon_bursts import MAX_BURST, RibbonAccentControls, RibbonBursts
 from core.ribbon_strand_cohorts import RibbonStrandControls,RibbonStrandCohorts
-from core.waveform_ribbon_beads import BeadControls, WaveformBeads, dimmed
+from core.waveform_ribbon_beads import SLEEP, WAKE, BeadControls, WaveformBeads, dimmed
 from core.settings.waveform_ribbon_camera import AUTO_ZOOM_OFF
 from core.waveform_ribbon_reach import (FLOOR_GIVE_LIFT_MAX, SHEET_CENTRE_SOFT, SHEET_HALF_WIDTH_SOFT,
                                        STATIC_HEIGHT_LIFT, TILT_MAX, TROUGH_LIFT_MAX)
@@ -38,6 +38,12 @@ PASSAGE_SPAN = (.45, .80)
 # dontyouseemetrying, growingpains, samesea). A follower of the raw level reached 0.77 at most (p95 0.63) and never
 # neared Stream Speed's loud end; spread over this span (soft knee above 0.8) it travels the whole range.
 STREAM_SPAN = (.05, .65)
+# Idle (operator, 18 Dec: "slow down the waveform ribbon idle travel speed by half for the whole mode ... gently ramp to
+# playback speed"): with no music the stream travels at IDLE_STREAM of the speed it would have. ``awake`` follows the
+# presence the model is handed (audible loudness while the source is live, 0 otherwise) with the idle bead's own eases
+# (WAKE / SLEEP), so music starting wakes it within about a second and a break inside a song barely slows it. The head
+# rate follows the speed, so an idle ribbon keeps the shape it has in music, only slower.
+IDLE_STREAM = .5
 ENERGY_SPAN = (.25, .75)
 ENERGY_WEIGHTS = (.5, .35, .15)
 # Phrase-scale body energy: rises within a bar, settles within about a beat and a half. Beats articulate through the
@@ -737,8 +743,8 @@ class WaveformDynamics:
         self.bands, self.power = (0.,0.,0.),0.
         # The stream (Stream Speed): a follower of the calibrated level ``power`` (Stream Attack / Stream Decay) and
         # the speed it places between the ends, read by every travel computation of the tick.
-        self.stream = 0.
-        self.speed = stream_speed(*stream_ends(controls),self.stream)
+        self.stream = self.awake = 0.
+        self.speed = stream_speed(*stream_ends(controls),self.stream)*IDLE_STREAM
         self.passage = self.phrase = 0.
         self.zoom, self._sustain = 1., 0.
         self._zoom_stage = self._zoom_target = 1.   # Follow Pulse: the first of its two stages, and its target
@@ -878,13 +884,14 @@ class WaveformDynamics:
             # A bounded activation preparation step, not replayed/catch-up audio. Remain at the initial state until
             # the idle history is complete; prepared reveal cannot expose provisional head/tail segments.
             stop = min(self.ring.capacity,self._primed+PRIME_KNOTS_PER_STEP)
-            # The follower is at rest until the history is complete (it advances only once ready), so the idle
-            # history is the quiet stream: its speed is the quiet end and its head rate exactly 1.
+            # The followers are at rest until the history is complete (they advance only once ready), so the idle
+            # history is the idle stream: the quiet end at IDLE_STREAM, its head rate IDLE_STREAM too.
             low = stream_ends(c)[0]
-            self.speed = low
+            self.speed = low*IDLE_STREAM
             for index in range(self._primed,stop):
                 when = (index-(self.ring.capacity-1))/c.scene.flow.knot_hz
-                self._append(when,low*when,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when,(0.,0.,0.),0.,0.)
+                self._append(when,self.speed*when,
+                             c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when*IDLE_STREAM,(0.,0.,0.),0.,0.)
             self._primed = stop
             self._snapshot = None
             return self.snapshot()
@@ -917,9 +924,11 @@ class WaveformDynamics:
         self._advance_zoom(dt,auto_zoom,bool(zoom_hold))
         self.time += dt
         # The stream: equal ends are the constant speed exactly (low + 0 x follower); the follower runs either way.
+        # Idle travels at IDLE_STREAM of it; ``awake`` ramps it to the full speed when music starts.
         self.stream = follower(self.stream,span(power,*STREAM_SPAN),dt,c.stream_attack,c.stream_decay)
+        self.awake = follower(self.awake,unit(presence),dt,WAKE,SLEEP)
         low,high = stream_ends(c)
-        self.speed = stream_speed(low,high,self.stream)
+        self.speed = stream_speed(low,high,self.stream)*(IDLE_STREAM+(1.-IDLE_STREAM)*self.awake)
         rate = head_rate(self.speed,low,head_rate_limit(c))
         self.travel += self.speed*dt
         self.phase += 2*math.pi*c.scene.flow.head_hz*dt*rate

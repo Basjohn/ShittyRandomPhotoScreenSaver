@@ -37,6 +37,9 @@ The operator's items:
   42.5 s of knots (256 at 6 Hz), so at half the 0.8 floor the history spans half the distance (continuation owner
   `core/ribbon_continuation.py`); the 0.8 floor exists because slower streams threw arcs past the frame's top
   (`visualizer_mode_settings.py` ~2288). Prime the idle history at the idle speed. Capture idle at the floor.
+  - [~] Built on `kelp-habitat` (18 Dec; `IDLE_STREAM`, `awake`; tests in `test_waveform_stream.py`). Still to do
+    before landing: a hidden capture of idle at the 0.8 quiet end and the default, to check the history still fills
+    the view, then the ramp into recorded music; a Sonnet audit from the diff.
   - [ ] Spot-check the ribbon's gradient controls in the Studio. Defect (operator): a block moves right but not left.
     Reproduce it, fix it at its owner and test the behaviour.
 - [ ] **3. Presets in the context menu by default, with a click guard.** This promotes the Select Preset row of

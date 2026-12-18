@@ -413,6 +413,12 @@ Pulse Direction) are swells running along it and are not the stream. Its own Set
   and a stored value that is not a speed at all falls back to the spec's default.
   Every reader of the speed takes the current one (the lag placement of a knot, Frozen Past's advection, the initial
   idle fill). The follower is ordinary dynamics state, so the Studio's exact replay and the worker carry it.
+- **Idle at half speed** (operator, 18 Dec: "slow down the waveform ribbon idle travel speed by half for the whole
+  mode"; `IDLE_STREAM` = 0.5): with no music the stream travels at half the speed it would have, and so does the head
+  rate, so an idle ribbon keeps its shape, only slower. `awake` follows the presence the model is handed (audible
+  loudness while the source is live, which reads 1 for any music, 0 otherwise) with the idle bead's own eases
+  (`WAKE` 0.35 s, `SLEEP` 2.2 s): music starting ramps the stream to its full speed within about a second, a break
+  inside a song barely slows it, and the idle history is primed at the idle speed. Music is unchanged.
 - **The same ribbon, travelling faster** (12 Dec, after the first build crowded crests where the stream was slow and
   stretched them where it was fast): a spatial feature laid into the history from a time-driven source is as long as
   speed / rate, so each one is decided.

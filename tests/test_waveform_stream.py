@@ -19,7 +19,7 @@ import pytest
 import core.waveform_ribbon_dynamics as dyn
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_settings import Range, Slider, require_mode_settings
-from core.waveform_ribbon_dynamics import WaveformDynamics, carrier_wavelength
+from core.waveform_ribbon_dynamics import WaveformDynamics, carrier_wavelength, stream_speed
 from tests._visualizer_frozen_settings import frozen_visualizer_settings
 from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
 
@@ -110,7 +110,7 @@ def test_differing_ends_travel_faster_with_louder_music_and_stay_between_the_end
     for step in _inputs():
         dt = step.pop('dt')
         model.advance(dt, **step, controls=compiled.controls)
-        if model.ready:
+        if model.ready and model.awake > .999:                          # music playing (idle: its own test)
             speeds.append(model.speed)
             levels.append(model.power)
     assert all(low <= speed <= high for speed in speeds)
@@ -118,6 +118,41 @@ def test_differing_ends_travel_faster_with_louder_music_and_stay_between_the_end
     quiet = sorted(speed for speed, level in zip(speeds, levels) if level <= sorted(levels)[len(levels) // 4])
     loud = sorted(speed for speed, level in zip(speeds, levels) if level >= sorted(levels)[3 * len(levels) // 4])
     assert sum(loud) / len(loud) > sum(quiet) / len(quiet)
+
+
+def test_idle_travels_at_half_speed_and_music_ramps_it_gently_to_the_full_stream():
+    """Operator, 18 Dec: idle travel at half speed for the whole mode, a gentle ramp to playback speed, and a break
+    inside a song barely slows it (the idle bead's own eases)."""
+    low, high = _ends()
+    compiled = _compiled(flow_speed=[low, high])
+    model = WaveformDynamics(compiled.controls)
+    quiet = dict(bands=(0., 0., 0.), intensity=0., presence=0.)
+    while not model.ready:
+        model.advance(1 / 60, **quiet, controls=compiled.controls)
+    for _ in range(120):
+        before = model.travel
+        model.advance(1 / 60, **quiet, controls=compiled.controls)
+    assert model.speed == pytest.approx(dyn.IDLE_STREAM * low) and model.travel - before == pytest.approx(
+        dyn.IDLE_STREAM * low / 60)
+    music = dict(bands=(.3, .25, .2), intensity=.4, presence=1.)
+    ramp = []
+    for _ in range(90):                                                   # 1.5 s of music
+        model.advance(1 / 60, **music, controls=compiled.controls)
+        ramp.append(model.speed)
+    assert all(b >= a for a, b in zip(ramp, ramp[1:]))                    # it only rises
+    assert max(b - a for a, b in zip(ramp, ramp[1:])) < .05 * low         # no jump: about a second to wake
+    assert ramp[-1] > .97 * stream_speed(low, high, model.stream)
+    for _ in range(30):                                                   # a half-second break in the song
+        model.advance(1 / 60, **quiet, controls=compiled.controls)
+    assert model.speed > .85 * stream_speed(low, high, model.stream)
+
+
+def test_idle_history_is_laid_at_the_idle_speed():
+    low, _high = _ends()
+    compiled = _compiled(flow_speed=[low, low])
+    model = WaveformDynamics(compiled.controls)
+    model.advance(1 / 60, bands=(0., 0., 0.), intensity=0., presence=0., controls=compiled.controls)
+    assert model.speed == pytest.approx(dyn.IDLE_STREAM * low)
 
 
 def test_attack_is_faster_than_decay_and_both_shape_the_follower():
