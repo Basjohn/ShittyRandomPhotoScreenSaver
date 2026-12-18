@@ -206,9 +206,10 @@ The operator's items:
   - [ ] `--proof` binds the P report's module and runtime identity to the replay's.
   - [ ] The stored P of Neon Lake and Waveform. Neon Lake's canonical P differs from frame 0, because its features
         landed after that capture. Waveform's canonical P has stale material provenance, so its compare refuses.
-        Re-baselining P is the operator's call (Fast_Reactivity_Baselines 9.2).
+        Re-baselining P is the operator's call (Fast_Reactivity_Baselines 9.2): much later, around 4am on an idle
+        system, after the defects and settings bugs with their stalls are dealt with (operator, 18 Dec).
   - [ ] Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum convert with `--convert` when the operator orders
-        it; their record column is judged, so each is proven by its own replay.
+        it (the same late, idle window); their record column is judged, so each is proven by its own replay.
 
 - [ ] **5. A full project build from GitHub** after the WSL2 check, box 4 starting while it runs (operator, 18 Dec:
   "Then Linux WSL2, then a full build and while the build goes you start on the test suite"): both products, Windows and
