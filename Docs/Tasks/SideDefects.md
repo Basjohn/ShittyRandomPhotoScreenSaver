@@ -20,6 +20,13 @@ solely in the main checkout.
 
 ## 3. Side defects
 
+- [ ] **Extruded Bubble: a hard-edged dark sliver on some bubbles' inner top rim (Kelp Cathedral, 18 Dec).** A short
+      dark crescent cut off by a horizontal edge, seen at 3x on orbiting Kelp stills
+      (`extruded_bubble/live_check/20261218_ebvrs_kelp_orbit/orbit_pairs_3x.png`, the 23 s pair) and on the VRS-off
+      still (`20261218_ebvrs_kelp_stills_off`, top crop): not VRS. Suspect the reflection probe (a cube face seam or the
+      probe backdrop's edge) or the reflected surface window; compare with
+      `Docs/Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png` before touching anything (strict
+      parity).
 - [ ] **Waveform's validation round is not clean on Vulkan** (18 Dec, found beside Small_Changes box 2.2):
       `native/core/python/waveform_check.py --require-validation` reports 10 unexplained errors with the ABI 66 module
       before and after the stencil trial (`native_core/n5_4_waveform/20261218_stencil_validation*`): a WRITE_AFTER_WRITE
