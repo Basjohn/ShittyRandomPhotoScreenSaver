@@ -6869,35 +6869,6 @@ static bool shadingRateAdmitted(QRhi *rhi, const ModePass &pass, int samples)
     return admitted;
 }
 
-// Small_Changes box 2.2 (18 Dec): the transparency resolve's stencil mark. A target's depth holds a stencil only as a
-// transparency owner's (scene_targets.h, stencilMark); the static reference is 0 throughout (no UsesStencilRef).
-static bool stencilHeld(const SceneTargets::Target *t)
-{
-    const QRhiTexture *depth = t ? t->depthTexture() : nullptr;
-    return depth && depth->format() == QRhiTexture::D32FS8;
-}
-
-static void setStencil(QRhiGraphicsPipeline *pipeline, QRhiGraphicsPipeline::StencilOp pass,
-                       QRhiGraphicsPipeline::CompareOp compare, quint32 writeMask)
-{
-    QRhiGraphicsPipeline::StencilOpState state;
-    state.failOp = QRhiGraphicsPipeline::Keep;
-    state.depthFailOp = QRhiGraphicsPipeline::Keep;
-    state.passOp = pass;
-    state.compareOp = compare;
-    pipeline->setStencilTest(true);
-    pipeline->setStencilFront(state);
-    pipeline->setStencilBack(state);
-    pipeline->setStencilReadMask(0xFF);
-    pipeline->setStencilWriteMask(writeMask);
-}
-
-// A draw into a transparency target marks every sample its fragments reach past the depth test.
-static void markTransparency(QRhiGraphicsPipeline *pipeline)
-{
-    setStencil(pipeline, QRhiGraphicsPipeline::IncrementAndClamp, QRhiGraphicsPipeline::Always, 0xFF);
-}
-
 bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRenderPassDescriptor *renderPass,
                                     int samples, QString *reason, int *objects, bool sorted)
 {
@@ -6938,11 +6909,6 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
             pipeline->setDepthTest(true);
             pipeline->setDepthOp(rhiCompare(pass.depthTest));
             pipeline->setDepthWrite(pass.depthWrite);
-        }
-        if (!sorted && pass.target >= 0) {   // box 2.2: drawn into its transparency target, never the fallback
-            const SceneTargets::Target *into = m_targets.target(pass.target);
-            if (into && into->decl.transparency() && stencilHeld(into))
-                markTransparency(pipeline.get());
         }
         pipeline->setSampleCount(samples);
         pipeline->setShaderStages({ { QRhiShaderStage::Vertex, vertex }, { QRhiShaderStage::Fragment, fragment } });
@@ -7918,8 +7884,6 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
             c.pipeline->setDepthTest(true);
             c.pipeline->setDepthOp(QRhiGraphicsPipeline::Always);
             c.pipeline->setDepthWrite(true);
-            if (stencilHeld(scene))          // box 2.2: the marks cleared with the depth (reference 0)
-                setStencil(c.pipeline.get(), QRhiGraphicsPipeline::Replace, QRhiGraphicsPipeline::Always, 0xFF);
         }
         c.pipeline->setSampleCount(scene->samples);
         c.pipeline->setShaderStages({ { QRhiShaderStage::Vertex, vs }, { QRhiShaderStage::Fragment, shader } });
@@ -8018,10 +7982,6 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
             p.pipeline->setVertexInputLayout(layout(PassUv::Down));
             p.pipeline->setCullMode(QRhiGraphicsPipeline::None);
             p.pipeline->setSampleCount(scene->samples);
-            // Box 2.2: only the samples a transparency draw marked start (an unmarked one's coverage is 0, which the
-            // shader would discard): the same frame without the per-sample invocations over the empty scene.
-            if (stencilHeld(scene))
-                setStencil(p.pipeline.get(), QRhiGraphicsPipeline::Keep, QRhiGraphicsPipeline::NotEqual, 0);
             p.pipeline->setShaderResourceBindings(p.bindings.get());
             p.pipeline->setRenderPassDescriptor(scene->renderPass.get());
             ok = ok && created(queued(p.pipeline.get(), QStringLiteral("resolve step '%1': its pipeline could not be "
@@ -8164,8 +8124,6 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
                 p.pipeline->setDepthOp(rhiCompare(pass.depthTest));
                 p.pipeline->setDepthWrite(pass.depthWrite);
             }
-            if (!fallback && scene->decl.transparency() && stencilHeld(scene))   // box 2.2
-                markTransparency(p.pipeline.get());
             p.pipeline->setSampleCount(scene->samples);
             p.pipeline->setRenderPassDescriptor(scene->renderPass.get());
         } else {

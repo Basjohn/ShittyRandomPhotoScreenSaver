@@ -319,10 +319,7 @@ bool depthBarrier(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth, bool alw
         barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.image = reinterpret_cast<VkImage>(quintptr(native.object));
-        // D32F: depth only; D32FS8 (a transparency owner's, box 2.2): both aspects, as Vulkan requires.
-        barrier.subresourceRange.aspectMask = depth->format() == QRhiTexture::D32FS8
-            ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)
-            : VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT);
+        barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT; // D32F: depth only
         barrier.subresourceRange.levelCount = 1;
         barrier.subresourceRange.layerCount = 1;
         df->vkCmdPipelineBarrier(cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, dstStage, 0, 0, nullptr,

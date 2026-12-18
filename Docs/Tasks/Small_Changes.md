@@ -74,14 +74,15 @@ The operator's items:
   Measured visible on D1, display-wide 4K, frozen, VRS on, back to back (`live_check/20261218_sky_vis_before`,
   `_after`): frame work 5606 -> 5143 ms x MHz (-8.3 %), utilisation x clock -7.1 %, sky and floor 1644 -> 1267 (-23 %),
   the pre-pass unchanged; the driver again took it as clock (1485 -> 1380 MHz at 38 %), about 0.31 ms a frame at a fixed
-  1485 MHz. Landed with its guard (`test_native_waveform_route.py`). (2) The resolve ran once per sample over the whole
-  scene to discard the empty ones (0.55-0.58 ms, about 15 % of the frame): a transparency owner's depth now holds a
-  stencil (D32FS8, `scene_targets.h` `stencilMark`: not where the depth is read or cleared between runs), every draw
-  into the transparency target marks the samples it reaches past the depth test, the clear draw zeroes the marks with
-  the depth, and the resolve tests them (`NotEqual 0`, nothing written), so unmarked samples, whose coverage is the
-  clear and would be discarded, never start. The core alone (no declaration change, ABI 66 kept); Extruded Bubble's
-  glass resolve takes it too. Proof: Waveform's and Extruded Bubble's native frames before and after
-  (`native_stream_player.py --against`) and the validation layers. Evidence:
+  1485 MHz. Landed with its guard (`test_native_waveform_route.py`). (2) Tried and reverted (18 Dec, 6cf746c7c): a
+  stencil mark in a transparency owner's depth (D32FS8) so the per-sample resolve started only on samples a transparency
+  draw reached. Frames identical (Waveform 1138, Extruded Bubble 775, `resolve_stencil/`), validation unchanged, but no
+  saving on D1 (`live_check/20261218_stencil_wf_old`, `_new`: the resolve's unit 799 -> 825 ms x MHz; Extruded Bubble
+  Kelp unchanged, its scene is captured, so its depth is read and it never took the mark): the unit is the whole run the
+  resolve opens on the scene (the resolve, the ribbon light, strays, bursts, bead glow) with the 4K 2x scene's reload,
+  and discarding empty samples was never its cost. Next candidates: the scene's reload around the transparency run (its
+  own render pass borrows the scene's emission and depth), the Vulkan clear draw at the scene's first run (a whole 4K 2x
+  draw where a pass clear would do), the pre-pass (0.9 ms), the floor's fog volume read twice. Evidence:
   `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`, `20261218_vrs_*`, `display/d1_run/20261218_tv_*`.
   Evidence: `.artifacts/evidence/display/d1_run/20261218_stall_*`,
   `.artifacts/evidence/visualizers/waveform_ribbon/live_check/20261218_stall_game60`.

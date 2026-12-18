@@ -20,6 +20,12 @@ solely in the main checkout.
 
 ## 3. Side defects
 
+- [ ] **Waveform's validation round is not clean on Vulkan** (18 Dec, found beside Small_Changes box 2.2):
+      `native/core/python/waveform_check.py --require-validation` reports 10 unexplained errors with the ABI 66 module
+      before and after the stencil trial (`native_core/n5_4_waveform/20261218_stencil_validation*`): a WRITE_AFTER_WRITE
+      hazard on the hidden host's own Qt Quick target (a render pass's UNDEFINED transition after the previous submit's
+      store) and a layer registry lookup. Neither is the mode's content; attribute the hazard (Qt's or the host's) and
+      excuse or fix it, so the round can gate native changes again.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs;
   the historical lab mismatch has no demonstrated product effect and admits no reactivity work.
 - [ ] **A display the Visualizer moved away from keeps the last 3D mode's content** (Audit B, 16 Dec; found by reading,

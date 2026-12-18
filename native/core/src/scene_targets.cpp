@@ -70,8 +70,6 @@ int textureBytesPerSample(QRhiTexture::Format format)
     case QRhiTexture::R32F:
     case QRhiTexture::D32F:
         return 4;
-    case QRhiTexture::D32FS8:
-        return 5;                             // box 2.2: depth and its stencil plane
     default:
         return 4;
     }
@@ -210,8 +208,7 @@ bool TargetDeclaration::sameLayout(const TargetDeclaration &o) const
         || transparencyOf != o.transparencyOf || owner != o.owner || borrow != o.borrow || mips != o.mips // N3.4
         || exact != o.exact || selfMips != o.selfMips // ABI 33
         || cube != o.cube                     // ABI 42
-        || depthClear != o.depthClear         // ABI 49
-        || transparencyOwner != o.transparencyOwner) // box 2.2: the depth's format
+        || depthClear != o.depthClear)        // ABI 49
         return false;
     for (qsizetype i = 0; i < colour.size(); ++i) {
         const TargetAttachment &a = colour.at(i);
@@ -339,7 +336,6 @@ bool deriveTransparencyTargets(QList<TargetDeclaration> &targets, QString *error
                          .arg(label, QString::fromLatin1(d.transparencyOf));
             return false;
         }
-        targets[owner].transparencyOwner = true;   // box 2.2
         const TargetDeclaration &o = targets.at(owner);
         if (o.transparency() || o.mips || !o.surfaceSized() || !o.depth) {
             *error = QStringLiteral("transparency target '%1': its owner '%2' is a surface-sized scene target with depth "
@@ -1197,11 +1193,7 @@ bool SceneTargets::step(Target &t, int index, QString *error)
     int next = colourCount;
     if (t.decl.depth && !t.decl.transparency()) {
         if (k == next) {
-            // Box 2.2: a transparency owner's depth holds the resolve's stencil mark where the format is supported.
-            const bool stencil = t.decl.stencilMark()
-                && rhi->isTextureFormatSupported(QRhiTexture::D32FS8, QRhiTexture::RenderTarget);
-            bool ok = make(t.depth, stencil ? QRhiTexture::D32FS8 : QRhiTexture::D32F, t.samples,
-                           QRhiTexture::RenderTarget, label + ".depth");
+            bool ok = make(t.depth, QRhiTexture::D32F, t.samples, QRhiTexture::RenderTarget, label + ".depth");
             // D14 point 10: a read multisampled depth's nearest resolve (R32F window depth), written by the core's pass.
             if (ok && t.samples > 1 && t.decl.depthRead)
                 ok = make(t.depthNearest, QRhiTexture::R32F, 1, readableFlags, label + ".depth nearest");
