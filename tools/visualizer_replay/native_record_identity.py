@@ -631,6 +631,20 @@ def _std140_sizes(layout) -> dict[str, tuple[int, int, str]]:
     return members
 
 
+#: The std140 types ``_std140_sizes`` sizes exactly (arrays are sized by their stride).
+_STD140_SIZED = frozenset(("float", "int", "uint", "bool", "vec2", "ivec2", "uvec2", "vec3", "ivec3", "uvec3", "vec4",
+                           "ivec4", "uvec4", "mat4"))
+
+
+def _member_spans(members: dict, length: int) -> dict[str, tuple[int, int]]:
+    """member -> (offset, bytes) of a packed block: the layout's size where it is exact, else (a type it does not size,
+    such as ``mat3`` or a struct) every byte up to the next member or the block's end, so no member is under-hashed."""
+    ordered = sorted((offset, name) for name, (offset, _size, _t) in members.items())
+    ends = {name: (ordered[i + 1][0] if i + 1 < len(ordered) else length) for i, (_o, name) in enumerate(ordered)}
+    return {name: (offset, size if ("[" in glsl or glsl in _STD140_SIZED) else max(ends[name] - offset, size))
+            for name, (offset, size, glsl) in members.items()}
+
+
 class NativeBlocks:
     """The core's GPU-free packed blocks, by pass, and each pass's block layout (``LMode.layouts``).
 
@@ -877,17 +891,20 @@ class NativeDigests:
     def _value(value: Any) -> str:
         return json.dumps(_jsonable(value), separators=(",", ":"), sort_keys=True)
 
+    #: The record's header (``NativeLayout``'s reserved names): its schema id and byte count move whenever a field is
+    #: added, so they are never digested by name; the fields themselves carry the state.
+    RECORD_HEADER = frozenset(("payload_schema", "record_bytes"))
+
     def _record_items(self, native: dict) -> dict:
         record = bytes(native["record"])
         if self.record_layout is None:
             return {"*": record}
-        return {f.name: record[f.offset:f.offset + f.size] for f in self.record_layout.fields}
+        return {f.name: record[f.offset:f.offset + f.size] for f in self.record_layout.fields
+                if f.name not in self.RECORD_HEADER}
 
     def _settings_items(self, native: dict) -> dict:
-        from rendering.native.program_values import settings_json
-
         settings = dict(native.get("settings") or {})
-        key = native.get("settings_json") or settings_json(settings)
+        key = self._value(settings)            # the items' own encoding, so equal text means equal items
         return self._memo("settings", key, lambda: {str(k): self._value(v) for k, v in settings.items()})
 
     def _card_items(self, native: dict) -> dict:
@@ -932,7 +949,8 @@ class NativeDigests:
             if cached is not None and cached[0] == data:
                 items.update(cached[1])
                 continue
-            mine = {f"{name}.{member}": data[offset:offset + size] for member, (offset, size, _t) in members.items()}
+            mine = {f"{name}.{member}": data[offset:offset + size]
+                    for member, (offset, size) in _member_spans(members, len(data)).items()}
             self._cache[("block", name)] = (data, mine)
             items.update(mine)
         return items
@@ -1891,6 +1909,8 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                     if layer not in item['layers']:
                         continue
                     key = rs.material_key(item)
+                    if layer == 'L' and (((report.get('runs') or {}).get(key) or {}).get('L') or {}).get('not_converted'):
+                        continue     # kept exactly as stored (a conversion that could not prove it): not re-declared
                     provenance = document.get('runs', {}).get(key, {}).get('provenance', {})
                     if (provenance.get('material') != item
                             or provenance.get('material_manifest_sha256') != frozen_signature[key][0]):
@@ -1993,7 +2013,7 @@ def _conversion_problem(mode: str, key: str, old: dict | None, digests: dict, pr
     if old.get("names"):
         return "the stored run already names what it digested"
     legacy = digests.get("legacy_columns") or {}
-    if int(old["inputs"]) != int(digests["inputs"]):
+    if int(digests["inputs"]) < 1 or int(old["inputs"]) != int(digests["inputs"]):
         return f"{digests['inputs']} inputs against the stored {old['inputs']}"
     judged = sorted(rs.judged_columns(old, mode) or ())
     for name in judged:

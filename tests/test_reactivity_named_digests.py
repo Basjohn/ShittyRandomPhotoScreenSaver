@@ -28,13 +28,18 @@ class _Layout:
         self.fields = fields
 
 
-_RECORD = _Layout(_Field("level", 0, 4), _Field("beat", 4, 4))
-_RECORD_GROWN = _Layout(_Field("level", 0, 4), _Field("beat", 4, 4), _Field("added", 8, 4))
+# The record's header (schema id, byte count) comes first, as NativeLayout places it; it moves when a field is added.
+_RECORD = _Layout(_Field("payload_schema", 0, 4), _Field("record_bytes", 4, 4), _Field("level", 8, 4),
+                  _Field("beat", 12, 4))
+_RECORD_GROWN = _Layout(_Field("payload_schema", 0, 4), _Field("record_bytes", 4, 4), _Field("level", 8, 4),
+                        _Field("beat", 12, 4), _Field("added", 16, 4))
+_HEAD = b"\x07\x00\x00\x00\x10\x00\x00\x00"
+_HEAD_GROWN = b"\x08\x00\x00\x00\x14\x00\x00\x00"
 _BLOCKS = {"pass": {"u_a": (0, 4, "float"), "u_b": (4, 4, "float")}}
 _BLOCKS_GROWN = {"pass": {"u_a": (0, 4, "float"), "u_b": (4, 4, "float"), "u_new": (8, 4, "float")}}
 
 
-def _native(*, record=b"\x01\x00\x00\x00\x02\x00\x00\x00", settings=None, card=None, block=b"AAAABBBB",
+def _native(*, record=_HEAD + b"\x01\x00\x00\x00\x02\x00\x00\x00", settings=None, card=None, block=b"AAAABBBB",
             variant=(1, 2), drawn=True):
     return {"drawn": drawn, "record": record, "settings": settings or {"gain": 1.5, "colour": [1, 2, 3]},
             "card": card or {"width": 10}, "sizes": {"scene": [4, 4]}, "variant": list(variant),
@@ -77,7 +82,7 @@ def test_a_name_added_after_the_capture_moves_nothing(newer):
         "size": {},
         "variant part": dict(variant=(1, 2, 3)),
         "block member": dict(block=b"AAAABBBBCCCC"),
-        "record field": dict(record=b"\x01\x00\x00\x00\x02\x00\x00\x00\x09\x00\x00\x00"),
+        "record field": dict(record=_HEAD_GROWN + b"\x01\x00\x00\x00\x02\x00\x00\x00\x09\x00\x00\x00"),
     }[newer]
     native = _native(**later)
     if newer == "size":
@@ -103,22 +108,45 @@ def test_a_captured_name_the_run_lacks_moves_its_column(column, native):
     ("settings", _native(settings={"gain": 1.5, "colour": [1.0, 2, 3]})),     # a retyped value is a change
     ("card", _native(card={"width": 11})),
     ("blocks", _native(block=b"AAAABBBC")),
-    ("record", _native(record=b"\x01\x00\x00\x00\x03\x00\x00\x00")),
+    ("record", _native(record=_HEAD + b"\x01\x00\x00\x00\x03\x00\x00\x00")),
 ])
 def test_a_changed_value_moves_its_column(column, native):
     captured = _capture(_native())
     assert _compare(captured["names"], native)["columns"][column] != captured["columns"][column]
 
 
-def test_the_unnamed_digests_are_unchanged_beside_the_named_ones():
-    natives = (_native(), _native(drawn=False), _native(block=b"AAAACCCC"))
+#: What the producer before names (d07a69c8a^) digested for these inputs: the unnamed digests stay byte for byte.
+_UNNAMED_BEFORE = {"record": "d5703419db5b43e40000000000000000d5703419db5b43e4",
+                   "settings": "e6a37543294747d00000000000000000e6a37543294747d0",
+                   "card": "8e87990114a87d6e00000000000000008e87990114a87d6e",
+                   "blocks": "abfcebe15377221b0000000000000000ece8101c17ce3a44"}
+_UNNAMED_INPUTS = (dict(record=b"\x01\x00\x00\x00\x02\x00\x00\x00"),
+                   dict(record=b"\x01\x00\x00\x00\x02\x00\x00\x00", drawn=False),
+                   dict(record=b"\x01\x00\x00\x00\x02\x00\x00\x00", block=b"AAAACCCC"))
+
+
+def test_the_unnamed_digests_are_the_ones_captured_before_names():
     unnamed = _digests(None)
     both = _digests("collect", legacy=True)
-    for native in natives:
-        unnamed.add(native)
-        both.add(native)
-    assert both.entry()["legacy_columns"] == unnamed.entry()["columns"]
+    for kwargs in _UNNAMED_INPUTS:
+        unnamed.add(_native(**kwargs))
+        both.add(_native(**kwargs))
+    assert unnamed.entry()["columns"] == _UNNAMED_BEFORE
+    assert both.entry()["legacy_columns"] == _UNNAMED_BEFORE
     assert "names" not in unnamed.entry()
+
+
+def test_the_record_header_is_never_named():
+    assert not {"payload_schema", "record_bytes"} & set(_capture(_native())["names"]["record"])
+
+
+def test_a_member_of_a_type_the_layout_does_not_size_is_hashed_whole():
+    blocks = {"pass": {"u_m": (0, 4, "mat3"), "u_b": (12, 4, "float")}}
+    first = _digests("collect", blocks=blocks)
+    first.add(_native(block=b"AAAAAAAAAAAABBBB"))
+    second = _digests(first.entry()["names"], blocks=blocks)
+    second.add(_native(block=b"AAAAAAAAZZZZBBBB"))          # a byte past the 4 the layout claims for mat3
+    assert first.entry()["columns"]["blocks"] != second.entry()["columns"]["blocks"]
 
 
 def _stored(columns, inputs=2, names=None):
@@ -136,6 +164,8 @@ def test_a_conversion_needs_every_judged_column_identical():
     assert "already names" in _conversion_problem("extruded_bubble", "k", _stored({}, names={"settings": []}),
                                                   same, None)
     assert "no run" in _conversion_problem("extruded_bubble", "k", None, same, None)
+    assert "inputs" in _conversion_problem("extruded_bubble", "k", _stored({}, inputs=0),
+                                           {"inputs": 0, "legacy_columns": {}}, None)
 
 
 def test_a_conversion_judging_nothing_needs_a_passing_p_compare(tmp_path):
