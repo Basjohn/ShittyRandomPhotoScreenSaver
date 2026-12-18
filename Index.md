@@ -192,6 +192,7 @@ handbook do.
 | Visualizer current reference | `Docs/Reference/Visualizer_Reference.md` |
 | Visualizer engine worker: the default on every platform (Linux runtime proof: `Linux_Plan.md` §2 C / Phase 4), explicit process choices, frame capacity/ABI, child diagnostic log and final STOP reports | `Docs/Future_Work/Native_Core_P2_Engine_Design.md`; `Current_Plan.md` §1 |
 | Visualizer Previous/Next preset glyphs and default selection | `Docs/Reference/Visualizer_Reference.md` → Preset navigation glyphs |
+| The one preset switch (Settings' slider, the saver's preset step, the context menu's Select Preset) | `core/settings/visualizer_presets.py::select_visualizer_preset`; `core/settings/visualizer_runtime_preset_cycle.py`; `rendering/quick/context_menu.py::QuickPresetMenuRows`; `Docs/Reference/Visualizer_Reference.md` → 14A |
 | Visualizer hover display transfer, native glyph admission and existing CUSTOM transaction | `Docs/Reference/Visualizer_Reference.md` → Preset navigation glyphs |
 | Visualizer Settings declarations, consumer/authoring boundaries, validation, availability and bespoke editors | `core/settings/visualizer_mode_settings.py`; `Docs/Reference/Visualizer_Reference.md` → Settings declarations; `Docs/Guides/Visualizer_Change_Checklist.md` |
 | Expanded Visualizer (full display) implementation plan: phase ladder, gates, 4K budgets, backend triggers | `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` (live; prerequisites in `Docs/Reference/Architecture_Checklist.md`) |

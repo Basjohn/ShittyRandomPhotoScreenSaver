@@ -38,8 +38,11 @@ from rendering.transition_registry import (
     is_transition_available_on_backend,
 )
 from rendering.quick.context_menu import (
+    SELECT_PRESET_ACTION,
+    QuickPresetMenuRows,
     build_quick_context_menu_entries,
     enforce_single_visible_context_menu,
+    parse_preset_menu_payload,
 )
 from rendering.quick.ctrl_coordinator import SharedCtrlCoordinator
 from rendering.quick.custom_layout_hydration import (
@@ -2468,6 +2471,15 @@ class DisplayManager(QObject):
         else:
             visualizer_modes = ()
             current_visualizer = "spectrum"
+        preset_entries = ()
+        if visualizer_available and settings is not None:
+            from core.settings.visualizer_presets import get_active_preset_index
+
+            # Select Preset: built from the preset owner's catalogue only when it, the mode or the active preset
+            # changed (this refresh runs on every open).
+            preset_rows = vars(self).setdefault("_quick_preset_menu_rows", QuickPresetMenuRows())
+            preset_entries = preset_rows.rows(current_visualizer,
+                                              get_active_preset_index(settings, current_visualizer))
         if settings is not None:
             dimming_enabled = settings.get_bool("accessibility.dimming.enabled")
         else:
@@ -2496,6 +2508,7 @@ class DisplayManager(QObject):
             # no authored layout to reset to.
             settings_available=not _fullscreen_draft_pending(self),
             layout_reset_available=not _fullscreen_edit_open(self),
+            preset_entries=preset_entries,
         )
         unit.configure_context_menu(
             entries,
@@ -2626,6 +2639,8 @@ class DisplayManager(QObject):
                 return True
             if action == "visualizer":
                 return self._request_quick_visualizer_mode(payload)
+            if action == SELECT_PRESET_ACTION:
+                return self._select_quick_visualizer_preset(payload)
             if action == "edit_layout":
                 return self._start_quick_custom_layout_session(unit)
             if action == "save_layout":
@@ -2837,8 +2852,35 @@ class DisplayManager(QObject):
             logger.info("[SPOTIFY_VIS] Visualizer mode cycle refused current=%s takeover=%s",
                         owner.controller.mode_id, coordinator is not None)
 
-    def _request_quick_visualizer_preset_change(self, direction: int = 1) -> bool:
-        """Resolve one detached same-mode preset target on the admitted owner."""
+    def _select_quick_visualizer_preset(self, payload: str) -> bool:
+        """The context menu's Select Preset: one preset of the running mode, through the same-mode preset activation
+        the preset step uses. A pick naming another mode than the one running (it changed under the open menu), the
+        preset already selected, or one this run cannot draw (the rows' own check, ``preset_unmet_reason``, asked again
+        now) is refused."""
+
+        picked = parse_preset_menu_payload(payload)
+        owner = self._quick_visualizer_owner
+        if picked is None or owner is None or owner.is_retired:
+            return False
+        mode, index = picked
+        if str(owner.controller.mode_id) != mode:
+            logger.info("[VIS_PRESETS] Select Preset refused: mode=%s is not the running %s", mode,
+                        owner.controller.mode_id)
+            return False
+        from core.settings.visualizer_presets import get_active_preset_index
+
+        if self.settings_manager is None or get_active_preset_index(self.settings_manager, mode) == index:
+            return False
+        from core.settings.visualizer_drawable import preset_unmet_reason
+
+        if reason := preset_unmet_reason(mode, index):
+            logger.info("[VIS_PRESETS] Select Preset refused: mode=%s preset=%d: %s", mode, index, reason)
+            return False
+        return self._request_quick_visualizer_preset_change(index=index)
+
+    def _request_quick_visualizer_preset_change(self, direction: int = 1, *, index: int | None = None) -> bool:
+        """Resolve one detached same-mode preset target on the admitted owner: the step in ``direction``, or preset
+        ``index`` when one is named (Select Preset)."""
 
         owner = self._quick_visualizer_owner
         settings = self.settings_manager
@@ -2849,6 +2891,7 @@ class DisplayManager(QObject):
         from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
         from core.settings.visualizer_runtime_preset_cycle import (
             resolve_next_visualizer_runtime_preset,
+            resolve_visualizer_runtime_preset,
         )
         from widgets.spotify_visualizer.technical_config import build_technical_cache
 
@@ -2860,12 +2903,20 @@ class DisplayManager(QObject):
             )
             return False
         try:
-            target = resolve_next_visualizer_runtime_preset(
-                section,
-                custom_presets,
-                mode=owner.controller.mode_id,
-                direction=direction,
-            )
+            if index is None:
+                target = resolve_next_visualizer_runtime_preset(
+                    section,
+                    custom_presets,
+                    mode=owner.controller.mode_id,
+                    direction=direction,
+                )
+            else:
+                target = resolve_visualizer_runtime_preset(
+                    section,
+                    custom_presets,
+                    mode=owner.controller.mode_id,
+                    index=index,
+                )
             activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
             technical_cache = build_technical_cache(None, model)
         except (TypeError, ValueError):

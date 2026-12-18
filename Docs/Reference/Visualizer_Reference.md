@@ -867,6 +867,26 @@ snapshot, not an ordinary preset payload: leaving it snapshots the exact current
 that state. Runtime preset cycling persists only the visualizer settings subtree and must not refresh unrelated
 Media/widget state. Quick/QML may report the retained hit; Python owns preset resolution, activation and persistence.
 
+**One preset switch.** Settings' preset slider, the preset step above and the context menu's **Select Preset** make
+the same config change through one owner, `visualizer_presets.select_visualizer_preset`: leaving Custom snapshots what
+shows now as Custom (keeping its camera), selecting Custom restores that snapshot and its camera (Move To Custom instead
+makes Custom from what shows, with the current view), and a curated preset is applied with REPLACE semantics and seeds
+its starting view. Settings passes its controls' live values and reloads its controls; the running saver passes the
+stored section (`visualizer_runtime_preset_cycle.resolve_visualizer_runtime_preset`, which also seeds a missing Custom
+snapshot from the raw section and normalizes the result).
+
+**Select Preset** (context menu, by default, beside Change Visualizer) lists the running mode's presets in Settings'
+order, curated then Custom, the stored one checked and the ones this run cannot draw disabled. A pick goes through the
+menu's admitted-action path (an open, live generation and an enabled row naming the running mode; the shared
+click-through guard) and a pick-time check that this run draws the preset (`preset_unmet_reason`, as the rows), then the
+same-mode preset activation the step uses (`DisplayManager._request_quick_visualizer_preset_change`,
+`QuickDisplayVisualizerOwner.request_preset_change`): one retained activation, no route close or reopen, persisted on
+completion with the Custom cache. The rows come from the preset owner's cached catalogue and are rebuilt only when the
+catalogue (`catalogue_token`), the mode, the stored preset or the run's abilities change (`quick_backend_abilities`: a
+Vulkan device's are learned at its first hosted window) (`rendering/quick/context_menu.py`, `QuickPresetMenuRows`). The
+submenu is absent with no Visualizer and for a mode with no preset to pick. While Settings is open its modal dialog
+holds the saver's input, so neither Change Visualizer nor Select Preset can be reached.
+
 "Exact current Custom state" means the mode-owned authored payload only. Widget admission, `position`, `monitor`, and
 outer CUSTOM geometry are separate live authorities and must remain unchanged while a preset or Custom snapshot is
 applied.

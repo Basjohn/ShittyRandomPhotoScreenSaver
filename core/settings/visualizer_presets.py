@@ -10,9 +10,10 @@ Global presets control *which widgets are visible*; visualizer presets control
 *how a visualizer mode looks/behaves*.
 
 Usage:
-    from core.settings.visualizer_presets import get_presets, apply_preset, MODES
+    from core.settings.visualizer_presets import get_presets, select_visualizer_preset
     presets = get_presets("spectrum")   # authored VisualizerPreset entries + trailing Custom
-    apply_preset(settings_manager, "spectrum", 0)  # apply Preset 1
+    # Preset 1 selected in a section (the one switch; Settings, the saver's step and its context menu):
+    selection = select_visualizer_preset("spectrum", 0, section, source_index=current, custom_entry=entry)
 """
 from __future__ import annotations
 
@@ -1197,11 +1198,16 @@ def reload_presets(mode: str | None = None) -> None:
 
 def get_active_preset_index(settings: "SettingsManager", mode: str) -> int:
     """Read the active preset index for *mode* from settings (0-based)."""
-    key = f"widgets.spotify_visualizer.{get_preset_key(mode)}"
+    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
+
+    prefix = "widgets.spotify_visualizer"
+    key = f"{prefix}.{get_preset_key(mode)}"
+    references = f"{prefix}.{PRESET_REFERENCES_KEY}"
+    # The preset references too: after a catalogue change they say where the chosen preset now sits.
     return resolve_preset_index_from_mapping(
         mode,
-        {key: settings.get(key, None)},
-        prefix="widgets.spotify_visualizer",
+        {key: settings.get(key, None), references: settings.get(references, None)},
+        prefix=prefix,
     )
 
 
@@ -1309,6 +1315,70 @@ def apply_preset_to_config(mode: str, index: int, config: Dict[str, Any]) -> Dic
         cleaned[key] = deepcopy(value)
     
     return cleaned
+
+
+@dataclass(frozen=True)
+class VisualizerPresetSelection:
+    """One explicit preset selection's result (``select_visualizer_preset``)."""
+
+    config: Dict[str, Any]
+    #: The mode's new Custom cache entry, or None when the selection leaves the cache as it is.
+    custom_entry: Dict[str, Any] | None
+    #: Selecting Custom brought its stored values (or its camera) back.
+    restored: bool
+
+
+def select_visualizer_preset(
+    mode: str,
+    index: int,
+    config: Mapping[str, Any],
+    *,
+    source_index: int,
+    custom_entry: Any = None,
+    live_config: Mapping[str, Any] | None = None,
+    placed: bool = False,
+) -> VisualizerPresetSelection:
+    """The one preset switch of a mode's section: Settings' preset slider, the saver's preset step and its context
+    menu's Select Preset all go through it. Neither input is changed.
+
+    * Leaving Custom (``source_index`` is Custom) snapshots ``live_config`` (the values that show now) as Custom's cache
+      entry, keeping the slot's camera.
+    * Selecting Custom restores its cache entry ``custom_entry`` and its camera; with ``placed`` (Move To Custom from a
+      curated preset) Custom is made from ``live_config`` with the view it has now, and nothing is restored.
+    * Selecting a curated preset applies it with REPLACE semantics (``apply_preset_to_config`` then
+      ``restore_visualizer_snapshot``), so no stale mode key survives, and seeds its starting view.
+    """
+    from core.settings.visualizer_view_orbit import custom_home_record
+
+    custom_index = get_custom_preset_index(mode)
+    preset_key = get_preset_key(mode)
+    live = config if live_config is None else live_config
+    selected = dict(config)
+    new_entry: Dict[str, Any] | None = None
+    restored = False
+    if index == custom_index:
+        if placed:
+            new_entry = custom_slot_entry(mode, build_normalized_custom_snapshot(mode, live), custom_entry,
+                                          home=custom_home_record(mode, live))
+        elif isinstance(custom_entry, Mapping):
+            restored = restore_visualizer_snapshot(mode, selected, custom_entry)
+            seeded = apply_preset_starting_view(mode, custom_index, selected, custom=custom_entry)
+            if seeded is not selected and seeded != selected:
+                selected.update(seeded)
+                restored = True
+        selected[preset_key] = custom_index
+        return VisualizerPresetSelection(selected, new_entry, restored)
+
+    if source_index == custom_index:
+        new_entry = custom_slot_entry(mode, build_normalized_custom_snapshot(mode, live), custom_entry)
+    working = dict(selected)
+    working["mode"] = mode
+    restore_visualizer_snapshot(mode, selected, apply_preset_to_config(mode, index, working))
+    selected[preset_key] = index
+    # Seeding here admits XYZ against the target's complete view: a later save boundary would clamp it against the
+    # old orbit first.
+    selected = apply_preset_starting_view(mode, index, selected)
+    return VisualizerPresetSelection(selected, new_entry, restored)
 
 
 def apply_lender_presets_to_config(
