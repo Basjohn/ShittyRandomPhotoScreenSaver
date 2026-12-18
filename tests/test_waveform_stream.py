@@ -168,6 +168,28 @@ def test_idle_history_keeps_the_quiet_streams_places_and_reaches_as_far():
     assert np.allclose(idle_knots, music_knots, atol=1e-3)
 
 
+def test_a_presence_that_wavers_while_the_history_primes_lays_it_in_order():
+    low, high = _ends()
+    compiled = _compiled(flow_speed=[low, high])
+    model = WaveformDynamics(compiled.controls)
+    wavering = iter([1., .96, .3, 1., 0., .7, 1., .5, .9, .2])
+    while not model.ready:                                                # the ring refuses a knot out of order
+        model.advance(1 / 90, bands=(0., 0., 0.), intensity=0., presence=next(wavering), controls=compiled.controls)
+
+
+def test_the_knot_clock_is_the_logical_clock_while_awake_and_slower_at_idle():
+    low, high = _ends()
+    compiled = _compiled(flow_speed=[low, high])
+    model = WaveformDynamics(compiled.controls)
+    music = dict(bands=(.3, .25, .2), intensity=.4, presence=1.)
+    for _ in range(600):
+        model.advance(1 / 90, **music, controls=compiled.controls)
+    assert model._knot_clock == model.time                                # bit for bit while awake
+    for _ in range(900):                                                  # ten seconds of idle
+        model.advance(1 / 90, bands=(0., 0., 0.), intensity=0., presence=0., controls=compiled.controls)
+    assert model.time - model._knot_clock > 3.5                         # about half of the idle, less the sleep ease
+
+
 def test_attack_is_faster_than_decay_and_both_shape_the_follower():
     attack, decay = (float(require_canonical_default('widgets.spotify_visualizer.' + key)) for key in (ATTACK, DECAY))
     assert attack < decay

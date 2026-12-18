@@ -422,8 +422,12 @@ Pulse Direction) are swells running along it and are not the stream. Its own Set
   clock itself while awake), so the history keeps its world spacing and reaches as far as in music: the ring is 256
   knots, and at half the time rate the same knots per second would have covered half the distance and left half the
   view bare. A ribbon that starts in music travels as it always did (`awake` takes the presence while the history
-  primes; primed knots keep the quiet stream's places and phases, only their times stretch at idle). Music is
-  unchanged.
+  primes, once for the whole history; primed knots keep the quiet stream's places and phases, only their times
+  stretch at idle). The head rate's limit scales with the idle share, so a knot never carries more phase than in
+  music. Music is unchanged. Known limits (audit, 18 Dec): strands root only on knots younger than 42.5 s
+  (`ribbon_strand_cohorts`), so for about 40 s after waking the oldest idle-laid knots take none; a knot laid off
+  the 1/6 s grid (quiet passages, ramps) can, rarely (about 0.2-0.5 % a knot a rebase), round to the next identity
+  at a 16 s float32 rebase and restart one strand record or re-seed one spark.
 - **The same ribbon, travelling faster** (12 Dec, after the first build crowded crests where the stream was slow and
   stretched them where it was fast): a spatial feature laid into the history from a time-driven source is as long as
   speed / rate, so each one is decided.

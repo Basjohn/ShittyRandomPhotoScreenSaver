@@ -136,11 +136,12 @@ No runtime mode imports this prototype; EB and all existing modes receive no wor
   segment-local differences, so exact large-coordinate input cannot erase a tangent. Native translation to 1e6
   world units preserves the reference image byte-for-byte. Shader position varyings are packet-local; future
   lights/probes/eye inputs must use that same coordinate frame, not mix local and absolute spaces.
-- Absolute CPU coordinates remain unchanged. Local float32 coordinates rebase to the oldest knot with a 64-second
-  span ceiling and strictly preserved ordering. Periodic phase = CPU-reduced origin phase + local/period;
-  at most 4096 periods/window. Twist similarly rebases to a reduced origin angle with at most 32 local turns.
-  Nonfinite, collapsed-width or unrepresentable float32 positions/widths fail before upload. These limits are
-  explicit prototype admission, not silent Settings clamps. Long-record phase/native rebase comparison passes.
+- Absolute CPU coordinates remain unchanged. Local float32 coordinates rebase to the oldest knot with a 128-second span
+  ceiling (64 until 18 Dec: the Waveform's idle history spans up to 85 s) and strictly preserved ordering. Periodic
+  phase = CPU-reduced origin phase + local/period; at most 4096 periods/window. Twist similarly rebases to a reduced
+  origin angle with at most 32 local turns. Nonfinite, collapsed-width or unrepresentable float32 positions/widths fail
+  before upload. These limits are explicit prototype admission, not silent Settings clamps. Long-record phase/native
+  rebase comparison passes.
 - Vertex-stage expansion emits two independent triangles per subdivision. Both endpoint stations must be valid
   before any of their six vertices emit. Invalid/gap intervals cannot leave one vertex at an offscreen sentinel
   and stretch a surviving triangle across the viewport. Invalid outer support knots are replaced by endpoint
@@ -192,11 +193,11 @@ rewritten, so a published packet is just `tobytes()` of the staging array, cache
   the next chord seeds it from the seed side. It is then marked as a strip start (`q.w`). The shader draws no
   interval into a strip start and uses no guard knot across one, so a reseed never bridges or flips roll.
   A repeated point keeps its frame. A seed parallel to the chord keeps the knot pending.
-- **Local precision:** float64 truth (coordinate, positions, twist) stays on the CPU. Float32 locals rebase in
-  bulk only when the newest knot drifts past 16 s, 64 world units or 16 pi from its origin; retained spans must
-  fit 64 s, 128 world units and 64 pi, so every local is within float32 rounding of 3.9e-6 world units.
-  Knot step >= 1e-4 s and half-width >= 1e-4 keep ordering and edges resolvable. All admission (finite, bounded,
-  increasing, spans) happens before mutation: a rejected knot leaves the ring and its cached packet untouched.
+- **Local precision:** float64 truth (coordinate, positions, twist) stays on the CPU. Float32 locals rebase in bulk only
+  when the newest knot drifts past 16 s, 64 world units or 16 pi from its origin; retained spans must fit 128 s, 128
+  world units and 64 pi, so every local is within float32 rounding of 3.9e-6 world units. Knot step >= 1e-4 s and
+  half-width >= 1e-4 keep ordering and edges resolvable. All admission (finite, bounded, increasing, spans) happens
+  before mutation: a rejected knot leaves the ring and its cached packet untouched.
 
 Proof (`tests/test_ribbon_ring.py`, `tests/test_ribbon_gpu.py`): ring fields match the oracle's frames, positions,
 widths, strand phase and twist through eviction and all three rebases. A wrapped ring renders pixel-identically

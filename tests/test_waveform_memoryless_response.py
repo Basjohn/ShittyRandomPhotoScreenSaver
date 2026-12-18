@@ -99,14 +99,16 @@ def test_frozen_past_body_enters_and_leaves_without_a_pop():
         if index == round(6/DT):   # leave while the held body differs from the live one (the music softened)
             model.controls = replace(model.controls, pulse=replace(model.controls.pulse, mode='Travelling Pulse'))
         level = .9 if index < round(4.5/DT) else .2
-        due = model._next_knot
         snapshot = model.advance(DT, hit=1. if index % 45 == 0 and level > .5 else 0., **music(level))
-        y = data(snapshot)[:, 4::5, 1].astype(np.float64)
+        knots = data(snapshot)
+        y = knots[:, 4::5, 1].astype(np.float64)
+        # Each knot keeps its slot; an admitted knot replaces the oldest one's. Compare only the slots that still hold
+        # the same knot (the same absolute coordinate), so the replaced slot's jump is no pop of the body.
+        when = knots[:, 5::5, 0].astype(np.float64) + snapshot.packet.coordinate_origin
         if previous is not None:
-            # Each knot against itself: an admitted knot shifts the ring by one, which is no pop of the body.
-            admitted = model._next_knot != due
-            steps.append(float(np.abs(y[:, 1:]-previous[:, :-1]).max() if admitted else np.abs(y-previous).max()))
-        previous = y
+            same = np.isclose(when, previous_when, atol=1e-4)
+            steps.append(float(np.abs(y-previous)[same].max()))
+        previous, previous_when = y, when
     steps = np.asarray(steps)
     typical = np.percentile(steps, 99)
     for at in (round(3/DT), round(6/DT)):

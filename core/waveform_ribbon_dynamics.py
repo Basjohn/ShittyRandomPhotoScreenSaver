@@ -468,7 +468,8 @@ def stream_speed(low, high, share):
 
 @functools.cache
 def head_phase_per_knot():
-    """Knots stay music-timed (one music sample every 1/knot_hz s), so a head wave advancing faster against time is
+    """Knots stay music-timed while awake (one music sample every 1/knot_hz s; at idle the knot clock slows with the
+    stream and the head rate's limit with it), so a head wave advancing faster against time is
     sampled by fewer knots a crest. The fastest card's carrier may advance at most this much phase a knot: the most any
     constant speed already lays (y = sin(.7p) at Wave Rate's top and a card's top rate, at the default knot rate; about
     7 knots a crest). It binds only where a high Wave Rate, a fast card and wide Stream Speed ends meet; there the
@@ -893,8 +894,11 @@ class WaveformDynamics:
             # primed history is the quiet stream; ``awake`` takes the presence as it is, so a ribbon that starts in
             # music travels as it always did and one that starts in silence starts idle (the head rate likewise).
             # Primed knots keep the quiet stream's places and phases; at idle their times stretch with the knot clock.
+            # The share is taken once, at the first priming step, for the whole history: a presence that wavers
+            # between steps would stamp a later knot behind an earlier one.
             low = stream_ends(c)[0]
-            self.awake = unit(presence)
+            if self._primed == 0:
+                self.awake = unit(presence)
             idle = IDLE_STREAM+(1.-IDLE_STREAM)*self.awake
             self.speed = low*idle
             for index in range(self._primed,stop):
@@ -939,7 +943,8 @@ class WaveformDynamics:
         idle = IDLE_STREAM+(1.-IDLE_STREAM)*self.awake
         self.speed = stream_speed(low,high,self.stream)*idle
         self._knot_clock += dt*idle
-        rate = head_rate(self.speed,low,head_rate_limit(c))
+        # The limit scales with the idle share: a knot then carries at most the phase it carries in music.
+        rate = head_rate(self.speed,low,head_rate_limit(c)*idle)
         self.travel += self.speed*dt
         self.phase += 2*math.pi*c.scene.flow.head_hz*dt*rate
         self.source_phase += 2*math.pi*c.scene.flow.head_hz*dt
