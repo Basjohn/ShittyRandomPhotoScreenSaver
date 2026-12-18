@@ -44,6 +44,13 @@ Presets: Kelp Cathedral and Kelp Cathedral Soft Focus. Milestones on the branch 
   side stays over the ceiling: what it costs is rock, leaves and water in plain sight plus 0.8 for the near layer, so
   less of it would be a plainer look. Night Water's new look at its loudest moment: 9.50 against the shipped 9.33; Deep
   Red Ocean 6.26 against 9.04.
+- [ ] **Atmosphere's cost in the shells pass** (measured 18 Dec at 4K, full clock, one loud moment, 150 frames): on
+      Ember Drift's dense bubbles Atmosphere adds about 6 ms to `shells` (8.9 against 3.0 with it off), and Lit Glass
+      2.7 more on top of it (11.6). Ember Drift's audited new look (Atmosphere 0.4, Lit Glass 0.4, Stream Wander 0.5)
+      therefore costs 16.3 ms against the shipped 13.6 and waits for this cut; presets 2 to 5 and 7 took their new looks
+      at 2.3 to 7.8 ms less than before. Find what Atmosphere computes per shell fragment and cut it with the look
+      unchanged (pixels against before); it is the first suspect for Soft Focus's blurred far side too. Then give Ember
+      Drift its look.
 - Mesh-only detail stays out: it needs a capability admission under [N6.7](N6_7_Mesh.md), which Kelp does not bring
   forward. [N4.h](N4_h_Shadows.md)'s depth map stays for its own consumers; the light grid serves Kelp.
 

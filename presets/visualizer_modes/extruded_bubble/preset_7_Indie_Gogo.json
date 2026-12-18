@@ -8,7 +8,7 @@
       "spotify_visualizer": {
         "extruded_bubble_adaptive_sensitivity": true,
         "extruded_bubble_aperture": 0.52,
-        "extruded_bubble_atmosphere": 0.0,
+        "extruded_bubble_atmosphere": 0.4,
         "extruded_bubble_audio_block_size": 256,
         "extruded_bubble_auto_rotate": true,
         "extruded_bubble_auto_rotate_after": 4,
@@ -17,8 +17,8 @@
         "extruded_bubble_band_gather": 0.05,
         "extruded_bubble_bar_count": 32,
         "extruded_bubble_bead_chains": [
-          9,
-          13
+          2,
+          4
         ],
         "extruded_bubble_bead_scatter": 0.16,
         "extruded_bubble_bead_size": 0.91,
@@ -86,12 +86,12 @@
         "extruded_bubble_emission_geometry": "SCENE",
         "extruded_bubble_exposure": 0.8,
         "extruded_bubble_extra_calm": 1.0,
-        "extruded_bubble_floor": 0.9,
+        "extruded_bubble_floor": 0.5,
         "extruded_bubble_focus": 0.5,
         "extruded_bubble_haze": 0.48,
         "extruded_bubble_idle": 0.55,
         "extruded_bubble_input_gain": 1.0,
-        "extruded_bubble_iridescence": 0.9,
+        "extruded_bubble_iridescence": 1.0,
         "extruded_bubble_kelp": false,
         "extruded_bubble_kelp_bend": 0.5,
         "extruded_bubble_kelp_boulders": 1.0,
@@ -112,13 +112,13 @@
         "extruded_bubble_kelp_slopes": 1.0,
         "extruded_bubble_lane_count": 12,
         "extruded_bubble_large_bubbles": [
-          9,
-          17
+          5,
+          8
         ],
-        "extruded_bubble_large_size": 1.2,
+        "extruded_bubble_large_size": 1.6,
         "extruded_bubble_light_colour": [
-          151,
-          125,
+          200,
+          160,
           255,
           255
         ],
@@ -136,15 +136,15 @@
         "extruded_bubble_light_type": "Deep Light",
         "extruded_bubble_light_width": 1.0,
         "extruded_bubble_lighting_coverage": "SCENE",
-        "extruded_bubble_lit_glass": 0.0,
+        "extruded_bubble_lit_glass": 0.7,
         "extruded_bubble_manual_floor": 0.12,
         "extruded_bubble_microbubble_reactivity": [
           1.0,
           1.0
         ],
         "extruded_bubble_mid_bubbles": [
-          112,
-          150
+          30,
+          60
         ],
         "extruded_bubble_murk": 0.0,
         "extruded_bubble_particle_bands": true,
@@ -164,8 +164,8 @@
         "extruded_bubble_particle_spread": 1.01,
         "extruded_bubble_particle_warmth": 0.2,
         "extruded_bubble_particles": [
-          0.12,
-          0.33
+          0.05,
+          0.12
         ],
         "extruded_bubble_ray_modulation": 1.0,
         "extruded_bubble_ray_path": [
@@ -184,7 +184,7 @@
           0.5
         ],
         "extruded_bubble_rays_enabled": true,
-        "extruded_bubble_rim_glow": 1.67,
+        "extruded_bubble_rim_glow": 1.2,
         "extruded_bubble_sensitivity": 0.4,
         "extruded_bubble_size_variety": 0.55,
         "extruded_bubble_small_pulse": [
@@ -208,14 +208,14 @@
           0.25,
           1.0
         ],
-        "extruded_bubble_stream_wander": 0.0,
+        "extruded_bubble_stream_wander": 0.4,
         "extruded_bubble_surface_brightness": 1.0,
         "extruded_bubble_surface_style": "Ripples",
         "extruded_bubble_sustained": 0.6,
         "extruded_bubble_sway": 0.35,
         "extruded_bubble_veils": 0.07,
         "extruded_bubble_wake_tint": 0.0,
-        "extruded_bubble_wake_trails": 0.5,
+        "extruded_bubble_wake_trails": 0.1,
         "extruded_bubble_water_colour": [
           14,
           7,
