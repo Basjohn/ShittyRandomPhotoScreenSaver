@@ -1409,17 +1409,19 @@ class SettingsManager(QObject):
 
         with self._lock:
             revision = self._store_state_revision()
-            raw_widgets = self._settings.value('widgets', {})
+            # A stored value is never changed in place (``JsonSettingsStore.peek``) and the store keeps none of the
+            # containers it is handed (``setValue``), so the write reads and hands over without copying: the old
+            # values stay as they were read after the write replaces them. Only what listeners get is copied, and
+            # only when the write changed something (it copied the whole widgets root, the section three times and
+            # the Custom cache twice on every preset click).
+            raw_widgets = self._peek_locked('widgets', {})
             widgets = dict(raw_widgets) if isinstance(raw_widgets, Mapping) else {}
-            old_section = deepcopy(widgets.get('spotify_visualizer'))
-            old_cache = self._settings.value('visualizer_custom_presets', {})
-            widgets['spotify_visualizer'] = deepcopy(normalized_section)
+            old_section = widgets.get('spotify_visualizer')
+            old_cache = self._peek_locked('visualizer_custom_presets', {})
+            widgets['spotify_visualizer'] = normalized_section
             with self._settings.change_set():
                 self._store_widgets_root_locked(widgets)
-                self._settings.setValue(
-                    'visualizer_custom_presets',
-                    deepcopy(normalized_cache),
-                )
+                self._settings.setValue('visualizer_custom_presets', normalized_cache)
                 self._mark_visualizer_schema_current_locked()
             self._invalidate_cache_for_key_locked('widgets.spotify_visualizer')
             self._invalidate_cache_for_key_locked('visualizer_custom_presets')
@@ -1431,13 +1433,13 @@ class SettingsManager(QObject):
         self._publish_store_change(
             'widgets.spotify_visualizer',
             deepcopy(normalized_section),
-            old_section,
+            deepcopy(old_section),
         )
         if old_cache != normalized_cache:
             self._publish_store_change(
                 'visualizer_custom_presets',
                 deepcopy(normalized_cache),
-                old_cache,
+                deepcopy(old_cache),
             )
         logger.info(
             "[VIS_PRESETS] Persisted runtime visualizer child and Custom cache"
