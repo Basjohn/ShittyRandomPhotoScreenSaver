@@ -31,7 +31,7 @@ POSITION_REBASE = 64.
 MAX_POSITION_SPREAD = 128.  # every |local| <= 128 -> float32 rounding <= 3.9e-6 world units
 TWIST_REBASE = 16*math.pi
 MAX_TWIST_SPREAD = 64*math.pi
-MIN_COORDINATE_STEP = 1e-4  # stays strictly ordered in float32 anywhere in the +/-64 s local window
+MIN_COORDINATE_STEP = 1e-4  # stays strictly ordered in float32 anywhere in the MAX_LOCAL_SPAN (128 s) local window
 MAX_EMISSION = 64.  # bounded HDR light per knot; OIT/emission accumulation stays finite
 _CHORD_EPSILON = 1e-12
 _NO_KNOT, _PENDING, _ACTIVE = 0, 1, 2
@@ -143,7 +143,7 @@ class RibbonRing:
                 raise ValueError('Ribbon coordinate step is below the float32 local resolution')
             oldest_index = 1 if full else 0
             if self._count > oldest_index and q - self._coordinate[(self._start + oldest_index) % self.capacity] > MAX_LOCAL_SPAN:
-                raise ValueError('Retained ribbon history exceeds the 64-second local coordinate span')
+                raise ValueError(f'Retained ribbon history exceeds the {MAX_LOCAL_SPAN:g}-second local coordinate span')
         start = (self._start + 1) % self.capacity if full else self._start
         count = self._count if full else self._count + 1
         slot = (start + count - 1) % self.capacity

@@ -418,7 +418,12 @@ Pulse Direction) are swells running along it and are not the stream. Its own Set
   rate, so an idle ribbon keeps its shape, only slower. `awake` follows the presence the model is handed (audible
   loudness while the source is live, which reads 1 for any music, 0 otherwise) with the idle bead's own eases
   (`WAKE` 0.35 s, `SLEEP` 2.2 s): music starting ramps the stream to its full speed within about a second, a break
-  inside a song barely slows it, and the idle history is primed at the idle speed. Music is unchanged.
+  inside a song barely slows it. Knots fall on a knot clock that runs at the same share (`_knot_clock`; the logical
+  clock itself while awake), so the history keeps its world spacing and reaches as far as in music: the ring is 256
+  knots, and at half the time rate the same knots per second would have covered half the distance and left half the
+  view bare. A ribbon that starts in music travels as it always did (`awake` takes the presence while the history
+  primes; primed knots keep the quiet stream's places and phases, only their times stretch at idle). Music is
+  unchanged.
 - **The same ribbon, travelling faster** (12 Dec, after the first build crowded crests where the stream was slow and
   stretched them where it was fast): a spatial feature laid into the history from a time-driven source is as long as
   speed / rate, so each one is decided.
@@ -434,7 +439,8 @@ Pulse Direction) are swells running along it and are not the stream. Its own Set
     where a high Wave Rate, a fast card and wide ends meet, the crests stretch a little at the loud end instead.
   - The music laid on the knots (the bands' envelope) is music-timed by decision: a loud stretch covers more of the
     view while it travels faster. The depth sway is spatial already; twist, roll and the idle motion are global.
-  - Equal ends: the head rate is exactly 1, so they stay byte for byte the former stream.
+  - Equal ends: the head rate is exactly 1 in music, so they stay byte for byte the former stream there (idle
+    runs at half, below).
   - A slow constant stream throws tall arcs past the top of the frame (0.8 equal ends, the former code path, reaches
     the frame's top row; 1.6 stays more than 600 px below it at 4K): a known defect of slow speeds, not of the stream.
     A quiet end at or above the default keeps the shape the default shows.

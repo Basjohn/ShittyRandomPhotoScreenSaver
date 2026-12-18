@@ -42,7 +42,9 @@ STREAM_SPAN = (.05, .65)
 # playback speed"): with no music the stream travels at IDLE_STREAM of the speed it would have. ``awake`` follows the
 # presence the model is handed (audible loudness while the source is live, 0 otherwise) with the idle bead's own eases
 # (WAKE / SLEEP), so music starting wakes it within about a second and a break inside a song barely slows it. The head
-# rate follows the speed, so an idle ribbon keeps the shape it has in music, only slower.
+# rate follows the speed, so an idle ribbon keeps the shape it has in music, only slower. Knots follow a knot clock that
+# runs at the same share (``_knot_clock``), so the history keeps its world spacing and reaches as far as it does in
+# music: the ring is a number of knots, and at half the time rate half the knots would leave half the view bare.
 IDLE_STREAM = .5
 ENERGY_SPAN = (.25, .75)
 ENERGY_WEIGHTS = (.5, .35, .15)
@@ -490,7 +492,8 @@ def head_rate_limit(controls):
 def head_rate(speed, low, limit=math.inf):
     """How fast the laid head wave advances against time at ``speed``: speed / quiet end, so its spatial wavelength
     (speed / head rate) stays the quiet end's and the ribbon keeps its shape at any speed, up to ``limit``
-    (``head_rate_limit``). Exactly 1 at the quiet end, so equal ends are the former time-driven phase."""
+    (``head_rate_limit``). Exactly 1 at the quiet end in music, so equal ends are the former time-driven phase
+    there; idle runs at ``IDLE_STREAM``."""
     return min(speed/low,limit) if low > 0. else 1.
 
 
@@ -738,7 +741,8 @@ class WaveformDynamics:
         # Two head-wave phases (step 9, 12 Dec): ``phase`` is the one laid into the history, advanced at the stream's
         # speed over its quiet end so the laid crest spacing stays the quiet end's whatever the speed (the same ribbon,
         # travelling faster); ``source_phase`` is the Head Wave routing source, on time as before (its reactivity is
-        # not the stream's). Equal ends: the factor is exactly 1 and both are the former single phase.
+        # not the stream's). Equal ends in music: the factor is exactly 1 and both are the former single phase (idle:
+        # IDLE_STREAM).
         self.phase = self.source_phase = controls.scene.flow.phase
         self.bands, self.power = (0.,0.,0.),0.
         # The stream (Stream Speed): a follower of the calibrated level ``power`` (Stream Attack / Stream Decay) and
@@ -805,6 +809,7 @@ class WaveformDynamics:
         self._direction_phase = self.direction_share = 1.   # linear fade phase and its smoothstep share
         self._primed = 0
         self._next_knot = 1./controls.scene.flow.knot_hz
+        self._knot_clock = 0.     # the clock knots are laid on: the logical clock while awake, slower while idle
         self._snapshot = None
         self._base_packet = self._base_array = None
         self._packet_terms = None   # _PacketTerms of _base_packet
@@ -884,14 +889,17 @@ class WaveformDynamics:
             # A bounded activation preparation step, not replayed/catch-up audio. Remain at the initial state until
             # the idle history is complete; prepared reveal cannot expose provisional head/tail segments.
             stop = min(self.ring.capacity,self._primed+PRIME_KNOTS_PER_STEP)
-            # The followers are at rest until the history is complete (they advance only once ready), so the idle
-            # history is the idle stream: the quiet end at IDLE_STREAM, its head rate IDLE_STREAM too.
+            # The stream's follower is at rest until the history is complete (it advances only once ready), so the
+            # primed history is the quiet stream; ``awake`` takes the presence as it is, so a ribbon that starts in
+            # music travels as it always did and one that starts in silence starts idle (the head rate likewise).
+            # Primed knots keep the quiet stream's places and phases; at idle their times stretch with the knot clock.
             low = stream_ends(c)[0]
-            self.speed = low*IDLE_STREAM
+            self.awake = unit(presence)
+            idle = IDLE_STREAM+(1.-IDLE_STREAM)*self.awake
+            self.speed = low*idle
             for index in range(self._primed,stop):
-                when = (index-(self.ring.capacity-1))/c.scene.flow.knot_hz
-                self._append(when,self.speed*when,
-                             c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when*IDLE_STREAM,(0.,0.,0.),0.,0.)
+                at = (index-(self.ring.capacity-1))/c.scene.flow.knot_hz
+                self._append(at/idle,low*at,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*at,(0.,0.,0.),0.,0.)
             self._primed = stop
             self._snapshot = None
             return self.snapshot()
@@ -928,7 +936,9 @@ class WaveformDynamics:
         self.stream = follower(self.stream,span(power,*STREAM_SPAN),dt,c.stream_attack,c.stream_decay)
         self.awake = follower(self.awake,unit(presence),dt,WAKE,SLEEP)
         low,high = stream_ends(c)
-        self.speed = stream_speed(low,high,self.stream)*(IDLE_STREAM+(1.-IDLE_STREAM)*self.awake)
+        idle = IDLE_STREAM+(1.-IDLE_STREAM)*self.awake
+        self.speed = stream_speed(low,high,self.stream)*idle
+        self._knot_clock += dt*idle
         rate = head_rate(self.speed,low,head_rate_limit(c))
         self.travel += self.speed*dt
         self.phase += 2*math.pi*c.scene.flow.head_hz*dt*rate
@@ -1001,10 +1011,11 @@ class WaveformDynamics:
             phase = self._direction_phase
             self.direction_share = phase*phase*(3.-2.*phase)
         if self.ready:
-            # The bounded logical step crosses at most one six-Hz knot; render delivery never owns admission.
-            if self._next_knot <= self.time+1e-9:
-                when = self._next_knot
-                lag = self.time-when
+            # The bounded logical step crosses at most one six-Hz knot; render delivery never owns admission. Knots
+            # fall on the knot clock (the logical clock while awake); ``lag`` is logical seconds since the one due.
+            if self._next_knot <= self._knot_clock+1e-9:
+                lag = (self._knot_clock-self._next_knot)/idle
+                when = self.time-lag
                 self._append(when,self.travel-self.speed*lag,
                              self.phase-2*math.pi*c.scene.flow.head_hz*lag*rate,bands,power,self._hit,
                              self._shape_input[1])
@@ -1927,7 +1938,7 @@ class WaveformDynamics:
         data[:,1,0] = 0.
         # Admission phase of the history ring in [0, 1) (header extra.w): the renderer anchors the visible ends inside
         # the history and continues from there, so admitting/evicting a knot never steps the ends (core.ribbon_continuation).
-        data[:,1,3] = unit((self.time-(self._next_knot-1./self.controls.scene.flow.knot_hz))*self.controls.scene.flow.knot_hz)
+        data[:,1,3] = unit((self._knot_clock-(self._next_knot-1./self.controls.scene.flow.knot_hz))*self.controls.scene.flow.knot_hz)
         # The floor is never hit and the shape never changes (operator, 5 Nov: "we collide with the floor a lot";
         # then: per-knot trough limits made boxy flat-bottomed troughs "instead of FLOWING"). When a ribbon's lower
         # edge (the cloth sweep's side is cos(twist)*Y + sin(twist)*Z, so the sheet hangs width*|cos(twist)| below its

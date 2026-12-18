@@ -826,6 +826,7 @@ Rectangle {
                     }
                     Keys.onDeletePressed: if (gr.nodes.length > row.min) {
                         var list = gr.tagged(); list.splice(index, 1); gr.selected = -1
+                        gr.forceActiveFocus()           // the node stays (the list counts), so one Delete is one node
                         studio.commitGradient(row.id, gr.payload(list))
                     }
                     FocusRing { visible: node.activeFocus }

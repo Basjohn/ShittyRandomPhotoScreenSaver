@@ -110,10 +110,10 @@ def test_differing_ends_travel_faster_with_louder_music_and_stay_between_the_end
     for step in _inputs():
         dt = step.pop('dt')
         model.advance(dt, **step, controls=compiled.controls)
-        if model.ready and model.awake > .999:                          # music playing (idle: its own test)
-            speeds.append(model.speed)
+        if model.ready:                                                 # the stream's own speed (idle: its own test)
+            speeds.append(model.speed / (dyn.IDLE_STREAM + (1. - dyn.IDLE_STREAM) * model.awake))
             levels.append(model.power)
-    assert all(low <= speed <= high for speed in speeds)
+    assert all(low - 1e-9 <= speed <= high + 1e-9 for speed in speeds)
     assert min(speeds) < low + .5 * (high - low) < max(speeds)
     quiet = sorted(speed for speed, level in zip(speeds, levels) if level <= sorted(levels)[len(levels) // 4])
     loud = sorted(speed for speed, level in zip(speeds, levels) if level >= sorted(levels)[3 * len(levels) // 4])
@@ -147,12 +147,25 @@ def test_idle_travels_at_half_speed_and_music_ramps_it_gently_to_the_full_stream
     assert model.speed > .85 * stream_speed(low, high, model.stream)
 
 
-def test_idle_history_is_laid_at_the_idle_speed():
+def test_idle_history_keeps_the_quiet_streams_places_and_reaches_as_far():
+    """The ring is a number of knots: primed in silence its knots sit where the quiet stream lays them (only their
+    times stretch), so the idle ribbon reaches across the view as far as it does in music."""
+    import numpy as np
     low, _high = _ends()
     compiled = _compiled(flow_speed=[low, low])
-    model = WaveformDynamics(compiled.controls)
-    model.advance(1 / 60, bands=(0., 0., 0.), intensity=0., presence=0., controls=compiled.controls)
-    assert model.speed == pytest.approx(dyn.IDLE_STREAM * low)
+
+    def prime(presence):
+        model = WaveformDynamics(compiled.controls)
+        while not model.ready:
+            model.advance(1 / 60, bands=(0., 0., 0.), intensity=0., presence=presence, controls=compiled.controls)
+        snapshot = model.advance(1e-6, bands=(0., 0., 0.), intensity=0., presence=presence, controls=compiled.controls)
+        payload = np.frombuffer(snapshot.packet.payload, np.float32).reshape(snapshot.packet.instances, -1, 4)
+        return model, payload[:, 4::5, :3].astype(np.float64) + np.asarray(snapshot.packet.world_origin)   # world
+
+    idle, idle_knots = prime(0.)
+    music, music_knots = prime(1.)
+    assert idle.speed == pytest.approx(dyn.IDLE_STREAM * low) and music.speed == pytest.approx(low)
+    assert np.allclose(idle_knots, music_knots, atol=1e-3)
 
 
 def test_attack_is_faster_than_decay_and_both_shape_the_follower():

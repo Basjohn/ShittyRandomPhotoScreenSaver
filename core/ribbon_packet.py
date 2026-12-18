@@ -14,7 +14,10 @@ KNOT_BYTES = KNOT_ROWS*16
 METADATA_BYTES = 64
 RIBBON_BYTES = METADATA_BYTES + MAX_PATH_SAMPLES*KNOT_BYTES
 MAX_PACKET_BYTES = MAX_RIBBONS*RIBBON_BYTES
-MAX_LOCAL_SPAN = 64.
+# Seconds of retained history in one packet's local coordinates (float32 ulp at 128 s is 1.5e-5, under the rings'
+# 1e-4 minimum step). 128 since 18 Dec: the Waveform's idle history lays its knots on a half-rate clock, so its 256
+# knots span up to 85 s (core.waveform_ribbon_dynamics.IDLE_STREAM); 64 held only the 42.5 s of a waking stream.
+MAX_LOCAL_SPAN = 128.
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,7 +64,7 @@ def pack_ribbons(paths, *, subdivisions=8, period=1., colour=(.1, .7, .9, 1.)):
         origin = float(samples[0].coordinate)
         local = np.array([float(s.coordinate)-origin for s in samples], dtype=np.float64)
         if local[-1] > MAX_LOCAL_SPAN:
-            raise ValueError('GPU ribbon local coordinate span exceeds 64 seconds')
+            raise ValueError(f'GPU ribbon local coordinate span exceeds {MAX_LOCAL_SPAN:g} seconds')
         local32 = local.astype(np.float32)
         if np.any(np.diff(local32) <= 0):
             raise ValueError('GPU local coordinates lose ordering; rebase/resample')
