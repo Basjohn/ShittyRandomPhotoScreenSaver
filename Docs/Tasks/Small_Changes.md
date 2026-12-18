@@ -162,6 +162,32 @@ The operator's items:
       SDK through Streamline or NGX, AMD's FidelityFX SDK; licences and their size in the release checked first), Linux
       at parity where the SDK allows. Measure each against Native at display-wide 4K on D1 (`live_check --gpu-units`, ms
       x MHz).
+- [ ] **2.5 Extruded Bubble spot checks (operator, 18 Dec)**: "1. Reactivity was smoother (less judder) in Studio
+      preview than in live on the same preset. 2. Deep red has too many speckles reflected on individual bubbles. Either
+      we cut their count, blur them or both, ideally whatever get the best visual result. Do not break spec! Do not
+      introduce laggy smoothing, we have low latency visual only smoothing that usually works." Reactivity and cadence
+      stay untouched unless the operator says otherwise: (1) is measured and reported first.
+  - [ ] **Judder, live against Studio (18 Dec).** The 90 Hz cadence is never the cause (project law; operator, 18 Dec).
+        Look at what the two paths do differently: the Studio evaluates once per vsync at a continuous transport time
+        (`ui/studio/controller.py:2286` `on_frame`) on recorded input at exact times, live runs on the engine worker on
+        live audio deliveries. Candidates: the input's timing (deliveries in uneven chunks), the low-latency visual
+        smoothing applied on one path and not the other, a different evaluation (EB's Studio adapter against the live
+        frame runtime). Next: one bubble's drawn radius per frame on both paths, same preset and music
+        (`bubble_judder.py`'s alternation count), and each path's smoothing settings side by side, then a report to the
+        operator.
+
+  - [ ] **Deep Red's dots on every bubble (18 Dec, in progress).** Operator: "The embers are wanted, it's the dots that
+        need reduction and the dots are absolutely other bubbles"; "Then it could occlude them in a cheap way perhaps?
+        Or make them blur drawn through it? If it's the particles or dots distant. It is not wake trails." Each large
+        bubble shows ~60-80 small sharp dots, stretched along the rim (a reflection or refraction mapping). Ruled out by
+        D1 hidden runs at 24 s (`extruded_bubble/live_check/20261218_eb_deepred_*`): the probe's glint proxies (capped
+        to 8: unchanged), the 3D particulate (Particles 0), Wake Trails 0, Bead Scatter 0, Ember Grain 0; the probe
+        backdrop's only point term is the one sun glint. Left: what the glass refracts (`behindAt` reads `uBackground`,
+        the scene before the bubbles: which populations are drawn before the capture?) and the bead chains, small
+        bubbles and snow. Next: list the passes before `CapturePass "background"` in
+        `rendering/native/extruded_bubble_program.py`, then test the populations drawn there; the fix is the operator's
+        (occlude cheaply, or blur what is seen through the glass), Kelp untouched (its values differ: scatter 0.12, no
+        trails, no grain).
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
   tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there. Replace
   brittleness with durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its
