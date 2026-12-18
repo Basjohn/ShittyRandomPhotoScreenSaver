@@ -97,13 +97,15 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [ ] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
     holds; resuming uses `PauseOwner.manual_resume` (13.6, landed), never clearing the Settings pause (pause design
     decision 11).
-  - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in
-    the configurable list by default. `Select Preset` reads the current Visualizer/preset catalogue through its
-    existing mutable preset owner and capability/current-mode guards; it never pins shipped preset names/counts in
-    tests. `Select Layout Slot` routes through the existing layout/CUSTOM slot owner and profile/display guards; it
-    never writes layout files directly. Both use the same retained-menu lazy publication, generation/admission,
-    pointer/hover corridor, unavailable/disabled-state and action-dispatch protections as the existing Change
-    Transition/Change Visualizer dropdowns. No second selector controller.
+  - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in the
+    configurable list by default. (Select Preset itself landed ahead of the pill, Small Changes box 3:
+    `QuickPresetMenuRows` and Visualizer Reference §14A; the pill still owns its configurable-list row.) `Select Preset`
+    reads the current Visualizer/preset catalogue through its existing mutable preset owner and capability/current-mode
+    guards; it never pins shipped preset names/counts in tests. `Select Layout Slot` routes through the existing
+    layout/CUSTOM slot owner and profile/display guards; it never writes layout files directly. Both use the same
+    retained-menu lazy publication, generation/admission, pointer/hover corridor, unavailable/disabled-state and
+    action-dispatch protections as the existing Change Transition/Change Visualizer dropdowns. No second selector
+    controller.
   - [ ] Inventory the present menu first (Images, transition/Visualizer choice, Settings, layout edit/save/cancel/
     reset, dimming, Interaction Mode, Exit) so configuration cannot create duplicates. **Optional candidates require
     a later operator choice before admission**: only propose functions that already have a canonical action owner,
@@ -122,9 +124,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
   is absent, never a silent black. It is evidence presentation, not a pixel golden.
 
-- [ ] A shipped preset more moves a stored Custom choice (side defect, 17 Dec): `preset_<mode>` holds an index and Custom
-  is the one after the last preset, so whoever was on Custom starts on the added preset after the update. Their Custom
-  values are kept, and choosing Custom again brings them back. Store Custom as Custom, not as a number.
+- [ ] A shipped preset more moves a stored Custom choice (side defect, 17 Dec): `preset_<mode>` holds an index and
+  Custom is the one after the last preset, so whoever was on Custom starts on the added preset after the update. Their
+  Custom values are kept, and choosing Custom again brings them back. Store Custom as Custom, not as a number.
 - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
 - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
   Borders").

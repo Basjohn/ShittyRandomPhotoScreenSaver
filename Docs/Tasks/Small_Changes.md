@@ -39,11 +39,15 @@ The operator's items:
   (`visualizer_mode_settings.py` ~2288). Prime the idle history at the idle speed. Capture idle at the floor.
   - [ ] Spot-check the ribbon's gradient controls in the Studio. Defect (operator): a block moves right but not left.
     Reproduce it, fix it at its owner and test the behaviour.
-- [ ] **3. Presets in the context menu by default, with a click guard.** This promotes the Select Preset row of
+- [~] **3. Presets in the context menu by default, with a click guard.** This promotes the Select Preset row of
   [QoL's Context Menu pill](QoL.md) ahead of the pill; that box's rules hold (the live preset owner, the existing
   dropdown protections, no second selector). Presets are mutable and change often: no preset manifests, pinned names
   or counts, and no tests of the lists; the lists are built from the owner without churn (no rebuild per open when
   nothing changed). The context menu builder (the pill itself) may come now or stay in QoL; decide when there.
+  Built, awaiting the lead's acceptance: one switch owner (`select_visualizer_preset`) for Settings' slider, the
+  preset step and Select Preset; the pick takes the step's same-mode activation (`request_preset_change`); rows cached
+  in `QuickPresetMenuRows` ([Visualizer Reference §14A](../Reference/Visualizer_Reference.md)); tests in
+  `tests/test_context_menu_select_preset.py`. The pill stays in QoL (a configurable-composition feature of its own).
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine
   the tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there.
 - [ ] **4.1 Ctrl+\ saves the whole screen to `captures/` in script runs** (operator, 18 Dec: "I take screen shots very

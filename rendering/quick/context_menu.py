@@ -226,8 +226,12 @@ def build_quick_context_menu_entries(
     layout_actions_available: bool = True,
     settings_available: bool = True,
     layout_reset_available: bool = True,
+    preset_entries: tuple[QuickContextMenuEntry, ...] = (),
 ) -> tuple[QuickContextMenuEntry, ...]:
-    """Build the retained equivalent of the admitted product menu structure."""
+    """Build the retained equivalent of the admitted product menu structure.
+
+    ``preset_entries`` are Select Preset's rows for the running mode (``QuickPresetMenuRows``); with none, as with no
+    Visualizer, the submenu is left out."""
 
     transitions = (
         QuickContextMenuEntry(
@@ -300,6 +304,15 @@ def build_quick_context_menu_entries(
                 children=visualizers,
             )
         )
+        if preset_entries:
+            entries.append(
+                QuickContextMenuEntry(
+                    "",
+                    "⟳  Select Preset",
+                    kind="submenu",
+                    children=tuple(preset_entries),
+                )
+            )
     entries.extend(
         (
             QuickContextMenuEntry("", "", kind="separator"),
@@ -326,6 +339,66 @@ def build_quick_context_menu_entries(
         )
     )
     return tuple(entries)
+
+
+#: Select Preset's action: its payload is ``"<mode>:<index>"``, so a pick made after the mode changed is refused.
+SELECT_PRESET_ACTION = "visualizer_preset"
+
+
+def parse_preset_menu_payload(payload: str) -> tuple[str, int] | None:
+    """The mode and preset index a Select Preset row names, or None for a malformed payload."""
+    mode, separator, index = str(payload or "").rpartition(":")
+    if not separator or not mode or not index.isdigit():
+        return None
+    return mode, int(index)
+
+
+class QuickPresetMenuRows:
+    """Select Preset's rows for the running mode, in Settings' order (the curated presets, then Custom), the active one
+    checked and the ones this run cannot draw disabled (``visualizer_drawable``).
+
+    Built from the preset owner's cached catalogue and rebuilt only when that catalogue (``catalogue_token``: a reload
+    replaces a mode's list), the mode or the active preset changes: a menu opened with nothing changed builds nothing.
+    The catalogue changes often, so nothing here names or counts presets. A mode without a preset to pick (no authored
+    preset, or Custom alone) has no rows."""
+
+    __slots__ = ("_key", "_rows")
+
+    def __init__(self) -> None:
+        self._key: tuple[str, tuple, int] | None = None
+        self._rows: tuple[QuickContextMenuEntry, ...] = ()
+
+    def _current(self, mode: str, active_index: int) -> bool:
+        from core.settings.visualizer_presets import catalogue_token
+
+        key = self._key
+        return (key is not None and key[0] == mode and key[2] == active_index
+                and all(a is b for a, b in zip(key[1], catalogue_token(), strict=True)))
+
+    def rows(self, mode: str, active_index: int) -> tuple[QuickContextMenuEntry, ...]:
+        mode, active_index = str(mode), int(active_index)
+        if self._current(mode, active_index):
+            return self._rows
+        from core.settings.visualizer_drawable import preset_unmet_reason
+        from core.settings.visualizer_presets import NoAuthoredPresets, catalogue_token, get_presets
+
+        try:
+            presets = get_presets(mode)
+        except (NoAuthoredPresets, KeyError):
+            presets = ()
+        self._rows = tuple(
+            QuickContextMenuEntry(
+                SELECT_PRESET_ACTION,
+                str(preset.name),
+                payload=f"{mode}:{index}",
+                kind="choice",
+                enabled=not preset_unmet_reason(mode, index),
+                checked=index == active_index,
+            )
+            for index, preset in enumerate(presets)
+        ) if len(presets) > 1 else ()
+        self._key = (mode, catalogue_token(), active_index)     # after the read: a first read replaces the seed list
+        return self._rows
 
 
 class QuickContextMenuModel(QObject):
@@ -543,8 +616,11 @@ __all__ = [
     "QuickContextMenuPaletteStyle",
     "QuickContextMenuShadowStyle",
     "QuickContextMenuModel",
+    "QuickPresetMenuRows",
+    "SELECT_PRESET_ACTION",
     "build_quick_context_menu_entries",
     "enforce_single_visible_context_menu",
     "project_quick_context_menu_palette",
     "project_quick_context_menu_shadow",
+    "parse_preset_menu_payload",
 ]

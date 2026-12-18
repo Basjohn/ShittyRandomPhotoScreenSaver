@@ -32,14 +32,12 @@ from core.settings.visualizer_mode_registry import (
 from core.settings.visualizer_presets import (
     MODE_KEY_PREFIXES,
     VISUALIZER_CUSTOM_STORAGE_KEY,
-    apply_preset_to_config,
     apply_preset_starting_view,
-    build_normalized_custom_snapshot,
     custom_slot_entry,
     extract_visualizer_snapshot,
     get_custom_preset_index,
-    restore_visualizer_snapshot,
     resolve_preset_index_from_mapping,
+    select_visualizer_preset,
 )
 from core.settings.visualizer_settings_contract import strip_legacy_global_technical_keys
 from core.settings.visualizer_settings_snapshot import (
@@ -382,33 +380,6 @@ class VisualizerSettingsContextMixin:
         """Modes whose curated preset an edit has just turned into Custom, until the save that stores it."""
         return vars(self).setdefault("_visualizer_placed_modes", set())
 
-    def _snapshot_custom_visualizer_mode(self, mode_key: str, spotify_vis_config: dict, *,
-                                         placed: bool = False) -> None:
-        live_config = self._build_current_spotify_visualizer_config(spotify_vis_config)
-        snapshot = build_normalized_custom_snapshot(mode_key, live_config)
-        cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
-        if not isinstance(cache, dict):
-            cache = {}
-        # Move To Custom (from a curated preset) makes Custom with the view it has now; leaving Custom keeps its home.
-        home = custom_home_record(mode_key, live_config) if placed else None
-        cache[mode_key] = custom_slot_entry(mode_key, snapshot, cache.get(mode_key), home=home)
-        self._settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, cache)
-
-    def _restore_custom_visualizer_mode(self, mode_key: str, spotify_vis_config: dict) -> bool:
-        cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
-        if not isinstance(cache, dict):
-            return False
-        payload = cache.get(mode_key)
-        if not isinstance(payload, dict):
-            return False
-        restored = restore_visualizer_snapshot(mode_key, spotify_vis_config, payload)
-        seeded = apply_preset_starting_view(mode_key, get_custom_preset_index(mode_key), spotify_vis_config,
-                                            custom=payload)
-        if seeded is spotify_vis_config or seeded == spotify_vis_config:
-            return restored
-        spotify_vis_config.update(seeded)
-        return True
-
     def _extract_visualizer_snapshot(self, mode_key: str, spotify_vis_config: dict) -> dict:
         return extract_visualizer_snapshot(mode_key, spotify_vis_config)
 
@@ -570,7 +541,8 @@ class VisualizerSettingsContextMixin:
         slider.set_preset_index(custom_index)
 
     def _on_visualizer_preset_changed(self, mode_key: str, preset_index: int) -> None:
-        """Handle preset slider changes by applying curated settings before save."""
+        """Handle preset slider changes: the config work is the one preset switch's
+        (``select_visualizer_preset``); this side reloads the controls and saves."""
         if getattr(self, '_loading', False):
             return
 
@@ -587,80 +559,57 @@ class VisualizerSettingsContextMixin:
 
         prev_index = self._resolve_visualizer_preset_index(mode_key, spotify_vis_config)
         move_to_custom_pending = bool(getattr(slider, "_pending_move_to_custom", False))
-
-        if preset_index == custom_index:
-            restored = False
-            if move_to_custom_pending:
-                self._snapshot_custom_visualizer_mode(mode_key, spotify_vis_config, placed=True)
-                try:
-                    setattr(slider, "_pending_move_to_custom", False)
-                except Exception:
-                    pass
-            else:
-                restored = self._restore_custom_visualizer_mode(mode_key, spotify_vis_config)
-            spotify_vis_config[f"preset_{mode_key}"] = custom_index
-            if restored:
-                self._loading = True
-                try:
-                    full_widgets = dict(widgets_cfg)
-                    full_widgets['spotify_visualizer'] = dict(spotify_vis_config)
-                    load_widget_section(
-                        self,
-                        "visualizers",
-                        full_widgets,
-                        descriptors=self._widget_section_descriptors,
-                    )
-                finally:
-                    self._loading = False
-            if move_to_custom_pending:
-                self._save_settings_now()
-            else:
-                self._save_settings()
-            return
-
         if move_to_custom_pending:
             try:
                 setattr(slider, "_pending_move_to_custom", False)
             except Exception:
                 pass
+        placed = move_to_custom_pending and preset_index == custom_index
+        cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
+        if not isinstance(cache, dict):
+            cache = {}
+        # Custom is made from what the controls show now (unsaved edits included), only when it is made.
+        snapshots = placed or (preset_index != custom_index and prev_index == custom_index)
+        selection = select_visualizer_preset(
+            mode_key, preset_index, spotify_vis_config, source_index=prev_index, custom_entry=cache.get(mode_key),
+            live_config=self._build_current_spotify_visualizer_config(spotify_vis_config) if snapshots else None,
+            placed=placed,
+        )
+        if selection.custom_entry is not None:
+            cache[mode_key] = selection.custom_entry
+            self._settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, cache)
 
-        if prev_index == custom_index:
-            self._snapshot_custom_visualizer_mode(mode_key, spotify_vis_config)
+        if preset_index == custom_index:
+            if selection.restored:
+                self._reload_visualizer_controls(widgets_cfg, selection.config)
+            if placed:
+                self._save_settings_now()
+            else:
+                self._save_settings()
+            return
 
-        working_config = dict(spotify_vis_config)
-        working_config['mode'] = mode_key
-        applied = apply_preset_to_config(mode_key, preset_index, working_config)
-        # Use REPLACE semantics so stale mode-specific keys do not survive a
-        # preset switch when the target payload intentionally omits them.
-        restore_visualizer_snapshot(mode_key, spotify_vis_config, applied)
-        spotify_vis_config[f"preset_{mode_key}"] = preset_index
-        # Admit XYZ and hydrate editors against the target's complete view.
-        # Seeding at the later save boundary clamps target XYZ against the old
-        # orbit first, and can also overwrite a manual edit before that save.
-        spotify_vis_config = apply_preset_starting_view(mode_key, preset_index, spotify_vis_config)
-
-        # Push preset values into UI widgets so the debounced save reads
-        # the correct (preset) values instead of stale widget state.
-        # Pass full widgets dict (with media intact) so load_media_settings
-        # doesn't reset unrelated widgets to defaults.
-        if spotify_vis_config != working_config:
-            full_widgets = dict(widgets_cfg)
-            # Pass the full spotify_vis_config (with all global keys) so the
-            # media loader doesn't drop unrelated settings when the preset
-            # only overrides a per-mode subset.
-            full_widgets['spotify_visualizer'] = dict(spotify_vis_config)
-            self._loading = True
-            try:
-                load_widget_section(
-                    self,
-                    "visualizers",
-                    full_widgets,
-                    descriptors=self._widget_section_descriptors,
-                )
-            finally:
-                self._loading = False
+        # Push preset values into the controls so the debounced save reads the preset's values, not stale control
+        # state. The whole section goes in (every global key) with the whole widgets map (Media intact), so the loader
+        # resets nothing unrelated to defaults.
+        if selection.config != {**spotify_vis_config, 'mode': mode_key}:
+            self._reload_visualizer_controls(widgets_cfg, selection.config)
 
         self._save_settings()
+
+    def _reload_visualizer_controls(self, widgets_cfg: Mapping[str, Any], section: Mapping[str, Any]) -> None:
+        """Load ``section`` into the Visualizer controls without the load counting as an edit."""
+        full_widgets = dict(widgets_cfg)
+        full_widgets['spotify_visualizer'] = dict(section)
+        self._loading = True
+        try:
+            load_widget_section(
+                self,
+                "visualizers",
+                full_widgets,
+                descriptors=self._widget_section_descriptors,
+            )
+        finally:
+            self._loading = False
 
     def _update_vis_mode_sections(self) -> None:
         """Show/hide per-mode settings containers based on selected visualizer type."""

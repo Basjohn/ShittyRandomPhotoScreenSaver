@@ -1,4 +1,4 @@
-"""Detached H8 resolver for retained runtime visualizer preset cycling."""
+"""Detached H8 resolver for the running saver's preset selections: the preset step and Select Preset."""
 
 from __future__ import annotations
 
@@ -14,14 +14,11 @@ from core.settings.visualizer_mode_registry import (
 )
 from core.settings.visualizer_preset_indices import resolve_preset_index_from_mapping
 from core.settings.visualizer_presets import (
-    apply_preset_to_config,
-    apply_preset_starting_view,
     build_normalized_custom_snapshot,
-    custom_slot_entry,
     get_custom_preset_index,
     get_preset_count,
     normalize_visualizer_custom_snapshot_cache,
-    restore_visualizer_snapshot,
+    select_visualizer_preset,
 )
 from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_section_mapping,
@@ -40,6 +37,21 @@ class VisualizerRuntimePresetCycleTarget:
     custom_presets_changed: bool
 
 
+def _runtime_preset_source(visualizer_config: Mapping[str, Any], custom_presets: Mapping[str, Any],
+                           mode: str | None) -> tuple[str, Dict[str, Any]]:
+    if not isinstance(visualizer_config, Mapping):
+        raise TypeError("visualizer_config must be a mapping")
+    if not isinstance(custom_presets, Mapping):
+        raise TypeError("custom_presets must be a mapping")
+    requested = str(mode or visualizer_config.get("mode") or "").strip().lower()
+    mode_key = coerce_visualizer_mode_id(requested)
+    if mode_key != requested or not is_mode_active(mode_key):
+        raise ValueError(f"inactive or invalid visualizer mode: {requested!r}")
+    source = deepcopy(dict(visualizer_config))
+    source["mode"] = mode_key
+    return mode_key, source
+
+
 def resolve_next_visualizer_runtime_preset(
     visualizer_config: Mapping[str, Any],
     custom_presets: Mapping[str, Any],
@@ -48,36 +60,44 @@ def resolve_next_visualizer_runtime_preset(
     direction: int = 1,
 ) -> VisualizerRuntimePresetCycleTarget:
     """Resolve exactly one directional preset step without mutating either input: from the preset that plays to the
-    next one this run draws (``visualizer_drawable``).
+    next one this run draws (``visualizer_drawable``), then as ``resolve_visualizer_runtime_preset``."""
+
+    if direction not in (-1, 1):
+        raise ValueError("preset direction must be -1 or 1")
+    mode_key, source = _runtime_preset_source(visualizer_config, custom_presets, mode)
+    preset_count = get_preset_count(mode_key)
+    if preset_count < 2:
+        raise ValueError(f"visualizer mode has no cyclable presets: {mode_key}")
+    source_index = resolve_preset_index_from_mapping(mode_key, source)
+    target_index = step_preset_index(mode_key, drawable_preset_index(mode_key, source_index), direction, preset_count)
+    if target_index == source_index:
+        raise ValueError(f"visualizer mode has no other preset this run draws: {mode_key}")
+    return resolve_visualizer_runtime_preset(visualizer_config, custom_presets, mode=mode_key, index=target_index)
+
+
+def resolve_visualizer_runtime_preset(
+    visualizer_config: Mapping[str, Any],
+    custom_presets: Mapping[str, Any],
+    *,
+    mode: str | None = None,
+    index: int,
+) -> VisualizerRuntimePresetCycleTarget:
+    """Resolve the running saver's selection of preset ``index`` of the current mode (the preset step, the context
+    menu's Select Preset) without mutating either input. The switch itself is the one owner's
+    (``visualizer_presets.select_visualizer_preset``, Settings' slider's too); the stored section is the live state.
 
     A missing per-mode Custom snapshot is seeded from the persisted raw section
     before any curated replacement.  This makes first use deterministic while
     preserving a previously authored Custom snapshot whenever one exists.
     """
 
-    if not isinstance(visualizer_config, Mapping):
-        raise TypeError("visualizer_config must be a mapping")
-    if not isinstance(custom_presets, Mapping):
-        raise TypeError("custom_presets must be a mapping")
-
-    if direction not in (-1, 1):
-        raise ValueError("preset direction must be -1 or 1")
-
-    requested = str(mode or visualizer_config.get("mode") or "").strip().lower()
-    mode_key = coerce_visualizer_mode_id(requested)
-    if mode_key != requested or not is_mode_active(mode_key):
-        raise ValueError(f"inactive or invalid visualizer mode: {requested!r}")
-
-    preset_count = get_preset_count(mode_key)
-    if preset_count < 2:
-        raise ValueError(f"visualizer mode has no cyclable presets: {mode_key}")
-
-    source = deepcopy(dict(visualizer_config))
-    source["mode"] = mode_key
+    mode_key, source = _runtime_preset_source(visualizer_config, custom_presets, mode)
+    target_index = int(index)
+    if not 0 <= target_index < get_preset_count(mode_key):
+        raise ValueError(f"visualizer preset index out of range for {mode_key}: {target_index}")
     source_index = resolve_preset_index_from_mapping(mode_key, source)
-    target_index = step_preset_index(mode_key, drawable_preset_index(mode_key, source_index), direction, preset_count)
     if target_index == source_index:
-        raise ValueError(f"visualizer mode has no other preset this run draws: {mode_key}")
+        raise ValueError(f"visualizer preset {target_index} is already selected: {mode_key}")
     custom_index = get_custom_preset_index(mode_key)
 
     # Only this mode's snapshot is read or replaced; the others pass through as stored.
@@ -85,31 +105,19 @@ def resolve_next_visualizer_runtime_preset(
         custom_presets,
         unchanged_from={key: value for key, value in custom_presets.items() if key != mode_key},
     )
-    cached_payload = cache.get(mode_key)
-    if source_index == custom_index:
-        cache[mode_key] = custom_slot_entry(mode_key, build_normalized_custom_snapshot(mode_key, source),
-                                            cached_payload)
-    elif not isinstance(cached_payload, Mapping):
+    if source_index != custom_index and not isinstance(cache.get(mode_key), Mapping):
         # The raw section is the only persisted pre-mutation authority on a
         # profile that has never materialized this mode's Custom cache.
         cache[mode_key] = build_normalized_custom_snapshot(mode_key, source)
+    if target_index == custom_index and not isinstance(cache.get(mode_key), Mapping):
+        raise ValueError(f"visualizer Custom snapshot is unavailable: {mode_key}")
 
-    candidate = deepcopy(source)
-    if target_index == custom_index:
-        payload = cache.get(mode_key)
-        if not isinstance(payload, Mapping):
-            raise ValueError(f"visualizer Custom snapshot is unavailable: {mode_key}")
-        restore_visualizer_snapshot(mode_key, candidate, payload)
-        candidate = apply_preset_starting_view(mode_key, target_index, candidate, custom=payload)
-    else:
-        applied = apply_preset_to_config(
-            mode_key,
-            target_index,
-            deepcopy(candidate),
-        )
-        restore_visualizer_snapshot(mode_key, candidate, applied)
-        candidate = apply_preset_starting_view(mode_key, target_index, candidate)
-
+    selection = select_visualizer_preset(
+        mode_key, target_index, source, source_index=source_index, custom_entry=cache.get(mode_key),
+    )
+    if selection.custom_entry is not None:
+        cache[mode_key] = selection.custom_entry
+    candidate = selection.config
     candidate["mode"] = mode_key
     candidate[get_preset_key(mode_key)] = target_index
     candidate = normalize_visualizer_section_mapping(
@@ -133,4 +141,5 @@ def resolve_next_visualizer_runtime_preset(
 __all__ = [
     "VisualizerRuntimePresetCycleTarget",
     "resolve_next_visualizer_runtime_preset",
+    "resolve_visualizer_runtime_preset",
 ]
