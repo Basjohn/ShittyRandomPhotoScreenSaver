@@ -878,13 +878,14 @@ snapshot from the raw section and normalizes the result).
 **Select Preset** (context menu, by default, beside Change Visualizer) lists the running mode's presets in Settings'
 order, curated then Custom, the stored one checked and the ones this run cannot draw disabled. A pick goes through the
 menu's admitted-action path (an open, live generation and an enabled row naming the running mode; the shared
-click-through guard), then the same-mode preset activation the step uses
-(`DisplayManager._request_quick_visualizer_preset_change`, `QuickDisplayVisualizerOwner.request_preset_change`): one
-retained activation, no route close or reopen, persisted on completion with the Custom cache. The rows come from the
-preset owner's cached catalogue and are rebuilt only when the catalogue (`catalogue_token`), the mode or the stored
-preset changes (`rendering/quick/context_menu.py`, `QuickPresetMenuRows`). The submenu is absent with no Visualizer and
-for a mode with no preset to pick. While Settings is open its modal dialog holds the saver's input, so neither Change
-Visualizer nor Select Preset can be reached.
+click-through guard) and a pick-time check that this run draws the preset (`preset_unmet_reason`, as the rows), then the
+same-mode preset activation the step uses (`DisplayManager._request_quick_visualizer_preset_change`,
+`QuickDisplayVisualizerOwner.request_preset_change`): one retained activation, no route close or reopen, persisted on
+completion with the Custom cache. The rows come from the preset owner's cached catalogue and are rebuilt only when the
+catalogue (`catalogue_token`), the mode, the stored preset or the run's abilities change (`quick_backend_abilities`: a
+Vulkan device's are learned at its first hosted window) (`rendering/quick/context_menu.py`, `QuickPresetMenuRows`). The
+submenu is absent with no Visualizer and for a mode with no preset to pick. While Settings is open its modal dialog
+holds the saver's input, so neither Change Visualizer nor Select Preset can be reached.
 
 "Exact current Custom state" means the mode-owned authored payload only. Widget admission, `position`, `monitor`, and
 outer CUSTOM geometry are separate live authorities and must remain unchanged while a preset or Custom snapshot is

@@ -2854,8 +2854,9 @@ class DisplayManager(QObject):
 
     def _select_quick_visualizer_preset(self, payload: str) -> bool:
         """The context menu's Select Preset: one preset of the running mode, through the same-mode preset activation
-        the preset step uses. A pick naming another mode than the one running (it changed under the open menu) or the
-        preset already selected is refused."""
+        the preset step uses. A pick naming another mode than the one running (it changed under the open menu), the
+        preset already selected, or one this run cannot draw (the rows' own check, ``preset_unmet_reason``, asked again
+        now) is refused."""
 
         picked = parse_preset_menu_payload(payload)
         owner = self._quick_visualizer_owner
@@ -2869,6 +2870,11 @@ class DisplayManager(QObject):
         from core.settings.visualizer_presets import get_active_preset_index
 
         if self.settings_manager is None or get_active_preset_index(self.settings_manager, mode) == index:
+            return False
+        from core.settings.visualizer_drawable import preset_unmet_reason
+
+        if reason := preset_unmet_reason(mode, index):
+            logger.info("[VIS_PRESETS] Select Preset refused: mode=%s preset=%d: %s", mode, index, reason)
             return False
         return self._request_quick_visualizer_preset_change(index=index)
 

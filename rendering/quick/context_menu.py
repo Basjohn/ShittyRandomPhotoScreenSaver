@@ -358,21 +358,24 @@ class QuickPresetMenuRows:
     checked and the ones this run cannot draw disabled (``visualizer_drawable``).
 
     Built from the preset owner's cached catalogue and rebuilt only when that catalogue (``catalogue_token``: a reload
-    replaces a mode's list), the mode or the active preset changes: a menu opened with nothing changed builds nothing.
+    replaces a mode's list), the mode, the active preset or what this run draws with changes (``quick_backend_abilities``:
+    a Vulkan device's abilities are learned at its first hosted window, after a menu may have been built): a menu
+    opened with nothing changed builds nothing.
     The catalogue changes often, so nothing here names or counts presets. A mode without a preset to pick (no authored
     preset, or Custom alone) has no rows."""
 
     __slots__ = ("_key", "_rows")
 
     def __init__(self) -> None:
-        self._key: tuple[str, tuple, int] | None = None
+        self._key: tuple[str, tuple, int, frozenset[str]] | None = None
         self._rows: tuple[QuickContextMenuEntry, ...] = ()
 
     def _current(self, mode: str, active_index: int) -> bool:
         from core.settings.visualizer_presets import catalogue_token
+        from rendering.quick.bootstrap import quick_backend_abilities
 
         key = self._key
-        return (key is not None and key[0] == mode and key[2] == active_index
+        return (key is not None and key[0] == mode and key[2] == active_index and key[3] == quick_backend_abilities()
                 and all(a is b for a, b in zip(key[1], catalogue_token(), strict=True)))
 
     def rows(self, mode: str, active_index: int) -> tuple[QuickContextMenuEntry, ...]:
@@ -381,6 +384,9 @@ class QuickPresetMenuRows:
             return self._rows
         from core.settings.visualizer_drawable import preset_unmet_reason
         from core.settings.visualizer_presets import NoAuthoredPresets, catalogue_token, get_presets
+        from rendering.quick.bootstrap import quick_backend_abilities
+
+        abilities = quick_backend_abilities()
 
         try:
             presets = get_presets(mode)
@@ -397,7 +403,8 @@ class QuickPresetMenuRows:
             )
             for index, preset in enumerate(presets)
         ) if len(presets) > 1 else ()
-        self._key = (mode, catalogue_token(), active_index)     # after the read: a first read replaces the seed list
+        # After the read: a first read replaces the seed list.
+        self._key = (mode, catalogue_token(), active_index, abilities)
         return self._rows
 
 
