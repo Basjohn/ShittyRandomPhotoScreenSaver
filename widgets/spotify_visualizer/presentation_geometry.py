@@ -249,6 +249,7 @@ def resolve_visualizer_presentation(
     # record carries it as authored, scale-free, as every widget card draws it. A card shell's frame is that chrome.
     overlay_chrome = {} if is_card else {
         "border_width": authored_border,
+        "border_color": tuple(border_color),
         "corner_radius": authored_radius,
         "shadow_enabled": bool(shadow_enabled),
         "shadow_color": tuple(shadow_color),
@@ -426,7 +427,8 @@ def resize_visualizer_presentation(
     )
     # A frameless shell's style holds none of the widget cards' chrome (its frame draws none): the scale-free chrome
     # the overlays' cards draw goes with the record unchanged.
-    return replace(resized, overlay_chrome=baseline.overlay_chrome)
+    # An expanded record keeps the style it was resolved for: a resize reprojects the geometry, never the style.
+    return replace(resized, overlay_chrome=baseline.overlay_chrome, display_style=baseline.display_style)
 
 
 def expanded_card_inset(ordinary: ResolvedVisualizerPresentation) -> float:
@@ -578,6 +580,7 @@ def resolve_expanded_visualizer_presentation(
     # The full-display overlays' own cards keep the widget cards' chrome (the card as it draws it at Default).
     return replace(record, display_style=display_style, overlay_chrome=freeze_render_fields({
         "border_width": float(ordinary.border_width),
+        "border_color": tuple(style["border_color"]),
         "corner_radius": float(style["corner_radius"]),
         "shadow_enabled": bool(style["shadow_enabled"]),
         "shadow_color": tuple(style["shadow_color"]),

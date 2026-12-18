@@ -2836,8 +2836,10 @@ class QuickSceneController(QObject):
         root.setProperty("overlayCardBorderWidth", overlay_border_width)
         # An overlay card that draws no border (Widget Themes' Borderless) is rounder, as Settings is under Borderless
         # Settings: one source, ``borderless_corner_radius``. The card's own frame keeps its corner.
+        # Whether the card has a border is the widget theme's colour (carried as the record's chrome), never the
+        # frame's: a frame under Hide Borders is not the card the overlays draw.
         overlay_borderless = (overlay_border_width <= 0.0
-                              or self._color_from_style(style["border_color"]).alpha() == 0)
+                              or self._color_from_style(chrome.get("border_color", style["border_color"])).alpha() == 0)
         root.setProperty("overlayCardCornerRadius", borderless_corner_radius(
             float(chrome.get("corner_radius", style["corner_radius"])), overlay_borderless))
         root.setProperty("overlayCardShadowEnabled", bool(chrome.get("shadow_enabled", style["shadow_enabled"])))

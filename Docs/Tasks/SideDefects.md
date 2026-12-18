@@ -18,11 +18,6 @@ of the expanded Visualizer card.
 
 ## 3. Side defects
 
-- [ ] **Two expanded-overlay findings (found fixing Now Playing's border over a frameless mode, 19 Dec; not fixed).**
-      (1) Under Hide Borders the overlay card decides it is borderless from the frame's border colour, not the widget
-      theme's (`rendering/quick/scene_controller.py` ~2839): the two are the same colour today, so nothing shows.
-      (2) `resize_visualizer_presentation` does not carry `display_style`, so a resized non-Default expanded record
-      would fall back to Default; check whether anything resizes an expanded record before fixing.
 - [ ] **GUI stalls in the operator's run of 18-19 Dec (23:41-00:34, Dashboard, D1) that are not preset or mode
       clicks.** One stack is sampled ~40 ms into each stall, so the leaf is where the GUI had got to, not proof of a
       slow call: measure each before cutting. An Arrange save's scene retire (`custom_layout_owner.save -> _finish ->
