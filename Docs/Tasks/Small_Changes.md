@@ -167,6 +167,6 @@ The operator's items:
   brittleness with durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its
   exact value; exact values stay only in reactivity work and its hashes
   ([Test_Durability](../Guides/Test_Durability.md)).
-- [ ] **5. A full project build from GitHub** once box 4 has landed (operator, 18 Dec): both products, Windows
-  and Linux, through `tools/github_remote_build.py` from the pushed commit, run in the background and its artifacts
-  checked.
+- [ ] **5. A full project build from GitHub** after the WSL2 check, box 4 starting while it runs (operator, 18 Dec:
+  "Then Linux WSL2, then a full build and while the build goes you start on the test suite"): both products, Windows and
+  Linux, through `tools/github_remote_build.py` from the pushed commit, run in the background and its artifacts checked.
