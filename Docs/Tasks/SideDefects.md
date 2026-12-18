@@ -63,13 +63,6 @@ of the expanded Visualizer card.
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
   and import-checking native modules at 17:28:04-10). Next: `tools/gpu_present_trace.py` beside a D1 run with a build
   download and import check running, to see whether that reproduces it.
-- [ ] **Extruded Bubble's stored L refuses its variant-b branch sentinel for stale material provenance (found 18
-  Dec).** `native_record_identity --mode extruded_bubble --store compare --stored --layers L` stops before replay on
-  `["branch:variant_b","human_heavy1","branch_sentinel",":b"]` ("missing or stale material provenance"), so the whole
-  stored set cannot run in one command. The other 12 entries compare one by one (`reactivity_plan --case NAME
-  --execute`); on 18 Dec all 12 were identical (geometry column; the rest not judged, Fast_Reactivity_Baselines 11.2;
-  evidence `.artifacts/evidence/visualizers/extruded_bubble/reactivity_check/20261218_l_*`). Not fixed now: restoring
-  it means recapturing that entry, a re-baseline, which is the operator's call (Fast_Reactivity_Baselines 9.2).
 - [ ] **The Visualizer normaliser with the preset overlay is not idempotent (Bubble; found 18 Dec by
   `tests/test_visualizer_canonical_outputs.py`).** `normalize_visualizer_section_mapping(x, apply_preset_overlay=True)`
   run on its own output changes Bubble's frozen section again; without the overlay every mode is a fixed point. The

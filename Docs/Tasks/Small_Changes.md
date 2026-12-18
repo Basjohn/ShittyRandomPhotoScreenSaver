@@ -184,51 +184,31 @@ The operator's items:
         `bench_stability`, the `labs/*` GL probes and the unhosted `qtquick_*_smoke` widget smokes (move them to the
         hidden host only if Vulkan coverage is wanted). Order: the two hosts first (one shared Vulkan evidence host),
         then their dependents, then the pins.
-- [ ] **4.5 Reactivity captures name what they digest, then Extruded Bubble, Neon Lake and Waveform convert by
-  adding only what is missing** (operator, 18 Dec: "Is it possible for us to update the hashes by running only the new
-  and missing content and adding that? And doing it with the names you suggested for easier future reference? ...
-  Captures cost no usage after all and should be relatively short ... and quick to prove"). Not possible today, so
-  this box builds it first. The rule is [Fast_Reactivity_Baselines 11.2](../Guides/Fast_Reactivity_Baselines.md),
-  but the tooling never got it:
-  - the producer (`native_record_identity.py`, the digest class's `add` and `entry`) digests the record, settings,
-    card and blocks as whole packed bytes and stores no `names`;
-  - `reactivity_store.py` reads `names` (`not_judged`, `judged_columns`), but nothing writes it;
-  - `store_run` replaces a whole run.
+- [ ] **4.5 Reactivity captures name what they digest** (operator, 18 Dec: "update the hashes by running only the new
+  and missing content and adding that ... with the names ... for easier future reference"). Built 18 Dec in
+  `tools/visualizer_replay/native_record_identity.py` (`NativeDigests`; `--store capture --convert [--proof]`; tests
+  `tests/test_reactivity_named_digests.py`). A capture digests and keeps the names of:
+  - the record's fields (its header aside);
+  - settings and card keys, with sizes and each variant part by position;
+  - each block's members.
 
-  A capture taken now would be one more unnamed set, stale again at the next feature. These three modes are the ones
-  whose stored L judges least: Extruded Bubble's geometry only, while Neon Lake (`shockwave_grid`) and Waveform Ribbon
-  judge nothing, because their record layouts gained members and they have no geometry arena.
-  - [ ] **Named digests.** Each column is digested by name:
-        - settings by key (key and value over the run's keys);
-        - the card by key;
-        - each block by its members' values (the passes' block layouts), not its packed bytes;
-        - the record by its members' values (the schema's layout fields).
+  A compare digests over exactly the stored names, so a later feature moves nothing and only its own admitted sentinel
+  judges it. Stored and verified by a plain compare on every column:
+  - Extruded Bubble: all 13 L entries converted from the 8 Dec capture, each with its geometry identical at every
+    input (the variant-b sentinel's stale provenance refreshed with it);
+  - Neon Lake: 195 entries captured fresh;
+  - Waveform: 5 entries captured fresh.
 
-        The entry stores `names` (settings keys, card keys, each block's members, record members, the count of
-        variant parts). A compare digests the run over the stored names only. A stored name the run lacks differs. A
-        name the run adds is left out, held at its off value (its `Needs` off, else its canonical default), and a run
-        that sets one otherwise is refused before replay. Geometry stays whole. Tools tests:
-        - adding a block member, record member, setting or card key moves no column;
-        - a removed or renamed one differs;
-        - a newer setting that is not off is refused.
-  - [ ] **`--store convert`** (one entry, or `--stored`), additive. It replays each stored entry once, L only, and
-        requires every column the old capture judges to be identical at every input (Extruded Bubble: the geometry).
-        It then writes the named columns into the same key, keeping its geometry, provenance and readable key (role,
-        recording, window, run: `canonical`, `window:eb_shell_radius_excursion`, `branch:deep_light`, and so on). Any
-        judged difference refuses the conversion and stops at the first differing input for the operator. The old file
-        is kept beside the evidence. P is not re-captured.
-  - [ ] **Neon Lake and Waveform prove by P first.** Their old L judges nothing, so their accepted behaviour is proven
-        by their stored Vulkan P on the same material, newer features held off:
-        - pixel identity (Waveform's accepted speckle rule applies) means the state the pixels came from is the
-          accepted one, and L then converts;
-        - a P difference stops their conversion and goes to the operator with its first differing frame.
-  - [ ] **Run them**, in the background (captures cost no usage; operator's standing rule: short and quick to prove),
-        one mode at a time, each a fresh `--store convert --stored --layers L`. Stored wall times: Extruded Bubble L 14
-        min (13 entries; its stale variant-b sentinel is recaptured here, closing that SideDefects entry); Neon Lake P
-        19 min, then L (195 entries); Waveform P 6 min, then L 3 min. Then a plain `--store compare --stored` per mode
-        must say IDENTICAL on every column.
-  - [ ] **New features after this** get their own named sentinel or window admitted (2.3, 4); older entries are never
-        re-taken for them.
+  Neon Lake and Waveform were captured fresh because their old L judged nothing and their stored P could not prove the
+  behaviour. Old files are in `.artifacts/evidence/visualizers/<mode>/reactivity_convert/20261218_*`. Left:
+  - [ ] A run that sets a feature newer than its capture to anything but off is refused before replay (11.2). Today the
+        newer names are only reported (`left_out`).
+  - [ ] `--proof` binds the P report's module and runtime identity to the replay's.
+  - [ ] The stored P of Neon Lake and Waveform. Neon Lake's canonical P differs from frame 0, because its features
+        landed after that capture. Waveform's canonical P has stale material provenance, so its compare refuses.
+        Re-baselining P is the operator's call (Fast_Reactivity_Baselines 9.2).
+  - [ ] Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum convert with `--convert` when the operator orders
+        it; their record column is judged, so each is proven by its own replay.
 
 - [ ] **5. A full project build from GitHub** after the WSL2 check, box 4 starting while it runs (operator, 18 Dec:
   "Then Linux WSL2, then a full build and while the build goes you start on the test suite"): both products, Windows and

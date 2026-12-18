@@ -647,8 +647,9 @@ added after it is not in it, so the check leaves that feature out instead of cal
 with the feature off. The check then says "changed" for a run whose reactivity is the captured one, and stops answering
 the question it exists for.
 
-**Not built yet (found 18 Dec): no capture stores names, and no compare digests by them. Building it and
-converting Extruded Bubble, Neon Lake and Waveform is [Small_Changes box 4.5](../Tasks/Small_Changes.md).**
+**Built 18 Dec** (`native_record_identity.py`: a capture names what it digests; `--store capture --convert` converts a
+capture stored before names; [Small_Changes box 4.5](../Tasks/Small_Changes.md)). Not built yet: the refusal of a run
+that sets a newer feature to anything but off (the newer names are reported, `left_out`).
 
 - **A capture names what it digested.** Beside its digests, each stored run records the settings keys, each block's
   members, the card keys and the number of program variant parts it covered. The settings, card and blocks columns are
@@ -668,14 +669,17 @@ converting Extruded Bubble, Neon Lake and Waveform is [Small_Changes box 4.5](..
   the geometry column and, where the record's layout is unchanged since the capture, the record column (the stored
   response view's layout fingerprint and schema id equal today's), with every newer feature held off. The settings, card
   and blocks columns, and a record whose layout has gained or lost members, are reported as not judged. On 18 Dec 2026
-  that judges the record of Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum; Extruded Bubble, Shockwave
-  Grid and Waveform Ribbon have gained record members, so until their conversion Extruded Bubble's geometry alone is
-  judged, and the other two have no column left to judge: the check says NOTHING JUDGED, never identical.
+  that judges the record of Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum. Extruded Bubble, Shockwave
+  Grid and Waveform Ribbon name what they digest since 18 Dec 2026 (converted or captured fresh) and are judged on
+  every column. A check with no column left to judge says NOTHING JUDGED, never identical.
 - **Converting them is the operator's call, at a re-baseline.** Re-running every capture is system-intensive and slow,
   so it waits for the operator, who orders one only after using the new settings for some time (18 Dec 2026: not before
   the current miscellaneous tasks are done and look right, or one or two more primitives have landed). At that point
-  each run converts with its record column matching the stored one at every input first, and the old file is kept beside
-  its evidence.
+  each run converts (`--store capture --stored --layers L --convert`): it is replayed once and re-stored named only
+  where every column the old capture judges is identical at every input, or, where it judges none, `--proof` names a
+  passing P compare of the same material; a run that cannot convert keeps its stored digests and is reported. The old
+  file is kept beside its evidence. 18 Dec 2026 (operator's order): Extruded Bubble converted (13 of 13, by geometry);
+  Neon Lake and Waveform captured fresh, their P unable to prove them.
 
 ---
 
