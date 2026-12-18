@@ -95,11 +95,13 @@ is historical. Separate runs do not establish the cause of the difference.
   what is stored, and a stale reference whose slot equals the target can no longer resolve back to the source (a
   latent bug of the old path; Sonnet audit).
 
-  Next: the activation reuses the model the pass built (`resolve_visualizer_mode_activation` builds it again); the
-  two whole-model `asdict` copies become one shared read-only snapshot or go; the disk `sync()` leaves the GUI thread
-  (the ordered writer); measure the mode click (`_complete_quick_visualizer_mode_change` sets the non-key-local
-  `mode` key, so likely one whole pass in the store) before changing it; then measure the apply side
-  (`_sync_present_owed`, 55-100 ms a click in the operator's run).
+  Next: the activation reuses the model the pass built (`resolve_visualizer_mode_activation` builds it again); the two
+  whole-model `asdict` copies become one shared read-only snapshot or go; the disk `sync()` leaves the GUI thread (the
+  ordered writer); the mode click (measured 18 Dec after e95c2a971, fresh default store: activation 12-32 ms with 0-2
+  whole passes, a revisited mode hitting the canonical-output memo; the store write ~5 ms with no pass after the first,
+  via `_differs_only_in_mode`): its first visit to a mode still pays two passes in the activation (the section under the
+  new mode, then the overlaid preset), the next cut there; then measure the apply side (`_sync_present_owed`, 55-100 ms
+  a click in the operator's run).
 - [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing
