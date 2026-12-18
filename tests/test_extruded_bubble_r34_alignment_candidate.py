@@ -12,6 +12,7 @@ from tools.visualizer_replay.eb_simulation_support import simulation_module
 
 simulation_module()
 from rendering.gl_programs.extruded_bubble_scene import camera, physical_camera, scene_knobs
+from tests._eb_program_source import program_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -93,7 +94,7 @@ def test_r34_aim_roundtrip_preserves_world_eye_with_camera_translation_precision
 
 
 def test_particle_width_maps_both_shader_populations_but_not_parent_fizz():
-    shaders = (ROOT/'rendering/gl_programs/extruded_bubble_program.py').read_text()
+    shaders = program_source()
     # The Python renderer is gone (5a023f75b): the native values fill both populations from one read of the setting.
     render = (ROOT/'rendering/native/extruded_bubble_values.py').read_text()
     assert shaders.count('uniform float uParticleSpread;') == 2

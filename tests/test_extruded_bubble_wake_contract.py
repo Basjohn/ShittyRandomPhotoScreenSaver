@@ -8,6 +8,7 @@ import importlib.util
 from pathlib import Path
 import sys
 import unittest
+from tests._eb_program_source import program_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SIM = ROOT / 'widgets/spotify_visualizer/extruded_bubble_simulation.py'
@@ -250,7 +251,7 @@ class WakeOwnershipTests(unittest.TestCase):
         self.assertLess(worst, 0.2)                # in its bubble's radii; a whole spacing is 0.7-1.5
 
     def test_the_gpu_path_holds_a_fractional_end(self):
-        shader = (ROOT / 'rendering/gl_programs/extruded_bubble_program.py').read_text()
+        shader = program_source()
         self.assertIn('int last = max(int(ceil(wakeField(owner, WAKE_COUNT) - 1e-4)), 1);', shader)
         self.assertIn('wakeField(owner, WAKE_LEAD) + wakeField(owner, WAKE_COUNT) - 1.0', shader)
 
@@ -278,7 +279,7 @@ class WakeOwnershipTests(unittest.TestCase):
         self.assertFalse(self.tick().wakes)
 
     def test_wake_gpu_contract_uses_separate_stable_buffer_and_directional_wipe(self):
-        shader = (ROOT / 'rendering/gl_programs/extruded_bubble_program.py').read_text()
+        shader = program_source()
         # The Python renderer's buffer owner went with it: the native route declares the wakes as a storage stream of
         # its own (its lifetime is the native core's stream lifetime), fed from the record's wake rows.
         program = (ROOT / 'rendering/native/extruded_bubble_program.py').read_text()
@@ -293,7 +294,7 @@ class WakeOwnershipTests(unittest.TestCase):
         self.assertIn('wake_instances(state.wakes)', values)
 
     def test_micro_glass_stays_lit_by_scene_without_radius_dependent_random_switch(self):
-        shader = (ROOT / 'rendering/gl_programs/extruded_bubble_program.py').read_text()
+        shader = program_source()
         self.assertIn('textureLod(uProbe, uViewToWorld * reflect(ray, normalV)', shader)
         self.assertIn('textureLod(uBackground, fragUv(uTargetSize), 0.0)', shader)   # this pixel's background (N1.4)
         self.assertIn('if (vExtra.y > 2.5 && vExtra.y < 3.5)', shader)

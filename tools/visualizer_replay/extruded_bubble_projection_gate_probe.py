@@ -85,7 +85,10 @@ def parameters(mode: str, number: int) -> tuple[str, dict]:
 def check_owners():
     scene = (ROOT / "rendering/gl_programs/extruded_bubble_scene.py").read_text(encoding="utf-8")
     spheres = (ROOT / "rendering/gl_programs/scene3d_spheres.py").read_text(encoding="utf-8")
-    shaders = (ROOT / "rendering/gl_programs/extruded_bubble_program.py").read_text(encoding="utf-8")
+    # The assembler and the GLSL modules its bodies live in.
+    programs = ROOT / "rendering/gl_programs"
+    shaders = "\n".join(path.read_text(encoding="utf-8") for path in
+                        [programs / "extruded_bubble_program.py", *sorted(programs.glob("extruded_bubble_*_glsl.py"))])
     # The Python renderer is gone (5a023f75b): the native values are the owner of the camera, lens shift and near CoC
     # (the terms module keeps LENS_SHIFT).
     renderer = (ROOT / "rendering/native/extruded_bubble_values.py").read_text(encoding="utf-8")

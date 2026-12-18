@@ -15,6 +15,7 @@ import pytest
 from tools.visualizer_replay.eb_simulation_support import simulation_module
 simulation_module()
 from rendering.gl_programs.extruded_bubble_scene import ORBIT_DISTANCE, ORBIT_PIVOT, physical_camera
+from tests._eb_program_source import program_source
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,7 +85,7 @@ def test_camera_pan_moves_near_more_than_far():
 
 
 def test_all_render_pass_world_positions_use_same_physical_eye():
-    shader = (ROOT / 'rendering/gl_programs/extruded_bubble_program.py').read_text()
+    shader = program_source()
     # The native route draws the scene (N5): its values module assembles the camera and the lens terms, and the
     # implementation module holds the terms every program reads (``_common``, ``_glass``, ``LENS_SHIFT``).
     terms = (ROOT / 'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()

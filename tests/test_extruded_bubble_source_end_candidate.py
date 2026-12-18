@@ -18,6 +18,7 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_settings import ScenePath, require_mode_settings
 from core.settings.visualizer_paths import (admit_path, direction_of, world_point, square_to_disc, disc_to_square)
 from tools.visualizer_replay.eb_simulation_support import simulation_module
+from tests._eb_program_source import program_source
 
 
 def test_legacy_eb_preset_angles_migrate_without_clobbering_presets():
@@ -144,7 +145,7 @@ def test_light_position_and_ray_endpoints_are_real_scene_knobs():
 
 
 def test_ray_shader_uses_physical_path_and_bounded_opaque_proxy():
-    shader = (ROOT/'rendering/gl_programs/extruded_bubble_program.py').read_text()
+    shader = program_source()
     render = (ROOT/'rendering/native/extruded_bubble_values.py').read_text()   # the native route's values: the owner of the ray uniforms
     for uniform in ('uRaySource', 'uRayEnd', 'uBlock0', 'uParticleAtten'):
         assert uniform in shader and (uniform in render or (uniform == 'uBlock0' and 'f"uBlock{i}"' in render))

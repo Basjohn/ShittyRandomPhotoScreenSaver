@@ -9,13 +9,13 @@ from pathlib import Path
 import struct
 import sys
 import unittest
+from tests._eb_program_source import program_source
 
 ROOT = Path(__file__).resolve().parents[1]
 if __name__ == '__main__':
     sys.path.insert(0, str(ROOT))
 
 RENDER = ROOT / 'rendering/native/extruded_bubble_values.py'     # the native route's values own the stream terms
-SHADER = ROOT / 'rendering/gl_programs/extruded_bubble_program.py'
 
 
 def _layout():
@@ -52,7 +52,7 @@ class EBSourceAndUploadTests(unittest.TestCase):
         self.assertEqual(layout.patch(frame, {'uBlock1': (1., 2., 3., 4.)}), frame)    # a later good pack is unharmed
 
     def test_all_free_populations_have_authored_source_and_exit(self):
-        glsl = SHADER.read_text(encoding='utf-8')
+        glsl = program_source()
         render = RENDER.read_text(encoding='utf-8')
         self.assertIn('uniform vec3 uStreamSource;', glsl)
         self.assertIn('uniform vec3 uStreamEnd;', glsl)

@@ -19,9 +19,6 @@ tests' waste and design, then a full project build from GitHub. The boxes own th
 
 Left from the Kelp Habitat merge, done first:
 
-- [ ] Split `rendering/gl_programs/extruded_bubble_program.py` (2,628 lines): the file stays the assembler; the
-  backdrop and shafts, the glass shading, and the drift, beads and trails bodies move to modules of their own. The
-  assembled shader texts stay byte-identical, which the packs test guards.
 - [ ] The Debian WSL2 check at ABI 65 (the lead's call; probe the displays first): import, hidden Vulkan drawing, and
   Extruded Bubble with Kelp on Linux.
 - [ ] Retire the finished worktrees with `tools/agent_handover.py --retire` (never remove one holding a junction): the

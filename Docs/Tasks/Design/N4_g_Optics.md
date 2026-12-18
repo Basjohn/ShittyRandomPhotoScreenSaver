@@ -16,8 +16,9 @@ measures cost per effect. It also carries the Glass Choir proof-preset compositi
 [Glass Choir concept](Mockups.md#extruded-bubble-studies) · [Abyssal Lanterns](Mockups.md#abyssal-lanterns)
 
 EB's shell draws already run through `rendering/native/extruded_bubble_program.py`. Follow
-`extruded_bubble_shaders.py::_texts` to `rendering/gl_programs/extruded_bubble_program.py` and the
-`scene3d_spheres.py`, `scene3d_optics.py` and `scene3d_water.py` sources before extending a term.
+`extruded_bubble_shaders.py::_texts` to `rendering/gl_programs/extruded_bubble_program.py` (the assembler; its GLSL
+bodies are in `extruded_bubble_{water,shade,glass,populations}_glsl.py`) and the `scene3d_spheres.py`,
+`scene3d_optics.py` and `scene3d_water.py` sources before extending a term.
 
 - [ ] For [frost](N6_8_Frost.md) and [lanterns](N4_m_Lights.md), map shell-local hit, normal, thickness,
   view ray and transmitted/reflected light across near shells, clusters, sorted and transparent variants.

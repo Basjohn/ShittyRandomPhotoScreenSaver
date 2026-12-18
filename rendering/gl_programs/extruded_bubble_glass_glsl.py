@@ -1,0 +1,421 @@
+"""Extruded Bubble's traced-glass GLSL bodies: the shell and cluster vertex stages (after the version line) and the
+shell and cluster fragment bodies (after the stage outputs, which ``extruded_bubble_program`` puts in front of the
+ordinary and the near-layer variants).
+
+Pure text.
+"""
+from __future__ import annotations
+
+from rendering.gl_programs.extruded_bubble_shade_glsl import EB_LENS_GLSL, SHADE_GLSL
+from rendering.gl_programs.extruded_bubble_water_glsl import COMMON
+from rendering.gl_programs.framed_camera import FRAMED_CAMERA_GLSL
+from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
+from rendering.gl_programs.scene3d_probe import SCENE3D_PROBE_GLSL
+from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_SPHERES_VERTEX_GLSL
+from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
+
+
+BUBBLE_VERTEX_BODY = FRAMED_CAMERA_GLSL + """
+layout(location=0) in vec4 aSphere;   // world centre, radius
+layout(location=1) in vec2 aExtra;    // seed, kind (0 bubble, 1 snow)
+layout(location=2) in float aOpacity; // logical lifetime, independent of physical radius
+layout(location=3) in float aLensRadius; // steady (nominal) radius for the lens: breathing never refocuses
+uniform mat3 uWorldToView;
+uniform vec3 uEye;
+uniform mat4 uProjection;
+uniform float uFocus;
+uniform float uAperture;
+uniform float uPixel;
+uniform float uCrisp;
+uniform float uNearLayer;      // 1: drawing front-of-focus ordinary shells through shared defocus
+uniform float uNearCoc;        // near lens circle scale, shared by both passes
+uniform float uNearMax;        // existing defocus compositor budget in framebuffer pixels
+uniform vec2 uFrameSize;
+out vec2 vCorner;
+flat out vec4 vSphere;
+flat out float vBlur;
+flat out vec3 vExtra;    // seed, kind, true radius / drawn radius
+flat out float vOpacity;   // procedural chain lifetime and population fades; 1 for all other shells
+flat out float vLensCircle;
+""" + SCENE3D_SPHERES_VERTEX_GLSL + EB_LENS_GLSL + """
+void main() {
+    vOpacity = aOpacity;
+    vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+    vec3 centre = uWorldToView * (aSphere.xyz - uEye);
+    float depth = -centre.z;
+    // Nothing to draw (a generated instance left out, or faded to nothing; one behind the eye): no quad at all. Never
+    // the half-pixel floor below, which shaded every such instance as a dot.
+    if (aSphere.w <= 0.0 || vOpacity <= 0.0 || depth + aSphere.w <= 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    // Blur in proportion to the bubble: a tiny near bubble softens without swelling into a grey disc.
+    float blur = min(sceneDefocusRadius(depth, uFocus, uAperture, 0.12, 0.0), aSphere.w * 0.1);
+    blur = max(blur, uPixel * framedPixelDepth(depth) * mix(0.7, 0.2, uCrisp));
+    // Ordinary large bubbles are routed exclusively through ONE layer. Their actual front surface, not
+    // their identity or a camera-attached fake, decides whether near-focus bokeh is warranted.
+    vec2 lens = ebLens(vec4(centre, aLensRadius), uProjection, uFrameSize,
+                      uFocus, uAperture, uNearCoc, uNearMax);
+    float coc = lens.x;
+    vLensCircle = coc;
+    if (aExtra.y < 0.5) vOpacity *= lens.y;
+    if (vOpacity <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    bool near_ = aExtra.y < 0.5 && coc > 1.5;
+#ifdef EB_CLEAR_GLASS
+    near_ = false;                                             // a clear bubble softens by itself, with no second layer
+    if (aExtra.y < 0.5) blur = max(blur, min(0.5 * coc * uPixel * framedPixelDepth(depth), aSphere.w * 0.3));
+#endif
+    if (near_) blur = uPixel * framedPixelDepth(depth) * 0.5;  // sharp in its layer; the lens blurs it
+    if (near_ != (uNearLayer > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    // At least half a pixel across so specks resolve; their light is scaled back to their true size.
+    float radius = max(aSphere.w, uPixel * framedPixelDepth(depth) * 0.5);
+    vSphere = vec4(centre, radius);
+    vBlur = blur;
+    vExtra = vec3(aExtra, (aSphere.w * aSphere.w) / (radius * radius));
+    // One pinhole convention for ordinary and fused geometry, including near crossings.
+    vCorner = corner;
+    gl_Position = sceneSphereClipCorner(centre, radius + blur, corner, uProjection);
+}
+"""
+BUBBLE_FRAGMENT_BODY = (""
+                   + SCENE3D_SPHERES_GLSL + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + SCENE3D_PROBE_GLSL + COMMON
+                   + SHADE_GLSL + """
+in vec2 vCorner;
+flat in vec4 vSphere;
+flat in float vBlur;
+flat in vec3 vExtra;
+flat in float vOpacity;
+#ifdef NEAR_LAYER
+flat in float vLensCircle;
+#endif
+void main() {
+    vec2 ndc = uvToNdc(fragUv(uFrameSize)) - uLensShift;
+    vec3 ray = framedRayDirection(ndc, uTan);
+    vec3 rayOrigin = framedRayOrigin(ndc, uTan);
+    vec3 relative = vSphere.xyz;
+    float coverage = sceneSphereCoverage(ray, relative, vSphere.w, vBlur, uPixelSize);
+    if (coverage <= 0.0) discard;
+    float tNear, tFar;
+    bool hit = sceneSphereRay(ray, relative, vSphere.w, tNear, tFar);
+    float minT = 0.05 / max(-ray.z, 1e-4);
+    if ((hit && tFar < minT) || (!hit && dot(relative, ray) < minT)) discard;
+    vec3 front = hit ? ray * (tNear >= minT ? tNear : tFar) : ray * dot(relative, ray);
+    vec3 rayW = uViewToWorld * ray;
+    float soft = clamp(vBlur / max(vSphere.w, 1e-3), 0.0, 1.0);
+    float pixels = vSphere.w / (uPixelSize * framedPixelDepth(max(-front.z, 0.1)));
+#ifdef EB_CLEAR_GLASS
+    glassStandsAt(vSphere.xyz, vExtra.x);
+    glassSoft = vBlur / (uPixelSize * framedPixelDepth(max(-vSphere.z, 0.1)));
+#endif
+    if (vExtra.y > 0.5 && vExtra.y < 1.5) {
+        float a = coverage * 0.45 * vExtra.z * (1.0 - soft * 0.7) * vOpacity;
+        float glitter = 1.0 + uSparkle * 7.0 * step(0.86, fract(vExtra.x * 31.7)) * uLightStrength;
+#ifndef NEAR_LAYER
+        // Every path writes its depth: this shader writes gl_FragDepth, so a path that leaves it unwritten tests an
+        // undefined depth (GLSL), and the snow it drew differed from run to run (N5.6, 28 Nov).
+        gl_FragDepth = sceneSphereDepth(front, uProjection);
+#ifdef EB_CLEAR_GLASS
+        sceneTransparent(glassHaze(mix(uShaftColour, vec3(0.9, 0.95, 1.0), 0.4) * 1.2 * glitter * glassLight, front) * a, a, -front.z);
+#else
+        sceneTransparent(mix(uShaftColour, vec3(0.9, 0.95, 1.0), 0.4) * 1.2 * glitter * a, a, -front.z);
+#endif
+        Emission = vec4(0.0);
+#endif
+        return;
+    }
+    if (vExtra.y > 2.5 && vExtra.y < 3.5) {
+        // Beads below a few pixels should not flip between a refractive highlight and stochastic speck when
+        // crossing the 1..2.5 px threshold. A stable, environment-lit glass speck retains water/probe colours,
+        // background transmission, mild Fresnel and scene depth, without high-frequency multi-tap refraction.
+        vec3 normalV = hit ? normalize(front - vSphere.xyz) : -ray;
+        float fresnel = pow(1.0 - clamp(dot(normalV, -ray), 0.0, 1.0), 3.0);
+        vec3 probe = textureLod(uProbe, uViewToWorld * reflect(ray, normalV), min(uProbeLevels - 1.0, 3.0)).rgb;
+        vec3 waterBehind = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
+        float glint = 0.65 + 0.35 * fract(vExtra.x * 17.31); // seeded identity, never the changing radius
+        vec3 light = mix(waterBehind, probe, 0.22 + 0.45 * fresnel);
+        light += uShaftColour * uSpeckGlow * (0.12 + 0.30 * fresnel) * glint GLASS_LIT;
+        float alpha = coverage * (0.22 + 0.38 * fresnel) * vExtra.z * vOpacity;
+        // A bead large enough to resolve reads as micro-glass: a bright Fresnel rim and the light's own glint,
+        // filtered by the bead's footprint. The speck alone kept every bead of a microbubble column a dim grey ring
+        // however large it was drawn; the full shell trace doubled the frame for thousands of beads. Blended in by
+        // size only (beads never breathe), so nothing flips; beads of a pixel or two are unchanged.
+        float shell = smoothstep(kBeadShellFrom, kBeadShellFull, pixels);
+        if (shell > 0.0) {
+            // The glint is a pixel or two on the side facing the light, whatever the bead's size (the shell's own
+            // lobe, filtered over so small a footprint, all but vanishes).
+            vec3 toLight = normalize(uLightDir * uViewToWorld);   // world -> view (the transpose of a rotation)
+            float spot = pow(max(dot(normalV, normalize(toLight - ray)), 0.0), 2.0 + 0.6 * pixels * pixels);
+            // Lit Glass draws its own crisp glint and rim: the broad glint here would fill a bead into a disc.
+            float spotGain = 1.0 - 0.7 * uLitGlass;
+            vec3 glint = uSpecColour * 0.05 * uSparkle * spot * spotGain GLASS_LIT;
+            vec3 glass = mix(waterBehind, probe, 0.25 + 0.65 * fresnel) + uShaftColour * uSpeckGlow * 0.4 * fresnel
+                       + glint;
+            light = mix(light, glass, shell);
+            alpha = mix(alpha, coverage * min(1.0, 0.28 + 0.62 * fresnel + 0.5 * spot * uSparkle * spotGain) * vExtra.z
+                               * vOpacity, shell);
+        }
+#ifdef EB_CLEAR_GLASS
+        {
+            // In lit water a microbubble is a tiny ring: an arc on the light's side, a fainter one across from it, a
+            // point of light inside; a bead too small for that is one soft dot of the same light.
+            vec3 toLight = uLightDir;
+            if (uPositionalLight > 0.5) toLight = normalize(uLightSource - (uEye + uViewToWorld * vSphere.xyz));
+            vec2 side = normalize((toLight * uViewToWorld).xy + vec2(1e-4));
+            // Where the ray passes the bead, in radii: past its edge too, where a pixel still holds some of it.
+            vec2 at = (ray * dot(relative, ray) - relative).xy / vSphere.w;
+            // Each its own size and light, most of them faint: a loose cloud, not a string of equal beads.
+            float own_ = glint * 2.857 - 1.857, size = mix(0.42, 1.0, own_);
+            at /= size;
+            // Rising, the small ones flatten and roll: no two lie alike.
+            float roll = 6.2831853 * fract(vExtra.x * 53.7);
+            float flat_ = mix(1.0, mix(1.9, 1.18, smoothstep(1.9, 4.5, pixels * size)), fract(vExtra.x * 97.3));
+            vec2 over = vec2(cos(roll), sin(roll));
+            at += over * dot(at, over) * (flat_ - 1.0);
+            float round_ = max(pixels * size, 0.8), r = length(at), lean = dot(at / max(r, 1e-3), side), wide = smoothstep(1.9, 3.4, round_);
+            // Its outline and its ring are never sharper than a pixel: a dot stays round and a ring unbroken.
+            float seen_ = 1.0 - smoothstep(1.0 - 0.9 / round_, 1.0 + 0.3 / round_, r), ring = exp(-pow((r - 1.0 + 0.8 / round_) * round_ / 0.75, 2.0));
+            float arc = ring * (0.10 + 1.6 * pow(0.5 + 0.5 * lean, 6.0) + 0.40 * pow(0.5 - 0.5 * lean, 9.0));
+            float spark = 0.9 * exp(-dot(at - side * 0.50, at - side * 0.50) * 26.0);
+            float shone = mix((0.24 + 2.6 * own_ * own_) * exp(-2.6 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
+            vec3 tiny = mix(uShaftColour, vec3(1.0), 0.78 * glassPale(uShaftColour)) * shone * (0.35 + 1.0 * glassLight);
+            float clear_ = smoothstep(0.0, 0.5, uAtmosphere), own = clamp(0.02 * seen_ + shone * 0.85, 0.0, 1.0);
+            light = mix(light, tiny / max(own, 1e-3) * (0.45 + 0.55 * own), clear_);
+            alpha = mix(alpha, coverage * own * vExtra.z * vOpacity, clear_);
+        }
+        light = glassHaze(light, front);
+#endif
+#ifndef NEAR_LAYER
+        gl_FragDepth = sceneSphereDepth(front, uProjection);
+        if (uLitGlass > 0.0) {
+            // Lit Glass on micro-glass: each resolvable bead a lit ring with its glint, so a dense stream reads
+            // as chains of glass beads catching the light rather than as glitter.
+            vec3 lit = litGlassLight(normalV, ray, front, pixels + 1.0, vExtra.x, 0.0) * coverage * vExtra.z * vOpacity * shell
+                     * 0.6;
+            sceneTransparent(light * alpha + lit, alpha, -front.z);
+            Emission = vec4(lit * 0.15, dot(lit * 0.15, vec3(0.2126, 0.7152, 0.0722)));
+            return;
+        }
+        sceneTransparent(light * alpha, alpha, -front.z);
+        Emission = vec4(0.0);
+#endif
+        return;
+    }
+    vec4 clipC = uProjection * vec4(vSphere.xyz, 1.0);
+    vec2 centrePx = ndcToUv(clipC.xy / clipC.w) * uFrameSize;
+#ifndef NEAR_LAYER
+    gl_FragDepth = sceneSphereDepth(front, uProjection);
+#endif
+    float speck = 1.0 - smoothstep(1.0, 2.5, pixels);
+    // A bead of a pixel or less is all speck light below: its trace would be thrown away.
+    vec4 shaded = speck < 1.0 ? shadeBubble(rayOrigin, ray, vSphere, pixels, soft, front) : vec4(0.0);
+    if (uDiag == 5) shaded = vec4(vec3(coverage), 1.0);
+    float centreness = clamp(dot(-ray, normalize(front - vSphere.xyz)), 0.0, 1.0);
+    vec3 behind = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
+    // A bead under a few pixels: a slightly dark core (it bends the darker water below into view) and, on some, a
+    // sparkle. Every one adding the same glow turned dense streams into a uniform haze (mocks: glitter, not fog).
+    // Material membership follows stable identity, never the breathing radius.
+    float sparkle = fract(vExtra.x * 17.31) > 0.8 ? 2.5 : 0.2;
+    vec3 speckLight = behind * (0.55 + 0.45 * centreness)
+                    + mix(uSkyTint, uShaftColour, 0.4) * uSpeckGlow * sparkle * (0.7 + 0.6 * centreness) GLASS_LIT;
+    shaded = mix(shaded, vec4(speckLight, 0.3 + 0.5 * centreness), speck);
+#ifdef EB_CLEAR_GLASS
+    shaded.rgb = mix(glassHaze(shaded.rgb, front), shaded.rgb, glassVeiled * (1.0 - speck));
+#endif
+    float alpha = shaded.a * coverage * mix(mix(vExtra.z, 1.0, 0.3), max(vExtra.z, 0.55), speck) * vOpacity;
+    if (uLitGlass > 0.0) {
+        // Lit Glass rides on top as light (0 leaves every expression here untouched).
+#ifdef NEAR_LAYER
+        float litBlur = vLensCircle;
+#else
+        float litBlur = 0.0;
+#endif
+        vec3 lit = litGlassLight(normalize(front - vSphere.xyz), ray, front, pixels, vExtra.x, litBlur) * coverage * vOpacity
+                 * (1.0 - speck);
+#ifdef NEAR_LAYER
+        sceneDefocusWrite((shaded.rgb * alpha + lit) * uNearGain, alpha * uNearGain, vLensCircle);
+#else
+        sceneTransparent(shaded.rgb * alpha + lit, alpha, -front.z);
+        vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * smoothstep(3.0, 10.0, pixels) * (1.0 - soft * 0.8)
+                     + lit * 0.5;
+        Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
+#endif
+        return;
+    }
+#ifdef NEAR_LAYER
+    // The circle this bubble's light spreads over at the lens, in pixels: grows as it nears the camera.
+    sceneDefocusWrite(shaded.rgb * alpha * uNearGain, alpha * uNearGain, vLensCircle);
+#else
+    sceneTransparent(shaded.rgb * alpha, alpha, -front.z);
+    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 * smoothstep(3.0, 10.0, pixels) * (1.0 - soft * 0.8);
+#ifdef EB_CLEAR_GLASS
+    emitted *= 1.0 - 0.9 * glassVeiled * glassPale(uLightColour);      // a glint is light on the glass, not a lamp
+#endif
+    Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
+#endif
+}
+""")
+
+CLUSTER_VERTEX_BODY = FRAMED_CAMERA_GLSL + """
+layout(location=0) in vec4 aS0;
+layout(location=1) in vec4 aS1;
+layout(location=2) in vec4 aS2;
+layout(location=3) in vec4 aInfo;     // count, blend, seed, unused
+layout(location=4) in vec3 aAlphas;   // lifetime opacity for each union member
+uniform mat3 uWorldToView;
+uniform vec3 uEye;
+uniform mat4 uProjection;
+uniform float uFocus;
+uniform float uAperture;
+uniform float uNearLayer;
+uniform float uNearCoc;
+uniform float uNearMax;
+uniform vec2 uFrameSize;
+out vec3 vView;
+flat out vec4 vSpheres[3];
+flat out vec4 vBound;
+flat out vec4 vInfo;
+flat out vec3 vAlphas;
+flat out float vLensCircle;       // the formation's one lens circle
+""" + SCENE3D_SPHERES_VERTEX_GLSL + EB_LENS_GLSL + """
+void main() {
+    vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+    vec4 world[3] = vec4[3](aS0, aS1, aS2);
+    int count = int(aInfo.x);
+    vec3 centre = vec3(0.0);
+    for (int i = 0; i < 3; ++i) if (i < count) centre += world[i].xyz;
+    centre /= float(count);
+    float bound = 0.0;
+    vAlphas = aAlphas;
+    vec3 circles = vec3(0.0);
+    float coc = 0.0;
+    // A fused formation is one body at the lens (operator's defect, 30 Nov; 8 Dec): one near-lens factor, its members'
+    // least, and one lens circle, its members' largest (the circle its near-layer routing reads). A member's own
+    // factor or circle blended by the union's weights faded or blurred only its side of the shared surface: half a
+    // formation cut off, or one member sharp beside a blurred partner. The members' logical alphas stay blended by the
+    // weights in the fragment: the logic pops and retires a formation as one, so they differ only while fading in.
+    float lensFade = 1.0;
+    for (int i = 0; i < 3; ++i) {
+        vSpheres[i] = vec4(uWorldToView * (world[i].xyz - uEye), world[i].w);
+        if (i < count) {
+            bound = max(bound, distance(centre, world[i].xyz) + world[i].w);
+            vec2 lens = ebLens(vSpheres[i], uProjection, uFrameSize,
+                              uFocus, uAperture, uNearCoc, uNearMax);
+            lensFade = min(lensFade, lens.y);
+            circles[i] = lens.x;
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (i < count) {
+            vAlphas[i] *= lensFade;
+            if (vAlphas[i] > 0.0) coc = max(coc, circles[i]);
+        }
+    }
+    vLensCircle = coc;
+    vBound = vec4(uWorldToView * (centre - uEye), bound + aInfo.y);
+    vInfo = aInfo;
+    if (max(vAlphas.x, max(vAlphas.y, vAlphas.z)) <= 0.0) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
+    }
+#ifndef EB_CLEAR_GLASS
+    if ((coc > 1.5) != (uNearLayer > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+#endif
+    vView = sceneSphereCorner(vBound.xyz, vBound.w, 0.0, corner);
+    gl_Position = sceneSphereClipCorner(vBound.xyz, vBound.w, corner, uProjection);
+}
+"""
+CLUSTER_FRAGMENT_BODY = (SCENE3D_SPHERES_GLSL + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + SCENE3D_PROBE_GLSL + COMMON
+                    + SHADE_GLSL + """
+in vec3 vView;
+flat in vec4 vSpheres[3];
+flat in vec4 vBound;
+flat in vec4 vInfo;
+flat in vec3 vAlphas;
+flat in float vLensCircle;
+void main() {
+    vec2 ndc = uvToNdc(fragUv(uFrameSize)) - uLensShift;
+    vec3 ray = framedRayDirection(ndc, uTan);
+    vec3 rayOrigin = framedRayOrigin(ndc, uTan);
+    vec4 bound = vec4(vBound.xyz - rayOrigin, vBound.w);
+    float tNear, tFar, t, closest;
+    vec3 normal;
+    if (!sceneSphereRay(ray, bound.xyz, bound.w, tNear, tFar)) discard;
+    vec4 s[4] = vec4[4](vec4(vSpheres[0].xyz - rayOrigin, vSpheres[0].w),
+                       vec4(vSpheres[1].xyz - rayOrigin, vSpheres[1].w),
+                       vec4(vSpheres[2].xyz - rayOrigin, vSpheres[2].w), vec4(0.0));
+    float minT = 0.05 / max(-ray.z, 1e-4);
+    if (tFar < minT) discard;
+    bool hit = sceneClusterRay(ray, s, int(vInfo.x), vInfo.y, max(tNear, minT), tFar, t, normal, closest);
+    // Antialias the joined silhouette from how closely the ray passed.
+    float pixelAngle = uPixelSize;
+    float coverage = hit ? 1.0 : clamp(0.5 - closest / pixelAngle, 0.0, 1.0);
+    if (coverage <= 0.0) discard;
+    if (!hit) {
+        t = dot(bound.xyz, ray);
+        float d = sceneClusterDistance(ray * t, s, int(vInfo.x), vInfo.y);
+        normal = normalize(ray * t - bound.xyz);
+    }
+    vec3 point = ray * t;
+    float pixels = vBound.w / (uPixelSize * framedPixelDepth(max(-point.z, 0.1)));
+    vec4 clipC = uProjection * vec4(vBound.xyz, 1.0);
+    vec2 centrePx = ndcToUv(clipC.xy / clipC.w) * uFrameSize;
+    // The union surface carries the trace: a sphere tangent at this point along the union's own normal, its radius
+    // that of the nearest member (curvature continues smoothly through the neck).
+    float r = s[0].w;
+    float nearest = 1e9;
+    for (int i = 0; i < 3; ++i) {
+        if (i >= int(vInfo.x)) break;
+        float gap = abs(distance(point, s[i].xyz) - s[i].w);
+        if (gap < nearest) { nearest = gap; r = s[i].w; }
+    }
+    vec4 tangent = vec4(rayOrigin + point - normal * r, r);
+    float localPixels = r / (uPixelSize * framedPixelDepth(max(-point.z, 0.1)));
+#ifdef EB_CLEAR_GLASS
+    glassStandsAt(vBound.xyz, vInfo.z);
+    glassSoft = min(0.5 * vLensCircle, 0.3 * localPixels);
+#endif
+    vec4 shaded = shadeBubble(rayOrigin, ray, tangent, localPixels, 0.0, rayOrigin + point);
+#ifdef EB_CLEAR_GLASS
+    shaded.rgb = mix(glassHaze(shaded.rgb, point), shaded.rgb, glassVeiled);
+#endif
+    if (uDiag == 5) shaded = vec4(vec3(coverage), 1.0);
+#ifndef NEAR_LAYER
+    gl_FragDepth = sceneSphereDepth(point, uProjection);
+#endif
+    // The same smooth-min weights as the union surface, not the first member's alpha.
+    float distance_ = length(point - s[0].xyz) - s[0].w;
+    float opacity = vAlphas[0];
+    float circle = vLensCircle;
+    for (int i = 1; i < 3; ++i) {
+        if (i >= int(vInfo.x)) break;
+        float nextDistance = length(point - s[i].xyz) - s[i].w;
+        float weight = vInfo.y > 0.0 ? clamp(0.5 + 0.5 * (nextDistance - distance_) / vInfo.y, 0.0, 1.0)
+                                    : (distance_ < nextDistance ? 1.0 : 0.0);
+        opacity = mix(vAlphas[i], opacity, weight);
+        distance_ = sceneSmoothMin(distance_, nextDistance, vInfo.y);
+    }
+    float alpha = shaded.a * coverage * opacity;
+    if (uLitGlass > 0.0) {
+#ifdef NEAR_LAYER
+        float litBlur = circle;
+#else
+        float litBlur = 0.0;
+#endif
+        vec3 lit = litGlassLight(normal, ray, point, localPixels, vInfo.z, litBlur) * coverage * opacity;
+#ifdef NEAR_LAYER
+        sceneDefocusWrite((shaded.rgb * alpha + lit) * uNearGain, alpha * uNearGain, circle);
+#else
+        sceneTransparent(shaded.rgb * alpha + lit, alpha, -point.z);
+        vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6 + lit * 0.5;
+        Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
+#endif
+        return;
+    }
+#ifdef NEAR_LAYER
+    sceneDefocusWrite(shaded.rgb * alpha * uNearGain, alpha * uNearGain, circle);
+#else
+    sceneTransparent(shaded.rgb * alpha, alpha, -point.z);
+    vec3 emitted = max(shaded.rgb - 1.2, 0.0) * alpha * 0.6;
+#ifdef EB_CLEAR_GLASS
+    emitted *= 1.0 - 0.9 * glassVeiled;
+#endif
+    Emission = vec4(emitted, dot(emitted, vec3(0.2126, 0.7152, 0.0722)));
+#endif
+}
+""")

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from math import sqrt
-from pathlib import Path
 import random
 
 from tools.visualizer_replay.eb_simulation_support import simulation_module
@@ -16,6 +15,7 @@ from widgets.spotify_visualizer.extruded_bubble_simulation import (
     ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput, MAX_BUBBLES,
 )
 from widgets.spotify_visualizer.extruded_bubble_frame_runtime import controls_from_parameters
+from tests._eb_program_source import program_source
 
 
 
@@ -144,7 +144,7 @@ def test_scene_new_bubbles_admit_at_actual_upstream_face_not_interior():
 
 
 def test_gpu_bubble_chain_snow_and_speck_use_same_scene_uniform_contract():
-    source = (Path(__file__).resolve().parents[1] / 'rendering/gl_programs/extruded_bubble_program.py').read_text(encoding='utf-8')
+    source = program_source()
     assert source.count('uniform int uSceneEmission;') == 2
     assert source.count('uniform vec3 uSceneFaces;') == 2
     assert source.count('sceneInlet(') == 4

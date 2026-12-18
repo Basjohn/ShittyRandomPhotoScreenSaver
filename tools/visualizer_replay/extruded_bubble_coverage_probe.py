@@ -32,7 +32,8 @@ evidence_media.redirect_output(args, "output", "extruded_bubble_coverage_probe")
 OUT=args.output
 OUT.mkdir(parents=True,exist_ok=False)
 root=Path(__file__).resolve().parents[2]
-paths=[root/'rendering/gl_programs/extruded_bubble_program.py',root/'rendering/gl_programs/scene3d_spheres.py']
+programs_dir=root/'rendering/gl_programs'
+paths=[programs_dir/'extruded_bubble_program.py',*sorted(programs_dir.glob('extruded_bubble_*_glsl.py')),programs_dir/'scene3d_spheres.py']
 source_hashes={str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 W,H=1200,800
 capture=OffscreenRenderTarget(W,H)

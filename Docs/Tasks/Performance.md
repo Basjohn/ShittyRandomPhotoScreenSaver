@@ -211,9 +211,10 @@ is historical. Separate runs do not establish the cause of the difference.
     faded and blurred each member by its own lens factor while the fragment blended the members by the union's
     smooth-min weights). Operator, 8 Dec: formations never unfuse, so pops and lifetime are shared.
     - [~] Built 8 Dec: render, one lens factor (members' least) and one lens circle (members' largest) for the whole
-      formation (`CLUSTER` in `gl_programs/extruded_bubble_program.py`, packs rebaked by `tools/eb_native_shaders.py`);
-      logic (`extruded_bubble_simulation.py`): a member that starts to pop or to leave takes every member with it at the
-      same step, a leaving formation's members fading in proportion. Fade-in differences stay blended by the weights.
+      formation (`CLUSTER` in `gl_programs/extruded_bubble_glass_glsl.py`, packs rebaked by
+      `tools/eb_native_shaders.py`); logic (`extruded_bubble_simulation.py`): a member that starts to pop or to leave
+      takes every member with it at the same step, a leaving formation's members fading in
+      proportion. Fade-in differences stay blended by the weights.
       Stills `visualizers/extruded_bubble/near_lens_fusion/20261208_formation_stills`; tests
       `test_a_formation_pops_and_retires_as_one` and the prune test; EB's L and P re-baselined with this reason.
       Unaccepted: the operator's look; OpenGL still to check.

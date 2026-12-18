@@ -1,15 +1,12 @@
 """SCENE face distribution checks; tests do not constitute native pixel acceptance."""
 from __future__ import annotations
 
-from pathlib import Path
 import random
 
 from widgets.spotify_visualizer.extruded_bubble_geometry import (
     WORLD_HALF, scene_source_face_weights, upstream_source,
 )
-
-
-SHADER = Path(__file__).resolve().parents[1] / 'rendering/gl_programs/extruded_bubble_program.py'
+from tests._eb_program_source import program_source
 
 
 def test_scene_floor_and_corner_cpu_inlet_samples_cover_two_independent_face_axes():
@@ -27,7 +24,7 @@ def test_scene_floor_and_corner_cpu_inlet_samples_cover_two_independent_face_axe
 
 
 def test_scene_gpu_inlet_uses_independent_face_uv_not_correlated_fraction():
-    shader = SHADER.read_text(encoding='utf-8')
+    shader = program_source()
     inlet = shader.split('vec4 sceneInlet(', 1)[1].split('return vec4(p,', 1)[0]
     assert 'fract(uv.x * 0.75487767 + uv.y * 0.5698403)' not in inlet
     # On Y-face, each of the two free transverse axes comes from a distinct UV.
@@ -38,7 +35,7 @@ def test_scene_gpu_inlet_uses_independent_face_uv_not_correlated_fraction():
 
 
 def test_scene_speck_band_mask_can_no_longer_drop_entire_face_patches():
-    shader = SHADER.read_text(encoding='utf-8')
+    shader = program_source()
     # SCENE keeps whole-face admission unless Band Gathering asks for the banded patches (dark water between bands).
     assert 'uSceneEmission == 1 ? mix(sceneKeep, uClouds.y + 0.88 * clouds, uBandGather)' in shader
     assert 'uSceneEmission == 1 ?\n        (0.35 + uClouds.z' in shader

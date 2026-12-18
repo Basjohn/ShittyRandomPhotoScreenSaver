@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from tools.visualizer_replay.eb_simulation_support import simulation_module
+from tests._eb_program_source import program_source
 
 
 def test_rays_follow_phrase_changes_during_continuous_playback():
@@ -44,7 +45,7 @@ def test_rays_follow_phrase_changes_during_continuous_playback():
 
 
 def test_particle_world_path_wired_in_shader_and_renderer():
-    shader=(ROOT/'rendering/gl_programs/extruded_bubble_program.py').read_text()
+    shader=program_source()
     # The Python renderer is gone (5a023f75b): the native values bind the stream path, the terms hold the carry.
     render=(ROOT/'rendering/native/extruded_bubble_values.py').read_text()
     terms=(ROOT/'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()

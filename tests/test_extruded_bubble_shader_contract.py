@@ -6,33 +6,34 @@ vertex output assignments without a corresponding declaration before any Qt/Open
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 import re
 import unittest
 
+from tests._eb_program_source import program_paths, program_source
 
-_PROGRAM = Path(__file__).resolve().parents[1] / 'rendering/gl_programs/extruded_bubble_program.py'
 
-
-def _literal_fragments(expression: ast.expr) -> str:
-    """Extract a vertex shader's own GLSL literal text; linked GLSL helper imports aren't relevant to output declarations."""
+def _literal_fragments(expression: ast.expr, named: dict[str, str]) -> str:
+    """Extract a vertex shader's own GLSL literal text, with the program modules' own named texts (``X_BODY``) joined in;
+    linked GLSL helper imports aren't relevant to output declarations."""
     if isinstance(expression, ast.Constant) and isinstance(expression.value, str):
         return expression.value
+    if isinstance(expression, ast.Name):
+        return named.get(expression.id, '')
     if isinstance(expression, ast.BinOp) and isinstance(expression.op, ast.Add):
-        return _literal_fragments(expression.left) + _literal_fragments(expression.right)
+        return _literal_fragments(expression.left, named) + _literal_fragments(expression.right, named)
     return ''
 
 
 def _vertex_stages() -> dict[str, str]:
-    source = ast.parse(_PROGRAM.read_text(encoding='utf-8'))
+    """Each vertex stage's literal text, over the assembler and the GLSL modules its bodies live in."""
     named = {}
-    for node in source.body:
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name) and target.id in ('FULL_VERTEX', 'BUBBLE_VERTEX', 'CLUSTER_VERTEX',
-                                                                  'PARTICLE_VERTEX'):
-                    named[target.id] = _literal_fragments(node.value)
-    return named
+    for path in reversed(program_paths()):   # the modules the assembler imports from first, the assembler last
+        for node in ast.parse(path.read_text(encoding='utf-8')).body:
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        named[target.id] = _literal_fragments(node.value, named)
+    return {name: named[name] for name in ('FULL_VERTEX', 'BUBBLE_VERTEX', 'CLUSTER_VERTEX', 'PARTICLE_VERTEX')}
 
 
 class ExtrudedBubbleShaderContractTests(unittest.TestCase):
@@ -58,7 +59,7 @@ class ExtrudedBubbleShaderContractTests(unittest.TestCase):
         self.assertIn('ebLens(vec4(centre, aLensRadius), uProjection, uFrameSize,', vertex)
         self.assertIn('aExtra.y < 0.5 && coc > 1.5', vertex)
         self.assertNotIn('aExtra.y > 2.5 ||', vertex)
-        source = _PROGRAM.read_text(encoding='utf-8')
+        source = program_source()
         self.assertIn('sceneNearCircle(depth - sphere.w, focus, aperture, circleScale)', source)
         self.assertIn('alpha * uNearGain, vLensCircle)', source)
         self.assertIn('sceneDefocusWrite(', source)
