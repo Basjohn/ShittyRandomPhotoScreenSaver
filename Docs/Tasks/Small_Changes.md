@@ -40,6 +40,12 @@ The operator's items:
   - [~] Built on `kelp-habitat` (18 Dec; `IDLE_STREAM`, `awake`; tests in `test_waveform_stream.py`). Still to do
     before landing: a hidden capture of idle at the 0.8 quiet end and the default, to check the history still fills
     the view, then the ramp into recorded music; a Sonnet audit from the diff.
+    The Waveform files (31) found six failures with it (log `logs/pytest_chunked/20261218_052522_51463659`):
+    `test_waveform_beads` (echoes at even distances [12], eases between two speeds, Bead While Idle fades in silence,
+    nothing pops inside the view: 0.21 against 0.12), `test_waveform_height_shift` (tilt shift leads on the travel
+    side) and `test_waveform_memoryless_response` (Frozen Past enters without a pop: 2.44 against 2.18 x 1.05). The
+    bead rides the stream (`stream=self.speed`) and Frozen Past advects with it, so a slower or ramping idle stream
+    reaches both: find whether each is a real pop or a test that assumed idle = the quiet end, fix at the owner.
   - [ ] Spot-check the ribbon's gradient controls in the Studio. Defect (operator): a block moves right but not left.
     Reproduce it, fix it at its owner and test the behaviour.
     [~] Built (18 Dec): the strip's Repeater took the node list as its model, so every drag move (and the press
