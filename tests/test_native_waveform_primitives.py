@@ -357,9 +357,9 @@ def test_the_built_core_admits_waveforms_shape_and_refuses_one_past_each_limit(c
     layout = _layout(core, passes, targets, images)
     assert len(layout["passes"]) == wp.SHAPE_PASSES
     passes, targets, images = wp.shape_program(packs, layers, extra_pass=True)
-    from rendering.native.mode import MAX_PASSES
+    from rendering.native.mode import MAX_PASSES, MAX_STORAGE_IMAGES
     with pytest.raises(ValueError, match=f"1 to {MAX_PASSES} passes"):
         _layout(core, passes, targets, images)
     passes, targets, images = wp.shape_program(packs, layers, extra_image=True)
-    with pytest.raises(ValueError, match="at most 9 storage images"):
+    with pytest.raises(ValueError, match=f"at most {MAX_STORAGE_IMAGES} storage images"):
         _layout(core, passes, targets, images)
