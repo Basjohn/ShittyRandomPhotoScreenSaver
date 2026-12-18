@@ -113,8 +113,8 @@ def build_mock_steam_view_model(card_id: str) -> SteamCardViewModel:
             "Mock achievement snapshot",
             "#c7d5e0",
             (
-                ("rarity", "Rarity", "12%"),
-                ("session", "Session", "+2"),
+                ("playtime", "Playtime", "42h"),
+                ("previous", "Previous", "Outer Wilds"),
                 ("total", "Total", "67%"),
                 ("source", "Source", "Fixture"),
                 ("selected", "Selected", "Recent #1"),

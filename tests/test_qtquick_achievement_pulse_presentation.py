@@ -266,17 +266,17 @@ def test_custom_content_extent_grows_logical_canvas_and_reflows_major_rails(qt_a
     try:
         qt_app.processEvents()
         artwork = _find_visual_item(item, "achievementArtworkFrame")
-        rarity = _find_visual_item(item, "achievementField_rarity")
+        playtime = _find_visual_item(item, "achievementField_playtime")
         field_group = _find_visual_item(item, "achievementFieldGroup")
         pulse = _find_visual_item(item, "achievementProgressPulse")
         game_title = _find_visual_item(item, "achievementGameTitle")
         list_frame = _find_visual_item(item, "achievementListGroup")
-        assert artwork is not None and rarity is not None and field_group is not None
+        assert artwork is not None and playtime is not None and field_group is not None
         assert pulse is not None and game_title is not None and list_frame is not None
         base_title_width = game_title.width()
         base_list_width = list_frame.width()
         base_artwork_x = artwork.x()
-        base_rarity_width = rarity.width()
+        base_playtime_width = playtime.width()
         base_field_group_width = field_group.width()
         base_field_group_y = field_group.y()
         base_pulse_y = pulse.y()
@@ -297,7 +297,7 @@ def test_custom_content_extent_grows_logical_canvas_and_reflows_major_rails(qt_a
         if artwork.isVisible():
             assert game_title.x() + game_title.width() <= artwork.x() - 1.0
         # Authored bottom-rail roles translate as a group.
-        assert rarity.width() == pytest.approx(base_rarity_width)
+        assert playtime.width() == pytest.approx(base_playtime_width)
         assert field_group.width() == pytest.approx(base_field_group_width)
         assert field_group.y() == pytest.approx(base_field_group_y + 120.0)
         assert pulse.y() == pytest.approx(base_pulse_y + 120.0)
@@ -333,10 +333,10 @@ def test_custom_child_geometry_freeforms_artwork_and_scales_intrinsic_progress_a
         artwork = _find_visual_item(item, "achievementArtworkFrame")
         metric = _find_visual_item(item, "achievementMetric")
         progress = _find_visual_item(item, "achievementProgressPulse")
-        rarity = _find_visual_item(item, "achievementField_rarity")
+        playtime = _find_visual_item(item, "achievementField_playtime")
         field_group = _find_visual_item(item, "achievementFieldGroup")
         assert artwork is not None and metric is not None
-        assert progress is not None and rarity is not None and field_group is not None
+        assert progress is not None and playtime is not None and field_group is not None
         base_artwork_width = artwork.width()
         base_artwork_height = artwork.height()
         base_metric_y = metric.y()
@@ -518,8 +518,8 @@ def test_accepted_presentation_mutates_stable_models_and_image_sources(
     assert model.field_model is field_model
     assert model.unlock_model is unlock_model
     assert [row.field_id for row in field_model.rows] == [
-        "rarity",
-        "session",
+        "playtime",
+        "previous",
         "source",
         "selected",
     ]
@@ -695,10 +695,10 @@ def test_qml_preserves_authored_regions_and_delegate_identity(qt_app, tmp_path) 
             item, "achievementLatestArtworkBorder"
         )
         card = _find_visual_item(item, "overlayWidgetCard")
-        rarity = _find_visual_item(item, "achievementField_rarity")
+        playtime = _find_visual_item(item, "achievementField_playtime")
         field_group = _find_visual_item(item, "achievementFieldGroup")
-        rarity_detail = _find_visual_item(
-            item, "achievementCapsuleDetail_rarity"
+        playtime_detail = _find_visual_item(
+            item, "achievementCapsuleDetail_playtime"
         )
         progress_pulse = _find_visual_item(item, "achievementProgressPulse")
         assert canvas is not None
@@ -712,9 +712,9 @@ def test_qml_preserves_authored_regions_and_delegate_identity(qt_app, tmp_path) 
         assert artwork_border is not None
         assert latest_badge_border is not None
         assert card is not None
-        assert rarity is not None
+        assert playtime is not None
         assert field_group is not None
-        assert rarity_detail is not None
+        assert playtime_detail is not None
         assert progress_pulse is not None
         assert progress_pulse.isVisible() is True
         assert (progress_pulse.x(), progress_pulse.width(), progress_pulse.height()) == (51.0, 108.0, 108.0)
@@ -723,7 +723,7 @@ def test_qml_preserves_authored_regions_and_delegate_identity(qt_app, tmp_path) 
         # Dense rollout groups the repeated capsules under one shared editable
         # field-group target.  Delegate-local X is therefore zero for the first
         # field; its authored scene X is preserved by the group itself.
-        assert field_group.x() + rarity.x() == pytest.approx(208.0)
+        assert field_group.x() + playtime.x() == pytest.approx(208.0)
         assert float(item.property("contentScale")) == pytest.approx(1.0)
         # The shared BrandedHeader owns content-driven dimensions; the named
         # frame fills that owner, which sits at the family-authored anchor.
@@ -764,7 +764,7 @@ def test_qml_preserves_authored_regions_and_delegate_identity(qt_app, tmp_path) 
         assert subtitle.isVisible() is False
         # Progress Pulse double capsules default on (shelf off), so each capsule
         # exposes its detail rail.
-        assert rarity_detail.isVisible() is True
+        assert playtime_detail.isVisible() is True
 
         # A taller committed/CUSTOM root may retain its outer interaction rect,
         # but the complete card shell must keep the authored aspect. Spare height
@@ -791,7 +791,7 @@ def test_qml_preserves_authored_regions_and_delegate_identity(qt_app, tmp_path) 
             animate=True,
         )
         qt_app.processEvents()
-        assert _find_visual_item(item, "achievementField_rarity") is rarity
+        assert _find_visual_item(item, "achievementField_playtime") is playtime
         assert QQmlEngine.contextForObject(item).engine() is engine
 
         model.on_achievement_presentation(
@@ -808,7 +808,7 @@ def test_qml_preserves_authored_regions_and_delegate_identity(qt_app, tmp_path) 
         item.setHeight(model.authoredHeight * 1.5)
         qt_app.processEvents()
         assert float(item.property("contentScale")) == pytest.approx(1.5)
-        assert _find_visual_item(item, "achievementField_rarity") is rarity
+        assert _find_visual_item(item, "achievementField_playtime") is playtime
     finally:
         item.setParentItem(None)
         item.setParent(None)
@@ -831,8 +831,8 @@ def test_qml_shelf_style_reuses_abandonment_ledger_treatment(qt_app) -> None:
     engine, component, item = _create_qml_item(model)
     try:
         qt_app.processEvents()
-        shelf = _find_visual_item(item, "achievementShelf_rarity")
-        primary = _find_visual_item(item, "achievementCapsulePrimary_rarity")
+        shelf = _find_visual_item(item, "achievementShelf_playtime")
+        primary = _find_visual_item(item, "achievementCapsulePrimary_playtime")
         assert shelf is not None and shelf.isVisible() is True
         assert primary is not None and primary.isVisible() is False
     finally:
@@ -987,7 +987,7 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
             animate=False,
         )
         qt_app.processEvents()
-        first_field = _find_visual_item(item, "achievementField_rarity")
+        first_field = _find_visual_item(item, "achievementField_playtime")
         assert first_field is not None
 
         presentation.apply_input_state(
@@ -1016,7 +1016,7 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
         assert model.field_model is field_model
         assert model.unlock_model is unlock_model
         assert QQmlEngine.contextForObject(item).engine() is engine
-        assert _find_visual_item(item, "achievementField_rarity") is first_field
+        assert _find_visual_item(item, "achievementField_playtime") is first_field
     finally:
         controller.quiesce_for_retirement()
         runtime_owner.cleanup()
@@ -1661,3 +1661,14 @@ def test_badge_default_rail_hands_edit_its_displacement_and_a_record_keeps_its_o
         component.deleteLater()
         engine.deleteLater()
         qt_app.processEvents()
+
+
+def test_the_shared_mock_emits_only_fields_the_achievement_card_accepts() -> None:
+    """The shared mock once emitted rarity and session, which the card never accepts: a fixture row no real card can
+    hold. Every mock field is one of the card's own field ids (its owner's tuple)."""
+    from rendering.quick.widgets.achievement_pulse import _FIELD_IDS
+
+    card = build_mock_steam_view_model("achievement_pulse")
+    ids = [field.field_id for field in card.fields]
+    assert ids and set(ids) <= set(_FIELD_IDS)
+    assert len(ids) == len(set(ids))

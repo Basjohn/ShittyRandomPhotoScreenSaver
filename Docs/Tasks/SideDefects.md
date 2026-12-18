@@ -103,11 +103,6 @@ of the expanded Visualizer card.
 
 #### Active or paused
 
-- [ ] Repair the shared Achievement Pulse mock field IDs (`build_mock_steam_view_model`): it emits rarity/session, while
-  the card accepts total/latest/playtime/previous/source/selected. Existing fixtures can test impossible rows.
-  Investigated 18 Dec (no code yet). `widgets/steam_card_models.py:87`; six tests use it. Steps: take the card's
-  accepted fields from its view-model owner, make the mock emit exactly those, drop rarity and session, run the six; a
-  test asserting a rarity or session row tested an impossible row and is rewritten on a real field.
 - [ ] **Settings dialog native heap per open and close (R-175; record `Docs/Historical_Bugs/R-175_*`):** the main cause
   is fixed (re-measured 7 Dec: the real dialog's round trip leaves +0.02 MB of native heap offscreen). Left: the
   Studio's about 1-2 MB a session (not re-measured), and `QuickSceneFactory`'s docstring (it is per display generation,
