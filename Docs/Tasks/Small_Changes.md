@@ -139,7 +139,11 @@ The operator's items:
         and first count how many frames have no near shell (the gain is those frames only). Ruled out: a coarse-mip
         early-out in the gather, since Vulkan's odd-size linear-blit levels (3840 x 2112 is odd at level 6) can drop
         texels, so an all-zero coarse level proves nothing. Ceiling (hidden, D1, frozen, 18 Dec): the unit is 1.12 ms of
-        a 5.52 ms frame at 2760 MHz (~20 %); the forced-skip arm is being measured.
+        a 5.52 ms frame at 2760 MHz (~20 %); with `near_layer` forced 0 the frame is 4.67 ms against 5.52 and 5.61 for
+        two baselines either side (12949 against 15221 and 15494 ms x MHz: -16 %; `20261218_eb_near_{base,off2,base2}`).
+        Next: port `ebLens` and `sceneNearCircle` to numpy in `extruded_bubble_values.py` (state_values has the
+        projection, frame size, focus, aperture, `uNearCoc`/`uNearMax` and the shells' rows), log over a recording how
+        many frames have no near shell, and gate only if that share is worth it.
 - [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
       docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
       only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so
