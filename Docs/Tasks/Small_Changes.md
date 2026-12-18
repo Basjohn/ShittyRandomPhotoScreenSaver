@@ -130,6 +130,15 @@ The operator's items:
     the sky reorder above is not worth its marking). At this load the clock ramps, so each arm reads ms x MHz, back to
     back. The surface (box 8.3 already took its depth write) is the one target left there: shader work. Evidence
     `shockwave_grid/live_check/20261218_neon_abl_*`.
+  - [ ] **Next pixel-identical cut: the defocus gather's empty early-out (EB `near_defocus`, 1.11 ms of 6.83 on frozen;
+        18 Dec).** `near_layer` is 1 whenever any shell exists (`extruded_bubble_values.py` ~438), so
+        `native/core/shaders/defocus_gather.frag` runs 64 + 32 taps over the whole frame even where nothing near the
+        lens drew. Where every tap's circle is under 0.5 px it returns exactly `vec4(own.rgb, min(own.a, 1.0))` (sum 0
+        plus own, ownRadius 0). Early-out: read the circle layer's coverage (`.y`) at a coarse mip whose texel is at
+        least the reach (uMaxRadius + 2^(level+1) px, one more level for odd mip sizes), the 2x2 block nearest the
+        pixel; if all are exactly 0.0 (an average of non-negative values), return that value. First check the circle
+        target's mip chain (post_stages.cpp) reaches that level. Core shader: GitHub native build, then
+        `native_stream_player --against` on EB (frozen and Kelp) and a hidden D1 A/B; any mode with a DefocusStep gains.
 - [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
       docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
       only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so
