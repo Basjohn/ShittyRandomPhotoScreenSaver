@@ -406,4 +406,8 @@
 // buffers (16), 12 scene targets (6) and 16 storage images (9), sized for the planned primitives on top of Extruded
 // Bubble's program; the missing-mesh mask is a bit set of the pass limit. The face's MAX_PASSES, MAX_STORAGE_BUFFERS,
 // MAX_TARGETS and MAX_STORAGE_IMAGES follow. Backward compatible: every program the older limits admitted is admitted.
-#define SRPSS_NATIVE_CORE_ABI 65
+// 66 (Docs/Tasks/Small_Changes.md box 2.2, the floor VRS A/B): a pass may declare "shading_rate": "2x2", a coarse
+// per-draw fragment shading rate. A build admits it where QRhi reports VariableRateShading and the rate at the pass's
+// sample count (logged once per build); its pipelines declare UsesShadingRate and its draws set the rate, then 1x1.
+// Backward compatible: a program without the key draws exactly as before.
+#define SRPSS_NATIVE_CORE_ABI 66

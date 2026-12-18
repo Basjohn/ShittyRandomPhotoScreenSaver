@@ -505,6 +505,10 @@ class PassOutput:
         return entry
 
 
+#: ABI 66: the coarse per-draw shading rates a pass may ask for (width x height in pixels per fragment invocation).
+SHADING_RATES = ("2x2",)
+
+
 @dataclass(frozen=True)
 class ModePass:
     """One full-card pass: its name, its fragment pack (bytes of a ``.qsb``), its blend and its samplers. N3.1: the
@@ -531,10 +535,16 @@ class ModePass:
     face: int | None = None
     #: ABI 42 (N5.6): a record u32 scalar; at a record where it is 0 the pass draws nothing (Python's ``if count:``).
     when: str | None = None
+    #: ABI 66 (Small_Changes box 2.2): a coarse fragment shading rate for this pass's draws (one of SHADING_RATES), applied
+    #: only where the device supports it at the pass target's sample count (Vulkan's per-draw VRS); every other draw is
+    #: 1x1. None: 1x1.
+    shading_rate: str | None = None
 
     def __post_init__(self) -> None:
         _blend_declaration(self.blend)
         _one_state_per_texture(self.samplers, f"pass {self.name!r}")
+        if self.shading_rate is not None and self.shading_rate not in SHADING_RATES:
+            raise ValueError(f"unknown shading rate {self.shading_rate!r} (the rates are {', '.join(SHADING_RATES)})")
         if self.face is not None and not (0 <= int(self.face) < CUBE_FACES and self.viewport == "content"
                                           and (self.geometry is None or self.geometry.cull == "none")):
             raise ValueError(f"a cube face is 0 to {CUBE_FACES - 1}, drawn unculled over the content viewport")
@@ -569,6 +579,8 @@ class ModePass:
             entry["face"] = int(self.face)
         if self.when is not None:
             entry["when"] = self.when
+        if self.shading_rate is not None:
+            entry["shading_rate"] = self.shading_rate
         return entry
 
 

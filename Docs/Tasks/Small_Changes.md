@@ -57,8 +57,9 @@ The operator's items:
   experiment with no Settings change; once accepted, the toggle enters 3D Quality as the first feature of the
   quality-feature registry ([Scene3D_Quality_Architecture
   3.2](../Future_Work/Scene3D_Quality_Architecture.md#32-new-quality-feature-registry), not built yet; on by default at
-  every tier), never a one-off key; ABI 65 -> 66 (`abi.h`, `loader.py`); native build on GitHub only; proof packet per
-  research 6.4. Evidence: `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`,
+  every tier), never a one-off key; the A/B admits it with `--vrs` (`core/diagnostics/experiment_flags.py`,
+  `--app-arg=--vrs` in the live check); ABI 65 -> 66 (`abi.h`, `loader.py`); native build on GitHub only; proof packet
+  per research 6.4. Evidence: `visualizers/waveform_ribbon/live_check/20261218_gpu_units_wide*`,
   `display/d1_run/20261218_tv_*`. Evidence: `.artifacts/evidence/display/d1_run/20261218_stall_*`,
   `.artifacts/evidence/visualizers/waveform_ribbon/live_check/20261218_stall_game60`.
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the

@@ -42,6 +42,7 @@ from typing import Any, Callable, NamedTuple
 
 from PySide6.QtCore import QObject
 
+from core.diagnostics.experiment_flags import vrs_admitted
 from core.logging.logger import get_logger, is_viz_diagnostics_enabled
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
@@ -570,7 +571,9 @@ def waveform_program(variant: tuple) -> dict:
                  depth_test="less", depth_write=True,
                  samplers=floor_samplers(PassSampler("uSpecular", f"{WAVEFORM_PREPASS}.colour", **linear)),
                  geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
-                                       storage=(("Paths", "ribbon_knots"),)))]
+                                       storage=(("Paths", "ribbon_knots"),)),
+                 # The floor VRS A/B (Small_Changes box 2.2): broad wet shading at 2x2 under ``--vrs`` only.
+                 shading_rate="2x2" if vrs_admitted() else None)]
     # The Bead: glass over the opaque scene with its own depth, so the ribbons are hidden behind it and cross in front
     # of it. Its glass bends a small picture of the ribbons' light, drawn first and only while a bead is on screen. Its
     # halo hangs in the air: no depth test.

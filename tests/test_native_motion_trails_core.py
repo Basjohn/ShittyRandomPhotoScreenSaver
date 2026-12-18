@@ -149,7 +149,7 @@ def allocation_viewport_wired(mode_cpp: str) -> bool:
     parse = _function(mode_cpp, "bool ModeProgram::fromJson(", "QJsonObject ModeProgram::toJson(")
     return ("if (program.passes.at(k).allocationViewport)" in passes
             and "drawPass(rhi, cb, k, whole, ownInput, whole);" in passes
-            and 'QStringLiteral("viewport") }; // ABI 37' in parse and "pass.allocationViewport = allocation;" in parse)
+            and 'QStringLiteral("viewport")' in parse and "pass.allocationViewport = allocation;" in parse)
 
 
 def test_a_pass_may_draw_over_its_targets_whole_allocation():

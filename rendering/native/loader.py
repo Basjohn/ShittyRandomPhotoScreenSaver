@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 65  # The limits sized for the planned primitives: 128 passes, 32 buffers, 12 targets, 16 images.
+EXPECTED_ABI = 66  # A pass's coarse per-draw shading rate (the floor VRS A/B, Small_Changes box 2.2).
 HOST_KINDS = ("window", "hidden")
 
 

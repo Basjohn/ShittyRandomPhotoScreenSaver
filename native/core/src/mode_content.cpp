@@ -3011,7 +3011,8 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                                                  QStringLiteral("indirect"), QStringLiteral("draw_count"),
                                                  QStringLiteral("batches"), QStringLiteral("batch_count"),
                                                  QStringLiteral("sorted"), QStringLiteral("face"), // N3.4; ABI 42
-                                                 QStringLiteral("viewport") }; // ABI 37: "content" or "allocation"
+                                                 QStringLiteral("viewport"), // ABI 37: "content" or "allocation"
+                                                 QStringLiteral("shading_rate") }; // ABI 66: "2x2"
             bool known = true;
             for (auto it = o.begin(); it != o.end(); ++it)
                 known = known && allowed.contains(it.key());
@@ -3056,6 +3057,15 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                     return false;
                 }
                 pass.allocationViewport = allocation;
+            }
+            if (o.contains(QStringLiteral("shading_rate"))) {
+                // ABI 66 (Small_Changes box 2.2): a coarse per-draw shading rate, "2x2" the one rate a pass asks for;
+                // the build admits it only where the device supports it at the pass's sample count.
+                if (o.value(QStringLiteral("shading_rate")) != QJsonValue(QStringLiteral("2x2"))) {
+                    *error = QStringLiteral("pass '%1': \"shading_rate\" is \"2x2\"").arg(QString::fromLatin1(pass.name));
+                    return false;
+                }
+                pass.shadingRate = QSize(2, 2);
             }
             // ABI 42 (N5.6): a pass into a cube target draws one face ("face": 0..5, OpenGL's order), as probe.py's
             // capture calls its draw per face (a face's view is the pass's own: its settings, "<member>@<pass>"); it
@@ -3455,6 +3465,9 @@ QJsonObject ModeProgram::toJson() const
             p.insert(QStringLiteral("scene_frame"), QStringLiteral("oriented")); // ABI 35
         if (pass.allocationViewport)
             p.insert(QStringLiteral("viewport"), QStringLiteral("allocation")); // ABI 37
+        if (!pass.shadingRate.isEmpty()) // ABI 66
+            p.insert(QStringLiteral("shading_rate"),
+                     QStringLiteral("%1x%2").arg(pass.shadingRate.width()).arg(pass.shadingRate.height()));
         p.insert(QStringLiteral("sorted_pack"), pass.sorted.isValid());
         QJsonArray outputs;
         for (const PassOutput &output : pass.outputs)
@@ -5298,6 +5311,7 @@ struct ModeContent::Resources
         bool meshBinding = false;
         bool instanceBinding = false;
         bool drawParameters = false;
+        bool shadingRate = false; // ABI 66: its coarse rate admitted (its pipelines declare UsesShadingRate)
         RhiOwned<QRhiComputePipeline> computePipeline; // N3.3: a compute entry's
         // Audit 4 (H2, M1): the last refusal of its draw (a count its buffers do not hold), its reason made once at the
         // refusal's edge (nothing allocated by the records that repeat it).
@@ -6829,6 +6843,26 @@ bool ModeContent::geometryLayoutsHold() const
     return true;
 }
 
+// ABI 66 (Small_Changes box 2.2): whether a pass's coarse shading rate is admitted on this QRhi at the pass's sample
+// count (Vulkan's per-draw VRS; OpenGL reports no VariableRateShading and the pass draws at 1x1). Logged once per build
+// for a pass that asks, with the device's rates at that count (the VRS proof packet's facts).
+static bool shadingRateAdmitted(QRhi *rhi, const ModePass &pass, int samples)
+{
+    if (pass.shadingRate.isEmpty())
+        return false;
+    const bool feature = rhi->isFeatureSupported(QRhi::VariableRateShading);
+    const QList<QSize> rates = feature ? rhi->supportedShadingRates(samples) : QList<QSize>();
+    const bool admitted = rates.contains(pass.shadingRate);
+    QStringList names;
+    for (const QSize &rate : rates)
+        names.append(QStringLiteral("%1x%2").arg(rate.width()).arg(rate.height()));
+    qInfo("srpss core: pass '%s' shading rate %dx%d %s (%s, VariableRateShading %s, rates at %d samples: %s)",
+          pass.name.constData(), pass.shadingRate.width(), pass.shadingRate.height(),
+          admitted ? "admitted" : "not admitted, drawn at 1x1", rhi->backendName(), feature ? "yes" : "no", samples,
+          qPrintable(names.isEmpty() ? QStringLiteral("none") : names.join(QLatin1Char(' '))));
+    return admitted;
+}
+
 bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRenderPassDescriptor *renderPass,
                                     int samples, QString *reason, int *objects, bool sorted)
 {
@@ -6840,6 +6874,7 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
         return false;
     // D15 point 6: a batched pass's form, decided at the build from the device (and the harness control).
     p.drawParameters = pass.batched() && pass.vertexDrawParameters.isValid() && drawParametersAvailable(rhi);
+    p.shadingRate = !sorted && shadingRateAdmitted(rhi, pass, samples); // ABI 66
     const QShader &vertex = p.drawParameters ? pass.vertexDrawParameters : pass.vertex;
     const QShader &fragment = sorted ? pass.sorted : pass.fragment;          // N3.4 (D17 choice D)
     QList<QRhiGraphicsPipeline::TargetBlend> blends;
@@ -6848,8 +6883,12 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
     const bool selected = pass.frontSelector.kind == DrawCount::Kind::Named;
     for (int variant = 0; variant < (selected ? 2 : 1); ++variant) {
         RhiOwned<QRhiGraphicsPipeline> pipeline(rhi->newGraphicsPipeline());
+        QRhiGraphicsPipeline::Flags flags;
         if (r.scissorEnabled)
-            pipeline->setFlags(QRhiGraphicsPipeline::UsesScissor);
+            flags |= QRhiGraphicsPipeline::UsesScissor;
+        if (p.shadingRate)
+            flags |= QRhiGraphicsPipeline::UsesShadingRate; // ABI 66
+        pipeline->setFlags(flags);
         pipeline->setName(QByteArrayLiteral("srpss core mode pass ") + pass.name
                           + (variant ? QByteArrayLiteral(" (cw)") : QByteArray()));
         pipeline->setTopology(pass.topology == PassTopology::TriangleStrip ? QRhiGraphicsPipeline::TriangleStrip
@@ -6893,6 +6932,18 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
     const ModePass &pass = program.passes.at(index);
     Resources &r = *m_res;
     Resources::Pass &p = r.passes[index];
+    // ABI 66 (VRS rule 3): a pass at a coarse rate sets it after binding its pipeline and returns to 1x1 after its
+    // draws, so no rate outlives the pass on any backend.
+    struct ShadingRateReset {
+        QRhiCommandBuffer *cb = nullptr;
+        ~ShadingRateReset() { if (cb) cb->setShadingRate(QSize(1, 1)); }
+    } shadingRateReset;
+    const auto coarseRate = [&]() {
+        if (p.shadingRate) {
+            cb->setShadingRate(pass.shadingRate);
+            shadingRateReset.cb = cb;
+        }
+    };
     // The arena's offsets of this pass's blocks (D15 point 3).
     QRhiCommandBuffer::DynamicOffset offsets[2];
     int count = 0;
@@ -6911,6 +6962,7 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
     }
     if (!pass.ownVertex()) {
         setGraphicsPipelineAdopting(cb, p.pipeline.get());
+        coarseRate();
         setViewportAndScissor(cb, viewport, scissor, r.scissorEnabled);
         cb->setShaderResources(nullptr, count, offsets);
         cb->setVertexInput(0, 1, &triangle);
@@ -6919,6 +6971,7 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
     }
     const bool clockwise = pass.frontSelector.kind == DrawCount::Kind::Named && resolveCount(pass.frontSelector, 0) == 1;
     setGraphicsPipelineAdopting(cb, clockwise && p.pipelineCw ? p.pipelineCw.get() : p.pipeline.get());
+    coarseRate();
     setViewportAndScissor(cb, viewport, scissor, r.scissorEnabled);
     const ModeMeshes::Gpu *mesh = p.meshBinding ? m_meshes.find(pass.mesh) : nullptr;
     const ModeStreams::Stream *instanceStream = p.instanceBinding ? m_streams.find(pass.instanceFrom) : nullptr;
@@ -8044,8 +8097,13 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
         for (const PassOutput &output : outputs)
             blends.append(outputBlend(output));
         p.pipeline.reset(rhi->newGraphicsPipeline());
+        p.shadingRate = !fallback && shadingRateAdmitted(rhi, pass, scene ? scene->samples : 1); // ABI 66
+        QRhiGraphicsPipeline::Flags flags;
         if (res->scissorEnabled)
-            p.pipeline->setFlags(QRhiGraphicsPipeline::UsesScissor);
+            flags |= QRhiGraphicsPipeline::UsesScissor;
+        if (p.shadingRate)
+            flags |= QRhiGraphicsPipeline::UsesShadingRate;
+        p.pipeline->setFlags(flags);
         p.pipeline->setName(label);
         p.pipeline->setTargetBlends(blends.cbegin(), blends.cend());
         p.pipeline->setShaderStages({ { QRhiShaderStage::Vertex, vertexFor(pass.uv) },
