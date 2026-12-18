@@ -103,5 +103,11 @@ layout(location = 0) out vec2 vNdc;
 void main() {
     vec2 corner=vec2(float((srpssVertexIndex<<1)&2),float(srpssVertexIndex&2));
     vNdc=corner*2.0-1.0;
+#ifdef SRPSS_SKY_FAR
+    // The scene's sky, drawn after the floor: at the far plane (depth 1, the clear), so a less_equal test keeps it
+    // only where the floor left the clear depth.
+    gl_Position=srpssTargetClip(vec4(vNdc,1.0,1.0),uViewport,u_target_px);
+#else
     gl_Position=srpssTargetClip(vec4(vNdc,0.0,1.0),uViewport,u_target_px);
+#endif
 }

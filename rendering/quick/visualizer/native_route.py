@@ -553,9 +553,6 @@ def waveform_program(variant: tuple) -> dict:
         specular,
         fog_sampler(""), give_sampler, PassSampler("uBodyField", "field", **linear), *cache)
     passes += [
-        ModePass("sky", pack("waveform_sky.frag"), replace, target=WAVEFORM_SCENE, outputs=opaque,
-                 samplers=(fog_sampler(""),),
-                 geometry=PassGeometry(pack("waveform_sky.vert"), vertices=3, instances="fog_draws")),
         # 8.W: the floor's view-fixed terms into the floor cache, drawn only when its key changes (ABI 60: the core
         # keeps the target whole otherwise); the floor reads them at its own pixel (uFloorCache). Its uSpecular, never
         # read, is the reflection with the reflection's own sampler state (as the pre-pass's: drawn before this pass).
@@ -582,7 +579,15 @@ def waveform_program(variant: tuple) -> dict:
                                        storage=(("Paths", "ribbon_knots"),)),
                  # VRS (3D Quality, ``scene3d.waveform_ribbon_vrs``): two pixels wide, one tall, since its ripples and
                  # reflections run along the rows (2x2 coarsened the streaks at 3x, 18 Dec).
-                 shading_rate=WAVEFORM_FLOOR_SHADING_RATE if vrs else None)]
+                 shading_rate=WAVEFORM_FLOOR_SHADING_RATE if vrs else None),
+        # The sky after the floor, in the same run of the scene: at the far plane (``SRPSS_SKY_FAR``) under
+        # less_equal, so early depth rejects it wherever the floor wrote (D32F keeps the floor's clamp below 1.0)
+        # and it shades only the open sky; drawn first, it filled the whole 4K scene, ended the run and the floor's
+        # run reloaded it. Its emission, always zero, is not written (the clear is kept, as zero added kept it).
+        ModePass("sky", pack("waveform_sky.frag"), replace, target=WAVEFORM_SCENE,
+                 outputs=(PassOutput(True, replace), PassOutput(False)), depth_test="less_equal",
+                 samplers=(fog_sampler(""),),
+                 geometry=PassGeometry(pack("waveform_sky.vert"), vertices=3, instances="fog_draws"))]
     # The Bead: glass over the opaque scene with its own depth, so the ribbons are hidden behind it and cross in front
     # of it. Its glass bends a small picture of the ribbons' light, drawn first and only while a bead is on screen. Its
     # halo hangs in the air: no depth test.

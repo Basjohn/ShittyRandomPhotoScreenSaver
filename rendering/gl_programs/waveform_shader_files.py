@@ -210,6 +210,9 @@ FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY",) for name in (
     "waveform_ribbon_body.frag", "waveform_ribbon_body_sorted.frag", "waveform_ribbon_light.frag",
     "waveform_strays.frag", "waveform_bursts.frag", "waveform_beads.frag", "waveform_bead_glow.frag",
     "waveform_sky.frag", "waveform_floor.frag")})
+#: The scene's sky, drawn after the floor at the far plane (``SRPSS_SKY_FAR``), so early depth keeps it off every
+#: pixel the floor drew (``native_route.waveform_program``); its mirror keeps its own depth.
+FILE_DEFINES["waveform_sky.vert"] = ("SRPSS_SKY_FAR",)
 
 
 def wrapper_text(body: str, pass_id: str, members: tuple[str, ...], *, defines: tuple[str, ...] = ()) -> str:

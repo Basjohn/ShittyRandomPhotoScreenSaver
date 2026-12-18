@@ -195,7 +195,13 @@ out vec2 vNdc;
 void main() {
     vec2 corner=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
     vNdc=corner*2.0-1.0;
+#ifdef SRPSS_SKY_FAR
+    // The scene's sky, drawn after the floor: at the far plane (depth 1, the clear), so a less_equal test keeps it
+    // only where the floor left the clear depth.
+    gl_Position=srpssTargetClip(vec4(vNdc,1.0,1.0),uViewport,u_target_px);
+#else
     gl_Position=srpssTargetClip(vec4(vNdc,0.0,1.0),uViewport,u_target_px);
+#endif
 }
 '''
 SKY_FRAGMENT='#version 460 core\n'+SRPSS_TARGET_CLIP_FRAGMENT_GLSL+'uniform vec2 uViewport;\nuniform vec2 u_target_px;\nin vec2 vNdc;\nlayout(location=0) out vec4 FragColor;\n'+SCENE_EMISSION_OUTPUT_GLSL+'uniform vec3 uBackdrop;\nuniform int uSkyReflection;\n'+MIST_GLSL+'''
