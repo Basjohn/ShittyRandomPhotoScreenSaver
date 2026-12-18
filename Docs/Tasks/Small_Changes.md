@@ -6,8 +6,8 @@
 
 The operator's small changes of 18 Dec 2026, done after the Kelp Habitat merge, the reworked presets 2–7 and the debt
 the merge left (reactivity check, core ceilings, Soft Focus cost, the Extruded Bubble program split), and before the
-next primitive and its preset. Neon Lake's Vertex Trace and its cloud drift follow the music, Neon Lake's terrain gets a
-Smooth brush and a brush box that folds away, the Waveform ribbon idles at half speed and its Studio gradient blocks
+next primitive and its preset. Neon Lake's Vertex Trace, its sky drift and the terrain's Smooth brush have landed;
+the Waveform ribbon idles at half speed and its Studio gradient blocks
 move both ways, presets join the context menu, and the in-process test suite moves onto Vulkan with a review of the
 tests' waste and design, then a full project build from GitHub. The boxes own the status.
 
@@ -27,18 +27,6 @@ Left from the Kelp Habitat merge, done first:
 
 The operator's items:
 
-- [ ] **1. Neon Lake Vertex Trace follows the music.** Operator: "is it responding to sound since it doesn't seem like
-  it, it seems like it just moves on its own accord ... Even at the slowest its still quite fast as well, we want it to
-  be able to crawl during soft and speed up during high. Best linked to vocals or mids like most reactivity is and avoid
-  pinning or results stuck in the upper ranges, if results are .70-1.0 that's bad, big swings are always wanted." This
-  ask is the operator's permission to change this reactivity, and only this; every other accepted reactivity stays
-  closed. Measure first, on recorded music: what drives the trace's travel now (audio or time), its speed at the
-  slowest setting, and how the drive is distributed (share of frames above 0.7). Then drive it from vocals or mids so it
-  crawls on soft passages and speeds up on loud ones, with full-range swings and no pinning near the top.
-  - [ ] Cloud and nebula drift: up to 30 % faster with the music, from the same drive.
-- [ ] **1.1 A Smooth brush for Neon Lake's terrain (viability first).** It neither raises nor lowers: it rounds blocky,
-  sharp-edged terrain without fighting the other brushes. If viable, add it. The brush box that pops out becomes
-  minimisable: a click shrinks it to a small button, a click on the button expands it to the panel again.
 - [ ] **2. The Waveform ribbon idles at half speed**, for the whole mode (every preset), and ramps gently to playback
   speed when music starts (check that the ramp exists; add it if not).
   Found (18 Dec): idle travel is Stream Speed's quiet end (`core/waveform_ribbon_dynamics.py` ~line 920: `stream`
