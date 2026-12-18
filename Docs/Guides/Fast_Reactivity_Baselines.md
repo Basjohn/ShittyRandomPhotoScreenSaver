@@ -647,6 +647,9 @@ added after it is not in it, so the check leaves that feature out instead of cal
 with the feature off. The check then says "changed" for a run whose reactivity is the captured one, and stops answering
 the question it exists for.
 
+**Not built yet (found 18 Dec): no capture stores names, and no compare digests by them. Building it and
+converting Extruded Bubble, Neon Lake and Waveform is [Small_Changes box 4.5](../Tasks/Small_Changes.md).**
+
 - **A capture names what it digested.** Beside its digests, each stored run records the settings keys, each block's
   members, the card keys and the number of program variant parts it covered. The settings, card and blocks columns are
   digested by name over exactly those names: a block by its members' values, not its packed bytes, so a member added

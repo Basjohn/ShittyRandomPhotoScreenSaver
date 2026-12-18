@@ -184,6 +184,52 @@ The operator's items:
         `bench_stability`, the `labs/*` GL probes and the unhosted `qtquick_*_smoke` widget smokes (move them to the
         hidden host only if Vulkan coverage is wanted). Order: the two hosts first (one shared Vulkan evidence host),
         then their dependents, then the pins.
+- [ ] **4.5 Reactivity captures name what they digest, then Extruded Bubble, Neon Lake and Waveform convert by
+  adding only what is missing** (operator, 18 Dec: "Is it possible for us to update the hashes by running only the new
+  and missing content and adding that? And doing it with the names you suggested for easier future reference? ...
+  Captures cost no usage after all and should be relatively short ... and quick to prove"). Not possible today, so
+  this box builds it first. The rule is [Fast_Reactivity_Baselines 11.2](../Guides/Fast_Reactivity_Baselines.md),
+  but the tooling never got it:
+  - the producer (`native_record_identity.py`, the digest class's `add` and `entry`) digests the record, settings,
+    card and blocks as whole packed bytes and stores no `names`;
+  - `reactivity_store.py` reads `names` (`not_judged`, `judged_columns`), but nothing writes it;
+  - `store_run` replaces a whole run.
+
+  A capture taken now would be one more unnamed set, stale again at the next feature. These three modes are the ones
+  whose stored L judges least: Extruded Bubble's geometry only, while Neon Lake (`shockwave_grid`) and Waveform Ribbon
+  judge nothing, because their record layouts gained members and they have no geometry arena.
+  - [ ] **Named digests.** Each column is digested by name:
+        - settings by key (key and value over the run's keys);
+        - the card by key;
+        - each block by its members' values (the passes' block layouts), not its packed bytes;
+        - the record by its members' values (the schema's layout fields).
+
+        The entry stores `names` (settings keys, card keys, each block's members, record members, the count of
+        variant parts). A compare digests the run over the stored names only. A stored name the run lacks differs. A
+        name the run adds is left out, held at its off value (its `Needs` off, else its canonical default), and a run
+        that sets one otherwise is refused before replay. Geometry stays whole. Tools tests:
+        - adding a block member, record member, setting or card key moves no column;
+        - a removed or renamed one differs;
+        - a newer setting that is not off is refused.
+  - [ ] **`--store convert`** (one entry, or `--stored`), additive. It replays each stored entry once, L only, and
+        requires every column the old capture judges to be identical at every input (Extruded Bubble: the geometry).
+        It then writes the named columns into the same key, keeping its geometry, provenance and readable key (role,
+        recording, window, run: `canonical`, `window:eb_shell_radius_excursion`, `branch:deep_light`, and so on). Any
+        judged difference refuses the conversion and stops at the first differing input for the operator. The old file
+        is kept beside the evidence. P is not re-captured.
+  - [ ] **Neon Lake and Waveform prove by P first.** Their old L judges nothing, so their accepted behaviour is proven
+        by their stored Vulkan P on the same material, newer features held off:
+        - pixel identity (Waveform's accepted speckle rule applies) means the state the pixels came from is the
+          accepted one, and L then converts;
+        - a P difference stops their conversion and goes to the operator with its first differing frame.
+  - [ ] **Run them**, in the background (captures cost no usage; operator's standing rule: short and quick to prove),
+        one mode at a time, each a fresh `--store convert --stored --layers L`. Stored wall times: Extruded Bubble L 14
+        min (13 entries; its stale variant-b sentinel is recaptured here, closing that SideDefects entry); Neon Lake P
+        19 min, then L (195 entries); Waveform P 6 min, then L 3 min. Then a plain `--store compare --stored` per mode
+        must say IDENTICAL on every column.
+  - [ ] **New features after this** get their own named sentinel or window admitted (2.3, 4); older entries are never
+        re-taken for them.
+
 - [ ] **5. A full project build from GitHub** after the WSL2 check, box 4 starting while it runs (operator, 18 Dec:
   "Then Linux WSL2, then a full build and while the build goes you start on the test suite"): both products, Windows and
   Linux, through `tools/github_remote_build.py` from the pushed commit, run in the background and its artifacts checked.
