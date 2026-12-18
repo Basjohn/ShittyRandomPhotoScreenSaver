@@ -119,9 +119,11 @@ The operator's items:
         `sky_background` shades the whole screen first, then the basin covers its lower part. Every scene pass blends
         "alpha" and the prepass's "occlusion" blend scales the sky by (1 - a) under the basin, so the sky may move after
         the opaque basin at the far plane (`less_equal`, no write) only where the prepass's alpha is exactly 1 and its
-        depth marks every such pixel; first read `neon` basin prepass alpha (edges, shore fade) in
-        `rendering/gl_programs` Neon shaders, then prove with `native_stream_player --against` and measure the scene run
-        unit (6) hidden on D1.
+        depth marks every such pixel; read (18 Dec): the prepass writes depth wherever `distanceFade >= 0.001` with
+        alpha = the fade (`neon_lake_basin_program.py` ~785), so the sky shows through the basin's fading horizon and a
+        plain reorder is not identical; it needs the opaque core (fade 1) marked apart (a stencil bit or a second
+        depth-only draw), without moving what the skyline and marks test against. Then prove with
+        `native_stream_player --against` and measure the scene run unit (6) hidden on D1.
 - [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
       docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
       only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so
