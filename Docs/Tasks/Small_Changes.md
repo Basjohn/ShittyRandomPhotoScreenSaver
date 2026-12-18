@@ -167,6 +167,23 @@ The operator's items:
   brittleness with durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its
   exact value; exact values stay only in reactivity work and its hashes
   ([Test_Durability](../Guides/Test_Durability.md)).
+  - [ ] **Tools still on OpenGL (survey, 18 Dec; read-only).** Must migrate to the Vulkan hidden host
+        (`rendering/native/hosts.py::HiddenHost`, the core's readback as in `native/core/python/host_check.py` and
+        `tools/visualizer_replay/native_stream_player.py`): the two GL hidden hosts everything else leans on,
+        `tools/expanded_visualizer_evidence.py` (`HiddenDisplayHost`, QOpenGLContext; raises off OpenGL at :294; pin
+        :773) and `tools/onboarding_preview_foundry.py` (same host, pin, pops `QSG_RHI_BACKEND`); their dependents
+        `now_playing_edit_sheet.py`, `expanded_display_styles_evidence.py`, `card_surface_capture.py`,
+        `qtquick_achievement_pulse_smoke.py`, `neon_lake_capture.py` (check whether its snapshot builder needs the GL
+        host), `native_schema_check.py` and
+        `visualizer_replay/{coverage_windows, engine_main_cost, engine_read_audit, live_engine_cost, live_engine_gate}.py`;
+        the replay tools pinning `backend="opengl"`:
+        `visualizer_replay/{owner_production_replay, owner_worker_gate, spectrum_filter_diagnostic, native_record_identity}.py`;
+        defaults to flip to Vulkan: `owner_render_parity.py --api`, `bubble_particle_brightness_probe.py --backend`;
+        check `overhead_baseline.py`'s pin and `native_stream_cost.py`'s branch guard. Legitimately OpenGL (they measure
+        the fallback): `conventions_identity`, `compute_pass_identity`, `gl_object_ledger`, `gpu_load_generator`,
+        `bench_stability`, the `labs/*` GL probes and the unhosted `qtquick_*_smoke` widget smokes (move them to the
+        hidden host only if Vulkan coverage is wanted). Order: the two hosts first (one shared Vulkan evidence host),
+        then their dependents, then the pins.
 - [ ] **5. A full project build from GitHub** after the WSL2 check, box 4 starting while it runs (operator, 18 Dec:
   "Then Linux WSL2, then a full build and while the build goes you start on the test suite"): both products, Windows and
   Linux, through `tools/github_remote_build.py` from the pushed commit, run in the background and its artifacts checked.
