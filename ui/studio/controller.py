@@ -880,6 +880,7 @@ class StudioBridge(QObject):
     screenCaptureAllowed = Property(bool, _screen_capture_allowed, constant=True)
 
     @Slot()
+    @_attached
     def captureScreen(self) -> None:
         """Save the whole display the Studio is on (``diagnostic_capture.capture_screen_of``)."""
         surface = getattr(self._c, "surface", None)
