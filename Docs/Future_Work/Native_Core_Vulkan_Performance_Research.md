@@ -231,6 +231,11 @@ Primary current sources:
 
 VRS is a **shading-density optimisation, not a new renderer and not a quality tier by itself**.
 
+**Operator, 18 Dec 2026 (Waveform's 4K floor, Small_Changes box 2.2):** "Then it is a good idea either way. We can
+use it to absorb costs here and other places when needed and remove contention when we find it as well." VRS is a
+standing tool for absorbing fragment cost where this matrix allows it; it never replaces removing a contention or
+cost at its source. The rules below still govern each use.
+
 **Product-surface ownership:** this document decides whether a renderer/pass earns VRS. User-facing persistence,
 inheritance and Settings controls belong to `Docs/Future_Work/Scene3D_Quality_Architecture.md` / Current Plan 8.10.
 Do not add a mode-local VRS key, Studio property or bespoke Settings row directly from a successful benchmark.
