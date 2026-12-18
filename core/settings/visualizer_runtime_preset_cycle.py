@@ -100,10 +100,14 @@ def resolve_visualizer_runtime_preset(
         raise ValueError(f"visualizer preset {target_index} is already selected: {mode_key}")
     custom_index = get_custom_preset_index(mode_key)
 
-    # Only this mode's snapshot is read or replaced; the others pass through as stored.
+    # Only this mode's snapshot is read or replaced, and only when the step leaves or lands on Custom; otherwise every
+    # snapshot passes through as stored (normalizing one builds a whole settings model: a preset click paid ~13 ms on
+    # the GUI thread for a snapshot it never read).
+    touches_custom = custom_index in (source_index, target_index)
     cache = normalize_visualizer_custom_snapshot_cache(
         custom_presets,
-        unchanged_from={key: value for key, value in custom_presets.items() if key != mode_key},
+        unchanged_from=({key: value for key, value in custom_presets.items() if key != mode_key}
+                        if touches_custom else custom_presets),
     )
     if source_index != custom_index and not isinstance(cache.get(mode_key), Mapping):
         # The raw section is the only persisted pre-mutation authority on a

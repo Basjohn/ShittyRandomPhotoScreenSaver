@@ -84,15 +84,16 @@ is historical. Separate runs do not establish the cause of the difference.
   input, types included (0.64 -> 0.16 ms a call, twice a pass).
 
   Next (the architecture): the click resolves its section once through the store, the way Studio writes do
-  (`SettingsManager.prepare_visualizer_section_for_write`, ce048f335): the store normalises and remembers the
-  canonical value, so the completion and the write derive from it (no second or third pass); the activation reuses
-  the model that pass built; the `asdict` copies become one shared read-only snapshot or go; the disk `sync()` leaves
-  the GUI thread (the ordered writer). Mind the two parameterisations (`resolve_preset_indices` False in the runtime
-  write, True in the store's memo): prove them equal on canonical sections or keep the memo per parameterisation.
-  Regression bar, beside `tests/test_settings_visualizer_route_write_cost.py`: a preset step and a mode step call at
-  most one whole-section normalisation and one model build from click to stored write, and the stored section equals
-  the full normalisation value for value and type for type for every mode's every curated preset (red on today's
-  code). Then measure the apply side (`_sync_present_owed`) on the same click.
+  (`SettingsManager.prepare_visualizer_section_for_write`, ce048f335): the store normalises and remembers the canonical
+  value, so the completion and the write derive from it (no second or third pass); the activation reuses the model that
+  pass built; the `asdict` copies become one shared read-only snapshot or go; the disk `sync()` leaves the GUI thread
+  (the ordered writer). Mind the two parameterisations (`resolve_preset_indices` False in the runtime write, True in the
+  store's memo): prove them equal on canonical sections or keep the memo per parameterisation. Regression bar, beside
+  `tests/test_settings_visualizer_route_write_cost.py`: a preset step and a mode step call at most one whole-section
+  normalisation and one model build from click to stored write, and the stored section equals the full normalisation
+  value for value and type for type, proven on each mode's frozen settings (`tests/fixtures/visualizer_frozen_settings`)
+  with its own keys perturbed, never on curated presets (they are mutable authored content) (red on today's code). Then
+  measure the apply side (`_sync_present_owed`) on the same click.
 - [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing

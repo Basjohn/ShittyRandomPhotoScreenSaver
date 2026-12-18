@@ -64,6 +64,42 @@ if TYPE_CHECKING:
 
 _VISUALIZER_DEFAULT_PREFIX = "widgets.spotify_visualizer"
 
+
+class _DefaultsModelView:
+    """A defaults model's values, read-only: every mutable value read is the reader's own copy. A fallback that
+    ``admit`` hands back unchanged therefore never shares a list with the cached model (or with another build)."""
+
+    __slots__ = ("_values",)
+
+    def __init__(self, values: Mapping[str, Any]):
+        self._values = values
+
+    def __getattr__(self, name: str) -> Any:
+        try:
+            value = self._values[name]
+        except KeyError:
+            raise AttributeError(name) from None
+        return value if type(value) in (bool, int, float, str, type(None)) else deepcopy(value)
+
+
+_DEFAULTS_MODEL_VIEWS: Dict[str, _DefaultsModelView] = {}
+
+
+def _canonical_defaults_model() -> _DefaultsModelView:
+    """The defaults model ``from_mapping`` reads its fallbacks from, built once per defaults profile (canonical
+    defaults never change at runtime): building it inside every normalisation was a third of a whole-section pass on
+    the GUI thread (a preset click, 18 Dec)."""
+    from dataclasses import fields as _fields
+    from core.settings.default_contract import _resolve_profile
+
+    profile = _resolve_profile(None)
+    view = _DEFAULTS_MODEL_VIEWS.get(profile)
+    if view is None:
+        model = SpotifyVisualizerSettings()
+        view = _DefaultsModelView({item.name: getattr(model, item.name) for item in _fields(model)})
+        _DEFAULTS_MODEL_VIEWS[profile] = view
+    return view
+
 def _visualizer_default(key: str) -> Any:
     """Return one persisted Visualizer product default from canonical authority."""
 
@@ -977,7 +1013,7 @@ class SpotifyVisualizerSettings:
     ) -> Dict[str, Any]:
         """Assemble constructor kwargs from shared active-mode reader state."""
 
-        defaults_model = cls()
+        defaults_model = _canonical_defaults_model()
         mode_kwargs = _build_live_visualizer_mode_kwargs(per_mode_value_reader, defaults_model)
         mode_visual_kwargs = _build_live_visualizer_mode_shared_visual_kwargs(
             per_mode_value_reader,

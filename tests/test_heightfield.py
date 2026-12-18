@@ -218,3 +218,23 @@ def test_heightfield_rejects_positive_float32_underflow_and_keeps_minimum_normal
 
     zero = normalize_heightfield({"version": 1, "size": 2, "heights": [-0.0, 0.0, 0.0, 0.0]})
     assert zero["heights"] == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_a_remembered_grid_still_rejects_every_malformed_record_the_way_validation_does():
+    """The canonical memo (18 Dec) never lets a malformed record through or changes its error: an unhashable height,
+    a bool or an int beside an equal float, and a repeat of an invalid record all fail as validation fails."""
+    import pytest
+    from rendering.gl_programs.heightfield import normalize_heightfield
+
+    good = {"version": 1, "size": 2, "heights": [0.0, 0.25, 0.5, 1.0]}
+    first = normalize_heightfield(good)
+    again = normalize_heightfield(dict(good))
+    assert again == first and again["heights"] is not first["heights"]   # remembered, handed out as its own copy
+    again["heights"][0] = 0.75
+    assert normalize_heightfield(good)["heights"][0] == 0.0               # a caller's edit never reaches the memo
+    for heights in ([[0.0], 0.25, 0.5, 1.0], [0.0, 0.25, 0.5, True], [0.0, 0.25, 0.5, float("nan")]):
+        for _ in range(2):
+            with pytest.raises(ValueError):
+                normalize_heightfield({"version": 1, "size": 2, "heights": heights})
+    assert normalize_heightfield({"version": 1, "size": 2, "heights": [0, 0.25, 0.5, 1]})["heights"] == [
+        0.0, 0.25, 0.5, 1.0]

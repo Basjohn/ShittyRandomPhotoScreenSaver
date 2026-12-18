@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 import math
 import struct
+import threading
 
 _FLOAT32_MIN_NORMAL = 2.0 ** -126
 # The largest admitted grid side. Every consumer (the GPU texture included) takes this one limit: an editor
@@ -29,7 +30,58 @@ def _size(value: object) -> int:
     return int(number)
 
 
+# The last few canonical records, keyed by their whole input (each height's type included, so a bool or an int never
+# passes for the float it equals): a settings pass admits the same grid twice and every pass after it again (a preset
+# click re-admitted an unchanged 65x65 terrain at 0.64 ms a time on the GUI thread, 18 Dec). Only inputs that passed
+# validation are stored, so an invalid record still fails loudly every time.
+_MEMO: "dict[tuple, dict]" = {}
+_MEMO_SIZE = 4
+_MEMO_LOCK = threading.Lock()   # settings passes run on the GUI thread and on workers
+
+
+def _memo_key(value: object) -> tuple | None:
+    if not isinstance(value, Mapping):
+        return None
+    raw = value.get("heights")
+    if not isinstance(raw, (list, tuple)):
+        return None
+    try:
+        extras = tuple((name, type(value[name]), repr(value[name])) for name in ("version", "size", "basin", "origin")
+                       if name in value)
+        key = (extras, tuple(raw), tuple(map(type, raw)))
+        hash(key)   # an unhashable height (a nested list) is not remembered; validation rejects it as before
+        return key
+    except Exception:
+        return None
+
+
+def _record_copy(record: dict) -> dict:
+    copy = dict(record)
+    copy["heights"] = list(record["heights"])
+    for name in ("basin", "origin"):
+        if name in copy:
+            copy[name] = list(copy[name])
+    return copy
+
+
 def normalize_heightfield(value: object) -> dict:
+    key = _memo_key(value)
+    if key is not None:
+        with _MEMO_LOCK:
+            known = _MEMO.get(key)
+        if known is not None:
+            return _record_copy(known)
+    record = _normalize_heightfield(value)
+    if key is not None:
+        kept = _record_copy(record)
+        with _MEMO_LOCK:
+            while len(_MEMO) >= _MEMO_SIZE:
+                _MEMO.pop(next(iter(_MEMO)))
+            _MEMO[key] = kept
+    return record
+
+
+def _normalize_heightfield(value: object) -> dict:
     if not isinstance(value, Mapping) or value.get("version") != 1 or isinstance(value.get("version"), bool):
         raise ValueError("heightfield requires a version-1 record")
     size = _size(value.get("size"))

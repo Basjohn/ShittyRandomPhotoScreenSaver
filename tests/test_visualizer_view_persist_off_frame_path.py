@@ -177,13 +177,17 @@ def test_a_studio_preset_camera_is_what_a_later_preset_change_loads_after_an_orb
     X from the store's section, not Y, and Reset on B returns to X."""
     from core.settings.visualizer_runtime_preset_cycle import resolve_next_visualizer_runtime_preset
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
+    from core.settings.visualizer_drawable import drawable_preset_index, step_preset_index
     custom = vp.get_custom_preset_index(mode)
     count = vp.get_preset_count(mode)
-    pairs = [(a, (a + 1) % count) for a in range(count)
-             if custom not in (a, (a + 1) % count) and vp.get_preset_file_path(mode, a) is not None
-             and vp.get_preset_file_path(mode, (a + 1) % count) is not None]
+    # The step's own target from each curated preset (it skips a preset this run does not draw), never an assumed
+    # neighbour: presets are authored content whose order and needs change (18 Dec: presets 2 and 10 swapped).
+    steps = [(a, step_preset_index(mode, drawable_preset_index(mode, a), 1, count)) for a in range(count)]
+    pairs = [(a, b) for a, b in steps
+             if custom not in (a, b) and a != b and vp.get_preset_file_path(mode, a) is not None
+             and vp.get_preset_file_path(mode, b) is not None]
     if not pairs:
-        pytest.skip(f"{mode} has no two neighbouring curated presets")
+        pytest.skip(f"{mode} has no curated preset that steps to another curated preset")
     source, target = pairs[0]
     studio_camera = _moved_camera(mode, home_view(mode, target))
     _save_into_preset(mode, target, studio_camera)

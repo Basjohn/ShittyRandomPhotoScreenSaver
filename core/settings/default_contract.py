@@ -101,14 +101,38 @@ def get_canonical_default(
     contain dots.
     """
 
-    value = _canonical_leaf(_resolve_profile(application), str(key or "").strip())
+    profile, path = _resolve_profile(application), str(key or "").strip()
+    value = _canonical_leaf(profile, path)
     if value is MISSING_DEFAULT:
         return missing
-    # Immutable leaves are shared; anything a caller could mutate is its own copy.
-    return value if type(value) in _IMMUTABLE_LEAVES else deepcopy(value)
+    # Immutable leaves are shared; anything a caller could mutate is its own copy. A flat list or mapping of immutable
+    # leaves (colours, ranges, directions: most of a Visualizer model's thousands of reads) is copied shallowly, which is
+    # the same copy deepcopy makes without its recursion (a preset step read ~6000 defaults on the GUI thread).
+    shape = _canonical_shape(profile, path)
+    if shape is _SHARED:
+        return value
+    if shape is _FLAT:
+        return value.copy()
+    return deepcopy(value)
 
 
 _IMMUTABLE_LEAVES = frozenset({bool, int, float, str, type(None)})
+_SHARED, _FLAT, _NESTED = object(), object(), object()
+
+
+@lru_cache(maxsize=8192)
+def _canonical_shape(profile: str, key: str) -> object:
+    """How one cached default is handed out: shared (immutable), a shallow copy (a list or dict whose every element is
+    immutable) or a deep copy."""
+    value = _canonical_leaf(profile, key)
+    kind = type(value)
+    if kind in _IMMUTABLE_LEAVES:
+        return _SHARED
+    if kind is list and all(type(item) in _IMMUTABLE_LEAVES for item in value):
+        return _FLAT
+    if kind is dict and all(type(item) in _IMMUTABLE_LEAVES for item in value.values()):
+        return _FLAT
+    return _NESTED
 
 
 @lru_cache(maxsize=8192)
