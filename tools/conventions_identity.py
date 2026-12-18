@@ -225,7 +225,7 @@ def record(out: Path, part: str, only, offers: bool = False) -> int:
     out.mkdir(parents=True, exist_ok=True)
     from rendering.quick.bootstrap import configure_quick_graphics
 
-    configure_quick_graphics(reason="conventions-identity")
+    configure_quick_graphics(backend="opengl", reason="conventions-identity")   # its subject: the OpenGL identity
     from PySide6 import QtCore
     from PySide6.QtWidgets import QApplication
 

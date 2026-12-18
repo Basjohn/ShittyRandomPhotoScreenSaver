@@ -289,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from rendering.quick.bootstrap import configure_quick_graphics
 
-    configure_quick_graphics(reason="now-playing-edit-sheet")
+    configure_quick_graphics(backend="opengl", reason="now-playing-edit-sheet")  # HiddenDisplayHost: hidden GL
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["now-playing-edit-sheet"])

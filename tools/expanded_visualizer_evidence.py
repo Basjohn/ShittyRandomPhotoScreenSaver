@@ -772,7 +772,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from rendering.quick.bootstrap import configure_quick_graphics
 
-    configure_quick_graphics(reason="expanded-visualizer-evidence")
+    configure_quick_graphics(backend="opengl", reason="expanded-visualizer-evidence")  # HiddenDisplayHost: hidden GL
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["expanded-visualizer-evidence"])

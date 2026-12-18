@@ -1618,7 +1618,7 @@ def child(args) -> dict:
     if args.api == "opengl":
         from rendering.quick.bootstrap import configure_quick_graphics
 
-        configure_quick_graphics(reason="transition-route-check")
+        configure_quick_graphics(backend="opengl", reason="transition-route-check")
         from PySide6.QtWidgets import QApplication
 
         app = QApplication([sys.argv[0]])

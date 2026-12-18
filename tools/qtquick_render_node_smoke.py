@@ -55,7 +55,7 @@ from PySide6.QtGui import (  # noqa: E402
     QKeyEvent,
     QScreen,
 )
-from PySide6.QtQuick import QQuickWindow, QSGRendererInterface  # noqa: E402
+from PySide6.QtQuick import QQuickWindow  # noqa: E402
 
 from rendering.quick.image_boundary import capture_qimage  # noqa: E402
 from rendering.quick.image_state import PresentationImage  # noqa: E402
@@ -1985,7 +1985,7 @@ class _SmokeRunner(QObject):
 
 def main(argv: list[str] | None = None) -> int:
     args = _arguments(sys.argv[1:] if argv is None else argv)
-    bootstrap = configure_quick_graphics(reason="a2-render-node-smoke")
+    configure_quick_graphics(reason="a2-render-node-smoke")
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("SRPSSQuickRenderNodeSmoke")
     app.setQuitOnLastWindowClosed(False)
@@ -2005,14 +2005,15 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    if QQuickWindow.graphicsApi() != QSGRendererInterface.GraphicsApi.OpenGL:
+    expected_api = quick_bootstrap.active_quick_backend().qt_graphics_api     # the started one (or its fallback)
+    if QQuickWindow.graphicsApi().name != expected_api:
         print(
             json.dumps(
                 {
                     "valid": False,
                     "errors": [
                         f"Quick graphics API is {QQuickWindow.graphicsApi().name}, "
-                        f"expected {bootstrap.graphics_api}"
+                        f"expected {expected_api}"
                     ],
                 }
             ),

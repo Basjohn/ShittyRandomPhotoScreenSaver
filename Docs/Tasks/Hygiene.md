@@ -83,6 +83,16 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   context-menu pairing) are listed in `Docs/TestSuite.md`, "State that leaks between tests in one process". Find the
   earlier tests that leave process state, give each test its own root and fix it at that owner. Every other copy of this
   defect in the plan is this box.
+- [ ] **Run the in-process suite on Vulkan, the default** (18 Dec; operator: "The default back end is Vulkan!!! OGL is
+  fallback only.") `tests/conftest.py` asks for OpenGL, so in-process Qt Quick tests exercise the fallback. Naming no
+  backend there turned 514 tests in the 243 Qt Quick and native files red: on Vulkan every window needs the native core,
+  which no test process starts (`start_quick_backend` after the application), and the GL transition tests need a GL
+  process. Start the core once a worker, then let `tests/run_chunked.py` group the files whose subject is the OpenGL
+  fallback into OpenGL processes. Done when the suite runs on Vulkan with the fallback's files in their own processes,
+  and `conftest.py` names no backend. The same move covers the tools still on OpenGL by name since Vulkan became the
+  default (18 Dec), where the subject is not OpenGL itself: the six `tools/qtquick_*_smoke.py` (they show a QQuickWindow
+  the core does not host), `tools/native_transition_capture.py`, `tools/visualizer_replay/owner_worker_gate.py` and
+  `owner_production_replay.py`.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14 and AC-16 (same checklist).
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it

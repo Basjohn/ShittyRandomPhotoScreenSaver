@@ -191,7 +191,7 @@ def test_authored_band_shaders_compile_in_the_real_opengl_46_context():
     report = _probe('''
 import json
 from rendering.quick.bootstrap import configure_quick_graphics
-configure_quick_graphics(reason="band-shader-regression")
+configure_quick_graphics(backend="opengl", reason="band-shader-regression")
 from PySide6.QtGui import QGuiApplication, QOffscreenSurface, QOpenGLContext, QSurfaceFormat
 from OpenGL import GL as gl
 from rendering.quick.render.gl_resources import compile_program, delete_program

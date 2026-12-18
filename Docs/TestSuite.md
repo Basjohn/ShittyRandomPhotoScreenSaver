@@ -310,6 +310,14 @@ invoke completion re-entrantly from inside ``submit_*``. For shared FEEDS/NEWS o
 admission, serialized remote work and family settlement are tested without sleeps/polling or impossible nested
 callbacks.
 
+Vulkan is the product's default backend and OpenGL only its fallback; tools and harnesses that name none get Vulkan.
+The in-process suite still runs on OpenGL (`conftest.py` asks for it): on Vulkan every window must be hosted on the
+native core, which a test process does not start, and Qt fixes the backend once a process. Moving it is
+`Docs/Tasks/Hygiene.md`'s box. So a test whose subject depends on what the run can draw (Vulkan-only controls,
+presets, effects) states the run it assumes with `conftest.py`'s `run_on(api, missing)` or `vulkan_run` (the primary
+run, every ability), never with its own patch of the abilities; the backend owner's answer is restored after each
+test.
+
 The maintained blocking bar is:
 
 ```powershell

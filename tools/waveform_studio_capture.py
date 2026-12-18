@@ -262,6 +262,8 @@ def main() -> int:
     configure_quick_graphics(reason="studio-capture")
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv)
+    from rendering.quick.bootstrap import start_quick_backend
+    start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
     from PIL import Image
     from core.settings.visualizer_presets import get_preset_names, resolve_visualizer_activation_payload
     from rendering.quick import bootstrap

@@ -13,8 +13,8 @@ graphics backend once, and every answer about it comes from here (:func:`active_
   setting (Settings -> Display, ``display.render_backend_mode``: ``core.settings.render_backend``), read once here
   before Qt exists; a change applies at the next start. The diagnostic switch ``--graphics-backend=<name>``
   (``core.diagnostics.experiment_flags``, never an environment variable) overrides it for that run.
-  Every other caller (tests, tools, harnesses) names its backend or runs the switch, else OpenGL: none of them
-  reads the operator's profile.
+  Every other caller (tests, tools, harnesses) names its backend or runs the switch, else the setting's default,
+  Vulkan (OpenGL is only its fallback): none of them reads the operator's profile.
 - On Vulkan every product Qt Quick window renders on a device of the native core's, given to it before its first
   show (D6 points 1 and 2: :func:`host_or_quit_quick_window`); the process's Vulkan instance is the module's, made
   after the application and before any window (:func:`start_quick_backend`).
@@ -411,7 +411,7 @@ def configure_quick_graphics(
 
     The backend is the owner's choice (:func:`active_quick_backend`): ``backend`` names the request, else the
     diagnostic switch does (``--graphics-backend``), else, with ``from_setting`` (the product start only), the
-    Graphics Backend setting, else OpenGL. Every backend gets the same OpenGL surface format
+    Graphics Backend setting, else its default, Vulkan. Every backend gets the same OpenGL surface format
     and application attributes, so a Vulkan start that falls back before any window exists runs exactly the OpenGL
     product configuration. ``start_state_dir`` is where Vulkan start records live; when None, only the product start
     (``from_setting``) keeps them, in the product's state folder. Every other caller keeps none: a tool's or test's
@@ -478,8 +478,10 @@ def configure_quick_graphics(
 class QuickBackend:
     """The Qt Quick graphics backend this process runs: the one owner's answer (D10 point 1)."""
 
-    api: str = "opengl"          # what the process runs: one of QUICK_BACKENDS
-    requested: str = "opengl"    # what was asked for (the diagnostic switch, else the setting, else OpenGL)
+    # Vulkan is the default backend and OpenGL only its fallback, so a process that has not started one reports Vulkan
+    # (the Graphics Backend setting's canonical default, ``core.settings.render_backend``).
+    api: str = "vulkan"          # what the process runs: one of QUICK_BACKENDS
+    requested: str = "vulkan"    # what was asked for (the diagnostic switch, else the setting, else the default)
     reason: str = ""             # why ``api`` is not ``requested``; "" when it is
     requested_by: str = "default"  # who asked: "argument" (a caller or the switch), "setting" or "default"
 
@@ -521,7 +523,7 @@ _owner = _BackendOwner()
 
 
 def active_quick_backend() -> QuickBackend:
-    """The backend this process runs (OpenGL until the owner chose otherwise)."""
+    """The backend this process runs (the default, Vulkan, until the owner chose otherwise)."""
     return _owner.backend
 
 
@@ -658,13 +660,17 @@ def _choose_quick_backend(backend: str | None, state_dir: Path | None, *,
         requested_by = "default"
         if setting_reader is not None:
             backend, requested_by = setting_reader(), "setting"
-    requested = str(backend or "opengl").strip().lower()
+    if not backend:
+        from core.settings.render_backend import render_backend_default
+
+        backend = render_backend_default()
+    requested = str(backend).strip().lower()
     if requested not in QUICK_BACKENDS:
         raise ValueError(f"unknown Qt Quick backend {backend!r} (the backends are {', '.join(QUICK_BACKENDS)})")
     _logger().info("[QUICK_BACKEND] %s requested by %s", _QT_GRAPHICS_API_NAMES[requested],
                    _REQUESTED_BY_TEXT[requested_by])
     if requested == "opengl":
-        _owner.backend = QuickBackend(requested_by=requested_by)
+        _owner.backend = QuickBackend("opengl", "opengl", requested_by=requested_by)
         return _owner.backend
     if sys.platform == "linux":
         # Linux never changes the selected API because of a previous start failure.

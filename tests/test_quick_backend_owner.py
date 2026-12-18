@@ -65,12 +65,16 @@ def _write(state_dir: Path, name: str, record: dict) -> Path:
 # ------------------------------------------------------------------------------------------------- the choice, in process
 
 
-def test_without_a_request_the_owner_runs_opengl_and_keeps_no_record(tmp_path):
-    chosen = bootstrap._choose_quick_backend(None, tmp_path)
+def test_without_a_request_the_owner_runs_vulkan_the_default_and_keeps_no_record():
+    # Vulkan is the default and OpenGL only its fallback: a start nobody asked a backend of (a harness, a tool) runs
+    # Vulkan, the Graphics Backend setting's canonical default, without reading the setting or keeping a start record.
+    from core.settings.render_backend import render_backend_default
+
+    chosen = bootstrap._choose_quick_backend(None, None)
     assert chosen == bootstrap.QuickBackend() == bootstrap.active_quick_backend()
-    assert (chosen.api, chosen.requested, chosen.reason, chosen.qt_graphics_api) == ("opengl", "opengl", "", "OpenGL")
-    assert bootstrap.quick_backend_api() == "opengl"
-    assert not (tmp_path / bootstrap.START_RECORD_FOLDER).exists()      # the product path touches no state
+    assert (chosen.api, chosen.requested, chosen.reason, chosen.qt_graphics_api) == ("vulkan", "vulkan", "", "Vulkan")
+    assert chosen.api == render_backend_default() and bootstrap.quick_backend_api() == "vulkan"
+    assert chosen.requested_by == "default" and bootstrap._owner.record is None
 
 
 def test_the_switch_is_the_request_when_none_is_named(tmp_path):
@@ -208,7 +212,7 @@ def test_the_test_suite_resolves_the_state_folder_inside_its_own_data_root():
 
 
 @pytest.mark.usefixtures("windows_backend_policy")
-def test_hosting_a_window_on_opengl_hosts_it_on_the_core_or_degrades_that_window_alone(qt_app, caplog):
+def test_hosting_a_window_on_opengl_hosts_it_on_the_core_or_degrades_that_window_alone(qt_app, caplog, monkeypatch):
     # N5.2h: OpenGL windows are hosted on the native core too (its frame driver records the background layer); with no
     # core there is nothing to host on. Audit item 6: a window the core refuses shows the degraded display alone (one
     # error for it), never a quit, and the core stays loaded: the next window is hosted, and the started process never
@@ -233,6 +237,7 @@ def test_hosting_a_window_on_opengl_hosts_it_on_the_core_or_degrades_that_window
             attached.append(window)
             return Host(10 + len(attached))
 
+    monkeypatch.setattr(bootstrap._owner, "backend", bootstrap.QuickBackend("opengl", "opengl"))   # the subject: OpenGL
     refused, other = QQuickWindow(), QQuickWindow()            # never shown: no frame, no device
     try:
         assert bootstrap._owner.backend.api == "opengl"
@@ -535,11 +540,11 @@ emit(report)
 @needs_module
 def test_the_default_path_loads_the_native_core_and_hosts_its_windows_without_a_record(tmp_path):
     report = _probe(_PRELUDE + _DEFAULT_PATH, tmp_path)
-    assert report["configured_api"] == "OpenGL" and report["backend"] == ["opengl", "opengl", ""]
+    assert report["configured_api"] == "Vulkan" and report["backend"] == ["vulkan", "vulkan", ""]   # the default
     assert report["module_loaded"] is True and report["core"] is True and report["degraded"] == ""
     assert report["hosts"] == 1 and report["host"]["kind"] == "window" and report["host"]["attached"]
     assert report["visible"] is False and report["hosts_left"] == 0      # never shown; destroyed closes the host
-    assert report["records"] == [] and not (tmp_path / bootstrap.START_RECORD_FOLDER).exists()
+    assert report["records"] == []                                       # the start completed: no record is left
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows' core-less degraded display; Linux refuses a start "
@@ -547,9 +552,13 @@ def test_the_default_path_loads_the_native_core_and_hosts_its_windows_without_a_
 def test_the_default_path_without_a_module_runs_the_degraded_display(tmp_path):
     (tmp_path / "no_module").mkdir()
     report = _probe(_PRELUDE + _DEFAULT_PATH, tmp_path, step="no_module")
-    assert report["configured_api"] == "OpenGL" and report["backend"][0] == "opengl"
+    # The default asks for Vulkan; with no core the start falls back to OpenGL and says why (the fallback, never the
+    # default), and the failed start is recorded.
+    assert report["configured_api"] == "Vulkan" and report["backend"][:2] == ["opengl", "vulkan"]
+    assert "not built" in report["backend"][2]
     assert report["core"] is False and "did not load" in report["degraded"]
-    assert report["hosts"] == 0 and report["visible"] is False and report["records"] == []
+    assert report["hosts"] == 0 and report["visible"] is False
+    assert [record["state"] for record in report["records"]] == ["failed"]
 
 
 @needs_module
@@ -848,7 +857,8 @@ def test_an_exiting_stop_releases_the_vulkan_window_and_the_process_exits_cleanl
 
 @needs_module
 def test_the_hidden_host_is_created_once_per_process_and_kept(tmp_path):
-    # Facts J1: on OpenGL Qt's threaded render control keeps 2 handles and 1 USER object per create and destroy.
+    # Facts J1: on OpenGL Qt's threaded render control keeps 2 handles and 1 USER object per create and destroy, so the
+    # host is kept on every backend; here on the default, Vulkan.
     script = _PRELUDE + r'''
 configured = bootstrap.configure_quick_graphics(reason="n27-hidden", start_state_dir=state_dir)
 from PySide6.QtGui import QGuiApplication
@@ -884,7 +894,7 @@ emit(report)
     report = _probe(script, tmp_path)
     assert report["same"] is True and report["created"] == 1
     assert report["live_hosts"] == report["live_hosts_after"] == 1
-    assert report["api"] == "opengl" and "created once and kept" in report["other_size"]
+    assert report["api"] == "vulkan" and "created once and kept" in report["other_size"]
     assert "created once and kept" in report["timed_while_kept"]
     assert report["timed"] == {"created": 2, "live_hosts": 1, "first_closed": True, "kept": True}
     assert report["closed_at_quit"] is True and report["live_hosts_at_exit"] == 0

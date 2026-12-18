@@ -2417,7 +2417,7 @@ def child(args) -> dict:
     if args.api in ("opengl", "reference"):
         from rendering.quick.bootstrap import configure_quick_graphics
 
-        configure_quick_graphics(reason="post-stage-check")
+        configure_quick_graphics(backend="opengl", reason="post-stage-check")
         if args.api == "opengl" and "gl_errors" in args.rounds:
             from PySide6.QtGui import QSurfaceFormat
 

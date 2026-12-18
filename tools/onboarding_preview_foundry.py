@@ -394,7 +394,7 @@ def open_hidden_gl_application(reason: str):
 
     if os.environ.get("QT_QPA_PLATFORM", "").lower() not in ("", "windows"):
         raise SystemExit("needs the Windows QPA (hidden GL); nothing is ever shown")
-    configure_quick_graphics(reason=reason)
+    configure_quick_graphics(backend="opengl", reason=reason)          # hidden GL renders, nothing shown
     return QGuiApplication.instance() or QGuiApplication([reason])
 
 
@@ -2043,7 +2043,7 @@ def main(argv: list[str] | None = None) -> int:
             _build_transition_previews(output)
         elif args.widgets_worker or args.widgets_only:
             from rendering.quick.bootstrap import configure_quick_graphics
-            configure_quick_graphics(reason="onboarding-preview-foundry")
+            configure_quick_graphics(backend="opengl", reason="onboarding-preview-foundry")
             output = args.output.resolve()
             output.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix="srpss-onboarding-preview-") as temporary:

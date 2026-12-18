@@ -1952,7 +1952,7 @@ def main(argv=None) -> int:
         pass
     from rendering.quick.bootstrap import configure_quick_graphics
 
-    configure_quick_graphics(reason="owner-render-parity")      # Qt Quick on OpenGL, as the product selects it
+    configure_quick_graphics(backend="opengl", reason="owner-render-parity")  # the owner replay's GL process
     if args.api == "vulkan":
         # Qt Quick's API is the process's: the module's hidden host renders on Vulkan (its own device), while the
         # owner's unshown scene is never rendered and the bootstrap's backend stays the OpenGL one the owner replay

@@ -19,7 +19,7 @@ from rendering.quick.bootstrap import (  # noqa: E402
 
 
 configure_quick_environment()
-configure_quick_graphics(reason="qtquick-reddit-smoke")
+configure_quick_graphics(backend="opengl", reason="qtquick-reddit-smoke")  # an unhosted QQuickWindow: OpenGL
 
 from PySide6.QtCore import QEventLoop, QObject, QSize, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter  # noqa: E402

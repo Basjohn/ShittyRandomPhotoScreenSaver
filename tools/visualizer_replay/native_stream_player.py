@@ -259,7 +259,7 @@ def _child(args, cleanup) -> dict:
     if api == "opengl":
         from rendering.quick.bootstrap import configure_quick_graphics
 
-        configure_quick_graphics(reason="native-stream-player")
+        configure_quick_graphics(backend="opengl", reason="native-stream-player")
         from PySide6.QtWidgets import QApplication
 
         app = QApplication([sys.argv[0]])

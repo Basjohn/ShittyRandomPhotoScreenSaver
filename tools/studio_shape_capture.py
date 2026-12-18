@@ -339,6 +339,8 @@ def main() -> int:
     configure_quick_graphics(reason="studio-shape-capture")
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv)
+    from rendering.quick.bootstrap import start_quick_backend
+    start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
     from rendering.quick import bootstrap
     try:
         record = capture(args.output, mode=args.mode, theme=args.theme, dpr=args.dpr, size=(width, height),

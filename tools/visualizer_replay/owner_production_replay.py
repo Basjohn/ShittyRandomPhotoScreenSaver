@@ -164,6 +164,10 @@ def production_owner_replay(clip: Any, mode: str, *, preset: int = 0, generation
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
     from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding, VisualizerHostServices
 
+    if QApplication.instance() is None:           # the owner replay's GL process, by name (Vulkan is the default)
+        from rendering.quick.bootstrap import configure_quick_graphics
+
+        configure_quick_graphics(backend="opengl", reason="owner-production-replay")
     app = QApplication.instance() or QApplication([])
     reanalysis = PcmReanalysis() if get_visualizer_mode_descriptor(mode).raw_musical_signals else None
     factory = QuickSceneFactory()

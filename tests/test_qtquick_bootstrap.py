@@ -58,15 +58,17 @@ def test_main_bootstraps_environment_before_qt_and_graphics_before_application()
     )
 
 
-#: Child processes that build a display window without loading the native core: Windows' core-less degraded display.
-#: Linux has none (an unhosted window is refused, ``bootstrap.host_quick_window``).
+#: A child process that builds an OpenGL display window without loading the native core: Windows' core-less degraded
+#: display. Linux has none (an unhosted window is refused, ``bootstrap.host_quick_window``).
 _CORE_LESS_WINDOW = pytest.mark.skipif(sys.platform != "win32", reason="builds a display window with no native core, "
                                        "which only Windows admits (degraded display); Linux refuses it")
 
 
-@pytest.mark.parametrize("entrypoint", ["production", "flicker", pytest.param("resize", marks=_CORE_LESS_WINDOW),
-                                        pytest.param("stack", marks=_CORE_LESS_WINDOW)])
-def test_graphics_bootstrap_selects_proven_opengl_profile_in_clean_process(entrypoint, tmp_path):
+@pytest.mark.parametrize("entrypoint", ["production", "flicker", "resize", "stack"])
+def test_graphics_bootstrap_selects_the_vulkan_default_and_the_proven_surface_format_in_clean_process(entrypoint,
+                                                                                                     tmp_path):
+    # Vulkan is the default and OpenGL only its fallback; every backend gets the same OpenGL 4.6 Core surface format.
+    # The capture tools start the native core as the product does, so their display windows are hosted.
     script = r'''
 import json
 import os
@@ -136,7 +138,7 @@ print(json.dumps({
     report = json.loads(completed.stdout.strip().splitlines()[-1])
     assert report == {
         "render_loop": "threaded",
-        "graphics_api": "OpenGL",
+        "graphics_api": "Vulkan",
         "major": 4,
         "minor": 6,
         "profile": "CoreProfile",
@@ -154,7 +156,7 @@ import os
 import sys
 
 from rendering.quick.bootstrap import configure_quick_graphics
-configure_quick_graphics(reason="empty-display-window-probe")
+configure_quick_graphics(backend="opengl", reason="empty-display-window-probe")   # its subject: the GL context
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication

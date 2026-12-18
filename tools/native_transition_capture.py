@@ -39,7 +39,7 @@ def ensure_application():
 
     app = QCoreApplication.instance()
     if app is None:
-        configure_quick_graphics(reason="native-transition-capture")
+        configure_quick_graphics(backend="opengl", reason="native-transition-capture")
         app = QGuiApplication([sys.argv[0] if sys.argv else "native-transition-capture"])
     elif not isinstance(app, QGuiApplication):
         raise RuntimeError("the native transition capture needs a QGuiApplication, not a QCoreApplication")

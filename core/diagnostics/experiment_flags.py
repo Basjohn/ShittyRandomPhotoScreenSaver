@@ -47,7 +47,7 @@ Admissions:
   Graphics Backend setting (Settings -> Display, ``core.settings.render_backend``) says (D10 point 1): the one
   backend owner, ``rendering.quick.bootstrap``, runs the process's Qt Quick windows on that API (Vulkan on the native
   core's device, D6). Tools pass it to pin a run's backend (``tools/d1_run.py --app-arg=--graphics-backend=vulkan``).
-  Absent or any other value: the product start runs the setting, every other caller OpenGL
+  Absent or any other value: the product start runs the setting, every other caller the default, Vulkan
   (:func:`graphics_backend_request`). Only the ``=`` form is one token.
 
 All are ordinary argv tokens in the ``=`` form, so a harness that launches a
@@ -92,7 +92,7 @@ class ExperimentFlags:
     # ``--gpu-pass-timing``: the native core's per-pass GPU timer, into the frame trace (N2.6).
     gpu_pass_timing: bool = False
     # ``--graphics-backend=<name>``: the Qt Quick graphics backend asked for (one of GRAPHICS_BACKENDS); None is the
-    # default (OpenGL). The backend owner (``rendering.quick.bootstrap``) decides what the process actually runs.
+    # default (Vulkan). The backend owner (``rendering.quick.bootstrap``) decides what the process actually runs.
     graphics_backend: str | None = None
 
     @property

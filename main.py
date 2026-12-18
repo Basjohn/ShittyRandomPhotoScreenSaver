@@ -1186,9 +1186,11 @@ def main(*, entrypoint: str = "main"):
     try:
         # The Graphics Backend setting, read once here (the --graphics-backend= switch overrides it).
         # PREVIEW (/p, Windows' Screen Saver dialog) shows nothing: it is not a product start, so it neither reads
-        # the setting nor reads or keeps the Vulkan start records (it would eat a real start's crash record).
-        quick_bootstrap = configure_quick_graphics(reason="startup",
-                                                   from_setting=mode is not ScreensaverMode.PREVIEW)
+        # the setting nor reads or keeps the Vulkan start records (it would eat a real start's crash record), and it
+        # starts the cheapest backend, OpenGL, never a Vulkan instance for nothing.
+        preview = mode is ScreensaverMode.PREVIEW
+        quick_bootstrap = configure_quick_graphics(reason="startup", from_setting=not preview,
+                                                   backend="opengl" if preview else None)
         fmt = quick_bootstrap.surface_format
         logger.info(
             "Qt Quick bootstrap configured (loop=%s, api=%s, gl=%s.%s, "
@@ -1213,8 +1215,8 @@ def main(*, entrypoint: str = "main"):
     from core.screen_labels import follow_screens
 
     follow_screens(app)         # before anything else listens to the screens: they ask it whose monitor each one is
-    # The backend owner's second step, before any Qt Quick window (D6 point 1): on the Vulkan rehearsal path the
-    # native core's instance, or OpenGL with the reason logged; on OpenGL nothing.
+    # The backend owner's second step, before any Qt Quick window (D6 point 1): on Vulkan the native core's instance
+    # (or the OpenGL fallback with the reason logged); on OpenGL the core alone (N5.2h).
     start_quick_backend()
     app.setApplicationName(APP_EXE_NAME)
     app.setOrganizationName("ShittyRandomPhotoScreenSaver")

@@ -1573,6 +1573,9 @@ def main():
         _apply_main_py_setup()
 
     app = QApplication(sys.argv)
+    if need_main_setup:
+        from rendering.quick.bootstrap import start_quick_backend
+        start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
 
     # Apply window icon like main.py does
     if need_main_setup:

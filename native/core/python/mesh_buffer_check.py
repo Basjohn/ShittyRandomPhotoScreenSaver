@@ -1443,7 +1443,7 @@ def child(args) -> dict:
     if args.api in ("opengl", "reference"):
         from rendering.quick.bootstrap import configure_quick_graphics
 
-        configure_quick_graphics(reason="mesh-buffer-check")
+        configure_quick_graphics(backend="opengl", reason="mesh-buffer-check")
         from PySide6.QtWidgets import QApplication
 
         app = QApplication([sys.argv[0]])

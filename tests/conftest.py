@@ -51,14 +51,15 @@ if sys.platform.startswith("linux"):
         pytest.exit(f"refusing to run Linux tests on the visible desktop: {_visible_desktop}; run them through "
                     "tools/linux_pytest.py (a private Xvfb display)", returncode=4)
 
-# Production-shaped Qt tests must establish the sole Quick graphics contract
-# before the first QApplication exists.  In particular, native render owners
-# require an actual current OpenGL 4.6 Core scene-graph context; accepting
-# Qt's Windows D3D11 default in the shared test fixture would exercise a
-# renderer contract production never permits.
+# Production-shaped Qt tests must establish the Quick graphics contract before the first QApplication exists, or Qt's
+# Windows default (D3D11) would exercise a renderer production never runs. Vulkan is the product's default and OpenGL
+# only its fallback, but the in-process suite still runs on OpenGL: on Vulkan every window must be hosted on the native
+# core, which a test process does not start, and the GL transition tests need a GL process (Qt fixes the backend once a
+# process). Moving it is `Docs/Tasks/Hygiene.md`'s box "Run the in-process suite on Vulkan". A test whose subject
+# depends on what the run can draw states it (``run_on``, ``vulkan_run``); tools and harnesses default to Vulkan.
 from rendering.quick.bootstrap import configure_quick_graphics
 
-configure_quick_graphics(reason="pytest-conftest")
+configure_quick_graphics(backend="opengl", reason="pytest-conftest")
 
 from PySide6.QtWidgets import QApplication
 
@@ -264,6 +265,19 @@ def pytest_runtest_makereport(item, call):
         report = outcome.get_result()
         report.outcome = "skipped"
         report.longrepr = (str(item.path), int(item.location[1] or 0), f"Skipped: {blocked}")
+
+
+@pytest.fixture(autouse=True)
+def _the_quick_backend_owner_is_restored():
+    """A test that asks the backend owner to choose (``_choose_quick_backend``) changes the process's answer without
+    starting anything; later tests then saw Vulkan-only controls in an OpenGL process. The answer is put back."""
+    from rendering.quick import bootstrap
+
+    owner = bootstrap._owner
+    kept = (owner.backend, owner.missing_abilities, owner.record)
+    yield
+    bootstrap._owner = owner                   # a test that reset the owner (a fresh one answers Vulkan) is undone
+    owner.backend, owner.missing_abilities, owner.record = kept
 
 
 @pytest.fixture

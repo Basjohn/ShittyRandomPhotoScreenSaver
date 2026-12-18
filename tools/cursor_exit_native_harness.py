@@ -122,6 +122,8 @@ def _child(path: str, production_flags: bool = False, prime_pointer: bool = True
 
     api = observer._Win32()
     app = QApplication(sys.argv[:1])
+    from rendering.quick.bootstrap import start_quick_backend
+    start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
     shape = path.rsplit("_", 1)[1]
     interaction = shape in ("hand", "halo")
     stays = path.startswith("stay_")

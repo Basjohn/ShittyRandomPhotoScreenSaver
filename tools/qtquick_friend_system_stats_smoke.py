@@ -27,7 +27,7 @@ from rendering.quick.bootstrap import (  # noqa: E402
 
 
 configure_quick_environment()
-configure_quick_graphics(reason="qtquick-friend-system-stats-smoke")
+configure_quick_graphics(backend="opengl", reason="qtquick-friend-system-stats-smoke")  # unhosted window
 
 from PySide6.QtCore import (  # noqa: E402
     QEventLoop,

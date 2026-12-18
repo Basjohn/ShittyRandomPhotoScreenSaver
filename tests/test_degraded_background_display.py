@@ -13,7 +13,9 @@ from rendering.quick import bootstrap
 
 @pytest.fixture
 def fresh_owner():
+    # Every start here is an OpenGL one (a fresh owner answers the default, Vulkan): the degraded display's subject.
     bootstrap.reset_quick_backend_for_testing()
+    bootstrap._owner.backend = bootstrap.QuickBackend("opengl", "opengl")
     yield bootstrap._owner
     bootstrap.reset_quick_backend_for_testing()
 

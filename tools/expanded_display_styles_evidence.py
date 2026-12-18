@@ -188,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("needs the Windows QPA (hidden GL); nothing is ever shown")
     from rendering.quick.bootstrap import configure_quick_graphics
 
-    configure_quick_graphics(reason="expanded-display-styles-evidence")
+    configure_quick_graphics(backend="opengl", reason="expanded-display-styles-evidence")  # hidden GL
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["expanded-display-styles-evidence"])

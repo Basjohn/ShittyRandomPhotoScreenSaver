@@ -127,6 +127,7 @@ def test_the_device_is_asked_once_and_only_on_vulkan(monkeypatch):
 
     owner = bootstrap._BackendOwner()
     monkeypatch.setattr(bootstrap, "_owner", owner)
+    owner.backend = bootstrap.QuickBackend("opengl", "opengl")
     bootstrap._learn_device_abilities(Host({"available": False}))
     assert Host.asked == 0 and owner.missing_abilities is None                # OpenGL: no such device
     owner.backend = bootstrap.QuickBackend("vulkan", "vulkan")

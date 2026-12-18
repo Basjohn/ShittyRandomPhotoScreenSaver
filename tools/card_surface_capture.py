@@ -530,7 +530,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("needs the Windows QPA (hidden GL); nothing is ever shown")
     if args.borderless:
         apply_borderless()
-    configure_quick_graphics(reason="card-surface-capture")
+    configure_quick_graphics(backend="opengl", reason="card-surface-capture")   # its subject: a hidden GL texture
     app = QGuiApplication(["card-surface-capture"])
     del app
     from tools import onboarding_preview_foundry as foundry

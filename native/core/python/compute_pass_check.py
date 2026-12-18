@@ -1246,7 +1246,7 @@ def child(args) -> dict:
     if args.api in ("opengl", "reference"):
         from rendering.quick.bootstrap import configure_quick_graphics
 
-        configure_quick_graphics(reason="compute-pass-check")
+        configure_quick_graphics(backend="opengl", reason="compute-pass-check")
         from PySide6.QtWidgets import QApplication
 
         app = QApplication([sys.argv[0]])

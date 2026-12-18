@@ -961,8 +961,10 @@ stays selectable in Settings as the fallback.
 
 **As built (N2.7, 13 Nov 2026; Python only, on the module of 2bec597a).**
 - The owner is `rendering/quick/bootstrap.py`: `configure_quick_graphics` chooses once (the request, else
-  `--graphics-backend=vulkan|opengl` from `core.diagnostics.experiment_flags`, else OpenGL) and every backend gets the
-  same OpenGL surface format and attributes; `start_quick_backend` (after the application, before any window, called by
+  `--graphics-backend=vulkan|opengl` from `core.diagnostics.experiment_flags`, else OpenGL; since 18 Dec 2026, else
+  the Graphics Backend setting's canonical default, Vulkan: the operator's rule is that Vulkan is the default and
+  OpenGL only its fallback) and every backend gets the same OpenGL surface format and attributes;
+  `start_quick_backend` (after the application, before any window, called by
   `main.py`) loads the module and creates the process instance on Vulkan; `active_quick_backend()` and
   `quick_backend_api()` answer for the process. The lead runs it with
   `tools/d1_run.py --app-arg=--graphics-backend=vulkan`.

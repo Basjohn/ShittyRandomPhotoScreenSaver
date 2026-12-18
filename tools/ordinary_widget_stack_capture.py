@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QEvent, QMetaObject, Qt, qInstallMessageHandler
+from PySide6.QtCore import QCoreApplication, QEvent, QMetaObject, Qt, QtMsgType, qInstallMessageHandler
 from PySide6.QtGui import QImage, QColor
 from PySide6.QtWidgets import QApplication
 
@@ -28,12 +28,16 @@ def capture(output: Path) -> None:
     configure_quick_graphics(reason="ordinary-widget-stack-capture")
     output.mkdir(parents=True, exist_ok=False)
     app = QApplication([])
+    from rendering.quick.bootstrap import start_quick_backend
+    start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
     artwork = QImage(180, 240, QImage.Format.Format_ARGB32)
     artwork.fill(QColor("#3e6685"))
     path = output / "fixture.png"
     assert artwork.save(str(path))
     messages = []
-    prior = qInstallMessageHandler(lambda _kind, _context, message: messages.append(str(message)))
+    # Warnings and errors fail the capture; a Qt info line (the native core names its Vulkan device) does not.
+    prior = qInstallMessageHandler(lambda kind, _context, message: messages.append(str(message))
+                                   if kind not in (QtMsgType.QtInfoMsg, QtMsgType.QtDebugMsg) else None)
     window = QuickDisplayWindow(screen_index=0, runtime_generation=91, screen=app.primaryScreen(),
         policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False, accepts_focus=False))
     window.setGeometry(80, 80, 1500, 1000)
