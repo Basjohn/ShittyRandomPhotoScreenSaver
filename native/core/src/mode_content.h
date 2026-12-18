@@ -205,7 +205,6 @@
 #include <rhi/qrhi.h>
 #include <rhi/qshader.h>
 
-#include <bitset>
 #include <memory>
 
 namespace srpss_core {
@@ -218,7 +217,30 @@ namespace srpss_core {
 // surface field, N6.3's smoke, N6.8's frost, N4.k's shafts: about 71; Docs/Tasks/Design/N4_h_Shadows.md); the
 // missing-mesh mask is a bit set of this size (PassMask), so the limit is the only number.
 constexpr int kMaxModePasses = 128;
-using PassMask = std::bitset<kMaxModePasses>;
+constexpr int kPassMaskWords = (kMaxModePasses + 63) / 64;
+// A bit a pass, as wide as the pass limit. Words of its own, not std::bitset: the core imports no STL DLL, and
+// bitset's checked set() imports msvcp140's out-of-range thrower (the import check refuses that module).
+struct PassMask {
+    quint64 words[kPassMaskWords] = {};
+    void set(int pass) { words[pass / 64] |= quint64(1) << (pass % 64); }
+    bool none() const
+    {
+        for (quint64 word : words) {
+            if (word != 0)
+                return false;
+        }
+        return true;
+    }
+    bool operator==(const PassMask &other) const
+    {
+        for (int i = 0; i < kPassMaskWords; ++i) {
+            if (words[i] != other.words[i])
+                return false;
+        }
+        return true;
+    }
+    bool operator!=(const PassMask &other) const { return !(*this == other); }
+};
 constexpr int kMaxModeUnread = 16; // ABI 26: the record fields a program may leave unread
 
 struct ModeCard;

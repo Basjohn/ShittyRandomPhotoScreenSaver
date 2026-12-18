@@ -532,7 +532,7 @@ def limits_hold_extruded_bubble(mode_h: str, targets_h: str, mode_cpp: str) -> b
     mask = _function(mode_cpp, "PassMask ModeContent::missingMeshMask() const", "\n}\n")
     return (passes >= EB_PASSES_WITH_CHECK and targets >= EB_TARGETS_WITH_CUBE
             and passes == mode.MAX_PASSES and targets == mode.MAX_TARGETS
-            and "using PassMask = std::bitset<kMaxModePasses>;" in mode_h      # one bit a pass, whatever the limit
+            and "constexpr int kPassMaskWords = (kMaxModePasses + 63) / 64;" in mode_h   # a bit a pass at any limit
             and "(2 * i" not in mask and mask.count("mask.set(i);") == 2)
 
 
@@ -547,8 +547,8 @@ def test_the_limits_hold_extruded_bubbles_program_and_the_mesh_mask_holds_them()
                                            mode_cpp)
     assert not limits_hold_extruded_bubble(mode_h, re.sub(r"kMaxSceneTargets = \d+;", "kMaxSceneTargets = 4;",
                                                           targets_h), mode_cpp)
-    assert not limits_hold_extruded_bubble(mode_h.replace("using PassMask = std::bitset<kMaxModePasses>;",
-                                                          "using PassMask = quint64;"), targets_h, mode_cpp)
+    assert not limits_hold_extruded_bubble(mode_h.replace("constexpr int kPassMaskWords = (kMaxModePasses + 63) / 64;",
+                                                          "constexpr int kPassMaskWords = 1;"), targets_h, mode_cpp)
     assert not limits_hold_extruded_bubble(mode_h, targets_h, mode_cpp.replace(
         "mask.set(i);\n        }\n        // N3.3", "mask.set(2 * i + slot);\n        }\n        // N3.3"))
 
