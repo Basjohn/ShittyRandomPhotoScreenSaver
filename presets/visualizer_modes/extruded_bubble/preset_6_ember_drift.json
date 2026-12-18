@@ -8,7 +8,7 @@
       "spotify_visualizer": {
         "extruded_bubble_adaptive_sensitivity": true,
         "extruded_bubble_aperture": 0.2,
-        "extruded_bubble_atmosphere": 0.0,
+        "extruded_bubble_atmosphere": 0.4,
         "extruded_bubble_audio_block_size": 512,
         "extruded_bubble_auto_rotate": false,
         "extruded_bubble_auto_rotate_after": 20,
@@ -136,7 +136,7 @@
         "extruded_bubble_light_type": "Sunlit Surface",
         "extruded_bubble_light_width": 1.0,
         "extruded_bubble_lighting_coverage": "BEAM",
-        "extruded_bubble_lit_glass": 0.0,
+        "extruded_bubble_lit_glass": 0.4,
         "extruded_bubble_manual_floor": 0.12,
         "extruded_bubble_microbubble_reactivity": [
           1.0,
@@ -208,7 +208,7 @@
           0.25,
           0.8
         ],
-        "extruded_bubble_stream_wander": 0.0,
+        "extruded_bubble_stream_wander": 0.5,
         "extruded_bubble_surface_brightness": 0.7,
         "extruded_bubble_surface_style": "Ripples",
         "extruded_bubble_sustained": 0.6,
