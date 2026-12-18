@@ -42,6 +42,10 @@ The operator's items:
     the view, then the ramp into recorded music; a Sonnet audit from the diff.
   - [ ] Spot-check the ribbon's gradient controls in the Studio. Defect (operator): a block moves right but not left.
     Reproduce it, fix it at its owner and test the behaviour.
+    [~] Built (18 Dec): the strip's Repeater took the node list as its model, so every drag move (and the press
+    itself) rebuilt every node and the MouseArea holding the drag; the move also ignored the MouseArea's -4 px margin,
+    biasing each move 4 px right. The Repeater now counts the nodes and the move places the pointer on the strip less
+    its grab. `tests/test_studio_gradient_drag.py` drags both ways (the original QML fails both).
 - [ ] **3. Presets in the context menu by default, with a click guard.** This promotes the Select Preset row of
   [QoL's Context Menu pill](QoL.md) ahead of the pill; that box's rules hold (the live preset owner, the existing
   dropdown protections, no second selector). Presets are mutable and change often: no preset manifests, pinned names

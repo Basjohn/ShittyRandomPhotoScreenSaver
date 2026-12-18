@@ -1039,6 +1039,8 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   the land and keeping water and land, lazy spec bodies, migration and pose/art separation (the Studio brush's
   stroke-batched save, Undo and reload: `tests/test_visualizer_studio_parity.py`); the brush box folding into a button
   and opening again through real clicks: `tests/test_studio_brush_panel.py`);
+- `tests/test_studio_gradient_drag.py` — a Studio gradient node follows the pointer both ways through real drags on
+  the strip and keeps its place on release (the node delegates survive the drag; the original QML fails both ways).
 - `tests/test_framed_scene_input.py`, `tests/test_neon_lake_renderer.py`, `tests/test_neon_lake_reaction.py` — actual
   native WASD/Alt input, five-key settlement/reload with fixed card/viewport, production QSG rounded stencil plus
   inherited scissor, warm resource reuse and two independent contexts, GPU quiet/onset/sustained classification and
