@@ -94,6 +94,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   (`Docs/Guardrails/Linux_Compatibility.md` §1, §5, §9).
 - New platform-facing work (power, display, input) still ships a basic Linux path or an explicit inert one alongside the
   Windows path, so it never needs its own Linux audit later (operator, 5 Nov).
+- Debian WSL2 runs are the lead's call, no question needed (operator, 18 Dec: "You don't need my permission to run the
+  WSL2 tests when you choose to"). Displays may be off later: probe them before a run, never assume either way.
 
 ### Accepted baseline (not live work)
 
@@ -133,6 +135,10 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
+- [ ] **10a — The operator's small changes (18 Dec), before the next primitive and its preset:** [Vertex Trace and
+  cloud drift follow the music, a terrain Smooth brush, the Waveform ribbon's idle speed and gradient blocks, presets in
+  the context menu, the suite on Vulkan](Docs/Tasks/Small_Changes.md). After the Kelp Habitat merge, presets 2–7 and the
+  debt the merge left.
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
   Melt Pool").** Started 17 Dec with Kelp Cathedral's: N6.2, then N4.h, then N4.k, held strictly to its goal picture.
   [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
