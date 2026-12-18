@@ -138,7 +138,10 @@ The operator's items:
         Prove an empty near layer composites to the scene exactly (`native_stream_player --against`, EB frozen and Kelp)
         and first count how many frames have no near shell (the gain is those frames only). Ruled out: a coarse-mip
         early-out in the gather, since Vulkan's odd-size linear-blit levels (3840 x 2112 is odd at level 6) can drop
-        texels, so an all-zero coarse level proves nothing.
+        texels, so an all-zero coarse level proves nothing. Ceiling (hidden, D1, frozen, 18 Dec): the unit is 1.12 ms of
+        a 5.52 ms frame at 2760 MHz (~20 %); but forcing `near_layer` 0 stopped the Visualizer presenting at all
+        (live_check: no correlated swaps, `20261218_eb_near_off`), so first find what downstream waits on the near layer
+        (the DefocusStep's output feeding `scene_show`, or the prepared reveal) before gating it.
 - [ ] **2.4 Native / DLSS / FSR, next session, with the other cuts spotted** (operator, 18 Dec: "add DLSS and FSR to the
       docs/plan if any modes can use it properly since 4K is the biggest cost increaser. It will be Native/DLSS/FSR. But
       only implemented next session with other cuts you spot. Again it is OPTIONAL and will be Native by default so
