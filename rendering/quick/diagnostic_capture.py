@@ -89,18 +89,30 @@ def capture_whole_screen(*, screen, screen_index: int) -> Path | None:
             _capture_busy.release()
 
 
+def capture_screen_of(owner) -> Path | None:
+    """The whole display ``owner`` (a QWidget or QWindow) is on."""
+    from PySide6.QtGui import QGuiApplication
+    screen = owner.screen()
+    screens = QGuiApplication.screens()
+    return capture_whole_screen(screen=screen, screen_index=screens.index(screen) if screen in screens else 0)
+
+
 def attach_screen_capture_shortcut(owner) -> object | None:
-    """Ctrl+\\ on a Settings or Studio window (a QWidget or QWindow): saves the whole display it is on. Nothing is
-    installed where capture is not allowed (a frozen release run)."""
+    """Ctrl+\\ on a Settings window (a QWidget): saves the whole display it is on. Nothing is installed where capture
+    is not allowed (a frozen release run). The shortcut holds its owner weakly (the owner holds the shortcut). The
+    Studio takes the key in its own shell's key handler (``StudioBridge.captureScreen``)."""
     if not capture_allowed():
         return None
+    import weakref
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
+    from PySide6.QtGui import QKeySequence, QShortcut
+
+    held = weakref.ref(owner)
 
     def capture() -> None:
-        screen = owner.screen()
-        screens = QGuiApplication.screens()
-        capture_whole_screen(screen=screen, screen_index=screens.index(screen) if screen in screens else 0)
+        live = held()
+        if live is not None:
+            capture_screen_of(live)
 
     shortcut = QShortcut(QKeySequence("Ctrl+\\"), owner)
     shortcut.setContext(Qt.ShortcutContext.WindowShortcut)

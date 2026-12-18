@@ -140,6 +140,10 @@ Rectangle {
             event.accepted = true
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
             studio.redo(); event.accepted = true
+        } else if (event.key === Qt.Key_Backslash && (event.modifiers & Qt.ControlModifier)
+                   && !(event.modifiers & Qt.AltModifier) && studio.screenCaptureAllowed === true) {
+            if (!event.isAutoRepeat) studio.captureScreen()      // Ctrl+\: the whole display, script runs only
+            event.accepted = true
         } else if (event.key === Qt.Key_Space && !(event.modifiers & Qt.ControlModifier)) {
             studio.togglePlay(); event.accepted = true
         } else if (event.key === Qt.Key_F11) {

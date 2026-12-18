@@ -872,6 +872,22 @@ class StudioBridge(QObject):
         if brush.refusals != refusals and notice and getattr(self, "_message", "") != notice:
             self.notify(notice)
 
+    def _screen_capture_allowed(self) -> bool:
+        from rendering.quick.diagnostic_capture import capture_allowed
+        return capture_allowed()
+
+    # Ctrl+\ (operator, 18 Dec): the shell asks only where capture is allowed (never in a frozen release).
+    screenCaptureAllowed = Property(bool, _screen_capture_allowed, constant=True)
+
+    @Slot()
+    def captureScreen(self) -> None:
+        """Save the whole display the Studio is on (``diagnostic_capture.capture_screen_of``)."""
+        surface = getattr(self._c, "surface", None)
+        window = getattr(surface, "window", None)
+        if window is not None:
+            from rendering.quick.diagnostic_capture import capture_screen_of
+            capture_screen_of(window)
+
     @Slot(bool)
     @_attached
     def setBrushActive(self, active: bool) -> None:

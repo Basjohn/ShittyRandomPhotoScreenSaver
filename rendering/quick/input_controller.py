@@ -324,7 +324,9 @@ class QuickInputController(RuntimeInputOwner):
             from .diagnostic_capture import capture_allowed
             if capture_allowed():
                 if not event.isAutoRepeat():
-                    if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                    held = event.modifiers()
+                    # Ctrl without Alt: where \ is typed with AltGr, Windows reports Ctrl+Alt for a plain \.
+                    if held & Qt.KeyboardModifier.ControlModifier and not held & Qt.KeyboardModifier.AltModifier:
                         self.screen_capture_requested.emit()
                     else:
                         self.diagnostic_capture_requested.emit()

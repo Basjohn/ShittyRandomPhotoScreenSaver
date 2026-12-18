@@ -131,6 +131,42 @@ def test_the_whole_screen_is_saved_uncropped_and_one_at_a_time(qt_app, tmp_path,
     assert captures.capture_whole_screen(screen=Screen(), screen_index=2) is None
 
 
+def test_a_failed_grab_releases_the_lock(qt_app, tmp_path, monkeypatch):
+    from PySide6.QtGui import QPixmap
+    monkeypatch.setattr(captures, 'capture_allowed', lambda: True)
+    monkeypatch.setattr(captures, 'capture_directory', lambda: tmp_path/'captures')
+
+    class Empty:
+        def grabWindow(self, window_id): return QPixmap()
+
+    class Broken:
+        def grabWindow(self, window_id): raise RuntimeError('no screen')
+
+    assert captures.capture_whole_screen(screen=Empty(), screen_index=0) is None
+    assert captures.capture_whole_screen(screen=Broken(), screen_index=0) is None
+    assert captures._capture_busy.acquire(blocking=False)                # nothing left it held
+    captures._capture_busy.release()
+
+
+def test_ctrl_alt_backslash_is_the_widget_capture_for_altgr_layouts(qt_app, monkeypatch):
+    monkeypatch.setattr(captures, 'capture_allowed', lambda: True)
+    ctrl = QuickInputController(screen_index=0, runtime_generation=13)
+    widget, screen, exits = [], [], []
+    ctrl.diagnostic_capture_requested.connect(lambda: widget.append(True))
+    ctrl.screen_capture_requested.connect(lambda: screen.append(True))
+    for name in ('exit_requested', 'exit_screensaver_requested'):
+        if hasattr(ctrl, name):
+            getattr(ctrl, name).connect(lambda *a: exits.append(True))
+    altgr = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Backslash,
+                      Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier, '\\')
+    held = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Backslash, Qt.KeyboardModifier.ControlModifier, '\x1c')
+    try:
+        assert ctrl.handle_key_press(altgr) and ctrl.handle_key_press(held)
+        assert (len(widget), len(screen), len(exits)) == (1, 1, 0)
+    finally:
+        ctrl.deleteLater()
+
+
 def test_settings_and_studio_get_the_shortcut_only_where_capture_is_allowed(qt_app, monkeypatch):
     from PySide6.QtGui import QShortcut
     from PySide6.QtWidgets import QWidget
@@ -145,5 +181,13 @@ def test_settings_and_studio_get_the_shortcut_only_where_capture_is_allowed(qt_a
         monkeypatch.setattr(captures, 'capture_whole_screen', lambda **kw: asked.append(kw))
         shortcut.activated.emit()
         assert asked and asked[0]['screen'] is owner.screen()
+        import gc
+        import weakref
+        held = weakref.ref(owner)
+        shortcut.setParent(None)                               # the shortcut alone must not keep its owner
+        del owner
+        gc.collect()
+        assert held() is None
+        owner = QWidget()
     finally:
         owner.deleteLater()

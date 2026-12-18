@@ -1043,7 +1043,8 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   the strip and keeps its place on release (the node delegates survive the drag; the original QML fails both ways).
 - `tests/test_r38_capture_native.py` — also Ctrl+\\ (18 Dec): the saver's input asks for the whole screen with Ctrl
   and for the hovered widget without, one edge each; the whole screen is saved uncropped and one at a time; Settings
-  and the Studio get the shortcut only where capture is allowed.
+  gets the shortcut only where capture is allowed, holding its dialog weakly; a failed grab releases the lock; Ctrl+Alt
+  (AltGr) stays the widget capture; `tests/test_studio_screen_capture.py` drives Ctrl+\\ through the Studio's shell.
 - `tests/test_framed_scene_input.py`, `tests/test_neon_lake_renderer.py`, `tests/test_neon_lake_reaction.py` — actual
   native WASD/Alt input, five-key settlement/reload with fixed card/viewport, production QSG rounded stencil plus
   inherited scissor, warm resource reuse and two independent contexts, GPU quiet/onset/sustained classification and
