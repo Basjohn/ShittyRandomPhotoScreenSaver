@@ -126,6 +126,20 @@ def test_each_time_reads_the_shown_window_back_consecutively_on_either_backend_a
     assert summary["failures"] == [] and summary["times"][0]["saved"] == 3
 
 
+def test_the_analysis_expects_the_burst_the_run_asked_for():
+    """18 Dec: a --still-frames 2 run saved both grabs and failed as "saved 2 of 4" (the analysis ignored the burst
+    size its stills.json records)."""
+    stills_saved = lambda n: [{"at": 20.0, "saved": True, "path": f"s{k}.png", "size": [8, 8], "grab_ms": 1.0}
+                              for k in range(n)]  # noqa: E731
+    assert stills.analyse_stills({"times": [20.0], "frames": 2, "stills": stills_saved(2)})["failures"] == []
+    assert stills.analyse_stills({"times": [20.0], "frames": 2, "stills": stills_saved(1)})["failures"] == [
+        "the stills at 20s saved 1 of 2"]
+    # A state without the field keeps the default burst; an explicit count still wins.
+    assert stills.analyse_stills({"times": [20.0], "stills": stills_saved(2)})["failures"] == [
+        f"the stills at 20s saved 2 of {stills.FRAMES}"]
+    assert stills.analyse_stills({"times": [20.0], "frames": 2, "stills": stills_saved(2)}, frames=3)["failures"]
+
+
 def test_a_read_back_waits_for_nothing_and_is_kept_until_it_arrives(tmp_path):
     grabber = _Grabber(later=True)
     driver, _window, _grabber, _scheduled = _driven(tmp_path, grabber=grabber)

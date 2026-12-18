@@ -488,7 +488,7 @@ struct ModePass
     // ABI 49 (N5.3): an overlay or overlay_glow composite's "fade": "none": its u_fade is a constant 1 (the program's
     // own passes carry the content fade, so the composite does not apply it again).
     bool compositeFadeNone = false;
-    // ABI 66 (Small_Changes box 2.2): "shading_rate": "2x2", a coarse per-draw fragment shading rate (Vulkan's VRS),
+    // ABI 66 (Small_Changes box 2.2): "shading_rate": "2x1" and so on, a coarse per-draw fragment shading rate (VRS),
     // applied where the device supports it at the pass's sample count; empty: 1x1.
     QSize shadingRate;
 

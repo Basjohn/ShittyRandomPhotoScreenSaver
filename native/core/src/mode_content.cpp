@@ -3059,13 +3059,19 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 pass.allocationViewport = allocation;
             }
             if (o.contains(QStringLiteral("shading_rate"))) {
-                // ABI 66 (Small_Changes box 2.2): a coarse per-draw shading rate, "2x2" the one rate a pass asks for;
-                // the build admits it only where the device supports it at the pass's sample count.
-                if (o.value(QStringLiteral("shading_rate")) != QJsonValue(QStringLiteral("2x2"))) {
-                    *error = QStringLiteral("pass '%1': \"shading_rate\" is \"2x2\"").arg(QString::fromLatin1(pass.name));
+                // ABI 66 (Small_Changes box 2.2): a coarse per-draw shading rate, "<width>x<height>" in pixels per
+                // fragment invocation, one of QRhi's coarse rates; the build admits it only where the device supports
+                // it at the pass's sample count.
+                static const QStringList rates = { QStringLiteral("1x2"), QStringLiteral("2x1"), QStringLiteral("2x2"),
+                                                   QStringLiteral("2x4"), QStringLiteral("4x2"), QStringLiteral("4x4") };
+                const QString rate = o.value(QStringLiteral("shading_rate")).toString();
+                if (!rates.contains(rate)) {
+                    *error = QStringLiteral("pass '%1': \"shading_rate\" is one of %2")
+                                 .arg(QString::fromLatin1(pass.name), rates.join(QStringLiteral(", ")));
                     return false;
                 }
-                pass.shadingRate = QSize(2, 2);
+                pass.shadingRate = QSize(rate.section(QLatin1Char('x'), 0, 0).toInt(),
+                                         rate.section(QLatin1Char('x'), 1, 1).toInt());
             }
             // ABI 42 (N5.6): a pass into a cube target draws one face ("face": 0..5, OpenGL's order), as probe.py's
             // capture calls its draw per face (a face's view is the pass's own: its settings, "<member>@<pass>"); it

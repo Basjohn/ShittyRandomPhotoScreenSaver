@@ -505,8 +505,8 @@ class PassOutput:
         return entry
 
 
-#: ABI 66: the coarse per-draw shading rates a pass may ask for (width x height in pixels per fragment invocation).
-SHADING_RATES = ("2x2",)
+#: ABI 66: the coarse per-draw shading rates a pass may ask for (width x height in pixels per fragment invocation), QRhi's.
+SHADING_RATES = ("1x2", "2x1", "2x2", "2x4", "4x2", "4x4")
 
 
 @dataclass(frozen=True)

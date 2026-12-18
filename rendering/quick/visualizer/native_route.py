@@ -409,6 +409,11 @@ def waveform_stages(snapshot: Any, size: tuple[int, int] | None = None) -> tuple
             floor_prepass_size(size, recipe.floor) is not None)
 
 
+#: The floor's coarse shading rate where VRS is on (Small_Changes box 2.2; rules: Native_Core_Vulkan_Performance_Research
+#: 6.2): its detail runs along the rows, so every row is shaded and pairs of columns share a shade.
+WAVEFORM_FLOOR_SHADING_RATE = "2x1"
+
+
 def waveform_variant(snapshot: Any) -> tuple:
     """Waveform's program variant for the drawn snapshot: its clear backdrop (a constant in production; a change is a
     new program, D17 choice E). Every stage's passes are in the one program, each drawing nothing while its stage is
@@ -572,8 +577,9 @@ def waveform_program(variant: tuple) -> dict:
                  samplers=floor_samplers(PassSampler("uSpecular", f"{WAVEFORM_PREPASS}.colour", **linear)),
                  geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
                                        storage=(("Paths", "ribbon_knots"),)),
-                 # The floor VRS A/B (Small_Changes box 2.2): broad wet shading at 2x2 under ``--vrs`` only.
-                 shading_rate="2x2" if vrs_admitted() else None)]
+                 # The floor VRS A/B (Small_Changes box 2.2) under ``--vrs`` only: two pixels wide, one tall, since its
+                 # ripples and reflections run along the rows (2x2 coarsened the streaks at 3x, 18 Dec).
+                 shading_rate=WAVEFORM_FLOOR_SHADING_RATE if vrs_admitted() else None)]
     # The Bead: glass over the opaque scene with its own depth, so the ribbons are hidden behind it and cross in front
     # of it. Its glass bends a small picture of the ribbons' light, drawn first and only while a bead is on screen. Its
     # halo hangs in the air: no depth test.

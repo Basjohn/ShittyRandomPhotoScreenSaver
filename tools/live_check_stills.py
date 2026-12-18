@@ -212,10 +212,13 @@ class StillsDriver:
         (self.out_dir / "stills.json").write_text(json.dumps(self.state(), indent=1), encoding="utf-8")
 
 
-def analyse_stills(state: dict | None, *, frames: int = FRAMES) -> dict:
-    """Each time's saved stills; a time short of ``frames`` saved grabs fails."""
+def analyse_stills(state: dict | None, *, frames: int | None = None) -> dict:
+    """Each time's saved stills; a time short of ``frames`` saved grabs fails (by default the burst the run asked for,
+    its ``stills.json`` ``frames``: ``--still-frames``)."""
     if state is None:
         return {"times": [], "failures": ["the runner left no stills.json"]}
+    if frames is None:
+        frames = int(state.get("frames", FRAMES))
     rows, failures = [], []
     for at in state.get("times", ()):
         saved = [s for s in state.get("stills", ()) if s["at"] == at and s["saved"]]

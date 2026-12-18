@@ -45,7 +45,7 @@ def _floor_declaration(ef, argv):
 def test_a_pass_declares_a_shading_rate_only_when_it_asks_for_one():
     from rendering.native.mode import SHADING_RATES, ModePass
 
-    assert "2x2" in SHADING_RATES
+    assert {"2x1", "2x2"} <= set(SHADING_RATES)
     assert "shading_rate" not in ModePass("plain", b"").declaration()
     assert ModePass("coarse", b"", shading_rate="2x2").declaration()["shading_rate"] == "2x2"
     with pytest.raises(ValueError):
@@ -54,14 +54,16 @@ def test_a_pass_declares_a_shading_rate_only_when_it_asks_for_one():
 
 def test_only_the_floor_asks_for_a_coarse_rate_and_only_under_the_experiment(flags):
     passes, declared = _floor_declaration(flags, ["--vrs"])
-    assert passes["floor"].shading_rate == "2x2"
+    from rendering.quick.visualizer.native_route import WAVEFORM_FLOOR_SHADING_RATE
+
+    assert passes["floor"].shading_rate == WAVEFORM_FLOOR_SHADING_RATE in ("2x1", "2x2")
     # The VRS matrix: ribbons, strands, sparks and beads stay at full rate.
     assert {name for name, p in passes.items() if _rate(p) is not None} == {"floor"}
     plain_passes, plain = _floor_declaration(flags, [])
     assert all(_rate(p) is None for p in plain_passes.values())
     assert '"shading_rate"' not in plain and '"shading_rate"' in declared
     # Negative control: the two programs differ by that key alone.
-    assert declared.replace(', "shading_rate": "2x2"', "") == plain
+    assert declared.replace(f', "shading_rate": "{WAVEFORM_FLOOR_SHADING_RATE}"', "") == plain
 
 
 def test_the_experiment_flag_is_parsed_and_kept_out_of_the_saver_arguments(flags):
@@ -78,6 +80,10 @@ def test_the_experiment_flag_is_parsed_and_kept_out_of_the_saver_arguments(flags
 def test_the_core_admits_the_rate_per_device_and_returns_to_full_rate_after_the_pass():
     source = (ROOT / "native/core/src/mode_content.cpp").read_text(encoding="utf-8")
     assert 'QStringLiteral("shading_rate")' in source                 # the parse admits the key
+    from rendering.native.mode import SHADING_RATES
+
+    parse = source.split('o.contains(QStringLiteral("shading_rate"))', 1)[1].split("pass.shadingRate =", 1)[0]
+    assert all(f'QStringLiteral("{rate}")' in parse for rate in SHADING_RATES)   # the same rates as Python's
     assert "QRhi::VariableRateShading" in source and "supportedShadingRates(samples)" in source
     assert source.count("flags |= QRhiGraphicsPipeline::UsesShadingRate") == 2   # both pass builders
     draw = source.split("void ModeContent::drawPass(", 1)[1].split("\nbool ModeContent::", 1)[0]
