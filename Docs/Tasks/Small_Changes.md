@@ -184,10 +184,14 @@ The operator's items:
         to 8: unchanged), the 3D particulate (Particles 0), Wake Trails 0, Bead Scatter 0, Ember Grain 0; the probe
         backdrop's only point term is the one sun glint. Left: what the glass refracts (`behindAt` reads `uBackground`,
         the scene before the bubbles: which populations are drawn before the capture?) and the bead chains, small
-        bubbles and snow. Next: list the passes before `CapturePass "background"` in
-        `rendering/native/extruded_bubble_program.py`, then test the populations drawn there; the fix is the operator's
-        (occlude cheaply, or blur what is seen through the glass), Kelp untouched (its values differ: scatter 0.12, no
-        trails, no grain).
+        bubbles and snow. Read 18 Dec: before `CapturePass "background"` stand the kelp draws, `backdrop` and `specks`
+        (`extruded_bubble_program.py` ~240-256), so the glass refracts the specks, minified by the air bubble's lens:
+        the rim stretching fits. Particles 0 removed the glowing embers but not every fine speck: check `speck_amount`
+        (what still draws). Fix candidate matching the operator's "blur them drawn through it": filter the refracted
+        lookup (`behindAt`'s `blurPx`) by the lens's minification footprint (proper texture filtering, not the blanket
+        inner blur Target C09 warns against); prove Kelp unchanged or better at 3x against
+        `Kelp_Cathedral_DarkerGoal.png`; the fix is the operator's (occlude cheaply, or blur what is seen through the
+        glass), Kelp untouched (its values differ: scatter 0.12, no trails, no grain).
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
   tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there. Replace
   brittleness with durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its
