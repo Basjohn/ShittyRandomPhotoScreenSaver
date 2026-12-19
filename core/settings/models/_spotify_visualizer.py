@@ -584,6 +584,19 @@ def _build_settings_readers(
     return _get, _mode_value
 
 
+def _stored_bubble_gradient_in_current_semantics(raw: Mapping[str, Any], *, prefix: str) -> Dict[str, Any]:
+    """A legacy section's stored Bubble gradient label read once in the current semantics, before a preset overlay
+    writes its own labels (already current) over it. Read afterwards as current, a preset's label is never migrated:
+    migrating the overlaid section flipped the preset's label, and its own output flipped back on the next pass
+    (SideDefects, 18 Dec). The stored label resolves exactly as the read without an overlay resolves it."""
+    dotted = f"{prefix}.bubble_gradient_direction"
+    key = dotted if dotted in raw else "bubble_gradient_direction"
+    fallback = _visualizer_default("bubble_gradient_direction")
+    out = dict(raw)
+    out[key] = resolve_bubble_gradient_direction(raw.get(key, fallback), semantics_version=0, default=fallback)
+    return out
+
+
 def _build_mapping_readers(
     raw: Mapping[str, Any],
     *,
@@ -1115,6 +1128,10 @@ class SpotifyVisualizerSettings:
                 apply_lender_presets_to_config,
                 apply_preset_to_config,
             )
+
+            if bubble_gradient_semantics_version < CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION:
+                _raw = _stored_bubble_gradient_in_current_semantics(_raw, prefix=prefix)
+                bubble_gradient_semantics_version = CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION
 
             _preset_idx = resolve_preset_index_from_mapping(str(_mode), _raw, prefix=prefix)
             _raw = apply_preset_to_config(str(_mode), _preset_idx, _raw)
