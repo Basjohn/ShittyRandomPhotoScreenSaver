@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any, Dict, Mapping
 
 from core.settings.default_contract import require_canonical_default
+from core.settings.stored_values import thaw
 from rendering.transition_registry import (
     canonicalize_transition_name,
     get_transition_setting_names,
@@ -117,50 +118,51 @@ def is_widget_family_effective(
     )
 
 
-def normalize_widget_capability_state(widgets_config: Dict[str, Any]) -> bool:
-    """Enforce widget-family capability dependencies in-place; returns changed.
+def normalize_widget_capability_state(widgets_config: Mapping[str, Any]) -> Dict[str, Any] | None:
+    """The widgets config with the capability dependencies enforced, or None when it already holds them.
 
-    The single neutral dependency authority: a family whose required families are
-    not all activated is forced off (e.g. ``media=False`` forces
-    ``visualizers=False``). Never activates a dependency implicitly. Callers
-    persist when this returns True.
+    The single neutral dependency authority: a family whose required families are not all activated is forced off
+    (e.g. ``media=False`` forces ``visualizers=False``). Never activates a dependency implicitly. It never changes its
+    argument (a stored value is read-only, settings proposal 3): a repair is a new top level with a new activation map,
+    every other section shared; callers persist what it returns.
     """
 
-    if not isinstance(widgets_config, dict):
-        return False
-    changed = False
+    if not isinstance(widgets_config, Mapping):
+        return None
+    repaired: Dict[str, Any] | None = None
+    current: Mapping[str, Any] = widgets_config
     # Iterate to a fixed point so transitive dependencies settle.
     for _ in range(len(get_widget_family_descriptors()) + 1):
         pass_changed = False
         for descriptor in get_widget_family_descriptors():
             if not descriptor.required_family_ids:
                 continue
-            if not is_widget_family_activated(widgets_config, descriptor.family_id):
+            if not is_widget_family_activated(current, descriptor.family_id):
                 continue
-            if not is_widget_family_dependency_satisfied(widgets_config, descriptor.family_id):
-                set_widget_family_activated(widgets_config, descriptor.family_id, False)
+            if not is_widget_family_dependency_satisfied(current, descriptor.family_id):
+                current = repaired = set_widget_family_activated(current, descriptor.family_id, False)
                 pass_changed = True
-                changed = True
         if not pass_changed:
             break
-    return changed
+    return repaired
 
 
 def set_widget_family_activated(
-    widgets_config: Dict[str, Any],
+    widgets_config: Mapping[str, Any],
     family_id: str,
     activated: bool,
 ) -> Dict[str, Any]:
-    """Persist one widget family activation flag in-place; returns the config."""
+    """The widgets config with one family's activation flag set: a new top level with a new activation map (every other
+    section shared), never a change of its argument. An unknown family returns a top level equal to the argument."""
 
+    config = dict(widgets_config) if isinstance(widgets_config, Mapping) else {}
     if get_widget_family_descriptor(family_id) is None:
-        return widgets_config
-    activation = widgets_config.get(WIDGET_FAMILY_ACTIVATION_KEY)
-    # A new activation map (the one read may be a stored, frozen value): the caller's root takes it.
+        return config
+    activation = config.get(WIDGET_FAMILY_ACTIVATION_KEY)
     activation = dict(activation) if isinstance(activation, Mapping) else {}
     activation[family_id] = bool(activated)
-    widgets_config[WIDGET_FAMILY_ACTIVATION_KEY] = activation
-    return widgets_config
+    config[WIDGET_FAMILY_ACTIVATION_KEY] = activation
+    return config
 
 
 # --- Transitions -----------------------------------------------------------
@@ -190,21 +192,22 @@ def is_transition_activated(
 
 
 def set_transition_activated(
-    transitions_config: Dict[str, Any],
+    transitions_config: Mapping[str, Any],
     transition_name: str,
     activated: bool,
 ) -> Dict[str, Any]:
-    """Persist one transition activation flag in-place; returns the config."""
+    """The transitions config with one activation flag set: a new top level with a new activation map, never a change
+    of its argument (settings proposal 3). Random or an unknown name returns a top level equal to the argument."""
 
+    config = dict(transitions_config) if isinstance(transitions_config, Mapping) else {}
     canonical = canonicalize_transition_name(transition_name, fallback="")
     if not canonical or canonical == "Random":
-        return transitions_config
-    activation = transitions_config.get(TRANSITION_ACTIVATION_KEY)
-    if not isinstance(activation, dict):
-        activation = {}
-        transitions_config[TRANSITION_ACTIVATION_KEY] = activation
+        return config
+    activation = config.get(TRANSITION_ACTIVATION_KEY)
+    activation = dict(activation) if isinstance(activation, Mapping) else {}
     activation[canonical] = bool(activated)
-    return transitions_config
+    config[TRANSITION_ACTIVATION_KEY] = activation
+    return config
 
 
 def get_activated_transition_names(
@@ -297,26 +300,25 @@ def is_random_mode_effective(
     return len(get_effective_random_pool(transitions_config)) > 0
 
 
-def ensure_recovery_transition_activated(transitions_config: Dict[str, Any]) -> bool:
+def ensure_recovery_transition_activated(transitions_config: Mapping[str, Any]) -> Dict[str, Any] | None:
     """Guarantee the deterministic recovery transition (Crossfade) is activated.
 
     This is the explicit canonical state-repair a runtime admission seam performs
     when hardware filtering has left no activated candidate at all: rather than
     silently executing a deactivated Crossfade, the seam reactivates it in
-    canonical settings state (persisting when this returns True) and then admits
-    it normally. Returns True when a repair was made.
+    canonical settings state (persisting what this returns) and then admits
+    it normally. Returns the repaired config, or None when no repair was needed; its argument is never changed.
     """
 
-    if not isinstance(transitions_config, dict):
-        return False
+    if not isinstance(transitions_config, Mapping):
+        return None
     if is_transition_activated(transitions_config, DEFAULT_RECOVERY_TRANSITION):
-        return False
-    set_transition_activated(transitions_config, DEFAULT_RECOVERY_TRANSITION, True)
-    return True
+        return None
+    return set_transition_activated(transitions_config, DEFAULT_RECOVERY_TRANSITION, True)
 
 
-def normalize_transition_capability_state(transitions_config: Dict[str, Any]) -> bool:
-    """Enforce the transition capability invariants on a mutable config in-place.
+def normalize_transition_capability_state(transitions_config: Mapping[str, Any]) -> Dict[str, Any] | None:
+    """The transitions config with the capability invariants enforced, or None when it already holds them.
 
     This is the ONE canonical normalization authority for transition activation,
     consumed consistently by E2 SETUP, engine Random preparation, the transition
@@ -324,8 +326,8 @@ def normalize_transition_capability_state(transitions_config: Dict[str, Any]) ->
 
     1. **At least one activated transition.** Malformed/legacy all-false state
        reactivates the deterministic recovery transition (Crossfade). This is an
-       explicit, persistable state repair — callers persist when this returns
-       True — not a hidden bypass that runs a deactivated transition.
+       explicit, persistable state repair — callers persist what this returns
+       — not a hidden bypass that runs a deactivated transition.
     2. **Legacy ``type="Random"`` is not a second Random authority (E2.6).** The
        single random-mode authority is ``random_always``. A persisted manual
        ``type`` of ``"Random"`` is converted to ``random_always=True`` plus a
@@ -337,13 +339,15 @@ def normalize_transition_capability_state(transitions_config: Dict[str, Any]) ->
        membership is preserved (never erased), so reactivating transitions
        restores the user's prior pool choice.
 
-    Returns True when any change was made. hardware availability is intentionally
+    Returns the repaired config (a plain copy of its argument, which is never changed: a stored value is read-only,
+    settings proposal 3), or None when nothing needed repair. Hardware availability is intentionally
     NOT considered here (it is a rendering-side concern applied at the seams);
     this authority only reconciles activation and pool semantics.
     """
 
-    if not isinstance(transitions_config, dict):
-        return False
+    if not isinstance(transitions_config, Mapping):
+        return None
+    transitions_config = thaw(transitions_config)    # the repairs below edit this copy only
 
     changed = False
 
@@ -385,7 +389,7 @@ def normalize_transition_capability_state(transitions_config: Dict[str, Any]) ->
 
     # Invariant 1: at least one activated transition.
     if not get_activated_transition_names(transitions_config):
-        set_transition_activated(transitions_config, DEFAULT_RECOVERY_TRANSITION, True)
+        transitions_config = set_transition_activated(transitions_config, DEFAULT_RECOVERY_TRANSITION, True)
         changed = True
 
     # Invariant 2 (E2.6): legacy type="Random" -> single random_always authority
@@ -426,23 +430,25 @@ def normalize_transition_capability_state(transitions_config: Dict[str, Any]) ->
             )
             changed = True
 
-    return changed
+    return transitions_config if changed else None
 
 
 def apply_transition_menu_selection(
-    transitions_config: Dict[str, Any],
+    transitions_config: Mapping[str, Any],
     selection: str,
-) -> bool:
-    """Apply one admitted context-menu transition choice in-place.
+) -> Dict[str, Any] | None:
+    """The transitions config with one admitted context-menu transition choice applied, or None when it is refused;
+    its argument is never changed (settings proposal 3).
 
-    This is the presentation-neutral mutation used by the retained Quick menu.
+    This is the presentation-neutral edit used by the retained Quick menu.
     Unknown or deactivated concrete choices
     fail closed without changing Settings. Random remains the single
     ``random_always`` authority and never preserves a stale prepared choice.
     """
 
-    if not isinstance(transitions_config, dict):
-        return False
+    if not isinstance(transitions_config, Mapping):
+        return None
+    transitions_config = thaw(transitions_config)
     selected = str(selection or "").strip()
     if selected == "Random":
         transitions_config[TRANSITION_RANDOM_MODE_KEY] = True
@@ -453,11 +459,10 @@ def apply_transition_menu_selection(
             or canonical == "Random"
             or not is_transition_activated(transitions_config, canonical)
         ):
-            return False
+            return None
         transitions_config[TRANSITION_MANUAL_TYPE_KEY] = canonical
         transitions_config[TRANSITION_RANDOM_MODE_KEY] = False
 
     transitions_config.pop("random_choice", None)
     transitions_config.pop("last_random_choice", None)
-    normalize_transition_capability_state(transitions_config)
-    return True
+    return normalize_transition_capability_state(transitions_config) or transitions_config

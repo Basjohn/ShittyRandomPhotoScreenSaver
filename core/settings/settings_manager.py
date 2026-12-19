@@ -1071,10 +1071,10 @@ class SettingsManager(QObject):
             widgets = self._settings.value('widgets', {})
             if not isinstance(widgets, Mapping):
                 return
-            widgets_copy = thaw(widgets)
-            if not normalize_widget_capability_state(widgets_copy):
+            repaired = normalize_widget_capability_state(widgets)
+            if repaired is None:
                 return
-            self._store_widgets_root_locked(widgets_copy)
+            self._store_widgets_root_locked(repaired)
             self._settings.sync()
             self._clear_cache_locked()
             logger.info(

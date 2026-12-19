@@ -158,6 +158,14 @@ A caller that edits a value it read takes `thaw()` of it, or a shallow `dict()` 
 "a stored mapping" became `isinstance` checks, and `same_stored_value` treats a frozen value and its plain form as the
 same type.
 
+A settings function that repairs or edits a value (every `normalize_*`, `apply_*`, `ensure_*`, `repair_*` and
+`set_*_activated` in `core/settings`) never changes its argument: it works on its own copy and returns the result, and
+its callers use what it returns, so no caller has to know whether the value it holds is stored. A repair returns the
+repaired value or None when nothing needed repair (the capability normalisers, `ensure_recovery_transition_activated`),
+a refused edit returns None (`apply_transition_menu_selection`, `apply_layout_slot`). The guard test
+`test_settings_edits_never_change_their_argument.py` calls each of them with a frozen input that needs an edit and
+fails on a new one that is neither covered nor named as taking no settings mapping.
+
 The normaliser and its memos share frozen values instead of copying them:
 - a whole pass freezes the model's nested values as it builds the section (in place of the deep copy it made);
 - the canonical-output memo keeps the frozen output (one top level over values already frozen) and a hit hands out a

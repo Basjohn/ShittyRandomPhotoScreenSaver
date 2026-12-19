@@ -42,7 +42,7 @@ def dialog(tmp_path):
     manager = SettingsManager(application="settings_outside_effects", storage_base_dir=tmp_path)
     widgets = thaw(manager.get("widgets", {}))
     for family in ("gmail", "steam"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()

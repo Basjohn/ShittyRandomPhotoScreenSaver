@@ -44,7 +44,7 @@ def _manager(tmp_path, mode, modes):
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     return manager
 

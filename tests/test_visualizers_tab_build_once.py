@@ -39,7 +39,7 @@ def manager(tmp_path, monkeypatch):
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     # Settings opens elsewhere, so the visit below is the tab's build.

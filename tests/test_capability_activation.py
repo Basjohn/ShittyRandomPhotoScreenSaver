@@ -29,19 +29,21 @@ def test_visualizer_family_activation_follows_canonical_default():
 
 def test_visualizers_and_media_both_on_is_valid():
     cfg = {"family_activation": {"media": True, "visualizers": True}}
-    assert ca.normalize_widget_capability_state(cfg) is False
+    assert ca.normalize_widget_capability_state(cfg) is None
     assert ca.is_widget_family_activated(cfg, "visualizers") is True
 
 
 def test_visualizers_off_media_on_is_valid():
     cfg = {"family_activation": {"media": True, "visualizers": False}}
-    assert ca.normalize_widget_capability_state(cfg) is False
+    assert ca.normalize_widget_capability_state(cfg) is None
 
 
 def test_media_off_forces_visualizers_off():
     cfg = {"family_activation": {"media": False, "visualizers": True}}
-    changed = ca.normalize_widget_capability_state(cfg)
-    assert changed is True
+    repaired = ca.normalize_widget_capability_state(cfg)
+    assert repaired is not None
+    assert ca.is_widget_family_activated(cfg, "visualizers") is True     # the argument is never changed
+    cfg = repaired
     assert ca.is_widget_family_activated(cfg, "visualizers") is False
     # Media is NOT implicitly reactivated.
     assert ca.is_widget_family_activated(cfg, "media") is False
@@ -49,7 +51,7 @@ def test_media_off_forces_visualizers_off():
 
 def test_media_off_visualizers_off_is_valid():
     cfg = {"family_activation": {"media": False, "visualizers": False}}
-    assert ca.normalize_widget_capability_state(cfg) is False
+    assert ca.normalize_widget_capability_state(cfg) is None
 
 
 def test_dependency_helpers():
@@ -108,21 +110,21 @@ def test_unknown_capability_reads_as_activated():
 
 def test_family_deactivation_round_trips():
     widgets: dict = {}
-    ca.set_widget_family_activated(widgets, "clocks", False)
+    widgets = ca.set_widget_family_activated(widgets, "clocks", False)
     assert ca.is_widget_family_activated(widgets, "clocks") is False
-    ca.set_widget_family_activated(widgets, "clocks", True)
+    widgets = ca.set_widget_family_activated(widgets, "clocks", True)
     assert ca.is_widget_family_activated(widgets, "clocks") is True
 
 
 def test_setting_unknown_family_is_a_noop():
     widgets: dict = {}
-    ca.set_widget_family_activated(widgets, "not_a_family", False)
+    widgets = ca.set_widget_family_activated(widgets, "not_a_family", False)
     assert ca.WIDGET_FAMILY_ACTIVATION_KEY not in widgets
 
 
 def test_transition_deactivation_round_trips_and_accepts_aliases():
     transitions: dict = {}
-    ca.set_transition_activated(transitions, "Ripple", False)
+    transitions = ca.set_transition_activated(transitions, "Ripple", False)
     assert ca.is_transition_activated(transitions, "Ripple") is False
     # Legacy alias resolves to the same canonical capability.
     assert ca.is_transition_activated(transitions, "Rain Drops") is False
@@ -132,7 +134,7 @@ def test_transition_deactivation_round_trips_and_accepts_aliases():
 
 def test_is_widget_activated_maps_through_family():
     widgets: dict = {}
-    ca.set_widget_family_activated(widgets, "reddit", False)
+    widgets = ca.set_widget_family_activated(widgets, "reddit", False)
     assert ca.is_widget_activated(widgets, "reddit") is False
     assert ca.is_widget_activated(widgets, "reddit2") is False
     # Visualizer has no owning family -> never gated by family activation.
@@ -157,7 +159,7 @@ def test_deactivation_preserves_pool_preference_for_later_reactivation():
     transitions = {"pool": {"Burn": True}, "activation": {"Burn": False}}
     assert "Burn" not in ca.get_effective_random_pool(transitions)
     # Preference survived; reactivation restores it to the effective pool.
-    ca.set_transition_activated(transitions, "Burn", True)
+    transitions = ca.set_transition_activated(transitions, "Burn", True)
     assert "Burn" in ca.get_effective_random_pool(transitions)
 
 
@@ -227,13 +229,14 @@ def test_default_activated_transition_when_crossfade_deactivated():
 
 def test_ensure_recovery_reactivates_crossfade_when_deactivated():
     transitions = {"activation": {t: False for t in get_transition_setting_names()}}
-    assert ca.ensure_recovery_transition_activated(transitions) is True
-    assert ca.is_transition_activated(transitions, "Crossfade") is True
+    repaired = ca.ensure_recovery_transition_activated(transitions)
+    assert repaired is not None and ca.is_transition_activated(repaired, "Crossfade") is True
+    assert ca.is_transition_activated(transitions, "Crossfade") is False    # the argument is never changed
 
 
 def test_ensure_recovery_is_noop_when_crossfade_explicitly_activated():
     transitions = {"activation": {"Crossfade": True}}
-    assert ca.ensure_recovery_transition_activated(transitions) is False
+    assert ca.ensure_recovery_transition_activated(transitions) is None
 
 
 # --- normalize_transition_capability_state (the one authority) -------------
@@ -242,16 +245,16 @@ def test_ensure_recovery_is_noop_when_crossfade_explicitly_activated():
 def test_normalize_is_noop_on_default_settings():
     transitions = get_default_settings()["transitions"]
     before = dict(transitions)
-    changed = ca.normalize_transition_capability_state(transitions)
-    assert changed is False
+    assert ca.normalize_transition_capability_state(transitions) is None
     assert transitions == before
 
 
 def test_normalize_repairs_zero_activated_state():
     # All-false activation -> reactivate the recovery transition (Crossfade).
     transitions = {"activation": {t: False for t in get_transition_setting_names()}}
-    changed = ca.normalize_transition_capability_state(transitions)
-    assert changed is True
+    repaired = ca.normalize_transition_capability_state(transitions)
+    assert repaired is not None
+    transitions = repaired
     assert ca.is_transition_activated(transitions, "Crossfade") is True
     assert ca.get_activated_transition_names(transitions) == ("Crossfade",)
 
@@ -266,8 +269,9 @@ def test_normalize_disables_random_on_empty_effective_pool_and_preserves_pool():
         "activation": {"Burn": False},
         "type": "Burn",
     }
-    changed = ca.normalize_transition_capability_state(transitions)
-    assert changed is True
+    repaired = ca.normalize_transition_capability_state(transitions)
+    assert repaired is not None
+    transitions = repaired
     assert transitions["random_always"] is False
     assert ca.is_transition_activated(transitions, transitions["type"]) is True
     # Saved pool preference preserved (never erased) for later reactivation.
@@ -283,8 +287,9 @@ def test_normalize_converts_legacy_type_random_to_single_authority():
         "random_always": False,
         "pool": {name: True for name in get_transition_setting_names()},
     }
-    changed = ca.normalize_transition_capability_state(transitions)
-    assert changed is True
+    repaired = ca.normalize_transition_capability_state(transitions)
+    assert repaired is not None
+    transitions = repaired
     assert transitions["random_always"] is True
     assert transitions["type"] != "Random"
     assert ca.is_transition_activated(transitions, transitions["type"]) is True
@@ -299,8 +304,9 @@ def test_normalize_type_random_with_empty_pool_disables_random():
         "pool": {name: name == "Burn" for name in get_transition_setting_names()},
         "activation": {"Burn": False},
     }
-    changed = ca.normalize_transition_capability_state(transitions)
-    assert changed is True
+    repaired = ca.normalize_transition_capability_state(transitions)
+    assert repaired is not None
+    transitions = repaired
     assert transitions["random_always"] is False
     assert transitions["type"] not in ("Random", "Burn")
     assert ca.is_transition_activated(transitions, transitions["type"]) is True
@@ -312,8 +318,7 @@ def test_normalize_leaves_random_on_with_nonempty_effective_pool():
         "pool": {"Ripple": True, "Burn": True},
         "activation": {"Burn": False},
     }
-    changed = ca.normalize_transition_capability_state(transitions)
-    assert changed is False
+    assert ca.normalize_transition_capability_state(transitions) is None
     assert transitions["random_always"] is True
 
 
@@ -326,11 +331,13 @@ def test_transition_menu_selection_uses_single_random_authority() -> None:
         "pool": {"Wipe": True},
     }
 
-    assert ca.apply_transition_menu_selection(transitions, "Random") is True
+    selected = ca.apply_transition_menu_selection(transitions, "Random")
+    assert transitions["random_choice"] == "Wipe"                       # the argument is never changed
+    transitions = selected
     assert transitions["random_always"] is True
     assert "random_choice" not in transitions
     assert "last_random_choice" not in transitions
-    assert ca.apply_transition_menu_selection(transitions, "Wipe") is True
+    transitions = ca.apply_transition_menu_selection(transitions, "Wipe")
     assert transitions["type"] == "Wipe"
     assert transitions["random_always"] is False
 
@@ -343,7 +350,7 @@ def test_transition_menu_selection_rejects_unknown_or_deactivated_choice() -> No
     }
     before = dict(transitions)
 
-    assert ca.apply_transition_menu_selection(transitions, "unknown") is False
+    assert ca.apply_transition_menu_selection(transitions, "unknown") is None
     assert transitions == before
-    assert ca.apply_transition_menu_selection(transitions, "Wipe") is False
+    assert ca.apply_transition_menu_selection(transitions, "Wipe") is None
     assert transitions == before

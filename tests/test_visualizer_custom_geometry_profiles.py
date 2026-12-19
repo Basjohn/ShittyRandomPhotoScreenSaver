@@ -429,7 +429,8 @@ def test_layout_slot_restores_mode_before_exact_profile_hydration_and_does_not_o
     widgets["spotify_visualizer"]["extruded_spectrum_turn"] = 73
     widgets["spotify_visualizer"]["shockwave_grid_tilt"] = .37
     widgets["custom_layout"]["displays"] = {}
-    assert apply_layout_slot(widgets, "1")
+    widgets = apply_layout_slot(widgets, "1")
+    assert widgets is not None
     entry = resolve_quick_committed_entry(widgets, _Screen(), "spotify_visualizer")
     assert entry is not None and entry.geometry_variant == MODE_PROFILE[mode]
     assert widgets["custom_layout"] == payload["custom_layout"]

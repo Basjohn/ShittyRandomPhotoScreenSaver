@@ -140,7 +140,8 @@ def test_two_live_saves_and_cancel_preserve_scale_and_identity(qt_app, family, t
             unit.retire()
             qt_app.processEvents()
             if generation == 74:
-                assert apply_layout_slot(settings.widgets, "1")
+                settings.widgets = apply_layout_slot(settings.widgets, "1")
+                assert settings.widgets is not None
             unit = create_quick_display_unit(screen=qt_app.primaryScreen(), screen_index=0,
                 runtime_generation=generation, scene_factory=factory, adapters=(SnapshotAdapter(),),
                 ctrl_coordinator=SharedCtrlCoordinator(),

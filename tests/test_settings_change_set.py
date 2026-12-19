@@ -391,7 +391,8 @@ def test_I2_apply_layout_slot_restores_the_section_and_its_main_side_in_one_revi
     assert manager.get(SECTION)[field] is (not slot_section[field])
     before = _revision(manager)
     widgets = manager.get_widgets_map()
-    assert apply_layout_slot(widgets, 1)
+    widgets = apply_layout_slot(widgets, 1)
+    assert widgets is not None
     manager.set_widgets_map(widgets, emit_change=False)
     assert _revision(manager) == before + 1
     assert store.last_change_set.owners == frozenset({MAIN_OWNER, VISUALIZER_OWNER})
@@ -532,7 +533,7 @@ def dialog_manager(tmp_path):
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     yield manager

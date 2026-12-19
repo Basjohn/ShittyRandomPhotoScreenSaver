@@ -93,7 +93,7 @@ def test_runtime_studio_launch_builds_the_lazy_mode_body_before_save_camera(qt_a
                    f"preset_{mode}": get_custom_preset_index(mode)})
     widgets["spotify_visualizer"] = visual
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     # A field of view inside the mode's own range (derived, so a retuned range never stales the test).
     fov = round((spec.fov_range[0] + spec.fov_range[1]) / 2.0 + 1.0, 1)

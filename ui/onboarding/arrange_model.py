@@ -899,8 +899,10 @@ class ArrangeModel:
     def load_slot(self, slot_id: object) -> bool:
         if get_layout_slot_payload(self.widgets, slot_id) is None:
             return False
-        if not apply_layout_slot(self.widgets, slot_id):
+        applied = apply_layout_slot(self.widgets, slot_id)
+        if applied is None:
             return False
+        self.widgets = applied
         self._loaded_slot = str(slot_id)
         self._reset_keys.clear(); self._dirty = True; self._build_session(); return True
 
@@ -926,7 +928,7 @@ class ArrangeModel:
             return deepcopy(dict(base)) if base is not None else deepcopy(self._committed)
         source = deepcopy(dict(base)) if base is not None else deepcopy(self.widgets)
         if base is not None and self._loaded_slot is not None:
-            apply_layout_slot(source, self._loaded_slot)
+            source = apply_layout_slot(source, self._loaded_slot) or source
         projected = self._session_projection(source)
         self._apply_resets(projected)
         if base is not None and self._loaded_slot is None:

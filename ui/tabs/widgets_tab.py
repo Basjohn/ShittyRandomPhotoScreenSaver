@@ -1255,8 +1255,8 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         self._apply_family_dependency_state()
         self._apply_family_pill_visibility()
 
-    def _apply_family_activation_to_config(self, widgets_config: dict) -> None:
-        """Write the SETUP activation checkbox states into a widgets config.
+    def _apply_family_activation_to_config(self, widgets_config: dict) -> dict:
+        """The widgets config with the SETUP activation checkbox states written into it (a new top level).
 
         Applies the neutral capability dependency normalization so an invalid
         combination (e.g. Visualizers on while Media off) is repaired before
@@ -1264,8 +1264,8 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         """
         checkboxes = getattr(self, "_family_activation_checkboxes", {})
         for family_id, checkbox in checkboxes.items():
-            set_widget_family_activated(widgets_config, family_id, bool(checkbox.isChecked()))
-        normalize_widget_capability_state(widgets_config)
+            widgets_config = set_widget_family_activated(widgets_config, family_id, bool(checkbox.isChecked()))
+        return normalize_widget_capability_state(widgets_config) or widgets_config
 
     def resolve_leave_display_routes(self, on_switched=None) -> bool:
         """Leaving the current widget page: settle its widgets that only a disabled display
@@ -1693,7 +1693,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         # Persist application-level family capability activation (SETUP page).
         # SETUP is always built, so this never depends on lazy hydration and can
         # never overwrite a hidden family's stored per-instance settings.
-        self._apply_family_activation_to_config(existing_widgets)
+        existing_widgets = self._apply_family_activation_to_config(existing_widgets)
 
         sync_custom_layout_restore_routes(existing_widgets)
         try:

@@ -185,8 +185,8 @@ def test_visualizers_navigation_mirrors_media_and_family_capabilities(
     enabled_text_style = button._tab_text_label.styleSheet()
 
     widgets = thaw(settings_manager.get("widgets", {}))
-    set_widget_family_activated(widgets, "media", True)
-    set_widget_family_activated(widgets, "visualizers", False)
+    widgets = set_widget_family_activated(widgets, "media", True)
+    widgets = set_widget_family_activated(widgets, "visualizers", False)
     settings_manager.set("widgets", widgets)
     dialog._refresh_visualizers_tab_eligibility()
     assert not button.isEnabled()
@@ -194,16 +194,16 @@ def test_visualizers_navigation_mirrors_media_and_family_capabilities(
     assert button._tab_text_label.styleSheet() != enabled_text_style
 
     widgets = thaw(settings_manager.get("widgets", {}))
-    set_widget_family_activated(widgets, "visualizers", True)
-    set_widget_family_activated(widgets, "media", False)
+    widgets = set_widget_family_activated(widgets, "visualizers", True)
+    widgets = set_widget_family_activated(widgets, "media", False)
     settings_manager.set("widgets", widgets)
     dialog._refresh_visualizers_tab_eligibility()
     assert not button.isEnabled()
     assert button.toolTip() == "Enable Media In Widgets"
 
     widgets = thaw(settings_manager.get("widgets", {}))
-    set_widget_family_activated(widgets, "media", True)
-    set_widget_family_activated(widgets, "visualizers", True)
+    widgets = set_widget_family_activated(widgets, "media", True)
+    widgets = set_widget_family_activated(widgets, "visualizers", True)
     settings_manager.set("widgets", widgets)
     dialog._refresh_visualizers_tab_eligibility()
     assert button.isEnabled()

@@ -34,7 +34,7 @@ def manager(tmp_path):
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     yield manager

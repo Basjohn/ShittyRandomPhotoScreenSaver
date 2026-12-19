@@ -35,7 +35,7 @@ def dialog(tmp_path):
     settings_theme, widget_theme = get_active_settings_theme(), get_active_widget_theme()
     manager = SettingsManager(application=f"settings_undo_steps_{tmp_path.name}", storage_base_dir=tmp_path)
     widgets = thaw(manager.get("widgets", {}))
-    set_widget_family_activated(widgets, "weather", True)
+    widgets = set_widget_family_activated(widgets, "weather", True)
     widgets["weather"].update(enabled=True, monitor="ALL")       # one arrangeable widget on every display
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])

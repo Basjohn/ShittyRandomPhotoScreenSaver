@@ -56,7 +56,7 @@ def test_reddit_members_setup_independently_through_draft(qapp, settings):
     from ui.onboarding.draft import SettingsDraft
     from core.settings.capability_activation import set_widget_family_activated
     widgets = thaw(settings.get("widgets"))
-    set_widget_family_activated(widgets, "reddit", True)
+    widgets = set_widget_family_activated(widgets, "reddit", True)
     widgets["reddit"]["enabled"] = widgets["reddit2"]["enabled"] = True
     settings.set("widgets", widgets)
     settings.writes.clear()
@@ -89,7 +89,7 @@ def test_enabled_feeds_setup_publisher_custom_and_layout_stays_staged(qapp, sett
     from core.feeds.config import FEED_WIDGET_IDS
     from core.feeds.news import news_providers_for
     widgets = thaw(settings.get("widgets"))
-    set_widget_family_activated(widgets, "feeds", True)
+    widgets = set_widget_family_activated(widgets, "feeds", True)
     for member in FEED_WIDGET_IDS:
         widgets[member]["enabled"] = member in ("feeds_news_gaming", "feeds_custom_1")
     settings.set("widgets", widgets)
@@ -496,7 +496,7 @@ def test_widgets_page_names_a_required_family_by_its_label(qapp, settings):
     families = {family.family_id: family for family in get_widget_family_descriptors()}
     dependent = next(family for family in families.values() if family.required_family_ids)
     for required in dependent.required_family_ids:
-        set_widget_family_activated(settings.values["widgets"], required, False)
+        settings.values["widgets"] = set_widget_family_activated(settings.values["widgets"], required, False)
     page = WidgetsPage(settings)
     try:
         page.refresh()

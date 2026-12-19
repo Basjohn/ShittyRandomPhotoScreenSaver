@@ -239,7 +239,7 @@ def test_opening_settings_never_reads_the_studio_clips(qt_app, tmp_path, monkeyp
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     dialog = SettingsDialog(manager, AnimationManager())

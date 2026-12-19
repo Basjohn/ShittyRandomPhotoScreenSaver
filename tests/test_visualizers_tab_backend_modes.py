@@ -43,7 +43,7 @@ def manager(tmp_path, monkeypatch):
                     "mode_activation": modes.build_visualizer_mode_activation(_active_modes())})
     widgets["spotify_visualizer"] = section
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     yield manager

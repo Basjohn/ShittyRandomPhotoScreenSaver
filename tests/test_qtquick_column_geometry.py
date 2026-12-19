@@ -250,7 +250,8 @@ def test_column_width_start_order_save_cancel_slot_and_profile_reload(scene, fam
     assert save_layout_slot(widgets, "1")
     expected_layout = deepcopy(widgets["custom_layout"])
     widgets["custom_layout"] = {}
-    assert apply_layout_slot(widgets, "1")
+    widgets = apply_layout_slot(widgets, "1")
+    assert widgets is not None
     assert widgets["custom_layout"] == expected_layout
     profile = tmp_path / "profile"
     manager = SettingsManager(application="ColumnGeometryRoundTrip", storage_base_dir=profile)

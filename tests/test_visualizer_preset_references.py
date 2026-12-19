@@ -247,7 +247,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
                     "mode_activation": build_visualizer_mode_activation([mode])})
     widgets["spotify_visualizer"] = section
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     _store(manager, mode, index)
     identity = before[index]

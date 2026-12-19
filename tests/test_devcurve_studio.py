@@ -881,7 +881,7 @@ def real_dialog(qt_app, tmp_path, monkeypatch, no_gl_checks):
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     real = settings_link.open_mode_studio
     opened = []

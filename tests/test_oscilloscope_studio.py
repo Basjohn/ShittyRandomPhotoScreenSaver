@@ -799,7 +799,7 @@ def real_dialog(qt_app, tmp_path):
         widgets = thaw(manager.get("widgets", {}))
         widgets["spotify_visualizer"] = config
         for family in ("media", "visualizers"):
-            set_widget_family_activated(widgets, family, True)
+            widgets = set_widget_family_activated(widgets, family, True)
         manager.set("widgets", widgets)
         dialog = SettingsDialog(manager, AnimationManager())
         QCoreApplication.processEvents()

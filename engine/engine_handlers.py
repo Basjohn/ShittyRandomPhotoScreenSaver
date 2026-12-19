@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import partial
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 import time
 
@@ -105,8 +106,9 @@ def _resolve_cycle_fallback(engine: ScreensaverEngine, transitions_config: dict,
     for name in engine._transition_types:
         if is_transition_available_for_hw(name, hw) and is_transition_activated(transitions_config, name):
             return name
-    if ensure_recovery_transition_activated(transitions_config):
-        engine.settings_manager.set('transitions', transitions_config)
+    repaired = ensure_recovery_transition_activated(transitions_config)
+    if repaired is not None:
+        engine.settings_manager.set('transitions', repaired)
         engine.settings_manager.save()
     return DEFAULT_RECOVERY_TRANSITION
 
@@ -128,12 +130,14 @@ def on_cycle_transition(engine: ScreensaverEngine) -> None:
         return
 
     hw = engine.settings_manager.get_bool('display.hw_accel')
-    transitions_config = thaw(engine.settings_manager.get('transitions'))
-    if not isinstance(transitions_config, dict):
+    transitions_config = engine.settings_manager.get('transitions')
+    if not isinstance(transitions_config, Mapping):
         transitions_config = {}
     _sync_cycle_cursor(engine, transitions_config)
     # Canonical activation normalization before manual cycling (the one authority).
-    if normalize_transition_capability_state(transitions_config):
+    repaired = normalize_transition_capability_state(transitions_config)
+    if repaired is not None:
+        transitions_config = repaired
         engine.settings_manager.set('transitions', transitions_config)
         engine.settings_manager.save()
     effective_pool = frozenset(get_effective_random_pool(transitions_config))
@@ -162,6 +166,7 @@ def on_cycle_transition(engine: ScreensaverEngine) -> None:
         # back to a deterministic activated transition, never a deactivated
         # Crossfade (see _resolve_cycle_fallback).
         new_transition = _resolve_cycle_fallback(engine, transitions_config, hw)
+        transitions_config = engine.settings_manager.get('transitions')     # the fallback may have repaired it
         if new_transition in engine._transition_types:
             engine._current_transition_index = engine._transition_types.index(new_transition)
 

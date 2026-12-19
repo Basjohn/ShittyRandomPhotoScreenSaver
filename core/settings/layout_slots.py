@@ -253,14 +253,18 @@ def save_layout_slot(
 
 
 def apply_layout_slot(
-    widgets_config: dict[str, Any],
+    widgets_config: Mapping[str, Any],
     slot_id: object,
-) -> bool:
-    """Apply a saved layout slot into the provided widgets map."""
+) -> dict[str, Any] | None:
+    """The widgets map with a saved layout slot applied, or None for an empty or invalid slot.
+
+    Its argument is never changed (a stored value is read-only, settings proposal 3): the result is a new top level,
+    each section the slot writes a new one, every other section shared."""
 
     payload = get_layout_slot_payload(widgets_config, slot_id)
     if payload is None:
-        return False
+        return None
+    widgets_config = dict(widgets_config)
 
     for root_key in _ROOT_LAYOUT_KEYS:
         value = payload.get(root_key, {})
@@ -268,7 +272,7 @@ def apply_layout_slot(
 
     payload_sections = payload.get("widgets", {})
     if not isinstance(payload_sections, Mapping):
-        return True
+        return widgets_config
 
     try:
         payload_version = int(payload.get("version", 1) or 1)
@@ -292,9 +296,8 @@ def apply_layout_slot(
         if "display_mode" not in saved_clock and "display_mode_overrides" not in saved_clock:
             continue
         current_clock = widgets_config.get(clock_id, {})
-        if not isinstance(current_clock, dict):
-            current_clock = dict(current_clock) if isinstance(current_clock, Mapping) else {}
-            widgets_config[clock_id] = current_clock
+        current_clock = dict(current_clock) if isinstance(current_clock, Mapping) else {}
+        widgets_config[clock_id] = current_clock
         if payload_version < LAYOUT_SLOT_PAYLOAD_VERSION:
             current_clock.pop("display_mode_overrides", None)
             continue
@@ -306,9 +309,8 @@ def apply_layout_slot(
         if not isinstance(section_payload, Mapping):
             continue
         current_section = widgets_config.get(section_id, {})
-        if not isinstance(current_section, dict):
-            current_section = {}
-            widgets_config[str(section_id)] = current_section
+        current_section = dict(current_section) if isinstance(current_section, Mapping) else {}
+        widgets_config[str(section_id)] = current_section
         for key, value in section_payload.items():
             key_text = str(key)
             if key_text == "display_mode_overrides":
@@ -331,9 +333,9 @@ def apply_layout_slot(
     # instead of keeping whatever the current layout had.
     for widget_id in _catalog_widget_ids():
         section = widgets_config.get(widget_id)
-        if widget_id not in payload_sections and isinstance(section, dict) and section.get("enabled"):
-            section["enabled"] = False
-    return True
+        if widget_id not in payload_sections and isinstance(section, Mapping) and section.get("enabled"):
+            widgets_config[widget_id] = {**section, "enabled": False}
+    return widgets_config
 
 
 def _catalog_widget_ids() -> tuple[str, ...]:

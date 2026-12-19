@@ -2803,10 +2803,8 @@ class DisplayManager(QObject):
             return False
         try:
             if action == "transition":
-                transitions = settings.get("transitions")
-                if not isinstance(transitions, dict):
-                    return False
-                if not apply_transition_menu_selection(transitions, payload):
+                transitions = apply_transition_menu_selection(settings.get("transitions"), payload)
+                if transitions is None:
                     return False
                 settings.set("transitions", transitions)
                 settings.save()
@@ -4068,8 +4066,8 @@ class DisplayManager(QObject):
         try:
             from core.settings.layout_slots import apply_layout_slot
 
-            widgets_map = settings.get_widgets_map()
-            if not apply_layout_slot(widgets_map, slot_id):
+            widgets_map = apply_layout_slot(settings.get_widgets_map(), slot_id)
+            if widgets_map is None:
                 logger.info(
                     "[LAYOUT_SLOT] Empty or invalid Quick layout slot load: %s",
                     slot_id,
