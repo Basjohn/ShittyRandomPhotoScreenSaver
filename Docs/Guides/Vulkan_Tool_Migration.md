@@ -197,12 +197,15 @@ Evidence for both batches: `.artifacts/evidence/architecture/vulkan_tool_migrati
   even when it builds the last pipeline. The next publication advances preparation. Check the
   current composite's accepted count and warm progress before reading the held target. Pending work alone never
   ends the draw wait.
-  - Spectrum to Extruded Bubble, input 361: the core accepted the frame and created two pipelines. Another 600
-    hidden frames left its record count at three and draws at zero. Playing streams advance on a new publication
-    (`native/core/src/mode_content.cpp`, `warmAsksNextRecord`). The mirror now reads the held target for that input.
-    The full replay finished all 549 inputs and matched all 361 hashes from before the timeout. Traced and
-    uninstrumented runs held 16 and 4 warming inputs respectively and differed at 12 hashes. Native-only replay
-    preserves product warm-up timing. No acceptance baseline was compared.
+  - Spectrum to Extruded Bubble, input 361: the core accepted the frame and created two pipelines. Another 600 hidden
+    frames left its record count at three and draws at zero. Playing streams advance on a new publication
+    (`native/core/src/mode_content.cpp`, `warmAsksNextRecord`). The mirror now reads the held target for that input. The
+    full replay finished all 549 inputs and matched all 361 hashes from before the timeout. Traced and uninstrumented
+    runs held 16 and 4 warming inputs respectively and differed at 12 hashes. The Vulkan mirror now selects the core's
+    `diagnostic_warm_all` policy on each generic content, so no input's draw is spent on pipelines and the hashes no
+    longer follow the pipeline cache (two replays with the cache cleared between them agreed on all 549 hashes of each
+    run); the product's gradual warm-up is untouched and the hashes prove no timing. No acceptance baseline was
+    compared.
 - **`bubble_particle_brightness_probe --backend`** defaults to Vulkan (32 cases). Create the application directly
   after selecting the API so a second bootstrap cannot override an explicit OpenGL request. Against that control,
   30 whole frames matched exactly and two differed by at most one level. Four radiance hashes differed.
