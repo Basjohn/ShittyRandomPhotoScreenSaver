@@ -23,17 +23,13 @@ budget, and several lead reviews of the expanded Visualizer card.
   about ten 45-83 ms stalls with no Python frame. Not reproduced hidden (19 Dec: `native_stall_hunt` 3 min cached and
   `native_stall_hunt_live` 4 min with `--updates`, D1, frame trace: no gap over 40 ms between startup and exit), so they
   live in the visible present path (DWM, the driver) or in other programs' load: next, a visible D1 run of a few minutes
-  beside `tools/gpu_present_trace.py` at a quiet time (it takes the operator's TV). (2) An Arrange save that closed a
-  Feeds widget, 148 ms, sampled at `custom_layout_scene.retire` line 90 (a plain dict clear, so a GC pass or the Feeds
-  lease's deactivate rescheduling the family's deadline, the 159 ms `feed_runtime._default_schedule` sample): measure a
-  save that closes a Feeds widget (`d1_run --step AT:rdblclick:X,Y`, then a click on `@customLayoutClose-<id>` and
-  `key:RETURN`). The frozen profile places no Feeds widget in its Custom layout, and enabling one by `--setting` does
-  not place it (19 Dec, `arrange_close_feeds*`: Arrange still held 6 items), so this needs a frozen profile copy with a
-  Feeds widget placed. (3) Feeds committing new stories (`feeds.py replace_rows`, 77 ms, twice in 90 min): QML building
-  the new delegates at `endInsertRows`; the artwork is already asynchronous. Settled, not defects: entering Arrange (a
-  mode switch with no lasting latency, in Performance's click box); the heightfield during a GC heap census (the opt-in
-  `--life` diagnostic's); Ctrl+\'s grab (the release-capture key, operator 19 Dec); Settings opening at 00:34:03 (paused
-  by design).
+  beside `tools/gpu_present_trace.py` at a quiet time (it takes the operator's TV). Settled, not defects: entering
+  Arrange (a mode switch with no lasting latency, in Performance's click box); an Arrange save that closes a Feeds
+  widget (19 Dec, `20261219_arrange_close_feeds_placed`, hidden D1 with `--updates`: the save 32.5 ms on the GUI thread,
+  the leases' deactivate about 8 ms of it, one 48 ms frame gap, median latency 9.09 ms before Arrange and 9.34 ms after;
+  the operator's 148 ms not reproduced); Feeds committing new stories (`replace_rows` 12.8-25 ms on the same widget, the
+  operator's 77 ms not reproduced); the heightfield during a GC heap census (the opt-in `--life` diagnostic's); Ctrl+\'s
+  grab (the release-capture key, operator 19 Dec); Settings opening at 00:34:03 (paused by design).
 - [ ] **Two GUI stalls the trace cannot attribute (the operator's run, 18 Dec 17:28:22-24, D1).** 260 and 298 ms, the
   GUI thread inside `app.exec()` (native) with the silence between the native draw and its swap, so a present held
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading

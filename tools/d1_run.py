@@ -1786,7 +1786,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "Settings), set:DOTTED.KEY=JSON (a setting, or a member "
                              "of a mapping setting, written live through the saver's own SettingsManager), sleep:N "
                              "(a declared sleep window of up to N s: the guard admits the display leaving and "
-                             "rejoining; the window must be back on --display when it closes; it never sleeps one)")
+                             "rejoining; the window must be back on --display when it closes; it never sleeps one). "
+                             "Arrange's close glyph (@customLayoutClose-<widget id>) is hover-revealed and disabled "
+                             "until shown: hover it about 2 s before pressing. A widget's monitor setting is 1-based "
+                             "(\"2\" is D1)")
     parser.add_argument("--crop", action="append", default=[], choices=CROP_NAMES,
                         help="crop every grab around this point of --item (repeat)")
     parser.add_argument("--item", default=DEFAULT_ITEM, help="scene item objectName the crops follow")
