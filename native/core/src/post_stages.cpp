@@ -51,6 +51,7 @@ QAtomicInteger<int> g_stageBuildFailure { 0 };
 QAtomicInteger<int> g_timeDefocusDraws { 0 }; // bit 0: queries; 1..3: boundary sites; 4: declaration; 5: disable tracking
 QAtomicInteger<qint64> g_defocusFlushes { 0 };
 QAtomicInteger<int> g_skipDefocusSprites { 0 };   // harness (19 Dec): the step's cost split, no sprites
+QAtomicInteger<int> g_defocusSpritesNoFill { 0 }; // harness (19 Dec): sprites' vertices without their fill
 QAtomicInteger<qint64> g_defocusExternalPasses { 0 };
 QAtomicInteger<qint64> g_defocusUntrackedPasses { 0 };
 QAtomicInteger<qint64> g_defocusTimed { 0 };
@@ -389,6 +390,7 @@ void setFlushDefocusBoundary(int mark, bool on)
 void setDeclareDefocusExternal(bool on) { setDefocusDrawControl(16, on); }
 void setDisableDefocusComputeTracking(bool on) { setDefocusDrawControl(32, on); }
 void setSkipDefocusSprites(bool on) { g_skipDefocusSprites.storeRelease(on ? 1 : 0); }
+void setDefocusSpritesNoFill(bool on) { g_defocusSpritesNoFill.storeRelease(on ? 1 : 0); }
 quint64 stageControlGeneration() { return g_controlGeneration.loadAcquire(); }
 
 StageCounts stageCounts()
@@ -1570,7 +1572,8 @@ void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCo
     if (drawSprites && !g_skipDefocusSprites.loadAcquire()) {
         const quint32 sprites = quint32(d->belowSize.width()) * quint32(d->belowSize.height());
         setGraphicsPipelineAdopting(cb, d->sprites.get());
-        setViewportAndScissor(cb, whole, scissor);
+        // The no-fill harness control keeps every vertex and discards almost every fragment (1x1 scissor).
+        setViewportAndScissor(cb, whole, g_defocusSpritesNoFill.loadAcquire() ? QRect(0, 0, 1, 1) : scissor);
         adoptMultisampleSamplerState(d->spriteBindings.get());
         cb->setShaderResources(d->spriteBindings.get(), 1, offsets);
         cb->draw(4, sprites);

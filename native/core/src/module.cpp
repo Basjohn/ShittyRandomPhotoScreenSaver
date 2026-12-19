@@ -2720,6 +2720,8 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setDisableDefocusComputeTracking(value);
     else if (control == "skip_defocus_sprites")   // harness (19 Dec): the defocus cost split
         srpss_core::setSkipDefocusSprites(value);
+    else if (control == "defocus_sprites_no_fill") // harness (19 Dec): sprites' vertices without their fill
+        srpss_core::setDefocusSpritesNoFill(value);
     else
         Py_RETURN_FALSE;
     Py_RETURN_TRUE;
