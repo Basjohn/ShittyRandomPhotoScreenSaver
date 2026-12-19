@@ -139,7 +139,10 @@ Where each one moved:
 
 A page whose mode changed on disk while the process ran now opens on the catalogue loaded and follows the reload a
 moment later, its slider on the stored preset found again by identity (it opened on the new catalogue before;
-`tests/test_visualizer_preset_references.py` waits for the owner).
+`tests/test_visualizer_preset_references.py` waits for the owner). Because a preset's path is the catalogue's record, a
+file moved or removed since the load is found by the writer: Save To Preset raises `PresetFileMissing` (a
+`FileNotFoundError`; read-only stays `PresetFileReadOnly`), and the Studio shows **Preset File Missing** with the path,
+never a traceback (`preset_file_state` tells the prompts missing from read-only).
 
 Every mode's catalogue is already read at startup: the settings load resolves every mode's preset index, about 0.7 s
 for nine modes, before any window. The canonicaliser's catalogue key (`catalogue_state`) reads only the lists already
@@ -152,17 +155,22 @@ The settings package's disk owner is one daemon thread, `core/settings/disk_owne
 - the catalogue's folder checks and the reloads they find. A list it replaces is a new object, so every memo keyed by
   `catalogue_token` misses;
 - the explicit file actions behind dialogs (`run_file_action`, or `@file_action` on the function): Save To Preset
-  (`save_changes_to_preset`) and its overwrite check (`preset_file_writable`), Save Preset As
+  (`save_changes_to_preset`) and its overwrite check (`preset_file_state`), Save Preset As
   (`write_new_preset_file`, the preset row's default name and the saved file's slot), the preset row's reload,
   settings export, import, its chooser and preview (`sst_io`), preset export and import
   (`visualizer_preset_transfer`).
 
 A file action asked from the GUI thread runs on the owner while the GUI thread waits in a local event loop that keeps
 painting, timers and queued notices running but holds user input back (no second click while a save runs). The owner
-tells it on completion and the dialog continues with the action's result, or its exception, so errors show as before
-and nothing is lost. From any other thread an action runs where it is asked. An in-app save updates the catalogue on
-the owner before the dialog continues: Save To Preset replaces its preset, Save Preset As reloads its mode, so a mode
-opened right after shows the saved preset, not only after a folder check.
+tells it on completion and the dialog continues with the action's result, or its exception, so errors show as before and
+nothing is lost. From any other thread an action runs where it is asked. The wait holds what reaches the top-level
+windows: input is dropped and a window's close (Alt+F4, the title bar) is refused and run once the action completed;
+queued calls and timers run (a queued settings change applies: an action touches files, never the store). After 10 s it
+logs and shows Settings' **Still Working** notice instead of holding input silently; after the application quit it
+sleeps on the completion in short steps. No timer or animation callback may run a file action (the close-flush finding
+below). An in-app save updates the catalogue on the owner before the dialog continues: Save To Preset replaces its
+preset, Save Preset As reloads its mode, so a mode opened right after shows the saved preset, not only after a folder
+check.
 
 The startup load stays synchronous on the main thread: the store's construction, the first catalogue reads and a frozen
 build's first copy of the shared preset tree all run before any window shows. Settings' close flush stays a bounded

@@ -275,7 +275,7 @@ def _file_actions(root, tmp_path, mode):
         ("Save Preset As", lambda: preset_file.write_new_preset_file(
             mode, root / mode / "preset_3_saved_as.json", _synthetic_preset(mode, 2, "Saved As"))),
         ("Save To Preset", lambda: preset_file.save_changes_to_preset(mode, 0, {key: value})),
-        ("the overwrite check", lambda: preset_file.preset_file_writable(vp.get_preset_file_path(mode, 1))),
+        ("the overwrite check", lambda: preset_file.preset_file_state(vp.get_preset_file_path(mode, 1))),
         ("settings export", lambda: sst_io.export_to_sst(store, str(snapshot))),
         ("the import chooser", lambda: sst_io.available_snapshot_categories(str(snapshot))),
         ("the import preview", lambda: sst_io.preview_import_from_sst(store, str(snapshot))),
@@ -514,3 +514,28 @@ def test_after_the_application_quit_the_wait_sleeps_instead_of_spinning(monkeypa
         return "done"
     assert run_file_action(slow) == "done"
     assert 1 <= len(returns) <= 60, len(returns)             # ~30 short sleeps, not a busy spin
+
+
+def test_a_preset_file_removed_after_the_load_fails_in_the_writer_with_a_clear_message(
+        synthetic_presets, no_folder_check, visualizers_tab, monkeypatch):
+    """The catalogue answers a preset's path from its record (no disk check per lookup), so a file removed since is
+    found by the writer: Save To Preset names it missing, as a prompt, never a traceback."""
+    from core.settings import visualizer_preset_file as preset_file
+    from ui.studio.settings_link import VisualizerSettingsStore
+    from ui.styled_popup import StyledPopup
+    mode = _steppable_modes()[0]
+    key, value = _moved_setting(mode)
+    tab = visualizers_tab(mode)
+    path = vp.get_preset_file_path(mode, 0)
+    path.unlink()
+    assert vp.get_preset_file_path(mode, 0) == path                    # the record still names it
+    assert preset_file.preset_file_state(path) == "missing"
+    with pytest.raises(preset_file.PresetFileMissing):
+        preset_file.save_changes_to_preset(mode, 0, {key: value})
+    prompts = []
+    monkeypatch.setattr(StyledPopup, "exec", lambda popup: prompts.append((popup._title, popup._message)) or 1)
+    store = VisualizerSettingsStore(tab, mode)
+    store._origin = 0
+    assert store._write_preset({key: value}, None) is False
+    assert [title for title, _message in prompts] == ["Preset File Missing"]
+    assert str(path) in prompts[0][1] and "Traceback" not in prompts[0][1]

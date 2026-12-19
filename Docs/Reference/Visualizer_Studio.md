@@ -795,11 +795,19 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
   `core.settings.visualizer_preset_file.save_changes_to_preset`: the path comes from `get_preset_file_path`, every
   section the loader reads is patched in place (existing keys keep order and value, a new key goes in by the repair's
   ordering rule, inert keys and metadata stay), the file keeps its indentation, escaping, line endings and final
-  newline, the result must load the written values, and `reload_presets` follows. A read-only location (an installed
-  build) gives a clear message pointing to Save Preset As… and writes nothing. The slot that was selected stays selected
-  (Custom with its values, or the preset, which now holds the edits and asks nothing more at close); the release mirror
-  is not refreshed (an explicit release step). Opened on Custom, the origin is unknown and only Save Preset As… is
-  offered.
+  newline, the result must load the written values, and the catalogue takes the saved preset before the Studio
+  continues (the write and the update run on the settings disk owner while the GUI waits responsive; Settings
+  Architecture proposal 8). A read-only location (an installed build) gives a clear message pointing to Save Preset
+  As… and writes nothing. A preset file moved or removed since the catalogue loaded it is found by the writer (the
+  path is the catalogue's record, never checked on disk per lookup): **Preset File Missing** names the path and points
+  to Save Preset As…, never a traceback, and the close prompt then leaves Overwrite out.
+- **Presets changed on disk while Settings runs.** A mode page or Studio opens on the catalogue already loaded; the
+  folder check runs on the settings disk owner and, when it finds the mode changed (an install, another process's save),
+  the page follows a moment later, its slider on the stored preset found again by identity. An in-app save (Save To
+  <Preset>, Save Preset As…) never waits for that check: it updates the catalogue itself. The slot that was selected
+  stays selected (Custom with its values, or the preset, which now holds the edits and asks nothing more at close); the
+  release mirror is not refreshed (an explicit release step). Opened on Custom, the origin is unknown and only Save
+  Preset As… is offered.
 - **Mode switcher.** Switching modes selects that mode's Settings page (as its pill would) and hands the Studio a new
   canonical store; only enabled modes with an adapter are offered.
 - **Hidden snapshot host growth.** A retained nonresident capture host is reused while a requested frame fits.

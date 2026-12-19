@@ -334,14 +334,17 @@ class VisualizerSettingsStore:
             return True
         name = get_preset_names(self._mode)[self._origin]
         path = get_preset_file_path(self._mode, self._origin)
-        writable = path is not None and preset_file.preset_file_writable(path)
+        state = preset_file.preset_file_state(path) if path is not None else "missing"
+        writable = state == "writable"
         count = len(changes) + (starting_view is not None)
         plural = "s" if count != 1 else ""
         while True:
             buttons = ([(f"Overwrite {name}", "overwrite")] if writable else []) + [
                 ("Save As New Preset", "new"), ("Place In Custom", "custom"), ("Discard", "discard")]
             lines = [f"You changed {count} setting{plural} of {name} in the Studio without saving."]
-            if not writable:
+            if not writable and state == "missing":
+                lines.append(f"{name}'s preset file is no longer on disk, so it cannot be overwritten.")
+            elif not writable:
                 lines.append(f"{name}'s preset file cannot be changed here, so it cannot be overwritten.")
             lines.append("What should happen to these changes?")
             answer = self._popup("Unsaved Preset Changes", "\n".join(lines), "question", buttons=buttons,
@@ -374,6 +377,10 @@ class VisualizerSettingsStore:
         except preset_file.PresetFileReadOnly as exc:
             logger.warning("[STUDIO] Preset save refused: read-only path=%s", exc.path)
             self._popup("Preset Is Read-Only", self._read_only_text(exc.path), "error")
+            return False
+        except preset_file.PresetFileMissing as exc:
+            logger.warning("[STUDIO] Preset save refused: the file is gone path=%s", exc.path)
+            self._popup("Preset File Missing", self._missing_text(exc.path), "error")
             return False
         except Exception as exc:
             logger.exception("[STUDIO] Save To %s failed", name)
@@ -602,7 +609,11 @@ class VisualizerSettingsStore:
         path = get_preset_file_path(self._mode, self._origin)
         if path is None:
             return ""
-        if not preset_file.preset_file_writable(path):
+        state = preset_file.preset_file_state(path)
+        if state == "missing":
+            self._popup("Preset File Missing", self._missing_text(path), "error")
+            return ""
+        if state != "writable":
             self._popup("Preset Is Read-Only", self._read_only_text(path), "error")
             return ""
         count = len(changes) + (starting_view is not None)
@@ -614,6 +625,12 @@ class VisualizerSettingsStore:
         if answer != "save" or not self._write_preset(changes, starting_view):
             return ""
         return f"Saved {count} setting{plural} into {name}"
+
+    @staticmethod
+    def _missing_text(path) -> str:
+        return (f"This preset's file is no longer on disk:\n{path}\n"
+                "It was moved or removed after Settings loaded the presets. "
+                "Use Save Preset As… to keep these settings as a new preset.")
 
     @staticmethod
     def _read_only_text(path) -> str:
