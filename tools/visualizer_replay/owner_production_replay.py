@@ -164,11 +164,13 @@ def production_owner_replay(clip: Any, mode: str, *, preset: int = 0, generation
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
     from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding, VisualizerHostServices
 
-    if QApplication.instance() is None:           # the owner replay's GL process, by name (Vulkan is the default)
-        from rendering.quick.bootstrap import configure_quick_graphics
+    if QApplication.instance() is None:           # the product's default backend, Vulkan, started before any window
+        from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
 
-        configure_quick_graphics(backend="opengl", reason="owner-production-replay")
-    app = QApplication.instance() or QApplication([])
+        configure_quick_graphics(reason="owner-production-replay")
+        app = QApplication([])
+        start_quick_backend()
+    app = QApplication.instance()
     reanalysis = PcmReanalysis() if get_visualizer_mode_descriptor(mode).raw_musical_signals else None
     factory = QuickSceneFactory()
     runtime = QuickDisplayRuntime(
@@ -263,6 +265,11 @@ def production_owner_replay(clip: Any, mode: str, *, preset: int = 0, generation
             owner.retire()
         runtime.close_runtime()
         factory.deleteLater()
+        # Outside an event loop nothing else delivers deferred deletions (R-173): the runtime's window would live on
+        # to the interpreter's exit, and on Vulkan its host's device went down there (a segfault after the report).
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         app.processEvents()
     return digests
 
