@@ -55,7 +55,7 @@ def test_extruded_body_alpha_is_not_an_authored_setting_or_a_second_gl_alpha():
 
     default = get_raw_default_settings()["widgets"]["spotify_visualizer"]
     assert "extruded_spectrum_body_alpha" not in default
-    assert "extruded_spectrum_body_alpha" not in VisualizerSettings.__dataclass_fields__
+    assert "extruded_spectrum_body_alpha" not in VisualizerSettings.from_mapping({}, apply_preset_overlay=False).kwargs()
     root = Path(__file__).resolve().parents[1] / "presets" / "visualizer_modes" / "extruded_spectrum"
     for path in root.glob("preset_*.json"):
         settings = json.loads(path.read_text(encoding="utf-8"))["snapshot"]["widgets"]["spotify_visualizer"]

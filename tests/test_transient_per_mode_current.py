@@ -404,7 +404,7 @@ class TestTransientMixSettingsModel:
         from core.settings.default_contract import require_canonical_default
         from core.settings.models import VisualizerSettings
 
-        model = VisualizerSettings()
+        model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
         for key in self._MIX_KEYS:
             assert getattr(model, key) == pytest.approx(
                 require_canonical_default(f"widgets.spotify_visualizer.{key}")
@@ -437,7 +437,7 @@ class TestTransientMixSettingsModel:
         from core.settings.default_contract import require_canonical_default
         from core.settings.models import VisualizerSettings
 
-        model = VisualizerSettings()
+        model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
         resolver_by_key = {
             "spectrum_lane_transient_mix": model.resolve_spectrum_lane_transient_mix,
             "bubble_transient_mix_bass": model.resolve_bubble_transient_mix_bass,

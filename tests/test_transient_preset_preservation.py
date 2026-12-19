@@ -59,7 +59,7 @@ class TestSettingsModelResolvers:
     """Verify VisualizerSettings resolve methods for transient keys."""
 
     def _make_model(self, **overrides) -> VisualizerSettings:
-        return VisualizerSettings(**overrides)
+        return VisualizerSettings.from_mapping(overrides, apply_preset_overlay=False)
 
     def test_resolve_kick_lane_gain_default(self):
         # A default model resolves each mode's canonical per-mode value (these

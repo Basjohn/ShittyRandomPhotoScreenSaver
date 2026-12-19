@@ -529,7 +529,7 @@ def test_dead_experimental_controls_are_retired_and_sustained_growth_is_live() -
     builder = (ROOT / "ui/studio/sphere_adapter.py").read_text(encoding="utf-8")       # the Sphere editor
     config = (ROOT / "widgets/spotify_visualizer/config_applier.py").read_text(encoding="utf-8")
     defaults = (ROOT / "core/settings/default_settings.py").read_text(encoding="utf-8")
-    model = (ROOT / "core/settings/models/_spotify_visualizer.py").read_text(encoding="utf-8")
+    model = "\n".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "core/settings/models/visualizer").glob("*.py")))  # the slice models
     dead = (
         "sphere_surface_detail",
         "sphere_bass_response",

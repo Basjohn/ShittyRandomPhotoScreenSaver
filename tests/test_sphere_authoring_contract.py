@@ -145,8 +145,8 @@ def test_owned_source_and_complete_worker_profile_ignore_mutable_spectrum_settin
         "spectrum_notch_positions_linear": [[0., "Bass"], [.06, "Mid"], [.93, "High"], [1., "End"]],
     }, apply_preset_overlay=False, resolve_preset_indices=False)
     assert resolve_technical_config(build_technical_cache(None, first), "sphere") == resolve_technical_config(build_technical_cache(None, second), "sphere")
-    first_source = resolve_mode_source_config("sphere", vars(first))
-    second_source = resolve_mode_source_config("sphere", vars(second))
+    first_source = resolve_mode_source_config("sphere", first.kwargs())
+    second_source = resolve_mode_source_config("sphere", second.kwargs())
     from widgets.spotify_visualizer.source_config_applier import SPECTRUM_SOURCE_CONFIG_KEYS
     assert first_source["_source_spectrum_shaping_enabled"] is False
     assert second_source["_source_spectrum_shaping_enabled"] is False

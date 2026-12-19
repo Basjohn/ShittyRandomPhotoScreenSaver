@@ -34,7 +34,7 @@ SHADER_DIR = ROOT / "widgets" / "spotify_visualizer" / "shaders"
 def test_spectrum_rainbow_fill_setting_is_plumbed():
     from core.settings.models import VisualizerSettings
 
-    model = VisualizerSettings(spectrum_rainbow_fill=False)
+    model = VisualizerSettings.from_mapping({"spectrum_rainbow_fill": False}, apply_preset_overlay=False)
     assert model.spectrum_rainbow_fill is False
 
     from widgets.spotify_visualizer.config_applier import _populate_shared_visualizer_extras
@@ -169,7 +169,8 @@ class TestSettingsModelPlumbing:
                 self._data = data
 
             def get(self, key, default=None):
-                return self._data.get(key, default)
+                # A manager answers the section's own key with the section (``VisualizerSettings.from_settings``).
+                return self._data if key == "widgets.spotify_visualizer" else self._data.get(key, default)
 
         persisted = VisualizerSettings.from_mapping(self._payload()).to_dict()
         model = VisualizerSettings.from_settings(_DummySettings(persisted))
@@ -184,7 +185,8 @@ class TestSettingsModelPlumbing:
                 self._data = data
 
             def get(self, key, default=None):
-                return self._data.get(key, default)
+                # A manager answers the section's own key with the section (``VisualizerSettings.from_settings``).
+                return self._data if key == "widgets.spotify_visualizer" else self._data.get(key, default)
 
         persisted = {
             "widgets.spotify_visualizer.mode": "bubble",
@@ -211,7 +213,8 @@ class TestSettingsModelPlumbing:
                 self._data = data
 
             def get(self, key, default=None):
-                return self._data.get(key, default)
+                # A manager answers the section's own key with the section (``VisualizerSettings.from_settings``).
+                return self._data if key == "widgets.spotify_visualizer" else self._data.get(key, default)
 
         # Active mode bubble; only spectrum+bubble enabled -> oscilloscope
         # and devcurve are disabled. devcurve carries authored local
@@ -254,7 +257,8 @@ class TestSettingsModelPlumbing:
                 self._data = data
 
             def get(self, key, default=None):
-                return self._data.get(key, default)
+                # A manager answers the section's own key with the section (``VisualizerSettings.from_settings``).
+                return self._data if key == "widgets.spotify_visualizer" else self._data.get(key, default)
 
         payload = {
             "mode": "bubble",
@@ -296,7 +300,8 @@ class TestSettingsModelPlumbing:
                 self._data = data
 
             def get(self, key, default=None):
-                return self._data.get(key, default)
+                # A manager answers the section's own key with the section (``VisualizerSettings.from_settings``).
+                return self._data if key == "widgets.spotify_visualizer" else self._data.get(key, default)
 
         payload = {
             "mode": "devcurve",
@@ -344,7 +349,8 @@ class TestSettingsModelPlumbing:
                 self._data = data
 
             def get(self, key, default=None):
-                return self._data.get(key, default)
+                # A manager answers the section's own key with the section (``VisualizerSettings.from_settings``).
+                return self._data if key == "widgets.spotify_visualizer" else self._data.get(key, default)
 
         payload = {
             "mode": "spectrum",
@@ -763,7 +769,8 @@ class TestPerModeTechnicalRoundTrip:
                 self._data = data
 
             def get(self, key, default=None):
-                return self._data.get(key, default)
+                # A manager answers the section's own key with the section (``VisualizerSettings.from_settings``).
+                return self._data if key == "widgets.spotify_visualizer" else self._data.get(key, default)
 
         payload, per_mode = self._sample_payload()
         settings = _DummySettings(payload)
@@ -795,7 +802,7 @@ class TestPerModeTechnicalRoundTrip:
 
         model = VisualizerSettings.from_mapping(migrate_visualizer_section(payload), apply_preset_overlay=False)
         serialized = model.to_dict()
-        defaults = VisualizerSettings()
+        defaults = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
         spectrum_source = VisualizerSettings.from_mapping(
             apply_preset_to_config(
                 "spectrum", 0, {"spectrum_manual_floor": 0.41}
@@ -880,7 +887,8 @@ class TestVisualizerPresetDefaultResolution:
                 self._data = data
 
             def get(self, key, default=None):
-                return self._data.get(key, default)
+                # A manager answers the section's own key with the section (``VisualizerSettings.from_settings``).
+                return self._data if key == "widgets.spotify_visualizer" else self._data.get(key, default)
 
         model = VisualizerSettings.from_settings(
             _DummySettings(
@@ -1153,7 +1161,7 @@ class TestVisualizerSettingsSnapshotNormalization:
 
         assert "manual_floor" not in normalized
         assert "input_gain" not in normalized
-        defaults = VisualizerSettings()
+        defaults = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
         assert normalized["bubble_manual_floor"] == pytest.approx(defaults.resolve_manual_floor("bubble"))
         assert normalized["bubble_input_gain"] == pytest.approx(defaults.resolve_input_gain("bubble"))
         assert normalized["bubble_big_bass_pulse"] == pytest.approx(0.61)

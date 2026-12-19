@@ -393,10 +393,10 @@ def test_a_value_stored_before_the_single_axis_extents_reads_them_as_the_natural
 
 
 def test_typed_model_field_defaults_from_canonical_authority_and_serialises():
-    model = VisualizerSettings()
+    model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
     assert model.fullscreen_overlays == canonical_fullscreen_overlays()
-    model.fullscreen_overlays = _flipped()
-    assert model.to_dict()[FULLSCREEN_OVERLAYS_KEY] == _flipped()
+    flipped = VisualizerSettings.from_mapping({"fullscreen_overlays": _flipped()}, apply_preset_overlay=False)
+    assert flipped.to_dict()[FULLSCREEN_OVERLAYS_KEY] == _flipped()
 
 
 def test_the_section_normaliser_keeps_it_and_repairs_it():

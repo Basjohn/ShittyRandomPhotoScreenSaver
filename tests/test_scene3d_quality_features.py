@@ -67,7 +67,7 @@ def test_an_activation_hands_the_mode_its_resolved_feature(tmp_path):
 
     manager = _manager(tmp_path, "activation")
     display = SimpleNamespace(settings_manager=manager)
-    model = VisualizerSettings()
+    model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
     assert DisplayManager._visualizer_presentation_kwargs(display, model, "waveform_ribbon")["scene3d_vrs"] is True
     assert "scene3d_vrs" not in DisplayManager._visualizer_presentation_kwargs(display, model, "spectrum")
     manager.set("scene3d.waveform_ribbon_vrs", "Off")

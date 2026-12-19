@@ -168,7 +168,7 @@ def test_default_visualizer_model_resolves_default_mode_and_first_preset():
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
 
     section = require_canonical_default("widgets.spotify_visualizer")
-    bare = VisualizerSettings()
+    bare = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
     model = VisualizerSettings.from_mapping(section)
     assert bare.mode == model.mode == section["mode"]
     key = get_preset_key(model.mode)

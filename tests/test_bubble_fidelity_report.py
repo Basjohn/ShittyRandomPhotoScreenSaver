@@ -75,6 +75,6 @@ def test_observer_preserves_the_production_logical_and_quick_series(qt_app):
     assert observed["metrics"] == ordinary["metrics"]
     assert observed["presentation_trace"] == ordinary["presentation_trace"]
     assert len(samples) == len(clip.frames) and tracks(samples)
-    expected = VisualizerSettings.from_mapping(
-        frozen_visualizer_settings("bubble"), apply_preset_overlay=False, resolve_preset_indices=False)
+    # What the activation draws (the active mode, its lenders and its borrowed keys), as the controller is given.
+    expected = VisualizerSettings.for_activation(frozen_visualizer_settings("bubble"))
     assert settings == expected.kwargs()

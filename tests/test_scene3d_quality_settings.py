@@ -221,7 +221,7 @@ def test_an_activation_carries_each_modes_tier_from_the_3d_settings(tmp_path):
     manager.set("scene3d.visualizers_detail", "Performance")
     manager.set("scene3d.shockwave_grid_detail", "KAK")
     display = SimpleNamespace(settings_manager=manager)
-    model = VisualizerSettings()
+    model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
     kwargs = {mode: DisplayManager._visualizer_presentation_kwargs(display, model, mode)
               for mode in ("extruded_spectrum", "shockwave_grid", "spectrum")}
     assert kwargs["extruded_spectrum"]["scene3d_detail"] == "Performance"      # follows its family

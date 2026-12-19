@@ -5,7 +5,7 @@ buckets: the persisted key, label, range, tooltip and who consumes the value (th
 default, or the mode's authored logical evolution). From the spec:
 
 - the settings model gains the fields, reads, clamps and serializes them
-  (``core/settings/models/_spotify_visualizer.py``);
+  (the slice models, ``core/settings/models/visualizer/``);
 - the logical and presentation appliers store them on their owner, so canonical defaults install
   through the same path (``widgets/spotify_visualizer/config_applier.py``);
 - the renderer receives every presentation value in the mode's parameters under its own key;

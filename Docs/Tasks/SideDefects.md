@@ -6,8 +6,8 @@
 
 The temporary checklist of side defects covers an unbounded hidden-host frame wait, a Studio tooltip test that fails
 under the suite's load, a Vulkan parity compare whose hashes follow warm-up timing, an L settings fingerprint that omits
-a borrowed key, two watches with no work owed (an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec
-stall pair) and a lab check owed at reuse.
+a borrowed key, two reds on main's code after the whole-scene upscale, two watches with no work owed (an unreproduced
+Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -62,3 +62,13 @@ stall pair) and a lab check owed at reuse.
       moving their settings fingerprint: an L compare would then report the difference as the code's. Next: admit
       `get_borrowed_setting_keys(mode)` in `mode_reads_setting_key`; that re-keys three modes' stored provenance, so it
       lands with a deliberate readmit of those stores at a re-baseline window (the lead's call), not on its own.
+- [ ] **Two reds on main's code after the whole-scene upscale (found 19 Dec, settings step 3's run of its files;
+      neither file differs from main).** `tests/test_native_core_release_timing.py::
+      test_every_qrhi_resource_of_the_core_is_retired_by_delete_later` finds raw `QRhiTexture` in
+      `native/core/src/scene_upscale.cpp` (three) and `scene_upscale.h` (one), the rule being that every QRhi resource
+      of the core is a `RhiOwned` retired by `deleteLater`; and `tests/test_tool_preset_identity.py::
+      test_projection_gate_probe_names_no_preset_in_code` fails in `extruded_bubble_projection_gate_probe.check_owners`,
+      which still asserts `near_coc, near_max = 22.0 * optical / 941.0` in `rendering/native/extruded_bubble_values.py`,
+      where e7e8ada2b made it `card_optical` (the near CoC follows the card after DLSS). Next, for the upscale's owner:
+      the textures held as `RhiOwned` (lifecycle code, the lead's review), and the probe's assertion following the card
+      optical if that is the intended owner.

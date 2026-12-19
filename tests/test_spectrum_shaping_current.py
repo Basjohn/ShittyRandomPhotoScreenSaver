@@ -202,14 +202,16 @@ class TestSettingsModelShaping:
 
     def test_to_dict_includes_shaping(self):
         from core.settings.models import VisualizerSettings
-        model = VisualizerSettings(
-            spectrum_lane_strengths_linear={"Bass": 0.60, "Low-Mid": 0.55, "Vocal": 0.62, "Hi-Mid": 0.80, "Treble": 1.00},
+        model = VisualizerSettings.from_mapping(
+            {"spectrum_lane_strengths_linear": {"Bass": 0.60, "Low-Mid": 0.55, "Vocal": 0.62, "Hi-Mid": 0.80,
+                                                "Treble": 1.00}},
+            apply_preset_overlay=False,
         )
         flat = model.to_dict()
         prefix = "widgets.spotify_visualizer"
         assert flat[f"{prefix}.spectrum_lane_strengths_linear"]["Bass"] == pytest.approx(0.60)
         # The unset mirrored lanes keep the model's own default (derived, never pinned: the operator edits defaults).
-        default_mirrored = VisualizerSettings().spectrum_lane_strengths_mirrored
+        default_mirrored = VisualizerSettings.from_mapping({}, apply_preset_overlay=False).spectrum_lane_strengths_mirrored
         assert flat[f"{prefix}.spectrum_lane_strengths_mirrored"]["Bass"] == pytest.approx(default_mirrored["Bass"])
         assert flat[f"{prefix}.spectrum_glow_enabled"] is False
         assert flat[f"{prefix}.spectrum_glow_intensity"] == pytest.approx(0.55)
@@ -217,8 +219,7 @@ class TestSettingsModelShaping:
 
     def test_no_spectrum_bar_profile_field(self):
         from core.settings.models import VisualizerSettings
-        import dataclasses
-        field_names = {f.name for f in dataclasses.fields(VisualizerSettings)}
+        field_names = set(VisualizerSettings.from_mapping({}, apply_preset_overlay=False).kwargs())
         assert "spectrum_bar_profile" not in field_names
         assert "spectrum_lane_strengths_linear" in field_names
 
