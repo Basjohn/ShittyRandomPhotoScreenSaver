@@ -24,12 +24,13 @@ three modes that should take the frame budget, and several lead reviews of the e
       tool (the core's instance and hidden host, closed in order) exits 0. The captures complete before it, so no result
       is lost, but a crash at exit is a defect. Next: the teardown order after `start_identity_backend` (the backend
       owner, device, hidden host and instance at exit), fixed at the owner, and the child tests assert return code 0.
-- [ ] **Extruded Bubble's Vulkan P capture is not deterministic in the player's repeat (found 19 Dec, the
-      re-baseline).** With the Vulkan-only controls drawn at their stored values, the capture's in-process repeat
-      differs from its first pass at input 149 (`20261219_capture_extruded_bubble`), so Extruded Bubble's P stays
-      OpenGL-made. Two fresh processes over inputs 0-200 of other Kelp Habitat deliveries agree on every frame, so the
-      suspect is state the repeat inherits: field-triggered `kelp_layout` computes or the asynchronous item texture
-      switch (R-302). In work (the Workhorse).
+- [ ] **Watch, no work owed: one transient Vulkan frame in Extruded Bubble's P repeat (19 Dec, the re-baseline).** The
+      capture's repeat (a fresh player process) drew input 149 differently once (`f91c9865…` against the first pass's
+      `9fbadbcb…`; `20261219_capture_extruded_bubble`), so that capture was refused. Not reproduced: the same capture on
+      the same module passed all 5455 frames, and six sequential and eight four-wide concurrent fresh players over
+      inputs 0-199 agreed on every frame; the `kelp_layout` entries sample no item texture and dispatch once, so neither
+      R-302 nor trigger tracking fits. If it recurs: keep that run's deliveries and `failing_frames`, rerun only the
+      repeat on them before changing anything.
 - [ ] **Watch, no work owed: two GUI stalls the trace could not attribute (the operator's run, 18 Dec 17:28:22-24,
       D1).** 260 and 298 ms inside `app.exec()`, while a GitHub build was downloading and import-checking native
       modules. Not reproduced twice with that trigger (19 Dec, visible D1 with a native build re-download and import
