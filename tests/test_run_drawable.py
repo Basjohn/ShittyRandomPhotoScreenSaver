@@ -314,3 +314,20 @@ def test_the_settings_slider_keeps_a_stored_preset_shown_and_steps_over_the_rest
         assert set(chosen) <= {1, 3, slider.custom_index()}
     finally:
         slider.deleteLater()
+
+
+def test_the_owner_replay_rig_resolves_activation_as_the_product_does_so_kelp_is_off_on_opengl(run_on):
+    """Found 19 Dec: the rig resolved a mode's activation by hand, so an OpenGL run drew Kelp Habitat (Vulkan only)
+    when the parity variants switched every Toggle on."""
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    mode = "extruded_bubble"
+    section = {"extruded_bubble_kelp": True, modes.get_preset_key(mode): presets.get_custom_preset_index(mode)}
+    widgets = {"spotify_visualizer": section}
+    run_on("opengl")
+    drawn = gate.activation_inputs(widgets, "extruded_bubble")
+    assert drawn["resolved_activation"].resolved_config["extruded_bubble_kelp"] is False
+    assert drawn["logical_kwargs"]["extruded_bubble_kelp"] is False
+    run_on("vulkan")
+    assert gate.activation_inputs(widgets, "extruded_bubble")["logical_kwargs"]["extruded_bubble_kelp"] is True
+    assert section["extruded_bubble_kelp"] is True                              # the stored section is not changed

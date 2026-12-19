@@ -5,8 +5,7 @@
 ## Summary
 
 The temporary checklist of side defects: two watches with no work owed (an unreproduced Extruded Bubble P repeat
-frame, an unreproduced 18 Dec stall pair), tooling follow-ups (the OpenGL parity run's kelp pass, the display
-styles tool's early read, a worktree's Studio tests, `render_views` on Extruded Bubble, a lab check owed at reuse).
+frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -27,34 +26,6 @@ styles tool's early read, a worktree's Studio tests, `render_views` on Extruded 
       check mid-run: quiet, `20261219_visible_d1_recover`, and under `--game60` with Extruded Bubble display-wide,
       `20261219_visible_d1_eb_game60`: no frame gap over 43 ms). If it recurs, that run's frame trace and stall stacks
       name it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
-- [ ] **The OpenGL parity process built Extruded Bubble's Vulkan-only kelp compute pass (found 19 Dec, one
-  `owner_render_parity --native --native-only --modes spectrum` run, hidden).** The hidden host's frame driver ended
-  with "surface: compute entry 'kelp_shade_sweep': its pipeline could not be created", on OpenGL. Kelp Habitat
-  `Needs(VULKAN)`, so it should be drawn off there. Next: find which input asked for it (the run's non-default
-  variants switch every Toggle on) and whether the OpenGL run's abilities withheld it.
-- [ ] **`expanded_display_styles_evidence` reads before the fades end (found 19 Dec, the settings batch).** It reads
-  after a fixed 150 frames, but the preset toast's reveal and the first style's Extruded Bubble fade-in run on the wall
-  clock, so how far they had got depends on how fast the frames drew. On Vulkan the toast read dimmer and the first
-  style's Extruded Bubble darker than on OpenGL. The expanded looks' probe saw the same (`preset_label_probe.json`:
-  the Preset slot at presence 0.20 over Spectrum, 0.94 over Extruded Bubble, both 1.0 once settled). Next: settle each
-  style (the overlay slots' opacity and the native item's fade) before the read, and set the photo through
-  `HiddenDisplayHost.set_photo`, which waits for its fade.
-- [ ] **A worktree cut from an older commit cannot run the Studio tests (found 19 Dec, settings proposal 8).** The
-      source checkout loads the native core from `release/native_module`, which a worktree lacks, and the main
-      checkout's copy speaks the ABI of main's commit (67 against the branch's 66), so every Studio-opening test fails
-      with `NativeCoreUnavailable`: `tests/test_studio_preset_row_and_save_to_preset.py` and
-      `tests/test_studio_view_commit_route.py` were not run on the settings branch (the lead ran them on the merge:
-      passed). Fix: a worktree helper that fetches the GitHub build of its own commit's native module (never a local
-      build).
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
-- [ ] **`expanded_visualizer_evidence.render_views` cannot draw Extruded Bubble natively (found 19 Dec, Vulkan tool
-  migration Phase 1; the same on the old GL host).** Its offline controller has no `LatestStateMailbox`, so the first
-  stream logs "has no geometry arena: its drift families are not named", a second pass or call finds the arena "owned by
-  another in-process stream", and the route then fails about 150 times a call ("drift serial went backwards within an
-  activation"; the native item fades out). The tool's `renders()` stills of Extruded Bubble after its first display are
-  near black (lit 0.005-0.014 at 1280 x 720 at 150 %, both hosts). Cause found 19 Dec: with no engine worker nothing
-  opens the drift arena, so the route names no drift family. `owner_render_parity.in_process_drift_arena()` is the
-  harness's stand-in for it, and the Extruded Bubble preset looks rendered cleanly inside it. Next: run `render_views`
-  inside it (one arena per call) and add a check that an EB still is lit.

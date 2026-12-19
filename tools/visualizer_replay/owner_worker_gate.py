@@ -136,16 +136,13 @@ def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any 
     """``DisplayManager._request_quick_visualizer_mode``'s resolution of a target activation (no Settings manager)."""
     from dataclasses import asdict
 
-    from core.settings.models import SpotifyVisualizerSettings
-    from core.settings.visualizer_presets import resolve_visualizer_activation_payload
+    from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
     from tools.visualizer_replay.owner_production_replay import _presentation_kwargs
     from widgets.spotify_visualizer.technical_config import build_technical_cache
 
-    candidate = dict(widgets["spotify_visualizer"])
-    candidate["mode"] = mode
-    activation = resolve_visualizer_activation_payload(candidate)
-    model = SpotifyVisualizerSettings.from_mapping(activation.resolved_config, apply_preset_overlay=False,
-                                                   resolve_preset_indices=False)
+    # The product's own resolution (``visualizer_drawable``): an effect this run's backend cannot draw (Kelp Habitat
+    # on OpenGL) is off in what the owner and the native route get, as in the product.
+    activation, model = resolve_visualizer_mode_activation(dict(widgets["spotify_visualizer"]), mode)
     return {"settings_model": model, "resolved_activation": activation,
             "technical_cache": build_technical_cache(None, model), "logical_kwargs": asdict(model),
             "presentation_kwargs": _presentation_kwargs(model, mode, acceptance_presentation=acceptance_presentation)}
