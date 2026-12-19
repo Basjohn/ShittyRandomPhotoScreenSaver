@@ -1,5 +1,5 @@
 """``owner_render_parity --native --native-only --api vulkan``: what the Vulkan run refuses, how the native-only compare
-reads a baseline's hashes, and how the Vulkan host's frame wait ends (a draw, a rejected frame, a retired stream)."""
+reads a baseline's hashes, and how the Vulkan host's frame wait ends (a draw, warm-up, rejection or retirement)."""
 from __future__ import annotations
 
 import argparse
@@ -96,7 +96,7 @@ class _Frame:
 class _Route:
     def __init__(self) -> None:
         self.published, self.identity, self.failed = 1, "stream-a", False
-        self.trace_composite = object()
+        self.trace_composite = None
 
 
 class _Watch:
@@ -113,6 +113,7 @@ def _host(*, draws_after: int | None, rejected_after: int | None = None, stream:
     host = parity._VulkanHost.__new__(parity._VulkanHost)
     host.route, host.watch = _Route(), _Watch(draws_after)
     host.published_for, host.seen, host.rejected, host.retired, host.armed = stream, 0, 0, 0, True
+    host.warming = 0
     host.pixels = (4, 4)
     host.core = SimpleNamespace(wait_jobs_idle=lambda ms: None)
     host.host = SimpleNamespace(frames=lambda count: None, read=lambda: _Frame())
@@ -141,5 +142,40 @@ def test_a_retired_stream_ends_the_wait_and_is_counted() -> None:
 
 def test_a_record_that_never_draws_raises() -> None:
     host = _host(draws_after=None)
+    with pytest.raises(RuntimeError, match="did not draw"):
+        host.render()
+
+
+def _warming_host(*, pending=3, playing=True, accepted=True, progress=True, failing=False):
+    from rendering.quick.visualizer.native_capture import DrawWatch
+
+    host = _host(draws_after=None)
+    host.route._snapshot = SimpleNamespace(logical=SimpleNamespace(playing=playing))
+    source = {"accepted": 7}
+    status = SimpleNamespace(draws=0, warm_done=5, warm_pending=pending + 1, failing=False)
+    host.route.trace_composite = SimpleNamespace(content_status=lambda: status, state=lambda: {"mode": source})
+    host.watch = DrawWatch()
+    host.watch.arm(host.route)
+
+    def record(count):
+        nonlocal status
+        source["accepted"] = 7 + accepted
+        status = SimpleNamespace(draws=0, warm_done=5 + progress, warm_pending=pending, failing=failing)
+
+    host.host.frames = record
+    return host
+
+
+@pytest.mark.parametrize("pending", [3, 0])
+def test_a_playing_record_that_builds_pipelines_holds_until_the_next_input(pending):
+    host = _warming_host(pending=pending)
+    host.render()
+    assert host.warming == 1 and host.seen == 1 and not host.watch.armed
+    assert host.rows.shape == (4, 4, 4)
+
+
+@pytest.mark.parametrize("change", [{"accepted": False}, {"playing": False}, {"progress": False}, {"failing": True}])
+def test_warmup_alone_cannot_excuse_a_missing_draw(change):
+    host = _warming_host(**change)
     with pytest.raises(RuntimeError, match="did not draw"):
         host.render()
