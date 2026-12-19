@@ -225,13 +225,20 @@ helper; kept ready to turn back on, see its entry below).** The Haiku plan remin
      how they see it (preset, camera, music, what they do: "orbit Preset 9 with music", the flickering starfish of
      emission) and how much it matters. Never reduce it to a search the agent can satisfy without seeing it.
    - **Keep every run:** each run's trace and session folder are copied out before the next run.
-   - **Load:** the operator's own running load is no load run; measure under it, never wait for a quiet machine.
+   - **Load:** the operator's own running load is no load run; measure under it, never wait for a quiet machine. The
+     one exception is the lead's: a take that truly needs a quiet machine (a clean A/B the load would spoil) is asked
+     for by pop-up (AskUserQuestion), so the operator can pause theirs, and the agents' GPU work pauses with it
+     (operator, 19 Dec).
    - **Scope by cause, not by file:** fix the cause at its owner wherever it lives; never "if it is X's". Stop only
      for `native/core` C++ the brief does not cover or files another agent holds.
    **Before sending, check the brief for contradictions** against `Docs/Guardrails/Agent_Worktree_Rules.md` and the
    proof guide's load and run rules. An agent that meets two rules that disagree follows the stricter one and stops,
    which is how the N5.2f hitch was left attributed but unfixed.
 3. **Dispatch** with `isolation: "worktree"`, the slot's `model` and `effort`, after the rules check (section 1b).
+   The brief's first step is `F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe
+   tools/worktree_prepare.py` from the worktree: the harness makes the worktree without git's `post-checkout` hook, so
+   it has no recordings or native module until then (19 Dec: an agent copied the module by hand, the recordings
+   unlinked; the same script then prepared it at once).
    The plan's Resume here names the work as in flight, never the agent id or model (`tools/agent_handover.py` lists
    the worktrees).
 4. **While it runs:** do not poll. If it seems stuck, `tools/agent_handover.py <worktree>` shows its journal,
