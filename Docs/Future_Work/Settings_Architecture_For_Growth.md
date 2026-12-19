@@ -137,6 +137,35 @@ contract per hot path: a route write, a preset step, a mode step, a Studio edit,
 allowed passes, model builds and deep copies, counted rather than timed. A new path that pays the whole section
 then fails a test instead of an operator run.
 
+**Built (19 Dec).** `CONTRACTS` in that file, counted by `tests/_settings_cost_counters.py`. The counts are:
+- whole-section normalisations, and of them the passes that rebuild and the canonicaliser's remembered answers;
+- `SpotifyVisualizerSettings` builds;
+- whole-model `asdict` copies;
+- deep or plain copies of a whole section.
+
+Each line is a ceiling at the 19 Dec count. Normalisations are the stable count: which of them the memo answers
+depends on what ran before. Every path runs once before it is counted, on fresh default stores. The click paths are
+the display manager's own `_request_quick_*` with the owner's completion; the worker's preparation is not counted.
+
+| Path | Norm. | Passes | Models | `asdict` | Copies |
+| --- | --- | --- | --- | --- | --- |
+| Route write (a display move's Save) | 0 | 0 | 0 | 0 | 0 |
+| Preset step, prepared (onto or off Custom too) | 0 | 0 | 0 | 2 | 3 |
+| Preset step, cold (first click, Select Preset) | 2 | 1 | 2 | 2 | 11 |
+| Preset step, cold, onto Custom | 3 | 2 | 3 | 2 | 10 |
+| Preset step, cold, off Custom | 5 | 3 | 4 | 2 | 13 |
+| Mode step, prepared | 1 | 1 | 1 | 2 | 2 |
+| Mode step, cold | 3 | 3 | 4 | 2 | 5 |
+| Studio body edit on Custom | 1 | 1 | 1 | 0 | 12 |
+| Studio lens edit (view keys only) | 0 | 0 | 0 | 0 | 2 |
+| Settings edit (the Visualizers tab's save) | 1 | 1 | 1 | 0 | 8 |
+
+Each contract has a mutation control: one more whole pass at the `widgets` store write fails it. What the counts show
+for the next steps:
+- the prepared mode step's one pass is the completion's store write of `mode`, which is not key-local (proposal 2);
+- a cold step off Custom normalises the stored Custom snapshot again (proposal 3 or 1);
+- a Settings or Studio edit copies the whole section 8-12 times (proposal 3).
+
 ## Suggested order
 
 1. **Proposal 10 first:** cheap, and it pins today's gains.

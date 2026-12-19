@@ -124,7 +124,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   for it is thrown away by the settings rework. (2) The full build. (3) The settings architecture in full, all ten
   proposals ([Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md), promoted 19 Dec:
   proposal 10's cost contracts first, then 5 and 8, 3, 1 with 4, 2 and 6; 9 at SMP; 7 moot once 1-4 land; delete the
-  memos it replaces), lead with the Opus helper. **Box 4, the tools and suite onto Vulkan, by its recipe
+  memos it replaces), lead with the Opus helper. The cost contracts (`CONTRACTS` in
+  `tests/test_settings_visualizer_route_write_cost.py`) gate every later step beside the L compares: a step that makes
+  a path cheaper lowers its line in the same commit. **Box 4, the tools and suite onto Vulkan, by its recipe
   ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)), re-timed 19 Dec:** Phase 1 (the Opus helper: the GL
   hidden hosts and two or three dependents) runs now, beside the defect tail, since nothing there touches the hosts and
   it closes the expanded-card looks; Phase 2's first batch is the settings-related tools and tests (the operator's

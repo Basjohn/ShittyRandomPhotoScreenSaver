@@ -5,8 +5,9 @@
 ## Summary
 
 The temporary checklist of side defects: one unreproduced 18 Dec stall pair kept as a watch, the reactivity stores blind
-to the Vulkan-only controls, lab and tooling follow-ups, Studio replay stalls for three modes that should take the frame
-budget, and several lead reviews of the expanded Visualizer card.
+to the Vulkan-only controls, a first preset step's extra Custom-snapshot pass, lab and tooling follow-ups, Studio
+replay stalls for three modes that should take the frame budget, and several lead reviews of the expanded Visualizer
+card.
 
 ## Index
 
@@ -32,6 +33,14 @@ budget, and several lead reviews of the expanded Visualizer card.
       (`bootstrap.start_quick_backend` with the run's module, as `native_stream_cost.py` now does), but it moves every
       stored run that sets one of them (variant b at least), so it lands with the re-baseline (Small_Changes box 4.5),
       and the pairwise branch sets then include those controls.
+- [ ] **A mode's first preset step on a profile with no Custom snapshot for it pays one whole pass on the GUI thread
+      (found 19 Dec, building the cost contracts).** The step seeds the snapshot from the stored section
+      (`resolve_visualizer_runtime_preset` -> `build_normalized_custom_snapshot`, already normalised, on the worker when
+      prepared). The completion (`SettingsManager._normalized_runtime_preset_state` ->
+      `normalize_visualizer_custom_snapshot_cache`) normalises it again because the stored cache does not hold it yet:
+      one pass and one model build at the click's write, once per mode per profile. Fix with proposal 3 (immutable
+      stored values let the completion trust the step's own snapshot) or by carrying the step's canonical snapshot as
+      the section's write pair carries its section. The contracts warm each mode first, so they do not count it.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
