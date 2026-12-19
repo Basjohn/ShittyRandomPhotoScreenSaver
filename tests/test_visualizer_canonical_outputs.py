@@ -106,6 +106,40 @@ def test_normalising_a_canonical_mode_payload_again_changes_nothing(mode):
     assert same_stored_value(_payload_whole(mode, once), once)
 
 
+def _spread(mode):
+    """The frozen section moved across its controls' range (code-owned bounds): every slider at its low end, every
+    slider at its high end, and a mixed view (the view keys and every other slider alternating ends)."""
+    from core.settings.visualizer_mode_settings import Slider, require_mode_settings
+    from core.settings.visualizer_view_orbit import visualizer_view_keys
+    section = _frozen(mode)
+    sliders = [control for control in require_mode_settings(mode).controls if isinstance(control, Slider)]
+    view = set(visualizer_view_keys(mode))
+
+    def moved(pick):
+        out = dict(section)
+        for number, control in enumerate(sliders):
+            end = pick(number, control)
+            if end is not None:
+                out[control.key] = control.admit(end, section.get(control.key))
+        return out
+    return {
+        "low": moved(lambda _n, c: c.low),
+        "high": moved(lambda _n, c: c.high),
+        "mixed_view": moved(lambda n, c: (c.low + 0.37 * (c.high - c.low)) if c.key in view
+                            else (c.low if n % 2 else c.high)),
+    }
+
+
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize("case", ("low", "high", "mixed_view"))
+def test_a_mode_payload_across_its_controls_range_is_its_own_normalisation(mode, case):
+    spread = _spread(mode)
+    once = _payload_whole(mode, spread[case])
+    assert same_stored_value(_payload_whole(mode, once), once)
+    others = [_payload_whole(mode, spread[name]) for name in spread if name != case]
+    assert not any(same_stored_value(once, other) for other in others)       # the inputs really differ
+
+
 @pytest.mark.parametrize("mode", _MODES)
 def test_a_remembered_mode_payload_is_never_shared_and_a_caller_cannot_poison_it(mode, whole_calls):
     first = snapshot.normalize_visualizer_mode_payload(mode, _frozen(mode))
