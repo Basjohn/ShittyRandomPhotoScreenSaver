@@ -78,3 +78,70 @@ def test_the_hook_runs_only_for_a_new_worktree_and_never_replaces_a_foreign_hook
     hook.write_text("#!/bin/sh\necho someone else's\n", encoding="utf-8")
     with pytest.raises(SystemExit):
         wp.install_hook(main, sys.executable)
+
+
+# ------------------------------------------------------------------------------------------------ the native module
+
+
+def _commit(repo: Path, message: str) -> str:
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
+def _core(repo: Path, abi: str) -> str:
+    (repo / "native" / "core").mkdir(parents=True, exist_ok=True)
+    (repo / "native" / "core" / "abi.txt").write_text(abi, encoding="utf-8")
+    return _commit(repo, f"core {abi}")
+
+
+@pytest.fixture()
+def built(tmp_path: Path) -> tuple[Path, Path]:
+    """A temporary main checkout holding a fake GitHub-built module, and a linked worktree cut from it."""
+    main = tmp_path / "main"
+    main.mkdir()
+    _git(main, "init", "-q")
+    (main / ".gitignore").write_text("release/\n", encoding="utf-8")
+    _core(main, "66")
+    module = main / wp.NATIVE_MODULE
+    module.mkdir(parents=True)
+    (module / "core.pyd").write_text("module", encoding="utf-8")
+    tree = tmp_path / "wt"
+    _git(main, "worktree", "add", "-q", "--detach", str(tree))
+    return main, tree
+
+
+def test_the_native_module_is_copied_only_where_native_core_is_the_one_it_was_built_from(built):
+    main, tree = built
+    (main / "other.txt").write_text("outside native/core", encoding="utf-8")
+    _commit(main, "unrelated")
+    assert "copied" in wp.link_native_module(tree, main)
+    assert (tree / wp.NATIVE_MODULE / "core.pyd").read_text(encoding="utf-8") == "module"
+    assert wp.link_native_module(tree, main) == "native module present"
+
+
+def test_a_worktree_on_another_native_core_gets_no_module_and_is_told_the_github_build(built):
+    main, tree = built
+    commit = _core(tree, "65")
+    said = wp.link_native_module(tree, main)
+    assert "NOT copied" in said and commit[:12] in said and "GitHub build" in said
+    assert not (tree / "release").exists()
+
+
+def test_the_manifests_build_commit_decides_not_the_main_checkouts_head(built):
+    main, tree = built
+    head = subprocess.run(["git", "-C", str(main), "rev-parse", "HEAD"], check=True, capture_output=True,
+                          text=True).stdout.strip()
+    (main / wp.NATIVE_MODULE / "remote_build_manifest.json").write_text(f'{{"commit": "{head}"}}', encoding="utf-8")
+    _core(main, "67")                                   # main moved on after the module was built
+    other = tree.parent / "wt2"
+    _git(main, "worktree", "add", "-q", "--detach", str(other))   # cut from the new head: not what was built
+    assert "copied" in wp.link_native_module(tree, main)
+    assert "NOT copied" in wp.link_native_module(other, main)
+
+
+def test_a_main_checkout_without_a_module_is_reported_not_raised(built):
+    main, tree = built
+    shutil.rmtree(main / "release")
+    assert "no native module" in wp.link_native_module(tree, main)

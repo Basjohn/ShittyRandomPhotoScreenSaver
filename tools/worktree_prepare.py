@@ -1,4 +1,4 @@
-"""Make a linked git worktree runnable: the generated Qt resource packs and the operator's recordings.
+"""Make a linked git worktree runnable: the generated Qt resource packs, the operator's recordings, the native module.
 
 A fresh worktree (an agent's ``.claude/worktrees/<name>``) has neither: ``ui/resources/*.rcc`` are generated build
 products (git-ignored) and ``logs/visualizer_recordings`` lives only in the main checkout (``logs/*`` is ignored). So
@@ -14,6 +14,9 @@ failed with "recording not found", over and over (operator, 30 Nov). This gives 
   committed manifest, ``tools/recording_corpus.py``) is linked only after its SHA-256 matches; a missing or changed
   one is reported as a hard stop and not linked. Hard links are convenience, not protection (a write through one
   changes the main file): the protected master is never linked, never read and never touched here;
+* ``release/native_module``: the main checkout's GitHub-built module, copied only while the worktree's ``native/core``
+  tree is the one it was built from (``link_native_module``), else refused with the GitHub build of the worktree's own
+  commit named as the way (the lead runs builds; no local build);
 * the resource packs, built by ``tools/regen_qrc.py`` (skipped while they are current).
 
 ``--install-hook`` writes the clone's ``post-checkout`` hook (``.git/hooks``, shared by every worktree), which runs this
@@ -26,7 +29,9 @@ never fails a checkout. With no argument it prepares this checkout; ``--all`` pr
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -35,6 +40,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))                       # run as a script by the hook: ``tools`` is a package
 RECORDINGS = Path("logs") / "visualizer_recordings"
+NATIVE_MODULE = Path("release") / "native_module"
+NATIVE_TREE = "native/core"
 NULL_ID = "0" * 40
 
 HOOK = """#!/bin/sh
@@ -137,6 +144,50 @@ def link_recordings(root: Path, main: Path) -> str:
     return message
 
 
+def _native_tree(repo: Path, commit: str = "HEAD") -> str:
+    return _git(repo, "rev-parse", f"{commit}:{NATIVE_TREE}")
+
+
+def _built_tree(main: Path) -> str:
+    """The ``native/core`` tree the main checkout's module was built from: its GitHub build manifest's commit when it
+    names one this clone has, else the checkout's own commit."""
+    try:
+        commit = str(json.loads((main / NATIVE_MODULE / "remote_build_manifest.json").read_text(encoding="utf-8"))
+                     .get("commit") or "")
+    except (OSError, ValueError):
+        commit = ""
+    if commit:
+        try:
+            return _native_tree(main, commit)
+        except subprocess.CalledProcessError:
+            pass
+    return _native_tree(main)
+
+
+def link_native_module(root: Path, main: Path) -> str:
+    """Copy the main checkout's ``release/native_module`` (the GitHub build, git-ignored, which a worktree lacks) into
+    ``root`` while ``root``'s committed ``native/core`` tree is the one the module was built from: the module's ABI
+    follows that tree, and a worktree cut from an older commit met ``NativeCoreUnavailable`` (67 against 66, 19 Dec).
+    Otherwise nothing is copied and the answer names the way: the GitHub build of the worktree's own commit, which the
+    lead runs (no local build, ever). A module already in ``root`` is left as it is. Never raises."""
+    if (root / NATIVE_MODULE).is_dir():
+        return "native module present"
+    source = main / NATIVE_MODULE
+    if not source.is_dir():
+        return f"no native module in the main checkout ({source}); the lead fetches the GitHub build of its commit"
+    try:
+        mine, built = _native_tree(root), _built_tree(main)
+        if mine != built:
+            return (f"native module NOT copied: this worktree's {NATIVE_TREE} ({mine[:12]}) is not the one the main "
+                    f"checkout's module was built from ({built[:12]}), so it speaks another ABI; the way is the GitHub "
+                    f"build of this worktree's own commit {_git(root, 'rev-parse', 'HEAD')[:12]} (the lead runs "
+                    "builds; agents start none), until then the Studio-opening tests cannot run here")
+        shutil.copytree(source, root / NATIVE_MODULE)
+    except (subprocess.CalledProcessError, OSError) as exc:
+        return f"native module not copied ({exc.__class__.__name__}: {exc})"
+    return f"native module copied from {source} (the same {NATIVE_TREE} tree {mine[:12]})"
+
+
 def build_packs(root: Path, python: str) -> str:
     result = subprocess.run([python, str(root / "tools" / "regen_qrc.py")], cwd=root, capture_output=True, text=True)
     last = (result.stdout or result.stderr).strip().splitlines()[-1:] or ["(no output)"]
@@ -147,7 +198,8 @@ def prepare(root: Path, python: str) -> list[str]:
     if not is_linked_worktree(root):
         return [f"{root}: the main checkout, nothing to prepare"]
     main = main_checkout(root)
-    return [f"{root.name}: {link_recordings(root, main)}", f"{root.name}: {build_packs(root, python)}"]
+    return [f"{root.name}: {link_recordings(root, main)}", f"{root.name}: {link_native_module(root, main)}",
+            f"{root.name}: {build_packs(root, python)}"]
 
 
 def linked_worktrees(root: Path) -> list[Path]:

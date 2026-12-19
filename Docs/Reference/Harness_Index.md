@@ -577,9 +577,12 @@ its controller's `presented`; the exit: the Studio window destroyed with Setting
 
 Each display style (Default, Borders To Edge, Hide Borders) of a 2D and a 3D framed mode on the hidden production host
 (`HiddenDisplayHost`, nothing shown), on a real photo wallpaper with the preset toast on its card: one PNG per mode and
-style, one sheet per mode (the styles side by side and 4x crops of the card's corner and right edge) and
-`report.json`, under `.artifacts/evidence/visualizers/shared/expanded_display_styles/<YYYYMMDD>_<label>/`. Not physical
-acceptance (no window, overscan or Qt Quick stretch): that is the D1 recipe above.
+style, one sheet per mode (the styles side by side and 4x crops of the card's corner and right edge) and `report.json`,
+under `.artifacts/evidence/visualizers/shared/expanded_display_styles/<YYYYMMDD>_<label>/`. The photo is set through
+`HiddenDisplayHost.set_photo` (it waits for its fade) and each style is read only once settled on a condition
+(`settle_style`: the preset toast fully revealed, no overlay slot part way, the native item's fade over), since those
+fades run on the wall clock. Not physical acceptance (no window, overscan or Qt Quick stretch): that is the D1 recipe
+above.
 - **Hidden proof only:** a `--hidden` run proves launch, `--only-display`, the reveal, the steps, the readback (the
   invisible window still renders: its frames are real), crops, logs, the self-exit and teardown. It cannot prove what
   the panel shows through DWM, nor posted pointer delivery (Qt drops a posted pointer whose position lies over another
@@ -1806,7 +1809,16 @@ docstring before running one. Anything that opens a window is operator-only (pro
   and raw targets, allowing the selector metadata to differ from the original preset activation.
   `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns recipes, the measured viewport mismatch and limits; Spectrum's
   use of the Bubble/EB sustained passage is investigative, with no physical-latency acceptance.
-- `tools/visualizer_replay/native_record_identity.py` (L, no draw; a run that packs blocks starts the Vulkan backend through the owner on `--module-dir` so Vulkan-only controls are drawn at their stored values, `--backend opengl` is the old route that draws them off; `--no-blocks`, `--delivery-only` and `--response-only` start nothing and need no module. Every capture records `drawn_on` (the process's API) in the store, and a compare or capture under the other API is refused (`BackendMismatch`); a store without the field is OpenGL-made, so the existing L stores compare only under `--backend opengl` until re-captured. A capture of the mode's whole material (every material key, not a count) under the other API replaces such a store only with `--replace-backend`: the old file is kept in `--out` as `*.before.json.xz` and the report and the console name `replaced_drawn_on`; without the flag it is refused, and a scoped capture into it always is. A standalone `native_stream_player --store capture` without `--drawn-on` warns that the store will read as OpenGL-made) and `native_stream_player.py` (hidden GPU P):
+- `tools/visualizer_replay/native_record_identity.py` (L, no draw; a run that packs blocks starts the Vulkan backend
+  through the owner on `--module-dir` so Vulkan-only controls are drawn at their stored values, `--backend opengl` is
+  the old route that draws them off; `--no-blocks`, `--delivery-only` and `--response-only` start nothing and need no
+  module. Every capture records `drawn_on` (the process's API) in the store, and a compare or capture under the other
+  API is refused (`BackendMismatch`); a store without the field is OpenGL-made, so the existing L stores compare only
+  under `--backend opengl` until re-captured. A capture of the mode's whole material (every material key, not a count)
+  under the other API replaces such a store only with `--replace-backend`: the old file is kept in `--out` as
+  `*.before.json.xz` and the report and the console name `replaced_drawn_on`; without the flag it is refused, and a
+  scoped capture into it always is. A standalone `native_stream_player --store capture` without `--drawn-on` warns that
+  the store will read as OpenGL-made) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use
   `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set (when

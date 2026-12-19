@@ -37,7 +37,7 @@ import json
 import sys
 import time
 import weakref
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -476,7 +476,7 @@ def _fade_sample(elapsed: float, half: float) -> tuple[bool, float]:
 def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at: int, preset: int = 0,
                  sequence: tuple[int, int] | None = None, sequence_out: Path | None = None,
                  enter_at: int | None = None, collapse_at: int | None = None, stride: int = 1,
-                 mode: str = MODE) -> dict:
+                 mode: str = MODE, settings: Any = None) -> dict:
     """Replay ``clip`` through ``mode`` into the hidden production host on a ``logical`` display at ``dpr``.
 
     The ordinary record is the canonical card at an authored origin (bottom-left); the display-wide record is
@@ -484,7 +484,9 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
     committed to the production scene controller. Without ``sequence`` the card is captured at ``capture_at`` and
     then the display-wide view at ``capture_at`` of a second pass; with it every frame of the range is written to
     ``sequence_out`` (PNG, scratch) while the route fades through at ``enter_at`` / ``collapse_at`` exactly as the
-    owner's does (same half duration, same smoothstep). Returns the measured geometry and pixel coverage.
+    owner's does (same half duration, same smoothstep). ``settings``: a frozen resolved mapping instead of ``preset``
+    (tests). Extruded Bubble runs inside ``in_process_drift_arena`` (one arena per pass). Returns the measured
+    geometry and pixel coverage.
     """
     from PIL import Image
 
@@ -511,7 +513,7 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
     host = HiddenDisplayHost(width, height, dpr=dpr)
     results: dict[str, Any] = {"logical": [width, height], "dpr": dpr, "device": list(host.pixels)}
     try:
-        with deterministic_clock() as clock:
+        with deterministic_clock() as clock, ExitStack() as arenas:
             scene = host.scene
             margin = ordinary_edge_margin()
             origin = (margin, float(height) - 280.0 - margin)
@@ -541,11 +543,19 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
             last = capture_at if sequence is None else sequence[1]
             for name in passes:
                 # Each pass replays the clip from its start on a fresh engine and controller (one activation).
+                if mode == "extruded_bubble":
+                    # No engine worker opens Extruded Bubble's drift arena here, so the route would name no drift
+                    # family and the native item would draw near black: the harness's stand-in (as ``run_native``),
+                    # a fresh one for each pass (a replay's second start finds the first's serials "gone backwards").
+                    from tools.visualizer_replay.owner_render_parity import in_process_drift_arena
+
+                    arenas.close()
+                    arenas.enter_context(in_process_drift_arena())
                 engine = ReplayBeatEngine(32)
                 controller = VisualizerRuntimeController(runtime_generation=1, initial_mode=mode,
                                                          engine_factory=lambda _count, e=engine: e)
                 controller.engine = engine
-                configure_offline_controller(controller, mode, preset)
+                configure_offline_controller(controller, mode, preset, settings=settings)
                 reanalysis = (PcmReanalysis() if get_visualizer_mode_descriptor(mode).raw_musical_signals
                               else None)
                 identity = controller.begin_render_activation(

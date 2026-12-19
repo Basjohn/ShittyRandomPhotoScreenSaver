@@ -40,6 +40,50 @@ def _wallpaper(path: Path, logical: tuple[int, int], dpr: float):
                              pixels, pixels[0] * 4, image.tobytes())
 
 
+def overlay_slot_presences(scene) -> dict[str, float]:
+    """Each overlay slot's presence (its opacity before the Volume OSD's yield), by object name; {} with no stage."""
+    from PySide6.QtQuick import QQuickItem
+
+    stage = scene._expanded_overlay_stage()
+    if stage is None:
+        return {}
+    return {item.objectName(): float(item.property("presence")) for item in stage.findChildren(QQuickItem)
+            if item.objectName().startswith("expandedOverlay") and isinstance(item.property("presence"), float)}
+
+
+def native_item_fading(scene) -> bool:
+    """Whether the Visualizer's native item is fading in or out (the core's composite state); False with none."""
+    item = scene.visualizer_item
+    route = None if item is None else item.native_route
+    composite = None if route is None else route.trace_composite
+    return bool(composite is not None and composite.state().get("fading"))
+
+
+def style_settled(scene) -> bool:
+    """The preset toast fully revealed (its slot is always shown), no slot part way and the native item's fade over."""
+    presences = overlay_slot_presences(scene)
+    toast = presences.get("expandedOverlayPreset")
+    return (toast is not None and toast >= 0.999 and not any(0.001 < value < 0.999 for value in presences.values())
+            and not native_item_fading(scene))
+
+
+def settle_style(host, *, timeout_s: float = 20.0) -> None:
+    """Frames until ``style_settled`` holds on two in a row: the reveal and the fade run on the wall clock, so how far a
+    fixed number of frames got depends on how fast they drew. Raises when they do not settle (a read of a style
+    part way would be evidence of nothing)."""
+    import time
+
+    deadline = time.monotonic() + timeout_s
+    held = 0
+    while held < 2:
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"the style did not settle within {timeout_s} s: slots {overlay_slot_presences(host.scene)}, "
+                               f"native item fading {native_item_fading(host.scene)}")
+        host.render()
+        held = held + 1 if style_settled(host.scene) else 0
+        time.sleep(0.004)
+
+
 def render_mode(mode: str, *, logical: tuple[int, int], dpr: float, frames: int, photo: Path) -> dict:
     """Each style's frame (RGB numpy) and its facts, from one replay per style on one hidden host."""
     from core.settings.fullscreen_overlays import DISPLAY_STYLES, canonical_fullscreen_overlays
@@ -62,7 +106,7 @@ def render_mode(mode: str, *, logical: tuple[int, int], dpr: float, frames: int,
     try:
         scene = host.scene
         if photo.is_file():
-            scene.set_presentation_image(_wallpaper(photo, logical, dpr))
+            host.set_photo(_wallpaper(photo, logical, dpr))        # returns once its fade-in has ended
         ordinary = resolve_visualizer_presentation(
             policy=get_visualizer_presentation_policy(mode), display_size=logical,
             outer_origin=(24.0, logical[1] - 280.0 - 24.0), dpr=dpr, **CARD)
@@ -104,8 +148,7 @@ def render_mode(mode: str, *, logical: tuple[int, int], dpr: float, frames: int,
                         raise RuntimeError("missing logical frame")
                     sync.sync_latest()
                     host.render()
-                for _ in range(3):
-                    host.render()
+                settle_style(host)
                 rgba = host.read()
                 root = scene._visualizer_root
                 stage = scene._expanded_overlay_stage()
