@@ -4,11 +4,10 @@
 
 ## Summary
 
-The temporary checklist of side defects covers an unbounded hidden-host frame wait, a Studio tooltip test that fails
-under the suite's load, a Vulkan parity compare whose hashes follow warm-up timing, two Rainbow storage mismatches (a
+The temporary checklist of side defects covers an unbounded hidden-host frame wait, two Rainbow storage mismatches (a
 stored speed its slider never admits; the flat model's readers on a missing member), a test order that fails the Show On
-Hover tests, two watches with no work owed (an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall
-pair) and a lab check owed at reuse.
+Hover tests, three watches with no work owed (an unreproduced Studio tooltip failure, an unreproduced Extruded Bubble P
+repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -25,20 +24,12 @@ pair) and a lab check owed at reuse.
       wedged (every later call refuses with the step it was in, and close leaks the thread instead of joining it), the
       deadline generous (first-frame pipeline compiles). Lifecycle code, so the lead's review; no live hang needs it
       (R-309 was Python), so it waits for the next native work on the hidden host.
-- [ ] **A Studio tooltip test fails under the chunked suite's load (found 19 Dec, the suite after proposal 3).**
-      `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme` raised "the
-      long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run `20261219_144323_d244583e`) after
-      its 45 s guard and its two-second re-hover, and passes alone (8 s). Next: rerun that batch's files beside a second
-      batch; if it fails again, log each re-hover's target (its scene rect, the item under the pointer) to find what
-      takes the hover, before touching the guard.
-- [ ] **The Vulkan parity compare's hashes follow pipeline warm-up timing (found 19 Dec, the Codex migration's batch
-      3).** `owner_render_parity --native --native-only` (Vulkan by default since that batch) reads a playing record
-      that spent its draw building pipelines as the target the core held (`warmAsksNextRecord`), as the product shows
-      it; how many inputs warm depends on the pipeline cache and load, so a traced and an uninstrumented run of Spectrum
-      to Extruded Bubble differed at 12 hashes (16 and 4 warming inputs). A compare against a stored baseline can then
-      fail falsely. The likely fix: the compare warms every unit before its first timed input (the cost tool's
-      `diagnostic_warm_all` policy), its warm-up held out of the hashes; proof: two runs of that replay with the cache
-      cleared between them agree on every hash. Evidence `architecture/vulkan_tool_migration/20261219_codex`.
+- [ ] **Watch, no work owed: a Studio tooltip test failed once under the chunked suite's load (19 Dec, the suite after
+      proposal 3).** `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`
+      raised "the long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run
+      `20261219_144323_d244583e`) and passes alone. Not reproduced twice beside a second chunked batch of six Studio
+      files (19 Dec, both runs passed, 12-file and 2-file batches). If it recurs: log each re-hover's target (its scene
+      rect, the item under the pointer) to find what takes the hover, before touching the guard.
 - [ ] **Watch, no work owed: one transient Vulkan frame in Extruded Bubble's P repeat (19 Dec, the re-baseline).** The
       capture's repeat (a fresh player process) drew input 149 differently once (`f91c9865…` against the first pass's
       `9fbadbcb…`; `20261219_capture_extruded_bubble`), so that capture was refused. Not reproduced: the same capture on

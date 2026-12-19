@@ -687,7 +687,11 @@ class _ParityRoute:
                 return super()._fail(inputs, exc, stage=stage)
 
         route = Route(core, content_host)
-        paired_pixels = bool(getattr(mirror, "paired_pixels", False)) and not NATIVE_UNPRIMED
+        # ``warm_all``: the core's own diagnostic warm-all policy (``diagnostic_warm_all``, the cost tool's) on each
+        # generic content, so no input's draw is spent building pipelines (the Vulkan compare's hashes then no longer
+        # follow the pipeline cache and load). Paired pixel comparisons and the Vulkan mirror select it.
+        paired_pixels = (bool(getattr(mirror, "paired_pixels", False))
+                         or bool(getattr(mirror, "warm_all", False))) and not NATIVE_UNPRIMED
         if NATIVE_SURFACE_FORMAT is not None or paired_pixels:
             if NATIVE_SURFACE_FORMAT is not None:
                 route.surface_format = NATIVE_SURFACE_FORMAT  # the target-format measurement (round 5)
@@ -1102,6 +1106,9 @@ class VulkanNativeSceneMirror(NativeSceneMirror):
 
     def __init__(self, core, *, keep_frames: bool = True) -> None:
         super().__init__(core, keep_frames=keep_frames)
+        #: Every generic unit is warmed by the core's diagnostic policy before its first drawn input; the product's
+        #: gradual warm-up (no startup burst) is untouched, and hashes only claim determinism, never timing.
+        self.warm_all = True
         self._bridge: Any = None
         self._identity: Any = None
         self._presentation: Any = None
