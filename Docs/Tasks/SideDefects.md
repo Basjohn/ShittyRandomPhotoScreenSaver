@@ -85,16 +85,6 @@ of the expanded Visualizer card.
   first with `d1_run`'s `rhi_memory`. Investigated 18 Dec (no code yet). Order: (1) measure the claim (d1_run's
   rhi_memory across a 3D mode's move to another display, then the source display drawing Spectrum); (2) only if it
   holds, `_renew_content` after the target's first settings, never at `sync(identity=None)`; (3) re-measure.
-- [ ] **Side findings of the Waveform second tick cut (7 Nov, not fixed there):**
-  - [ ] `capture_visualizer_logical_frame` refreezes the common style (`freeze_render_fields(_common_style(widget))`,
-    logical_frame_capture.py) on every tick of every mode, ~0.02-0.04 ms; the existing `FrozenFieldsMemo`
-    (`render_state.py`, already used by the EB and Waveform frame runtimes) would remove it.
-  - [ ] The logical-tick capture reads every Waveform control (~150 getattr) and compares the whole configuration
-    dict every tick (~0.07 ms together); a settings-change token would make the no-change tick free.
-  - [ ] The Studio's step-state copy refuses NumPy dtype objects ("uncopyable Float64DType"); a dtype-keyed cache in a
-    logical owner fails every Waveform Studio (`tests/test_waveform_studio_evaluator.py`; key by `dtype.str`). Add a
-    line to the Studio's step-state contract. Investigated 18 Dec: latent, not live
-    (`tests/test_waveform_studio_evaluator.py` passes 20); the contract line is the guard.
 
 #### Active or paused
 

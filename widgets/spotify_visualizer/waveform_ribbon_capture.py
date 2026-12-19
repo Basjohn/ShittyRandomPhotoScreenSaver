@@ -36,9 +36,18 @@ def capture_waveform_ribbon(widget,engine,context):
     if runtime is None:return None
     pres=config_applier._presentation_source(widget)
     reads,configuration_keys,camera_keys=_reads(require_mode_settings(MODE))
-    values={key:getattr(widget if logical else pres,attr) for key,logical,attr in reads}
-    configuration=runtime.configure({key:values[key] for key in configuration_keys})
-    if configuration is None:return None
+    # The two hosts' settings epochs (read first, so a write that lands mid-read is seen at the next tick): while
+    # neither moved, no stored control was replaced, so the values read and the configuration compiled from them
+    # are the ones of the last tick (a host that keeps no epoch is read in full every tick).
+    epochs=(config_applier.settings_epoch(widget),config_applier.settings_epoch(pres))
+    cached=runtime.settings_read
+    if None not in epochs and cached is not None and cached[0]==epochs:
+        values,configuration=cached[1],cached[2]
+    else:
+        values={key:getattr(widget if logical else pres,attr) for key,logical,attr in reads}
+        configuration=runtime.configure({key:values[key] for key in configuration_keys})
+        if configuration is None:return None
+        runtime.settings_read=None if None in epochs else (epochs,values,configuration)
     onsets=engine.get_onset_events(runtime.onset_serial) if engine is not None else ()
     bands=(0.,0.,0.);intensity=loudness=presence=0.;ramping=False
     if engine is not None and context.playing:

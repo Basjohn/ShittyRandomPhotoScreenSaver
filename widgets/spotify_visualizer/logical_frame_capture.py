@@ -32,6 +32,7 @@ from widgets.spotify_visualizer.render_state import (
     VisualizerLogicalFrame,
     VisualizerProtectedEdge,
     VisualizerTransientState,
+    FrozenFieldsMemo,
     freeze_render_fields,
 )
 
@@ -883,6 +884,24 @@ def _common_style(widget: Any) -> dict[str, object]:
     return style
 
 
+_STYLE_MEMO = "_common_style_fields"
+
+
+def _frozen_common_style(widget: Any):
+    """The common style, frozen through the capture host's own ``FrozenFieldsMemo`` (one host, one capture thread, as
+    the EB and Waveform frame runtimes keep theirs): the same result as freezing afresh, without refreezing the fields
+    that did not change. A host that cannot keep one (a test double) freezes afresh."""
+    values = _common_style(widget)
+    memo = getattr(widget, _STYLE_MEMO, None)
+    if not isinstance(memo, FrozenFieldsMemo):
+        memo = FrozenFieldsMemo()
+        try:
+            setattr(widget, _STYLE_MEMO, memo)
+        except (AttributeError, TypeError):
+            return freeze_render_fields(values)
+    return memo.freeze(values)
+
+
 def capture_visualizer_logical_frame(
     widget: Any,
     *,
@@ -1000,7 +1019,7 @@ def capture_visualizer_logical_frame(
             )
         ),
         transient=_transient_state(extra.get("transient_energy")),
-        style=freeze_render_fields(_common_style(widget)),
+        style=_frozen_common_style(widget),
     )
     return VisualizerLogicalFrame(
         runtime_generation=runtime_generation,

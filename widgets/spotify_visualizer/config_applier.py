@@ -248,10 +248,34 @@ def apply_presentation_vis_mode_kwargs(host: Any, kwargs: Dict[str, Any]) -> Non
     _apply_spec_controls(host, kwargs, logical=False)
 
 
+_SETTINGS_EPOCH = "_spec_settings_epoch"
+
+
+def bump_settings_epoch(host: Any) -> None:
+    """Count a write of the spec'd controls' stored values onto ``host`` (every writer calls it before and after, so a
+    reader that sees an epoch twice has seen no write between: it may reuse what it read at the first look)."""
+    current = getattr(host, _SETTINGS_EPOCH, 0)
+    setattr(host, _SETTINGS_EPOCH, (current if type(current) is int else 0) + 1)
+
+
+def settings_epoch(host: Any) -> int | None:
+    """``host``'s settings epoch, or None when it keeps none (a bare host written by hand: nothing may be reused)."""
+    value = getattr(host, _SETTINGS_EPOCH, None)
+    return value if type(value) is int else None
+
+
 def _apply_spec_controls(host: Any, kwargs: Dict[str, Any], *, logical: bool) -> None:
     """Store each spec'd control present in ``kwargs`` on its owner as ``_<key>``, admitted by
     its control. Canonical ingress repairs and trusted runtime admission are distinct: controls
     retaining a strict runtime contract reject malformed values instead of substituting defaults."""
+    bump_settings_epoch(host)
+    try:
+        _store_spec_controls(host, kwargs, logical=logical)
+    finally:
+        bump_settings_epoch(host)
+
+
+def _store_spec_controls(host: Any, kwargs: Dict[str, Any], *, logical: bool) -> None:
     from core.settings.visualizer_mode_settings import iter_mode_settings
     from core.settings.visualizer_mode_settings import control_runtime_attr, control_runtime_value, read_control_value
 

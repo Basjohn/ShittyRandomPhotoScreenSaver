@@ -39,6 +39,7 @@ class WaveformRibbonFrameRuntime(RetirableFrameRuntime):
         self._accent_mean = {}
         self._accent_time = None
         self._settings_values = self._configuration = None
+        self.settings_read = None   # (settings epochs, values, configuration) of the last capture's read
         self._diagnostic_ts = -math.inf
         self._breathing = None      # BeadBreathing, only while the Bead breathes
 
