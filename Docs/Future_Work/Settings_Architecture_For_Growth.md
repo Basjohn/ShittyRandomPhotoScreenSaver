@@ -147,3 +147,14 @@ then fails a test instead of an operator run.
 6. **Proposal 9** waits for SMP's admission.
 7. **Proposal 7** becomes moot once 1-4 make the work small. If it is still needed then, it moves the resolution into
    the engine worker.
+
+## The reactivity stores as the gate (19 Dec)
+
+The named L digests (Fast_Reactivity_Baselines 11.2) key on what the native core is given: the record's fields, the
+settings JSON's keys, the card's keys and each block's members. None of those is a stored setting name, so restructuring
+storage (per-mode slices, immutable values, one model per mode) moves no digest while the core's inputs stay the same.
+That makes every mode's L compare the rework's behaviour proof: run them before and after each step, and a moved column
+is a behaviour change to explain, never a re-baseline. Two things follow. The stores' frozen fixtures are stored-section
+mappings, so they load through the rework's load-time migration (proposal 5) and double as its tests. And a step that
+renames a member the core receives shows as a missing name in that column: rename only with a deliberate, named
+re-capture. Convert the remaining modes to named digests before the rework starts (the plan's re-baseline step).

@@ -127,7 +127,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   the memos it replaces), lead with the Opus helper; and box 4, the tools and suite onto Vulkan, by its recipe
   ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)): the lead moves the two GL hidden hosts and two or
   three dependents, then the Workhorse migrates the rest in batches, each batch read by the Auditor. The WSL2 check
-  follows the build.
+  follows the build. **Re-baselines (operator, 19 Dec: displays off, the cheapest reliable runner), after the build and
+  before the settings work:** no agent: conversion judges itself (a run is re-stored named only where every column the
+  old capture judges is identical at every input, else it keeps its digests and is reported), so a queued batch runs it
+  and the lead reviews the report and 3x sheets of the new P in the morning. Owed: L
+  `--store capture --stored --layers L --convert` for Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum
+  (about 8 min of replay by the stored wall times); P `--store capture --stored --layers P --apis vulkan` for Neon Lake
+  (about 20-40 min, `--full --milestone-reason`) and Waveform (about 6-12 min). Not again: Extruded Bubble, Neon Lake
+  and Waveform L (18 Dec). Sphere has no store. The named digests key on the core's inputs (record fields, settings
+  JSON, card, block members), not on stored setting names, so the settings work must leave every L compare identical:
+  they are its behaviour gate, and their frozen fixtures (stored-section format) go through its load-time migration.
   - **Defect pass in flight (19 Dec, lead):** landed on main: the core's per-item shader cache (a preset variant change
     20-32 -> 7-13 ms), the hidden-host barrier (Waveform's validation round gates again), the route letting a left
     display's item go (1134 -> 162 MB). In flight: the Workhorse (Vocal-band, Waveform second-tick findings, R-175) and
