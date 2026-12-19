@@ -92,6 +92,20 @@ to the existing modes (operator, 19 Dec). So the two layers do different jobs.
   both ways, but a break visible only in a mix passes); pairwise; the full product. It is re-captured once after each
   accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler change), queued with the
   displays off; never per feature.
+- **The branch coverage contract (built 19 Dec).** `reactivity_settings.pairwise_rows` builds each set (a deterministic
+  greedy pick, first row in product order that covers the most uncovered pairs) and `reactivity_store.uncovered_variants`
+  judges it. For Neon Lake (`_neon_edges`: glow, sky, celestial body/rays, marks, lines, reflection, terrain origin: 9
+  runs) and Extruded Spectrum (`_es_edges`: smooth edges, bar fill, reflection, ghost, over the 22 classes that draw
+  something: 7 runs) the contract is that every pair of values of any two switches that some drawable program variant
+  holds is in the canonical or a sentinel run, which includes every value of every switch. It is not that every program
+  variant (192 and 22) is reached. What it catches: a break that needs one switch, or two together (the whole of what a
+  mix needs in practice: a pass that is skipped, bound or sorted wrongly under one setting or a pair). What it cannot
+  catch: a break visible only when three or more switches are set together, which can pass. Reachability of every
+  variant from settings is still proved, once, by the tests over the full product (`_neon_edges(True)`,
+  `_es_edges(True)`), so a variant no setting reaches stays a failing test; only drawing every one is dropped. The
+  other modes keep the exact contract (every material variant has a run). A change that makes a three-way interaction
+  matter, or a new switch, extends the levels in `reactivity_settings` and the set follows; the tests check the
+  pairwise property itself and fail when a run is removed.
 
 ---
 

@@ -14,15 +14,14 @@ WINDOWS = {
 }
 
 
-def test_literal_sentinels_cover_every_high_tuple_once_except_actual_canonical():
-    canonical = store._neon_variant_of_configuration(settings.resolved_configuration(MODE))
+def test_branch_sentinels_are_the_declared_pairwise_set_and_cover_every_pair():
     sentinels = store.SENTINELS[MODE]
-    assert len(sentinels) == len({s.name for s in sentinels}) == len({s.run for s in sentinels}) == 191
-    assert all(s.run in settings.SETTING_EDGES[MODE] and s.layers == ('L', 'P')
-               and s.window == ('human_heavy1', 'neon_branch') for s in sentinels)
+    assert len(sentinels) == len({s.name for s in sentinels}) == len({s.run for s in sentinels}) == 9
+    assert {s.run for s in sentinels} == set(settings.SETTING_EDGES[MODE])
+    assert all(s.layers == ('L', 'P') and s.window == ('human_heavy1', 'neon_branch') for s in sentinels)
     reached = [store._neon_variant_of_configuration(settings.resolved_configuration(MODE, s.run)) for s in sentinels]
-    assert canonical not in reached and len(set(reached)) == len(reached)
-    assert {canonical, *reached} == set(store._neon_variants())
+    assert len(set(reached)) == len(reached) and set(reached) <= set(store._neon_variants())
+    assert not store.uncovered_variants(MODE)               # every pair of switch values, canonical included
 
 
 def test_candidate_material_has_only_fixed_regimes_short_branches_and_canonical():
@@ -37,7 +36,7 @@ def test_candidate_material_has_only_fixed_regimes_short_branches_and_canonical(
             name, start, end - start, ['L'])
         assert store.select_material(MODE, recording=item['recording'], window=name) == [item]
     branches = [item for item in material if item['role'].startswith('branch:')]
-    assert len(branches) == 191
+    assert len(branches) == 9
     assert all((item['recording'], item['window'], item['start_input'], item['length'], item['layers']) == (
         'human_heavy1', 'neon_branch', 20, 12, ['L', 'P']) for item in branches)
     assert all(item['window'] is None for item in material if item['role'] == 'canonical')

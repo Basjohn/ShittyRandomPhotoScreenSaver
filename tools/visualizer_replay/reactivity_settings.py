@@ -23,14 +23,20 @@ class TerrainOrigin:
             raise ValueError('terrain origin policy must be stored or whole')
 
 
-def _es_edges() -> dict[str, dict]:
-    """Finite predicate representatives, not admitted sentinels or an arbitrary setting parser."""
-    from itertools import product
+from tools.visualizer_replay.pairwise_sets import (ES_LEVELS as _ES_LEVELS, NEON_LEVELS as _NEON_LEVELS,  # noqa: E402
+                                                    es_drawn as _es_drawn, es_name, neon_name, pairs_of,
+                                                    pairwise_rows, uncovered_pairs)
+
+
+def _es_edges(full: bool = False) -> dict[str, dict]:
+    """The Extruded Spectrum branch runs: a pairwise covering set of its four switches (smooth edges, bar fill,
+    reflection, ghost) over the classes that draw something; ``full`` is the whole product of 24, kept only to prove
+    every class is reachable from settings. Finite predicate representatives, not an arbitrary setting parser."""
+    from tools.visualizer_replay.pairwise_sets import es_rows
 
     edges = {}
-    for smooth, bars, reflection, ghost in product((False, True), ('opaque', 'translucent', 'none'),
-                                                   (False, True), (False, True)):
-        name = f':es_smooth{int(smooth)}_{bars}_reflection{int(reflection)}_ghost{int(ghost)}'
+    for smooth, bars, reflection, ghost in es_rows(full):
+        name = es_name((smooth, bars, reflection, ghost))
         edge = {'extruded_spectrum_smooth_edges': smooth,
                 'extruded_spectrum_bar_fill_color': ColourAlpha({'opaque': 255, 'translucent': 128, 'none': 0}[bars]),
                 'extruded_spectrum_reflection': 1.0 if reflection else 0.0,
@@ -42,18 +48,18 @@ def _es_edges() -> dict[str, dict]:
     return edges
 
 
-def _neon_edges() -> dict[str, dict]:
-    """Finite representatives; origin interpretation never replaces or grows the selected grid."""
-    from itertools import product
+def _neon_edges(full: bool = False) -> dict[str, dict]:
+    """The Neon Lake branch runs: a pairwise covering set of its seven switches; ``full`` is the whole product of 192,
+    kept only to prove every program variant is reachable from settings. Finite representatives; origin interpretation
+    never replaces or grows the selected grid."""
     from rendering.gl_programs.neon_lake_basin_options import BASIN_SURFACE_STYLES
+    from tools.visualizer_replay.pairwise_sets import neon_rows
 
     styles = {marks: next(name for name, bits in BASIN_SURFACE_STYLES.items() if bool(bits & 2) == marks)
               for marks in (False, True)}
     edges = {}
-    for glow, sky, celestial, marks, lines, reflection, origin in product((False, True), (False, True),
-            ('off', 'body', 'rays'), (False, True), (False, True), (False, True), ('stored', 'whole')):
-        name = (f':neon_glow{int(glow)}_sky{int(sky)}_{celestial}_marks{int(marks)}'
-                f'_lines{int(lines)}_reflection{int(reflection)}_origin_{origin}')
+    for glow, sky, celestial, marks, lines, reflection, origin in neon_rows(full):
+        name = neon_name((glow, sky, celestial, marks, lines, reflection, origin))
         edges[name] = {'shockwave_grid_glow': 1.0 if glow else 0.0,
                        'shockwave_grid_sky_enabled': sky, 'shockwave_grid_sun_enabled': celestial != 'off',
                        'shockwave_grid_sun_rays_enabled': celestial == 'rays',

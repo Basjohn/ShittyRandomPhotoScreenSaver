@@ -1,0 +1,53 @@
+"""The generic pairwise helper behind Neon Lake's and Extruded Spectrum's branch sets (Fast_Reactivity_Baselines 1.2)."""
+from itertools import combinations, product
+
+import pytest
+
+from tools.visualizer_replay import reactivity_settings as settings
+
+
+def _held(rows):
+    return {(i, row[i], j, row[j]) for row in rows for i, j in combinations(range(len(row)), 2)}
+
+
+def _required(rows):
+    return _held(rows)
+
+
+@pytest.mark.parametrize('levels', [((0, 1), (0, 1, 2)), ((0, 1),) * 4, ((False, True), ('a', 'b', 'c'), (1, 2, 3, 4))])
+def test_every_pair_of_values_of_any_two_switches_is_in_some_row(levels):
+    rows = settings.pairwise_rows(levels)
+    assert _held(rows) == _held(product(*levels))
+    assert len(rows) <= len(list(product(*levels)))
+    assert rows == settings.pairwise_rows(levels)                      # deterministic: the same rows every time
+    assert len(set(rows)) == len(rows)
+
+
+def test_a_dropped_row_leaves_a_pair_uncovered_which_the_checker_reports():
+    levels = ((False, True), ('x', 'y', 'z'), (False, True))
+    rows = settings.pairwise_rows(levels)
+    every = list(product(*levels))
+    assert settings.uncovered_pairs(rows, every) == []
+    for drop in range(len(rows)):                                     # mutation control: each row earns its place
+        assert settings.uncovered_pairs(rows[:drop] + rows[drop + 1:], every)
+
+
+def test_impossible_combinations_are_never_chosen_and_their_pairs_are_only_the_drawable_ones():
+    levels = ((False, True), ('a', 'b'), (False, True))
+    banned = lambda row: not (row[1] == 'b' and not row[2])            # noqa: E731
+    rows = settings.pairwise_rows(levels, banned)
+    drawable = [row for row in product(*levels) if banned(row)]
+    assert all(banned(row) for row in rows)
+    assert settings.uncovered_pairs(rows, drawable) == []
+
+
+def test_the_declared_branch_sets_have_their_sizes_and_cover_every_switch_pair():
+    neon = settings._neon_edges()
+    es = settings._es_edges()
+    assert (len(neon), len(es)) == (9, 7)
+    assert len(settings._neon_edges(True)) == 192 and len(settings._es_edges(True)) == 24
+    assert set(neon) <= set(settings._neon_edges(True)) and set(es) <= set(settings._es_edges(True))
+    assert not settings.uncovered_pairs(settings.pairwise_rows(settings._NEON_LEVELS), list(product(*settings._NEON_LEVELS)))
+    drawn = [row for row in product(*settings._ES_LEVELS) if settings._es_drawn(row)]
+    assert len(drawn) == 22
+    assert not settings.uncovered_pairs(settings.pairwise_rows(settings._ES_LEVELS, settings._es_drawn), drawn)

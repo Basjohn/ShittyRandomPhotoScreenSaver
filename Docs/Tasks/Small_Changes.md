@@ -218,6 +218,9 @@ The operator's items:
         `start_quick_backend` on the run's module, refused unless Vulkan on that core; `--backend opengl` keeps the old
         route), so the seven Vulkan-only controls are drawn at their stored values, not off. Every stored run that sets
         one of them (Extruded Bubble's variant b at least) moves with the re-baseline.
-  - [ ] Before the P re-capture, the branch sets as pairwise covering arrays (Fast_Reactivity_Baselines 1.2): Neon Lake
-        192 to 9 runs, Extruded Spectrum 24 to 7 (a greedy pairwise set) (`reactivity_settings._neon_edges` and
-        `_es_edges` build the full product today), and they include the Vulkan-only controls.
+  - [x] The branch sets as pairwise covering arrays (19 Dec, Fast_Reactivity_Baselines 1.2): Neon Lake 192 to 9 runs,
+        Extruded Spectrum 24 to 7 (`reactivity_settings.pairwise_rows`; the sentinels are generated from the edges). Neither
+        mode has a Vulkan-only control (all seven are Extruded Bubble's), so the sets hold none. The old sentinel names
+        that are not in the sets retire at the re-baseline (the capture publishes, then deletes the stored runs whose
+        material key is no longer declared, and prints `retired N obsolete keys`); the 9 and 7 kept names are unchanged,
+        so nothing new is drawn for them.

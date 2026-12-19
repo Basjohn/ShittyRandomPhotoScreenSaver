@@ -43,12 +43,20 @@ def test_named_settings_reach_every_high_tuple_through_actual_capture_and_builde
         assert draw.depth_test == ('less' if opaque else None)
 
 
-def test_all_twenty_four_classes_stay_explicit_and_edges_do_not_admit_material(monkeypatch):
+def _pairs(variants):
+    from itertools import combinations
+    return {(i, v[i], j, v[j]) for v in variants for i, j in combinations(range(4), 2)}
+
+
+def test_all_twenty_four_classes_stay_reachable_and_the_branch_set_is_pairwise(monkeypatch):
     from rendering.native import extruded_spectrum_program as program
 
     every = store._es_variants()
-    reached = {store._es_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in RUNS}
-    assert len(every) == len(reached) == 24 and reached == set(every)
+    full = settings._es_edges(True)
+    assert len(every) == len(full) == 24 and len(RUNS) == 7
+    monkeypatch.setitem(settings.SETTING_EDGES, MODE, full)    # reachability is proved over the whole product
+    assert {store._es_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in full} == set(every)
+    monkeypatch.undo()
     negatives = {variant for variant in every if not program.pass_names(variant)}
     assert len(negatives) == 2
     assert all(variant[1:] == (None, False, False) for variant in negatives)
@@ -57,12 +65,21 @@ def test_all_twenty_four_classes_stay_explicit_and_edges_do_not_admit_material(m
     material = store._es_material_variants()
     assert set(store._es_skipped_variants()) == negatives
     assert set(material).isdisjoint(negatives) and set(material) | negatives == set(every)
+    reached = {store._es_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in RUNS}
+    assert reached <= set(material)
+    assert _pairs(reached) == _pairs(material)                  # pairwise over what draws something
     monkeypatch.setitem(store.SENTINELS, MODE, ())
     canonical = store._es_variant_of_configuration(settings.resolved_configuration(MODE))
     missing = store.uncovered_variants(MODE)
-    assert missing == [f'{MODE}: variant {variant} ({meaning}) has no sentinel'
-                       for variant, meaning in material.items() if variant != canonical]
-    assert len(missing) == 21  # named candidates are deliberately not admitted sentinels
+    assert len(missing) == len(_pairs(material) - _pairs([canonical])) > 0
+    monkeypatch.undo()
+    assert not store.uncovered_variants(MODE)
+    shipped = store.SENTINELS[MODE]                    # mutation control: some run is the only holder of some pair
+    losses = []
+    for drop in range(len(shipped)):
+        monkeypatch.setitem(store.SENTINELS, MODE, shipped[:drop] + shipped[drop + 1:])
+        losses.append(bool(store.uncovered_variants(MODE)))
+    assert any(losses)
 
 
 @pytest.mark.parametrize('smooth', [False, True])
@@ -200,12 +217,12 @@ def test_coverage_reuses_the_registered_production_snapshot_predicate(monkeypatc
 
 
 
-def test_admitted_es_material_covers_every_positive_tuple_without_skipped_pixel_cases():
+def test_admitted_es_material_covers_every_pair_of_positive_switch_values_without_skipped_pixel_cases():
     configuration = settings.resolved_configuration(MODE)
     selected = [configuration, *(settings.resolved_configuration(MODE, sentinel.run)
                                  for sentinel in store.SENTINELS[MODE])]
     reached = {store._es_variant_of_configuration(item) for item in selected}
-    assert reached == set(store._es_material_variants())
+    assert reached <= set(store._es_material_variants()) and _pairs(reached) == _pairs(store._es_material_variants())
     assert reached.isdisjoint(store._es_skipped_variants())
     assert not store.uncovered_variants(MODE)
     assert not store.material_problems(MODE)
