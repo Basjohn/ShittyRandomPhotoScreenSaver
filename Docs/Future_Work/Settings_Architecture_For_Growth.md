@@ -147,23 +147,36 @@ loaded (an unread mode answers its Custom-only seed), so a process that resolves
 first configure, reads that mode alone. A reload replaces a list rather than
 re-seeding it, so no later path reads a catalogue for the first time.
 
-The catalogue's disk owner is one daemon thread in `core/settings/visualizer_presets.py` (`_CatalogueDiskOwner`). It
-runs the folder checks, and the reloads they find, in order. A list it replaces is a new object, so every memo keyed by
-`catalogue_token` misses. The test is `tests/test_settings_no_disk_on_gui_thread.py`, with
-`tests/_gui_thread_disk_watch.py`. Its negative controls:
+The settings package's disk owner is one daemon thread, `core/settings/disk_owner.py` (`DISK_OWNER`,
+"SRPSSSettingsDisk"); settings writes stay the ordered writer's. It runs, in order:
+- the catalogue's folder checks and the reloads they find. A list it replaces is a new object, so every memo keyed by
+  `catalogue_token` misses;
+- the explicit file actions behind dialogs (`run_file_action`, or `@file_action` on the function): Save To Preset
+  (`save_changes_to_preset`) and its overwrite check (`preset_file_writable`), Save Preset As
+  (`write_new_preset_file`, the preset row's default name and the saved file's slot), the preset row's reload,
+  settings export, import, its chooser and preview (`sst_io`), preset export and import
+  (`visualizer_preset_transfer`).
+
+A file action asked from the GUI thread runs on the owner while the GUI thread waits in a local event loop that keeps
+painting, timers and queued notices running but holds user input back (no second click while a save runs). The owner
+tells it on completion and the dialog continues with the action's result, or its exception, so errors show as before
+and nothing is lost. From any other thread an action runs where it is asked. An in-app save updates the catalogue on
+the owner before the dialog continues: Save To Preset replaces its preset, Save Preset As reloads its mode, so a mode
+opened right after shows the saved preset, not only after a folder check.
+
+The startup load stays synchronous on the main thread: the store's construction, the first catalogue reads and a frozen
+build's first copy of the shared preset tree all run before any window shows. Settings' close flush stays a bounded
+wait on the ordered writer (2 s; the writer writes, the GUI thread touches no file): a local event loop there would run
+inside the close fade's animation callback, and that stopped every later animation of the process
+(`tests/test_settings_window_motion.py` caught it, 19 Dec). Log records are written by the logging handlers on the
+thread that logs them, GUI included; that is the log owner's rule, not the settings package's.
+
+The test is `tests/test_settings_no_disk_on_gui_thread.py`, with `tests/_gui_thread_disk_watch.py` (`os.access` is
+watched too, and the preset row's own module for Save Preset As). Its negative controls:
 - the former folder check and the former `is_file` lookup are both caught on the GUI thread;
-- a worker thread's reads are not.
-
-Not watched, each by its nature:
-- a profile's startup load: the store's construction, before any window;
-- `flush()`: the GUI thread waits on the writer at a durability boundary, but touches no file itself;
-- log records: the logging handlers write each record on the thread that logs it, GUI included. That is the log
-  owner's rule, not the settings package's;
-- explicit file actions (Save To Preset, Save Preset As, the preset repair, import and export): each answers its own
-  user's request behind a dialog.
-
-Moving those file actions to the disk owner as well would need an async completion for each dialog. That is the
-remaining piece of this proposal.
+- every file action run in place on the GUI thread (no owner to hand it to) is caught;
+- a worker thread's reads are not;
+- a save whose catalogue update is removed leaves a mode reopened after it without the saved preset.
 
 ### 9. SMP gets its own root
 

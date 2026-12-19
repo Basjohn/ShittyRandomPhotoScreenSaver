@@ -22,7 +22,6 @@ from dataclasses import dataclass, field
 import builtins
 import contextlib
 import json
-import queue
 import re
 from pathlib import Path
 import sys
@@ -32,6 +31,7 @@ from typing import Any, Dict, List, Mapping, TYPE_CHECKING
 from core.logging.logger import get_logger
 from core.visualizer_preset_tree import replace_curated_visualizer_preset_tree
 from core.settings.default_contract import require_canonical_default
+from core.settings.disk_owner import DISK_OWNER
 from core.settings.visualizer_preset_indices import (
     get_missing_preset_fallback_index,          # noqa: F401  intentional re-export
     resolve_all_preset_indices_from_getter,     # noqa: F401  intentional re-export
@@ -986,40 +986,10 @@ def reload_presets_if_changed(mode: str) -> bool:
     return True
 
 
-class _CatalogueDiskOwner:
-    """The one thread that reads the preset folders once a process runs (Settings_Architecture_For_Growth.md,
-    proposal 8: no disk on the GUI thread). Jobs run in order; the thread starts with the first job and waits on its
-    queue between them (a daemon: nothing to stop at exit). A catalogue it replaces is a new list, so every result
-    derived from the old one misses (``catalogue_token``)."""
-
-    def __init__(self) -> None:
-        self._jobs: "queue.SimpleQueue" = queue.SimpleQueue()
-        self._lock = threading.Lock()
-        self._thread: threading.Thread | None = None
-
-    def submit(self, job) -> None:
-        with self._lock:
-            if self._thread is None or not self._thread.is_alive():
-                self._thread = threading.Thread(target=self._run, name="SRPSSPresetCatalogue", daemon=True)
-                self._thread.start()
-        self._jobs.put(job)
-
-    def wait_idle(self, timeout: float = 30.0) -> bool:
-        """Every job submitted so far has run (tests and tools; the GUI never waits on it)."""
-        done = threading.Event()
-        self.submit(done.set)
-        return done.wait(timeout)
-
-    def _run(self) -> None:
-        while True:
-            job = self._jobs.get()
-            try:
-                job()
-            except Exception:
-                logger.exception("[VIS_PRESETS] Preset catalogue job failed")
-
-
-_DISK_OWNER = _CatalogueDiskOwner()
+# The preset folders are read, once a process runs, by the settings package's one disk owner (``disk_owner``): the
+# folder checks and the reloads they find, in order. A catalogue it replaces is a new list, so every result derived
+# from the old one misses (``catalogue_token``).
+_DISK_OWNER = DISK_OWNER
 
 
 def check_presets_on_disk(mode: str, on_reloaded=None) -> None:

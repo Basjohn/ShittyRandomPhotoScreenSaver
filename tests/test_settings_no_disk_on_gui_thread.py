@@ -2,13 +2,14 @@
 proposal 8).
 
 Every settings write goes to the ordered writer (``JsonSettingsStore.sync`` only admits a snapshot); the preset
-catalogue is read whole at startup (the settings load resolves every mode's preset index) and checked against the disk by its
-disk owner (``visualizer_presets.check_presets_on_disk``), and what the GUI thread asks of it (a preset's file, the
-presets folder) is answered from memory. These tests run the
-saver's clicks, a display move's Save, Settings opening a mode page, a Settings edit and Studio edits with every
-file-system entry point watched (``tests/_gui_thread_disk_watch.py``), and fail on any call the settings package makes
-from the GUI thread. Not watched: a profile's startup load (the store's construction, which also reads every catalogue) and explicit file
-actions (Save To Preset, Save Preset As, import and export), each its own user's request. Fresh default stores only.
+catalogue is read whole at startup (the settings load resolves every mode's preset index) and checked against the disk
+by the settings disk owner (``visualizer_presets.check_presets_on_disk``); what the GUI thread asks of it (a preset's
+file, the presets folder) is answered from memory; and the dialogs' file actions (Save To Preset, Save Preset As,
+import, export) run on the owner while the GUI thread waits responsive (``disk_owner``). These tests
+run the saver's clicks, a display move's Save, Settings opening a mode page, Settings and Studio edits and every file
+action with every file-system entry point watched (``tests/_gui_thread_disk_watch.py``), and fail on any call the
+settings package makes from the GUI thread. Not watched: a profile's startup load (the store's construction, which also
+reads every catalogue, before any window). Fresh default stores and synthetic presets only.
 """
 from __future__ import annotations
 
@@ -211,3 +212,176 @@ def test_a_preset_files_path_is_the_catalogues_record(monkeypatch):
     assert touches.touches == []
     assert all(path is not None and path.parent.name == mode for path in paths)
     assert vp.get_preset_file_path(mode, vp.get_custom_preset_index(mode)) is None
+
+
+# --- the explicit file actions: on the settings disk owner, the GUI thread told on completion -------------------
+
+def _synthetic_preset(mode: str, slot: int, name: str) -> dict:
+    """A preset payload from code (never a shipped preset): the mode and its name, every value the mode's default."""
+    return {"mode": mode, "name": name, "preset_index": slot,
+            "snapshot": {"widgets": {"spotify_visualizer": {"mode": mode}}}}
+
+
+@pytest.fixture
+def synthetic_presets(tmp_path, monkeypatch):
+    """Every mode reads two synthetic presets from a temporary folder; the real catalogue comes back afterwards."""
+    import json
+    root = tmp_path / "presets"
+    for mode in vp.MODES:
+        (root / mode).mkdir(parents=True)
+        for slot in range(2):
+            (root / mode / f"preset_{slot + 1}_synthetic_{slot + 1}.json").write_text(
+                json.dumps(_synthetic_preset(mode, slot, f"Synthetic {slot + 1}")), encoding="utf-8")
+    monkeypatch.setattr(vp, "_presets_root", lambda: root)
+    monkeypatch.setattr(vp, "_snapshot_presets_root", lambda: tmp_path / "no_overrides")
+    vp.reload_presets()
+    yield root
+    assert vp.wait_for_preset_catalogue_disk_owner()
+    monkeypatch.undo()
+    vp.reload_presets()
+
+
+def _moved_setting(mode: str) -> tuple[str, object]:
+    """One of the mode's own sliders at a value away from its canonical default."""
+    from core.settings.visualizer_mode_settings import Slider, require_mode_settings
+    from core.settings.visualizer_preset_file import canonical_mode_defaults
+    from core.settings.visualizer_view_orbit import visualizer_view_keys
+    view = set(visualizer_view_keys(mode))
+    control = next(control for control in require_mode_settings(mode).controls
+                   if isinstance(control, Slider) and control.key not in view)
+    default = canonical_mode_defaults(mode).get(control.key)
+    for share in (0.37, 0.71):
+        value = control.admit(control.low + (control.high - control.low) * share, default)
+        if value != default:
+            return control.key, value
+    raise AssertionError(f"no value away from {control.key}'s default")
+
+
+def _identities(mode: str) -> list[str]:
+    from core.settings.visualizer_preset_indices import preset_identity
+    return [preset_identity(name) for name in vp.get_preset_names(mode)]
+
+
+def _file_actions(root, tmp_path, mode):
+    """Every explicit file action of the settings package, as its dialog runs it (name, action)."""
+    from core.settings import sst_io
+    from core.settings import visualizer_preset_file as preset_file
+    from core.settings import visualizer_preset_transfer as transfer
+    store = _manager(tmp_path)
+    key, value = _moved_setting(mode)
+    snapshot = tmp_path / "exported.sst"
+    archive = tmp_path / "presets.zip"
+    return [
+        ("Save Preset As", lambda: preset_file.write_new_preset_file(
+            mode, root / mode / "preset_3_saved_as.json", _synthetic_preset(mode, 2, "Saved As"))),
+        ("Save To Preset", lambda: preset_file.save_changes_to_preset(mode, 0, {key: value})),
+        ("the overwrite check", lambda: preset_file.preset_file_writable(vp.get_preset_file_path(mode, 1))),
+        ("settings export", lambda: sst_io.export_to_sst(store, str(snapshot))),
+        ("the import chooser", lambda: sst_io.available_snapshot_categories(str(snapshot))),
+        ("the import preview", lambda: sst_io.preview_import_from_sst(store, str(snapshot))),
+        ("settings import", lambda: sst_io.import_from_sst(store, str(snapshot))),
+        ("preset export", lambda: transfer.export_visualizer_presets_zip(archive)),
+        ("preset import", lambda: transfer.import_visualizer_presets_archive(archive)),
+    ], store
+
+
+def test_the_file_actions_touch_no_disk_on_the_gui_thread(synthetic_presets, tmp_path, monkeypatch, qt_app):
+    mode = _steppable_modes()[0]
+    actions, store = _file_actions(synthetic_presets, tmp_path, mode)
+    touches = disk.watch(monkeypatch)
+    for name, action in actions:
+        result = action()
+        assert result not in (None, False, {}, ()), f"{name} did nothing"
+        _no_touches(touches, name)
+    # Settings' close flush stays a bounded wait on the ordered writer (it touches no file): a local event loop there
+    # would run inside the close fade's animation callback, which stops every later animation of the process
+    # (tests/test_settings_window_motion.py, 19 Dec).
+    store.set("widgets.spotify_visualizer.mode", mode)
+    assert store.flush(timeout=5.0)
+    _no_touches(touches, "Settings' close flush")
+
+
+def test_the_watch_sees_each_file_action_run_on_the_gui_thread(synthetic_presets, tmp_path, monkeypatch, qt_app):
+    """Negative control: with no owner to hand them to (each action run where it is asked), every action is seen."""
+    from core.settings import disk_owner
+    mode = _steppable_modes()[0]
+    actions, _store = _file_actions(synthetic_presets, tmp_path, mode)
+    monkeypatch.setattr(disk_owner, "_gui_thread_application", lambda: None)
+    touches = disk.watch(monkeypatch)
+    for name, action in actions:
+        touches.touches.clear()
+        action()
+        assert touches.touches, f"{name} ran on the GUI thread unseen"
+
+
+def test_a_file_action_keeps_the_gui_thread_running_and_hands_back_its_error(qt_app):
+    """The GUI thread waits in an event loop (a queued notice runs meanwhile, so it paints); an action's exception
+    reaches the dialog that asked, which shows it as before."""
+    from PySide6.QtCore import QTimer
+    from core.settings.disk_owner import run_file_action
+    started, ran = threading.Event(), []
+
+    def slow() -> str:
+        started.set()
+        assert ticked.wait(30), "the GUI thread did not run its events while the action ran"
+        return threading.current_thread().name
+
+    ticked = threading.Event()
+    QTimer.singleShot(0, lambda: (ran.append(True), ticked.set()))
+    assert run_file_action(slow) == "SRPSSSettingsDisk" and ran == [True]
+
+    def failing() -> None:
+        raise PermissionError("read-only")
+    with pytest.raises(PermissionError, match="read-only"):
+        run_file_action(failing)
+
+
+# --- an in-app save updates the catalogue at once (not after the folder check) -----------------------------------
+
+@pytest.fixture
+def no_folder_check(monkeypatch):
+    """The folder check finds nothing: whatever the catalogue shows after a save, the save put there."""
+    import ui.tabs.media.preset_slider as preset_slider
+    monkeypatch.setattr(vp, "reload_presets_if_changed", lambda _mode: False)
+    monkeypatch.setattr(preset_slider, "check_presets_on_disk", lambda _mode, on_reloaded=None: None)
+
+
+@pytest.mark.parametrize("mutated", (False, True), ids=("saved", "catalogue_not_updated"))
+def test_a_mode_reopened_right_after_save_preset_as_shows_the_saved_preset(
+        synthetic_presets, no_folder_check, visualizers_tab, monkeypatch, mutated):
+    import ui.tabs.media.preset_slider as preset_slider
+    mode = _steppable_modes()[0]
+    if mutated:                                            # the save leaves the catalogue to the folder check
+        monkeypatch.setattr(vp, "reload_presets", lambda mode=None: None)
+    target = synthetic_presets / mode / "preset_3_saved_here.json"
+    monkeypatch.setattr(preset_slider.QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(target), ""))
+    monkeypatch.setattr(preset_slider.StyledPopup, "exec", lambda self: None)
+    tab = visualizers_tab(mode)
+    tab._select_mode_page(mode)
+    slider = tab._get_visualizer_preset_slider(mode)
+    touches = disk.watch(monkeypatch, also=("ui/tabs/media/preset_slider.py",))
+    index = slider._save_custom_preset_as(select_saved=True)
+    _no_touches(touches, "Save Preset As")
+    reopened = visualizers_tab(mode)                           # the mode opened again: what the catalogue holds
+    reopened._select_mode_page(mode)
+    names = reopened._get_visualizer_preset_slider(mode)._preset_names
+    if mutated:
+        assert index is None and "Saved Here" not in str(names)
+        return
+    assert target.is_file() and index is not None
+    assert "Saved Here" in _identities(mode) and "Saved Here" in str(names)
+
+
+@pytest.mark.parametrize("mutated", (False, True), ids=("saved", "catalogue_not_updated"))
+def test_save_to_preset_shows_in_the_catalogue_at_once(synthetic_presets, no_folder_check, monkeypatch, qt_app,
+                                                       mutated):
+    from core.settings import visualizer_preset_file as preset_file
+    mode = _steppable_modes()[0]
+    key, value = _moved_setting(mode)
+    if mutated:
+        monkeypatch.setattr(vp, "replace_preset_from_saved_payload", lambda *_a, **_k: False)
+        monkeypatch.setattr(vp, "reload_presets", lambda mode=None: None)
+    result = preset_file.save_changes_to_preset(mode, 0, {key: value})
+    assert result.written
+    shown = vp.get_preset_settings(mode, 0).get(key)
+    assert (shown != value) if mutated else (shown == value)

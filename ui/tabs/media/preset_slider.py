@@ -49,6 +49,7 @@ from core.settings.visualizer_presets import (
     get_visualizer_presets_dir,
     reload_presets,
 )
+from core.settings.disk_owner import run_file_action
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import StyledPopup
 
@@ -413,12 +414,8 @@ class VisualizerPresetSlider(QWidget):
             return None
 
         presets_dir = get_visualizer_presets_dir(self._mode)
-        try:
-            presets_dir.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            logger.debug("[VIS_PRESETS] Failed to create presets dir %s", presets_dir, exc_info=True)
-
-        default_path = self._default_save_path(presets_dir)
+        # The folder and a free default name are the settings disk owner's to look up (proposal 8).
+        default_path = run_file_action(lambda: self._default_save_path(presets_dir))
         file_path, _ = QFileDialog.getSaveFileName(
             self,
             "Save Visualizer Preset",
@@ -444,7 +441,8 @@ class VisualizerPresetSlider(QWidget):
         from core.settings.visualizer_preset_file import PresetModeMismatch, write_new_preset_file
         try:
             # The owner refuses (and logs) a target outside this mode's own preset folder or another mode's file:
-            # the file dialog itself puts no bound on where it saves (R-174).
+            # the file dialog itself puts no bound on where it saves (R-174). It writes on the settings disk owner
+            # and reloads the mode's catalogue there before this continues.
             write_new_preset_file(self._mode, path, payload)
         except PresetModeMismatch:
             StyledPopup(
@@ -475,17 +473,20 @@ class VisualizerPresetSlider(QWidget):
             buttons=[("OK", "ok")],
         ).exec()
         if not select_saved:
-            self._reload_and_reapply_current_preset(self._slider.value(), force_custom=True)
+            self._reload_and_reapply_current_preset(self._slider.value(), force_custom=True, reload=False)
             return None
-        reload_presets(self._mode)
-        saved = path.resolve()
-        index = next((i for i in range(get_custom_preset_index(self._mode))
-                      if (found := get_preset_file_path(self._mode, i)) is not None and found.resolve() == saved), None)
+        index = run_file_action(lambda: self._catalogue_index_of(path))
         if index is None:
             logger.warning("[VIS_PRESETS] Saved preset %s is not in the catalogue after reload", path)
             return None
-        self._reload_and_reapply_current_preset(index)
+        self._reload_and_reapply_current_preset(index, reload=False)
         return index
+
+    def _catalogue_index_of(self, path: Path) -> int | None:
+        """The slot of the catalogue's preset loaded from ``path`` (the paths resolved: a file action)."""
+        saved = path.resolve()
+        return next((i for i in range(get_custom_preset_index(self._mode))
+                     if (found := get_preset_file_path(self._mode, i)) is not None and found.resolve() == saved), None)
 
     def _mode_title(self) -> str:
         try:
@@ -495,6 +496,10 @@ class VisualizerPresetSlider(QWidget):
             return str(self._mode)
 
     def _default_save_path(self, presets_dir: Path) -> Path:
+        try:
+            presets_dir.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            logger.debug("[VIS_PRESETS] Failed to create presets dir %s", presets_dir, exc_info=True)
         ordinal = get_next_visualizer_preset_ordinal(self._mode)
         base_stem = f"preset_{ordinal}_custom"
         candidate = presets_dir / f"{base_stem}.json"
@@ -548,7 +553,7 @@ class VisualizerPresetSlider(QWidget):
         the slot shown, or None when the reload failed."""
         try:
             if reload:
-                reload_presets(self._mode)
+                run_file_action(lambda: reload_presets(self._mode))
             self._preset_names = get_preset_names(self._mode)
             self._preset_count = get_preset_count(self._mode)
             self._custom_index = get_custom_preset_index(self._mode)
@@ -574,9 +579,11 @@ class VisualizerPresetSlider(QWidget):
         self._update_advanced_visibility()
         return target_index
 
-    def _reload_and_reapply_current_preset(self, desired_index: int, *, force_custom: bool = False) -> None:
-        """Reload preset definitions from disk and reapply the current slot."""
-        target_index = self.refresh_preset_catalog(desired_index, force_custom=force_custom)
+    def _reload_and_reapply_current_preset(self, desired_index: int, *, force_custom: bool = False,
+                                           reload: bool = True) -> None:
+        """Reload preset definitions from disk (unless ``reload`` is False: a save already did) and reapply the
+        current slot."""
+        target_index = self.refresh_preset_catalog(desired_index, force_custom=force_custom, reload=reload)
         if target_index is None:
             return
 

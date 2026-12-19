@@ -21,6 +21,7 @@ from core.visualizer_preset_tree import (
 )
 from core.utils.atomic_files import atomic_write_bytes
 from core.settings import visualizer_presets as vp
+from core.settings.disk_owner import file_action
 
 logger = get_logger(__name__)
 
@@ -33,6 +34,7 @@ class VisualizerPresetTransferResult:
     root: Path
 
 
+@file_action
 def export_visualizer_presets_zip(
     zip_path: str | Path,
     *,
@@ -57,6 +59,7 @@ def export_visualizer_presets_zip(
     return VisualizerPresetTransferResult(files=len(entries), root=root)
 
 
+@file_action
 def import_visualizer_presets_archive(
     archive_path: str | Path,
     *,
@@ -76,6 +79,7 @@ def import_visualizer_presets_archive(
         return _replace_curated_tree(source_root, target_root=target_root)
 
 
+@file_action
 def import_visualizer_presets_folder(
     folder_path: str | Path,
     *,
@@ -87,6 +91,7 @@ def import_visualizer_presets_folder(
     return _replace_curated_tree(source_root, target_root=target_root)
 
 
+@file_action
 def import_visualizer_preset_json_files(
     json_paths: Iterable[str | Path],
     *,
@@ -120,6 +125,7 @@ def import_visualizer_preset_json_files(
     return VisualizerPresetTransferResult(files=written, root=root)
 
 
+@file_action
 def import_visualizer_presets_path(
     path: str | Path,
     *,

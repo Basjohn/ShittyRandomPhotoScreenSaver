@@ -125,20 +125,19 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   proposals ([Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md), promoted 19 Dec:
   proposal 10's cost contracts first, then 5 and 8, 3, 1 with 4, 2 and 6; 9 at SMP; 7 moot once 1-4 land; delete the
   memos it replaces), lead with the Opus helper. The cost contracts (`CONTRACTS` in
-  `tests/test_settings_visualizer_route_write_cost.py`) gate every later step beside the L compares: a step that makes
-  a path cheaper lowers its line in the same commit. So does `tests/test_settings_no_disk_on_gui_thread.py` (proposal
-  8: no settings or preset file access on the GUI thread); its remaining piece, the explicit file actions behind
-  dialogs, is in the guide's proposal 8. **Box 4, the tools and suite onto Vulkan, by its recipe
-  ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)), re-timed 19 Dec:** Phase 1 (the Opus helper: the GL
-  hidden hosts and two or three dependents) runs now, beside the defect tail, since nothing there touches the hosts and
-  it closes the expanded-card looks; Phase 2's first batch is the settings-related tools and tests (the operator's
-  suggestion), done before the settings rework starts so its gates run on the product backend; the other batches run
-  beside the rework, each read by the Auditor. The WSL2 check follows the build. **Re-baselines (operator, 19 Dec:
-  displays off, the cheapest reliable runner), after the build and before the settings work:** no agent: conversion
-  judges itself (a run is re-stored named only where every column the old capture judges is identical at every input,
-  else it keeps its digests and is reported), so a queued batch runs it and the lead reviews the report and 3x sheets of
-  the new P in the morning. Owed: L `--store capture --stored --layers L --convert` for Bubble, DevCurve, Extruded
-  Spectrum, Oscilloscope and Spectrum (about 8 min of replay by the stored wall times); P
+  `tests/test_settings_visualizer_route_write_cost.py`) gate every later step beside the L compares: a step that makes a
+  path cheaper lowers its line in the same commit. So does `tests/test_settings_no_disk_on_gui_thread.py` (proposal 8:
+  no settings or preset file access on the GUI thread, the dialogs' file actions included). **Box 4, the tools and suite
+  onto Vulkan, by its recipe ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)), re-timed 19 Dec:** Phase 1
+  (the Opus helper: the GL hidden hosts and two or three dependents) runs now, beside the defect tail, since nothing
+  there touches the hosts and it closes the expanded-card looks; Phase 2's first batch is the settings-related tools and
+  tests (the operator's suggestion), done before the settings rework starts so its gates run on the product backend; the
+  other batches run beside the rework, each read by the Auditor. The WSL2 check follows the build. **Re-baselines
+  (operator, 19 Dec: displays off, the cheapest reliable runner), after the build and before the settings work:** no
+  agent: conversion judges itself (a run is re-stored named only where every column the old capture judges is identical
+  at every input, else it keeps its digests and is reported), so a queued batch runs it and the lead reviews the report
+  and 3x sheets of the new P in the morning. Owed: L `--store capture --stored --layers L --convert` for Bubble,
+  DevCurve, Extruded Spectrum, Oscilloscope and Spectrum (about 8 min of replay by the stored wall times); P
   `--store capture --stored --layers P --apis vulkan` for Neon Lake (about 20-40 min, `--full --milestone-reason`) and
   Waveform (about 6-12 min). Not again: Extruded Bubble, Neon Lake and Waveform L (18 Dec). First step: the identity run
   starts the Vulkan backend (SideDefects, 19 Dec), which moves Extruded Bubble's variant-b L (it asks for Atmosphere),

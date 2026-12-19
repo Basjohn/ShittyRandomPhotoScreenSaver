@@ -5,8 +5,8 @@
 ## Summary
 
 The temporary checklist of side defects: one unreproduced 18 Dec stall pair kept as a watch, the reactivity stores blind
-to the Vulkan-only controls, lab and tooling follow-ups, Studio replay stalls for three modes that should take the
-frame budget, and several lead reviews of the expanded Visualizer card.
+to the Vulkan-only controls, lab and tooling follow-ups (a worktree's Studio tests among them), Studio replay stalls for
+three modes that should take the frame budget, and several lead reviews of the expanded Visualizer card.
 
 ## Index
 
@@ -32,6 +32,12 @@ frame budget, and several lead reviews of the expanded Visualizer card.
       (`bootstrap.start_quick_backend` with the run's module, as `native_stream_cost.py` now does), but it moves every
       stored run that sets one of them (variant b at least), so it lands with the re-baseline (Small_Changes box 4.5),
       and the pairwise branch sets then include those controls.
+- [ ] **A worktree cut from an older commit cannot run the Studio tests (found 19 Dec, settings proposal 8).** The
+      source checkout loads the native core from `release/native_module`, which a worktree lacks, and the main
+      checkout's copy speaks the ABI of main's commit (67 against the branch's 66), so every Studio-opening test fails
+      with `NativeCoreUnavailable`: `tests/test_studio_preset_row_and_save_to_preset.py` and
+      `tests/test_studio_view_commit_route.py` were not run on the settings branch and run on main after the merge.
+      Fix: a worktree helper that fetches the GitHub build of its own commit's native module (never a local build).
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.

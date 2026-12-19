@@ -377,6 +377,16 @@ def pytest_sessionstart(session):
         reset_module_cache()
     except Exception:
         pass
+    # The app's first settings load reads every mode's preset catalogue (index resolution) before any window; the
+    # test process starts the same way, so a test that points the preset root at one mode's tree keeps the others'
+    # (the canonicaliser's key used to read them all on import, and those tests leaned on it: 19 Dec). Subprocess
+    # tests and the lazy-catalogue tests set their own state.
+    try:
+        from core.settings import visualizer_presets as presets
+        for mode in presets.MODES:
+            presets.get_presets(mode)
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -415,14 +425,14 @@ _install_qt_exit_tripwire()
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_call(item):
-    """A preset catalogue job a test started (``visualizer_presets.check_presets_on_disk``, on the catalogue's disk
-    owner thread) finishes inside that test, before its fixtures undo a redirected preset
+    """A settings disk job a test started (a preset catalogue check, ``visualizer_presets.check_presets_on_disk``, on
+    the settings disk owner's thread) finishes inside that test, before its fixtures undo a redirected preset
     root: a job left running would read the next test's catalogue from the wrong folder."""
     yield
-    presets = sys.modules.get("core.settings.visualizer_presets")
-    owner = getattr(presets, "_DISK_OWNER", None) if presets is not None else None
+    disk = sys.modules.get("core.settings.disk_owner")
+    owner = getattr(disk, "DISK_OWNER", None) if disk is not None else None
     if owner is not None and owner._thread is not None and not owner.wait_idle(60.0):
-        pytest.fail(f"{item.nodeid}: a preset catalogue job did not finish within 60 s")
+        pytest.fail(f"{item.nodeid}: a settings disk job did not finish within 60 s")
 
 
 @pytest.hookimpl(hookwrapper=True)

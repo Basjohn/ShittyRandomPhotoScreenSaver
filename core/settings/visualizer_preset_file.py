@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, Mapping, Tuple
 
 from core.logging.logger import get_logger
 from core.settings import visualizer_presets as vp
+from core.settings.disk_owner import file_action
 from core.settings.visualizer_settings_contract import LEGACY_GLOBAL_SHARED_VISUAL_KEYS
 from core.settings.visualizer_settings_snapshot import _TECHNICAL_GLOBAL_KEYS, normalize_visualizer_mode_payload
 
@@ -248,6 +249,7 @@ class PresetSaveResult:
     written: bool                     # False: the file already held these values; nothing was written
 
 
+@file_action
 def preset_file_writable(path: Path) -> bool:
     path = Path(path)
     return os.access(path, os.W_OK) and os.access(path.parent, os.W_OK)
@@ -295,9 +297,12 @@ def check_preset_write_target(mode: str, path: Path, payload: Mapping[str, Any])
         raise PresetModeMismatch(message)
 
 
+@file_action
 def write_new_preset_file(mode: str, path: Path, payload: Mapping[str, Any]) -> Path:
     """Write a whole preset file (Save Preset As) after :func:`check_preset_write_target`, atomically, with one info
-    line naming the mode, slot and path."""
+    line naming the mode, slot and path, then reload the mode's catalogue, so a page or Studio opened right after
+    shows the new preset (not only after the folder check finds it). A file action: on the settings disk owner when
+    asked from the GUI thread."""
     from core.utils.atomic_files import atomic_write_bytes
     path = Path(path)
     check_preset_write_target(mode, path, payload)
@@ -308,6 +313,7 @@ def write_new_preset_file(mode: str, path: Path, payload: Mapping[str, Any]) -> 
         raise PresetFileReadOnly(path) from exc
     logger.info("[VIS_PRESETS] wrote preset file mode=%s index=%s path=%s (new or replaced)",
                 mode, payload.get("preset_index"), path)
+    vp.reload_presets(mode)
     from core.settings.session_changes import note_runtime_state_changed_outside_store
     # The renewed Visualizer resolves the process's catalogue at its admission, as a rebuilt one would (R-288).
     note_runtime_state_changed_outside_store(f"visualizer preset file written: {path.name}", renewal_carries=True)
@@ -332,10 +338,12 @@ def preset_setting_changes(mode: str, index: int, payload: Mapping[str, Any], ed
             and baseline.get(key, _MISSING) != current[key]}
 
 
+@file_action
 def save_changes_to_preset(mode: str, index: int, changes: Mapping[str, Any], *,
                            starting_view: Mapping[str, Any] | None = None) -> PresetSaveResult:
     """Write ``changes`` (and the starting view, when given) into curated preset ``index``'s own file,
-    preserving its authored shape, then replace that preset in the catalogue. Raises :class:`PresetFileReadOnly`
+    preserving its authored shape, then replace that preset in the catalogue (a file action: on the settings disk
+    owner when asked from the GUI thread, the catalogue updated there before the caller continues). Raises :class:`PresetFileReadOnly`
     when the location cannot be written and ``FileNotFoundError`` when the slot has no file."""
     from core.utils.atomic_files import atomic_write_bytes
 

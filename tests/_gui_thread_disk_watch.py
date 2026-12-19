@@ -20,7 +20,7 @@ from pathlib import Path
 _SETTINGS_DIR = os.path.normcase(str(Path(__file__).resolve().parents[1] / "core" / "settings")) + os.sep
 _LOGGING_DIR = os.path.normcase(os.path.dirname(logging.__file__)) + os.sep
 _OS_CALLS = ("stat", "lstat", "scandir", "listdir", "open", "replace", "rename", "remove", "unlink", "mkdir",
-             "makedirs", "rmdir", "fsync", "utime")
+             "makedirs", "rmdir", "fsync", "utime", "access")
 _PATH_CALLS = ("exists", "lexists", "isfile", "isdir", "islink", "realpath", "getsize", "getmtime")
 
 
@@ -37,19 +37,23 @@ class DiskTouches:
         return [f"{site}: {', '.join(sorted(names))}" for site, names in sorted(calls.items())]
 
 
-def _settings_site() -> str | None:
+def _settings_site(also: tuple[str, ...] = ()) -> str | None:
     frame = sys._getframe(2)
     while frame is not None:
         filename = os.path.normcase(frame.f_code.co_filename)
         if filename.startswith(_LOGGING_DIR) or filename.startswith("<frozen") or "shibokensupport" in filename:
             return None     # a log record's own file writes (the log owner's), or a module's first import
-        if filename.startswith(_SETTINGS_DIR):
+        if filename.startswith(_SETTINGS_DIR) or filename in also:
             return f"{Path(filename).name}:{frame.f_code.co_name}"
         frame = frame.f_back
     return None
 
 
-def watch(monkeypatch) -> DiskTouches:
+def watch(monkeypatch, also=()) -> DiskTouches:
+    """``also``: modules outside the settings package whose own file actions are watched as well (repository paths,
+    e.g. the preset row's Save Preset As in ``ui/tabs/media/preset_slider.py``)."""
+    root = Path(__file__).resolve().parents[1]
+    also = tuple(os.path.normcase(str(root / path)) for path in also)
     touches = DiskTouches()
     main = threading.main_thread()
 
@@ -57,7 +61,7 @@ def watch(monkeypatch) -> DiskTouches:
         def watched(*args, **kwargs):
             # One record per outermost call: an entry point that calls another (realpath -> lstat) counts once.
             if threading.current_thread() is main and not getattr(touches._inside, "busy", False):
-                site = _settings_site()
+                site = _settings_site(also)
                 if site is not None:
                     touches.touches.append((name, site))
                     if os.environ.get("DISKWATCH_STACKS"):
