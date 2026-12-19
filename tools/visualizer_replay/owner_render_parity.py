@@ -937,7 +937,7 @@ class _VulkanHost:
     ``pixels``, ``scene_offset``, ``render``, ``close``): the module's own hidden host with a backing scene whose content
     item lies where the product's scene puts the Visualizer's content host, and the production native route in it
     (``NativeVisualizerRoute``, the route the product draws on Vulkan). A frame is the route's syncs of the input
-    followed by hidden frames until the core has drawn the record they published (``DrawWatch``), read back whole."""
+    followed by hidden frames until the record draws or the stream deliberately holds its target, read back whole."""
 
     def __init__(self, core, dpr: float) -> None:
         from PySide6.QtCore import QUrl
@@ -967,6 +967,7 @@ class _VulkanHost:
         self.armed = False                         # the watch is armed for the frame the next ``render`` draws
         self.seen = 0                              # the route's published count at the last draw
         self.rejected = 0                          # published frames the core's admission rule turned away
+        self.warming = 0                           # playing records spent creating pipelines
         self.retired = 0                           # published frames whose stream retired before the core drew them
         self.published_for: Any = None             # the stream identity of the last published frame
         self.rows: Any = None                      # the last frame, top-down RGBA, ``pixels`` in size
@@ -1007,6 +1008,20 @@ class _VulkanHost:
         return composite is not None and composite is self.watch._composite \
             and _source_counts(composite)[1] > self.watch._rejected
 
+    def _warmed(self, route: Any, composite: Any, before: Any) -> bool:
+        """A fresh playing record that creates pipelines holds the target, even on its last unit.
+        Only the next publication advances it (mode_content.cpp, warmAsksNextRecord)."""
+        from rendering.quick.visualizer.native_capture import _source_counts
+
+        if composite is None or composite is not route.trace_composite or composite is not self.watch._composite:
+            return False
+        after = composite.content_status()
+        if after is None or after.failing or after.warm_done <= (before.warm_done if before else 0):
+            return False
+        snapshot = route._snapshot
+        return (snapshot is not None and snapshot.logical.playing
+                and _source_counts(composite)[0] > self.watch._accepted)
+
     def render(self) -> None:
         import numpy
         from PySide6.QtCore import QCoreApplication
@@ -1017,6 +1032,8 @@ class _VulkanHost:
         if route.published != self.seen:
             # A frame was published since the last draw: hidden frames until the core drew the record of a frame it
             # accepted after the watch was armed (a retained older record drawing does not count).
+            composite = route.trace_composite
+            before = composite.content_status() if composite is not None else None
             frames = 0
             while True:
                 QCoreApplication.processEvents()
@@ -1029,6 +1046,9 @@ class _VulkanHost:
                     # The stream the frame was published for retired in the same input (the owner's mode switch commits
                     # after the frame's sync): nothing draws that record, and the hidden frame shows what is held.
                     self.retired += 1
+                    break
+                if self._warmed(route, composite, before):
+                    self.warming += 1
                     break
                 self.core.wait_jobs_idle(2000)
                 frames += 1
@@ -1171,6 +1191,8 @@ class VulkanNativeSceneMirror(NativeSceneMirror):
         host, self.host = self.host, None
         if host is None:
             return
+        if host.warming:
+            print(f"[PARITY] {host.warming} playing inputs warmed pipelines and held the target", flush=True)
         if host.rejected or host.retired:
             print(f"[PARITY] the core's admission rejected {host.rejected} published frame(s) and {host.retired} "
                   "retired with their stream before a draw (a mode switch); each shows what the target held", flush=True)
