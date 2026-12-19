@@ -1,7 +1,9 @@
 // The whole-scene upscale's DLSS step in a frame (19 Dec 2026, ABI 70; Docs/Guides/Upscalers_DLSS_FSR.md, Steps 3,
 // P2.1). A program's upscale step ({"upscale": "dlss", ...}, mode_content.h ModePass::upscale) hands the scaled scene's
 // colour, depth and motion to DLSS Super Resolution at Quality, which writes the card's colour into the out target. One
-// SceneUpscale per mode content: NGX held on the device (upscalers.h dlssDeviceHold), the feature made at a size change
+// SceneUpscale per mode content: NGX held on the device (upscalers.h dlssDeviceRequest; P3, ABI 74: its initialisation
+// off the frame, the card lifted bilinearly by a blit until DLSS is ready or where it fails), the feature made at a size
+// change
 // and its predecessor retired on the window's frame edges, as are the image views it reads and writes through
 // (vulkan_context.h deferRawVulkanDestroy). Render thread only; Vulkan only (elsewhere the step refuses with its reason).
 #pragma once
@@ -49,6 +51,9 @@ public:
     void reset() { m_reset = true; }
     bool live() const { return m_feature != nullptr; }
     int evaluations() const { return m_evaluations; }
+    int lifted() const { return m_lifted; }
+    // Whether the scene is drawn jittered this frame: only while DLSS draws the card (a lifted frame holds still).
+    bool jitters() const;
 
 private:
     struct View
@@ -57,6 +62,8 @@ private:
         quint64 view = 0;
     };
     bool ensureView(View &view, QRhiTexture *texture, bool depth, qint64 edge, QString *error);
+    // The scaled scene's content blitted onto the card's, bilinearly (no DLSS this frame).
+    bool lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error);
     void retireView(View &view, qint64 edge);
 
     quint64 m_device = 0;
@@ -66,6 +73,7 @@ private:
     QSize m_card;
     bool m_reset = true;
     int m_evaluations = 0;
+    int m_lifted = 0;
     View m_views[4]; // colour, depth, motion, out
 };
 

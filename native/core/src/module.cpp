@@ -2068,6 +2068,13 @@ PyObject *upscaler_facts(PyObject *, PyObject *args)
         QString::fromUtf8(moduleDir)));
 }
 
+// ABI 74 (P3): the upscale steps' state, process-wide: each device's NGX hold (pending, ready, failed with its reason)
+// and the frames lifted and evaluated.
+PyObject *upscale_state(PyObject *, PyObject *)
+{
+    return pyJson(srpss_core::upscaleStateJson());
+}
+
 // The upscalers' GPU bench (19 Dec; upscalers.h): on a core device (its VkDevice handle), every built-in upscaler at
 // every quality mode upscaling synthetic inputs to width x height, the evaluate GPU-timed over `frames` evaluations.
 // On the device's job queue when it has one (index 1 of Qt's family), else Qt's: a harness on an idle hidden host.
@@ -2759,6 +2766,10 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setDeviceWithoutMeshShader(value);
     else if (control == "skip_read_chain")
         srpss_core::setSkipReadChain(value);
+    else if (control == "upscale_wait_ready")     // ABI 74 (P3): a request waits for NGX (a take's deterministic frames)
+        srpss_core::setUpscaleWaitReady(value);
+    else if (control == "upscale_lift_only")      // ABI 74 (P3): DLSS treated as unavailable (the lift's proof)
+        srpss_core::setUpscaleLiftOnly(value);
     else if (control == "time_defocus_draws")
         srpss_core::setTimeDefocusDraws(value);
     else if (control == "flush_defocus_draws")
@@ -3988,6 +3999,8 @@ PyMethodDef methods[] = {
       "([block sizes], alignment) -> ([offsets], size): D15 point 3's block arena layout (GPU-free)." },
     { "upscaler_benchmark", upscaler_benchmark, METH_VARARGS,
       "(vk_device_handle, width=3840, height=2160, frames=96) -> dict: each upscaler's GPU time (19 Dec)." },
+    { "upscale_state", upscale_state, METH_NOARGS,
+      "() -> dict: each device's NGX hold and the upscale steps' lifted and evaluated frames (ABI 74)." },
     { "upscaler_facts", upscaler_facts, METH_VARARGS,
       "(vk_device_handle, module_dir) -> dict: DLSS and FSR built in and available on a core device (19 Dec)." },
     { "vulkan_device_facts", vulkan_device_facts, METH_VARARGS,

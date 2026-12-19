@@ -438,4 +438,8 @@
 //    the SDK guide 3.15, measured bit-identical), the NGX bridge back to version 3; ``u_upscale_jitter`` carries the
 //    frame's jitter on every pass of a program with an upscale step, so the card's passes after it can read the
 //    scaled scene's depth at its unjittered places.
-#define SRPSS_NATIVE_CORE_ABI 73
+// 74 (the same guide, P3): NGX's initialisation off the frame (its own thread from a device's first upscale step;
+//    every NGX call under one process lock the render thread only tries), the card lifted by a bilinear blit and the
+//    scene unjittered until DLSS is ready or where it fails; stage_control's upscale_wait_ready and upscale_lift_only;
+//    upscale_state() (each device's hold, the frames lifted and evaluated).
+#define SRPSS_NATIVE_CORE_ABI 74

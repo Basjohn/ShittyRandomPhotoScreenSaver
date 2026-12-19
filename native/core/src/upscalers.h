@@ -39,16 +39,43 @@ QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 
                               void *getDeviceProcAddr, quint32 family, quint32 queueIndex, int outWidth,
                               int outHeight, int frames);
 
+// P3 (19 Dec, ABI 74): NGX is not thread safe (the SDK guide 5.2.4), so every NGX call runs under one process lock.
+// The render thread only tries it (DlssCallScope(true)) and lifts a frame it could not take; every other caller waits.
+class DlssCallScope
+{
+public:
+    explicit DlssCallScope(bool tryOnly);
+    ~DlssCallScope();
+    DlssCallScope(const DlssCallScope &) = delete;
+    DlssCallScope &operator=(const DlssCallScope &) = delete;
+    bool held() const { return m_held; }
+
+private:
+    bool m_held = false;
+};
+
 // P2.1 (19 Dec, ABI 70; the guide's "DLSS in the frame"): DLSS Super Resolution at Quality inside a frame of a device
-// the core made. NGX is initialised on the device at its first upscale step (dlssDeviceHold, render thread) and held
-// until the device's teardown (dlssDeviceRelease: its queues idle, the deferred objects released, before
-// vkDestroyDevice). False with the reason where DLSS is not built in, the bridge is absent or NGX refuses the device.
-bool dlssDeviceHold(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                    void *getDeviceProcAddr, QString *why);
-bool dlssDeviceRelease(quint64 device); // true when NGX was held on it
+// the core made. P3 (ABI 74): NGX's initialisation on the device (about 2 s on the RTX 4090) runs on a thread of its
+// own from the device's first request, never on a frame path; Pending until it ends, then Ready or Failed (with its
+// reason, for the device's life). Held until the device's teardown (dlssDeviceRelease: its queues idle, the deferred
+// objects released, before vkDestroyDevice; a running initialisation ends first).
+enum class DlssHold { Pending, Ready, Failed };
+DlssHold dlssDeviceRequest(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
+                           void *getDeviceProcAddr, QString *why);
+DlssHold dlssDeviceState(quint64 device, QString *why = nullptr); // no request made: Pending for a device never asked
+bool dlssDeviceRelease(quint64 device);                            // true when NGX was held on it
+// The harness controls (stage_control): upscale_wait_ready (a request waits for the initialisation: a take's frames
+// are DLSS's from its first, as before ABI 74) and upscale_lift_only (DLSS treated as unavailable: the lift's proof).
+void setUpscaleWaitReady(bool wait);
+void setUpscaleLiftOnly(bool lift);
+bool upscaleLiftOnly();
+// The upscale steps' frames, process-wide (lifted: no DLSS that frame; evaluated) and every device's hold.
+void noteUpscaleFrame(bool evaluated);
+QJsonObject upscaleStateJson();
 // A feature from `render` to `out` (HDR colour, low-resolution motion, auto-exposure), recorded into `commandBuffer`
-// (a VkCommandBuffer of the frame); null with the NGX result. Released by dlssReleaseFeature once no frame in flight
-// uses it (vulkan_context.h deferRawVulkanDestroy, RawVulkanKind::NgxFeature).
+// (a VkCommandBuffer of the frame); null with the NGX result. The caller holds a DlssCallScope. Released by
+// dlssReleaseFeature (which takes the scope) once no frame in flight uses it (vulkan_context.h deferRawVulkanDestroy,
+// RawVulkanKind::NgxFeature).
 void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, unsigned *result);
 void dlssReleaseFeature(void *feature);
 // NGX's last messages (warnings and errors), one a line, for a refusal's reason; empty without DLSS.
@@ -63,7 +90,7 @@ struct DlssImage
 };
 // The evaluate, recorded into `commandBuffer`: the inputs' content of `render` pixels at `inputBase` (colour, depth and
 // motion share one layout), the out's at `outBase`, both in rows from each image's first; `jitter` in render pixels.
-// The NGX result (1: success).
+// The NGX result (1: success). The caller holds a DlssCallScope.
 unsigned dlssEvaluate(quint64 device, void *commandBuffer, void *feature, const DlssImage &colour,
                       const DlssImage &depth, const DlssImage &motion, const DlssImage &out, const QSize &render,
                       const QPoint &inputBase, const QPoint &outBase, const QPointF &jitter, bool reset,

@@ -161,6 +161,11 @@ def _run(args, cleanup) -> dict:
             return report
         cleanup.callback(core.module.stage_control, control, False)
     report["stage_controls"] = list(getattr(args, "stage_control", None) or ())
+    # The timed frames are DLSS's (ABI 74 initialises NGX off the frame and lifts meanwhile).
+    if not core.module.stage_control("upscale_wait_ready", True):
+        report["error"] = "this module has no upscale_wait_ready"
+        return report
+    cleanup.callback(core.module.stage_control, "upscale_wait_ready", False)
     module, base = nsp._harness(mode)
     nsp._configure(module, inputs)
     base.SCENE_QML = nsp.SCENE_QML % {b"margin": base.MARGIN}

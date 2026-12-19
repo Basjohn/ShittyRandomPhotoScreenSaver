@@ -282,6 +282,10 @@ def _child(args, cleanup) -> dict:
             raise RuntimeError(f"this module has no stage control {control!r}")
         cleanup.callback(core.module.stage_control, control, False)
     record["stage_controls"] = list(getattr(args, "stage_control", None) or ())
+    # A take's upscaled frames are DLSS's from its first (ABI 74 initialises NGX off the frame and lifts meanwhile).
+    if not core.module.stage_control("upscale_wait_ready", True):
+        raise RuntimeError("this module has no upscale_wait_ready")
+    cleanup.callback(core.module.stage_control, "upscale_wait_ready", False)
     if api == "vulkan":
         instance = core.vulkan_instance(validation=False)
         if not instance.get("ok"):

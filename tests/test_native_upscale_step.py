@@ -81,3 +81,22 @@ def test_a_second_step_and_a_step_before_its_inputs_are_refused(core, on_variant
     early["passes"].insert(0, dict(_step(declared), name="scene_dlss_early"))
     with pytest.raises(Exception, match="before any pass drew"):
         _layout(core, early, [b""] + packs)
+
+
+def test_the_upscale_state_and_its_harness_controls(core):
+    """ABI 74 (P3): NGX initialises off the frame; upscale_state reports each device's hold and the lifted and evaluated
+    frames, and the two harness controls (a take waits for DLSS; DLSS treated as unavailable) are the module's."""
+    module = core.module
+    state = json.loads(module.upscale_state())
+    assert {"devices", "lifted", "evaluated", "wait_ready", "lift_only"} <= set(state)
+    try:
+        for control in ("upscale_wait_ready", "upscale_lift_only"):
+            assert module.stage_control(control, True)
+        state = json.loads(module.upscale_state())
+        assert state["wait_ready"] is True and state["lift_only"] is True
+    finally:
+        for control in ("upscale_wait_ready", "upscale_lift_only"):
+            module.stage_control(control, False)
+    state = json.loads(module.upscale_state())
+    assert state["wait_ready"] is False and state["lift_only"] is False
+    assert not module.stage_control("upscale_no_such_control", True)      # an unknown control is refused

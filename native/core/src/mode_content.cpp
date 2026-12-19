@@ -6652,6 +6652,10 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
         m_jitterPixels = QPointF(jx * sign.x(), jy * sign.y());
         extras.jitterNdc = QPointF(2.0 * jx / qMax(1, m_upscaleRender.width()),
                                    -2.0 * jy / qMax(1, m_upscaleRender.height()));
+        if (!m_upscale.jitters()) {       // ABI 74 (P3): a lifted frame holds still (no DLSS to resolve the jitter)
+            m_jitterPixels = QPointF();
+            extras.jitterNdc = QPointF();
+        }
         extras.settings = &source.drawnSettings();
     } else {
         m_upscaleRender = QSize();

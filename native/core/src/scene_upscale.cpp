@@ -11,6 +11,8 @@
 
 #include <vulkan/vulkan.h>
 
+#include <optional>
+
 namespace srpss_core {
 
 namespace {
@@ -137,14 +139,19 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         *error = QStringLiteral("the upscale step found no device functions");
         return false;
     }
-    QString why;
-    if (!dlssDeviceHold(quint64(reinterpret_cast<quintptr>(instance->vkInstance())),
-                        quint64(reinterpret_cast<quintptr>(handles->physDev)), device,
-                        reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetInstanceProcAddr")),
-                        reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetDeviceProcAddr")), &why)) {
-        *error = QStringLiteral("the upscale step has no DLSS: %1").arg(why);
-        return false;
-    }
+    // P3: NGX's initialisation runs off the frame; until it is ready (or where DLSS fails, or the harness's lift-only
+    // control) the card is lifted, and a frame whose NGX lock another device's initialisation holds is lifted too.
+    const DlssHold hold = upscaleLiftOnly()
+        ? DlssHold::Failed
+        : dlssDeviceRequest(quint64(reinterpret_cast<quintptr>(instance->vkInstance())),
+                            quint64(reinterpret_cast<quintptr>(handles->physDev)), device,
+                            reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetInstanceProcAddr")),
+                            reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetDeviceProcAddr")), nullptr);
+    std::optional<DlssCallScope> calls;
+    if (hold == DlssHold::Ready)
+        calls.emplace(true);
+    if (!calls || !calls->held())
+        return lift(cb, f, error);
     if (!ensureView(m_views[0], f.colour, false, edge, error) || !ensureView(m_views[1], f.depth, true, edge, error)
         || !ensureView(m_views[2], f.motion, false, edge, error) || !ensureView(m_views[3], f.out, false, edge, error))
         return false;
@@ -243,6 +250,68 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     }
     m_reset = false;
     ++m_evaluations;
+    noteUpscaleFrame(true);
+    return true;
+}
+
+bool SceneUpscale::jitters() const
+{
+    return m_device && !upscaleLiftOnly() && dlssDeviceState(m_device) == DlssHold::Ready;
+}
+
+bool SceneUpscale::lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error)
+{
+    // The content sits at each allocation's bottom left (rows from the image's first): the same bases the evaluate uses.
+    const QSize held = f.colour->pixelSize();
+    const QSize shown = f.out->pixelSize();
+    if (held.width() < f.render.width() || held.height() < f.render.height() || shown.width() < f.card.width()
+        || shown.height() < f.card.height()) {
+        *error = QStringLiteral("the upscale step's lift: the scene %1x%2 holds no %3x%4, or the card %5x%6 no %7x%8")
+                     .arg(held.width()).arg(held.height()).arg(f.render.width()).arg(f.render.height())
+                     .arg(shown.width()).arg(shown.height()).arg(f.card.width()).arg(f.card.height());
+        return false;
+    }
+    cb->beginExternal();
+    const auto *native = static_cast<const QRhiVulkanCommandBufferNativeHandles *>(cb->nativeHandles());
+    if (!native || !native->commandBuffer) {
+        cb->endExternal();
+        *error = QStringLiteral("the upscale step found no native command buffer");
+        return false;
+    }
+    const VkCommandBuffer vcb = native->commandBuffer;
+    const VkImageMemoryBarrier in[2] = {
+        imageBarrier(f.colour, false, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL),
+        imageBarrier(f.out, false, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL),
+    };
+    m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                                      0, nullptr, 0, nullptr, 2, in);
+    VkImageBlit region = {};
+    region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.srcSubresource.layerCount = 1;
+    region.srcOffsets[0] = { 0, held.height() - f.render.height(), 0 };
+    region.srcOffsets[1] = { f.render.width(), held.height(), 1 };
+    region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.dstSubresource.layerCount = 1;
+    region.dstOffsets[0] = { 0, shown.height() - f.card.height(), 0 };
+    region.dstOffsets[1] = { f.card.width(), shown.height(), 1 };
+    m_functions->vkCmdBlitImage(vcb, reinterpret_cast<VkImage>(quintptr(f.colour->nativeTexture().object)),
+                                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                reinterpret_cast<VkImage>(quintptr(f.out->nativeTexture().object)),
+                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
+    VkImageMemoryBarrier back[2] = {
+        imageBarrier(f.colour, false, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
+        imageBarrier(f.out, false, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
+    };
+    back[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    back[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                                      0, nullptr, 0, nullptr, 2, back);
+    cb->endExternal();
+    f.colour->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
+    f.out->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
+    m_reset = true;                       // DLSS's history starts at its first evaluate
+    ++m_lifted;
+    noteUpscaleFrame(false);
     return true;
 }
 
