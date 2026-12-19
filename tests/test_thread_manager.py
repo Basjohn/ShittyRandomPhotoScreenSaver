@@ -1174,38 +1174,51 @@ def test_expected_task_cancellation_is_accounted_as_cancelled_not_failed():
         manager.shutdown()
 
 
-def _recurring_timer_warnings(qt_app, interval_ms: int, timer_type=None):
-    """Qt's messages while a recurring timer of ``interval_ms`` is scheduled (``timer_type``: forced, the control)."""
+def test_recurring_timer_type_is_precise_only_where_a_coarse_tick_is_too_loose():
+    """Qt's coarse timer holds 5 % and a Windows tick is 15.625 ms: second- and minute-long refreshes (the Weather,
+    Media, Gmail, RSS, rotation and usage timers) are coarse, the sub-313 ms frame-rate kind stays precise."""
+    from PySide6.QtCore import Qt
+
+    kind = manager_module.recurring_timer_type
+    assert kind(16) == kind(20) == kind(manager_module.PRECISE_TIMER_MAX_MS) == Qt.TimerType.PreciseTimer
+    for interval_ms in (manager_module.PRECISE_TIMER_MAX_MS + 1, 1_000, 30_000, 60_000, 1_770_619):
+        assert kind(interval_ms) == Qt.TimerType.CoarseTimer, interval_ms
+
+
+def _precise_timer_refusals(qt_app, intervals, timer_type=None):
+    """Qt's precise-timer refusals while one recurring timer per interval is scheduled (``timer_type``: forced, the old
+    rule's control)."""
     from PySide6.QtCore import qInstallMessageHandler
 
     messages: list[str] = []
     previous = qInstallMessageHandler(lambda _level, _context, text: messages.append(text))
     manager = ThreadManager()
     try:
-        timer = manager.schedule_recurring(interval_ms, lambda: None, description="precision bound probe")
-        if timer_type is not None:
-            timer.stop()
-            timer.setTimerType(timer_type)
-            timer.start(interval_ms)
-        qt_app.processEvents()
-        return timer.timerType(), [text for text in messages if "precise timer" in text]
+        for interval_ms in intervals:
+            timer = manager.schedule_recurring(interval_ms, lambda: None, description="precision bound probe")
+            if timer_type is not None:
+                timer.stop()
+                timer.setTimerType(timer_type)
+                timer.start(interval_ms)
+            qt_app.processEvents()
+        return [text for text in messages if "precise timer" in text]
     finally:
         qInstallMessageHandler(previous)
         manager.shutdown()
 
 
 @pytest.mark.skipif(__import__("sys").platform != "win32", reason="Windows multimedia timers")
-def test_a_recurring_timer_past_the_multimedia_maximum_is_coarse_and_draws_no_downgrade_warning(qt_app):
-    """The operator's run of 6 Dec: the Weather refresh (30 minutes less its jitter) asked for a precise timer Windows
-    cannot give (``wPeriodMax``), so Qt warned and downgraded it at every start. Past the bound it is coarse; up to it,
-    precise as before."""
+def test_many_long_refresh_timers_leave_the_multimedia_slots_to_the_short_ones(qt_app):
+    """Operator, 19 Dec: opening Settings over a running saver logged three "Failed to create a precise timer with
+    interval 20 ms". Windows gives a process 16 multimedia timers (measured: the 17th is refused); a precise timer is
+    one, so every long refresh held a slot. Coarse past ``PRECISE_TIMER_MAX_MS``, twenty-four of them plus a 20 ms timer (the log's kind)
+    take none; the control forces the old rule (every one precise) and Qt refuses."""
     from PySide6.QtCore import Qt
 
-    assert _recurring_timer_warnings(qt_app, 1_770_619) == (Qt.TimerType.CoarseTimer, [])
-    assert _recurring_timer_warnings(qt_app, manager_module.PRECISE_TIMER_MAX_MS)[0] == Qt.TimerType.PreciseTimer
-    # Control: the same interval forced precise draws Qt's downgrade warning.
-    _type, warnings = _recurring_timer_warnings(qt_app, 1_770_619, Qt.TimerType.PreciseTimer)
-    assert warnings and "1770619" in warnings[0]
+    intervals = [1_000, 60_000, 1_800_000] * 8 + [20]
+    assert _precise_timer_refusals(qt_app, intervals) == []
+    refusals = _precise_timer_refusals(qt_app, intervals, Qt.TimerType.PreciseTimer)
+    assert refusals  # the old rule: slots 17 and up are refused
 
 
 def test_a_slow_ui_callback_notice_is_a_perf_sidecar_diagnostic(qt_app, monkeypatch, caplog):
