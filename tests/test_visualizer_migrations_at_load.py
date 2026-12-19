@@ -330,17 +330,194 @@ def test_the_quarantine_control_without_it_the_profile_is_stuck(qt_app, tmp_path
     assert reloaded.flush(timeout=5.0)
 
 
-def test_a_failed_migration_quarantines_the_custom_cache_whole_and_the_section_loads(qt_app, tmp_path, monkeypatch):
-    from core.settings import visualizer_migrations
-    org = "VisualizerQuarantineFailed"
+def test_only_a_malformed_custom_entry_is_set_aside_and_the_rest_of_the_cache_loads(qt_app, tmp_path):
+    org = "VisualizerQuarantineMalformedEntry"
     manager = _manager(tmp_path, org)
-    manager._settings.setValue("visualizer_custom_presets", {"not-a-mode": {"x": 1}})
+    manager._settings.setValue("visualizer_custom_presets",
+                               {"not-a-mode": {"x": 1}, "bubble": {"bubble_big_bass_pulse": 0.5}})
     assert manager.flush(timeout=5.0)
     reloaded = _manager(tmp_path, org)
-    assert not reloaded.get("visualizer_custom_presets")
+    assert reloaded.get("visualizer_custom_presets")["bubble"]["bubble_big_bass_pulse"] == 0.5
     [record] = reloaded.visualizer_quarantine()
-    assert record["custom_cache"] == {"*": {"not-a-mode": {"x": 1}}}
+    assert record["custom_cache"] == {"not-a-mode": {"x": 1}} and record["section"] == {}
     assert reloaded.flush(timeout=5.0)
+
+
+def _store_old_rays(tmp_path, org):
+    manager = _manager(tmp_path, org)
+    section = {**manager.get("widgets")["spotify_visualizer"], "extruded_bubble_ray_flicker": 0.72, "bar_count": 48}
+    section.pop("extruded_bubble_ray_shimmer")
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    assert manager.flush(timeout=5.0)
+
+
+def test_a_step_refusing_its_data_sets_aside_only_the_keys_it_owns(qt_app, tmp_path, monkeypatch):
+    from core.settings import visualizer_migrations
+
+    def refuse(data, **_kwargs):
+        raise ValueError("a malformed Flicker")
+    org = "VisualizerQuarantineStep"
+    _store_old_rays(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", refuse)
+    reloaded = _manager(tmp_path, org)
+    section = reloaded.get("widgets.spotify_visualizer")
+    assert "extruded_bubble_ray_flicker" not in section
+    assert "bar_count" not in section                       # another step's key still migrates, not set aside
+    [record] = reloaded.visualizer_quarantine()
+    assert record["section"] == {"extruded_bubble_ray_flicker": 0.72}
+    assert record["failed_steps"] == ["Extruded Bubble rays: ValueError: a malformed Flicker"]
+    assert reloaded.flush(timeout=5.0)
+
+
+def _session_is_normal(manager):
+    """What a session needs of a migrated section: it normalises, any widget's Save writes, the saver's activation
+    resolves."""
+    from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
+    section = manager.get("widgets.spotify_visualizer")
+    normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
+    widgets = manager.get("widgets")
+    clock = dict(widgets["clock"])
+    clock["enabled"] = not clock.get("enabled", True)
+    manager.set("widgets", {**widgets, "clock": clock})                     # a non-Visualizer widget's Save
+    assert manager.get("widgets")["clock"]["enabled"] is clock["enabled"]
+    resolve_visualizer_mode_activation(section, section["mode"])
+
+
+def test_a_step_failing_once_for_no_fault_of_the_data_is_retried_in_process(qt_app, tmp_path, monkeypatch):
+    from core.settings import visualizer_migrations
+    calls = []
+    original = visualizer_migrations.migrate_extruded_bubble_ray_controls
+
+    def once_not_ready(data, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("the catalogue is not ready")
+        return original(data, **kwargs)
+    org = "VisualizerRetryOnce"
+    _store_old_rays(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", once_not_ready)
+    loaded = _manager(tmp_path, org)
+    section = loaded.get("widgets.spotify_visualizer")
+    assert section["extruded_bubble_ray_shimmer"] == 0.72 and "extruded_bubble_ray_flicker" not in section
+    assert loaded.visualizer_quarantine() == [] and loaded.take_visualizer_quarantine_notice() is None
+    _session_is_normal(loaded)
+    assert loaded.flush(timeout=5.0)
+
+
+def test_a_step_failing_twice_sets_its_keys_aside_and_the_session_runs_migrated(qt_app, tmp_path, monkeypatch):
+    from core.settings import visualizer_migrations
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+    org = "VisualizerRetryTwice"
+    _store_old_rays(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", not_ready)
+    loaded = _manager(tmp_path, org)
+    section = loaded.get("widgets.spotify_visualizer")
+    assert "extruded_bubble_ray_flicker" not in section and "bar_count" not in section
+    [record] = loaded.visualizer_quarantine()
+    assert record["section"] == {"extruded_bubble_ray_flicker": 0.72}      # kept there, nothing lost
+    assert "failed again after one retry" in record["failed_steps"][0]
+    assert loaded.take_visualizer_quarantine_notice()
+    _session_is_normal(loaded)
+    assert loaded.flush(timeout=5.0)
+
+
+def test_the_control_without_setting_aside_a_session_on_unmigrated_data_cannot_save(qt_app, tmp_path, monkeypatch):
+    """Negative control: with the failing step's keys left live, any widget's Save refuses the whole section."""
+    from core.settings import visualizer_migrations
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+    org = "VisualizerRetryTwiceControl"
+    _store_old_rays(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", not_ready)
+    monkeypatch.setattr(visualizer_migrations, "quarantine_unmigrated_visualizer_input", lambda data: (dict(data), {}))
+    loaded = _manager(tmp_path, org)
+    with pytest.raises(LegacyVisualizerInput):
+        _session_is_normal(loaded)
+    assert loaded.flush(timeout=5.0)
+
+
+def _store_borrowed_profile(tmp_path, org):
+    """A profile from before Sphere owned its response profile: no Sphere technical keys, Spectrum's own values
+    differing from Sphere's defaults (what the lender promotion carries over), an older schema."""
+    from core.settings.settings_manager import SettingsManager
+    manager = _manager(tmp_path, org)
+    section = dict(manager.get("widgets")["spotify_visualizer"])
+    for key in [key for key in section if key.startswith("sphere_") and key.endswith(("_sensitivity", "_bar_count"))]:
+        section.pop(key)
+    borrowed = {"spectrum_sensitivity": 0.37, "spectrum_bar_count": 41}
+    section.update(borrowed)
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    older = SettingsManager._VISUALIZER_SCHEMA_VERSION - 1
+    manager._settings.update_metadata(visualizer_schema_version=older)
+    assert manager.flush(timeout=5.0)
+    return borrowed, older
+
+
+def test_a_step_owning_no_stored_key_is_skipped_for_the_session_and_reruns_unpreempted(qt_app, tmp_path,
+                                                                                       monkeypatch):
+    from core.settings import visualizer_migrations
+    from core.settings.default_contract import require_canonical_default
+    from core.settings.settings_manager import SettingsManager
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+    org = "VisualizerNoKeyStep"
+    borrowed, older = _store_borrowed_profile(tmp_path, org)
+    for key, value in borrowed.items():
+        assert require_canonical_default(f"{_PREFIX}.{key.replace('spectrum_', 'sphere_')}") != value
+    with monkeypatch.context() as patch:
+        patch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", not_ready)
+        skipped = _manager(tmp_path, org)
+        assert skipped.visualizer_quarantine() == []                       # nothing of the user's to set aside
+        _session_is_normal(skipped)
+        assert skipped._visualizer_schema_version() == older                # not stamped: the step runs again
+        assert skipped.flush(timeout=5.0)
+    rerun = _manager(tmp_path, org)
+    section = rerun.get("widgets.spotify_visualizer")
+    # The merge filled Sphere's keys with defaults for the skipped session; the rerun still promotes the borrowed values.
+    assert section["sphere_sensitivity"] == borrowed["spectrum_sensitivity"]
+    assert section["sphere_bar_count"] == borrowed["spectrum_bar_count"]
+    assert rerun._visualizer_schema_version() == SettingsManager._VISUALIZER_SCHEMA_VERSION
+    assert rerun._settings.metadata().get("visualizer_migration_pending") is None
+    assert rerun.flush(timeout=5.0)
+
+
+def _quarantine_again(tmp_path, org, value):
+    """A build beside this one writes an old key again; this build's next load sets it aside."""
+    manager = _manager(tmp_path, org)
+    section = {**manager.get("widgets")["spotify_visualizer"], _UNMIGRATABLE: value}
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    assert manager.flush(timeout=5.0)
+    loaded = _manager(tmp_path, org)
+    assert loaded.flush(timeout=5.0)
+    return loaded
+
+
+def test_the_same_input_set_aside_again_is_kept_once_and_new_input_is_told_again(qt_app, tmp_path, unmigratable):
+    org = "VisualizerQuarantineRepeat"
+    first = _quarantine_again(tmp_path, org, "a")
+    assert first.take_visualizer_quarantine_notice()
+    assert first.flush(timeout=5.0)
+    repeat = _quarantine_again(tmp_path, org, "a")
+    assert [record["section"] for record in repeat.visualizer_quarantine()] == [{unmigratable: "a"}]
+    assert repeat.take_visualizer_quarantine_notice() is None          # the same input: not told twice
+    second = _quarantine_again(tmp_path, org, "b")
+    assert second.take_visualizer_quarantine_notice()                  # new input: told again
+    assert [record["section"] for record in second.visualizer_quarantine()] == [{unmigratable: "a"},
+                                                                               {unmigratable: "b"}]
+    assert second.flush(timeout=5.0)
+
+
+def test_the_quarantine_keeps_only_the_newest_records(qt_app, tmp_path, unmigratable):
+    from core.settings.settings_manager import SettingsManager
+    org = "VisualizerQuarantineLimit"
+    limit = SettingsManager.VISUALIZER_QUARANTINE_LIMIT
+    for index in range(limit + 2):
+        loaded = _quarantine_again(tmp_path, org, index)
+    assert [record["section"][unmigratable] for record in loaded.visualizer_quarantine()] == list(range(2, limit + 2))
 
 
 def test_the_settings_window_shows_the_quarantine_notice_once(monkeypatch):
@@ -388,3 +565,71 @@ def test_the_flat_dotted_sst_form_is_migrated_like_the_nested_one():
     assert widgets["clock"] == {"enabled": False}
     nested = normalize_sst_snapshot({"widgets": {"spotify_visualizer": _old_section()}})
     assert widgets["spotify_visualizer"] == nested["widgets"]["spotify_visualizer"]
+
+
+def test_a_load_where_the_skipped_step_fails_again_writes_nothing(qt_app, tmp_path, monkeypatch):
+    """Every saver launch is a load: while a no-key step keeps failing, a load that changes nothing must not write."""
+    from core.settings import visualizer_migrations
+    from core.settings.json_store import JsonSettingsStore
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+    org = "VisualizerNoKeyStepQuiet"
+    _store_borrowed_profile(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", not_ready)
+    first = _manager(tmp_path, org)
+    assert first.flush(timeout=5.0)
+    writes = []
+    set_value, update_metadata = JsonSettingsStore.setValue, JsonSettingsStore.update_metadata
+
+    def counting_set(self, key, value):
+        changed = set_value(self, key, value)
+        if changed and key in ("widgets", "visualizer_custom_presets"):
+            writes.append(key)
+        return changed
+
+    def counting_meta(self, **entries):
+        before = dict(self.metadata())
+        update_metadata(self, **entries)
+        writes.extend(name for name in entries if self.metadata().get(name) != before.get(name))
+    monkeypatch.setattr(JsonSettingsStore, "setValue", counting_set)
+    monkeypatch.setattr(JsonSettingsStore, "update_metadata", counting_meta)
+    again = _manager(tmp_path, org)
+    assert writes == []
+    assert again._settings.metadata()["visualizer_migration_pending"]          # still owed to the next load
+    assert again.flush(timeout=5.0)
+
+
+def test_a_custom_entry_whose_lender_step_was_skipped_is_promoted_at_the_rerun(qt_app, tmp_path, monkeypatch):
+    """A Custom write in the held session fills the entry's missing keys from the defaults; they are recorded, so the
+    next load's promotion still writes them. The promotion is a stand-in (presets are authored content)."""
+    from core.settings import visualizer_migrations
+    from core.settings.visualizer_presets import normalize_visualizer_custom_snapshot_cache
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+
+    def promote(data, **_kwargs):
+        promoted = dict(data)
+        promoted.setdefault("extruded_spectrum_sensitivity", 0.123)
+        return promoted
+    org = "VisualizerNoKeyStepCustom"
+    manager = _manager(tmp_path, org)
+    manager._settings.setValue("visualizer_custom_presets",
+                               {"extruded_spectrum": {"extruded_spectrum_bar_count": 30}})
+    assert manager.flush(timeout=5.0)
+    with monkeypatch.context() as patch:
+        patch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", not_ready)
+        held = _manager(tmp_path, org)
+        cache = held.get("visualizer_custom_presets")
+        assert "extruded_spectrum_sensitivity" not in cache["extruded_spectrum"]
+        held.set("visualizer_custom_presets", normalize_visualizer_custom_snapshot_cache(cache))   # a Custom write
+        assert "extruded_spectrum_sensitivity" in held.get("visualizer_custom_presets")["extruded_spectrum"]
+        assert held.flush(timeout=5.0)
+    with monkeypatch.context() as patch:
+        patch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", promote)
+        rerun = _manager(tmp_path, org)
+        entry = rerun.get("visualizer_custom_presets")["extruded_spectrum"]
+        assert entry["extruded_spectrum_sensitivity"] == 0.123
+        assert entry["extruded_spectrum_bar_count"] == 30
+        assert rerun.flush(timeout=5.0)
