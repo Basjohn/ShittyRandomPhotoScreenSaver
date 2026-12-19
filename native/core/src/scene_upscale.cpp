@@ -180,6 +180,32 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         m_card = f.card;
         m_reset = true;
     }
+    // The content sits at each allocation's bottom left: its first row is the allocation's height less its own.
+    const QPoint inputBase(0, f.colour->pixelSize().height() - f.render.height());
+    const QPoint outBase(0, f.out->pixelSize().height() - f.card.height());
+    // What the evaluate is given, for its refusal: each image's allocation and format, the subrects and their bases.
+    const auto facts = [&]() {
+        QStringList parts;
+        for (QRhiTexture *t : { f.colour, f.depth, f.motion, f.out })
+            parts << QStringLiteral("%1 %2x%3 fmt %4").arg(QString::fromLatin1(t->name())).arg(t->pixelSize().width())
+                         .arg(t->pixelSize().height()).arg(int(vulkanFormat(t)));
+        return QStringLiteral("render %1x%2 at (%3,%4), card %5x%6 at (%7,%8), jitter (%9,%10); %11")
+            .arg(f.render.width()).arg(f.render.height()).arg(inputBase.x()).arg(inputBase.y())
+            .arg(f.card.width()).arg(f.card.height()).arg(outBase.x()).arg(outBase.y())
+            .arg(f.jitter.x()).arg(f.jitter.y()).arg(parts.join(QStringLiteral("; ")));
+    };
+    for (QRhiTexture *t : { f.colour, f.depth, f.motion }) {
+        if (t->pixelSize().width() < f.render.width() || t->pixelSize().height() < f.render.height()) {
+            cb->endExternal();
+            *error = QStringLiteral("the upscale step's input is smaller than its render: %1").arg(facts());
+            return false;
+        }
+    }
+    if (f.out->pixelSize().width() < f.card.width() || f.out->pixelSize().height() < f.card.height()) {
+        cb->endExternal();
+        *error = QStringLiteral("the upscale step's out is smaller than its card: %1").arg(facts());
+        return false;
+    }
     // In: the inputs to shader-read and the out to general (DLSS's states), after whatever wrote them.
     const VkImageMemoryBarrier in[4] = {
         imageBarrier(f.colour, false, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
@@ -189,9 +215,6 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     };
     m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
                                       0, nullptr, 0, nullptr, 4, in);
-    // The content sits at each allocation's bottom left: its first row is the allocation's height less its own.
-    const QPoint inputBase(0, f.colour->pixelSize().height() - f.render.height());
-    const QPoint outBase(0, f.out->pixelSize().height() - f.card.height());
     const auto image = [](QRhiTexture *texture, const View &view) {
         DlssImage i;
         i.image = quint64(texture->nativeTexture().object);
@@ -214,8 +237,8 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     for (QRhiTexture *t : { f.colour, f.depth, f.motion, f.out })
         t->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
     if (result != 1) {
-        *error = QStringLiteral("DLSS's evaluate failed (NGX 0x%1): %2").arg(result, 8, 16, QLatin1Char('0'))
-                     .arg(dlssMessages().right(1500));
+        *error = QStringLiteral("DLSS's evaluate failed (NGX 0x%1): %2\nNGX: %3").arg(result, 8, 16, QLatin1Char('0'))
+                     .arg(facts(), dlssMessages().right(6000));
         return false;
     }
     m_reset = false;

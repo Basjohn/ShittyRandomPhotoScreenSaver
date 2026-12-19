@@ -962,7 +962,7 @@ void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render
 QString dlssMessages()
 {
 #if defined(SRPSS_HAS_DLSS)
-    char text[4096];
+    char text[12288];
     if (bridge().messages && bridge().messages(text, int(sizeof(text))) > 0)
         return QString::fromLocal8Bit(text).trimmed();
 #endif

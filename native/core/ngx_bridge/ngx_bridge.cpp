@@ -20,7 +20,7 @@ const char kEngineVersion[] = "1.0";
 
 // NGX's own messages (warnings and errors), the last kMessages kept in memory for the caller's refusal text
 // (srpss_ngx_messages); no log file is written. NGX may call from its own threads: each slot is claimed atomically.
-constexpr int kMessages = 16;
+constexpr int kMessages = 32;
 constexpr int kMessageLength = 400;
 char g_messages[kMessages][kMessageLength] = {};
 std::atomic<unsigned> g_messageCount { 0 };
@@ -48,7 +48,7 @@ struct Discovery
             common.PathListInfo.Length = 1;
         }
         common.LoggingInfo.LoggingCallback = keepMessage;
-        common.LoggingInfo.MinimumLoggingLevel = NVSDK_NGX_LOGGING_LEVEL_ON;
+        common.LoggingInfo.MinimumLoggingLevel = NVSDK_NGX_LOGGING_LEVEL_VERBOSE;
         common.LoggingInfo.DisableOtherLoggingSinks = true;
         info.SDKVersion = NVSDK_NGX_Version_API;
         info.FeatureID = NVSDK_NGX_Feature_SuperSampling;
