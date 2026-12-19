@@ -136,9 +136,14 @@ def _run(args, cleanup) -> dict:
     report["gpu_before"] = bubble_check._gpu_state()
     core = load(ROOT / "release" / "native_module")
     report["runtime"] = dict(core.info)
-    if api == "vulkan" and not core.vulkan_instance(validation=False).get("ok"):
-        report["error"] = "the Vulkan instance failed"
-        return report
+    if api == "vulkan":
+        # The hidden host is the process owner's (facts J1), and on Vulkan the owner makes it only on its started
+        # backend: start it with this module, so the instance is the owner's, never a second one beside it.
+        from rendering.quick import bootstrap
+
+        if bootstrap.start_quick_backend(load_core=lambda: core).api != "vulkan" or bootstrap.native_core() is not core:
+            report["error"] = "the Vulkan instance failed"
+            return report
     if api == "vulkan":
         def retire_instance(_app=app):
             report["teardown"] = core.destroy_vulkan_instance()
