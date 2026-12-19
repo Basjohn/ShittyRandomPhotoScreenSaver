@@ -85,6 +85,7 @@ typedef unsigned (*SrpssNgxEvaluateFn)(void *device, void *commandBuffer, void *
                                        unsigned outputBaseY, float jitterX, float jitterY, float motionScaleX,
                                        float motionScaleY, int reset, float frameTimeMs);
 typedef unsigned (*SrpssNgxReleaseFn)(void *feature);
+typedef int (*SrpssNgxMessagesFn)(char *out, int size);
 typedef unsigned (*SrpssNgxShutdownFn)(void *device);
 typedef int (*SrpssNgxInstanceExtensionsFn)(const wchar_t *dataPath, SrpssNgxNames *out);
 typedef int (*SrpssNgxDeviceExtensionsFn)(void *instance, void *physicalDevice, const wchar_t *dataPath,
@@ -127,6 +128,8 @@ SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, 
                                              float jitterX, float jitterY, float motionScaleX, float motionScaleY,
                                              int reset, float frameTimeMs);
 SRPSS_NGX_EXPORT unsigned srpss_ngx_release(void *feature);
+/* Version 3: NGX's last messages (warnings and errors, at most 16, newest last), one a line, into `out`; how many. */
+SRPSS_NGX_EXPORT int srpss_ngx_messages(char *out, int size);
 SRPSS_NGX_EXPORT unsigned srpss_ngx_shutdown(void *device);
 
 #ifdef __cplusplus

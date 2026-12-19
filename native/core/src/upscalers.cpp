@@ -108,6 +108,7 @@ struct Bridge
     SrpssNgxCreateFn create = nullptr;
     SrpssNgxEvaluateFn evaluate = nullptr;
     SrpssNgxReleaseFn release = nullptr;
+    SrpssNgxMessagesFn messages = nullptr;
     SrpssNgxShutdownFn shutdown = nullptr;
     QString why;
 };
@@ -146,9 +147,10 @@ const Bridge &bridge()
         b.create = reinterpret_cast<SrpssNgxCreateFn>(symbol("srpss_ngx_create"));
         b.evaluate = reinterpret_cast<SrpssNgxEvaluateFn>(symbol("srpss_ngx_evaluate"));
         b.release = reinterpret_cast<SrpssNgxReleaseFn>(symbol("srpss_ngx_release"));
+        b.messages = reinterpret_cast<SrpssNgxMessagesFn>(symbol("srpss_ngx_messages"));
         b.shutdown = reinterpret_cast<SrpssNgxShutdownFn>(symbol("srpss_ngx_shutdown"));
         if (!b.instanceExtensions || !b.deviceExtensions || !b.facts || !b.init || !b.optimal || !b.create
-            || !b.evaluate || !b.release || !b.shutdown) {
+            || !b.evaluate || !b.release || !b.messages || !b.shutdown) {
             b = Bridge {};
             b.why = QStringLiteral("the NGX bridge lacks an entry point");
         }
@@ -955,6 +957,16 @@ void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render
     Q_UNUSED(device) Q_UNUSED(commandBuffer) Q_UNUSED(render) Q_UNUSED(out) Q_UNUSED(result)
     return nullptr;
 #endif
+}
+
+QString dlssMessages()
+{
+#if defined(SRPSS_HAS_DLSS)
+    char text[4096];
+    if (bridge().messages && bridge().messages(text, int(sizeof(text))) > 0)
+        return QString::fromLocal8Bit(text).trimmed();
+#endif
+    return QString();
 }
 
 void dlssReleaseFeature(void *feature)

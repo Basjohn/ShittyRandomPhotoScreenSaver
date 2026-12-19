@@ -51,6 +51,8 @@ bool dlssDeviceRelease(quint64 device); // true when NGX was held on it
 // uses it (vulkan_context.h deferRawVulkanDestroy, RawVulkanKind::NgxFeature).
 void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, unsigned *result);
 void dlssReleaseFeature(void *feature);
+// NGX's last messages (warnings and errors), one a line, for a refusal's reason; empty without DLSS.
+QString dlssMessages();
 // An image DLSS reads (in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) or writes (the out, VK_IMAGE_LAYOUT_GENERAL).
 struct DlssImage
 {

@@ -171,9 +171,9 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         m_feature = dlssCreateFeature(device, vcb, f.render, f.card, &created);
         if (!m_feature) {
             cb->endExternal();
-            *error = QStringLiteral("DLSS made no feature for %1 x %2 to %3 x %4 (NGX 0x%5)")
+            *error = QStringLiteral("DLSS made no feature for %1 x %2 to %3 x %4 (NGX 0x%5): %6")
                          .arg(f.render.width()).arg(f.render.height()).arg(f.card.width()).arg(f.card.height())
-                         .arg(created, 8, 16, QLatin1Char('0'));
+                         .arg(created, 8, 16, QLatin1Char('0')).arg(dlssMessages().right(1500));
             return false;
         }
         m_render = f.render;
@@ -214,7 +214,8 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     for (QRhiTexture *t : { f.colour, f.depth, f.motion, f.out })
         t->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
     if (result != 1) {
-        *error = QStringLiteral("DLSS's evaluate failed (NGX 0x%1)").arg(result, 8, 16, QLatin1Char('0'));
+        *error = QStringLiteral("DLSS's evaluate failed (NGX 0x%1): %2").arg(result, 8, 16, QLatin1Char('0'))
+                     .arg(dlssMessages().right(1500));
         return false;
     }
     m_reset = false;

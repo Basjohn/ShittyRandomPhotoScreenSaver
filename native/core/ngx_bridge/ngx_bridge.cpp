@@ -10,11 +10,29 @@
 
 #include <string.h>
 
+#include <atomic>
+
 namespace {
 
 // NGX's project identity for an application without an NVIDIA-issued id (a custom engine; nvsdk_ngx_defs.h).
 const char kProjectId[] = "6f1d2c84-93b7-4e0a-a5c1-3e8b9d27f416";
 const char kEngineVersion[] = "1.0";
+
+// NGX's own messages (warnings and errors), the last kMessages kept in memory for the caller's refusal text
+// (srpss_ngx_messages); no log file is written. NGX may call from its own threads: each slot is claimed atomically.
+constexpr int kMessages = 16;
+constexpr int kMessageLength = 400;
+char g_messages[kMessages][kMessageLength] = {};
+std::atomic<unsigned> g_messageCount { 0 };
+
+void NVSDK_CONV keepMessage(const char *message, NVSDK_NGX_Logging_Level, NVSDK_NGX_Feature)
+{
+    if (!message)
+        return;
+    const unsigned slot = g_messageCount.fetch_add(1) % unsigned(kMessages);
+    strncpy(g_messages[slot], message, kMessageLength - 1);
+    g_messages[slot][kMessageLength - 1] = 0;
+}
 
 struct Discovery
 {
@@ -29,6 +47,9 @@ struct Discovery
             common.PathListInfo.Path = paths;
             common.PathListInfo.Length = 1;
         }
+        common.LoggingInfo.LoggingCallback = keepMessage;
+        common.LoggingInfo.MinimumLoggingLevel = NVSDK_NGX_LOGGING_LEVEL_ON;
+        common.LoggingInfo.DisableOtherLoggingSinks = true;
         info.SDKVersion = NVSDK_NGX_Version_API;
         info.FeatureID = NVSDK_NGX_Feature_SuperSampling;
         info.Identifier.IdentifierType = NVSDK_NGX_Application_Identifier_Type_Project_Id;
@@ -60,7 +81,12 @@ Held *held(VkDevice device)
 NVSDK_NGX_Resource_VK resource(const SrpssNgxImage &image)
 {
     VkImageSubresourceRange range = {};
-    range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    const VkFormat format = static_cast<VkFormat>(image.format);
+    // A depth image is described by its depth aspect (19 Dec: a D32F depth as colour was NGX's invalid parameter).
+    const bool depth = format == VK_FORMAT_D32_SFLOAT || format == VK_FORMAT_D16_UNORM
+        || format == VK_FORMAT_X8_D24_UNORM_PACK32 || format == VK_FORMAT_D24_UNORM_S8_UINT
+        || format == VK_FORMAT_D32_SFLOAT_S8_UINT;
+    range.aspectMask = depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
     range.levelCount = 1;
     range.layerCount = 1;
     return NVSDK_NGX_Create_ImageView_Resource_VK(static_cast<VkImageView>(image.view),
@@ -285,6 +311,25 @@ SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, 
     eval.InFrameTimeDeltaInMsec = frameTimeMs;
     return unsigned(NGX_VULKAN_EVALUATE_DLSS_EXT(static_cast<VkCommandBuffer>(commandBuffer),
                                                  static_cast<NVSDK_NGX_Handle *>(feature), h->parameters, &eval));
+}
+
+SRPSS_NGX_EXPORT int srpss_ngx_messages(char *out, int size)
+{
+    if (!out || size <= 0)
+        return 0;
+    out[0] = 0;
+    const unsigned count = g_messageCount.load();
+    const unsigned first = count > unsigned(kMessages) ? count - unsigned(kMessages) : 0;
+    int used = 0;
+    for (unsigned i = first; i < count && used < size - 1; ++i) {
+        const char *m = g_messages[i % unsigned(kMessages)];
+        for (int c = 0; m[c] && used < size - 2; ++c)
+            out[used++] = m[c];
+        if (used < size - 1)
+            out[used++] = '\n';
+    }
+    out[used] = 0;
+    return int(count - first);
 }
 
 SRPSS_NGX_EXPORT unsigned srpss_ngx_release(void *feature)
