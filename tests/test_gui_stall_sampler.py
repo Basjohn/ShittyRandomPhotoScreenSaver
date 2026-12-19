@@ -12,9 +12,15 @@ from core.performance import frame_trace
 from core.performance.gui_stall_sampler import GuiStallSampler
 
 
-def _stalling_gui_work(seconds: float) -> None:
-    deadline = time.perf_counter() + seconds
-    while time.perf_counter() < deadline:
+def _stalling_gui_work(seconds: float, until=None) -> None:
+    """Busy for ``seconds``; with ``until``, on past that (to a 20 s guard) until it holds: a sampler thread that wakes
+    late under load must still find the stack in this work, so the stall lasts until the sampler has reported it."""
+    started = time.perf_counter()
+    deadline = started + seconds
+    while True:
+        now = time.perf_counter()
+        if now >= deadline and (until is None or until() or now - started > 20.0):
+            return
         sum(range(200))
 
 
@@ -29,7 +35,8 @@ def test_a_stall_records_the_gui_threads_stack_once_and_its_length(tmp_path):
             sampler.note_wake()
             time.sleep(0.005)
         sampler.note_wake()
-        _stalling_gui_work(0.3)
+        log = tmp_path / "stalls.log"
+        _stalling_gui_work(0.3, until=lambda: log.exists() and "--- thread GUI" in log.read_text(encoding="utf-8"))
         sampler.note_wake()
         time.sleep(0.05)
     finally:

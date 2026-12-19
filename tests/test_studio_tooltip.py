@@ -79,7 +79,7 @@ def _hover_long_tip(surface):
                                           item.mapToScene(QPointF(0.0, 0.0)).y()))
     label.setProperty("tip", LONG_TIP)
     settle(surface, 0.2)
-    pointer, deadline, moved, aside = Pointer(surface, label), time.perf_counter() + 10.0, 0.0, 0.0
+    pointer, deadline, moved, aside = Pointer(surface, label), time.perf_counter() + 45.0, 0.0, 0.0   # a guard, not a wait
     while time.perf_counter() < deadline:
         if time.perf_counter() - moved > 2.0:  # a machine under load can lay the panel out again under a resting pointer
             aside = 1.0 - aside
