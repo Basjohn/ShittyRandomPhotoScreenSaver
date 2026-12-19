@@ -23,7 +23,7 @@ extern "C" {
 #  define SRPSS_NGX_EXPORT __attribute__((visibility("default")))
 #endif
 
-#define SRPSS_NGX_BRIDGE_VERSION 3
+#define SRPSS_NGX_BRIDGE_VERSION 4
 #define SRPSS_NGX_MAX_NAMES 32
 #define SRPSS_NGX_NAME_LENGTH 256
 
@@ -80,7 +80,7 @@ typedef void *(*SrpssNgxCreateFn)(void *device, void *commandBuffer, unsigned re
                                   unsigned outWidth, unsigned outHeight, int quality, int flags, unsigned *result);
 typedef unsigned (*SrpssNgxEvaluateFn)(void *device, void *commandBuffer, void *feature, const SrpssNgxImage *color,
                                        const SrpssNgxImage *depth, const SrpssNgxImage *motion,
-                                       const SrpssNgxImage *output, unsigned renderWidth, unsigned renderHeight,
+                                       const SrpssNgxImage *output, const SrpssNgxImage *bias, unsigned renderWidth, unsigned renderHeight,
                                        unsigned inputBaseX, unsigned inputBaseY, unsigned outputBaseX,
                                        unsigned outputBaseY, float jitterX, float jitterY, float motionScaleX,
                                        float motionScaleY, int reset, float frameTimeMs);
@@ -123,7 +123,8 @@ SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsig
 SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, void *feature,
                                              const SrpssNgxImage *color, const SrpssNgxImage *depth,
                                              const SrpssNgxImage *motion, const SrpssNgxImage *output,
-                                             unsigned renderWidth, unsigned renderHeight, unsigned inputBaseX,
+                                             const SrpssNgxImage *bias, unsigned renderWidth, unsigned renderHeight,
+                                             unsigned inputBaseX,
                                              unsigned inputBaseY, unsigned outputBaseX, unsigned outputBaseY,
                                              float jitterX, float jitterY, float motionScaleX, float motionScaleY,
                                              int reset, float frameTimeMs);

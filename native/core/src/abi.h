@@ -432,4 +432,6 @@
 // version 3 (the evaluate's subrect bases). Backward compatible: a program without them draws exactly as before.
 // 71 (the same guide, P2.2: the motion pass): the core member u_upscale_jitter (vec2), this frame's NDC jitter on a
 //    pass drawing the scaled scene of a program with an upscale step, zero elsewhere (the motion pass's current pixel).
-#define SRPSS_NATIVE_CORE_ABI 71
+// 72 (the same guide, P2.3): the upscale step's optional "bias", a scaled one-sample target's R16F/R32F/R8
+//    attachment handed to DLSS as its current-colour bias mask (the NGX bridge is version 4).
+#define SRPSS_NATIVE_CORE_ABI 72

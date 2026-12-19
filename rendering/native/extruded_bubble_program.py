@@ -308,7 +308,8 @@ def program(variant: tuple) -> dict:
                             samplers=(PassSampler("uScene", f"{SCENE}.colour", **linear),
                                       PassSampler("uEmission", f"{SCENE}.emission", **linear))),
                    UpscaleStep("scene_dlss", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour",
-                               f"{UPSCALED}.colour", jitter=jitter_members())]
+                               f"{UPSCALED}.colour", jitter=jitter_members(),
+                               bias=f"{GLASS}.coverage")]   # the glass from the current frame (P2.3)
         shown = UPSCALED
     passes += [BloomStep("scene_bloom", f"{shown}.emission"),
                CompositeStep("scene_show", "overlay_glow", f"{shown}.colour", "scene_bloom.glow",

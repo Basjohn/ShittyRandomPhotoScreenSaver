@@ -310,10 +310,13 @@ the modes and primitive
      Kelp orbit takes from input 1200, 240 frames, `native_stream_cost`, Vulkan, evidence
      `performance/upscalers/20261219_cost`): the whole frame 6.78 ms median and 9.09 p90 native against 4.14 and 5.02
      with DLSS, its evaluate 1.07 ms included (the kelp leaves 2.00 to 0.61 ms, the shells 0.84 to 0.42). Next DLSS's
-     current-colour bias mask (`InBiasCurrentColorMask`, the bridge's evaluate) written by the glass and particle
-     passes, so they come from the current frame at render resolution while the kelp and the terrain accumulate; judged
-     on the same takes' 3x crops against native and zero-mask DLSS. The NGX log level returns to warnings once nothing
-     is being diagnosed (verbose formats every evaluate).
+     current-colour bias mask (`InBiasCurrentColorMask`): the glass's own coverage (`glass.coverage`, the transparency
+     target's R16F revealage stored inverted: 1 where glass covers, at the scaled scene's size) handed to the evaluate
+     as the step's optional `"bias"` texture (bridge version 4, its subrect base the inputs'), no new pass; the specks
+     (additive in the scene) only if the glass alone does not answer, so they come from the current frame at render
+     resolution while the kelp and the terrain accumulate; judged on the same takes' 3x crops against native and
+     zero-mask DLSS. The NGX log level returns to warnings once nothing is being diagnosed (verbose formats every
+     evaluate).
 
 ## Proof
 

@@ -57,6 +57,7 @@ def test_on_the_scene_is_scaled_single_sampled_and_upscaled_by_dlss():
     dlss = passes["scene_dlss"].declaration()
     assert (dlss["upscale"], dlss["colour"], dlss["depth"], dlss["motion"], dlss["out"]) == (
         "dlss", "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
+    assert dlss["bias"] == "glass.coverage"       # P2.3: the glass from the current frame
     order = list(passes)
     assert (order.index("near_defocus") < order.index("scene_motion") < order.index("scene_lift")
             < order.index("scene_dlss") < order.index("scene_bloom"))

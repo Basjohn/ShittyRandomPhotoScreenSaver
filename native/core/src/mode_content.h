@@ -520,6 +520,8 @@ struct ModePass
     int upscaleColourAttachment = -1;
     int upscaleMotion = -1;
     int upscaleMotionAttachment = -1;
+    int upscaleBias = -1;                  // ABI 72: the optional current-colour bias mask's target and attachment
+    int upscaleBiasAttachment = -1;
     int upscaleOutAttachment = -1;
     QList<UpscaleJitter> upscaleJitter;
     QPointF ngxJitterSign = QPointF(1.0, 1.0);
