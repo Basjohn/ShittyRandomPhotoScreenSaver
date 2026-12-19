@@ -132,7 +132,7 @@ def _presentation_kwargs(model: Any, mode: str, *, acceptance_presentation: Any 
     if scene3d is not None:
         from core.settings.scene3d_quality_features import resolved_quality_features
 
-        kwargs.update(resolved_quality_features(scene3d, str(mode), gpu=last_validated_gpu()))
+        kwargs.update(resolved_quality_features(scene3d, str(mode)))
     return kwargs
 
 

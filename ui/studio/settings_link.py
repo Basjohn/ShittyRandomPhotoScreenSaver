@@ -150,10 +150,9 @@ class VisualizerSettingsStore:
         manager hands them to the visualizer's presentation. A render context, not an edited value."""
         from core.settings.scene3d_quality import read_scene3d_section
         from core.settings.scene3d_quality_features import resolved_quality_features
-        from rendering.quick.bootstrap import last_validated_gpu
         manager = getattr(self._tab, "_settings", None)
         section = read_scene3d_section(manager.get) if manager is not None and hasattr(manager, "get") else None
-        return resolved_quality_features(section, self._mode, gpu=last_validated_gpu())
+        return resolved_quality_features(section, self._mode)
 
     def commit(self, values: Mapping[str, Any], changed: frozenset[str]) -> dict[str, Any]:
         from ui.tabs.media import framed_camera_editor as fce
