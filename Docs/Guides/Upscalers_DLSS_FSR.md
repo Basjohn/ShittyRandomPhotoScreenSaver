@@ -390,18 +390,23 @@ Extruded Bubble's P1-P2.3 found:
         graphics ability `dlss`: NGX's requirements on the device's GPU, asked on the core's probe thread from the
         device's start (the first answer takes about 1.6 s, NGX loading itself; on the GUI thread it would have delayed
         every start), `pending` until it answers, and not NVIDIA unavailable at once; where the run lacks it the DLSS
-        choice shows disabled with the reason and draws Native. First planned: and only with DLSS on its quality below
-        it on the same card: Quality, and Balanced only if it earns its place, measured first on the same 4K Kelp orbit
-        takes against Quality and native (PSNR, 3x crops, cost; operator, 19 Dec: "neatly structured with the toggle,
-        not the mess we've come from"). No `Auto` anywhere (the Scene3D_Quality_Architecture 8.2): a mode offers it
-        where its program has the variant, DLSS greyed with the ability's reason where the run lacks it. Balanced
-        measured not worth it on Extruded Bubble (19 Dec, the 4K Kelp orbit takes, inputs 1780-1811; cost from input
-        1200, 240 frames, back to back): PSNR against native 39.45 dB whole and 36.49 at edges against Quality's 38.02
-        and 36.73, the same to the eye; the frame's median 5.37 ms against Quality's 5.35 and 5.39 (the kelp leaves 0.60
-        to 0.48 ms, the units 0.14 ms in all: DLSS's evaluate, the shells and the post work are the card's size either
-        way). So Extruded Bubble's row is Native / DLSS, DLSS at Quality, no quality choice; the step's `quality` stays
-        for a mode whose scaled scene is heavy (the recipe's step 7). Evidence
-        `performance/upscalers/20261219_cost/p3_*`, the take `20261219_takes/extruded_bubble_orbit_4k_balanced`.
+        choice shows disabled with the reason and draws Native (sheets, 3x over the operator's wallpapers in a light and
+        a low-contrast theme: `settings/scene3d_quality/20261219_render_method_dlss` and `_no_dlss`, by
+        `tools/scene3d_quality_sheet.py --run-abilities`). Prepared at launch: on ABI 77 the probe loaded NGX ahead of
+        the initialisation under the same lock (Ready 3.4 s from the device's start), so a switch 3 s in on the 4K Kelp
+        orbit take lifted its first frame, against 24 unprepared; ABI 78 has the probe answer after the initialisation
+        (Ready about 2 s), its take `[~]` until measured. First planned: and only with DLSS on its quality below it on
+        the same card: Quality, and Balanced only if it earns its place, measured first on the same 4K Kelp orbit takes
+        against Quality and native (PSNR, 3x crops, cost; operator, 19 Dec: "neatly structured with the toggle, not the
+        mess we've come from"). No `Auto` anywhere (the Scene3D_Quality_Architecture 8.2): a mode offers it where its
+        program has the variant, DLSS greyed with the ability's reason where the run lacks it. Balanced measured not
+        worth it on Extruded Bubble (19 Dec, the 4K Kelp orbit takes, inputs 1780-1811; cost from input 1200, 240
+        frames, back to back): PSNR against native 39.45 dB whole and 36.49 at edges against Quality's 38.02 and 36.73,
+        the same to the eye; the frame's median 5.37 ms against Quality's 5.35 and 5.39 (the kelp leaves 0.60 to 0.48
+        ms, the units 0.14 ms in all: DLSS's evaluate, the shells and the post work are the card's size either way). So
+        Extruded Bubble's row is Native / DLSS, DLSS at Quality, no quality choice; the step's `quality` stays for a
+        mode whose scaled scene is heavy (the recipe's step 7). Evidence `performance/upscalers/20261219_cost/p3_*`, the
+        take `20261219_takes/extruded_bubble_orbit_4k_balanced`.
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
 
