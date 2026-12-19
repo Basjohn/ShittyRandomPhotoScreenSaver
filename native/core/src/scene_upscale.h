@@ -11,6 +11,7 @@
 // allocation (bucketed) the inputs are copied to scratch images first and the output copied back after.
 #pragma once
 
+#include "rhi_owned.h"
 #include "upscalers.h"
 
 #include <memory>
@@ -101,7 +102,7 @@ private:
     void *m_fsr = nullptr;               // ABI 79: FSR's context, from at most m_fsrMaxRender to at most m_fsrMaxOut
     QSize m_fsrMaxRender;
     QSize m_fsrMaxOut;
-    std::unique_ptr<QRhiTexture> m_scratch[4]; // colour, depth, motion, out at (0, 0), where the content is not
+    RhiOwned<QRhiTexture> m_scratch[4];        // colour, depth, motion, out at (0, 0), where the content is not
 };
 
 } // namespace srpss_core

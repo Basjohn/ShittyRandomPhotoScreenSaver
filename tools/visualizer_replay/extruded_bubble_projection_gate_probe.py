@@ -108,7 +108,7 @@ def check_owners():
     assert "ebLens(vec4(centre, aLensRadius), uProjection, uFrameSize," in shaders
     assert "bool near_ = aExtra.y < 0.5 && coc > 1.5;" in shaders
     assert "(coc > 1.5) != (uNearLayer > 0.5)" in shaders  # clusters too
-    assert 'near_coc, near_max = 22.0 * optical / 941.0' in renderer
+    assert 'near_coc, near_max = 22.0 * card_optical / 941.0' in renderer   # the near layer's, on the card (e7e8ada2b)
 
 
 def inspect(selection: list[tuple[str, int]] | None = None):

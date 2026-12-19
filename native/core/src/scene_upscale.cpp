@@ -54,8 +54,8 @@ VkImageMemoryBarrier imageBarrier(QRhiTexture *texture, bool depth, VkImageLayou
 
 SceneUpscale::~SceneUpscale()
 {
-    for (std::unique_ptr<QRhiTexture> &scratch : m_scratch)
-        scratch.reset();                      // as the content's own targets go (QRhi defers their images)
+    for (RhiOwned<QRhiTexture> &scratch : m_scratch)
+        scratch = nullptr;                    // retired (deleteLater) as the content's own targets go
     release(0);
 }
 
@@ -96,10 +96,8 @@ void SceneUpscale::release(qint64 edge)
     m_fsr = nullptr;
     m_fsrMaxRender = QSize();
     m_fsrMaxOut = QSize();
-    for (std::unique_ptr<QRhiTexture> &scratch : m_scratch) {
-        if (scratch)
-            scratch.release()->deleteLater();  // QRhi releases it after the frames in flight
-    }
+    for (RhiOwned<QRhiTexture> &scratch : m_scratch)
+        scratch = nullptr;                    // retired (deleteLater): QRhi releases it after the frames in flight
     m_render = QSize();
     m_card = QSize();
     m_reset = true;
@@ -351,17 +349,15 @@ bool SceneUpscale::lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QStri
 
 bool SceneUpscale::ensureScratch(QRhi *rhi, int index, const QSize &size, QString *error)
 {
-    std::unique_ptr<QRhiTexture> &scratch = m_scratch[index];
+    RhiOwned<QRhiTexture> &scratch = m_scratch[index];
     if (scratch && scratch->pixelSize() == size)
         return true;
-    if (scratch)
-        scratch.release()->deleteLater();    // after the frames in flight
     const bool depth = index == 1;
     const QRhiTexture::Format format = depth ? QRhiTexture::D32F : QRhiTexture::RGBA16F;
     const QRhiTexture::Flags flags = depth ? QRhiTexture::Flags(QRhiTexture::RenderTarget)
                                      : index == 3 ? QRhiTexture::Flags(QRhiTexture::UsedWithLoadStore)
                                                   : QRhiTexture::Flags();
-    scratch.reset(rhi->newTexture(format, size, 1, flags));
+    scratch.reset(rhi->newTexture(format, size, 1, flags));   // the old one retired (deleteLater): after the frames in flight
     static const char *const names[4] = { "srpss_fsr_colour", "srpss_fsr_depth", "srpss_fsr_motion", "srpss_fsr_out" };
     scratch->setName(names[index]);
     if (!scratch->create()) {
