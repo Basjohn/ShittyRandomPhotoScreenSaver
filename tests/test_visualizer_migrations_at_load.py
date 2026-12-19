@@ -330,17 +330,121 @@ def test_the_quarantine_control_without_it_the_profile_is_stuck(qt_app, tmp_path
     assert reloaded.flush(timeout=5.0)
 
 
-def test_a_failed_migration_quarantines_the_custom_cache_whole_and_the_section_loads(qt_app, tmp_path, monkeypatch):
-    from core.settings import visualizer_migrations
-    org = "VisualizerQuarantineFailed"
+def test_only_a_malformed_custom_entry_is_set_aside_and_the_rest_of_the_cache_loads(qt_app, tmp_path):
+    org = "VisualizerQuarantineMalformedEntry"
     manager = _manager(tmp_path, org)
-    manager._settings.setValue("visualizer_custom_presets", {"not-a-mode": {"x": 1}})
+    manager._settings.setValue("visualizer_custom_presets",
+                               {"not-a-mode": {"x": 1}, "bubble": {"bubble_big_bass_pulse": 0.5}})
     assert manager.flush(timeout=5.0)
     reloaded = _manager(tmp_path, org)
-    assert not reloaded.get("visualizer_custom_presets")
+    assert reloaded.get("visualizer_custom_presets")["bubble"]["bubble_big_bass_pulse"] == 0.5
     [record] = reloaded.visualizer_quarantine()
-    assert record["custom_cache"] == {"*": {"not-a-mode": {"x": 1}}}
+    assert record["custom_cache"] == {"not-a-mode": {"x": 1}} and record["section"] == {}
     assert reloaded.flush(timeout=5.0)
+
+
+def _store_old_rays(tmp_path, org):
+    manager = _manager(tmp_path, org)
+    section = {**manager.get("widgets")["spotify_visualizer"], "extruded_bubble_ray_flicker": 0.72, "bar_count": 48}
+    section.pop("extruded_bubble_ray_shimmer")
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    assert manager.flush(timeout=5.0)
+
+
+def test_a_step_refusing_its_data_sets_aside_only_the_keys_it_owns(qt_app, tmp_path, monkeypatch):
+    from core.settings import visualizer_migrations
+
+    def refuse(data, **_kwargs):
+        raise ValueError("a malformed Flicker")
+    org = "VisualizerQuarantineStep"
+    _store_old_rays(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", refuse)
+    reloaded = _manager(tmp_path, org)
+    section = reloaded.get("widgets.spotify_visualizer")
+    assert "extruded_bubble_ray_flicker" not in section
+    assert "bar_count" not in section                       # another step's key still migrates, not set aside
+    [record] = reloaded.visualizer_quarantine()
+    assert record["section"] == {"extruded_bubble_ray_flicker": 0.72}
+    assert record["failed_steps"] == ["Extruded Bubble rays: ValueError: a malformed Flicker"]
+    assert reloaded.flush(timeout=5.0)
+
+
+def test_a_failure_not_of_the_data_leaves_the_profile_and_retries_at_the_next_load(qt_app, tmp_path, monkeypatch):
+    from core.settings import visualizer_migrations
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+    org = "VisualizerQuarantineTransient"
+    _store_old_rays(tmp_path, org)
+    with monkeypatch.context() as patch:
+        patch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", not_ready)
+        first = _manager(tmp_path, org)
+        stored = first._settings.peek("widgets")["spotify_visualizer"]
+        assert stored["extruded_bubble_ray_flicker"] == 0.72 and stored["bar_count"] == 48     # untouched
+        assert first.visualizer_quarantine() == [] and first.take_visualizer_quarantine_notice() is None
+        assert first.flush(timeout=5.0)
+    retried = _manager(tmp_path, org)
+    section = retried.get("widgets.spotify_visualizer")
+    assert section["extruded_bubble_ray_shimmer"] == 0.72 and "extruded_bubble_ray_flicker" not in section
+    assert retried.visualizer_quarantine() == []
+    assert retried.flush(timeout=5.0)
+
+
+@pytest.mark.parametrize("error", (RuntimeError, ValueError), ids=("not-the-data", "a-step-owning-no-stored-key"))
+def test_a_deferred_load_does_not_stamp_the_schema(qt_app, tmp_path, monkeypatch, error):
+    """A schema-gated repair must still run at the retry: a load that left the section as stored keeps its schema.
+    Deferred too: a step that refuses its data but owns no stored key to set aside (the lender promotion)."""
+    from core.settings import visualizer_migrations
+    from core.settings.settings_manager import SettingsManager
+
+    def not_ready(data, **_kwargs):
+        raise error("the catalogue is not ready")
+    org = f"VisualizerDeferredSchema{error.__name__}"
+    manager = _manager(tmp_path, org)
+    older = SettingsManager._VISUALIZER_SCHEMA_VERSION - 1
+    manager._settings.update_metadata(visualizer_schema_version=older)
+    assert manager.flush(timeout=5.0)
+    with monkeypatch.context() as patch:
+        patch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", not_ready)
+        deferred = _manager(tmp_path, org)
+        assert deferred._visualizer_schema_version() == older
+        assert deferred.flush(timeout=5.0)
+    assert _manager(tmp_path, org)._visualizer_schema_version() == SettingsManager._VISUALIZER_SCHEMA_VERSION
+
+
+def _quarantine_again(tmp_path, org, value):
+    """A build beside this one writes an old key again; this build's next load sets it aside."""
+    manager = _manager(tmp_path, org)
+    section = {**manager.get("widgets")["spotify_visualizer"], _UNMIGRATABLE: value}
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    assert manager.flush(timeout=5.0)
+    loaded = _manager(tmp_path, org)
+    assert loaded.flush(timeout=5.0)
+    return loaded
+
+
+def test_the_same_input_set_aside_again_is_kept_once_and_new_input_is_told_again(qt_app, tmp_path, unmigratable):
+    org = "VisualizerQuarantineRepeat"
+    first = _quarantine_again(tmp_path, org, "a")
+    assert first.take_visualizer_quarantine_notice()
+    assert first.flush(timeout=5.0)
+    repeat = _quarantine_again(tmp_path, org, "a")
+    assert [record["section"] for record in repeat.visualizer_quarantine()] == [{unmigratable: "a"}]
+    assert repeat.take_visualizer_quarantine_notice() is None          # the same input: not told twice
+    second = _quarantine_again(tmp_path, org, "b")
+    assert second.take_visualizer_quarantine_notice()                  # new input: told again
+    assert [record["section"] for record in second.visualizer_quarantine()] == [{unmigratable: "a"},
+                                                                               {unmigratable: "b"}]
+    assert second.flush(timeout=5.0)
+
+
+def test_the_quarantine_keeps_only_the_newest_records(qt_app, tmp_path, unmigratable):
+    from core.settings.settings_manager import SettingsManager
+    org = "VisualizerQuarantineLimit"
+    limit = SettingsManager.VISUALIZER_QUARANTINE_LIMIT
+    for index in range(limit + 2):
+        loaded = _quarantine_again(tmp_path, org, index)
+    assert [record["section"][unmigratable] for record in loaded.visualizer_quarantine()] == list(range(2, limit + 2))
 
 
 def test_the_settings_window_shows_the_quarantine_notice_once(monkeypatch):

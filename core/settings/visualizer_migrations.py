@@ -12,7 +12,7 @@ still dropped by the normaliser: it carries nothing to lose.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from typing import Any, Dict
 
@@ -128,33 +128,60 @@ def migrate_visualizer_section(
     *,
     prefix: str = PREFIX,
     schema_version: int | None = None,
+    failures: list[tuple[str, str]] | None = None,
 ) -> Dict[str, Any]:
     """Every forward migration of a Visualizer section (or a part of one: a preset's, a Custom entry), in order.
 
-    ``schema_version`` is a stored profile's own; the profile-only repairs gated on it run only then. Idempotent."""
+    ``schema_version`` is a stored profile's own; the profile-only repairs gated on it run only then. Idempotent.
+
+    A step that refuses its data (``TypeError``, ``ValueError``: deterministic, the same input fails the same way)
+    raises, unless the caller passes ``failures``: then the step is skipped, its input left as it was for the later
+    steps, and ``(step, error)`` is appended (the profile seam sets aside what the skipped step owned). Any other
+    exception always propagates: it is not the data's fault, and the caller retries at the next load."""
     if not isinstance(data, Mapping):
         return {}
     migrated = dict(data)
+    for name, step in _section_steps(prefix, schema_version):
+        try:
+            migrated = step(migrated)
+        except (TypeError, ValueError) as exc:
+            if failures is None:
+                raise
+            failures.append((name, f"{type(exc).__name__}: {exc}"))
+    return migrated
+
+
+def _drop_card_growth(data: Dict[str, Any], prefix: str) -> Dict[str, Any]:
+    for key in RETIRED_CARD_GROWTH_KEYS:
+        data.pop(key, None)
+        data.pop(f"{prefix}.{key}", None)
+    return data
+
+
+def _section_steps(prefix: str, schema_version: int | None) -> list[tuple[str, Callable[[Dict[str, Any]], Dict[str, Any]]]]:
+    """The section migration's steps, in order, each named for the failure record."""
+    steps: list[tuple[str, Callable[[Dict[str, Any]], Dict[str, Any]]]] = []
     if schema_version is not None:
         if schema_version < 11:
-            migrated = repair_schema10_extruded_owned_profile(migrated)
+            steps.append(("schema 10 Extruded repair", repair_schema10_extruded_owned_profile))
         if schema_version < 12:
-            migrated = migrate_neon_experimental_catalog_selection(migrated, schema_version=schema_version,
-                                                                   prefix=prefix)
-    migrated = migrate_legacy_visualizer_mode_activation_schema(migrated, prefix=prefix)
-    migrated = migrate_legacy_sphere_finish_keys(migrated, prefix=prefix)
-    migrated = migrate_legacy_sphere_control_keys(migrated, prefix=prefix)
-    migrated = migrate_extruded_bubble_ray_controls(migrated, prefix=prefix)
-    migrated = strip_retired_visualizer_settings(migrated, prefix=prefix)
-    for key in RETIRED_CARD_GROWTH_KEYS:
-        migrated.pop(key, None)
-        migrated.pop(f"{prefix}.{key}", None)
-    migrated = migrate_retired_neon_surface_style(migrated, prefix=prefix)
-    migrated = strip_legacy_global_technical_keys(migrated, prefix=prefix)
-    migrated = migrate_legacy_global_visual_keys(migrated, prefix=prefix)
-    migrated = migrate_bubble_gradient_semantics(migrated, prefix=prefix)
-    # Last: it resolves a lender's preset from the section as now migrated.
-    return migrate_profile_lender_owned_settings(migrated, prefix=prefix)
+            steps.append(("Neon Lake catalogue selection", lambda data: migrate_neon_experimental_catalog_selection(
+                data, schema_version=schema_version, prefix=prefix)))
+    steps += [
+        ("enabled modes", lambda data: migrate_legacy_visualizer_mode_activation_schema(data, prefix=prefix)),
+        ("Sphere finish", lambda data: migrate_legacy_sphere_finish_keys(data, prefix=prefix)),
+        ("Sphere controls", lambda data: migrate_legacy_sphere_control_keys(data, prefix=prefix)),
+        ("Extruded Bubble rays", lambda data: migrate_extruded_bubble_ray_controls(data, prefix=prefix)),
+        ("retired keys", lambda data: strip_retired_visualizer_settings(data, prefix=prefix)),
+        ("card growth", lambda data: _drop_card_growth(data, prefix)),
+        ("Neon Lake surface style", lambda data: migrate_retired_neon_surface_style(data, prefix=prefix)),
+        ("shared technical keys", lambda data: strip_legacy_global_technical_keys(data, prefix=prefix)),
+        ("shared visual keys", lambda data: migrate_legacy_global_visual_keys(data, prefix=prefix)),
+        ("Bubble gradient labels", lambda data: migrate_bubble_gradient_semantics(data, prefix=prefix)),
+        # Last: it resolves a lender's preset from the section as now migrated.
+        ("lender promotion", lambda data: migrate_profile_lender_owned_settings(data, prefix=prefix)),
+    ]
+    return steps
 
 
 def migrate_visualizer_custom_cache(
@@ -162,6 +189,8 @@ def migrate_visualizer_custom_cache(
     *,
     raw_profile_source: Mapping[str, Any] | None = None,
     schema_version: int | None = None,
+    failures: list[tuple[str, str]] | None = None,
+    invalid_entries: Dict[str, Any] | None = None,
 ) -> Dict[str, Dict[str, Any]]:
     """The stored or imported Custom cache (``mode -> snapshot``) with every entry migrated.
 
@@ -170,7 +199,8 @@ def migrate_visualizer_custom_cache(
     ``raw_profile_source`` is the profile's raw section: a mode that borrowed another's RAW analysis profile and whose
     snapshot predates owning it promotes it from there before canonical filling can erase it. Unknown or malformed
     entries raise (``normalize_visualizer_custom_snapshot_cache``'s rule: a Custom slot that cannot restore must not
-    look valid)."""
+    look valid), unless the caller passes ``invalid_entries``: they are moved there and the rest migrates. ``failures``
+    is the section migration's, per entry."""
     from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_visualizer_mode_descriptor
 
     if not isinstance(cache, Mapping):
@@ -186,14 +216,17 @@ def migrate_visualizer_custom_cache(
             if isinstance(value, Mapping):
                 nested[key] = deepcopy(dict(value))
             else:
-                invalid.append(key)
+                invalid.append(raw_key)
             continue
         mode_key, separator, payload_key = key.partition(".")
         if separator and mode_key in known_modes and payload_key:
             flat.setdefault(mode_key, {})[payload_key] = deepcopy(value)
             continue
-        invalid.append(key)
-    if invalid:
+        invalid.append(raw_key)
+    if invalid and invalid_entries is not None:
+        invalid_entries.update({str(key): deepcopy(cache[key]) for key in invalid})
+    elif invalid:
+        invalid = [str(key) for key in invalid]
         raise ValueError("visualizer Custom cache contains invalid entries: " + ", ".join(sorted(invalid)))
     for mode_key, payload in flat.items():
         nested.setdefault(mode_key, payload)
@@ -217,7 +250,7 @@ def migrate_visualizer_custom_cache(
                 owned = _filter_snapshot_payload_ownership(
                     mode_key, migrate_profile_lender_owned_settings({**source_values, **owned}))
         # The section migrations may write other modes' keys (a lender's promotion, Bubble's stamp): not this slot's.
-        entry = _filter_snapshot_payload_ownership(mode_key, migrate_visualizer_section(owned))
+        entry = _filter_snapshot_payload_ownership(mode_key, migrate_visualizer_section(owned, failures=failures))
         if CUSTOM_HOME_KEY in payload:
             entry[CUSTOM_HOME_KEY] = deepcopy(payload[CUSTOM_HOME_KEY])
         migrated[mode_key] = entry

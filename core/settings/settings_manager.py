@@ -209,6 +209,7 @@ class SettingsManager(QObject):
         try:
             self._migrate_visualizer_inputs_before_defaults()
         except Exception:
+            self._visualizer_migration_deferred = True
             logger.exception("Visualizer load migration failed; the stored section is left as it was")
 
         # Recognize exact retired curated URLs before Sources defaults
@@ -520,11 +521,13 @@ class SettingsManager(QObject):
         not only when the schema advances, so retiring a key needs no schema bump; on a current profile it changes
         nothing and writes nothing. The Custom cache's borrowed-profile bridge reads this raw section.
 
-        What a migration cannot consume (a migration that failed, an old key no migration knows how to read, a Custom
-        cache too malformed to migrate) moves out of the live data into the Visualizer quarantine, kept in the
-        profile's metadata and never read by the live path: the rest of the profile loads, nothing is lost, and the
-        next Settings open says so once (``take_visualizer_quarantine_notice``). Left in place, it would make every
-        later normalisation refuse the whole section.
+        What a migration cannot consume moves out of the live data into the Visualizer quarantine, kept in the profile's
+        metadata and never read by the live path: an old key no migration reads, the keys a step that refused its data
+        owned (a ``TypeError`` or ``ValueError``: the same data fails the same way at every load), and Custom-cache
+        entries too malformed to migrate. The rest of the profile loads, nothing is lost, and the next Settings open
+        says so once (``take_visualizer_quarantine_notice``). Left in place, it would make every later normalisation
+        refuse the whole section. Any other failure (an import, a catalogue not ready) is not the data's: that part of
+        the profile is left as stored and migrated at the next load.
         """
         from core.settings.visualizer_migrations import (
             migrate_visualizer_custom_cache,
@@ -541,31 +544,48 @@ class SettingsManager(QObject):
             changed: list[str] = []
             held_section: dict[str, Any] = {}
             held_cache: dict[str, Any] = {}
+            failures: list[tuple[str, str]] = []
+            # Left as stored this load (a failure not of the data): nothing after this seam fills or stamps the section
+            # (the defaults merge would mask what the retry must still carry forward; the schema stamp would skip a
+            # gated repair), so the next load migrates it as if this one had not run.
+            self._visualizer_migration_deferred = False
             with self._settings.change_set():
                 if isinstance(raw_vis, Mapping):
                     try:
-                        migrated = migrate_visualizer_section(raw_vis, schema_version=schema_version)
+                        section_failures: list[tuple[str, str]] = []
+                        migrated = migrate_visualizer_section(raw_vis, schema_version=schema_version,
+                                                              failures=section_failures)
                     except Exception:
-                        logger.exception("[VIS_MIGRATION] The stored Visualizer section could not be migrated: "
-                                         "what it still holds of old input is quarantined")
-                        migrated = dict(raw_vis)
-                    migrated, held_section = quarantine_unmigrated_visualizer_input(migrated)
-                    if migrated != dict(raw_vis):
-                        self._settings.setValue("widgets", {**raw_widgets, "spotify_visualizer": migrated})
-                        changed.append("section")
+                        self._visualizer_migration_deferred = True
+                        logger.exception("[VIS_MIGRATION] The stored Visualizer section could not be migrated (not "
+                                         "its data's fault): left as stored, migrated at the next load")
+                    else:
+                        migrated, held_section = quarantine_unmigrated_visualizer_input(migrated)
+                        failures += section_failures
+                        if section_failures and not held_section:
+                            # The refusing step owns no stored key to set aside: keep the section as stored (nothing
+                            # lost) and try again at the next load.
+                            self._visualizer_migration_deferred = True
+                            logger.warning("[VIS_MIGRATION] A Visualizer migration step refused the stored section "
+                                           "and owns no key to set aside: left as stored (%s)", section_failures)
+                        elif migrated != dict(raw_vis):
+                            self._settings.setValue("widgets", {**raw_widgets, "spotify_visualizer": migrated})
+                            changed.append("section")
                 if isinstance(raw_cache, Mapping):
+                    invalid: dict[str, Any] = {}
+                    cache_failures: list[tuple[str, str]] = []
                     try:
                         migrated_cache = migrate_visualizer_custom_cache(
                             raw_cache,
                             raw_profile_source=raw_vis if isinstance(raw_vis, Mapping) else None,
                             schema_version=schema_version,
+                            failures=cache_failures,
+                            invalid_entries=invalid,
                         )
                     except Exception:
-                        logger.exception("[VIS_MIGRATION] The stored Custom cache could not be migrated: it is "
-                                         "quarantined whole")
-                        held_cache = {"*": dict(raw_cache)}
-                        self._settings.remove(VISUALIZER_CUSTOM_STORAGE_KEY)
-                        changed.append("Custom cache")
+                        self._visualizer_migration_deferred = True
+                        logger.exception("[VIS_MIGRATION] The stored Custom cache could not be migrated (not its data's "
+                                         "fault): left as stored, migrated at the next load")
                     else:
                         live_cache: dict[str, Any] = {}
                         for mode, entry in migrated_cache.items():
@@ -575,11 +595,17 @@ class SettingsManager(QObject):
                                     held_cache[mode] = held
                             else:
                                 live_cache[mode] = entry
-                        if live_cache != dict(raw_cache):
+                        held_cache.update(invalid)
+                        failures += cache_failures
+                        if cache_failures and not held_cache:
+                            self._visualizer_migration_deferred = True
+                            logger.warning("[VIS_MIGRATION] A Visualizer migration step refused a Custom entry and "
+                                           "owns no key to set aside: the cache is left as stored (%s)", cache_failures)
+                        elif live_cache != dict(raw_cache):
                             self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, live_cache)
                             changed.append("Custom cache")
                 if held_section or held_cache:
-                    self._quarantine_visualizer_input_locked(held_section, held_cache, schema_version)
+                    self._quarantine_visualizer_input_locked(held_section, held_cache, schema_version, failures)
             if changed or held_section or held_cache:
                 self._settings.sync()
                 self._clear_cache_locked()
@@ -589,26 +615,39 @@ class SettingsManager(QObject):
 
     _VISUALIZER_QUARANTINE_METADATA_KEY = "visualizer_quarantine"
     _VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY = "visualizer_quarantine_notice_pending"
+    # The newest records kept: a build beside this one that writes the old keys again sets them aside at each launch.
+    VISUALIZER_QUARANTINE_LIMIT = 5
+    # Set by the load seam when it left the Visualizer data as stored for the next load (see the seam).
+    _visualizer_migration_deferred = False
 
     def _quarantine_visualizer_input_locked(
         self, section: Mapping[str, Any], custom_cache: Mapping[str, Any], schema_version: int,
+        failures: list[tuple[str, str]],
     ) -> None:
-        """Keep old Visualizer input no migration consumed, apart from the live data and appended to what earlier loads
-        kept (never replaced), and ask the next Settings open to say so once."""
+        """Keep old Visualizer input no migration consumed, apart from the live data, and ask the next Settings open to
+        say so once. A record with the same content as one already kept is not added again (it moves to the newest
+        place, and the user is not told twice about the same input); the newest ``VISUALIZER_QUARANTINE_LIMIT`` are
+        kept."""
         meta = self._settings.metadata()
-        kept = list(meta.get(self._VISUALIZER_QUARANTINE_METADATA_KEY) or [])
+        content = {"section": dict(section), "custom_cache": dict(custom_cache)}
+        kept = [record for record in list(meta.get(self._VISUALIZER_QUARANTINE_METADATA_KEY) or [])
+                if isinstance(record, Mapping)]
+        repeated = [record for record in kept
+                    if {"section": record.get("section"), "custom_cache": record.get("custom_cache")} == content]
+        kept = [record for record in kept if record not in repeated]
         kept.append({
             "at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "schema": schema_version,
-            "section": dict(section),
-            "custom_cache": dict(custom_cache),
+            "failed_steps": [f"{step}: {error}" for step, error in failures],
+            **content,
         })
-        self._settings.update_metadata(**{
-            self._VISUALIZER_QUARANTINE_METADATA_KEY: kept,
-            self._VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY: True,
-        })
-        logger.warning("[VIS_MIGRATION] Quarantined old Visualizer input no migration could read: section %s, "
-                       "Custom cache %s", sorted(section), sorted(custom_cache))
+        entries = {self._VISUALIZER_QUARANTINE_METADATA_KEY: kept[-self.VISUALIZER_QUARANTINE_LIMIT:]}
+        if not repeated:
+            entries[self._VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY] = True
+        self._settings.update_metadata(**entries)
+        logger.warning("[VIS_MIGRATION] Quarantined old Visualizer input no migration could read%s: section %s, "
+                       "Custom cache %s, failed steps %s", " (again)" if repeated else "", sorted(section),
+                       sorted(custom_cache), failures)
 
     def visualizer_quarantine(self) -> list[dict[str, Any]]:
         """Every record of old Visualizer input set aside at load (oldest first; empty: none)."""
@@ -1023,7 +1062,7 @@ class SettingsManager(QObject):
         """Normalize persisted visualizer settings only when schema advances."""
         with self._lock:
             schema_version = self._visualizer_schema_version()
-            if schema_version >= self._VISUALIZER_SCHEMA_VERSION:
+            if schema_version >= self._VISUALIZER_SCHEMA_VERSION or self._visualizer_migration_deferred:
                 return
 
             # The normalised data and its stamp are one change set: one revision, one admitted snapshot. The data was
@@ -1119,6 +1158,8 @@ class SettingsManager(QObject):
                     # Fill in any missing keys for this section, preserving
                     # the user's existing values even when QSettings returns
                     # a mapping type that is not a plain dict.
+                    if section_name == 'spotify_visualizer' and self._visualizer_migration_deferred:
+                        continue        # left as stored for the next load's migration
                     section_dict = dict(existing_section)
                     # The Visualizer section was migrated before this merge
                     # (``_migrate_visualizer_inputs_before_defaults``): a default fills only what is missing.
