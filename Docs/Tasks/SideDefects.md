@@ -4,47 +4,16 @@
 
 ## Summary
 
-The temporary checklist of side defects: one unreproduced 18 Dec stall pair kept as a watch, the reactivity stores blind
-to the Vulkan-only controls, lab and tooling follow-ups (a worktree's Studio tests among them), Studio replay stalls for
-three modes that should take the frame budget, and several lead reviews of the expanded Visualizer card.
+The temporary checklist of side defects: two watches with no work owed (an unreproduced Extruded Bubble P repeat
+frame, an unreproduced 18 Dec stall pair), tooling follow-ups (the OpenGL parity run's kelp pass, the display
+styles tool's early read, a worktree's Studio tests, `render_views` on Extruded Bubble, a lab check owed at reuse).
 
 ## Index
 
 - [3. Side defects](#3-side-defects)
-  - [Active or paused](#active-or-paused)
-  - [Side defects (Studio stall / clip selection)](#side-defects-studio-stall--clip-selection)
-  - [Expanded Visualizer: the lead's looks and one test](#expanded-visualizer-the-leads-looks-and-one-test)
 
 ## 3. Side defects
 
-- [~] **A profile load dropped stored values the rename bridges exist to keep (found 19 Dec, settings proposal 5).**
-      `SettingsManager` merged the Visualizer defaults before the rename bridges ran (they ran in the normaliser
-      afterwards), so a stored `sphere_material`, the old Sphere response controls, the shared bar colours and, on a
-      profile at schema 13 or later, `extruded_bubble_ray_flicker` met a defaulted current key and were discarded: an
-      old profile's Chrome Sphere loaded Neutral and its Flicker 0.72 loaded 0.3 (the pre-change checkout, by
-      `control_old_vs_new.py`, evidence `settings/migrations_at_load`). Fixed on the proposal 5 branch: every migration
-      runs before the merge (`_migrate_visualizer_inputs_before_defaults`); awaiting the lead's audit.
-- [~] **Startup migration failures were logged at debug only (found 19 Dec, settings proposal 5).**
-      `SettingsManager.__init__` wrapped `_run_persisted_visualizer_schema_migrations`, the alias migration, the widget
-      capability migration, its dependency repair and `validate_and_repair` in `except Exception: logger.debug(...)`,
-      so a failed migration of user data left no trace in a normal log (a refused malformed Custom cache too). Fixed on
-      the proposal 5 branch: they log with `logger.exception`, as the visualizer load migration does; startup still
-      continues. Awaiting the lead's audit.
-- [~] **The preset repair tool kept retired card-growth keys a preset authored (found 19 Dec, settings proposal 5).**
-      `tools/visualizer_preset_repair.py` rewrote a preset with `spectrum_growth` kept, and
-      `tests/test_visualizer_presets.py` (`test_repair_tool_keeps_authored_values...`,
-      `test_repair_file_preserves_authored_metadata...`) pinned that with a retired key as its example of an authored
-      value. The loader drops the key (`RETIRED_CARD_GROWTH_KEYS`), so the file carried dead data. Fixed on the
-      proposal 5 branch: the tool drops what the loader drops, the tests take a current key as the authored example and
-      assert the growth keys go; awaiting the lead's audit.
-
-- [ ] **The identity run on Vulkan dies at process exit (found 19 Dec, recording the Kelp Habitat take).**
-      `native_record_identity.py` prints COMPLETE, then the process ends in a native access violation (bash exit 139, no
-      faulthandler output: after Python's finalisation or in native teardown), any mode (Spectrum, Extruded Bubble);
-      `--backend opengl` exits 0. Not the upscalers: with `srpss_ngx.dll` moved aside it still crashes, and the facts
-      tool (the core's instance and hidden host, closed in order) exits 0. The captures complete before it, so no result
-      is lost, but a crash at exit is a defect. Next: the teardown order after `start_identity_backend` (the backend
-      owner, device, hidden host and instance at exit), fixed at the owner, and the child tests assert return code 0.
 - [ ] **Watch, no work owed: one transient Vulkan frame in Extruded Bubble's P repeat (19 Dec, the re-baseline).** The
       capture's repeat (a fresh player process) drew input 149 differently once (`f91c9865…` against the first pass's
       `9fbadbcb…`; `20261219_capture_extruded_bubble`), so that capture was refused. Not reproduced: the same capture on
@@ -89,22 +58,3 @@ three modes that should take the frame budget, and several lead reviews of the e
   opens the drift arena, so the route names no drift family. `owner_render_parity.in_process_drift_arena()` is the
   harness's stand-in for it, and the Extruded Bubble preset looks rendered cleanly inside it. Next: run `render_views`
   inside it (one arena per call) and add a check that an EB still is lit.
-
-#### Active or paused
-
-#### Side defects (Studio stall / clip selection)
-
-#### Expanded Visualizer: the lead's looks and one test
-
-- [~] Lead review of a rendered expanded-card frame (hidden host, then D1 grab): the expanded card shows the theme's
-  surface material (`visualizerCardSurfaceMaterial`).
-- [~] Lead review on rendered stills (Glass over Extruded Bubble, then other modes): a Card on a material shows the
-  blurred wallpaper, not the Visualizer, which the Visualizer hides everywhere else (surfaces over the Visualizer stay
-  Normal: D7 point 7 was rejected, operator 29 Nov). Is it acceptable?
-- [~] Lead review on rendered expanded-card frames: the right-hand corners sit further in than the left ones (they keep
-  clear of the hover-revealed controls); revisit if the gap reads odd. The three looks wait on
-  `tools/expanded_visualizer_evidence.py`'s hidden host, which is now on the Vulkan hidden host (Phase 1 of
-  [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md)). The frames for the three looks are rendered, not judged:
-  3x sheets and full frames over the operator's three wallpapers are in
-  `.artifacts/evidence/architecture/vulkan_tool_migration/20261219_phase1/looks/`. (The glyph test's port landed in
-  4258354f6, on a never-shown render-control window.)
