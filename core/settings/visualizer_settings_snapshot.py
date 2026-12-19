@@ -193,6 +193,23 @@ def _normalize_visualizer_section_whole(
     return _resolve_per_mode_rainbow_mapping(data, normalized, prefix=prefix)
 
 
+def normalize_visualizer_section_by_slices(
+    data: Mapping[str, Any],
+    *,
+    resolve_preset_indices: bool = True,
+) -> Dict[str, Any]:
+    """The whole-section normaliser built from the slices (Settings_Architecture_For_Growth, proposals 1 and 4, step
+    2): the shared slice normalised by the shared model, then each mode's slice by its own model alone, joined, the
+    shared keys first; nested values frozen. ``data`` is a stored section (plain keys); old input is refused by the
+    slice that holds it. It equals the whole pass without the preset overlay (``test_visualizer_canonical_outputs``,
+    ``test_visualizer_slice_models``) and has no reader yet: the write path moves to it in step 3."""
+    from core.settings.sliced_roots import normalize_sliced_section
+    from core.settings.visualizer_mode_registry import VISUALIZER_SLICED_ROOT
+
+    joined = normalize_sliced_section(VISUALIZER_SLICED_ROOT, data, resolve_preset_indices=resolve_preset_indices)
+    return {key: freeze(value) for key, value in joined.items()}
+
+
 _same_stored_value = same_stored_value
 
 

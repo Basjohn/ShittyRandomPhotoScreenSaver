@@ -5,6 +5,10 @@ doesn't leave potential poison"). What the memo and the activation's skip rely o
 frozen settings (never curated presets, which are mutable authored content): the normaliser is idempotent for every
 parameter set; a section canonical with preset indices resolved is a fixed point without; a remembered output is never
 handed out or changed by a caller; anything else (a retyped value, another catalogue) is normalised whole.
+
+The slice-built normaliser (Settings_Architecture_For_Growth, proposals 1 and 4, step 2: the shared slice, then each
+mode's slice alone, joined) equals the whole pass here, for every parameter set it serves, on each frozen section and
+across each control's range.
 """
 from __future__ import annotations
 
@@ -142,6 +146,23 @@ def test_a_mode_payload_across_its_controls_range_is_its_own_normalisation(mode,
     assert same_stored_value(_payload_whole(mode, once), once)
     others = [_payload_whole(mode, spread[name]) for name in spread if name != case]
     assert not any(same_stored_value(once, other) for other in others)       # the inputs really differ
+
+
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize("params", _PARAMETER_SETS, ids=("resolved", "unresolved"))
+def test_the_slices_normalised_alone_join_to_the_whole_pass(mode, params):
+    resolve = params.get("resolve_preset_indices", True)
+    by_slices = snapshot.normalize_visualizer_section_by_slices(_frozen(mode), resolve_preset_indices=resolve)
+    assert same_stored_value(by_slices, _whole(_frozen(mode), **params))
+    assert same_stored_value(                                   # and it is a fixed point of itself
+        snapshot.normalize_visualizer_section_by_slices(thaw(by_slices), resolve_preset_indices=resolve), by_slices)
+
+
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize("case", ("low", "high", "mixed_view"))
+def test_the_slices_normalised_alone_join_to_the_whole_pass_across_each_controls_range(mode, case):
+    section = _spread(mode)[case]
+    assert same_stored_value(snapshot.normalize_visualizer_section_by_slices(deepcopy(section)), _whole(section))
 
 
 @pytest.mark.parametrize("mode", _MODES)
