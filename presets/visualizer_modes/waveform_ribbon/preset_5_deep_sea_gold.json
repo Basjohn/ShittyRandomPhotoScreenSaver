@@ -11,7 +11,7 @@
         "waveform_ribbon_audio_block_size": 256,
         "waveform_ribbon_auto_rotate": false,
         "waveform_ribbon_auto_rotate_after": 20.0,
-        "waveform_ribbon_auto_rotate_speed": 6.0,
+        "waveform_ribbon_auto_rotate_speed": 1.0,
         "waveform_ribbon_bar_count": 32,
         "waveform_ribbon_bead_breathing": false,
         "waveform_ribbon_bead_breathing_amount": 1.0,

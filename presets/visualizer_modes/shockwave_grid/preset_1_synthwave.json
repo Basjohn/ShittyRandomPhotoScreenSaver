@@ -12,7 +12,7 @@
         "shockwave_grid_audio_block_size": 256,
         "shockwave_grid_auto_rotate": false,
         "shockwave_grid_auto_rotate_after": 20,
-        "shockwave_grid_auto_rotate_speed": 4,
+        "shockwave_grid_auto_rotate_speed": 1,
         "shockwave_grid_bar_count": 35,
         "shockwave_grid_camera_fov": 25,
         "shockwave_grid_camera_position": [
