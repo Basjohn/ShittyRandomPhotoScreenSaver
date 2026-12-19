@@ -7,39 +7,16 @@ window): their release-showcase cases (canonical settings at High detail, fixtur
 per frame relative to the native Crossfade control. How to run it, read it and what to expect:
 ``Docs/Reference/Benchmarks.md``. (The Visualizer modes' rows measured the Python render host, deleted with the one
 renderer; the core's own costs are the reference checks' ``--cost`` rounds, and a comparison against an older baseline
-lists their rows as removed.) Per frame it records CPU submit (render
-thread Python + GL calls) as wall time and as the thread's own CPU time, and GPU time
-(``GL_TIME_ELAPSED``), flushing per frame as presentation does.
+lists their rows as removed.)
 
-It is built to stay trustworthy while the machine is busy (``tools/bench_stability.py``):
-transitions share one host and are measured **round-robin** (a burst of outside load spoils one
-pass of many cases, not every pass of one case); every sampled frame is rendered ``REPEATS`` times, each
-right after a **control** (one Crossfade frame drawn ``CONTROL_DRAWS`` times), and only the fastest repeat
-of each counts. Each case is also recorded **relative to that control** (``gpu_rel``, ``cpu_rel``: the
-case in Crossfade frames measured beside it): GPU clock state (an idle GPU downclocks between flushes;
-Particle read 0.80 ms quiet and 0.38 ms with the GPU busy elsewhere), contention and a busy core's SMT
-slowdown move case and control alike and cancel, so comparisons use the relative figures. Passes
-whose control GPU time ran more than 35% over the controls' lower quartile are rejected and
-re-measured in later rounds, up to ``--max-rounds``;
-System usage (other processes' CPU, memory, GPU utilisation, clock and temperature) is sampled after
-every pass and recorded per case and per run; a comparison prints both runs' conditions and warns
-when they differ enough to mislead. CPU submit is also recorded as **thread CPU time**
-(``QueryThreadCycleTime``), which other processes'
-load does not inflate. Each case keeps its best admitted pass and its noise (the spread of its
-admitted pass medians); a comparison flags a GPU or CPU rise only beyond its band **and** twice the
-noise of either run.
+Each pass measures a native Crossfade control and rotates the order of the transition cases.
+The GL query bench no longer participates. Older baselines can still include its call counts and timings.
 
     python tools/overhead_baseline.py                       # writes tools/baselines/overhead/<date>_<sha>.json
     python tools/overhead_baseline.py --compare OLD.json    # also compares against an older baseline
     python tools/overhead_baseline.py --compare-only OLD.json NEW.json
     python tools/overhead_baseline.py --match liquid_lens --compare OLD.json   # one effect, quickly
 
-Each case also records two deterministic per-frame counts: OpenGL calls (every ``OpenGL.GL``
-function, counted by wrapping the module) and Python function calls (``sys.setprofile``). They do
-not drift between runs, so **any** rise is real added per-frame work (an extra pass, state change,
-upload or Python step) and is flagged. GPU medians are flagged above ``max(20%, 0.05 ms)``. CPU
-submit (thread CPU time when both runs have it) is flagged only above ``max(50%, 0.15 ms)`` and is a
-hint, not proof. Takes about two minutes on a quiet machine, longer on a busy one.
 (N5.2h: the ``surfaces`` and ``node_path`` cases measured the Python blit backdrop and background node, deleted at
 the switch; the core's own costs are the reference checks' ``--cost`` rounds. A comparison against an older baseline
 lists their rows as removed.)
@@ -57,14 +34,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-# Production GL error checking: per-call checking off before OpenGL.GL is first imported, as main.py does.
-from rendering.gl_error_policy import disable_per_call_gl_error_checking  # noqa: E402
-
-if not disable_per_call_gl_error_checking():
-    raise RuntimeError("OpenGL.GL was imported before the production GL error policy")
-from tools.bench_stability import (  # noqa: E402
-    PairedBench, crossfade_control, environment_differs,
-)
+from tools.bench_stability import environment_differs  # noqa: E402
+from tools.native_transition_capture import NativeTransitionCapture  # noqa: E402
 
 OUT = ROOT / "tools" / "baselines" / "overhead"
 GPU_FLAG = (0.20, 0.05)     # ratio, ms
@@ -79,7 +50,7 @@ def _median(values: list[float]) -> float:
     return statistics.median(values) if values else 0.0
 
 
-def measure_transitions(bench: PairedBench, frames: int, passes: int, max_rounds: int) -> dict[str, dict[str, float]]:
+def measure_transitions(capture: NativeTransitionCapture, frames: int, passes: int, match: str | None) -> dict[str, dict[str, float]]:
     """Every showcase transition case (release-showcase settings, fixture photographs), drawn by the native core as
     the product draws it (``NativeTransitionCapture``: the native background layer in the process's hidden host).
 
@@ -89,36 +60,30 @@ def measure_transitions(bench: PairedBench, frames: int, passes: int, max_rounds
     pass's control median, so a busy machine moves case and control alike. The best (lowest) pass is kept and
     ``native_noise`` is the spread of the passes' relative figures. The core's own GPU cost is the reference checks'
     ``--cost`` rounds (``native/core/python/transition_route_check.py``)."""
-    from tools.native_transition_capture import NativeTransitionCapture
     from tools.release_media import catalogue
 
-    width, height = bench.capture.width, bench.capture.height
-    capture = NativeTransitionCapture(width, height)
-    keys = [c for c in catalogue() if c.kind == "transition" and (not bench.match or bench.match in f"{c.identity}/{c.variant}")]
+    keys = [c for c in catalogue() if c.kind == "transition" and (not match or match in f"{c.identity}/{c.variant}")]
     samples: dict[str, list[tuple[float, float, float, float]]] = {}
-    try:
-        control = capture.production_run("crossfade", 1000, {}, run_id=1)
-        runs = {f"{c.identity}/{c.variant}": capture.production_run(c.identity, c.duration_ms, c.settings,
-                                                                    run_id=index) for index, c in
-                enumerate(keys, start=2)}
-        progresses = [0.05 + 0.9 * index / max(1, frames - 1) for index in range(frames)]
-        for pass_index in range(passes):
-            capture.render(control, 0.5)                                     # the control's run started, untimed
-            control_ms = _median([capture.render(control, 0.5)[1] for _ in range(NATIVE_CONTROL_FRAMES)])
-            order = list(runs)
-            offset = pass_index % max(1, len(order))
-            for key in order[offset:] + order[:offset]:
-                run = runs[key]
-                for progress in (0.2, 0.5, 0.8):                             # the run started and its state built, untimed
-                    capture.render(run, progress)
-                times = [capture.render(run, progress)[1] for progress in progresses]
-                ordered = sorted(times)
-                median, p90 = _median(times), ordered[min(len(ordered) - 1, int(0.9 * len(ordered)))]
-                samples.setdefault(key, []).append((median / control_ms if control_ms > 0 else 0.0, median, p90, control_ms))
-                print(f"  transition {key:34s} pass {pass_index + 1}: {median:7.2f} ms ({median / control_ms:5.2f}x control)",
-                      flush=True)
-    finally:
-        capture.close()
+    control = capture.production_run("crossfade", 1000, {}, run_id=1)
+    runs = {f"{c.identity}/{c.variant}": capture.production_run(c.identity, c.duration_ms, c.settings,
+                                                                run_id=index) for index, c in
+            enumerate(keys, start=2)}
+    progresses = [0.05 + 0.9 * index / max(1, frames - 1) for index in range(frames)]
+    for pass_index in range(passes):
+        capture.render(control, 0.5)                                     # the control's run started, untimed
+        control_ms = _median([capture.render(control, 0.5)[1] for _ in range(NATIVE_CONTROL_FRAMES)])
+        order = list(runs)
+        offset = pass_index % max(1, len(order))
+        for key in order[offset:] + order[:offset]:
+            run = runs[key]
+            for progress in (0.2, 0.5, 0.8):                             # the run started and its state built, untimed
+                capture.render(run, progress)
+            times = [capture.render(run, progress)[1] for progress in progresses]
+            ordered = sorted(times)
+            median, p90 = _median(times), ordered[min(len(ordered) - 1, int(0.9 * len(ordered)))]
+            samples.setdefault(key, []).append((median / control_ms if control_ms > 0 else 0.0, median, p90, control_ms))
+            print(f"  transition {key:34s} pass {pass_index + 1}: {median:7.2f} ms ({median / control_ms:5.2f}x control)",
+                  flush=True)
     results = {}
     for key, rows in samples.items():
         best = min(rows)
@@ -225,37 +190,20 @@ def main() -> int:
         old, new = (json.loads(p.read_text(encoding="utf-8")) for p in args.compare_only)
         return 1 if compare(old, new) else 0
 
-    from PySide6.QtGui import QGuiApplication
-
-    if QGuiApplication.instance() is None:           # the transition capture's GL process, by name (Vulkan is the default)
-        from rendering.quick.bootstrap import configure_quick_graphics
-
-        configure_quick_graphics(backend="opengl", reason="overhead-baseline")
-    QGuiApplication.instance() or QGuiApplication(sys.argv)
     width, height = (int(v) for v in args.size.lower().split("x"))
     size = (width, height)
     data = {"commit": _commit(), "date": _dt.datetime.now().isoformat(timespec="seconds"), "size": args.size,
             "frames": args.frames, "passes": args.passes, "match": args.match}
-    from OpenGL import GL as gl
-    from tools.labs.render_target import OffscreenRenderTarget
-
-    capture = OffscreenRenderTarget(*size)
+    capture = NativeTransitionCapture(*size)
     try:
-        bench = PairedBench(gl, capture, crossfade_control(capture), args.match)
         print("Transitions")
-        data["transitions"] = measure_transitions(bench, args.frames, args.passes, args.max_rounds)
-        data["load"] = load = bench.load()
-        data["renderer"] = gl.glGetString(gl.GL_RENDERER).decode()
+        data["transitions"] = measure_transitions(capture, args.frames, args.passes, args.match)
+        data["load"] = {}  # Native passes have no paired GL query samples.
+        state = capture.host.state()
+        data["renderer"] = f"{state['backend']} {state['device_name']}"
     finally:
         capture.close()
-    print(f"  load: {load.get('admitted')}/{load.get('controls')} passes admitted; control GPU quiet "
-          f"{load.get('control_gpu_quiet', 0):.3f} ms, range "
-          f"{load.get('control_gpu_min', 0):.3f}-{load.get('control_gpu_max', 0):.3f} ms, wall CPU "
-          f"{load.get('control_cpu_min', 0):.3f}-{load.get('control_cpu_max', 0):.3f} ms")
-    print(f"  conditions: other processes' CPU median {load.get('cpu_others_median', '?')}% (max "
-          f"{load.get('cpu_others_max', '?')}%), memory {load.get('memory_used_median', '?')}%, GPU busy "
-          f"{load.get('gpu_util_median', '?')}% (max {load.get('gpu_util_max', '?')}%), GPU clock "
-          f"{load.get('gpu_clock_mhz_median', '?')} MHz, {load.get('gpu_temp_c_median', '?')} C")
+    print(f"  {data['renderer']}: native wall time only. GL load and query timings unavailable.")
     suffix = f"_{''.join(c if c.isalnum() else '-' for c in args.match)}" if args.match else ""
     from tools import artifact_paths
 

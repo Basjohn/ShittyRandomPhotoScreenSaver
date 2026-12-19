@@ -164,6 +164,53 @@ in-process settings tests flip with the suite. Moved here, the tools whose subje
 - **`tools/onboarding_preview_foundry.py`** (Settings' onboarding previews) is left for its own batch. Its previews
   are shipped assets (`onboarding_assets.rcc`), so new pixels are a media change: propose them first.
 
+### Phase 2, batch 2 (19 Dec)
+
+Evidence for both batches: `.artifacts/evidence/architecture/vulkan_tool_migration/20261219_codex/`.
+
+- **The six `qtquick_*_smoke.py` widget tools** used a shown window to drive `grabToImage`. Drop the pin, start
+  the backend after the application, then use `surface_material_capture.NativeHiddenScene` and `crop_item` on the
+  readback. Report the started API and scene ratio. A crop includes what the scene drew in the item's rectangle.
+  The fixture cases that repeat a model identity each need their own ordinary presentation host on the same scene.
+  Retire them before closing the scene. Friend Pulse reserves the host before checking for Qt messages so the
+  device announcement reaches the log before widget construction.
+- **Clock, Friend Pulse/System Stats, Gmail, Reddit and Weather** produced 4, 8, 4, 4 and 5 nonempty captures.
+  The same hidden scene on OpenGL gave identical case fields apart from paths. Maximum channel differences on the
+  busy backgrounds were 2, 4, 2, 3 and 2 levels respectively. Straight RGBA differed by up to 85 levels, premultiplied
+  by at most 4. The sampled Friend Pulse glow differed by less than 0.001. The original shown windows were never run.
+- **Abandonment Issues** needed one approved fixture repair. The empty constructor required 30 arguments.
+  Use `AbandonmentIssuesPresentationConfig.from_widgets_mapping({})` as the base for the same case overrides,
+  as in `tests/test_qtquick_abandonment_issues_presentation.py`. All five cases ran on both APIs with matching
+  metadata apart from paths. The busy backgrounds differed by at most two levels.
+
+### Phase 2, batch 3 (19 Dec)
+
+- **`native_transition_capture`** starts the default backend when it creates the application. A 320 by 180
+  Crossfade at half progress was pixel-identical on Vulkan and OpenGL.
+- **`owner_worker_gate`** starts the backend before its unshown runtime and keeps the existing retirement drain.
+  Spectrum to Extruded Bubble matched in process and on the worker for 549 frames. **`spectrum_filter_diagnostic`**
+  also starts the backend on the normal platform. Its ordinary and expanded owners agreed on source targets and
+  displayed values over 23 inputs of `samesea_sustainedchallenge` with the frozen tier 2 fixture. Both JSONL
+  streams matched OpenGL byte for byte. These checks cover records, not rendered pixels.
+- **`owner_render_parity --api`** defaults to Vulkan for the native compare. The separate worker comparison
+  keeps its GL owner scene because it refuses Vulkan. A playing record that builds pipelines holds the target,
+  even when it builds the last pipeline. The next publication advances preparation. Check the
+  current composite's accepted count and warm progress before reading the held target. Pending work alone never
+  ends the draw wait.
+  - Spectrum to Extruded Bubble, input 361: the core accepted the frame and created two pipelines. Another 600
+    hidden frames left its record count at three and draws at zero. Playing streams advance on a new publication
+    (`native/core/src/mode_content.cpp`, `warmAsksNextRecord`). The mirror now reads the held target for that input.
+    The full replay finished all 549 inputs and matched all 361 hashes from before the timeout. Traced and
+    uninstrumented runs held 16 and 4 warming inputs respectively and differed at 12 hashes. Native-only replay
+    preserves product warm-up timing. No acceptance baseline was compared.
+- **`bubble_particle_brightness_probe --backend`** defaults to Vulkan (32 cases). Create the application directly
+  after selecting the API so a second bootstrap cannot override an explicit OpenGL request. Against that control,
+  30 whole frames matched exactly and two differed by at most one level. Four radiance hashes differed.
+- **`overhead_baseline`** measures only native transition wall times. Its outer GL target supplied dimensions
+  and the GL renderer string. The paired GL queries never ran, so the load block was empty. Take the size and
+  renderer from the actual capture and keep the empty load block. Use scratch for the one-frame check. No timing
+  baseline was taken.
+
 ## Rules every change keeps
 
 - **No visible window, ever.** The never-shown host only; never `d1_run` (the lead's) and never Display 0.

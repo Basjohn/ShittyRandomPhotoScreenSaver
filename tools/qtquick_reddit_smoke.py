@@ -15,18 +15,20 @@ if str(ROOT) not in sys.path:
 from rendering.quick.bootstrap import (  # noqa: E402
     configure_quick_environment,
     configure_quick_graphics,
+    start_quick_backend,
 )
 
 
 configure_quick_environment()
-configure_quick_graphics(backend="opengl", reason="qtquick-reddit-smoke")  # an unhosted QQuickWindow: OpenGL
+configure_quick_graphics(reason="qtquick-reddit-smoke")
 
-from PySide6.QtCore import QEventLoop, QObject, QSize, QTimer  # noqa: E402
+from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter  # noqa: E402
-from PySide6.QtQuick import QQuickItem, QQuickWindow  # noqa: E402
 
 from core.reddit_preparation import RedditPost  # noqa: E402
-from rendering.quick.scene_controller import QuickSceneFactory  # noqa: E402
+from PIL.ImageQt import toqimage  # noqa: E402
+from tools.onboarding_preview_foundry import crop_item  # noqa: E402
+from tools.surface_material_capture import NativeHiddenScene  # noqa: E402
 from rendering.quick.widgets.host import (  # noqa: E402
     OrdinaryWidgetPresentationHost,
     OverlayWidgetGeometry,
@@ -109,22 +111,6 @@ def _posts(now: float) -> tuple[RedditPost, ...]:
     )
 
 
-def _grab(item: QQuickItem, size: QSize) -> QImage:
-    result = item.grabToImage(size)
-    loop = QEventLoop()
-    timer = QTimer()
-    timer.setSingleShot(True)
-    timer.timeout.connect(loop.quit)
-    result.ready.connect(loop.quit)
-    timer.start(5000)
-    loop.exec()
-    timer.stop()
-    image = result.image()
-    if image.isNull():
-        raise RuntimeError("Reddit grabToImage returned a null image")
-    return image
-
-
 def _busy(image: QImage, path: Path) -> None:
     canvas = QImage(image.size(), QImage.Format.Format_ARGB32_Premultiplied)
     painter = QPainter(canvas)
@@ -144,27 +130,11 @@ def _busy(image: QImage, path: Path) -> None:
 
 
 def run(output_dir: Path) -> dict[str, object]:
-    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
-    owner = QObject()
-    factory = QuickSceneFactory(owner)
-    window = QQuickWindow()
-    window.resize(1280, 760)
-    context, root = factory.create_display_root(
-        owner=owner, screen_index=0, runtime_generation=1
-    )
-    root.setParent(window.contentItem())
-    root.setParentItem(window.contentItem())
-    root.setWidth(window.width())
-    root.setHeight(window.height())
-    host_item = root.findChild(QQuickItem, "ordinaryWidgetHost")
-    if host_item is None:
-        raise RuntimeError("ordinary widget host is unavailable")
-    host = OrdinaryWidgetPresentationHost(
-        host_item=host_item,
-        context=context,
-        create_overlay_item=factory.create_overlay_widget,
-        create_family_item=factory.create_ordinary_widget_family,
-    )
+    _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    backend = start_quick_backend()
+    scene = NativeHiddenScene(1280, 760)
+    owner = scene.owner
+    hosts = []
     cases = (
         ("reddit_ready_card_se", _config("reddit"), "SE", "ready", 4, OverlayWidgetGeometry(35, 35, 590, 305)),
         ("reddit2_ready_no_card_nw", _config("reddit2", show_background=False, font_size=22), "NW", "ready", 3, OverlayWidgetGeometry(35, 400, 590, 275)),
@@ -189,19 +159,26 @@ def run(output_dir: Path) -> dict[str, object]:
                 model.publish_posts((), now_ts=now)
             if state == "cached_error":
                 model.publish_error("Offline - showing cached posts")
+            # Cases repeat the same model identity. Each needs its own registry on the shared scene.
+            host = OrdinaryWidgetPresentationHost(
+                host_item=scene.find("ordinaryWidgetHost"),
+                context=scene.qml_context,
+                create_overlay_item=scene.factory.create_overlay_widget,
+                create_family_item=scene.factory.create_ordinary_widget_family,
+            )
+            hosts.append(host)
             presentation = RetainedRedditPresentation(
                 host=host, model=model, geometry=geometry
             )
             presentation.activate()
             presentations.append((name, config, direction, geometry, presentation))
-        window.show()
+        scene.render()
         settle = QEventLoop()
         QTimer.singleShot(1000, settle.quit)
         settle.exec()
+        frame = scene.read()
         for name, config, direction, geometry, presentation in presentations:
-            image = _grab(
-                presentation.item, QSize(int(geometry.width), int(geometry.height))
-            )
+            image = toqimage(crop_item(scene, frame, presentation.item))
             path = output_dir / f"{name}.png"
             busy_path = output_dir / f"{name}_busy.png"
             image.save(str(path), "PNG")
@@ -217,19 +194,13 @@ def run(output_dir: Path) -> dict[str, object]:
                 }
             )
     finally:
-        host.retire_all()
-        window.hide()
-        root.setParentItem(None)
-        root.setParent(None)
-        root.deleteLater()
-        context.deleteLater()
-        window.deleteLater()
-        owner.deleteLater()
-        app.processEvents()
+        for host in hosts:
+            host.retire_all()
+        scene.close()
     payload = {
-        "graphics_api": "OpenGL",
+        "graphics_api": backend.qt_graphics_api,
         "render_loop": "threaded",
-        "device_pixel_ratio": window.devicePixelRatio(),
+        "device_pixel_ratio": scene.dpr,
         "cases": manifest,
     }
     manifest_path = output_dir / "manifest.json"

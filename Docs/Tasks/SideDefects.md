@@ -4,9 +4,9 @@
 
 ## Summary
 
-The temporary checklist of side defects: an unbounded hidden-host frame wait, a Studio tooltip test that fails under the
-suite's load, two watches with no work owed (an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec
-stall pair) and a lab check owed at reuse.
+The temporary checklist of side defects covers an unbounded hidden-host frame wait, a Studio tooltip test that fails
+under the suite's load, two watches with no work owed (an unreproduced Extruded Bubble P repeat frame, an unreproduced
+18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 

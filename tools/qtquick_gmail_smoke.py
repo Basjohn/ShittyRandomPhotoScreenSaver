@@ -17,18 +17,21 @@ if str(ROOT) not in sys.path:
 from rendering.quick.bootstrap import (  # noqa: E402
     configure_quick_environment,
     configure_quick_graphics,
+    start_quick_backend,
 )
 
 
 configure_quick_environment()
-configure_quick_graphics(backend="opengl", reason="qtquick-gmail-smoke")  # an unhosted QQuickWindow: OpenGL
+configure_quick_graphics(reason="qtquick-gmail-smoke")
 
-from PySide6.QtCore import QEventLoop, QObject, QSize, QTimer  # noqa: E402
+from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter  # noqa: E402
-from PySide6.QtQuick import QQuickItem, QQuickWindow  # noqa: E402
+from PySide6.QtQuick import QQuickItem  # noqa: E402
 
 from core.gmail.gmail_client import EmailMetadata  # noqa: E402
-from rendering.quick.scene_controller import QuickSceneFactory  # noqa: E402
+from PIL.ImageQt import toqimage  # noqa: E402
+from tools.onboarding_preview_foundry import crop_item  # noqa: E402
+from tools.surface_material_capture import NativeHiddenScene  # noqa: E402
 from rendering.quick.widgets.gmail import (  # noqa: E402
     GmailPresentationConfig,
     GmailPresentationModel,
@@ -156,22 +159,6 @@ def _emails() -> tuple[EmailMetadata, ...]:
     )
 
 
-def _grab(item: QQuickItem, size: QSize) -> QImage:
-    result = item.grabToImage(size)
-    loop = QEventLoop()
-    timer = QTimer()
-    timer.setSingleShot(True)
-    timer.timeout.connect(loop.quit)
-    result.ready.connect(loop.quit)
-    timer.start(5000)
-    loop.exec()
-    timer.stop()
-    image = result.image()
-    if image.isNull():
-        raise RuntimeError("Gmail grabToImage returned a null image")
-    return image
-
-
 def _find_visual_item(root: QQuickItem, object_name: str) -> QQuickItem | None:
     if root.objectName() == object_name:
         return root
@@ -202,26 +189,10 @@ def _busy(image: QImage, path: Path) -> None:
 
 def run(output_dir: Path) -> dict[str, object]:
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
-    owner = QObject()
-    factory = QuickSceneFactory(owner)
-    window = QQuickWindow()
-    window.resize(1500, 920)
-    context, root = factory.create_display_root(
-        owner=owner, screen_index=0, runtime_generation=1
-    )
-    root.setParent(window.contentItem())
-    root.setParentItem(window.contentItem())
-    root.setWidth(window.width())
-    root.setHeight(window.height())
-    host_item = root.findChild(QQuickItem, "ordinaryWidgetHost")
-    if host_item is None:
-        raise RuntimeError("ordinary widget host is unavailable")
-    host = OrdinaryWidgetPresentationHost(
-        host_item=host_item,
-        context=context,
-        create_overlay_item=factory.create_overlay_widget,
-        create_family_item=factory.create_ordinary_widget_family,
-    )
+    backend = start_quick_backend()
+    scene = NativeHiddenScene(1500, 920)
+    owner = scene.owner
+    hosts = []
     cases = (
         (
             "gmail_grouped_popup_card",
@@ -274,6 +245,14 @@ def run(output_dir: Path) -> dict[str, object]:
         for name, config, direction, state, emails, unread, popup, geometry in cases:
             style = GmailPresentationStyle.project(config, _shadows(direction))
             model = GmailPresentationModel(config, style, parent=owner)
+            # Cases repeat the same model identity. Each needs its own registry on the shared scene.
+            host = OrdinaryWidgetPresentationHost(
+                host_item=scene.find("ordinaryWidgetHost"),
+                context=scene.qml_context,
+                create_overlay_item=scene.factory.create_overlay_widget,
+                create_family_item=scene.factory.create_ordinary_widget_family,
+            )
+            hosts.append(host)
             presentation = RetainedGmailPresentation(
                 host=host, model=model, geometry=geometry
             )
@@ -292,7 +271,7 @@ def run(output_dir: Path) -> dict[str, object]:
             presentations.append(
                 (name, config, direction, state, popup, geometry, presentation)
             )
-        window.show()
+        scene.render()
         settle = QEventLoop()
         QTimer.singleShot(1000, settle.quit)
         settle.exec()
@@ -321,9 +300,8 @@ def run(output_dir: Path) -> dict[str, object]:
                 presentation.item.setProperty("activeActionUnread", True)
                 presentation.item.setProperty("activeActionArchiveSupported", True)
                 app.processEvents()
-            image = _grab(
-                presentation.item, QSize(int(geometry.width), int(geometry.height))
-            )
+            frame = scene.read()
+            image = toqimage(crop_item(scene, frame, presentation.item))
             path = output_dir / f"{name}.png"
             busy_path = output_dir / f"{name}_busy.png"
             image.save(str(path), "PNG")
@@ -340,19 +318,13 @@ def run(output_dir: Path) -> dict[str, object]:
                 }
             )
     finally:
-        host.retire_all()
-        window.hide()
-        root.setParentItem(None)
-        root.setParent(None)
-        root.deleteLater()
-        context.deleteLater()
-        window.deleteLater()
-        owner.deleteLater()
-        app.processEvents()
+        for host in hosts:
+            host.retire_all()
+        scene.close()
     payload = {
-        "graphics_api": "OpenGL",
+        "graphics_api": backend.qt_graphics_api,
         "render_loop": "threaded",
-        "device_pixel_ratio": window.devicePixelRatio(),
+        "device_pixel_ratio": scene.dpr,
         "cases": manifest,
     }
     manifest_path = output_dir / "manifest.json"

@@ -346,16 +346,18 @@ class OwnerRig:
         from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
         from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding, VisualizerHostServices
 
-        if QApplication.instance() is None:       # the owner replay's GL process, by name (Vulkan is the default)
+        owns_app = QApplication.instance() is None
+        if owns_app:
             from rendering.quick.bootstrap import configure_quick_graphics
 
-            configure_quick_graphics(backend="opengl", reason="owner-worker-gate")
+            configure_quick_graphics(reason="owner-worker-gate")
         app = QApplication.instance() or QApplication([])
-        self.app = app
-        if sys.platform == "linux":
+        if owns_app or sys.platform == "linux":
+            # Linux requires its native owner even for a caller's unshown Quick window.
             from rendering.quick.bootstrap import start_quick_backend
 
-            start_quick_backend()  # Linux requires its native owner before even an unshown Quick window.
+            start_quick_backend()
+        self.app = app
         factory = QuickSceneFactory()
         runtime = QuickDisplayRuntime(
             screen_index=0, runtime_generation=GENERATION, screen=app.primaryScreen(), scene_factory=factory,
