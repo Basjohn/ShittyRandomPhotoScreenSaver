@@ -81,6 +81,16 @@ transparent frame:
      early-out's 77 pixels), dilated by the radius plus the read level's bilinear footprint (2^(level+1) px), lets the
      gather return zero exactly where nothing reaches: P unchanged, no look sign-off. Build order: the split control and
      the tile skip in one build; the half-resolution gather only if the covered tiles still cost too much.
+   - **Split measured 19 Dec (build 87d0b263, `native_stream_cost.py --stage-control skip_defocus_sprites`, Vulkan 4K,
+     `lit_glass_sparse/20261218_kelp_deliveries`; `.artifacts/evidence/performance/defocus/20261219_split`):**
+     `near_defocus` 6.21 ms with the highlight sprites, 1.29 ms without; the whole record 8.77 -> 3.90 ms. The sprites
+     are about 4.9 ms, the gather about 1.3: **the lever is the sprites**, and the gather's tile skip is dropped (at
+     most 1.3 ms). The sprite vertex shader already parks a sprite that adds nothing off-screen, so the cost is either
+     the bright sprites' blended discs (radius up to the circle plus 1 px, overdraw at 4K) or the vertex work: four
+     vertices with three texture reads for every texel of the read level. Next: one build that splits those two (a
+     control drawing the sprites with one vertex each, i.e. no fill), then the matching cut: an exact compaction (a
+     compute pass lists the bright texels, an indirect draw) if vertices dominate; the sprites drawn into a
+     half-resolution target and composited (lossy, 3x sheets) if fill dominates.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device

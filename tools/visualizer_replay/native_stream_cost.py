@@ -153,6 +153,14 @@ def _run(args, cleanup) -> dict:
     if not core.module.stage_control("time_scene_passes", False):
         report["error"] = "this module has no time_scene_passes"
         return report
+    # Opt-in core stage controls (harness diagnostics such as skip_defocus_sprites), on for the whole run and off
+    # again at teardown; one the module does not know is refused.
+    for control in getattr(args, "stage_control", None) or ():
+        if not core.module.stage_control(control, True):
+            report["error"] = f"this module has no stage control {control!r}"
+            return report
+        cleanup.callback(core.module.stage_control, control, False)
+    report["stage_controls"] = list(getattr(args, "stage_control", None) or ())
     module, base = nsp._harness(mode)
     nsp._configure(module, inputs)
     base.SCENE_QML = nsp.SCENE_QML % {b"margin": base.MARGIN}
@@ -323,6 +331,9 @@ def main(argv=None) -> int:
     parser.add_argument("--start", type=int, default=1200, help="the first timed input (default: 1200, ~13 s in)")
     parser.add_argument("--warm", type=int, default=60,
                         help="raw input span before --start; actual drawn warm inputs are counted in the report")
+    parser.add_argument("--stage-control", action="append", default=[],
+                        help="a core stage control set on for the run (repeatable; diagnostics, e.g. "
+                             "skip_defocus_sprites)")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, default=None,
                         help="the report's folder under the evidence layout (default: print only)")
     args = parser.parse_args(argv)
