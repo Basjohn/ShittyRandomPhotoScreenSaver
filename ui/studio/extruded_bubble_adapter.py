@@ -25,7 +25,7 @@ from core.settings.visualizer_mode_settings import (
     SceneCameraPosition, ScenePath, Toggle, Triangle, require_mode_settings,
 )
 from ui.studio import clip_loop, framed
-from ui.studio.exact_replay import PassRestart
+from ui.studio.exact_replay import ExactReplay
 from ui.studio.registry import studio_title
 from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.schema import (
@@ -415,8 +415,11 @@ def build_frame(snapshot, parameters: Mapping[str, object]):
     return ExtrudedBubbleFrame(**kwargs)
 
 
-class ExtrudedBubbleStudioEvaluator(PassRestart):
-    """Own frame runtime (own simulation), stepped deterministically through one fixture's inputs."""
+class ExtrudedBubbleStudioEvaluator(ExactReplay):
+    """Own frame runtime (own simulation), stepped deterministically through one fixture's inputs. The exact history
+    and the frame budget are the shared ``ui.studio.exact_replay.ExactReplay`` (no checkpoints: the runtime keeps no
+    capturable state, so a replay starts at the fixture start): an edit made while paused replays over several
+    evaluations within the Studio's frame budget, the frame shown staying on screen until it lands."""
 
     def __init__(self) -> None:
         table, _duration = _synthetic_table()
@@ -428,8 +431,12 @@ class ExtrudedBubbleStudioEvaluator(PassRestart):
         self._parameters = None
         self._frozen = None
         self._wanted = None
-        self._anchor = clip_loop.Anchor()
+        self._origin = 0.0
+        self._controls = None            # the controls the history is stepped with
+        self._presented = None           # the snapshot of the frame shown (``restyle`` re-presents it)
+        self._shown = None
         self.steps_run = 0
+        self.rewinds = 0
         self._restart()
 
     def fixtures(self) -> tuple[StudioFixture, ...]:
@@ -445,21 +452,16 @@ class ExtrudedBubbleStudioEvaluator(PassRestart):
     def select(self, fixture_id: str) -> StudioFixture:
         self._inputs = self._recorded[fixture_id] if fixture_id in self._recorded else SyntheticInputs(fixture_id)
         self._restart()
+        self._shown = self._presented = None
         return self.fixture
 
     def _restart(self) -> None:
-        from widgets.spotify_visualizer.extruded_bubble_frame_runtime import ExtrudedBubbleFrameRuntime
+        """A new history (a new fixture or analysis); the frame shown stays until the replay lands."""
         if self._runtime is not None:
             self._runtime.retire()
-        self._runtime = ExtrudedBubbleFrameRuntime()
-        self._iterator = iter(clip_loop.unrolled_ticks(self._inputs, self.fixture.duration))
-        self._pending: AdvanceInput | None = None
-        self._time = -math.inf
-        self._last = None
-        self._last_step: AdvanceInput | None = None
-        self._controls = None            # the controls the history was stepped with
-        self._approximate = False        # history was stepped with controls other than the current ones
-        self._carried = False            # ... and played on through an edit (``PassRestart``)
+        self._runtime = None
+        self._controls = None
+        self._reset_history()
 
     def _derive(self, values: Mapping[str, Any], revision: Any):
         """(frozen renderer parameters, simulation controls) for ``values``; an equal revision skips the work."""
@@ -472,72 +474,80 @@ class ExtrudedBubbleStudioEvaluator(PassRestart):
             self._revision = revision
         return self._frozen, self._wanted
 
-    def _advance(self, step: AdvanceInput, controls, onsets=None):
+    # replay hooks (ExactReplay) ------------------------------------------------
+    def _tick_time(self, step: AdvanceInput) -> float:
+        return step.now - self._origin
+
+    def _run(self, step: AdvanceInput, onsets=None):
         snapshot = self._runtime.advance(onsets=step.onsets if onsets is None else onsets, now_ts=step.now,
                                          playing=step.playing, identity=step.identity,
-                                         source_identity=step.source_identity, controls=controls,
+                                         source_identity=step.source_identity, controls=self._controls,
                                          body_bands=step.body_bands, play_ramping=step.play_ramping)
         self.steps_run += 1
         return snapshot
+
+    def _step(self, step: AdvanceInput) -> None:
+        self._last = self._run(step)
+        self._last_tick = step
+
+    def _restep(self) -> None:
+        self._last = self._run(self._last_tick, onsets=())     # production's live edit: dt = 0, no onsets
+
+    def _best_checkpoint(self, signature, time: float):
+        return None
+
+    def _checkpoint(self) -> None:
+        pass
+
+    def _rewind_to_start(self, values: Mapping[str, Any], signature) -> None:
+        from widgets.spotify_visualizer.extruded_bubble_frame_runtime import ExtrudedBubbleFrameRuntime
+        self._runtime.retire()
+        self._runtime = ExtrudedBubbleFrameRuntime()
+        self._controls = self._wanted
+        self._signature = signature
+
+    def _restyle(self, values: Mapping[str, Any], signature=None) -> None:
+        self._controls = self._wanted
+        self._signature = signature
+
+    def _can_pause(self) -> bool:
+        return self._shown is not None
+
+    def _present(self, values: Mapping[str, Any]):
+        if self._last is None:
+            raise RuntimeError("Fixture produced no logical step")
+        self._presented = self._last
+        return build_frame(self._last, self._frozen)
 
     def evaluate(self, time: float, values: Mapping[str, Any], *, exact: bool = True, revision: Any = None):
         """The frame ``time`` seconds into the fixture under ``values``.
 
         ``exact``: the production runtime replayed from the fixture start with these values' simulation controls,
-        so equal fixture/values/time give equal frames. A values change that leaves the simulation controls equal
-        (light, water, glass, lens, camera...) only re-presents the same logical instant: the simulation would step
-        identically. ``exact=False`` (a live gesture) re-publishes the current step with new controls (dt = 0, no
-        time moves) instead of replaying, and so does any change while playing (``PassRestart``)."""
-        at = float(time)
-        anchor = self._anchor = self._anchor.sync(getattr(self._inputs, "period", 0.0))
-        # A seamless loop plays on through its wrap in the transport's unrolled time (``ui/studio/clip_loop.py``).
-        time = max(0.0, anchor.virtual(at)) if anchor.looped else max(0.0, min(at, self.fixture.duration))
-        if self._last is None and self._time == -math.inf:
-            # A new history (new inputs: a selection, a re-analysed clip landing) begins at the pass the instant is in
-            # (it replayed every pass played so far from the clip start before), and while playing a long replay
-            # restarts the pass instead.
-            if anchor.looped:
-                time = anchor.rebase(at)
-            time = self._restart_point(time)
-        if time < self._time:
-            self._restart()
-            if anchor.looped:
-                time = anchor.rebase(at)
-        frozen, controls = self._derive(values, revision)
-        changed = self._controls is not None and controls != self._controls
-        stale = changed or self._approximate
-        if exact and (stale or self._carried) and not self._plays_on(time, self._time, stale=stale):
-            self._restart()
-            if anchor.looped:
-                time = anchor.rebase(at)       # a replay from the start of the pass the instant is in
-        elif changed or (exact and stale):
-            self._approximate, self._carried = not exact, self._carried or exact
-            if self._last_step is not None and time == self._time:
-                self._last = self._advance(self._last_step, controls, onsets=())
-                self._controls = controls
-                return build_frame(self._last, frozen)
-        self._controls = controls
-        origin = getattr(self._inputs, "_origin", 0.0)
-        while True:
-            step = self._pending if self._pending is not None else next(self._iterator, None)
-            self._pending = None
-            if step is None or step.now - origin > time + 1e-9:
-                self._pending = step
-                break
-            self._last = self._advance(step, controls)
-            self._last_step = step
-        self._time = time
-        if self._last is None:
-            raise RuntimeError("Fixture produced no logical step")
-        return build_frame(self._last, frozen)
+        so equal fixture/values/time give equal frames; with a frame budget the replay may take several evaluations
+        (``converging``), the last frame shown staying meanwhile. A values change that leaves the simulation controls
+        equal (light, water, glass, lens, camera...) only re-presents the same logical instant: the simulation would
+        step identically. ``exact=False`` (a live gesture) re-publishes the current step with new controls (dt = 0,
+        no time moves) instead of replaying, and so does any change while playing (``PassRestart``)."""
+        deadline = self._deadline()
+        time = self._history_time(time)
+        fresh = self._runtime is None
+        _frozen, controls = self._derive(values, revision)
+        if fresh:
+            from widgets.spotify_visualizer.extruded_bubble_frame_runtime import ExtrudedBubbleFrameRuntime
+            self._runtime = ExtrudedBubbleFrameRuntime()
+            self._ticks = clip_loop.unrolled_ticks(self._inputs, self.fixture.duration)
+            self._origin = getattr(self._inputs, "_origin", 0.0)
+            self._controls = controls
+            self._signature = controls
+        return self._replay(time, values, controls, exact=exact, deadline=deadline)
 
     def restyle(self, values: Mapping[str, Any]):
         """The instant last evaluated, re-presented under other render-side ``values`` (no stepping, no replay):
         truthful for controls the simulation does not read (light, rays, water, glass, lens); None before any
         evaluation."""
-        if self._last is None:
+        if self._presented is None:
             return None
-        return build_frame(self._last, render_parameters(values))
+        return build_frame(self._presented, render_parameters(values))
 
     def timeline(self, samples: int = 240) -> list[float]:
         """The selected input's passage drive over its duration (0..1), for the transport's scrub track."""
@@ -557,7 +567,7 @@ class ExtrudedBubbleStudioEvaluator(PassRestart):
 
     def measurements(self) -> dict[str, dict[str, float]]:
         """Read-only live values of the evaluator's own simulation snapshot (trace channels)."""
-        snapshot = self._last
+        snapshot = self._presented
         if snapshot is None:
             return {"sources": {}, "targets": {}, "signals": {}}
         from widgets.spotify_visualizer.extruded_bubble_simulation import MAX_BUBBLES
@@ -569,8 +579,9 @@ class ExtrudedBubbleStudioEvaluator(PassRestart):
     def release(self) -> None:
         if self._runtime is not None:
             self._runtime.retire()
-        self._runtime = self._iterator = self._pending = self._last = self._last_step = None
+        self._runtime = self._shown = self._presented = None
         self._frozen = self._parameters = self._wanted = self._controls = None
+        self._reset_history()
 
 
 # ------------------------------------------------------------------ camera + handles

@@ -25,7 +25,7 @@ from typing import Any, Iterable, Mapping
 from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio import clip_loop, framed
 from widgets.spotify_visualizer.bubble_viewport_profile import BUBBLE_CARD_CAPACITY
-from ui.studio.exact_replay import PassRestart
+from ui.studio.exact_replay import ExactReplay
 from ui.studio.registry import studio_title
 from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.schema import StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties
@@ -314,8 +314,11 @@ def presentation_keys() -> tuple[str, ...]:
 
 
 # ------------------------------------------------------------------------- evaluator
-class BubbleStudioEvaluator(PassRestart):
-    """Own runtime controller and Bubble runtime, stepped deterministically through one fixture's ticks."""
+class BubbleStudioEvaluator(ExactReplay):
+    """Own runtime controller and Bubble runtime, stepped deterministically through one fixture's ticks. The exact
+    history and the frame budget are the shared ``ui.studio.exact_replay.ExactReplay`` (no checkpoints: the runtime
+    keeps no capturable state, so a replay starts at the fixture start): an edit made while paused replays over
+    several evaluations within the Studio's frame budget, the frame shown staying on screen until it lands."""
 
     def __init__(self) -> None:
         table, _duration = _synthetic_table()
@@ -325,10 +328,11 @@ class BubbleStudioEvaluator(PassRestart):
         self._controller = None
         self._engine = None
         self._extent: tuple[float, float] | None = None
-        self._signature = None
         self._presentation = None
-        self._anchor = clip_loop.Anchor()
+        self._origin = 0.0
+        self._shown = None
         self.steps_run = 0
+        self.rewinds = 0
         self._reset_history()
 
     # fixtures ---------------------------------------------------------------
@@ -345,6 +349,7 @@ class BubbleStudioEvaluator(PassRestart):
     def select(self, fixture_id: str) -> StudioFixture:
         self._inputs = self._recorded[fixture_id] if fixture_id in self._recorded else SyntheticInputs(fixture_id)
         self._retire()
+        self._shown = None
         return self.fixture
 
     def set_viewport_extent(self, extent) -> None:
@@ -356,28 +361,24 @@ class BubbleStudioEvaluator(PassRestart):
             self._retire()
 
     # lifecycle --------------------------------------------------------------
-    def _reset_history(self) -> None:
-        self._iterator = None
-        self._pending: TickInput | None = None
-        self._time = -math.inf
-        self._last_tick: TickInput | None = None
-        self._approximate = self._carried = False
-
     def _retire(self) -> None:
+        """A new history (lifecycle); the frame shown stays until the replay lands."""
+        self._retire_controller()
+        self._presentation = None
+        self._reset_history()
+
+    def _retire_controller(self) -> None:
         controller, self._controller = self._controller, None
         if controller is not None:
             from widgets.spotify_visualizer.bubble_frame_runtime import BubbleFrameRuntime
             runtime = controller.peek_logical_mode_state(MODE)
             if isinstance(runtime, BubbleFrameRuntime):
                 runtime.retire()
-        self._signature = None
-        self._presentation = None
-        self._reset_history()
 
-    def _start(self, values: Mapping[str, Any]) -> None:
+    def _build(self, values: Mapping[str, Any]) -> None:
         from widgets.spotify_visualizer.feature_replay import configure_offline_controller
         from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
-        self._retire()
+        self._retire_controller()
         if self._engine is None:
             self._engine = _fixture_engine_type()(32)
         engine = self._engine
@@ -389,8 +390,6 @@ class BubbleStudioEvaluator(PassRestart):
         if self._extent is not None:
             controller.hydrate_committed_layout_metrics(self._extent, 0)
         self._controller = controller
-        self._iterator = iter(clip_loop.unrolled_ticks(self._inputs, self.fixture.duration))
-        self._signature = self._simulation_signature(values)
         self._presentation = self._presentation_signature(values)
 
     @staticmethod
@@ -421,7 +420,10 @@ class BubbleStudioEvaluator(PassRestart):
         controller.technical_config_cache = build_technical_cache(None, model)
         apply_controller_technical_config(controller, resolve_technical_config(controller.technical_config_cache, MODE),
                                           reason="studio_edit")
-        self._signature = self._simulation_signature(values)
+
+    # replay hooks (ExactReplay) ------------------------------------------------
+    def _tick_time(self, tick: TickInput) -> float:
+        return tick.now - self._origin
 
     def _step(self, tick: TickInput) -> None:
         controller = self._controller
@@ -433,8 +435,29 @@ class BubbleStudioEvaluator(PassRestart):
             raise RuntimeError("Bubble has no logical step hook")
         hook(state, float(tick.now))
         self.steps_run += 1
+        self._last = self._last_tick = tick
 
-    def _capture(self):
+    def _restep(self) -> None:
+        pass                                # the change shows from the next tick (a step would serve the tick twice)
+
+    def _best_checkpoint(self, signature, time: float):
+        return None
+
+    def _checkpoint(self) -> None:
+        pass
+
+    def _rewind_to_start(self, values: Mapping[str, Any], signature) -> None:
+        self._build(values)
+        self._signature = signature
+
+    def _restyle(self, values: Mapping[str, Any], signature=None) -> None:
+        self._restyle_simulation(values)
+        self._signature = signature
+
+    def _can_pause(self) -> bool:
+        return self._shown is not None
+
+    def _frame(self):
         from widgets.spotify_visualizer import logical_frame_capture
         capture = logical_frame_capture._BUILTIN_MODE_CAPTURE[MODE]
         result = capture(self._controller.logical_tick_state, self._engine, None)
@@ -442,55 +465,40 @@ class BubbleStudioEvaluator(PassRestart):
             raise RuntimeError("Bubble capture produced no frame")
         return result[0]
 
+    def _present(self, values: Mapping[str, Any]):
+        if self._last_tick is None:
+            raise RuntimeError("Fixture produced no logical step")
+        return self._frame()
+
     def evaluate(self, time: float, values: Mapping[str, Any], *, exact: bool = True, revision: Any = None):
         """The frame ``time`` seconds into the fixture under ``values``.
 
         Exact: the production step replayed from the fixture start under these values, so equal fixture, values,
-        extent and time give equal frames. A change only to render-side controls (colours, gradient, ghost look)
-        re-presents the same logical instant: the step reads none of them. ``exact=False`` (a live gesture) shows a
-        logical change on the next tick instead of replaying (the next exact evaluation replays), and so does any
-        change while playing (``PassRestart``)."""
+        extent and time give equal frames; with a frame budget the replay may take several evaluations
+        (``converging``), the last frame shown staying meanwhile. A change only to render-side controls (colours,
+        gradient, ghost look) re-presents the same logical instant: the step reads none of them. ``exact=False`` (a
+        live gesture) shows a logical change on the next tick instead of replaying (the next exact evaluation
+        replays), and so does any change while playing (``PassRestart``)."""
         del revision
-        at = float(time)
-        anchor = self._anchor = self._anchor.sync(getattr(self._inputs, "period", 0.0))
-        # A seamless loop plays on through its wrap in the transport's unrolled time (``ui/studio/clip_loop.py``).
-        time = max(0.0, anchor.virtual(at)) if anchor.looped else max(0.0, min(at, self.fixture.duration))
+        deadline = self._deadline()
+        time = self._history_time(time)
         signature = self._simulation_signature(values)
-        stale = signature != self._signature or self._approximate
-        if self._controller is None or time < self._time or (
-                exact and (stale or self._carried) and not self._plays_on(time, self._time, stale=stale)):
-            new = self._controller is None     # new inputs (anything else has an instant to replay to: a seek, an edit)
-            self._start(values)
-            if anchor.looped:
-                time = anchor.rebase(at)       # a replay from the start of the pass the instant is in
-            if new:
-                time = self._restart_point(time)   # new inputs while playing restart the pass
-        elif stale:
-            if signature != self._signature:
-                self._restyle_simulation(values)
-            self._approximate, self._carried = not exact, self._carried or exact
-        if self._presentation_signature(values) != self._presentation:
+        if self._controller is None:
+            self._build(values)
+            self._ticks = clip_loop.unrolled_ticks(self._inputs, self.fixture.duration)
+            self._origin = getattr(self._inputs, "_origin", 0.0)
+            self._signature = signature
+        elif self._presentation_signature(values) != self._presentation:
             self._restyle_controller(values)
-        origin = getattr(self._inputs, "_origin", 0.0)
-        while True:
-            tick = self._pending if self._pending is not None else next(self._iterator, None)
-            self._pending = None
-            if tick is None or tick.now - origin > time + 1e-9:
-                self._pending = tick
-                break
-            self._step(tick)
-            self._last_tick = tick
-        self._time = time
-        if self._last_tick is None:
-            raise RuntimeError("Fixture produced no logical step")
-        return self._capture()
+        return self._replay(time, values, signature, exact=exact, deadline=deadline)
 
     def restyle(self, values: Mapping[str, Any]):
-        """The instant last evaluated under other render-side ``values`` (no stepping); None before any."""
-        if self._controller is None or self._last_tick is None:
+        """The instant last evaluated under other render-side ``values`` (no stepping); None before any (and while a
+        replay is still converging: the controller is then at an earlier instant)."""
+        if self._controller is None or self._last_tick is None or self._converging:
             return None
         self._restyle_controller(values)
-        return self._capture()
+        return self._frame()
 
     def timeline(self, samples: int = 240) -> list[float]:
         duration = max(1e-6, self.fixture.duration)

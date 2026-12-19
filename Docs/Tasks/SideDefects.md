@@ -56,13 +56,6 @@ budget, and several lead reviews of the expanded Visualizer card.
 
 #### Side defects (Studio stall / clip selection)
 
-- [ ] Bubble, Sphere and Extruded Bubble replay a Studio edit made while paused in one GUI-thread evaluation (no frame
-  budget): 6 s into Human it costs about 1.5 s (Bubble), 0.3 s (Sphere) or 0.2 s (Extruded Bubble), measured 7 Nov
-  without load. Decided 7 Dec: give them the frame budget (`ExactReplay`) as Waveform has. The 2 s analysis lead-in
-  replay under the 8 ms budget (about 0.7 s on Waveform, 1 s on DevCurve, "Updating...") stays as it is. Investigated 18
-  Dec (no code yet). `ui/studio/exact_replay.py:94` (`ExactReplay`) is Waveform's; route the three modes' paused-edit
-  replay through it from their Studio adapters, then re-measure the 6 s Human edit (1.5, 0.3, 0.2 s before).
-
 #### Expanded Visualizer: the lead's looks and one test
 
 - [~] Lead review of a rendered expanded-card frame (hidden host, then D1 grab): the expanded card shows the theme's
