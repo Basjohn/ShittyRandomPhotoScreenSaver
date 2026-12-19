@@ -156,8 +156,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   (4K Kelp orbit). The chunked suite's unfinished batches rerun; the hidden-host hang was the settle loop's pinned clock
   (R-309, fixed). DLSS P3: the no-stall step built and proven (ABI 74-75: NGX initialises off the frame on every device
   together, the card lifted until ready); Balanced measured not worth it (DLSS and FSR at Quality only); availability as
-  the `dlss` ability (ABI 76, building) and the Render Method row next (lead). Codex's migration batches 2 and 3 are
-  merged. No `Auto` anywhere (operator, 19 Dec): [Scene3D_Quality_Architecture
+  the Render Method row (Native | DLSS) landed `[~]` with the `dlss` ability on a probe thread (ABI 77, building); next
+  its native tests, NGX at launch proven, the card's sheets (lead). Codex's migration batches 2 and 3 are merged. No
+  `Auto` anywhere (operator, 19 Dec): [Scene3D_Quality_Architecture
   8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), box No-Auto, for the Workhorse. Phase 2's migration batches;
   the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
