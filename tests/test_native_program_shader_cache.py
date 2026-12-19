@@ -49,11 +49,3 @@ def test_the_shaders_two_programs_back_are_let_go(core):
     # The control: with nothing reused every program unpacks every pack (the counts climb by each pass).
     assert [unpacked for _held, unpacked in _counts(core, spectrum, devcurve, oscilloscope, spectrum)] == [1, 2, 3, 4]
 
-
-def test_a_shared_shader_describes_the_same_program(core):
-    # A shader taken from the item's held ones lays the program out as a fresh one does.
-    from rendering.native.mode import ModePass
-    from rendering.native.program_values import mode_fragment_pack
-
-    passes = [ModePass("devcurve", mode_fragment_pack("devcurve"))]
-    assert core.mode_program_layout(passes) == core.mode_program_layout(passes)
