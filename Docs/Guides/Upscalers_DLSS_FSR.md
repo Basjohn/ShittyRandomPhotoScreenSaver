@@ -366,13 +366,16 @@ Extruded Bubble's P1-P2.3 found:
         this GPU and driver support DLSS; asked once per device and kept with the device's facts, it becomes the
         graphics ability `dlss` (`core.settings.graphics_abilities`, learned as `mesh_shaders` is). The upscale variant
         is chosen only where the run has it; elsewhere the native program draws, whatever is stored.
-     2. *Initialisation off the frame.* An upscaled program's activation starts NGX's initialisation and the feature's
-        creation on the device's job service (the bench's route); until the feature is ready, and again while a resize
-        recreates it, the step lifts the colour bilinearly (P1's lift) so no frame waits. Device loss drops the held
-        NGX with the device.
+     2. *Initialisation off the frame* (built, ABI 74, its proof next). An upscaled program's activation starts NGX's
+        initialisation and the feature's creation on the device's job service (the bench's route); until the feature is
+        ready, and again while a resize recreates it, the step lifts the colour bilinearly (P1's lift) so no frame
+        waits. Device loss drops the held NGX with the device.
      3. *The row.* The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built) replaces the hidden
-        toggle: a mode offers it where its program has the variant, DLSS greyed with the ability's reason where the run
-        lacks it.
+        toggle, and only with DLSS on its quality below it on the same card: Quality, and Balanced only if it earns its
+        place, measured first on the same 4K Kelp orbit takes against Quality and native (PSNR, 3x crops, cost;
+        operator, 19 Dec: "neatly structured with the toggle, not the mess we've come from"). No `Auto` anywhere (the
+        Scene3D_Quality_Architecture 8.2): a mode offers it where its program has the variant, DLSS greyed with the
+        ability's reason where the run lacks it.
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
 

@@ -43,6 +43,8 @@ implementation order Q0 to Q5, tests and non-goals. The plan owns the live seque
   - [3D Visualizers](#3d-visualizers)
   - [8.1 The page as it ships next (operator, 19 Dec; supersedes the per-row `Auto` /
     `Now:`…](#81-the-page-as-it-ships-next-operator-19-dec-supersedes-the-per-row-auto--now-sketch-above)
+  - [8.2 No Auto anywhere (operator, 19 Dec: "'Auto' really shouldn't exist anywhere, it's
+    a…](#82-no-auto-anywhere-operator-19-dec-auto-really-shouldnt-exist-anywhere-its-a-fake-setting)
 - [9. Implementation order: do the god-struct avoidance
   first](#9-implementation-order-do-the-god-struct-avoidance-first)
   - [Q0 — inventory and freeze current behaviour](#q0--inventory-and-freeze-current-behaviour)
@@ -580,6 +582,39 @@ the mode's tier to `Custom`. The page is rebuilt so:
   `ui/widgets/toggle_switch.py`, `segmented_choice.py` and `ui/tabs/scene3d_quality_card.py` (one card for the pages and
   the Visualizers sections); registry kinds `toggle` / `method` (reserved), `Custom` and `feature_departures` retired.
   Sheets: `tools/scene3d_quality_sheet.py` (evidence `settings/scene3d_quality`).
+
+### 8.2 No Auto anywhere (operator, 19 Dec: "'Auto' really shouldn't exist anywhere, it's a fake setting")
+
+This supersedes 8.1 and 2.1 where they keep `Auto` (the per-mode "Same as All", the feature `Auto`, a transition's
+"Auto follows the tier") and 5.2's Auto policy. Every stored 3D quality value is what draws; nothing stored means
+"decide for me", and no value changes by itself.
+
+- **Tiers are explicit where something draws.** Each 3D Visualizer mode's tier (`<mode>_detail`) and the 3D
+  Transitions' tier (`transitions_detail`) hold High, Balanced, Performance or KAK, never `Auto`, `General` or "Same as
+  All". The General `detail` and the family `visualizers_detail` retire as stored values.
+- **"All 3D Visualizers" is a view and an action, not a value.** Its segmented row shows the tier every mode holds,
+  or no segment selected with "Mixed" under it when they differ (shown, never stored); choosing a tier writes it into
+  every mode's entry at once. A mode's own choice changes nothing else.
+- **The recommendation is advice.** The GPU-class pick (`scene3d_auto_tier`, renamed `recommended_tier`) is only the
+  mark on the row with its one-line reason. A fresh profile's tiers are the canonical defaults (High); nothing writes
+  a tier for the user.
+- **Features are On or Off.** A fresh profile holds the registry's default as the stored value (VRS On, the upscale
+  Off); the resolver reads only On and Off.
+- **A 3D transition's own choices are explicit** (Anti-aliasing Off, 2x, 4x or 8x; Bloom and Motion Blur On or Off).
+  Choosing the Transitions tier writes its recipe's values into every 3D transition's choices (one visible action);
+  a transition's own choice never changes the tier. The tier still sets what its recipe holds that no control shows.
+- **Migration at load (proposal 5's mechanism), once:** every stored `Auto`, `General` or "Same as All" becomes the
+  value it resolved to (a tier with no GPU known resolves to High); a stored feature `Auto` becomes its default; the
+  retired keys are dropped. A profile migrated twice is unchanged (the fixed point).
+- **Proof:** the migration on the frozen fixtures and a copied profile (each old value's resolved draw unchanged: the
+  L stores key on the core's inputs, so they stay identical), the focused 3D quality tests and the contract tests, a
+  test that no stored 3D quality value is `Auto` after load, and 3x sheets of both tabs with "Mixed" shown.
+
+- [ ] **No-Auto (Workhorse, isolated; the lead reviews the migration and judges the sheets, the Auditor reads the
+  diff).** Build 8.2 in `core/settings/scene3d_quality.py`, `scene3d_quality_features.py`, the canonical defaults, the
+  load-time migration, `rendering/quick/transitions/parameter_resolution.py` and `rendering/gl_programs/scene3d.py`'s
+  choice tuples, and the cards (`ui/tabs/scene3d_quality_card.py`, `scene3d_tab.py`). Off the Visualizer section's
+  slicing (proposals 1 and 4) and its files.
 
 ## 9. Implementation order: do the god-struct avoidance first
 

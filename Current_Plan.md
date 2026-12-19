@@ -152,7 +152,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   copy-and-return); step 2 (the slice models) is with the Opus helper. P2.3 is built [~] (ABI 73): DLSS's current models
   ignore a bias mask, so the specks and the glass draw on the card after DLSS, native's own at 6x; 5.38/7.63 ms against
   native's 6.81/9.20 (4K Kelp orbit). The chunked suite's unfinished batches rerun; the hidden-host hang was the settle
-  loop's pinned clock (R-309, fixed). Phase 2's migration batches; the glass run's lossless work; the full build.
+  loop's pinned clock (R-309, fixed). DLSS P3's no-stall step is built (ABI 74: NGX initialises off the frame, the card
+  lifted until ready). No `Auto` anywhere (operator, 19 Dec): [Scene3D_Quality_Architecture
+  8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), box No-Auto, for the Workhorse. Phase 2's migration batches;
+  the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
