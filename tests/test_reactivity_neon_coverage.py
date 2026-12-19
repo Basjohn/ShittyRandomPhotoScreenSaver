@@ -88,18 +88,42 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
             assert draw.when == 'reflections' and not draw.depth_write
 
 
-def test_registry_stays_complete_without_promoting_named_edges_to_material(monkeypatch):
+def _pairs(variants, switches):
+    from itertools import combinations
+    rows = [switches(v) for v in variants]
+    return {(i, r[i], j, r[j]) for r in rows for i, j in combinations(range(len(r)), 2)}
+
+
+def test_every_program_variant_is_reachable_and_the_branch_set_is_pairwise(monkeypatch):
     every = store._neon_variants()
-    assert len(every) == len(RUNS) == 192
+    full = settings._neon_edges(True)
+    assert len(every) == len(full) == 192 and len(RUNS) == 9
     assert all(not variant[4] or variant[3] for variant in every)
+    monkeypatch.setitem(settings.SETTING_EDGES, MODE, full)    # reachability is proved over the whole product
+    assert {store._neon_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in full} == set(every)
+    monkeypatch.setitem(settings.SETTING_EDGES, MODE, {run: settings._neon_edges()[run] for run in RUNS})
     reached = {store._neon_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in RUNS}
-    assert reached == set(every)
+    assert reached <= set(every)
+    # Pairwise: every pair of values of any two switches, over the program variants Neon can draw, is in some run.
+    assert _pairs(reached, store._neon_switches) == _pairs(every, store._neon_switches)
+
+
+def test_the_coverage_contract_names_the_missing_pairs(monkeypatch):
+    every = store._neon_variants()
     monkeypatch.setitem(store.SENTINELS, MODE, ())
     canonical = store._neon_variant_of_configuration(settings.resolved_configuration(MODE))
+    expected = (_pairs(every, store._neon_switches) - _pairs([canonical], store._neon_switches))
     missing = store.uncovered_variants(MODE)
-    assert missing == [f'{MODE}: variant {variant} ({meaning}) has no sentinel'
-                       for variant, meaning in every.items() if variant != canonical]
-    assert len(missing) == 191
+    assert len(missing) == len(expected) > 0 and all('has no sentinel' in line for line in missing)
+    monkeypatch.undo()
+    assert not store.uncovered_variants(MODE)
+    # Mutation control: with one run dropped from the shipped set, some pair is reported.
+    shipped = store.SENTINELS[MODE]
+    losses = []
+    for drop in range(len(shipped)):
+        monkeypatch.setitem(store.SENTINELS, MODE, shipped[:drop] + shipped[drop + 1:])
+        losses.append(bool(store.uncovered_variants(MODE)))
+    assert any(losses)
 
 
 def test_edges_preserve_selected_authored_terrain_and_colours(authored_fixtures):

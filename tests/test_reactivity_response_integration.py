@@ -290,3 +290,24 @@ def test_a_standalone_player_capture_without_drawn_on_warns(tmp_path, monkeypatc
     with pytest.raises(BaseException):                               # it stops after the warning (no deliveries)
         player.main(["--store", "capture", "--reason", "x", "--out", str(identity.ROOT / ".artifacts/scratch/response_cli")])
     assert "read as OpenGL-made" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not _MODULE.is_dir(), reason="no release/native_module in this checkout")
+@pytest.mark.parametrize("mode", ["spectrum", "extruded_bubble"])
+def test_a_vulkan_identity_run_exits_cleanly(mode):
+    """The owner replay's display window is deleted before the process ends: its deletion is deferred, and a window
+    still alive at interpreter exit on Vulkan, its device the native core's, was an access violation after COMPLETE."""
+    import os
+    import subprocess
+    import sys
+
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    done = subprocess.run(
+        [sys.executable, str(identity.ROOT / "tools/visualizer_replay/native_record_identity.py"), "--mode", mode,
+         "--seconds", "4", "--variant", "a", "--module-dir", str(_MODULE),
+         "--out", str(identity.ROOT / ".artifacts/scratch/identity_exit")],
+        cwd=str(identity.ROOT), capture_output=True, text=True, timeout=400, creationflags=flags)
+    if "NativeCoreUnavailable" in done.stderr or "ABI" in done.stdout[-400:] and done.returncode == 2:
+        pytest.skip("release/native_module was built from another commit than this checkout")
+    assert "COMPLETE" in done.stdout, done.stdout[-600:] + done.stderr[-600:]
+    assert done.returncode == 0                                      # a native crash at exit is -1073741819 / 139

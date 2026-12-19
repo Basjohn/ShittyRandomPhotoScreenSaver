@@ -165,227 +165,25 @@ _EB_SENTINEL_WINDOW = ("human_heavy1", "branch_sentinel")
 #: cut): variant b and the three materially distinct Choice offers (L and P: each changes the frame runtime or the
 #: packed values as well as pixels). Acceptance quality is High only (operator, 1 Dec); lower-quality captures
 #: are outside this scope. Oscilloscope's Glow off changes both delivered fields and its native program.
+def _branch_sentinels(mode: str, window: tuple[str, str]) -> tuple[Sentinel, ...]:
+    """The mode's declared setting edges as L and P branch sentinels, named as their run without the colon."""
+    from tools.visualizer_replay import pairwise_sets
+
+    names = {"shockwave_grid": (pairwise_sets.neon_rows, pairwise_sets.neon_name),
+             "extruded_spectrum": (pairwise_sets.es_rows, pairwise_sets.es_name)}
+    rows, name = names[mode]
+    return tuple(Sentinel(name(row)[1:], name(row), window, ("L", "P")) for row in rows())
+
+
 SENTINELS: dict[str, tuple[Sentinel, ...]] = {
     # Candidate: literal finite High representatives; native aggregate gate remains open (guide18.11).
-    "shockwave_grid": (
-        Sentinel('neon_glow0_sky0_off_marks0_lines0_reflection0_origin_stored', ':neon_glow0_sky0_off_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks0_lines0_reflection0_origin_whole', ':neon_glow0_sky0_off_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks0_lines0_reflection1_origin_stored', ':neon_glow0_sky0_off_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks0_lines0_reflection1_origin_whole', ':neon_glow0_sky0_off_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks0_lines1_reflection0_origin_stored', ':neon_glow0_sky0_off_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks0_lines1_reflection0_origin_whole', ':neon_glow0_sky0_off_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks0_lines1_reflection1_origin_stored', ':neon_glow0_sky0_off_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks0_lines1_reflection1_origin_whole', ':neon_glow0_sky0_off_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks1_lines0_reflection0_origin_stored', ':neon_glow0_sky0_off_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks1_lines0_reflection0_origin_whole', ':neon_glow0_sky0_off_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks1_lines0_reflection1_origin_stored', ':neon_glow0_sky0_off_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks1_lines0_reflection1_origin_whole', ':neon_glow0_sky0_off_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks1_lines1_reflection0_origin_stored', ':neon_glow0_sky0_off_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks1_lines1_reflection0_origin_whole', ':neon_glow0_sky0_off_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks1_lines1_reflection1_origin_stored', ':neon_glow0_sky0_off_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_off_marks1_lines1_reflection1_origin_whole', ':neon_glow0_sky0_off_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks0_lines0_reflection0_origin_stored', ':neon_glow0_sky0_body_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks0_lines0_reflection0_origin_whole', ':neon_glow0_sky0_body_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks0_lines0_reflection1_origin_stored', ':neon_glow0_sky0_body_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks0_lines0_reflection1_origin_whole', ':neon_glow0_sky0_body_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks0_lines1_reflection0_origin_stored', ':neon_glow0_sky0_body_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks0_lines1_reflection0_origin_whole', ':neon_glow0_sky0_body_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks0_lines1_reflection1_origin_stored', ':neon_glow0_sky0_body_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks0_lines1_reflection1_origin_whole', ':neon_glow0_sky0_body_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks1_lines0_reflection0_origin_stored', ':neon_glow0_sky0_body_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks1_lines0_reflection0_origin_whole', ':neon_glow0_sky0_body_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks1_lines0_reflection1_origin_stored', ':neon_glow0_sky0_body_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks1_lines0_reflection1_origin_whole', ':neon_glow0_sky0_body_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks1_lines1_reflection0_origin_stored', ':neon_glow0_sky0_body_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks1_lines1_reflection0_origin_whole', ':neon_glow0_sky0_body_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks1_lines1_reflection1_origin_stored', ':neon_glow0_sky0_body_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_body_marks1_lines1_reflection1_origin_whole', ':neon_glow0_sky0_body_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks0_lines0_reflection0_origin_stored', ':neon_glow0_sky0_rays_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks0_lines0_reflection0_origin_whole', ':neon_glow0_sky0_rays_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks0_lines0_reflection1_origin_stored', ':neon_glow0_sky0_rays_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks0_lines0_reflection1_origin_whole', ':neon_glow0_sky0_rays_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks0_lines1_reflection0_origin_stored', ':neon_glow0_sky0_rays_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks0_lines1_reflection0_origin_whole', ':neon_glow0_sky0_rays_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks0_lines1_reflection1_origin_stored', ':neon_glow0_sky0_rays_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks0_lines1_reflection1_origin_whole', ':neon_glow0_sky0_rays_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks1_lines0_reflection0_origin_stored', ':neon_glow0_sky0_rays_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks1_lines0_reflection0_origin_whole', ':neon_glow0_sky0_rays_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks1_lines0_reflection1_origin_stored', ':neon_glow0_sky0_rays_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks1_lines0_reflection1_origin_whole', ':neon_glow0_sky0_rays_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks1_lines1_reflection0_origin_stored', ':neon_glow0_sky0_rays_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks1_lines1_reflection0_origin_whole', ':neon_glow0_sky0_rays_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks1_lines1_reflection1_origin_stored', ':neon_glow0_sky0_rays_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky0_rays_marks1_lines1_reflection1_origin_whole', ':neon_glow0_sky0_rays_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks0_lines0_reflection0_origin_stored', ':neon_glow0_sky1_off_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks0_lines0_reflection0_origin_whole', ':neon_glow0_sky1_off_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks0_lines0_reflection1_origin_stored', ':neon_glow0_sky1_off_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks0_lines0_reflection1_origin_whole', ':neon_glow0_sky1_off_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks0_lines1_reflection0_origin_stored', ':neon_glow0_sky1_off_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks0_lines1_reflection0_origin_whole', ':neon_glow0_sky1_off_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks0_lines1_reflection1_origin_stored', ':neon_glow0_sky1_off_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks0_lines1_reflection1_origin_whole', ':neon_glow0_sky1_off_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks1_lines0_reflection0_origin_stored', ':neon_glow0_sky1_off_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks1_lines0_reflection0_origin_whole', ':neon_glow0_sky1_off_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks1_lines0_reflection1_origin_stored', ':neon_glow0_sky1_off_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks1_lines0_reflection1_origin_whole', ':neon_glow0_sky1_off_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks1_lines1_reflection0_origin_stored', ':neon_glow0_sky1_off_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks1_lines1_reflection0_origin_whole', ':neon_glow0_sky1_off_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks1_lines1_reflection1_origin_stored', ':neon_glow0_sky1_off_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_off_marks1_lines1_reflection1_origin_whole', ':neon_glow0_sky1_off_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks0_lines0_reflection0_origin_stored', ':neon_glow0_sky1_body_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks0_lines0_reflection0_origin_whole', ':neon_glow0_sky1_body_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks0_lines0_reflection1_origin_stored', ':neon_glow0_sky1_body_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks0_lines0_reflection1_origin_whole', ':neon_glow0_sky1_body_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks0_lines1_reflection0_origin_stored', ':neon_glow0_sky1_body_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks0_lines1_reflection0_origin_whole', ':neon_glow0_sky1_body_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks0_lines1_reflection1_origin_stored', ':neon_glow0_sky1_body_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks0_lines1_reflection1_origin_whole', ':neon_glow0_sky1_body_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks1_lines0_reflection0_origin_stored', ':neon_glow0_sky1_body_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks1_lines0_reflection0_origin_whole', ':neon_glow0_sky1_body_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks1_lines0_reflection1_origin_stored', ':neon_glow0_sky1_body_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks1_lines0_reflection1_origin_whole', ':neon_glow0_sky1_body_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks1_lines1_reflection0_origin_stored', ':neon_glow0_sky1_body_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks1_lines1_reflection0_origin_whole', ':neon_glow0_sky1_body_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks1_lines1_reflection1_origin_stored', ':neon_glow0_sky1_body_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_body_marks1_lines1_reflection1_origin_whole', ':neon_glow0_sky1_body_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks0_lines0_reflection0_origin_stored', ':neon_glow0_sky1_rays_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks0_lines0_reflection0_origin_whole', ':neon_glow0_sky1_rays_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks0_lines0_reflection1_origin_stored', ':neon_glow0_sky1_rays_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks0_lines0_reflection1_origin_whole', ':neon_glow0_sky1_rays_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks0_lines1_reflection0_origin_stored', ':neon_glow0_sky1_rays_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks0_lines1_reflection0_origin_whole', ':neon_glow0_sky1_rays_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks0_lines1_reflection1_origin_stored', ':neon_glow0_sky1_rays_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks0_lines1_reflection1_origin_whole', ':neon_glow0_sky1_rays_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks1_lines0_reflection0_origin_stored', ':neon_glow0_sky1_rays_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks1_lines0_reflection0_origin_whole', ':neon_glow0_sky1_rays_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks1_lines0_reflection1_origin_stored', ':neon_glow0_sky1_rays_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks1_lines0_reflection1_origin_whole', ':neon_glow0_sky1_rays_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks1_lines1_reflection0_origin_stored', ':neon_glow0_sky1_rays_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks1_lines1_reflection0_origin_whole', ':neon_glow0_sky1_rays_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks1_lines1_reflection1_origin_stored', ':neon_glow0_sky1_rays_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow0_sky1_rays_marks1_lines1_reflection1_origin_whole', ':neon_glow0_sky1_rays_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks0_lines0_reflection0_origin_stored', ':neon_glow1_sky0_off_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks0_lines0_reflection0_origin_whole', ':neon_glow1_sky0_off_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks0_lines0_reflection1_origin_stored', ':neon_glow1_sky0_off_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks0_lines0_reflection1_origin_whole', ':neon_glow1_sky0_off_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks0_lines1_reflection0_origin_stored', ':neon_glow1_sky0_off_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks0_lines1_reflection0_origin_whole', ':neon_glow1_sky0_off_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks0_lines1_reflection1_origin_stored', ':neon_glow1_sky0_off_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks0_lines1_reflection1_origin_whole', ':neon_glow1_sky0_off_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks1_lines0_reflection0_origin_stored', ':neon_glow1_sky0_off_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks1_lines0_reflection0_origin_whole', ':neon_glow1_sky0_off_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks1_lines0_reflection1_origin_stored', ':neon_glow1_sky0_off_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks1_lines0_reflection1_origin_whole', ':neon_glow1_sky0_off_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks1_lines1_reflection0_origin_stored', ':neon_glow1_sky0_off_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks1_lines1_reflection0_origin_whole', ':neon_glow1_sky0_off_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks1_lines1_reflection1_origin_stored', ':neon_glow1_sky0_off_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_off_marks1_lines1_reflection1_origin_whole', ':neon_glow1_sky0_off_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks0_lines0_reflection0_origin_stored', ':neon_glow1_sky0_body_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks0_lines0_reflection0_origin_whole', ':neon_glow1_sky0_body_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks0_lines0_reflection1_origin_stored', ':neon_glow1_sky0_body_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks0_lines0_reflection1_origin_whole', ':neon_glow1_sky0_body_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks0_lines1_reflection0_origin_stored', ':neon_glow1_sky0_body_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks0_lines1_reflection0_origin_whole', ':neon_glow1_sky0_body_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks0_lines1_reflection1_origin_stored', ':neon_glow1_sky0_body_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks0_lines1_reflection1_origin_whole', ':neon_glow1_sky0_body_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks1_lines0_reflection0_origin_stored', ':neon_glow1_sky0_body_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks1_lines0_reflection0_origin_whole', ':neon_glow1_sky0_body_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks1_lines0_reflection1_origin_stored', ':neon_glow1_sky0_body_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks1_lines0_reflection1_origin_whole', ':neon_glow1_sky0_body_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks1_lines1_reflection0_origin_stored', ':neon_glow1_sky0_body_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks1_lines1_reflection0_origin_whole', ':neon_glow1_sky0_body_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks1_lines1_reflection1_origin_stored', ':neon_glow1_sky0_body_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_body_marks1_lines1_reflection1_origin_whole', ':neon_glow1_sky0_body_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks0_lines0_reflection0_origin_stored', ':neon_glow1_sky0_rays_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks0_lines0_reflection0_origin_whole', ':neon_glow1_sky0_rays_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks0_lines0_reflection1_origin_stored', ':neon_glow1_sky0_rays_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks0_lines0_reflection1_origin_whole', ':neon_glow1_sky0_rays_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks0_lines1_reflection0_origin_stored', ':neon_glow1_sky0_rays_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks0_lines1_reflection0_origin_whole', ':neon_glow1_sky0_rays_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks0_lines1_reflection1_origin_stored', ':neon_glow1_sky0_rays_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks0_lines1_reflection1_origin_whole', ':neon_glow1_sky0_rays_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks1_lines0_reflection0_origin_stored', ':neon_glow1_sky0_rays_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks1_lines0_reflection0_origin_whole', ':neon_glow1_sky0_rays_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks1_lines0_reflection1_origin_stored', ':neon_glow1_sky0_rays_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks1_lines0_reflection1_origin_whole', ':neon_glow1_sky0_rays_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks1_lines1_reflection0_origin_stored', ':neon_glow1_sky0_rays_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks1_lines1_reflection0_origin_whole', ':neon_glow1_sky0_rays_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks1_lines1_reflection1_origin_stored', ':neon_glow1_sky0_rays_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky0_rays_marks1_lines1_reflection1_origin_whole', ':neon_glow1_sky0_rays_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks0_lines0_reflection0_origin_stored', ':neon_glow1_sky1_off_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks0_lines0_reflection0_origin_whole', ':neon_glow1_sky1_off_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks0_lines0_reflection1_origin_stored', ':neon_glow1_sky1_off_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks0_lines0_reflection1_origin_whole', ':neon_glow1_sky1_off_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks0_lines1_reflection0_origin_stored', ':neon_glow1_sky1_off_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks0_lines1_reflection0_origin_whole', ':neon_glow1_sky1_off_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks0_lines1_reflection1_origin_stored', ':neon_glow1_sky1_off_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks0_lines1_reflection1_origin_whole', ':neon_glow1_sky1_off_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks1_lines0_reflection0_origin_stored', ':neon_glow1_sky1_off_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks1_lines0_reflection0_origin_whole', ':neon_glow1_sky1_off_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks1_lines0_reflection1_origin_stored', ':neon_glow1_sky1_off_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks1_lines0_reflection1_origin_whole', ':neon_glow1_sky1_off_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks1_lines1_reflection0_origin_stored', ':neon_glow1_sky1_off_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks1_lines1_reflection0_origin_whole', ':neon_glow1_sky1_off_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks1_lines1_reflection1_origin_stored', ':neon_glow1_sky1_off_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_off_marks1_lines1_reflection1_origin_whole', ':neon_glow1_sky1_off_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks0_lines0_reflection0_origin_stored', ':neon_glow1_sky1_body_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks0_lines0_reflection0_origin_whole', ':neon_glow1_sky1_body_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks0_lines0_reflection1_origin_stored', ':neon_glow1_sky1_body_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks0_lines0_reflection1_origin_whole', ':neon_glow1_sky1_body_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks0_lines1_reflection0_origin_stored', ':neon_glow1_sky1_body_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks0_lines1_reflection0_origin_whole', ':neon_glow1_sky1_body_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks0_lines1_reflection1_origin_stored', ':neon_glow1_sky1_body_marks0_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks0_lines1_reflection1_origin_whole', ':neon_glow1_sky1_body_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks1_lines0_reflection0_origin_stored', ':neon_glow1_sky1_body_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks1_lines0_reflection0_origin_whole', ':neon_glow1_sky1_body_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks1_lines0_reflection1_origin_stored', ':neon_glow1_sky1_body_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks1_lines0_reflection1_origin_whole', ':neon_glow1_sky1_body_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks1_lines1_reflection0_origin_stored', ':neon_glow1_sky1_body_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks1_lines1_reflection0_origin_whole', ':neon_glow1_sky1_body_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks1_lines1_reflection1_origin_stored', ':neon_glow1_sky1_body_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_body_marks1_lines1_reflection1_origin_whole', ':neon_glow1_sky1_body_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks0_lines0_reflection0_origin_stored', ':neon_glow1_sky1_rays_marks0_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks0_lines0_reflection0_origin_whole', ':neon_glow1_sky1_rays_marks0_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks0_lines0_reflection1_origin_stored', ':neon_glow1_sky1_rays_marks0_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks0_lines0_reflection1_origin_whole', ':neon_glow1_sky1_rays_marks0_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks0_lines1_reflection0_origin_stored', ':neon_glow1_sky1_rays_marks0_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks0_lines1_reflection0_origin_whole', ':neon_glow1_sky1_rays_marks0_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks0_lines1_reflection1_origin_whole', ':neon_glow1_sky1_rays_marks0_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks1_lines0_reflection0_origin_stored', ':neon_glow1_sky1_rays_marks1_lines0_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks1_lines0_reflection0_origin_whole', ':neon_glow1_sky1_rays_marks1_lines0_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks1_lines0_reflection1_origin_stored', ':neon_glow1_sky1_rays_marks1_lines0_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks1_lines0_reflection1_origin_whole', ':neon_glow1_sky1_rays_marks1_lines0_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks1_lines1_reflection0_origin_stored', ':neon_glow1_sky1_rays_marks1_lines1_reflection0_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks1_lines1_reflection0_origin_whole', ':neon_glow1_sky1_rays_marks1_lines1_reflection0_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks1_lines1_reflection1_origin_stored', ':neon_glow1_sky1_rays_marks1_lines1_reflection1_origin_stored', ("human_heavy1", "neon_branch"), ("L", "P")),
-        Sentinel('neon_glow1_sky1_rays_marks1_lines1_reflection1_origin_whole', ':neon_glow1_sky1_rays_marks1_lines1_reflection1_origin_whole', ("human_heavy1", "neon_branch"), ("L", "P")),
-    ),
+    # Neon Lake's branch runs are a pairwise covering set of its seven switches (reactivity_settings._neon_edges): the
+    # settings own the set, the names are theirs without the colon (Fast_Reactivity_Baselines 1.2).
+    "shockwave_grid": _branch_sentinels("shockwave_grid", ("human_heavy1", "neon_branch")),
     "waveform_ribbon": (
         Sentinel("waveform_stages", "", ("anything_mixed2", "waveform_stages"), ("L", "P")),
     ),
-    "extruded_spectrum": (
-        Sentinel('es_smooth0_none_reflection0_ghost1', ':es_smooth0_none_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_none_reflection1_ghost0', ':es_smooth0_none_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_none_reflection1_ghost1', ':es_smooth0_none_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_opaque_reflection0_ghost0', ':es_smooth0_opaque_reflection0_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_opaque_reflection0_ghost1', ':es_smooth0_opaque_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_opaque_reflection1_ghost0', ':es_smooth0_opaque_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_opaque_reflection1_ghost1', ':es_smooth0_opaque_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_translucent_reflection0_ghost0', ':es_smooth0_translucent_reflection0_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_translucent_reflection0_ghost1', ':es_smooth0_translucent_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_translucent_reflection1_ghost0', ':es_smooth0_translucent_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth0_translucent_reflection1_ghost1', ':es_smooth0_translucent_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_none_reflection0_ghost1', ':es_smooth1_none_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_none_reflection1_ghost0', ':es_smooth1_none_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_none_reflection1_ghost1', ':es_smooth1_none_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_opaque_reflection0_ghost0', ':es_smooth1_opaque_reflection0_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_opaque_reflection0_ghost1', ':es_smooth1_opaque_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_opaque_reflection1_ghost0', ':es_smooth1_opaque_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_translucent_reflection0_ghost0', ':es_smooth1_translucent_reflection0_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_translucent_reflection0_ghost1', ':es_smooth1_translucent_reflection0_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_translucent_reflection1_ghost0', ':es_smooth1_translucent_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
-        Sentinel('es_smooth1_translucent_reflection1_ghost1', ':es_smooth1_translucent_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
-    ),
+    "extruded_spectrum": _branch_sentinels("extruded_spectrum", ("human_heavy1", "es_branch")),
     "bubble": (
         Sentinel("glow_brightness", ":bubble_particle_glow_brightness=4", ("human_heavy1", "bubble_branch"), ("L", "P")),
     ),
@@ -729,8 +527,30 @@ VARIANT_ENUMERATORS = {
 }
 
 
+def _neon_switches(variant: tuple) -> tuple:
+    """Neon Lake's program tuple as its seven switches: glow, sky, celestial (body, rays), marks, lines, reflection,
+    terrain delta (the samples are the one render tier)."""
+    _samples, glow, sky, sun, rays, marks, lines, reflection, grown = variant
+    return glow, sky, (sun, rays), marks, lines, reflection, grown
+
+
+def _es_switches(variant: tuple) -> tuple:
+    """Extruded Spectrum's program tuple as its four switches (samples carry Smooth Edges), bar fill, reflection, ghost."""
+    return tuple(variant)
+
+
+#: The modes whose branch runs are a pairwise covering set (Fast_Reactivity_Baselines 1.2) and their tuple as switches:
+#: ``uncovered_variants`` asks for every pair of switch values the mode can draw, not for every program variant.
+PAIRWISE_SWITCHES = {"shockwave_grid": _neon_switches, "extruded_spectrum": _es_switches}
+
+
 def uncovered_variants(mode: str) -> list[str]:
-    """Material-required High variants not reached by actual resolved canonical/sentinel settings.
+    """What the mode's canonical and sentinel settings leave uncovered, by the mode's coverage contract.
+
+    Exact modes (Bubble, Extruded Bubble, Oscilloscope, Waveform): material-required High variants not reached. Pairwise
+    modes (``PAIRWISE_SWITCHES``: Neon Lake, Extruded Spectrum): pairs of switch values, any two switches, that some
+    material variant holds and no reached variant does (so every value of every switch is covered too). A break that
+    needs one switch, or two together, is therefore drawn by some run; one that needs three at once may not be.
 
     A multi-program mode without an enumerator fails closed. Settings reachability
     alone does not admit missing material or establish per-pass draw coverage. ES's two transparent skipped
@@ -748,8 +568,20 @@ def uncovered_variants(mode: str) -> list[str]:
     every, of_configuration = enumerate_variants
     reached = {of_configuration(resolved_configuration(mode))}
     reached |= {of_configuration(resolved_configuration(mode, s.run)) for s in SENTINELS.get(mode, ())}
+    switches = PAIRWISE_SWITCHES.get(mode)
+    if switches is not None:
+        from tools.visualizer_replay.pairwise_sets import uncovered_pairs
+
+        names = _switch_names(mode)
+        return [f"{mode}: {names[i]}={a} with {names[j]}={b} has no sentinel" for i, a, j, b in
+                uncovered_pairs([switches(v) for v in reached], [switches(v) for v in every()])]
     return [f"{mode}: variant {variant} ({meaning}) has no sentinel" for variant, meaning in every().items()
             if variant not in reached]
+
+
+def _switch_names(mode: str) -> tuple[str, ...]:
+    return {"shockwave_grid": ("glow", "sky", "celestial", "marks", "lines", "reflection", "terrain delta"),
+            "extruded_spectrum": ("smooth edges (samples)", "bar fill", "reflection", "ghost")}[mode]
 
 
 #: The acceptance P backend; routine OpenGL proof is retired for the new material.

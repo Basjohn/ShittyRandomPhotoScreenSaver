@@ -329,7 +329,11 @@ class OwnerRig:
             screen_index=0, runtime_generation=GENERATION, screen=app.primaryScreen(), scene_factory=factory,
             window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False),
         )
-        self._stack.callback(app.processEvents)
+        # Last to run: the runtime's retirement is asynchronous (the render thread reports the scene graph invalidated
+        # and the QML objects retired before the runtime queues the window's ``deleteLater``), and outside an event loop
+        # nothing delivers that deletion (R-173). Left alive, the window and its hosted device on the native core are
+        # still there when the interpreter exits, and on Vulkan that crashes the process (0xC0000005).
+        self._stack.callback(self._finish_retirement, runtime, runtime.window)
         self._stack.callback(factory.deleteLater)
         self._stack.callback(runtime.close_runtime)
         if self.virtual_display is not None:
@@ -441,6 +445,34 @@ class OwnerRig:
         owner = self.owner
         if owner is not None and not owner.is_retired:
             owner.retire()
+
+    #: How long the retirement may take before the exit goes on with the window alive (logged critical).
+    RETIREMENT_BOUND_S = 15.0
+
+    @classmethod
+    def _finish_retirement(cls, runtime: Any, window: Any) -> None:
+        """Pump the event loop until ``runtime`` reports ``retirement_completed`` (its window destroyed), delivering the
+        deferred deletion of this rig's own window only (a global ``DeferredDelete`` drain deletes foreign Quick objects
+        whose wrappers are still live, ``driver.py``). Bounded; the bound is logged, never silent."""
+        import logging
+
+        import shiboken6
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        done: list[int] = []
+        runtime.retirement_completed.connect(done.append)
+        deadline = time.monotonic() + cls.RETIREMENT_BOUND_S
+        while not done and time.monotonic() < deadline:
+            QCoreApplication.processEvents()
+            if shiboken6.isValid(window):
+                QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+            if not done:
+                time.sleep(0.005)
+        QCoreApplication.processEvents()
+        if not done or shiboken6.isValid(window):
+            logging.getLogger(__name__).critical(
+                "the owner replay's display window was not destroyed within %.0f s; exiting with it alive",
+                cls.RETIREMENT_BOUND_S)
 
     def _stop_engines(self) -> None:
         for engine in self.engines:
