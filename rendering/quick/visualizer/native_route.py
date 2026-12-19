@@ -69,6 +69,15 @@ class CarriedHistory(NamedTuple):
     # N3.9: the source's native item whose landed storage capture the target's item takes inside the core (the GPU-held
     # history: Extruded Bubble's drift); None: none.
     storage: Any = None
+    # The storage's hand-back (19 Dec): called once the target carried it or dropped it, so the source's route may let
+    # its item go (``_release_history``); None with no storage lent.
+    release: Callable[[], None] | None = None
+
+
+def _return_history(carried: CarriedHistory) -> None:
+    """A carried history that will not be drawn on: its lent item goes back to the source's route."""
+    if carried.release is not None:
+        carried.release()
 
 
 class NativeTracePublication(NamedTuple):
@@ -1117,6 +1126,7 @@ class NativeVisualizerRoute:
         # drawn on (its program retargeted between them; made anew once Spectrum took over from one, ``bind``).
         # ``_content`` is the bound identity's.
         self._contents: dict[str, Any] = {}
+        self._lent: list = []                         # contents lent to a move's target (``take_history``)
         self._content: Any = None
         self._memory: Any = None
         self._writer: Any = None
@@ -1297,11 +1307,15 @@ class NativeVisualizerRoute:
             _close_mapping(memory)
             raise
         carried, self._carried = self._carried, None
+        adopted = False
         if carried is not None and carried.identity == identity:
             # A display move landed here (``carry_history``): the same activation draws on the source's history.
             adopt = getattr(content, "adopt_history", None)
             if adopt is not None:
-                adopt(carried.mode_id, carried.state, carried.storage)
+                adopt(carried.mode_id, carried.state, carried.storage, release=carried.release)
+                adopted = True
+        if carried is not None and not adopted:
+            _return_history(carried)                       # dropped: the source's item is let go
         self._memory, self._writer = memory, writer
         self._identity = identity
         self._content = content
@@ -1356,7 +1370,18 @@ class NativeVisualizerRoute:
             storage = content.item                    # N3.9: its landed capture, taken by the target inside the core
         if state is None and storage is None:
             return None
-        return CarriedHistory(identity, str(identity.mode_id), state, storage)
+        release = None
+        if storage is not None:
+            # Lent to the target's first settings: this route keeps the item (and all it holds) until the target hands
+            # it back, then renews it (``sync(identity=None)`` renews every content that is not lent).
+            self._lent.append(content)
+            route, lent = weakref.ref(self), weakref.ref(content)
+
+            def release() -> None:
+                owner, item = route(), lent()
+                if owner is not None and item is not None:
+                    owner._release_history(item)
+        return CarriedHistory(identity, str(identity.mode_id), state, storage, release)
 
     def capture_history(self) -> bool:
         """N3.9, a display move's source as its fade-out begins: the bound mode's GPU-held history (its storage buffers:
@@ -1386,7 +1411,19 @@ class NativeVisualizerRoute:
     def carry_history(self, carried: CarriedHistory | None) -> None:
         """A display move's target, before its bind: ``carried`` is drawn on when this route binds its activation
         (``bind``); a bind of any other activation drops it. None withdraws one."""
-        self._carried = carried
+        previous, self._carried = self._carried, carried
+        if previous is not None and previous is not carried:
+            _return_history(previous)
+
+    def _release_history(self, content: Any) -> None:
+        """A lent item handed back (``take_history``): renewed unless this route draws with it again (a move back)."""
+        if content in self._lent:
+            self._lent.remove(content)
+        if self.closed or content is self._content or not getattr(content, "holds_mode", False):
+            return
+        for kind, held in tuple(self._contents.items()):
+            if held is content and content not in self._lent:
+                self._guarded(lambda kind=kind: self._renew_content(kind))
 
     def unbind(self) -> None:
         """The bound stream retires (never waits, D1) and the native item is hidden at this edge, as the Python item
@@ -1433,7 +1470,10 @@ class NativeVisualizerRoute:
         if self._requested_preparation:
             self._requested_preparation = False
             _discard_untaken_preparations()
-        self._carried = None
+        carried, self._carried = self._carried, None
+        if carried is not None:
+            _return_history(carried)
+        self._lent = []
         self._disarm_edges()
         contents, self._contents = list(self._contents.values()), {}
         for content in contents:
@@ -1483,6 +1523,12 @@ class NativeVisualizerRoute:
                 forget = getattr(content, "forget_history", None)
                 if forget is not None:
                     forget()
+            # Nothing it held is drawn here again, so every item that holds a mode is renewed now: a display the
+            # Visualizer moved away from kept Extruded Bubble's targets, maps and meshes (1.1-1.4 GB at 4K, D1 19 Dec).
+            # An item lent to a move's target is renewed when the target hands it back (``_release_history``).
+            for kind, content in tuple(self._contents.items()):
+                if getattr(content, "holds_mode", False) and content not in self._lent:
+                    self._guarded(lambda kind=kind: self._renew_content(kind))
             return False
         if presentation is None:
             # The owner hides the Visualizer (and fades it back in itself): no composite fade on its return (L5).
@@ -1943,6 +1989,7 @@ class _ModeContent:
     _hold_finalizer: Any = None
     _program_storage = False    # N3.9: the program on the item declares storage buffers (a GPU-held history)
     _storage_source: Any = None  # N3.9: a display move's source item, carried from once this item holds the program
+    _storage_release: Any = None  # its hand-back to the source's route (``CarriedHistory.release``), called once
 
     def __init__(self, core: Any, host: Any, held_factories: dict[str, Callable[[], Any]] | None = None) -> None:
         self.item = core.mode(host)
@@ -2001,7 +2048,7 @@ class _ModeContent:
         # the target's item and hands it the source's history (``adopt_history``) after this.
         self.forget_history()
         self._pending = (mode_id, mapping_name, dict(expect))
-        self._storage_source = None
+        self._return_storage()
         if self._program_mode is not None:
             # N3.9: a seed left from a move that did not bind here is never drawn on (an item that never held a
             # program has no mode source in the core, so it holds no seed either).
@@ -2009,7 +2056,7 @@ class _ModeContent:
 
     def unbind(self) -> None:
         self._pending = None
-        self._storage_source = None
+        self._return_storage()
         if self._bound:
             self._bound = False
             self.item.unbind()
@@ -2146,7 +2193,7 @@ class _ModeContent:
         mode change still removes them (``_release_resources``)."""
         self._held = None
         self._held_carried = False
-        self._storage_source = None
+        self._return_storage()
         held = self._resources
         if held is not None:
             self._resources = (held[0], _FORGOTTEN_KEY, held[2], held[3], held[4])
@@ -2158,7 +2205,7 @@ class _ModeContent:
         self._held_carried = False
         return held[1] if held is not None and held[0] == mode_id else None
 
-    def adopt_history(self, mode_id: str, state: Any, storage: Any = None) -> None:
+    def adopt_history(self, mode_id: str, state: Any, storage: Any = None, *, release: Any = None) -> None:
         """A display move's target, after its bind of the same activation: the source's held state, drawn on from its
         next record. The resources' key stays forgotten, so this item is sent the textures that history shows. N3.9:
         ``storage``, the source's native item, hands its landed storage capture to this item inside the core; it goes
@@ -2167,13 +2214,26 @@ class _ModeContent:
             self._held = (mode_id, state)
             self._held_carried = True
         if storage is None:
+            if release is not None:
+                release()
             return
+        self._return_storage()                            # one lent source at a time
+        self._storage_release = release
         if self._pending is not None:
             # The core keeps a seed on an item's mode source, which its first program or bind makes: the carry waits
             # for the pending bind (``settings``), in the same GUI-thread call, so before the record that dispatches.
             self._storage_source = storage
         else:
+            self._storage_source = storage
             self._carry_storage(storage)
+            self._return_storage()
+
+    def _return_storage(self) -> None:
+        """The move's lent source item goes back to its route, carried or dropped (19 Dec): its route renews it."""
+        self._storage_source = None
+        release, self._storage_release = self._storage_release, None
+        if release is not None:
+            release()
 
     def capture_storage(self) -> bool:
         """N3.9, a display move's source: the program's storage buffers captured at the next record. False (nothing
@@ -2236,9 +2296,10 @@ class _ModeContent:
         self.item.bind(mapping_name, schema_for_mode(mode_id), expect=expect)
         self._bound = True
         self._pending = None
-        source, self._storage_source = self._storage_source, None
+        source = self._storage_source
         if source is not None:
             self._carry_storage(source)       # N3.9: the move's history, now that this item holds the program
+        self._return_storage()
 
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         """The bound mode's explicit-size targets follow its card and Settings (Bubble's ambient target, N5.1): sent

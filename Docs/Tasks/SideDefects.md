@@ -66,13 +66,6 @@ of the expanded Visualizer card.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
-- [ ] **A display the Visualizer moved away from keeps the last 3D mode's content** (Audit B, 16 Dec; found by reading,
-  not measured). Its route only unbinds, so the hidden item holds targets, maps and meshes until it draws Spectrum or
-  closes. The fix is `_renew_content` (`native_route.py`), but never at `sync(identity=None)`: the target takes the
-  stored history from the source's item at its own first settings, so the source may let go only after that. Measure
-  first with `d1_run`'s `rhi_memory`. Investigated 18 Dec (no code yet). Order: (1) measure the claim (d1_run's
-  rhi_memory across a 3D mode's move to another display, then the source display drawing Spectrum); (2) only if it
-  holds, `_renew_content` after the target's first settings, never at `sync(identity=None)`; (3) re-measure.
 - [ ] **Vocal-band scorer into the music-response tool (8 Nov):** the PCM vocal-band (300-3400 Hz) series behind the
   mid-led routing evidence and guide §2C lives only in scratch (`lead_audit/vocal_band.py`); add it to
   `tools/visualizer_replay/waveform_music_response.py` as a lane so it survives scratch pruning. Investigated 18 Dec (no
