@@ -172,6 +172,22 @@ def _drawn_height(record, values, uv) -> float:
     return float(neon._ground(neon._terrain_surface({**values, TERRAIN: record}), np.array(uv[0]), np.array(uv[1])))
 
 
+def _dolly_back(controller, surface, steps=-6.0):
+    """Dolly the preview back and wait until the frame on screen shows it: the evaluator replays a pose change to the
+    instant over a number of frames (24 here) and keeps presenting the old view until it has converged, so a fixed
+    pump count leaves the land picked on one camera and the stroke painted under another."""
+    controller.bridge.zoomBy(steps, True)
+    deadline = time.perf_counter() + 60.0
+    while time.perf_counter() < deadline:
+        surface.pump()
+        if not (controller._eval_dirty or getattr(controller.evaluator, "converging", False)):
+            break
+        time.sleep(0.005)
+    else:
+        raise AssertionError("the dolly never reached the frame on screen")
+    surface.pump(2)
+
+
 def _stroke(controller, surface, points, mode="Raise"):
     """Paint through the bridge as the viewport does: a press, moves and a release, frames pumped between."""
     bridge = controller.bridge
@@ -195,8 +211,7 @@ def test_every_visible_land_point_is_paintable(neon, preset):
     authored grid; the brush lands on every land point, on the grid or past it, and can paint there."""
     from ui.studio.shockwave_grid_adapter import pick_terrain, terrain_reachable
     controller, surface = neon(preset)
-    controller.bridge.zoomBy(-6.0, True)
-    surface.pump(2)
+    _dolly_back(controller, surface)
     frame, values, geometry = controller.brush_scene()
     size = int(values[TERRAIN]["size"])
     land = _land(controller)
@@ -218,8 +233,7 @@ def test_a_stroke_on_far_land_grows_the_grid_and_is_one_undoable_step(neon, pres
     from rendering.gl_programs.heightfield import heightfield_basin, heightfield_origin
     from ui.studio.shockwave_grid_adapter import pick_terrain
     controller, surface = neon(preset)
-    controller.bridge.zoomBy(-6.0, True)
-    surface.pump(2)
+    _dolly_back(controller, surface)
     session = controller.session
     before = session.values[TERRAIN]
     n = int(before["size"])
@@ -262,8 +276,7 @@ def test_a_stroke_carries_on_across_a_growth(neon):
     far stays where it was on the ground, and the whole stroke is one commit."""
     from rendering.gl_programs.heightfield import heightfield_basin
     controller, surface = neon("whole")
-    controller.bridge.zoomBy(-6.0, True)
-    surface.pump(2)
+    _dolly_back(controller, surface)
     session = controller.session
     before = session.values[TERRAIN]
     n = int(before["size"])
@@ -303,8 +316,7 @@ def test_land_past_the_largest_grids_reach_is_refused_out_loud(neon):
     assert room > 0
     capped = grow_heightfield(terrain, 0, room, 0, room)           # all the room spent to the right and the back
     controller, surface = neon(preset, {TERRAIN: capped})
-    controller.bridge.zoomBy(-6.0, True)
-    surface.pump(2)
+    _dolly_back(controller, surface)
     bridge, session = controller.bridge, controller.session
     land = _land(controller)
     unreachable = [p for p, h in land if h[0] < -0.01 or h[1] < -0.01]
