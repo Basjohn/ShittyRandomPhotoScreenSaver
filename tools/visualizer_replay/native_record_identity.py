@@ -1478,6 +1478,20 @@ def normalize_delivery_presentation(mode: str, value: dict) -> dict:
     return normalize(value)
 
 
+def with_preset_at(script: list, mode: str, seconds: float) -> list:
+    """``script`` with the rig's same-mode preset re-activation (``("preset", mode)``, which arms Auto Rotate as the
+    product's preset activation does) once, before the first input at or after ``seconds`` into the take. The script
+    itself (the parity script, hashed into every P key) is not changed."""
+    inputs = [(i, v) for i, (kind, v) in enumerate(script) if kind == "input"]
+    if not inputs:
+        raise ValueError("--preset-at needs a take with inputs")
+    start = inputs[0][1].timestamp_us
+    at = next((i for i, v in inputs if v.timestamp_us - start >= seconds * 1e6), None)
+    if at is None:
+        raise ValueError(f"--preset-at {seconds} s is past the end of the take")
+    return script[:at] + [("preset", mode)] + script[at:]
+
+
 def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, variant: str = "a",
         out: Path | None = None, module_dir: Path | None = None,
         controls: tuple[tuple[str, int], ...] = (), deliveries: Path | None = None,
@@ -1486,7 +1500,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         acceptance: bool = False, full_deliveries: bool = False,
         delivery_presentation: dict | None = None, delivery_only: bool = False,
         capture_end_input: int | None = None, collect_response: bool = False, response_only: bool = False,
-        digest_names: Any = None, legacy_digests: bool = False) -> dict:
+        digest_names: Any = None, legacy_digests: bool = False, preset_at: float | None = None) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only): each input's native digests (``NativeDigests``, the stored baselines' layer L) in the report's
     ``digests``, judged against a stored run by ``reactivity_store.compare_l`` (``baseline_runs``). ``module_dir``: the
@@ -1535,9 +1549,14 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         raise ValueError("expanded production-owner presentation requires delivery-only capture")
     if capture_end_input is not None and (not delivery_only or type(capture_end_input) is not int or capture_end_input < 1):
         raise ValueError("capture_end_input requires delivery-only and a positive exclusive input end")
-    if settings_file is not None and not acceptance:
-        raise ValueError("--settings-file is an acceptance run's fixture (--window/--run with --store); a plain run "
-                         "takes the code variant's settings (--variant), and would ignore it")
+    if settings_file is not None and not acceptance and deliveries is None:
+        raise ValueError("--settings-file is an acceptance run's fixture (--window/--run with --store) or a plain "
+                         "delivery run's (--deliveries); any other plain run takes the code variant's settings "
+                         "(--variant), and would ignore it")
+    if preset_at is not None and (acceptance or delivery_only or deliveries is None or run_key not in (None, "")
+                                  or not math.isfinite(preset_at) or preset_at < 0):
+        raise ValueError("--preset-at belongs to a plain --deliveries run (no acceptance, store, delivery-only or "
+                         "sentinel run) and takes a finite non-negative time")
     fixture_settings = load_settings_fixture(settings_file, mode) if settings_file is not None else None
     core = None
     if module_dir is not None:
@@ -1574,6 +1593,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         settings[f"preset_{mode}"] = get_custom_preset_index(mode)
     script = ([("input", frame) for frame in clip.frames] if acceptance else
               scripted(clip.frames, mode, settings) if scripted is not None else parity.parity_script(clip.frames, mode))
+    if preset_at is not None:
+        script = with_preset_at(script, mode, preset_at)
     keep = None
     if window is not None:
         start, end = (int(v) for v in window)
@@ -2483,7 +2504,10 @@ def main(argv=None) -> int:
                              "only); without it the shipped Studio clip (a smoke check only)")
     parser.add_argument("--seconds", type=float, default=60.0)
     parser.add_argument("--variant", default="a", choices=("a", "b"))
-    parser.add_argument("--settings-file", type=Path, help="frozen acceptance fixture JSON")
+    parser.add_argument("--preset-at", type=float, default=None, metavar="SECONDS",
+                        help="plain --deliveries runs only: the rig's same-mode preset re-activation (arms Auto Rotate) "
+                             "before the first input at or after SECONDS")
+    parser.add_argument("--settings-file", type=Path, help="frozen fixture JSON: an acceptance run's, or a plain --deliveries run's settings")
     parser.add_argument("--start-input", type=int, help="first input to hash, inclusive (logic still starts at zero)")
     parser.add_argument("--end-input", type=int, help="last input to hash, exclusive")
     parser.add_argument("--run", default=None,
@@ -2600,6 +2624,10 @@ def main(argv=None) -> int:
     if args.stored and (args.recording is not None or args.window is not None or args.role is not None
                         or bool(args.run) or args.variant != "a"):
         parser.error("--stored selects the full mode material; do not combine it with recording/window/role/run/variant selectors")
+    if args.preset_at is not None and (args.store is not None or args.deliveries is None or args.delivery_only
+                                       or args.response_only or bool(args.run)):
+        parser.error("--preset-at belongs to a plain --deliveries run (no --store, --delivery-only, "
+                     "--response-only or --run)")
     if args.store is not None and args.settings_file is not None:
         parser.error("--settings-file with --store is not yet supported")
     if (args.start_input is None) != (args.end_input is None):
@@ -2659,7 +2687,8 @@ def main(argv=None) -> int:
                  deliveries=args.deliveries, run_key=args.run, placement=args.placement, settings_file=args.settings_file,
                  window=None if args.start_input is None else (args.start_input, args.end_input),
                  delivery_only=args.delivery_only, delivery_presentation=presentation,
-                 capture_end_input=args.capture_end_input, response_only=args.response_only)
+                 capture_end_input=args.capture_end_input, response_only=args.response_only,
+                 preset_at=args.preset_at)
     if args.response_only:
         print(f"[RESPONSE DIAGNOSTIC] {args.mode}: {len(report['response_view']['buckets'])} aggregate buckets; "
               f"{'COMPLETE' if report['complete'] else 'INCOMPLETE'} in {report['elapsed_s']} s", flush=True)
