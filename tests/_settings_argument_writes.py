@@ -4,8 +4,9 @@ A stored settings value is frozen, so a function handed one that changes it in p
 (``test_settings_edits_never_change_their_argument.py``). The guard finds such functions by what their code does, not
 by their names. For every module-level function this reads the source and follows each parameter through the body:
 
-- a write into an argument (``arg[k] = v``, ``del arg[k]``, ``arg.update(...)``, a mutator on a value read out of it,
-  or a call that hands it to a settings function which writes into that parameter) is ``writes``: the bug;
+- a write into an argument (``arg[k] = v``, ``del arg[k]``, ``arg.update(...)``, ``arg += [...]``, ``arg |= {...}``,
+  a mutator on a value read out of it, or a call that hands it to a settings function which writes into that
+  parameter) is ``writes``: the bug;
 - a write into the function's own copy of an argument (``thaw``/``deepcopy``, or a shallow ``dict(arg)``,
   ``{**arg}``, ``arg.copy()``, ``list(arg)``, whose top level it then changes) is ``edits``: an editor, which the guard
   also calls with a frozen input;
@@ -217,7 +218,9 @@ class _FunctionWalk:
                 self._scan(node.target.value, env)
                 self._write(node.target.value, env, node.lineno)
             elif isinstance(node.target, ast.Name):
-                env[node.target.id] = NOTHING        # a rebinding (numbers, strings); a list's ``+=`` is not followed
+                # A list's ``+=`` and a dict's ``|=`` change the object in place: a write into whatever the name holds.
+                self._record(env.get(node.target.id, NOTHING), "top", node.lineno)
+                self._hold(node.target, self._eval(node.value, env), env)
             return env
         if isinstance(node, ast.Delete):
             for target in node.targets:

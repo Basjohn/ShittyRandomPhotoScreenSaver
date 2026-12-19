@@ -546,13 +546,31 @@ def stamp_through_a_named_lambda(section):
     for mode in section["modes"].values():
         stamp(mode)
     return section
+
+
+def add_monitor(section):
+    monitors = section["monitors"]
+    monitors += ["2"]
+    return section
+
+
+def merge_extra(section):
+    section |= {"extra": True}
+    return section
+
+
+def count_modes(section):
+    total = 0
+    for _mode in section:
+        total += 1
+    return total
 '''
 
 
 def test_the_control_a_new_writer_or_editor_is_found_whatever_its_name():
     """Negative control for the discovery: names no pattern ever listed. A write into the argument (directly, into a
-    value inside a shallow copy, through a private helper, a nested function or a lambda) is a write; an edit of the
-    function's own copy is an editor (so it needs a frozen case); a read is neither."""
+    value inside a shallow copy, through a private helper, a nested function, a lambda or an augmented assignment) is
+    a write; an edit of the function's own copy is an editor (so it needs a frozen case); a read is neither."""
     sources = SettingsSources()
     sources.add_source(_CONTROL_MODULE, _CONTROL_SOURCE)
 
@@ -573,3 +591,8 @@ def test_the_control_a_new_writer_or_editor_is_found_whatever_its_name():
     # A lambda writing into the argument's values: handed to ``map``, and bound to a name and called.
     assert found("stamp_every_mode") == ({"section"}, set())
     assert found("stamp_through_a_named_lambda") == ({"section"}, set())
+    # Augmented assignment: a list's ``+=`` on a value inside the argument and a dict's ``|=`` on the argument change
+    # them in place; a counter's ``+=`` is neither.
+    assert found("add_monitor") == ({"section"}, set())
+    assert found("merge_extra") == ({"section"}, set())
+    assert found("count_modes") == (set(), set())

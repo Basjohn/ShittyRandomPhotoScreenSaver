@@ -220,13 +220,14 @@ of `save_layout_slot`, the Settings dialog's bucket maps, the migrations' failur
 `restore_visualizer_snapshot`'s working section. A write into the function's own copy that the walk cannot see as one
 carries `# own copy: <why>` on its line. The negative controls: a transition normaliser with its copy taken away raises
 on a frozen value, and functions no name pattern listed (`sync_`, `prune_`, `migrate_`), writing directly, into a value
-inside a shallow copy, through a private helper, a closure or a lambda (handed to `map` or bound to a name), are found
-as writers or editors; the closure control has the old `assign` shape of `normalize_sst_snapshot`. The broadened guard
-found one writer, `normalize_sst_snapshot`, in two places: it folded the retired Paused Opacity into the snapshot's own
-`accessibility` section, and a dotted key (`accessibility.dimming.enabled`) after its nested section was written into
-the snapshot's own section (Auditor, 19 Dec). A frozen snapshot raised at either; a plain one was changed in the
-caller's data. It now folds a thaw, and a dotted key writes only into a section the function built (a snapshot's section
-is copied before the first dotted key lands in it).
+inside a shallow copy, through a private helper, a closure, a lambda (handed to `map` or bound to a name) or an
+augmented assignment (a list's `+=`, a dict's `|=`), are found as writers or editors; the closure control has the old
+`assign` shape of `normalize_sst_snapshot`. The broadened guard found one writer, `normalize_sst_snapshot`, in two
+places: it folded the retired Paused Opacity into the snapshot's own `accessibility` section, and a dotted key
+(`accessibility.dimming.enabled`) after its nested section was written into the snapshot's own section (Auditor, 19
+Dec). A frozen snapshot raised at either; a plain one was changed in the caller's data. It now folds a thaw, and a
+dotted key writes only into a section the function built (a snapshot's section is copied before the first dotted key
+lands in it).
 
 The saver's two transition seams run against a real store over a copy of the frozen saver profile
 (`test_transition_choices_on_a_frozen_store.py`): the context menu's choice (concrete, Random, a refused deactivated
