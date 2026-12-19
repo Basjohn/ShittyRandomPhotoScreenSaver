@@ -1897,8 +1897,8 @@ def main(argv=None) -> int:
     parser.add_argument("--stage-control", default=None,
                         help="with --native: the module's harness control of this name held on for the run "
                              "(stage_control; card_triangle: the full triangle instead of the card's quad, ABI 32)")
-    parser.add_argument("--api", choices=("opengl", "vulkan"), default="opengl",
-                        help="with --native: the graphics API the native frames are drawn on. vulkan: the native-only "
+    parser.add_argument("--api", choices=("opengl", "vulkan"),
+                        help="with --native: the graphics API the native frames are drawn on. vulkan (default): the native-only "
                              "compare (--native --native-only [--against]) through the production native route in the "
                              "module's own hidden host, as the product draws it (its samples); no Python reference, "
                              "display placement only")
@@ -1906,6 +1906,9 @@ def main(argv=None) -> int:
                         help="extruded_bubble: the shafts' and backdrop's lens shift the route draws at (the owner's "
                              "LENS_SHIFT, zero in the product; N5.6's odd-target bullet)")
     args = parser.parse_args(argv)
+    if args.api is None:
+        # Only the native compare has an API choice. The worker comparison uses the GL owner scene.
+        args.api = "vulkan" if args.native or args.native_only else "opengl"
     if args.placements is None:
         args.placements = ["display"] if args.api == "vulkan" else list(PLACEMENTS)
     refused = vulkan_refusal(args)
