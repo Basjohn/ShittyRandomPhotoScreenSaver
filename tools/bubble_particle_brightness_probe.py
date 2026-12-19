@@ -114,7 +114,7 @@ def target_arrays(mode, host):
     return out
 
 
-def run(out: Path, *, backend: str = "opengl", size: int = 512, neutral: bool = False, gain: float = 1.0, preset: int | None = None, loud_walk: bool = False, roundtrip: bool = False) -> dict:
+def run(out: Path, *, backend: str = "vulkan", size: int = 512, neutral: bool = False, gain: float = 1.0, preset: int | None = None, loud_walk: bool = False, roundtrip: bool = False) -> dict:
     import numpy as np
     from PIL import Image
 
@@ -131,8 +131,9 @@ def run(out: Path, *, backend: str = "opengl", size: int = 512, neutral: bool = 
             raise ValueError("preset index must name an authored preset, not Custom")
     from rendering.quick import bootstrap
     bootstrap.configure_quick_graphics(reason="bubble-brightness-probe", backend=backend)
-    from tools.native_transition_capture import ensure_application
-    app = ensure_application()
+    from PySide6.QtGui import QGuiApplication
+    app = QGuiApplication(["bubble-brightness-probe"])
+    bootstrap.start_quick_backend()
     from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture, reserve_hidden_host
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from ui.studio.native_viewport import studio_presentation, studio_snapshot
@@ -299,7 +300,7 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=evidence_arg, required=True)
-    parser.add_argument("--backend", choices=("opengl", "vulkan"), default="opengl")
+    parser.add_argument("--backend", choices=("opengl", "vulkan"), default="vulkan")
     parser.add_argument("--neutral", action="store_true")
     parser.add_argument("--gain", type=checked_gain, default=1.0)
     parser.add_argument("--preset", type=preset_index, help="zero-based live preset, real evaluator instead of isolated sweep")
