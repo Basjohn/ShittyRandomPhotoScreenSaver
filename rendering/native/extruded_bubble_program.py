@@ -185,7 +185,7 @@ SHADING_RATES = {"shafts": "2x2", "backdrop": "2x1", "kelp_rock": "2x1"}
 
 def program(variant: tuple) -> dict:
     """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn, the bubbles clear;
-    a trailing True while VRS is on)."""
+    a trailing True while VRS is on, a trailing "upscale" while the whole-scene upscale is on)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
     from rendering.native.extruded_bubble_shaders import pack
     from rendering.native.mode import (
@@ -194,8 +194,15 @@ def program(variant: tuple) -> dict:
         TransparencyTarget,
     )
 
-    samples, habitat, clear, *coarse = variant
-    vrs = bool(coarse and coarse[0])
+    samples, habitat, clear, *flags = variant
+    vrs = any(flag is True for flag in flags)
+    # The whole-scene upscale (extruded_bubble_upscale): the scene, its glass and its near layer under the core's scaled
+    # card, one sample (the upscale antialiases), then lifted to the card's size, which the bloom and composite read.
+    upscale = "upscale" in flags
+    if upscale:
+        from rendering.native.extruded_bubble_upscale import SCALE, UPSCALED
+
+        samples = 1
 
     def rate(name):
         return SHADING_RATES.get(name) if vrs else None
@@ -286,8 +293,16 @@ def program(variant: tuple) -> dict:
                ModePass("near_clusters", qsb("eb_near_clusters.frag"), "premultiplied", target=NEAR, outputs=near,
                         samplers=(background, probe), geometry=quads("near_clusters", instance_from="clusters")),
                DefocusStep("near_defocus", NEAR, SCENE, when="near_layer")]
-    passes += [BloomStep("scene_bloom", f"{SCENE}.emission"),
-               CompositeStep("scene_show", "overlay_glow", f"{SCENE}.colour", "scene_bloom.glow",
+    shown = SCENE
+    if upscale:
+        passes.append(ModePass("scene_lift", qsb("eb_lift.frag"), "replace", target=UPSCALED,
+                               outputs=(PassOutput(True, replace), PassOutput(True, replace)),
+                               geometry=PassGeometry(qsb("eb_lift.vert"), vertices=3),
+                               samplers=(PassSampler("uScene", f"{SCENE}.colour", **linear),
+                                         PassSampler("uEmission", f"{SCENE}.emission", **linear))))
+        shown = UPSCALED
+    passes += [BloomStep("scene_bloom", f"{shown}.emission"),
+               CompositeStep("scene_show", "overlay_glow", f"{shown}.colour", "scene_bloom.glow",
                              scene_frame="oriented")]
     one = (1, 1)
     targets = [
@@ -296,12 +311,15 @@ def program(variant: tuple) -> dict:
         ModeTarget(SHAFTS_A, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
         ModeTarget(SHAFTS_B, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
         ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f"), TargetAttachment("emission", "rgba16f")),
-                   depth=True, samples=int(samples)),
+                   depth=True, samples=int(samples), scale=SCALE if upscale else None),
         TransparencyTarget(GLASS, SCENE, borrow=("emission",)),
     ]
     if not clear:
         targets.append(ModeTarget(NEAR, (TargetAttachment("colour", "rgba16f"), TargetAttachment("circle", "rgba16f")),
-                                  mips=True))
+                                  mips=True, scale=SCALE if upscale else None))
+    if upscale:
+        targets.append(ModeTarget(UPSCALED, (TargetAttachment("colour", "rgba16f"),
+                                             TargetAttachment("emission", "rgba16f"))))
     streams = [ModeStream(name, name, "instance", _layout(name), used=used_field(name)) for name in INSTANCE_STREAMS]
     streams += [ModeStream("wakes", "wakes", "storage", used=used_field("wakes")),
                 # The drift window (``pack_drift_stream``), the record's ``drift_stream`` field.
@@ -323,20 +341,24 @@ def variant_of(snapshot: Any) -> tuple:
     base = (int(_scene_samples(parameters)), bool(parameter(parameters, "extruded_bubble_kelp")),
             float(parameter(parameters, "extruded_bubble_atmosphere")) > 0.0)
     # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
-    return (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
+    variant = (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
+    # The whole-scene upscale (extruded_bubble_upscale) appends "upscale" only while on: the same rule.
+    from rendering.native.extruded_bubble_upscale import upscale_on
+
+    return (*variant, "upscale") if upscale_on(parameters) else variant
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
     """The explicit sizes: the cube's face (the tier's ``_PROBE_SIZE``) and the shafts' half resolution of the card's
     oriented content (``_ShaftTargets.warm``)."""
     from rendering.gl_programs.scene3d import scene3d_detail
-    from rendering.native.extruded_bubble_values import card_geometry
+    from rendering.native.extruded_bubble_values import scene_geometry
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.extruded_bubble import _PROBE_SIZE
 
     side = int(_PROBE_SIZE[scene3d_detail(parameter(snapshot.logical.mode_state.parameters,
                                                     "scene3d_detail")).name])
-    shafts = card_geometry(snapshot.presentation)["shafts"]
+    shafts = scene_geometry(snapshot)["shafts"]
     return {PROBE: (side, side), SHAFTS_A: shafts, SHAFTS_B: shafts}
 
 

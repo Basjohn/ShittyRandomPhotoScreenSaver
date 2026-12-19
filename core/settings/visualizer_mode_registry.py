@@ -461,7 +461,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
                                    "extruded_bubble_auto_rotate_speed"),
         framed_camera="core.settings.extruded_bubble_camera:SPEC",
         quality_features=(('vrs', 'the light shafts shaded in 2x2 blocks, the backdrop and the rock two pixels'
-                                  ' wide; the glass, kelp leaves and stems, specks and trails at full rate'),),
+                                  ' wide; the glass, kelp leaves and stems, specks and trails at full rate'),
+                          ('upscale', 'the whole scene drawn at two thirds of the card and upscaled before its'
+                                      ' bloom')),
         # A volume, not a landscape: pan keeps its centre in view at every zoom.
         scene_pan_envelope=(0.50, 0.50, 0.50, 0.15, 0.85),
         scene_transform_settings=("extruded_bubble_scene_scale", "extruded_bubble_scene_pan_x",

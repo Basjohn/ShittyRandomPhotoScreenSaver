@@ -282,7 +282,8 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     from rendering.quick.visualizer.implementations.extruded_bubble import _floats
 
     width, height = geometry["size"]
-    view_to_world, world_to_view, eye, _tan, projection = parameter_camera(parameters, width / height,
+    card_w, card_h = geometry.get("card_size", geometry["size"])   # a scaled scene keeps the card's aspect
+    view_to_world, world_to_view, eye, _tan, projection = parameter_camera(parameters, card_w / card_h,
                                                                            geometry["aperture"])
     knobs = _deep(scene["knobs"], eye)
     common = {"uViewToWorld": _floats(view_to_world), "uEye": _floats(eye), "uSunBelow": _floats(knobs["sun_below"])}
@@ -451,10 +452,12 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
 
 # ----------------------------------------------------------------------------------------------- the settings
 
-def card_geometry(presentation: Any) -> dict:
+def card_geometry(presentation: Any, scaled: bool = False) -> dict:
     """What the card decides of the frame: the oriented content's device pixels, the framed aperture, the scene
     target's bucketed allocation and the shafts' half resolution (``render``'s ``item_pixel_rect``,
-    ``framed_aperture_scale``, ``SceneTarget.allocation``, ``_ShaftTargets.size``)."""
+    ``framed_aperture_scale``, ``SceneTarget.allocation``, ``_ShaftTargets.size``). ``scaled`` (the whole-scene
+    upscale, ``extruded_bubble_upscale``): the scene's pixels are the scaled scene's, and ``card_size`` keeps the card's
+    (its aspect, the lift); without it the dict is exactly as before."""
     from dataclasses import replace
 
     from rendering.native.scene_targets import bucket_pixels as _bucket
@@ -467,7 +470,14 @@ def card_geometry(presentation: Any) -> dict:
     if presentation.content_rotation_quarters & 1:
         presentation = replace(presentation, viewport_extent=presentation.logical_viewport_extent,
                                content_rotation_quarters=0)
-    return {"size": (width, height), "aperture": framed_aperture_scale(presentation),
+    aperture = framed_aperture_scale(presentation)
+    if scaled:
+        from rendering.native.extruded_bubble_upscale import scaled_size
+
+        sw, sh = scaled_size(width, height)
+        return {"size": (sw, sh), "aperture": aperture, "allocation": (_bucket(sw), _bucket(sh)),
+                "shafts": (max(1, sw // 2), max(1, sh // 2)), "card_size": (width, height)}
+    return {"size": (width, height), "aperture": aperture,
             "allocation": (_bucket(width), _bucket(height)), "shafts": (max(1, width // 2), max(1, height // 2))}
 
 
@@ -487,8 +497,9 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     optical = eb._optical_height(parameters, aperture, width, height)
     # The lens alone (``parameter_camera``'s tangents and projection read no pose): the pose members below are the
     # record's (``_pose_values``) and are left out of the settings, so the axes and eye here are placeholders.
+    card_w, card_h = geometry.get("card_size", geometry["size"])   # a scaled scene keeps the card's aspect
     view_to_world, world_to_view, tan, projection = camera(
-        0.0, 0.0, width / height, fov_y_degrees=float(parameter(parameters, "extruded_bubble_camera_fov")),
+        0.0, 0.0, card_w / card_h, fov_y_degrees=float(parameter(parameters, "extruded_bubble_camera_fov")),
         aperture_scale=aperture)
     eye = (0.0, 0.0, 0.0)
     knobs = scene["knobs"]
@@ -598,6 +609,10 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
             if member not in STATE_MEMBERS[program]:
                 out[member_name(program, member)] = _plain(value)
     out.update({name: _plain(value) for name, value in scoped.items()})
+    if "card_size" in geometry:                  # the whole-scene upscale's lift (extruded_bubble_upscale)
+        from rendering.native.extruded_bubble_upscale import settings_values as upscale_settings
+
+        out.update({name: _plain(value) for name, value in upscale_settings(geometry).items()})
     # The gather spreads the widest circle still drawn, not the whole lens budget: a near shell has faded out by
     # EB_LENS_FADE's end, and a budget twice that read every mid circle (16-36 px at 4K) from 16 px texels, the
     # operator's "low detail bubble" (30 Nov). The same taps from 8 px texels halve the error at those circles.
@@ -651,22 +666,31 @@ def _settings_of(parameters, geometry_key: tuple, _lens_shift: tuple) -> dict:
 
 _settings = _ReadMemo(_settings_of)
 _geometries = _ByIdentity(lambda presentation: card_geometry(presentation))
+_scaled_geometries = _ByIdentity(lambda presentation: card_geometry(presentation, scaled=True))
 
 
-def drawn_geometry(presentation: Any) -> dict:
+def drawn_geometry(presentation: Any, scaled: bool = False) -> dict:
     """``card_geometry`` of the drawn card, kept while the presentation is the same (the route asks every frame:
     its settings and its record; one entry per card drawing at once)."""
-    return _geometries(presentation)
+    return (_scaled_geometries if scaled else _geometries)(presentation)
+
+
+def scene_geometry(snapshot: Any) -> dict:
+    """The drawn snapshot's scene geometry: scaled while its whole-scene upscale is on (``scene3d_upscale``), the
+    one choice its settings, its record and its target sizes all read."""
+    from rendering.native.extruded_bubble_upscale import upscale_on
+
+    return drawn_geometry(snapshot.presentation, upscale_on(snapshot.logical.mode_state.parameters))
 
 
 def settings(snapshot: Any, card: dict) -> dict:
     """The route's settings function (``GENERIC_MODE_SETTINGS``): computed once per change of a parameter it reads,
     the card or the lens shift (never per frame: a moving camera, the floor follower read none)."""
-    geometry = drawn_geometry(snapshot.presentation)
+    geometry = scene_geometry(snapshot)
     from rendering.quick.visualizer.implementations.extruded_bubble import LENS_SHIFT
 
     return _settings(snapshot.logical.mode_state.parameters, tuple(sorted(geometry.items())), tuple(LENS_SHIFT))
 
 
 __all__ = ["BLUR_PASSES", "FACE_PASSES", "PROXY_PASSES", "STATE_MEMBERS", "block_members", "card_geometry",
-           "drawn_geometry", "settings", "settings_values", "state_fields", "state_values"]
+           "drawn_geometry", "scene_geometry", "settings", "settings_values", "state_fields", "state_values"]

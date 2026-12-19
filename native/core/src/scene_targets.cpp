@@ -274,6 +274,8 @@ QJsonObject TargetDeclaration::toJson() const
     o.insert(QStringLiteral("depth_clear"), depthClear);                               // ABI 49
     o.insert(QStringLiteral("persistent"), persistent ? QJsonValue(QString::fromLatin1(persistentKey))  // ABI 60
                                                      : QJsonValue());
+    if (scaled())                                                                      // ABI 69: only when declared
+        o.insert(QStringLiteral("scale"), QJsonArray { scaleNum, scaleDen });
     return o;
 }
 
@@ -377,6 +379,8 @@ bool deriveTransparencyTargets(QList<TargetDeclaration> &targets, QString *error
         d.samples = o.samples;
         d.depth = true;
         d.previousFrame = false;
+        d.scaleNum = o.scaleNum;              // ABI 69: drawn under its owner's scaled card
+        d.scaleDen = o.scaleDen;
     }
     return true;
 }
@@ -401,7 +405,8 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
                                QStringLiteral("transparency"), QStringLiteral("mips"), // N3.4
                                QStringLiteral("allocation"),                           // ABI 33
                                QStringLiteral("cube"),                                 // ABI 42
-                               QStringLiteral("persistent") };                         // ABI 60
+                               QStringLiteral("persistent"),                           // ABI 60
+                               QStringLiteral("scale") };                              // ABI 69
     for (auto it = o.begin(); it != o.end(); ++it) {
         if (!keys.contains(it.key())) {
             *error = QStringLiteral("unknown target key '%1': %2").arg(it.key(), shape);
@@ -452,6 +457,22 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
     } else {
         *error = QStringLiteral("target '%1': its size is \"surface\" or [w, h]").arg(label);
         return false;
+    }
+    // ABI 69: the scene's card at n/d (a surface-sized bucketed target only).
+    const QJsonValue scale = o.value(QStringLiteral("scale"));
+    if (!scale.isUndefined()) {
+        const QJsonArray s = scale.toArray();
+        const bool shaped = scale.isArray() && s.size() == 2 && s.at(0).isDouble() && s.at(1).isDouble();
+        const double n = shaped ? s.at(0).toDouble() : 0.0;
+        const double den = shaped ? s.at(1).toDouble() : 0.0;
+        if (!shaped || n != std::floor(n) || den != std::floor(den) || n < 1 || n >= den || den > 8
+            || !d.size.isEmpty() || d.exact) {
+            *error = QStringLiteral("target '%1': scale is [n, d], whole numbers 1 <= n < d <= 8, of a surface-sized "
+                                    "bucketed target").arg(label);
+            return false;
+        }
+        d.scaleNum = int(n);
+        d.scaleDen = int(den);
     }
     const QJsonArray colour = o.value(QStringLiteral("colour")).toArray();
     if (colour.isEmpty() || colour.size() > kMaxTargetColour) {
@@ -974,7 +995,7 @@ void SceneTargets::releaseTarget(Target &t)
 }
 
 bool SceneTargets::sync(QRhi *rhi, const QList<TargetDeclaration> &declarations, const QSize &surface, bool *relayout,
-                        QString *error, bool anchored)
+                        QString *error, bool anchored, const QSize &scaled)
 {
     *relayout = false;
     if (m_rhi && m_rhi != rhi) {
@@ -1041,7 +1062,8 @@ bool SceneTargets::sync(QRhi *rhi, const QList<TargetDeclaration> &declarations,
             *error = QStringLiteral("transparency target '%1' has no owner allocated").arg(QString::fromLatin1(d.name));
             return false;
         }
-        const QSize needed = owner ? owner->content : d.surfaceSized() ? surface : d.size;
+        const QSize needed = owner ? owner->content
+                           : d.surfaceSized() ? (d.scaled() && !scaled.isEmpty() ? scaled : surface) : d.size;
         if (needed.width() < 1 || needed.height() < 1) {
             *error = QStringLiteral("target '%1' has no size (the surface has none yet)").arg(QString::fromLatin1(d.name));
             return false;

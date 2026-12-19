@@ -404,6 +404,9 @@ def shader_files() -> dict[str, str]:
 
     files.update(compute_texts())       # the drift entries (eb_drift_*.comp)
     files.update(_habitat_files())
+    from rendering.native.extruded_bubble_upscale import shader_files as upscale_files
+
+    files.update(upscale_files())       # the whole-scene upscale's lift (native only)
     return files
 
 

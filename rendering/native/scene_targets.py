@@ -31,6 +31,13 @@ def bucket_pixels(pixels: int) -> int:
     return max(SCENE_BUCKET, -(-p // SCENE_BUCKET) * SCENE_BUCKET)
 
 
+def scaled_scene_pixels(width: int, height: int, scale: tuple[int, int]) -> tuple[int, int]:
+    """ABI 69: a scaled scene's pixels for a scene of ``width`` x ``height`` at ``scale`` (n, d): round(side * n / d),
+    half up, at least 1 (``mode_content.cpp`` ``scaledSceneCard``: the same integer rule)."""
+    n, d = int(scale[0]), int(scale[1])
+    return (max(1, (2 * int(width) * n + d) // (2 * d)), max(1, (2 * int(height) * n + d) // (2 * d)))
+
+
 def next_allocation(current: tuple[int, int], needed: tuple[int, int]) -> tuple[tuple[int, int], str]:
     """The allocation for ``needed`` given ``current`` ((0, 0): none yet), and why it changed ("" when it did not)."""
     bucketed = (bucket_pixels(needed[0]), bucket_pixels(needed[1]))
@@ -84,4 +91,5 @@ def clamp_samples(supported: Iterable[int], requested: int) -> int:
     return best
 
 
-__all__ = ["SCENE_BUCKET", "anchored_allocation", "bucket_pixels", "clamp_samples", "content_rows", "content_viewport", "next_allocation"]
+__all__ = ["SCENE_BUCKET", "anchored_allocation", "bucket_pixels", "clamp_samples", "content_rows", "content_viewport",
+           "next_allocation", "scaled_scene_pixels"]

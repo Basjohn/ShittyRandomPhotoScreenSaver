@@ -258,6 +258,20 @@ the modes and primitive
    - **Proof:** the auto-orbit Kelp take (`--preset-at 1.4`, Auto Rotate at 28), deliveries of the on variant, 3x
      frame-by-frame sheets of orbit and beat-flash windows against the off variant, `native_stream_cost` both; then
      (step 4) the bubbles', specks' and kelp's own motion or DLSS's bias-current-colour mask where the sheets ghost.
+   - **P1 as built (19 Dec, ABI 69; the scaled scene with a bilinear lift, DLSS next):** the core's target `"scale"`
+     ([n, d], one a program; a transparency target takes its owner's) draws a surface-sized target under
+     `scaledSceneCard` (`native/core/src/mode_content.cpp`: round(item * n / d) a side, half up, bucketed, the content
+     at the bottom left, the window map taking the scaled content exactly onto the scene's), its passes packed with
+     that card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python: the quality
+     feature `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted: no row on
+     the pages), admitted by Extruded Bubble and carried as `scene3d_upscale` only while on;
+     `rendering/native/extruded_bubble_upscale.py` (the scale, the lift's packs and settings); the on variant scales
+     `scene` and `near`, one sample, then `scene_lift` (bilinear, colour and emission) into `upscaled`, which the
+     bloom and the composite read; `card_geometry(..., scaled=True)` gives the settings, the record and the shafts the
+     scaled pixels and keeps the card's aspect (`card_size`). The off variant's program is byte-identical to before
+     (four variants hashed against HEAD). Harness: `native_record_identity.py --scene3d extruded_bubble_upscale=On`
+     (plain `--deliveries` runs only; the rig resolves a given 3D section's features as the product does and none
+     without one, as the stores were taken). Tests: `tests/test_eb_whole_scene_upscale.py`.
 4. Motion vectors for the whole scene (camera by depth reprojection; kelp, bubbles and particles their own or
    masked), measured and judged behind a harness stage control now; the user-facing settings row (8.10c) comes with
    the settings architecture and nothing waits on it.

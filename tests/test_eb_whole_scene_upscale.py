@@ -1,0 +1,122 @@
+"""Extruded Bubble's whole-scene upscale, P1 (Docs/Guides/Upscalers_DLSS_FSR.md, Steps 3): the scaled scene's one size
+rule, the switch carried only while on, the on-variant program and geometry, the hidden quality feature, and the core's
+own parse of the on-variant program (ABI 69's ``scale``)."""
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE_DIR = ROOT / "release" / "native_module"
+
+
+def test_the_scaled_scene_rounds_each_side_half_up():
+    from rendering.native.scene_targets import scaled_scene_pixels
+
+    assert scaled_scene_pixels(3840, 2112, (2, 3)) == (2560, 1408)       # DLSS Quality's input of a 4K expanded card
+    assert scaled_scene_pixels(1001, 501, (2, 3)) == (667, 334)
+    assert scaled_scene_pixels(1, 1, (1, 8)) == (1, 1)
+
+
+def test_a_target_scale_is_declared_only_when_given():
+    from rendering.native.mode import ModeTarget, TargetAttachment
+
+    colour = (TargetAttachment("colour", "rgba16f"),)
+    assert "scale" not in ModeTarget("a", colour).declaration()
+    assert ModeTarget("a", colour, scale=(2, 3)).declaration()["scale"] == [2, 3]
+    for bad in ({"scale": (3, 3)}, {"scale": (2, 9)}, {"scale": (2, 3), "size": (8, 8)},
+                {"scale": (2, 3), "allocation": "exact"}):
+        with pytest.raises(ValueError):
+            ModeTarget("a", colour, **bad)
+
+
+def _built(variant):
+    from rendering.native.extruded_bubble_program import program
+
+    built = program(variant)
+    return {getattr(p, "name", ""): p for p in built["passes"]}, {t.name: t for t in built["targets"]}
+
+
+def test_off_the_program_has_no_scale_and_no_lift():
+    passes, targets = _built((4, True, False))
+    assert "scene_lift" not in passes and "upscaled" not in targets
+    assert all(getattr(t, "scale", None) is None for t in targets.values())
+    assert passes["scene_show"].declaration()["scene"] == "scene.colour"
+
+
+def test_on_the_scene_is_scaled_single_sampled_and_lifted_to_the_card():
+    passes, targets = _built((4, True, False, "upscale"))
+    assert targets["scene"].scale == (2, 3) and int(targets["scene"].samples) == 1
+    assert targets["near"].scale == (2, 3)
+    assert targets["upscaled"].scale is None and targets["upscaled"].size is None
+    lift = passes["scene_lift"]
+    assert lift.target == "upscaled" and {s.texture for s in lift.samplers} == {"scene.colour", "scene.emission"}
+    order = list(passes)
+    assert order.index("near_defocus") < order.index("scene_lift") < order.index("scene_bloom")
+    assert passes["scene_bloom"].declaration()["bloom"] == "upscaled.emission"
+    assert passes["scene_show"].declaration()["scene"] == "upscaled.colour"
+
+
+def test_vrs_and_the_upscale_are_told_apart():
+    passes, targets = _built((4, True, False, "upscale"))       # upscale alone: no coarse rate anywhere
+    assert all(getattr(p, "shading_rate", None) is None for p in passes.values())
+    _passes, targets = _built((4, True, False, True))           # VRS alone: no scale
+    assert all(getattr(t, "scale", None) is None for t in targets.values())
+
+
+def _snapshot(parameters: dict):
+    return SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
+
+
+def test_the_switch_is_carried_only_while_on():
+    from rendering.native.extruded_bubble_upscale import upscale_on
+
+    assert upscale_on({"scene3d_upscale": True}) and not upscale_on({}) and not upscale_on({"scene3d_upscale": False})
+
+
+def test_the_scaled_geometry_keeps_the_cards_aspect(monkeypatch):
+    from rendering.native import extruded_bubble_values as values
+
+    monkeypatch.setattr("rendering.quick.visualizer.native_route.waveform_card_size", lambda _p: (3840, 2112))
+    monkeypatch.setattr("widgets.spotify_visualizer.presentation_geometry.framed_aperture_scale", lambda _p: 1.0)
+    presentation = SimpleNamespace(content_rotation_quarters=0)
+    plain = values.card_geometry(presentation)
+    scaled = values.card_geometry(presentation, scaled=True)
+    assert set(plain) == {"size", "aperture", "allocation", "shafts"}
+    assert scaled["size"] == (2560, 1408) and scaled["card_size"] == (3840, 2112)
+    assert scaled["allocation"] == (2560, 1408) and scaled["shafts"] == (1280, 704)
+
+
+def test_the_feature_resolves_but_shows_no_row_yet():
+    from core.settings.scene3d_quality_features import QUALITY_FEATURES, resolve_quality_feature
+    from ui.tabs.scene3d_tab import scene3d_feature_entries
+
+    assert not QUALITY_FEATURES["upscale"].shown
+    assert resolve_quality_feature({"extruded_bubble_upscale": "On"}, "extruded_bubble", "upscale")
+    for tier in ("High", "Balanced", "Performance", "KAK"):
+        assert not QUALITY_FEATURES["upscale"].auto_on(tier)
+    assert not any(feature == "upscale" for _key, _mode, _name, feature, _recipe in scene3d_feature_entries())
+    assert any(feature == "vrs" for _key, _mode, _name, feature, _recipe in scene3d_feature_entries())
+
+
+def test_the_applier_carries_the_upscale_only_while_on():
+    from widgets.spotify_visualizer import config_applier
+
+    host = SimpleNamespace()
+    config_applier.apply_presentation_vis_mode_kwargs(host, {"scene3d_upscale": True})
+    assert host._scene3d_upscale is True
+    config_applier.apply_presentation_vis_mode_kwargs(host, {"scene3d_upscale": False})
+    assert host._scene3d_upscale is False
+
+
+def test_the_core_parses_the_on_variant_with_its_scale():
+    from rendering import native
+    from rendering.native.extruded_bubble_program import program
+
+    core = native.load(MODULE_DIR)
+    built = program((4, True, False, "upscale"))
+    layout = core.mode_program_layout(built["passes"], built["targets"])
+    scales = {t["name"]: t.get("scale") for t in layout["targets"]}
+    assert scales["scene"] == [2, 3] and scales["near"] == [2, 3] and scales["upscaled"] is None

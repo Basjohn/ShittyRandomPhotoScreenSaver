@@ -1500,7 +1500,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         acceptance: bool = False, full_deliveries: bool = False,
         delivery_presentation: dict | None = None, delivery_only: bool = False,
         capture_end_input: int | None = None, collect_response: bool = False, response_only: bool = False,
-        digest_names: Any = None, legacy_digests: bool = False, preset_at: float | None = None) -> dict:
+        digest_names: Any = None, legacy_digests: bool = False, preset_at: float | None = None,
+        scene3d: dict | None = None) -> dict:
     """Layer L of ``mode`` over a take (``recording``, its first ``seconds``; None: the shipped Studio clip, a smoke
     check only): each input's native digests (``NativeDigests``, the stored baselines' layer L) in the report's
     ``digests``, judged against a stored run by ``reactivity_store.compare_l`` (``baseline_runs``). ``module_dir``: the
@@ -1557,6 +1558,9 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                                   or not math.isfinite(preset_at) or preset_at < 0):
         raise ValueError("--preset-at belongs to a plain --deliveries run (no acceptance, store, delivery-only or "
                          "sentinel run) and takes a finite non-negative time")
+    if scene3d is not None and (acceptance or delivery_only or deliveries is None or run_key not in (None, "")):
+        raise ValueError("--scene3d belongs to a plain --deliveries run (no acceptance, store, delivery-only or "
+                         "sentinel run): the stores were taken without a 3D section")
     fixture_settings = load_settings_fixture(settings_file, mode) if settings_file is not None else None
     core = None
     if module_dir is not None:
@@ -1685,6 +1689,8 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                     options['virtual_display'] = virtual_display
                 if acceptance_config is not None:
                     options['acceptance_presentation'] = acceptance_config.presentation
+                if scene3d is not None:
+                    options['scene3d_section'] = dict(scene3d)
                 run_report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
                                                settings=settings, scene_mirror=mirror, **options)
             except FirstDifference as difference:
@@ -2504,6 +2510,9 @@ def main(argv=None) -> int:
                              "only); without it the shipped Studio clip (a smoke check only)")
     parser.add_argument("--seconds", type=float, default=60.0)
     parser.add_argument("--variant", default="a", choices=("a", "b"))
+    parser.add_argument("--scene3d", action="append", default=None, metavar="KEY=VALUE",
+                        help="plain --deliveries runs only: a 3D section entry resolved into the activation as the "
+                             "product resolves it (e.g. extruded_bubble_upscale=On, the whole-scene upscale)")
     parser.add_argument("--preset-at", type=float, default=None, metavar="SECONDS",
                         help="plain --deliveries runs only: the rig's same-mode preset re-activation (arms Auto Rotate) "
                              "before the first input at or after SECONDS")
@@ -2688,7 +2697,8 @@ def main(argv=None) -> int:
                  window=None if args.start_input is None else (args.start_input, args.end_input),
                  delivery_only=args.delivery_only, delivery_presentation=presentation,
                  capture_end_input=args.capture_end_input, response_only=args.response_only,
-                 preset_at=args.preset_at)
+                 preset_at=args.preset_at,
+                 scene3d=None if not args.scene3d else dict(entry.split("=", 1) for entry in args.scene3d))
     if args.response_only:
         print(f"[RESPONSE DIAGNOSTIC] {args.mode}: {len(report['response_view']['buckets'])} aggregate buckets; "
               f"{'COMPLETE' if report['complete'] else 'INCOMPLETE'} in {report['elapsed_s']} s", flush=True)

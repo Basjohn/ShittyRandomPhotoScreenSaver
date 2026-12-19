@@ -320,6 +320,12 @@ struct ModeProgram;
 // frame (refused at the pack: M3), or the bloom_at_target_origin control.
 bool sceneAnchor(const ModeProgram &program, const ModeCard &card, const QSize &surface, ModeCard *sceneCard,
                  QSize *sceneSize);
+// ABI 69 (Docs/Guides/Upscalers_DLSS_FSR.md): the scene's card at the program's scale (ModeProgram::sceneScale, n/d of its
+// scaled targets): the content round(item * n / d) a side (half up), bucketed as the scene is, at the allocation's bottom
+// left; its window map takes the scaled content exactly onto the scene's (each axis by its own ratio), so the core's
+// triangle reads the same item uv. False (nothing scaled) without a scaled target or a scene content.
+bool scaledSceneCard(const ModeProgram &program, const ModeCard &sceneCard, const QSize &sceneSize, ModeCard *scaledCard,
+                     QSize *scaledSize);
 
 // ABI 29: the item's cover in the window's pixels (left, bottom, width, height; y up: Python's item_pixel_rect), from
 // the card's scene_item through its window_from_target (exact: a signed permutation with whole offsets). Zeros without
@@ -590,9 +596,14 @@ struct ModeProgram
     // the uMatrix of a pass with its own vertex stage.
     bool packFrame(const frame_abi::Schema &schema, const QByteArray &record, const ModeCard &card, const QSize &target,
                    QList<BlockValues> &blocks, QString *error, const QList<QSize> *passTargets = nullptr,
-                   const float *clipCorrection = nullptr, const ModeCard *sceneCard = nullptr) const;
+                   const float *clipCorrection = nullptr, const ModeCard *sceneCard = nullptr,
+                   const ModeCard *scaledCard = nullptr) const;
     // ABI 28: whether pass `p` draws into a scene target of the surface's size (sceneAnchor's: its card is the scene's).
     bool drawsSurfaceSizedScene(int p) const;
+    // ABI 69: whether pass `p` draws into a scaled scene target (its card is scaledSceneCard's).
+    bool drawsScaledScene(int p) const;
+    // ABI 69: the scale of the program's scaled targets (one a program: its parse), false when none is scaled.
+    bool sceneScale(int *num, int *den) const;
     // M3 (checkpoint audit 10): a bloom or composite step under a turned card is refused unless the program's scene is
     // in the window's frame (sceneFrameWindow, ABI 29) or in the content's orientation with the card's oriented rect
     // (sceneFrameOriented, ABI 35); the reason, or empty.
@@ -606,7 +617,7 @@ struct ModeProgram
     // carries the sizes set since), into `out` in place (audit 2, M5: no new list per frame once its capacity holds the
     // passes).
     void passTargetSizes(const QSize &surface, const QList<TargetDeclaration> *targets, QList<QSize> *out,
-                         const QSize &scene = QSize()) const;
+                         const QSize &scene = QSize(), const QSize &scaledScene = QSize()) const;
 };
 
 // GPU-free: what the content uploads for one record (each pass's block bytes), with the same refusals; `facts` names

@@ -41,6 +41,8 @@ implementation order Q0 to Q5, tests and non-goals. The plan owns the live seque
   - [General](#general)
   - [3D Transitions](#3d-transitions)
   - [3D Visualizers](#3d-visualizers)
+  - [8.1 The page as it ships next (operator, 19 Dec; supersedes the per-row `Auto` /
+    `Now:`…](#81-the-page-as-it-ships-next-operator-19-dec-supersedes-the-per-row-auto--now-sketch-above)
 - [9. Implementation order: do the god-struct avoidance
   first](#9-implementation-order-do-the-god-struct-avoidance-first)
   - [Q0 — inventory and freeze current behaviour](#q0--inventory-and-freeze-current-behaviour)
@@ -536,6 +538,34 @@ FSR quality rows.
 
 Use the existing shared Settings styling and lazy page construction. Do not build a second “advanced graphics”
 window or duplicate the 3D mode catalogue.
+
+### 8.1 The page as it ships next (operator, 19 Dec; supersedes the per-row `Auto` / `Now:` sketch above)
+
+The operator's verdict on the shipped page: unintuitive, worse than most game menus, and it will not hold the settings
+still to come (Render Method with DLSS and FSR, their quality levels). Its faults: a flat full-width row per mode and
+per feature, on/off features in comboboxes, the real value hidden in a `Now:` readout, and a feature choice rewriting
+the mode's tier to `Custom`. The page is rebuilt so:
+
+- **One general quality, then one card a mode.** The 3D Visualizers tab opens with an "All 3D Visualizers" card: the
+  Quality choice (High / Balanced / Performance, KAK where it exists) as a segmented button row, the level this GPU is
+  recommended marked on it with its one-line reason. Below it one compact card per active 3D mode in a responsive grid
+  (two columns where the page is wide, one where narrow), so the page grows by cards, never by a screen-wide row per
+  setting. The 3D Transitions tab follows the same pattern.
+- **A card holds only what its mode admits** (its descriptor's `quality_features`): its Quality (a compact choice whose
+  first entry is "Same as All", the stored `Auto` relabelled: no migration), then its features, each drawn by its
+  kind from the registry: an on/off feature is the Settings' styled toggle switch (VRS), a method is a segmented row
+  (Render Method: Native / DLSS / FSR, a choice a device cannot run disabled with its reason as the tooltip), and only
+  the chosen method's subordinate row is shown (section 6: DLSS Quality's levels, FSR's, Native's anti-aliasing).
+  Adding a feature is a registry entry with its kind; the card needs no new code.
+- **No coupling and no hidden values.** A feature never changes the tier: `Custom` and `feature_departures` are
+  retired. A feature's control shows its own value; a feature's default lives in the registry (VRS On at every tier:
+  the operator and the lead saw no loss); a stored feature `Auto` reads as that default (no migration). `Now:` remains
+  only where a device decides (the general Quality's recommendation, a method the device lacks).
+- **One widget, two places:** each mode's Visualizers section embeds the same card (today's
+  `builder_scaffold.py` rows become the card), never a second copy of the rows.
+- **Proof:** 3x sheets of both tabs and of an Extruded Bubble section, wide and narrow, judged by the lead before the
+  operator sees them; the settings' focused tests and the contract tests; the stored values unchanged on a copied
+  profile (only labels and controls change).
 
 ## 9. Implementation order: do the god-struct avoidance first
 

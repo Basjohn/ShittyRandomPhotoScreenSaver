@@ -81,7 +81,7 @@ def scene3d_feature_entries() -> tuple[tuple[str, str, str, str, str], ...]:
     return tuple((scene3d_feature_key(mode, feature), mode, get_visualizer_mode_descriptor(mode).display_name, feature,
                   recipe)
                  for mode in VISUALIZER_MODE_IDS if is_mode_active(mode)
-                 for feature, recipe in mode_quality_features(mode))
+                 for feature, recipe in mode_quality_features(mode) if QUALITY_FEATURES[feature].shown)
 
 
 def scene3d_quality_rows() -> dict[str, tuple]:

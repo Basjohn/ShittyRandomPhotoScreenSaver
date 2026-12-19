@@ -245,6 +245,8 @@ def apply_presentation_vis_mode_kwargs(host: Any, kwargs: Dict[str, Any]) -> Non
         host._scene3d_detail = scene3d_detail(kwargs['scene3d_detail']).name   # resolved upstream
     if 'scene3d_vrs' in kwargs:
         host._scene3d_vrs = bool(kwargs['scene3d_vrs'])   # the 3D Quality VRS toggle, resolved upstream
+    if 'scene3d_upscale' in kwargs:
+        host._scene3d_upscale = bool(kwargs['scene3d_upscale'])   # the whole-scene upscale, resolved upstream
 
     # --- Spec'd modes' renderer-only controls (core/settings/visualizer_mode_settings.py) ---
     _apply_spec_controls(host, kwargs, logical=False)
@@ -363,6 +365,8 @@ def extruded_bubble_parameters(widget: Any, now_ts: float | None = None) -> Dict
     values["scene3d_detail"] = str(pres._scene3d_detail)
     if getattr(pres, "_scene3d_vrs", False):
         values["scene3d_vrs"] = True     # the 3D Quality VRS toggle, carried only while on (box 2.3: L unchanged)
+    if getattr(pres, "_scene3d_upscale", False):
+        values["scene3d_upscale"] = True  # the whole-scene upscale, carried only while on (the same rule)
     if now_ts is not None:
         from widgets.spotify_visualizer.view_orbit import apply_view_orbit_motion
 

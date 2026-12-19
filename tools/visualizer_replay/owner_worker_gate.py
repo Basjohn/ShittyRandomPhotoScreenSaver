@@ -132,7 +132,7 @@ def identity_script_view(clip_frames, mode: str) -> list[tuple[str, Any]]:
 # ------------------------------------------------------------------------------------------------- the owner rig
 
 
-def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any = None) -> dict:
+def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any = None, scene3d: Any = None) -> dict:
     """``DisplayManager._request_quick_visualizer_mode``'s resolution of a target activation (no Settings manager)."""
     from dataclasses import asdict
 
@@ -145,7 +145,8 @@ def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any 
     activation, model = resolve_visualizer_mode_activation(dict(widgets["spotify_visualizer"]), mode)
     return {"settings_model": model, "resolved_activation": activation,
             "technical_cache": build_technical_cache(None, model), "logical_kwargs": asdict(model),
-            "presentation_kwargs": _presentation_kwargs(model, mode, acceptance_presentation=acceptance_presentation)}
+            "presentation_kwargs": _presentation_kwargs(model, mode, acceptance_presentation=acceptance_presentation,
+                                                        scene3d=scene3d)}
 
 
 #: How long a display runtime's retirement may take before its caller goes on with the window alive (logged critical).
@@ -192,7 +193,11 @@ class OwnerRig:
     def __init__(self, mode: str, *, worker: bool | None, supervisor: Any = None, playing: bool = True,
                  clock: list | None = None, cadence: str = "manual", paced: Any = None, extra_modes=(),
                  settings: Any = None, scene_mirror: Any = None, virtual_display: Any = None,
-                 collect_logical: bool = True, acceptance_presentation: Any = None, host_state: Any = None) -> None:
+                 collect_logical: bool = True, acceptance_presentation: Any = None, host_state: Any = None,
+                 scene3d_section: Any = None) -> None:
+        #: A harness's 3D section (``_presentation_kwargs``' ``scene3d``): its quality features resolved into every
+        #: activation (the whole-scene upscale's takes); None, as the stores were taken.
+        self.scene3d_section = None if scene3d_section is None else dict(scene3d_section)
         if acceptance_presentation is not None:
             from tools.visualizer_replay.reactivity_settings import AcceptancePresentation
             if not isinstance(acceptance_presentation, AcceptancePresentation) or acceptance_presentation.mode != mode:
@@ -387,7 +392,7 @@ class OwnerRig:
             transition_failure=lambda reason: (record.update(transition_failure=reason),
                                                setattr(self, "transition_failure", reason)),
             presentation_kwargs=lambda model, mode: _presentation_kwargs(
-                model, mode, acceptance_presentation=self.acceptance_presentation),
+                model, mode, acceptance_presentation=self.acceptance_presentation, scene3d=self.scene3d_section),
             media_model_for=lambda _unit: type(
                 "Media", (), {"playbackState": "playing" if self.playing[0] else "paused"})(),
             bind_media=lambda _model: None, disconnect_media=lambda: None, publish_view_orbit_admission=lambda: None,
@@ -514,7 +519,7 @@ def rig_reflect_source(mode: str) -> str | None:
 def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = None,
                  namespace: int | None = None, settings: Any = None, scene_mirror: Any = None,
                  virtual_display: Any = None, collect_logical: bool = True,
-                 acceptance_presentation: Any = None) -> dict:
+                 acceptance_presentation: Any = None, scene3d_section: Any = None) -> dict:
     """One owner through ``script`` (``("input", frame)``, ``("display", on)``, ``("mode", target)``, ``("preset",
     mode)``, ``("orbit", (turn, tilt) | None)``, ``("reflect", True)``, ``("present", presentation kwargs)``,
     ``("settings", Settings-section values)``); the digests of the logical frames it published to its render bridge. ``worker``
@@ -536,7 +541,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
     rig = OwnerRig(mode, worker=worker, supervisor=supervisor, playing=bool(first.playing), clock=clock,
                    extra_modes=(partner,) if partner else (), settings=settings, scene_mirror=scene_mirror,
                    virtual_display=virtual_display, collect_logical=collect_logical,
-                   acceptance_presentation=acceptance_presentation)
+                   acceptance_presentation=acceptance_presentation, scene3d_section=scene3d_section)
     worker = rig.worker
     stream = CaptureHistoryStream()
     saved_revisions = extruded_bubble_drift_log._REVISIONS
@@ -593,10 +598,10 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, not bool(value))
                     rig.settle()
                 elif kind == "mode":
-                    if not owner.request_mode_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation)):
+                    if not owner.request_mode_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation, scene3d=rig.scene3d_section)):
                         raise RuntimeError(f"the owner refused the switch to {value}")
                 elif kind == "preset":
-                    if not owner.request_preset_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation)):
+                    if not owner.request_preset_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation, scene3d=rig.scene3d_section)):
                         raise RuntimeError(f"the owner refused the preset activation of {value}")
                 elif kind == "settings":
                     # A Settings edit of logical controls (a "present" edit reaches only presentation controls): the
@@ -604,7 +609,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     # preset activation the product runs for a changed section (DisplayManager's preset cycle).
                     rig.widgets["spotify_visualizer"].update(dict(value))
                     current = controller.mode_id
-                    inputs_now = activation_inputs(rig.widgets, current, acceptance_presentation=rig.acceptance_presentation)
+                    inputs_now = activation_inputs(rig.widgets, current, acceptance_presentation=rig.acceptance_presentation, scene3d=rig.scene3d_section)
                     # A curated preset overrides the section: the edit must reach the resolved config, or the step
                     # would draw nothing new (Sphere audit F4).
                     resolved = inputs_now["resolved_activation"].resolved_config

@@ -184,8 +184,15 @@ struct TargetDeclaration
     // Single-sampled, no mips, no previous_frame, not a cube; a still (no record) draws it every record.
     QByteArray persistentKey;
     bool persistent = false;          // derived: a key is named
+    // ABI 69 (Docs/Guides/Upscalers_DLSS_FSR.md, the whole-scene upscale): "scale": [n, d], a surface-sized scene target
+    // drawn under the scene's card at n/d (scaledSceneCard: its content round(item * n / d) a side, bucketed as the
+    // scene is, the content at the allocation's bottom left), 1 <= n < d <= 8; a transparency target takes its owner's.
+    // Every scaled target of a program has one scale (the program's parse). Absent: 1/1, the scene's card as before.
+    int scaleNum = 1;
+    int scaleDen = 1;
 
     bool surfaceSized() const { return size.isEmpty(); }
+    bool scaled() const { return scaleNum != scaleDen; }
     bool transparency() const { return !transparencyOf.isEmpty(); }
     // Everything but the size: a change needs new objects and a new render-pass descriptor.
     bool sameLayout(const TargetDeclaration &other) const;
@@ -195,7 +202,8 @@ struct TargetDeclaration
 
 // {"name", "size": "surface" | [w, h], "colour": [{"name", "format", "clear"?: [r, g, b, a], "resolve"?: "average" |
 // "nearest"}, ...], "depth"?: bool, "samples"?: n, "previous_frame"?: bool (single-sampled only), "mips"?: bool,
-// "allocation"?: "bucket" | "exact" (ABI 33), "cube"?: bool (ABI 42), "persistent"?: a record u32 field (ABI 60)};
+// "allocation"?: "bucket" | "exact" (ABI 33), "cube"?: bool (ABI 42), "persistent"?: a record u32 field (ABI 60),
+// "scale"?: [n, d] (ABI 69, a surface-sized bucketed target)};
 // false with the reason.
 bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QString *error);
 // N3.4 (D17 point 2): each transparency target's owner resolved (declared before it, surface-sized, with depth, not a
@@ -424,8 +432,9 @@ public:
     // will go, so the caller releases the pipelines built over it first. False with the reason for a target that cannot
     // exist on this device (a size past the device's limit). `anchored`: `surface` is an anchored scene's
     // (sceneAnchor), whose surface-sized bucketed targets take anchoredAllocation.
+    // ABI 69: `scaled`, the scaled scene's size (scaledSceneCard) for a target declaring "scale"; empty: the surface's.
     bool sync(QRhi *rhi, const QList<TargetDeclaration> &declarations, const QSize &surface, bool *relayout,
-              QString *error, bool anchored = false);
+              QString *error, bool anchored = false, const QSize &scaled = QSize());
     // N3.4 (D17 point 3), render thread, before sync: the transparency targets not admitted on this device (bit i: target
     // i), with each one's reason for the state. A dormant target holds no object; a change is a layout edge.
     void setDormant(quint32 mask, const QStringList &reasons);

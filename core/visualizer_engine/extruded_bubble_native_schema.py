@@ -699,9 +699,9 @@ def encode(frame: Any, geometry: dict | None = None) -> bytes:
 
 def encode_drawn(snapshot: Any) -> bytes:
     """The record of a drawn snapshot: its logical frame on its presentation's card (the settings' own geometry)."""
-    from rendering.native.extruded_bubble_values import drawn_geometry
+    from rendering.native.extruded_bubble_values import scene_geometry
 
-    return encode(snapshot.logical, drawn_geometry(snapshot.presentation))
+    return encode(snapshot.logical, scene_geometry(snapshot))
 
 
 def decode(payload: bytes) -> dict[str, object]:

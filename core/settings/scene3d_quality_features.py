@@ -9,6 +9,10 @@ stored value means Auto. Import-safe: no Qt, no GL.
 VRS (operator, 18 Dec 2026): Auto is On at every tier until Waveform runs at about 40 % GPU or less fullscreen on the
 RTX 4090; Off is one toggle away, so a recipe needs no acceptance gate. A choice that departs from what Auto gives
 shows the tier as Custom.
+
+Upscale (19 Dec 2026, Docs/Guides/Upscalers_DLSS_FSR.md): the whole scene drawn at two thirds and upscaled. Under
+evaluation: Auto is Off at every tier and its row is not shown (``shown``) until it is accepted; a stored choice or a
+harness still resolves it.
 """
 from __future__ import annotations
 
@@ -30,6 +34,7 @@ class QualityFeature:
     short: str          # the row's name after the mode's ("Waveform Ribbon VRS")
     tip: str
     auto: Mapping[str, bool]   # the resolved tier -> On
+    shown: bool = True         # False: resolved, but no row on the pages yet (a feature under evaluation)
 
     def auto_on(self, tier: str) -> bool:
         return bool(self.auto.get(tier, False))
@@ -41,7 +46,13 @@ VRS = QualityFeature(
     "highlights stay at full rate. Auto is On at every tier.",
     {"High": True, "Balanced": True, "Performance": True, "KAK": True})
 
-QUALITY_FEATURES: dict[str, QualityFeature] = {VRS.feature_id: VRS}
+UPSCALE = QualityFeature(
+    "upscale", "DLSS Upscaling", "DLSS",
+    "Draws the 3D scene at two thirds of its size and upscales it with NVIDIA DLSS (Quality) on Vulkan where the "
+    "graphics card supports it.",
+    {}, shown=False)
+
+QUALITY_FEATURES: dict[str, QualityFeature] = {VRS.feature_id: VRS, UPSCALE.feature_id: UPSCALE}
 
 
 def scene3d_feature_key(mode: str, feature_id: str) -> str:
@@ -101,6 +112,7 @@ __all__ = [
     "FEATURE_CHOICES",
     "QUALITY_FEATURES",
     "QualityFeature",
+    "UPSCALE",
     "VRS",
     "feature_departures",
     "mode_quality_features",

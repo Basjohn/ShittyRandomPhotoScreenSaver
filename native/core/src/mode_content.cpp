@@ -266,6 +266,39 @@ bool sceneAnchor(const ModeProgram &program, const ModeCard &card, const QSize &
     return true;
 }
 
+bool scaledSceneCard(const ModeProgram &program, const ModeCard &sceneCard, const QSize &sceneSize, ModeCard *scaledCard,
+                     QSize *scaledSize)
+{
+    *scaledCard = sceneCard;
+    *scaledSize = QSize();
+    int n = 1;
+    int d = 1;
+    if (!program.sceneScale(&n, &d))
+        return false;
+    const int iw = int(sceneCard.sceneItem[2]);
+    const int ih = int(sceneCard.sceneItem[3]);
+    if (iw <= 0 || ih <= 0 || sceneSize.isEmpty())
+        return false;
+    const int sw = qMax(1, (2 * iw * n + d) / (2 * d));
+    const int sh = qMax(1, (2 * ih * n + d) / (2 * d));
+    const QSize size(bucketPixels(sw), bucketPixels(sh));
+    // The scaled target's pixel (tx, ty) (top-first rows, its content at the allocation's bottom left) is the scene's
+    // (tx * iw / sw, (H - ih) + (ty - (Hs - sh)) * ih / sh): window_from_target is the scene's after that map.
+    const double ax = double(iw) / double(sw);
+    const double ay = double(ih) / double(sh);
+    const double by = double(sceneSize.height() - ih) - double(size.height() - sh) * ay;
+    const double *w = sceneCard.windowFromTarget;
+    const double scaled[6] = { w[0] * ax, w[1] * ay, w[1] * by + w[2], w[3] * ax, w[4] * ay, w[4] * by + w[5] };
+    for (int i = 0; i < 6; ++i)
+        scaledCard->windowFromTarget[i] = scaled[i];
+    scaledCard->sceneItem[0] = 0.0;
+    scaledCard->sceneItem[1] = double(size.height() - sh);
+    scaledCard->sceneItem[2] = double(sw);
+    scaledCard->sceneItem[3] = double(sh);
+    *scaledSize = size;
+    return true;
+}
+
 // The core's conventions (mode_content.h): the members the Python renderers of Spectrum, Spline Curve and Bubble compute
 // per frame from the card and their target (implementations/spectrum.py spectrum_settings_values, devcurve.py and
 // bubble.py render), the minimum that covers them, each with its values. A mode's own layout arithmetic
@@ -345,7 +378,8 @@ constexpr int kFirstBloomTriangle = 3;
 // ABI 42 (N5.6): a cube target's own triangle drawn rows up (cubeTriangle): its two uv flipped in y, so a pass into a
 // cube face sees OpenGL's cube-map rows (the face's bottom row at memory row 0, as probe.py's faces hold them).
 constexpr int kCubeTriangle = kFirstBloomTriangle + kMaxBloomStages;
-constexpr int kTriangles = kCubeTriangle + 1;
+constexpr int kScaledSceneTriangle = kCubeTriangle + 1; // ABI 69: the scaled scene's card (scaledSceneCard)
+constexpr int kTriangles = kScaledSceneTriangle + 1;
 // ABI 32: after the triangles, the card's own quad (cardQuad): six vertices, the two triangles of Python's strip.
 constexpr int kCardQuadVertices = 6;
 constexpr int kCardQuadFirstFloat = kTriangles * kTriangleFloats;
@@ -2794,6 +2828,20 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
         // N3.4 (D17 point 2): each transparency target's owner, borrowed attachments and derived layout.
         if (!deriveTransparencyTargets(program.targets, error))
             return false;
+        // ABI 69: every scaled target of a program has one scale (one scaled card).
+        int scaleNum = 0;
+        int scaleDen = 0;
+        for (const TargetDeclaration &t : program.targets) {
+            if (!t.scaled())
+                continue;
+            if (scaleNum && (t.scaleNum != scaleNum || t.scaleDen != scaleDen)) {
+                *error = QStringLiteral("every scaled target of a program has one scale ('%1' differs)")
+                             .arg(QString::fromLatin1(t.name));
+                return false;
+            }
+            scaleNum = t.scaleNum;
+            scaleDen = t.scaleDen;
+        }
     }
     const auto targetIndex = [&program](const QString &name) {
         for (int t = 0; t < int(program.targets.size()); ++t) {
@@ -3670,15 +3718,38 @@ bool ModeProgram::computeOnDrawOnly() const
 }
 
 void ModeProgram::passTargetSizes(const QSize &surface, const QList<TargetDeclaration> *sized,
-                                  QList<QSize> *out, const QSize &scene) const
+                                  QList<QSize> *out, const QSize &scene, const QSize &scaledScene) const
 {
     const QList<TargetDeclaration> &list = sized && sized->size() == targets.size() ? *sized : targets;
     out->resize(passes.size());               // in place: no allocation once the capacity holds the passes
     for (qsizetype p = 0; p < passes.size(); ++p) {
         const ModePass &pass = passes.at(p);
         const TargetDeclaration *target = pass.target >= 0 ? &list.at(pass.target) : nullptr;
-        (*out)[p] = !target ? surface : !target->surfaceSized() ? target->size : scene.isEmpty() ? surface : scene;
+        (*out)[p] = !target ? surface
+                  : !target->surfaceSized() ? target->size
+                  : target->scaled() && !scaledScene.isEmpty() ? scaledScene
+                  : scene.isEmpty() ? surface : scene;
     }
+}
+
+bool ModeProgram::drawsScaledScene(int p) const
+{
+    if (p < 0 || p >= int(passes.size()))
+        return false;
+    const int t = passes.at(p).target;
+    return t >= 0 && t < int(targets.size()) && targets.at(t).surfaceSized() && targets.at(t).scaled();
+}
+
+bool ModeProgram::sceneScale(int *num, int *den) const
+{
+    for (const TargetDeclaration &t : targets) {
+        if (t.scaled()) {
+            *num = t.scaleNum;
+            *den = t.scaleDen;
+            return true;
+        }
+    }
+    return false;
 }
 
 bool ModeProgram::drawsSurfaceSizedScene(int p) const
@@ -4385,7 +4456,8 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
             continue;
         const QSize target = passTargets && p < passTargets->size() ? passTargets->at(p) : surfaceTarget;
         // ABI 28: a pass into a surface-sized scene target draws under the scene's card (sceneAnchor).
-        const ModeCard &passCard = sceneCard && drawsSurfaceSizedScene(p) ? *sceneCard : surfaceCard;
+        const ModeCard &passCard = scaledCard && drawsScaledScene(p) ? *scaledCard
+                                 : sceneCard && drawsSurfaceSizedScene(p) ? *sceneCard : surfaceCard;
         BlockValues &block = blocks[p];
         for (quint32 i = 0; i < schema.fieldCount; ++i) {
             const fa::Field &field = schema.fields[i];
@@ -4451,12 +4523,15 @@ bool modeBlocks(const RuntimeSchema &schema, const ModeProgram &program, const Q
     ModeCard sceneCard;
     QSize sceneSize;
     const bool anchored = sceneAnchor(program, card, target, &sceneCard, &sceneSize);
+    ModeCard scaledCard;                      // ABI 69: the scaled scene's
+    QSize scaledSize;
+    const bool scaled = anchored && scaledSceneCard(program, sceneCard, sceneSize, &scaledCard, &scaledSize);
     QList<QSize> passTargets;
     if (anchored)
-        program.passTargetSizes(target, nullptr, &passTargets, sceneSize);
+        program.passTargetSizes(target, nullptr, &passTargets, sceneSize, scaled ? scaledSize : QSize());
     if (!program.packSettings(settings, &blocks, reason)
         || !program.packFrame(schema.schema(), record, card, target, blocks, reason, anchored ? &passTargets : nullptr,
-                              clipCorrection, anchored ? &sceneCard : nullptr))
+                              clipCorrection, anchored ? &sceneCard : nullptr, scaled ? &scaledCard : nullptr))
         return false;
     blocksOut->clear();
     QJsonArray passes;
@@ -6286,15 +6361,18 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
     ModeCard sceneCard;
     QSize sceneSize;
     const bool anchored = sceneAnchor(program, source.drawnCard(), target.texture->pixelSize(), &sceneCard, &sceneSize);
+    ModeCard scaledCard;                      // ABI 69: the scaled scene's
+    QSize scaledSize;
+    const bool scaled = anchored && scaledSceneCard(program, sceneCard, sceneSize, &scaledCard, &scaledSize);
     if (!program.targets.isEmpty()) {
         program.passTargetSizes(target.texture->pixelSize(), &source.drawnTargets(), &m_passTargets,
-                                anchored ? sceneSize : QSize());
+                                anchored ? sceneSize : QSize(), scaled ? scaledSize : QSize());
         passTargets = &m_passTargets;
     }
     const QMatrix4x4 correction = targetCorrection(rhi); // N3.2: a vertex stage's uMatrix, corrected once (rule 1)
     if (!program.packFrame(schema, still ? QByteArray() : source.frameRecord(), source.drawnCard(),
                            target.texture->pixelSize(), m_blocks, &m_reason, passTargets, correction.constData(),
-                           anchored ? &sceneCard : nullptr)) {
+                           anchored ? &sceneCard : nullptr, scaled ? &scaledCard : nullptr)) {
         m_refused = true;                     // a value with no defined conversion: the frame is refused (M4)
         m_blocksGeneration = 0;               // the next frame starts from the packed settings again
         return;
@@ -8395,7 +8473,11 @@ bool ModeContent::syncTargets(QRhi *rhi, const ColorTarget &target, QString *err
     QSize sceneSize;
     const bool anchored = sceneAnchor(m_source->drawnProgram(), m_source->drawnCard(), target.texture->pixelSize(),
                                       &sceneCard, &sceneSize);
-    bool ok = m_targets.sync(rhi, declared, sceneSize, &relayout, error, anchored);
+    ModeCard scaledCard;                      // ABI 69: a scaled target's size is the scaled scene's
+    QSize scaledSize;
+    if (anchored)
+        scaledSceneCard(m_source->drawnProgram(), sceneCard, sceneSize, &scaledCard, &scaledSize);
+    bool ok = m_targets.sync(rhi, declared, sceneSize, &relayout, error, anchored, scaledSize);
     if (relayout)
         releasePipelines();                   // before the descriptors they were built over go (allocateStep)
     bool done = m_targets.complete();
@@ -8507,6 +8589,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
     const QRhiCommandBuffer::VertexInput ownInput(r.vertices.get(), quint32(kTriangleFloats * sizeof(float)));
     const QRhiCommandBuffer::VertexInput sceneInput(r.vertices.get(),
                                                     quint32(kSceneTriangle * kTriangleFloats * sizeof(float)));
+    const QRhiCommandBuffer::VertexInput scaledInput(r.vertices.get(), // ABI 69: the scaled scene's card
+                                                     quint32(kScaledSceneTriangle * kTriangleFloats * sizeof(float)));
     const QRhiCommandBuffer::VertexInput quadInput(r.vertices.get(), quint32(kCardQuadFirstFloat * sizeof(float)));
     const QRhiCommandBuffer::VertexInput cubeInput(r.vertices.get(),          // ABI 42: a cube face's rows up
                                                    quint32(kCubeTriangle * kTriangleFloats * sizeof(float)));
@@ -8754,7 +8838,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // Harness only: a full-allocation viewport makes a quad extend into slack independently of clip-volume
             // clipping. The scissor remains the content rect; the product always uses v for both.
             const QRect viewport = sceneOversizeViewport() ? QRect(QPoint(), t.allocation) : v;
-            const QRhiCommandBuffer::VertexInput &input = cube ? cubeInput : t.decl.surfaceSized() ? sceneInput : ownInput;
+            const QRhiCommandBuffer::VertexInput &surfaceInput = t.decl.scaled() ? scaledInput : sceneInput;
+            const QRhiCommandBuffer::VertexInput &input = cube ? cubeInput : t.decl.surfaceSized() ? surfaceInput : ownInput;
             const QRect whole(QPoint(), t.allocation);
             // ABI 37 (N4.i): a pass declaring "viewport": "allocation" covers the whole allocation (the trails'
             // edges, as Python draws them); every other pass the content viewport, as before.
@@ -9115,6 +9200,10 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     QSize sceneSize;
     sceneAnchor(m_source->drawnProgram(), m_source->drawnCard(), target.texture->pixelSize(), &sceneCard, &sceneSize);
     fullTriangle(rhi, sceneCard, sceneSize, triangle + kSceneTriangle * kTriangleFloats);
+    ModeCard scaledCard;                      // ABI 69
+    QSize scaledSize;
+    if (scaledSceneCard(m_source->drawnProgram(), sceneCard, sceneSize, &scaledCard, &scaledSize))
+        fullTriangle(rhi, scaledCard, scaledSize, triangle + kScaledSceneTriangle * kTriangleFloats);
     for (int n = 0; n < int(m_bloomSpecs.size()) && n < kMaxBloomStages; ++n)
         bloomTriangle(m_bloomSpecs.at(n), sceneCard, triangle + kTriangleFloats,
                       triangle + (kFirstBloomTriangle + n) * kTriangleFloats);

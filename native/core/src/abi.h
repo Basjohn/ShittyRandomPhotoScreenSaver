@@ -419,4 +419,9 @@
 // 68 (the same guide, stage 2): upscaler_benchmark(vk_device, width, height, frames), each built-in upscaler's GPU
 // time at each quality mode on synthetic inputs; vulkan_device_facts' queue_family and queue_count. Backward
 // compatible.
-#define SRPSS_NATIVE_CORE_ABI 68
+// 69 (the same guide, the whole-scene upscale, P1): a surface-sized bucketed target may declare "scale": [n, d]
+// (1 <= n < d <= 8, one scale a program; a transparency target takes its owner's): it is drawn under the scene's card at
+// n/d (scaledSceneCard: round(item * n / d) a side, bucketed, the content at the allocation's bottom left), its passes
+// packed with that card and drawn with its triangle. Backward compatible: a program without the key draws exactly as
+// before.
+#define SRPSS_NATIVE_CORE_ABI 69
