@@ -91,6 +91,16 @@ transparent frame:
      control drawing the sprites with one vertex each, i.e. no fill), then the matching cut: an exact compaction (a
      compute pass lists the bright texels, an indirect draw) if vertices dominate; the sprites drawn into a
      half-resolution target and composited (lossy, 3x sheets) if fill dominates.
+   - **Vertices dominate (19 Dec, build 2293314a, `--stage-control defocus_sprites_no_fill`: the sprites under a 1x1
+     scissor):** `near_defocus` 5.16 ms with no fill against 6.21 with it and 1.29 without sprites: the vertex work is
+     about 3.9 ms, the blended fill about 1.05. Every texel of the read level runs four vertices, each repeating the
+     same three texture reads and the highlight test, also for the dark texels that end parked. **Next, exact (P
+     unchanged):** cull per texel once, not per vertex: a compute pass (or a fragment pass into a small R32UI/RGBA16F
+     target at the read level's size) evaluates each texel's light, circle and highlight test once and compacts the
+     bright ones into a storage buffer with an atomic count; the sprites then draw only those, by an indirect draw if
+     the core's QRhi offers one, else by the core's raw Vulkan path, else (no indirect) the vertex shader reads the
+     per-texel record with one fetch (4x less fetch work). Check first which of these the core has
+     (`grep -rn drawIndirect native/core/src`).
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
