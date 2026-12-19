@@ -42,7 +42,10 @@ def main(argv=None) -> int:
         return out
 
     identity.IdentityMirror._native = spy
-    report = identity.run("extruded_bubble", seconds=args.seconds, variant="b", out=args.out, module_dir=module_dir)
+    try:
+        report = identity.run("extruded_bubble", seconds=args.seconds, variant="b", out=args.out, module_dir=module_dir)
+    finally:
+        identity.IdentityMirror._native = original
     from rendering.quick import bootstrap
 
     result = {"backend": args.backend, "api": bootstrap.quick_backend_api(), "first_drawn": seen[:1],

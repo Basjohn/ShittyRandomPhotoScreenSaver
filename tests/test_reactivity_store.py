@@ -1120,3 +1120,39 @@ def test_a_record_whose_layout_changed_since_the_capture_is_not_judged_and_nothi
     # Control: a run against a run of today's code (no mode) judges every column.
     changed = {**columns, "blocks": _column(30, "z")}
     assert not rs.compare_l(_l_entry(columns), changed)["identical"]
+
+
+# --- the store names the graphics API its settings were drawn under (19 Dec) ----------------------------------------
+def _stored_under(tmp_path, drawn_on):
+    file = rs.path("bubble", "L", store=tmp_path)
+    rs.store_run(file, mode="bubble", layer="L", api=None, key="k", entry=_l_entry({"record": _column(4, "r")}),
+                 reason="first", drawn_on=drawn_on)
+    return file
+
+
+def test_a_capture_records_the_backend_and_a_compare_on_it_reads_the_store(tmp_path):
+    file = _stored_under(tmp_path, "vulkan")
+    assert rs.load(file)["drawn_on"] == "vulkan"
+    assert rs.check(rs.load(file), drawn_on="vulkan")["runs"]["k"]["inputs"] == 4
+
+
+def test_a_compare_under_the_other_backend_is_refused_with_the_recapture_named(tmp_path):
+    file = _stored_under(tmp_path, "vulkan")
+    with pytest.raises(rs.BackendMismatch, match="drawn under vulkan.*re-capture it under opengl"):
+        rs.check(rs.load(file), drawn_on="opengl")
+
+
+def test_a_store_without_the_field_is_the_opengl_routes_and_compares_only_there(tmp_path):
+    file = _stored_under(tmp_path, None)                        # made before the field existed
+    assert "drawn_on" not in rs.load(file)
+    assert rs.check(rs.load(file), drawn_on="opengl")["runs"]["k"]
+    with pytest.raises(rs.BackendMismatch, match="OpenGL-made"):
+        rs.check(rs.load(file), drawn_on="vulkan")
+
+
+def test_a_capture_cannot_add_a_run_to_a_store_drawn_under_the_other_backend(tmp_path):
+    file = _stored_under(tmp_path, None)
+    with pytest.raises(rs.BackendMismatch):
+        rs.store_run(file, mode="bubble", layer="L", api=None, key="other",
+                     entry=_l_entry({"record": _column(4, "r")}), drawn_on="vulkan")
+    assert set(rs.load(file)["runs"]) == {"k"}

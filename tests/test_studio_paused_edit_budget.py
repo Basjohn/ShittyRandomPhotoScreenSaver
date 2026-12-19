@@ -177,7 +177,9 @@ def test_a_second_edit_during_a_replay_never_shows_an_earlier_instant(mode, qt_a
     evaluator.release()
 
 
-@pytest.mark.parametrize("mode", MODES)
+# Sphere is not here: its change shows from the next tick (no restep), so the old route also returned the frame held,
+# and the test could not fail on it. Bubble (no restep either) is kept: its first frame used to be a new capture.
+@pytest.mark.parametrize("mode", ("bubble", "extruded_bubble"))
 def test_a_seek_with_an_edit_does_not_show_the_edit_on_the_old_instant(mode, qt_app):
     values = _values(mode)
     evaluator = _evaluator(mode)
@@ -213,11 +215,15 @@ def test_bubble_measurements_stay_those_of_the_frame_shown_while_converging(qt_a
     values = _values("bubble")
     evaluator = _evaluator("bubble")
     evaluator.select("mid")
-    evaluator.evaluate(AT, values)
-    held = evaluator.measurements()
+    evaluator.evaluate(AT, values)                  # landed; measurements() is not called before the edit
     evaluator.set_frame_budget(0.0)
     edited = _edited("bubble", values)
     for _ in range(5):
         evaluator.evaluate(AT, edited, revision="one")
-    assert evaluator.converging and evaluator.measurements() == held
+    assert evaluator.converging
+    fresh = _evaluator("bubble")
+    fresh.select("mid")
+    fresh.evaluate(AT, values)
+    assert evaluator.measurements() == fresh.measurements()      # the instant shown, not the half-replayed controller
+    fresh.release()
     evaluator.release()

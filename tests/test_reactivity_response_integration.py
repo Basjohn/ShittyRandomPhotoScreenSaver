@@ -145,29 +145,85 @@ def test_the_identity_backend_refuses_a_start_that_is_not_vulkan_on_its_core(mon
         identity.start_identity_backend(tmp_path, start=lambda *, load_core: type("B", (), {"api": api})())
 
 
-def _main_with_stubs(monkeypatch, tmp_path, extra, start):
+def _main_with_stubs(monkeypatch, extra, start, mode_args=()):
     calls = []
     monkeypatch.setattr(identity, "start_identity_backend", lambda directory: calls.append(directory) or start())
-    monkeypatch.setattr(identity, "run", lambda *args, **kwargs: calls.append("run")
-                        or {"response_view": {"buckets": []}, "complete": True, "elapsed_s": 0})
-    code = identity.main(["--mode", "oscilloscope", "--recording", "owned", "--response-only", "--out",
-                          str(identity.ROOT / ".artifacts/scratch/response_cli"), *extra])
+    half = {"judged": 0, "expected": 0, "compared": 0, "both_undrawn": 0}
+    monkeypatch.setattr(identity, "run", lambda *args, **kwargs: calls.append("run") or {
+        "response_view": {"buckets": []}, "complete": True, "elapsed_s": 0, "clip": "c", "digests": {"inputs": 0},
+        "halves": {"first": half, "second": half, "switch": half}, "captured_inputs": 0, "drawn_inputs": 0,
+        "undrawn_inputs": 0, "route_failures": 0, "resource_failures": 0})
+    code = identity.main(["--mode", "oscilloscope", "--recording", "owned", "--out",
+                          str(identity.ROOT / ".artifacts/scratch/response_cli"), *mode_args, *extra])
     return code, calls
 
 
-def test_a_run_starts_the_vulkan_backend_before_it_replays(qt_app, monkeypatch, tmp_path):
-    code, calls = _main_with_stubs(monkeypatch, tmp_path, [], lambda: "vulkan")
+def test_a_drawing_run_starts_the_vulkan_backend_before_it_replays(qt_app, monkeypatch):
+    code, calls = _main_with_stubs(monkeypatch, [], lambda: "vulkan")
     assert code == 0 and len(calls) == 2 and calls[1] == "run"
 
 
-def test_the_opengl_route_starts_no_backend(qt_app, monkeypatch, tmp_path):
-    code, calls = _main_with_stubs(monkeypatch, tmp_path, ["--backend", "opengl"], lambda: "vulkan")
+@pytest.mark.parametrize("extra", [["--response-only"], ["--no-blocks"]], ids=["response-only", "no-blocks"])
+def test_the_routes_that_draw_nothing_stay_free_of_the_native_module(qt_app, monkeypatch, extra):
+    code, calls = _main_with_stubs(monkeypatch, extra, lambda: "vulkan")
+    assert code == 0 and calls == ["run"]                         # no backend, no module: they never exit 2 without it
+
+
+def test_the_opengl_route_starts_no_backend(qt_app, monkeypatch):
+    code, calls = _main_with_stubs(monkeypatch, ["--backend", "opengl"], lambda: "vulkan")
     assert code == 0 and calls == ["run"]
 
 
-def test_a_backend_that_does_not_start_refuses_before_any_replay(qt_app, monkeypatch, tmp_path):
+def test_a_backend_that_does_not_start_refuses_before_any_replay(qt_app, monkeypatch):
     def fails():
         raise RuntimeError("the Vulkan backend did not start on the native module")
 
-    code, calls = _main_with_stubs(monkeypatch, tmp_path, [], fails)
+    code, calls = _main_with_stubs(monkeypatch, [], fails)
     assert code == 2 and "run" not in calls
+
+
+# --- one real run: the owner starts Vulkan on the module and a Vulkan-only control reaches the drawn settings -------------
+_CHILD = """
+import sys
+from pathlib import Path
+from PySide6.QtWidgets import QApplication
+from rendering.quick.bootstrap import configure_quick_graphics, quick_backend_api
+configure_quick_graphics(backend=sys.argv[1], reason="identity-test")
+app = QApplication(["identity-test"])
+from tools.visualizer_replay import native_record_identity as identity
+if sys.argv[1] == "vulkan":
+    identity.start_identity_backend(Path(sys.argv[2]))
+from core.settings.default_contract import require_canonical_default
+from core.settings.visualizer_drawable import drawn_settings
+from core.settings.visualizer_mode_settings import require_mode_settings
+key = "extruded_bubble_atmosphere"
+control = require_mode_settings("extruded_bubble").control(key)
+stored = dict(require_canonical_default("widgets.spotify_visualizer"))
+stored[key] = control.high
+print(quick_backend_api(), drawn_settings("extruded_bubble", stored)[key] == control.high)
+"""
+_MODULE = identity.ROOT / "release" / "native_module"
+
+
+def _child(backend):
+    import os
+    import subprocess
+    import sys
+
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    done = subprocess.run([sys.executable, "-c", _CHILD, backend, str(_MODULE)], cwd=str(identity.ROOT),
+                          capture_output=True, text=True, timeout=240, creationflags=flags)
+    if "NativeCoreUnavailable" in done.stderr:
+        pytest.skip("release/native_module was built from another commit than this checkout")
+    assert done.returncode == 0, done.stderr[-800:]
+    return done.stdout.split()[-2:]
+
+
+@pytest.mark.skipif(not _MODULE.is_dir(), reason="no release/native_module in this checkout")
+def test_the_started_vulkan_backend_draws_a_vulkan_only_control_at_its_stored_value():
+    assert _child("vulkan") == ["vulkan", "True"]
+
+
+@pytest.mark.skipif(not _MODULE.is_dir(), reason="no release/native_module in this checkout")
+def test_the_opengl_route_draws_it_off_negative_control():
+    assert _child("opengl") == ["opengl", "False"]

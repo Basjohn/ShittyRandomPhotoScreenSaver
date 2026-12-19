@@ -465,6 +465,7 @@ class BubbleStudioEvaluator(ExactReplay):
         if self._last_tick is None:
             raise RuntimeError("Fixture produced no logical step")
         self._presented = self._frame()
+        self._held_measurements = self._read_measurements()     # what the frame shown reads, kept for a replay to come
         return self._presented
 
     def evaluate(self, time: float, values: Mapping[str, Any], *, exact: bool = True, revision: Any = None):
@@ -516,24 +517,26 @@ class BubbleStudioEvaluator(ExactReplay):
 
     def measurements(self) -> dict[str, dict[str, float]]:
         """Read-only live values of the evaluator's own step (trace channels)."""
+        if self._converging and self._held_measurements is not None:
+            return self._held_measurements          # the controller is at an earlier instant than the frame shown
+        return self._read_measurements()
+
+    def _read_measurements(self) -> dict[str, dict[str, float]]:
         controller, tick = self._controller, self._last_tick
         if controller is None or tick is None:
             return {"sources": {}, "targets": {}, "signals": {}}
-        if self._converging and self._held_measurements is not None:
-            return self._held_measurements          # the controller is at an earlier instant than the frame shown
         from widgets.spotify_visualizer.bubble_frame_runtime import BubbleFrameRuntime
         runtime = controller.peek_logical_mode_state(MODE)
         latest = runtime.latest if isinstance(runtime, BubbleFrameRuntime) else None
         geometry = dict(latest.geometry_diagnostics) if latest is not None else {}
         pulse = getattr(controller.logical_tick_state, "_bubble_dispatch_pulse_params", {}) or {}
-        self._held_measurements = {"sources": {}, "targets": {}, "signals": {
+        return {"sources": {}, "targets": {}, "signals": {
             "Bass": float(pulse.get("bass", 0.0)), "Mid / High": float(pulse.get("mid_high", 0.0)),
             "Hero Pulse": float(geometry.get("max_big_pulse_after", 0.0)),
             "Hero Size": float(geometry.get("final_big_max_radius", 0.0)) * 10.0,
             "Bubbles": (latest.bubble_count / float(BUBBLE_CARD_CAPACITY)) if latest is not None else 0.0,
             "Stream": float(geometry.get("stream_step_mean", 0.0)) * 100.0,
             "Drift": float(geometry.get("drift_step_mean", 0.0)) * 100.0}}
-        return self._held_measurements
 
     def release(self) -> None:
         self._retire()

@@ -1810,6 +1810,7 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
     stored digests and is reported (``not_converted``); the old file is kept in ``out``."""
     import shutil
     import tempfile
+    from rendering.quick.bootstrap import quick_backend_api
     from tools.visualizer_replay import reactivity_store as rs
 
     target = Path(store) if store is not None else rs.STORE
@@ -1883,8 +1884,13 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
     before = snapshot()
     with tempfile.TemporaryDirectory(prefix='.reactivity-stage-', dir=target) as temporary:
         staged = Path(temporary)
+        # A capture of the mode's whole material under another graphics API than the store was drawn under replaces the
+        # store (every run is re-drawn); a scoped one keeps it and is refused by ``check`` (a mixed store means nothing).
+        complete = len(structured) == len(frozen_material) and not kwargs.get('convert')
         for source in files:
             if source.is_file():
+                if complete and (rs.load(source).get('drawn_on') or rs.OLD_DRAWN_ON) != quick_backend_api():
+                    continue
                 shutil.copy2(source, staged / source.name)
         report = _baseline_runs(mode, action, runs, store=staged, **kwargs)
         if report.get('pass'):
@@ -2051,9 +2057,14 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
 
     Before anything runs, ``reactivity_store.guard`` prints the runs and their estimated minutes (the measured times
     stored with the baselines) and refuses (``Refused``) a run that cannot judge, or an invocation past ten minutes
-    (or of unknown cost) without ``full``, naming the scoped command."""
+    (or of unknown cost) without ``full``, naming the scoped command.
+
+    Every capture records the graphics API its settings were drawn under (``drawn_on``, the process's
+    ``quick_backend_api``) and every compare refuses a store drawn under the other one (``reactivity_store.check``)."""
     import shutil
     import subprocess
+    from rendering.quick.bootstrap import quick_backend_api
+    drawn_on = quick_backend_api()
 
     from tools.visualizer_replay import reactivity_store as rs
     from tools.visualizer_replay import native_stream_player as pixel_player
@@ -2125,7 +2136,9 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                 for api in (apis if layer == 'P' else (None,)):
                     file = rs.path(mode, layer, api, store)
                     try:
-                        old = rs.check(rs.load(file))['runs'][key]
+                        old = rs.check(rs.load(file), drawn_on=drawn_on)['runs'][key]
+                    except rs.BackendMismatch:
+                        raise
                     except (OSError, ValueError, KeyError) as error:
                         raise rs.Refused(f'{file}: missing or stale material provenance for {key}') from error
                     prior_module = old.get('module') or {}
@@ -2181,7 +2194,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     started = time.perf_counter()
     l_file = rs.path(mode, "L", store=store)
     needs_l = 'L' in layers and any('L' in item['layers'] for item in runs)
-    stored_l = rs.check(rs.load(l_file))["runs"] if (action == "compare" or convert) and needs_l else {}
+    stored_l = rs.check(rs.load(l_file), drawn_on=drawn_on)["runs"] if (action == "compare" or convert) and needs_l else {}
     for item, timed_item in zip(runs, timed):
         take, run_key, seconds = item['recording'], item['run'], timed_item['_seconds']
         key = rs.material_key(item)
@@ -2247,7 +2260,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                                                 "module": old.get("module"),
                                                 "judged": sorted(rs.judged_columns(old, mode) or ()) or "P (--proof)"}
                 entry["L"]["stored_bytes"] = rs.store_run(l_file, mode=mode, layer="L", api=None, key=key,
-                                                          entry=stored, reason=reason)
+                                                          entry=stored, reason=reason,
+                                                          drawn_on=drawn_on)
             else:
                 if old is None:
                     entry["L"].update({"pass": False, "error": f"{l_file.name} holds no run {key!r}"})
@@ -2314,7 +2328,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
                        "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
                        "--key", key, "--module-dir", str(module_dir), "--meta", str(meta)]
-            command += ["--scale", p_scale]
+            command += ["--scale", p_scale, "--drawn-on", drawn_on]
             if window is not None:
                 command += ["--readback-start-input", str(window[0]), "--readback-end-input", str(window[1])]
             if store is not None:
@@ -2543,7 +2557,9 @@ def main(argv=None) -> int:
 
         configure_quick_graphics(backend=args.backend, reason="native-record-identity")
     app = QApplication.instance() or QApplication(["native-record-identity"])
-    if args.backend == "vulkan":
+    # The routes that draw nothing (no blocks, delivery-only, response-only) stay free of the native module; the process
+    # is still configured for the backend, so the settings they derive are that backend's.
+    if args.backend == "vulkan" and not (args.no_blocks or args.delivery_only or args.response_only):
         try:
             start_identity_backend(args.module_dir.resolve())
         except RuntimeError as error:
