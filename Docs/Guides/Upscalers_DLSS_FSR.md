@@ -25,10 +25,14 @@ promotes Future_Work N6.9 and Performance 8.10c (the Render Method row: `Auto / 
 - **AMD FSR SDK 2.4 "Redstone"** (28 Oct 2026): the first Redstone release with Vulkan; FSR Upscaling 4.1.2 (machine
   learning, AMD hardware) with the analytical FSR 3.1.6 as its fallback, which is what an NVIDIA GPU runs. Vulkan comes
   through the SDK's own DLLs. To confirm before code: the files, licence, and whether the Vulkan path builds on Linux.
-- Sources: [DLSS 4.5 SDK](https://wccftech.com/nvidia-dlss-4-5-sdk-now-available-enabling-devs-to-integrate-dynamic-frame-gen-in-games/),
-  [DLSS 4.5 Super Resolution](https://www.nvidia.com/en-gb/geforce/news/dlss-4-5-dynamic-multi-frame-gen-6x-2nd-gen-transformer-super-res/),
-  [FSR SDK 2.4 with Vulkan](https://www.gamingonlinux.com/2026/10/amd-fsr-sdk-2-4-is-out-with-fsr-upscaling-4-1-2-for-older-hardware-and-vulkan-support/),
-  [FSR SDK 2.4](https://www.digitalcitizen.life/amd-releases-fsr-redstone-sdk-2-4-with-vulkan-support-and-improved-frame-generation/).
+- Sources: [DLSS 4.5
+  SDK](https://wccftech.com/nvidia-dlss-4-5-sdk-now-available-enabling-devs-to-integrate-dynamic-frame-gen-in-games/),
+  [DLSS 4.5 Super
+  Resolution](https://www.nvidia.com/en-gb/geforce/news/dlss-4-5-dynamic-multi-frame-gen-6x-2nd-gen-transformer-super-res/),
+  [FSR SDK 2.4 with
+  Vulkan](https://www.gamingonlinux.com/2026/10/amd-fsr-sdk-2-4-is-out-with-fsr-upscaling-4-1-2-for-older-hardware-and-vulkan-support/),
+  [FSR SDK
+  2.4](https://www.digitalcitizen.life/amd-releases-fsr-redstone-sdk-2-4-with-vulkan-support-and-improved-frame-generation/).
   Acquire from the official GitHub or developer pages (operator's authorisation, 19 Dec), or from the operator's system.
 
 ## Placement
@@ -47,6 +51,14 @@ transparent frame:
 
 1. Defocus at reduced resolution (Extruded Bubble), the cheap lever first: native change, one GitHub build, offscreen
    `native_stream_cost.py --scale 4k` before and after, 3x sheets.
+   - Measured 19 Dec (4K, `native_stream_cost.py`, units by pass): the `near_defocus` step 7.4-9.2 ms of an 11.6-17.9 ms
+     frame (`.artifacts/evidence/visualizers/extruded_bubble/rim_sliver/20261219_cost*`); the `near` shells drawn into
+     its layer 0.07-1.5 ms apart from it. The step (`native/core/src/post_stages.cpp`, `DefocusStep` in
+     `rendering/native/mode.py`) makes the layer's mips, the clip at the read level, a full-resolution gather of 64 taps
+     and the highlight sprites. An exact gather early-out was rejected before (77 pixels differed,
+     Scene3D_Resources.md). Plan: the gather into a half-resolution target, then one full-resolution composite
+     (bilinear, premultiplied) onto the scene; the sprites stay full resolution. Lossy, so 3x sheets of near giants and
+     rims at 4K go to the operator.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
