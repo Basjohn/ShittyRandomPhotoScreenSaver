@@ -94,7 +94,11 @@ frame, loss sheets, cost). The integration stays: the facts, the
   `20261219_whole_scene_<mode>`), median at 4K against Quality's input: Neon Lake 1.30 against 0.78 ms, Bubble 0.40
   against 0.19, Sphere 0.16 against 0.09, Extruded Spectrum 0.09 against 0.05 (Waveform's whole frame is below one
   evaluate, above): each saves less than DLSS Quality's 0.93 ms, so the whole-scene upscale is Extruded Bubble's alone
-  until a mode's 4K cost passes about 2.8 ms (0.93 / (1 - 4/9)).
+  until a mode's 4K cost passes about 2.8 ms (0.93 / (1 - 4/9)). The integration is kept for the modes and primitive
+  presets to come, each placed by that threshold (operator, 19 Dec: Melt Pool, visually intense, the likeliest next).
+  Waveform's heaviest preset (4, Violet Ice, the most used) is measured on its own take before Waveform is ruled out:
+  the 0.93 ms above is the frozen section's, and Waveform has no pixel accumulation of its own (its "history" is the
+  ribbon's audio axis).
 - **The prototype's order:** (1) a Kelp take with Extruded Bubble's Auto Rotate on from the first second at a fast
   speed (operator: camera motion exposes ghosting and fuzz), checked to turn across its inputs (Auto Rotate is armed
   at a preset activation, `logical_edges.py`); (2) the core's render-scale scene target, Halton jitter in the
