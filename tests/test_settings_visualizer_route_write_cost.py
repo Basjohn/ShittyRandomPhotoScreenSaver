@@ -26,6 +26,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.settings import settings_manager as settings_manager_module
+from core.settings import visualizer_settings_snapshot as snapshot_module
 from core.settings.json_store import JsonSettingsStore
 from core.settings.models._spotify_visualizer import KEY_LOCAL_VISUALIZER_SETTINGS
 from core.settings.settings_manager import SettingsManager
@@ -344,16 +345,23 @@ CONTRACTS: dict[str, dict[str, int]] = {
     # notice copies and the display manager's snapshot).
     "preset_step_prepared": dict(normalisations=0, whole_passes=0, canonical_hits=0, model_builds=0, model_asdicts=2,
                                  section_copies=3),
+    # A mode's first prepared step on a profile with no Custom snapshot for it: the worker seeds the snapshot with the
+    # step and the completion finds it among the payloads the normaliser remembered (a comparison and a copy of one
+    # mode's payload, no pass or model build: 19 Dec).
+    "preset_step_prepared_first": dict(normalisations=1, whole_passes=0, canonical_hits=1, model_builds=0,
+                                       model_asdicts=2, section_copies=3),
     # The same click with nothing prepared (the first click, a write since the preparation, Select Preset): one pass
     # for the step at the store, the activation's re-check answered by the remembered output.
     "preset_step_cold": dict(normalisations=2, whole_passes=1, canonical_hits=1, model_builds=2, model_asdicts=2,
-                             section_copies=11),
-    # Onto Custom (Select Preset, or a step): the mode's Custom snapshot is restored into the section.
-    "preset_step_cold_onto_custom": dict(normalisations=3, whole_passes=2, canonical_hits=1, model_builds=3,
-                                         model_asdicts=2, section_copies=10),
-    # Off Custom: the stored Custom snapshot is normalised again and the outgoing section captured as the new one.
-    "preset_step_cold_off_custom": dict(normalisations=5, whole_passes=3, canonical_hits=2, model_builds=4,
-                                        model_asdicts=2, section_copies=13),
+                             section_copies=10),
+    # Onto Custom (Select Preset, or a step): the mode's Custom snapshot is restored into the section, the snapshot's
+    # re-check answered by the remembered payload.
+    "preset_step_cold_onto_custom": dict(normalisations=3, whole_passes=1, canonical_hits=2, model_builds=2,
+                                         model_asdicts=2, section_copies=9),
+    # Off Custom: the stored Custom snapshot is re-checked (the remembered payload answers) and the outgoing section
+    # captured as the new one.
+    "preset_step_cold_off_custom": dict(normalisations=5, whole_passes=2, canonical_hits=3, model_builds=3,
+                                        model_asdicts=2, section_copies=12),
     # A double-click mode step with the next mode's activation prepared: the completion's store write of ``mode``
     # still normalises the section (``mode`` is not key-local; proposal 2).
     "mode_step_prepared": dict(normalisations=1, whole_passes=1, canonical_hits=0, model_builds=1, model_asdicts=2,
@@ -511,6 +519,40 @@ def test_a_preset_click_pays_what_its_contract_allows(tmp_path, monkeypatch, qt_
         _assert_contract(path, spent, mode)
         paths.add(path)
     assert {"preset_step_prepared", "preset_step_cold_onto_custom", "preset_step_cold_off_custom"} <= paths
+
+
+def _first_prepared_step(tmp_path, monkeypatch, mode):
+    """A mode's first preset step on a fresh default store (no Custom snapshot for it yet), prepared: what the click
+    pays on the GUI thread."""
+    store = _manager(tmp_path)
+    store.set("widgets.spotify_visualizer.mode", mode)
+    assert mode not in (store.get("visualizer_custom_presets") or {})
+    saver, owner, compute = _saver(store, mode)
+    costs = cost_counters.install(monkeypatch, _floor(store))
+    path, spent = _preset_click(store, saver, owner, compute, mode, 1, costs, prepared=True)
+    assert path == "preset_step_prepared"
+    assert mode in store.get("visualizer_custom_presets")      # the step seeded the mode's Custom snapshot
+    return "preset_step_prepared_first", spent
+
+
+@pytest.mark.parametrize("mode", _steppable_modes())
+def test_a_modes_first_prepared_step_pays_no_pass_for_its_seeded_custom_snapshot(tmp_path, monkeypatch, qt_app,
+                                                                                mode):
+    """The worker seeds the snapshot with the step; the completion finds it canonical (the payload memo), not a
+    whole pass and a model build at the click's write (side defect of 19 Dec)."""
+    path, spent = _first_prepared_step(tmp_path, monkeypatch, mode)
+    _assert_contract(path, spent, mode)
+
+
+def test_a_first_prepared_step_without_the_payload_memo_breaks_its_contract(tmp_path, monkeypatch, qt_app):
+    """Mutation control: the completion normalising the seeded snapshot again is one pass over the contract."""
+    known = snapshot_module._known_canonical
+
+    def no_payloads(params, catalogue, data, *, outputs=None):
+        return None if outputs is snapshot_module._CANONICAL_PAYLOADS else known(params, catalogue, data)
+    monkeypatch.setattr(snapshot_module, "_known_canonical", no_payloads)
+    path, spent = _first_prepared_step(tmp_path, monkeypatch, _steppable_modes()[0])
+    assert _breaks(path, spent), spent
 
 
 def _breaks(path: str, spent: dict[str, int]) -> bool:

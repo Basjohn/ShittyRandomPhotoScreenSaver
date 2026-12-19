@@ -95,6 +95,33 @@ def test_a_remembered_output_is_never_shared_and_a_caller_cannot_poison_it(mode,
     assert same_stored_value(edited, _whole(again))            # an edited section is normalised whole
 
 
+def _payload_whole(mode, data):
+    return snapshot._normalize_visualizer_mode_payload_whole(mode, deepcopy(data), prefix=snapshot._PREFIX)
+
+
+@pytest.mark.parametrize("mode", _MODES)
+def test_normalising_a_canonical_mode_payload_again_changes_nothing(mode):
+    """What the payload memo relies on: a mode's Custom snapshot seeded from its section is its own normalisation."""
+    once = _payload_whole(mode, _frozen(mode))
+    assert same_stored_value(_payload_whole(mode, once), once)
+
+
+@pytest.mark.parametrize("mode", _MODES)
+def test_a_remembered_mode_payload_is_never_shared_and_a_caller_cannot_poison_it(mode, whole_calls):
+    first = snapshot.normalize_visualizer_mode_payload(mode, _frozen(mode))
+    expected = deepcopy(first)
+    calls = len(whole_calls)
+    again = snapshot.normalize_visualizer_mode_payload(mode, deepcopy(first))
+    assert len(whole_calls) == calls and again is not first and same_stored_value(again, expected)
+    key = next(key for key, value in again.items() if isinstance(value, (int, float)) and not isinstance(value, bool))
+    first[key] = "poison"                                       # a caller edits what it was handed...
+    assert same_stored_value(snapshot.normalize_visualizer_mode_payload(mode, deepcopy(expected)), expected)
+    assert len(whole_calls) == calls                            # ...and the memo still hands out the canonical value
+    other = next(name for name in _MODES if name != mode)
+    snapshot.normalize_visualizer_mode_payload(other, deepcopy(expected))
+    assert len(whole_calls) == calls + 1                        # another mode's payload is its own
+
+
 @pytest.mark.parametrize("mode", _MODES)
 def test_a_retyped_value_is_normalised_whole(mode, whole_calls):
     canonical = snapshot.normalize_visualizer_section_mapping(_frozen(mode))

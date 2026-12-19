@@ -191,9 +191,10 @@ the display manager's own `_request_quick_*` with the owner's completion; the wo
 | --- | --- | --- | --- | --- | --- |
 | Route write (a display move's Save) | 0 | 0 | 0 | 0 | 0 |
 | Preset step, prepared (onto or off Custom too) | 0 | 0 | 0 | 2 | 3 |
-| Preset step, cold (first click, Select Preset) | 2 | 1 | 2 | 2 | 11 |
-| Preset step, cold, onto Custom | 3 | 2 | 3 | 2 | 10 |
-| Preset step, cold, off Custom | 5 | 3 | 4 | 2 | 13 |
+| Preset step, prepared, a mode's first (no Custom snapshot yet) | 1 | 0 | 0 | 2 | 3 |
+| Preset step, cold (first click, Select Preset) | 2 | 1 | 2 | 2 | 10 |
+| Preset step, cold, onto Custom | 3 | 1 | 2 | 2 | 9 |
+| Preset step, cold, off Custom | 5 | 2 | 3 | 2 | 12 |
 | Mode step, prepared | 1 | 1 | 1 | 2 | 2 |
 | Mode step, cold | 3 | 3 | 4 | 2 | 5 |
 | Studio body edit on Custom | 1 | 1 | 1 | 0 | 12 |
@@ -203,7 +204,10 @@ the display manager's own `_request_quick_*` with the owner's completion; the wo
 Each contract has a mutation control: one more whole pass at the `widgets` store write fails it. What the counts show
 for the next steps:
 - the prepared mode step's one pass is the completion's store write of `mode`, which is not key-local (proposal 2);
-- a cold step off Custom normalises the stored Custom snapshot again (proposal 3 or 1);
+- a Custom snapshot the normaliser returned is a remembered answer when it comes back (`_CANONICAL_PAYLOADS`, two
+  per mode, apart from the sections; 19 Dec): a mode's first prepared step no longer pays a pass and a model build at
+  the click for the snapshot its preparation seeded, and the cold steps onto and off Custom pay one pass less (the
+  lines above are the lowered ones). The re-checks themselves remain, a comparison and a copy (proposal 3 or 1);
 - a Settings or Studio edit copies the whole section 8-12 times (proposal 3).
 
 ## Suggested order
