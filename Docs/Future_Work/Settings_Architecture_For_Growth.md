@@ -158,6 +158,70 @@ Side fix: the Studio replay's `_clone` built `type(value)()` for any dict that w
 (a `SlicedSection` would have been built empty and then refused its first entry); it now clones every frozen dict as a
 plain one.
 
+**Step 2 built (19 Dec): the slice models and the slice normaliser.**
+- `core/settings/models/visualizer/` holds the shared model (`VisualizerSharedModel`) and one model per mode, a module
+  each (`shockwave_grid.py` is Neon Lake). A mode model is a dataclass whose fields are its slice's keys: each control
+  its Settings spec declares, read through the control's admission, and the keys it reads and stores by its own rules
+  (`KeyRule`).
+- The hand rules moved out of `SpotifyVisualizerSettings.__post_init__` to the modes that own them, each declared with
+  the keys it touches (`HandRule`): DevCurve's layer stack (missing lists, the active layer, outline widths and opacity,
+  empty shapes, the ranks), Sphere's analysis notches, the Spectrum source profile (Spectrum's own shape record and
+  smoothing, and the profile repair of Extruded Spectrum and Neon Lake, `_spectrum_source.py`), Neon Lake's terrain and
+  shaper, and Bubble's gradient direction read and semantics stamp. The shared bar appearance repair is a family rule:
+  the base adds it to every mode the registry says owns that family. The shared model owns the widget's keys (the route
+  keys' rules and the Expanded Visualizer intent moved there), the selection and the Rainbow mirrors.
+- `SlicedRoot.slice_model` names each slice's model. `sliced_roots.normalize_sliced_section` normalises the shared slice
+  first (its model is handed the raw member slices and reads the one it declares: the active slice, for the Rainbow
+  mirrors), then each member slice alone against the canonical shared slice, and joins them; it knows no slice.
+  `normalize_visualizer_section_by_slices` is the Visualizer's; it has no reader before step 3.
+
+Where the design was ambiguous or did not fit the code, these were decided by its intent:
+- *One owner now; the flat class goes in step 3.* The flat model still declares its fields, but reads, repairs and
+  stores every slice through its owner's model (`build_values`, `normalize_fields`, `store_rules`) and keeps only the
+  active mode's derived values. Its `to_dict` keeps the key order it has always written (a preset file keeps the order
+  it is written in), named once in `_flat_store_rules`. `_build_live_visualizer_mode_kwargs` and its shared bar twin,
+  which the models' `build_values` replaced, are deleted.
+- *The derived active values stay in the flat model* (`bar_count`, the technical gains, the shared bar appearance): they
+  join the shared model with the composite's `kwargs()` in step 3, their first reader. No field is added before it has
+  a reader.
+- *A stamp is not a field.* Bubble's gradient semantics version is stored as a constant; no model ever held it.
+- *A rule or key given to another mode is refused where the model is built*, as is a key both the mode and its spec
+  declare; that is the mis-ownership control.
+- *A slice refuses old input itself* (`from_slice`), so step 3's write of one slice still refuses what a load migration
+  reads.
+- *The per-mode Rainbow pair is stored from the raw slice, as before* (`VisualizerModeModel.stored_rainbow`, now its one
+  owner): a missing member of the active mode takes the shared mirror.
+- *The join puts the shared keys first*, then each mode's. Step 3 gives it readers and keeps the flat order wherever an
+  order is written to a file.
+
+The proof:
+- nothing a mode is given moved: before and after the move, 286 outputs were identical in values, types and key order
+  (the flat model's `asdict`, which is the activation's `logical_kwargs`; the whole normaliser with the indices resolved
+  and not, with and without the preset overlay; the Custom payload normaliser; and 81 activations, every frozen fixture
+  with each mode active), on the nine frozen fixtures, input every hand rule repairs and the canonical section (a
+  one-off proof, not a pinned test);
+- `tests/test_visualizer_slice_models.py`: every mode has its model and the root names them; each model's fields are its
+  slice; each model round-trips its slice of every frozen fixture's canonical section; the slices normalised alone join
+  to the whole pass on input every hand rule repairs; controls: a rule or key given to another mode is refused, a hand
+  rule taken from its owner changes its slice, a shared slice that loses its read of the active slice no longer joins to
+  the whole; every model pickles;
+- `tests/test_visualizer_canonical_outputs.py`, the fixed-point harness (all nine modes): the join equals the whole pass
+  for both index modes and is its own fixed point, and equals it across each control's range;
+- `tests/test_settings_sliced_roots.py`: a root that is not the Visualizer is normalised slice by slice by the same
+  mechanism;
+- L, fast (the scoped compare of each mode's canonical take, `nightsolong_acousticsoft1`, 19 Dec): Spectrum, DevCurve,
+  Extruded Spectrum, Neon Lake, Extruded Bubble, Waveform Ribbon, Oscilloscope and Bubble the same as the store on every
+  input; Sphere refuses by decision (unprotected), covered by the fixed-point harness and its tests
+  (`.artifacts/evidence/native_core/fast_proof/20261219_settings_step2_<mode>`). No `--full` set: the risk the
+  reactivity gate names is a mode's own model deciding what the mode is given, which starts in step 3; in step 2 the 286
+  identical outputs show every mode is given what it was, and step 3 runs the full sets of the modes whose own model
+  then drives them.
+
+Side defects found (kept: step 2 changes no output; SideDefects 19 Dec): a stored Rainbow speed is `float()` of the raw
+value, never its slider's admission, so an out-of-range stored speed stays in the section and in the active mirror the
+runtime reads; and the flat model's two readers disagree on a missing active Rainbow member (`from_mapping` takes the
+mirror's default, `from_settings` the stored mirror).
+
 ### 2. Writes declare what they change
 
 Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
@@ -320,14 +384,15 @@ deleted, not kept beside it.
 
 *The reactivity gate.* Each code step runs the scoped L check (one admitted window per mode) of the modes it reaches.
 The storage split (proposal 1) and the model split (proposal 4) reach every mode, so each runs all nine. A mode's
-`--full` set runs only where a scoped window cannot answer. Today Oscilloscope and Bubble refuse every compare (stale
-store provenance, SideDefects 19 Dec) and Sphere is unprotected by decision: those three are covered by the
-canonical-output harness and their tests until the stores are re-admitted, and each commit names that coverage.
+`--full` set runs only where a scoped window cannot answer. Oscilloscope's and Bubble's stores compare again
+(re-admitted; both the same as the store at step 2, 19 Dec). Sphere is unprotected by decision: it is covered by the
+canonical-output harness and its tests, and each commit names that coverage.
 
 *Steps, each its own commit set and gate.*
 1. The root declaration, the partition test and the `SlicedSection` in the store (identity and sharing tests). Built
    19 Dec: proposal 1's "Step 1 built".
-2. The mode models and the slice normaliser, proved equal to the whole normaliser on every frozen fixture.
+2. The mode models and the slice normaliser, proved equal to the whole normaliser on every frozen fixture. Built 19 Dec:
+   proposal 1's "Step 2 built".
 3. The write path, memos, prepared steps and activation on slices; the flat model and the whole-section memo deleted;
    the contracts lowered with their controls.
 
