@@ -2718,6 +2718,8 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setDeclareDefocusExternal(value);
     else if (control == "disable_defocus_compute_tracking")
         srpss_core::setDisableDefocusComputeTracking(value);
+    else if (control == "skip_defocus_sprites")   // harness (19 Dec): the defocus cost split
+        srpss_core::setSkipDefocusSprites(value);
     else
         Py_RETURN_FALSE;
     Py_RETURN_TRUE;

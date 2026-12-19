@@ -50,6 +50,7 @@ QAtomicInteger<int> g_stageAllocationFailure { 0 };
 QAtomicInteger<int> g_stageBuildFailure { 0 };
 QAtomicInteger<int> g_timeDefocusDraws { 0 }; // bit 0: queries; 1..3: boundary sites; 4: declaration; 5: disable tracking
 QAtomicInteger<qint64> g_defocusFlushes { 0 };
+QAtomicInteger<int> g_skipDefocusSprites { 0 };   // harness (19 Dec): the step's cost split, no sprites
 QAtomicInteger<qint64> g_defocusExternalPasses { 0 };
 QAtomicInteger<qint64> g_defocusUntrackedPasses { 0 };
 QAtomicInteger<qint64> g_defocusTimed { 0 };
@@ -387,6 +388,7 @@ void setFlushDefocusBoundary(int mark, bool on)
 }
 void setDeclareDefocusExternal(bool on) { setDefocusDrawControl(16, on); }
 void setDisableDefocusComputeTracking(bool on) { setDefocusDrawControl(32, on); }
+void setSkipDefocusSprites(bool on) { g_skipDefocusSprites.storeRelease(on ? 1 : 0); }
 quint64 stageControlGeneration() { return g_controlGeneration.loadAcquire(); }
 
 StageCounts stageCounts()
@@ -1565,7 +1567,7 @@ void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCo
     markDefocus(cb, 1);
     // The highlight sprites (Python draws them for a radius of half a pixel or more): one per texel of the read level,
     // exactly that level's texels (the count is the core's, D17 choice I).
-    if (drawSprites) {
+    if (drawSprites && !g_skipDefocusSprites.loadAcquire()) {
         const quint32 sprites = quint32(d->belowSize.width()) * quint32(d->belowSize.height());
         setGraphicsPipelineAdopting(cb, d->sprites.get());
         setViewportAndScissor(cb, whole, scissor);

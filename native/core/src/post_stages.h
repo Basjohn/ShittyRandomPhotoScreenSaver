@@ -180,6 +180,7 @@ void setFlushDefocusDraws(bool on);
 void setFlushDefocusBoundary(int mark, bool on); // harness: isolate one of the three existing sites (0..2)
 void setDeclareDefocusExternal(bool on);       // declaration only, without external-command boundaries or queries
 void setDisableDefocusComputeTracking(bool on); // tracking flag only; harness must prove the whole program has no compute
+void setSkipDefocusSprites(bool on);  // harness (19 Dec): no highlight sprites, to split the step's cost
 // A new number at every control change (a content's gate is decided again only then).
 quint64 stageControlGeneration();
 
