@@ -787,8 +787,10 @@ terminalization and forbids live `clear_all()` / `unit.clear()` from the full de
 `tests/test_visualizer_owner_retirement.py` guards manager + display-unit Visualizer owner detachment after confirmed
 retirement; `tests/test_audio_event_mailbox.py` guards bounded callback delivery and callback-cycle severing at
 retirement; and `tests/test_settings_dialog.py` guards semantic tab/section/builder restoration with top-of-section
-scroll anchoring. These are current lifecycle contracts. Qt/Windows execution is required for replacement-generation,
-retained-scene and native COM acceptance; pure source/default/mailbox gates alone do not close those physical checks.
+scroll anchoring. `tests/test_settings_no_transient_windows.py` builds the real dialog with every tab (never shown) and
+fails on any widget shown as a window of its own, a taskbar flash (R-18, R-310). These are current lifecycle contracts.
+Qt/Windows execution is required for replacement-generation, retained-scene and native COM acceptance; pure
+source/default/mailbox gates alone do not close those physical checks.
 
 **Replacement first image, hang window, reveal ownership and quit (R-96):**
 - `test_monitor_replay_admission.py`: one first-image admission per replacement.

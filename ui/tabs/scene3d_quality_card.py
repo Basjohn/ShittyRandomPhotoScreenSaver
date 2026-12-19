@@ -86,15 +86,17 @@ class Scene3DQualityCard(QFrame):
         layout.setContentsMargins(*_MARGINS)
         layout.setSpacing(8)
 
-        self.title_label = QLabel(title)
+        # Every label is the card's child from its construction: a widget made visible while it has no parent is a
+        # window of its own, which flashed in the taskbar at each Settings open (R-18's family, R-310).
+        self.title_label = QLabel(title, self)
         shared_styles.apply_shared_label_style(self.title_label, "ACCESSIBILITY_TITLE_STYLE")
         self.title_label.setVisible(bool(show_title))
         layout.addWidget(self.title_label)
 
         self.tier_choice: SegmentedChoice | None = None
-        self.reason_label = QLabel("")
+        self.reason_label = QLabel("", self)
         if tier_key is not None:
-            layout.addWidget(self._row_label("Quality"))
+            layout.addWidget(self._row_label("Quality", self))
             self.tier_choice = SegmentedChoice([inherit, *((name, name) for name in SCENE3D_DETAIL_NAMES)])
             self.tier_choice.setToolTip(tier_tip + "\n\n" + TIERS_TIP)
             self.tier_choice.value_changed.connect(self._on_tier_chosen)
@@ -115,8 +117,8 @@ class Scene3DQualityCard(QFrame):
     # ---- construction ---------------------------------------------------------------------
 
     @staticmethod
-    def _row_label(text: str) -> QLabel:
-        label = QLabel(text)
+    def _row_label(text: str, parent: QWidget) -> QLabel:
+        label = QLabel(text, parent)
         shared_styles.apply_shared_label_style(label, "FORM_ROW_LABEL_STYLE")
         return label
 
@@ -128,7 +130,7 @@ class Scene3DQualityCard(QFrame):
         name = get_visualizer_mode_descriptor(mode).display_name
         tip = f"{feature.label} for {name}: {recipe}.\n\n{feature.tip}"
         if feature.kind == "method":
-            layout.addWidget(self._row_label(feature.label))
+            layout.addWidget(self._row_label(feature.label, self))
             control: QWidget = SegmentedChoice([(choice, choice) for choice in feature.choices])
             control.value_changed.connect(lambda value, k=key: self._write(k, value))
         else:
@@ -138,7 +140,7 @@ class Scene3DQualityCard(QFrame):
         control.setObjectName(f"scene3d_feature_{key}")
         layout.addWidget(control)
         self._feature_controls[key] = control
-        note = QLabel("")
+        note = QLabel("", self)
         note.setWordWrap(True)
         shared_styles.apply_shared_label_style(note, "INFO_LABEL_STYLE")
         note.setVisible(False)
