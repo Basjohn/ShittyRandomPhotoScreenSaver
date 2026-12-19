@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from tools.frozen_build_audit import (
-    included_modules, main, qt_gui_imports_on_qtcore_import, source_fingerprint, verify_report,
+    included_modules, main, native_core_identity, qt_gui_imports_on_qtcore_import, source_fingerprint, verify_report,
 )
 
 
@@ -240,3 +240,74 @@ def test_every_native_byte_that_enters_the_product_changes_its_identity_and_stal
     _native(root, b"native C", copy=b"native C")                       # bytes changed while Nuitka compiled
     with pytest.raises(ValueError, match="source changed"):
         verify_report(root, report, changed[:20])
+
+
+_RUNTIMES = ("srpss_ngx.dll", "nvngx_dlss.dll", "amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll")
+
+
+def _runtimes(root: Path, *, staged: bytes = b"runtime A", copy: bytes | None = b"runtime A", only: str | None = None,
+              listed: bool = True) -> None:
+    """Stage upscaler runtimes beside the core, list them in its manifest and copy them beside the build-tree core."""
+    folder = root / "release/native_module"
+    manifest = json.loads((folder / "remote_build_manifest.json").read_text(encoding="utf-8"))
+    for name in _RUNTIMES:
+        if only and name != only:
+            continue
+        (folder / name).write_bytes(staged)
+        if listed:
+            manifest["files"][f"release/native_module/{name}"] = {"sha256": hashlib.sha256(b"runtime A").hexdigest()}
+        if copy is not None:
+            (root / "rendering/native" / name).write_bytes(copy)
+    (folder / "remote_build_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_the_upscaler_runtimes_are_part_of_the_native_core_identity_and_the_fingerprint(tmp_path):
+    root = _repo(tmp_path)
+    _native(root)
+    before = source_fingerprint(root)[0]
+    _runtimes(root)
+    identity = native_core_identity(root)
+    assert sorted(identity["runtimes"]) == sorted(_RUNTIMES)
+    assert identity["runtimes"]["nvngx_dlss.dll"] == {"sha256": hashlib.sha256(b"runtime A").hexdigest(),
+                                                       "build_copy_sha256": hashlib.sha256(b"runtime A").hexdigest()}
+    with_runtimes = source_fingerprint(root)[0]
+    assert with_runtimes != before
+    (root / "rendering/native/nvngx_dlss.dll").write_bytes(b"runtime A")            # same bytes: same identity
+    assert source_fingerprint(root)[0] == with_runtimes
+
+
+@pytest.mark.parametrize("damage", ["stale_copy", "no_copy", "stale_staged", "unlisted_copy", "not_staged"])
+def test_a_stale_missing_or_unlisted_runtime_copy_is_refused_before_and_after_compilation(tmp_path, damage, capsys):
+    root = _repo(tmp_path)
+    _native(root)
+    _runtimes(root)
+    if damage == "stale_copy":
+        (root / "rendering/native/nvngx_dlss.dll").write_bytes(b"planted runtime")
+    elif damage == "no_copy":
+        (root / "rendering/native/amd_fidelityfx_upscaler_vk.dll").unlink()
+    elif damage == "stale_staged":
+        (root / "release/native_module/srpss_ngx.dll").write_bytes(b"not what the manifest lists")
+    elif damage == "unlisted_copy":
+        (root / "rendering/native/other_runtime.dll").write_bytes(b"x")
+    else:
+        (root / "release/native_module/amd_fidelityfx_loader_vk.dll").unlink()
+    assert main(["fingerprint", "--root", str(root)]) == 1
+    assert "FAILED" in capsys.readouterr().err
+    exe = tmp_path / "SRPSS_Screensaver.scr"
+    exe.write_bytes(b"compiled")
+    receipt = tmp_path / "receipt.json"
+    assert main(["verify", "--root", str(root), "--report", str(_report(tmp_path)), "--expected", "0" * 20,
+                 "--artifact", str(exe), "--receipt", str(receipt)]) == 1
+    assert not receipt.exists()
+
+
+def test_the_receipt_names_every_runtime_that_entered_the_product(tmp_path):
+    root = _repo(tmp_path)
+    _native(root)
+    _runtimes(root)
+    exe = tmp_path / "SRPSS_Screensaver.scr"
+    exe.write_bytes(b"compiled")
+    receipt = tmp_path / "receipt.json"
+    assert main(["verify", "--root", str(root), "--report", str(_report(tmp_path)),
+                 "--expected", source_fingerprint(root)[0][:20], "--artifact", str(exe), "--receipt", str(receipt)]) == 0
+    assert sorted(json.loads(receipt.read_text(encoding="utf-8"))["native_core"]["runtimes"]) == sorted(_RUNTIMES)

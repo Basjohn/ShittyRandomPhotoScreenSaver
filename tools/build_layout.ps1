@@ -977,15 +977,45 @@ function Assert-SRPSSSourceProductAssets {
 function Get-SRPSSNativeCoreNuitkaArguments {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$RepoRoot)
-    $source = Join-Path $RepoRoot 'release\native_module\_srpss_native_core.pyd'
-    $destination = Join-Path $RepoRoot 'rendering\native\_srpss_native_core.pyd'
+    $stagedFolder = Join-Path $RepoRoot 'release\native_module'
+    $buildFolder = Join-Path $RepoRoot 'rendering\native'
+    $source = Join-Path $stagedFolder '_srpss_native_core.pyd'
+    $destination = Join-Path $buildFolder '_srpss_native_core.pyd'
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
         throw "The validated Windows native module is required before product compilation: $source"
+    }
+    # The core loads its upscaler runtimes (srpss_ngx.dll, nvngx_dlss.dll, FFX's loader and upscaler) from its own
+    # folder at run time, so Nuitka never sees them: the module's manifest names them, each ships as data beside the
+    # extension module (Nuitka places rendering.native._srpss_native_core at rendering/native/ in the dist).
+    $manifestPath = Join-Path $stagedFolder 'remote_build_manifest.json'
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+        throw "The native module's manifest is required to name its runtimes: $manifestPath"
+    }
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $runtimes = @(
+        $manifest.files.PSObject.Properties.Name |
+            Where-Object { $_ -match '^release/native_module/[^/]+\.dll$' } |
+            ForEach-Object { $_.Substring('release/native_module/'.Length) } |
+            Sort-Object
+    )
+    foreach ($name in $runtimes) {
+        if (-not (Test-Path -LiteralPath (Join-Path $stagedFolder $name) -PathType Leaf)) {
+            throw "The native module's manifest lists the runtime $name but it is not staged: $(Join-Path $stagedFolder $name)"
+        }
     }
     # This ignored build-output location makes the dynamic extension discoverable
     # to Nuitka. Both this input and its release authority enter the fingerprint.
     Copy-Item -LiteralPath $source -Destination $destination -Force
-    return @('--include-package=rendering.native', '--include-module=rendering.native._srpss_native_core')
+    # A copy from an earlier build that the manifest no longer lists is removed, never shipped.
+    Get-ChildItem -LiteralPath $buildFolder -Filter '*.dll' -File -ErrorAction SilentlyContinue |
+        Where-Object { $runtimes -notcontains $_.Name } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
+    $arguments = @('--include-package=rendering.native', '--include-module=rendering.native._srpss_native_core')
+    foreach ($name in $runtimes) {
+        Copy-Item -LiteralPath (Join-Path $stagedFolder $name) -Destination (Join-Path $buildFolder $name) -Force
+        $arguments += "--include-data-files=rendering/native/$name=rendering/native/$name"
+    }
+    return $arguments
 }
 
 function Assert-SRPSSOnefileQuickPayloadContract {

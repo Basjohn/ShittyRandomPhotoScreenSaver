@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -682,13 +683,30 @@ def test_every_pytest_session_fails_on_a_qml_import_outside_the_build_allowlist(
     assert "qml_import_contract" in conftest and "def pytest_sessionfinish" in conftest
 
 
-def _native_core_arguments(tmp_path: Path, *, stale: bytes | None, readonly: bool = False, staged: bool = True):
+RUNTIMES = ("srpss_ngx.dll", "nvngx_dlss.dll", "amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll")
+
+
+def _native_core_arguments(tmp_path: Path, *, stale: bytes | None, readonly: bool = False, staged: bool = True,
+                           listed: tuple[str, ...] = (), stage: tuple[str, ...] | None = None,
+                           manifest: bool = True, stale_dlls: dict[str, bytes] | None = None):
+    """A fake repo: the staged core, a manifest naming ``listed`` runtimes, of which ``stage`` (default all) exist."""
     repo = tmp_path / "repo"
     copy = repo / "rendering" / "native" / "_srpss_native_core.pyd"
     copy.parent.mkdir(parents=True)
+    for name, data in (stale_dlls or {}).items():
+        (copy.parent / name).write_bytes(data)
     if staged:
-        (repo / "release" / "native_module").mkdir(parents=True)
-        (repo / "release" / "native_module" / "_srpss_native_core.pyd").write_bytes(b"validated staged core")
+        folder = repo / "release" / "native_module"
+        folder.mkdir(parents=True)
+        (folder / "_srpss_native_core.pyd").write_bytes(b"validated staged core")
+        for name in (listed if stage is None else stage):
+            (folder / name).write_bytes(b"staged " + name.encode())
+        if manifest:
+            files = {"release/native_module/_srpss_native_core.pyd": {"sha256": "0"},
+                     "release/native_module/licences/dlss/LICENSE.txt": {"sha256": "0"},
+                     "release/native_module/shaders/a.qsb": {"sha256": "0"}}
+            files.update({f"release/native_module/{name}": {"sha256": "0"} for name in listed})
+            (folder / "remote_build_manifest.json").write_text(json.dumps({"files": files}), encoding="utf-8")
     if stale is not None:
         copy.write_bytes(stale)
         if readonly:
@@ -710,6 +728,37 @@ def test_a_planted_or_stale_build_tree_native_copy_is_replaced_by_the_staged_cor
     assert result.returncode == 0, result.stderr + result.stdout
     assert copy.read_bytes() == b"validated staged core"
     assert "--include-module=rendering.native._srpss_native_core" in result.stdout
+
+
+def test_every_runtime_the_manifest_lists_ships_beside_the_core_and_is_included_as_data(tmp_path):
+    # P5: the core loads these from its own folder; Nuitka puts the extension at rendering/native/ and data files at
+    # their stated destination, so the DLLs land beside it. Only DLLs directly under the module folder count.
+    result, copy = _native_core_arguments(tmp_path, stale=None, listed=RUNTIMES,
+                                          stale_dlls={"gone_from_manifest.dll": b"old"})
+    assert result.returncode == 0, result.stderr + result.stdout
+    for name in RUNTIMES:
+        assert (copy.parent / name).read_bytes() == b"staged " + name.encode()
+        assert f"--include-data-files=rendering/native/{name}=rendering/native/{name}" in result.stdout
+    assert not (copy.parent / "gone_from_manifest.dll").exists()
+    assert result.stdout.count("--include-data-files=") == len(RUNTIMES)
+
+
+def test_a_runtime_the_manifest_lists_but_is_not_staged_refuses_the_build(tmp_path):
+    result, copy = _native_core_arguments(tmp_path, stale=None, listed=RUNTIMES, stage=RUNTIMES[:3])
+    assert result.returncode != 0
+    assert RUNTIMES[3] in result.stderr + result.stdout and "not staged" in result.stderr + result.stdout
+    assert "--include-data-files" not in result.stdout
+
+
+def test_a_staged_core_without_its_manifest_refuses_the_build(tmp_path):
+    result, copy = _native_core_arguments(tmp_path, stale=None, manifest=False)
+    assert result.returncode != 0
+    assert "manifest is required" in result.stderr + result.stdout
+
+
+def test_the_build_tree_runtime_copies_are_ignored_build_output() -> None:
+    ignored = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "/rendering/native/*.pyd" in ignored and "/rendering/native/*.dll" in ignored
 
 
 def test_no_staged_native_core_means_no_native_arguments_even_with_a_build_tree_copy(tmp_path):

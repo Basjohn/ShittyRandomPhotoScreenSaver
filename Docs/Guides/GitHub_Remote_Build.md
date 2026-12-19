@@ -269,6 +269,11 @@ For every Windows Dashboard/Screensaver product build:
    `.probe_hidden`), and each probe must report a core inside its own runtime root; the product build refuses to
    fingerprint or verify unless that build-tree copy is byte-identical to the staged core and the staged core matches
    its own manifest (`frozen_build_audit.native_core_identity`, recorded as `native_core` in the frozen receipt);
+   the core loads the upscaler runtimes its manifest lists (`srpss_ngx.dll`, `nvngx_dlss.dll`, FFX's loader and
+   upscaler DLLs) from its own folder, so the layout copies each one beside the build-tree core (ignored
+   `rendering/native/*.dll`), includes it as data at `rendering/native/`, and the same identity holds each copy to
+   its staged one; the third-party notices name NVIDIA DLSS and AMD FidelityFX with the licences staged under
+   `release/native_module/licences/`;
 5. the product's native-probe receipt is required for publication/retrieval. Missing report, mismatched identity,
    absent packaged module or a probe that only succeeds against the standalone module is a hard failure.
 

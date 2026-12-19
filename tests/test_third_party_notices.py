@@ -258,3 +258,77 @@ def test_every_frozen_build_writes_notices_and_the_screensaver_installer_install
     assert 'release\\screensaver\\third_party_notices\\*"; DestDir: "{app}\\third_party_notices"' in installer
     for script in (ROOT / "scripts").glob("*.iss"):
         assert "LicenseFile" not in script.read_text(encoding="utf-8"), "notices never become a wizard page"
+
+
+_RUNTIME_NAMES = ("nvngx_dlss.dll", "srpss_ngx.dll", "amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll")
+
+
+def _repo_with_runtimes(tmp_path: Path, *, licences: bool = True) -> tuple[Path, list[str]]:
+    repo = tmp_path / "repo"
+    (repo / "rendering" / "native").mkdir(parents=True)
+    (repo / "LICENSE").write_text("SRPSS licence", encoding="utf-8")
+    sources = []
+    for name in _RUNTIME_NAMES:
+        (repo / "rendering" / "native" / name).write_bytes(b"x")
+        sources.append(str(repo / "rendering" / "native" / name))
+    if licences:
+        for relative, text in (("dlss/LICENSE.txt", "NVIDIA RTX SDKs LICENSE"), ("fsr/license.md", "AMD licence")):
+            (repo / "release" / "native_module" / "licences" / relative).parent.mkdir(parents=True, exist_ok=True)
+            (repo / "release" / "native_module" / "licences" / relative).write_text(text, encoding="utf-8")
+    return repo, sources
+
+
+def test_the_upscaler_runtimes_get_their_owners_with_version_and_staged_licence(tmp_path: Path) -> None:
+    repo, sources = _repo_with_runtimes(tmp_path)
+    report = _report(tmp_path, sources=sources, distributions={})
+    owners, _ = tpn.build_owners(report, cwd=repo, linux=False)
+    dlss, fsr = (next(o for o in owners if o.key == key) for key in ("nvidia-dlss", "amd-fidelityfx-fsr"))
+    assert (dlss.name, dlss.version) == ("NVIDIA DLSS", "310.9.16") and (fsr.version) == "3.1.6"
+    assert {Path(s).name for s in dlss.shipped} == {"nvngx_dlss.dll", "srpss_ngx.dll"}
+    assert {Path(s).name for s in fsr.shipped} == {"amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll"}
+    assert "statically" in dlss.note and "2.4.0" in fsr.note
+    notices = tpn.write_notices(tmp_path / "product", report, version="1", cwd=repo, linux=False)
+    assert (notices / "NVIDIA_DLSS-310.9.16" / "LICENSE.txt").read_text(encoding="utf-8") == "NVIDIA RTX SDKs LICENSE"
+    assert (notices / "AMD_FidelityFX_FSR-3.1.6" / "license.md").read_text(encoding="utf-8") == "AMD licence"
+    readme = (notices / "README.txt").read_text(encoding="utf-8")
+    assert "NVIDIA DLSS 310.9.16" in readme and "AMD FidelityFX FSR 3.1.6" in readme
+
+
+def test_one_upscaler_vendor_ships_only_its_own_owner(tmp_path: Path) -> None:
+    repo, sources = _repo_with_runtimes(tmp_path)
+    owners, _ = tpn.build_owners(_report(tmp_path, sources=sources[2:], distributions={}), cwd=repo, linux=False)
+    assert [o.key for o in owners if o.key in ("nvidia-dlss", "amd-fidelityfx-fsr")] == ["amd-fidelityfx-fsr"]
+
+
+def test_an_upscaler_runtime_without_its_staged_licence_is_refused(tmp_path: Path) -> None:
+    repo, sources = _repo_with_runtimes(tmp_path, licences=False)
+    with pytest.raises(tpn.NoticeError, match="without its licence"):
+        tpn.build_owners(_report(tmp_path, sources=sources, distributions={}), cwd=repo, linux=False)
+
+
+def test_an_upscaler_dll_outside_the_build_tree_core_folder_is_still_unowned(tmp_path: Path) -> None:
+    stray = tmp_path / "elsewhere" / "nvngx_dlss.dll"
+    stray.parent.mkdir()
+    stray.write_bytes(b"x")
+    repo, _ = _repo_with_runtimes(tmp_path)
+    with pytest.raises(tpn.NoticeError, match="without an owner"):
+        tpn.build_owners(_report(tmp_path, sources=[str(stray)], distributions={}), cwd=repo, linux=False)
+
+
+def test_a_product_shipping_an_upscaler_runtime_without_its_notice_is_refused(tmp_path: Path) -> None:
+    product = tmp_path / "product"
+    notices = product / "third_party_notices"
+    (notices / "licenses").mkdir(parents=True)
+    (notices / "README.txt").write_text("index", encoding="utf-8")
+    for name in tpn.VENDORED_TEXTS:
+        (notices / "licenses" / name).write_text(name, encoding="utf-8")
+    (product / "rendering" / "native").mkdir(parents=True)
+    (product / "rendering" / "native" / "nvngx_dlss.dll").write_bytes(b"x")
+    with pytest.raises(tpn.NoticeError, match="NVIDIA DLSS"):
+        tpn.assert_notices(product)
+    (notices / "NVIDIA_DLSS-310.9.16").mkdir()
+    (notices / "NVIDIA_DLSS-310.9.16" / "NOTICE-SRPSS.txt").write_text("n", encoding="utf-8")
+    with pytest.raises(tpn.NoticeError, match="without its licence"):
+        tpn.assert_notices(product)
+    (notices / "NVIDIA_DLSS-310.9.16" / "LICENSE.txt").write_text("l", encoding="utf-8")
+    tpn.assert_notices(product)

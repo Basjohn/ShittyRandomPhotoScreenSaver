@@ -55,6 +55,27 @@ FFMPEG_CONFIGURE = re.compile(rb"[\x20-\x7e]*--prefix=[\x20-\x7e]*")
 FFMPEG_FORBIDDEN = ("--enable-gpl", "--enable-nonfree")
 
 
+#: The upscaler runtimes the native core loads from ``rendering/native/`` at run time (Upscalers_DLSS_FSR.md, "Current
+#: versions"), each owner with the staged licence it ships: key, display name, version, summary, homepage, files,
+#: licence (under ``release/native_module/licences/``) and note. ``srpss_ngx.dll`` is SRPSS's bridge; it links NVIDIA's
+#: NGX SDK statically, so it ships under NVIDIA's terms.
+UPSCALER_DIR = "rendering/native"
+UPSCALER_LICENCE_DIR = "release/native_module/licences"
+UPSCALER_OWNERS = (
+    ("nvidia-dlss", "NVIDIA DLSS", "310.9.16", "NVIDIA RTX SDKs LICENSE (proprietary)", "https://developer.nvidia.com/dlss",
+     ("nvngx_dlss.dll", "srpss_ngx.dll"), "dlss/LICENSE.txt",
+     "NVIDIA DLSS SDK 310.9.16. nvngx_dlss.dll is NVIDIA's DLSS runtime, shipped unmodified. srpss_ngx.dll is SRPSS's "
+     "bridge to it and links NVIDIA's NGX SDK statically. Both are loaded by the native core from its own folder and "
+     "are used under NVIDIA's RTX SDKs licence (LICENSE.txt)."),
+    ("amd-fidelityfx-fsr", "AMD FidelityFX FSR", "3.1.6", "AMD FidelityFX SDK licence (redistribution permitted, see license.md)",
+     "https://gpuopen.com/fidelityfx-super-resolution-3/",
+     ("amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll"), "fsr/license.md",
+     "AMD FidelityFX SDK 2.4.0: the Vulkan loader and FSR 3.1.6 upscaler, shipped unmodified and loaded by the native "
+     "core from its own folder. Copyright (c) Advanced Micro Devices, Inc. Licence: license.md."),
+)
+UPSCALER_BY_FILE = {name: row for row in UPSCALER_OWNERS for name in row[5]}
+
+
 class NoticeError(RuntimeError):
     """The notices cannot describe this build honestly."""
 
@@ -316,6 +337,7 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
     distributions: dict[str, metadata.Distribution] = {}
     systems: dict[str, tuple[str, str, Path]] = {}
     runtimes: dict[str, set[str]] = {}
+    upscalers: dict[str, set[str]] = {}
     ffmpeg: list[Path] = []
     unowned: list[str] = []  # every refusal of this kind at once, not one per build
     attributed = attribute_shared({source: records[source] for source in sources if source in records})
@@ -329,6 +351,9 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
             by_distribution.setdefault(key, []).append(source)
         elif any(_within(source, site) for site in site_roots) or "site-packages" in Path(source).parts:
             unowned.append(f"{source}: no installed distribution lists it")
+        elif _norm(source) in {_norm(cwd.resolve() / UPSCALER_DIR / name) for name in UPSCALER_BY_FILE} \
+                and os.path.basename(source) in UPSCALER_BY_FILE:
+            upscalers.setdefault(UPSCALER_BY_FILE[os.path.basename(source)][0], set()).add(source)
         elif _within(source, repo) or any(_within(source, prefix) for prefix in prefixes):
             continue  # SRPSS's own files, or Python's (its licence is always included)
         elif not linux and (crt := _MSVC_CRT.search(Path(source).as_posix())):
@@ -354,6 +379,15 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
                             "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution",
                             note=f"Copyright (c) Microsoft Corporation. All rights reserved.\n"
                                  f"Bundled runtime libraries: {names}", shipped=paths))
+    for key, name, version, summary, homepage, _names, licence, note in UPSCALER_OWNERS:
+        if key not in upscalers:
+            continue
+        licence_path = cwd / UPSCALER_LICENCE_DIR / licence
+        if not licence_path.is_file():
+            raise NoticeError(f"{name} ships ({', '.join(sorted(Path(s).name for s in upscalers[key]))}) without its "
+                              f"licence: {licence_path}")
+        owners.append(Owner(key, name, version, summary, homepage, [(licence_path, Path(licence).name)], note=note,
+                            shipped=upscalers[key]))
     for key in sorted(distributions):
         distribution = distributions[key]
         expected = reported.get(key)
@@ -450,6 +484,15 @@ def assert_notices(product_root: Path) -> None:
     shipped = [p for p in product_root.rglob("*") if p.is_file() and FFMPEG_LIBRARY.match(p.name)]
     if shipped and not list(notices.glob("FFmpeg-*/NOTICE.txt")):
         raise NoticeError(f"{product_root} ships FFmpeg ({shipped[0].name}) without its notice")
+    for key, name, _version, *_rest in UPSCALER_OWNERS:
+        names = UPSCALER_BY_FILE
+        runtime = [p for p in product_root.rglob("*") if p.is_file() and p.name in names
+                   and names[p.name][0] == key and p.parent.name == "native"]
+        folder = re.sub(r"[^A-Za-z0-9._+-]", "_", name)
+        if runtime and not list(notices.glob(f"{folder}-*/NOTICE-SRPSS.txt")):
+            raise NoticeError(f"{product_root} ships {name} ({runtime[0].name}) without its notice")
+        if runtime and not [f for d in notices.glob(f"{folder}-*") for f in d.iterdir() if f.stem.lower().startswith("licen")]:
+            raise NoticeError(f"{product_root} ships {name} ({runtime[0].name}) without its licence")
     qt = [p for p in product_root.rglob("*") if p.is_file() and re.match(r"^(lib)?Qt6Core(\.dll|\.so)", p.name)]
     if qt and not list(notices.glob("PySide6_Essentials-*/NOTICE-SRPSS.txt")):
         raise NoticeError(f"{product_root} ships Qt ({qt[0].name}) without its notice")

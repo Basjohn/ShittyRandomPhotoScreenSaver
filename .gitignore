@@ -85,6 +85,7 @@ agent.md
 release/
 # The native core placed in its package for the frozen product builds (tools/build_layout.ps1)
 /rendering/native/*.pyd
+/rendering/native/*.dll
 *.exe
 *.scr
 *.msi

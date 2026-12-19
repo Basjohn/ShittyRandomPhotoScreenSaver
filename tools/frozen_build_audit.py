@@ -41,6 +41,11 @@ _REQUIRED_MODULES = frozenset({
 NATIVE_SIBLING = "release/native_module/_srpss_native_core.pyd"
 NATIVE_SIBLING_MANIFEST = "release/native_module/remote_build_manifest.json"
 NATIVE_BUILD_COPY = "rendering/native/_srpss_native_core.pyd"
+#: The upscaler runtimes the core loads from its own folder (``srpss_ngx.dll``, ``nvngx_dlss.dll``, FFX's loader and
+#: upscaler): exactly the DLLs the staged module's manifest lists, each staged beside the core and copied beside the
+#: build-tree core (``Get-SRPSSNativeCoreNuitkaArguments``), where Nuitka's data-file include ships it.
+NATIVE_STAGED_DIR = "release/native_module"
+NATIVE_BUILD_DIR = "rendering/native"
 
 #: The Nuitka trigger modules a compiled process runs when it imports ``PySide6.QtCore`` (the package's and QtCore's
 #: own pre/post-load code). None may import another Qt module: the engine worker imports QtCore only and the image
@@ -72,11 +77,13 @@ def _tracked_sources(root: Path) -> list[Path]:
             root / "tools" / "nuitka_worker_qt_plugin.py",
         ) if p.is_file()
     )
-    # Required product-build inputs, not arbitrary developer DLL/PYD debris.
+    # Required product-build inputs, not arbitrary developer DLL/PYD debris: the core and the runtimes its manifest lists.
     result.extend(p for p in (
         root / "release/native_module/_srpss_native_core.pyd",
         root / "rendering/native/_srpss_native_core.pyd",
     ) if p.is_file())
+    for name in native_runtime_names(root):
+        result.extend(p for p in (root / NATIVE_STAGED_DIR / name, root / NATIVE_BUILD_DIR / name) if p.is_file())
     return sorted(set(result), key=lambda p: p.relative_to(root).as_posix())
 
 
@@ -95,7 +102,19 @@ def source_fingerprint(root: Path) -> tuple[str, int]:
     return digest.hexdigest(), len(files)
 
 
-def native_core_identity(root: Path) -> dict[str, str]:
+def native_runtime_names(root: Path) -> list[str]:
+    """The upscaler runtime DLLs the staged module's manifest lists (none when it is absent or unreadable: the
+    identity step refuses that separately)."""
+    try:
+        listed = json.loads((root / NATIVE_SIBLING_MANIFEST).read_text(encoding="utf-8"))["files"]
+        return sorted(name[len(NATIVE_STAGED_DIR) + 1:] for name in listed
+                      if name.startswith(NATIVE_STAGED_DIR + "/") and name.endswith(".dll")
+                      and "/" not in name[len(NATIVE_STAGED_DIR) + 1:])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def native_core_identity(root: Path) -> dict[str, object]:
     """The native core a product build is about to embed: the staged core must match its own manifest and the
     derived build-tree copy must be byte-identical to it. A planted, stale or unmatched copy is refused."""
     sibling, manifest, copy = root / NATIVE_SIBLING, root / NATIVE_SIBLING_MANIFEST, root / NATIVE_BUILD_COPY
@@ -114,8 +133,26 @@ def native_core_identity(root: Path) -> dict[str, str]:
     if copy_hash != sibling_hash:
         raise ValueError(f"{NATIVE_BUILD_COPY} is not the staged core (stale or planted); refresh it from "
                          f"{NATIVE_SIBLING}")
+    runtimes: dict[str, dict[str, str]] = {}
+    for name in native_runtime_names(root):
+        staged_path, build_path = f"{NATIVE_STAGED_DIR}/{name}", f"{NATIVE_BUILD_DIR}/{name}"
+        staged, built = root / staged_path, root / build_path
+        if not staged.is_file():
+            raise ValueError(f"the manifest lists the runtime {name} but it is not staged: {staged_path}")
+        staged_hash = _sha256_file(staged)
+        if json.loads(manifest.read_text(encoding="utf-8"))["files"][staged_path]["sha256"] != staged_hash:
+            raise ValueError(f"{staged_path} is not the build its manifest lists")
+        if not built.is_file():
+            raise ValueError(f"the build-tree runtime is missing (refresh it from the staged one): {build_path}")
+        built_hash = _sha256_file(built)
+        if built_hash != staged_hash:
+            raise ValueError(f"{build_path} is not the staged runtime (stale or planted); refresh it from {staged_path}")
+        runtimes[name] = {"sha256": staged_hash, "build_copy_sha256": built_hash}
+    stray = sorted(p.name for p in (root / NATIVE_BUILD_DIR).glob("*.dll") if p.name not in runtimes)
+    if stray:
+        raise ValueError(f"{NATIVE_BUILD_DIR} holds runtimes the manifest does not list: {', '.join(stray)}")
     return {"sha256": sibling_hash, "build_copy_sha256": copy_hash, "staged_path": NATIVE_SIBLING,
-            "build_copy_path": NATIVE_BUILD_COPY}
+            "build_copy_path": NATIVE_BUILD_COPY, "runtimes": runtimes}
 
 
 def included_modules(report: Path) -> set[str]:
