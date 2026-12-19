@@ -1,0 +1,61 @@
+# DLSS and FSR in the native core: current versions, placement and proof
+
+[Return to the live plan](../../Current_Plan.md) · Owner of the upscaler work the operator ordered on 19 Dec 2026.
+
+## Summary
+
+The operator ordered (19 Dec 2026) the current NVIDIA DLSS and the current AMD FSR as optional render methods for the
+modes, or parts of modes, where they lose least, never FSR alone (DLSS is far superior on this RTX 4090), proven with no
+ghosting and minimal loss. This guide records what "current" means, where each method goes and how it is proven. It
+promotes Future_Work N6.9 and Performance 8.10c (the Render Method row: `Auto / Native / NVIDIA DLSS / AMD FSR`).
+
+## Index
+
+- [Current versions (researched 19 Dec)](#current-versions-researched-19-dec)
+- [Placement](#placement)
+- [Steps](#steps)
+- [Proof](#proof)
+
+## Current versions (researched 19 Dec)
+
+- **DLSS 4.5** (SDK released 2026): Super Resolution with the second-generation transformer model; the SDK is built on
+  Streamline, and NVIDIA's NGX path remains the direct route. DLSS 5 (3D-guided neural rendering) runs on RTX 50 only,
+  so not on this machine. To confirm before code: the Vulkan route of the 4.5 SDK (Streamline or NGX direct), its
+  redistributable files, licence terms, and its Linux libraries (Linux parity).
+- **AMD FSR SDK 2.4 "Redstone"** (28 Oct 2026): the first Redstone release with Vulkan; FSR Upscaling 4.1.2 (machine
+  learning, AMD hardware) with the analytical FSR 3.1.6 as its fallback, which is what an NVIDIA GPU runs. Vulkan comes
+  through the SDK's own DLLs. To confirm before code: the files, licence, and whether the Vulkan path builds on Linux.
+- Sources: [DLSS 4.5 SDK](https://wccftech.com/nvidia-dlss-4-5-sdk-now-available-enabling-devs-to-integrate-dynamic-frame-gen-in-games/),
+  [DLSS 4.5 Super Resolution](https://www.nvidia.com/en-gb/geforce/news/dlss-4-5-dynamic-multi-frame-gen-6x-2nd-gen-transformer-super-res/),
+  [FSR SDK 2.4 with Vulkan](https://www.gamingonlinux.com/2026/10/amd-fsr-sdk-2-4-is-out-with-fsr-upscaling-4-1-2-for-older-hardware-and-vulkan-support/),
+  [FSR SDK 2.4](https://www.digitalcitizen.life/amd-releases-fsr-redstone-sdk-2-4-with-vulkan-support-and-improved-frame-generation/).
+  Acquire from the official GitHub or developer pages (operator's authorisation, 19 Dec), or from the operator's system.
+
+## Placement
+
+Temporal upscalers rebuild detail from earlier frames with per-pixel motion; they ghost where a pixel has no single
+motion (transparent, refracting glass), on particles and on beat-driven flashes, and their history makes the P store
+frame-history dependent. So each method upscales an **opaque layer before the glass and post passes**, never a whole
+transparent frame:
+
+- **Extruded Bubble's Kelp Habitat and backdrop** (opaque geometry with real motion: kelp vertices, terrain, camera);
+  the glass, specks, bloom and defocus stay full resolution on top.
+- **Waveform Ribbon's ribbons** (opaque, procedural, camera and ribbon motion known), glow at full resolution.
+- Not the Extruded Bubble glass, not particles, not 2D modes. Placement is re-judged per mode by measurement.
+
+## Steps
+
+1. Defocus at reduced resolution (Extruded Bubble), the cheap lever first: native change, one GitHub build, offscreen
+   `native_stream_cost.py --scale 4k` before and after, 3x sheets.
+2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
+3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
+   reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
+   creation; the method off reproduces today exactly (L and P unchanged).
+4. Motion vectors for the chosen layers (kelp, terrain, camera; ribbons), then the settings row (8.10c) through the
+   settings architecture.
+
+## Proof
+
+Off is identical to today (the stores). On: no ghosting (a beat-flash and fast-camera window at 3x, frame by frame),
+minimal loss (3x sheets against native over the operator's wallpapers), GPU time at 4K (`gpu_frame`, per pass), and the
+same visible `--game60` run as `20261219_visible_d1_eb_game60` once displays are back.

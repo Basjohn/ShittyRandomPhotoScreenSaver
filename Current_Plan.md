@@ -124,12 +124,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   ("we don't go for shitty older versions"; DLSS is far superior on this system, so never FSR alone), as optional render
   methods (toggled off at will) for the modes or parts of modes where they lose least (the lead decides the placement;
   Kelp and Waveform suggested), confirmed with no ghosting and minimal loss; the lead acquires the SDK files from
-  official sources or the operator's system. This promotes Future_Work N6.9 and Performance 8.10c. (3) The settings
-  architecture in full together with the tool and test migration, so a few quick tests can run when displays are back,
-  then primitives in a healthy state. Order the lead's: defocus first (small, native, one build); in parallel the Opus
-  helper takes the settings architecture after migration Phase 1 and the Workhorse takes Phase 2 after the Studio
-  replay, each read by the Auditor; the lead researches, acquires and integrates DLSS and FSR in the core (hardest,
-  native). The full build follows the Studio replay landing.
+  official sources or the operator's system. This promotes Future_Work N6.9 and Performance 8.10c. Guide:
+  [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md). (3) The settings architecture in full together with the tool
+  and test migration, so a few quick tests can run when displays are back, then primitives in a healthy state. Order the
+  lead's: defocus first (small, native, one build); in parallel the Opus helper takes the settings architecture after
+  migration Phase 1 and the Workhorse takes Phase 2 after the Studio replay, each read by the Auditor; the lead
+  researches, acquires and integrates DLSS and FSR in the core (hardest, native). The full build follows the Studio
+  replay landing.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
