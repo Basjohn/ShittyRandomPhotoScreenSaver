@@ -467,6 +467,7 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
     manager = DisplayManager.__new__(DisplayManager)
     manager._retired = False; manager.displays = [source, target]
     manager._quick_visualizer_owner = owner; manager._quick_visualizer_unit = source
+    manager._quick_visualizer_settle_edge = None   # the constructor's: no next-click countdown armed
     manager._widgets_config_snapshot = widgets
     assert manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")[0] == (120., 80., 360., 160.)
     assert manager._transfer_quick_visualizer_unit(target)

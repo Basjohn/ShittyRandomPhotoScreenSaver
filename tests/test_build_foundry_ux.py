@@ -30,6 +30,9 @@ class _Recorder:
         self.calls.append(("state", {"spec": list(spec)}))
         self.options["state"] = list(spec)
 
+    def cget(self, key: str):  # noqa: ANN201
+        return self.options.get(key, "")
+
 
 # --- B1: close while running -------------------------------------------------------------------------------
 
@@ -179,6 +182,7 @@ def _preflight_harness(mode: str = "github") -> SimpleNamespace:
         _preflight=None,
         _preflight_label=_Recorder(),
         _preflight_detail=_Recorder(),
+        _preflight_button=_Recorder(),   # Run Pre-flight beside the pre-flight line (operator, 16 Dec)
         _jobs=(),
         _job_widgets={},
         _start_button=_Recorder(),
@@ -191,6 +195,7 @@ def test_preflight_errors_disable_start_and_show_the_reason() -> None:
     result = build_runner.PreflightResult(errors=["Defaults authority audit failed"])
     App._dispatch_event(h, ("preflight", "github", result))
     assert h._start_button.options["state"] == ["disabled"]
+    assert h._preflight_button.options["state"] == ["!disabled"]   # a finished pre-flight can be run again
     assert "Defaults authority audit failed" in h._footer_status.options["text"]
 
 
@@ -202,12 +207,14 @@ def test_preflight_with_only_warnings_leaves_start_enabled() -> None:
 
 def test_reenabling_controls_after_a_run_keeps_start_off_while_errors_stand() -> None:
     buttons = {name: _Recorder() for name in ("_start_button", "_select_all_button", "_select_none_button",
-                                              "_auto_close_checkbox", "_emergency_stop_button")}
+                                              "_auto_close_checkbox", "_emergency_stop_button",
+                                              "_preflight_button")}
     h = SimpleNamespace(_job_widgets={}, _mode_buttons=[], _preflight=build_runner.PreflightResult(errors=["bad"]),
                         **buttons)
     App._set_controls_enabled(h, True)
     assert h._start_button.options["state"] == ["disabled"]
     assert h._select_all_button.options["state"] == ["!disabled"]
+    assert h._preflight_button.options["state"] == ["!disabled"]
     h._preflight = build_runner.PreflightResult()
     App._set_controls_enabled(h, True)
     assert h._start_button.options["state"] == ["!disabled"]

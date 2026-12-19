@@ -180,3 +180,9 @@ in-process settings tests flip with the suite. Moved here, the tools whose subje
   `owner_render_parity`, `onboarding_preview_foundry` and the eight Phase 2 test files still do).
 - The two GL hosts are gone, or remain only for those named checks.
 - The chunked suite is green on Vulkan. Box 4's test review (waste, churn, durability) is recorded in Hygiene.
+- **The suite's wall time is part of that review (operator, 19 Dec):** 89 minutes on 19 Dec (1,473 files, 32
+  batches, two at a time, about one batch in four GPU-exclusive). Measure per test first (each batch's pytest
+  `--durations`, aggregated by `tests/run_chunked.py`), then cut what proves nothing extra: whole-clip replays where
+  a short window proves the same, parametrized cases that repeat one path, fixed sleeps and frame counts (they are
+  also the load flakes of 19 Dec). Then raise ordinary batches to three at a time once the durability fixes hold
+  (GPU-exclusive batches stay one). Nothing is cut that is a test's only proof of a behaviour.

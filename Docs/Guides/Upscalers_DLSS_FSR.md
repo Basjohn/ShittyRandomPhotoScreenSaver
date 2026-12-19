@@ -76,11 +76,32 @@ transparent frame:
 - **Decision:** no per-layer upscale ships on today's numbers: the only placement that saves several ms is Extruded
   Bubble's whole scene before its post passes, which upscales the glass and particles (motion vectors for camera, kelp
   and bubbles; DLSS's bias-current-colour mask and FSR's reactive mask on glass and particles; jitter in every scene
-  shader). That is the next upscaler step, taken after the lossless work on the glass run settles what remains to save,
-  and proven as Proof says (no ghosting at 3x frame by frame, loss sheets, cost). The integration stays: the facts, the
+  shader). That is the next upscaler step, taken now (operator, 19 Dec afternoon: nothing waits on the settings work or
+  the
+glass run's lossless work to measure it and prototype it; a harness stage control stands in for the settings row until
+it exists; DLSS Quality only, FSR at its Quality equivalent), and proven as Proof says (no ghosting at 3x frame by
+frame, loss sheets, cost). The integration stays: the facts, the
   bench and the bridge serve it and the primitives to come, each placed by its own numbers. Measurement note:
   `native_stream_cost.py` times the units over `--start`'s 240 frames and the whole record over the next 240, so the two
   are compared only over the same window (a second run from the first's whole window).
+- **The whole-scene gain, measured (19 Dec 13:00, module 33bcabac with the defocus cull, Kelp take,
+  `whole_scene_s<start>_<scale>` beside it):** the whole record at native 4K against DLSS Quality's input size
+  (`--scale 1440p`, 2/3 per axis). Inputs 1440-1680 (the bubbles close): 9.2 ms median, 22.7 ms p90 at 4K against 4.5
+  and 8.8; inputs 1680-1920: 6.8 and 8.4 against 3.0 and 3.5. Less DLSS Quality's 0.93 ms evaluate, the upscale nets
+  about 3.8 ms median and 13 ms p90 where Extruded Bubble is heaviest, 2.9 and 4.0 elsewhere. An upper bound: post
+  passes that run after the upscale at full size, the motion-vector pass and jitter take some back. Agents' tests shared
+  the GPU. The other modes, the same measurement on 40 s takes of the operator's recording (frozen sections,
+  `20261219_whole_scene_<mode>`), median at 4K against Quality's input: Neon Lake 1.30 against 0.78 ms, Bubble 0.40
+  against 0.19, Sphere 0.16 against 0.09, Extruded Spectrum 0.09 against 0.05 (Waveform's whole frame is below one
+  evaluate, above): each saves less than DLSS Quality's 0.93 ms, so the whole-scene upscale is Extruded Bubble's alone
+  until a mode's 4K cost passes about 2.8 ms (0.93 / (1 - 4/9)).
+- **The prototype's order:** (1) a Kelp take with Extruded Bubble's Auto Rotate on from the first second at a fast
+  speed (operator: camera motion exposes ghosting and fuzz), checked to turn across its inputs (Auto Rotate is armed
+  at a preset activation, `logical_edges.py`); (2) the core's render-scale scene target, Halton jitter in the
+  projection, depth, camera motion vectors by reprojecting depth with the previous view-projection, DLSS Quality's
+  evaluate before the post passes, behind a harness stage control, off reproducing today exactly; (3) the kelp's,
+  bubbles' and particles' own motion, or DLSS's bias-current-colour mask where they move apart from the camera; (4)
+  proof on that take: 3x frame-by-frame sheets over orbit and beat-flash windows, loss sheets against native, cost.
 
 ## Steps
 

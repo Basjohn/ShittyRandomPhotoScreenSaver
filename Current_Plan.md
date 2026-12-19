@@ -136,13 +136,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   off a 4K frame; reduced resolution was not needed). (2) DLSS 310.9.16 and FSR 3.1.6 are in the core (the NGX bridge,
   `upscaler_facts`, `upscaler_benchmark`) and measured at 4K on the RTX 4090; placement by those numbers ships no
   per-layer upscale (Waveform's whole frame is below one DLSS evaluate; Extruded Bubble's opaque layer nets under 1 ms).
-  The upscaler's next step is Extruded Bubble's whole-scene upscale (motion vectors, glass and particle masks), after
-  the glass run's lossless work (Performance, the glass-run box: 4.5 ms median, 14.4 ms p90 at 4K) and after (3). **In
-  flight (19 Dec ~11:00):** the re-baseline is done (Small_Changes 4.5: every store named and drawn on Vulkan, proven
-  against the OpenGL-made ones). Settings proposals 10, 8 and 5 are merged (5 with its audited follow-ups: migrations
-  once at load, quarantine, never a session on unmigrated data). Next: proposal 3, then 1 with 4, 2 with 6, by the Opus
-  helper, each audited; a chunked full-suite run by a subagent after proposal 3 (focused runs missed six spec reds for a
-  morning); Phase 2's next migration batches; the glass run's lossless work; the full build.
+  The upscaler's next step is Extruded Bubble's whole-scene upscale at DLSS Quality, taken now beside (3) (operator, 19
+  Dec afternoon: nothing waits on the settings work; a harness stage control until the settings row exists): measured to
+  net about 3.8 ms median and 13 ms p90 where the bubbles come close (Upscalers guide, the prototype's order: an Auto
+  Rotate Kelp take first, then jitter, depth, camera motion vectors and the evaluate). **In flight (19 Dec ~13:30):**
+  the re-baseline is done (Small_Changes 4.5: every store named and drawn on Vulkan, proven against the OpenGL-made
+  ones). Settings proposals 10, 8 and 5 are merged (5 with its audited follow-ups: migrations once at load, quarantine,
+  never a session on unmigrated data). Next: proposal 3, then 1 with 4, 2 with 6, by the Opus helper, each audited; the
+  chunked full suite again after proposal 3; Phase 2's next migration batches (Workhorse); the whole-scene upscale
+  prototype (lead); the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
@@ -157,29 +159,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   (the Opus helper: the GL hidden hosts and two or three dependents) runs now, beside the defect tail, since nothing
   there touches the hosts and it closes the expanded-card looks; Phase 2's first batch is the settings-related tools and
   tests (the operator's suggestion), done before the settings rework starts so its gates run on the product backend; the
-  other batches run beside the rework, each read by the Auditor. The WSL2 check follows the build. **Re-baselines
-  (operator, 19 Dec: displays off, the cheapest reliable runner), after the build and before the settings work:** no
-  agent: conversion judges itself (a run is re-stored named only where every column the old capture judges is identical
-  at every input, else it keeps its digests and is reported), so a queued batch runs it and the lead reviews the report
-  and 3x sheets of the new P in the morning. Owed: L `--store capture --stored --layers L --convert` for Bubble,
-  DevCurve, Extruded Spectrum, Oscilloscope and Spectrum (about 8 min of replay by the stored wall times); P
-  `--store capture --stored --layers P --apis vulkan` for Neon Lake (about 20-40 min, `--full --milestone-reason`) and
-  Waveform (about 6-12 min). Not again: Extruded Bubble, Neon Lake and Waveform L (18 Dec). First step: the identity run
-  starts the Vulkan backend (SideDefects, 19 Dec), which moves Extruded Bubble's variant-b L (it asks for Atmosphere),
-  re-captured then. Sphere has no store. The named digests key on the core's inputs (record fields, settings JSON, card,
-  block members), not on stored setting names, so the settings work must leave every L compare identical: they are its
-  behaviour gate, and their frozen fixtures (stored-section format) go through its load-time migration.
-  - **Defect pass (19 Dec, lead), paused for the operator's summary.** Landed on main: the core's per-item shader cache
-    (a preset variant change 20-32 -> 7-13 ms), the hidden-host barrier (Waveform's validation round gates again), the
-    route letting a left display's item go (1134 -> 162 MB), the Waveform tick's settings epoch (26.7 -> 2.3 us), the
-    Vocal-band lane, R-175 closed (the measuring loop's, no product leak), Extruded Bubble's clear-glass rim sliver and
-    Lit Glass rim points (shader packs, no GPU regression visible), and two tool defects (`native_stream_cost` starts
-    the backend owner; `native_record_identity` refuses an ignored `--settings-file`). Open, in order: (1) the Studio
-    paused-edit replay onto `ExactReplay` (Workhorse, read by the Auditor); (2) done 19 Dec: the no-Python stalls are
-    Extruded Bubble's GPU cost under game-like load, attributed by visible D1 runs (Performance's box), and the 18 Dec
-    260/298 ms pair is a watch (not reproduced twice with its trigger); the Feeds-closing save and `replace_rows` are
-    settled. Then the full build. The stores' Vulkan-only gap lands first in the re-baseline; the expanded-card looks
-    wait on the migration's Phase 1.
+  other batches run beside the rework, each read by the Auditor. The WSL2 check follows the build. **Re-baselines:**
+  done 19 Dec (Small_Changes 4.5: every store named and drawn on Vulkan). The named L compares key on the core's inputs,
+  not on stored setting names, so the settings work leaves every one identical: they are its behaviour gate, and their
+  frozen fixtures go through its load-time migration. **Defects:** the open ones are in
+  [SideDefects](Docs/Tasks/SideDefects.md). The chunked full suite of 19 Dec ~10:40 (after the merges) found 25 reds
+  whose focused runs had skipped the repo-wide contract tests (policy, owners, artifact paths, plan index, warm units):
+  fixed on main, two load-sensitive ones with the Workhorse. Every agent's focused run now includes those contract
+  tests. Then the full build.
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
 - **Load runs:** game60 at most 10 minutes in total, started by the lead only; agents never start load (invisible

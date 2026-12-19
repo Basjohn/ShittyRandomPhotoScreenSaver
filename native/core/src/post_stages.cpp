@@ -23,7 +23,7 @@ namespace srpss_core {
 bool WarmUnit::create() const
 {
     if (post)
-        return post->createWarmUnit(graphics);
+        return graphics ? post->createWarmUnit(graphics) : (compute && post->createWarmUnit(compute));
     return graphics ? graphics->create() : (compute && compute->create());
 }
 
@@ -1086,7 +1086,8 @@ bool PostStages::sync(QRhi *rhi, const QList<BloomSpec> &blooms, const QList<Def
             return false;
         }
         // The sprites' cull commands (one a segment of the read level's texels), where the device has the cull;
-        // made in place at a new size as the read level is. A failed create leaves the instanced draw.
+        // made in place at a new size as the read level is. A failed create leaves the instanced draw (the
+        // pipeline's create is a build's queued unit, below).
         if (spriteCullAvailable(rhi)) {
             const quint32 segments = quint32((qint64(below.width()) * below.height() + kSpriteSegment - 1)
                                              / kSpriteSegment);
@@ -1352,17 +1353,16 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
             d.sprites->setShaderResourceBindings(d.spriteBindings.get());
             d.sprites->setRenderPassDescriptor(onto->renderPass.get());
             ok = ok && created(createOrQueue(d.sprites.get(), warm, label + QByteArrayLiteral(" sprites")));
-            if (ok && d.cullBindings) {
-                const QShader cullShader = defocusShader(DefocusShader::Cull);
+            // The sprites' cull: queued as its siblings are (ABI 53: no pipeline is created in the build), so its
+            // create failing is the build's failure as theirs is. A shader that does not load keeps the instanced draw.
+            const QShader cullShader = d.cullBindings ? defocusShader(DefocusShader::Cull) : QShader();
+            if (ok && cullShader.isValid()) {
                 d.cull.reset(rhi->newComputePipeline());
                 countPipelineObjects(1);
                 d.cull->setName(label + QByteArrayLiteral(" sprite cull"));
                 d.cull->setShaderStage({ QRhiShaderStage::Compute, cullShader });
                 d.cull->setShaderResourceBindings(d.cullBindings.get());
-                if (!cullShader.isValid() || !created(d.cull->create())) {
-                    d.cull.reset();         // the instanced draw stays
-                    countPipelineObjects(-1);
-                }
+                ok = created(createOrQueue(d.cull.get(), warm, label + QByteArrayLiteral(" sprite cull")));
             }
             if (!ok)
                 *reason = QStringLiteral("defocus step %1: its pipelines could not be created").arg(d.spec.pass);
@@ -1635,6 +1635,7 @@ void PostStages::recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 bloc
     cb->beginComputePass();
     setComputePipelineAdopting(cb, d->cull.get());
     const QRhiCommandBuffer::DynamicOffset offset { 0, blockOffset };
+    adoptMultisampleSamplerState(d->cullBindings.get());
     cb->setShaderResources(d->cullBindings.get(), 1, &offset);
     cb->dispatch(int(d->spriteSegments), 1, 1);
     cb->endComputePass();

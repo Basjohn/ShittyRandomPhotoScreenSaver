@@ -48,6 +48,7 @@
 #include <QtCore/QSize>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
+#include <type_traits>
 #include <rhi/qrhi.h>
 #include <rhi/qshader.h>
 
@@ -268,7 +269,7 @@ class PostStages
 {
 public:
     // ABI 53: a queued post-stage pipeline's create (WarmUnit::create), through the build's fault ordinal.
-    bool createWarmUnit(QRhiGraphicsPipeline *pipeline)
+    template<typename Pipeline> bool createWarmUnit(Pipeline *pipeline)
     {
         m_rebinding = false;
         return createBuildResource(pipeline);
@@ -434,13 +435,16 @@ private:
         return resource->create();
     }
     // ABI 53: a pipeline's create now (no `warm`), or queued on `warm` as one warm-up unit (the same fault ordinal,
-    // counted as a build's failure whatever rebind ran between).
-    bool createOrQueue(QRhiGraphicsPipeline *pipeline, WarmUnits *warm, const QByteArray &what)
+    // counted as a build's failure whatever rebind ran between). Graphics or compute (the defocus sprites' cull).
+    template<typename Pipeline> bool createOrQueue(Pipeline *pipeline, WarmUnits *warm, const QByteArray &what)
     {
         if (!warm)
             return createBuildResource(pipeline);
         WarmUnit unit;
-        unit.graphics = pipeline;
+        if constexpr (std::is_same_v<Pipeline, QRhiComputePipeline>)
+            unit.compute = pipeline;
+        else
+            unit.graphics = pipeline;
         unit.post = this;
         unit.what = QStringLiteral("%1: its pipeline could not be created").arg(QString::fromLatin1(what));
         warm->push_back(unit);

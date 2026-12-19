@@ -35,6 +35,9 @@ class TestThreadingPolicyCompliance:
         # Process-scoped ordered writers intentionally outlive runtime generations
         "core/logging/logger.py",
         "core/settings/persistence.py",
+        # Settings proposal 8: the settings package's one owner of non-write file access (catalogue checks, dialog
+        # file actions), the same process-lifetime ordered shape as persistence.py beside it.
+        "core/settings/disk_owner.py",
         # Opt-in --frame-trace only: a single dedicated below-normal-priority
         # writer that applies its own native thread priority, owns a bounded ring
         # + segment rotation, and flushes at atexit. Dormant unless the flag is

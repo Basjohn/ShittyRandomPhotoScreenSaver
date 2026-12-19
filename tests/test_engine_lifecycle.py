@@ -484,8 +484,12 @@ def test_custom_layout_reload_is_rejected_while_settings_owns_recreation():
 
 def test_settings_teardown_failure_exits_cleanly_without_opening_dialog(monkeypatch):
     from engine import engine_handlers
+    from engine import runtime_destruction
 
     events = []
+    # The exit waits for live Quick display windows (exit_application_after_quick_release): this engine has none, so
+    # the process's own (another test's) must not defer it past this test, where the real exit(1) would fire later.
+    monkeypatch.setattr(runtime_destruction, "_live_quick_display_windows", lambda: [])
 
     engine = SimpleNamespace(
         display_manager=SimpleNamespace(displays=[]),

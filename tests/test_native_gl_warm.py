@@ -215,12 +215,25 @@ def _warmed_built_ins(warm_source: str) -> set[str]:
     return names - _TRIANGLE
 
 
+def _vulkan_only(warm_source: str) -> set[str]:
+    """The core shaders gl_warm.cpp names as linked by no OpenGL run (its 'Vulkan only' line), so not warmed."""
+    line = re.search(r"^// Vulkan only \(no OpenGL run links them, so not warmed\): (.*)$", warm_source, re.M)
+    return {name.strip() for name in line.group(1).split(",")} if line else set()
+
+
 def test_every_on_demand_core_shader_is_a_warmer_built_in():
+    """Every on-demand shader is a built-in or on the warmer's Vulkan-only line (19 Dec: the defocus sprites' cull,
+    post_stages.cpp spriteCullAvailable). The line names no shader the core does not embed, and none it warms."""
     on_demand = _on_demand_shaders()
     assert {"scene_clear2_frag", "composite_opaque_frag", "bloom_up_frag", "mip_box_rgba8_comp",
             "storage_copy_comp"} <= on_demand  # the scan sees the session's cold links
-    warmed = _warmed_built_ins((_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8"))
-    assert on_demand - warmed == set()
+    warm = (_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8")
+    warmed, vulkan_only = _warmed_built_ins(warm), _vulkan_only(warm)
+    assert "defocus_cull_comp" in vulkan_only and vulkan_only <= on_demand and not vulkan_only & warmed
+    assert on_demand - warmed - vulkan_only == set()
+    gate = re.search(r"static bool spriteCullAvailable\(QRhi \*rhi\)\n\{(.*?)\n\}",
+                     (_CORE_SRC / "post_stages.cpp").read_text(encoding="utf-8"), re.S)
+    assert gate is not None and "rhi->backend() != QRhi::Vulkan" in gate.group(1)
 
 
 def _pairs_by_the_cores_answer(warm_source: str) -> bool:
@@ -378,8 +391,12 @@ def test_control_the_module_checks_fail_on_wrong_facts(warm_main, warm_setup_fai
 
 def test_control_the_warmer_without_built_ins_misses_them():
     source = (_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8")
+    vulkan_only = _vulkan_only(source)
     without = re.sub(r"const BuiltIn kBuiltIns\[\] = \{.*?\n\};", "", source, flags=re.S)
     assert _on_demand_shaders() - _warmed_built_ins(without) == _on_demand_shaders()
     one_short = source.replace("    SRPSS_WARM_ON(mode_vert, scene_clear2_frag),\n", "", 1)
     assert one_short != source
-    assert _on_demand_shaders() - _warmed_built_ins(one_short) == {"scene_clear2_frag"}
+    assert _on_demand_shaders() - _warmed_built_ins(one_short) - vulkan_only == {"scene_clear2_frag"}
+    unlisted = source.replace("// Vulkan only (no OpenGL run links them, so not warmed): defocus_cull_comp\n", "", 1)
+    assert unlisted != source and _on_demand_shaders() - _warmed_built_ins(unlisted) - _vulkan_only(unlisted) == {
+        "defocus_cull_comp"}
