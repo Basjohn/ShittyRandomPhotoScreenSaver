@@ -16,22 +16,29 @@ pair) and a lab check owed at reuse.
 ## 3. Side defects
 
 - [ ] **Extruded Bubble's glass loses its fill partway up, the more the nearer the surface (operator, 19 Dec; native
-      too, seen for a few days).** The operator's screenshot (`.artifacts/evidence/visualizer/eb_glass_fill_20261219/
-      operator_screenshot.png`, teal Kelp): a large bubble's lower part holds its darker lensed fill while its upper part
-      shows the water and surface ripples straight through, as if the fill stopped partway. Ruled out (19 Dec): the
-      clear glass's off-frame fallback (`clearGlass` in `rendering/gl_programs/extruded_bubble_shade_glsl.py`: where the
-      bent view leaves the frame it takes the unbent water behind the pixel); a diagnostic painting that fallback red
-      found 0 pixels over six inputs of a 20 s 4K take of Preset 2 (Kelp Cathedral Soft Focus) values (the folder's
-      `kelp_preset2_fixture.json`, `glass_diag.py`: the player in-process with the glass text patched, no build). Those
-      frames' high bubbles show an even fill (the folder's crops), so the take has not reproduced it yet: Soft Focus
-      defocuses the near layer, and the screenshot's bubbles are sharp (Preset 9, Kelp Cathedral, or the operator's own
-      values may be what shows it). Next: a take with Preset 9's values and a bubble against the surface; then the
-      suspects in order: the light shafts and surface drawn over the glass (`composite_overlay_shafts`), the clear
-      glass's mirrored "opening" patch, and the non-clear trace's frame share (`shadeBubbleRay`'s `behind.a`). Capture
-      recipe: `native_record_identity.py --mode extruded_bubble --recording anything_mixed2 --seconds 20 --delivery-only
-      --presentation expanded --display-pixels 3840 2160 --dpr 1.0 --display-style default --settings-file <fixture>
-      --preset-at 1.4 --deliveries <dir>/deliveries --out <dir>/identity`, frames by `glass_diag.py <root> <deliveries>
-      <out> <start> <end> <0|1>`.
+      too, seen for a few days).** Kelp's bubbles are right everywhere but where they meet the surface at the frame's
+      top (operator): there the upper part and the left and top of the ring show the surface's ripples sharp and
+      unbent. **The goal** is the operator's normal bubble (`.artifacts/evidence/visualizer/eb_glass_fill_20261219/
+      goal_normal_bubble_operator.png`): one crisp thin rim all round, two glints, a narrow darker ring just inside the
+      rim, the water behind seen clearly through the middle; every candidate is judged beside it, left and top included.
+      **Cause (measured 19 Dec):** `clearGlass` (`rendering/gl_programs/extruded_bubble_shade_glsl.py`) reads the frame
+      along the bent view; where that view leaves the frame (or points back at the eye) it falls back to `here`, the
+      unbent pixel. A fill-only diagnostic shows the normal bubble's narrow dark ring is the lens view compressing as
+      it swings into the mirrored one (r 0.81-0.85); on a bubble at the surface that swing leaves the frame on the left
+      and top, so the ring and the fill there become the unbent surface. A scan of a 20 s Kelp take finds the fallback
+      in 1339 of 1816 inputs. (An earlier "ruled out" was wrong: the diagnostic patched the GLSL text, but the packs
+      are prebuilt, so it never reached the GPU; `glass_patch.py` now bakes patched packs into a scratch folder.)
+      **Rejected, each against the goal (operator and a strict Sonnet audit):** every way of re-reading the frame for
+      the views past its edge, because what lies past the edge is not in the frame and every stand-in is a copy:
+      mirrored at the edge (rim step, dark crescent, doubled rim, crosshatch), squeezed into an edge band (hairlines,
+      light cut, blur; also moved in-frame views), the frame read along the opposite bend (the far ring shown twice),
+      the fallback softened (rims hazy, left still cut), and the probe (by design about 3 stops brighter: Probe Fill
+      lights it for reflections). **Next:** give the lens real content past the edge: a surround, the backdrop drawn
+      once more into a small target with a wider field (the same `basinWater` function, so it meets the frame's edge
+      without a step), read where the bent view leaves the frame and blended in by today's trust; then the same
+      goal-anchored audit, a pixel diff (only today's fallback pixels change) and the operator. A media change:
+      proposed before it lands. Tools: `.artifacts/scratch/lead/glass_tools/` (main checkout; `glass_diag.py`,
+      `glass_patch.py`, `glass_scan.py`), the take and sheets under bead-base's `.artifacts/scratch/lead/glass/`.
 - [ ] **Watch, no work owed: a Studio tooltip test failed once under the chunked suite's load (19 Dec, the suite after
       proposal 3).** `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`
       raised "the long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run
