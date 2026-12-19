@@ -1,6 +1,6 @@
 """Whether NVIDIA DLSS and AMD FSR are built into the native core and available on this machine's GPU (stage 1 of
-Docs/Guides/Upscalers_DLSS_FSR.md): the Vulkan backend started through its owner, the core's hidden host opened
-(hidden, never shown), and the core's ``upscaler_facts`` asked about that host's VkDevice, the runtimes looked for in
+Docs/Guides/Upscalers_DLSS_FSR.md): the core's own Vulkan instance and a 4x4 hidden host opened
+(hidden, never shown; the native stream player's --probe-runtime route), and the core's ``upscaler_facts`` asked about that host's VkDevice, the runtimes looked for in
 the module's own folder.
 
     python tools/upscaler_facts.py [--module-dir release/native_module] [--out <evidence folder>]
@@ -21,22 +21,29 @@ if str(ROOT) not in sys.path:
 
 
 def facts(module_dir: Path) -> dict:
-    from PySide6.QtWidgets import QApplication
+    import contextlib
+
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
 
     from rendering.native.loader import load
-    from rendering.quick import bootstrap
 
-    app = QApplication.instance() or QApplication([])
+    QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan)
+    app = QGuiApplication.instance() or QGuiApplication([sys.argv[0]])
     core = load(module_dir)
-    backend = bootstrap.start_quick_backend(load_core=lambda: core)
-    if backend.api != "vulkan" or bootstrap.native_core() is not core:
-        return {"error": f"the Vulkan backend did not start (api {backend.api!r})"}
-    try:
-        host = bootstrap.native_hidden_host(64, 64)
+    # The native stream player's route (its --probe-runtime): the core's own Vulkan instance, then a 4x4 hidden host,
+    # retired host first, instance last, on every exit.
+    with contextlib.ExitStack() as cleanup:
+        instance = core.vulkan_instance(validation=False)
+        if not instance.get("ok"):
+            return {"error": f"the Vulkan instance failed: {instance}"}
+        cleanup.callback(core.destroy_vulkan_instance)
+        host = core.hidden_host(4, 4)
+        cleanup.callback(lambda _app=app: (host.close(), _app.processEvents()))
         state = host.state()
         handle = (state.get("device") or {}).get("vk_device")
-        if not handle:
-            return {"error": "the hidden host reports no Vulkan device", "state_keys": sorted(state)}
+        if str(state.get("backend", "")).lower() != "vulkan" or not handle:
+            return {"error": "the hidden host reports no Vulkan device", "backend": state.get("backend")}
         raw = core.module.upscaler_facts(int(handle), str(module_dir.resolve()))
         result = json.loads(raw) if isinstance(raw, str) else dict(raw)
         device = core.module.vulkan_device_facts(int(handle))
@@ -45,9 +52,6 @@ def facts(module_dir: Path) -> dict:
                                                              "enabled_device_extensions")}
         result["abi"] = core.info.get("abi")
         return result
-    finally:
-        bootstrap.close_native_hidden_host()
-        app.processEvents()
 
 
 def main(argv=None) -> int:

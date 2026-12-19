@@ -137,14 +137,28 @@ transparent frame:
    Balanced, Performance; FSR's Native AA, Quality, Performance). Placement follows the numbers per mode (Extruded
    Bubble's backdrop, Waveform's ribbons, Neon Lake's ray-marched surface), recorded here, before any motion-vector
    work.
-   - Files (19 Dec): DLSS links `lib/Windows_x86_64/x64/nvsdk_ngx_d.lib` (dynamic CRT, as Qt) and ships
-     `lib/Windows_x86_64/rel/nvngx_dlss.dll`; Linux `lib/Linux_x86_64` (`libnvsdk_ngx.a`, `libnvidia-ngx-dlss.so.*`).
-     FSR SDK 2.4's Vulkan upscaler ships as AMD-signed binaries
-     (`Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.{dll,lib}`, `amd_fidelityfx_upscaler_vk.dll`; API headers
-     `Kits/FidelityFX/api/include` and `upscalers/include`): Windows only; Linux FSR needs the upscaler built from the
-     SDK's source (parity item). NGX's Vulkan instance and device extensions come from
-     `NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements` and `NVSDK_NGX_VULKAN_GetFeatureRequirements`, added
-     where the core creates its instance and device (`native/core/src/vulkan_context.cpp`).
+   - Files (19 Dec): fetched at build by `tools/native_sdk_fetch.py` (`fetch_upscalers`, sha256-pinned raw files at the
+     tags; never committed) into the SDK cache's `upscalers` folder. DLSS sits behind the NGX bridge
+     (`native/core/ngx_bridge`, `srpss_ngx.dll`): NGX's Windows libraries use the C++ standard library and the core
+     imports nothing from msvcp140 (the process's copy is shiboken6's, older than the compiler; the import check refused
+     the first build), so the bridge links the static-runtime `lib/Windows_x86_64/x64/nvsdk_ngx_s.lib` with `/MT` and
+     exposes C functions only; the core loads it at runtime from its own folder (`native/core/src/upscalers.cpp`). It
+     ships `lib/Windows_x86_64/rel/nvngx_dlss.dll`; Linux links `lib/Linux_x86_64/libnvsdk_ngx.a` into the bridge
+     (`libsrpss_ngx.so`) and ships `libnvidia-ngx-dlss.so.*`. FSR SDK 2.4's Vulkan upscaler ships as AMD-signed binaries
+     (`Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`; API headers
+     `Kits/FidelityFX/api/include` and `upscalers/include`), loaded at runtime: Windows only; Linux FSR needs the
+     upscaler built from the SDK's source (parity item). The runtimes and both licences are staged beside the module
+     (`upscaler_runtime`, `licences/`). NGX's Vulkan instance and device extensions
+     (`NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements`, `...DeviceExtensionRequirements`) are enabled where
+     offered at the core's instance and device creation (`native/core/src/vulkan_context.cpp`); absent, DLSS is only
+     unavailable.
+   - **Stage 1 result (19 Dec, build of `kelp-habitat` with the bridge; `tools/upscaler_facts.py`,
+     `.artifacts/evidence/performance/upscalers/20261219_facts`):** on the RTX 4090 NGX initialises on the core's own
+     device (init, capability and feature-init results 0x1) and DLSS Super Resolution is available (driver minimum
+     470.0, no update needed). FFX's Vulkan upscaler offers FSR 3.1.6 and 2.3.4 on this GPU: FSR 4's ML upscaler runs on
+     AMD RDNA 4 only, so 3.1.6 is the current FSR this machine can run. The device enables NGX's extensions
+     (`VK_NVX_binary_import`, `VK_NVX_image_view_handle`, `VK_KHR_buffer_device_address`, `VK_KHR_push_descriptor`).
+     Next: the timed evaluate.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
