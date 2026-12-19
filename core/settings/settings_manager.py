@@ -184,7 +184,7 @@ class SettingsManager(QObject):
         try:
             self._migrate_legacy_setting_aliases()
         except Exception:
-            logger.debug("Legacy settings alias migration failed", exc_info=True)
+            logger.exception("Legacy settings alias migration failed")
 
         try:
             self._migrate_legacy_resample_filter_before_defaults()
@@ -236,10 +236,7 @@ class SettingsManager(QObject):
         try:
             self._run_persisted_widget_capability_schema_migrations()
         except Exception:
-            logger.debug(
-                "Persisted widget capability schema migration failed",
-                exc_info=True,
-            )
+            logger.exception("Persisted widget capability schema migration failed")
 
         # Repair invalid persisted widget-family capability dependencies (e.g.
         # media=False must force visualizers=False) durably, after defaults are
@@ -247,17 +244,17 @@ class SettingsManager(QObject):
         try:
             self._normalize_persisted_widget_capability_state()
         except Exception:
-            logger.debug("Widget capability dependency normalization failed", exc_info=True)
+            logger.exception("Widget capability dependency normalization failed")
 
         try:
             self._run_persisted_visualizer_schema_migrations()
         except Exception:
-            logger.debug("Persisted visualizer schema migration failed", exc_info=True)
+            logger.exception("Persisted visualizer schema migration failed")
 
         try:
             self.validate_and_repair()
         except Exception:
-            logger.debug("Settings validation failed", exc_info=True)
+            logger.exception("Settings validation failed")
 
         self.ensure_display_monitor_bindings()
 
