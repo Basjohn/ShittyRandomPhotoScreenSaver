@@ -99,8 +99,13 @@ transparent frame:
      target at the read level's size) evaluates each texel's light, circle and highlight test once and compacts the
      bright ones into a storage buffer with an atomic count; the sprites then draw only those, by an indirect draw if
      the core's QRhi offers one, else by the core's raw Vulkan path, else (no indirect) the vertex shader reads the
-     per-texel record with one fetch (4x less fetch work). Check first which of these the core has
-     (`grep -rn drawIndirect native/core/src`).
+     per-texel record with one fetch (4x less fetch work). Checked: the core has both (`native/core/src/mesh_buffers.h`:
+     a Dynamic IndirectBuffer of 16-byte commands, `drawIndirectAvailable(rhi)`, ABI 41's `hide_draw_indirect` harness
+     control for the no-indirect path; `compute_passes.cpp` for compute). So: a compute cull at the read level's size
+     writes the bright texels' records and the command `{4, count, 0, 0}`; the sprites draw indirect, the vertex shader
+     reading its record by `gl_InstanceIndex`; where the device has no DrawIndirect (or the control hides it) today's
+     instanced draw stays. Proof: P pixel-identical on the Extruded Bubble deliveries (both paths), `near_defocus`
+     before/after at 4K.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
