@@ -297,7 +297,20 @@ The proof:
   pays every slice;
 - `tests/test_visualizer_slice_models.py`: the normaliser equals the reference join on input every hand rule repairs;
   the Rainbow admissions;
-- `tests/test_settings_visualizer_route_write_cost.py`: the lowered contracts and their controls.
+- `tests/test_settings_visualizer_route_write_cost.py`: the lowered contracts and their controls;
+- L, fast (the scoped compare of each mode's canonical take, `nightsolong_acousticsoft1`, 19 Dec): Spectrum,
+  Oscilloscope, Bubble, DevCurve, Extruded Spectrum, Neon Lake, Extruded Bubble and Waveform Ribbon the same as the
+  store on all 5455 inputs; Sphere stays covered by the fixed-point harness and its tests
+  (`.artifacts/evidence/native_core/fast_proof/20261219_settings_step3_<mode>`). No `--full` set, though step 2's text
+  expected one: a scoped window answers here, because each mode's canonical take is now driven by its own model and
+  the 508 outputs show what every mode is given is unchanged on the frozen inputs (the 2 overlay rows have no
+  production caller);
+- every test file that reaches step 3's owners (188, the chunked runner): green but two reds on main's code after the
+  whole-scene upscale (SideDefects). The run found readers that still took the composite for the deleted flat class
+  (two replay tools' `asdict`; tests that built it with no or flat arguments, or used `vars`, `replace`, its dataclass
+  fields or the deleted file's text). Each now reads it as a value (`from_mapping`, `kwargs()`, `for_activation`, a
+  copy). The same run found a test-order red on main's code (the window host test counted the process's kept hidden
+  host), fixed in that test.
 
 
 ### 2. Writes declare what they change
