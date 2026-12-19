@@ -52,11 +52,6 @@ of the expanded Visualizer card.
   at each integer step: every 1.43 px of radius before 6a75c49bf, every 3.3 px past 30 px after it (rarer, not gone).
   Fix: key the rim cells to something a breathing shell keeps (the shell's seed and world radius, or a count
   quantised with hysteresis), then judge a breathing large shell at 3x before and after.
-- [ ] **Preset catalogue writers take no build lock (Auditor, 19 Dec, read only).** `reload_presets` and
-      `replace_preset_from_saved_payload` (`core/settings/visualizer_presets.py`) change the catalogue without
-      `_BUILD_LOCK`, so a Settings or Studio reload on the GUI thread can interleave with a worker's first build of the
-      same mode (the next click's preparation, `DisplayManager._submit_quick_visualizer_next_steps`). Rare: it needs a
-      reload during a once-per-mode build. Fix: take `_BUILD_LOCK` in both writers; test with two threads.
 - [ ] **Two GUI stalls the trace cannot attribute (the operator's run, 18 Dec 17:28:22-24, D1).** 260 and 298 ms, the
   GUI thread inside `app.exec()` (native) with the silence between the native draw and its swap, so a present held
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
