@@ -658,6 +658,10 @@ def main(argv=None) -> int:
     parser.add_argument("--frames-dir", help=argparse.SUPPRESS)
     parser.add_argument("--child-json", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.store == "capture" and args.drawn_on is None:
+        # The player draws what the deliveries hold; only the identity run knows the API their settings were drawn under.
+        print("[PLAYER] warning: --store capture without --drawn-on: the store will not record the API its settings were "
+              "drawn under and will read as OpenGL-made (the identity run passes it)", file=sys.stderr, flush=True)
     if args.deliveries is None and not args.probe_runtime:
         parser.error("--deliveries is required unless --probe-runtime is selected")
     args.scale = args.scale or ("4k" if args.store else "card")

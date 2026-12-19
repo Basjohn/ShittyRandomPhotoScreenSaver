@@ -1798,11 +1798,52 @@ def _material_manifest_sha256(mode: str, item: dict, manifest: dict) -> str:
     return hashlib.sha256(canonical_json(scoped)).hexdigest()
 
 
+def covers_all_material(structured, material) -> bool:
+    """Whether ``structured`` names every run of the mode's ``material`` (by key, not by count: a duplicate cannot stand
+    for a missing run)."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    return {rs.material_key(item) for item in structured} == {rs.material_key(item) for item in material}
+
+
+def stage_store_files(files, staged: Path, out: Path, *, complete: bool, replace_backend: bool) -> dict:
+    """Copy the existing store ``files`` into ``staged`` for a capture. A store drawn under another graphics API than
+    this process's (``quick_backend_api``; one without ``drawn_on`` is OpenGL-made) is replaced only by a capture of the
+    mode's whole material and only with ``replace_backend``: it is then not copied, but kept in ``out`` as
+    ``*.before.json.xz``. Returns file name -> the API it was drawn under, for each one replaced. Otherwise it is copied
+    and a scoped capture into it is refused by ``reactivity_store.check``."""
+    import shutil
+    from rendering.quick.bootstrap import quick_backend_api
+    from tools.visualizer_replay import reactivity_store as rs
+
+    replaced = {}
+    for source in files:
+        if not source.is_file():
+            continue
+        try:
+            made = rs.load(source).get('drawn_on') or rs.OLD_DRAWN_ON
+        except Exception:                                    # unreadable: copied as it is, the capture's own checks judge it
+            made = quick_backend_api()
+        if complete and made != quick_backend_api():
+            if not replace_backend:
+                raise rs.BackendMismatch(
+                    f"{source.name} was drawn under {made}, this run draws under {quick_backend_api()}: a capture of the "
+                    f"whole material would replace it; add --replace-backend to do that (the old file is kept in --out "
+                    f"as *.before.json.xz)")
+            Path(out).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, Path(out) / source.name.replace('.json.xz', '.before.json.xz'))
+            replaced[source.name] = made
+            continue
+        shutil.copy2(source, staged / source.name)
+    return replaced
+
+
 def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
                   reason: str | None = None, scratch: Path | None = None, full: bool = False,
-                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None) -> dict:
+                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None,
+                  replace_backend: bool = False) -> dict:
     """Compare references or publish a complete staged set with an interruption marker. ``convert`` (a capture of L
     only): each stored run is replayed once and re-stored with named digests under its own key, only when every column
     the old capture judges is identical at every input, or, where it judges none, ``proof`` (a comparison report) holds
@@ -1886,13 +1927,16 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
         staged = Path(temporary)
         # A capture of the mode's whole material under another graphics API than the store was drawn under replaces the
         # store (every run is re-drawn); a scoped one keeps it and is refused by ``check`` (a mixed store means nothing).
-        complete = len(structured) == len(frozen_material) and not kwargs.get('convert')
-        for source in files:
-            if source.is_file():
-                if complete and (rs.load(source).get('drawn_on') or rs.OLD_DRAWN_ON) != quick_backend_api():
-                    continue
-                shutil.copy2(source, staged / source.name)
+        complete = covers_all_material(structured, frozen_material) and not kwargs.get('convert')
+        replaced = stage_store_files(files, staged, Path(out), complete=complete, replace_backend=replace_backend)
         report = _baseline_runs(mode, action, runs, store=staged, **kwargs)
+        if replaced:
+            report['replaced_drawn_on'] = replaced
+            report_file = Path(out) / 'reactivity_baselines.json'
+            if report_file.is_file():
+                report_file.write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+            print(f"[BASELINE] replaced stores drawn under another backend (kept as *.before.json.xz in {out}): "
+                  + json.dumps(replaced), flush=True)
         if report.get('pass'):
             def refuse_staged(error):
                 report['pass'] = False
@@ -2469,6 +2513,9 @@ def main(argv=None) -> int:
                         help="with --store capture --layers L: re-store each stored run with named digests (11.2), only "
                              "where every column the old capture judges is identical at every input; the old file is "
                              "kept in --out")
+    parser.add_argument("--replace-backend", action="store_true",
+                        help="with --store capture of the mode's whole material: replace a store drawn under another "
+                             "graphics API than this run's (the old file is kept in --out as *.before.json.xz)")
     parser.add_argument("--proof", type=Path, default=None,
                         help="with --convert: a comparison report (reactivity_baselines.json) whose passing P compare "
                              "proves a run whose old L judges no column")
@@ -2580,7 +2627,8 @@ def main(argv=None) -> int:
                                    apis=tuple(args.apis) if args.apis else None, controls=tuple(args.control),
                                    shader_control=args.shader_control, reason=args.reason, scratch=args.scratch,
                                    full=args.full, milestone_reason=args.milestone_reason,
-                                   convert=args.convert, proof=args.proof)
+                                   convert=args.convert, proof=args.proof,
+                                   replace_backend=args.replace_backend)
         except reactivity_store.Refused as refused:
             print(refused, flush=True)
             del app

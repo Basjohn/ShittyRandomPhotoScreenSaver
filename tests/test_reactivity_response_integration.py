@@ -227,3 +227,66 @@ def test_the_started_vulkan_backend_draws_a_vulkan_only_control_at_its_stored_va
 @pytest.mark.skipif(not _MODULE.is_dir(), reason="no release/native_module in this checkout")
 def test_the_opengl_route_draws_it_off_negative_control():
     assert _child("opengl") == ["opengl", "False"]
+
+
+# --- a capture replaces a store of another backend only when it covers the whole material, and only on request --------
+def _item(name):
+    return {"role": "r", "recording": name, "window": None, "run": ""}
+
+
+def test_completeness_is_the_set_of_material_keys_not_a_count():
+    material = [_item("a"), _item("b"), _item("c")]
+    assert identity.covers_all_material(list(material), material)
+    assert identity.covers_all_material([_item("a"), _item("a"), *material], material)          # a duplicate is harmless
+    assert not identity.covers_all_material([_item("a"), _item("a"), _item("b")], material)     # same count, c missing
+    assert not identity.covers_all_material(material[:2], material)
+
+
+def _store(tmp_path, drawn_on):
+    from tools.visualizer_replay import reactivity_store as rs
+
+    file = rs.path("bubble", "L", store=tmp_path)
+    rs.store_run(file, mode="bubble", layer="L", api=None, key="k", reason="first", drawn_on=drawn_on,
+                 entry={"inputs": 1, "columns": {"record": rs.digest("r")}})
+    return file
+
+
+def _stage(tmp_path, monkeypatch, *, complete, replace_backend, drawn_on):
+    import rendering.quick.bootstrap as bootstrap
+
+    monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: "vulkan")
+    file = _store(tmp_path / "store", drawn_on)
+    staged, out = tmp_path / "staged", tmp_path / "out"
+    staged.mkdir()
+    replaced = identity.stage_store_files([file], staged, out, complete=complete, replace_backend=replace_backend)
+    return file, staged, out, replaced
+
+
+def test_a_whole_material_capture_under_another_backend_is_refused_without_the_flag(tmp_path, monkeypatch):
+    from tools.visualizer_replay import reactivity_store as rs
+
+    with pytest.raises(rs.BackendMismatch, match="--replace-backend"):
+        _stage(tmp_path, monkeypatch, complete=True, replace_backend=False, drawn_on=None)       # OpenGL-made
+
+
+def test_the_replacement_keeps_the_old_file_as_before_and_names_the_backend_it_replaced(tmp_path, monkeypatch):
+    file, staged, out, replaced = _stage(tmp_path, monkeypatch, complete=True, replace_backend=True, drawn_on="opengl")
+    assert replaced == {file.name: "opengl"}
+    assert not (staged / file.name).exists()                         # the capture starts the store afresh
+    assert (out / file.name.replace(".json.xz", ".before.json.xz")).read_bytes() == file.read_bytes()
+
+
+def test_a_scoped_capture_or_the_same_backend_keeps_the_store(tmp_path, monkeypatch):
+    file, staged, out, replaced = _stage(tmp_path, monkeypatch, complete=False, replace_backend=True, drawn_on="opengl")
+    assert replaced == {} and (staged / file.name).is_file()         # copied: ``check`` refuses a mixed capture into it
+    file, staged, out, replaced = _stage(tmp_path / "again", monkeypatch, complete=True, replace_backend=False,
+                                         drawn_on="vulkan")
+    assert replaced == {} and (staged / file.name).is_file()
+
+
+def test_a_standalone_player_capture_without_drawn_on_warns(tmp_path, monkeypatch, capsys):
+    from tools.visualizer_replay import native_stream_player as player
+
+    with pytest.raises(BaseException):                               # it stops after the warning (no deliveries)
+        player.main(["--store", "capture", "--reason", "x", "--out", str(identity.ROOT / ".artifacts/scratch/response_cli")])
+    assert "read as OpenGL-made" in capsys.readouterr().err
