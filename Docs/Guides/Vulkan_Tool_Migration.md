@@ -193,9 +193,16 @@ Evidence for both batches: `.artifacts/evidence/architecture/vulkan_tool_migrati
   displayed values over 23 inputs of `samesea_sustainedchallenge` with the frozen tier 2 fixture. Both JSONL
   streams matched OpenGL byte for byte. These checks cover records, not rendered pixels.
 - **`owner_render_parity --api`** defaults to Vulkan for the native compare. The separate worker comparison
-  keeps its GL owner scene because it refuses Vulkan. The first 16 Vulkan hashes agreed between windowed and
-  full capture. The full capture stopped during the switch after input 360 ([SideDefects](../Tasks/SideDefects.md)).
-  No baseline was compared.
+  keeps its GL owner scene because it refuses Vulkan. A playing record that builds pipelines holds the target,
+  even when it builds the last pipeline. The next publication advances preparation. Check the
+  current composite's accepted count and warm progress before reading the held target. Pending work alone never
+  ends the draw wait.
+  - Spectrum to Extruded Bubble, input 361: the core accepted the frame and created two pipelines. Another 600
+    hidden frames left its record count at three and draws at zero. Playing streams advance on a new publication
+    (`native/core/src/mode_content.cpp`, `warmAsksNextRecord`). The mirror now reads the held target for that input.
+    The full replay finished all 549 inputs and matched all 361 hashes from before the timeout. Traced and
+    uninstrumented runs held 16 and 4 warming inputs respectively and differed at 12 hashes. Native-only replay
+    preserves product warm-up timing. No acceptance baseline was compared.
 - **`bubble_particle_brightness_probe --backend`** defaults to Vulkan (32 cases). Create the application directly
   after selecting the API so a second bootstrap cannot override an explicit OpenGL request. Against that control,
   30 whole frames matched exactly and two differed by at most one level. Four radiance hashes differed.
