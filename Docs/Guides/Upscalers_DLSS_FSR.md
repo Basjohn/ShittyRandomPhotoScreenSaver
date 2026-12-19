@@ -98,9 +98,10 @@ frame, loss sheets, cost). The integration stays: the facts, the
 4/9), the break-even of Stage 2 below), judged by the measured saving, not that estimate. The integration is kept for
 the modes and primitive
   presets to come, each placed by that threshold (operator, 19 Dec: Melt Pool, visually intense, the likeliest next).
-  Waveform's heaviest preset (4, Violet Ice, the most used) is measured on its own take before Waveform is ruled out:
-  the 0.93 ms above is the frozen section's, and Waveform has no pixel accumulation of its own (its "history" is the
-  ribbon's audio axis).
+  Waveform's most used preset (4, Violet Ice, a frozen copy of its values on the frozen section,
+`20261219_takes/waveform_ribbon`) measured on its own 40 s take: 0.88 ms median, 0.89 p90 at 4K against 0.59 and
+0.60 at Quality's input, a 0.29 ms saving: Waveform is ruled out. It has no pixel accumulation of its own (its
+"history" is the ribbon's audio axis); its frame is simply cheap.
 - **The prototype's order:** (1) a Kelp take with Extruded Bubble's Auto Rotate on from the first second at a fast
   speed (operator: camera motion exposes ghosting and fuzz), checked to turn across its inputs (Auto Rotate is armed
   at a preset activation, `logical_edges.py`); (2) the core's render-scale scene target, Halton jitter in the
