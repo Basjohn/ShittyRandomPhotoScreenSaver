@@ -391,7 +391,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         states = getattr(self, "_gmail_bucket_state", None)
         if not isinstance(states, dict):
             raise RuntimeError("Gmail bucket state was not initialized")
-        set_single_open_bucket_state(
+        states = self._gmail_bucket_state = set_single_open_bucket_state(
             states,
             bucket,
             bool(expanded),
@@ -428,7 +428,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         if not isinstance(states, dict):
             raise RuntimeError("Widget bucket state was not initialized")
         key = f"{section}:{bucket}"
-        set_active_widget_bucket_path(states, key, bool(expanded))
+        states = self._widget_bucket_state = set_active_widget_bucket_path(states, key, bool(expanded))
         self._settings.set(
             self._WIDGET_BUCKET_STATE_KEY,
             sparse_open_bucket_states(states),

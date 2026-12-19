@@ -524,7 +524,8 @@ def test_custom_source_colour_and_material_state_survives_all_curated_round_trip
         current = apply_preset_to_config(mode, index, current)
         current[f"preset_{mode}"] = index
         assert {key: current[key] for key in sibling_values} == sibling_values
-        assert restore_visualizer_snapshot(mode, current, custom)
+        current = restore_visualizer_snapshot(mode, current, custom)
+        assert current is not None
         current[f"preset_{mode}"] = get_custom_preset_index(mode)
         activation = resolve_visualizer_activation_payload(current)
         assert activation.is_custom

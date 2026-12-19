@@ -157,10 +157,11 @@ def load_layout_slots_map(widgets_config: Mapping[str, Any] | None) -> dict[str,
 
 
 def write_layout_slots_map(
-    widgets_config: dict[str, Any],
+    widgets_config: Mapping[str, Any],
     layout_slots_map: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Persist a normalized slots map back into the widgets config."""
+    """The widgets map with ``layout_slots_map`` (normalized) as its slots map. Neither argument is changed (a stored
+    value is read-only, settings proposal 3): the result is a new top level, every other section shared."""
 
     raw_slots = layout_slots_map.get("slots", {})
     if not isinstance(raw_slots, Mapping):
@@ -173,11 +174,10 @@ def write_layout_slots_map(
             continue
         slots[slot_id] = deepcopy(dict(payload))
 
-    widgets_config[LAYOUT_SLOTS_SETTINGS_KEY] = {
+    return {**widgets_config, LAYOUT_SLOTS_SETTINGS_KEY: {
         "version": int(layout_slots_map.get("version", LAYOUT_SLOTS_VERSION) or LAYOUT_SLOTS_VERSION),
         "slots": slots,
-    }
-    return widgets_config
+    }}
 
 
 def capture_layout_slot(widgets_config: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -233,23 +233,21 @@ def capture_layout_slot(widgets_config: Mapping[str, Any] | None) -> dict[str, A
 
 
 def save_layout_slot(
-    widgets_config: dict[str, Any],
+    widgets_config: Mapping[str, Any],
     slot_id: object,
-) -> bool:
-    """Capture the current layout into a slot on the provided widgets map."""
+) -> dict[str, Any] | None:
+    """The widgets map with the current layout captured into slot ``slot_id``, or None for an invalid slot id. Its
+    argument is never changed (a stored value is read-only, settings proposal 3), as ``apply_layout_slot``."""
 
     normalized_slot_id = normalize_layout_slot_id(slot_id)
     if normalized_slot_id is None:
-        return False
+        return None
 
     layout_slots_map = load_layout_slots_map(widgets_config)
-    slots = layout_slots_map.setdefault("slots", {})
-    if not isinstance(slots, dict):
-        slots = {}
-        layout_slots_map["slots"] = slots
+    slots = layout_slots_map.get("slots", {})
+    slots = dict(slots) if isinstance(slots, Mapping) else {}
     slots[normalized_slot_id] = capture_layout_slot(widgets_config)
-    write_layout_slots_map(widgets_config, layout_slots_map)
-    return True
+    return write_layout_slots_map(widgets_config, {**layout_slots_map, "slots": slots})
 
 
 def apply_layout_slot(

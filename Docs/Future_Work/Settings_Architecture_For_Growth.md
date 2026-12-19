@@ -203,10 +203,14 @@ A caller that edits a value it read takes `thaw()` of it, or a shallow `dict()` 
 same type.
 
 A settings function that repairs or edits a value, whatever its name, never changes its argument: it works on its own
-copy and returns the result, and its callers use what it returns, so no caller has to know whether the value it holds
-is stored. A repair returns the repaired value or None when nothing needed repair (the capability normalisers,
-`ensure_recovery_transition_activated`), a refused edit returns None (`apply_transition_menu_selection`,
-`apply_layout_slot`).
+copy and returns the result, and its callers use what it returns, so no caller has to know whether the value it holds is
+stored. A repair returns the repaired value or None when nothing needed repair (the capability normalisers,
+`ensure_recovery_transition_activated`), a refused edit or one with nothing to do returns None
+(`apply_transition_menu_selection`, `apply_layout_slot`, `save_layout_slot`, `restore_visualizer_snapshot`,
+`fold_paused_opacity_in_section`). The Settings dialog's bucket setters (`set_single_open_bucket_state`,
+`set_active_widget_bucket_path`) return the new map, which the tab keeps (19 Dec: these five changed their argument in
+place on a caller's working copy; the Auditor's call was copy-and-return, so the guard names no edit of a caller's
+copy).
 
 The guard test `test_settings_edits_never_change_their_argument.py` finds these functions by what their code does, not
 by a name pattern. `tests/_settings_argument_writes.py` follows each parameter that can take a settings value (a
@@ -217,19 +221,19 @@ with its parameters bound at each call, or to what the call it is handed to hold
 - each that edits its own copy of one (an editor: a `thaw`, or a shallow copy whose top level it changes) is also
   called with a frozen input that needs the edit.
 
-A parameter changed in place by contract, on a value its caller owns, is named with its reason: the working widgets map
-of `save_layout_slot`, the Settings dialog's bucket maps, the migrations' failure lists, a preset file's payload,
-`restore_visualizer_snapshot`'s working section. A write into the function's own copy that the walk cannot see as one
-carries `# own copy: <why>` on its line. The negative controls: a transition normaliser with its copy taken away raises
-on a frozen value, and functions no name pattern listed (`sync_`, `prune_`, `migrate_`), writing directly, into a value
-inside a shallow copy, through a private helper, a closure, a lambda (handed to `map` or bound to a name) or an
-augmented assignment (a list's `+=`, a dict's `|=`), are found as writers or editors; the closure control has the old
-`assign` shape of `normalize_sst_snapshot`. The broadened guard found one writer, `normalize_sst_snapshot`, in two
-places: it folded the retired Paused Opacity into the snapshot's own `accessibility` section, and a dotted key
-(`accessibility.dimming.enabled`) after its nested section was written into the snapshot's own section (Auditor, 19
-Dec). A frozen snapshot raised at either; a plain one was changed in the caller's data. It now folds a thaw, and a
-dotted key writes only into a section the function built (a snapshot's section is copied before the first dotted key
-lands in it).
+A parameter changed in place by contract is named with its reason, only for true caller-owned scratch that cannot
+reasonably return (the entry must name a parameter the function writes into): the migrations' failure lists, a preset
+file's payload (the repair tool patches it on purpose), and `write_back_store_values`' manager (a store, not a value). A
+write into the function's own copy that the walk cannot see as one carries `# own copy: <why>` on its line. The negative
+controls: a transition normaliser with its copy taken away raises on a frozen value, and functions no name pattern
+listed (`sync_`, `prune_`, `migrate_`), writing directly, into a value inside a shallow copy, through a private helper,
+a closure, a lambda (handed to `map` or bound to a name) or an augmented assignment (a list's `+=`, a dict's `|=`), are
+found as writers or editors; the closure control has the old `assign` shape of `normalize_sst_snapshot`. The broadened
+guard found one writer, `normalize_sst_snapshot`, in two places: it folded the retired Paused Opacity into the
+snapshot's own `accessibility` section, and a dotted key (`accessibility.dimming.enabled`) after its nested section was
+written into the snapshot's own section (Auditor, 19 Dec). A frozen snapshot raised at either; a plain one was changed
+in the caller's data. It now folds a thaw, and a dotted key writes only into a section the function built (a snapshot's
+section is copied before the first dotted key lands in it).
 
 *Scope:* the guard covers module-level functions. Class methods are not walked yet: about 80 public methods of 28
 `core/settings` classes (19 Dec) take a value a stored one could be, among them `SettingsManager`'s and

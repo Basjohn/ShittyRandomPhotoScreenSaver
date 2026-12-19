@@ -107,5 +107,6 @@ def test_isolated_settings_schema_upgrade_preserves_live_custom_and_cache_before
     assert again.get('widgets.spotify_visualizer.preset_shockwave_grid')==1
     # The independent Custom snapshot still restores every authored mode value.
     applied=apply_preset_to_config('shockwave_grid',0,dict(saved))
-    assert restore_visualizer_snapshot('shockwave_grid',applied,custom)
+    applied = restore_visualizer_snapshot('shockwave_grid', applied, custom)
+    assert applied is not None
     assert normalize_visualizer_mode_payload('shockwave_grid',applied)==custom

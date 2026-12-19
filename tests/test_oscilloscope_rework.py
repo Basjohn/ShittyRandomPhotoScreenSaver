@@ -411,7 +411,7 @@ def test_snapshot_restore_never_reinstates_retired_keys():
     with pytest.raises(LegacyVisualizerInput):
         restore_visualizer_snapshot("oscilloscope", cfg, payload)
     assert cfg == before
-    restore_visualizer_snapshot("oscilloscope", cfg, migrate_visualizer_section(payload))
+    cfg = restore_visualizer_snapshot("oscilloscope", cfg, migrate_visualizer_section(payload))
     assert cfg["osc_gain"] == 2.25  # Restore still applies a live owned key.
     assert not {key.removeprefix("widgets.spotify_visualizer.") for key in cfg} & RETIRED_VISUALIZER_KEYS
 

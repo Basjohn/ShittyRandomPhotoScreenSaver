@@ -45,13 +45,7 @@ _VALUE_ANNOTATION = re.compile(r"Mapping|dict|Dict|list|List|Sequence|Iterable|C
 # "module.function:parameter" -> why that parameter is never handed a stored value although its annotation allows one.
 # Each is one the guard would otherwise flag: it is changed in place by contract, on a value its caller owns.
 NOT_A_STORED_VALUE = {
-    "layout_slots.save_layout_slot:widgets_config": "the caller's working widgets map (a thaw or a deep copy)",
-    "layout_slots.write_layout_slots_map:widgets_config": "save_layout_slot's working widgets map",
-    "legacy_setting_aliases.fold_paused_opacity_in_section:accessibility":
-        "an imported section's own copy (normalize_sst_snapshot thaws it first)",
     "store_write_back.write_back_store_values:manager": "the settings manager: a store, not a value",
-    "ui_bucket_state.set_active_widget_bucket_path:states": "the Settings dialog's own open-bucket map",
-    "ui_bucket_state.set_single_open_bucket_state:states": "the Settings dialog's own open-bucket map",
     "visualizer_migrations.migrate_visualizer_custom_cache:failures": "a list the caller passes to collect failures",
     "visualizer_migrations.migrate_visualizer_custom_cache:invalid_entries":
         "a list the caller passes to collect refused entries",
@@ -59,8 +53,6 @@ NOT_A_STORED_VALUE = {
     # The preset repair tool patches a preset file's own JSON payload in place on purpose.
     "visualizer_preset_file.apply_cleaned_payload_in_place:payload": "a preset file's payload",
     "visualizer_preset_file.apply_setting_changes_in_place:payload": "a preset file's payload",
-    # CLEAR-then-APPLY into the caller's working section (R-06); select_visualizer_preset passes its own copy.
-    "visualizer_presets.restore_visualizer_snapshot:spotify_vis_config": "the caller's working section",
 }
 
 _SOURCES = SettingsSources()
@@ -123,13 +115,27 @@ def _mode(stored):
     return str(_section(stored)["mode"])
 
 
+def _edited(result):
+    """An editor's result where the case gives it something to change (None means it changed nothing)."""
+    assert result is not None
+    return result
+
+
 def _slot_widgets(stored):
     from core.settings.layout_slots import save_layout_slot
-    widgets = thaw(stored.get("widgets"))
-    assert save_layout_slot(widgets, "1")
+    widgets = _edited(save_layout_slot(stored.get("widgets"), "1"))
     clock = widgets.get("clock", {})
     widgets["clock"] = {**clock, "enabled": not clock.get("enabled", False)}   # the slot then has something to restore
     return widgets
+
+
+def _snapshot_lacking_a_mode_key(stored):
+    """The section's own mode snapshot without one of its mode's keys: restoring it clears that key (R-06)."""
+    mode = _mode(stored)
+    snapshot = _fn("visualizer_presets.extract_visualizer_snapshot")(mode, thaw(_section(stored)))
+    owned = [key for key in snapshot if key.startswith(f"{mode}_")]
+    assert owned, mode
+    return {key: value for key, value in snapshot.items() if key != owned[-1]}
 
 
 def _transitions_needing_repair(stored):
@@ -227,9 +233,15 @@ CASES = {
         lambda s: thaw(s.get("widgets")), lambda value: _fn("layout_slots.capture_layout_slot")(value)),
     "layout_slots.load_layout_slots_map": (
         _slot_widgets, lambda value: _fn("layout_slots.load_layout_slots_map")(value)),
-    "layout_slots.write_layout_slots_map": (
-        lambda s: _fn("layout_slots.load_layout_slots_map")(_slot_widgets(s)),
-        lambda value: _fn("layout_slots.write_layout_slots_map")({}, value)),
+    "layout_slots.save_layout_slot": (
+        _slot_widgets, lambda value: _edited(_fn("layout_slots.save_layout_slot")(value, "2"))),
+    "layout_slots.write_layout_slots_map": (   # both the widgets map and the slots map frozen
+        lambda s: {"widgets": thaw(s.get("widgets")),
+                   "slots": _fn("layout_slots.load_layout_slots_map")(_slot_widgets(s))},
+        lambda value: _fn("layout_slots.write_layout_slots_map")(value["widgets"], value["slots"])),
+    "legacy_setting_aliases.fold_paused_opacity_in_section": (   # the nested pause is copied, as the top level
+        lambda s: {"pause": {"opacity": 0.5, "text_opacity": 80}, "dimming": {"enabled": True}},
+        lambda value: _edited(_fn("legacy_setting_aliases.fold_paused_opacity_in_section")(value))),
     "legacy_setting_aliases.promote_dashboard_section": (
         lambda s: {"mc": {"enabled": True, "x": [1]}, "dashboard": {"y": 1}},
         lambda value: _fn("legacy_setting_aliases.promote_dashboard_section")(value, nested=True)),
@@ -286,6 +298,14 @@ CASES = {
         lambda s: {"clock:a": True, "clock:b": True, "clock:unknown": True},
         lambda value: importlib.import_module("core.settings.ui_bucket_state").normalize_widget_bucket_states(
             ("clock:a", "clock:b"), value)),
+    "ui_bucket_state.set_active_widget_bucket_path": (
+        lambda s: {"clock:a": True, "clock:b": False, "media:a": False},
+        lambda value: importlib.import_module("core.settings.ui_bucket_state").set_active_widget_bucket_path(
+            value, "media:a", True)),
+    "ui_bucket_state.set_single_open_bucket_state": (
+        lambda s: {"a": True, "b": False},
+        lambda value: importlib.import_module("core.settings.ui_bucket_state").set_single_open_bucket_state(
+            value, "b", True, scope_for_key=lambda key: "one")),
     "visualizer_drawable.with_drawable_preset": (
         lambda s: thaw(_section(s)),
         lambda value: _fn("visualizer_drawable.with_drawable_preset")(str(value["mode"]), value)),
@@ -349,11 +369,10 @@ CASES = {
         lambda s: {"spectrum": {"spectrum_bar_count": "bad", "monitor": "2", "not_a_setting": 1}},
         lambda value: importlib.import_module(
             "core.settings.visualizer_presets").normalize_visualizer_custom_snapshot_cache(value)),
-    "visualizer_presets.restore_visualizer_snapshot": (   # the payload frozen, restored into a working section
-        lambda s: {"section": thaw(_section(s)), "payload": _fn("visualizer_presets.extract_visualizer_snapshot")(
-            _mode(s), thaw(_section(s)))},
-        lambda value: _fn("visualizer_presets.restore_visualizer_snapshot")(
-            str(value["section"]["mode"]), thaw(value["section"]), value["payload"])),
+    "visualizer_presets.restore_visualizer_snapshot": (   # section and snapshot frozen; the snapshot lacks a key
+        lambda s: {"section": thaw(_section(s)), "payload": _snapshot_lacking_a_mode_key(s)},
+        lambda value: _edited(_fn("visualizer_presets.restore_visualizer_snapshot")(
+            str(value["section"]["mode"]), value["section"], value["payload"]))),
     "visualizer_presets.select_visualizer_preset": (
         lambda s: thaw(_section(s)),
         lambda value: _fn("visualizer_presets.select_visualizer_preset")(

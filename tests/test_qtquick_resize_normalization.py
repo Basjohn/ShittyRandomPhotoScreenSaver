@@ -134,7 +134,8 @@ def test_two_live_saves_and_cancel_preserve_scale_and_identity(qt_app, family, t
             "_custom_resize_scale": .4,
         }
         write_custom_layout_map(settings.widgets, layout)
-        assert save_layout_slot(settings.widgets, "1")
+        settings.widgets = save_layout_slot(settings.widgets, "1")
+        assert settings.widgets is not None
         for generation in (72, 73, 74):
             owner.retire()
             unit.retire()

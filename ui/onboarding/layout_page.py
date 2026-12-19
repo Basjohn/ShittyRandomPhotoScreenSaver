@@ -98,11 +98,12 @@ class LayoutPage(Page):
         if self.arrange is not None and self.arrange.model.pending:
             self._pending_changed(True); return
         slot_id = self.slots.currentData()
-        widgets = deepcopy(self.settings.get("widgets"))
+        widgets = self.settings.get("widgets")
         if get_layout_slot_payload(widgets, slot_id) is not None and not StyledPopup.question(self, "Replace layout slot", f"Replace saved slot {slot_id}?", yes_text="Replace", no_text="Cancel", default_to_yes=False):
             return
-        if save_layout_slot(widgets, slot_id):
-            self.settings.set("widgets", widgets)
+        saved = save_layout_slot(widgets, slot_id)
+        if saved is not None:
+            self.settings.set("widgets", saved)
             self.refresh()
             self.slot_status.setText(f"Saved slot {slot_id}.")
 

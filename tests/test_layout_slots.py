@@ -379,7 +379,9 @@ def test_slot_zero_round_trips_and_invalid_slots_do_not_mutate():
         "reddit": {"subreddit": "All", "limit": 5},
     }
 
-    assert save_layout_slot(widgets, "0") is True
+    widgets = save_layout_slot(widgets, "0")
+
+    assert widgets is not None
     assert normalize_layout_slot_id("0") == "0"
     assert get_layout_slot_payload(widgets, "0") is not None
 
@@ -403,7 +405,9 @@ def test_save_layout_slot_never_recursively_captures_slots():
         "layout_slots": {"version": 1, "slots": {"1": {"old": "payload"}}},
     }
 
-    assert save_layout_slot(widgets, "2") is True
+    widgets = save_layout_slot(widgets, "2")
+
+    assert widgets is not None
     payload = get_layout_slot_payload(widgets, "2")
 
     assert payload is not None
@@ -422,7 +426,9 @@ def test_visualizer_layout_slot_round_trips_active_mode_without_copying_mode_tun
         },
     }
 
-    assert save_layout_slot(widgets, "3") is True
+    widgets = save_layout_slot(widgets, "3")
+
+    assert widgets is not None
     payload = get_layout_slot_payload(widgets, "3")
     assert payload is not None
     assert payload["widgets"]["spotify_visualizer"] == {
@@ -479,7 +485,9 @@ def test_layout_slot_round_trips_custom_child_size_and_placement_without_aliasin
         "custom_layout_restore": {"widgets": {}},
     }
 
-    assert save_layout_slot(widgets, "1") is True
+    widgets = save_layout_slot(widgets, "1")
+
+    assert widgets is not None
 
     # Mutate both the live carrier and the original fixture after capture. The
     # saved slot must be a deep snapshot rather than a nested alias.
@@ -525,7 +533,8 @@ def test_widget_absent_from_the_slot_loads_disabled():
     widgets = deepcopy(require_canonical_default("widgets"))
     del widgets["feeds_news_gaming"]  # the card did not exist when slot 1 was saved
     widgets["weather"]["enabled"] = True
-    assert save_layout_slot(widgets, "1")
+    widgets = save_layout_slot(widgets, "1")
+    assert widgets is not None
 
     widgets["feeds_news_gaming"] = deepcopy(require_canonical_default("widgets.feeds_news_gaming"))
     widgets["feeds_news_gaming"]["enabled"] = True

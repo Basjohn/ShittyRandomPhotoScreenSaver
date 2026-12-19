@@ -1101,7 +1101,8 @@ def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, qu
                                         "spotify_visualizer", profile, box,
                                         {"viewport_extent": list(world)}, "uniform"))
         write_custom_layout_map(widgets, custom)
-        assert save_layout_slot(widgets, "1")
+        widgets = save_layout_slot(widgets, "1")
+        assert widgets is not None
         rig.settings.set_widgets_map(widgets)
         entries = [resolve_visualizer_custom_entry(widgets, unit.runtime.window.bound_screen, mode)
                    for unit in (d0, d1)]

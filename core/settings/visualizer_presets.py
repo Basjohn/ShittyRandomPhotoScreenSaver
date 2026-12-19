@@ -304,32 +304,31 @@ def resolve_visualizer_activation_payload(
 
 def restore_visualizer_snapshot(
     mode_key: str,
-    spotify_vis_config: Dict[str, Any],
+    spotify_vis_config: Mapping[str, Any],
     payload: Mapping[str, Any],
-) -> bool:
+) -> Dict[str, Any] | None:
+    """The section with the mode snapshot ``payload`` restored (CLEAR-then-APPLY, R-06: a mode key the snapshot lacks is
+    removed, the view pose and the widget's own keys stay), or None when that changes nothing. Neither argument is
+    changed (a stored value is read-only, settings proposal 3): the result is a new top level over the section's
+    values."""
     if not isinstance(payload, Mapping):
-        return False
+        return None
     # The snapshot is current (a stored Custom cache was migrated at load): an old one is refused, never restored.
     from core.settings.visualizer_migrations import refuse_legacy_visualizer_input
     refuse_legacy_visualizer_input(payload, where="restore_visualizer_snapshot")
     payload = _filter_snapshot_payload_ownership(mode_key, payload)
-    changed = False
     prefixes = MODE_KEY_PREFIXES.get(mode_key, [])
     view_keys = frozenset(get_visualizer_view_pose_keys(mode_key))
-    for key in list(spotify_vis_config.keys()):
-        if key in payload or key in view_keys:
-            continue
-        if _is_key_for_mode(key, prefixes):
-            spotify_vis_config.pop(key, None)
-            changed = True
+    restored = {key: value for key, value in spotify_vis_config.items()
+                if key in payload or key in view_keys or not _is_key_for_mode(key, prefixes)}
+    changed = len(restored) != len(spotify_vis_config)
     for key, value in payload.items():
         if key in view_keys:
             continue
-        stored = spotify_vis_config.get(key)
-        if stored != value:
-            spotify_vis_config[key] = deepcopy(value)
+        if restored.get(key) != value:
+            restored[key] = deepcopy(value)
             changed = True
-    return changed
+    return restored if changed else None
 
 
 @dataclass
@@ -1260,7 +1259,10 @@ def select_visualizer_preset(
             new_entry = custom_slot_entry(mode, build_normalized_custom_snapshot(mode, live), custom_entry,
                                           home=custom_home_record(mode, live))
         elif isinstance(custom_entry, Mapping):
-            restored = restore_visualizer_snapshot(mode, selected, custom_entry)
+            restored_section = restore_visualizer_snapshot(mode, selected, custom_entry)
+            restored = restored_section is not None
+            if restored_section is not None:
+                selected = restored_section
             seeded = apply_preset_starting_view(mode, custom_index, selected, custom=custom_entry)
             if seeded is not selected and seeded != selected:
                 selected.update(seeded)
@@ -1272,7 +1274,7 @@ def select_visualizer_preset(
         new_entry = custom_slot_entry(mode, build_normalized_custom_snapshot(mode, live), custom_entry)
     working = dict(selected)
     working["mode"] = mode
-    restore_visualizer_snapshot(mode, selected, apply_preset_to_config(mode, index, working))
+    selected = restore_visualizer_snapshot(mode, selected, apply_preset_to_config(mode, index, working)) or selected
     selected[preset_key] = index
     # Seeding here admits XYZ against the target's complete view: a later save boundary would clamp it against the
     # old orbit first.

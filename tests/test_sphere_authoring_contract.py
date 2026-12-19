@@ -185,7 +185,8 @@ def test_each_authored_preset_is_self_contained_and_custom_restores_without_touc
         resolved = apply_preset_to_config("sphere", index, deepcopy(live))
         changed_lender = apply_preset_to_config("sphere", index, {**live, "spectrum_sensitivity": .25, "preset_spectrum": 0})
         assert {key: resolved[key] for key in required} == {key: changed_lender[key] for key in required}
-        assert restore_visualizer_snapshot("sphere", resolved, custom)
+        resolved = restore_visualizer_snapshot("sphere", resolved, custom)
+        assert resolved is not None
         assert {key: resolved[key] for key in custom} == custom
         assert resolved["spectrum_sensitivity"] == live["spectrum_sensitivity"]
         assert resolved["monitor"] == "Secondary" and resolved["position"] == "Custom"

@@ -934,9 +934,12 @@ def test_restore_visualizer_snapshot_clears_mode_technical_keys_absent_from_payl
         "spectrum_drop_speed": 1.2,
     }
 
-    changed = vp.restore_visualizer_snapshot("spectrum", cfg, payload)
+    before = dict(cfg)
+    restored = vp.restore_visualizer_snapshot("spectrum", cfg, payload)
 
-    assert changed is True
+    assert cfg == before                                    # its argument is never changed
+    cfg = restored
+    assert cfg is not None
     assert cfg["spectrum_drop_speed"] == pytest.approx(1.2)
     assert "spectrum_dynamic_floor" not in cfg
     assert "spectrum_manual_floor" not in cfg
@@ -957,9 +960,9 @@ def test_restore_visualizer_snapshot_never_applies_widget_route_fields():
         "spectrum_drop_speed": 1.2,
     }
 
-    changed = vp.restore_visualizer_snapshot("spectrum", cfg, payload)
+    cfg = vp.restore_visualizer_snapshot("spectrum", cfg, payload)
 
-    assert changed is True
+    assert cfg is not None
     assert cfg["position"] == "Custom"
     assert cfg["monitor"] == "2"
     assert "enabled" not in cfg

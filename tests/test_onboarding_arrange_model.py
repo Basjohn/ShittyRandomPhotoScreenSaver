@@ -466,7 +466,8 @@ def test_repeated_saved_clock_scaling_uses_absolute_scale_without_payload_loss()
 def test_slot_load_remeasures_authored_boxes_from_loaded_layout_fields() -> None:
     widgets = _widgets()
     widgets["weather"]["font_size"] = 18
-    assert save_layout_slot(widgets, "1") is True
+    widgets = save_layout_slot(widgets, "1")
+    assert widgets is not None
     widgets["weather"]["font_size"] = 44
     model = ArrangeModel(widgets, (_display(),))
     before = model.session.items()[0].current_global_rect.size()

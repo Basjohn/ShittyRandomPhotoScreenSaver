@@ -86,7 +86,8 @@ def test_layout_slot_keeps_physical_assignments():
     widgets = _widgets()
     widgets[routes.BINDINGS_KEY] = routes.reconcile_monitor_bindings(widgets, {}, (MSI, LG))
     before = deepcopy(widgets[routes.BINDINGS_KEY])
-    assert save_layout_slot(widgets, "1")
+    widgets = save_layout_slot(widgets, "1")
+    assert widgets is not None
     widgets[routes.BINDINGS_KEY] = {}
     widgets = apply_layout_slot(widgets, "1")
     assert widgets is not None

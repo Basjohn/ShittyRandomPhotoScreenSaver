@@ -910,9 +910,11 @@ class ArrangeModel:
         if self.pending:
             return False
         saved = save_layout_slot(self._committed, slot_id)
-        if saved:
-            self.widgets = deepcopy(self._committed)
-        return saved
+        if saved is None:
+            return False
+        self._committed = saved
+        self.widgets = deepcopy(saved)
+        return True
 
     def apply(self, base: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Commit the draft and return the widgets map to persist.

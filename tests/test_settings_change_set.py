@@ -378,7 +378,8 @@ def test_I2_apply_layout_slot_restores_the_section_and_its_main_side_in_one_revi
     store = _store(manager)
     _settle(manager)
     widgets = manager.get_widgets_map()
-    assert save_layout_slot(widgets, 1)
+    widgets = save_layout_slot(widgets, 1)
+    assert widgets is not None
     manager.set_widgets_map(widgets)
     slot_section = get_layout_slot_payload(manager.get_widgets_map(), 1)["widgets"]["spotify_visualizer"]
     field = next(k for k, v in slot_section.items() if isinstance(v, bool))

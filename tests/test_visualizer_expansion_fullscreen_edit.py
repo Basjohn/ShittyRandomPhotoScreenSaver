@@ -528,7 +528,8 @@ def _seed_ordinary_layout(settings) -> None:
         widget_id="clock", geometry_variant="digital", rect=NormalizedRect(0.1, 0.2, 0.3, 0.15),
         size_payload={"resize_scale": 1.25}, resize_mode="uniform"))
     write_custom_layout_map(widgets, custom)
-    assert save_layout_slot(widgets, "1")
+    widgets = save_layout_slot(widgets, "1")
+    assert widgets is not None
     settings.set_widgets_map(widgets)
     settings.save()
 

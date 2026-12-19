@@ -7,7 +7,7 @@ separate inactive contexts permission to persist. Closed buckets are absent.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, MutableMapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Hashable
 
 BucketScopeResolver = Callable[[str], Hashable]
@@ -65,26 +65,29 @@ def normalize_widget_bucket_states(
 
 
 def set_single_open_bucket_state(
-    states: MutableMapping[str, bool],
+    states: Mapping[str, bool],
     key: str,
     expanded: bool,
     *,
     scope_for_key: BucketScopeResolver,
-) -> None:
-    """Mutate canonical states so ``key`` is the only open key in its scope."""
+) -> dict[str, bool]:
+    """The canonical states with ``key`` the only open key in its scope (or closed). ``states`` is never changed
+    (settings proposal 3)."""
 
     canonical_key = str(key)
     if canonical_key not in states:
         raise KeyError(f"Unknown canonical Settings bucket: {canonical_key}")
 
+    result = dict(states)
     target_scope = scope_for_key(canonical_key)
     if expanded:
-        for candidate in tuple(states):
+        for candidate in result:
             if scope_for_key(candidate) == target_scope:
-                states[candidate] = False
-        states[canonical_key] = True
+                result[candidate] = False
+        result[canonical_key] = True
     else:
-        states[canonical_key] = False
+        result[canonical_key] = False
+    return result
 
 
 def sparse_open_bucket_states(states: Mapping[str, bool]) -> dict[str, bool]:
@@ -148,33 +151,36 @@ def widget_bucket_parent(key: str, canonical_keys: Iterable[str]) -> str | None:
 
 
 def set_active_widget_bucket_path(
-    states: MutableMapping[str, bool], key: str, expanded: bool,
-) -> None:
-    """Remember a single Widget editing path, not independent pill accordions.
+    states: Mapping[str, bool], key: str, expanded: bool,
+) -> dict[str, bool]:
+    """The states remembering a single Widget editing path, not independent pill accordions. ``states`` is never
+    changed (settings proposal 3).
 
     A nested leaf preserves its ancestor; opening another root/leaf retires the
     entire previous path. Closing an ancestor also closes hidden descendants.
     """
     if key not in states:
         raise KeyError(f"Unknown canonical Settings bucket: {key}")
-    parent = widget_bucket_parent(key, states)
+    result = dict(states)
+    parent = widget_bucket_parent(key, result)
     if expanded:
         keep = {key}
         while parent is not None:
             keep.add(parent)
-            parent = widget_bucket_parent(parent, states)
-        for candidate in states:
-            states[candidate] = candidate in keep
+            parent = widget_bucket_parent(parent, result)
+        for candidate in result:
+            result[candidate] = candidate in keep
     else:
-        states[key] = False
+        result[key] = False
         # A hidden descendant must never remain persisted open under a closed parent.
-        for candidate in states:
-            ancestor = widget_bucket_parent(candidate, states)
+        for candidate in result:
+            ancestor = widget_bucket_parent(candidate, result)
             while ancestor is not None:
                 if ancestor == key:
-                    states[candidate] = False
+                    result[candidate] = False
                     break
-                ancestor = widget_bucket_parent(ancestor, states)
+                ancestor = widget_bucket_parent(ancestor, result)
+    return result
 
 
 def normalize_active_widget_bucket_path(
@@ -194,7 +200,7 @@ def normalize_active_widget_bucket_path(
         winner = max(enumerate(candidates), key=lambda pair: (
             _widget_bucket_depth(pair[1], keys), pair[0]
         ))[1]
-        set_active_widget_bucket_path(state, winner, True)
+        state = set_active_widget_bucket_path(state, winner, True)
     return state
 
 
