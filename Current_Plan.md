@@ -132,7 +132,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   researches, acquires and integrates DLSS and FSR in the core (hardest, native). The full build follows the Studio
   replay landing. Re-baseline captures run when appropriate without asking (operator, 19 Dec ~04:50): on an idle system
   (no agent GPU work), after the identity run's Vulkan-only fix and the pairwise branch trim, before the settings
-  rework.
+  rework. **Where it stands (19 Dec ~07:00):** (1) done as the defocus sprites' exact cull (pixel-identical, about 4 ms
+  off a 4K frame; reduced resolution was not needed). (2) DLSS 310.9.16 and FSR 3.1.6 are in the core (the NGX bridge,
+  `upscaler_facts`, `upscaler_benchmark`) and measured at 4K on the RTX 4090; placement by those numbers ships no
+  per-layer upscale (Waveform's whole frame is below one DLSS evaluate; Extruded Bubble's opaque layer nets under 1 ms).
+  The upscaler's next step is Extruded Bubble's whole-scene upscale (motion vectors, glass and particle masks), after
+  the glass run's lossless work (Performance, the glass-run box: 4.5 ms median, 14.4 ms p90 at 4K) and after (3).
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
