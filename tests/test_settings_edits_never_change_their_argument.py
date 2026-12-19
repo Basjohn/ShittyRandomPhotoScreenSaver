@@ -11,7 +11,8 @@ unannotated, ``Any`` or ``object`` parameter) is followed through its body and t
 - None of them writes into such an argument.
 - Each that edits its own copy of one (an editor) is also exercised with a frozen input that needs the edit (it must
   not raise, and the input must be unchanged).
-- A parameter that takes no settings value although its annotation allows one is named, with the reason.
+- A parameter never handed a stored value although its annotation allows one (changed in place by contract, on a
+  value its caller owns) is named in ``NOT_A_STORED_VALUE``, with the reason.
 
 A new editor, ``sync_``, ``migrate_`` or ``prune_`` alike, therefore fails until it has a frozen case, and a new
 function that writes into its argument fails outright.
