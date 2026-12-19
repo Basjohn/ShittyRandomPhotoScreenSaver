@@ -115,6 +115,8 @@ struct TargetAttachment
     // ABI 33 (N5.4): derived from the program: a sampler reads this attachment's levels (a self-mipped target's; RGBA16F
     // only): its chain is made by the core's box kernel after each run (SceneTargets::generateSelfMips).
     bool mipsRead = false;
+    // ABI 70: derived from the program: an upscale step writes this attachment (an image store: made with load/store).
+    bool loadStore = false;
 };
 
 struct TargetDeclaration;

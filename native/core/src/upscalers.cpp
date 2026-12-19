@@ -10,6 +10,8 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
+#include <QtCore/QMutex>
+#include <QtCore/QSet>
 
 #include <math.h>
 
@@ -731,8 +733,8 @@ QJsonObject dlssRun(Bench &bench, void *device, int quality, const QString &name
         unsigned evaluated = 1;
         for (int i = 0; i < frames; ++i) {
             bench.stamp(uint32_t(2 * i), false);
-            const unsigned result = b.evaluate(device, cb, feature, &color, &depth, &motion, &output, rw, rh,
-                                               halton(i % phases + 1, 2) - 0.5f, halton(i % phases + 1, 3) - 0.5f,
+            const unsigned result = b.evaluate(device, cb, feature, &color, &depth, &motion, &output, rw, rh, 0, 0,
+                                               0, 0, halton(i % phases + 1, 2) - 0.5f, halton(i % phases + 1, 3) - 0.5f,
                                                1.0f, 1.0f, i == 0 ? 1 : 0, 1000.0f / 60.0f);
             if (result != 1)
                 evaluated = result;
@@ -874,6 +876,121 @@ QJsonObject fsrRun(Bench &bench, const ffxFunctions &f, VkPhysicalDevice physica
 #endif
 
 } // namespace
+
+namespace {
+// P2.1: the devices NGX is held on (render threads hold, a device's teardown releases).
+QMutex g_dlssHeldMutex;
+QSet<quint64> g_dlssHeld; // under g_dlssHeldMutex
+} // namespace
+
+bool dlssDeviceHold(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
+                    void *getDeviceProcAddr, QString *why)
+{
+#if defined(SRPSS_HAS_DLSS)
+    QMutexLocker lock(&g_dlssHeldMutex);
+    if (g_dlssHeld.contains(device))
+        return true;
+    const Bridge &b = bridge();
+    if (!b.init) {
+        *why = b.why.isEmpty() ? QStringLiteral("the NGX bridge is not loaded") : b.why;
+        return false;
+    }
+    unsigned result = 0;
+    if (!b.init(reinterpret_cast<void *>(quintptr(instance)), reinterpret_cast<void *>(quintptr(physicalDevice)),
+                reinterpret_cast<void *>(quintptr(device)), getInstanceProcAddr, getDeviceProcAddr,
+                WidePath { coreModuleDir() }.text, WidePath { ngxDataPath() }.text, &result)) {
+        *why = QStringLiteral("NGX refused the device (%1)").arg(hexResult(result));
+        return false;
+    }
+    g_dlssHeld.insert(device);
+    return true;
+#else
+    Q_UNUSED(instance) Q_UNUSED(physicalDevice) Q_UNUSED(device) Q_UNUSED(getInstanceProcAddr)
+    Q_UNUSED(getDeviceProcAddr)
+    *why = QStringLiteral("DLSS is not built into this core");
+    return false;
+#endif
+}
+
+bool dlssDeviceRelease(quint64 device)
+{
+#if defined(SRPSS_HAS_DLSS)
+    QMutexLocker lock(&g_dlssHeldMutex);
+    if (!g_dlssHeld.remove(device))
+        return false;
+    if (bridge().shutdown)
+        bridge().shutdown(reinterpret_cast<void *>(quintptr(device)));
+    return true;
+#else
+    Q_UNUSED(device)
+    return false;
+#endif
+}
+
+#if defined(SRPSS_HAS_DLSS)
+namespace {
+// NVSDK_NGX_DLSS_Feature_Flags (nvsdk_ngx_defs.h): IsHDR, MVLowRes, AutoExposure; NVSDK_NGX_PerfQuality_Value Quality.
+constexpr int kFrameDlssFlags = (1 << 0) | (1 << 1) | (1 << 6);
+constexpr int kDlssQuality = 2;
+
+SrpssNgxImage frameImage(const DlssImage &image, bool write)
+{
+    return SrpssNgxImage { reinterpret_cast<void *>(quintptr(image.image)), reinterpret_cast<void *>(quintptr(image.view)),
+                           unsigned(image.format), unsigned(image.size.width()), unsigned(image.size.height()),
+                           write ? 1 : 0 };
+}
+} // namespace
+#endif
+
+void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, unsigned *result)
+{
+#if defined(SRPSS_HAS_DLSS)
+    const Bridge &b = bridge();
+    if (!b.create || render.isEmpty() || out.isEmpty())
+        return nullptr;
+    return b.create(reinterpret_cast<void *>(quintptr(device)), commandBuffer, unsigned(render.width()),
+                    unsigned(render.height()), unsigned(out.width()), unsigned(out.height()), kDlssQuality,
+                    kFrameDlssFlags, result);
+#else
+    Q_UNUSED(device) Q_UNUSED(commandBuffer) Q_UNUSED(render) Q_UNUSED(out) Q_UNUSED(result)
+    return nullptr;
+#endif
+}
+
+void dlssReleaseFeature(void *feature)
+{
+#if defined(SRPSS_HAS_DLSS)
+    if (feature && bridge().release)
+        bridge().release(feature);
+#else
+    Q_UNUSED(feature)
+#endif
+}
+
+unsigned dlssEvaluate(quint64 device, void *commandBuffer, void *feature, const DlssImage &colour,
+                      const DlssImage &depth, const DlssImage &motion, const DlssImage &out, const QSize &render,
+                      const QPoint &inputBase, const QPoint &outBase, const QPointF &jitter, bool reset,
+                      float frameTimeMs)
+{
+#if defined(SRPSS_HAS_DLSS)
+    const Bridge &b = bridge();
+    if (!b.evaluate)
+        return 0;
+    const SrpssNgxImage c = frameImage(colour, false);
+    const SrpssNgxImage d = frameImage(depth, false);
+    const SrpssNgxImage m = frameImage(motion, false);
+    const SrpssNgxImage o = frameImage(out, true);
+    return b.evaluate(reinterpret_cast<void *>(quintptr(device)), commandBuffer, feature, &c, &d, &m, &o,
+                      unsigned(render.width()), unsigned(render.height()), unsigned(inputBase.x()),
+                      unsigned(inputBase.y()), unsigned(outBase.x()), unsigned(outBase.y()), float(jitter.x()),
+                      float(jitter.y()), 1.0f, 1.0f, reset ? 1 : 0, frameTimeMs);
+#else
+    Q_UNUSED(device) Q_UNUSED(commandBuffer) Q_UNUSED(feature) Q_UNUSED(colour) Q_UNUSED(depth) Q_UNUSED(motion)
+    Q_UNUSED(out) Q_UNUSED(render) Q_UNUSED(inputBase) Q_UNUSED(outBase) Q_UNUSED(jitter) Q_UNUSED(reset)
+    Q_UNUSED(frameTimeMs)
+    return 0;
+#endif
+}
 
 QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                               void *getDeviceProcAddr, quint32 family, quint32 queueIndex, int outWidth,

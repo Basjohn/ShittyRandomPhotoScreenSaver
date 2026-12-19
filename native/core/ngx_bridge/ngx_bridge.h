@@ -23,7 +23,7 @@ extern "C" {
 #  define SRPSS_NGX_EXPORT __attribute__((visibility("default")))
 #endif
 
-#define SRPSS_NGX_BRIDGE_VERSION 2
+#define SRPSS_NGX_BRIDGE_VERSION 3
 #define SRPSS_NGX_MAX_NAMES 32
 #define SRPSS_NGX_NAME_LENGTH 256
 
@@ -81,8 +81,9 @@ typedef void *(*SrpssNgxCreateFn)(void *device, void *commandBuffer, unsigned re
 typedef unsigned (*SrpssNgxEvaluateFn)(void *device, void *commandBuffer, void *feature, const SrpssNgxImage *color,
                                        const SrpssNgxImage *depth, const SrpssNgxImage *motion,
                                        const SrpssNgxImage *output, unsigned renderWidth, unsigned renderHeight,
-                                       float jitterX, float jitterY, float motionScaleX, float motionScaleY,
-                                       int reset, float frameTimeMs);
+                                       unsigned inputBaseX, unsigned inputBaseY, unsigned outputBaseX,
+                                       unsigned outputBaseY, float jitterX, float jitterY, float motionScaleX,
+                                       float motionScaleY, int reset, float frameTimeMs);
 typedef unsigned (*SrpssNgxReleaseFn)(void *feature);
 typedef unsigned (*SrpssNgxShutdownFn)(void *device);
 typedef int (*SrpssNgxInstanceExtensionsFn)(const wchar_t *dataPath, SrpssNgxNames *out);
@@ -107,7 +108,9 @@ SRPSS_NGX_EXPORT int srpss_ngx_facts(void *instance, void *physicalDevice, void 
 /* Version 2 (19 Dec): DLSS Super Resolution itself. NGX initialised on a device and held, its capability parameters
  * kept, until srpss_ngx_shutdown(device) (one thread at a time: the caller's). quality is NVSDK_NGX_PerfQuality_Value
  * (0 Performance, 1 Balanced, 2 Quality, 3 Ultra Performance, 5 DLAA); flags NVSDK_NGX_DLSS_Feature_Flags. The
- * feature is created and evaluated into the caller's command buffer; results are NVSDK_NGX_Result (1: success). */
+ * feature is created and evaluated into the caller's command buffer; results are NVSDK_NGX_Result (1: success).
+ * Version 3 (19 Dec, the frame's evaluate): the evaluate takes the subrects' bases, the inputs' (colour, depth and motion
+ * in one layout) and the output's, in pixels from each image's first row. */
 SRPSS_NGX_EXPORT int srpss_ngx_init(void *instance, void *physicalDevice, void *device, void *getInstanceProcAddr,
                                     void *getDeviceProcAddr, const wchar_t *moduleDir, const wchar_t *dataPath,
                                     unsigned *result);
@@ -119,9 +122,10 @@ SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsig
 SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, void *feature,
                                              const SrpssNgxImage *color, const SrpssNgxImage *depth,
                                              const SrpssNgxImage *motion, const SrpssNgxImage *output,
-                                             unsigned renderWidth, unsigned renderHeight, float jitterX,
-                                             float jitterY, float motionScaleX, float motionScaleY, int reset,
-                                             float frameTimeMs);
+                                             unsigned renderWidth, unsigned renderHeight, unsigned inputBaseX,
+                                             unsigned inputBaseY, unsigned outputBaseX, unsigned outputBaseY,
+                                             float jitterX, float jitterY, float motionScaleX, float motionScaleY,
+                                             int reset, float frameTimeMs);
 SRPSS_NGX_EXPORT unsigned srpss_ngx_release(void *feature);
 SRPSS_NGX_EXPORT unsigned srpss_ngx_shutdown(void *device);
 

@@ -47,17 +47,33 @@ def test_off_the_program_has_no_scale_and_no_lift():
     assert passes["scene_show"].declaration()["scene"] == "scene.colour"
 
 
-def test_on_the_scene_is_scaled_single_sampled_and_lifted_to_the_card():
+def test_on_the_scene_is_scaled_single_sampled_and_upscaled_by_dlss():
     passes, targets = _built((4, True, False, "upscale"))
     assert targets["scene"].scale == (2, 3) and int(targets["scene"].samples) == 1
-    assert targets["near"].scale == (2, 3)
+    assert targets["near"].scale == (2, 3) and targets["motion"].scale == (2, 3)
     assert targets["upscaled"].scale is None and targets["upscaled"].size is None
-    lift = passes["scene_lift"]
-    assert lift.target == "upscaled" and {s.texture for s in lift.samplers} == {"scene.colour", "scene.emission"}
+    lift = passes["scene_lift"]           # the glow's emission only: DLSS writes the colour
+    assert lift.target == "upscaled" and [o.write for o in lift.outputs] == [False, True]
+    dlss = passes["scene_dlss"].declaration()
+    assert (dlss["upscale"], dlss["colour"], dlss["depth"], dlss["motion"], dlss["out"]) == (
+        "dlss", "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
     order = list(passes)
-    assert order.index("near_defocus") < order.index("scene_lift") < order.index("scene_bloom")
+    assert (order.index("near_defocus") < order.index("scene_motion") < order.index("scene_lift")
+            < order.index("scene_dlss") < order.index("scene_bloom"))
     assert passes["scene_bloom"].declaration()["bloom"] == "upscaled.emission"
     assert passes["scene_show"].declaration()["scene"] == "upscaled.colour"
+
+
+def test_the_jitter_moves_raster_and_rays_together():
+    """Every scene program's projection (column 2: ndc = P0 x / -z - P8, so minus) and lens shift (a ray's ndc is the
+    pixel's less it, so plus), none of the probe's."""
+    from rendering.native.extruded_bubble_upscale import jitter_members
+
+    entries = jitter_members()
+    assert entries and all(not name.startswith("probe_") for name, *_ in entries)
+    for name, x, y, sign in entries:
+        assert (x, y, sign) == ((8, 9, -1) if name.endswith("_u_projection") else (0, 1, 1)), name
+    assert {"habitat_u_projection", "backdrop_u_lens_shift", "specks_u_projection"} <= {n for n, *_ in entries}
 
 
 def test_vrs_and_the_upscale_are_told_apart():

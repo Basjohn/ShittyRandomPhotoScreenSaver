@@ -200,7 +200,8 @@ def program(variant: tuple) -> dict:
     # card, one sample (the upscale antialiases), then lifted to the card's size, which the bloom and composite read.
     upscale = "upscale" in flags
     if upscale:
-        from rendering.native.extruded_bubble_upscale import SCALE, UPSCALED
+        from rendering.native.extruded_bubble_upscale import MOTION, SCALE, UPSCALED, jitter_members
+        from rendering.native.mode import UpscaleStep
 
         samples = 1
 
@@ -295,11 +296,17 @@ def program(variant: tuple) -> dict:
                DefocusStep("near_defocus", NEAR, SCENE, when="near_layer")]
     shown = SCENE
     if upscale:
-        passes.append(ModePass("scene_lift", qsb("eb_lift.frag"), "replace", target=UPSCALED,
-                               outputs=(PassOutput(True, replace), PassOutput(True, replace)),
-                               geometry=PassGeometry(qsb("eb_lift.vert"), vertices=3),
-                               samplers=(PassSampler("uScene", f"{SCENE}.colour", **linear),
-                                         PassSampler("uEmission", f"{SCENE}.emission", **linear))))
+        # P2.1: the motion DLSS reads (zero until P2.2), the glow's emission lifted bilinearly (it is soft), then DLSS
+        # Quality writes the card's colour from the scaled scene, its depth and the motion.
+        lifted = PassGeometry(qsb("eb_lift.vert"), vertices=3)
+        passes += [ModePass("scene_motion", qsb("eb_motion.frag"), "replace", target=MOTION,
+                            outputs=(PassOutput(True, replace),), geometry=lifted),
+                   ModePass("scene_lift", qsb("eb_lift.frag"), "replace", target=UPSCALED,
+                            outputs=(PassOutput(False), PassOutput(True, replace)), geometry=lifted,
+                            samplers=(PassSampler("uScene", f"{SCENE}.colour", **linear),
+                                      PassSampler("uEmission", f"{SCENE}.emission", **linear))),
+                   UpscaleStep("scene_dlss", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour",
+                               f"{UPSCALED}.colour", jitter=jitter_members())]
         shown = UPSCALED
     passes += [BloomStep("scene_bloom", f"{shown}.emission"),
                CompositeStep("scene_show", "overlay_glow", f"{shown}.colour", "scene_bloom.glow",
@@ -318,8 +325,9 @@ def program(variant: tuple) -> dict:
         targets.append(ModeTarget(NEAR, (TargetAttachment("colour", "rgba16f"), TargetAttachment("circle", "rgba16f")),
                                   mips=True, scale=SCALE if upscale else None))
     if upscale:
-        targets.append(ModeTarget(UPSCALED, (TargetAttachment("colour", "rgba16f"),
-                                             TargetAttachment("emission", "rgba16f"))))
+        targets += [ModeTarget(MOTION, (TargetAttachment("colour", "rgba16f"),), scale=SCALE),
+                    ModeTarget(UPSCALED, (TargetAttachment("colour", "rgba16f"),
+                                          TargetAttachment("emission", "rgba16f")))]
     streams = [ModeStream(name, name, "instance", _layout(name), used=used_field(name)) for name in INSTANCE_STREAMS]
     streams += [ModeStream("wakes", "wakes", "storage", used=used_field("wakes")),
                 # The drift window (``pack_drift_stream``), the record's ``drift_stream`` field.

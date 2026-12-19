@@ -119,6 +119,7 @@ set(_sources
     src/conventions.cpp
     src/vulkan_context.cpp
     src/upscalers.cpp
+    src/scene_upscale.cpp
     src/thread_probe.cpp
     src/process_counters.cpp
     ${_shader_headers})

@@ -183,6 +183,7 @@
 
 #include "compute_passes.h"
 #include "cube_prefilter.h"
+#include "scene_upscale.h"
 #include "field_recipe.h"
 #include "mesh_buffers.h"
 #include "mode_schema.h"
@@ -196,6 +197,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>
+#include <QtCore/QPointF>
 #include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QSharedPointer>
@@ -408,6 +410,16 @@ enum class DepthTest { None = 0, Never, Less, Equal, LessOrEqual, Greater, NotEq
 bool parseDepthTest(const QString &text, DepthTest *out);
 QString depthTestName(DepthTest test);
 
+// ABI 70 (the whole-scene upscale, P2.1): one entry of an upscale step's "jitter": `sign` times the frame's jitter (NDC,
+// per axis) added to floats `x` and `y` of `member` in every pass drawing a scaled target (a mat4's column-major floats).
+struct UpscaleJitter
+{
+    QByteArray member;
+    int x = 0;
+    int y = 1;
+    double sign = 1.0;
+};
+
 struct ModePass
 {
     QByteArray name;
@@ -497,6 +509,20 @@ struct ModePass
     // ABI 66 (Small_Changes box 2.2): "shading_rate": "2x1" and so on, a coarse per-draw fragment shading rate (VRS),
     // applied where the device supports it at the pass's sample count; empty: 1x1.
     QSize shadingRate;
+    // ABI 70 (the whole-scene upscale, P2.1): an upscale step ({"name", "upscale": "dlss", "colour": "<t>.<a>", "depth":
+    // "<t>.depth", "motion": "<m>.<a>", "out": "<o>.<a>", "jitter": [[member, x, y, sign], ...], "ngx_jitter_sign":
+    // [sx, sy]}, an empty pack): DLSS from the scaled scene (t and m scaled targets of one sample, t with depth) into
+    // the out (an unscaled surface-sized target of one sample, RGBA16F, made with load/store), recorded outside any run
+    // (scene_upscale.h). `target` is the out's target; "ngx_jitter_sign" the signs the jitter reaches NGX with (render
+    // pixels; default 1, 1).
+    bool upscale = false;
+    int upscaleColour = -1;
+    int upscaleColourAttachment = -1;
+    int upscaleMotion = -1;
+    int upscaleMotionAttachment = -1;
+    int upscaleOutAttachment = -1;
+    QList<UpscaleJitter> upscaleJitter;
+    QPointF ngxJitterSign = QPointF(1.0, 1.0);
 
     bool ownVertex() const { return vertex.isValid(); }
     bool batched() const { return !batches.isEmpty(); }
@@ -505,7 +531,8 @@ struct ModePass
     {
         return depthClear                     // ABI 49: no render pass of its own; it marks the next run's begin
             || stage == StageKind::Bloom || stage == StageKind::Defocus || stage == StageKind::Environment
-            || prefilter;                     // ABI 42
+            || prefilter                      // ABI 42
+            || upscale;                       // ABI 70
     }
 };
 
@@ -536,9 +563,26 @@ private:
     quint64 m_unpacked = 0;
 };
 
+// ABI 70: what packFrame adds for the whole-scene upscale. `jitterNdc`: this frame's jitter (NDC) added to the upscale
+// step's listed members of every pass drawing a scaled target, their bases first restored from `settings` (the blocks
+// keep the settings between their changes: never compounded). `previous`: name -> the bytes that member held in the
+// previous accepted frame, for its prev_<name> members (absent: this frame's own, no motion); `current` receives this
+// frame's bytes of each such name, before the jitter.
+struct PackExtras
+{
+    QPointF jitterNdc;
+    const QList<BlockValues> *settings = nullptr;
+    const QHash<QByteArray, QByteArray> *previous = nullptr;
+    QHash<QByteArray, QByteArray> *current = nullptr;
+};
+
 struct ModeProgram
 {
     QList<ModePass> passes;
+    // ABI 70: the names a prev_<name> member follows (every one a member of some pass, of the same type and size), and
+    // the upscale step's index (-1: none).
+    QList<QByteArray> prevNames;
+    int upscaleStep = -1;
     QList<TargetDeclaration> targets; // N3.1: its scene targets (reads derived from the samplers and captures)
     QList<StreamDeclaration> streams; // N3.2: its streams (a record field each)
     QList<StorageBufferDeclaration> buffers; // N3.3: its storage buffers
@@ -597,7 +641,7 @@ struct ModeProgram
     bool packFrame(const frame_abi::Schema &schema, const QByteArray &record, const ModeCard &card, const QSize &target,
                    QList<BlockValues> &blocks, QString *error, const QList<QSize> *passTargets = nullptr,
                    const float *clipCorrection = nullptr, const ModeCard *sceneCard = nullptr,
-                   const ModeCard *scaledCard = nullptr) const;
+                   const ModeCard *scaledCard = nullptr, const PackExtras *extras = nullptr) const;
     // ABI 28: whether pass `p` draws into a scene target of the surface's size (sceneAnchor's: its card is the scene's).
     bool drawsSurfaceSizedScene(int p) const;
     // ABI 69: whether pass `p` draws into a scaled scene target (its card is scaledSceneCard's).
@@ -1184,6 +1228,17 @@ private:
     QStringList m_committed;                 // ABI 43: the textures this record committed (the ready edge's names)
     QHash<QByteArray, quint64> m_fieldFailed; // ABI 43: a field output's generation the frame could not make
     CubePrefilter m_cubePrefilter;           // ABI 42: a cube target's levels (cube_prefilter.h)
+    // ABI 70 (the whole-scene upscale, P2.1): its DLSS step, the jitter's phase (a drawn frame each), the prev_ members'
+    // values (frameSerial's: the previous accepted frame's and this one's), and the sizes the step evaluates at.
+    SceneUpscale m_upscale;
+    quint64 m_jitterFrame = 0;
+    QPointF m_jitterPixels;
+    quint64 m_prevSerial = 0;
+    bool m_prevSeen = false;
+    QHash<QByteArray, QByteArray> m_prevValues;
+    QHash<QByteArray, QByteArray> m_lastValues;
+    QSize m_upscaleRender;
+    QSize m_upscaleCard;
     quint64 m_textureObjects = 0;           // a texture object created or released: the bindings are rebuilt
     QStringList m_textureFailures;           // "<name> could not be created ...", until a new image of that name
     QStringList m_texturesLost;

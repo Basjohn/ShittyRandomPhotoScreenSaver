@@ -8,6 +8,9 @@
 
 #include <QtCore/QByteArrayList>
 #include <QtCore/QJsonObject>
+#include <QtCore/QPoint>
+#include <QtCore/QPointF>
+#include <QtCore/QSize>
 #include <QtCore/QString>
 
 namespace srpss_core {
@@ -35,4 +38,32 @@ QJsonObject upscalerFacts(quint64 instance, quint64 physicalDevice, quint64 devi
 QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                               void *getDeviceProcAddr, quint32 family, quint32 queueIndex, int outWidth,
                               int outHeight, int frames);
+
+// P2.1 (19 Dec, ABI 70; the guide's "DLSS in the frame"): DLSS Super Resolution at Quality inside a frame of a device
+// the core made. NGX is initialised on the device at its first upscale step (dlssDeviceHold, render thread) and held
+// until the device's teardown (dlssDeviceRelease: its queues idle, the deferred objects released, before
+// vkDestroyDevice). False with the reason where DLSS is not built in, the bridge is absent or NGX refuses the device.
+bool dlssDeviceHold(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
+                    void *getDeviceProcAddr, QString *why);
+bool dlssDeviceRelease(quint64 device); // true when NGX was held on it
+// A feature from `render` to `out` (HDR colour, low-resolution motion, auto-exposure), recorded into `commandBuffer`
+// (a VkCommandBuffer of the frame); null with the NGX result. Released by dlssReleaseFeature once no frame in flight
+// uses it (vulkan_context.h deferRawVulkanDestroy, RawVulkanKind::NgxFeature).
+void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, unsigned *result);
+void dlssReleaseFeature(void *feature);
+// An image DLSS reads (in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) or writes (the out, VK_IMAGE_LAYOUT_GENERAL).
+struct DlssImage
+{
+    quint64 image = 0;   // VkImage
+    quint64 view = 0;    // VkImageView
+    quint32 format = 0;  // VkFormat
+    QSize size;          // the image's pixels (its allocation)
+};
+// The evaluate, recorded into `commandBuffer`: the inputs' content of `render` pixels at `inputBase` (colour, depth and
+// motion share one layout), the out's at `outBase`, both in rows from each image's first; `jitter` in render pixels.
+// The NGX result (1: success).
+unsigned dlssEvaluate(quint64 device, void *commandBuffer, void *feature, const DlssImage &colour,
+                      const DlssImage &depth, const DlssImage &motion, const DlssImage &out, const QSize &render,
+                      const QPoint &inputBase, const QPoint &outBase, const QPointF &jitter, bool reset,
+                      float frameTimeMs);
 } // namespace srpss_core

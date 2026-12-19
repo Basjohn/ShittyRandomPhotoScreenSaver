@@ -610,6 +610,33 @@ class PrefilterStep:
 
 
 @dataclass(frozen=True)
+class UpscaleStep:
+    """ABI 70 (the whole-scene upscale, P2.1; Docs/Guides/Upscalers_DLSS_FSR.md): DLSS Quality from a scaled target's
+    ``colour`` (RGBA16F) and its depth (``depth``, "<target>.depth"), and ``motion`` (a scaled target's RGBA16F
+    attachment, its .rg in render pixels), into ``out`` (an unscaled surface-sized target's RGBA16F attachment, which
+    the core makes with load/store); after the passes that drew them. ``jitter``: (member, x float, y float, sign)
+    entries, the frame's jitter (NDC) times sign added to those floats of every pass drawing a scaled target;
+    ``ngx_jitter_sign``: the signs the jitter reaches NGX with (render pixels). One a program; Vulkan with DLSS only.
+    No pack."""
+
+    name: str
+    colour: str
+    depth: str
+    motion: str
+    out: str
+    jitter: tuple[tuple[str, int, int, int], ...] = ()
+    ngx_jitter_sign: tuple[int, int] = (1, 1)
+
+    def declaration(self) -> dict:
+        out = {"name": self.name, "upscale": "dlss", "colour": self.colour, "depth": self.depth,
+               "motion": self.motion, "out": self.out,
+               "jitter": [[str(m), int(x), int(y), int(sign)] for m, x, y, sign in self.jitter]}
+        if tuple(self.ngx_jitter_sign) != (1, 1):
+            out["ngx_jitter_sign"] = [int(v) for v in self.ngx_jitter_sign]
+        return out
+
+
+@dataclass(frozen=True)
 class DepthClearStep:
     """ABI 49 (N5.3): the scene target ``target``'s depth cleared to the far value (every sample, the whole texture)
     with its colour kept, as Python's ``glClear(GL_DEPTH_BUFFER_BIT)`` between layers (Sphere's silhouette masks). It
@@ -945,7 +972,7 @@ class EnvironmentStep:
 
 
 _STEPS = (CapturePass, TransparencyResolve, BloomStep, CompositeStep, DefocusStep, EnvironmentStep, PrefilterStep,
-          DepthClearStep)
+          DepthClearStep, UpscaleStep)
 
 
 def program_json(passes: Sequence[Any], targets: Sequence[ModeTarget | TransparencyTarget] = (),
@@ -1270,5 +1297,5 @@ __all__ = ["BLEND_FACTORS", "BLEND_OPS", "BUILTIN_QUAD_MESH", "BlendState", "COM
            "MAX_BATCHES", "MAX_TARGETS", "MAX_TARGET_COLOUR", "MAX_TARGET_SAMPLES", "MODE_CARD_KEYS", "MODE_CORE_MEMBERS",
            "MeshAttribute", "ModePass", "ModeStream", "ModeTarget", "NativeMode", "PASS_BLENDS", "PassGeometry",
            "PassOutput", "PassSampler", "RecordLayout", "STREAM_KINDS", "TOPOLOGIES",
-           "SAMPLER_FILTERS", "SAMPLER_MIPS", "SAMPLER_WRAPS", "TARGET_FORMATS", "TARGET_RESOLVES", "TargetAttachment", "mode_blocks",
+           "SAMPLER_FILTERS", "SAMPLER_MIPS", "SAMPLER_WRAPS", "TARGET_FORMATS", "TARGET_RESOLVES", "TargetAttachment", "UpscaleStep", "mode_blocks",
            "mode_card", "program_json", "schema_table_entry"]

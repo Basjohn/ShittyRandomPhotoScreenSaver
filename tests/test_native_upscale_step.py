@@ -1,0 +1,83 @@
+"""The core's upscale step (ABI 70, Docs/Guides/Upscalers_DLSS_FSR.md P2.1), GPU-free: Extruded Bubble's on variant parses
+with its step, the out's attachment derived load/store and the scene's depth sampled; each malformed step is refused."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE_DIR = ROOT / "release" / "native_module"
+
+
+@pytest.fixture(scope="module")
+def core():
+    from rendering import native
+
+    return native.load(MODULE_DIR)
+
+
+@pytest.fixture(scope="module")
+def on_variant():
+    from rendering.native.extruded_bubble_program import program
+    from rendering.native.mode import program_json
+
+    built = program((4, True, False, "upscale"))
+    declared, packs = program_json(built["passes"], built["targets"], built["streams"], built["buffers"],
+                                   built["images"], unread=built["unread"])
+    return json.loads(declared), packs
+
+
+def _layout(core, declared, packs):
+    return json.loads(core.module.mode_program_layout(json.dumps(declared), packs))
+
+
+def _step(declared):
+    return next(p for p in declared["passes"] if p.get("upscale"))
+
+
+def test_the_on_variant_parses_with_its_step(core, on_variant):
+    declared, packs = on_variant
+    layout = _layout(core, declared, packs)
+    step = next(p for p in layout["passes"] if p["name"] == "scene_dlss")["upscale"]
+    assert (step["colour"], step["depth"], step["motion"], step["out"]) == (
+        "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
+    assert len(step["jitter"]) == len(_step(declared)["jitter"]) and step["ngx_jitter_sign"] == [1, 1]
+    targets = {t["name"]: t for t in layout["targets"]}
+    colours = {c["name"]: c for c in targets["upscaled"]["colour"]}
+    assert colours["colour"].get("load_store") is True and not colours["emission"].get("load_store")
+    assert targets["scene"]["depth_sampled"] is True
+
+
+@pytest.mark.parametrize("edit", [
+    {"out": "scene.colour"},                          # the out is an unscaled target's
+    {"colour": "upscaled.colour"},                    # the colour a scaled target's
+    {"depth": "near.depth"},                          # the depth the colour's own target's
+    {"motion": "upscaled.colour"},                    # the motion a scaled target's
+    {"upscale": "fsr"},                               # DLSS only
+    {"jitter": [["beads_u_projection", 8, 9, 2]]},    # a sign is 1 or -1
+    {"jitter": [["beads_u_projection", 8, 8, 1]]},    # two floats apart
+    {"ngx_jitter_sign": [1, 0]},
+    {"surprise": 1},                                  # an unknown key
+])
+def test_a_malformed_step_is_refused(core, on_variant, edit):
+    declared, packs = on_variant
+    copy = json.loads(json.dumps(declared))
+    _step(copy).update(edit)
+    with pytest.raises(Exception):
+        _layout(core, copy, packs)
+
+
+def test_a_second_step_and_a_step_before_its_inputs_are_refused(core, on_variant):
+    """A step consumes one empty pack: a copy at the end is a second step; a copy first reads the scene before any pass
+    drew it (each refusal its own message)."""
+    declared, packs = on_variant
+    twice = json.loads(json.dumps(declared))
+    twice["passes"].append(dict(_step(declared), name="scene_dlss_again"))
+    with pytest.raises(Exception, match="one upscale step"):
+        _layout(core, twice, packs + [b""])
+    early = json.loads(json.dumps(declared))
+    early["passes"].insert(0, dict(_step(declared), name="scene_dlss_early"))
+    with pytest.raises(Exception, match="before any pass drew"):
+        _layout(core, early, [b""] + packs)

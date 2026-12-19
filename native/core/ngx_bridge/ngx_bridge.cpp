@@ -249,9 +249,10 @@ SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsig
 SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, void *feature,
                                              const SrpssNgxImage *color, const SrpssNgxImage *depth,
                                              const SrpssNgxImage *motion, const SrpssNgxImage *output,
-                                             unsigned renderWidth, unsigned renderHeight, float jitterX,
-                                             float jitterY, float motionScaleX, float motionScaleY, int reset,
-                                             float frameTimeMs)
+                                             unsigned renderWidth, unsigned renderHeight, unsigned inputBaseX,
+                                             unsigned inputBaseY, unsigned outputBaseX, unsigned outputBaseY,
+                                             float jitterX, float jitterY, float motionScaleX, float motionScaleY,
+                                             int reset, float frameTimeMs)
 {
     Held *h = held(static_cast<VkDevice>(device));
     if (!h || !feature || !color || !depth || !motion || !output)
@@ -269,6 +270,15 @@ SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, 
     eval.InJitterOffsetY = jitterY;
     eval.InRenderSubrectDimensions.Width = renderWidth;
     eval.InRenderSubrectDimensions.Height = renderHeight;
+    // Version 3: the inputs' content (colour, depth and motion share one layout) and the output's at their bases.
+    eval.InColorSubrectBase.X = inputBaseX;
+    eval.InColorSubrectBase.Y = inputBaseY;
+    eval.InDepthSubrectBase.X = inputBaseX;
+    eval.InDepthSubrectBase.Y = inputBaseY;
+    eval.InMVSubrectBase.X = inputBaseX;
+    eval.InMVSubrectBase.Y = inputBaseY;
+    eval.InOutputSubrectBase.X = outputBaseX;
+    eval.InOutputSubrectBase.Y = outputBaseY;
     eval.InReset = reset;
     eval.InMVScaleX = motionScaleX;
     eval.InMVScaleY = motionScaleY;

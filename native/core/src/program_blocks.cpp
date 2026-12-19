@@ -288,6 +288,56 @@ bool BlockValues::setJson(const QJsonObject &values, QString *error)
     return true;
 }
 
+QByteArray BlockValues::memberBytes(const QByteArray &name) const
+{
+    const int index = m_layout.memberIndex(name);
+    if (index < 0)
+        return QByteArray();
+    const BlockMember &member = m_layout.members().at(index);
+    if (member.offset < 0 || member.size <= 0 || qint64(member.offset) + member.size > qint64(m_bytes.size()))
+        return QByteArray();
+    return m_bytes.mid(member.offset, member.size);
+}
+
+bool BlockValues::setMemberBytes(const QByteArray &name, const QByteArray &bytes)
+{
+    const int index = m_layout.memberIndex(name);
+    if (index < 0)
+        return false;
+    const BlockMember &member = m_layout.members().at(index);
+    if (member.offset < 0 || bytes.size() != member.size || qint64(member.offset) + member.size > qint64(m_bytes.size()))
+        return false;
+    std::memcpy(m_bytes.data() + member.offset, bytes.constData(), size_t(bytes.size()));
+    m_filled[index] = true;
+    return true;
+}
+
+bool BlockValues::addToFloat(const QByteArray &name, int component, double delta)
+{
+    const int index = m_layout.memberIndex(name);
+    if (index < 0 || !m_filled[index])
+        return false;
+    const BlockMember &member = m_layout.members().at(index);
+    int floats = 0;
+    switch (member.type) {
+    case QShaderDescription::Float: floats = 1; break;
+    case QShaderDescription::Vec2: floats = 2; break;
+    case QShaderDescription::Vec3: floats = 3; break;
+    case QShaderDescription::Vec4: floats = 4; break;
+    case QShaderDescription::Mat4: floats = member.matrixIsRowMajor ? 0 : 16; break;
+    default: break;
+    }
+    if (member.count != 1 || component < 0 || component >= floats
+        || qint64(member.offset) + 4 * (component + 1) > qint64(m_bytes.size()))
+        return false;
+    float value = 0.0f;
+    char *at = m_bytes.data() + member.offset + 4 * component;
+    std::memcpy(&value, at, 4);
+    value = float(double(value) + delta);
+    std::memcpy(at, &value, 4);
+    return true;
+}
+
 QStringList BlockValues::unfilled() const
 {
     QStringList names;

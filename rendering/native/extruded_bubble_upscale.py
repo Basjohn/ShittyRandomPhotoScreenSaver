@@ -12,12 +12,15 @@ renderer has no such variant.
 """
 from __future__ import annotations
 
+import functools
 from typing import Any
 
 #: DLSS Quality's render scale: two thirds of the card a side.
 SCALE = (2, 3)
-#: The card-sized target the bloom and the composite read.
+#: The card-sized target the bloom and the composite read: DLSS writes its colour, the lift its emission.
 UPSCALED = "upscaled"
+#: The scaled motion target DLSS reads (RGBA16F, its .rg in render pixels; P2.1 writes zero, P2.2 the real motion).
+MOTION = "motion"
 #: The presentation value of the feature (``resolved_quality_features``' ``scene3d_<feature>``).
 FEATURE_KEY = "scene3d_upscale"
 
@@ -48,6 +51,22 @@ def content_rule() -> str:
     (the quotient of two exact integers, correctly rounded, floored)."""
     n, d = SCALE
     return f"max(floor((frame * {2 * n}.0 + {d}.0) / {2 * d}.0), vec2(1.0))"
+
+
+@functools.lru_cache(maxsize=1)
+def jitter_members() -> tuple[tuple[str, int, int, int], ...]:
+    """The upscale step's jitter entries: every scene program's own projection (floats 8 and 9, its column 2: ndc =
+    P0 x / -z - P8, so minus the jitter) and lens shift (floats 0 and 1: a ray's ndc is the pixel's less it, so plus),
+    read from the packs' blocks (the probe's are not drawn into a scaled target). Raster and rays move together."""
+    import re
+
+    from rendering.native.extruded_bubble_shaders import shader_files as scene_files
+
+    names: set[str] = set()
+    for text in scene_files().values():
+        names.update(re.findall(r"\b(\w+_u_projection|\w+_u_lens_shift)\b", text))
+    return tuple((name, 8, 9, -1) if name.endswith("_u_projection") else (name, 0, 1, 1)
+                 for name in sorted(names) if not name.startswith("probe_"))
 
 
 def shader_files() -> dict[str, str]:
@@ -83,7 +102,15 @@ void main() {
 }
 """)
     fragment = fragment.replace("CONTENT_RULE", content_rule())
-    return {"eb_lift.vert": vertex, "eb_lift.frag": fragment}
+    # P2.1: no motion yet (the step's plumbing proven first); P2.2 draws it from the scene's depth and prev_ pose.
+    motion = (version + _BLOCK + """
+layout(location = 0) out vec4 FragColor;
+void main() {
+    FragColor = vec4(0.0, 0.0, 0.0, 0.0 * blk_EbLift.u_target_px.x);
+}
+""")
+    return {"eb_lift.vert": vertex, "eb_lift.frag": fragment, "eb_motion.frag": motion}
 
 
-__all__ = ["FEATURE_KEY", "SCALE", "UPSCALED", "content_rule", "scaled_size", "shader_files", "upscale_on"]
+__all__ = ["FEATURE_KEY", "MOTION", "SCALE", "UPSCALED", "content_rule", "jitter_members", "scaled_size",
+           "shader_files", "upscale_on"]

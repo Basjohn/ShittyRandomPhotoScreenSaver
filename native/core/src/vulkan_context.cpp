@@ -1779,6 +1779,12 @@ void destroyRaw(const RawVulkanObject &object)
     case RawVulkanKind::QueryPool:
         object.functions->vkDestroyQueryPool(device, reinterpret_cast<VkQueryPool>(quintptr(object.handle)), nullptr);
         break;
+    case RawVulkanKind::ImageView:
+        object.functions->vkDestroyImageView(device, reinterpret_cast<VkImageView>(quintptr(object.handle)), nullptr);
+        break;
+    case RawVulkanKind::NgxFeature:
+        dlssReleaseFeature(reinterpret_cast<void *>(quintptr(object.handle)));
+        break;
     }
 }
 
@@ -1895,6 +1901,9 @@ QStringList VulkanDevice::destroy()
         const int raw = releaseAllRawVulkan(m_device);
         if (raw)
             steps << QStringLiteral("raw Vulkan objects destroyed at idle: %1").arg(raw);
+        // ABI 70: NGX held on the device (its features went with the raw objects above) shut down before the device.
+        if (dlssDeviceRelease(m_device))
+            steps << QStringLiteral("NGX shut down");
         if (destroyDevice) {
             destroyDevice(device, nullptr);
             steps << QStringLiteral("vkDestroyDevice");

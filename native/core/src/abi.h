@@ -424,4 +424,10 @@
 // n/d (scaledSceneCard: round(item * n / d) a side, bucketed, the content at the allocation's bottom left), its passes
 // packed with that card and drawn with its triangle. Backward compatible: a program without the key draws exactly as
 // before.
-#define SRPSS_NATIVE_CORE_ABI 69
+// 70 (the same guide, P2.1: DLSS in the frame): an upscale step {"name", "upscale": "dlss", "colour", "depth",
+// "motion", "out", "jitter" (at most 32 entries), "ngx_jitter_sign"} with an empty pack (DLSS Quality from a scaled target's colour, depth
+// and motion into an unscaled surface-sized target's RGBA16F colour, made with load/store; Vulkan with DLSS only, the
+// frame's reason otherwise); its jitter (Halton (2, 3)) on the listed float members of every pass drawing a scaled
+// target; a core member prev_<name>, the previous accepted frame's value of the member <name>. The NGX bridge is
+// version 3 (the evaluate's subrect bases). Backward compatible: a program without them draws exactly as before.
+#define SRPSS_NATIVE_CORE_ABI 70

@@ -35,6 +35,19 @@ namespace fa = frame_abi;
 
 namespace {
 
+// ABI 70: the radical inverse of `index` in `base` (Halton (2, 3)): the upscale step's jitter.
+double haltonPoint(int index, int base)
+{
+    double f = 1.0;
+    double r = 0.0;
+    while (index > 0) {
+        f /= double(base);
+        r += f * double(index % base);
+        index /= base;
+    }
+    return r;
+}
+
 // Each core member's values (L6): one function per row of the table below.
 void valueZeros(const ModeCard &, const QSize &, double *) {}  // its numbers are zeros by definition (uMatrix, the origin)
 void valueOne(const ModeCard &, const QSize &, double *out) { out[0] = 1.0; }
@@ -2153,6 +2166,129 @@ bool checkSortedPack(ModePass &pass, const QShader &sorted, const QList<TargetDe
 }
 
 // D17: a resolve step, a bloom step or a defocus step ({"name", <kind>: ..., ...}, an empty pack; post_stages.h).
+// ABI 70 (the whole-scene upscale, P2.1): an upscale step (ModePass::upscale's form) with an empty pack, after the passes
+// that drew its inputs and its out target. Marks the inputs read and the out's attachment load/store.
+bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, ModeProgram &program, const bool *drawn,
+                      ModePass &pass, QString *error)
+{
+    const QString label = QString::fromLatin1(pass.name);
+    const QStringList allowed { QStringLiteral("name"), QStringLiteral("upscale"), QStringLiteral("colour"),
+                                QStringLiteral("depth"), QStringLiteral("motion"), QStringLiteral("out"),
+                                QStringLiteral("jitter"), QStringLiteral("ngx_jitter_sign") };
+    for (auto it = o.begin(); it != o.end(); ++it) {
+        if (!allowed.contains(it.key())) {
+            *error = QStringLiteral("upscale step '%1': unknown key '%2'").arg(label, it.key());
+            return false;
+        }
+    }
+    if (!pack.isEmpty() || o.value(QStringLiteral("upscale")).toString() != QStringLiteral("dlss")) {
+        *error = QStringLiteral("pass %1 is an upscale step {\"name\", \"upscale\": \"dlss\", \"colour\", \"depth\", "
+                                "\"motion\", \"out\", \"jitter\"} with an empty pack").arg(index);
+        return false;
+    }
+    if (program.upscaleStep >= 0) {
+        *error = QStringLiteral("upscale step '%1': a program has one upscale step").arg(label);
+        return false;
+    }
+    // "<target>.<attachment>" of a declared target: its index and the attachment's (-2 for "depth").
+    const auto texture = [&](const char *key, int *target, int *attachment) {
+        const QByteArray name = o.value(QLatin1String(key)).toString().toLatin1();
+        const qsizetype dot = name.indexOf('.');
+        *target = -1;
+        if (targetTextureName(name)) {
+            for (int t = 0; t < int(program.targets.size()); ++t) {
+                if (program.targets.at(t).name == name.left(dot))
+                    *target = t;
+            }
+        }
+        if (*target < 0) {
+            *error = QStringLiteral("upscale step '%1': \"%2\" is no declared target's texture").arg(label,
+                                                                                                QLatin1String(key));
+            return false;
+        }
+        const QByteArray a = name.mid(dot + 1);
+        *attachment = a == "depth" ? -2 : program.targets.at(*target).colourIndex(a);
+        if (*attachment == -1 || (*attachment == -2 && !program.targets.at(*target).depth)) {
+            *error = QStringLiteral("upscale step '%1': target '%2' has no attachment '%3'")
+                         .arg(label, QString::fromLatin1(program.targets.at(*target).name), QString::fromLatin1(a));
+            return false;
+        }
+        if (!drawn[*target]) {
+            *error = QStringLiteral("upscale step '%1' reads or writes target '%2' before any pass drew into it")
+                         .arg(label, QString::fromLatin1(program.targets.at(*target).name));
+            return false;
+        }
+        return true;
+    };
+    int depthTarget = -1;
+    int depthAttachment = -1;
+    int outTarget = -1;
+    if (!texture("colour", &pass.upscaleColour, &pass.upscaleColourAttachment)
+        || !texture("depth", &depthTarget, &depthAttachment) || !texture("motion", &pass.upscaleMotion,
+                                                                      &pass.upscaleMotionAttachment)
+        || !texture("out", &outTarget, &pass.upscaleOutAttachment))
+        return false;
+    TargetDeclaration &colour = program.targets[pass.upscaleColour];
+    TargetDeclaration &motion = program.targets[pass.upscaleMotion];
+    TargetDeclaration &out = program.targets[outTarget];
+    const auto rgba16f = [](const TargetDeclaration &t, int a) {
+        return a >= 0 && t.colour.at(a).format == TargetFormat::RGBA16F && !t.colour.at(a).borrowed;
+    };
+    if (depthTarget != pass.upscaleColour || depthAttachment != -2 || pass.upscaleColourAttachment < 0
+        || pass.upscaleMotionAttachment < 0 || pass.upscaleOutAttachment < 0 || !colour.scaled() || !motion.scaled()
+        || colour.samples != 1 || motion.samples != 1 || colour.cube || motion.cube
+        || !rgba16f(colour, pass.upscaleColourAttachment) || !rgba16f(motion, pass.upscaleMotionAttachment)) {
+        *error = QStringLiteral("upscale step '%1': its colour and depth are one scaled target's (one sample, RGBA16F "
+                                "colour), its motion a scaled target's RGBA16F attachment").arg(label);
+        return false;
+    }
+    if (outTarget == pass.upscaleColour || outTarget == pass.upscaleMotion || out.scaled() || !out.surfaceSized()
+        || out.samples != 1 || out.cube || out.transparency() || !rgba16f(out, pass.upscaleOutAttachment)) {
+        *error = QStringLiteral("upscale step '%1': its out is an unscaled surface-sized target's RGBA16F attachment "
+                                "(one sample)").arg(label);
+        return false;
+    }
+    const QJsonArray jitter = o.value(QStringLiteral("jitter")).toArray();
+    if (jitter.size() > 32) {
+        *error = QStringLiteral("upscale step '%1': at most 32 jitter entries").arg(label);
+        return false;
+    }
+    for (const QJsonValue &v : jitter) {
+        const QJsonArray e = v.toArray();
+        UpscaleJitter j;
+        j.member = e.size() == 4 ? e.at(0).toString().toLatin1() : QByteArray();
+        j.x = e.at(1).toInt(-1);
+        j.y = e.at(2).toInt(-1);
+        j.sign = e.at(3).toDouble(0.0);
+        if (j.member.isEmpty() || j.x < 0 || j.x > 15 || j.y < 0 || j.y > 15 || j.x == j.y
+            || (j.sign != 1.0 && j.sign != -1.0)) {
+            *error = QStringLiteral("upscale step '%1': a jitter entry is [member, x float, y float, sign 1 or -1] "
+                                    "(floats 0 to 15, apart)").arg(label);
+            return false;
+        }
+        pass.upscaleJitter.append(j);
+    }
+    if (o.contains(QStringLiteral("ngx_jitter_sign"))) {
+        const QJsonArray s = o.value(QStringLiteral("ngx_jitter_sign")).toArray();
+        const double sx = s.at(0).toDouble(0.0);
+        const double sy = s.at(1).toDouble(0.0);
+        if (s.size() != 2 || (sx != 1.0 && sx != -1.0) || (sy != 1.0 && sy != -1.0)) {
+            *error = QStringLiteral("upscale step '%1': \"ngx_jitter_sign\" is [1 or -1, 1 or -1]").arg(label);
+            return false;
+        }
+        pass.ngxJitterSign = QPointF(sx, sy);
+    }
+    colour.colour[pass.upscaleColourAttachment].read = true;
+    colour.depthRead = true;
+    colour.depthSampled = true;
+    motion.colour[pass.upscaleMotionAttachment].read = true;
+    out.colour[pass.upscaleOutAttachment].loadStore = true;
+    pass.upscale = true;
+    pass.target = outTarget;
+    program.upscaleStep = int(program.passes.size());
+    return true;
+}
+
 bool parseStageStep(const QJsonObject &o, int index, const QByteArray &pack, ModeProgram &program, bool *drawn,
                     QList<QByteArray> *bloomSteps, int *defocusSteps, ModePass &pass, QString *error)
 {
@@ -2361,7 +2497,8 @@ QString depthTestName(DepthTest test)
 
 bool isModeCoreMember(const QByteArray &name)
 {
-    return coreMember(name) != nullptr;
+    // ABI 70: a prev_<name> member is the core's (the previous accepted frame's value of <name>; packFrame's extras).
+    return coreMember(name) != nullptr || (name.startsWith("prev_") && name.size() > 5);
 }
 
 bool modeCoreValues(const QByteArray &name, const ModeCard &card, const QSize &target, double *out, int *count)
@@ -3032,6 +3169,10 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 return false;
             }
             program.targets[pass.target].depthClear = true;
+        } else if (o.contains(QStringLiteral("upscale"))) {
+            // ABI 70 (the whole-scene upscale, P2.1): DLSS from the scaled scene into its out, an empty pack.
+            if (!parseUpscaleStep(o, i, fragmentPack, program, drawn, pass, error))
+                return false;
         } else if (o.contains(QStringLiteral("prefilter"))) {
             // ABI 42 (N5.6): a cube target's prefilter step (cube_prefilter.h) with an empty pack: every level of every
             // face from the level above, after the passes that drew its faces this record.
@@ -3229,6 +3370,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             }
         }
         if (!pass.capture && !pass.compute && !pass.prefilter && !pass.depthClear // ABI 49
+            && !pass.upscale                                                       // ABI 70
             && pass.stage != StageKind::TransparencyResolve
             && pass.stage != StageKind::Bloom && pass.stage != StageKind::Defocus
             && pass.stage != StageKind::Environment) {
@@ -3258,6 +3400,30 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
         }
         program.passes.append(pass);
     }
+    // ABI 70: every prev_<name> member follows a member <name> of some pass, of its type and size (never another prev_).
+    for (const ModePass &pass : program.passes) {
+        if (!pass.block.valid())
+            continue;
+        for (const BlockMember &member : pass.block.members()) {
+            if (!member.name.startsWith("prev_") || member.name.size() <= 5)
+                continue;
+            const QByteArray followed = member.name.mid(5);
+            const BlockMember *found = nullptr;
+            for (const ModePass &other : program.passes) {
+                if (other.block.valid() && (found = other.block.member(followed)))
+                    break;
+            }
+            if (!found || followed.startsWith("prev_") || found->type != member.type || found->size != member.size
+                || found->count != member.count) {
+                *error = QStringLiteral("pass '%1': '%2' follows no member '%3' of the program's passes of its type and "
+                                        "size").arg(QString::fromLatin1(pass.name), QString::fromLatin1(member.name),
+                                                    QString::fromLatin1(followed));
+                return false;
+            }
+            if (!program.prevNames.contains(followed))
+                program.prevNames.append(followed);
+        }
+    }
     // N3.4 (D17 point 2): every pass on a transparency target precedes its one resolve step, and nothing samples or
     // captures the owner, or blooms from it, between the target's first pass and its resolve.
     if (!checkTransparencyOrder(program, error))
@@ -3269,6 +3435,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
     // says whether that draws).
     for (const ModePass &pass : program.passes) {
         if (!pass.when.isEmpty() && (pass.compute || pass.capture || pass.face >= 0 || pass.prefilter || pass.depthClear
+                                     || pass.upscale                                           // ABI 70
                                      || pass.stage == StageKind::Bloom || pass.stage == StageKind::Environment)) {
             *error = QStringLiteral("pass '%1': \"when\" is a draw pass's or a defocus step's (not a compute "
                                     "entry, capture, cube face, prefilter, depth clear, bloom or environment step)")
@@ -3540,6 +3707,23 @@ QJsonObject ModeProgram::toJson() const
             p.insert(QStringLiteral("face"), pass.face);         // ABI 42
         if (pass.prefilter)
             p.insert(QStringLiteral("prefilter"), true);         // ABI 42
+        if (pass.upscale) {                                     // ABI 70
+            const auto name = [this](int t, int a) {
+                return QString::fromLatin1(targets.at(t).name + '.'
+                                           + (a == -2 ? QByteArray("depth") : targets.at(t).colour.at(a).name));
+            };
+            QJsonArray jitter;
+            for (const UpscaleJitter &j : pass.upscaleJitter)
+                jitter.append(QJsonArray { QString::fromLatin1(j.member), j.x, j.y, j.sign });
+            p.insert(QStringLiteral("upscale"), QJsonObject {
+                { QStringLiteral("method"), QStringLiteral("dlss") },
+                { QStringLiteral("colour"), name(pass.upscaleColour, pass.upscaleColourAttachment) },
+                { QStringLiteral("depth"), name(pass.upscaleColour, -2) },
+                { QStringLiteral("motion"), name(pass.upscaleMotion, pass.upscaleMotionAttachment) },
+                { QStringLiteral("out"), name(pass.target, pass.upscaleOutAttachment) },
+                { QStringLiteral("jitter"), jitter },
+                { QStringLiteral("ngx_jitter_sign"), QJsonArray { pass.ngxJitterSign.x(), pass.ngxJitterSign.y() } } });
+        }
         if (pass.depthClear)
             p.insert(QStringLiteral("clear_depth"), true);       // ABI 49
         // N3.4 (D17): a stage entry.
@@ -4429,7 +4613,7 @@ bool ModeProgram::packSettings(const QJsonObject &settings, QList<BlockValues> *
 bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, const ModeCard &card,
                             const QSize &surfaceTarget, QList<BlockValues> &blocks, QString *error,
                             const QList<QSize> *passTargets, const float *clipCorrection,
-                            const ModeCard *sceneCard, const ModeCard *scaledCard) const
+                            const ModeCard *sceneCard, const ModeCard *scaledCard, const PackExtras *extras) const
 {
     const QString turned = turnedStagesRefusal(card);
     if (!turned.isEmpty()) {
@@ -4459,6 +4643,15 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
         const ModeCard &passCard = scaledCard && drawsScaledScene(p) ? *scaledCard
                                  : sceneCard && drawsSurfaceSizedScene(p) ? *sceneCard : surfaceCard;
         BlockValues &block = blocks[p];
+        // ABI 70: a jittered member's base is the settings' value (the blocks keep last frame's jittered one).
+        if (extras && extras->settings && upscaleStep >= 0 && scaledCard && drawsScaledScene(p)
+            && p < extras->settings->size()) {
+            for (const UpscaleJitter &j : passes.at(upscaleStep).upscaleJitter) {
+                const QByteArray base = extras->settings->at(p).memberBytes(j.member);
+                if (!base.isEmpty())
+                    block.setMemberBytes(j.member, base);
+            }
+        }
         for (quint32 i = 0; i < schema.fieldCount; ++i) {
             const fa::Field &field = schema.fields[i];
             if (pass.block.member(QByteArray(field.name)) && !streamReads(QByteArray(field.name))
@@ -4492,13 +4685,72 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
                     return false;
             }
         }
-        const QStringList unfilled = block.unfilled();
+        QStringList unfilled = block.unfilled();
+        if (!prevNames.isEmpty())             // ABI 70: filled below, once every pass's values are packed
+            unfilled.removeIf([](const QString &name) { return name.startsWith(QLatin1String("prev_")); });
         if (!unfilled.isEmpty()) {
             *error = QStringLiteral("unfilled: pass '%1' member(s) %2")
                          .arg(QString::fromLatin1(pass.name), unfilled.join(QStringLiteral(", ")));
             return false;
         }
     }
+    const bool jitters = extras && upscaleStep >= 0 && scaledCard && !passes.at(upscaleStep).upscaleJitter.isEmpty();
+    if (prevNames.isEmpty() && !jitters)
+        return true;
+    // ABI 70: this frame's values of the names prev_ members follow (before the jitter), then the prev_ members (the
+    // previous accepted frame's, else this frame's own: no motion) and the jitter.
+    QHash<QByteArray, QByteArray> current;
+    for (const QByteArray &name : prevNames) {
+        for (int p = 0; p < passes.size() && !current.contains(name); ++p) {
+            if (passes.at(p).block.valid() && passes.at(p).block.member(name)) {
+                const QByteArray bytes = blocks.at(p).memberBytes(name);
+                if (!bytes.isEmpty())
+                    current.insert(name, bytes);
+            }
+        }
+    }
+    for (int p = 0; p < passes.size(); ++p) {
+        const ModePass &pass = passes.at(p);
+        if (!pass.block.valid())
+            continue;
+        BlockValues &block = blocks[p];
+        if (!prevNames.isEmpty()) {
+            for (const BlockMember &member : pass.block.members()) {
+                if (!member.name.startsWith("prev_") || member.name.size() <= 5)
+                    continue;
+                const QByteArray followed = member.name.mid(5);
+                const QByteArray bytes = extras && extras->previous && extras->previous->contains(followed)
+                    ? extras->previous->value(followed) : current.value(followed);
+                if (bytes.isEmpty() || !block.setMemberBytes(member.name, bytes)) {
+                    *error = QStringLiteral("pass '%1': '%2' could not take '%3''s value")
+                                 .arg(QString::fromLatin1(pass.name), QString::fromLatin1(member.name),
+                                      QString::fromLatin1(followed));
+                    return false;
+                }
+            }
+            const QStringList unfilled = block.unfilled();
+            if (!unfilled.isEmpty()) {
+                *error = QStringLiteral("unfilled: pass '%1' member(s) %2")
+                             .arg(QString::fromLatin1(pass.name), unfilled.join(QStringLiteral(", ")));
+                return false;
+            }
+        }
+        if (jitters && drawsScaledScene(p)) {
+            for (const UpscaleJitter &j : passes.at(upscaleStep).upscaleJitter) {
+                if (!pass.block.member(j.member))
+                    continue;
+                if (!block.addToFloat(j.member, j.x, j.sign * extras->jitterNdc.x())
+                    || !block.addToFloat(j.member, j.y, j.sign * extras->jitterNdc.y())) {
+                    *error = QStringLiteral("pass '%1': the jitter's '%2' is not a float, vector or mat4 with floats "
+                                            "%3 and %4").arg(QString::fromLatin1(pass.name),
+                                                             QString::fromLatin1(j.member)).arg(j.x).arg(j.y);
+                    return false;
+                }
+            }
+        }
+    }
+    if (extras && extras->current)
+        *extras->current = current;
     return true;
 }
 
@@ -5620,6 +5872,7 @@ void ModeContent::release()
     m_defocusSpecs.clear();
     m_gateRhi = nullptr;                      // the gate is decided again for the next QRhi
     m_dormant = 0;
+    m_upscale.release(m_registry ? m_registry->edges() : 0); // ABI 70: its feature and views, after the frames in flight
     m_targets.release();                      // N3.1: every scene target (D14 point 3: with the content)
     m_targetObjectsSeen = 0;
     m_meshes.release();                       // N3.2 (D15 choice A: with the content)
@@ -6370,13 +6623,49 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
         passTargets = &m_passTargets;
     }
     const QMatrix4x4 correction = targetCorrection(rhi); // N3.2: a vertex stage's uMatrix, corrected once (rule 1)
+    // ABI 70 (the whole-scene upscale, P2.1): the upscale step's jitter, Halton (2, 3), a phase a drawn frame over
+    // max(8, 8 x card area / render area) phases, in render pixels (rows down) to NGX with the step's signs and in NDC
+    // (rows up) on its listed members; the prev_ members' previous frame (frameSerial: a repeated frame is its own).
+    PackExtras extras;
+    const int up = program.upscaleStep;
+    if (up >= 0 && scaled) {
+        m_upscaleRender = QSize(int(scaledCard.sceneItem[2]), int(scaledCard.sceneItem[3]));
+        m_upscaleCard = QSize(int(sceneCard.sceneItem[2]), int(sceneCard.sceneItem[3]));
+        const double renderArea = qMax(1.0, double(m_upscaleRender.width()) * double(m_upscaleRender.height()));
+        const int phases = qMax(8, int(std::ceil(8.0 * double(m_upscaleCard.width()) * double(m_upscaleCard.height())
+                                                 / renderArea)));
+        const int index = int(m_jitterFrame % quint64(phases)) + 1;
+        const double jx = haltonPoint(index, 2) - 0.5;
+        const double jy = haltonPoint(index, 3) - 0.5;
+        const QPointF sign = program.passes.at(up).ngxJitterSign;
+        m_jitterPixels = QPointF(jx * sign.x(), jy * sign.y());
+        extras.jitterNdc = QPointF(2.0 * jx / qMax(1, m_upscaleRender.width()),
+                                   -2.0 * jy / qMax(1, m_upscaleRender.height()));
+        extras.settings = &source.drawnSettings();
+    } else {
+        m_upscaleRender = QSize();
+        m_upscaleCard = QSize();
+    }
+    QHash<QByteArray, QByteArray> current;
+    const bool newFrame = !m_prevSeen || source.frameSerial() != m_prevSerial;
+    if (!program.prevNames.isEmpty()) {
+        extras.previous = newFrame ? &m_lastValues : nullptr;
+        extras.current = &current;
+    }
     if (!program.packFrame(schema, still ? QByteArray() : source.frameRecord(), source.drawnCard(),
                            target.texture->pixelSize(), m_blocks, &m_reason, passTargets, correction.constData(),
-                           anchored ? &sceneCard : nullptr, scaled ? &scaledCard : nullptr)) {
+                           anchored ? &sceneCard : nullptr, scaled ? &scaledCard : nullptr, &extras)) {
         m_refused = true;                     // a value with no defined conversion: the frame is refused (M4)
         m_blocksGeneration = 0;               // the next frame starts from the packed settings again
         return;
     }
+    if (!program.prevNames.isEmpty() && newFrame) {
+        m_lastValues = current;
+        m_prevSerial = source.frameSerial();
+        m_prevSeen = true;
+    }
+    if (up >= 0 && scaled)
+        ++m_jitterFrame;
     QJsonArray passes;
     for (int i = 0; i < program.passes.size(); ++i) {
         QJsonObject p;
@@ -8689,6 +8978,32 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // N3.4 (D17 point 6): the layer's mips and the clip, then a run on the onto target (gather, sprites).
             const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
             recordDefocus(rhi, cb, i, &pending, cleared, readback);
+            ++i;
+            continue;
+        }
+        if (pass.upscale) {
+            // ABI 70 (the whole-scene upscale, P2.1): DLSS from the scaled scene into the out, outside any run.
+            const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
+            if (pending) {
+                cb->resourceUpdate(pending);  // the external commands follow what QRhi holds
+                pending = nullptr;
+            }
+            SceneUpscaleFrame frame;
+            const SceneTargets::Target *scene = m_targets.target(pass.upscaleColour);
+            const SceneTargets::Target *motion = m_targets.target(pass.upscaleMotion);
+            const SceneTargets::Target *out = m_targets.target(pass.target);
+            if (scene && motion && out) {
+                frame.colour = scene->colour[pass.upscaleColourAttachment].get();
+                frame.depth = scene->depth.get();
+                frame.motion = motion->colour[pass.upscaleMotionAttachment].get();
+                frame.out = out->colour[pass.upscaleOutAttachment].get();
+            }
+            frame.render = m_upscaleRender;
+            frame.card = m_upscaleCard;
+            frame.jitter = m_jitterPixels;
+            QString upscaleError;
+            if (!m_upscale.record(rhi, cb, frame, m_registry ? m_registry->edges() : 0, &upscaleError))
+                m_reason = upscaleError;
             ++i;
             continue;
         }

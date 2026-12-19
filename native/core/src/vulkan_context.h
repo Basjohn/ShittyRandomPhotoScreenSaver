@@ -125,6 +125,8 @@ QJsonObject deviceCreateFailuresJson();
 // Never a wait inside a frame. One device per window (D6), so a device's stamps are its window's edges.
 enum class RawVulkanKind {
     QueryPool = 0, // the GPU timer's timestamp pool (gpu_timer.cpp)
+    ImageView = 1, // ABI 70: a view the whole-scene upscale reads or writes a target through (scene_upscale.cpp)
+    NgxFeature = 2, // ABI 70: a DLSS feature (upscalers.h dlssReleaseFeature); `handle` is its pointer
 };
 struct RawVulkanObject
 {

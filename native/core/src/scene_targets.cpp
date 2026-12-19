@@ -208,13 +208,15 @@ bool TargetDeclaration::sameLayout(const TargetDeclaration &o) const
         || transparencyOf != o.transparencyOf || owner != o.owner || borrow != o.borrow || mips != o.mips // N3.4
         || exact != o.exact || selfMips != o.selfMips // ABI 33
         || cube != o.cube                     // ABI 42
-        || depthClear != o.depthClear)        // ABI 49
+        || depthClear != o.depthClear         // ABI 49
+        || scaleNum != o.scaleNum || scaleDen != o.scaleDen) // ABI 69
         return false;
     for (qsizetype i = 0; i < colour.size(); ++i) {
         const TargetAttachment &a = colour.at(i);
         const TargetAttachment &b = o.colour.at(i);
         if (a.name != b.name || a.format != b.format || a.read != b.read || a.nearest != b.nearest
-            || a.borrowed != b.borrowed || a.ownerColour != b.ownerColour || a.mipsRead != b.mipsRead) // ABI 33
+            || a.borrowed != b.borrowed || a.ownerColour != b.ownerColour || a.mipsRead != b.mipsRead // ABI 33
+            || a.loadStore != b.loadStore)    // ABI 70
             return false;
         for (int c = 0; c < 4; ++c) {
             if (a.clear[c] != b.clear[c])
@@ -251,6 +253,8 @@ QJsonObject TargetDeclaration::toJson() const
         c.insert(QStringLiteral("resolve"), a.nearest ? QStringLiteral("nearest") : QStringLiteral("average"));
         c.insert(QStringLiteral("borrowed"), a.borrowed); // N3.4
         c.insert(QStringLiteral("mips_read"), a.mipsRead); // ABI 33
+        if (a.loadStore)
+            c.insert(QStringLiteral("load_store"), true); // ABI 70
         list.append(c);
     }
     o.insert(QStringLiteral("colour"), list);
@@ -1198,6 +1202,8 @@ bool SceneTargets::step(Target &t, int index, QString *error)
         QRhiTexture::Flags flags = t.samples > 1 ? QRhiTexture::Flags(QRhiTexture::RenderTarget) : readableFlags;
         if (t.decl.selfMips && a.mipsRead)
             flags |= QRhiTexture::UsedWithLoadStore; // ABI 33: its chain is the core's box kernel's (image stores)
+        if (a.loadStore)
+            flags |= QRhiTexture::UsedWithLoadStore; // ABI 70: the upscale step's out (DLSS's image store)
         if (t.decl.cube)
             flags |= QRhiTexture::CubeMap | QRhiTexture::MipMapped; // ABI 42: the probe's cube, its chain the prefilter's
         bool ok = make(t.colour[k], format, t.samples, flags, name);

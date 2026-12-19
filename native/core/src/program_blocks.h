@@ -96,6 +96,13 @@ public:
     QStringList unfilled() const;
     QStringList filled() const;
     const QByteArray &bytes() const { return m_bytes; }
+    // ABI 70 (the whole-scene upscale's prev_ members and jitter): a packed member's bytes as they stand (empty when the
+    // name is no member); set back whole (refused unless `bytes` is exactly the member's reflected size), which fills it.
+    QByteArray memberBytes(const QByteArray &name) const;
+    bool setMemberBytes(const QByteArray &name, const QByteArray &bytes);
+    // ABI 70: `delta` added to one float of a float, vecN or mat4 member (`component`: its k-th float in memory order, a
+    // mat4's column-major); false for any other member, a component past it or a member not yet filled.
+    bool addToFloat(const QByteArray &name, int component, double delta);
 
 private:
     BlockLayout m_layout;
