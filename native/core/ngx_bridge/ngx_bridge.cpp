@@ -48,7 +48,8 @@ struct Discovery
             common.PathListInfo.Length = 1;
         }
         common.LoggingInfo.LoggingCallback = keepMessage;
-        common.LoggingInfo.MinimumLoggingLevel = NVSDK_NGX_LOGGING_LEVEL_VERBOSE;
+        // ON: NGX's errors and warnings (P2.3 done, 19 Dec); VERBOSE formatted a message every evaluate.
+        common.LoggingInfo.MinimumLoggingLevel = NVSDK_NGX_LOGGING_LEVEL_ON;
         common.LoggingInfo.DisableOtherLoggingSinks = true;
         info.SDKVersion = NVSDK_NGX_Version_API;
         info.FeatureID = NVSDK_NGX_Feature_SuperSampling;

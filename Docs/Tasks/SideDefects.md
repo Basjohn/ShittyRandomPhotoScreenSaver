@@ -16,9 +16,13 @@ stall pair) and a lab check owed at reuse.
 
 - [ ] **The core's `frames(n)` has no deadline of its own (found 19 Dec, R-309's diagnosis).** `host_frames`
       (`native/core/src/module.cpp:489`) waits for the hidden host's render thread with no bound, so a stuck render
-      thread would hang a tool or test forever instead of raising with a reason (R-309 was a Python loop, not this).
-      Next: a bounded wait that raises with the render thread's last step, at the next native build that touches the
-      hidden host.
+      thread would hang a tool or test forever instead of raising with a reason (R-309 was a Python loop, not this). Not
+      a plain timeout: `RenderThread::run` is a blocking queued call whose work captures the caller's stack
+      (`renderFrames`' `&ok`, `&lostError`, the host's `&s`), so a wait that timed out and returned would let the render
+      thread write into a dead frame. The safe shape: the work's results held on the heap, a timeout marking the host
+      wedged (every later call refuses with the step it was in, and close leaks the thread instead of joining it), the
+      deadline generous (first-frame pipeline compiles). Lifecycle code, so the lead's review; no live hang needs it
+      (R-309 was Python), so it waits for the next native work on the hidden host.
 - [ ] **A Studio tooltip test fails under the chunked suite's load (found 19 Dec, the suite after proposal 3).**
       `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme` raised "the
       long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run `20261219_144323_d244583e`) after

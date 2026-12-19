@@ -329,9 +329,9 @@ the modes and primitive
      scene the scaled scene's. Cost (the GPU idle, input 1200, 240 frames, Vulkan,
      `performance/upscalers/20261219_cost/p23_*`): native 6.81 ms median and 9.20 p90, DLSS 5.38 and 7.63. The shells
      are back to 0.78 ms at the card's size, and the rest of the rise is the 4K glass and near targets' clears outside
-     the units, which native pays too. [~] until the operator has seen it. Left: the NGX log level back to warnings at
-     the next native build (verbose formats every evaluate). The NGX log level returns to warnings once nothing is being
-     diagnosed (verbose formats every evaluate).
+     the units, which native pays too. [~] until the operator has seen it. The NGX log level is back to errors and
+     warnings (`NVSDK_NGX_LOGGING_LEVEL_ON`; verbose formatted every evaluate). The NGX log level returns to warnings
+     once nothing is being diagnosed (verbose formats every evaluate).
 
 ## Proof
 
