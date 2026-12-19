@@ -208,7 +208,7 @@ def test_the_page_is_cards_in_a_grid_that_is_two_columns_wide_and_one_narrow(qt_
 def test_an_activation_carries_each_modes_tier_from_the_3d_settings(tmp_path):
     from types import SimpleNamespace
 
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from engine.display_manager import DisplayManager
     from widgets.spotify_visualizer.config_applier import (
         apply_presentation_vis_mode_kwargs,
@@ -221,7 +221,7 @@ def test_an_activation_carries_each_modes_tier_from_the_3d_settings(tmp_path):
     manager.set("scene3d.visualizers_detail", "Performance")
     manager.set("scene3d.shockwave_grid_detail", "KAK")
     display = SimpleNamespace(settings_manager=manager)
-    model = SpotifyVisualizerSettings()
+    model = VisualizerSettings()
     kwargs = {mode: DisplayManager._visualizer_presentation_kwargs(display, model, mode)
               for mode in ("extruded_spectrum", "shockwave_grid", "spectrum")}
     assert kwargs["extruded_spectrum"]["scene3d_detail"] == "Performance"      # follows its family

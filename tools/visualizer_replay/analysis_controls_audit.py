@@ -75,9 +75,9 @@ def technical_keys(mode: str) -> dict:
 
 def baseline_values(mode: str, settings: dict) -> dict:
     """The resolved value of every owned technical key (what the baseline run uses)."""
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
 
-    model = SpotifyVisualizerSettings.from_mapping(settings, apply_preset_overlay=False, resolve_preset_indices=False)
+    model = VisualizerSettings.from_mapping(settings, apply_preset_overlay=False, resolve_preset_indices=False)
     values = {}
     for suffix, (key, _defn) in technical_keys(mode).items():
         values[key] = getattr(model, key, None)

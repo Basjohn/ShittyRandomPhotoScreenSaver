@@ -126,7 +126,7 @@ def test_old_sphere_profile_copies_raw_spectrum_once_and_preserves_explicit_valu
 
 
 def test_owned_source_and_complete_worker_profile_ignore_mutable_spectrum_settings():
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_presets import get_custom_preset_index
     from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
     from widgets.spotify_visualizer.technical_config import build_technical_cache, resolve_technical_config
@@ -137,8 +137,8 @@ def test_owned_source_and_complete_worker_profile_ignore_mutable_spectrum_settin
         "sphere_input_gain": .63, "sphere_transient_clamp": .92,
         "sphere_analysis_notch_positions": [[0., "Bass"], [.23, "Mid"], [.61, "High"], [1., "End"]],
     }
-    first = SpotifyVisualizerSettings.from_mapping(config, apply_preset_overlay=False, resolve_preset_indices=False)
-    second = SpotifyVisualizerSettings.from_mapping({**config,
+    first = VisualizerSettings.from_mapping(config, apply_preset_overlay=False, resolve_preset_indices=False)
+    second = VisualizerSettings.from_mapping({**config,
         "spectrum_bar_count": 8, "spectrum_input_gain": 1.8, "spectrum_agc_strength": .91,
         "spectrum_dynamic_range_enabled": True, "spectrum_sensitivity": 2.1,
         "spectrum_lane_transient_mix": .01, "spectrum_mirrored": False,

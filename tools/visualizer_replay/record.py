@@ -14,7 +14,6 @@ music: they stay local (``logs/``).
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict
 import math
 import os
 from pathlib import Path
@@ -61,7 +60,7 @@ def _resample(values, count: int) -> tuple[float, ...]:
 
 def _configured_engine():
     """A private engine configured as Sphere's activation configures the shared one."""
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from core.threading.manager import ThreadManager
     from widgets.spotify_visualizer.beat_engine import _SpotifyBeatEngine
@@ -74,8 +73,7 @@ def _configured_engine():
     with copied_settings_manager("visualizer_replay_record") as manager:     # a scratch copy of the profile
         section = manager.get("widgets.spotify_visualizer") or {}
     activation = resolve_visualizer_activation_payload(dict(section), mode="sphere")
-    model = SpotifyVisualizerSettings.from_mapping(activation.resolved_config, apply_preset_overlay=False,
-                                                   resolve_preset_indices=False)
+    model = VisualizerSettings.for_activation(activation.resolved_config)
     thread_manager = ThreadManager.create_helper_manager()
 
     def factory(count):
@@ -103,7 +101,7 @@ def _configured_engine():
                     backend.set_reader_manager(thread_manager)
                 return backend
             engine.set_capture_backend_factory(capture_factory)
-        apply_engine_vis_mode_kwargs(engine, resolve_mode_source_config("sphere", asdict(model)))
+        apply_engine_vis_mode_kwargs(engine, resolve_mode_source_config("sphere", model.kwargs()))
         engine.set_waveform_history_demand(True)
         engine.get_pre_agc_analysis_spectrum()  # Request publication before the first analysis.
         return controller, engine

@@ -170,9 +170,10 @@ TRANSITION_SPELLINGS: dict[str, tuple[Claim, ...]] = {
 
 WIDGET_SPELLINGS: dict[str, tuple[Claim, ...]] = {
     "spotify_visualizer": (
-        Claim("package `widgets/spotify_visualizer/` (every audio source, not Spotify only), "
-              "`core/settings/models/_spotify_visualizer.py`, `rendering/quick/qml/VisualizerPresentation.qml`",
-              (_p("widgets/spotify_visualizer/__init__.py"), _p("core/settings/models/_spotify_visualizer.py"),
+        Claim("package `widgets/spotify_visualizer/` (every audio source, not Spotify only), the settings section "
+              "`widgets.spotify_visualizer` (`core/settings/models/visualizer/`), "
+              "`rendering/quick/qml/VisualizerPresentation.qml`",
+              (_p("widgets/spotify_visualizer/__init__.py"), _p("core/settings/models/visualizer/__init__.py"),
                _p("rendering/quick/qml/VisualizerPresentation.qml"))),
     ),
     "steam_progress": (

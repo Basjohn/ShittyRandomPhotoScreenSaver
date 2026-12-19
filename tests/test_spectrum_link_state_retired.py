@@ -34,13 +34,13 @@ def test_section_and_dotted_input_drop_the_link_leaf() -> None:
 def test_typed_model_neither_reads_nor_serializes_the_link_leaf() -> None:
     import pytest
 
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
 
     # Retired: the leaf is dropped where input is loaded; reaching the model it is refused, never read.
     with pytest.raises(LegacyVisualizerInput):
-        SpotifyVisualizerSettings.from_mapping({_KEY: True, "mode": "spectrum"})
-    model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section({_KEY: True, "mode": "spectrum"}))
+        VisualizerSettings.from_mapping({_KEY: True, "mode": "spectrum"})
+    model = VisualizerSettings.from_mapping(migrate_visualizer_section({_KEY: True, "mode": "spectrum"}))
     assert not hasattr(model, _KEY)
     serialized = model.to_dict()
     assert not any(key.endswith(_KEY) for key in serialized)

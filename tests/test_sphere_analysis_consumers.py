@@ -7,7 +7,6 @@ capture has supplied one.
 """
 from __future__ import annotations
 
-from dataclasses import asdict
 
 import pytest
 
@@ -32,9 +31,9 @@ _WORKER_ONLY_CANONICAL_KEYS = {
 
 
 def _sphere_settings(**overrides):
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
 
-    return SpotifyVisualizerSettings.from_mapping(
+    return VisualizerSettings.from_mapping(
         {"mode": "sphere", **overrides},
         apply_preset_overlay=False,
         resolve_preset_indices=False,
@@ -66,7 +65,7 @@ def _configured_sphere_worker(**overrides):
     controller.settings_model = model
     controller.technical_config_cache = build_technical_cache(None, model)
     engine = controller.ensure_engine()
-    source = resolve_mode_source_config("sphere", asdict(model))
+    source = resolve_mode_source_config("sphere", model.kwargs())
     assert apply_engine_vis_mode_kwargs(engine, source)
     technical = resolve_technical_config(controller.technical_config_cache, "sphere")
     apply_controller_technical_config(
@@ -123,7 +122,7 @@ def test_sphere_technical_whitelist_keeps_only_consumed_values_persisted(qt_app)
     }
     assert {key: technical[key] for key in _SPHERE_ANALYSIS_KEYS} == expected
 
-    persisted = asdict(model)
+    persisted = model.kwargs()
     for key, canonical_key in _WORKER_ONLY_CANONICAL_KEYS.items():
         assert f"sphere_{key}" not in persisted
         assert technical[key] == require_canonical_default(

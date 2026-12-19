@@ -287,16 +287,14 @@ def resolved_settings(values: Mapping[str, Any]) -> dict:
 
 
 def _model(values: Mapping[str, Any]):
-    from core.settings.models import SpotifyVisualizerSettings
-    return SpotifyVisualizerSettings.from_mapping(resolved_settings(values), apply_preset_overlay=False,
-                                                  resolve_preset_indices=False)
+    from core.settings.models.visualizer import VisualizerSettings
+    return VisualizerSettings.for_activation(resolved_settings(values))
 
 
 def _mode_kwargs(values: Mapping[str, Any], model=None) -> dict:
     """The per-mode kwargs the production configuration applies (``configure_offline_controller``'s own steps)."""
-    from dataclasses import asdict
     from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
-    return resolve_mode_source_config(MODE, asdict(_model(values) if model is None else model))
+    return resolve_mode_source_config(MODE, (_model(values) if model is None else model).kwargs())
 
 
 def simulation_keys() -> frozenset[str]:

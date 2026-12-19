@@ -21,7 +21,7 @@ from pathlib import Path as _Path  # noqa: E402
 if str(_Path(__file__).resolve().parents[2]) not in _sys.path:
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
 from core.settings.visualizer_presets import resolve_visualizer_activation_payload
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from rendering.gl_programs import extruded_bubble_scene as scene
 from tools.visualizer_replay.driver import replay_clip
 from tools.visualizer_replay.engine import ReplayBeatEngine
@@ -103,8 +103,8 @@ def run(args):
             raise ValueError('--set requires KEY=JSON')
         overrides[key] = json.loads(value)
     settings.update(overrides)
-    settings = asdict(SpotifyVisualizerSettings.from_mapping(
-        settings, apply_preset_overlay=False, resolve_preset_indices=False))
+    settings = VisualizerSettings.from_mapping(
+        settings, apply_preset_overlay=False, resolve_preset_indices=False).kwargs()
     if args.probe_controls:
         off = FeatureClip(clip.name + '_playback_off', tuple(replace(frame, playing=False) for frame in clip.frames))
 

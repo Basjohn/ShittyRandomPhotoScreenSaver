@@ -22,7 +22,7 @@ from core.settings import visualizer_presets as vp
 from tests import _gui_thread_disk_watch as disk
 from tests import _settings_cost_counters as cost_counters
 from tests.test_settings_visualizer_route_write_cost import (
-    KEY_LOCAL_VISUALIZER_SETTINGS,
+    VISUALIZER_ROUTE_SETTINGS,
     _SliderEdits,
     _manager,
     _mode_click,
@@ -92,7 +92,7 @@ def test_the_saver_clicks_and_a_display_move_touch_no_disk_on_the_gui_thread(tmp
         other = first if owner.controller.mode_id == target else target
         _mode_click(store, saver, owner, compute, other, unused, prepared=prepared)
     _no_touches(touches, "a mode click (prepared and cold)")
-    for key in KEY_LOCAL_VISUALIZER_SETTINGS:
+    for key in VISUALIZER_ROUTE_SETTINGS:
         _route_write(store, key)
     store.get("widgets.spotify_visualizer")
     store.set("widgets.spotify_visualizer.mode", first)

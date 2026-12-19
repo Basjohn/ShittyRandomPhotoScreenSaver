@@ -11,7 +11,7 @@ from __future__ import annotations
 
 
 from core.settings.defaults import get_default_settings
-from core.settings.models import PER_MODE_TECHNICAL_MODES, SpotifyVisualizerSettings
+from core.settings.models import PER_MODE_TECHNICAL_MODES, VisualizerSettings
 from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
 from tools import visualizer_preset_repair as repair
 
@@ -56,10 +56,10 @@ class TestDefaultSettingsContainTransientKeys:
 
 
 class TestSettingsModelResolvers:
-    """Verify SpotifyVisualizerSettings resolve methods for transient keys."""
+    """Verify VisualizerSettings resolve methods for transient keys."""
 
-    def _make_model(self, **overrides) -> SpotifyVisualizerSettings:
-        return SpotifyVisualizerSettings(**overrides)
+    def _make_model(self, **overrides) -> VisualizerSettings:
+        return VisualizerSettings(**overrides)
 
     def test_resolve_kick_lane_gain_default(self):
         # A default model resolves each mode's canonical per-mode value (these

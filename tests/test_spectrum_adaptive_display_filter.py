@@ -100,12 +100,12 @@ def test_pixel_band_bounds_the_unchanged_shader_height_transfer():
 
 
 def test_extra_calm_is_one_canonical_owned_logical_control_and_studio_value():
-    from core.settings.models._spotify_visualizer import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_mode_settings import require_mode_settings
     from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
     from ui.studio.spectrum_adapter import build_schema, engine_values
     control = require_mode_settings('spectrum').control('spectrum_extra_calm')
-    model = SpotifyVisualizerSettings.from_mapping({'mode':'spectrum', 'spectrum_extra_calm':.63}, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping({'mode':'spectrum', 'spectrum_extra_calm':.63}, apply_preset_overlay=False)
     assert model.spectrum_extra_calm == .63
     from types import SimpleNamespace
     state = SimpleNamespace()

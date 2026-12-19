@@ -719,6 +719,18 @@ def get_profile_lender_modes(mode_id: str) -> tuple[str, ...]:
     return tuple(lenders)
 
 
+def get_borrowed_setting_keys(mode_id: str) -> tuple[str, ...]:
+    """The stored keys of another mode's slice that ``mode_id``'s activation reads without borrowing that mode's
+    profile: the Spectrum transient lane's mix, which the one shared BeatEngine carries for a mode with no technical
+    suffixes of its own (``widgets.spotify_visualizer.technical_config``). The stored value, not one resolved through
+    Spectrum's preset (Spectrum is no lender)."""
+
+    descriptor = get_visualizer_mode_descriptor(mode_id)
+    if descriptor.mode_id in ("spectrum", "extruded_spectrum") or descriptor.technical_setting_suffixes is not None:
+        return ()
+    return ("spectrum_lane_transient_mix",)
+
+
 _MODE_SETTING_FAMILY_SUFFIXES: dict[str, tuple[str, ...]] = {
     "rainbow": ("rainbow_enabled", "rainbow_speed"),
     "shared_bar": ("bar_fill_color", "bar_border_color", "bar_border_opacity"),

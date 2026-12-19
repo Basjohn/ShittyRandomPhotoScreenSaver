@@ -51,11 +51,11 @@ def test_extruded_body_alpha_is_not_an_authored_setting_or_a_second_gl_alpha():
     from rendering.gl_programs.extruded_spectrum_program import EXTRUDED_FRAGMENT_SOURCE
     import json
     from pathlib import Path
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
 
     default = get_raw_default_settings()["widgets"]["spotify_visualizer"]
     assert "extruded_spectrum_body_alpha" not in default
-    assert "extruded_spectrum_body_alpha" not in SpotifyVisualizerSettings.__dataclass_fields__
+    assert "extruded_spectrum_body_alpha" not in VisualizerSettings.__dataclass_fields__
     root = Path(__file__).resolve().parents[1] / "presets" / "visualizer_modes" / "extruded_spectrum"
     for path in root.glob("preset_*.json"):
         settings = json.loads(path.read_text(encoding="utf-8"))["snapshot"]["widgets"]["spotify_visualizer"]

@@ -2,7 +2,7 @@
 import pytest
 
 from core.settings.default_contract import require_canonical_default
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
 from tests.test_bubble_spec_ui import body
 from ui.settings_undo import SettingsUndo
@@ -15,11 +15,11 @@ def test_custom_nodes_roundtrip_model_snapshot_import_and_runtime_projection():
     points = [.12, .77, .83, .21]
     config = {'bubble_gradient_direction': 'custom', 'bubble_gradient_endpoints': points,
               'bubble_gradient_semantics_version': 2}
-    model = SpotifyVisualizerSettings.from_mapping(config, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(config, apply_preset_overlay=False)
     assert model.bubble_gradient_direction == 'custom'
     assert model.bubble_gradient_endpoints == points
     saved = model.to_dict()
-    reloaded = SpotifyVisualizerSettings.from_mapping(saved, apply_preset_overlay=False)
+    reloaded = VisualizerSettings.from_mapping(saved, apply_preset_overlay=False)
     assert reloaded.bubble_gradient_endpoints == points
     normalized = normalize_visualizer_mode_payload('bubble', config)
     assert normalized['bubble_gradient_endpoints'] == points
@@ -35,7 +35,7 @@ def test_custom_nodes_roundtrip_model_snapshot_import_and_runtime_projection():
 
 @pytest.mark.parametrize('value', (None, [0., 0., 0., 0.], [1., 2.], [float('nan'), 0., 1., 1.]))
 def test_bad_nodes_use_the_single_canonical_default(value):
-    model = SpotifyVisualizerSettings.from_mapping({'bubble_gradient_endpoints': value}, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping({'bubble_gradient_endpoints': value}, apply_preset_overlay=False)
     assert model.bubble_gradient_endpoints == require_canonical_default('widgets.spotify_visualizer.bubble_gradient_endpoints')
 
 

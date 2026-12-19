@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from core.settings.models import SpotifyVisualizerSettings
-from core.settings.models._visualizer_helpers import PER_MODE_TECHNICAL_MODES
+from core.settings.models.visualizer import VisualizerSettings
 from core.settings.visualizer_mode_registry import get_technical_profile_mode
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from core.settings.default_contract import require_canonical_default
@@ -17,9 +16,10 @@ from core.settings.default_contract import require_canonical_default
 
 def build_technical_cache(
     widget: Any,
-    model: SpotifyVisualizerSettings,
+    model: VisualizerSettings,
 ) -> Dict[str, Dict[str, Any]]:
-    """Return the complete canonical/preset-resolved technical map per mode.
+    """Return the canonical/preset-resolved technical map of each technical profile ``model`` can resolve: an
+    activation's, its own mode's (and its lenders'); a whole section's, every mode's.
 
     ``widget`` remains in the established call signature for compatibility with
     existing callers; it is deliberately unused.  Resolution failures are
@@ -28,8 +28,7 @@ def build_technical_cache(
     """
 
     cache: Dict[str, Dict[str, Any]] = {}
-    spectrum_lane_transient_mix = model.resolve_spectrum_lane_transient_mix()
-    for mode_key in PER_MODE_TECHNICAL_MODES:
+    for mode_key in model.technical_modes():
         mode_config: Dict[str, Any] = {
             "bar_count": model.resolve_bar_count(mode_key),
             "dynamic_floor": model.resolve_dynamic_floor(mode_key),
@@ -50,7 +49,7 @@ def build_technical_cache(
                 model.resolve_spectrum_lane_transient_mix_for_mode(mode_key)
                 if mode_key == "extruded_spectrum"
                 else (
-                    spectrum_lane_transient_mix
+                    model.resolve_spectrum_lane_transient_mix()
                     if get_visualizer_mode_descriptor(mode_key).technical_setting_suffixes is None
                     else require_canonical_default("widgets.spotify_visualizer.spectrum_lane_transient_mix")
                 )

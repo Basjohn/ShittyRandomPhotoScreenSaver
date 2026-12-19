@@ -242,19 +242,24 @@ def resolve_visualizer_activation_payload(
     mode: str | None = None,
     prefix: str = "widgets.spotify_visualizer",
 ) -> VisualizerActivationPayload:
-    """Resolve one canonical runtime/settings activation payload."""
-    source: Mapping[str, Any] = config if isinstance(config, Mapping) else {}
-    normalized_live = normalize_visualizer_section_mapping(
-        source,
-        prefix=prefix,
-        apply_preset_overlay=False,
+    """Resolve one canonical runtime/settings activation payload. Its ``resolved_config`` is what the activation of
+    its mode reads, not the whole section: the shared slice, the mode's slice and its lenders', and the keys it
+    borrows (``visualizer_settings_snapshot.activation_visualizer_section``)."""
+    from core.settings.sliced_roots import SHARED_SLICE
+    from core.settings.visualizer_settings_snapshot import (
+        activation_visualizer_section,
+        canonical_visualizer_slices,
+        same_canonical_section,
     )
-    mode_key = str(mode or normalized_live.get("mode") or source.get("mode") or "bubble")
+
+    source: Mapping[str, Any] = config if isinstance(config, Mapping) else {}
+    live_mode = canonical_visualizer_slices(source, prefix=prefix, only=())[SHARED_SLICE].get("mode")
+    mode_key = str(mode or live_mode or source.get("mode") or "bubble")
     mode_key = builtins.str(mode_key).strip().lower()
     if mode_key not in MODES:
         mode_key = "bubble"
 
-    live_mode = normalized_live.get("mode")
+    normalized_live = activation_visualizer_section(source, mode_key)
     normalized_live["mode"] = mode_key
     preset_index = resolve_preset_index_from_mapping(mode_key, normalized_live, prefix=prefix)
     resolved_config = apply_preset_to_config(mode_key, preset_index, dict(normalized_live))
@@ -268,14 +273,9 @@ def resolve_visualizer_activation_payload(
     # When the overlays changed nothing (a preset step already applied this preset) and the mode is the section's own
     # (the first pass derived the active mode's mirrored keys for it), the section is the canonical one above, a
     # fixed point of this pass too (tests/test_visualizer_canonical_outputs.py), so it is not rebuilt.
-    from core.settings.visualizer_settings_snapshot import same_canonical_section
     if live_mode != mode_key or not same_canonical_section(resolved_config, normalized_live):
-        resolved_config = normalize_visualizer_section_mapping(
-            resolved_config,
-            prefix=prefix,
-            apply_preset_overlay=False,
-            resolve_preset_indices=False,
-        )
+        resolved_config = activation_visualizer_section(resolved_config, mode_key, resolve_preset_indices=False,
+                                                        borrowed_as_given=True)
     resolved_config["mode"] = mode_key
 
     preset_key = get_preset_key(mode_key)

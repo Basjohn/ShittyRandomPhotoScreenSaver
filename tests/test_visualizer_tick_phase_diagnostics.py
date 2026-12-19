@@ -30,7 +30,7 @@ _PHASES = (
 
 def _bubble_tick_state():
     from core.settings.default_contract import get_raw_default_settings
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
     from widgets.spotify_visualizer.logical_tick_state import (
         install_default_logical_tick_state,
@@ -54,7 +54,7 @@ def _bubble_tick_state():
     controller.enabled = True
     controller.playing = True
     controller.engine = _Engine()
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         dict(get_raw_default_settings()["widgets"]["spotify_visualizer"])
     )
     technical = dict(build_technical_cache(None, model)["bubble"])

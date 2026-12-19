@@ -12,10 +12,14 @@ and the click takes one while those inputs are still the ones it was prepared fr
 * The stored inputs are compared by identity: a stored value is never changed in place (``JsonSettingsStore.peek``)
   and every write replaces the object, so the same objects are the same settings. The catalogue and abilities are
   compared by identity too (``same_inputs_token``).
-* An entry is taken once: its section, Custom cache, model and canonical copy pass to that click and its write, never
-  to a second caller, so nothing a click or the runtime changes can reach a later click.
-* The store's normalisation pair (``SettingsManager``'s write derivation) is recorded when a step is taken, not when it
-  is prepared, so preparing never displaces the pair an earlier click's write derives from.
+* An entry is taken once: its section, Custom cache and settings pass to that click and its write, never to a second
+  caller, so nothing a click or the runtime changes can reach a later click.
+* A step is kept per whole stored section (every slice's identity), not per the slices it read: its write carries the
+  whole target section, so a step resolved before another slice changed would write that slice back. Every write
+  that can come between a preparation and its click on the saver (a view save, a route save, a mode write) changes
+  the shared or the active slice anyway.
+* The step's section holds the slice memo's own canonical slices (``visualizer_settings_snapshot``), so its write
+  costs identity checks.
 """
 from __future__ import annotations
 
@@ -31,8 +35,7 @@ class PreparedPresetStep(NamedTuple):
 
     target: Any                 # VisualizerRuntimePresetCycleTarget: the click's own section and Custom cache
     activation: Any             # VisualizerActivationPayload of ``target``
-    model: Any                  # SpotifyVisualizerSettings built from the activation's resolved config
-    write_pair: tuple | None    # (catalogue_state, private canonical section) for the step's write, or None
+    model: Any                  # VisualizerSettings the activation draws (``VisualizerSettings.for_activation``)
 
 
 class PreparedPresetSteps:

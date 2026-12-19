@@ -5,7 +5,7 @@ from copy import deepcopy
 
 import pytest
 
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     get_profile_lender_modes,
@@ -66,7 +66,7 @@ def test_missing_3d_profile_keys_copy_the_selected_spectrum_preset_once(mode: st
     # cannot alter it through a hidden lender route.
     changed_source = deepcopy(migrated)
     changed_source["preset_spectrum"] = 0
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         changed_source, apply_preset_overlay=False, resolve_preset_indices=False
     )
     technical = resolve_technical_config(build_technical_cache(None, model), mode)
@@ -80,7 +80,7 @@ def test_missing_3d_profile_keys_copy_the_selected_spectrum_preset_once(mode: st
 
 @pytest.mark.parametrize("mode", ("extruded_spectrum", "shockwave_grid"))
 def test_owned_source_profile_projects_to_the_single_shared_dsp_seam(mode: str) -> None:
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         {
             "mode": mode,
             f"{mode}_mirrored": False,
@@ -103,7 +103,7 @@ def test_owned_source_profile_projects_to_the_single_shared_dsp_seam(mode: str) 
 
 
 def test_extruded_projection_carries_its_owned_bar_and_ghost_values_to_consumers() -> None:
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         {
             "mode": "extruded_spectrum",
             "extruded_spectrum_bar_fill_color": [17, 34, 51, 128],
@@ -143,17 +143,17 @@ def test_runtime_profile_resolution_has_no_other_mode_lenders() -> None:
     )
     # This model-level assertion catches a descriptor edit that changes routing
     # without updating cache construction.
-    model = SpotifyVisualizerSettings.from_mapping({"mode": "extruded_spectrum"})
+    model = VisualizerSettings.from_mapping({"mode": "extruded_spectrum"})
     assert resolve_technical_config(build_technical_cache(None, model), "extruded_spectrum")["bar_count"] == (
         model.extruded_spectrum_bar_count
     )
 
 
 def test_legacy_extruded_fill_promotion_keeps_the_pre_alpha_body_opaque() -> None:
-    legacy = SpotifyVisualizerSettings.from_mapping(
+    legacy = VisualizerSettings.from_mapping(
         migrate_visualizer_section({"bar_fill_color": [17, 34, 51, 230]}), apply_preset_overlay=False
     )
-    explicit = SpotifyVisualizerSettings.from_mapping(
+    explicit = VisualizerSettings.from_mapping(
         {"extruded_spectrum_bar_fill_color": [17, 34, 51, 230]},
         apply_preset_overlay=False,
     )

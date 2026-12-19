@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.settings.default_contract import require_canonical_default
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_mode_settings import control_runtime_attr, require_mode_settings
 
 
@@ -30,7 +30,7 @@ def test_spectrum_declared_input_migrations_apply_each_private_alias_once(values
                 self.writes[key] = self.writes.get(key, 0) + 1
             object.__setattr__(self, key, value)
 
-    model = SpotifyVisualizerSettings.from_mapping(values, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(values, apply_preset_overlay=False)
     assert model.spectrum_render_mode == mode
     assert model.spectrum_unique_colors is unique
     serialized = model.to_dict()
@@ -133,7 +133,7 @@ def test_spectrum_specs_reach_real_source_logical_presentation_and_capture_param
         assert list(decor[key]) == values[key] if isinstance(values[key], list) else decor[key] == values[key], key
     style = _common_style(logical)
     assert style["single_piece"] is False and style["border_radius"] == 19.0 and style["bar_gap"] == 3.5
-    model = SpotifyVisualizerSettings.from_mapping(values, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(values, apply_preset_overlay=False)
     assert model.spectrum_border_radius == 19.0
     assert spec.control("spectrum_border_radius").high == 12.0
     assert spec.control("spectrum_border_radius").admit(100.0, 0.0) == 20.0

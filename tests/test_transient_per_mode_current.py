@@ -402,9 +402,9 @@ class TestTransientMixSettingsModel:
     def test_defaults_present_on_model_follow_canonical_authority(self):
         """Mutable product defaults come from the canonical settings authority."""
         from core.settings.default_contract import require_canonical_default
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        model = SpotifyVisualizerSettings()
+        model = VisualizerSettings()
         for key in self._MIX_KEYS:
             assert getattr(model, key) == pytest.approx(
                 require_canonical_default(f"widgets.spotify_visualizer.{key}")
@@ -412,7 +412,7 @@ class TestTransientMixSettingsModel:
 
     def test_round_trip_from_mapping(self):
         """Custom values should survive from_mapping → to_dict → from_mapping."""
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         from core.settings import visualizer_presets as vp
         custom = {
             'mode': 'spectrum',
@@ -423,7 +423,7 @@ class TestTransientMixSettingsModel:
             'bubble_transient_mix_bass': 0.1,
             'bubble_transient_mix_vocal': 0.8,
         }
-        model = SpotifyVisualizerSettings.from_mapping(custom)
+        model = VisualizerSettings.from_mapping(custom)
         exported = model.to_dict()
         prefix = 'widgets.spotify_visualizer.'
         for key in self._MIX_KEYS:
@@ -435,9 +435,9 @@ class TestTransientMixSettingsModel:
     def test_resolver_methods_follow_canonical_defaults(self):
         """Resolver methods should follow canonical mutable per-mode defaults."""
         from core.settings.default_contract import require_canonical_default
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        model = SpotifyVisualizerSettings()
+        model = VisualizerSettings()
         resolver_by_key = {
             "spectrum_lane_transient_mix": model.resolve_spectrum_lane_transient_mix,
             "bubble_transient_mix_bass": model.resolve_bubble_transient_mix_bass,

@@ -258,13 +258,13 @@ def test_bubble_discrete_edge_reaches_first_visible_state_on_next_lane_free_tick
     controller.playing = True
     controller.engine = _Engine()
     from core.settings.default_contract import get_raw_default_settings
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from widgets.spotify_visualizer.quick_technical_config import (
         apply_controller_technical_config,
     )
     from widgets.spotify_visualizer.technical_config import build_technical_cache
 
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         dict(get_raw_default_settings()["widgets"]["spotify_visualizer"])
     )
     technical = dict(build_technical_cache(None, model)["bubble"])

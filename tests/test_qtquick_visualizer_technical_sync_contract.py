@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from rendering.quick.runtime import QuickDisplayRuntime
 from rendering.quick.scene_controller import QuickSceneFactory
 from rendering.quick.state import QuickWindowPolicy
@@ -95,8 +95,8 @@ class _TechnicalEngine:
         )
 
 
-def _bubble_technical_model() -> SpotifyVisualizerSettings:
-    return SpotifyVisualizerSettings.from_mapping(
+def _bubble_technical_model() -> VisualizerSettings:
+    return VisualizerSettings.from_mapping(
         {
             "mode": "bubble",
             # Per-mode technical state.  These are intentionally non-default so
@@ -121,7 +121,7 @@ def _bubble_technical_model() -> SpotifyVisualizerSettings:
     )
 
 
-def _mode_technical_model(mode: str) -> SpotifyVisualizerSettings:
+def _mode_technical_model(mode: str) -> VisualizerSettings:
     payload: dict[str, object] = {
         "mode": mode,
         f"{mode}_transient_clamp": 1.66,
@@ -134,14 +134,14 @@ def _mode_technical_model(mode: str) -> SpotifyVisualizerSettings:
             bubble_transient_mix_bass=0.58,
             bubble_transient_mix_vocal=0.29,
         )
-    return SpotifyVisualizerSettings.from_mapping(
+    return VisualizerSettings.from_mapping(
         payload,
         apply_preset_overlay=False,
     )
 
 
 def _owner_with_cached_model(
-    model: SpotifyVisualizerSettings,
+    model: VisualizerSettings,
     *,
     engine: _TechnicalEngine | None = None,
 ) -> tuple[QuickDisplayVisualizerOwner, _TechnicalEngine, dict[str, object]]:

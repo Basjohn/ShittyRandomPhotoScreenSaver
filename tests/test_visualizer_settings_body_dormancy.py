@@ -178,7 +178,7 @@ def test_settings_recreation_preserves_enabled_and_disabled_state():
 
 
 def test_save_load_serialization_constructs_no_body():
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
 
     constructions: list[str] = []
     _make_host(_authority(), ["spectrum", "bubble"], constructions=constructions, retirements=[])
@@ -188,14 +188,14 @@ def test_save_load_serialization_constructs_no_body():
         "mode": "bubble",
         "mode_activation": build_visualizer_mode_activation(("spectrum", "bubble")),
     }
-    model = SpotifyVisualizerSettings.from_mapping(payload, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(payload, apply_preset_overlay=False)
     persisted = model.to_dict()
 
     class _Dummy:
         def get(self, key, default=None):
             return persisted.get(key, default)
 
-    SpotifyVisualizerSettings.from_settings(_Dummy())
+    VisualizerSettings.from_settings(_Dummy())
     assert constructions == []
 
 

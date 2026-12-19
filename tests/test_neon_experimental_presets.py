@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from core.settings.default_contract import require_canonical_default
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
 from core.settings.visualizer_presets import (
     apply_preset_to_config, build_normalized_custom_snapshot, get_custom_preset_index,
@@ -35,7 +35,7 @@ def test_each_current_neon_art_file_has_owned_schema_roundtrip_and_independent_v
         assert not set(view)&set(settings)
         normalized=normalize_visualizer_mode_payload(mode,settings)
         assert normalize_visualizer_mode_payload(mode,normalized)==normalized
-        model=SpotifyVisualizerSettings.from_mapping(normalized,apply_preset_overlay=False,resolve_preset_indices=False)
+        model=VisualizerSettings.from_mapping(normalized,apply_preset_overlay=False,resolve_preset_indices=False)
         assert normalize_visualizer_mode_payload(mode,model.to_dict())==normalized
         live={**require_canonical_default('widgets.spotify_visualizer'),
               'mode':mode,'preset_shockwave_grid':index,

@@ -2,22 +2,21 @@
 
 No curated visualizer preset can be a fixed oracle for these capabilities.
 """
-from dataclasses import asdict
 
 
 def test_owned_ghost_rainbow_survives_model_save_reload_and_normalization():
-    from core.settings.models._spotify_visualizer import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
 
     for spectrum, extruded in ((True, False), (False, True)):
-        model = SpotifyVisualizerSettings.from_mapping({
+        model = VisualizerSettings.from_mapping({
             "spectrum_rainbow_ghost": spectrum,
             "extruded_spectrum_rainbow_ghost": extruded,
         }, apply_preset_overlay=False)
         persisted = model.to_dict()
-        restored = SpotifyVisualizerSettings.from_mapping(persisted, apply_preset_overlay=False)
-        assert asdict(restored)["spectrum_rainbow_ghost"] is spectrum
-        assert asdict(restored)["extruded_spectrum_rainbow_ghost"] is extruded
+        restored = VisualizerSettings.from_mapping(persisted, apply_preset_overlay=False)
+        assert restored.kwargs()["spectrum_rainbow_ghost"] is spectrum
+        assert restored.kwargs()["extruded_spectrum_rainbow_ghost"] is extruded
         assert normalize_visualizer_mode_payload(
             "spectrum", {"mode": "spectrum", "spectrum_rainbow_ghost": spectrum}
         )["spectrum_rainbow_ghost"] is spectrum

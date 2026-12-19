@@ -18,7 +18,7 @@ import pytest
 from core.settings.default_contract import DASHBOARD_PROFILE, NORMAL_PROFILE, require_canonical_default
 from core.settings.defaults import get_default_settings
 from core.settings import models
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key, is_mode_active
 from core.settings.visualizer_presets import (
@@ -72,7 +72,7 @@ def test_canonical_default_is_a_bool_in_every_profile(profile):
 
 
 def test_typed_model_field_defaults_from_canonical_authority_and_serialises():
-    model = SpotifyVisualizerSettings()
+    model = VisualizerSettings()
     assert model.expanded_display_requested is _canonical()
     model.expanded_display_requested = _flipped()
     assert model.to_dict()[DOTTED] is _flipped()
@@ -93,8 +93,8 @@ def test_normaliser_falls_back_to_the_canonical_default_for_malformed_input(raw)
 
 
 def test_model_construction_normalises_a_hand_built_value():
-    assert SpotifyVisualizerSettings(expanded_display_requested="off").expanded_display_requested is False
-    assert SpotifyVisualizerSettings(expanded_display_requested="on").expanded_display_requested is True
+    assert VisualizerSettings(expanded_display_requested="off").expanded_display_requested is False
+    assert VisualizerSettings(expanded_display_requested="on").expanded_display_requested is True
 
 
 @pytest.mark.parametrize("value", [True, False])

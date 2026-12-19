@@ -7,7 +7,7 @@ legacy migration can be proven directly here.
 from __future__ import annotations
 
 from core.settings.default_settings import DEFAULT_SETTINGS
-from core.settings.models._spotify_visualizer import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     build_visualizer_mode_activation,
@@ -67,7 +67,7 @@ def test_sphere_is_a_standard_selectable_registry_mode() -> None:
 
 def test_model_serializes_only_current_mode_activation_schema() -> None:
     selected = ("spectrum", "bubble", "sphere")
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         {"mode_activation": build_visualizer_mode_activation(selected)}
     )
     payload = model.to_dict()

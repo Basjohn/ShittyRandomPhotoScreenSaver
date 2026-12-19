@@ -176,7 +176,7 @@ class AcceptancePresentation:
     def parameters(self, model: Any, mode: str) -> dict:
         if mode != self.mode:
             raise ValueError(f'acceptance presentation for {self.mode} cannot configure {mode}')
-        return {**asdict(model), 'scene3d_detail': self.scene3d_detail}
+        return {**model.kwargs(), 'scene3d_detail': self.scene3d_detail}
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,6 +186,14 @@ class AcceptanceConfiguration:
 
     def provenance(self) -> dict:
         return {'visualizer': dict(self.visualizer), 'presentation': asdict(self.presentation)}
+
+    def settings_model(self) -> Any:
+        """What an activation of the presentation's mode draws from these settings (the production owner's
+        ``VisualizerSettings``: the shared model, the mode's model and its lenders', the keys it borrows)."""
+        from core.settings.models.visualizer import VisualizerSettings, activation_modes
+
+        return VisualizerSettings.from_mapping(self.visualizer, apply_preset_overlay=False, resolve_preset_indices=False,
+                                               modes=activation_modes(self.presentation.mode))
 
 
 def _acceptance_presentation(mode: str, run_key: str | None) -> AcceptancePresentation:
@@ -273,7 +281,6 @@ def projected_presentation(configuration: AcceptanceConfiguration):
     fact replaces initialization defaults before any parameter is inspected.
     """
     from types import SimpleNamespace
-    from core.settings.models import SpotifyVisualizerSettings
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
     from widgets.spotify_visualizer.presentation_state import VisualizerPresentationState, install_default_presentation_state
     from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
@@ -281,8 +288,7 @@ def projected_presentation(configuration: AcceptanceConfiguration):
     mode = configuration.presentation.mode
     state = VisualizerPresentationState(SimpleNamespace(mode_id=mode))
     install_default_presentation_state(state)
-    model = SpotifyVisualizerSettings.from_mapping(configuration.visualizer, apply_preset_overlay=False,
-                                                   resolve_preset_indices=False)
+    model = configuration.settings_model()
     kwargs = resolve_mode_source_config(mode, configuration.presentation.parameters(model, mode))
     apply_presentation_vis_mode_kwargs(state, kwargs)
     return state
@@ -295,13 +301,11 @@ def projected_capture_host(configuration: AcceptanceConfiguration):
     peaks or timing. Actual record/draw eligibility still belongs to a production-owner material run.
     """
     from types import SimpleNamespace
-    from core.settings.models import SpotifyVisualizerSettings
     from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
     from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
 
     mode = configuration.presentation.mode
-    model = SpotifyVisualizerSettings.from_mapping(configuration.visualizer, apply_preset_overlay=False,
-                                                   resolve_preset_indices=False)
+    model = configuration.settings_model()
     kwargs = resolve_mode_source_config(mode, configuration.presentation.parameters(model, mode))
     host = SimpleNamespace(presentation_config_host=projected_presentation(configuration),
                            _bar_count=model.resolve_bar_count(mode))

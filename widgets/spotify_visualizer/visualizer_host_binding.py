@@ -22,7 +22,7 @@ geometry, layout observer, external stack obstacles, ``authored_layout_enabled``
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from core.logging.logger import get_logger
@@ -468,7 +468,7 @@ class VisualizerHostBinding:
             # (``logical_edges.configure_logical_controller``, the engine
             # worker's session configures through it too).
             owner.configure(
-                logical_kwargs=asdict(model),
+                logical_kwargs=model.kwargs(),
                 presentation_kwargs=services.presentation_kwargs(model, mode),
                 technical_config=resolve_technical_config(technical_cache, mode),
                 thread_manager=services.thread_manager(),

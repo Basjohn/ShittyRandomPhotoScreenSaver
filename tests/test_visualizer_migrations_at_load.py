@@ -17,7 +17,7 @@ from core.settings.bubble_gradient_semantics import (
     CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION,
     migrate_legacy_bubble_gradient_direction,
 )
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_migrations import (
     LEGACY_VISUALIZER_KEYS,
     LegacyVisualizerInput,
@@ -123,7 +123,7 @@ def _legacy_inputs():
 @pytest.mark.parametrize("data", _legacy_inputs(), ids=lambda data: "legacy")
 def test_the_hot_path_refuses_what_a_migration_reads(data):
     with pytest.raises(LegacyVisualizerInput):
-        SpotifyVisualizerSettings.from_mapping(data, apply_preset_overlay=False)
+        VisualizerSettings.from_mapping(data, apply_preset_overlay=False)
     with pytest.raises(LegacyVisualizerInput):
         normalize_visualizer_section_mapping(data, apply_preset_overlay=False)
 
@@ -135,7 +135,7 @@ def test_the_refusal_control_a_hot_path_without_it_migrates_or_drops_quietly(mon
     monkeypatch.setattr(visualizer_migrations, "refuse_legacy_visualizer_input", lambda *a, **k: None)
     for data in _legacy_inputs():
         try:
-            SpotifyVisualizerSettings.from_mapping(data, apply_preset_overlay=False)
+            VisualizerSettings.from_mapping(data, apply_preset_overlay=False)
         except LegacyVisualizerInput:
             pytest.fail("refused without the refusal")
         except (TypeError, ValueError):

@@ -58,15 +58,15 @@ def normalize_expanded_display_requested(value: Any) -> bool:
 
 
 # The widget's outer route (admission, display, placement): each one's canonical value is its own stored value
-# coerced, read by no migration, preset or other setting. A widgets write that changes only these (a display
-# move's Save) re-normalises them alone (``normalize_visualizer_section_from_canonical``).
+# coerced, read by no migration, preset or other setting. They are shared keys: a widgets write that changes only these
+# (a display move's Save) pays the shared slice's pass, every mode slice coming from the slice memo.
 _ROUTE_READS: Dict[str, Callable[[Any], Any]] = {
     "enabled": bool,
     "visualizers_enabled": bool,
     "monitor": str,
     "position": str,
 }
-KEY_LOCAL_VISUALIZER_SETTINGS: Tuple[str, ...] = tuple(_ROUTE_READS)
+VISUALIZER_ROUTE_SETTINGS: Tuple[str, ...] = tuple(_ROUTE_READS)
 
 # The shared keys' stored forms, in stored order (the preset indices follow, ``preset_store_rules``).
 SHARED_STORE_RULES: Dict[str, Callable[[Any], Any]] = {
@@ -90,8 +90,8 @@ SHARED_STORE_RULES: Dict[str, Callable[[Any], Any]] = {
 }
 
 
-def normalize_key_local_visualizer_value(key: str, value: Any) -> Any:
-    """The canonical stored form of one key-local setting: its read coercion, then its stored form."""
+def visualizer_route_value(key: str, value: Any) -> Any:
+    """The canonical stored form of one route setting: its read coercion, then its stored form."""
 
     return SHARED_STORE_RULES[key](_ROUTE_READS[key](value))
 
@@ -189,7 +189,7 @@ class VisualizerSharedModel:
 
     @staticmethod
     def normalize_fields(target: Any) -> None:
-        """The shared repairs on ``target``'s attributes (this model, or the flat model until step 3)."""
+        """The shared repairs on the model's attributes (run by ``__post_init__``)."""
         target.expanded_display_requested = normalize_expanded_display_requested(target.expanded_display_requested)
         target.fullscreen_overlays = normalize_fullscreen_overlays(target.fullscreen_overlays)
         target.preset_references = normalize_preset_references(target.preset_references)
@@ -252,6 +252,12 @@ class VisualizerSharedModel:
 
     def to_slice(self) -> Dict[str, Any]:
         return {key: store(getattr(self, key)) for key, store in self.store_rules().items()}
+
+    @staticmethod
+    def read_slices(values: Mapping[str, Any]) -> tuple[str, ...]:
+        """The member slices the normalisation of the shared slice ``values`` reads: the active mode's, for the
+        Rainbow mirrors (``sliced_roots.SliceMemo`` keeps a shared slice only while they hold the same values)."""
+        return (coerce_visualizer_mode_id(values.get("mode", visualizer_default("mode"))),)
 
     @classmethod
     def normalize_slice(

@@ -1,129 +1,51 @@
-"""Canonical normalization helpers for visualizer section mappings.
+"""Canonical normalisation of Visualizer section mappings, slice by slice (Settings_Architecture_For_Growth, proposals
+1 and 4, step 3).
 
-Nothing here migrates: old input is migrated once where it is loaded (``core.settings.visualizer_migrations``)."""
+A section is its shared slice and one slice per mode (``VISUALIZER_SLICED_ROOT``). Each slice is normalised alone by
+its model and remembered (``sliced_roots.SliceMemo``, one for the Visualizer, per preset catalogue): a slice that is one
+of its last canonical forms costs a comparison, so a write, a preset step or an activation pays the slices it changed.
+The whole section's canonical form is the join, in the order the section has always been written
+(``visualizer_section_order``). Nothing here migrates: old input is migrated once where it is loaded
+(``core.settings.visualizer_migrations``) and refused by the slice that holds it."""
 from __future__ import annotations
 
 import threading
 from typing import Any, Dict, Mapping
 
-from core.settings.models import SpotifyVisualizerSettings
-from core.settings.stored_values import changed_keys, freeze, same_stored_value
-from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, coerce_visualizer_mode_id
+from core.settings.sliced_roots import SHARED_SLICE, SliceMemo
+from core.settings.stored_values import FrozenDict, same_stored_value
+from core.settings.visualizer_mode_registry import (
+    VISUALIZER_SLICED_ROOT,
+    coerce_visualizer_mode_id,
+    get_borrowed_setting_keys,
+    visualizer_setting_slice,
+)
 
 _PREFIX = "widgets.spotify_visualizer"
 
-
-def _lookup_scoped_value(
-    data: Mapping[str, Any],
-    key: str,
-    *,
-    prefix: str,
-) -> Any:
-    if key in data:
-        return data.get(key)
-    dotted = f"{prefix}.{key}"
-    if dotted in data:
-        return data.get(dotted)
-    return None
-
-
-#: The legacy shared Rainbow keys of a canonical section: mirrors of the active mode's own Rainbow keys, written by
-#: every normalisation (the model reads ``<mode prefix>rainbow_*``, never these, and ``_resolve_per_mode_rainbow_mapping``
-#: takes the mirror from the model's output). No normalisation reads them back from its input, so with ``mode`` they
-#: are the section keys a mode write changes that no activation depends on (``visualizer_mode_activation``).
+#: The legacy shared Rainbow keys of a canonical section: mirrors of the active mode's own Rainbow keys, derived by the
+#: shared slice's normalisation from the active slice. No normalisation reads them back from its input, so with
+#: ``mode`` they are the shared keys a mode write changes that no activation depends on (``visualizer_mode_activation``).
 ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS: tuple[str, ...] = ("rainbow_enabled", "rainbow_speed")
 
-
-def _resolve_per_mode_rainbow_mapping(
-    data: Mapping[str, Any],
-    normalized: Dict[str, Any],
-    *,
-    prefix: str,
-) -> Dict[str, Any]:
-    """Each mode's stored Rainbow pair, from ``data`` rather than the model (``VisualizerModeModel.stored_rainbow``)."""
-    from core.settings.models.visualizer import visualizer_mode_models
-
-    def lookup(key: str) -> Any:
-        return _lookup_scoped_value(data, key, prefix=prefix)
-
-    for model in visualizer_mode_models():
-        normalized.update(model.stored_rainbow(lookup, normalized))
-    return normalized
+_MEMO_LOCK = threading.Lock()
+_MEMO: SliceMemo | None = None
 
 
-# The normaliser's last few outputs, per (prefix, overlay, index resolution) and preset catalogue. The normaliser is
-# idempotent without the preset overlay (R-212; proven per mode in tests/test_visualizer_canonical_outputs.py; with the
-# overlay it is not, so overlay passes are never remembered), so an input equal to one of them,
-# value for value and type for type, is already canonical: it costs a comparison and a copy, not a rebuild (a preset
-# click re-normalised its canonical section in the activation twice more, 18 Dec). Poison-proof by construction:
-# only the normaliser's own outputs are kept, each frozen (``stored_values.freeze``: its nested values are the
-# normaliser's own frozen ones, so keeping it costs one top level); a hit hands out a new top level over those frozen
-# values (the caller may assign entries; a nested value is changed through a ``thaw`` of it, proposal 3); a catalogue that changed during the pass stores nothing; a catalogue that changed
-# since misses; the comparison is type-strict (``same_stored_value``), so a retyped or nested edit misses.
-_CANONICAL_OUTPUTS: list[tuple[tuple, Any, int, Dict[str, Any]]] = []
-_SIGNATURE_SCALARS = (bool, int, float, str, type(None))
-_CANONICAL_OUTPUTS_SIZE = 4
-_CANONICAL_OUTPUTS_LOCK = threading.Lock()
-# The same for mode payloads (``normalize_visualizer_mode_payload``, idempotent for every mode: proven in
-# tests/test_visualizer_canonical_outputs.py), two per mode, apart from the sections so the section passes between a
-# step's preparation and its click never evict them: a mode's first preset step seeds its Custom snapshot on the worker
-# and the click's completion normalises the same snapshot again (19 Dec side defect: one pass and one model build at
-# the click's write, on the GUI thread).
-_CANONICAL_PAYLOADS: list[tuple[tuple, Any, int, Dict[str, Any]]] = []
-_CANONICAL_PAYLOADS_SIZE = 2 * len(VISUALIZER_MODE_IDS)
-
-
-def _same_section(data: Mapping[str, Any], known: Mapping[str, Any]) -> bool:
-    if not isinstance(data, dict) or data.keys() != known.keys():
-        return False
-    for key, value in data.items():
-        other = known[key]
-        if value is not other and not same_stored_value(value, other):
-            return False
-    return True
-
-
-def same_canonical_section(data: Mapping[str, Any], canonical: Mapping[str, Any]) -> bool:
-    """Whether ``data`` is ``canonical`` value for value and type for type (a plain dict with the same keys)."""
-    return isinstance(canonical, dict) and _same_section(data, canonical)
-
-
-def _scalar_signature(data: Mapping[str, Any]) -> int:
-    """A cheap first test before a full comparison: the scalar values with their keys and types (a preset step
-    changes at least its preset index). Equal sections always share it; a full comparison still decides."""
-    return hash(tuple((key, type(value), value) for key, value in data.items() if type(value) in _SIGNATURE_SCALARS))
-
-
-def _known_canonical(params: tuple, catalogue: Any, data: Mapping[str, Any], *,
-                     outputs: list | None = None) -> Dict[str, Any] | None:
-    if not isinstance(data, dict):          # a stored section is a FrozenDict
-        return None
-    signature = _scalar_signature(data)
-    with _CANONICAL_OUTPUTS_LOCK:
-        candidates = [output for key, state, sign, output in (_CANONICAL_OUTPUTS if outputs is None else outputs)
-                      if sign == signature and key == params and state == catalogue]
-    for output in reversed(candidates):
-        if _same_section(data, output):
-            return dict(output)
-    return None
-
-
-def _remember_canonical(params: tuple, catalogue: Any, output: Mapping[str, Any], *,
-                        outputs: list | None = None) -> None:
-    private = freeze(output)
-    signature = _scalar_signature(private)
-    kept, size = ((_CANONICAL_OUTPUTS, _CANONICAL_OUTPUTS_SIZE) if outputs is None
-                  else (outputs, _CANONICAL_PAYLOADS_SIZE))
-    with _CANONICAL_OUTPUTS_LOCK:
-        kept.append((params, catalogue, signature, private))
-        del kept[:-size]
+def visualizer_slice_memo() -> SliceMemo:
+    """The Visualizer's slice memo (one per process: a slice's canonical form is a pure function of the slice, the
+    slices its normalisation reads and the preset catalogue)."""
+    global _MEMO
+    if _MEMO is None:
+        with _MEMO_LOCK:
+            if _MEMO is None:
+                _MEMO = SliceMemo(VISUALIZER_SLICED_ROOT, size=6)
+    return _MEMO
 
 
 def forget_canonical_visualizer_sections() -> None:
-    """Drop every remembered output (tests that change what normalisation reads, e.g. canonical defaults)."""
-    with _CANONICAL_OUTPUTS_LOCK:
-        _CANONICAL_OUTPUTS.clear()
-        _CANONICAL_PAYLOADS.clear()
+    """Drop every remembered slice (tests that change what normalisation reads, e.g. canonical defaults)."""
+    visualizer_slice_memo().clear()
 
 
 def _catalogue_or_none() -> Any:
@@ -132,6 +54,50 @@ def _catalogue_or_none() -> Any:
         return catalogue_state()
     except Exception:
         return None
+
+
+def _plain_section(data: Mapping[str, Any], prefix: str) -> Mapping[str, Any]:
+    from core.settings.models.visualizer.composite import _plain_keys
+
+    return _plain_keys(data, prefix)
+
+
+def canonical_visualizer_slices(
+    data: Mapping[str, Any],
+    *,
+    prefix: str = _PREFIX,
+    apply_preset_overlay: bool = False,
+    resolve_preset_indices: bool = True,
+    only: tuple[str, ...] | None = None,
+) -> Dict[str, FrozenDict]:
+    """``data``'s canonical slices by id, the shared one first (``only``: the mode slices wanted, all by default), each
+    remembered or normalised alone. With ``apply_preset_overlay`` the selected preset's values (and its lenders')
+    override the stored ones first."""
+    raw = _plain_section(data, prefix)
+    if apply_preset_overlay:
+        from core.settings.models.visualizer import visualizer_default
+        from core.settings.visualizer_preset_indices import resolve_preset_index_from_mapping
+        from core.settings.visualizer_presets import apply_lender_presets_to_config, apply_preset_to_config
+
+        mode = coerce_visualizer_mode_id(raw.get("mode", visualizer_default("mode")))
+        raw = apply_preset_to_config(mode, resolve_preset_index_from_mapping(mode, raw), dict(raw))
+        raw = apply_lender_presets_to_config(mode, raw)
+    token = _catalogue_or_none()
+    return visualizer_slice_memo().slices(raw, token=token, token_now=_catalogue_or_none, only=only,
+                                          resolve_preset_indices=bool(resolve_preset_indices))
+
+
+def join_visualizer_slices(slices: Mapping[str, Mapping[str, Any]]) -> Dict[str, Any]:
+    """The slices as one section in stored order (the keys of the slices given; their values as they are)."""
+    from core.settings.models.visualizer import visualizer_section_order
+
+    merged: Dict[str, Any] = {}
+    for values in slices.values():
+        merged.update(values)
+    joined = {key: merged[key] for key in visualizer_section_order() if key in merged}
+    if len(joined) != len(merged):                  # a key the stored order does not name keeps its place at the end
+        joined.update((key, value) for key, value in merged.items() if key not in joined)
+    return joined
 
 
 def normalize_visualizer_section_mapping(
@@ -144,119 +110,40 @@ def normalize_visualizer_section_mapping(
     """Return a canonical spotify_visualizer section mapping: its top level the caller's own, every nested value
     frozen (``stored_values.FrozenDict``/``FrozenList``; a caller that changes one takes a ``thaw`` of it).
 
-    Unknown/obsolete keys are intentionally dropped so reset/import/export and
-    repair-style flows all converge on the same persisted schema. An input that is
-    one of the last outputs (same parameters and preset catalogue) is returned as a
-    new top level over its frozen values without a rebuild (``_CANONICAL_OUTPUTS``).
-    """
+    Unknown/obsolete keys are intentionally dropped so reset/import/export and repair-style flows all converge on the
+    same persisted schema. Each slice is answered from the slice memo or normalised alone
+    (``canonical_visualizer_slices``)."""
     if not isinstance(data, Mapping):
         return {}
-    params = (prefix, bool(apply_preset_overlay), bool(resolve_preset_indices))
-    # Only where idempotence is proven for every mode: the preset overlay is not (Bubble's section changes when
-    # normalised twice with it), so overlay passes are never remembered.
-    catalogue = None if apply_preset_overlay else _catalogue_or_none()
-    if catalogue is not None:
-        known = _known_canonical(params, catalogue, data)
-        if known is not None:
-            return known
-    result = _normalize_visualizer_section_whole(
+    return join_visualizer_slices(canonical_visualizer_slices(
         data, prefix=prefix, apply_preset_overlay=apply_preset_overlay,
-        resolve_preset_indices=resolve_preset_indices)
-    if catalogue is not None and _catalogue_or_none() == catalogue:
-        _remember_canonical(params, catalogue, result)
-    return result
+        resolve_preset_indices=resolve_preset_indices))
 
 
-def _normalize_visualizer_section_whole(
+def activation_visualizer_section(
     data: Mapping[str, Any],
-    *,
-    prefix: str,
-    apply_preset_overlay: bool,
-    resolve_preset_indices: bool,
-) -> Dict[str, Any]:
-    # No migration here: old input is migrated where it is loaded (core.settings.visualizer_migrations); the model
-    # refuses what a migration would still read.
-    model = SpotifyVisualizerSettings.from_mapping(
-        data,
-        prefix=prefix,
-        apply_preset_overlay=apply_preset_overlay,
-        resolve_preset_indices=resolve_preset_indices,
-    )
-    dotted = model.to_dict(prefix=prefix)
-    prefix_with_sep = f"{prefix}."
-    normalized: Dict[str, Any] = {}
-    for key, value in dotted.items():
-        if not key.startswith(prefix_with_sep):
-            continue
-        normalized[key[len(prefix_with_sep):]] = freeze(value)
-    # Its nested values frozen as the store keeps them, so the memo and a write keep them without a copy.
-    return _resolve_per_mode_rainbow_mapping(data, normalized, prefix=prefix)
-
-
-def normalize_visualizer_section_by_slices(
-    data: Mapping[str, Any],
+    mode: str,
     *,
     resolve_preset_indices: bool = True,
+    borrowed_as_given: bool = False,
 ) -> Dict[str, Any]:
-    """The whole-section normaliser built from the slices (Settings_Architecture_For_Growth, proposals 1 and 4, step
-    2): the shared slice normalised by the shared model, then each mode's slice by its own model alone, joined, the
-    shared keys first; nested values frozen. ``data`` is a stored section (plain keys); old input is refused by the
-    slice that holds it. It equals the whole pass without the preset overlay (``test_visualizer_canonical_outputs``,
-    ``test_visualizer_slice_models``) and has no reader yet: the write path moves to it in step 3."""
-    from core.settings.sliced_roots import normalize_sliced_section
-    from core.settings.visualizer_mode_registry import VISUALIZER_SLICED_ROOT
+    """The part of ``data``'s canonical section an activation of ``mode`` reads, in stored order: the shared slice
+    (its ``mode`` as ``data`` holds it), the mode's slice and its lenders' (``activation_modes``), and the keys of
+    another slice it borrows (``get_borrowed_setting_keys``). ``borrowed_as_given``: ``data`` is such a part already
+    (an activation's overlaid config), whose borrowed keys are canonical and are kept as they are (a preset overlays
+    only its own mode's keys), instead of normalising their slice from them alone."""
+    from core.settings.models.visualizer import activation_modes
 
-    joined = normalize_sliced_section(VISUALIZER_SLICED_ROOT, data, resolve_preset_indices=resolve_preset_indices)
-    return {key: freeze(value) for key, value in joined.items()}
-
-
-_same_stored_value = same_stored_value
-
-
-def normalize_visualizer_section_from_canonical(
-    base_in: Mapping[str, Any],
-    base_out: Mapping[str, Any],
-    incoming: Mapping[str, Any],
-    *,
-    prefix: str = _PREFIX,
-) -> Dict[str, Any] | None:
-    """``normalize_visualizer_section_mapping(incoming)`` from a known pair, or None when it cannot be derived.
-
-    ``base_out`` is the normalisation of ``base_in`` (same preset catalogue). When ``incoming`` holds the same keys
-    as ``base_in`` and differs only in key-local settings (the widget's outer route), its normalisation is
-    ``base_out`` with those values coerced: nothing else reads them (``KEY_LOCAL_VISUALIZER_SETTINGS``). Any other
-    difference returns None and the caller normalises the whole section.
-
-    The result shares ``base_out``'s values (pass a ``base_out`` nothing changes in place: a stored or private
-    canonical section). Only the values of ``incoming`` that are not ``base_in``'s own objects are looked at, so an
-    ``incoming`` built from the stored section's own values (``SettingsManager.get_widgets_map_to_write``) costs
-    what changed, not a walk of the section.
-    """
-    from core.settings.models.visualizer import (
-        KEY_LOCAL_VISUALIZER_SETTINGS,
-        normalize_key_local_visualizer_value,
-    )
-
-    if not isinstance(incoming, Mapping) or incoming.keys() != base_in.keys():
-        return None
-    candidates = (
-        changed_keys(incoming, base_in)
-        if isinstance(incoming, dict) and isinstance(base_in, dict)
-        else list(incoming)
-    )
-    changed: list[str] = []
-    for key in candidates:
-        if same_stored_value(incoming[key], base_in[key]):
-            continue
-        if key not in KEY_LOCAL_VISUALIZER_SETTINGS:
-            return None
-        changed.append(key)
-    if any(f"{prefix}.{key}" in incoming for key in changed):
-        return None  # a dotted duplicate would shadow the plain key in the full normaliser
-    normalized = dict(base_out)
-    for key in changed:
-        normalized[key] = normalize_key_local_visualizer_value(key, incoming[key])
-    return normalized
+    mode_id = coerce_visualizer_mode_id(mode)
+    wanted = activation_modes(mode_id)
+    borrowed = tuple(key for key in get_borrowed_setting_keys(mode_id) if visualizer_setting_slice(key) not in wanted)
+    owners = () if borrowed_as_given else tuple(dict.fromkeys(visualizer_setting_slice(key) for key in borrowed))
+    slices = canonical_visualizer_slices(data, resolve_preset_indices=resolve_preset_indices,
+                                         only=tuple(dict.fromkeys((*wanted, *owners))))
+    read: Dict[str, Mapping[str, Any]] = {slice_id: slices[slice_id] for slice_id in (SHARED_SLICE, *wanted)}
+    read["borrowed"] = {key: (data[key] if borrowed_as_given else slices[visualizer_setting_slice(key)][key])
+                        for key in borrowed}
+    return join_visualizer_slices(read)
 
 
 def normalize_visualizer_mode_payload(
@@ -265,44 +152,39 @@ def normalize_visualizer_mode_payload(
     *,
     prefix: str = _PREFIX,
 ) -> Dict[str, Any]:
-    """Return a canonical mode-scoped payload for presets/custom snapshots.
+    """Return a canonical mode-scoped payload for presets/custom snapshots: the mode's own slice (its view pose keys
+    aside), then ``mode``.
 
-    This keeps only mode-owned authored visual and technical controls. Widget
-    admission, routing, and outer geometry stay in the live section and are not
-    preset/Custom payload state. An input that is one of the last payloads it returned for the mode (same prefix
-    and preset catalogue) is returned as a new top level over its frozen values without a rebuild
-    (``_CANONICAL_PAYLOADS``).
-    """
-    canonical_mode = coerce_visualizer_mode_id(mode)
-    params = ("mode_payload", canonical_mode, prefix)
-    catalogue = _catalogue_or_none() if isinstance(data, Mapping) else None
-    if catalogue is not None:
-        known = _known_canonical(params, catalogue, data, outputs=_CANONICAL_PAYLOADS)
-        if known is not None:
-            return known
-    filtered = _normalize_visualizer_mode_payload_whole(canonical_mode, data, prefix=prefix)
-    if filtered and catalogue is not None and _catalogue_or_none() == catalogue:
-        _remember_canonical(params, catalogue, filtered, outputs=_CANONICAL_PAYLOADS)
-    return filtered
-
-
-def _normalize_visualizer_mode_payload_whole(
-    canonical_mode: str,
-    data: Mapping[str, Any] | None,
-    *,
-    prefix: str,
-) -> Dict[str, Any]:
-    normalized = normalize_visualizer_section_mapping(
-        data,
-        prefix=prefix,
-        apply_preset_overlay=False,
-        resolve_preset_indices=False,
-    )
-    if not normalized:
+    Widget admission, routing, and outer geometry stay in the live section and are not preset/Custom payload state.
+    The payload costs the shared slice and the mode's slice (each remembered as any slice is)."""
+    if not isinstance(data, Mapping):
         return {}
+    canonical_mode = coerce_visualizer_mode_id(mode)
+    slices = canonical_visualizer_slices(data, prefix=prefix, resolve_preset_indices=False, only=(canonical_mode,))
 
     from core.settings.visualizer_presets import _filter_settings_for_mode
 
-    filtered = _filter_settings_for_mode(canonical_mode, normalized)
+    filtered = _filter_settings_for_mode(canonical_mode, join_visualizer_slices({canonical_mode: slices[canonical_mode]}))
     filtered["mode"] = canonical_mode
     return filtered
+
+
+def same_canonical_section(data: Mapping[str, Any], canonical: Mapping[str, Any]) -> bool:
+    """Whether ``data`` is ``canonical`` value for value and type for type (a plain dict with the same keys; the very
+    objects are compared first)."""
+    if not isinstance(data, dict) or not isinstance(canonical, dict) or data.keys() != canonical.keys():
+        return False
+    return all(value is canonical[key] or same_stored_value(value, canonical[key]) for key, value in data.items())
+
+
+__all__ = [
+    "ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS",
+    "activation_visualizer_section",
+    "canonical_visualizer_slices",
+    "forget_canonical_visualizer_sections",
+    "join_visualizer_slices",
+    "normalize_visualizer_mode_payload",
+    "normalize_visualizer_section_mapping",
+    "same_canonical_section",
+    "visualizer_slice_memo",
+]

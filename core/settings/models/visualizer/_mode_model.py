@@ -10,9 +10,8 @@ holds (Bubble's gradient semantics version).
 ``normalize_slice`` adds what the normaliser stores from the raw slice rather than the model (the per-mode Rainbow
 pair, which falls back to the shared mirrors for the active mode).
 
-Readers stay on the flat model (``SpotifyVisualizerSettings``) until step 3; it builds, repairs and stores each
-mode's keys through the mode's own model (``build_values``, ``normalize_fields``, ``store_rules``), so every rule has
-one owner. A rule is declared with the keys it touches, and a model refuses a rule, a key or a stamp that is not
+Readers take ``VisualizerSettings`` (``composite``), which holds the mode models built for it, so every rule has one
+owner. A rule is declared with the keys it touches, and a model refuses a rule, a key or a stamp that is not
 its own slice's: a rule given to the wrong mode fails where the model is built.
 """
 from __future__ import annotations
@@ -240,7 +239,28 @@ class VisualizerModeModel:
         from core.settings.visualizer_migrations import refuse_legacy_visualizer_input
 
         refuse_legacy_visualizer_input(values, where=f"{cls.__name__}.from_slice")
-        return cls(**cls.build_values(values.get))
+        return cls.from_values(values.get)
+
+    @classmethod
+    def from_values(cls, read_value: ReadValue):
+        """The model of the values ``read_value(key, default)`` reads (a whole section's reader, or a slice's): the
+        caller has refused old input."""
+        return cls(**cls.build_values(read_value))
+
+    @classmethod
+    def read_key(cls, key: str, read_value: ReadValue) -> Any:
+        """One key of the slice as the model reads it, repairs aside (a key another mode's activation borrows,
+        ``get_borrowed_setting_keys``): through its member reader, its own rule or its control's admission."""
+        members = {member_key: suffix for suffix, member_key in cls._members()}
+        default = visualizer_default(key)
+        if key in members:
+            fallback = getattr(defaults_view(cls), key)
+            return require_mode_settings(cls.mode_id).control(key).admit(
+                cls._member_reader(read_value)(members[key], fallback), fallback)
+        if key in cls.own_rules:
+            return cls.own_rules[key].read(read_value, key, default)
+        control = require_mode_settings(cls.mode_id).control(key)
+        return control.admit(read_control_value(control, cls._typed_reader(read_value), default), default)
 
     def to_slice(self) -> Dict[str, Any]:
         """The stored slice: every key of the mode's slice, in stored order."""

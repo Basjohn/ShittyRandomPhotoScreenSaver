@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from bisect import bisect_left
-from dataclasses import asdict
 import hashlib
 import json
 from unittest.mock import patch
@@ -51,7 +50,7 @@ def replay_bubbles(clip, *, settings=None, snapshots_at=()):
 
     def configure_and_record(controller, *args, **kwargs):
         configure(controller, *args, **kwargs)
-        resolved_settings.update(asdict(controller.settings_model))
+        resolved_settings.update(controller.settings_model.kwargs())
 
     with patch.object(BubbleSimulation, "snapshot", observe), patch.object(driver, "_configure", configure_and_record):
         result = replay_clip(clip, "bubble", settings=settings, snapshots_at=snapshots_at)

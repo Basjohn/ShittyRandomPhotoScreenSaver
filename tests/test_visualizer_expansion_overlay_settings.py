@@ -40,7 +40,7 @@ from core.settings.fullscreen_overlays import (
     canonical_fullscreen_overlays,
     normalize_fullscreen_overlays,
 )
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key, is_mode_active
 from core.settings.visualizer_presets import (
@@ -393,7 +393,7 @@ def test_a_value_stored_before_the_single_axis_extents_reads_them_as_the_natural
 
 
 def test_typed_model_field_defaults_from_canonical_authority_and_serialises():
-    model = SpotifyVisualizerSettings()
+    model = VisualizerSettings()
     assert model.fullscreen_overlays == canonical_fullscreen_overlays()
     model.fullscreen_overlays = _flipped()
     assert model.to_dict()[FULLSCREEN_OVERLAYS_KEY] == _flipped()

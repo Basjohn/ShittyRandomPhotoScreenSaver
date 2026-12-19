@@ -1829,12 +1829,12 @@ def test_sphere_energy_floor_persistence() -> None:
     assert "sphere_fragment_energy_floor" in snapshot["widgets"]["spotify_visualizer"]
     assert "sphere_particle_energy_floor" in snapshot["widgets"]["spotify_visualizer"]
 
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_mode_settings import require_mode_settings
     from widgets.spotify_visualizer.config_applier import _SPHERE_PARAMETER_KEYS
 
     spec = require_mode_settings("sphere")
-    model = SpotifyVisualizerSettings.from_mapping({"sphere_fragment_energy_floor": 0.237,
+    model = VisualizerSettings.from_mapping({"sphere_fragment_energy_floor": 0.237,
                                                     "sphere_particle_energy_floor": 0.641},
                                                    apply_preset_overlay=False)
     assert model.sphere_fragment_energy_floor == 0.237

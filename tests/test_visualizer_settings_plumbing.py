@@ -32,9 +32,9 @@ SHADER_DIR = ROOT / "widgets" / "spotify_visualizer" / "shaders"
 # ===========================================================================
 
 def test_spectrum_rainbow_fill_setting_is_plumbed():
-    from core.settings.models._spotify_visualizer import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
 
-    model = SpotifyVisualizerSettings(spectrum_rainbow_fill=False)
+    model = VisualizerSettings(spectrum_rainbow_fill=False)
     assert model.spectrum_rainbow_fill is False
 
     from widgets.spotify_visualizer.config_applier import _populate_shared_visualizer_extras
@@ -155,14 +155,14 @@ class TestSettingsModelPlumbing:
             assert payload[f"widgets.spotify_visualizer.{key}"] == expected
 
     def test_critical_settings_round_trip_via_from_mapping(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        model = SpotifyVisualizerSettings.from_mapping(self._payload())
+        model = VisualizerSettings.from_mapping(self._payload())
         self._assert_model_matches(model)
         self._assert_serialized_matches(model.to_dict())
 
     def test_critical_settings_round_trip_via_from_settings(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         class _DummySettings:
             def __init__(self, data):
@@ -171,13 +171,13 @@ class TestSettingsModelPlumbing:
             def get(self, key, default=None):
                 return self._data.get(key, default)
 
-        persisted = SpotifyVisualizerSettings.from_mapping(self._payload()).to_dict()
-        model = SpotifyVisualizerSettings.from_settings(_DummySettings(persisted))
+        persisted = VisualizerSettings.from_mapping(self._payload()).to_dict()
+        model = VisualizerSettings.from_settings(_DummySettings(persisted))
         self._assert_model_matches(model)
         self._assert_serialized_matches(model.to_dict())
 
     def test_from_settings_restores_visualizers_enabled_flag(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         class _DummySettings:
             def __init__(self, data):
@@ -191,7 +191,7 @@ class TestSettingsModelPlumbing:
             "widgets.spotify_visualizer.visualizers_enabled": False,
         }
 
-        model = SpotifyVisualizerSettings.from_settings(_DummySettings(persisted))
+        model = VisualizerSettings.from_settings(_DummySettings(persisted))
 
         assert model.visualizers_enabled is False
 
@@ -203,7 +203,7 @@ class TestSettingsModelPlumbing:
         boolean map remains the sole product schema while ``model.enabled_modes``
         is only its canonical ordered derived view.
         """
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
 
         class _DummySettings:
@@ -225,11 +225,11 @@ class TestSettingsModelPlumbing:
             "devcurve_active_layer": "mids",
         }
 
-        from_mapping = SpotifyVisualizerSettings.from_mapping(
+        from_mapping = VisualizerSettings.from_mapping(
             payload, apply_preset_overlay=False
         )
         persisted = from_mapping.to_dict()
-        from_settings = SpotifyVisualizerSettings.from_settings(
+        from_settings = VisualizerSettings.from_settings(
             _DummySettings(persisted)
         )
 
@@ -247,7 +247,7 @@ class TestSettingsModelPlumbing:
             assert model.resolve_manual_floor("bubble") == pytest.approx(0.27)
 
     def test_active_mode_visual_and_technical_state_match_between_mapping_and_settings(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         class _DummySettings:
             def __init__(self, data):
@@ -271,10 +271,10 @@ class TestSettingsModelPlumbing:
             "bubble_stream_direction": "left",
         }
 
-        from_mapping = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(payload),
+        from_mapping = VisualizerSettings.from_mapping(migrate_visualizer_section(payload),
                                                               apply_preset_overlay=False)
         persisted = from_mapping.to_dict()
-        from_settings = SpotifyVisualizerSettings.from_settings(_DummySettings(persisted))
+        from_settings = VisualizerSettings.from_settings(_DummySettings(persisted))
 
         for model in (from_mapping, from_settings):
             assert model.mode == "bubble"
@@ -289,7 +289,7 @@ class TestSettingsModelPlumbing:
             assert model.bubble_stream_direction == "left"
 
     def test_devcurve_active_mode_visual_and_technical_state_match_between_mapping_and_settings(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         class _DummySettings:
             def __init__(self, data):
@@ -316,10 +316,10 @@ class TestSettingsModelPlumbing:
             "devcurve_foreground_specular_alpha": 0.61,
         }
 
-        from_mapping = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(payload),
+        from_mapping = VisualizerSettings.from_mapping(migrate_visualizer_section(payload),
                                                               apply_preset_overlay=False)
         persisted = from_mapping.to_dict()
-        from_settings = SpotifyVisualizerSettings.from_settings(_DummySettings(persisted))
+        from_settings = VisualizerSettings.from_settings(_DummySettings(persisted))
 
         for model in (from_mapping, from_settings):
             assert model.mode == "devcurve"
@@ -337,7 +337,7 @@ class TestSettingsModelPlumbing:
             assert model.devcurve_foreground_specular_alpha == pytest.approx(0.61)
 
     def test_spectrum_active_mode_visual_and_technical_state_match_between_mapping_and_settings(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         class _DummySettings:
             def __init__(self, data):
@@ -363,10 +363,10 @@ class TestSettingsModelPlumbing:
             "spectrum_drop_speed": 1.85,
         }
 
-        from_mapping = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(payload),
+        from_mapping = VisualizerSettings.from_mapping(migrate_visualizer_section(payload),
                                                               apply_preset_overlay=False)
         persisted = from_mapping.to_dict()
-        from_settings = SpotifyVisualizerSettings.from_settings(_DummySettings(persisted))
+        from_settings = VisualizerSettings.from_settings(_DummySettings(persisted))
 
         for model in (from_mapping, from_settings):
             assert model.mode == "spectrum"
@@ -416,7 +416,7 @@ class TestVisualizerPresetSelectionAuthority:
 
     def test_from_mapping_curated_preset_values_win_over_saved_custom_values(self, monkeypatch):
         from core.settings import visualizer_presets as vp
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         mode = "bubble"
         custom_idx = vp.get_custom_preset_index(mode)
@@ -446,7 +446,7 @@ class TestVisualizerPresetSelectionAuthority:
             "bubble_transient_mix_bass": 0.11,
             "bubble_transient_mix_vocal": 0.22,
         }
-        model = SpotifyVisualizerSettings.from_mapping(payload)
+        model = VisualizerSettings.from_mapping(payload)
         assert model.bubble_stream_direction == "up"
         assert model.resolve_manual_floor("bubble") == pytest.approx(0.12)
         assert model.resolve_audio_block_size("bubble") == 128
@@ -455,7 +455,7 @@ class TestVisualizerPresetSelectionAuthority:
 
     def test_from_mapping_custom_preset_keeps_custom_values(self):
         from core.settings import visualizer_presets as vp
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         custom_idx = vp.get_custom_preset_index("bubble")
         payload = {
@@ -465,13 +465,13 @@ class TestVisualizerPresetSelectionAuthority:
             "bubble_manual_floor": 0.31,
             "bubble_audio_block_size": 256,
         }
-        model = SpotifyVisualizerSettings.from_mapping(payload)
+        model = VisualizerSettings.from_mapping(payload)
         assert model.bubble_stream_direction == "right"
         assert model.resolve_manual_floor("bubble") == pytest.approx(0.31)
         assert model.resolve_audio_block_size("bubble") == 256
 
     def test_mode_switch_uses_active_mode_curated_preset_contract(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         payload = {
             "mode": "bubble",
@@ -483,8 +483,8 @@ class TestVisualizerPresetSelectionAuthority:
             "spectrum_audio_block_size": 256,
         }
 
-        bubble_model = SpotifyVisualizerSettings.from_mapping(payload)
-        bubble_baseline = SpotifyVisualizerSettings.from_mapping({"mode": "bubble", "preset_bubble": 0})
+        bubble_model = VisualizerSettings.from_mapping(payload)
+        bubble_baseline = VisualizerSettings.from_mapping({"mode": "bubble", "preset_bubble": 0})
         assert bubble_model.resolve_manual_floor("bubble") == pytest.approx(
             bubble_baseline.resolve_manual_floor("bubble")
         )
@@ -492,8 +492,8 @@ class TestVisualizerPresetSelectionAuthority:
 
         spectrum_payload = dict(payload)
         spectrum_payload["mode"] = "spectrum"
-        spectrum_model = SpotifyVisualizerSettings.from_mapping(spectrum_payload)
-        spectrum_baseline = SpotifyVisualizerSettings.from_mapping({"mode": "spectrum", "preset_spectrum": 0})
+        spectrum_model = VisualizerSettings.from_mapping(spectrum_payload)
+        spectrum_baseline = VisualizerSettings.from_mapping({"mode": "spectrum", "preset_spectrum": 0})
         assert spectrum_model.resolve_manual_floor("spectrum") == pytest.approx(
             spectrum_baseline.resolve_manual_floor("spectrum")
         )
@@ -526,15 +526,15 @@ class TestWidgetsTabLiveConfigGuard:
 
 class TestPresetOverlayRuntimeOverrides:
     def test_from_mapping_curated_spectrum_ignores_explicit_runtime_overrides(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        baseline = SpotifyVisualizerSettings.from_mapping(
+        baseline = VisualizerSettings.from_mapping(
             {
                 "mode": "spectrum",
                 "preset_spectrum": 0,
             }
         )
-        model = SpotifyVisualizerSettings.from_mapping(
+        model = VisualizerSettings.from_mapping(
             migrate_visualizer_section({
                 "mode": "spectrum",
                 "preset_spectrum": 0,
@@ -554,15 +554,15 @@ class TestPresetOverlayRuntimeOverrides:
         assert model.resolve_manual_floor("spectrum") == pytest.approx(baseline.resolve_manual_floor("spectrum"))
 
     def test_from_mapping_curated_spectrum_ignores_dotted_runtime_overrides(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        baseline = SpotifyVisualizerSettings.from_mapping(
+        baseline = VisualizerSettings.from_mapping(
             {
                 "mode": "spectrum",
                 "preset_spectrum": 0,
             }
         )
-        model = SpotifyVisualizerSettings.from_mapping(
+        model = VisualizerSettings.from_mapping(
             {
                 "widgets.spotify_visualizer.mode": "spectrum",
                 "widgets.spotify_visualizer.preset_spectrum": 0,
@@ -579,15 +579,15 @@ class TestPresetOverlayRuntimeOverrides:
         assert model.spectrum_glow_color == baseline.spectrum_glow_color
 
     def test_from_mapping_curated_ignores_retired_oscilloscope_keys(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        osc_baseline = SpotifyVisualizerSettings.from_mapping(
+        osc_baseline = VisualizerSettings.from_mapping(
             {
                 "mode": "oscilloscope",
                 "preset_oscilloscope": 0,
             }
         )
-        osc_model = SpotifyVisualizerSettings.from_mapping(
+        osc_model = VisualizerSettings.from_mapping(
             migrate_visualizer_section({
                 "mode": "oscilloscope",
                 "preset_oscilloscope": 0,
@@ -747,16 +747,16 @@ class TestPerModeTechnicalRoundTrip:
         assert not legacy_globals.intersection(data.keys())
 
     def test_from_mapping_round_trip(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         payload, per_mode = self._sample_payload()
-        model = SpotifyVisualizerSettings.from_mapping(payload, apply_preset_overlay=False)
+        model = VisualizerSettings.from_mapping(payload, apply_preset_overlay=False)
         serialized = model.to_dict()
         self._assert_model_matches(model, per_mode)
         self._assert_dict_matches(serialized, per_mode)
 
     def test_from_settings_round_trip(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         class _DummySettings:
             def __init__(self, data):
@@ -767,13 +767,13 @@ class TestPerModeTechnicalRoundTrip:
 
         payload, per_mode = self._sample_payload()
         settings = _DummySettings(payload)
-        model = SpotifyVisualizerSettings.from_settings(settings)
+        model = VisualizerSettings.from_settings(settings)
         serialized = model.to_dict()
         self._assert_model_matches(model, per_mode)
         self._assert_dict_matches(serialized, per_mode)
 
     def test_from_mapping_drops_legacy_shared_technical_inputs(self):
-        from core.settings.models import PER_MODE_TECHNICAL_MODES, SpotifyVisualizerSettings
+        from core.settings.models import PER_MODE_TECHNICAL_MODES, VisualizerSettings
         from core.settings.visualizer_presets import apply_preset_to_config
 
         payload = {
@@ -793,10 +793,10 @@ class TestPerModeTechnicalRoundTrip:
             "widgets.spotify_visualizer.spectrum_manual_floor": 0.41,
         }
 
-        model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(payload), apply_preset_overlay=False)
+        model = VisualizerSettings.from_mapping(migrate_visualizer_section(payload), apply_preset_overlay=False)
         serialized = model.to_dict()
-        defaults = SpotifyVisualizerSettings()
-        spectrum_source = SpotifyVisualizerSettings.from_mapping(
+        defaults = VisualizerSettings()
+        spectrum_source = VisualizerSettings.from_mapping(
             apply_preset_to_config(
                 "spectrum", 0, {"spectrum_manual_floor": 0.41}
             ),
@@ -862,17 +862,17 @@ class TestPerModeTechnicalRoundTrip:
 
 class TestVisualizerPresetDefaultResolution:
     def test_from_mapping_uses_canonical_fallback_for_missing_mode_preset(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         from core.settings.visualizer_presets import get_missing_preset_fallback_index
 
-        model = SpotifyVisualizerSettings.from_mapping({"mode": "oscilloscope"})
+        model = VisualizerSettings.from_mapping({"mode": "oscilloscope"})
 
         # A missing selection repairs to the canonical per-mode selector, not a
         # generic first slot or a test-owned literal.
         assert model.preset_oscilloscope == get_missing_preset_fallback_index("oscilloscope")
 
     def test_from_settings_uses_canonical_fallback_for_missing_mode_preset(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         from core.settings.visualizer_presets import get_missing_preset_fallback_index
 
         class _DummySettings:
@@ -882,7 +882,7 @@ class TestVisualizerPresetDefaultResolution:
             def get(self, key, default=None):
                 return self._data.get(key, default)
 
-        model = SpotifyVisualizerSettings.from_settings(
+        model = VisualizerSettings.from_settings(
             _DummySettings(
                 {"widgets.spotify_visualizer.mode": "bubble"}
             )
@@ -976,10 +976,10 @@ class TestVisualizerModeRegistryContract:
             assert get_missing_preset_fallback_index(mode) == expected
 
     def test_unknown_mode_falls_back_to_default_mode(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         from core.settings.visualizer_mode_registry import get_default_visualizer_mode_id
 
-        model = SpotifyVisualizerSettings.from_mapping({"mode": "goo"}, apply_preset_overlay=False)
+        model = VisualizerSettings.from_mapping({"mode": "goo"}, apply_preset_overlay=False)
         assert model.mode == get_default_visualizer_mode_id()
 
     def test_resolve_all_preset_indices_from_mapping_uses_registry_for_sparse_input(self):
@@ -1136,7 +1136,7 @@ class TestVisualizerSettingsSnapshotNormalization:
         assert normalized["bubble_rainbow_enabled"] is False
 
     def test_mode_payload_normalizer_drops_shared_technical_keys_without_poisoning_mode_defaults(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
 
         normalized = normalize_visualizer_mode_payload(
@@ -1153,7 +1153,7 @@ class TestVisualizerSettingsSnapshotNormalization:
 
         assert "manual_floor" not in normalized
         assert "input_gain" not in normalized
-        defaults = SpotifyVisualizerSettings()
+        defaults = VisualizerSettings()
         assert normalized["bubble_manual_floor"] == pytest.approx(defaults.resolve_manual_floor("bubble"))
         assert normalized["bubble_input_gain"] == pytest.approx(defaults.resolve_input_gain("bubble"))
         assert normalized["bubble_big_bass_pulse"] == pytest.approx(0.61)
@@ -1197,9 +1197,9 @@ class TestVisualizerSettingsSnapshotNormalization:
         assert normalized["devcurve_motion_power"] == pytest.approx(1.75)
 
     def test_model_roundtrip_preserves_devcurve_keys(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        model = SpotifyVisualizerSettings.from_mapping(
+        model = VisualizerSettings.from_mapping(
             {
                 "mode": "devcurve",
                 "devcurve_base_level": 0.39,
@@ -1427,9 +1427,9 @@ class TestSpectrumSettingsBinding:
             [0.0, "Bass"], [0.21, "Low-Mid"], [0.43, "Vocal"], [0.74, "Hi-Mid"], [1.0, "Treble"]]
 
     def test_spotify_visualizer_settings_promotes_drifted_legacy_linear_labels_to_vocal_lane(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        model = SpotifyVisualizerSettings.from_mapping(
+        model = VisualizerSettings.from_mapping(
             {
                 "spectrum_notch_positions_linear": [
                     [0.0, "Bass"],
@@ -1452,9 +1452,9 @@ class TestSpectrumSettingsBinding:
 
 class TestBubbleSettingsBinding:
     def test_bubble_big_visual_smoothing_round_trips_through_visualizer_model(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        model = SpotifyVisualizerSettings.from_mapping(
+        model = VisualizerSettings.from_mapping(
             {
                 "mode": "bubble",
                 "bubble_big_visual_smoothing": 0.73,
@@ -1467,9 +1467,9 @@ class TestBubbleSettingsBinding:
         assert payload["widgets.spotify_visualizer.bubble_big_visual_smoothing"] == pytest.approx(0.73)
 
     def test_bubble_group_drift_round_trips_through_visualizer_model(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        model = SpotifyVisualizerSettings.from_mapping(
+        model = VisualizerSettings.from_mapping(
             {
                 "mode": "bubble",
                 "bubble_group_drift": True,
@@ -1492,10 +1492,10 @@ class TestBubbleSwirlSettings:
     """Ensure swirl drift directions travel through settings + config layers."""
 
     def test_swirl_direction_round_trip_in_settings_model(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         from core.settings.visualizer_presets import get_custom_preset_index
 
-        model = SpotifyVisualizerSettings.from_mapping({
+        model = VisualizerSettings.from_mapping({
             "mode": "bubble",
             "preset_bubble": get_custom_preset_index("bubble"),
             "bubble_drift_direction": "swirl_ccw",
@@ -1541,9 +1541,9 @@ class TestBubbleSpecularDirection:
     """Verify specular/gradient direction options stay wired through all layers."""
 
     def test_gradient_direction_round_trip_in_settings_model(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
-        model = SpotifyVisualizerSettings.from_mapping({
+        model = VisualizerSettings.from_mapping({
             "mode": "bubble",
             "bubble_gradient_direction": "center_out_reverse",
             "bubble_gradient_semantics_version": 2,
@@ -1556,16 +1556,16 @@ class TestBubbleSpecularDirection:
         assert payload["widgets.spotify_visualizer.bubble_gradient_semantics_version"] == 2
 
     def test_legacy_gradient_direction_migrates_to_canonical_label(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
 
         # An unversioned stored label is migrated where it is loaded; the model reads labels as current.
-        model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section({
+        model = VisualizerSettings.from_mapping(migrate_visualizer_section({
             "mode": "bubble",
             "bubble_gradient_direction": "left",
         }), apply_preset_overlay=False)
         assert model.bubble_gradient_direction == "right"
 
-        model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section({
+        model = VisualizerSettings.from_mapping(migrate_visualizer_section({
             "mode": "bubble",
             "bubble_gradient_direction": "top",
         }), apply_preset_overlay=False)
@@ -1574,7 +1574,7 @@ class TestBubbleSpecularDirection:
 
 def test_custom_bubble_activation_ignores_legacy_global_audio_block_size():
     from core.settings.default_contract import require_canonical_default
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_presets import (
         get_custom_preset_index,
         resolve_visualizer_activation_payload,
@@ -1588,7 +1588,7 @@ def test_custom_bubble_activation_ignores_legacy_global_audio_block_size():
             "bubble_manual_floor": 0.12,
         })
     )
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         payload.resolved_config,
         apply_preset_overlay=False,
         resolve_preset_indices=False,
@@ -1604,7 +1604,7 @@ def test_custom_bubble_activation_ignores_legacy_global_audio_block_size():
 
 
 def test_custom_bubble_activation_preserves_explicit_mode_owned_block_size_over_legacy_global():
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_presets import (
         get_custom_preset_index,
         resolve_visualizer_activation_payload,
@@ -1618,7 +1618,7 @@ def test_custom_bubble_activation_preserves_explicit_mode_owned_block_size_over_
             "bubble_audio_block_size": 256,
         })
     )
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         payload.resolved_config,
         apply_preset_overlay=False,
         resolve_preset_indices=False,
@@ -1645,9 +1645,9 @@ def test_normalized_visualizer_section_drops_legacy_global_technical_keys():
     assert normalized["bubble_manual_floor"] == pytest.approx(0.22)
 
 def test_versioned_gradient_direction_preserves_canonical_label():
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
 
-    model = SpotifyVisualizerSettings.from_mapping({
+    model = VisualizerSettings.from_mapping({
         "mode": "bubble",
         "bubble_gradient_direction": "left",
         "bubble_gradient_semantics_version": 2,
