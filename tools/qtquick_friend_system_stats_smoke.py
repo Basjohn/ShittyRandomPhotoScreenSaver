@@ -23,16 +23,15 @@ if str(ROOT) not in sys.path:
 from rendering.quick.bootstrap import (  # noqa: E402
     configure_quick_environment,
     configure_quick_graphics,
+    start_quick_backend,
 )
 
 
 configure_quick_environment()
-configure_quick_graphics(backend="opengl", reason="qtquick-friend-system-stats-smoke")  # unhosted window
+configure_quick_graphics(reason="qtquick-friend-system-stats-smoke")
 
 from PySide6.QtCore import (  # noqa: E402
     QEventLoop,
-    QObject,
-    QSize,
     Qt,
     QTimer,
     qInstallMessageHandler,
@@ -45,7 +44,7 @@ from PySide6.QtGui import (  # noqa: E402
     QLinearGradient,
     QPainter,
 )
-from PySide6.QtQuick import QQuickItem, QQuickWindow  # noqa: E402
+from PySide6.QtQuick import QQuickItem  # noqa: E402
 
 from core.settings.default_contract import require_canonical_default  # noqa: E402
 from core.steam.friend_pulse import (  # noqa: E402
@@ -55,7 +54,9 @@ from core.steam.friend_pulse import (  # noqa: E402
 )
 from core.steam.models import SteamResultStatus  # noqa: E402
 from core.system_stats.source import CpuRamSample  # noqa: E402
-from rendering.quick.scene_controller import QuickSceneFactory  # noqa: E402
+from PIL.ImageQt import toqimage  # noqa: E402
+from tools.onboarding_preview_foundry import crop_item  # noqa: E402
+from tools.surface_material_capture import NativeHiddenScene  # noqa: E402
 from rendering.quick.widgets.friend_pulse import (  # noqa: E402
     FriendPulsePresentationConfig,
     FriendPulsePresentationModel,
@@ -63,7 +64,6 @@ from rendering.quick.widgets.friend_pulse import (  # noqa: E402
     RetainedFriendPulsePresentation,
 )
 from rendering.quick.widgets.host import (  # noqa: E402
-    OrdinaryWidgetPresentationHost,
     OverlayWidgetGeometry,
 )
 from rendering.quick.widgets.system_stats import (  # noqa: E402
@@ -113,23 +113,6 @@ def _settle(milliseconds: int) -> None:
     loop = QEventLoop()
     QTimer.singleShot(milliseconds, loop.quit)
     loop.exec()
-
-
-def _grab(item: QQuickItem) -> QImage:
-    size = QSize(max(1, round(item.width())), max(1, round(item.height())))
-    result = item.grabToImage(size)
-    loop = QEventLoop()
-    timeout = QTimer()
-    timeout.setSingleShot(True)
-    timeout.timeout.connect(loop.quit)
-    result.ready.connect(loop.quit)
-    timeout.start(5000)
-    loop.exec()
-    timeout.stop()
-    image = result.image()
-    if image.isNull():
-        raise RuntimeError("retained card capture returned no pixels")
-    return image
 
 
 def _find_visual_item(root: QQuickItem, object_name: str) -> QQuickItem | None:
@@ -184,12 +167,13 @@ def _avatar(path: Path, start: QColor, end: QColor, initial: str) -> None:
 
 
 def _capture_case(
+    scene: NativeHiddenScene,
     *,
     name: str,
     presentation: Any,
     output_dir: Path,
 ) -> dict[str, object]:
-    image = _grab(presentation.item)
+    image = toqimage(crop_item(scene, scene.read(), presentation.item))
     image_path = output_dir / f"{name}.png"
     busy_path = output_dir / f"{name}_busy.png"
     if not image.save(str(image_path), "PNG"):
@@ -204,7 +188,8 @@ def _capture_case(
 
 
 def run(output_dir: Path) -> dict[str, object]:
-    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    backend = start_quick_backend()
     output_dir.mkdir(parents=True, exist_ok=False)
     avatar_paths = (output_dir / "avatar_ada.png", output_dir / "avatar_lee.png")
     _avatar(avatar_paths[0], QColor("#5bd6ff"), QColor("#3152a4"), "A")
@@ -217,29 +202,14 @@ def run(output_dir: Path) -> dict[str, object]:
         messages.append(rendered)
         print(f"Qt: {rendered}", file=sys.stderr, flush=True)
 
+    # Let the core announce its device before monitoring the scene for Qt messages.
+    from rendering.quick.visualizer.native_capture import reserve_hidden_host
+
+    size = (1240, 460)
+    reserve_hidden_host(*size)
     prior_handler = qInstallMessageHandler(record_qt_message)
-    owner = QObject()
-    factory = QuickSceneFactory(owner)
-    window = QQuickWindow()
-    window.resize(1240, 460)
-    context, root = factory.create_display_root(
-        owner=owner,
-        screen_index=0,
-        runtime_generation=501,
-    )
-    root.setParent(window.contentItem())
-    root.setParentItem(window.contentItem())
-    root.setWidth(window.width())
-    root.setHeight(window.height())
-    host_item = root.findChild(QQuickItem, "ordinaryWidgetHost")
-    if host_item is None:
-        raise RuntimeError("ordinary widget host is unavailable")
-    host = OrdinaryWidgetPresentationHost(
-        host_item=host_item,
-        context=context,
-        create_overlay_item=factory.create_overlay_widget,
-        create_family_item=factory.create_ordinary_widget_family,
-    )
+    scene = NativeHiddenScene(*size)
+    owner, host = scene.owner, scene.host
 
     shadows = dict(require_canonical_default("widgets.shadows"))
     friend_config = FriendPulsePresentationConfig.from_widgets_mapping({})
@@ -387,7 +357,7 @@ def run(output_dir: Path) -> dict[str, object]:
     cases: list[dict[str, object]] = []
     observed_event_glow_level = 0.0
     try:
-        window.show()
+        scene.render()
         _settle(120)
         friend_model.on_friend_pulse_runtime_snapshot(changed_snapshot, changed_rich)
         _settle(1900)
@@ -399,6 +369,7 @@ def run(output_dir: Path) -> dict[str, object]:
             raise RuntimeError("changed Friend Pulse tile did not begin its event glow")
         cases.append(
             _capture_case(
+                scene,
                 name="friend_pulse_rich",
                 presentation=friend,
                 output_dir=output_dir,
@@ -413,6 +384,7 @@ def run(output_dir: Path) -> dict[str, object]:
         _settle(80)
         cases.append(
             _capture_case(
+                scene,
                 name="friend_pulse_action_menu",
                 presentation=friend,
                 output_dir=output_dir,
@@ -421,6 +393,7 @@ def run(output_dir: Path) -> dict[str, object]:
         friend.item.setProperty("activeActionIdentity", "")
         cases.append(
             _capture_case(
+                scene,
                 name="system_stats_ready",
                 presentation=stats,
                 output_dir=output_dir,
@@ -438,6 +411,7 @@ def run(output_dir: Path) -> dict[str, object]:
         _settle(80)
         cases.append(
             _capture_case(
+                scene,
                 name="friend_pulse_strict",
                 presentation=friend,
                 output_dir=output_dir,
@@ -457,6 +431,7 @@ def run(output_dir: Path) -> dict[str, object]:
         _settle(120)
         cases.append(
             _capture_case(
+                scene,
                 name="friend_pulse_floor_40pct",
                 presentation=friend,
                 output_dir=output_dir,
@@ -464,6 +439,7 @@ def run(output_dir: Path) -> dict[str, object]:
         )
         cases.append(
             _capture_case(
+                scene,
                 name="system_stats_floor_40pct",
                 presentation=stats,
                 output_dir=output_dir,
@@ -496,6 +472,7 @@ def run(output_dir: Path) -> dict[str, object]:
         _settle(120)
         cases.append(
             _capture_case(
+                scene,
                 name="friend_pulse_twelve_grid",
                 presentation=roster_friend,
                 output_dir=output_dir,
@@ -528,27 +505,20 @@ def run(output_dir: Path) -> dict[str, object]:
         _settle(120)
         cases.append(
             _capture_case(
+                scene,
                 name="friend_pulse_activity_rows",
                 presentation=rows_friend,
                 output_dir=output_dir,
             )
         )
     finally:
-        host.retire_all()
-        window.hide()
-        root.setParentItem(None)
-        root.setParent(None)
-        root.deleteLater()
-        context.deleteLater()
-        window.deleteLater()
-        owner.deleteLater()
-        app.processEvents()
+        scene.close()
         qInstallMessageHandler(prior_handler)
 
     payload = {
-        "graphics_api": "OpenGL",
+        "graphics_api": backend.qt_graphics_api,
         "render_loop": "threaded",
-        "device_pixel_ratio": window.devicePixelRatio(),
+        "device_pixel_ratio": scene.dpr,
         "friend_event_glow_level": observed_event_glow_level,
         "cases": cases,
         "qml_messages": messages,
