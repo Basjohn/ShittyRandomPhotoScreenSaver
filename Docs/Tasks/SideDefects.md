@@ -68,22 +68,6 @@ of the expanded Visualizer card.
 
 #### Active or paused
 
-- [ ] **The Studio's native heap per open and close (R-175 left item; record `Docs/Historical_Bugs/R-175_*`):** the
-  Settings dialog's own round trip is fixed (re-measured 7 Dec: +0.02 MB of native heap offscreen). Measured 19 Dec on
-  the Studio itself, in process and hidden (the `tools/waveform_studio_capture.py` route: a `StudioController` over a
-  `HiddenStudioSurface` and the native hidden host, opened, settled on a live viewport, closed, 3 collections,
-  `tools/win_memory_map.py` after each; `live_check_settings_session.py` refuses a Studio and `d1_run`'s Studio session
-  is the lead's): not 1-2 MB, a linear climb of the default heap's large blocks (`heap_large`) with no plateau in 8
-  cycles, on both modes tried. Waveform Ribbon: `heap_large` +3.77 MB a cycle (exactly), `heap` +2.1, `python_arena`
-  +0.4, working set +7.1 (`private_other` swings by tens of MB with the driver and is no reading); Spectrum:
-  `heap_large` +4.47, `heap` +0.95, `python_arena` +0.2, working set +6.1, `private_other` flat. A constant block per
-  cycle across modes points at the Studio shell or the hidden host, not a mode. Open: attribute it (the same loop
-  with the hidden host claim alone, then the controller without its surface; `tools/heap_block_census.py` names the
-  module that keeps the blocks) and say whether the real window route (`d1_run --studio-session`, the lead's) leaves
-  the same block before any change.
-  `QuickSceneFactory`'s docstring is corrected (per display generation, its unparented `QQmlComponent`s outlive their
-  engine).
-
 #### Side defects (Studio stall / clip selection)
 
 - [ ] Bubble, Sphere and Extruded Bubble replay a Studio edit made while paused in one GUI-thread evaluation (no frame

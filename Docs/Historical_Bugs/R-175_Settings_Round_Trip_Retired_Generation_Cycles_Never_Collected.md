@@ -64,3 +64,17 @@ judged, never before.
 
 `.artifacts/evidence/memory/settings_roundtrip/20261107_settings_roundtrip/` (`wf_p4_census_map_main`, `wf_p4_collect_main`,
 `wf_p4_plain_{main,fix}`, `wf_p4_tracemalloc_fix`, `sp_p1_census_{main,fix}`, ...).
+
+## Studio session (19 Dec 2026)
+
+The Studio's own open and close was measured in process and hidden (a `StudioController` over a `HiddenStudioSurface`
+and the native hidden host, as in `tools/waveform_studio_capture.py`; opened, viewport live, closed;
+`tools/win_memory_map.py` after each of 7-8 cycles). A first loop showed `heap_large` climbing +3.8 (Waveform Ribbon) to
++4.5 MB (Spectrum) a cycle. That was the loop, not the Studio: the evaluator's `ReplayBeatEngine` is released with
+`deleteLater()`, and a loop that only calls `processEvents()` never delivers `DeferredDelete`, so each cycle kept one
+engine (two 2.34 MB zero-filled buffers, the census's rising size). With `QCoreApplication.sendPostedEvents(None,
+DeferredDelete)` after the close, no engine survives and `heap_large` is flat (Spectrum live: +0.0 a cycle, heap +0.3;
+Waveform Ribbon settled: +0.0, heap -0.3; a shell opened and closed without a live viewport is flat too). Nothing is
+left of "the Studio's 1-2 MB a session" in the native heap. The one residue is two invalid `QQuickItem` wrappers a cycle
+(their C++ items are gone; a few hundred bytes of Python each). Any memory loop of a Studio, or of anything released
+with `deleteLater`, must deliver `DeferredDelete` itself.
