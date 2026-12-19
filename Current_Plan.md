@@ -139,23 +139,20 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   The upscaler's next step is Extruded Bubble's whole-scene upscale at DLSS Quality, taken now beside (3) (operator, 19
   Dec afternoon: nothing waits on the settings work; a harness stage control until the settings row exists): measured to
   net about 3.8 ms median and 13 ms p90 where the bubbles come close (Upscalers guide, the prototype's order: an Auto
-  Rotate Kelp take first, then jitter, depth, camera motion vectors and the evaluate). **In flight (19 Dec ~17:00):**
-  settings proposals 10, 8, 5 and 3 are merged (3 audited twice); the chunked full suite runs after it; proposals 1 and
-  4 step 1 (with proposal 3's two audit follow-ups: the guard test finds edit functions by what they take, the
-  transition menu and cycle call sites tested) are with a fresh Opus helper, then 2 with 6. The store provenance fix and
-  the precise-timer fix are merged. The upscalers are accepted (operator, 19 Dec: DLSS "seems good running live", DLSS
-  and FSR approved): Render Method's Native | DLSS | FSR at Quality (ABI 69-79,
-  [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md)); one box left there, P5, the frozen product shipping their
-  runtimes and licences (the Workhorse; it blocks the full build). The 3D Quality page redesign is merged (box Q-page,
-  [~] until the operator sees it); proposals 1 and 4 step 1 and its audit fixes are merged (the last in-place editors
-  are copy-and-return); step 2 (the slice models) is merged; step 3 (the write path, memos, prepared steps and
-  activation on slices, the flat model deleted: it closes the click stall) is with the Opus helper, with the Show On
-  Hover test-order red; the Auditor reads steps 2 and 3 together. The chunked suite's unfinished batches rerun; the
-  hidden-host hang was the settle loop's pinned clock (R-309, fixed). The Workhorse's two side defects are merged (the
-  parity compare warms every unit; the Studio tooltip flake a watch); the No-Auto box waits for step 3's merge (the same
-  settings files). Codex's migration batches 2 and 3 are merged. No `Auto` anywhere (operator, 19 Dec):
-  [Scene3D_Quality_Architecture 8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), box No-Auto, for the Workhorse.
-  Phase 2's migration batches; the glass run's lossless work; the full build.
+  Rotate Kelp take first, then jitter, depth, camera motion vectors and the evaluate). **Where it stands (19 Dec ~22:00;
+  paused for the operator's format and system restore, `handoff.md`):** the upscalers are accepted (operator, 19 Dec:
+  DLSS "seems good running live", DLSS and FSR approved): Render Method's Native | DLSS | FSR at Quality (ABI 69-79,
+  [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md)); its last box, P5 (the frozen product ships the runtimes and
+  licences), has its tooling merged and is `[~]` until the full build proves it. ABI 80 bounds the hidden host's frame
+  wait (Tooling 5) and an open hidden host no longer hangs process exit. Settings proposals 10, 8, 5, 3 and 1 with 4
+  (steps 1-3) are merged: step 3 (19 Dec ~21:30) puts the write path, memos, prepared steps and activation on slices and
+  deletes the flat model, which closes the click stall (cold preset 23.6 to 8.0 ms, cold mode 24.2 to 6.1 ms, prepared
+  4.6 to 2.9 and 7.1 to 3.9 ms; the doc's Step 3 built) and the Show On Hover and both Rainbow side defects. Next, in
+  order: the Auditor reads steps 2 and 3 together; the No-Auto box ([Scene3D_Quality_Architecture
+  8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), the Workhorse; it drops the retired `<mode>_upscale` keys);
+  Extruded Bubble's glass at the surface ([SideDefects](Docs/Tasks/SideDefects.md), the lead, its mocks so far in the
+  entry); the full build (it proves P5); proposals 2 with 6; Phase 2's migration batches. The 3D Quality page stays
+  `[~]` until the operator sees it. O starts or stops a 3D visualizer's auto-rotate (operator, 19 Dec).
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
