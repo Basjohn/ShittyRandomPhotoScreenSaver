@@ -8,15 +8,17 @@ stored value means Auto. Import-safe: no Qt, no GL.
 
 A feature never changes the tier (``Custom`` and ``feature_departures`` are retired, 19 Dec 2026): its control shows its
 own value, and a stored ``Auto`` reads as the feature's ``default`` (no migration, no stored value rewritten). The page
-draws a feature by its ``kind``: ``toggle`` (an on/off switch) or ``method`` (a segmented choice among ``choices``;
-reserved: no method feature is shown until Render Method's settings land).
+draws a feature by its ``kind``: ``toggle`` (an on/off switch) or ``method`` (a segmented choice among ``choices``, the
+first its default, each choice's device ability in ``choice_needs``: where this run lacks it, the choice draws as the
+first and the page shows it disabled with the ability's reason).
 
 VRS (operator, 18 Dec 2026): On at every tier until Waveform runs at about 40 % GPU or less fullscreen on the
 RTX 4090; Off is one toggle away, so a recipe needs no acceptance gate.
 
-Upscale (19 Dec 2026, Docs/Guides/Upscalers_DLSS_FSR.md): the whole scene drawn at two thirds and upscaled. Under
-evaluation: Off by default and its control is not shown (``shown``) until it is accepted; a stored choice or a
-harness still resolves it.
+Render Method (19 Dec 2026, Docs/Guides/Upscalers_DLSS_FSR.md P3): how the 3D scene reaches the card's size. Native
+draws it whole; DLSS draws the opaque scene at two thirds and NVIDIA DLSS (Quality only: Balanced measured not worth
+it) upscales it. FSR joins as a third choice when it is built. Stored explicitly (``Native`` by default: no Auto,
+Scene3D_Quality_Architecture 8.2); the run carries the resolved choice as ``scene3d_render_method``.
 """
 from __future__ import annotations
 
@@ -41,7 +43,8 @@ class QualityFeature:
     default: bool              # what a stored Auto reads as (and what the control shows until a choice is made)
     kind: str = "toggle"       # how the page draws it: an on/off switch, or a segmented ``method`` choice
     shown: bool = True         # False: resolved, but no control on the pages yet (a feature under evaluation)
-    choices: tuple[str, ...] = ()   # a ``method``'s entries (reserved)
+    choices: tuple[str, ...] = ()   # a ``method``'s entries, the first its default
+    choice_needs: tuple[tuple[str, str], ...] = ()   # (choice, graphics ability) a ``method``'s choice draws only with
     backend: str = ""          # the graphics backend the feature draws on ("vulkan"); "" = any
     note: str = ""             # what the page says while the feature is on but the active backend is not ``backend``
 
@@ -50,6 +53,8 @@ class QualityFeature:
             raise ValueError(f"quality feature {self.feature_id!r} has unknown kind {self.kind!r}")
         if self.kind == "method" and len(self.choices) < 2:
             raise ValueError(f"method feature {self.feature_id!r} needs at least two choices")
+        if any(choice not in self.choices[1:] for choice, _ability in self.choice_needs):
+            raise ValueError(f"method feature {self.feature_id!r}: a choice with needs is one of its later choices")
 
 
 VRS = QualityFeature(
@@ -58,13 +63,19 @@ VRS = QualityFeature(
     "highlights stay at full rate. On by default at every tier.",
     True, backend="vulkan", note="OpenGL draws at full rate; Vulkan shades coarser.")
 
-UPSCALE = QualityFeature(
-    "upscale", "DLSS Upscaling", "DLSS",
-    "Draws the 3D scene at two thirds of its size and upscales it with NVIDIA DLSS (Quality) on Vulkan where the "
-    "graphics card supports it.",
-    False, shown=False)
+def _render_method() -> QualityFeature:
+    from core.settings.graphics_abilities import DLSS
 
-QUALITY_FEATURES: dict[str, QualityFeature] = {VRS.feature_id: VRS, UPSCALE.feature_id: UPSCALE}
+    return QualityFeature(
+        "render_method", "Render Method", "Render Method",
+        "Native draws the 3D scene at full size. DLSS draws it at two thirds and upscales it with NVIDIA DLSS "
+        "(Quality), on Vulkan where the graphics card supports it: the same look for less of the GPU.",
+        False, kind="method", choices=("Native", "DLSS"), choice_needs=(("DLSS", DLSS),), backend="vulkan")
+
+
+RENDER_METHOD = _render_method()
+
+QUALITY_FEATURES: dict[str, QualityFeature] = {VRS.feature_id: VRS, RENDER_METHOD.feature_id: RENDER_METHOD}
 
 
 def scene3d_feature_key(mode: str, feature_id: str) -> str:
@@ -89,9 +100,32 @@ def stored_feature_choice(section: Mapping[str, Any] | None, mode: str, feature_
     return str(value) if value in FEATURE_CHOICES else "Auto"
 
 
+def method_choice_unmet_reason(feature_id: str, choice: str) -> str:
+    """"" where this run can draw ``choice`` of the method ``feature_id``, else the reason (its device ability's)."""
+    needs = dict(QUALITY_FEATURES[feature_id].choice_needs).get(choice)
+    if not needs:
+        return ""
+    from core.settings.graphics_abilities import ability_unmet_reason
+
+    return ability_unmet_reason(needs)
+
+
+def resolve_method_feature(section: Mapping[str, Any] | None, mode: str, feature_id: str) -> str:
+    """The choice ``mode`` draws with for the method ``feature_id``: its stored choice, else the first; a choice this
+    run cannot draw (its device ability missing) draws as the first. The tier plays no part."""
+    feature = QUALITY_FEATURES[feature_id]
+    if feature_id not in dict(mode_quality_features(mode)):
+        return feature.choices[0]
+    stored = section.get(scene3d_feature_key(mode, feature_id)) if isinstance(section, Mapping) else None
+    choice = str(stored) if stored in feature.choices else feature.choices[0]
+    return choice if not method_choice_unmet_reason(feature_id, choice) else feature.choices[0]
+
+
 def resolve_quality_feature(section: Mapping[str, Any] | None, mode: str, feature_id: str) -> bool:
-    """Whether ``mode`` draws with ``feature_id`` on: its stored choice, or for Auto the feature's default (the device
-    may still not offer it: the renderer reports that). The tier plays no part."""
+    """Whether ``mode`` draws with the toggle ``feature_id`` on: its stored choice, or for Auto the feature's default
+    (the device may still not offer it: the renderer reports that). The tier plays no part."""
+    if QUALITY_FEATURES[feature_id].kind == "method":
+        raise ValueError(f"{feature_id!r} is a method: resolve_method_feature")
     if feature_id not in dict(mode_quality_features(mode)):
         return False
     choice = stored_feature_choice(section, mode, feature_id)
@@ -100,9 +134,12 @@ def resolve_quality_feature(section: Mapping[str, Any] | None, mode: str, featur
     return QUALITY_FEATURES[feature_id].default
 
 
-def resolved_quality_features(section: Mapping[str, Any] | None, mode: str) -> dict[str, bool]:
-    """Every admitted feature of ``mode``, resolved: what an activation hands its renderer (``scene3d_<feature>``)."""
-    return {f"{SCENE3D_SECTION}_{feature_id}": resolve_quality_feature(section, mode, feature_id)
+def resolved_quality_features(section: Mapping[str, Any] | None, mode: str) -> dict[str, Any]:
+    """Every admitted feature of ``mode``, resolved: what an activation hands its renderer (``scene3d_<feature>``: a
+    toggle's bool, a method's choice)."""
+    return {f"{SCENE3D_SECTION}_{feature_id}": (resolve_method_feature(section, mode, feature_id)
+                                                if QUALITY_FEATURES[feature_id].kind == "method"
+                                                else resolve_quality_feature(section, mode, feature_id))
             for feature_id, _recipe in mode_quality_features(mode)}
 
 
@@ -111,8 +148,10 @@ __all__ = [
     "FEATURE_KINDS",
     "QUALITY_FEATURES",
     "QualityFeature",
-    "UPSCALE",
+    "RENDER_METHOD",
     "VRS",
+    "method_choice_unmet_reason",
+    "resolve_method_feature",
     "mode_quality_features",
     "resolve_quality_feature",
     "resolved_quality_features",

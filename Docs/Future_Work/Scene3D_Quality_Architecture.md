@@ -605,7 +605,8 @@ This supersedes 8.1 and 2.1 where they keep `Auto` (the per-mode "Same as All", 
   a transition's own choice never changes the tier. The tier still sets what its recipe holds that no control shows.
 - **Migration at load (proposal 5's mechanism), once:** every stored `Auto`, `General` or "Same as All" becomes the
   value it resolved to (a tier with no GPU known resolves to High); a stored feature `Auto` becomes its default; the
-  retired keys are dropped. A profile migrated twice is unchanged (the fixed point).
+  retired keys are dropped (with the hidden toggle's `<mode>_upscale`, which Render Method replaced on 19 Dec). A
+  profile migrated twice is unchanged (the fixed point).
 - **Proof:** the migration on the frozen fixtures and a copied profile (each old value's resolved draw unchanged: the
   L stores key on the core's inputs, so they stay identical), the focused 3D quality tests and the contract tests, a
   test that no stored 3D quality value is `Auto` after load, and 3x sheets of both tabs with "Mixed" shown.

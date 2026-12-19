@@ -380,14 +380,18 @@ def test_the_cli_takes_preset_at_with_an_expanded_delivery_only_capture(qt_app, 
         assert error.value.code == 2
 
 
-def test_an_acceptance_presentation_still_carries_a_given_3d_sections_quality_features():
+def test_an_acceptance_presentation_still_carries_a_given_3d_sections_quality_features(monkeypatch):
     from types import SimpleNamespace as NS
 
+    from core.settings import graphics_abilities
     from tools.visualizer_replay.owner_production_replay import _presentation_kwargs
+
+    monkeypatch.setattr(graphics_abilities, "_run_abilities",            # a Vulkan run whose device has DLSS
+                        lambda: frozenset((graphics_abilities.VULKAN, graphics_abilities.DLSS)))
 
     stub = NS(parameters=lambda model, mode: {"from_acceptance": mode})
     off = _presentation_kwargs(None, "extruded_bubble", acceptance_presentation=stub)
     on = _presentation_kwargs(None, "extruded_bubble", acceptance_presentation=stub,
-                              scene3d={"extruded_bubble_upscale": "On"})
+                              scene3d={"extruded_bubble_render_method": "DLSS"})
     assert off == {"from_acceptance": "extruded_bubble"}                 # no section: a store's presentation, untouched
-    assert on["from_acceptance"] == "extruded_bubble" and on.get("scene3d_upscale") is True
+    assert on["from_acceptance"] == "extruded_bubble" and on.get("scene3d_render_method") == "DLSS"

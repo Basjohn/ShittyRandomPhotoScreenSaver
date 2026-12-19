@@ -682,7 +682,7 @@ def drawn_geometry(presentation: Any, scaled: bool = False) -> dict:
 
 
 def scene_geometry(snapshot: Any) -> dict:
-    """The drawn snapshot's scene geometry: scaled while its whole-scene upscale is on (``scene3d_upscale``), the
+    """The drawn snapshot's scene geometry: scaled while its Render Method is DLSS (``scene3d_render_method``), the
     one choice its settings, its record and its target sizes all read."""
     from rendering.native.extruded_bubble_upscale import upscale_on
 

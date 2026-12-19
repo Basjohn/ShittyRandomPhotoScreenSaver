@@ -298,13 +298,13 @@ Extruded Bubble's P1-P2.3 found:
      `scene` and `near`, one sample, then `scene_lift` (bilinear, colour and emission) into `upscaled`, which the bloom
      and the composite read; `card_geometry(..., scaled=True)` gives the settings, the record and the shafts the scaled
      pixels and keeps the card's aspect (`card_size`). The off variant's program is byte-identical to before (four
-     variants hashed against HEAD). Harness: `native_record_identity.py --scene3d extruded_bubble_upscale=On` (plain
-     `--deliveries` runs only; the rig resolves a given 3D section's features as the product does and none without one,
-     as the stores were taken). Tests: `tests/test_eb_whole_scene_upscale.py`. Corrected the same day by the lead's 3x
-     sheet: the lift's sizes are the core's (the card's `u_scene_item`, the scaled scene's by the core's rule in the
-     shader), never a setting (a take redrawn at 4K kept the delivered card's and lifted only its corner), and its
-     sample is clamped to the content's texel centres (a bilinear tap into the bucket's empty slack darkened the card's
-     top row and right column by about 20 levels).
+     variants hashed against HEAD). Harness: `native_record_identity.py --scene3d extruded_bubble_render_method=DLSS`
+     (plain `--deliveries` runs only; the rig resolves a given 3D section's features as the product does and none
+     without one, as the stores were taken). Tests: `tests/test_eb_whole_scene_upscale.py`. Corrected the same day by
+     the lead's 3x sheet: the lift's sizes are the core's (the card's `u_scene_item`, the scaled scene's by the core's
+     rule in the shader), never a setting (a take redrawn at 4K kept the delivered card's and lifted only its corner),
+     and its sample is clamped to the content's texel centres (a bilinear tap into the bucket's empty slack darkened the
+     card's top row and right column by about 20 levels).
    - [x] **Paired takes for the judgement (Workhorse, 19 Dec).** Plain `--deliveries` takes do not repeat the orbit's
      phase run to run, and a take redrawn at `--scale 4k` keeps the delivered card's settings (Extruded Bubble's lens
      sizes are settings), so neither pairs native against the upscale at 4K. Box: find why the pose differs between
@@ -381,22 +381,27 @@ Extruded Bubble's P1-P2.3 found:
         do, only the opaque scene's edges aliased (evidence `performance/upscalers/20261219_p3`: the 3x sheet and each
         run's frame times). The switch frame is 90.7 ms against about 34 (the feature's creation, once a device and
         size); with `upscale_prepare()` at start it falls on the mode switch's own first frame instead. The take tools
-        set `upscale_wait_ready`, so their frames stay DLSS's from the first.
-        - [ ] Python calls `upscale_prepare()` when any mode has DLSS on (at start and when the row turns it on): the
-          row's step, below.
-     3. *The row.* The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built) replaces the hidden
-        toggle, and only with DLSS on its quality below it on the same card: Quality, and Balanced only if it earns its
-        place, measured first on the same 4K Kelp orbit takes against Quality and native (PSNR, 3x crops, cost;
-        operator, 19 Dec: "neatly structured with the toggle, not the mess we've come from"). No `Auto` anywhere (the
-        Scene3D_Quality_Architecture 8.2): a mode offers it where its program has the variant, DLSS greyed with the
-        ability's reason where the run lacks it. Balanced measured not worth it on Extruded Bubble (19 Dec, the 4K Kelp
-        orbit takes, inputs 1780-1811; cost from input 1200, 240 frames, back to back): PSNR against native 39.45 dB
-        whole and 36.49 at edges against Quality's 38.02 and 36.73, the same to the eye; the frame's median 5.37 ms
-        against Quality's 5.35 and 5.39 (the kelp leaves 0.60 to 0.48 ms, the units 0.14 ms in all: DLSS's evaluate, the
-        shells and the post work are the card's size either way). So Extruded Bubble's row is Native / DLSS, DLSS at
-        Quality, no quality choice; the step's `quality` stays for a mode whose scaled scene is heavy (the recipe's step
-        7). Evidence `performance/upscalers/20261219_cost/p3_*`, the take
-        `20261219_takes/extruded_bubble_orbit_4k_balanced`.
+        set `upscale_wait_ready`, so their frames stay DLSS's from the first. Python calls it
+        (`bootstrap.prepare_upscalers`, once a process) at the first activation with any mode's Render Method on DLSS,
+        or the first after an edit turns it on (`display_manager._prepare_upscalers`).
+     3. *The row* (built `[~]`, ABI 77, until the operator sees the sheets). The 3D Quality card's per-mode Render
+        Method (Native, DLSS; FSR when built: a third choice) replaces the hidden toggle (`render_method`, a `method`
+        feature stored explicitly, `Native` by default; the run carries `scene3d_render_method`). Availability is the
+        graphics ability `dlss`: NGX's requirements on the device's GPU, asked on the core's probe thread from the
+        device's start (the first answer takes about 1.6 s, NGX loading itself; on the GUI thread it would have delayed
+        every start), `pending` until it answers, and not NVIDIA unavailable at once; where the run lacks it the DLSS
+        choice shows disabled with the reason and draws Native. First planned: and only with DLSS on its quality below
+        it on the same card: Quality, and Balanced only if it earns its place, measured first on the same 4K Kelp orbit
+        takes against Quality and native (PSNR, 3x crops, cost; operator, 19 Dec: "neatly structured with the toggle,
+        not the mess we've come from"). No `Auto` anywhere (the Scene3D_Quality_Architecture 8.2): a mode offers it
+        where its program has the variant, DLSS greyed with the ability's reason where the run lacks it. Balanced
+        measured not worth it on Extruded Bubble (19 Dec, the 4K Kelp orbit takes, inputs 1780-1811; cost from input
+        1200, 240 frames, back to back): PSNR against native 39.45 dB whole and 36.49 at edges against Quality's 38.02
+        and 36.73, the same to the eye; the frame's median 5.37 ms against Quality's 5.35 and 5.39 (the kelp leaves 0.60
+        to 0.48 ms, the units 0.14 ms in all: DLSS's evaluate, the shells and the post work are the card's size either
+        way). So Extruded Bubble's row is Native / DLSS, DLSS at Quality, no quality choice; the step's `quality` stays
+        for a mode whose scaled scene is heavy (the recipe's step 7). Evidence
+        `performance/upscalers/20261219_cost/p3_*`, the take `20261219_takes/extruded_bubble_orbit_4k_balanced`.
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
 

@@ -446,7 +446,9 @@
 //    feature at that quality; the program's scaled target holds its scale); the description reports it. NGX starts on
 //    every device the core made together (at the first request, at upscale_prepare(), or at a device's creation while
 //    NGX is in use or wanted); each frame chooses DLSS or the lift before its jitter is packed.
-// 76 (the same guide, P3's availability): every core device's facts carry "dlss" ({available, why}: NGX's
-//    requirements on its physical device, no initialisation, kept per physical device), the host's device state too;
-//    the NGX bridge at version 4 (srpss_ngx_requirements).
-#define SRPSS_NATIVE_CORE_ABI 76
+// 76 (the same guide, P3's availability): the hosts' device state carries "dlss" ({available, why}, "pending"
+//    until it answers): NGX's requirements on the device's physical device, no initialisation, asked on a thread of its
+//    own from the first device made on it, kept for the process (not NVIDIA: unavailable at once); the NGX bridge at
+//    version 4 (srpss_ngx_requirements).
+// 77: 76's check moved off the device's creation (the GUI thread): the probe thread, "pending" until it answers.
+#define SRPSS_NATIVE_CORE_ABI 77

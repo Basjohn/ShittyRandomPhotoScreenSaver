@@ -110,10 +110,11 @@ def _snapshot(parameters: dict):
     return SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
 
 
-def test_the_switch_is_carried_only_while_on():
+def test_the_switch_is_carried_only_while_not_native():
     from rendering.native.extruded_bubble_upscale import upscale_on
 
-    assert upscale_on({"scene3d_upscale": True}) and not upscale_on({}) and not upscale_on({"scene3d_upscale": False})
+    assert upscale_on({"scene3d_render_method": "DLSS"}) and not upscale_on({})
+    assert not upscale_on({"scene3d_render_method": "Native"}) and not upscale_on(None)
 
 
 def test_the_scaled_geometry_keeps_the_cards_aspect(monkeypatch):
@@ -129,25 +130,34 @@ def test_the_scaled_geometry_keeps_the_cards_aspect(monkeypatch):
     assert scaled["allocation"] == (2560, 1408) and scaled["shafts"] == (1280, 704)
 
 
-def test_the_feature_resolves_but_shows_no_row_yet():
-    from core.settings.scene3d_quality_features import QUALITY_FEATURES, resolve_quality_feature
+def test_render_method_is_the_modes_row_native_by_default_and_dlss_only_where_the_run_has_it(monkeypatch):
+    from core.settings import graphics_abilities
+    from core.settings.graphics_abilities import DLSS, MESH_SHADERS, VULKAN
+    from core.settings.scene3d_quality_features import QUALITY_FEATURES, resolve_method_feature
     from ui.tabs.scene3d_tab import scene3d_feature_entries
 
-    assert not QUALITY_FEATURES["upscale"].shown
-    assert resolve_quality_feature({"extruded_bubble_upscale": "On"}, "extruded_bubble", "upscale")
-    assert QUALITY_FEATURES["upscale"].default is False and not resolve_quality_feature({}, "extruded_bubble", "upscale")
-    assert not any(feature == "upscale" for _key, _mode, _name, feature, _recipe in scene3d_feature_entries())
-    assert any(feature == "vrs" for _key, _mode, _name, feature, _recipe in scene3d_feature_entries())
+    method = QUALITY_FEATURES["render_method"]
+    assert method.shown and method.kind == "method" and method.choices == ("Native", "DLSS")   # Quality only: no level
+    assert any(feature == "render_method" for _key, mode, _name, feature, _recipe in scene3d_feature_entries()
+               if mode == "extruded_bubble")
+    monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((VULKAN, MESH_SHADERS, DLSS)))
+    assert resolve_method_feature({}, "extruded_bubble", "render_method") == "Native"          # stored explicitly
+    assert resolve_method_feature({"extruded_bubble_render_method": "DLSS"}, "extruded_bubble", "render_method") == "DLSS"
+    assert resolve_method_feature({"extruded_bubble_render_method": "Auto"}, "extruded_bubble", "render_method") == "Native"
+    assert resolve_method_feature({"spectrum_render_method": "DLSS"}, "spectrum", "render_method") == "Native"  # unadmitted
+    # Control: a run without DLSS draws the stored DLSS as Native.
+    monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((VULKAN, MESH_SHADERS)))
+    assert resolve_method_feature({"extruded_bubble_render_method": "DLSS"}, "extruded_bubble", "render_method") == "Native"
 
 
-def test_the_applier_carries_the_upscale_only_while_on():
+def test_the_applier_carries_the_render_method():
     from widgets.spotify_visualizer import config_applier
 
     host = SimpleNamespace()
-    config_applier.apply_presentation_vis_mode_kwargs(host, {"scene3d_upscale": True})
-    assert host._scene3d_upscale is True
-    config_applier.apply_presentation_vis_mode_kwargs(host, {"scene3d_upscale": False})
-    assert host._scene3d_upscale is False
+    config_applier.apply_presentation_vis_mode_kwargs(host, {"scene3d_render_method": "DLSS"})
+    assert host._scene3d_render_method == "DLSS"
+    config_applier.apply_presentation_vis_mode_kwargs(host, {"scene3d_render_method": "Native"})
+    assert host._scene3d_render_method == "Native"
 
 
 def test_the_core_parses_the_on_variant_with_its_scale():

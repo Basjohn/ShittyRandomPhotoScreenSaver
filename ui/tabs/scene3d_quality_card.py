@@ -34,6 +34,7 @@ from core.settings.scene3d_quality import (
 )
 from core.settings.scene3d_quality_features import (
     QUALITY_FEATURES,
+    method_choice_unmet_reason,
     resolve_quality_feature,
     scene3d_feature_key,
     stored_feature_choice,
@@ -180,13 +181,20 @@ class Scene3DQualityCard(QFrame):
             key = scene3d_feature_key(mode, feature_id)
             feature = QUALITY_FEATURES[feature_id]
             control = self._feature_controls[key]
+            note = self._feature_notes[key]
             if feature.kind == "method":
                 stored = section.get(key)
-                control.set_value(stored if stored in feature.choices else feature.choices[0])
+                shown = stored if stored in feature.choices else feature.choices[0]
+                control.set_value(shown)
+                for choice, _ability in feature.choice_needs:     # a choice this run cannot draw: off, with its reason
+                    reason = method_choice_unmet_reason(feature_id, choice)
+                    control.set_item_enabled(choice, not reason, reason)
+                lacking = method_choice_unmet_reason(feature_id, shown)
+                note.setText(f"Draws {feature.choices[0]} here: {lacking}" if lacking else "")
+                note.setVisible(bool(lacking))
                 continue
             on = resolve_quality_feature(section, mode, feature_id)
             control.set_on(on)
-            note = self._feature_notes[key]
             unavailable = bool(on and feature.backend and feature.note and quick_backend_api() != feature.backend)
             note.setText(feature.note if unavailable else "")
             note.setVisible(unavailable)

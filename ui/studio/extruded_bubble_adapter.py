@@ -396,7 +396,7 @@ def render_parameters(values: Mapping[str, Any]) -> dict[str, object]:
                                         logical=False)
     host._scene3d_detail = scene3d_tier(values)
     host._scene3d_vrs = bool(values.get("scene3d_vrs", False))   # the store's resolved toggle (settings_link)
-    host._scene3d_upscale = bool(values.get("scene3d_upscale", False))   # the whole-scene upscale, resolved alike
+    host._scene3d_render_method = str(values.get("scene3d_render_method", "Native"))   # the whole-scene upscale, resolved alike
     return config_applier.extruded_bubble_parameters(host, 0.0)
 
 

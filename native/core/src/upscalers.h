@@ -66,12 +66,14 @@ private:
 // display has its own device).
 enum class DlssHold { Pending, Ready, Failed };
 void dlssDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                     void *getDeviceProcAddr);
+                     void *getDeviceProcAddr, quint32 vendorId);
 void dlssPrepare();
-// ABI 76: whether DLSS runs on (instance, physical device): NGX's requirements alone, no initialisation (a few
-// milliseconds), each physical device's answer kept for the process; {"available", "why"}. Every device's facts carry
-// it ("dlss", vulkan_context.cpp), Python's graphics ability ``dlss`` reads it.
-QJsonObject dlssAvailability(quint64 instance, quint64 physicalDevice);
+// ABI 76: whether DLSS runs on a device the core made: NGX's requirements on its physical device, no initialisation,
+// asked on a thread of its own from the first device made on it (dlssDeviceKnown: NGX's first answer takes about 1.6 s,
+// later ones 2 ms) and kept for the process; not an NVIDIA device: unavailable at once, with no NGX call. {"available",
+// "why"}, with "pending": true until the answer comes. The hosts' device state carries it live ("dlss"); Python's
+// graphics ability ``dlss`` reads it.
+QJsonObject dlssAvailabilityOf(quint64 device);
 DlssHold dlssDeviceRequest(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                            void *getDeviceProcAddr, QString *why);
 DlssHold dlssDeviceState(quint64 device, QString *why = nullptr); // no request made: Pending for a device never asked

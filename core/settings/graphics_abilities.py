@@ -14,9 +14,12 @@ OPENGL = "opengl"
 VULKAN = "vulkan"
 #: ``VK_EXT_mesh_shader`` with its meshShader feature enabled on the core's device.
 MESH_SHADERS = "mesh_shaders"
+#: NVIDIA DLSS Super Resolution on the core's device (NGX's requirements, ABI 76: an RTX card and a driver that has it).
+DLSS = "dlss"
 
 _NAMES = {OPENGL: "OpenGL", VULKAN: "Vulkan"}
-_LACKING = {MESH_SHADERS: "Needs mesh shaders, which this graphics card does not have."}
+_LACKING = {MESH_SHADERS: "Needs mesh shaders, which this graphics card does not have.",
+            DLSS: "Needs NVIDIA DLSS, which this graphics card or its driver does not offer."}
 
 
 @dataclass(frozen=True)
@@ -64,4 +67,4 @@ def backend_unmet_reason(backends: Iterable[str], needs: Iterable[str] = (), *, 
     return ""
 
 
-__all__ = ["MESH_SHADERS", "Needs", "OPENGL", "VULKAN", "ability_unmet_reason", "backend_unmet_reason"]
+__all__ = ["DLSS", "MESH_SHADERS", "Needs", "OPENGL", "VULKAN", "ability_unmet_reason", "backend_unmet_reason"]

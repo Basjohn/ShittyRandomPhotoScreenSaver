@@ -6,8 +6,8 @@ brought to the card's size in ``UPSCALED``; the specks, the glass and the near l
 draw on the scene without the upscale, and the bloom and the composite read it exactly as they read the scene. P2.3 (19
 Dec): what moves on its own (the specks, the bubbles) lost its grain and ghosted through DLSS, and DLSS's current models
 ignore the current-colour bias mask (the SDK guide 3.15; measured bit-identical), so it never goes through DLSS. Its switch is the
-3D quality feature ``upscale`` (``core.settings.scene3d_quality_features``), carried as ``scene3d_upscale`` only while
-on, so the program, settings and records without it are today's to the byte.
+3D quality method ``render_method`` (``core.settings.scene3d_quality_features``: Native or DLSS), carried as
+``scene3d_render_method`` only while not Native, so the program, settings and records without it are today's to the byte.
 
 P1 (19 Dec): the lift is bilinear (colour and emission), the path whose cost and placement are proven first; P2 hands
 the colour to DLSS Quality's evaluate and keeps the lift for the emission (the glow is soft). Native only: the Python
@@ -25,13 +25,13 @@ UPSCALED = "upscaled"
 #: The scaled motion target DLSS reads (RGBA16F, its .rg in render pixels; P2.1 writes zero, P2.2 the real motion).
 MOTION = "motion"
 #: The presentation value of the feature (``resolved_quality_features``' ``scene3d_<feature>``).
-FEATURE_KEY = "scene3d_upscale"
+FEATURE_KEY = "scene3d_render_method"
 
 
 def upscale_on(parameters: Any) -> bool:
-    """Whether the drawn snapshot's parameters carry the feature on (absent: off, today's program)."""
+    """Whether the drawn snapshot's parameters carry Render Method DLSS (absent: Native, today's program)."""
     getter = getattr(parameters, "get", None)
-    return bool(getter(FEATURE_KEY, False)) if callable(getter) else False
+    return callable(getter) and getter(FEATURE_KEY, "Native") == "DLSS"
 
 
 def scaled_size(width: int, height: int) -> tuple[int, int]:

@@ -18,6 +18,7 @@
 #include <math.h>
 
 #include <algorithm>
+#include <utility>
 
 #if defined(SRPSS_HAS_DLSS)
 #include "../ngx_bridge/ngx_bridge.h"
@@ -933,6 +934,101 @@ QHash<quint64, Held> g_dlssHeld;     // under g_dlssHeldMutex
 QHash<quint64, Known> g_dlssKnown;   // under g_dlssHeldMutex: the core's devices, creation to release
 bool g_dlssWanted = false;           // under g_dlssHeldMutex: dlssPrepare called (NGX starts on each new device)
 
+// ABI 76: DLSS's requirements on one physical device, off every frame and the GUI thread (NGX loads itself on its
+// first call: about 1.6 s on the RTX 4090).
+class DlssProbeThread final : public QThread
+{
+public:
+    DlssProbeThread(quint64 instance, quint64 physical) : m_instance(instance), m_physical(physical)
+    {
+        setObjectName(QStringLiteral("srpss-core-dlss-probe"));
+    }
+
+protected:
+    void run() override;
+
+private:
+    quint64 m_instance;
+    quint64 m_physical;
+};
+
+struct Probe
+{
+    bool done = false;
+    QJsonObject answer;                // {"available", "why"} once done
+    DlssProbeThread *thread = nullptr; // joined and deleted at the release of a device on its physical device
+};
+QMutex g_probeMutex;                   // g_probes only, held briefly (never across an NGX call or a join)
+QHash<quint64, Probe> g_probes;        // physical device -> its probe
+
+QJsonObject probeAnswer(bool available, const QString &why)
+{
+    return QJsonObject { { QStringLiteral("available"), available }, { QStringLiteral("why"), why } };
+}
+
+void DlssProbeThread::run()
+{
+    bool available = false;
+    QString why;
+#if defined(SRPSS_HAS_DLSS)
+    const Bridge &b = bridge();
+    if (!b.requirements) {
+        why = b.why.isEmpty() ? QStringLiteral("the NGX bridge is not loaded") : b.why;
+    } else {
+        unsigned result = 0;
+        unsigned supported = 0;
+        {
+            DlssCallScope calls(false);
+            b.requirements(reinterpret_cast<void *>(quintptr(m_instance)), reinterpret_cast<void *>(quintptr(m_physical)),
+                           WidePath { coreModuleDir() }.text, WidePath { ngxDataPath() }.text, &result, &supported);
+        }
+        // NVSDK_NGX_FeatureSupportResult: 0 supported; 1 no NGX in the driver; 2 the driver too old; 4 the adapter
+        // unsupported; 8 the OS too old; 16 not implemented.
+        if (result != 1u)
+            why = QStringLiteral("NGX could not check DLSS (%1)").arg(hexResult(result));
+        else if (supported & 4u)
+            why = QStringLiteral("this graphics card has no DLSS (it needs an NVIDIA RTX card)");
+        else if (supported & 2u)
+            why = QStringLiteral("the graphics driver is too old for DLSS");
+        else if (supported & 8u)
+            why = QStringLiteral("this Windows version is too old for DLSS");
+        else if (supported != 0u)
+            why = QStringLiteral("the graphics driver offers no DLSS (0x%1)").arg(supported, 0, 16);
+        else
+            available = true;
+    }
+#else
+    Q_UNUSED(m_instance) Q_UNUSED(m_physical)
+    why = QStringLiteral("DLSS is not built into this core");
+#endif
+    QMutexLocker lock(&g_probeMutex);
+    Probe &probe = g_probes[m_physical];
+    probe.answer = probeAnswer(available, why);
+    probe.done = true;
+}
+
+// Under no lock of ours: the probe of `physical` started once, or answered at once for a device NGX cannot serve.
+void startProbe(quint64 instance, quint64 physical, quint32 vendorId)
+{
+    QMutexLocker lock(&g_probeMutex);
+    if (g_probes.contains(physical))
+        return;
+    Probe &probe = g_probes[physical];
+    if (vendorId != 0x10DEu) {         // not NVIDIA: NGX has nothing to say
+        probe.answer = probeAnswer(false, QStringLiteral("DLSS needs an NVIDIA RTX graphics card"));
+        probe.done = true;
+        return;
+    }
+#if defined(SRPSS_HAS_DLSS)
+    probe.thread = new DlssProbeThread(instance, physical);
+    probe.thread->start(QThread::LowPriority);
+#else
+    Q_UNUSED(instance)
+    probe.answer = probeAnswer(false, QStringLiteral("DLSS is not built into this core"));
+    probe.done = true;
+#endif
+}
+
 // Under g_dlssHeldMutex: NGX's initialisation started on every known device not yet held.
 void startKnownLocked()
 {
@@ -997,8 +1093,9 @@ DlssCallScope::~DlssCallScope()
 }
 
 void dlssDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                     void *getDeviceProcAddr)
+                     void *getDeviceProcAddr, quint32 vendorId)
 {
+    startProbe(instance, physicalDevice, vendorId);  // ABI 76: DLSS's availability, off this thread
     QMutexLocker lock(&g_dlssHeldMutex);
     g_dlssKnown.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
     if (g_dlssWanted || !g_dlssHeld.isEmpty())
@@ -1010,6 +1107,25 @@ void dlssPrepare()
     QMutexLocker lock(&g_dlssHeldMutex);
     g_dlssWanted = true;
     startKnownLocked();
+}
+
+QJsonObject dlssAvailabilityOf(quint64 device)
+{
+    quint64 physical = 0;
+    {
+        QMutexLocker lock(&g_dlssHeldMutex);
+        const auto it = g_dlssKnown.constFind(device);
+        if (it == g_dlssKnown.cend())
+            return QJsonObject { { QStringLiteral("available"), false },
+                                 { QStringLiteral("why"), QStringLiteral("not a device the core made") } };
+        physical = it->physical;
+    }
+    QMutexLocker lock(&g_probeMutex);
+    const auto probe = g_probes.constFind(physical);
+    if (probe != g_probes.cend() && probe->done)
+        return probe->answer;
+    return QJsonObject { { QStringLiteral("available"), false }, { QStringLiteral("why"), QString() },
+                         { QStringLiteral("pending"), true } };
 }
 
 bool dlssCallsIdle()
@@ -1053,13 +1169,24 @@ DlssHold dlssDeviceState(quint64 device, QString *why)
 bool dlssDeviceRelease(quint64 device)
 {
     NgxInitThread *thread = nullptr;
+    DlssProbeThread *probe = nullptr;
     {
         QMutexLocker lock(&g_dlssHeldMutex);
+        const auto known = g_dlssKnown.constFind(device);
+        if (known != g_dlssKnown.cend()) {  // ABI 76: its physical device's probe ends before the device (and instance)
+            QMutexLocker probes(&g_probeMutex);
+            const auto it = g_probes.find(known->physical);
+            if (it != g_probes.end())
+                std::swap(probe, it->thread);
+        }
         g_dlssKnown.remove(device);  // no initialisation starts on it from here
         const auto it = g_dlssHeld.constFind(device);
-        if (it == g_dlssHeld.cend())
-            return false;
-        thread = it->thread;
+        if (it != g_dlssHeld.cend())
+            thread = it->thread;
+    }
+    if (probe) {                       // joined whether or not DLSS was ever asked of this device
+        probe->wait();
+        delete probe;
     }
     if (thread)
         thread->wait();               // a running initialisation ends before its device goes
@@ -1078,52 +1205,6 @@ bool dlssDeviceRelease(quint64 device)
     }
 #endif
     return held;
-}
-
-QJsonObject dlssAvailability(quint64 instance, quint64 physicalDevice)
-{
-    static QMutex cacheMutex;
-    static QHash<quint64, QJsonObject> cache;             // a physical device's answer, for the process
-    QMutexLocker lock(&cacheMutex);
-    const auto known = cache.constFind(physicalDevice);
-    if (known != cache.cend())
-        return *known;
-    bool available = false;
-    QString why;
-#if defined(SRPSS_HAS_DLSS)
-    const Bridge &b = bridge();
-    if (!b.requirements) {
-        why = b.why.isEmpty() ? QStringLiteral("the NGX bridge is not loaded") : b.why;
-    } else {
-        unsigned result = 0;
-        unsigned supported = 0;
-        {
-            DlssCallScope calls(false);
-            b.requirements(reinterpret_cast<void *>(quintptr(instance)), reinterpret_cast<void *>(quintptr(physicalDevice)),
-                           WidePath { coreModuleDir() }.text, WidePath { ngxDataPath() }.text, &result, &supported);
-        }
-        // NVSDK_NGX_FeatureSupportResult: 0 supported; 1 no NGX in the driver; 2 the driver too old; 4 the adapter
-        // unsupported; 8 the OS too old; 16 not implemented.
-        if (result != 1u)
-            why = QStringLiteral("NGX could not check DLSS (%1)").arg(hexResult(result));
-        else if (supported & 4u)
-            why = QStringLiteral("this graphics card has no DLSS (it needs an NVIDIA RTX card)");
-        else if (supported & 2u)
-            why = QStringLiteral("the graphics driver is too old for DLSS");
-        else if (supported & 8u)
-            why = QStringLiteral("this Windows version is too old for DLSS");
-        else if (supported != 0u)
-            why = QStringLiteral("the graphics driver offers no DLSS (0x%1)").arg(supported, 0, 16);
-        else
-            available = true;
-    }
-#else
-    Q_UNUSED(instance)
-    why = QStringLiteral("DLSS is not built into this core");
-#endif
-    const QJsonObject answer { { QStringLiteral("available"), available }, { QStringLiteral("why"), why } };
-    cache.insert(physicalDevice, answer);
-    return answer;
 }
 
 void setUpscaleWaitReady(bool wait) { g_upscaleWaitReady.storeRelease(wait ? 1 : 0); }

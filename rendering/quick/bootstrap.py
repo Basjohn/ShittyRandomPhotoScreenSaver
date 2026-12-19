@@ -517,6 +517,9 @@ class _BackendOwner:
         # The device abilities (``core.settings.graphics_abilities``) the core's Vulkan device is known not to have;
         # None until a window has been hosted on one.
         self.missing_abilities: frozenset[str] | None = None
+        self.upscalers_prepared = False                   # prepare_upscalers asked the core once
+        self.dlss_pending = False                         # DLSS's answer still to come from the core's probe
+        self.dlss_host: Any = None                        # the host whose device state carries it
 
 
 _owner = _BackendOwner()
@@ -534,15 +537,18 @@ def quick_backend_api() -> str:
 
 @lru_cache(maxsize=None)
 def _abilities(api: str, missing: frozenset[str]) -> frozenset[str]:
-    from core.settings.graphics_abilities import MESH_SHADERS, VULKAN
+    from core.settings.graphics_abilities import DLSS, MESH_SHADERS, VULKAN
 
-    return frozenset((api, MESH_SHADERS)) - missing if api == VULKAN else frozenset((api,))
+    return frozenset((api, MESH_SHADERS, DLSS)) - missing if api == VULKAN else frozenset((api,))
 
 
 def quick_backend_abilities() -> frozenset[str]:
     """What this run draws with, in ``core.settings.graphics_abilities``'s names: its backend and, on Vulkan, every
     device ability not known to be missing (before the first hosted window there is no device to ask, and none is).
-    The same object for the same answer, so a result kept for it is compared by identity."""
+    The same object for the same answer, so a result kept for it is compared by identity. DLSS's answer comes from a
+    probe after the device is made (ABI 76): until it does, DLSS counts as not missing and is asked again here."""
+    if _owner.dlss_pending:
+        _learn_dlss()
     return _abilities(quick_backend_api(), _owner.missing_abilities or frozenset())
 
 
@@ -550,14 +556,50 @@ def _learn_device_abilities(host: Any) -> None:
     """What the device under ``host`` lacks, read from the core's own probe once a process (Vulkan only)."""
     if _owner.missing_abilities is not None or _owner.backend.api != "vulkan":
         return
-    from core.settings.graphics_abilities import MESH_SHADERS
+    from core.settings.graphics_abilities import DLSS, MESH_SHADERS
 
-    mesh = ((host.state() or {}).get("device") or {}).get("mesh_shader") or {}
+    device = (host.state() or {}).get("device") or {}
+    mesh = device.get("mesh_shader") or {}
     if "available" not in mesh:
         return
-    _owner.missing_abilities = frozenset() if mesh["available"] else frozenset((MESH_SHADERS,))
+    missing = set()
     if not mesh["available"]:
+        missing.add(MESH_SHADERS)
         _logger().info("[QUICK_BACKEND] This Vulkan device draws no mesh shaders: %s", mesh.get("why_unavailable"))
+    _owner.missing_abilities = frozenset(missing)
+    _owner.dlss_host = host
+    _owner.dlss_pending = True
+    _learn_dlss(device.get("dlss"))
+
+
+def _learn_dlss(dlss: Any = None) -> None:
+    """DLSS's availability from the first hosted device's state (ABI 76: NGX's requirements, asked on the core's
+    probe thread from the device's start): missing where it answered no; asked again while it is pending."""
+    from core.settings.graphics_abilities import DLSS
+
+    host = _owner.dlss_host
+    if dlss is None and host is not None:
+        dlss = ((host.state() or {}).get("device") or {}).get("dlss")
+    if not isinstance(dlss, dict) or dlss.get("pending"):
+        return
+    _owner.dlss_pending = False
+    _owner.dlss_host = None
+    if not dlss.get("available"):
+        _owner.missing_abilities = frozenset((_owner.missing_abilities or frozenset()) | {DLSS})
+        _logger().info("[QUICK_BACKEND] This Vulkan device has no DLSS: %s", dlss.get("why") or "not reported")
+
+
+def prepare_upscalers() -> bool:
+    """NGX initialising on every device of the process's native core, now and on each it makes after (ABI 75's
+    ``upscale_prepare``; the Upscalers guide's P3), once a process. Whether it was asked now."""
+    if _owner.upscalers_prepared or _owner.core is None:
+        return False
+    prepare = getattr(_owner.core.module, "upscale_prepare", None)
+    if prepare is None:
+        return False
+    prepare()
+    _owner.upscalers_prepared = True
+    return True
 
 
 def native_core() -> Any:
@@ -922,6 +964,8 @@ def _complete_start(how: str) -> None:
 
 def _close_window_host(handle: int) -> None:
     host = _owner.window_hosts.pop(handle, None)
+    if host is not None and _owner.dlss_host is host:   # DLSS's pending answer is read from another live host
+        _owner.dlss_host = next(iter(_owner.window_hosts.values()), None)
     if host is not None:
         host.close()
 
