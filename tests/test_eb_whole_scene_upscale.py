@@ -160,3 +160,21 @@ def test_the_lifts_sizes_are_the_cores_never_a_setting():
     for width in (1, 2, 3, 627, 1001, 2560, 3840, 7680):
         glsl = max(math.floor((width * twice_n + d) / twice_d), 1)
         assert glsl == scaled_scene_pixels(width, width, SCALE)[0]
+
+
+def test_the_motion_pass_reads_the_shells_pose_and_the_cores_jitter():
+    """P2.2: the motion pass samples the scaled scene's depth and reads the shells' pose by its record names and their
+    projection by its setting's name, each with its prev_ copy, and the frame's jitter from the core (never a setting:
+    every earlier take's settings would lack it)."""
+    from rendering.native.extruded_bubble_upscale import shader_files
+    from rendering.native.extruded_bubble_values import state_fields
+
+    passes, _ = _built((4, True, False, "upscale"))
+    motion = passes["scene_motion"]
+    assert motion.target == "motion" and [s.texture for s in motion.samplers] == ["scene.depth"]
+    text = shader_files()["eb_motion.frag"]
+    for name in ("shells_u_projection", "shells_u_world_to_view", "shells_u_eye"):
+        assert name in text and f"prev_{name}" in text
+    assert "u_upscale_jitter" in text
+    recorded = {field for field, _program, _member in state_fields()}
+    assert {"shells_u_world_to_view", "shells_u_eye"} <= recorded and "shells_u_projection" not in recorded

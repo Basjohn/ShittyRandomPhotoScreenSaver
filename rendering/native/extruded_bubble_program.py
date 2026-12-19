@@ -296,11 +296,13 @@ def program(variant: tuple) -> dict:
                DefocusStep("near_defocus", NEAR, SCENE, when="near_layer")]
     shown = SCENE
     if upscale:
-        # P2.1: the motion DLSS reads (zero until P2.2), the glow's emission lifted bilinearly (it is soft), then DLSS
-        # Quality writes the card's colour from the scaled scene, its depth and the motion.
+        # The motion DLSS reads (the camera's, from the scene's depth: P2.2), the glow's emission lifted bilinearly (it
+        # is soft), then DLSS Quality writes the card's colour from the scaled scene, its depth and the motion.
         lifted = PassGeometry(qsb("eb_lift.vert"), vertices=3)
         passes += [ModePass("scene_motion", qsb("eb_motion.frag"), "replace", target=MOTION,
-                            outputs=(PassOutput(True, replace),), geometry=lifted),
+                            outputs=(PassOutput(True, replace),),
+                            geometry=PassGeometry(qsb("eb_motion.vert"), vertices=3),
+                            samplers=(PassSampler("uDepth", f"{SCENE}.depth", filter="nearest"),)),
                    ModePass("scene_lift", qsb("eb_lift.frag"), "replace", target=UPSCALED,
                             outputs=(PassOutput(False), PassOutput(True, replace)), geometry=lifted,
                             samplers=(PassSampler("uScene", f"{SCENE}.colour", **linear),

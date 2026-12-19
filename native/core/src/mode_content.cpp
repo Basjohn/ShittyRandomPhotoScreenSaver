@@ -350,6 +350,9 @@ const ModeCoreMember kModeCoreMembers[] = {
     // N3.3 (D16 point 7): a compute entry's (trigger, last trigger, fresh, dispatches), a uvec4; zeros here, the
     // content writes each entry's into the arena's copy at the record that dispatches it.
     { "u_srpss_compute", 4, false, valueZeros },
+    // ABI 71: this frame's NDC jitter (x, y) on a pass drawing the scaled scene of a program with an upscale step,
+    // zeros elsewhere; packFrame adds it (the motion pass's pixel without the jitter).
+    { "u_upscale_jitter", 2, false, valueZeros },
 };
 const int kModeCoreMemberCount = int(sizeof(kModeCoreMembers) / sizeof(kModeCoreMembers[0]));
 
@@ -4746,6 +4749,12 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
                                                              QString::fromLatin1(j.member)).arg(j.x).arg(j.y);
                     return false;
                 }
+            }
+            if (pass.block.member("u_upscale_jitter")
+                && (!block.addToFloat("u_upscale_jitter", 0, extras->jitterNdc.x())
+                    || !block.addToFloat("u_upscale_jitter", 1, extras->jitterNdc.y()))) {
+                *error = QStringLiteral("pass '%1': u_upscale_jitter is not a vec2").arg(QString::fromLatin1(pass.name));
+                return false;
             }
         }
     }

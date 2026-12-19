@@ -315,16 +315,18 @@ the modes and primitive
      scaled) written zero by its own pass; `scene_lift` writes only the emission; the step into `upscaled.colour`.
      Proof: GPU-free parse tests (refusals, the derived load/store, `prev_` rules, jitter restoring), then the paired
      takes' frames (a still scene converges; the orbit ghosts until P2.2).
-   - [ ] **P2.2 (lead; Python only): the motion pass** from `SCENE`'s depth, the jittered rays and `prev_` pose
-     (depth 1 reprojects as a direction), in render pixels as NGX reads them; then the sheets and the cost.
-     Design (lead, 19 Dec, from the code): no new record field (the off variant's records stay byte-identical): the
-     motion pass's block reads an always-drawn scene program's pose fields by their record names (the shells' world to
-     view and eye, `STATE_MEMBERS`) and a scene projection setting by its name, each with its `prev_` copy (the
-     previous accepted frame's, unjittered); the current jitter from a zero setting `motion_u_jitter` listed in the
-     jitter entries (+1, so the core adds the frame's NDC jitter to it). Per pixel p: the depth d (the convention maps
-     d = (z_ndc + 1) / 2, so view z = -P14 / (2d - 1 + P10)), the point X on p's jittered ray; motion = previous pixel
-     of X less (p less the jitter), render pixels, x right and y down (rows from the first, as NGX reads them); d = 1
-     (the backdrop) reprojects the ray's direction by the rotation alone. The jitter list's patterns gain `_u_jitter`.
+   - [ ] **P2.2 (lead; Python only): the motion pass** from `SCENE`'s depth, the jittered rays and `prev_` pose (depth 1
+     reprojects as a direction), in render pixels as NGX reads them; then the sheets and the cost. Design (lead, 19 Dec,
+     from the code): no new record field (the off variant's records stay byte-identical): the motion pass's block reads
+     an always-drawn scene program's pose fields by their record names (the shells' world to view and eye,
+     `STATE_MEMBERS`) and a scene projection setting by its name, each with its `prev_` copy (the previous accepted
+     frame's, unjittered); the current jitter from the core member `u_upscale_jitter` (ABI 71: this frame's NDC jitter
+     on a pass drawing the scaled scene; a zero setting would be missing from every earlier take's settings). Per pixel
+     p: the depth d (the convention maps d = (z_ndc + 1) / 2, so view z = -P14 / (2d - 1 + P10)), the point X on p's
+     jittered ray; motion = previous pixel of X less (p less the jitter), render pixels, x right and y down (rows from
+     the first, as NGX reads them); d = 1 (the backdrop) reprojects the ray's direction by the rotation alone. The glass
+     writes no depth, so a bubble moves as what lies behind it: its own motion (or a bias mask) is judged from the orbit
+     sheets.
 4. Motion vectors for the whole scene (camera by depth reprojection; kelp, bubbles and particles their own or
    masked), measured and judged behind a harness stage control now; the user-facing settings row (8.10c) comes with
    the settings architecture and nothing waits on it.

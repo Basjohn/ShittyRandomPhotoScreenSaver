@@ -45,6 +45,59 @@ _BLOCK = """layout(std140, binding = 0) uniform EbLift {
 """
 
 
+#: P2.2's motion block: the core's frame members, the shells' pose by its record names and its projection by its
+#: setting's, each with its ``prev_`` copy (the previous accepted frame's, unjittered), and the frame's NDC jitter
+#: (the core's ``u_upscale_jitter``, ABI 71). The shells' pose and lens are every scene
+#: program's (one camera, ``parameter_camera``).
+_MOTION_BLOCK = """layout(std140, binding = 0) uniform EbMotion {
+    vec4 u_scene_item;
+    vec2 u_target_px;
+    mat4 shells_u_projection;
+    mat4 prev_shells_u_projection;
+    mat3 shells_u_world_to_view;
+    mat3 prev_shells_u_world_to_view;
+    vec3 shells_u_eye;
+    vec3 prev_shells_u_eye;
+    vec2 u_upscale_jitter;
+} blk_EbMotion;
+"""
+#: Per render pixel p (rows up, its centre): the point the scene's depth puts on p's ray (jittered, as drawn), then
+#: its pixel last frame (the previous pose and lens, unjittered) less its pixel now unjittered, in render pixels as
+#: NGX reads them (x right, y down). Depth 1 (nothing nearer drawn: the backdrop's rays) moves by the rotation alone.
+#: The glass writes no depth, so a bubble moves as what lies behind it (P2.3 decides the glass's own motion).
+_MOTION_BODY = """
+layout(binding = 1) uniform sampler2D uDepth;
+layout(location = 0) out vec4 FragColor;
+vec2 projected(mat4 P, vec3 v) {            // NDC of a view-space point or direction (ndc = P0 x / -z - P8)
+    return vec2(P[0][0] * v.x, P[1][1] * v.y) / -v.z - vec2(P[2][0], P[2][1]);
+}
+void main() {
+    vec2 frame = floor(blk_EbMotion.u_scene_item.zw);
+    vec2 p = srpssGlFragPixel(blk_EbMotion.u_target_px);
+    if (p.x >= frame.x || p.y >= frame.y) discard;
+    vec2 held = vec2(textureSize(uDepth, 0));
+    float d = texelFetch(uDepth, ivec2(srpssSceneUv(p / held) * held), 0).r;
+    mat4 P = blk_EbMotion.shells_u_projection;          // this frame's, jittered as the scene was drawn
+    vec2 ndc = p / frame * 2.0 - 1.0;
+    vec3 dir = vec3((ndc.x + P[2][0]) / P[0][0], (ndc.y + P[2][1]) / P[1][1], -1.0);
+    mat3 toView = blk_EbMotion.shells_u_world_to_view;
+    mat3 before = blk_EbMotion.prev_shells_u_world_to_view;
+    vec3 was;
+    if (d >= 1.0) {
+        was = before * (transpose(toView) * dir);
+    } else {
+        float z = -P[3][2] / (2.0 * d - 1.0 + P[2][2]);
+        vec3 world = blk_EbMotion.shells_u_eye + transpose(toView) * (dir * -z);
+        was = before * (world - blk_EbMotion.prev_shells_u_eye);
+    }
+    vec2 then = (projected(blk_EbMotion.prev_shells_u_projection, was) * 0.5 + 0.5) * frame;
+    vec2 now = p - blk_EbMotion.u_upscale_jitter * 0.5 * frame;
+    vec2 moved = then - now;
+    FragColor = vec4(moved.x, -moved.y, 0.0, 0.0);
+}
+"""
+
+
 def content_rule() -> str:
     """The scaled scene's pixels for the card's ``frame`` in GLSL: round(frame * n / d) half up, the core's
     ``scaledSceneCard`` rule (``scene_targets.scaled_scene_pixels``), in floats exact for every whole frame below 2**22
@@ -65,8 +118,9 @@ def jitter_members() -> tuple[tuple[str, int, int, int], ...]:
     names: set[str] = set()
     for text in scene_files().values():
         names.update(re.findall(r"\b(\w+_u_projection|\w+_u_lens_shift)\b", text))
-    return tuple((name, 8, 9, -1) if name.endswith("_u_projection") else (name, 0, 1, 1)
-                 for name in sorted(names) if not name.startswith("probe_"))
+    scene = tuple((name, 8, 9, -1) if name.endswith("_u_projection") else (name, 0, 1, 1)
+                  for name in sorted(names) if not name.startswith("probe_"))
+    return scene
 
 
 def shader_files() -> dict[str, str]:
@@ -102,14 +156,18 @@ void main() {
 }
 """)
     fragment = fragment.replace("CONTENT_RULE", content_rule())
-    # P2.1: no motion yet (the step's plumbing proven first); P2.2 draws it from the scene's depth and prev_ pose.
-    motion = (version + _BLOCK + """
-layout(location = 0) out vec4 FragColor;
+    motion = (version + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + _MOTION_BLOCK + _MOTION_BODY).replace(
+        "CONTENT_RULE", content_rule())
+    # The motion pass's own vertex: the same placed triangle over its block (a pass has one block in both stages).
+    motion_vertex = (version + SRPSS_TARGET_CLIP_VERTEX_GLSL + _MOTION_BLOCK + """
 void main() {
-    FragColor = vec4(0.0, 0.0, 0.0, 0.0 * blk_EbLift.u_target_px.x);
+    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
+    gl_Position = srpssTargetClip(vec4(p * 2.0 - 1.0, 0.0, 1.0), blk_EbMotion.u_scene_item.zw,
+                                  blk_EbMotion.u_target_px);
 }
 """)
-    return {"eb_lift.vert": vertex, "eb_lift.frag": fragment, "eb_motion.frag": motion}
+    return {"eb_lift.vert": vertex, "eb_lift.frag": fragment, "eb_motion.vert": motion_vertex,
+            "eb_motion.frag": motion}
 
 
 __all__ = ["FEATURE_KEY", "MOTION", "SCALE", "UPSCALED", "content_rule", "jitter_members", "scaled_size",

@@ -430,4 +430,6 @@
 // frame's reason otherwise); its jitter (Halton (2, 3)) on the listed float members of every pass drawing a scaled
 // target; a core member prev_<name>, the previous accepted frame's value of the member <name>. The NGX bridge is
 // version 3 (the evaluate's subrect bases). Backward compatible: a program without them draws exactly as before.
-#define SRPSS_NATIVE_CORE_ABI 70
+// 71 (the same guide, P2.2: the motion pass): the core member u_upscale_jitter (vec2), this frame's NDC jitter on a
+//    pass drawing the scaled scene of a program with an upscale step, zero elsewhere (the motion pass's current pixel).
+#define SRPSS_NATIVE_CORE_ABI 71
