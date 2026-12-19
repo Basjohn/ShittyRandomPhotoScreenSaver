@@ -1213,6 +1213,11 @@ class _PreviewOnsets:
     def get_pre_agc_analysis_spectrum(self) -> tuple[float, ...]:
         return tuple(1.0 / (1.0 + 0.35 * index) for index in range(32))
 
+    def get_analysis_fft_bins(self) -> int:
+        """0: the fixture spectrum names no analysis block, so Neon Lake's music drive reads it as the reference
+        block (``shockwave_frame_runtime.music_drive_target``)."""
+        return 0
+
     def get_generation_id(self) -> int:
         return 1
 

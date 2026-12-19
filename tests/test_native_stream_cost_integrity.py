@@ -67,6 +67,10 @@ def _cost(monkeypatch, tmp_path, advance, *, close_failure=False):
                            module=SimpleNamespace(stage_control=lambda *args: True),
                            destroy_vulkan_instance=lambda: calls.append("instance_destroyed") or {"ok": True})
     monkeypatch.setattr(native, "load", lambda path: core)
+    # Vulkan starts through the backend owner with this module (native_stream_cost, 19 Dec): the owner's started
+    # backend and its core are this fake's.
+    monkeypatch.setattr(bootstrap, "start_quick_backend", lambda load_core=None: SimpleNamespace(api="vulkan"))
+    monkeypatch.setattr(bootstrap, "native_core", lambda: core)
     args = SimpleNamespace(api="vulkan", deliveries=tmp_path, scale="card", start=0, warm=0)
     return cost, args, calls
 
