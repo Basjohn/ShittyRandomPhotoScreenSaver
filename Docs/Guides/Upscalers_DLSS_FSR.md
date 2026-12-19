@@ -355,8 +355,26 @@ Extruded Bubble's P1-P2.3 found:
      `performance/upscalers/20261219_cost/p23_*`): native 6.81 ms median and 9.20 p90, DLSS 5.38 and 7.63. The shells
      are back to 0.78 ms at the card's size, and the rest of the rise is the 4K glass and near targets' clears outside
      the units, which native pays too. [~] until the operator has seen it. The NGX log level is back to errors and
-     warnings (`NVSDK_NGX_LOGGING_LEVEL_ON`; verbose formatted every evaluate). The NGX log level returns to warnings
-     once nothing is being diagnosed (verbose formats every evaluate).
+     warnings (`NVSDK_NGX_LOGGING_LEVEL_ON`; verbose formatted every evaluate).
+   - [ ] **P3 (lead): availability, no stall, the Render Method row.** Measured 19 Dec (this RTX 4090, the chunked
+     suite loading the CPU): the core's `upscaler_facts` takes 3.5-5.7 s a call (it initialises and shuts down NGX and
+     FFX every time), and the first upscaled frame stalls the render thread about 2 s (a 6-input replay 1.8-2.3 s longer
+     with the upscale on, three pairs: NGX's initialisation and the DLSS feature's creation in `SceneUpscale::record`).
+     A mode switch may take a moment but never raises frame latency (operator), so neither may stay on a frame or GUI
+     path. The design:
+     1. *Availability, cheap and once.* The bridge's `GetFeatureRequirements` alone (no initialisation) answers whether
+        this GPU and driver support DLSS; asked once per device and kept with the device's facts, it becomes the
+        graphics ability `dlss` (`core.settings.graphics_abilities`, learned as `mesh_shaders` is). The upscale variant
+        is chosen only where the run has it; elsewhere the native program draws, whatever is stored.
+     2. *Initialisation off the frame.* An upscaled program's activation starts NGX's initialisation and the feature's
+        creation on the device's job service (the bench's route); until the feature is ready, and again while a resize
+        recreates it, the step lifts the colour bilinearly (P1's lift) so no frame waits. Device loss drops the held
+        NGX with the device.
+     3. *The row.* The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built) replaces the hidden
+        toggle: a mode offers it where its program has the variant, DLSS greyed with the ability's reason where the run
+        lacks it.
+     Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
+     ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
 
 ## Proof
 
