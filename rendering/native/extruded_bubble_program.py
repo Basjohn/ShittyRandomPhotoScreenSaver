@@ -387,4 +387,7 @@ def _upscale_passes(qsb, replace, linear, method: str) -> tuple:
                                PassSampler("uEmission", f"{SCENE}.emission", **linear), depth)),
             UpscaleStep(f"scene_{method}", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour",
                         f"{UPSCALED}.colour", jitter=jitter_members(), method=method,
+                        # FSR takes the camera's offset in its y-up clip space, which QRhi's Vulkan correction flips
+                        # (measured: (1, -1) 39.73 dB against native, (1, 1) 39.33; DLSS's pixel offset is (1, 1)).
+                        jitter_sign=(1, -1) if method == "fsr" else (1, 1),
                         camera=CAMERA if method == "fsr" else ""))

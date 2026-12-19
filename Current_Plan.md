@@ -157,8 +157,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   (R-309, fixed). DLSS P3: the no-stall step built and proven (ABI 74-75: NGX initialises off the frame on every device
   together, the card lifted until ready); Balanced measured not worth it (DLSS and FSR at Quality only); availability as
   the Render Method row (Native | DLSS) landed `[~]` with its sheets for the operator; the `dlss` ability on a probe
-  thread and NGX at launch proven (ABI 78: Ready 2.15 s from a prepared device, DLSS from a switch's first frame). The
-  Workhorse has two side defects (the parity compare's warm-up, the Studio tooltip flake); the No-Auto box waits for
+  thread and NGX at launch proven (ABI 78: Ready 2.15 s from a prepared device, DLSS from a switch's first frame). P4,
+  FSR at Quality as the row's third choice (ABI 79), built and proven `[~]` (guide's P4: 39.7 dB against native, DLSS
+  38.1; 5.14 ms a frame against DLSS's 5.38; no stall), for the operator's view. The Workhorse's two side defects are
+  merged (the parity compare warms every unit; the Studio tooltip flake a watch); the No-Auto box waits for
   step 3's merge (the same settings files). Codex's migration batches 2 and 3 are merged. No `Auto` anywhere (operator,
   19 Dec): [Scene3D_Quality_Architecture 8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), box No-Auto, for the
   Workhorse. Phase 2's migration batches; the glass run's lossless work; the full build.

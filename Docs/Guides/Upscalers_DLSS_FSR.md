@@ -413,7 +413,7 @@ Extruded Bubble's P1-P2.3 found:
         `20261219_takes/extruded_bubble_orbit_4k_balanced`.
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
-   - [ ] **P4 (lead): FSR at Quality, Render Method's third choice.** The operator (19 Dec): DLSS Quality only "and
+   - [~] **P4 (lead): FSR at Quality, Render Method's third choice.** The operator (19 Dec): DLSS Quality only "and
      likely FSR Quality too"; FSR for the cards without DLSS, offered beside it here (never FSR alone on this machine:
      DLSS is far superior). FFX's Vulkan upscaler is FSR 3.1.6 on this GPU (FSR 4's ML upscaler runs on RDNA 4 only).
      1. *Availability.* The probe answers `fsr` beside `dlss` per physical device (the FFX loader beside the module and
@@ -435,6 +435,23 @@ Extruded Bubble's P1-P2.3 found:
         prepared at launch for the method a mode draws.
      Proof: the FSR frames' PSNR and 3x crops against native and DLSS on the 4K Kelp orbit takes, ghosting on the
      auto-orbit take frame by frame, cost (the units and the copies) beside DLSS's, the stall gone.
+     As built (19 Dec, ABI 79, 5646c6577): as above, the holds one per (device, method) under each method's own call
+     lock (`UpscaleCallScope`), the probe's answer `{"dlss": ..., "fsr": ...}`, `upscale_prepare(method)`; the camera
+     also read from a Vulkan-corrected projection (near `P14 / P10`); `"ngx_jitter_sign"` renamed `"jitter_sign"`.
+     FSR's jitter sign is (1, -1): FFX takes the offset in its y-up clip space, which QRhi's correction flips
+     (inputs 1780-1810 against native: (1, -1) 39.73 dB, (-1, -1) 39.52, (-1, 1) 39.41, (1, 1) 39.33).
+     Proof met (19 Dec), on fresh 40 s 4K takes of the auto-orbit Kelp fixture at `--preset-at 1.4`, one per method
+     (`20261219_p4_takes/orbit_4k_{Native,DLSS,FSR}`, 3635 drawn inputs each, no failures), evidence in
+     `.artifacts/evidence/performance/upscalers/20261219_p4/`: against native over inputs 1780-1810, FSR 39.73 dB
+     whole and 31.84 dB on native's strongest edges (top 10 % gradient), DLSS 38.05 and 30.79 (`psnr.json`; FSR
+     against DLSS 42.06). The 3x crop (`native_dlss_fsr_input1810_3x.png`) and the frame-by-frame strip of inputs
+     1803-1810 at 2x (`strip_native_fsr_dlss_1803_1810_2x.png`, native, FSR, DLSS) show no ghosting or trails on
+     the orbit; DLSS is the softer on kelp edges here. Cost at `--scale card` (3812 x 2132, `native_stream_cost`,
+     back to back): FSR 5.14 ms whole median, units 3.80 (the copies included), DLSS 5.38 and 4.00
+     (`cost_card_{dlss,fsr}.json`). The stall: FFX ready 0.43 s after the host's device (DLSS 2.5 s); a switch to
+     FSR 3 s in on the prepared path draws FSR on all 79 frames, none lifted, first frame 169 ms then about 48
+     (DLSS 211 then about 60: `times_prepared_fsr79.json`, the first frame each run's pipelines). [~] until the
+     operator sees the sheets; the row's text no longer ranks DLSS above FSR, the measurements not bearing it here.
 
 ## Proof
 

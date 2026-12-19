@@ -69,8 +69,7 @@ def _render_method() -> QualityFeature:
     return QualityFeature(
         "render_method", "Render Method", "Render Method",
         "Native draws the 3D scene at full size. DLSS and FSR draw it at two thirds and upscale it, with NVIDIA DLSS or "
-        "AMD FSR (Quality), on Vulkan where the graphics card supports it: much the same look for less of the GPU. DLSS "
-        "is the sharper where both run.",
+        "AMD FSR (Quality), on Vulkan where the graphics card supports it: much the same look for less of the GPU.",
         False, kind="method", choices=("Native", "DLSS", "FSR"), choice_needs=(("DLSS", DLSS), ("FSR", FSR)),
         backend="vulkan")
 
