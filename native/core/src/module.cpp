@@ -2969,26 +2969,26 @@ PyObject *mode_program_unpacked_counts(PyObject *, PyObject *args)
     PyObject *programs = nullptr;
     if (!PyArg_ParseTuple(args, "O", &programs))
         return nullptr;
-    PyObject *sequence = PySequence_Fast(programs, "the programs are a sequence of (program_json, packs)");
-    if (!sequence)
+    const Py_ssize_t count = PySequence_Size(programs);
+    if (count < 0)
         return nullptr;
     srpss_core::UnpackedShaders unpacked;
-    const Py_ssize_t count = PySequence_Fast_GET_SIZE(sequence);
     PyObject *out = PyList_New(count);
     for (Py_ssize_t i = 0; out && i < count; ++i) {
+        PyObject *entry = PySequence_GetItem(programs, i); // a new reference
         const char *json = "";
         Py_ssize_t length = 0;
         PyObject *packs = nullptr;
         srpss_core::ModeProgram program;
-        if (!PyArg_ParseTuple(PySequence_Fast_GET_ITEM(sequence, i), "s#O", &json, &length, &packs)
-            || !programArgument(json, length, packs, &program, &unpacked)) {
+        const bool parsed = entry && PyArg_ParseTuple(entry, "s#O", &json, &length, &packs)
+            && programArgument(json, length, packs, &program, &unpacked);
+        Py_XDECREF(entry);
+        PyObject *pair = parsed ? Py_BuildValue("(nK)", Py_ssize_t(unpacked.size()),
+                                                static_cast<unsigned long long>(unpacked.unpacked()))
+                                : nullptr;
+        if (!pair || PyList_SetItem(out, i, pair) < 0)     // PyList_SetItem steals the pair
             Py_CLEAR(out);
-            break;
-        }
-        PyList_SET_ITEM(out, i, Py_BuildValue("(nK)", Py_ssize_t(unpacked.size()),
-                                              static_cast<unsigned long long>(unpacked.unpacked())));
     }
-    Py_DECREF(sequence);
     return out;
 }
 
