@@ -1391,13 +1391,14 @@ bool packsArgument(PyObject *object, QList<QByteArray> *out)
     return true;
 }
 
-bool programArgument(const char *json, Py_ssize_t length, PyObject *packs, srpss_core::ModeProgram *out)
+bool programArgument(const char *json, Py_ssize_t length, PyObject *packs, srpss_core::ModeProgram *out,
+                     srpss_core::UnpackedShaders *unpacked = nullptr)
 {
     QList<QByteArray> bytes;
     if (!packsArgument(packs, &bytes))
         return false;
     QString error;
-    if (!srpss_core::ModeProgram::fromJson(QByteArray(json, qsizetype(length)), bytes, out, &error)) {
+    if (!srpss_core::ModeProgram::fromJson(QByteArray(json, qsizetype(length)), bytes, out, &error, unpacked)) {
         PyErr_SetString(PyExc_ValueError, error.toUtf8().constData());
         return false;
     }
@@ -2178,7 +2179,7 @@ PyObject *composite_mode_program(PyObject *, PyObject *args)
         return nullptr;
     srpss_core::CompositeItem *item = compositeOf(handle);
     srpss_core::ModeProgram program;
-    if (!item || !programArgument(json, length, packs, &program))
+    if (!item || !programArgument(json, length, packs, &program, &item->unpackedShaders()))
         return nullptr;
     QJsonObject settings;
     if (settingsJson && !settingsArgument(settingsJson, settingsLength, &settings))
@@ -2959,6 +2960,36 @@ PyObject *mode_program_layout(PyObject *, PyObject *args)
     if (!programArgument(json, length, packs, &program))
         return nullptr;
     return pyJson(program.toJson());
+}
+
+// 19 Dec: programs parsed in turn with one item's unpacked shaders (GPU-free): after each, the shaders it holds and
+// the packs it has decompressed in all.
+PyObject *mode_program_unpacked_counts(PyObject *, PyObject *args)
+{
+    PyObject *programs = nullptr;
+    if (!PyArg_ParseTuple(args, "O", &programs))
+        return nullptr;
+    const Py_ssize_t count = PySequence_Size(programs);
+    if (count < 0)
+        return nullptr;
+    srpss_core::UnpackedShaders unpacked;
+    PyObject *out = PyList_New(count);
+    for (Py_ssize_t i = 0; out && i < count; ++i) {
+        PyObject *entry = PySequence_GetItem(programs, i); // a new reference
+        const char *json = "";
+        Py_ssize_t length = 0;
+        PyObject *packs = nullptr;
+        srpss_core::ModeProgram program;
+        const bool parsed = entry && PyArg_ParseTuple(entry, "s#O", &json, &length, &packs)
+            && programArgument(json, length, packs, &program, &unpacked);
+        Py_XDECREF(entry);
+        PyObject *pair = parsed ? Py_BuildValue("(nK)", Py_ssize_t(unpacked.size()),
+                                                static_cast<unsigned long long>(unpacked.unpacked()))
+                                : nullptr;
+        if (!pair || PyList_SetItem(out, i, pair) < 0)     // PyList_SetItem steals the pair
+            Py_CLEAR(out);
+    }
+    return out;
 }
 
 // Audit 14 Nov, L2: one block of a pack packed from name -> numbers, as the core packs it (GPU-free).
@@ -3950,6 +3981,8 @@ PyMethodDef methods[] = {
       "with_facts=False) -> ([block bytes per pass], facts JSON str | None): the same admission and packing as "
       "mode_blocks using a prepared program; request invariant facts once after the first successful input. "
       "Arguments are positional. The capsule holds no changing settings, card, record or packed blocks." },
+    { "mode_program_unpacked_counts", mode_program_unpacked_counts, METH_VARARGS,
+      "([(program_json, packs), ...]) -> [(held, unpacked)]: one item's shaders after each program's parse." },
     { "mode_program_layout", mode_program_layout, METH_VARARGS,
       "(program_json, packs) -> JSON str: the program's passes, blends, uv inputs, samplers and reflected blocks." },
     { "program_block_pack", program_block_pack, METH_VARARGS,

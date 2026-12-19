@@ -164,7 +164,11 @@ is historical. Separate runs do not establish the cause of the difference.
   write 6-7.7 ms). Next, by size: the variant change (keep the last variant's program, or build the next step's variant
   ahead, in the core), the reset and re-apply (only what the activation changes), the store write, the per-activation
   frame mapping (one per stream, not per activation). The per-frame route sync on the GUI thread is 1.5 ms median
-  (encode 1.2 ms), outside the click.
+  (encode 1.2 ms), outside the click. **The program change, cut (19 Dec, 18d5fbb6d):** the 20-32 ms was the core
+  decompressing every shader pack (22-28 ms offline for Extruded Bubble's 60-81 packs, `mode_program_layout`), not the
+  render thread's lock; each native item now keeps its last two programs' shaders by their bytes (`UnpackedShaders`,
+  freed with the item). D1 (`20261219_preset_click_cached`): a stage combination seen before now costs the first frame
+  7-13 ms; the first appearance of a combination is still cold (43 ms once).
 
   The hidden D1 baseline (`display/d1_run/20261219_preset_click_baseline`, EB frozen, six middle-clicks): each click
   stalled the GUI 50-97 ms at the click (the settings work above) and again about a second later, at the apply, 56-108

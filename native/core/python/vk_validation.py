@@ -30,7 +30,9 @@ QT_DEFECTS = {
     "B": "SYNC-HAZARD-WRITE-AFTER-WRITE at vkCmdBeginRenderPass: QRhiVulkan::createOffscreenRenderPass gives a texture "
          "target without PreserveColorContents initialLayout UNDEFINED and no VK_SUBPASS_EXTERNAL dependency, so the "
          "pass's layout transition is unordered against the previous frame's storeOp. Excused only in phases named "
-         "'discard' (the evidence hosts that do not preserve); every core target preserves (native/core/src/targets.h). "
+         "'discard' (the evidence hosts that do not preserve); every core target preserves (native/core/src/targets.h) "
+         "but the hidden host's Qt Quick target (ABI 62: Qt Quick's pass clears it), which the host primes before every "
+         "frame's Qt Quick pass (targets.cpp primeColorForClear; never excused, 19 Dec). "
          "A resolve attachment has the same UNDEFINED initial layout whatever the flags: the core orders a scene "
          "target's resolves before every run (targets.cpp primeResolvesForPass, N3.1 audit 2 H1).",
     "C": "SYNC-HAZARD-READ-AFTER-WRITE at vkCmdBeginRenderPass (loadOp LOAD): QRhiVulkan's pass resource tracker "
@@ -57,6 +59,13 @@ HARNESS_ARTEFACTS = {
 }
 #: The phases each harness artefact is excused in (exact phase names, never a substring).
 HARNESS_ARTEFACT_PHASES = {"E": ("n36 lost", "n36 retry", "n36 mesh", "n36 window_lost", "n36 window_retry")}
+
+#: Why the loader's own warnings (id "Loader Message") are left out of the counts; a loader error is counted.
+LOADER_WARNINGS = (
+    "The Vulkan loader's general warnings are not validation findings: environmental. Every Windows run shows one in "
+    "phase 'create', 'windows_read_data_files_in_registry: Registry lookup failed to get layer manifest files': the "
+    "loader finds no layer registered, because the validation layer is installed outside the registry and loaded by "
+    "path through VK_ADD_LAYER_PATH (--layer-path, the layer's own folder; Docs/Reference/Tooling.md 4.1).")
 
 # Frames of the layer, the loader and the messenger callback sit on top of the caller's stack in a message entry.
 _NOT_CALLER = ("VkLayer_", "vulkan-1.dll")
@@ -179,6 +188,7 @@ def validation_summary(messages: dict) -> dict:
     unexplained_errors = unexplained_warnings = 0
     for g in groups:
         if g.get("id") == "Loader Message" and g.get("severity") != "error":
+            g["excused"], g["excuse_reason"] = True, LOADER_WARNINGS   # named in the evidence, never counted
             continue  # the loader's general warnings are not validation findings; a loader error is counted
         g["excused"] = excused(g)
         if g["excused"]:

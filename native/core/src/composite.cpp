@@ -565,6 +565,13 @@ CompositeItem::CompositeItem(QQuickItem *parent) : QQuickItem(nullptr), m_stats(
     setParentItem(parent);
 }
 
+UnpackedShaders &CompositeItem::unpackedShaders()
+{
+    if (!m_unpacked)
+        m_unpacked = std::make_unique<UnpackedShaders>();
+    return *m_unpacked;
+}
+
 CompositeItem::~CompositeItem()
 {
     if (m_mode)

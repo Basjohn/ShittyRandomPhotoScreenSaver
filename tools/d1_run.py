@@ -306,11 +306,12 @@ def match_monitor(display: Display, monitors: list[Monitor], *, allow_primary: b
 
 _VK = {"ESC": 0x1B, "ESCAPE": 0x1B, "SPACE": 0x20, "RETURN": 0x0D, "ENTER": 0x0D, "TAB": 0x09, "LEFT": 0x25,
        "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28, **{f"F{n}": 0x6F + n for n in range(1, 13)}}
-POINTER_KINDS = ("move", "click", "rclick", "dblclick", "drag")
+POINTER_KINDS = ("move", "click", "rclick", "dblclick", "rdblclick", "drag")
 # ``drag``: a held-left drag from the target by DRAG_DELTA device pixels, its moves spread over DRAG_SECONDS (the
 # live card's orbit gesture); the step completes at the release.
 DRAG_DELTA, DRAG_MOVES, DRAG_SECONDS = (300, 90), 24, 0.6
-# ``dblclick``: between its two presses. Qt reads two presses with one timestamp as two clicks, never a double click.
+# ``dblclick`` (``rdblclick`` the right button's: entering Arrange): between its two presses. Qt reads two presses with
+# one timestamp as two clicks, never a double click.
 DOUBLE_CLICK_GAP_MS = 60
 # In-process input (1C.2): delivered to the window through Qt's own event queue (QCoreApplication.postEvent), the
 # route for the always-invisible window of --with-hidden-display, whose empty region makes Qt drop posted pointers.
@@ -1334,16 +1335,17 @@ class D1Driver:
         lparam = (y & 0xFFFF) << 16 | (x & 0xFFFF)
         self._post(window, 0x0200, 0, lparam)                                         # WM_MOUSEMOVE
         down, up, button = {"click": (0x0201, 0x0202, 0x1), "dblclick": (0x0201, 0x0202, 0x1),
-                            "rclick": (0x0204, 0x0205, 0x2)}.get(kind, (None, None, 0))
+                            "rclick": (0x0204, 0x0205, 0x2),
+                            "rdblclick": (0x0204, 0x0205, 0x2)}.get(kind, (None, None, 0))
         if down is not None:
             self._post(window, down, button, lparam)
             self._post(window, up, 0, lparam)
-        if kind == "dblclick":
+        if kind in ("dblclick", "rdblclick"):
             from PySide6.QtCore import QTimer
 
             def second() -> None:
                 try:
-                    self._post(window, 0x0203, button, lparam)                        # WM_LBUTTONDBLCLK
+                    self._post(window, 0x0203 if kind == "dblclick" else 0x0206, button, lparam)  # WM_xBUTTONDBLCLK
                     self._post(window, up, 0, lparam)
                 except Exception as exc:
                     self._event("dblclick_second_press_failed", error=repr(exc))
@@ -1779,7 +1781,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="an experiment-flag token for the saver's argv, e.g. --app-arg=--viz-in-process")
     parser.add_argument("--step", action="append", default=[], type=parse_step, metavar="AT:KIND:ARG",
                         help="AT s after the first reveal: grab:LABEL, screen:LABEL, key:NAME, move|click|rclick|"
-                             "dblclick:X,Y (device px) or :@objectName, hover|press|mpress (in process; mpress the "
+                             "dblclick|rdblclick:X,Y (device px) or :@objectName, hover|press|mpress (in process; mpress the "
                              "middle button) at the same targets, settings:open and settings:close (the product's "
                              "Settings), set:DOTTED.KEY=JSON (a setting, or a member "
                              "of a mapping setting, written live through the saver's own SettingsManager), sleep:N "

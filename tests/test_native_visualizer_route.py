@@ -1476,3 +1476,78 @@ def test_a_mode_without_gpu_history_asks_no_capture():
     assert source.capture_history() is False and content.item.captures == 0
     assert source.history_captured() is True                        # nothing to wait for
     assert source.take_history() is None
+
+
+def _renewals(route, monkeypatch) -> list:
+    renewed: list = []
+    monkeypatch.setattr(route, "_renew_content", lambda kind: renewed.append(kind))
+    return renewed
+
+
+def _clear(route) -> None:
+    assert route.sync(bridge=None, identity=None, presentation=None, authority=False) is False
+
+
+def test_a_display_the_visualizer_left_lets_its_item_go(monkeypatch):
+    # 19 Dec, D1: a display Extruded Bubble moved away from kept 1.1-1.4 GB of its targets, maps and meshes. Its route's
+    # cleared source renews every item that holds a mode; an item that holds none is left alone (the control).
+    route, content = _held_content("extruded_bubble")
+    route._identity, route._content = _identity("extruded_bubble"), content
+    renewed = _renewals(route, monkeypatch)
+    _clear(route)
+    assert renewed == ["mode"]
+    idle, idle_content = _held_content("extruded_bubble")
+    idle_content._program_mode = None
+    idle_renewed = _renewals(idle, monkeypatch)
+    _clear(idle)
+    assert idle_renewed == []
+
+
+def test_an_item_lent_to_a_moves_target_is_let_go_only_once_the_target_carried_it(monkeypatch):
+    # The target takes the drift from the source's item at its own first settings: the source keeps the item until
+    # then (renewing it at the cleared source restarted the drift), and lets it go at the hand-back.
+    source, content = _storage_source()
+    source.capture_history()
+    content.item.capture_state = "landed"
+    carried = source.take_history()
+    renewed = _renewals(source, monkeypatch)
+    _clear(source)
+    assert renewed == []
+    target, target_content = _storage_target(carried)
+    try:
+        assert renewed == []                                            # adopted, its first settings not yet run
+        _first_settings(target_content)
+        assert target_content.item.carries == [content.item] and renewed == ["mode"]
+    finally:
+        target.unbind()
+    assert renewed == ["mode"]                                          # handed back once
+
+
+def test_a_withdrawn_or_dropped_carry_hands_the_item_back(monkeypatch):
+    for drop in ("withdraw", "other_activation"):
+        source, content = _storage_source()
+        source.capture_history()
+        content.item.capture_state = "landed"
+        carried = source.take_history()
+        renewed = _renewals(source, monkeypatch)
+        _clear(source)
+        if drop == "withdraw":
+            target, _content = _held_content("extruded_bubble")
+            target.carry_history(carried)
+            target.carry_history(None)
+        else:
+            target, _content = _storage_target(carried, activation=2)  # another activation's bind drops it
+            target.unbind()
+        assert renewed == ["mode"], drop
+
+
+def test_a_lent_item_its_route_draws_with_again_is_kept(monkeypatch):
+    # A move back before the hand-back: the source's route draws with the same item again, so it is not renewed.
+    source, content = _storage_source()
+    source.capture_history()
+    content.item.capture_state = "landed"
+    carried = source.take_history()
+    renewed = _renewals(source, monkeypatch)
+    source._content = content
+    carried.release()
+    assert renewed == [] and content not in source._lent

@@ -2,7 +2,9 @@
 // - B: every target keeps its contents (PreserveColorContents), because QRhi gives a non-preserving offscreen render pass
 //   an UNDEFINED initial layout and no external dependency (a write-after-write hazard between frames). A target that
 //   must be cleared is cleared by its first draw, never by an UNDEFINED load. That hazard is Vulkan's: on OpenGL a
-//   target to be cleared at a pass's start is cleared by the pass itself (glClear: clearingRenderTarget, N5.2h).
+//   target to be cleared at a pass's start is cleared by the pass itself (glClear: clearingRenderTarget, N5.2h). The
+//   one exception, a Qt Quick target (createColorTarget's qtQuickTarget, cleared by Qt Quick's pass), is primed before
+//   every such pass (primeColorForClear).
 // - C: on Vulkan a preserving target is primed: the transition to COLOR_ATTACHMENT_OPTIMAL is recorded by the core with
 //   READ and WRITE in its second scope, at creation and again after any other use (a readback), because QRhi's tracker
 //   makes the image visible to the pass's write only, not to its load.
@@ -65,7 +67,8 @@ quint64 nextTargetGeneration();
 // depth-stencil buffer beside it (its opaque items are drawn front to back against the depth buffer and its clips use
 // the stencil; Qt creates none for a target handed over with QQuickRenderTarget::fromRhiRenderTarget), and neither
 // preserved, so Qt Quick's pass clears both at every frame (the colour to its window's). 8.3: a preserved colour was
-// never cleared, so every pixel an item left below alpha 1 summed its light frame after frame.
+// never cleared, so every pixel an item left below alpha 1 summed its light frame after frame. Its colour pass begins
+// from UNDEFINED (defect B): its owner primes it before every frame's Qt Quick pass (primeColorForClear).
 bool createColorTarget(QRhi *rhi, const QSize &size, const QByteArray &name, ColorTarget *out, QString *error,
                        bool qtQuickTarget = false, QRhiTexture::Format format = QRhiTexture::RGBA8);
 
@@ -93,6 +96,15 @@ int primeForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *textures,
 // every later stage (ALL_COMMANDS: the render pass's layout transition included) and tells QRhi the layout. Returns how
 // many it recorded (0 off Vulkan).
 int primeResolvesForPass(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *textures, int count);
+
+// The same for a colour target that does not keep its contents, before every pass begun on it, on Vulkan (rule B's one
+// exception: the hidden host's Qt Quick target, cleared by Qt Quick's pass since ABI 62). QRhi begins that pass from
+// UNDEFINED with no VK_SUBPASS_EXTERNAL dependency (defect B), and QRhi's own barrier before it ends at
+// COLOR_ATTACHMENT_OUTPUT, so the transition was unordered against the previous frame's store (synchronisation
+// validation's WRITE_AFTER_WRITE at vkCmdBeginRenderPass on every frame after the first, 19 Dec). This records, every
+// time, a barrier from every earlier write to every later stage (ALL_COMMANDS, as primeResolvesForPass) and tells QRhi
+// the layout; elsewhere nothing. True when it recorded one.
+bool primeColorForClear(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *texture);
 
 // Rule C for a depth texture (N3.1, D14 point 5: depth is preserved and cleared by a draw): on Vulkan, when it is not in
 // DEPTH_STENCIL_ATTACHMENT_OPTIMAL (a capture or a later pass sampled it), records the transition with depth read and

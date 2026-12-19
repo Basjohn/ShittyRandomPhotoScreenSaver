@@ -25,10 +25,16 @@ of the expanded Visualizer card.
   `feed_runtime._default_schedule -> single_shot` sample is the same retire: a Feeds widget closed in the gesture, its
   lease's deactivate rescheduling the family's shared deadline) and, entering Arrange (a double-click, not the save),
   the session bind (`custom_layout_overlay.bind_session`, 54-66 ms: setting `sessionModel` on the overlay builds its QML
-  handles at once; asynchronous delegate creation would spread it); Feeds committing rows (`feeds.py replace_rows`, 77
-  ms); a Visualizer model build's heightfield during a GC heap census (`normalize_heightfield`, 184 ms: the census is
-  the opt-in `--life` diagnostic's, not the product's); about ten 45-83 ms stalls with no Python frame (Qt/native).
-  Settings opening at 00:34:03 (2 s, paused by design; the dialog built in 393 ms) is not a defect. Map:
+  handles at once; asynchronous delegate creation would spread it); measured 19 Dec on D1 hidden (6 widgets,
+  `20261219_arrange_entry_timed`, `d1_run --step AT:rdblclick:X,Y`): the first entry 116 + 43 ms of frame gaps (QML's
+  first build of the edit frame; offline 164 ms for 8 frames, then 1.3-1.6 ms a frame, no single block of the delegate
+  dominating), later entries 25-38 ms on the GUI thread (`bind_session` 13-23 ms, the scene's bind 5-11 ms), a save with
+  no widget closed 22 ms (`_finish` 13.5 ms); next: build one edit frame at idle after the scene loads so the first
+  entry pays only the later entries' cost, and measure a save that closes a Feeds widget; Feeds committing rows
+  (`feeds.py replace_rows`, 77 ms); a Visualizer model build's heightfield during a GC heap census
+  (`normalize_heightfield`, 184 ms: the census is the opt-in `--life` diagnostic's, not the product's); about ten 45-83
+  ms stalls with no Python frame (Qt/native). Settings opening at 00:34:03 (2 s, paused by design; the dialog built in
+  393 ms) is not a defect. Map:
   `.artifacts/evidence/settings/preset_click_cost/20261219/stall_map.py logs/gui_stall_stacks.log`.
 - [ ] **Extruded Bubble: a hard-edged dark sliver on some bubbles' inner top rim (Kelp Cathedral, 18 Dec).** A short
       dark crescent cut off by a horizontal edge, seen at 3x on orbiting Kelp stills
@@ -52,39 +58,14 @@ of the expanded Visualizer card.
   at each integer step: every 1.43 px of radius before 6a75c49bf, every 3.3 px past 30 px after it (rarer, not gone).
   Fix: key the rim cells to something a breathing shell keeps (the shell's seed and world radius, or a count
   quantised with hysteresis), then judge a breathing large shell at 3x before and after.
-- [ ] **Preset catalogue writers take no build lock (Auditor, 19 Dec, read only).** `reload_presets` and
-      `replace_preset_from_saved_payload` (`core/settings/visualizer_presets.py`) change the catalogue without
-      `_BUILD_LOCK`, so a Settings or Studio reload on the GUI thread can interleave with a worker's first build of the
-      same mode (the next click's preparation, `DisplayManager._submit_quick_visualizer_next_steps`). Rare: it needs a
-      reload during a once-per-mode build. Fix: take `_BUILD_LOCK` in both writers; test with two threads.
 - [ ] **Two GUI stalls the trace cannot attribute (the operator's run, 18 Dec 17:28:22-24, D1).** 260 and 298 ms, the
   GUI thread inside `app.exec()` (native) with the silence between the native draw and its swap, so a present held
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
   and import-checking native modules at 17:28:04-10). Next: `tools/gpu_present_trace.py` beside a D1 run with a build
   download and import check running, to see whether that reproduces it.
-- [ ] **Waveform's validation round is not clean on Vulkan** (18 Dec, found beside Small_Changes box 2.2):
-      `native/core/python/waveform_check.py --require-validation` reports 10 unexplained errors with the ABI 66 module
-      before and after the stencil trial (`native_core/n5_4_waveform/20261218_stencil_validation*`): a WRITE_AFTER_WRITE
-      hazard on the hidden host's own Qt Quick target (a render pass's UNDEFINED transition after the previous submit's
-      store) and a layer registry lookup. Neither is the mode's content; attribute the hazard (Qt's or the host's) and
-      excuse or fix it, so the round can gate native changes again.
-  Investigated 18 Dec (no code yet). Steps: (1) the same round with the hidden host and no mode (an empty scene): if the
-  WRITE_AFTER_WRITE stays, it is the host's or Qt's, not Waveform's; (2) the hazard is a render pass beginning from
-  UNDEFINED on Qt Quick's target after the previous submit stored it: check whether the native core records into Qt's
-  target outside QRhi's own barriers (the host's begin-pass); if so, the barrier goes there, else it is Qt's and is
-  excused by its message id with that reason; (3) the layer registry lookup is the loader reading the extracted layers'
-  manifest: excuse it by id as environmental, naming the path; (4) then `--require-validation` gates native changes
-  again.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
-- [ ] **A display the Visualizer moved away from keeps the last 3D mode's content** (Audit B, 16 Dec; found by reading,
-  not measured). Its route only unbinds, so the hidden item holds targets, maps and meshes until it draws Spectrum or
-  closes. The fix is `_renew_content` (`native_route.py`), but never at `sync(identity=None)`: the target takes the
-  stored history from the source's item at its own first settings, so the source may let go only after that. Measure
-  first with `d1_run`'s `rhi_memory`. Investigated 18 Dec (no code yet). Order: (1) measure the claim (d1_run's
-  rhi_memory across a 3D mode's move to another display, then the source display drawing Spectrum); (2) only if it
-  holds, `_renew_content` after the target's first settings, never at `sync(identity=None)`; (3) re-measure.
 
 #### Active or paused
 
