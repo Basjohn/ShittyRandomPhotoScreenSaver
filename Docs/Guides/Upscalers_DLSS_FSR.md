@@ -121,8 +121,12 @@ transparent frame:
      would make pixels nondeterministic); multi-draw indirect with first instance, Vulkan only; `defocus_sprites_uncull`
      restores the instanced draw. **First A/B (`lit_glass_sparse` deliveries, 4K):** `near_defocus` 5.16 -> 1.15 ms,
      whole 7.46 -> 3.35 ms; 300 frames hash-identical, but the negative control (sprites skipped) also matched every
-     frame: that take draws no highlight sprite, so the identity proof is rerun on the `near_gate` take
-     (`.artifacts/evidence/performance/defocus/20261219_cull_near`).
+     frame: that take draws no highlight sprite, so the identity proof was rerun on the `near_gate` take. **Accepted 19
+     Dec (`near_gate` deliveries, 4K, the whole take, `.artifacts/evidence/performance/defocus/20261219_cull_near`):**
+     3495 frames hash-identical culled against uncull; the negative control (sprites skipped) differs in 497 frames, so
+     the take draws sprites and the cull reproduces them exactly; `near_defocus` 5.32 -> 1.16 ms, whole 12.59 -> 8.86
+     ms. P and L unchanged by construction; OpenGL keeps the instanced draw. The gather (~1.2 ms) is what remains of the
+     step.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device

@@ -278,12 +278,14 @@ is historical. Separate runs do not establish the cause of the difference.
       line names the other displays' effect): the Qt Quick-driven crossfade makes the GUI thread sync every frame, and
       it waits there on the saturated render thread; outside transitions it rarely syncs. Card-sized Bubble without
       load, with a native build download mid-run, stalls nothing (`20261219_visible_d1`, `_recover`). Levers: Extruded
-      Bubble's own GPU cost (8.4); and whether the covered Crossfade is visible at all through an opaque display-wide
-      mode (if Extruded Bubble's glass samples the photo it is, else drawing it is hidden work). Measured beside it, no
-      cause named: inside a quiet covered Crossfade the frame spacing is median 9.5 ms, p95 17.2 ms, against 11.1 and
-      13.4 ms outside. Not the fix: no transitions while fullscreen (operator, 19 Dec). The run's other stalls are
-      settled (Arrange, the Feeds-closing save and new rows, Settings opening, the exit census; 5f7b66476). Analysis:
-      `.artifacts/evidence/performance/stall_hunt/xfade_gpu.py <trace.bin>`.
+      Bubble's own GPU cost (8.4; the defocus sprites' exact cull of 19 Dec takes about 4 ms off a 4K frame,
+      `near_defocus` 5.3 -> 1.2 ms, pixel-identical: Docs/Guides/Upscalers_DLSS_FSR.md; it reaches the operator's saver
+      with the next build; re-run this box's `--game60` visible run then); and whether the covered Crossfade is visible
+      at all through an opaque display-wide mode (if Extruded Bubble's glass samples the photo it is, else drawing it is
+      hidden work). Measured beside it, no cause named: inside a quiet covered Crossfade the frame spacing is median 9.5
+      ms, p95 17.2 ms, against 11.1 and 13.4 ms outside. Not the fix: no transitions while fullscreen (operator, 19
+      Dec). The run's other stalls are settled (Arrange, the Feeds-closing save and new rows, Settings opening, the exit
+      census; 5f7b66476). Analysis: `.artifacts/evidence/performance/stall_hunt/xfade_gpu.py <trace.bin>`.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
   EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before Melt Pool (step
