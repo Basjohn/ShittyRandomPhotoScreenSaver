@@ -115,7 +115,14 @@ transparent frame:
      `{4, 0, 0, 0}` and the full instanced command `{4, texels, 0, 0}` for today's shader, so an overflow draws exactly
      today's sprites). The list draw's vertex shader `defocus_sprites_list.vert` reads its record by `gl_InstanceIndex`;
      the fragment shader is unchanged. Gated on `QRhi::Compute` and `drawIndirectAvailable(rhi)`; else today's path.
-     Shaders join the core's CMake shader list (`core_shaders.h`).
+     **As built (e2c92e9db, build 31f35604):** not a list but one indirect command a 256-texel segment
+     (`native/core/shaders/defocus_cull.comp`), from the segment's first candidate to its last, so the sprites keep
+     today's vertex shader, instances and order (additive blending into half floats is order-sensitive; an appended list
+     would make pixels nondeterministic); multi-draw indirect with first instance, Vulkan only; `defocus_sprites_uncull`
+     restores the instanced draw. **First A/B (`lit_glass_sparse` deliveries, 4K):** `near_defocus` 5.16 -> 1.15 ms,
+     whole 7.46 -> 3.35 ms; 300 frames hash-identical, but the negative control (sprites skipped) also matched every
+     frame: that take draws no highlight sprite, so the identity proof is rerun on the `near_gate` take
+     (`.artifacts/evidence/performance/defocus/20261219_cull_near`).
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
