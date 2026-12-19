@@ -17,6 +17,15 @@ three modes that should take the frame budget, and several lead reviews of the e
 
 ## 3. Side defects
 
+- [ ] **Watch: one Extruded Bubble Vulkan P repeat differed at input 149, then never again (19 Dec).** The capture
+      (`--layers L P --replace-backend`, ABI 68 module `c678172`) refused "Vulkan capture is not deterministic" at input
+      149. The repeat is a fresh player process (`native_stream_player.store_play`, not in-process state), and its frame
+      was the odd one: on a scratch store the same command's first pass reproduces the refused run's first-pass hash at
+      149, and the whole 5,455-frame repeat then passed; 6 sequential and 8 four-wide concurrent fresh players over
+      inputs 0-199 agreed on every frame. The Kelp Habitat entries trigger on `kelp_layout` and sample no item texture
+      (so ABI 64's texture switch is not in play). Cause unknown, a transient in one process (a timing-dependent draw);
+      if it recurs, keep that run's `failing_frames` and rerun the repeat alone on the same deliveries before anything is
+      changed. No code changed.
 - [ ] **The identity run on Vulkan dies at process exit (found 19 Dec, recording the Kelp Habitat take).**
       `native_record_identity.py` prints COMPLETE, then the process ends in a native access violation (bash exit 139, no
       faulthandler output: after Python's finalisation or in native teardown), any mode (Spectrum, Extruded Bubble);
