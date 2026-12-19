@@ -132,9 +132,11 @@ def test_one_settings_no_source_decision(settings, sources, silenced, expected):
     host = SimpleNamespace(_closing=False, _settings=settings, isVisible=lambda: True,
                            _has_image_sources=lambda: has_image_sources(settings),
                            run_guided_setup=lambda: calls.append("wizard"),
-                           _show_no_sources_popup=lambda: calls.append("popup"))
+                           _show_no_sources_popup=lambda: calls.append("popup"),
+                           _show_visualizer_quarantine_notice=lambda: calls.append("quarantine notice"))
     SettingsDialog._decide_no_sources_after_show(host)
-    assert calls == ([expected] if expected else [])
+    # The Visualizer quarantine's one notice (settings proposal 5) is asked first, whatever the sources decide.
+    assert calls == ["quarantine notice"] + ([expected] if expected else [])
 
 
 def test_sources_readiness_does_not_change_other_settings(qapp, settings):

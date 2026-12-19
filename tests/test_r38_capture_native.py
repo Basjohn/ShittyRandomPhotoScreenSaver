@@ -180,7 +180,8 @@ def test_settings_and_studio_get_the_shortcut_only_where_capture_is_allowed(qt_a
         asked = []
         monkeypatch.setattr(captures, 'capture_whole_screen', lambda **kw: asked.append(kw))
         shortcut.activated.emit()
-        assert asked and asked[0]['screen'] is owner.screen()
+        from ui.widget_screen import widget_screen
+        assert asked and asked[0]['screen'] is widget_screen(owner)
         import gc
         import weakref
         held = weakref.ref(owner)

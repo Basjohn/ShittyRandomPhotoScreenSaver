@@ -90,9 +90,12 @@ def capture_whole_screen(*, screen, screen_index: int) -> Path | None:
 
 
 def capture_screen_of(owner) -> Path | None:
-    """The whole display ``owner`` (a QWidget or QWindow) is on."""
-    from PySide6.QtGui import QGuiApplication
-    screen = owner.screen()
+    """The whole display ``owner`` (a QWidget or QWindow) is on, found by geometry (ui/widget_screen.py): a
+    ``.screen()`` call would give the shared QScreen wrapper to the short-lived owner (R-278)."""
+    from PySide6.QtGui import QGuiApplication, QWindow
+
+    from ui.widget_screen import widget_screen, window_screen
+    screen = window_screen(owner) if isinstance(owner, QWindow) else widget_screen(owner)
     screens = QGuiApplication.screens()
     return capture_whole_screen(screen=screen, screen_index=screens.index(screen) if screen in screens else 0)
 

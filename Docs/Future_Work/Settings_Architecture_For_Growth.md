@@ -29,6 +29,7 @@ click pays for what it changes"; R-308).
   - [9. SMP gets its own root](#9-smp-gets-its-own-root)
   - [10. Cost contracts as tests](#10-cost-contracts-as-tests)
 - [Suggested order](#suggested-order)
+- [The reactivity stores as the gate (19 Dec)](#the-reactivity-stores-as-the-gate-19-dec)
 
 ## What today's cost is made of
 
