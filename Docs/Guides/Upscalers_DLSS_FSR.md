@@ -295,41 +295,23 @@ the modes and primitive
      `..._4k_upscale/` (anything_mixed2, 40 s, 3840 x 2160, `--preset-at 1.4`, the kelp fixture): the camera eye and
      view matrices are bit-equal at all 3635 drawn inputs, the turn sweeps the full circle (3486 distinct poses);
      the control at `--preset-at 2.6` differs at 3483 of 3633 (first at input 152). `pose_proof.json` beside them.
-   - [ ] **P2.1 (lead; core, ABI 70): DLSS in the frame, its plumbing proven on a zero motion target.**
-     A program step `{"name", "upscale": "dlss", "colour", "depth", "motion": a scaled target's texture each,
-     "out": an unscaled surface-sized target's colour, "jitter": [[member, x index, y index, sign], ...]}` with an
-     empty pack, after the passes that draw its inputs and the one that draws its out target (its clear); the out
-     attachment made with load/store (the parse derives it: no JSON). Render (Vulkan, `SRPSS_HAS_DLSS`): NGX held per
-     device from its first such step to the device's teardown (released after the deferred objects, before
-     `vkDestroyDevice`); the feature made at a size change and its predecessor retired on the frame edges as the core's
-     other raw objects (`deferRawVulkanDestroy`), as are the image views it reads through; inside the frame
-     (`beginExternal`) the inputs to shader-read and the out to general, the evaluate with the subrects' bases (the
-     content sits at the allocations' bottom left; bridge version 3), then the out to shader-read and the layouts
-     handed back (`setNativeLayout`); reset at a feature's first evaluate. Jitter: Halton (2, 3), a phase a drawn
-     frame (max(8, 8 x out area / render area) phases), in render pixels to NGX and in NDC (2 j / render size, times
-     the entry's sign) added to each listed float of every pass drawing a scaled target, its base restored from the
-     settings first (the blocks keep the settings between their changes: never compounded). `prev_<name>`: a core
-     member holding `<name>`'s value from the previous accepted frame (`frameSerial`) before jitter; a repeated
-     frame's is its own (no motion). Elsewhere (OpenGL, Linux, a device without DLSS) the step refuses the frame with
-     its reason; Python selects the variant only where the facts say DLSS is available. Python: `MOTION` (RG16F,
-     scaled) written zero by its own pass; `scene_lift` writes only the emission; the step into `upscaled.colour`.
-     Proof: GPU-free parse tests (refusals, the derived load/store, `prev_` rules, jitter restoring), then the paired
-     takes' frames (a still scene converges; the orbit ghosts until P2.2).
-   - [ ] **P2.2 (lead; Python only): the motion pass** from `SCENE`'s depth, the jittered rays and `prev_` pose (depth 1
-     reprojects as a direction), in render pixels as NGX reads them; then the sheets and the cost. Design (lead, 19 Dec,
-     from the code): no new record field (the off variant's records stay byte-identical): the motion pass's block reads
-     an always-drawn scene program's pose fields by their record names (the shells' world to view and eye,
-     `STATE_MEMBERS`) and a scene projection setting by its name, each with its `prev_` copy (the previous accepted
-     frame's, unjittered); the current jitter from the core member `u_upscale_jitter` (ABI 71: this frame's NDC jitter
-     on a pass drawing the scaled scene; a zero setting would be missing from every earlier take's settings). Per pixel
-     p: the depth d (the convention maps d = (z_ndc + 1) / 2, so view z = -P14 / (2d - 1 + P10)), the point X on p's
-     jittered ray; motion = previous pixel of X less (p less the jitter), render pixels, x right and y down (rows from
-     the first, as NGX reads them); d = 1 (the backdrop) reprojects the ray's direction by the rotation alone. The glass
-     writes no depth, so a bubble moves as what lies behind it: its own motion (or a bias mask) is judged from the orbit
-     sheets.
-4. Motion vectors for the whole scene (camera by depth reprojection; kelp, bubbles and particles their own or
-   masked), measured and judged behind a harness stage control now; the user-facing settings row (8.10c) comes with
-   the settings architecture and nothing waits on it.
+   - **P2.1 and P2.2 as built (19 Dec, ABI 71).** The core's upscale step evaluates DLSS Quality in the frame
+     (`scene_upscale.cpp`): NGX held per device, the feature made with output subrects (NGX refuses a non-zero output
+     base without them), a depth image described by its depth aspect, NGX's own messages (verbose, in memory) in a
+     refusal. The motion pass reads the shells' pose by its record names and projection by its setting's, each with its
+     `prev_` copy, and the frame's NDC jitter from the core member `u_upscale_jitter`. Measured on the paired 4K Kelp
+     auto-orbit takes (inputs 1800-1811 against native, PSNR): the jitter sign (+1, +1) is right (35.24 dB; flipping
+     an axis costs about 1 dB, both about 2); NGX reads the motion (the variants differ from each other by about 1.2
+     levels) but correct camera motion is no closer to native than zero or a constant 40 px (35.19-35.28 dB). DLSS
+     Quality is visibly softer than native at 4K: the dust grain, small bubbles' rims and the kelp's bark fade. The
+     detail lives in particles and glass that move on their own and write no depth, so the camera's motion cannot
+     carry them (zero motion even keeps more dust).
+   - [ ] **P2.3 (lead): the cost, then particles and glass.** First the cost on the paired 4K takes
+     (`native_stream_cost`, native against upscale, low load: asked by pop-up), since it decides whether the rest is
+     worth building. Then DLSS's current-colour bias mask (`InBiasCurrentColorMask`, the bridge's evaluate) written by
+     the glass and particle passes, so they come from the current frame at render resolution while the kelp and the
+     terrain accumulate; judged on the same takes' 3x crops against native and zero-mask DLSS. The NGX log level
+     returns to warnings once nothing is being diagnosed (verbose formats every evaluate).
 
 ## Proof
 
