@@ -121,24 +121,26 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
-  for it is thrown away by the settings rework. (2) The full build. (3) In parallel: the settings architecture in full,
-  all ten proposals ([Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md), promoted
-  19 Dec: proposal 10's cost contracts first, then 5 and 8, 3, 1 with 4, 2 and 6; 9 at SMP; 7 moot once 1-4 land; delete
-  the memos it replaces), lead with the Opus helper; and box 4, the tools and suite onto Vulkan, by its recipe
-  ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)): the lead moves the two GL hidden hosts and two or
-  three dependents, then the Workhorse migrates the rest in batches, each batch read by the Auditor. The WSL2 check
-  follows the build. **Re-baselines (operator, 19 Dec: displays off, the cheapest reliable runner), after the build and
-  before the settings work:** no agent: conversion judges itself (a run is re-stored named only where every column the
-  old capture judges is identical at every input, else it keeps its digests and is reported), so a queued batch runs it
-  and the lead reviews the report and 3x sheets of the new P in the morning. Owed: L
-  `--store capture --stored --layers L --convert` for Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum
-  (about 8 min of replay by the stored wall times); P `--store capture --stored --layers P --apis vulkan` for Neon Lake
-  (about 20-40 min, `--full --milestone-reason`) and Waveform (about 6-12 min). Not again: Extruded Bubble, Neon Lake
-  and Waveform L (18 Dec). First step: the identity run starts the Vulkan backend (SideDefects, 19 Dec), which moves
-  Extruded Bubble's variant-b L (it asks for Atmosphere), re-captured then. Sphere has no store. The named digests key
-  on the core's inputs (record fields, settings JSON, card, block members), not on stored setting names, so the settings
-  work must leave every L compare identical: they are its behaviour gate, and their frozen fixtures (stored-section
-  format) go through its load-time migration.
+  for it is thrown away by the settings rework. (2) The full build. (3) The settings architecture in full, all ten
+  proposals ([Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md), promoted 19 Dec:
+  proposal 10's cost contracts first, then 5 and 8, 3, 1 with 4, 2 and 6; 9 at SMP; 7 moot once 1-4 land; delete the
+  memos it replaces), lead with the Opus helper. **Box 4, the tools and suite onto Vulkan, by its recipe
+  ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)), re-timed 19 Dec:** Phase 1 (the Opus helper: the GL
+  hidden hosts and two or three dependents) runs now, beside the defect tail, since nothing there touches the hosts and
+  it closes the expanded-card looks; Phase 2's first batch is the settings-related tools and tests (the operator's
+  suggestion), done before the settings rework starts so its gates run on the product backend; the other batches run
+  beside the rework, each read by the Auditor. The WSL2 check follows the build. **Re-baselines (operator, 19 Dec:
+  displays off, the cheapest reliable runner), after the build and before the settings work:** no agent: conversion
+  judges itself (a run is re-stored named only where every column the old capture judges is identical at every input,
+  else it keeps its digests and is reported), so a queued batch runs it and the lead reviews the report and 3x sheets of
+  the new P in the morning. Owed: L `--store capture --stored --layers L --convert` for Bubble, DevCurve, Extruded
+  Spectrum, Oscilloscope and Spectrum (about 8 min of replay by the stored wall times); P
+  `--store capture --stored --layers P --apis vulkan` for Neon Lake (about 20-40 min, `--full --milestone-reason`) and
+  Waveform (about 6-12 min). Not again: Extruded Bubble, Neon Lake and Waveform L (18 Dec). First step: the identity run
+  starts the Vulkan backend (SideDefects, 19 Dec), which moves Extruded Bubble's variant-b L (it asks for Atmosphere),
+  re-captured then. Sphere has no store. The named digests key on the core's inputs (record fields, settings JSON, card,
+  block members), not on stored setting names, so the settings work must leave every L compare identical: they are its
+  behaviour gate, and their frozen fixtures (stored-section format) go through its load-time migration.
   - **Defect pass (19 Dec, lead), paused for the operator's summary.** Landed on main: the core's per-item shader cache
     (a preset variant change 20-32 -> 7-13 ms), the hidden-host barrier (Waveform's validation round gates again), the
     route letting a left display's item go (1134 -> 162 MB), the Waveform tick's settings epoch (26.7 -> 2.3 us), the
