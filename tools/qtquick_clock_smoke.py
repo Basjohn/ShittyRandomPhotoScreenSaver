@@ -16,17 +16,19 @@ if str(ROOT) not in sys.path:
 from rendering.quick.bootstrap import (  # noqa: E402
     configure_quick_environment,
     configure_quick_graphics,
+    start_quick_backend,
 )
 
 
 configure_quick_environment()
-configure_quick_graphics(backend="opengl", reason="qtquick-clock-smoke")  # an unhosted QQuickWindow: OpenGL
+configure_quick_graphics(reason="qtquick-clock-smoke")
 
-from PySide6.QtCore import QEventLoop, QObject, QSize, QTimer  # noqa: E402
+from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter  # noqa: E402
-from PySide6.QtQuick import QQuickItem, QQuickWindow  # noqa: E402
 
-from rendering.quick.scene_controller import QuickSceneFactory  # noqa: E402
+from PIL.ImageQt import toqimage  # noqa: E402
+from tools.onboarding_preview_foundry import crop_item  # noqa: E402
+from tools.surface_material_capture import NativeHiddenScene  # noqa: E402
 from rendering.quick.widgets.clock import (  # noqa: E402
     ClockPresentationConfig,
     ClockPresentationModel,
@@ -89,30 +91,6 @@ def _config(widget_id: str, **overrides: object) -> ClockPresentationConfig:
     return ClockPresentationConfig.from_mapping(widget_id, values)
 
 
-def _grab(item: QQuickItem, size: QSize, timeout_ms: int = 5000):
-    result = item.grabToImage(size)
-    loop = QEventLoop()
-    timed_out = {"value": False}
-
-    def _timeout() -> None:
-        timed_out["value"] = True
-        loop.quit()
-
-    timer = QTimer()
-    timer.setSingleShot(True)
-    timer.timeout.connect(_timeout)
-    result.ready.connect(loop.quit)
-    timer.start(timeout_ms)
-    loop.exec()
-    timer.stop()
-    if timed_out["value"]:
-        raise RuntimeError("Clock grabToImage timed out")
-    image = result.image()
-    if image.isNull():
-        raise RuntimeError("Clock grabToImage returned a null image")
-    return image
-
-
 def _save_on_busy_background(image: QImage, path: Path) -> None:
     """Composite authored alpha over a high-contrast checker for eyes-on QA."""
     canvas = QImage(image.size(), QImage.Format.Format_ARGB32_Premultiplied)
@@ -137,29 +115,11 @@ def _save_on_busy_background(image: QImage, path: Path) -> None:
 
 
 def run(output_dir: Path) -> dict[str, object]:
-    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
-    owner = QObject()
-    factory = QuickSceneFactory(owner)
-    window = QQuickWindow()
-    window.resize(1100, 720)
-    context, root = factory.create_display_root(
-        owner=owner,
-        screen_index=0,
-        runtime_generation=1,
-    )
-    root.setParent(window.contentItem())
-    root.setParentItem(window.contentItem())
-    root.setWidth(window.width())
-    root.setHeight(window.height())
-    host_item = root.findChild(QQuickItem, "ordinaryWidgetHost")
-    if host_item is None:
-        raise RuntimeError("DisplayScene ordinary widget host is unavailable")
-    host = OrdinaryWidgetPresentationHost(
-        host_item=host_item,
-        context=context,
-        create_overlay_item=factory.create_overlay_widget,
-        create_family_item=factory.create_ordinary_widget_family,
-    )
+    _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    backend = start_quick_backend()
+    scene = NativeHiddenScene(1100, 720)
+    owner = scene.owner
+    hosts = []
 
     cases = (
         (
@@ -214,6 +174,14 @@ def run(output_dir: Path) -> dict[str, object]:
                 now_provider=lambda _zone: datetime(2026, 8, 25, 13, 24, 30),
                 parent=owner,
             )
+            # Cases repeat the same model identity. Each needs its own registry on the shared scene.
+            host = OrdinaryWidgetPresentationHost(
+                host_item=scene.find("ordinaryWidgetHost"),
+                context=scene.qml_context,
+                create_overlay_item=scene.factory.create_overlay_widget,
+                create_family_item=scene.factory.create_ordinary_widget_family,
+            )
+            hosts.append(host)
             presentation = RetainedClockPresentation(
                 host=host,
                 model=model,
@@ -223,19 +191,16 @@ def run(output_dir: Path) -> dict[str, object]:
             )
             presentations.append(presentation)
 
-        window.show()
+        scene.render()
         settle = QEventLoop()
         QTimer.singleShot(750, settle.quit)
         settle.exec()
+        frame = scene.read()
 
         for (name, config, shadows, geometry), presentation in zip(
             cases, presentations, strict=True
         ):
-            target = QSize(
-                int(geometry.width),
-                int(geometry.height),
-            )
-            image = _grab(presentation.item, target)
+            image = toqimage(crop_item(scene, frame, presentation.item))
             path = output_dir / f"{name}.png"
             if not image.save(str(path), "PNG"):
                 raise RuntimeError(f"failed to save {path}")
@@ -256,20 +221,14 @@ def run(output_dir: Path) -> dict[str, object]:
                 }
             )
     finally:
-        host.retire_all()
-        window.hide()
-        root.setParentItem(None)
-        root.setParent(None)
-        root.deleteLater()
-        context.deleteLater()
-        window.deleteLater()
-        owner.deleteLater()
-        app.processEvents()
+        for host in hosts:
+            host.retire_all()
+        scene.close()
 
     payload = {
-        "graphics_api": "OpenGL",
+        "graphics_api": backend.qt_graphics_api,
         "render_loop": "threaded",
-        "device_pixel_ratio": window.devicePixelRatio(),
+        "device_pixel_ratio": scene.dpr,
         "cases": manifest,
     }
     (output_dir / "manifest.json").write_text(
