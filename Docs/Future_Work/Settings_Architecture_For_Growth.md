@@ -160,12 +160,14 @@ The settings package's disk owner is one daemon thread, `core/settings/disk_owne
   settings export, import, its chooser and preview (`sst_io`), preset export and import
   (`visualizer_preset_transfer`).
 
-A file action asked from the GUI thread runs on the owner while the GUI thread waits in a local event loop that keeps
-painting, timers and queued notices running but holds user input back (no second click while a save runs). The owner
-tells it on completion and the dialog continues with the action's result, or its exception, so errors show as before and
-nothing is lost. From any other thread an action runs where it is asked. The wait holds what reaches the top-level
-windows: input is dropped and a window's close (Alt+F4, the title bar) is refused and run once the action completed;
-queued calls and timers run (a queued settings change applies: an action touches files, never the store). After 10 s it
+A file action asked from the GUI thread runs on the owner while the GUI thread waits in a local event loop, behind an
+invisible application-modal guard window (transparent, passing input through, one pixel). The owner tells the loop on
+completion and the dialog continues with the action's result, or its exception, so errors show as before and nothing
+is lost. From any other thread an action runs where it is asked. Qt's own modality does the holding: input to every
+other window, windows opened during the wait included, is dropped (a double-click on Save saves once; nothing is
+queued or replayed), and a blocked window's close (Alt+F4, the title bar) is refused, not deferred. A hand-made input
+filter before it (19 Dec) deferred real window-system input to after the wait and missed windows opened during it.
+Queued calls and timers run (a queued settings change applies: an action touches files, never the store). After 10 s it
 logs and shows Settings' **Still Working** notice instead of holding input silently; after the application quit it
 sleeps on the completion in short steps. No timer or animation callback may run a file action (the close-flush finding
 below). An in-app save updates the catalogue on the owner before the dialog continues: Save To Preset replaces its

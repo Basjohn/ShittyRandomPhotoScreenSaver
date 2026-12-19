@@ -13,6 +13,7 @@ reads every catalogue, before any window). Fresh default stores and synthetic pr
 """
 from __future__ import annotations
 
+import sys
 import threading
 
 import pytest
@@ -406,66 +407,132 @@ def _held_action(release: threading.Event, during):
     return act
 
 
-@pytest.mark.parametrize("held", (True, False), ids=("held", "no_holder_control"))
-def test_the_wait_drops_user_input_and_holds_a_window_close_until_the_action_completed(qt_app, monkeypatch, held):
-    from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
-    from PySide6.QtGui import QCloseEvent, QKeyEvent, QMouseEvent
-    from PySide6.QtWidgets import QWidget
+class _Clicked:
+    """A never-shown window with a Save button: its native window is where the window system's input and closes
+    arrive (``QTest`` on the ``QWindow`` goes through Qt's window-system queue, modality checks included)."""
+
+    def __init__(self, on_click=lambda: None):
+        from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
+
+        class _Window(QWidget):
+            def __init__(self, owner):
+                super().__init__()
+                self.owner = owner
+
+            def keyPressEvent(self, event):  # noqa: N802 (Qt)
+                self.owner.keys += 1
+
+            def closeEvent(self, event):  # noqa: N802 (Qt)
+                self.owner.closes += 1
+                event.ignore()                                 # the test window stays to be inspected
+
+        self.keys = self.closes = self.clicks = 0
+        self.window = _Window(self)
+        self.window.resize(200, 120)
+        self.button = QPushButton("Save", self.window)
+        QVBoxLayout(self.window).addWidget(self.button)
+        self.button.clicked.connect(lambda: self._clicked(on_click))
+        self.window.winId()
+        self.native = self.window.windowHandle()
+
+    def _clicked(self, on_click):
+        self.clicks += 1
+        on_click()
+
+    def click(self, double=False):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        point = self.button.mapTo(self.window, self.button.rect().center())
+        QTest.mouseClick(self.native, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+        if double:
+            QTest.mouseDClick(self.native, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+
+    def key(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        self.window.setFocus()
+        QTest.keyClick(self.native, Qt.Key.Key_A)
+
+    def native_close(self):
+        """WM_CLOSE posted to the native window, as Alt+F4 and the title bar's close send it."""
+        import ctypes
+        ctypes.windll.user32.PostMessageW(int(self.window.winId()), 0x0010, 0, 0)
+
+    def dispose(self):
+        self.window.deleteLater()
+
+
+@pytest.fixture
+def no_guard(monkeypatch):
+    """Negative control: the wait without its modal guard."""
+    from core.settings import disk_owner
+
+    class _NoGuard:
+        def show(self):
+            pass
+
+        def close(self):
+            pass
+    monkeypatch.setattr(disk_owner, "_ModalGuard", _NoGuard)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the window system's close is posted as WM_CLOSE")
+@pytest.mark.parametrize("guarded", (True, False), ids=("guarded", "no_guard_control"))
+def test_the_wait_blocks_window_system_input_and_closes_and_replays_nothing(qt_app, request, guarded):
+    from PySide6.QtCore import QCoreApplication
     from core.settings.disk_owner import run_file_action
-
-    class _Window(QWidget):                                # never shown: a native window, as the platform's input sees it
-        def __init__(self):
-            super().__init__()
-            self.inputs, self.close_events = [], []
-            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-
-        def keyPressEvent(self, event):  # noqa: N802 (Qt)
-            self.inputs.append("key")
-
-        def mousePressEvent(self, event):  # noqa: N802 (Qt)
-            self.inputs.append("mouse")
-
-        def closeEvent(self, event):  # noqa: N802 (Qt)
-            self.close_events.append(1)
-            event.ignore()                                     # the test window stays to be inspected
-
-    if not held:                                               # negative control: nothing holds them
-        from types import SimpleNamespace
-        from core.settings import disk_owner
-        monkeypatch.setattr(disk_owner, "_input_holder", lambda: SimpleNamespace(
-            watch=lambda: None, release=lambda: None, closes=[]))
-    window = _Window()
-    window.winId()
-    native = window.windowHandle()                             # where the window system delivers input and closes
-
-    def key():
-        return QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier)
-
-    def mouse():
-        return QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(5, 5), QPointF(5, 5), Qt.MouseButton.LeftButton,
-                           Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-
-    def deliver():
-        QCoreApplication.sendEvent(native, mouse())
-        QCoreApplication.sendEvent(native, key())
-        QCoreApplication.sendEvent(native, QCloseEvent())      # as Alt+F4 or the title bar's close deliver it
-    seen = {}
+    if not guarded:
+        request.getfixturevalue("no_guard")
+    opened, seen = [], {}
+    existing = _Clicked()
 
     def during() -> None:
-        deliver()
-        seen.update(inputs=list(window.inputs), close_events=len(window.close_events))
+        existing.click(double=True)
+        existing.key()
+        existing.native_close()
+        opened.append(_Clicked())                              # a window opened during the wait
+        opened[0].click()
+        QCoreApplication.processEvents()
+        seen.update(clicks=existing.clicks, keys=existing.keys, closes=existing.closes, new=opened[0].clicks)
 
     assert run_file_action(_held_action(threading.Event(), during)) == "done"
-    if not held:
-        assert seen["inputs"] == ["mouse", "key"] and seen["close_events"] == 1
-        window.deleteLater()
-        return
-    assert seen == {"inputs": [], "close_events": 0}           # the window system's input and close are held
-    QCoreApplication.processEvents()
-    assert window.close_events == [1]                          # the held close ran once the action completed
-    QCoreApplication.sendEvent(native, mouse())
-    assert window.inputs == ["mouse"]                          # and input reaches the window again (the control)
-    window.deleteLater()
+    for _ in range(5):
+        QCoreApplication.processEvents()                       # anything queued for later would arrive now
+    if not guarded:
+        assert seen["clicks"] >= 1 and seen["new"] == 1 and seen["closes"] == 1
+    else:
+        assert seen == {"clicks": 0, "keys": 0, "closes": 0, "new": 0}
+        assert (existing.clicks, existing.keys, existing.closes, opened[0].clicks) == (0, 0, 0, 0)   # nothing replayed
+        existing.click()
+        assert existing.clicks == 1                            # input reaches the window again
+    existing.dispose()
+    opened[0].dispose()
+
+
+@pytest.mark.parametrize("guarded", (True, False), ids=("guarded", "no_guard_control"))
+def test_a_double_click_on_save_saves_once(qt_app, request, guarded):
+    """The first click's save runs; the second click lands during its wait and is dropped, never replayed."""
+    from PySide6.QtCore import QCoreApplication
+    from core.settings.disk_owner import run_file_action
+    if not guarded:
+        request.getfixturevalue("no_guard")
+    saves = []
+    holder = {}
+
+    def save() -> None:
+        if saves:                                              # the control's second click: counted, not saved again
+            return
+        saves.append("started")
+        saves[0] = run_file_action(_held_action(threading.Event(), lambda: holder["window"].click()))
+    holder["window"] = window = _Clicked(on_click=save)
+    window.click()
+    for _ in range(5):
+        QCoreApplication.processEvents()
+    if guarded:
+        assert saves == ["done"] and window.clicks == 1
+    else:
+        assert window.clicks == 2                              # the second click saved again
+    window.dispose()
 
 
 def test_a_queued_mode_switch_during_the_wait_applies_and_the_action_keeps_its_result(tmp_path, qt_app):
