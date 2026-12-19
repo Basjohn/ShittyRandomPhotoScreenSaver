@@ -28,6 +28,7 @@ from core.settings.resample_filter_input_compat import (
     promote_legacy_display_resample_filter,
 )
 from core.settings.disk_owner import run_file_action
+from core.settings.stored_values import thaw
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.transition_retired import strip_retired_transition_settings
 from core.settings.structured_input_compat import normalize_legacy_structured_mapping_shape
@@ -622,14 +623,17 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
                 widget, leaf = key.split(".", 1)
                 section = folded.setdefault(widget, {})
                 if isinstance(section, dict):
-                    section.setdefault(leaf, value)
+                    section.setdefault(leaf, value)     # own copy: folded holds a dict() copy of every widget section
                 else:
                     folded[key] = value
         widgets = normalized["widgets"] = folded
     if isinstance(widgets, Mapping) and isinstance(widgets.get("spotify_visualizer"), Mapping):
         normalized["widgets"] = {**widgets, "spotify_visualizer": migrate_visualizer_section(widgets["spotify_visualizer"])}
     accessibility = normalized.get("accessibility")
-    if isinstance(accessibility, dict):
-        fold_paused_opacity_in_section(accessibility)       # the retired overall Paused Opacity, before it is skipped
+    if isinstance(accessibility, Mapping):
+        # The retired overall Paused Opacity, before it is skipped: folded in place, so into a copy of the snapshot's
+        # own section (proposal 3: the snapshot may be stored values, and is never changed).
+        accessibility = normalized["accessibility"] = thaw(accessibility)
+        fold_paused_opacity_in_section(accessibility)
     normalized, _dashboard_repaired = promote_dashboard_section(normalized, nested=True)
     return normalized

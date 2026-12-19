@@ -1,11 +1,20 @@
-"""A settings function that repairs or edits a value never changes its argument (settings proposal 3).
+"""A settings function never changes its argument (settings proposal 3).
 
-Stored values are frozen, so a ``normalize_*``, ``apply_*``, ``ensure_*``, ``repair_*`` or ``set_*_activated`` function
-handed one that edited it in place raised at the first edit: choosing a transition in the saver's context menu did
-nothing, and a legacy profile's transition preparation raised mid-saver (Auditor, 19 Dec). Each such function in
-``core/settings`` works on its own copy and returns the result. Here every one of them is either exercised with a frozen
-input that needs a repair or edit (it must not raise, and the input must be unchanged), or named as taking no
-settings mapping, with the reason; a new function that is neither fails the completeness test.
+Stored values are frozen, so a function handed one that edited it in place raised at the first edit: choosing a
+transition in the saver's context menu did nothing, and a legacy profile's transition preparation raised mid-saver
+(Auditor, 19 Dec). Every function in ``core/settings`` that edits works on its own copy and returns the result.
+
+The guard finds those functions by what their code does, whatever their names (``tests/_settings_argument_writes.py``
+reads each source): every public function with a parameter that can take a settings value (a mapping, a list, or an
+unannotated, ``Any`` or ``object`` parameter) is followed through its body and the settings functions it calls.
+
+- None of them writes into such an argument.
+- Each that edits its own copy of one (an editor) is also exercised with a frozen input that needs the edit (it must
+  not raise, and the input must be unchanged).
+- A parameter that takes no settings value although its annotation allows one is named, with the reason.
+
+A new editor, ``sync_``, ``migrate_`` or ``prune_`` alike, therefore fails until it has a frozen case, and a new
+function that writes into its argument fails outright.
 """
 from __future__ import annotations
 
@@ -21,43 +30,72 @@ import pytest
 import core.settings as settings_package
 from core.settings import capability_activation as ca
 from core.settings.stored_values import StoredValueReadOnly, freeze, thaw
+from tests._settings_argument_writes import SettingsSources
 
-_EDIT_NAME = re.compile(r"^(normalize|apply|ensure|repair)_|^set_\w+_activated$")
+# A parameter annotated as one of these (or not annotated) can be handed a stored settings value.
+_VALUE_ANNOTATION = re.compile(r"Mapping|dict|Dict|list|List|Sequence|Iterable|Collection|Any|object")
 
-# Functions that take no settings mapping: a scalar, an id or a preset file's own payload.
-NOT_A_SETTINGS_MAPPING = {
-    "bubble_gradient_semantics.normalize_bubble_gradient_direction": "a scalar",
-    "bubble_gradient_semantics.normalize_bubble_specular_direction": "a scalar",
-    "fullscreen_overlays.normalize_display_style": "a scalar",
-    "layout_slots.normalize_layout_slot_id": "an id",
-    "models._enums.normalize_widget_position": "a scalar",
-    "models._spotify_visualizer.normalize_expanded_display_requested": "a scalar",
-    "models._spotify_visualizer.normalize_key_local_visualizer_value": "a scalar",
-    "normalization.normalize_bool": "a scalar",
-    "normalization.normalize_display_mode": "a scalar",
-    "normalization.normalize_float": "a scalar",
-    "normalization.normalize_int": "a scalar",
-    "normalization.normalize_string": "a scalar",
-    "normalization.normalize_transition_type": "a scalar",
-    "normalization.normalize_widget_position": "a scalar",
-    "resample_filter_input_compat.normalize_resample_filter": "a scalar",
-    "visualizer_settings_contract.normalize_spectrum_render_mode": "a scalar",
-    "visualizer_settings_contract.normalize_sphere_finish": "a scalar",
-    # The preset repair tool's patch of a preset file's own JSON payload (named in place on purpose): never a stored
-    # settings value.
-    "visualizer_preset_file.apply_cleaned_payload_in_place": "a preset file's payload",
-    "visualizer_preset_file.apply_setting_changes_in_place": "a preset file's payload",
+# "module.function:parameter" -> why that parameter is never handed a stored value although its annotation allows one.
+# Each is one the guard would otherwise flag: it is changed in place by contract, on a value its caller owns.
+NOT_A_STORED_VALUE = {
+    "layout_slots.save_layout_slot:widgets_config": "the caller's working widgets map (a thaw or a deep copy)",
+    "layout_slots.write_layout_slots_map:widgets_config": "save_layout_slot's working widgets map",
+    "legacy_setting_aliases.fold_paused_opacity_in_section:accessibility":
+        "an imported section's own copy (normalize_sst_snapshot thaws it first)",
+    "store_write_back.write_back_store_values:manager": "the settings manager: a store, not a value",
+    "ui_bucket_state.set_active_widget_bucket_path:states": "the Settings dialog's own open-bucket map",
+    "ui_bucket_state.set_single_open_bucket_state:states": "the Settings dialog's own open-bucket map",
+    "visualizer_migrations.migrate_visualizer_custom_cache:failures": "a list the caller passes to collect failures",
+    "visualizer_migrations.migrate_visualizer_custom_cache:invalid_entries":
+        "a list the caller passes to collect refused entries",
+    "visualizer_migrations.migrate_visualizer_section:failures": "a list the caller passes to collect failures",
+    # The preset repair tool patches a preset file's own JSON payload in place on purpose.
+    "visualizer_preset_file.apply_cleaned_payload_in_place:payload": "a preset file's payload",
+    "visualizer_preset_file.apply_setting_changes_in_place:payload": "a preset file's payload",
+    # CLEAR-then-APPLY into the caller's working section (R-06); select_visualizer_preset passes its own copy.
+    "visualizer_presets.restore_visualizer_snapshot:spotify_vis_config": "the caller's working section",
 }
 
+_SOURCES = SettingsSources()
 
-def _edit_functions() -> dict[str, object]:
+
+def _public_functions() -> dict[str, tuple[str, str, object]]:
+    """``short name -> (module, name, function)`` for every public module-level function of ``core.settings``."""
     found = {}
     for info in pkgutil.walk_packages(settings_package.__path__, "core.settings."):
         module = importlib.import_module(info.name)
         for name, func in inspect.getmembers(module, inspect.isfunction):
-            if func.__module__ == module.__name__ and _EDIT_NAME.match(name):
-                found[f"{module.__name__.removeprefix('core.settings.')}.{name}"] = func
+            if func.__module__ == module.__name__ and not name.startswith("_"):
+                found[f"{module.__name__.removeprefix('core.settings.')}.{name}"] = (module.__name__, name, func)
     return found
+
+
+def _value_parameters(short: str, func) -> list[str]:
+    names = []
+    for parameter in inspect.signature(func).parameters.values():
+        if parameter.kind in (parameter.VAR_POSITIONAL, parameter.VAR_KEYWORD):
+            continue
+        annotation = parameter.annotation
+        text = "" if annotation is parameter.empty else (
+            annotation if isinstance(annotation, str) else inspect.formatannotation(annotation))
+        if (not text or _VALUE_ANNOTATION.search(text)) and f"{short}:{parameter.name}" not in NOT_A_STORED_VALUE:
+            names.append(parameter.name)
+    return names
+
+
+def _settings_functions() -> dict[str, tuple[list[str], object]]:
+    """``short name -> (its settings-value parameters, its summary)`` for every public function that takes one."""
+    found = {}
+    for short, (module_name, name, func) in _public_functions().items():
+        params = _value_parameters(short, func)
+        if params:
+            found[short] = (params, _SOURCES.summary(module_name, name))
+    return found
+
+
+def _edit_functions() -> set[str]:
+    """The editors: public functions that change their own copy of a settings-value argument."""
+    return {short for short, (params, summary) in _settings_functions().items() if summary.edits & set(params)}
 
 
 @pytest.fixture(scope="module")
@@ -107,6 +145,29 @@ def _flown_camera_section(stored, mode):
     return section
 
 
+def _fn(short: str):
+    """``core.settings.<module>.<name>``, imported when a case runs."""
+    module, _, name = short.rpartition(".")
+    return getattr(importlib.import_module(f"core.settings.{module}"), name)
+
+
+def _other_preset_index(section) -> int:
+    """A preset of the section's mode other than the selected one (Custom, or the first curated one on Custom)."""
+    mode = str(section["mode"])
+    custom = _fn("visualizer_presets.get_custom_preset_index")(mode)
+    return 0 if _fn("visualizer_presets.resolve_preset_index_from_mapping")(mode, section) == custom else custom
+
+
+def _unwritten_preset_save(value):
+    """A save of no change into the mode's first curated preset file, with every file write refused."""
+    from unittest import mock
+    mode = str(value["mode"])
+    if _fn("visualizer_presets.get_preset_file_path")(mode, 0) is None:
+        pytest.skip(f"{mode} preset 1 has no file this run")
+    with mock.patch("core.utils.atomic_files.atomic_write_bytes", side_effect=AssertionError("wrote a preset file")):
+        return _fn("visualizer_preset_file.save_changes_to_preset")(mode, 0, value["changes"])
+
+
 # name -> (build the plain input from the stored values, call the function with the frozen input)
 CASES = {
     "capability_activation.apply_transition_menu_selection": (
@@ -125,6 +186,9 @@ CASES = {
         lambda s: thaw(s.get("transitions")), lambda value: ca.set_transition_activated(value, "Wipe", False)),
     "capability_activation.set_widget_family_activated": (
         lambda s: thaw(s.get("widgets")), lambda value: ca.set_widget_family_activated(value, "clocks", False)),
+    "default_contract.merge_default_overrides": (
+        lambda s: {"base": {"a": {"b": 1}, "k": [1]}, "overrides": {"a": {"c": 2}, "k": [2]}},
+        lambda value: _fn("default_contract.merge_default_overrides")(value["base"], value["overrides"])),
     "display_selection.normalize_selection": (
         lambda s: ["2", "1", "1"], lambda value: importlib.import_module(
             "core.settings.display_selection").normalize_selection(value)),
@@ -139,21 +203,64 @@ CASES = {
         lambda s: {"unknown_role": {"x": 1}, "title": {"x": "bad", "y": [1]}},
         lambda value: importlib.import_module("core.settings.fullscreen_overlays").normalize_now_playing_children(
             value)),
+    "fullscreen_overlays.place_overlay_at_corner": (
+        lambda s: {"corner": "top_left", "offset_x": 0.2, "offset_y": 0.1, "scale": 1.0},
+        lambda value: _fn("fullscreen_overlays.place_overlay_at_corner")(value, "bottom_right")),
+    "fullscreen_overlays.rebase_offset_for_corner": (
+        lambda s: {"corner": "top_left", "offset_x": 0.2, "offset_y": 0.1, "scale": 1.0},
+        lambda value: _fn("fullscreen_overlays.rebase_offset_for_corner")(value, "bottom_right")),
+    "fullscreen_overlays.restore_custom_position": (
+        lambda s: {"corner": "top_left", "offset_x": 0.0, "offset_y": 0.0,
+                   "custom_position": {"corner": "bottom_right", "offset_x": -0.1, "offset_y": -0.1}},
+        lambda value: _fn("fullscreen_overlays.restore_custom_position")(value)),
     "layout_slots.apply_layout_slot": (
         _slot_widgets, lambda value: importlib.import_module("core.settings.layout_slots").apply_layout_slot(
             value, "1")),
+    "layout_slots.capture_layout_slot": (
+        lambda s: thaw(s.get("widgets")), lambda value: _fn("layout_slots.capture_layout_slot")(value)),
+    "layout_slots.load_layout_slots_map": (
+        _slot_widgets, lambda value: _fn("layout_slots.load_layout_slots_map")(value)),
+    "layout_slots.write_layout_slots_map": (
+        lambda s: _fn("layout_slots.load_layout_slots_map")(_slot_widgets(s)),
+        lambda value: _fn("layout_slots.write_layout_slots_map")({}, value)),
+    "legacy_setting_aliases.promote_dashboard_section": (
+        lambda s: {"mc": {"enabled": True, "x": [1]}, "dashboard": {"y": 1}},
+        lambda value: _fn("legacy_setting_aliases.promote_dashboard_section")(value, nested=True)),
+    "legacy_setting_aliases.promote_legacy_section_aliases": (
+        lambda s: {"hard_exit": True, "other": {"a": 1}},
+        lambda value: _fn("legacy_setting_aliases.promote_legacy_section_aliases")("input", value)),
+    "resample_filter_input_compat.promote_legacy_display_resample_filter": (
+        lambda s: {"use_lanczos": True, "other": [1]},
+        lambda value: _fn("resample_filter_input_compat.promote_legacy_display_resample_filter")(value)),
+    "scene3d_detail_input_compat.promote_legacy_transitions_detail": (
+        lambda s: {"transitions": {**thaw(s.get("transitions")), "detail_3d": "high"}, "scene3d": {"a": {"b": 1}}},
+        lambda value: _fn("scene3d_detail_input_compat.promote_legacy_transitions_detail")(
+            value["transitions"], value["scene3d"])),
     "sphere_analysis_contract.normalize_sphere_analysis_notches": (
         lambda s: [[0.9, "x"], [0.0, "Bass"], [0.3, "y"], [1.0, "End"], [0.6, "z"]],   # unsorted, extra splits
         lambda value: importlib.import_module(
             "core.settings.sphere_analysis_contract").normalize_sphere_analysis_notches(value)),
     "sst_io.normalize_sst_snapshot": (
         lambda s: {"widgets.clock.enabled": True, "widgets": {"clock": {"position": "Top Left"}},
-                   "transitions": {"type": "Random"}},
+                   "transitions": {"type": "Random"},
+                   "accessibility": {"pause": {"opacity": 0.5}}},          # the retired overall opacity is folded
         lambda value: importlib.import_module("core.settings.sst_io").normalize_sst_snapshot(value)),
+    "stored_values.share_unchanged": (
+        lambda s: {"old": {"a": {"b": 1}, "c": [1]}, "new": {"a": {"b": 2}, "c": [1], "d": {"e": [2]}}},
+        lambda value: _fn("stored_values.share_unchanged")(value["old"], value["new"])),
     "structured_input_compat.normalize_legacy_structured_mapping_shape": (
         lambda s: {"clock.enabled": True, "clock": {"position": "Top Left"}},
         lambda value: importlib.import_module(
             "core.settings.structured_input_compat").normalize_legacy_structured_mapping_shape(value)),
+    "structured_input_compat.promote_legacy_structured_store_shape": (
+        lambda s: {"ui.dialog_geometry.width": 1389, "ui": {"dialog_geometry.height": 900, "other": {"a": 1}}},
+        lambda value: _fn("structured_input_compat.promote_legacy_structured_store_shape")(value)),
+    "structured_roots.merge_missing_structured_defaults": (
+        lambda s: {"existing": {"a": {"b": 1}}, "defaults": {"a": {"b": 2, "c": 3}, "d": {"e": 1}}},
+        lambda value: _fn("structured_roots.merge_missing_structured_defaults")(value["existing"], value["defaults"])),
+    "structured_roots.project_structured_defaults_for_persistence": (
+        lambda s: {"gmail_bucket_states": {"a": False}, "geometry": {"w": 1}},
+        lambda value: _fn("structured_roots.project_structured_defaults_for_persistence")("ui", value)),
     "ui_bucket_state.normalize_active_visualizer_leaf_path": (
         lambda s: {"a": True, "b": True, "unknown": True},
         lambda value: importlib.import_module("core.settings.ui_bucket_state").normalize_active_visualizer_leaf_path(
@@ -170,6 +277,26 @@ CASES = {
         lambda s: {"clock:a": True, "clock:b": True, "clock:unknown": True},
         lambda value: importlib.import_module("core.settings.ui_bucket_state").normalize_widget_bucket_states(
             ("clock:a", "clock:b"), value)),
+    "visualizer_drawable.with_drawable_preset": (
+        lambda s: thaw(_section(s)),
+        lambda value: _fn("visualizer_drawable.with_drawable_preset")(str(value["mode"]), value)),
+    "visualizer_migrations.migrate_bubble_gradient_semantics": (   # no version stamp: the label is migrated
+        lambda s: {"bubble_gradient_direction": _section(s)["bubble_gradient_direction"], "other": [1]},
+        lambda value: _fn("visualizer_migrations.migrate_bubble_gradient_semantics")(value)),
+    "visualizer_migrations.migrate_legacy_visualizer_mode_activation_schema": (
+        lambda s: {"enabled_modes": [_mode(s)]},
+        lambda value: _fn("visualizer_migrations.migrate_legacy_visualizer_mode_activation_schema")(value)),
+    "visualizer_migrations.migrate_preset_own_shapes": (
+        lambda s: {"sphere_material": "Chrome", "sphere_deformation": 1.2, "rainbow_enabled": True},
+        lambda value: _fn("visualizer_migrations.migrate_preset_own_shapes")("sphere", value)),
+    "visualizer_migrations.migrate_visualizer_custom_cache": (
+        lambda s: {"cache": {"sphere": {"sphere_material": "Chrome", "sphere_deformation": 1.2}},
+                   "raw": {"mode": "sphere"}},
+        lambda value: _fn("visualizer_migrations.migrate_visualizer_custom_cache")(
+            value["cache"], raw_profile_source=value["raw"])),
+    "visualizer_mode_activation.resolve_visualizer_mode_activation": (
+        lambda s: thaw(_section(s)),
+        lambda value: _fn("visualizer_mode_activation.resolve_visualizer_mode_activation")(value, str(value["mode"]))),
     "visualizer_mode_registry.apply_visualizer_mode_disable": (
         lambda s: ["spectrum", "bubble", "spectrum"],
         lambda value: importlib.import_module("core.settings.visualizer_mode_registry").apply_visualizer_mode_disable(
@@ -178,6 +305,13 @@ CASES = {
         lambda s: {**thaw(s.get("widgets.spotify_visualizer.mode_activation")), "bogus_mode": True},
         lambda value: importlib.import_module(
             "core.settings.visualizer_mode_registry").normalize_visualizer_mode_activation(value)),
+    "visualizer_preset_file.merge_section": (
+        lambda s: {"original": {"spectrum_bar_count": 3, "notes": ["x"]},
+                   "cleaned": {"spectrum_bar_count": 4, "spectrum_ghost_alpha": 0.5}},
+        lambda value: _fn("visualizer_preset_file.merge_section")("spectrum", value["original"], value["cleaned"])),
+    "visualizer_preset_file.save_changes_to_preset": (   # no change: nothing is written (and a write would raise)
+        lambda s: {"mode": _mode(s), "changes": {}},
+        lambda value: _unwritten_preset_save(value)),
     "visualizer_preset_indices.normalize_preset_references": (
         lambda s: {"bogus_mode": {"0": "x"}, "spectrum": {"bad": 3}},
         lambda value: importlib.import_module("core.settings.visualizer_preset_indices").normalize_preset_references(
@@ -199,15 +333,58 @@ CASES = {
         lambda s: thaw(_section(s)),
         lambda value: importlib.import_module("core.settings.visualizer_presets").apply_preset_to_config(
             str(value["mode"]), 0, value)),
+    "visualizer_presets.extract_visualizer_snapshot": (
+        lambda s: thaw(_section(s)),
+        lambda value: _fn("visualizer_presets.extract_visualizer_snapshot")(str(value["mode"]), value)),
     "visualizer_presets.normalize_visualizer_custom_snapshot_cache": (
         lambda s: {"spectrum": {"spectrum_bar_count": "bad", "monitor": "2", "not_a_setting": 1}},
         lambda value: importlib.import_module(
             "core.settings.visualizer_presets").normalize_visualizer_custom_snapshot_cache(value)),
+    "visualizer_presets.restore_visualizer_snapshot": (   # the payload frozen, restored into a working section
+        lambda s: {"section": thaw(_section(s)), "payload": _fn("visualizer_presets.extract_visualizer_snapshot")(
+            _mode(s), thaw(_section(s)))},
+        lambda value: _fn("visualizer_presets.restore_visualizer_snapshot")(
+            str(value["section"]["mode"]), thaw(value["section"]), value["payload"])),
+    "visualizer_presets.select_visualizer_preset": (
+        lambda s: thaw(_section(s)),
+        lambda value: _fn("visualizer_presets.select_visualizer_preset")(
+            str(value["mode"]), _other_preset_index(value), value,
+            source_index=_fn("visualizer_presets.resolve_preset_index_from_mapping")(str(value["mode"]), value))),
+    "visualizer_runtime_preset_cycle.resolve_visualizer_runtime_preset": (
+        lambda s: {"section": thaw(_section(s)), "custom": thaw(s.get("visualizer_custom_presets") or {})},
+        lambda value: _fn("visualizer_runtime_preset_cycle.resolve_visualizer_runtime_preset")(
+            value["section"], value["custom"], mode=str(value["section"]["mode"]),
+            index=_other_preset_index(value["section"]))),
+    "visualizer_settings_contract.migrate_extruded_bubble_ray_controls": (
+        lambda s: {"extruded_bubble_ray_flicker": 0.3},
+        lambda value: _fn("visualizer_settings_contract.migrate_extruded_bubble_ray_controls")(value)),
+    "visualizer_settings_contract.migrate_legacy_global_visual_keys": (
+        lambda s: {"bar_fill_color": [1, 2, 3, 255], "ghosting_enabled": True},
+        lambda value: _fn("visualizer_settings_contract.migrate_legacy_global_visual_keys")(value)),
+    "visualizer_settings_contract.migrate_legacy_sphere_control_keys": (
+        lambda s: {"sphere_deformation": 1.2, "sphere_bump_reactivity": 0.5},
+        lambda value: _fn("visualizer_settings_contract.migrate_legacy_sphere_control_keys")(value)),
+    "visualizer_settings_contract.migrate_legacy_sphere_finish_keys": (
+        lambda s: {"sphere_material": "Chrome", "sphere_material_fx": 1},
+        lambda value: _fn("visualizer_settings_contract.migrate_legacy_sphere_finish_keys")(value)),
+    "visualizer_settings_contract.migrate_neon_experimental_catalog_selection": (
+        lambda s: {"preset_shockwave_grid": 1},
+        lambda value: _fn("visualizer_settings_contract.migrate_neon_experimental_catalog_selection")(
+            value, schema_version=11)),
+    "visualizer_settings_contract.migrate_profile_lender_owned_settings": (
+        lambda s: thaw(_section(s)),
+        lambda value: _fn("visualizer_settings_contract.migrate_profile_lender_owned_settings")(value)),
+    "visualizer_settings_contract.migrate_retired_neon_surface_style": (
+        lambda s: {"shockwave_grid_wire_display": "Edges"},
+        lambda value: _fn("visualizer_settings_contract.migrate_retired_neon_surface_style")(value)),
     "visualizer_settings_contract.repair_schema10_extruded_owned_profile": (
         lambda s: {**thaw(_section(s)), **thaw(importlib.import_module(
             "core.settings.visualizer_settings_contract")._SCHEMA10_EXTRUDED_PROFILE)},
         lambda value: importlib.import_module(
             "core.settings.visualizer_settings_contract").repair_schema10_extruded_owned_profile(value)),
+    "visualizer_settings_contract.strip_legacy_global_technical_keys": (
+        lambda s: {**{key: 1 for key in _fn("visualizer_settings_contract.LEGACY_GLOBAL_TECHNICAL_KEYS")}, "x": [1]},
+        lambda value: _fn("visualizer_settings_contract.strip_legacy_global_technical_keys")(value)),
     "visualizer_settings_snapshot.normalize_visualizer_mode_payload": (
         lambda s: thaw(_section(s)),
         lambda value: importlib.import_module(
@@ -221,15 +398,44 @@ CASES = {
         lambda s: {key: v for key, v in thaw(_section(s)).items() if not key.startswith("spectrum_")},   # to fill
         lambda value: importlib.import_module(
             "core.settings.visualizer_settings_snapshot").normalize_visualizer_section_mapping(value)),
+    "visualizer_view_orbit.resolve_visualizer_view_orbit": (
+        lambda s: _flown_camera_section(s, "sphere"),
+        lambda value: _fn("visualizer_view_orbit.resolve_visualizer_view_orbit")(value, {}, mode="sphere", values={
+            key: value[key] for key in _fn("visualizer_view_orbit.get_visualizer_view_pose_keys")("sphere")
+            if key in value})),
+    "widget_opacity_base_input_compat.bridge_widget_opacity_base": (
+        lambda s: {"widget_opacity_adjust": 0.2, "other": [1]},
+        lambda value: _fn("widget_opacity_base_input_compat.bridge_widget_opacity_base")(value)),
+    "widget_theme_input_compat.promote_legacy_widget_theme_state": (
+        lambda s: {"card_material_override": "x", "custom": {"schema_version": 2, "default_card_material_mode": "y"}},
+        lambda value: _fn("widget_theme_input_compat.promote_legacy_widget_theme_state")(value)),
 }
 
 
-def test_every_edit_function_is_exercised_frozen_or_named_as_taking_no_settings_mapping():
-    found = set(_edit_functions())
-    unaccounted = sorted(found - set(CASES) - set(NOT_A_SETTINGS_MAPPING))
-    assert not unaccounted, f"add a frozen case (or a reason it takes no settings mapping) for: {unaccounted}"
-    stale = sorted((set(CASES) | set(NOT_A_SETTINGS_MAPPING)) - found)
+def test_no_settings_function_writes_into_an_argument():
+    writes = sorted(f"{short}({param}) at line {line} ({level})"
+                    for short, (params, summary) in _settings_functions().items()
+                    for param, lines in summary.writes.items() if param in params
+                    for line, level in lines.items())
+    assert not writes, f"edit a thaw() of the argument and return it: {writes}"
+
+
+def test_every_editor_is_exercised_frozen():
+    unaccounted = sorted(_edit_functions() - set(CASES))
+    assert not unaccounted, f"add a frozen case for: {unaccounted}"
+    stale = sorted(set(CASES) - set(_public_functions()))
     assert not stale, f"no longer in core/settings: {stale}"
+
+
+def test_each_named_parameter_exists_and_is_one_the_guard_would_otherwise_flag():
+    public = _public_functions()
+    for entry in NOT_A_STORED_VALUE:
+        short, _, param = entry.partition(":")
+        assert short in public, f"{entry}: no such public function"
+        module_name, name, _func = public[short]
+        summary = _SOURCES.summary(module_name, name)
+        assert param in summary.params, f"{entry}: no such parameter"
+        assert param in summary.writes or param in summary.edits, f"{entry}: no longer needs naming"
 
 
 @pytest.mark.parametrize("name", sorted(CASES))
@@ -247,3 +453,62 @@ def test_the_control_an_edit_in_place_raises_on_a_frozen_value(stored, monkeypat
     build, call = CASES["capability_activation.normalize_transition_capability_state"]
     with pytest.raises(StoredValueReadOnly):
         call(freeze(build(stored)))
+
+
+_CONTROL_MODULE = "core.settings._guard_control"
+_CONTROL_SOURCE = '''
+def _set_mode(section):
+    section["mode"] = "spectrum"
+
+
+def sync_mode_mirrors(section):
+    section["rainbow_enabled"] = section.get("spectrum_rainbow_enabled")
+    return section
+
+
+def prune_retired_keys(section):
+    pruned = dict(section)
+    pruned.pop("retired", None)
+    return pruned
+
+
+def migrate_overlays(section):
+    migrated = dict(section)
+    migrated["fullscreen_overlays"]["corner"] = "top_left"
+    return migrated
+
+
+def apply_through_helper(section):
+    _set_mode(section)
+    return section
+
+
+def thawed_edit(section):
+    from core.settings.stored_values import thaw
+    section = thaw(section)
+    section["mode"] = "bubble"
+    return section
+
+
+def read_mode(section):
+    return section.get("mode")
+'''
+
+
+def test_the_control_a_new_writer_or_editor_is_found_whatever_its_name():
+    """Negative control for the discovery: names no pattern ever listed. A write into the argument (directly, into a
+    value inside a shallow copy, or through a private helper) is a write; an edit of the function's own copy is an
+    editor (so it needs a frozen case); a read is neither."""
+    sources = SettingsSources()
+    sources.add_source(_CONTROL_MODULE, _CONTROL_SOURCE)
+
+    def found(name):
+        summary = sources.summary(_CONTROL_MODULE, name)
+        return set(summary.writes), summary.edits
+
+    assert found("sync_mode_mirrors") == ({"section"}, set())
+    assert found("migrate_overlays") == ({"section"}, set())
+    assert found("apply_through_helper") == ({"section"}, set())
+    assert found("prune_retired_keys") == (set(), {"section"})
+    assert found("thawed_edit") == (set(), {"section"})
+    assert found("read_mode") == (set(), set())

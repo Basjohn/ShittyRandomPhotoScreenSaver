@@ -158,13 +158,33 @@ A caller that edits a value it read takes `thaw()` of it, or a shallow `dict()` 
 "a stored mapping" became `isinstance` checks, and `same_stored_value` treats a frozen value and its plain form as the
 same type.
 
-A settings function that repairs or edits a value (every `normalize_*`, `apply_*`, `ensure_*`, `repair_*` and
-`set_*_activated` in `core/settings`) never changes its argument: it works on its own copy and returns the result, and
-its callers use what it returns, so no caller has to know whether the value it holds is stored. A repair returns the
-repaired value or None when nothing needed repair (the capability normalisers, `ensure_recovery_transition_activated`),
-a refused edit returns None (`apply_transition_menu_selection`, `apply_layout_slot`). The guard test
-`test_settings_edits_never_change_their_argument.py` calls each of them with a frozen input that needs an edit and
-fails on a new one that is neither covered nor named as taking no settings mapping.
+A settings function that repairs or edits a value, whatever its name, never changes its argument: it works on its own
+copy and returns the result, and its callers use what it returns, so no caller has to know whether the value it holds
+is stored. A repair returns the repaired value or None when nothing needed repair (the capability normalisers,
+`ensure_recovery_transition_activated`), a refused edit returns None (`apply_transition_menu_selection`,
+`apply_layout_slot`).
+
+The guard test `test_settings_edits_never_change_their_argument.py` finds these functions by what their code does,
+not by a name pattern. `tests/_settings_argument_writes.py` follows each parameter that can take a settings value (a
+mapping, a list, or an unannotated, `Any` or `object` one) of every public `core/settings` function through its body
+and the settings functions it calls, private helpers included:
+- none writes into such an argument;
+- each that edits its own copy of one (an editor: a `thaw`, or a shallow copy whose top level it changes) is also
+  called with a frozen input that needs the edit.
+
+A parameter changed in place by contract, on a value its caller owns, is named with its reason: the working widgets map
+of `save_layout_slot`, the Settings dialog's bucket maps, the migrations' failure lists, a preset file's payload,
+`restore_visualizer_snapshot`'s working section. A write into the function's own copy that the walk cannot see as one
+carries `# own copy: <why>` on its line. The negative controls: a transition normaliser with its copy taken away raises
+on a frozen value, and functions no name pattern listed (`sync_`, `prune_`, `migrate_`), writing directly, into a value
+inside a shallow copy or through a private helper, are found as writers or editors. The broadened guard found one
+writer: `normalize_sst_snapshot` folded the retired Paused Opacity into the snapshot's own `accessibility` section, so a
+frozen snapshot that carried it raised; it now folds a thaw of it.
+
+The saver's two transition seams run against a real store over a copy of the frozen saver profile
+(`test_transition_choices_on_a_frozen_store.py`): the context menu's choice (concrete, Random, a refused deactivated
+one) and the C key's cycle, including the fallback whose recovery repair is written once and whose selection reads the
+repaired value back.
 
 The normaliser and its memos share frozen values instead of copying them:
 - a whole pass freezes the model's nested values as it builds the section (in place of the deep copy it made);
