@@ -823,6 +823,8 @@ shifted to hide latency. Pixels are evidence, not visual or listening acceptance
 # Hidden Studio slider drag (real mouse events, no window): per-move and per-frame cost, previews applied, values-map
 # rebuilds, evaluations and analyses started during the drag and after release (nothing is saved)
 .\.venv\Scripts\python.exe tools\studio_drag_profile.py --mode waveform_ribbon [--key <property id>] [--json <new dir>\drag.json]
+# GUI-thread cost of a paused edit 6 s into a shipped clip (Human), Bubble / Sphere / Extruded Bubble, hidden; --budget 0 is the former one-evaluation route
+.\.venv\Scripts\python.exe tools\studio_paused_edit_replay.py --mode bubble|sphere|extruded_bubble [--budget 0.008] [--clip Human] --out <evidence dir>\x.json
 ```
 
 Lab tools live under `tools/labs/` (`waveform_ribbon_lab.py`, `waveform_ribbon_targets.py`,

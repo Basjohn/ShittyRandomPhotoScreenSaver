@@ -421,6 +421,8 @@ class ExtrudedBubbleStudioEvaluator(ExactReplay):
     capturable state, so a replay starts at the fixture start): an edit made while paused replays over several
     evaluations within the Studio's frame budget, the frame shown staying on screen until it lands."""
 
+    CHECKPOINTS = False                  # the runtime holds no capturable state: a replay starts at the fixture start
+
     def __init__(self) -> None:
         table, _duration = _synthetic_table()
         self._builtin = tuple(SyntheticInputs(key).fixture for key in table)
@@ -492,12 +494,6 @@ class ExtrudedBubbleStudioEvaluator(ExactReplay):
 
     def _restep(self) -> None:
         self._last = self._run(self._last_tick, onsets=())     # production's live edit: dt = 0, no onsets
-
-    def _best_checkpoint(self, signature, time: float):
-        return None
-
-    def _checkpoint(self) -> None:
-        pass
 
     def _rewind_to_start(self, values: Mapping[str, Any], signature) -> None:
         from widgets.spotify_visualizer.extruded_bubble_frame_runtime import ExtrudedBubbleFrameRuntime

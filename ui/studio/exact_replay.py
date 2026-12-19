@@ -15,7 +15,9 @@ in ``ExactReplay`` and supplies the step and its state; the mixin owns everythin
   live-applied on its first frame, and the exact replay starts on the next.
 
 The evaluator provides: ``_ticks`` (the fixture's ticks), ``_tick_time(tick)`` (fixture seconds), ``_step(tick)``
-(one production step; sets ``_last`` and ``_last_tick``), ``_capture()`` (a state object with ``restore()``),
+(one production step; sets ``_last`` and ``_last_tick``), ``_capture()`` (a state object with ``restore()``; only
+where ``CHECKPOINTS`` is True: the engine-answer modes and Waveform. Bubble, Sphere and Extruded Bubble set it False:
+their runtimes hold no capturable state, so every exact replay starts at the fixture start),
 ``_rewind_to_start(values, signature)`` (the history at the fixture start configured for ``signature``),
 ``_restyle(values, signature)`` (apply ``signature`` to the running history; ``_approximate`` is already True when it
 serves a live, approximate frame and False on an exact replay), and optionally ``_restep()`` (re-run
@@ -92,6 +94,8 @@ class PassRestart:
 
 
 class ExactReplay(PassRestart):
+    CHECKPOINTS = True                     # False: the runtime holds no capturable state; every replay starts at the start
+    RESTEPS = True                         # False: a change shows from the next tick, never by re-running the instant
     CHECKPOINT_TICKS = 90                  # one checkpoint per second of fixture time at the 90 Hz logical cadence
     KEPT_SIGNATURES = 3                    # the current values and the last two (undo / redo stay instant)
 
@@ -119,7 +123,8 @@ class ExactReplay(PassRestart):
 
     def _restep(self) -> None:
         """Show a change on the current instant without moving time (approximate)."""
-        self._step(self._last_tick)
+        if self.RESTEPS:
+            self._step(self._last_tick)
 
     def _present(self, values: Mapping[str, Any]):
         if self._last is None:
@@ -178,6 +183,8 @@ class ExactReplay(PassRestart):
 
     # history -------------------------------------------------------------------
     def _best_checkpoint(self, signature, time: float):
+        if not self.CHECKPOINTS:
+            return None
         best = None
         for checkpoint in self._checkpoints.get(signature, {}).values():
             if checkpoint[1] <= time + 1e-9 and (best is None or checkpoint[0] > best[0]):
@@ -211,6 +218,8 @@ class ExactReplay(PassRestart):
         return time
 
     def _checkpoint(self) -> None:
+        if not self.CHECKPOINTS:
+            return
         checkpoints = self._checkpoints
         if self._signature not in checkpoints:
             checkpoints[self._signature] = {}
@@ -262,11 +271,12 @@ class ExactReplay(PassRestart):
             if restyled:
                 self._approximate = True
                 self._restyle(values, signature)
-            _reached, stepped = self._advance(time, None)
+            reached, stepped = self._advance(time, deadline)      # a gesture stays within the frame budget too
             if restyled and not stepped and self._last_tick is not None:
                 self._restep()                         # show the change on this instant (approximate)
-            self._converging = False
-            self._shown = self._present(values)
+            self._converging = not reached
+            if reached or self._shown is None:
+                self._shown = self._present(values)
             return self._shown
         stale = signature != self._signature or self._approximate
         if ((stale or self._carried) and self._last_tick is not None
@@ -284,9 +294,12 @@ class ExactReplay(PassRestart):
                 self._shown = self._present(values)
             return self._shown
         if stale or self._carried or time < self._time:
-            if deadline is not None and signature != self._signature and self._last_tick is not None:
+            if (deadline is not None and signature != self._signature and self._last_tick is not None
+                    and time == self._time and not (self._converging and self._shown is not None)):
                 # A change nothing has shown yet (a click, a typed value): this frame shows it live-applied on
-                # the running history; the exact replay starts on the next frame.
+                # the running history; the exact replay starts on the next frame. Not while a replay is converging
+                # (its history is half replayed: the frame shown stays and the new replay starts at once), nor on an
+                # instant the history is not at.
                 self._approximate = True
                 self._restyle(values, signature)
                 self._restep()

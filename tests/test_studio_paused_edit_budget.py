@@ -128,3 +128,96 @@ def test_a_gesture_release_lands_the_exact_replay_under_the_budget(mode, qt_app)
     assert len(frames) > 20 and all(steps <= 1 for _frame, steps in frames)
     assert _digest(mode, frames[-1][0]) == _fresh(mode, edited)
     evaluator.release()
+
+
+# --- the Auditor's findings (19 Dec): gestures, rapid edits, restyle, measurements, flags, transport -------------------
+def _second(mode, values):
+    """Another test-owned logical edit, different from ``_edited`` (a typed value after the first)."""
+    first = _edited(mode, values)
+    if mode == "extruded_bubble":
+        low, high = first["extruded_bubble_large_bubbles"]
+        return {**values, "extruded_bubble_large_bubbles": [low + 1, high + 1]}
+    key = {"bubble": "bubble_big_bass_pulse", "sphere": "sphere_fragment_strength"}[mode]
+    control = require_mode_settings(mode).control(key)
+    mid = (control.low + control.high) / 2
+    return {**values, key: mid if first[key] != mid and values[key] != mid else control.low + (control.high - control.low) * .3}
+
+
+def _converging(mode, steps=5):
+    """An evaluator with the first edit's replay a few ticks in (zero budget: one tick a frame)."""
+    values = _values(mode)
+    evaluator = _evaluator(mode)
+    evaluator.select("mid")
+    evaluator.evaluate(AT, values)
+    evaluator.set_frame_budget(0.0)
+    edited = _edited(mode, values)
+    for _ in range(steps):
+        shown = evaluator.evaluate(AT, edited, revision="one")
+    assert evaluator.converging
+    return evaluator, values, edited, shown
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_a_gesture_during_a_replay_never_runs_more_than_the_budget(mode, qt_app):
+    evaluator, values, edited, _shown = _converging(mode)
+    for _ in range(3):
+        before = evaluator.steps_run
+        evaluator.evaluate(AT, _second(mode, values), exact=False, revision="drag")
+        assert evaluator.steps_run - before <= 1                  # not the whole remaining replay in one frame
+    evaluator.release()
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_a_second_edit_during_a_replay_never_shows_an_earlier_instant(mode, qt_app):
+    evaluator, values, _edited_values, shown = _converging(mode)
+    typed = _second(mode, values)
+    frames = _converge(evaluator, AT, typed)
+    assert all(frame is shown for frame, _s in frames[:-1])       # the frame shown stays until the new replay lands
+    assert _digest(mode, frames[-1][0]) == _fresh(mode, typed)
+    evaluator.release()
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_a_seek_with_an_edit_does_not_show_the_edit_on_the_old_instant(mode, qt_app):
+    values = _values(mode)
+    evaluator = _evaluator(mode)
+    evaluator.select("mid")
+    before = evaluator.evaluate(AT, values)
+    evaluator.set_frame_budget(0.0)
+    frames = _converge(evaluator, AT + 1.0, _edited(mode, values))
+    assert frames[0][0] is before and all(frame is before for frame, _s in frames[:-1])
+    assert _digest(mode, frames[-1][0]) == _fresh(mode, _edited(mode, values), AT + 1.0)
+    evaluator.release()
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_the_no_checkpoint_modes_say_so_with_a_flag_not_stubs(mode):
+    evaluator = _evaluator(mode)
+    assert evaluator.CHECKPOINTS is False
+    assert not {"_best_checkpoint", "_checkpoint"} & set(vars(type(evaluator)))
+    evaluator.release()
+
+
+def test_a_restyle_while_bubble_converges_re_presents_the_frame_shown(qt_app):
+    evaluator, values, edited, shown = _converging("bubble")
+    styled = dict(edited)
+    colour = "bubble_outline_color"
+    styled[colour] = [255 - int(v) for v in values[colour][:3]] + list(values[colour][3:])
+    restyled = evaluator.restyle(styled)
+    assert restyled is not None and restyled.positions == shown.positions       # the instant shown, not the replay's
+    assert restyled.parameters != shown.parameters
+    evaluator.release()
+
+
+def test_bubble_measurements_stay_those_of_the_frame_shown_while_converging(qt_app):
+    values = _values("bubble")
+    evaluator = _evaluator("bubble")
+    evaluator.select("mid")
+    evaluator.evaluate(AT, values)
+    held = evaluator.measurements()
+    evaluator.set_frame_budget(0.0)
+    edited = _edited("bubble", values)
+    for _ in range(5):
+        evaluator.evaluate(AT, edited, revision="one")
+    assert evaluator.converging and evaluator.measurements() == held
+    evaluator.release()

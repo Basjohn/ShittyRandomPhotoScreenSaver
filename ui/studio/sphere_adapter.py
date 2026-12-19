@@ -324,6 +324,9 @@ class SphereStudioEvaluator(ExactReplay):
     keeps no capturable state, so a replay starts at the fixture start): an edit made while paused replays over
     several evaluations within the Studio's frame budget, the frame shown staying on screen until it lands."""
 
+    CHECKPOINTS = False                  # the runtime holds no capturable state: a replay starts at the fixture start
+    RESTEPS = False                      # the change shows from the next tick (a step would serve the tick twice)
+
     def __init__(self) -> None:
         table, _duration = _synthetic_table()
         self._builtin = tuple(SyntheticInputs(key).fixture for key in table)
@@ -407,15 +410,6 @@ class SphereStudioEvaluator(ExactReplay):
         self._last_tick = tick
         if frame is not None:
             self._last = frame
-
-    def _restep(self) -> None:
-        pass                                # the change shows from the next tick (a step would serve the tick twice)
-
-    def _best_checkpoint(self, signature, time: float):
-        return None
-
-    def _checkpoint(self) -> None:
-        pass
 
     def _rewind_to_start(self, values: Mapping[str, Any], signature) -> None:
         self._build(values)
