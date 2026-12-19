@@ -39,15 +39,15 @@ class SettingsActiveBucketPathTests(unittest.TestCase):
         keys = ("steam:achievement_pulse", "steam:achievement_pulse_appearance",
                 "steam:friend_pulse", "steam:friend_pulse_layout", "media:controls")
         states = dict.fromkeys(keys, False)
-        set_active_widget_bucket_path(states, "steam:achievement_pulse", True)
-        set_active_widget_bucket_path(states, "steam:achievement_pulse_appearance", True)
+        states = set_active_widget_bucket_path(states, "steam:achievement_pulse", True)
+        states = set_active_widget_bucket_path(states, "steam:achievement_pulse_appearance", True)
         self.assertEqual(sparse_open_bucket_states(states), {
             "steam:achievement_pulse": True, "steam:achievement_pulse_appearance": True,
         })
-        set_active_widget_bucket_path(states, "steam:friend_pulse", True)
+        states = set_active_widget_bucket_path(states, "steam:friend_pulse", True)
         self.assertEqual(sparse_open_bucket_states(states), {"steam:friend_pulse": True})
-        set_active_widget_bucket_path(states, "steam:friend_pulse_layout", True)
-        set_active_widget_bucket_path(states, "steam:friend_pulse", False)
+        states = set_active_widget_bucket_path(states, "steam:friend_pulse_layout", True)
+        states = set_active_widget_bucket_path(states, "steam:friend_pulse", False)
         self.assertEqual(sparse_open_bucket_states(states), {})
 
     def test_legacy_nested_orphan_and_wrong_pills_are_pruned(self):

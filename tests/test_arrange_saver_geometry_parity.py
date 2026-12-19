@@ -312,7 +312,9 @@ def test_viewing_or_loading_an_authored_slot_commits_nothing() -> None:
     widgets, display = _reported_layout()
     from core.settings.layout_slots import save_layout_slot
 
-    assert save_layout_slot(widgets, "3") is True
+    widgets = save_layout_slot(widgets, "3")
+
+    assert widgets is not None
     model = ArrangeModel(widgets, (display,))
     assert model.load_slot("3") is True
     committed = model.apply()

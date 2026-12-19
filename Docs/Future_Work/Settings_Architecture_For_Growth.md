@@ -114,6 +114,50 @@ new top level over them, as today.
 - The split and join are exact inverses on every frozen fixture.
 - Its control: a declaration that mis-assigns one key fails the partition test.
 
+**Step 1 built (19 Dec): the root declaration, the partition and the `SlicedSection` in the store.**
+- `core/settings/sliced_roots.py` holds `SlicedRoot` (the store path, the slice ids, the key-to-slice function), the
+  registry and the split. Its only project import is `stored_values`.
+- The Visualizer's declaration, `VISUALIZER_SLICED_ROOT`, sits beside its registry in `visualizer_mode_registry`. Its
+  key-to-slice function, `visualizer_setting_slice`, is the one owner of "which mode owns a key":
+  `mode_reads_setting_key` now reads it instead of scanning the prefixes itself.
+- `JsonSettingsStore` keeps the section as a `SlicedSection` after a load, `setValue` and `replace_all`. Readers are
+  unchanged: nothing reads `.slices` before step 3, so no mode's inputs move and step 1 needs no L check.
+
+Where the design above was ambiguous or did not fit the code, these were decided by its intent:
+- *`SlicedSection` is a frozen type, so it lives in `stored_values`* (the one owner of the frozen types: `freeze`,
+  `thaw`, `same_stored_value` and `share_unchanged` must treat it as a frozen dict), not in `sliced_roots`. It copies,
+  thaws and pickles as its flat section (the slices are the store's index; a worker reads flat keys), and its `slices`
+  cannot be replaced.
+- *Sharing runs once, then the split.* The store's `share_unchanged` runs on the whole written value as before, which
+  already makes every unchanged value the stored object. The flat section is then split, and a slice whose members are
+  the very same objects under the same keys is the previous slice. That is the identity "`share_unchanged` per slice"
+  asked for in one pass. The flat view keeps the written key order (a join from the slices would regroup the keys).
+- *The declaration holds what step 1 uses.* The slice models and normalisers (`slice_model`) and the declared reads of
+  other slices join in steps 2 and 3, which consume them: no field is added before it has a reader.
+- *The registry is data.* `sliced_roots.ROOT_DECLARATIONS` lists each declaration as "module:attribute", read once on
+  first use. The store calls `sliced_roots()` in its constructor, outside its lock. The mechanism imports no root's
+  module, the store names none, and slicing never depends on whether the Visualizer registry was imported first. SMP's
+  admission adds its line (proposal 9).
+- *`replace_all` shares as `setValue` does*: it kept fresh frozen copies, so a reset or an import replace kept no slice;
+  it now keeps strictly equal parts as the stored objects. A load splits from scratch.
+
+The tests are `tests/test_settings_sliced_roots.py`:
+- the partition against the modes' own authorities (Settings specs, owned families, view poses, the registry's
+  prefixes) and the shared selection and mirrors; its controls mis-assign one mode key and one shared key;
+- split and join exact inverses (keys, order, the same value objects) on the nine frozen fixtures, the canonical
+  section and the frozen saver profile's stored section;
+- the store's identities: one mode's key written keeps every other slice and the shared one, a shared key keeps every
+  mode slice, an unchanged write or replace keeps the section itself, through the store and the `SettingsManager`;
+- the disk image stays flat: the frozen saver profile's state saved with slicing on and off gives every owner file the
+  same bytes;
+- the frozen type's refusals, plain copies and pickle;
+- a root that is not the Visualizer, sliced by the same store.
+
+The plain-store negative control of proposal 3 now also turns the slicing off, since a sliced section is frozen too.
+Side fix: the Studio replay's `_clone` built `type(value)()` for any dict that was not exactly a `dict` or `FrozenDict`
+(a `SlicedSection` would have been built empty and then refused its first entry); it now clones every frozen dict as a
+plain one.
+
 ### 2. Writes declare what they change
 
 Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
@@ -158,13 +202,50 @@ A caller that edits a value it read takes `thaw()` of it, or a shallow `dict()` 
 "a stored mapping" became `isinstance` checks, and `same_stored_value` treats a frozen value and its plain form as the
 same type.
 
-A settings function that repairs or edits a value (every `normalize_*`, `apply_*`, `ensure_*`, `repair_*` and
-`set_*_activated` in `core/settings`) never changes its argument: it works on its own copy and returns the result, and
-its callers use what it returns, so no caller has to know whether the value it holds is stored. A repair returns the
-repaired value or None when nothing needed repair (the capability normalisers, `ensure_recovery_transition_activated`),
-a refused edit returns None (`apply_transition_menu_selection`, `apply_layout_slot`). The guard test
-`test_settings_edits_never_change_their_argument.py` calls each of them with a frozen input that needs an edit and
-fails on a new one that is neither covered nor named as taking no settings mapping.
+A settings function that repairs or edits a value, whatever its name, never changes its argument: it works on its own
+copy and returns the result, and its callers use what it returns, so no caller has to know whether the value it holds is
+stored. A repair returns the repaired value or None when nothing needed repair (the capability normalisers,
+`ensure_recovery_transition_activated`), a refused edit or one with nothing to do returns None
+(`apply_transition_menu_selection`, `apply_layout_slot`, `save_layout_slot`, `restore_visualizer_snapshot`,
+`fold_paused_opacity_in_section`). The Settings dialog's bucket setters (`set_single_open_bucket_state`,
+`set_active_widget_bucket_path`) return the new map, which the tab keeps (19 Dec: these five changed their argument in
+place on a caller's working copy; the Auditor's call was copy-and-return, so the guard names no edit of a caller's
+copy).
+
+The guard test `test_settings_edits_never_change_their_argument.py` finds these functions by what their code does, not
+by a name pattern. `tests/_settings_argument_writes.py` follows each parameter that can take a settings value (a
+mapping, a list, or an unannotated, `Any` or `object` one) of every public `core/settings` function through its body and
+the settings functions it calls, private helpers, nested functions and lambdas included (a nested function or lambda
+with its parameters bound at each call, or to what the call it is handed to holds):
+- none writes into such an argument;
+- each that edits its own copy of one (an editor: a `thaw`, or a shallow copy whose top level it changes) is also
+  called with a frozen input that needs the edit.
+
+A parameter changed in place by contract is named with its reason, only for true caller-owned scratch that cannot
+reasonably return (the entry must name a parameter the function writes into): the migrations' failure lists, a preset
+file's payload (the repair tool patches it on purpose), and `write_back_store_values`' manager (a store, not a value). A
+write into the function's own copy that the walk cannot see as one carries `# own copy: <why>` on its line. The negative
+controls: a transition normaliser with its copy taken away raises on a frozen value, and functions no name pattern
+listed (`sync_`, `prune_`, `migrate_`), writing directly, into a value inside a shallow copy, through a private helper,
+a closure, a lambda (handed to `map` or bound to a name) or an augmented assignment (a list's `+=`, a dict's `|=`), are
+found as writers or editors; the closure control has the old `assign` shape of `normalize_sst_snapshot`. The broadened
+guard found one writer, `normalize_sst_snapshot`, in two places: it folded the retired Paused Opacity into the
+snapshot's own `accessibility` section, and a dotted key (`accessibility.dimming.enabled`) after its nested section was
+written into the snapshot's own section (Auditor, 19 Dec). A frozen snapshot raised at either; a plain one was changed
+in the caller's data. It now folds a thaw, and a dotted key writes only into a section the function built (a snapshot's
+section is copied before the first dotted key lands in it).
+
+*Scope:* the guard covers module-level functions. Class methods are not walked yet: about 80 public methods of 28
+`core/settings` classes (19 Dec) take a value a stored one could be, among them `SettingsManager`'s and
+`JsonSettingsStore`'s, the spec controls' `admit`/`coerce` and the models' `from_mapping`. A stored value one of them
+changed in place would raise at that line (every reader is handed the frozen value,
+`test_settings_stored_values_frozen.py`), and the frozen-store tests of the seams that call them run several, but
+nothing reads their sources.
+
+The saver's two transition seams run against a real store over a copy of the frozen saver profile
+(`test_transition_choices_on_a_frozen_store.py`): the context menu's choice (concrete, Random, a refused deactivated
+one) and the C key's cycle, including the fallback whose recovery repair is written once and whose selection reads the
+repaired value back.
 
 The normaliser and its memos share frozen values instead of copying them:
 - a whole pass freezes the model's nested values as it builds the section (in place of the deep copy it made);
@@ -244,7 +325,8 @@ store provenance, SideDefects 19 Dec) and Sphere is unprotected by decision: tho
 canonical-output harness and their tests until the stores are re-admitted, and each commit names that coverage.
 
 *Steps, each its own commit set and gate.*
-1. The root declaration, the partition test and the `SlicedSection` in the store (identity and sharing tests).
+1. The root declaration, the partition test and the `SlicedSection` in the store (identity and sharing tests). Built
+   19 Dec: proposal 1's "Step 1 built".
 2. The mode models and the slice normaliser, proved equal to the whole normaliser on every frozen fixture.
 3. The write path, memos, prepared steps and activation on slices; the flat model and the whole-section memo deleted;
    the contracts lowered with their controls.

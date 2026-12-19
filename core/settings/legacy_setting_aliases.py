@@ -49,19 +49,23 @@ def fold_paused_opacity(opacity: Any, text_opacity: Any, border_opacity: Any) ->
     return (max(_PAUSED_TEXT_OPACITY_FLOOR, min(100, round(text * share))), max(0, min(100, round(border * share))))
 
 
-def fold_paused_opacity_in_section(accessibility: dict[str, Any]) -> bool:
-    """The same fold inside one imported ``accessibility`` section, in place, whether it holds the pause dotted
-    (``pause.opacity``) or nested (``pause: {opacity: ...}``). The retired member is removed; a text or border opacity
-    the section does not carry is read as its canonical default. True when anything changed."""
+def fold_paused_opacity_in_section(accessibility: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The same fold inside one imported ``accessibility`` section, whether it holds the pause dotted
+    (``pause.opacity``) or nested (``pause: {opacity: ...}``): the section folded, or None when it carries no retired
+    overall opacity. The retired member is removed; a text or border opacity the section does not carry is read as its
+    canonical default. ``accessibility`` is never changed (settings proposal 3): the result is a new top level (and a
+    new ``pause`` when the pause is nested), every other value shared."""
     from core.settings.default_contract import require_canonical_default
 
-    nested = accessibility.get("pause")
-    if isinstance(nested, dict) and "opacity" in nested:
-        holder, prefix = nested, ""
-    elif "pause.opacity" in accessibility:
-        holder, prefix = accessibility, "pause."
+    section = dict(accessibility)
+    nested = section.get("pause")
+    if isinstance(nested, Mapping) and "opacity" in nested:
+        holder = section["pause"] = dict(nested)
+        prefix = ""
+    elif "pause.opacity" in section:
+        holder, prefix = section, "pause."
     else:
-        return False
+        return None
     overall = holder.pop(f"{prefix}opacity")
 
     def current(leaf: str, key: str) -> Any:
@@ -72,7 +76,7 @@ def fold_paused_opacity_in_section(accessibility: dict[str, Any]) -> bool:
                                  current("border_opacity", PAUSED_BORDER_OPACITY_KEY))
     if folded is not None:
         holder[f"{prefix}text_opacity"], holder[f"{prefix}border_opacity"] = folded
-    return True
+    return section
 
 
 def promote_dashboard_section(data: Mapping[str, Any], *, nested: bool = False) -> tuple[dict[str, Any], bool]:

@@ -19,7 +19,7 @@ from operator import is_, is_not
 from typing import Any
 
 __all__ = [
-    "FrozenDict", "FrozenList", "StoredValueReadOnly", "changed_keys", "freeze", "same_stored_value",
+    "FrozenDict", "FrozenList", "SlicedSection", "StoredValueReadOnly", "changed_keys", "freeze", "same_stored_value",
     "share_unchanged", "thaw",
 ]
 
@@ -84,9 +84,26 @@ class FrozenList(list):
         return list.__repr__(self)
 
 
-_FROZEN = (FrozenDict, FrozenList)
+class SlicedSection(FrozenDict):
+    """The stored section of a sliced root (``core.settings.sliced_roots``, proposal 1): the frozen flat section every
+    reader sees, which also carries ``slices`` (slice id -> ``FrozenDict`` of that slice's keys, over the same value
+    objects). Only ``sliced_roots`` builds one. It copies, thaws and pickles as the flat section (the slices are the
+    store's index of it), and ``slices`` cannot be replaced."""
+
+    __slots__ = ("slices",)
+    __setattr__ = __delattr__ = _read_only
+
+    @classmethod
+    def of(cls, flat: Mapping, slices: "FrozenDict") -> "SlicedSection":
+        section = cls(flat)
+        object.__setattr__(section, "slices", slices)
+        return section
+
+
+_FROZEN = (FrozenDict, FrozenList, SlicedSection)
+_FROZEN_DICTS = (FrozenDict, SlicedSection)
 # The type a stored value compares as: a frozen container is its plain kind.
-_KIND = {FrozenDict: dict, FrozenList: list}
+_KIND = {FrozenDict: dict, FrozenList: list, SlicedSection: dict}
 
 
 def freeze(value: Any) -> Any:
@@ -170,7 +187,7 @@ def share_unchanged(old: Any, new: Any) -> Any:
         result = dict(new)
         for key in changed_keys(new, base):
             result[key] = share_unchanged(base.get(key, _MISSING), new[key])
-        if (base is old and type(old) is FrozenDict and result.keys() == old.keys()
+        if (base is old and type(old) in _FROZEN_DICTS and result.keys() == old.keys()
                 and all(map(is_, result.values(), map(old.get, result)))):
             return old
         return FrozenDict(result)

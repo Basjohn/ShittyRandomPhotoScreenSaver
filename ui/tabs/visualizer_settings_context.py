@@ -302,7 +302,7 @@ class VisualizerSettingsContextMixin:
 
     def set_visualizer_bucket_state(self, mode: str, bucket: str, expanded: bool) -> None:
         """Persist this Custom leaf as the one open leaf across every mode."""
-        set_single_open_bucket_state(
+        self._visualizer_bucket_state = set_single_open_bucket_state(
             self._visualizer_bucket_state, f"{mode}:{bucket}", bool(expanded), scope_for_key=lambda _key: "active",
         )
         self._settings.set(self._BUCKET_STATE_KEY, sparse_open_bucket_states(self._visualizer_bucket_state))

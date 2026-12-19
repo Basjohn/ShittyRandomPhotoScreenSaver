@@ -582,10 +582,15 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
         if isinstance(raw_visualizer, Mapping):
             raw_profile_source.update(raw_visualizer)
 
+    # The sections this function built: a dotted key writes only into one of these, so a nested section the snapshot
+    # holds is copied before its first dotted key lands in it (proposal 3: the snapshot is never changed).
+    built: Dict[str, Dict[str, Any]] = {}
+
     def assign(section: str, subkey: str, value: Any) -> None:
-        container = normalized.get(section)
-        if not isinstance(container, dict):
-            container = {}
+        container = built.get(section)
+        if container is None:
+            current = normalized.get(section)
+            container = built[section] = dict(current) if isinstance(current, Mapping) else {}
             normalized[section] = container
         container[subkey] = value
 
@@ -600,6 +605,7 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
                 )
             else:
                 normalized[key] = value
+            built.pop(key, None)
             continue
         if key in {"custom_preset_backup", "preset"}:
             # Legacy global preset payloads are ignored on import.
@@ -610,6 +616,7 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
             assign(section, subkey, value)
         else:
             normalized[key] = value
+            built.pop(key, None)
 
     widgets = normalized.get("widgets")
     if isinstance(widgets, Mapping):
@@ -622,14 +629,17 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
                 widget, leaf = key.split(".", 1)
                 section = folded.setdefault(widget, {})
                 if isinstance(section, dict):
-                    section.setdefault(leaf, value)
+                    section.setdefault(leaf, value)     # own copy: folded holds a dict() copy of every widget section
                 else:
                     folded[key] = value
         widgets = normalized["widgets"] = folded
     if isinstance(widgets, Mapping) and isinstance(widgets.get("spotify_visualizer"), Mapping):
         normalized["widgets"] = {**widgets, "spotify_visualizer": migrate_visualizer_section(widgets["spotify_visualizer"])}
     accessibility = normalized.get("accessibility")
-    if isinstance(accessibility, dict):
-        fold_paused_opacity_in_section(accessibility)       # the retired overall Paused Opacity, before it is skipped
+    if isinstance(accessibility, Mapping):
+        # The retired overall Paused Opacity, before it is skipped.
+        folded_accessibility = fold_paused_opacity_in_section(accessibility)
+        if folded_accessibility is not None:
+            normalized["accessibility"] = folded_accessibility
     normalized, _dashboard_repaired = promote_dashboard_section(normalized, nested=True)
     return normalized

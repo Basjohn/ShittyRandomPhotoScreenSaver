@@ -247,7 +247,8 @@ def test_column_width_start_order_save_cancel_slot_and_profile_reload(scene, fam
     widgets = deepcopy(live.settings.widgets)
     commit_custom_session(widgets, live.session, live.owner._descriptors,
                           {"display:columns": (("screen:columns",), QRect(0, 0, 1000, 700), "ALL")})
-    assert save_layout_slot(widgets, "1")
+    widgets = save_layout_slot(widgets, "1")
+    assert widgets is not None
     expected_layout = deepcopy(widgets["custom_layout"])
     widgets["custom_layout"] = {}
     widgets = apply_layout_slot(widgets, "1")

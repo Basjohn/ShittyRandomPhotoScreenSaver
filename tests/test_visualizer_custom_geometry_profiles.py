@@ -423,7 +423,8 @@ def test_layout_slot_restores_mode_before_exact_profile_hydration_and_does_not_o
     widgets = _widgets(mode, deepcopy(_canonical_variants()))
     widgets["spotify_visualizer"]["extruded_spectrum_turn"] = 42
     widgets["spotify_visualizer"]["shockwave_grid_tilt"] = .19
-    assert save_layout_slot(widgets, "1")
+    widgets = save_layout_slot(widgets, "1")
+    assert widgets is not None
     payload = get_layout_slot_payload(widgets, "1")
     widgets["spotify_visualizer"]["mode"] = "spectrum" if mode != "spectrum" else "sphere"
     widgets["spotify_visualizer"]["extruded_spectrum_turn"] = 73

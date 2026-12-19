@@ -188,22 +188,22 @@ def test_widget_state_persists_only_one_active_editing_path() -> None:
         "steam:achievement_pulse_layout", "steam:achievement_pulse_appearance",
     )
     states = {key: False for key in canonical}
-    set_active_widget_bucket_path(states, "media:appearance", True)
-    set_active_widget_bucket_path(states, "media:controls", True)
-    set_active_widget_bucket_path(states, "steam:achievement_pulse", True)
-    set_active_widget_bucket_path(states, "steam:achievement_pulse_layout", True)
+    states = set_active_widget_bucket_path(states, "media:appearance", True)
+    states = set_active_widget_bucket_path(states, "media:controls", True)
+    states = set_active_widget_bucket_path(states, "steam:achievement_pulse", True)
+    states = set_active_widget_bucket_path(states, "steam:achievement_pulse_layout", True)
     assert sparse_open_bucket_states(states) == {
         "steam:achievement_pulse": True, "steam:achievement_pulse_layout": True,
     }
     # Closing an ancestor synchronously retires its previously hidden child.
-    set_active_widget_bucket_path(states, "steam:achievement_pulse", False)
+    states = set_active_widget_bucket_path(states, "steam:achievement_pulse", False)
     assert sparse_open_bucket_states(states) == {}
 
 
 def test_flat_and_visualizer_scopes_replace_previous_open_bucket() -> None:
     gmail = {"backend": False, "layout": False, "appearance": False}
-    set_single_open_bucket_state(gmail, "backend", True, scope_for_key=flat_bucket_scope)
-    set_single_open_bucket_state(gmail, "layout", True, scope_for_key=flat_bucket_scope)
+    gmail = set_single_open_bucket_state(gmail, "backend", True, scope_for_key=flat_bucket_scope)
+    gmail = set_single_open_bucket_state(gmail, "layout", True, scope_for_key=flat_bucket_scope)
     assert sparse_open_bucket_states(gmail) == {"layout": True}
 
     visualizer = {
@@ -211,19 +211,19 @@ def test_flat_and_visualizer_scopes_replace_previous_open_bucket() -> None:
         "spectrum:shape": False,
         "bubble:appearance": False,
     }
-    set_single_open_bucket_state(
+    visualizer = set_single_open_bucket_state(
         visualizer,
         "spectrum:appearance",
         True,
         scope_for_key=visualizer_bucket_scope,
     )
-    set_single_open_bucket_state(
+    visualizer = set_single_open_bucket_state(
         visualizer,
         "spectrum:shape",
         True,
         scope_for_key=visualizer_bucket_scope,
     )
-    set_single_open_bucket_state(
+    visualizer = set_single_open_bucket_state(
         visualizer,
         "bubble:appearance",
         True,

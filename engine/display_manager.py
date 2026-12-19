@@ -4023,8 +4023,8 @@ class DisplayManager(QObject):
                 custom_save_completed = True
             from core.settings.layout_slots import save_layout_slot
 
-            widgets_map = settings.get_widgets_map()
-            if not save_layout_slot(widgets_map, slot_id):
+            widgets_map = save_layout_slot(settings.get_widgets_map(), slot_id)
+            if widgets_map is None:
                 logger.info(
                     "[LAYOUT_SLOT] Ignored invalid Quick layout slot save: %s",
                     slot_id,

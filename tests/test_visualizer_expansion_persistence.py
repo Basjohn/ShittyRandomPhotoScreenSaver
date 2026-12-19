@@ -162,7 +162,7 @@ def test_custom_replacement_preserves_the_intent(mode):
     section.update({"mode": mode, KEY: _flipped()})
     payload = build_normalized_custom_snapshot(mode, section)
     target = deepcopy(section)
-    restore_visualizer_snapshot(mode, target, {**payload, KEY: _canonical()})
+    target = restore_visualizer_snapshot(mode, target, {**payload, KEY: _canonical()}) or target
     assert target[KEY] is _flipped()
 
 

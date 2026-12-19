@@ -179,7 +179,8 @@ def test_test_owned_preset_cycle_preserves_custom_terrain_old_frequency_profile_
     resolved = presets.apply_preset_to_config("shockwave_grid", 0, live)
     assert resolved["shockwave_grid_terrain"] == FIELD
     assert all(resolved[key] == value for key, value in pose.items())
-    assert presets.restore_visualizer_snapshot("shockwave_grid", resolved, custom)
+    resolved = presets.restore_visualizer_snapshot("shockwave_grid", resolved, custom)
+    assert resolved is not None
     assert resolved["shockwave_grid_terrain"] == live["shockwave_grid_terrain"]
     assert resolved["shockwave_grid_shape_nodes"] == live["shockwave_grid_shape_nodes"]
     assert resolved["shockwave_grid_input_gain"] == 0.83 and resolved["position"] == "Custom"
@@ -211,7 +212,8 @@ def test_wire_display_model_projection_and_custom_preset_retention(monkeypatch):
     assert custom[key] == 'Glass + Vertices'
     resolved = presets.apply_preset_to_config('shockwave_grid', 0, live)
     assert resolved[key] == 'Vertices'
-    assert presets.restore_visualizer_snapshot('shockwave_grid', resolved, custom)
+    resolved = presets.restore_visualizer_snapshot('shockwave_grid', resolved, custom)
+    assert resolved is not None
     assert resolved[key] == 'Glass + Vertices'
 
 
