@@ -16,7 +16,6 @@ selects its page once (the dialog's build restores nothing when a visit follows,
 """
 from __future__ import annotations
 
-from copy import deepcopy
 from typing import Any, Dict, Optional
 
 from PySide6.QtCore import Qt
@@ -530,9 +529,10 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._save_settings_now()
 
     def _prepare_mode_hydration_config(self, mode_id: str) -> dict[str, Any]:
-        # The section alone, already the caller's own copy (``SettingsManager.get``): never the whole widgets root.
+        # The section alone, never the whole widgets root: the stored section is frozen (``SettingsManager.get``),
+        # and this assigns its top-level keys only, so a shallow copy is the caller's own.
         stored = self._settings.get("widgets.spotify_visualizer")
-        section = stored if isinstance(stored, dict) else {}
+        section = dict(stored) if isinstance(stored, dict) else {}
         section["mode"] = mode_id
         section["mode_activation"] = build_visualizer_mode_activation(
             self._vis_body_host.enabled_modes
@@ -693,11 +693,10 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
         self._writing_settings = True
         try:
+            # A top level of its own over the frozen stored sections (proposal 3): the save assigns the Visualizer
+            # section only, so nothing of the root is copied.
             widgets = self._settings.get("widgets")
-            if not isinstance(widgets, dict):
-                widgets = {}
-            else:
-                widgets = deepcopy(widgets)
+            widgets = dict(widgets) if isinstance(widgets, dict) else {}
 
             result = save_visualizer_settings(self)
             # The Fullscreen Mode page's one value (a global Visualizer setting, never a preset value).

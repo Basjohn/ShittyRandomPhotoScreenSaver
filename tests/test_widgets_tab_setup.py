@@ -18,6 +18,7 @@ from rendering.widget_descriptors import (
     get_widget_settings_section_descriptors,
 )
 from ui.tabs.widgets_tab import WidgetsTab
+from core.settings.stored_values import thaw
 
 
 def _make_tab(settings_manager, **kw):
@@ -101,7 +102,7 @@ def test_formerly_hidden_system_stats_profile_migrates_to_visible_pill(
     qt_app,
     settings_manager,
 ):
-    widgets = settings_manager.get("widgets", {})
+    widgets = thaw(settings_manager.get("widgets", {}))
     widgets["family_activation"]["system_stats"] = False
     widgets["system_stats"]["enabled"] = False
     settings_manager.set("widgets", widgets)
@@ -126,7 +127,7 @@ def test_formerly_hidden_system_stats_profile_migrates_to_visible_pill(
 
 
 def test_deactivating_family_persists_and_hides_pill(qt_app, settings_manager):
-    widgets_cfg = settings_manager.get("widgets", {})
+    widgets_cfg = thaw(settings_manager.get("widgets", {}))
     activation = dict(widgets_cfg.get("family_activation", {}))
     activation.update({"clocks": True, "weather": True})
     widgets_cfg["family_activation"] = activation
@@ -218,7 +219,7 @@ def test_deactivated_family_is_not_lazily_built_or_hydrated(qt_app, settings_man
         assert not hasattr(tab, "weather_enabled")
 
         # Saved Weather config is untouched.
-        cfg = settings_manager.get("widgets", {})
+        cfg = thaw(settings_manager.get("widgets", {}))
         assert cfg["weather"]["location"] == "Testville"
         assert cfg["weather"]["font_size"] == 22
 

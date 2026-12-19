@@ -189,4 +189,5 @@ def test_cycle_recovery_reactivates_crossfade_when_no_hw_candidate():
 
     chosen = settings.get("transitions.type")
     assert chosen == "Crossfade"
-    assert is_transition_activated(transitions, "Crossfade") is True
+    # The repair is persisted, never made in the read value (a stored value is read-only, proposal 3).
+    assert is_transition_activated(settings.get("transitions"), "Crossfade") is True

@@ -27,6 +27,7 @@ from ui.settings_theme_catalog import get_current_settings_theme_catalog, read_p
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
 from ui.settings_theme_selection import apply_settings_theme_selection
 from ui.widget_theme_selection import read_widget_theme_state
+from core.settings.stored_values import thaw
 
 
 def _check(text, checked, callback):
@@ -156,7 +157,7 @@ class WidgetsPage(Page):
         self.panel_layout.addStretch()
 
     def _toggle(self, item):
-        widgets = self.settings.get("widgets")
+        widgets = thaw(self.settings.get("widgets"))
         family_id = item.data(Qt.ItemDataRole.UserRole)
         set_widget_family_activated(widgets, family_id, item.checkState() == Qt.CheckState.Checked)
         normalize_widget_capability_state(widgets)
@@ -164,7 +165,7 @@ class WidgetsPage(Page):
         self.refresh()
 
     def _member(self, widget_id, enabled):
-        widgets = self.settings.get("widgets")
+        widgets = thaw(self.settings.get("widgets"))
         section, key = _member_setting(widget_id)
         widgets[section][key] = enabled
         family = next(f for f in get_widget_family_descriptors() if widget_id in f.member_widget_ids)
@@ -568,7 +569,7 @@ class TransitionsPage(Page):
         self.description.setText(item.text() + (" — " + copy if copy else ""))
 
     def _toggle(self, item):
-        cfg = self.settings.get("transitions")
+        cfg = thaw(self.settings.get("transitions"))
         enabled = item.checkState() == Qt.CheckState.Checked
         name = item.data(Qt.ItemDataRole.UserRole)
         set_transition_activated(cfg, name, enabled)

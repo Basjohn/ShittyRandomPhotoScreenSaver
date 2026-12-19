@@ -15,7 +15,7 @@ import pytest
 
 from core.settings import visualizer_preset_indices as indices_module
 from core.settings import visualizer_settings_snapshot as snapshot
-from core.settings.stored_values import same_stored_value
+from core.settings.stored_values import StoredValueReadOnly, same_stored_value, thaw
 from core.settings.visualizer_mode_registry import is_mode_active
 from tests._visualizer_frozen_settings import frozen_visualizer_settings
 
@@ -81,13 +81,17 @@ def test_a_section_canonical_with_indices_resolved_is_canonical_without(mode):
 
 
 @pytest.mark.parametrize("mode", _MODES)
-def test_a_remembered_output_is_never_shared_and_a_caller_cannot_poison_it(mode, whole_calls):
+def test_a_remembered_output_is_read_only_and_a_caller_cannot_poison_it(mode, whole_calls):
     first = snapshot.normalize_visualizer_section_mapping(_frozen(mode))
     expected = deepcopy(first)
     again = snapshot.normalize_visualizer_section_mapping(deepcopy(first))
     assert len(whole_calls) == 1 and again is not first and same_stored_value(again, expected)
     nested = next(key for key, value in again.items() if isinstance(value, (list, dict)) and value)
-    again[nested].clear()                                      # a caller edits what it was handed...
+    with pytest.raises(StoredValueReadOnly):                   # a nested value it hands out is read-only...
+        again[nested].clear()
+    changed = thaw(again[nested])                              # ...so a caller edits a thaw of it
+    changed.clear()
+    again[nested] = changed
     first[nested] = None
     third = snapshot.normalize_visualizer_section_mapping(deepcopy(expected))
     assert same_stored_value(third, expected)                  # ...and the memo still hands out the canonical value

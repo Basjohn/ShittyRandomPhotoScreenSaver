@@ -27,6 +27,7 @@ from core.settings.visualizer_mode_registry import build_visualizer_mode_activat
 from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio.registry import has_studio, studio_modes
 from ui.studio.schema import SCALAR
+from core.settings.stored_values import thaw
 
 pytestmark = [pytest.mark.qt, pytest.mark.usefixtures("native_core")]
 
@@ -40,7 +41,7 @@ def _manager(tmp_path, mode, modes):
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     config.update({"enabled": True, "visualizers_enabled": True, "mode": mode,
                    "mode_activation": build_visualizer_mode_activation(list(modes))})
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
         set_widget_family_activated(widgets, family, True)

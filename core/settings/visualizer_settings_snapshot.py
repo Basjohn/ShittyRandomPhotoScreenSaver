@@ -3,13 +3,12 @@
 Nothing here migrates: old input is migrated once where it is loaded (``core.settings.visualizer_migrations``)."""
 from __future__ import annotations
 
-from copy import deepcopy
 import threading
 from typing import Any, Dict, Mapping
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.models import SpotifyVisualizerSettings
-from core.settings.stored_values import changed_keys, same_stored_value
+from core.settings.stored_values import changed_keys, freeze, same_stored_value
 from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     coerce_visualizer_mode_id,
@@ -92,8 +91,9 @@ def _resolve_per_mode_rainbow_mapping(
 # overlay it is not, so overlay passes are never remembered), so an input equal to one of them,
 # value for value and type for type, is already canonical: it costs a comparison and a copy, not a rebuild (a preset
 # click re-normalised its canonical section in the activation twice more, 18 Dec). Poison-proof by construction:
-# only the normaliser's own outputs are kept, each as a private deep copy taken before anyone sees the result; a hit
-# hands out a fresh deep copy; a catalogue that changed during the pass stores nothing; a catalogue that changed
+# only the normaliser's own outputs are kept, each frozen (``stored_values.freeze``: its nested values are the
+# normaliser's own frozen ones, so keeping it costs one top level); a hit hands out a new top level over those frozen
+# values (the caller may assign entries; a nested value is changed through a ``thaw`` of it, proposal 3); a catalogue that changed during the pass stores nothing; a catalogue that changed
 # since misses; the comparison is type-strict (``same_stored_value``), so a retyped or nested edit misses.
 _CANONICAL_OUTPUTS: list[tuple[tuple, Any, int, Dict[str, Any]]] = []
 _SIGNATURE_SCALARS = (bool, int, float, str, type(None))
@@ -109,7 +109,7 @@ _CANONICAL_PAYLOADS_SIZE = 2 * len(VISUALIZER_MODE_IDS)
 
 
 def _same_section(data: Mapping[str, Any], known: Mapping[str, Any]) -> bool:
-    if type(data) is not dict or data.keys() != known.keys():
+    if not isinstance(data, dict) or data.keys() != known.keys():
         return False
     for key, value in data.items():
         other = known[key]
@@ -120,7 +120,7 @@ def _same_section(data: Mapping[str, Any], known: Mapping[str, Any]) -> bool:
 
 def same_canonical_section(data: Mapping[str, Any], canonical: Mapping[str, Any]) -> bool:
     """Whether ``data`` is ``canonical`` value for value and type for type (a plain dict with the same keys)."""
-    return type(canonical) is dict and _same_section(data, canonical)
+    return isinstance(canonical, dict) and _same_section(data, canonical)
 
 
 def _scalar_signature(data: Mapping[str, Any]) -> int:
@@ -131,7 +131,7 @@ def _scalar_signature(data: Mapping[str, Any]) -> int:
 
 def _known_canonical(params: tuple, catalogue: Any, data: Mapping[str, Any], *,
                      outputs: list | None = None) -> Dict[str, Any] | None:
-    if type(data) is not dict:
+    if not isinstance(data, dict):          # a stored section is a FrozenDict
         return None
     signature = _scalar_signature(data)
     with _CANONICAL_OUTPUTS_LOCK:
@@ -139,13 +139,13 @@ def _known_canonical(params: tuple, catalogue: Any, data: Mapping[str, Any], *,
                       if sign == signature and key == params and state == catalogue]
     for output in reversed(candidates):
         if _same_section(data, output):
-            return deepcopy(output)
+            return dict(output)
     return None
 
 
 def _remember_canonical(params: tuple, catalogue: Any, output: Mapping[str, Any], *,
                         outputs: list | None = None) -> None:
-    private = deepcopy(dict(output))
+    private = freeze(output)
     signature = _scalar_signature(private)
     kept, size = ((_CANONICAL_OUTPUTS, _CANONICAL_OUTPUTS_SIZE) if outputs is None
                   else (outputs, _CANONICAL_PAYLOADS_SIZE))
@@ -176,12 +176,13 @@ def normalize_visualizer_section_mapping(
     apply_preset_overlay: bool = False,
     resolve_preset_indices: bool = True,
 ) -> Dict[str, Any]:
-    """Return a canonical spotify_visualizer section mapping (the caller's own, nested values included).
+    """Return a canonical spotify_visualizer section mapping: its top level the caller's own, every nested value
+    frozen (``stored_values.FrozenDict``/``FrozenList``; a caller that changes one takes a ``thaw`` of it).
 
     Unknown/obsolete keys are intentionally dropped so reset/import/export and
     repair-style flows all converge on the same persisted schema. An input that is
     one of the last outputs (same parameters and preset catalogue) is returned as a
-    copy of it without a rebuild (``_CANONICAL_OUTPUTS``).
+    new top level over its frozen values without a rebuild (``_CANONICAL_OUTPUTS``).
     """
     if not isinstance(data, Mapping):
         return {}
@@ -222,7 +223,8 @@ def _normalize_visualizer_section_whole(
     for key, value in dotted.items():
         if not key.startswith(prefix_with_sep):
             continue
-        normalized[key[len(prefix_with_sep):]] = deepcopy(value)
+        normalized[key[len(prefix_with_sep):]] = freeze(value)
+    # Its nested values frozen as the store keeps them, so the memo and a write keep them without a copy.
     return _resolve_per_mode_rainbow_mapping(data, normalized, prefix=prefix)
 
 
@@ -257,7 +259,7 @@ def normalize_visualizer_section_from_canonical(
         return None
     candidates = (
         changed_keys(incoming, base_in)
-        if type(incoming) is dict and type(base_in) is dict
+        if isinstance(incoming, dict) and isinstance(base_in, dict)
         else list(incoming)
     )
     changed: list[str] = []
@@ -286,7 +288,8 @@ def normalize_visualizer_mode_payload(
     This keeps only mode-owned authored visual and technical controls. Widget
     admission, routing, and outer geometry stay in the live section and are not
     preset/Custom payload state. An input that is one of the last payloads it returned for the mode (same prefix
-    and preset catalogue) is returned as a copy of it without a rebuild (``_CANONICAL_PAYLOADS``).
+    and preset catalogue) is returned as a new top level over its frozen values without a rebuild
+    (``_CANONICAL_PAYLOADS``).
     """
     canonical_mode = coerce_visualizer_mode_id(mode)
     params = ("mode_payload", canonical_mode, prefix)

@@ -16,6 +16,7 @@ from rendering.widget_descriptors import (
     has_saved_custom_layout_for_widget,
 )
 from ui.styled_popup import StyledPopup
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.usefixtures("qt_app")
 
@@ -36,7 +37,7 @@ def dialog(tmp_path):
     settings = SettingsManager(organization="SRPSS_Test", application=f"layout_write_{tmp_path.name}",
                                storage_base_dir=tmp_path)
     settings.set("sources.folders", [str(tmp_path)])
-    widgets = settings.get("widgets")
+    widgets = thaw(settings.get("widgets"))
     widgets["family_activation"]["media"] = True
     widgets["family_activation"]["clocks"] = True
     widgets["media"].update(enabled=True, monitor="ALL")

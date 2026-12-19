@@ -477,7 +477,7 @@ def test_a_root_map_write_back_restores_and_removes_children_of_every_structured
             changed = name
             manager.set(f"{root}.{name}", (not value) if type(value) is bool else value + 1)
             break
-        if type(value) is dict:
+        if isinstance(value, dict):                     # a stored mapping is read-only (FrozenDict)
             leaf = next((k for k, v in value.items() if type(v) is bool or type(v) is int), None)
             if leaf is not None:
                 changed = name

@@ -9,6 +9,7 @@ from core.settings.defaults import get_default_settings
 from core.settings.settings_manager import SettingsManager
 from rendering.transition_registry import get_transition_setting_names
 from rendering.transition_settings import iter_transition_settings, transition_settings, widget_attr
+from core.settings.stored_values import thaw
 
 
 def test_duration_undo_keeps_the_original_transition_after_navigation(qapp, settings_manager, qtbot):
@@ -171,7 +172,7 @@ def test_default_transition_type_and_direction(qapp, settings_manager, qtbot):
 def test_slide_motion_style_is_lazy_hydrated_and_unbuilt_saves_preserve_it(
     qapp, settings_manager, qtbot,
 ):
-    transitions = settings_manager.get('transitions', {})
+    transitions = thaw(settings_manager.get('transitions', {}))
     transitions['slide'] = {'direction': 'Right to Left', 'motion_style': 'Flex'}
     settings_manager.set('transitions', transitions)
     tab = TransitionsTab(settings_manager)
@@ -241,7 +242,7 @@ def test_external_transition_edit_hydrates_built_page_before_duration_save(
     # A duration-only save must preserve the externally authored controls.
     tab._duration_by_type["Glass Shatter"] = 2450
     tab._save_settings()
-    persisted = settings_manager.get("transitions", {})
+    persisted = thaw(settings_manager.get("transitions", {}))
     assert persisted["glass_shatter"]["shards"] == 120
     assert persisted["glass_shatter"]["depth"] == pytest.approx(1.2)
 
@@ -298,7 +299,7 @@ def test_external_malformed_new_transition_sections_repair_before_save(
     # resurrecting malformed external sections.
     tab._duration_by_type["Melt Drip"] = 2400
     tab._save_settings()
-    persisted = settings_manager.get("transitions", {})
+    persisted = thaw(settings_manager.get("transitions", {}))
     assert persisted["glass_shatter"]["shards"] == canonical["glass_shatter"]["shards"]
     assert persisted["exploding_tiles"]["columns"] == canonical["exploding_tiles"]["columns"]
     assert persisted["pixel_accretion"]["tile_size"] == canonical["pixel_accretion"]["tile_size"]
@@ -336,7 +337,7 @@ def test_transition_easing_control_and_saved_preference_are_retired(
     settings_manager,
     qtbot,
 ):
-    transitions = settings_manager.get("transitions", {})
+    transitions = thaw(settings_manager.get("transitions", {}))
     transitions["easing"] = "InOutBack"
     settings_manager.set("transitions", transitions)
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
+from core.settings.stored_values import freeze
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Mapping
 
@@ -47,7 +47,9 @@ def _runtime_preset_source(visualizer_config: Mapping[str, Any], custom_presets:
     mode_key = coerce_visualizer_mode_id(requested)
     if mode_key != requested or not is_mode_active(mode_key):
         raise ValueError(f"inactive or invalid visualizer mode: {requested!r}")
-    source = deepcopy(dict(visualizer_config))
+    # A top level of its own over the frozen stored values (proposal 3): the step assigns entries only, and a nested
+    # value it changes is taken as a thaw of it.
+    source = dict(freeze(visualizer_config))
     source["mode"] = mode_key
     return mode_key, source
 

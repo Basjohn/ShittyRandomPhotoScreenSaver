@@ -139,7 +139,7 @@ def visualizer_values(data: Mapping) -> dict[tuple[str, ...], Any]:
 def _differs_outside_carved(old: Any, new: Any, path: tuple[str, ...]) -> bool:
     if old is new:
         return False
-    if not (type(old) is dict and type(new) is dict):
+    if not (isinstance(old, dict) and isinstance(new, dict)):       # a stored mapping is a FrozenDict
         return not same_stored_value(old, new)
     names = set(changed_keys(new, old))
     names.update(name for name in old if name not in new)

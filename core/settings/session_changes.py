@@ -64,7 +64,7 @@ def same_ignoring_inert_leaves(key: str, a, b) -> bool:
     """Whether two stored values of ``key`` are the same once its inert leaves are left out (strict equality)."""
     from core.settings.stored_values import same_stored_value
     inert = INERT_LEAVES.get(key)
-    if inert and type(a) is dict and type(b) is dict:
+    if inert and isinstance(a, dict) and isinstance(b, dict):
         a = {name: value for name, value in a.items() if name not in inert}
         b = {name: value for name, value in b.items() if name not in inert}
     return same_stored_value(a, b)

@@ -30,6 +30,7 @@ from core.settings import visualizer_settings_snapshot as snapshot_module
 from core.settings.json_store import JsonSettingsStore
 from core.settings.models._spotify_visualizer import KEY_LOCAL_VISUALIZER_SETTINGS
 from core.settings.settings_manager import SettingsManager
+from core.settings.stored_values import StoredValueReadOnly, thaw
 from tests import _settings_cost_counters as cost_counters
 from core.settings.visualizer_settings_snapshot import (
     _same_stored_value,
@@ -183,9 +184,12 @@ def test_prepared_merge_normalizes_once_and_has_no_caller_owned_memo_values(tmp_
     widgets["spotify_visualizer"] = prepared
     manager.set_widgets_map(widgets, emit_change=False)
     assert len(counted) == before + 1
-    # Mutating a nested value in the returned section after writing cannot reach the store or memo.
+    # A nested value of the returned section is read-only (proposal 3), and replacing it after writing cannot reach
+    # the store or memo.
     nested = next(key for key, value in prepared.items() if isinstance(value, dict) and value)
-    prepared[nested].clear()
+    with pytest.raises(StoredValueReadOnly):
+        prepared[nested].clear()
+    prepared[nested] = {}
     assert _same_stored_value(manager.get_widgets_map()["spotify_visualizer"], expected)
     widgets["spotify_visualizer"] = expected
     manager.set_widgets_map(widgets, emit_change=False)
@@ -197,9 +201,11 @@ def test_preparation_does_not_trust_mutated_or_retyped_caller_values(tmp_path, c
     manager = _manager(tmp_path)
     widgets = manager.get_widgets_map()
     prepared = manager.prepare_visualizer_section_for_write(widgets["spotify_visualizer"])
-    if mutation == "nested":
+    if mutation == "nested":                             # changed as a caller does: a thaw of it, put back
         key = next(key for key, value in prepared.items() if isinstance(value, dict) and value)
-        prepared[key].clear()
+        changed = thaw(prepared[key])
+        changed.clear()
+        prepared[key] = changed
     elif mutation == "number_type":
         key = next(key for key, value in prepared.items()
                    if type(value) is int and key not in KEY_LOCAL_VISUALIZER_SETTINGS)
@@ -332,7 +338,9 @@ def test_a_catalogue_change_between_the_click_and_its_write_stores_what_the_old_
 # stable count), of them the passes that rebuild and the answers from the canonicaliser's remembered outputs (which of
 # the two depends on what ran before), settings-model builds, whole-model ``asdict`` copies, whole-section copies.
 # Ceilings at today's counts (19 Dec, fresh default stores, every steppable mode and both directions): a path that pays
-# more fails; a path made cheaper lowers its line. Each path is run once before it is counted (its lazy imports and
+# more fails; a path made cheaper lowers its line. No path copies a whole section since the store, the memos and the
+# notices hold and hand out frozen values (proposal 3: every ``section_copies`` line went to 0, each guarded by the
+# one-more-copy control). Each path is run once before it is counted (its lazy imports and
 # first-use caches are lifecycle costs). The click paths are the display manager's own (``_request_quick_*`` with the
 # owner's completion), the preparation off the GUI thread excluded; a step that leaves or lands on Custom restores or
 # captures the mode's Custom snapshot and has its own line.
@@ -341,43 +349,43 @@ CONTRACTS: dict[str, dict[str, int]] = {
     "route_write": dict(normalisations=0, whole_passes=0, canonical_hits=0, model_builds=0, model_asdicts=0,
                         section_copies=0),
     # A middle-click preset step the worker prepared, onto or off Custom too: its resolve, activation and write derive
-    # from the prepared step (the two asdicts are the owner's logical and presentation kwargs; the copies the two
-    # notice copies and the display manager's snapshot).
+    # from the prepared step (the two asdicts are the owner's logical and presentation kwargs). It copies no section:
+    # the notices hand out the stored, frozen values and the display manager's snapshot shares them (proposal 3).
     "preset_step_prepared": dict(normalisations=0, whole_passes=0, canonical_hits=0, model_builds=0, model_asdicts=2,
-                                 section_copies=3),
+                                 section_copies=0),
     # A mode's first prepared step on a profile with no Custom snapshot for it: the worker seeds the snapshot with the
-    # step and the completion finds it among the payloads the normaliser remembered (a comparison and a copy of one
-    # mode's payload, no pass or model build: 19 Dec).
+    # step and the completion finds it among the payloads the normaliser remembered (a comparison and a new top level
+    # over one mode's frozen payload, no pass, model build or copy: 19 Dec).
     "preset_step_prepared_first": dict(normalisations=1, whole_passes=0, canonical_hits=1, model_builds=0,
-                                       model_asdicts=2, section_copies=3),
+                                       model_asdicts=2, section_copies=0),
     # The same click with nothing prepared (the first click, a write since the preparation, Select Preset): one pass
     # for the step at the store, the activation's re-check answered by the remembered output.
     "preset_step_cold": dict(normalisations=2, whole_passes=1, canonical_hits=1, model_builds=2, model_asdicts=2,
-                             section_copies=10),
+                             section_copies=0),
     # Onto Custom (Select Preset, or a step): the mode's Custom snapshot is restored into the section, the snapshot's
     # re-check answered by the remembered payload.
     "preset_step_cold_onto_custom": dict(normalisations=3, whole_passes=1, canonical_hits=2, model_builds=2,
-                                         model_asdicts=2, section_copies=9),
+                                         model_asdicts=2, section_copies=0),
     # Off Custom: the stored Custom snapshot is re-checked (the remembered payload answers) and the outgoing section
     # captured as the new one.
     "preset_step_cold_off_custom": dict(normalisations=5, whole_passes=2, canonical_hits=3, model_builds=3,
-                                        model_asdicts=2, section_copies=12),
+                                        model_asdicts=2, section_copies=0),
     # A double-click mode step with the next mode's activation prepared: the completion's store write of ``mode``
     # still normalises the section (``mode`` is not key-local; proposal 2).
     "mode_step_prepared": dict(normalisations=1, whole_passes=1, canonical_hits=0, model_builds=1, model_asdicts=2,
-                               section_copies=2),
+                               section_copies=0),
     # Nothing prepared: the activation resolves (two normalisations), then the completion's write.
     "mode_step_cold": dict(normalisations=3, whole_passes=3, canonical_hits=1, model_builds=4, model_asdicts=2,
-                           section_copies=5),
+                           section_copies=0),
     # A Studio body edit on Custom (``VisualizerSettingsStore.commit``): the tab's save, then the Studio's snapshot.
     "studio_edit": dict(normalisations=1, whole_passes=1, canonical_hits=0, model_builds=1, model_asdicts=0,
-                        section_copies=12),
+                        section_copies=0),
     # A Studio lens edit (view keys only): the view write, no section pass.
     "studio_view_edit": dict(normalisations=0, whole_passes=0, canonical_hits=0, model_builds=0, model_asdicts=0,
-                             section_copies=2),
+                             section_copies=0),
     # A Settings edit: the Visualizers tab's save of one changed control.
     "settings_edit": dict(normalisations=1, whole_passes=1, canonical_hits=0, model_builds=1, model_asdicts=0,
-                          section_copies=8),
+                          section_copies=0),
     # Every load's Visualizer migration (proposal 5), saver launches included, on a profile already current: it reads
     # the stored section and Custom cache without copying them, migrates nothing and writes nothing (the Custom
     # entry's own copy is under the floor). Measured on the frozen profiles: about 1 ms of a 12 ms load (evidence
@@ -399,6 +407,26 @@ def _assert_contract(path: str, spent: dict[str, int], case: object = "") -> Non
 
 def _floor(manager: SettingsManager) -> int:
     return len(manager.get_widgets_map()["spotify_visualizer"]) // 2
+
+
+@pytest.fixture
+def one_more_section_copy(monkeypatch):
+    """The copy control: every ``widgets`` store write copies the Visualizer section once (``copy.deepcopy``, the
+    counted copy), as a path that copied its section defensively would."""
+    def install():
+        import copy
+        original = JsonSettingsStore.setValue
+
+        def setValue(self, key, value):
+            if key == "widgets" and isinstance(value, Mapping) and isinstance(value.get("spotify_visualizer"), Mapping):
+                copy.deepcopy(value["spotify_visualizer"])
+            return original(self, key, value)
+        monkeypatch.setattr(JsonSettingsStore, "setValue", setValue)
+    return install
+
+
+def _copies_break(path: str, spent: dict[str, int]) -> bool:
+    return any(item.startswith("section_copies") for item in _over_contract(path, spent))
 
 
 @pytest.fixture
@@ -565,14 +593,17 @@ def _breaks(path: str, spent: dict[str, int]) -> bool:
     return any(item.startswith(("normalisations", "whole_passes")) for item in _over_contract(path, spent))
 
 
-def test_a_preset_click_with_one_more_whole_pass_breaks_its_contract(tmp_path, monkeypatch, qt_app,
-                                                                       one_more_whole_pass):
+@pytest.mark.parametrize("control", ("whole_pass", "section_copy"))
+def test_a_preset_click_with_one_more_whole_pass_or_copy_breaks_its_contract(tmp_path, monkeypatch, qt_app,
+                                                                               one_more_whole_pass,
+                                                                               one_more_section_copy, control):
     mode = _steppable_modes()[0]
     store, saver, owner, compute, costs = _warm_store(tmp_path, monkeypatch, mode)
-    one_more_whole_pass()
+    (one_more_whole_pass if control == "whole_pass" else one_more_section_copy)()
+    broken = _breaks if control == "whole_pass" else _copies_break
     paths = set()
     for path, spent in _preset_clicks(store, saver, owner, compute, mode, costs):
-        assert _breaks(path, spent), (path, spent)
+        assert broken(path, spent), (path, spent)
         paths.add(path)
     assert {"preset_step_prepared", "preset_step_cold_onto_custom", "preset_step_cold_off_custom"} <= paths
 
@@ -625,19 +656,22 @@ def test_a_mode_click_pays_what_its_contract_allows(tmp_path, monkeypatch, qt_ap
         _assert_contract(path, spent, (mode, target))
 
 
-def test_a_mode_click_with_one_more_whole_pass_breaks_its_contract(tmp_path, monkeypatch, qt_app,
-                                                                     one_more_whole_pass):
+@pytest.mark.parametrize("control", ("whole_pass", "section_copy"))
+def test_a_mode_click_with_one_more_whole_pass_or_copy_breaks_its_contract(tmp_path, monkeypatch, qt_app,
+                                                                             one_more_whole_pass,
+                                                                             one_more_section_copy, control):
     (mode, target), *_rest = _mode_pairs()
     store = _manager(tmp_path)
     store.set("widgets.spotify_visualizer.mode", mode)
     saver, owner, compute = _saver(store, mode)
     _mode_click(store, saver, owner, compute, target, cost_counters.Costs(floor=1), prepared=True)
     costs = cost_counters.install(monkeypatch, _floor(store))
-    one_more_whole_pass()
+    (one_more_whole_pass if control == "whole_pass" else one_more_section_copy)()
+    broken = _breaks if control == "whole_pass" else _copies_break
     for prepared in (True, False):
         other = mode if owner.controller.mode_id == target else target     # back and forth between the pair
         path, spent = _mode_click(store, saver, owner, compute, other, costs, prepared=prepared)
-        assert _breaks(path, spent), (path, spent)
+        assert broken(path, spent), (path, spent)
 
 
 def _route_write(manager, key) -> None:
@@ -760,9 +794,9 @@ def _settings_edit(tab, mode, store, edits):
     return lambda: tab._save_settings_now()     # the tab's save of the edit (what the coalesced save runs)
 
 
-@pytest.mark.parametrize("mutated", (False, True))
+@pytest.mark.parametrize("mutated", (False, "whole_pass", "section_copy"))
 def test_a_studio_or_settings_edit_pays_what_its_contract_allows(visualizers_tab, monkeypatch, one_more_whole_pass,
-                                                                   mutated):
+                                                                   one_more_section_copy, mutated):
     from ui.studio.settings_link import VisualizerSettingsStore
     mode = _steppable_modes()[0]
     tab = visualizers_tab(mode)
@@ -772,7 +806,8 @@ def test_a_studio_or_settings_edit_pays_what_its_contract_allows(visualizers_tab
     _settings_edit(tab, mode, store, edits)()
     costs = cost_counters.install(monkeypatch, _floor(tab._settings))
     if mutated:
-        one_more_whole_pass()
+        (one_more_whole_pass if mutated == "whole_pass" else one_more_section_copy)()
+    broken = _breaks if mutated == "whole_pass" else _copies_break
     for _round in range(2):
         before = costs.snapshot()
         _studio_edit(store, edits)
@@ -783,14 +818,14 @@ def test_a_studio_or_settings_edit_pays_what_its_contract_allows(visualizers_tab
         settings = costs.since(before)
         for path, spent in (("studio_edit", studio), ("settings_edit", settings)):
             if mutated:
-                assert _breaks(path, spent), (path, spent)
+                assert broken(path, spent), (path, spent)
             else:
                 _assert_contract(path, spent)
 
 
-@pytest.mark.parametrize("mutated", (False, True))
+@pytest.mark.parametrize("mutated", (False, "whole_pass", "section_copy"))
 def test_a_studio_view_edit_pays_what_its_contract_allows(visualizers_tab, monkeypatch, one_more_whole_pass,
-                                                            mutated):
+                                                            one_more_section_copy, mutated):
     from core.settings.framed_camera import spec_for_mode
     from core.settings.visualizer_mode_settings import require_mode_settings
     from core.settings.visualizer_preset_indices import VISUALIZER_MODE_IDS
@@ -813,11 +848,12 @@ def test_a_studio_view_edit_pays_what_its_contract_allows(visualizers_tab, monke
     lens_edit(0.3)
     costs = cost_counters.install(monkeypatch, _floor(tab._settings))
     if mutated:
-        one_more_whole_pass()
+        (one_more_whole_pass if mutated == "whole_pass" else one_more_section_copy)()
+    broken = _breaks if mutated == "whole_pass" else _copies_break
     for fraction in (0.45, 0.6):
         spent = lens_edit(fraction)
         if mutated:
-            assert _breaks("studio_view_edit", spent), spent
+            assert broken("studio_view_edit", spent), spent
         else:
             _assert_contract("studio_view_edit", spent, fraction)
 

@@ -54,6 +54,7 @@ from ui.widgets import StyledComboBox
 from ui.flow_layout import FlowContainer
 from ui.widgets.nav_pill import NavPill
 from ui.widgets.visual_controls import DirectionChoiceMapper
+from core.settings.stored_values import thaw
 
 _MODULE_ROW_MIN_WIDTH = 220
 
@@ -1514,7 +1515,7 @@ class TransitionsTab(QWidget):
         return _SETUP_NAV_KEY
 
     def _load_settings_impl(self) -> None:
-        transitions_config = self._settings.get('transitions') or {}
+        transitions_config = thaw(self._settings.get('transitions') or {})
         if not isinstance(transitions_config, dict):
             transitions_config = {}
 

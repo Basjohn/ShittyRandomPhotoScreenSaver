@@ -12,6 +12,7 @@ from rendering.quick.transitions.parameter_resolution import (
     resolve_parameterized_phase_c_inputs,
 )
 from ui.tabs.transitions_tab import TransitionsTab
+from core.settings.stored_values import thaw
 
 
 CASES = (
@@ -111,7 +112,7 @@ def test_crumble_retires_misleading_weight_labels_without_changing_order(
         application="CrumbleLabels_" + uuid.uuid4().hex,
         storage_base_dir=tmp_path,
     )
-    config = settings.get("transitions", {})
+    config = thaw(settings.get("transitions", {}))
     config["crumble"]["weighting"] = old_label
     settings.set("transitions", config)
     tab = TransitionsTab(settings)

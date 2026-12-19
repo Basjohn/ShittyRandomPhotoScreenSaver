@@ -10,7 +10,7 @@ What one path pays is counted per kind, on every thread:
 * ``canonical_hits``: normalisations answered by the canonicaliser's remembered outputs (a comparison and a copy);
 * ``model_builds``: ``SpotifyVisualizerSettings`` constructions;
 * ``model_asdicts``: whole-model ``dataclasses.asdict`` copies;
-* ``section_copies``: deep or plain copies of a whole section (a mapping holding at least ``floor`` keys, or one
+* ``section_copies``: deep copies (``copy.deepcopy``, ``stored_values.thaw``) of a whole section (a mapping holding at least ``floor`` keys, or one
   holding such a mapping, or a settings model), each counted once at its outermost call.
 
 The patches reach every loaded project module that bound the counted function by name, so run a path once before
@@ -72,7 +72,6 @@ def _rebind_everywhere(monkeypatch, original: Any, replacement: Any) -> None:
 
 def install(monkeypatch, floor: int) -> Costs:
     """Patch the counted entry points for the rest of the test; returns the live counts."""
-    from core.settings import settings_manager as manager_module
     from core.settings import visualizer_settings_snapshot as snapshot_module
     from core.settings.models import SpotifyVisualizerSettings
 
@@ -113,23 +112,32 @@ def install(monkeypatch, floor: int) -> Costs:
     deepcopy = copy.deepcopy
 
     def counted_deepcopy(value, memo=None, *args):
-        # Only the outermost call: the copy module's own recursion passes its memo.
+        # Only the outermost call: the copy module's own recursion passes its memo, and a frozen value's deep copy is
+        # its ``thaw`` (one copy, not two).
         if memo is None and costs.whole(value):
             costs.add("section_copies")
-        return deepcopy(value, memo, *args)
+        depth = getattr(costs._depth, "thaw", 0)
+        costs._depth.thaw = depth + 1
+        try:
+            return deepcopy(value, memo, *args)
+        finally:
+            costs._depth.thaw = depth
     monkeypatch.setattr(copy, "deepcopy", counted_deepcopy)
     _rebind_everywhere(monkeypatch, deepcopy, counted_deepcopy)
 
-    plain = manager_module.SettingsManager.__dict__["_plain_copy"].__func__
+    from core.settings import stored_values
+    thaw = stored_values.thaw
 
-    def counted_plain(value):
-        depth = getattr(costs._depth, "plain", 0)
+    def counted_thaw(value):
+        # ``thaw`` recurses through its module name: only the outermost call counts.
+        depth = getattr(costs._depth, "thaw", 0)
         if depth == 0 and costs.whole(value):
             costs.add("section_copies")
-        costs._depth.plain = depth + 1
+        costs._depth.thaw = depth + 1
         try:
-            return plain(value)
+            return thaw(value)
         finally:
-            costs._depth.plain = depth
-    monkeypatch.setattr(manager_module.SettingsManager, "_plain_copy", staticmethod(counted_plain))
+            costs._depth.thaw = depth
+    monkeypatch.setattr(stored_values, "thaw", counted_thaw)
+    _rebind_everywhere(monkeypatch, thaw, counted_thaw)
     return costs

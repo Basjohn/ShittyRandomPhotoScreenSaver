@@ -1639,9 +1639,8 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         except Exception as e:
             logger.debug("[WIDGETS_TAB] Exception suppressed: %s", e)
 
-        existing_widgets = self._settings.get('widgets')
-        if not isinstance(existing_widgets, dict):
-            existing_widgets = {}
+        # The Save changes sections in place: its own copy of the root (``get_widgets_map``).
+        existing_widgets = self._settings.get_widgets_map()
 
         save_descriptors = self._get_hydrated_widget_save_descriptors()
         section_results = collect_widget_section_save_results(

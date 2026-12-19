@@ -34,6 +34,7 @@ from ui.studio.shockwave_grid_adapter import (
     camera_position_bounds, engine_key, engine_values, owned_keys, structure_edit,
 )
 from ui.studio.shockwave_grid_recorded_inputs import extract, frame_digest, to_inputs
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
@@ -996,7 +997,7 @@ def real_dialog(qt_app, tmp_path):
         config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
         config.update({"enabled": True, "visualizers_enabled": True, "mode": MODE,
                        "mode_activation": build_visualizer_mode_activation([MODE])})
-        widgets = manager.get("widgets", {})
+        widgets = thaw(manager.get("widgets", {}))
         widgets["spotify_visualizer"] = config
         for family in ("media", "visualizers"):
             set_widget_family_activated(widgets, family, True)

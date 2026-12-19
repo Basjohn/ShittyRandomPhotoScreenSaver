@@ -14,6 +14,7 @@ import pytest
 from core.settings.settings_manager import SettingsManager
 from core.settings.default_contract import DASHBOARD_PROFILE, require_canonical_default
 from core.settings.visualizer_migrations import migrate_visualizer_custom_cache
+from core.settings.stored_values import thaw
 from core.settings.visualizer_presets import (
     normalize_visualizer_custom_snapshot_cache,
 )
@@ -237,7 +238,7 @@ class TestSettingsManagerCacheInvalidation:
         manager.set("widgets", {"clock": {"enabled": True}})
         assert manager.get("widgets.clock.enabled") is True
 
-        widgets = manager.get("widgets")
+        widgets = thaw(manager.get("widgets"))
         widgets["clock"]["enabled"] = False
         manager.set("widgets", widgets)
 
@@ -653,7 +654,7 @@ class TestSettingsManagerDefaults:
 
         manager.reset_visualizers_to_defaults()
 
-        reset = manager.get("widgets.spotify_visualizer")
+        reset = thaw(manager.get("widgets.spotify_visualizer"))
         for key in (
             "extruded_spectrum_depth",
             "extruded_spectrum_bar_count",
@@ -697,7 +698,7 @@ class TestSettingsManagerDefaults:
             application=app_name,
             storage_base_dir=storage_root,
         )
-        transitions = manager.get("transitions", {})
+        transitions = thaw(manager.get("transitions", {}))
         transitions["type"] = "Accordion Fold"
         transitions["block_flip"] = {"rows": 7, "cols": 9, "direction": "Random"}
         transitions["ink_bloom"] = {"detail": 1.0}
@@ -712,7 +713,7 @@ class TestSettingsManagerDefaults:
             storage_base_dir=storage_root,
         )
 
-        stored = reloaded.get("transitions", {})
+        stored = thaw(reloaded.get("transitions", {}))
         assert "block_flip" not in stored and "ink_bloom" not in stored
         assert stored["type"] == "Crossfade"
         for section in ("activation", "pool", "durations"):
@@ -1114,7 +1115,7 @@ class TestSettingsManagerManualFloorClamp:
         manager._migrate_visualizer_inputs_before_defaults()
         repairs = manager.validate_and_repair()
 
-        widgets = manager.get("widgets")
+        widgets = thaw(manager.get("widgets"))
         assert "manual_floor" not in widgets["spotify_visualizer"]
         assert widgets["spotify_visualizer"]["spectrum_manual_floor"] == pytest.approx(0.5)
         assert "widgets.spotify_visualizer.manual_floor" not in repairs
@@ -1232,7 +1233,7 @@ class TestSettingsManagerManualFloorClamp:
 
         repairs = manager.validate_and_repair()
 
-        widgets = manager.get("widgets")
+        widgets = thaw(manager.get("widgets"))
         assert widgets["media"]["font_family"] == "Segoe UI"
         assert "widgets.media.font_family" not in repairs
 

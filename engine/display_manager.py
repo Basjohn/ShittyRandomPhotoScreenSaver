@@ -29,6 +29,7 @@ from core.settings.capability_activation import (
 )
 from core.settings.defaults import get_default_setting
 from core.settings.default_contract import require_canonical_default
+from core.settings.stored_values import freeze
 from core.constants.timing import TRANSITION_STAGGER_MS
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from rendering.display_modes import DisplayMode
@@ -3266,9 +3267,11 @@ class DisplayManager(QObject):
         # Motion was rebased by the hidden activation transaction before its
         # first capture. Completion must not restart it at the authored pose.
         self._quick_view_orbit_pending = None
-        self._widgets_config_snapshot["spotify_visualizer"] = deepcopy(
-            target.visualizer_config
-        )
+        # The manager's own top level (it assigns ``mode`` and the expanded intent into it) over the section's frozen
+        # values (proposal 3): no copy of the section.
+        self._widgets_config_snapshot["spotify_visualizer"] = {
+            key: freeze(value) for key, value in target.visualizer_config.items()
+        }
         self._finish_quick_visualizer_activation()
         logger.info(
             "[VIS_PRESETS] Persisted Quick preset mode=%s source=%s target=%s custom_cache_changed=%s",
@@ -5267,12 +5270,11 @@ class DisplayManager(QObject):
         return section if isinstance(section, Mapping) else {}
 
     def _visualizer_setting(self, key: str, default: Any = None) -> Any:
-        """One key of the Visualizer section, copying only that key's value.
+        """One key of the Visualizer section: the stored, read-only value itself (proposal 3).
 
-        ``_visualizer_section`` copies the whole section (every mode's settings, presets and references): ~14 ms a
-        read on a real profile. The double-click cycle asked it once per candidate mode for ``mode_activation`` alone,
-        ~140 ms of GUI block per switch (audit G3a part 1). A manager that has no value (None) falls back to the
-        engine's snapshot, as the section read did."""
+        A section read used to copy the whole section (every mode's settings, presets and references): ~14 ms a read on
+        a real profile, asked once per candidate mode for ``mode_activation`` by the double-click cycle (audit G3a part
+        1). A manager that has no value (None) falls back to the engine's snapshot, as the section read did."""
 
         settings = self.settings_manager
         value = None if settings is None else settings.get(f"widgets.spotify_visualizer.{key}")

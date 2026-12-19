@@ -11,6 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, QObject, Signal
 from core.logging.logger import get_logger, is_verbose_logging
 from core.settings.default_contract import (
+    frozen_canonical_default,
     get_canonical_default,
     require_canonical_default,
 )
@@ -52,7 +53,7 @@ from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_section_mapping,
 )
 from core.settings.visualizer_preset_indices import catalogue_state
-from core.settings.stored_values import same_stored_value, share_unchanged
+from core.settings.stored_values import freeze, same_stored_value, share_unchanged, thaw
 from core.settings.visualizer_mode_activation import (
     ResolvedModeActivation,
     VisualizerModeActivationMemo,
@@ -77,18 +78,18 @@ _VISUALIZER_ACTIVATION_MEMOS: "weakref.WeakKeyDictionary[object, VisualizerModeA
 )
 # Per store: the preset steps prepared for the next click - see prepare_visualizer_preset_steps.
 _VISUALIZER_PREPARED_STEPS: "weakref.WeakKeyDictionary[object, PreparedPresetSteps]" = weakref.WeakKeyDictionary()
-_PLAIN_SCALARS = frozenset((str, int, float, bool, type(None)))   # immutable: a copy may share them
 
 
 def _prepare_visualizer_section(section: Mapping[str, Any]) -> tuple[Dict[str, Any], tuple | None]:
-    """One whole-section pass for a write: (the canonical section, the caller's own; (catalogue, a private copy of it)
-    for the write to derive from, or None when the preset catalogue changed during the pass). Pure: no store state."""
+    """One whole-section pass for a write: (the canonical section, its top level the caller's own; (catalogue, its
+    frozen form, which shares the frozen nested values) for the write to derive from, or None when the preset
+    catalogue changed during the pass). Pure: no store state."""
     try:
         before = catalogue_state()
     except Exception:
         before = None
     canonical = normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
-    private = deepcopy(canonical)
+    private = freeze(canonical)
     try:
         after = catalogue_state()
     except Exception:
@@ -686,7 +687,7 @@ class SettingsManager(QObject):
     def visualizer_quarantine(self) -> list[dict[str, Any]]:
         """Every record of old Visualizer input set aside at load (oldest first; empty: none)."""
         with self._lock:
-            return deepcopy(list(self._settings.metadata().get(self._VISUALIZER_QUARANTINE_METADATA_KEY) or []))
+            return thaw(list(self._settings.metadata().get(self._VISUALIZER_QUARANTINE_METADATA_KEY) or []))
 
     def take_visualizer_quarantine_notice(self) -> str | None:
         """The once-only notice for input set aside at load since the last one, or None. Taking it clears it."""
@@ -723,7 +724,7 @@ class SettingsManager(QObject):
                 continue
 
             if not self._settings.contains(key):
-                self._settings.setValue(key, deepcopy(value))
+                self._settings.setValue(key, value)          # the store keeps its own frozen form
 
     @staticmethod
     def _merge_missing_mapping_defaults(
@@ -815,10 +816,10 @@ class SettingsManager(QObject):
             missing = steps.missing(section, custom, token, mode_key, tuple(directions))
             if not missing:
                 return 0
-        # Copied outside the lock (a stored value is never changed in place, so the peeked objects hold still); the
-        # resolution never changes its inputs (``visualizer_runtime_preset_cycle``), so both directions read one copy.
-        section_copy = self._plain_copy(section)
-        custom_copy = {} if custom is None else self._plain_copy(custom)
+        # Resolved outside the lock from the stored objects themselves: they are frozen (proposal 3), so they hold
+        # still and the resolution cannot change them (``visualizer_runtime_preset_cycle``).
+        section_copy = section
+        custom_copy = {} if custom is None else custom
         prepared = 0
         for direction in missing:
             pairs: list[tuple | None] = []
@@ -935,13 +936,9 @@ class SettingsManager(QObject):
             )
             self._remember_canonical_visualizer_section_locked(((stored, canonical), (canonical, canonical)))
 
-    def _store_widgets_root_locked(self, value: Any) -> Dict[str, Any]:
-        """Persist the canonical widgets root under the current lock.
-
-        The returned root is the caller's, but parts of it may be the store's own values (a derived Visualizer
-        section shares the canonical one's; ``get_widgets_map_to_write`` shares everything below the sections):
-        read it, or publish a copy of it (``_published_widgets``), never change a value inside its sections in place.
-        """
+    def _store_widgets_root_locked(self, value: Any) -> Mapping[str, Any]:
+        """Persist the canonical widgets root under the current lock; returns the stored root itself: frozen
+        (proposal 3), so it is what change listeners are handed, with no copy."""
         widgets_dict = dict(value) if isinstance(value, Mapping) else {}
         vis_section = widgets_dict.get("spotify_visualizer")
         if isinstance(vis_section, Mapping):
@@ -963,20 +960,13 @@ class SettingsManager(QObject):
             stored = stored.get('spotify_visualizer') if isinstance(stored, Mapping) else None
             if isinstance(stored, Mapping):
                 self._remember_canonical_visualizer_section_locked(((stored, stored),))
-        return widgets_dict
+        return self._peek_locked('widgets', {})
 
-    @staticmethod
-    def _published_widgets(widgets: Any) -> Any:
-        """The widgets root handed to change listeners: their own copy (``_store_widgets_root_locked``'s result
-        shares values with the store, which listeners may keep or change). A silent write publishes nothing and
-        copies nothing."""
-        return deepcopy(widgets)
-
-    def _store_transitions_root_locked(self, value: Any) -> Dict[str, Any]:
-        """Persist the canonical transitions root under the current lock."""
+    def _store_transitions_root_locked(self, value: Any) -> Mapping[str, Any]:
+        """Persist the canonical transitions root under the current lock; returns the stored, frozen root."""
         transitions_dict = dict(value) if isinstance(value, Mapping) else {}
         self._settings.setValue('transitions', transitions_dict)
-        return transitions_dict
+        return self._peek_locked('transitions', {})
 
     def _visualizer_schema_version(self) -> int:
         """Return the persisted visualizer schema version from metadata."""
@@ -1041,7 +1031,7 @@ class SettingsManager(QObject):
 
             widgets = self._settings.value("widgets", {})
             if isinstance(widgets, Mapping):
-                widgets_dict = deepcopy(dict(widgets))
+                widgets_dict = thaw(widgets)
                 activation = widgets_dict.get("family_activation", {})
                 activation_dict = (
                     dict(activation) if isinstance(activation, Mapping) else {}
@@ -1073,7 +1063,6 @@ class SettingsManager(QObject):
         never introduces a second dependency rule and never auto-activates a
         dependency (Media is never turned back on to satisfy Visualizers).
         """
-        import copy as _copy
         from core.settings.capability_activation import (
             normalize_widget_capability_state,
         )
@@ -1082,7 +1071,7 @@ class SettingsManager(QObject):
             widgets = self._settings.value('widgets', {})
             if not isinstance(widgets, Mapping):
                 return
-            widgets_copy = _copy.deepcopy(dict(widgets))
+            widgets_copy = thaw(widgets)
             if not normalize_widget_capability_state(widgets_copy):
                 return
             self._store_widgets_root_locked(widgets_copy)
@@ -1258,7 +1247,8 @@ class SettingsManager(QObject):
         """
         key = self._canonicalize_key(key)
         default_was_explicit = default is not _NO_EXPLICIT_DEFAULT
-        canonical_default = get_canonical_default(
+        # Shared and read-only: handed out only when nothing is stored, never copied for a read (proposal 3).
+        canonical_default = frozen_canonical_default(
             key,
             self._application,
             missing=self._MISSING,
@@ -1281,19 +1271,18 @@ class SettingsManager(QObject):
                 if cached is not self._MISSING:
                     return cached
 
-            # A nested value is the stored object itself (never changed in place, ``JsonSettingsStore.peek``),
-            # copied once here: a mapping as plain containers, anything else deep-copied. It used to be deep-copied
-            # and then rebuilt as plain containers, two copies of every nested value (~8.5 ms a Visualizer section).
+            # The stored object itself: frozen (proposal 3), so a reader gets it with no copy and ``thaw``s it to
+            # change it. It used to be copied on every read (~8.5 ms a Visualizer section, twice before R-308).
             stored = self._peek_structured_value_locked(key)
             if stored is not self._MISSING:
-                if isinstance(stored, Mapping):
-                    return self._plain_copy(stored)
-                value = deepcopy(stored)
+                value = stored
             else:
-                value = self._settings.value(key, default)
+                value = self._settings.value(key, self._MISSING)
+                if value is self._MISSING:
+                    value = freeze(default)     # a canonical default is shared: frozen, never handed out to change
 
             if isinstance(value, Mapping):
-                return self._plain_copy(value)
+                return value
 
             # Some QSettings backends (notably on Windows) round-trip
             # QVariantList items as strings. Normalize critical list-valued
@@ -1311,6 +1300,7 @@ class SettingsManager(QObject):
                             exc_info=True,
                         )
                         coerced.append(item)
+                coerced = freeze(coerced)
                 if self._cache_enabled:
                     with self._cache_lock:
                         self._cache[cache_key] = coerced
@@ -1396,25 +1386,6 @@ class SettingsManager(QObject):
         return self._organization
 
     @staticmethod
-    def _plain_copy(value: Any) -> Any:
-        """One copy of a value for a caller to keep or change, in one pass: every mapping a new plain dict, every list
-        a new list, plain scalars as they are (immutable), anything else deep-copied. The same result as
-        ``_to_plain_value(deepcopy(value))``, which copied every nested value twice."""
-        cls = type(value)
-        copy = SettingsManager._plain_copy
-        if cls is dict:
-            return {key: item if type(item) in _PLAIN_SCALARS else copy(item) for key, item in value.items()}
-        if cls is list:
-            return [item if type(item) in _PLAIN_SCALARS else copy(item) for item in value]
-        if cls in _PLAIN_SCALARS:
-            return value
-        if isinstance(value, Mapping):
-            return {key: copy(item) for key, item in value.items()}
-        if isinstance(value, list):
-            return [copy(item) for item in value]
-        return deepcopy(value)
-
-    @staticmethod
     def _to_plain_value(value: Any) -> Any:
         if isinstance(value, Mapping):
             return {k: SettingsManager._to_plain_value(v) for k, v in value.items()}
@@ -1445,7 +1416,7 @@ class SettingsManager(QObject):
                 selection = normalize_selection(value)
                 if selection is None:
                     logger.warning("[DISPLAY_SELECTION] Invalid imported selection %r; repairing through profile default", value)
-                    return deepcopy(canonical)
+                    return canonical
                 return selection
             if dotted == RESAMPLE_FILTER_KEY:
                 return normalize_resample_filter(value, fallback=canonical)
@@ -1460,11 +1431,11 @@ class SettingsManager(QObject):
             if isinstance(canonical, list):
                 if isinstance(value, (list, tuple)):
                     return [self._to_plain_value(item) for item in value]
-                return deepcopy(canonical)
+                return canonical
             if isinstance(canonical, Mapping):
                 if isinstance(value, Mapping):
                     return self._to_plain_value(value)
-                return deepcopy(canonical)
+                return canonical
             # ``None`` deliberately means the canonical schema does not constrain
             # the payload type (for example Use Theme / optional values).
             if canonical is None:
@@ -1476,7 +1447,7 @@ class SettingsManager(QObject):
                 value,
                 exc_info=True,
             )
-            return deepcopy(canonical)
+            return canonical
 
         return self._to_plain_value(value)
 
@@ -1567,7 +1538,7 @@ class SettingsManager(QObject):
             return
         if emit_change:
             self._publish_store_change(
-                key, self._published_widgets(value) if key == "widgets" else value, old_value,
+                key, value, old_value,
             )
 
         # Compact logging by default so large nested maps (e.g. 'widgets') do not flood the log. Verbose logging adds
@@ -1613,20 +1584,16 @@ class SettingsManager(QObject):
             self._invalidate_cache_for_key_locked('visualizer_custom_presets')
             self._settings.sync()
             changed = self._store_changed_since(revision)
+            stored_root = self._peek_locked('widgets', {})
+            stored_section = stored_root.get('spotify_visualizer') if isinstance(stored_root, Mapping) else None
+            stored_cache = self._peek_locked('visualizer_custom_presets', {})
 
         if not changed:
             return
-        self._publish_store_change(
-            'widgets.spotify_visualizer',
-            deepcopy(normalized_section),
-            deepcopy(old_section),
-        )
+        # The stored, frozen values themselves (proposal 3): listeners read them, none can change them.
+        self._publish_store_change('widgets.spotify_visualizer', stored_section, old_section)
         if old_cache != normalized_cache:
-            self._publish_store_change(
-                'visualizer_custom_presets',
-                deepcopy(normalized_cache),
-                deepcopy(old_cache),
-            )
+            self._publish_store_change('visualizer_custom_presets', stored_cache, old_cache)
         logger.info(
             "[VIS_PRESETS] Persisted runtime visualizer child and Custom cache"
         )
@@ -1688,8 +1655,8 @@ class SettingsManager(QObject):
             changed = {key: value for key, value in stored.items()
                        if key not in section or not same_stored_value(section[key], value)}
             if not changed:
-                return deepcopy(stored)
-            old = {key: deepcopy(section.get(key)) for key in changed}
+                return thaw(stored)
+            old = {key: section.get(key) for key in changed}           # stored values: frozen, shared
             patched = {**section, **changed}
             self._settings.setValue('widgets', {**widgets, 'spotify_visualizer': patched})
             self._remember_patched_visualizer_section_locked(section, changed)
@@ -1697,8 +1664,8 @@ class SettingsManager(QObject):
             self._settings.sync()
 
         for key, value in changed.items():
-            self._publish_store_change(f'widgets.spotify_visualizer.{key}', deepcopy(value), old[key])
-        return deepcopy(stored)
+            self._publish_store_change(f'widgets.spotify_visualizer.{key}', value, old[key])
+        return thaw(stored)
 
     def _remember_patched_visualizer_section_locked(self, previous: Mapping[str, Any], changed: Mapping[str, Any]) -> None:
         """After a view write, the canonical form of the new stored section is the remembered canonical form of the
@@ -1815,6 +1782,9 @@ class SettingsManager(QObject):
     def _publish_store_change(self, key: str, value: Any, old_value: Any) -> None:
         """Synchronously notify every live manager sharing this store (deferred while this thread's set is open)."""
 
+        # What a listener receives is read-only like what a reader receives (proposal 3): a frozen value is handed
+        # on as it is, a caller's plain value frozen once.
+        value, old_value = freeze(value), freeze(old_value)
         if self._batch_owner is not None and self._batch_owner == threading.get_ident():
             self._batch_notices.append((key, value, old_value))
             return
@@ -1885,11 +1855,11 @@ class SettingsManager(QObject):
             if hit is not None:
                 return hit
             token = inputs_token()
-        # Copied and resolved outside the store lock (pure: it reads only its own copy and the preset catalogue; a
-        # stored value is never changed in place). Remembered only while the section and the inputs it was resolved
+        # Resolved outside the store lock from the stored section itself (pure: it reads the section and the preset
+        # catalogue; the section is frozen, proposal 3, so it holds still and nothing can change it). Remembered only while the section and the inputs it was resolved
         # from are still current: a write or a preset reload meanwhile would label it current, and clear the
         # entries of the newer section (a worker resolves here too, ``_prepare_quick_visualizer_next_steps``).
-        resolved = resolve_visualizer_mode_activation(self._plain_copy(section), target)
+        resolved = resolve_visualizer_mode_activation(section, target)
         with self._lock:
             widgets = self._peek_locked('widgets')
             current = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
@@ -1923,7 +1893,7 @@ class SettingsManager(QObject):
 
         if not changed:
             return
-        self._publish_store_change("widgets", self._published_widgets(widgets), stored_widgets)
+        self._publish_store_change("widgets", widgets, stored_widgets)
         logger.debug("Spotify visualizer settings persisted as one normalized widgets root")
 
     def reset_visualizers_to_defaults(self) -> None:
@@ -2362,10 +2332,10 @@ class SettingsManager(QObject):
                     if section is not None:
                         restored = self._settings.value("widgets", {})
                         restored = dict(restored) if isinstance(restored, Mapping) else {}
-                        restored["spotify_visualizer"] = deepcopy(section)
+                        restored["spotify_visualizer"] = section            # frozen: the store keeps it as is
                         self._settings.setValue("widgets", restored)
                     if custom is not None:
-                        self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, deepcopy(custom))
+                        self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, custom)
                 self._settings.sync()
                 self._clear_cache_locked()
 
@@ -2385,7 +2355,7 @@ class SettingsManager(QObject):
                 value = self.get(key, self._MISSING)
                 if value is self._MISSING:
                     continue
-                preserved[key] = deepcopy(value)
+                preserved[key] = value              # frozen: a stored value holds still
             
             # Replace the store from the same canonical runtime-shape projection
             # used by fresh-profile seeding. There is no Reset-only section list
@@ -2397,9 +2367,9 @@ class SettingsManager(QObject):
 
                 # Restore preserved values using the same structured-key contract.
                 for key, value in preserved.items():
-                    handled, _old = self._set_structured_value_locked(key, deepcopy(value))
+                    handled, _old = self._set_structured_value_locked(key, value)
                     if not handled:
-                        self._settings.setValue(key, deepcopy(value))
+                        self._settings.setValue(key, value)
 
                 # Keep normalized visualizer defaults after any weather/widget restore.
                 widgets = self._settings.value('widgets', {})
@@ -2661,7 +2631,7 @@ class SettingsManager(QObject):
             return
         if emit_change:
             self._publish_store_change(
-                section, self._published_widgets(mapping) if section == "widgets" else mapping, old_value,
+                section, mapping, old_value,
             )
         if verbose:
             logger.debug("Section changed%s: %s: %s", "" if emit_change else " (silent)", section,
@@ -2670,14 +2640,15 @@ class SettingsManager(QObject):
             logger.debug("Section changed%s: %s", "" if emit_change else " (silent)", section)
 
     def get_widgets_map(self) -> Dict[str, Any]:
-        """Return the full widgets map as a plain dict.
+        """Return the full widgets map as a plain dict, the caller's own to change (a deep copy: ``get`` hands out the
+        frozen stored root itself, ``get_widgets_map_to_write`` the cheap copy for a change that assigns entries).
 
         Callers should prefer this over reading the raw 'widgets' key so
         any future migration or normalisation can be centralised here.
         """
 
         value = self.get_section('widgets', {})
-        return dict(value) if isinstance(value, Mapping) else {}
+        return thaw(value) if isinstance(value, Mapping) else {}
 
     def get_widgets_map_to_write(self) -> Dict[str, Any]:
         """The widgets root for a read-change-write that costs what it changes (a display move's Save, 1C.2).

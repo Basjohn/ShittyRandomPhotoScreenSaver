@@ -156,10 +156,10 @@ def set_widget_family_activated(
     if get_widget_family_descriptor(family_id) is None:
         return widgets_config
     activation = widgets_config.get(WIDGET_FAMILY_ACTIVATION_KEY)
-    if not isinstance(activation, dict):
-        activation = {}
-        widgets_config[WIDGET_FAMILY_ACTIVATION_KEY] = activation
+    # A new activation map (the one read may be a stored, frozen value): the caller's root takes it.
+    activation = dict(activation) if isinstance(activation, Mapping) else {}
     activation[family_id] = bool(activated)
+    widgets_config[WIDGET_FAMILY_ACTIVATION_KEY] = activation
     return widgets_config
 
 

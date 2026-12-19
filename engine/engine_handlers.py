@@ -32,6 +32,7 @@ from core.settings.capability_activation import (
 )
 from rendering.runtime_input import suppress_runtime_pointer_input
 from engine.runtime_destruction import request_application_quit
+from core.settings.stored_values import thaw
 
 if TYPE_CHECKING:
     from engine.screensaver_engine import ScreensaverEngine
@@ -127,7 +128,7 @@ def on_cycle_transition(engine: ScreensaverEngine) -> None:
         return
 
     hw = engine.settings_manager.get_bool('display.hw_accel')
-    transitions_config = engine.settings_manager.get('transitions')
+    transitions_config = thaw(engine.settings_manager.get('transitions'))
     if not isinstance(transitions_config, dict):
         transitions_config = {}
     _sync_cycle_cursor(engine, transitions_config)
@@ -169,7 +170,7 @@ def on_cycle_transition(engine: ScreensaverEngine) -> None:
         new_transition = _resolve_cycle_fallback(engine, transitions_config, hw)
         if new_transition in engine._transition_types:
             engine._current_transition_index = engine._transition_types.index(new_transition)
-    transitions_config = engine.settings_manager.get('transitions')
+    transitions_config = thaw(engine.settings_manager.get('transitions'))
     if not isinstance(transitions_config, dict):
         transitions_config = {}
     transitions_config['type'] = new_transition

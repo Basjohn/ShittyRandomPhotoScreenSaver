@@ -77,7 +77,7 @@ def _mode_write_keys() -> frozenset[str]:
 
 def _differs_only_in_mode(current: Mapping[str, Any], previous: Mapping[str, Any]) -> bool:
     """Whether ``current`` is ``previous`` but for what a mode write changes: ``mode`` and its mirrors."""
-    if type(current) is not dict or type(previous) is not dict or current.keys() != previous.keys():
+    if not isinstance(current, dict) or not isinstance(previous, dict) or current.keys() != previous.keys():
         return False
     ignored = _mode_write_keys()
     return all(key in ignored or same_stored_value(current[key], previous[key])

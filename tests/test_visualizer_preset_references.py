@@ -24,6 +24,7 @@ from core.settings import visualizer_presets as vp
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import get_preset_key
 from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY, preset_identity
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
@@ -107,7 +108,7 @@ def _manager(tmp_path: Path, name: str) -> SettingsManager:
 
 
 def _store(manager: SettingsManager, mode: str, index: int) -> None:
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     section = dict(widgets.get("spotify_visualizer", {}))
     section[get_preset_key(mode)] = index
     widgets["spotify_visualizer"] = section
@@ -187,7 +188,7 @@ def test_an_old_profile_without_references_keeps_its_index_and_gains_references(
     custom = vp.get_custom_preset_index(mode)
     for label, raw in (("in_range", 1), ("past_catalogue", custom + 7)):
         manager = _manager(tmp_path / label, label)
-        widgets = manager.get("widgets", {})
+        widgets = thaw(manager.get("widgets", {}))
         section = dict(widgets["spotify_visualizer"])
         section.update(fixture)
         section.pop(PRESET_REFERENCES_KEY, None)
@@ -240,7 +241,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
     custom = vp.get_custom_preset_index(mode)
     index = {"preset_1": 0, "renumbered": 1, "removed": custom - 2, "user_authored": custom - 1}[case]
     manager = _manager(tmp_path, case)
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     section = dict(widgets["spotify_visualizer"])
     section.update({"enabled": True, "visualizers_enabled": True, "mode": mode,
                     "mode_activation": build_visualizer_mode_activation([mode])})

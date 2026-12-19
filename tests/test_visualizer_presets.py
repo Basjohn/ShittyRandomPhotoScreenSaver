@@ -12,6 +12,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings import sst_io
 from tools import visualizer_preset_repair as repair
 from ui.tabs.visualizers_tab import VisualizersTab
+from core.settings.stored_values import thaw
 
 
 @pytest.fixture(autouse=True)
@@ -492,7 +493,7 @@ def test_sst_roundtrip_preserves_visualizer_mode_settings(tmp_path):
     target_mgr = _make_manager("dst")
     assert sst_io.import_from_sst(target_mgr, str(export_path), merge=True)
 
-    round_tripped = target_mgr.get("widgets.spotify_visualizer")
+    round_tripped = thaw(target_mgr.get("widgets.spotify_visualizer"))
     # A label written through the store is current (older labels are migrated where they are loaded).
     assert round_tripped["bubble_gradient_direction"] == "left"
     assert round_tripped["bubble_gradient_semantics_version"] == 2
@@ -536,7 +537,7 @@ def test_sst_roundtrip_preserves_versioned_bubble_gradient_direction(tmp_path):
     target_mgr = _make_manager("dst_v2")
     assert sst_io.import_from_sst(target_mgr, str(export_path), merge=True)
 
-    round_tripped = target_mgr.get("widgets.spotify_visualizer")
+    round_tripped = thaw(target_mgr.get("widgets.spotify_visualizer"))
     assert round_tripped["bubble_gradient_direction"] == "left"
     assert round_tripped["bubble_gradient_semantics_version"] == 2
 
@@ -788,7 +789,7 @@ def test_save_over_curated_preset_roundtrip_strips_retired_compat_keys(
         custom_index = vp.get_custom_preset_index(mode)
         prefix = vp.MODE_KEY_PREFIXES[mode][0]
 
-        widgets_cfg = manager.get("widgets", {}) or {}
+        widgets_cfg = thaw(manager.get("widgets", {}) or {})
         # Default mode activation is an operator choice (Oscilloscope ships
         # off); the mode under test must be selectable whatever it is.
         from core.settings.default_contract import require_canonical_default

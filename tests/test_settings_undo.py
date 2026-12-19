@@ -22,6 +22,7 @@ from tests._invisible_windows import keep_off_screen
 from ui.settings_undo import settings_undo_for
 from ui.tabs.shared_styles import NoWheelSlider
 from ui.widgets.visual_controls import RangeSlider
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.qt
 
@@ -33,7 +34,7 @@ def dialog(tmp_path):
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     config.update({"enabled": True, "visualizers_enabled": True, "mode": "extruded_bubble",
                    "mode_activation": build_visualizer_mode_activation(["extruded_bubble"])})
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
         set_widget_family_activated(widgets, family, True)

@@ -32,6 +32,7 @@ from ui.studio.devcurve_adapter import (
 from ui.studio.devcurve_recorded_inputs import extract, frame_digest, to_inputs
 from ui.studio.engine_answers import source_of
 from ui.studio.schema import SCALAR
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
@@ -877,7 +878,7 @@ def real_dialog(qt_app, tmp_path, monkeypatch, no_gl_checks):
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     config.update({"enabled": True, "visualizers_enabled": True, "mode": MODE,
                    "mode_activation": build_visualizer_mode_activation([MODE])})
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
         set_widget_family_activated(widgets, family, True)

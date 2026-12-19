@@ -51,7 +51,7 @@ def _changed_leaves(current: Any, start: Any) -> int:
     """How many leaves differ between two stored values (a mapping on both sides is compared leaf by leaf)."""
     if same_stored_value(current, start):
         return 0
-    if type(current) is dict and type(start) is dict:
+    if isinstance(current, dict) and isinstance(start, dict):
         return sum(_changed_leaves(current.get(name, _MISSING), start.get(name, _MISSING))
                    for name in set(current) | set(start))
     return 1

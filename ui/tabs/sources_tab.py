@@ -440,7 +440,7 @@ class SourcesTab(QWidget):
 
         if folder:
             # Get current folders using dot notation
-            folders = self._settings.get('sources.folders')
+            folders = list(self._settings.get('sources.folders') or [])
 
             if not contains_folder(folders, folder):
                 folder = display_folder_path(folder)
@@ -516,7 +516,7 @@ class SourcesTab(QWidget):
                 return
 
         # Get current RSS feeds using dot notation
-        rss_feeds = self._settings.get('sources.rss_feeds')
+        rss_feeds = list(self._settings.get('sources.rss_feeds') or [])
 
         if url not in rss_feeds:
             rss_feeds.append(url)
@@ -541,9 +541,7 @@ class SourcesTab(QWidget):
             return
 
         try:
-            rss_feeds = self._settings.get('sources.rss_feeds')
-            if not isinstance(rss_feeds, list):
-                rss_feeds = list(rss_feeds) if rss_feeds else []
+            rss_feeds = list(self._settings.get('sources.rss_feeds') or [])
 
             if url in rss_feeds:
                 rss_feeds.remove(url)

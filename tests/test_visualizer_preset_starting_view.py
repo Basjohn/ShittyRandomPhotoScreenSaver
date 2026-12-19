@@ -9,6 +9,7 @@ from core.settings import visualizer_presets as vp
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation, get_visualizer_view_pose_keys
 from core.settings.visualizer_view_orbit import validate_visualizer_starting_view
+from core.settings.stored_values import thaw
 
 MODE='shockwave_grid'
 KEYS=get_visualizer_view_pose_keys(MODE)
@@ -181,7 +182,7 @@ def test_real_settings_selection_seeds_once_and_saves_preserve_adjustments(body)
     slider._slider.setValue(0)
     tab.flush_pending_changes()
     assert {k:manager.get('widgets.spotify_visualizer')[k] for k in KEYS}==HOME
-    section=manager.get('widgets.spotify_visualizer')
+    section=thaw(manager.get('widgets.spotify_visualizer'))
     section.update(LIVE)
     manager.set('widgets.spotify_visualizer',section)
     tab._save_settings_now()
@@ -240,7 +241,7 @@ def test_framed_flight_position_survives_settings_and_runtime_hydration(catalog,
         hydrated = tab._prepare_mode_hydration_config(MODE)
         assert hydrated[position] == pytest.approx(moved)
         tab._save_settings_now()
-        persisted = manager.get("widgets.spotify_visualizer")
+        persisted = thaw(manager.get("widgets.spotify_visualizer"))
         assert persisted[position] == pytest.approx(moved)
         runtime = vp.resolve_visualizer_activation_payload(persisted).resolved_config
         assert runtime[position] == pytest.approx(moved)
