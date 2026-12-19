@@ -1265,6 +1265,10 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
                 return;
             }
             s.control->sync();   // the GUI thread is blocked here, as with Qt's threaded render loop
+            // Qt Quick's target does not keep its contents (8.3), so QRhi begins Qt Quick's pass on it from UNDEFINED
+            // with no external dependency (defect B): on Vulkan its transition is ordered after the previous frame's
+            // store here, every frame, before that pass (targets.h primeColorForClear); elsewhere nothing.
+            primeColorForClear(s.control->rhi(), s.control->commandBuffer(), s.target.texture.get());
             s.control->render(); // emits beforeRendering: the frame driver records here
             QRhi *rhi = s.control->rhi();
             QRhiReadbackResult result;

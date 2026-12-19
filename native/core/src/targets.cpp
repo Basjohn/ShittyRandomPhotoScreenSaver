@@ -288,6 +288,13 @@ int primeResolvesForPass(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *t
     return primed;
 }
 
+bool primeColorForClear(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *texture)
+{
+    // ALL_COMMANDS in the second scope, as primeResolvesForPass's: the pass's own layout transition is ordered after it.
+    return colourBarriers(rhi, cb, &texture, 1, true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                          VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT) == 1;
+}
+
 namespace {
 
 // One depth barrier into DEPTH_STENCIL_ATTACHMENT_OPTIMAL from every earlier write: when the texture is not in that
