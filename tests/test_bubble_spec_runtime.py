@@ -18,7 +18,10 @@ def test_each_bubble_control_is_applied_once_per_actual_consumer():
             object.__setattr__(self, 'writes', {})
 
         def __setattr__(self, key, value):
-            self.writes[key] = self.writes.get(key, 0)+1
+            if key == "_spec_settings_epoch":   # config_applier.bump_settings_epoch: bookkeeping, not a control
+                object.__setattr__(self, "epoch_bumps", getattr(self, "epoch_bumps", 0) + 1)
+            else:
+                self.writes[key] = self.writes.get(key, 0) + 1
             object.__setattr__(self, key, value)
 
     spec = require_mode_settings('bubble')

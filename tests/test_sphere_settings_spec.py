@@ -26,7 +26,10 @@ def test_sphere_each_control_installs_once_and_freezes_only_on_logical_configura
             object.__setattr__(self, "writes", {})
 
         def __setattr__(self, key, value):
-            self.writes[key] = self.writes.get(key, 0) + 1
+            if key == "_spec_settings_epoch":   # config_applier.bump_settings_epoch: bookkeeping, not a control
+                object.__setattr__(self, "epoch_bumps", getattr(self, "epoch_bumps", 0) + 1)
+            else:
+                self.writes[key] = self.writes.get(key, 0) + 1
             object.__setattr__(self, key, value)
 
     spec = require_mode_settings("sphere")

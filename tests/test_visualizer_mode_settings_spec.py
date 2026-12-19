@@ -218,7 +218,10 @@ def test_devcurve_production_applier_writes_each_logical_control_once():
             object.__setattr__(self, "writes", {})
 
         def __setattr__(self, name, value):
-            self.writes[name] = self.writes.get(name, 0) + 1
+            if name == "_spec_settings_epoch":   # config_applier.bump_settings_epoch: bookkeeping, not a control
+                object.__setattr__(self, "epoch_bumps", getattr(self, "epoch_bumps", 0) + 1)
+            else:
+                self.writes[name] = self.writes.get(name, 0) + 1
             object.__setattr__(self, name, value)
 
     spec = require_mode_settings("devcurve")
