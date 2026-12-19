@@ -103,7 +103,7 @@ def test_the_visualizers_page_builds_no_hidden_value_owner_for_the_families(mana
 
 @pytest.mark.parametrize("mode", RAINBOW_OWNERS)
 def test_settings_the_studio_and_the_model_admit_a_rainbow_speed_through_its_spec_control(manager, mode):
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_mode_settings import require_mode_settings
     from ui.studio.registry import create_adapter
     key = get_owned_mode_setting_keys(mode, "rainbow")["rainbow_speed"]
@@ -113,7 +113,7 @@ def test_settings_the_studio_and_the_model_admit_a_rainbow_speed_through_its_spe
     expected = control.admit(wild, default)
     assert expected != wild
     assert create_adapter(mode).schema().admit(key, wild, default) == expected
-    model = SpotifyVisualizerSettings.from_mapping({"mode": mode, key: wild}, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping({"mode": mode, key: wild}, apply_preset_overlay=False)
     assert getattr(model, key) == expected
     _use_mode(manager, mode, {key: wild})
     dialog, tab = _open(manager, mode)

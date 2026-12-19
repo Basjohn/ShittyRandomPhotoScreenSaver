@@ -57,18 +57,18 @@ def test_every_owned_technical_control_is_offered_or_hidden_by_the_one_registry_
 
 @pytest.mark.parametrize("mode", HIDING)
 def test_hidden_values_round_trip_through_the_settings_model(mode):
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     hidden = get_visualizer_mode_descriptor(mode).technical_hidden_suffixes
-    defaults = SpotifyVisualizerSettings.from_mapping({}, apply_preset_overlay=False, resolve_preset_indices=False)
+    defaults = VisualizerSettings.from_mapping({}, apply_preset_overlay=False, resolve_preset_indices=False)
     wanted = {}
     for suffix in hidden:
         key = f"{mode}_{suffix}"
         wanted[key] = _other(_spec(mode).control(key), getattr(defaults, key))
-    model = SpotifyVisualizerSettings.from_mapping(wanted, apply_preset_overlay=False, resolve_preset_indices=False)
+    model = VisualizerSettings.from_mapping(wanted, apply_preset_overlay=False, resolve_preset_indices=False)
     saved = model.to_dict()
     for key, value in wanted.items():
         assert saved[PREFIX + key] == pytest.approx(value), key
-    again = SpotifyVisualizerSettings.from_mapping(
+    again = VisualizerSettings.from_mapping(
         {key[len(PREFIX):]: value for key, value in saved.items() if key.startswith(PREFIX)},
         apply_preset_overlay=False, resolve_preset_indices=False).to_dict()
     for key, value in wanted.items():
@@ -105,9 +105,9 @@ def test_real_tab_holds_no_hidden_control_value_and_keeps_their_stored_values_on
     from core.settings.visualizer_mode_settings import require_mode_settings
     from ui.tabs.visualizers_tab import VisualizersTab
     monkeypatch.setattr(styled_popup.StyledPopup, "exec", lambda self: 0)
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     hidden = get_visualizer_mode_descriptor(mode).technical_hidden_suffixes
-    defaults = SpotifyVisualizerSettings.from_mapping({}, apply_preset_overlay=False, resolve_preset_indices=False)
+    defaults = VisualizerSettings.from_mapping({}, apply_preset_overlay=False, resolve_preset_indices=False)
     wanted = {}
     for suffix in hidden:
         key = f"{mode}_{suffix}"

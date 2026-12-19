@@ -11,10 +11,10 @@ from core.settings.visualizer_mode_settings import Slider, require_mode_settings
 
 @pytest.mark.parametrize("key", ("sphere_finish", "sphere_light_direction"))
 def test_sphere_invalid_strict_ingress_choices_remain_authority_errors(key):
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
 
     with pytest.raises(ValueError, match=key.replace("_", "[ _]")):
-        SpotifyVisualizerSettings.from_mapping({key: "invalid"}, apply_preset_overlay=False)
+        VisualizerSettings.from_mapping({key: "invalid"}, apply_preset_overlay=False)
 
 
 def test_sphere_each_control_installs_once_and_freezes_only_on_logical_configuration():

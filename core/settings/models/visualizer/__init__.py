@@ -2,8 +2,8 @@
 per mode, each built from its own slice of the stored section.
 
 ``visualizer_slice_model(slice_id)`` is the Visualizer sliced root's ``slice_model``: the shared model for the shared
-slice, the mode's model for a mode's slice. Readers stay on the flat model (``SpotifyVisualizerSettings``) until
-step 3; it builds, repairs and stores each slice's keys through these models.
+slice, the mode's model for a mode's slice. Readers take ``VisualizerSettings`` (``composite``): the shared model, the
+mode models built for it and the active mode's derived values.
 """
 from __future__ import annotations
 
@@ -18,10 +18,10 @@ from core.settings.models.visualizer._mode_model import (
     visualizer_default,
 )
 from core.settings.models.visualizer._shared import (
-    KEY_LOCAL_VISUALIZER_SETTINGS,
+    VISUALIZER_ROUTE_SETTINGS,
     VisualizerSharedModel,
     normalize_expanded_display_requested,
-    normalize_key_local_visualizer_value,
+    visualizer_route_value,
 )
 from core.settings.models.visualizer.bubble import BubbleModel
 from core.settings.models.visualizer.devcurve import DevCurveModel
@@ -56,27 +56,43 @@ def visualizer_slice_model(slice_id: str) -> type:
     return VISUALIZER_MODE_MODELS[slice_id]
 
 
+from core.settings.models.visualizer.composite import (  # noqa: E402 (reads the two functions above)
+    DERIVED_VISUALIZER_KEYS,
+    VisualizerSettings,
+    activation_modes,
+    plain_copy,
+    visualizer_section_order,
+    visualizer_section_store_rules,
+)
+
+
 __all__ = [
     "BubbleModel",
+    "DERIVED_VISUALIZER_KEYS",
     "DevCurveModel",
     "ExtrudedBubbleModel",
     "ExtrudedSpectrumModel",
     "HandRule",
-    "KEY_LOCAL_VISUALIZER_SETTINGS",
     "KeyRule",
     "OscilloscopeModel",
     "ShockwaveGridModel",
     "SpectrumModel",
     "SphereModel",
     "VISUALIZER_MODE_MODELS",
+    "VISUALIZER_ROUTE_SETTINGS",
     "VisualizerModeModel",
+    "VisualizerSettings",
     "VisualizerSharedModel",
     "WaveformRibbonModel",
+    "activation_modes",
     "mode_model",
     "normalize_expanded_display_requested",
-    "normalize_key_local_visualizer_value",
+    "plain_copy",
     "shared_bar_rule",
     "visualizer_default",
     "visualizer_mode_models",
+    "visualizer_route_value",
+    "visualizer_section_order",
+    "visualizer_section_store_rules",
     "visualizer_slice_model",
 ]

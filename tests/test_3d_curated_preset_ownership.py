@@ -1,7 +1,6 @@
 """Curated 3D snapshots explicitly own every consumed profile value."""
 from __future__ import annotations
 
-import dataclasses
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -10,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.settings.default_contract import get_raw_default_settings
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_presets import (
     apply_preset_to_config, get_custom_preset_index, get_preset_file_path,
     get_presets, resolve_visualizer_activation_payload,
@@ -261,7 +260,7 @@ def test_current_3d_activation_reaches_live_owner_without_spectrum_borrowing(mod
         )
 
     activation = resolve_visualizer_activation_payload(config)
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         activation.resolved_config,
         apply_preset_overlay=False,
         resolve_preset_indices=False,
@@ -294,8 +293,8 @@ def test_current_3d_activation_reaches_live_owner_without_spectrum_borrowing(mod
     owner.controller.record_resolved_activation(activation)
     owner.controller.technical_config_cache = technical_cache
     owner.configure(
-        logical_kwargs=dataclasses.asdict(model),
-        presentation_kwargs=dataclasses.asdict(model),
+        logical_kwargs=model.kwargs(),
+        presentation_kwargs=model.kwargs(),
         technical_config=resolve_technical_config(technical_cache, mode),
         playing=False,
     )
@@ -417,7 +416,7 @@ def test_curated_3d_apply_model_activation_and_source_projection_ignore_poisoned
     for key in _owned("spectrum"):
         assert applied[key] == original[key], key
 
-    model = SpotifyVisualizerSettings.from_mapping(original)
+    model = VisualizerSettings.from_mapping(original)
     serialized = model.to_dict()
     activation = resolve_visualizer_activation_payload(original)
     assert activation.mode == mode and activation.preset_index == index

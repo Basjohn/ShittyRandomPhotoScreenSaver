@@ -48,11 +48,8 @@ from core.settings.models._visualizer_helpers import (  # noqa: F401
     _resolve_active_mode_shared_visual_state,
 )
 
-from core.settings.models._spotify_visualizer import (  # noqa: F401
-    SpotifyVisualizerSettings,
-)
-
 from core.settings.models.visualizer import (  # noqa: F401
+    VisualizerSettings,
     VisualizerSharedModel,
     normalize_expanded_display_requested,
 )

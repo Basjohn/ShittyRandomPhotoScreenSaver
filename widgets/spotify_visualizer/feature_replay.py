@@ -36,13 +36,13 @@ from __future__ import annotations
 
 import time
 from contextlib import contextmanager
-from dataclasses import asdict, replace
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
 
 from core.logging.logger import get_logger
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models.visualizer import VisualizerSettings
 from core.settings.visualizer_presets import resolve_visualizer_activation_payload
 from widgets.spotify_visualizer.beat_engine import _SpotifyBeatEngine
 from widgets.spotify_visualizer.config_applier import (
@@ -410,11 +410,9 @@ def _offline_model(mode, preset, overrides, settings):
         resolved = activation.resolved_config
     else:
         resolved = settings(mode) if callable(settings) else settings
-    model = SpotifyVisualizerSettings.from_mapping(
-        resolved, apply_preset_overlay=False, resolve_preset_indices=False,
-    )
-    if overrides:
-        model = replace(model, **dict(overrides))
+    # What the activation draws (the production owner's ``VisualizerSettings.for_activation``); ``overrides`` are
+    # stored keys over the resolved config.
+    model = VisualizerSettings.for_activation({**resolved, **dict(overrides)} if overrides else resolved)
     return model, activation
 
 
@@ -425,7 +423,7 @@ def offline_activation_request(mode, preset: int = 0, overrides=None, settings=N
     and worker hosts commit it with ``logical_edges.commit_logical_activation``, the owner's own commit; nothing here
     re-states its order."""
     model, activation = _offline_model(mode, preset, overrides, settings)
-    values = asdict(model)
+    values = model.kwargs()
     return {
         "settings_model": model,
         "resolved_activation": activation,
@@ -484,7 +482,7 @@ def configure_offline_controller(controller, mode, preset: int = 0, overrides=No
     state = controller.logical_tick_state
     install_default_logical_tick_state(state, bar_count=controller.bar_count)
     install_default_presentation_state(controller.presentation_state)
-    values = resolve_mode_source_config(mode, asdict(model))
+    values = resolve_mode_source_config(mode, model.kwargs())
     apply_logical_vis_mode_kwargs(state, values)
     apply_presentation_vis_mode_kwargs(controller.presentation_state, values)
     apply_engine_vis_mode_kwargs(controller.engine, values)

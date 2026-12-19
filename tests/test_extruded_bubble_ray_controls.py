@@ -27,13 +27,13 @@ def test_old_cosmetic_value_is_migrated_without_becoming_modulation(scope):
 
 
 def test_section_and_preset_inputs_share_the_load_migration_and_the_hot_path_refuses_the_old_key():
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_migrations import (
         LegacyVisualizerInput, migrate_preset_section, migrate_visualizer_section,
     )
     from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
     raw={'extruded_bubble_ray_flicker':.72}
-    model=SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(raw),apply_preset_overlay=False)
+    model=VisualizerSettings.from_mapping(migrate_visualizer_section(raw),apply_preset_overlay=False)
     assert model.extruded_bubble_ray_shimmer==.72
     assert model.extruded_bubble_ray_modulation==1.
     assert normalize_visualizer_section_mapping(migrate_visualizer_section(raw))['extruded_bubble_ray_shimmer']==.72
@@ -41,7 +41,7 @@ def test_section_and_preset_inputs_share_the_load_migration_and_the_hot_path_ref
     assert preset['extruded_bubble_ray_shimmer']==.72 and 'extruded_bubble_ray_flicker' not in preset
     # Migrated where it is loaded, never on the hot path: the old key reaching it is refused.
     with pytest.raises(LegacyVisualizerInput):
-        SpotifyVisualizerSettings.from_mapping(raw,apply_preset_overlay=False)
+        VisualizerSettings.from_mapping(raw,apply_preset_overlay=False)
     with pytest.raises(LegacyVisualizerInput):
         normalize_visualizer_section_mapping(raw)
 

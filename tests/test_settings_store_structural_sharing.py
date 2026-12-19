@@ -14,8 +14,8 @@ from pathlib import Path
 
 from core.settings.json_store import JsonSettingsStore
 from core.settings.models.visualizer import (
-    KEY_LOCAL_VISUALIZER_SETTINGS,
-    normalize_key_local_visualizer_value,
+    VISUALIZER_ROUTE_SETTINGS,
+    visualizer_route_value,
 )
 from core.settings.settings_manager import SettingsManager
 import pytest
@@ -42,7 +42,7 @@ def _manager(tmp_path: Path) -> SettingsManager:
 
 def _other_route_value(key, current):
     return next(value for value in _PROBE_VALUES
-                if not same_stored_value(normalize_key_local_visualizer_value(key, value), current))
+                if not same_stored_value(visualizer_route_value(key, value), current))
 
 
 def test_a_shared_write_is_strictly_the_new_value_and_reuses_every_unchanged_part():
@@ -96,7 +96,7 @@ def test_a_route_only_save_shares_every_unchanged_part_of_the_widgets_root(tmp_p
     store (a whole deepcopy per write) fails the identity checks."""
     manager = _manager(tmp_path)
     twin = _manager(tmp_path)
-    for key in KEY_LOCAL_VISUALIZER_SETTINGS:
+    for key in VISUALIZER_ROUTE_SETTINGS:
         previous = manager._settings.peek("widgets")
         widgets = manager.get_widgets_map_to_write()
         route = _other_route_value(key, widgets["spotify_visualizer"][key])
@@ -123,7 +123,7 @@ def test_change_listeners_get_the_read_only_root_and_cannot_reach_the_store(tmp_
     raises without reaching the store. Negative control: publishing a plain copy of the root fails the identity
     check, publishing the written plain root fails the read-only one."""
     manager = _manager(tmp_path)
-    route = KEY_LOCAL_VISUALIZER_SETTINGS[0]
+    route = VISUALIZER_ROUTE_SETTINGS[0]
     received = []
     manager.settings_changed.connect(lambda key, value: received.append((key, value)))
     widgets = manager.get_widgets_map_to_write()

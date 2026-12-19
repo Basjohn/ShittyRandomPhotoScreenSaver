@@ -184,6 +184,17 @@ is historical. Separate runs do not establish the cause of the difference.
   the completion's own GUI work (the store write ~4 ms, the snapshot's deep copy, the menu refresh). Remaining small
   click costs: the technical cache (1.2 ms), the two `asdict` copies (1.5 ms), the disk `sync()` on the GUI thread
   (the ordered writer).
+
+  Landed 19 Dec, candidate (settings proposals 1 and 4, step 3; `Docs/Future_Work/Settings_Architecture_For_Growth.md`,
+  "Step 3 built"): the settings side of a click pays the slices it changes. The Visualizer section is normalised slice
+  by slice through one memo of canonical slices (`sliced_roots.SliceMemo`); the whole-section memo, the payload memo,
+  R-212's derivation, the write pairs and the prepared step's adoption are deleted, and the activation builds only the
+  shared model and the active mode's (`VisualizerSettings`, whose `kwargs()` replaced the two `asdict` copies). No click
+  or edit path pays a whole pass (`tests/test_settings_visualizer_route_write_cost.py`, counted per slice with its
+  controls). The settings stages on the frozen EB section, single-threaded, before against after: a prepared preset step
+  4.6 -> 2.9 ms (two `kwargs()` copies and the stored write), a cold one 23.6 -> 8.0 ms, a prepared mode step 7.1 -> 3.9
+  ms, a cold one 24.2 -> 6.1 ms (evidence `settings/preset_click_cost/20261219_step3/`). The apply side above is
+  untouched.
 - [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing

@@ -529,7 +529,7 @@ def test_dead_experimental_controls_are_retired_and_sustained_growth_is_live() -
     builder = (ROOT / "ui/studio/sphere_adapter.py").read_text(encoding="utf-8")       # the Sphere editor
     config = (ROOT / "widgets/spotify_visualizer/config_applier.py").read_text(encoding="utf-8")
     defaults = (ROOT / "core/settings/default_settings.py").read_text(encoding="utf-8")
-    model = (ROOT / "core/settings/models/_spotify_visualizer.py").read_text(encoding="utf-8")
+    model = "\n".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "core/settings/models/visualizer").glob("*.py")))  # the slice models
     dead = (
         "sphere_surface_detail",
         "sphere_bass_response",
@@ -1829,12 +1829,12 @@ def test_sphere_energy_floor_persistence() -> None:
     assert "sphere_fragment_energy_floor" in snapshot["widgets"]["spotify_visualizer"]
     assert "sphere_particle_energy_floor" in snapshot["widgets"]["spotify_visualizer"]
 
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_mode_settings import require_mode_settings
     from widgets.spotify_visualizer.config_applier import _SPHERE_PARAMETER_KEYS
 
     spec = require_mode_settings("sphere")
-    model = SpotifyVisualizerSettings.from_mapping({"sphere_fragment_energy_floor": 0.237,
+    model = VisualizerSettings.from_mapping({"sphere_fragment_energy_floor": 0.237,
                                                     "sphere_particle_energy_floor": 0.641},
                                                    apply_preset_overlay=False)
     assert model.sphere_fragment_energy_floor == 0.237

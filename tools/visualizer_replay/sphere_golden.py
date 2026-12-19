@@ -150,7 +150,7 @@ def case_settings(golden: dict | None = None) -> dict:
 
 def capture(golden: dict | None = None) -> dict:
     """Replay from committed test-owned settings even when re-recording reference frames."""
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from widgets.spotify_visualizer.technical_config import build_technical_cache, resolve_technical_config
 
     from .driver import replay_clip
@@ -159,7 +159,7 @@ def capture(golden: dict | None = None) -> dict:
     settings = case_settings(golden)
     document = {"clip": {"frames": len(clip.frames), "segments": [list(b) for b in bounds]}, "presets": {}}
     for name, overrides in CASES:
-        technical = resolve_technical_config(build_technical_cache(None, SpotifyVisualizerSettings()), "sphere")
+        technical = resolve_technical_config(build_technical_cache(None, VisualizerSettings.from_mapping({}, apply_preset_overlay=False)), "sphere")
         result = replay_clip(clip, "sphere", preset=0, overrides=settings[name])
         series = result["logical_series"]
         document["presets"][name] = {

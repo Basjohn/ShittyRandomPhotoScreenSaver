@@ -134,8 +134,6 @@ def identity_script_view(clip_frames, mode: str) -> list[tuple[str, Any]]:
 
 def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any = None, scene3d: Any = None) -> dict:
     """``DisplayManager._request_quick_visualizer_mode``'s resolution of a target activation (no Settings manager)."""
-    from dataclasses import asdict
-
     from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
     from tools.visualizer_replay.owner_production_replay import _presentation_kwargs
     from widgets.spotify_visualizer.technical_config import build_technical_cache
@@ -144,7 +142,7 @@ def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any 
     # on OpenGL) is off in what the owner and the native route get, as in the product.
     activation, model = resolve_visualizer_mode_activation(dict(widgets["spotify_visualizer"]), mode)
     return {"settings_model": model, "resolved_activation": activation,
-            "technical_cache": build_technical_cache(None, model), "logical_kwargs": asdict(model),
+            "technical_cache": build_technical_cache(None, model), "logical_kwargs": model.kwargs(),
             "presentation_kwargs": _presentation_kwargs(model, mode, acceptance_presentation=acceptance_presentation,
                                                         scene3d=scene3d)}
 

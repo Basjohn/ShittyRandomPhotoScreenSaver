@@ -5,8 +5,8 @@ Old Visualizer input is migrated only where it enters: a stored profile at load
 file (``resolve_preset_payload_settings``) and the frozen test and tool fixtures. The bridges keep their own homes
 (``Docs/Architecture/Persisted_Input_Compatibility.md``); this module is their only caller and fixes their order.
 
-Nothing after a load migrates. The whole normalisation pass (``SpotifyVisualizerSettings.from_mapping``) refuses
-input that still holds anything a migration here reads (``LegacyVisualizerInput``), so a seam that forgets its
+Nothing after a load migrates. The normaliser (each slice's model, ``from_slice``; ``VisualizerSettings.from_mapping``)
+refuses input that still holds anything a migration here reads (``LegacyVisualizerInput``), so a seam that forgets its
 migration fails where it is, instead of a hot path migrating it quietly on every click. A key no migration knows is
 still dropped by the normaliser: it carries nothing to lose.
 """

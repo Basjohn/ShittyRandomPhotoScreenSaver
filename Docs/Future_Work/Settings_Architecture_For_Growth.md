@@ -222,12 +222,103 @@ value, never its slider's admission, so an out-of-range stored speed stays in th
 runtime reads; and the flat model's two readers disagree on a missing active Rainbow member (`from_mapping` takes the
 mirror's default, `from_settings` the stored mirror).
 
+**Step 3 built (19 Dec): the write path, memos, prepared steps and activation on slices.**
+- *One memo, of slices.* `sliced_roots.SliceMemo` remembers each slice's last canonical forms (16 per slice), per preset
+  catalogue (`token`). A slice that is one of them (the same objects, or the same values and types) costs a comparison,
+  not a pass. A member slice's canonical form is its own normalisation whatever the shared slice is (it holds every
+  key, so it never reads the shared mirrors; `tests/test_visualizer_slice_memo.py` proves it per mode against every
+  frozen fixture's shared slice). A member slice given in another form is answered only against the same canonical
+  shared slice. The shared slice's entry names what its model read (`read_keys`: each name `active_mode_reader` tries
+  for the active mode's Rainbow members, and its value or that it was missing) and holds only while each is the same,
+  under the same options. A canonical shared slice is also kept under the options it is a fixed point of
+  (`fixed_under`: canonical with preset indices resolved is canonical without), so a prepared step's unresolved pass
+  at the completion is answered. A catalogue that cannot be read labels nothing (`visualizer_catalogue_token`, one
+  owner).
+- *The whole-section normaliser is the join.* `normalize_visualizer_section_mapping` splits its input, takes each
+  slice from the memo or normalises it alone, and joins them in the order the section has always been written (preset
+  files keep it). A write, a preset step and an activation therefore pay the slices they changed. The whole-section
+  memo (`_CANONICAL_OUTPUTS`), the payload memo (`_CANONICAL_PAYLOADS`), R-212's key-local derivation
+  (`normalize_visualizer_section_from_canonical`), the store's normalisation pairs and the prepared step's adoption
+  are deleted. The store remembers the slices it keeps after each normalised write and view write
+  (`remember_canonical_visualizer_slices`), so the next write that holds the stored objects costs identity checks; the
+  load normalises the stored section once and remembers its slices when they are canonical. A mode payload (a preset,
+  a Custom snapshot) is the shared slice and that mode's slice.
+- *The activation builds what it draws.* `resolve_visualizer_mode_activation` returns the shared slice, the active
+  mode's slice (and its lenders', none today) and the keys it borrows as the resolved config, and builds
+  `VisualizerSettings`, the composite of the shared model and those mode models. `logical_kwargs` and the
+  presentation values are its `kwargs()`: the shared values, the derived active values (computed from the repaired
+  model values), the borrowed keys and the built modes' fields. The technical cache holds the modes it built. The
+  activation memo keys on each mode's reads (the shared slice but `mode` and its mirrors, the active slice, the
+  borrowed keys), so an edit of another mode no longer drops a mode's activation.
+- *Borrowed keys.* Bubble, DevCurve and Neon Lake have no technical suffix of their own, so their technical cache reads
+  Spectrum's `spectrum_lane_transient_mix`. `get_borrowed_setting_keys` names it; the activation's section and
+  composite carry it.
+- *The flat class is deleted.* Every reader takes the composite: `VisualizerSettings.from_mapping` builds every mode
+  for a whole section (`from_settings` reads the stored section through it), `for_activation` the activation's modes,
+  `mode_model(mode_id)` reads one, and attribute reads find a field by its slice.
+- *Prepared steps stay keyed on the whole section.* Their inputs (the stored section and Custom cache) are compared by
+  identity, so a slice key buys nothing; what a step resolved is in the slice memo, so its write needs no adoption.
+- *The Rainbow pair is admitted by its controls.* The stored pair (`stored_rainbow`), the shared mirrors the runtime
+  reads and the composite's active member are each admitted by the mode's own toggle and speed slider
+  (`admit_rainbow`); a missing active member reads as the shared mirror in the store and the composite alike. This
+  changes stored output only for out-of-range or missing input (no frozen fixture holds any), and closes the two
+  Rainbow side defects of step 2.
+
+Where the design did not fit the code, these were decided by its intent:
+- *A route write is a shared-slice pass* (about 0.4 ms), where R-212 derived it with comparisons: one rule for every
+  write instead of a special case (proposal 2's closure is the general form).
+- *One parity change, with no production caller:* with the preset overlay on, the stored per-mode Rainbow pair is the
+  overlaid one (the old whole pass read it from the data before the overlay): 2 of 508 outputs, Spectrum's.
+- *`kwargs()` gives plain values*, where `asdict` kept frozen lists for a few keys (shape nodes, notch positions).
+- *A mode step can pay the shared slice twice:* once for the new `mode`, and again when the target's preset changes its
+  own Rainbow members (Spectrum, Bubble, DevCurve), whose mirrors the shared slice derives.
+
+What a click now pays (proposal 10's contracts, counted per slice; the settings stages timed single-threaded on the
+frozen Extruded Bubble section, median of 11, machine not idle, before against after on the same run): a prepared
+preset step asks two sections of the memo, passes no slice and builds no model (4.6 -> 2.9 ms: two `kwargs()` copies
+and the stored write); a cold preset step passes its mode's slice at most once and builds one model (23.6 -> 8.0 ms);
+a prepared mode step passes nothing (7.1 -> 3.9 ms); a cold one passes the shared slice (twice at most, above) and the
+target's slice once, and builds one model (24.2 -> 6.1 ms); a Studio or Settings edit passes its mode's slice once
+(it was a whole pass and a model build). No click or edit path pays a whole pass; the evidence is
+`settings/preset_click_cost/20261219_step3/`.
+
+The proof:
+- nothing a mode is given moved but the overlay change above: against main's head before step 3, 508 outputs (the
+  whole normaliser both ways with and without the overlay, the payload and Custom normalisers, the Custom cache, and 81
+  activations: their config, payload, technical cache and kwargs, compared on what each mode reads) were identical in
+  values, types and key order except those 2 (a one-off proof, not a pinned test);
+- `tests/test_visualizer_slice_memo.py`: the mechanism on a toy root (a section given back costs no pass, one changed
+  slice pays alone, a read key's change pays the shared slice, another option its own entry; controls: a shared model
+  that declares no reads is never remembered, one that hides a read hands out a stale slice; tokens; frozen entries),
+  and every mode's canonical slice against every frozen fixture's shared slice;
+- `tests/test_visualizer_canonical_outputs.py` (all nine modes): the normaliser equals the reference join (every slice
+  normalised alone, nothing remembered) cold and remembered, across each control's range, for mode payloads too; a
+  canonical section passes no slice; an edited or retyped value pays its own slice; another or a changing catalogue
+  pays every slice;
+- `tests/test_visualizer_slice_models.py`: the normaliser equals the reference join on input every hand rule repairs;
+  the Rainbow admissions;
+- `tests/test_settings_visualizer_route_write_cost.py`: the lowered contracts and their controls;
+- L, fast (the scoped compare of each mode's canonical take, `nightsolong_acousticsoft1`, 19 Dec): Spectrum,
+  Oscilloscope, Bubble, DevCurve, Extruded Spectrum, Neon Lake, Extruded Bubble and Waveform Ribbon the same as the
+  store on all 5455 inputs; Sphere stays covered by the fixed-point harness and its tests
+  (`.artifacts/evidence/native_core/fast_proof/20261219_settings_step3_<mode>`). No `--full` set, though step 2's text
+  expected one: a scoped window answers here, because each mode's canonical take is now driven by its own model and
+  the 508 outputs show what every mode is given is unchanged on the frozen inputs (the 2 overlay rows have no
+  production caller);
+- every test file that reaches step 3's owners (188, the chunked runner): green but two reds on main's code after the
+  whole-scene upscale (SideDefects). The run found readers that still took the composite for the deleted flat class
+  (two replay tools' `asdict`; tests that built it with no or flat arguments, or used `vars`, `replace`, its dataclass
+  fields or the deleted file's text). Each now reads it as a value (`from_mapping`, `kwargs()`, `for_activation`, a
+  copy). The same run found a test-order red on main's code (the window host test counted the process's kept hidden
+  host), fixed in that test.
+
+
 ### 2. Writes declare what they change
 
 Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
 Give each key's normaliser its dependencies, so canonicalising a write means normalising the dependency closure of the
-changed keys. R-212's key-local derivation (`normalize_visualizer_section_from_canonical`) is the special case with an
-empty closure.
+changed keys. R-212's key-local derivation (`normalize_visualizer_section_from_canonical`) was the special case with an
+empty closure; proposal 4's step 3 replaced it with the slice memo (a route write pays the shared slice).
 
 Listeners get the same delta, so a runtime re-applies only what changed. Today a same-mode preset or settings change is
 a whole re-activation of the engine session; `_activate_pending_mode_on_worker` already names a resolved settings delta
@@ -394,7 +485,7 @@ canonical-output harness and its tests, and each commit names that coverage.
 2. The mode models and the slice normaliser, proved equal to the whole normaliser on every frozen fixture. Built 19 Dec:
    proposal 1's "Step 2 built".
 3. The write path, memos, prepared steps and activation on slices; the flat model and the whole-section memo deleted;
-   the contracts lowered with their controls.
+   the contracts lowered with their controls. Built 19 Dec: proposal 1's "Step 3 built".
 
 ### 5. Migrations at load only
 
@@ -688,6 +779,30 @@ for the next steps:
   mode, apart from the sections; 19 Dec): a mode's first prepared step no longer pays a pass and a model build at the
   click for the snapshot its preparation seeded, and the cold steps onto and off Custom pay one pass less (the lines
   above are the lowered ones). The re-checks themselves remain, a comparison and a new top level over frozen values.
+
+**Step 3 (19 Dec): counted per slice.** The counters now count sections asked of the slice memo (`SliceMemo.slices`,
+the stable count), passes of the shared slice, of the path's own mode slice and of any other mode's slice, composite
+`VisualizerSettings` builds, their `kwargs()` copies and deep copies of a whole section. The lowered ceilings:
+
+| Path | Asked | Shared | Own | Other | Models | `kwargs()` | Copies |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Route write (a display move's Save) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Preset step, prepared (onto or off Custom too) | 2 | 0 | 0 | 0 | 0 | 2 | 0 |
+| Preset step, prepared, a mode's first (no Custom snapshot yet) | 3 | 0 | 0 | 0 | 0 | 2 | 0 |
+| Preset step, cold (first click, Select Preset) | 5 | 0 | 1 | 0 | 1 | 2 | 0 |
+| Preset step, cold, onto Custom | 6 | 1 | 1 | 0 | 1 | 2 | 0 |
+| Preset step, cold, off Custom | 8 | 0 | 0 | 0 | 1 | 2 | 0 |
+| Mode step, prepared | 1 | 0 | 0 | 0 | 0 | 2 | 0 |
+| Mode step, cold | 4 | 2 | 1 | 0 | 1 | 2 | 0 |
+| Studio body edit on Custom | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Studio lens edit (view keys only) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Settings edit (the Visualizers tab's save) | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+
+Each contract has four controls, each installed at the `widgets` store write: one more pass of the shared slice; one
+more pass of a mode slice the write is not for; one more copy of the section; and a slice memo that remembers nothing.
+Some click of each path breaks its contract under each control (a ceiling is the most a click of the path pays, and
+which clicks pay it depends on what the memo holds). The route write's controls for the counts beside the passes (one
+more composite build, `kwargs()` copy or section copy) stay. The worker's preparation is still not counted.
 
 ## Suggested order
 

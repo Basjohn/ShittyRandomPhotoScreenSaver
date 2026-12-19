@@ -1,10 +1,9 @@
 """Real-GL proof of the production celestial transfer and optional rim marks."""
-from dataclasses import asdict
 import numpy as np
 import pytest
 from OpenGL import GL as gl
 from core.settings.default_settings import DEFAULT_SETTINGS
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_mode_settings import require_mode_settings, Toggle
 from rendering.gl_programs.neon_celestial import NEON_CELESTIAL_GLSL
 from tools.labs.render_target import OffscreenRenderTarget
@@ -19,10 +18,10 @@ def test_rim_experiment_has_one_default_off_typed_settings_roundtrip():
     assert isinstance(entry,Toggle) and entry.bucket=='celestial'
     assert entry.when == (('shockwave_grid_sun_enabled',True),('shockwave_grid_celestial_glow_enabled',True))
     for enabled in (False,True):
-        model=SpotifyVisualizerSettings.from_mapping({key:enabled},apply_preset_overlay=False,resolve_preset_indices=False)
-        assert asdict(model)[key] is enabled
+        model=VisualizerSettings.from_mapping({key:enabled},apply_preset_overlay=False,resolve_preset_indices=False)
+        assert model.kwargs()[key] is enabled
         # The model's fields hold its active-mode mirrors under the old shared names: loaded, not hot, input.
-        assert asdict(SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(asdict(model)),apply_preset_overlay=False,resolve_preset_indices=False))[key] is enabled
+        assert VisualizerSettings.from_mapping(migrate_visualizer_section(model.kwargs()),apply_preset_overlay=False,resolve_preset_indices=False).kwargs()[key] is enabled
 
 
 @pytest.mark.qt

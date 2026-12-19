@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.settings.default_contract import require_canonical_default
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from core.settings.visualizer_mode_settings import (
     NON_BODY_BUCKETS,
@@ -151,7 +151,7 @@ def test_the_model_clamps_repairs_and_round_trips_every_control(spec):
             wild[control.key] = "not a value"
         else:
             wild[control.key] = "on"
-    model = SpotifyVisualizerSettings.from_mapping(wild, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(wild, apply_preset_overlay=False)
     for control in spec.controls:
         value = getattr(model, control.key)
         if isinstance(control, Slider):
@@ -262,5 +262,5 @@ def test_neon_glass_roughness_first_slider_step_respects_shared_material_floor()
     floor=_material_roughness(Scene3DMaterial((1.0,1.0,1.0),0.0,0.0))
     assert control.low == math.ceil(floor*control.scale)/control.scale
     assert control.admit(0.02,DEFAULTS[control.key]) == control.low
-    model=SpotifyVisualizerSettings.from_mapping({control.key:0.02},apply_preset_overlay=False)
+    model=VisualizerSettings.from_mapping({control.key:0.02},apply_preset_overlay=False)
     assert getattr(model,control.key)==control.low

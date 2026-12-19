@@ -163,13 +163,13 @@ def test_studio_and_rotate_glyph_clicks_use_one_shared_qml_signal(qt_app, qtbot)
 
 def test_default_visualizer_model_resolves_default_mode_and_first_preset():
     from core.settings.default_contract import require_canonical_default
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_mode_registry import get_preset_key
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
 
     section = require_canonical_default("widgets.spotify_visualizer")
-    bare = SpotifyVisualizerSettings()
-    model = SpotifyVisualizerSettings.from_mapping(section)
+    bare = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(section)
     assert bare.mode == model.mode == section["mode"]
     key = get_preset_key(model.mode)
     assert getattr(model, key) == section[key]

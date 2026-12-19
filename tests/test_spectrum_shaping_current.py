@@ -182,7 +182,7 @@ class TestPresetShapingKeys:
 
 class TestSettingsModelShaping:
     def test_from_mapping_picks_up_shaping(self):
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         mapping: Dict[str, Any] = {
             "spectrum_lane_strengths_linear": {"Bass": 0.70, "Low-Mid": 0.55, "Vocal": 0.65, "Hi-Mid": 0.80, "Treble": 0.95},
             "spectrum_wave_amplitude": 0.80,
@@ -191,7 +191,7 @@ class TestSettingsModelShaping:
             "spectrum_glow_intensity": 0.72,
             "spectrum_glow_color": [12, 240, 255, 220],
         }
-        model = SpotifyVisualizerSettings.from_mapping(mapping)
+        model = VisualizerSettings.from_mapping(mapping)
         assert model.spectrum_lane_strengths_linear["Bass"] == pytest.approx(0.70)
         assert model.spectrum_lane_strengths_linear["Treble"] == pytest.approx(0.95)
         assert model.spectrum_wave_amplitude == 0.80
@@ -201,24 +201,25 @@ class TestSettingsModelShaping:
         assert model.spectrum_glow_color == [12, 240, 255, 220]
 
     def test_to_dict_includes_shaping(self):
-        from core.settings.models import SpotifyVisualizerSettings
-        model = SpotifyVisualizerSettings(
-            spectrum_lane_strengths_linear={"Bass": 0.60, "Low-Mid": 0.55, "Vocal": 0.62, "Hi-Mid": 0.80, "Treble": 1.00},
+        from core.settings.models import VisualizerSettings
+        model = VisualizerSettings.from_mapping(
+            {"spectrum_lane_strengths_linear": {"Bass": 0.60, "Low-Mid": 0.55, "Vocal": 0.62, "Hi-Mid": 0.80,
+                                                "Treble": 1.00}},
+            apply_preset_overlay=False,
         )
         flat = model.to_dict()
         prefix = "widgets.spotify_visualizer"
         assert flat[f"{prefix}.spectrum_lane_strengths_linear"]["Bass"] == pytest.approx(0.60)
         # The unset mirrored lanes keep the model's own default (derived, never pinned: the operator edits defaults).
-        default_mirrored = SpotifyVisualizerSettings().spectrum_lane_strengths_mirrored
+        default_mirrored = VisualizerSettings.from_mapping({}, apply_preset_overlay=False).spectrum_lane_strengths_mirrored
         assert flat[f"{prefix}.spectrum_lane_strengths_mirrored"]["Bass"] == pytest.approx(default_mirrored["Bass"])
         assert flat[f"{prefix}.spectrum_glow_enabled"] is False
         assert flat[f"{prefix}.spectrum_glow_intensity"] == pytest.approx(0.55)
         assert f"{prefix}.spectrum_bar_profile" not in flat
 
     def test_no_spectrum_bar_profile_field(self):
-        from core.settings.models import SpotifyVisualizerSettings
-        import dataclasses
-        field_names = {f.name for f in dataclasses.fields(SpotifyVisualizerSettings)}
+        from core.settings.models import VisualizerSettings
+        field_names = set(VisualizerSettings.from_mapping({}, apply_preset_overlay=False).kwargs())
         assert "spectrum_bar_profile" not in field_names
         assert "spectrum_lane_strengths_linear" in field_names
 

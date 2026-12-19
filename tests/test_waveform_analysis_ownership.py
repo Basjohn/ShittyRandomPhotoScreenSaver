@@ -74,7 +74,7 @@ def test_the_workers_sensitivity_and_floor_never_move_what_waveform_shows(audit)
 # ---------------------------------------------------------------------------------------------- the owners
 def test_no_owner_offers_stores_or_authors_them():
     from core.settings.default_contract import require_canonical_default
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys, get_visualizer_mode_descriptor
     from core.settings.visualizer_mode_settings import require_mode_settings, spec_control
     from core.settings.visualizer_retired_modes import RETIRED_VISUALIZER_KEYS
@@ -86,8 +86,8 @@ def test_no_owner_offers_stores_or_authors_them():
     defaults = require_canonical_default(PREFIX)
     from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
     with pytest.raises(LegacyVisualizerInput):  # dropped where input is loaded, refused after
-        SpotifyVisualizerSettings.from_mapping({key: 0.5 for key in RETIRED}, apply_preset_overlay=False)
-    model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section({key: 0.5 for key in RETIRED}),
+        VisualizerSettings.from_mapping({key: 0.5 for key in RETIRED}, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(migrate_visualizer_section({key: 0.5 for key in RETIRED}),
                                                    apply_preset_overlay=False)
     settings_keys = {control.key for control in require_mode_settings(MODE).technical_controls(offered=False)}
     studio_keys = set(technical_properties(MODE, workspace="reactivity"))

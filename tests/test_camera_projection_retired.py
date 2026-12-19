@@ -28,7 +28,7 @@ _WITNESS_FOV = {"waveform_ribbon_camera_projection": 23.0, "extruded_bubble_came
 @pytest.mark.parametrize("key", _KEYS)
 def test_projection_control_default_and_typed_field_are_gone(key) -> None:
     from core.settings.default_contract import require_canonical_default
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_mode_settings import spec_control
 
     assert key in RETIRED_VISUALIZER_KEYS
@@ -37,8 +37,8 @@ def test_projection_control_default_and_typed_field_are_gone(key) -> None:
     from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
 
     with pytest.raises(LegacyVisualizerInput):  # dropped where input is loaded, refused after
-        SpotifyVisualizerSettings.from_mapping({key: "Orthographic"}, apply_preset_overlay=False)
-    model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section({key: "Orthographic"}),
+        VisualizerSettings.from_mapping({key: "Orthographic"}, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(migrate_visualizer_section({key: "Orthographic"}),
                                                    apply_preset_overlay=False)
     assert not hasattr(model, key)
     assert not any(name.endswith(key) for name in model.to_dict())

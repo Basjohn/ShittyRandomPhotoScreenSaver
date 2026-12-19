@@ -124,10 +124,10 @@ class TestInputGainModelRoundTrip:
 
     def test_defaults_follow_canonical_per_mode_authority(self):
         from core.settings.default_contract import require_canonical_default
-        from core.settings.models import PER_MODE_TECHNICAL_MODES, SpotifyVisualizerSettings
+        from core.settings.models import PER_MODE_TECHNICAL_MODES, VisualizerSettings
         from core.settings.visualizer_mode_registry import get_technical_profile_mode
 
-        model = SpotifyVisualizerSettings()
+        model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
         for mode in PER_MODE_TECHNICAL_MODES:
             key = f"{mode}_input_gain"
             assert getattr(model, key) == pytest.approx(
@@ -144,33 +144,28 @@ class TestInputGainModelRoundTrip:
         )
 
     def test_to_dict_contains_input_gain(self):
-        from core.settings.models import SpotifyVisualizerSettings
-        model = SpotifyVisualizerSettings(mode="spectrum", input_gain=0.75, spectrum_input_gain=0.5)
+        from core.settings.models import VisualizerSettings
+        model = VisualizerSettings.from_mapping({"mode": "spectrum", "spectrum_input_gain": 0.5},
+                                                apply_preset_overlay=False)
         data = model.to_dict()
         prefix = "widgets.spotify_visualizer"
+        assert model.input_gain == pytest.approx(0.5)       # the active mode's, derived and never stored
         assert f"{prefix}.input_gain" not in data
         assert data[f"{prefix}.spectrum_input_gain"] == 0.5
 
     def test_from_mapping_round_trip(self):
-        from core.settings.models import SpotifyVisualizerSettings
-        original = SpotifyVisualizerSettings(
-            mode="spectrum",
-            input_gain=0.6,
-            spectrum_input_gain=0.6,
-            bubble_input_gain=1.5,
-        )
+        from core.settings.models import VisualizerSettings
+        original = VisualizerSettings.from_mapping(
+            {"mode": "spectrum", "spectrum_input_gain": 0.6, "bubble_input_gain": 1.5}, apply_preset_overlay=False)
         data = original.to_dict()
-        restored = SpotifyVisualizerSettings.from_mapping(data, apply_preset_overlay=False)
+        restored = VisualizerSettings.from_mapping(data, apply_preset_overlay=False)
         assert abs(restored.input_gain - 0.6) < 1e-6
         assert abs(restored.bubble_input_gain - 1.5) < 1e-6
 
     def test_resolve_input_gain(self):
-        from core.settings.models import SpotifyVisualizerSettings
-        model = SpotifyVisualizerSettings(
-            input_gain=0.8,
-            spectrum_input_gain=0.4,
-            bubble_input_gain=1.2,
-        )
+        from core.settings.models import VisualizerSettings
+        model = VisualizerSettings.from_mapping({"spectrum_input_gain": 0.4, "bubble_input_gain": 1.2},
+                                                apply_preset_overlay=False)
         assert abs(model.resolve_input_gain("spectrum") - 0.4) < 1e-6
         assert abs(model.resolve_input_gain("bubble") - 1.2) < 1e-6
 

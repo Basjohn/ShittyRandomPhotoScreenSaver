@@ -3012,7 +3012,7 @@ class DisplayManager(QObject):
                     settings_model=model,
                     resolved_activation=activation,
                     technical_cache=technical_cache,
-                    logical_kwargs=asdict(model),
+                    logical_kwargs=model.kwargs(),
                     presentation_kwargs=self._visualizer_presentation_kwargs(model, target),
                     on_complete=on_complete,
                 )
@@ -3121,8 +3121,8 @@ class DisplayManager(QObject):
                         "[VIS_PRESETS] Quick preset cycle rejected malformed settings roots"
                     )
                     return False
-                # The step's one whole-section pass goes through the store, which remembers it: the completion's
-                # write derives from it instead of normalising twice more.
+                # The step's section is normalised through the store's preparation: the slices it changed, each
+                # remembered, so the completion's write costs identity checks.
                 prepare = getattr(settings, "prepare_visualizer_section_for_write", None)
                 if index is None:
                     target = resolve_next_visualizer_runtime_preset(
@@ -3156,7 +3156,7 @@ class DisplayManager(QObject):
                 settings_model=model,
                 resolved_activation=activation,
                 technical_cache=technical_cache,
-                logical_kwargs=asdict(model),
+                logical_kwargs=model.kwargs(),
                 presentation_kwargs=self._visualizer_presentation_kwargs(model, target.mode),
                 on_complete=(
                     lambda completed_mode, expected_owner=owner, resolved=target:
@@ -3168,8 +3168,6 @@ class DisplayManager(QObject):
                 ),
             )
         )
-        if accepted and prepared is not None:
-            settings.adopt_prepared_visualizer_preset_step(prepared)
         return accepted
 
     def _cycle_quick_visualizer_preset(self, direction: int = 1) -> None:
@@ -3186,7 +3184,7 @@ class DisplayManager(QObject):
         gpu = last_validated_gpu()
         _prepare_upscalers(section)
         # And each 3D quality feature the mode admits, resolved (``scene3d_vrs``: Small_Changes box 2.2).
-        return {**asdict(model), "scene3d_detail": resolve_visualizer_tier(section, str(mode_id), gpu=gpu),
+        return {**model.kwargs(), "scene3d_detail": resolve_visualizer_tier(section, str(mode_id), gpu=gpu),
                 **resolved_quality_features(section, str(mode_id))}
 
 

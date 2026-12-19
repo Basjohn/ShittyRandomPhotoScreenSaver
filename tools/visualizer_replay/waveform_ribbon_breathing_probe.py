@@ -130,13 +130,12 @@ def record(clips,output):
 
 def preset_controls(index):
     """Controls compiled from curated preset ``index`` (0-based) exactly as production configures it."""
-    from dataclasses import asdict
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
     activation=resolve_visualizer_activation_payload({'mode':'waveform_ribbon','preset_waveform_ribbon':index})
-    model=SpotifyVisualizerSettings.from_mapping(activation.resolved_config,apply_preset_overlay=False,resolve_preset_indices=False)
-    values={k:v for k,v in asdict(model).items() if k.startswith('waveform_ribbon_')}
+    model=VisualizerSettings.for_activation(activation.resolved_config)
+    values={k:v for k,v in model.kwargs().items() if k.startswith('waveform_ribbon_')}
     return CompiledWaveformSettings(values).controls
 
 

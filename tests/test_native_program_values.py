@@ -11,7 +11,6 @@ import dataclasses
 import json
 import shutil
 import subprocess
-from dataclasses import asdict
 from types import SimpleNamespace
 
 import pytest
@@ -21,7 +20,7 @@ from tests.test_qtquick_visualizer_spectrum import _logical, _spectrum_capture_p
 
 def _snapshot():
     import tests.test_qtquick_visualizer_spectrum as base
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from tests._visualizer_frozen_settings import frozen_visualizer_settings
     from widgets.spotify_visualizer.config_applier import _populate_shared_visualizer_extras
     from widgets.spotify_visualizer.render_state import compose_visualizer_render_snapshot
@@ -33,8 +32,8 @@ def _snapshot():
     get_visualizer_presentation_policy = base.get_visualizer_presentation_policy
 
     controller = VisualizerRuntimeController(runtime_generation=2, initial_mode="spectrum")
-    apply_presentation_vis_mode_kwargs(controller.presentation_state, asdict(SpotifyVisualizerSettings.from_mapping(
-        frozen_visualizer_settings("spectrum"), apply_preset_overlay=False)))
+    apply_presentation_vis_mode_kwargs(controller.presentation_state, VisualizerSettings.from_mapping(
+        frozen_visualizer_settings("spectrum"), apply_preset_overlay=False).kwargs())
     parameters: dict[str, object] = {}
     _populate_shared_visualizer_extras(parameters, SimpleNamespace(
         presentation_config_host=controller.presentation_state,

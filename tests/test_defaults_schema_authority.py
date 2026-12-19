@@ -368,7 +368,7 @@ def test_retired_visualizer_growth_is_invalidated_once_not_preserved_as_schema()
     snapshot = build_defaults_snapshot()
     visualizer = defaults["widgets"]["spotify_visualizer"]
     snapshot_visualizer = snapshot["widgets"]["spotify_visualizer"]
-    model = _text("core/settings/models/_spotify_visualizer.py")
+    model = "\n".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "core/settings/models/visualizer").glob("*.py")))  # the slice models
     normalizer = _text("core/settings/visualizer_migrations.py")  # retired where input is loaded
 
     retired = {

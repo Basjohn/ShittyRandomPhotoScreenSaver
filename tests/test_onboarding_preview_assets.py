@@ -168,7 +168,7 @@ def test_spectrum_preview_resolves_its_curated_preset_through_activation(monkeyp
     """
 
     from core.settings import visualizer_presets
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from tools import onboarding_preview_foundry
 
     activations = []
@@ -184,7 +184,7 @@ def test_spectrum_preview_resolves_its_curated_preset_through_activation(monkeyp
 
     assert len(activations) == 1 and activations[0].mode == "spectrum"
     assert not visualizer_presets.get_presets("spectrum")[activations[0].preset_index].is_custom
-    model = SpotifyVisualizerSettings.from_mapping(activations[0].resolved_config, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(activations[0].resolved_config, apply_preset_overlay=False)
     assert snapshot.logical.mode_id == "spectrum"
     assert snapshot.logical.common.bar_count == model.resolve_bar_count("spectrum")
 
@@ -195,7 +195,7 @@ def test_spectrum_preview_crosses_the_logical_capture_seam_with_its_settings(mon
     Test-owned frozen settings (never the mutable curated preset) decide the expected styling.
     """
 
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from tests._visualizer_frozen_settings import frozen_visualizer_settings
     from tools import onboarding_preview_foundry
     from widgets.spotify_visualizer import logical_frame_capture
@@ -203,7 +203,7 @@ def test_spectrum_preview_crosses_the_logical_capture_seam_with_its_settings(mon
     # Test-owned rainbow switches (fill off, border on) so each one is seen to travel independently.
     settings = {**frozen_visualizer_settings("spectrum"), "spectrum_rainbow_enabled": True,
                 "spectrum_unique_colors": True, "spectrum_rainbow_fill": False, "spectrum_rainbow_border": True}
-    model = SpotifyVisualizerSettings.from_mapping(settings, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(settings, apply_preset_overlay=False)
     expected_count = model.resolve_bar_count("spectrum")
     expected_fill = tuple(model.resolve_bar_fill_color("spectrum"))
     expected_border = tuple(model.resolve_bar_border_color("spectrum"))

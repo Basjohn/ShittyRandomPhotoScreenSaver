@@ -55,8 +55,7 @@ from widgets.spotify_visualizer.quick_display_visualizer_owner import (
 
 
 def _configure_visualizer(owner, *, playing=False):
-    from dataclasses import asdict
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from widgets.spotify_visualizer.technical_config import (
         build_technical_cache,
@@ -65,12 +64,12 @@ def _configure_visualizer(owner, *, playing=False):
 
     mode = owner.controller.mode_id
     activation = resolve_visualizer_activation_payload({"mode": mode, f"preset_{mode}": 0})
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         activation.resolved_config, apply_preset_overlay=False, resolve_preset_indices=False)
     owner.controller.settings_model = model
     owner.controller.record_resolved_activation(activation)
     owner.controller.technical_config_cache = build_technical_cache(None, model)
-    owner.configure(playing=playing, logical_kwargs=asdict(model), presentation_kwargs=asdict(model),
+    owner.configure(playing=playing, logical_kwargs=model.kwargs(), presentation_kwargs=model.kwargs(),
         technical_config=resolve_technical_config(owner.controller.technical_config_cache, mode))
 
 

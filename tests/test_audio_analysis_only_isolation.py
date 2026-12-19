@@ -5,7 +5,6 @@ preset values or historical pixel output are frozen as test authorities.
 """
 from __future__ import annotations
 
-from dataclasses import asdict
 
 import pytest
 
@@ -22,7 +21,7 @@ from widgets.spotify_visualizer.source_config_applier import (
 def _shockwave_profile(model):
     # Test-owned, complete source-shaper values, independent of shipped presets.
     return resolve_mode_source_config("shockwave_grid", {
-        **asdict(model),
+        **model.kwargs(),
         "shockwave_grid_mirrored": False,
         "shockwave_grid_shape_nodes": [[0.0, 0.9], [1.0, 0.9]],
         "shockwave_grid_notch_positions_linear": [
@@ -105,7 +104,7 @@ def test_shockwave_owns_real_shaped_horizon_and_clears_sphere_policy(qt_app, mon
 
     # The same shared engine must fence the previous shape when Sphere returns.
     calls.clear()
-    source_sphere = resolve_mode_source_config("sphere", asdict(model))
+    source_sphere = resolve_mode_source_config("sphere", model.kwargs())
     assert apply_engine_vis_mode_kwargs(engine, source_sphere) is True
     assert worker._spectrum_shaping_enabled is False
     assert worker.make_compute_snapshot()._spectrum_shaping_enabled is False
@@ -114,7 +113,7 @@ def test_shockwave_owns_real_shaped_horizon_and_clears_sphere_policy(qt_app, mon
     assert not calls, "Sphere unexpectedly inherited Shockwave's shaper"
 
     # Spectrum does not inherit Sphere's analysis-only admission either.
-    source_spectrum = resolve_mode_source_config("spectrum", asdict(model))
+    source_spectrum = resolve_mode_source_config("spectrum", model.kwargs())
     apply_engine_vis_mode_kwargs(engine, source_spectrum)
     assert worker._spectrum_shaping_enabled is True
     assert worker.make_compute_snapshot()._spectrum_shaping_enabled is True
@@ -122,7 +121,7 @@ def test_shockwave_owns_real_shaped_horizon_and_clears_sphere_policy(qt_app, mon
 
 def test_sphere_source_does_not_apply_spectrum_shape_to_engine(qt_app):
     model, _technical, engine, worker = _configured_sphere_worker()
-    source = resolve_mode_source_config("sphere", asdict(model))
+    source = resolve_mode_source_config("sphere", model.kwargs())
     assert source["_source_spectrum_shaping_enabled"] is False
     from widgets.spotify_visualizer.source_config_applier import SPECTRUM_SOURCE_CONFIG_KEYS
     assert not SPECTRUM_SOURCE_CONFIG_KEYS.intersection(source)
@@ -133,6 +132,6 @@ def test_sphere_source_does_not_apply_spectrum_shape_to_engine(qt_app):
     from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
     for descriptor in iter_all_visualizer_mode_descriptors():
         expected = descriptor.mode_id == "spectrum" or descriptor.spectrum_shape_controls
-        assert resolve_mode_source_config(descriptor.mode_id, asdict(model))[
+        assert resolve_mode_source_config(descriptor.mode_id, model.kwargs())[
             "_source_spectrum_shaping_enabled"
         ] is bool(expected)

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.settings.default_contract import require_canonical_default
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from rendering.gl_programs.heightfield import normalize_heightfield
 
 
@@ -42,7 +42,7 @@ def test_old_profiles_get_default_terrain_and_explicit_terrain_is_strict_and_det
     assert cached["shockwave_grid_shape_nodes"] == old["shockwave_grid_shape_nodes"]
     assert "shockwave_grid_allow_overflow" not in cached
     authored = deepcopy(FIELD)
-    model = SpotifyVisualizerSettings.from_mapping({**loaded, "shockwave_grid_terrain": authored},
+    model = VisualizerSettings.from_mapping({**loaded, "shockwave_grid_terrain": authored},
                                                    apply_preset_overlay=False)
     authored["heights"][0] = 0.91
     saved = model.to_dict()["widgets.spotify_visualizer.shockwave_grid_terrain"]
@@ -53,7 +53,7 @@ def test_old_profiles_get_default_terrain_and_explicit_terrain_is_strict_and_det
     assert snapshot["shockwave_grid_terrain"] == FIELD
     for bad in (None, {"version": 1, "size": 3, "heights": [0.0] * 8}):
         with pytest.raises(ValueError, match="heightfield"):
-            SpotifyVisualizerSettings.from_mapping({"shockwave_grid_terrain": bad}, apply_preset_overlay=False)
+            VisualizerSettings.from_mapping({"shockwave_grid_terrain": bad}, apply_preset_overlay=False)
 
 
 def test_terrain_is_packed_on_configuration_and_reused_by_identity_in_every_capture(monkeypatch):
@@ -192,11 +192,11 @@ def test_wire_display_model_projection_and_custom_preset_retention(monkeypatch):
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs, shockwave_grid_parameters
     key = 'shockwave_grid_wire_display'
     defaults = require_canonical_default('widgets.spotify_visualizer')
-    assert SpotifyVisualizerSettings.from_mapping({}, apply_preset_overlay=False).to_dict()[
+    assert VisualizerSettings.from_mapping({}, apply_preset_overlay=False).to_dict()[
         'widgets.spotify_visualizer.' + key] == 'Vertices'
     from core.settings.visualizer_mode_settings import spec_control
     for value in spec_control(key).choices:
-        model = SpotifyVisualizerSettings.from_mapping({key: value}, apply_preset_overlay=False)
+        model = VisualizerSettings.from_mapping({key: value}, apply_preset_overlay=False)
         stored = model.to_dict()['widgets.spotify_visualizer.' + key]
         assert stored == value
         owner = _packed_host()

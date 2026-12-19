@@ -119,13 +119,12 @@ def test_runtime_cycle_seeds_target_home_and_custom_does_not_become_a_pose_cache
     assert {k:target.visualizer_config[k] for k in KEYS}==HOME
     assert not set(KEYS)&set(target.custom_presets[MODE])
     from types import SimpleNamespace
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
     from widgets.spotify_visualizer.view_orbit import view_pose_values
-    from dataclasses import asdict
     owner=SimpleNamespace()
-    model=SpotifyVisualizerSettings.from_mapping(target.visualizer_config,apply_preset_overlay=False)
-    apply_presentation_vis_mode_kwargs(owner,asdict(model))
+    model=VisualizerSettings.from_mapping(target.visualizer_config,apply_preset_overlay=False)
+    apply_presentation_vis_mode_kwargs(owner,model.kwargs())
     assert view_pose_values(owner,MODE)==HOME
     # A saved manual adjustment survives activation/hydration of that same preset.
     adjusted={**target.visualizer_config,**LIVE}

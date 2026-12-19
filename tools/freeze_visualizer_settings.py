@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,12 +20,11 @@ OUTPUT = ROOT / "tests" / "fixtures" / "visualizer_frozen_settings"
 
 
 def resolved_settings(mode: str) -> dict:
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
 
     activation = resolve_visualizer_activation_payload({"mode": mode, f"preset_{mode}": 0}, mode=mode)
-    model = SpotifyVisualizerSettings.from_mapping(activation.resolved_config, apply_preset_overlay=False)
-    return asdict(model)
+    return VisualizerSettings.from_mapping(activation.resolved_config, apply_preset_overlay=False).kwargs()
 
 
 def load_frozen(mode: str) -> dict:

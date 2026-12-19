@@ -64,8 +64,7 @@ def test_turn_timing_names_the_first_frame_moving_in_the_new_direction():
 
 
 def test_observer_preserves_the_production_logical_and_quick_series(qt_app):
-    from dataclasses import asdict
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from tests._visualizer_frozen_settings import frozen_visualizer_settings
     from tools.visualizer_replay.driver import load_clips, replay_clip
 
@@ -76,6 +75,6 @@ def test_observer_preserves_the_production_logical_and_quick_series(qt_app):
     assert observed["metrics"] == ordinary["metrics"]
     assert observed["presentation_trace"] == ordinary["presentation_trace"]
     assert len(samples) == len(clip.frames) and tracks(samples)
-    expected = SpotifyVisualizerSettings.from_mapping(
-        frozen_visualizer_settings("bubble"), apply_preset_overlay=False, resolve_preset_indices=False)
-    assert settings == asdict(expected)
+    # What the activation draws (the active mode, its lenders and its borrowed keys), as the controller is given.
+    expected = VisualizerSettings.for_activation(frozen_visualizer_settings("bubble"))
+    assert settings == expected.kwargs()

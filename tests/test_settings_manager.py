@@ -1173,7 +1173,7 @@ class TestSettingsManagerManualFloorClamp:
         self,
         tmp_path: Path,
     ) -> None:
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models import VisualizerSettings
         from core.settings.visualizer_presets import get_custom_preset_index
 
         manager = _make_manager(tmp_path)
@@ -1211,7 +1211,7 @@ class TestSettingsManagerManualFloorClamp:
         assert "audio_block_size" not in vis
         assert "widgets.spotify_visualizer" not in repairs
 
-        model = SpotifyVisualizerSettings.from_mapping(
+        model = VisualizerSettings.from_mapping(
             vis,
             apply_preset_overlay=False,
             resolve_preset_indices=False,

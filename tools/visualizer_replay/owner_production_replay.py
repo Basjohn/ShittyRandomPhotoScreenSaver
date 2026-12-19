@@ -116,8 +116,6 @@ def _presentation_kwargs(model: Any, mode: str, *, acceptance_presentation: Any 
     """``DisplayManager._visualizer_presentation_kwargs`` with no Settings manager (the model plus the 3D tier).
     ``scene3d``: a harness's 3D section (``scene3d_quality_features``' keys, ``<mode>_<feature>``): its resolved
     quality features are added as the product adds them; without one none is (the stores were taken so)."""
-    from dataclasses import asdict
-
     if acceptance_presentation is not None:
         kwargs = acceptance_presentation.parameters(model, str(mode))
         if scene3d is not None:         # an expanded capture's given 3D section: its quality features, as a plain run adds them
@@ -128,7 +126,7 @@ def _presentation_kwargs(model: Any, mode: str, *, acceptance_presentation: Any 
     from core.settings.scene3d_quality import resolve_visualizer_tier
     from rendering.quick.bootstrap import last_validated_gpu
 
-    kwargs = {**asdict(model), "scene3d_detail": resolve_visualizer_tier(scene3d, str(mode), gpu=last_validated_gpu())}
+    kwargs = {**model.kwargs(), "scene3d_detail": resolve_visualizer_tier(scene3d, str(mode), gpu=last_validated_gpu())}
     if scene3d is not None:
         from core.settings.scene3d_quality_features import resolved_quality_features
 

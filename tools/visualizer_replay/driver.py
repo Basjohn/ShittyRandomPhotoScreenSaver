@@ -16,7 +16,6 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QCoreApplication, QEvent, QThread
 
-from core.settings.models import SpotifyVisualizerSettings
 from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy, iter_all_visualizer_mode_descriptors
 from core.settings.visualizer_presets import resolve_visualizer_activation_payload
 from widgets.spotify_visualizer.config_applier import (

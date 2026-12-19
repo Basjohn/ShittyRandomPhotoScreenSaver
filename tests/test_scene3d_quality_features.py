@@ -61,13 +61,13 @@ def test_vrs_auto_is_on_at_every_tier_and_a_choice_wins(tier):
 
 
 def test_an_activation_hands_the_mode_its_resolved_feature(tmp_path):
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from engine.display_manager import DisplayManager
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
 
     manager = _manager(tmp_path, "activation")
     display = SimpleNamespace(settings_manager=manager)
-    model = SpotifyVisualizerSettings()
+    model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
     assert DisplayManager._visualizer_presentation_kwargs(display, model, "waveform_ribbon")["scene3d_vrs"] is True
     assert "scene3d_vrs" not in DisplayManager._visualizer_presentation_kwargs(display, model, "spectrum")
     manager.set("scene3d.waveform_ribbon_vrs", "Off")

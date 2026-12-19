@@ -1,4 +1,4 @@
-"""Visualizer helper functions and constants used by SpotifyVisualizerSettings."""
+"""Visualizer helper functions and constants used by the slice models and their composite (``core.settings.models.visualizer``)."""
 from __future__ import annotations
 
 from copy import deepcopy

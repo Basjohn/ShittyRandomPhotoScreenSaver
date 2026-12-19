@@ -22,14 +22,14 @@ FRAMED = tuple(d.mode_id for d in iter_visualizer_mode_descriptors() if d.framed
 
 def _state(mode: str):
     """One side's presentation state for ``mode``, as its controller configures it."""
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
     from widgets.spotify_visualizer.presentation_state import install_default_presentation_state
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
 
     controller = VisualizerRuntimeController(runtime_generation=0, initial_mode=mode, engine_factory=lambda _n: None)
     install_default_presentation_state(controller.presentation_state)
-    model = SpotifyVisualizerSettings.from_mapping({**frozen_visualizer_settings(mode), "mode": mode},
+    model = VisualizerSettings.from_mapping({**frozen_visualizer_settings(mode), "mode": mode},
                                                    apply_preset_overlay=False, resolve_preset_indices=False)
     values = {key.removeprefix("widgets.spotify_visualizer."): value for key, value in model.to_dict().items()}
     apply_presentation_vis_mode_kwargs(controller.presentation_state,

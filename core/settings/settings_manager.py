@@ -41,7 +41,7 @@ from core.settings.resample_filter_input_compat import (
     normalize_resample_filter,
 )
 from core.settings.change_set import MAIN_OWNER, VISUALIZER_OWNER
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models.visualizer import VisualizerSettings
 from core.settings.structured_roots import (
     STRUCTURED_SETTINGS_ROOTS,
     merge_missing_structured_defaults,
@@ -49,11 +49,10 @@ from core.settings.structured_roots import (
 from core.settings.structured_input_compat import promote_legacy_structured_store_shape
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 from core.settings.visualizer_settings_snapshot import (
-    normalize_visualizer_section_from_canonical,
     normalize_visualizer_section_mapping,
+    remember_canonical_visualizer_slices,
 )
-from core.settings.visualizer_preset_indices import catalogue_state
-from core.settings.stored_values import freeze, same_stored_value, share_unchanged, thaw
+from core.settings.stored_values import freeze, same_stored_value, thaw
 from core.settings.visualizer_mode_activation import (
     ResolvedModeActivation,
     VisualizerModeActivationMemo,
@@ -70,32 +69,12 @@ _MANAGERS_BY_STORE: "weakref.WeakKeyDictionary[object, weakref.WeakSet[SettingsM
     weakref.WeakKeyDictionary()
 )
 _NO_EXPLICIT_DEFAULT = object()
-# Per store: (preset catalogue, ((input, canonical) Visualizer section, ...)) - see _normalize_visualizer_section_locked.
-_VISUALIZER_NORMALIZATION_MEMOS: "weakref.WeakKeyDictionary[object, tuple[Any, tuple]]" = weakref.WeakKeyDictionary()
 # Per store: each Visualizer mode's activation from the stored section - see resolve_visualizer_mode_activation.
 _VISUALIZER_ACTIVATION_MEMOS: "weakref.WeakKeyDictionary[object, VisualizerModeActivationMemo]" = (
     weakref.WeakKeyDictionary()
 )
 # Per store: the preset steps prepared for the next click - see prepare_visualizer_preset_steps.
 _VISUALIZER_PREPARED_STEPS: "weakref.WeakKeyDictionary[object, PreparedPresetSteps]" = weakref.WeakKeyDictionary()
-
-
-def _prepare_visualizer_section(section: Mapping[str, Any]) -> tuple[Dict[str, Any], tuple | None]:
-    """One whole-section pass for a write: (the canonical section, its top level the caller's own; (catalogue, its
-    frozen form, which shares the frozen nested values) for the write to derive from, or None when the preset
-    catalogue changed during the pass). Pure: no store state."""
-    try:
-        before = catalogue_state()
-    except Exception:
-        before = None
-    canonical = normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
-    private = freeze(canonical)
-    try:
-        after = catalogue_state()
-    except Exception:
-        after = None
-    # Never label a result with a catalogue that changed while it was prepared.
-    return canonical, ((before, private) if before is not None and before == after else None)
 
 
 class SettingsManager(QObject):
@@ -270,9 +249,9 @@ class SettingsManager(QObject):
             )
 
         try:
-            self._seed_visualizer_normalization_memo()
+            self._seed_visualizer_slice_memo()
         except Exception:
-            logger.debug("Visualizer normalization memo seed failed", exc_info=True)
+            logger.debug("Visualizer slice memo seed failed", exc_info=True)
 
         # Diagnostic snapshot so widget enable/monitor issues can be traced
         # without guessing what QSettings returned on this machine. The
@@ -769,27 +748,11 @@ class SettingsManager(QObject):
         return peek(key, default) if peek is not None else self._settings.value(key, default)
 
     def prepare_visualizer_section_for_write(self, section: Mapping[str, Any]) -> Dict[str, Any]:
-        """Normalize a UI merge and remember a private canonical value for its subsequent write.
-
-        The caller owns the returned mapping, including its nested values. A later write still goes through
-        normal admission: mutations or a changed preset catalogue invalidate canonical reuse.
-        """
-        # The pass is a pure function of ``section`` and the catalogue, so it runs outside the store's lock (a preset
-        # click prepares on the GUI thread; other threads' settings reads must not wait the pass out); only the
-        # memo is recorded under it.
-        canonical, write_pair = _prepare_visualizer_section(section)
-        with self._lock:
-            self._record_visualizer_write_pair_locked(write_pair)
-        return canonical
-
-    def _record_visualizer_write_pair_locked(self, write_pair: tuple | None) -> None:
-        """Remember a prepared (catalogue, private canonical) section for the next write to derive from; None (the
-        catalogue changed while it was prepared) forgets the store's pair instead of labelling it wrongly."""
-        if write_pair is not None:
-            catalogue, private = write_pair
-            _VISUALIZER_NORMALIZATION_MEMOS[self._settings] = (catalogue, ((private, private),))
-        else:
-            _VISUALIZER_NORMALIZATION_MEMOS.pop(self._settings, None)
+        """The canonical section of a UI merge or a preset step, for its write: each slice it changed normalised alone
+        and remembered (``visualizer_settings_snapshot``'s slice memo), so the write that stores it costs identity
+        checks. The caller owns the returned mapping's top level; its nested values are frozen. Pure: it runs outside
+        the store's lock (a preset click prepares on the GUI thread; other threads' settings reads never wait on it)."""
+        return normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
 
     def prepare_visualizer_preset_steps(self, mode: str, directions: tuple[int, ...] = (1, -1)) -> int:
         """Resolve the preset steps ``mode``'s next click may make from the stored section now, for that click to take
@@ -822,23 +785,18 @@ class SettingsManager(QObject):
         custom_copy = {} if custom is None else custom
         prepared = 0
         for direction in missing:
-            pairs: list[tuple | None] = []
-
-            def normalize(candidate: Mapping[str, Any]) -> Dict[str, Any]:
-                canonical, write_pair = _prepare_visualizer_section(candidate)
-                pairs.append(write_pair)
-                return canonical
 
             try:
                 target = resolve_next_visualizer_runtime_preset(
-                    section_copy, custom_copy, mode=mode_key, direction=direction, normalize_section=normalize,
+                    section_copy, custom_copy, mode=mode_key, direction=direction,
+                    normalize_section=self.prepare_visualizer_section_for_write,
                 )
                 activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
             except (TypeError, ValueError, KeyError, RuntimeError):
                 # No step to prepare (a mode with one drawable preset or none authored, a malformed section): the
                 # click resolves it, and reports it, itself.
                 continue
-            step = PreparedPresetStep(target, activation, model, pairs[-1] if pairs else None)
+            step = PreparedPresetStep(target, activation, model)
             with self._lock:
                 widgets = self._peek_locked('widgets')
                 current = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
@@ -852,8 +810,7 @@ class SettingsManager(QObject):
     def take_prepared_visualizer_preset_step(self, mode: str, direction: int) -> PreparedPresetStep | None:
         """The preset step ``prepare_visualizer_preset_steps`` resolved for ``mode`` and ``direction``, while the
         stored section, Custom cache, catalogue and abilities are the ones it was resolved from; None otherwise (the
-        click resolves it then). Taken once; the click hands it to ``adopt_prepared_visualizer_preset_step`` once the
-        owner accepts it."""
+        click resolves it then). Taken once."""
         from core.settings.visualizer_mode_activation import inputs_token
         from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 
@@ -866,75 +823,33 @@ class SettingsManager(QObject):
             custom = self._peek_locked(VISUALIZER_CUSTOM_STORAGE_KEY)
             return steps.take(section, custom, inputs_token(), str(mode), int(direction))
 
-    def adopt_prepared_visualizer_preset_step(self, step: PreparedPresetStep) -> None:
-        """An accepted click's step: its completion's write derives from the step's canonical section, as a click
-        that prepared its own would (``prepare_visualizer_section_for_write``). Only once accepted: a click the owner
-        refuses (an activation still in flight) leaves the pair that activation's completion derives from."""
+    def _remember_stored_visualizer_slices_locked(self) -> None:
+        """Remember the stored section's slices as canonical (after a normalised write or a view write: the store keeps
+        each changed value it was handed and each unchanged one it held, so its slices hold the canonical values), so
+        the next pass over the very same objects costs identity checks."""
+        widgets = self._peek_locked('widgets', {})
+        stored = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
+        slices = getattr(stored, "slices", None)
+        if slices is not None:
+            remember_canonical_visualizer_slices(slices)
+
+    def _seed_visualizer_slice_memo(self) -> None:
+        """At load, normalise the stored Visualizer section once (a lifecycle cost: every slice is remembered) and,
+        when the stored section is already canonical, remember its own slices too, so the session's first write that
+        holds them (a display move's Save) costs identity checks. A stored section that is not canonical is not
+        labelled so: its first write pays the slices that differ."""
+        from core.settings.visualizer_settings_snapshot import canonical_visualizer_slices
+
         with self._lock:
-            self._record_visualizer_write_pair_locked(step.write_pair)
-
-    def _normalize_visualizer_section_locked(self, section: Mapping[str, Any]) -> Dict[str, Any]:
-        """The canonical Visualizer section, re-normalising only what changed since a known canonical one.
-
-        A whole-section normalisation costs 15-27 ms on a real profile; a display move's Save changes only the
-        widget's route (1C.2). When the section differs from a remembered (input, canonical) pair of this store
-        only in key-local settings, the canonical section is derived from that pair; otherwise it is normalised
-        whole. The pairs hold only for the preset catalogue they were made under.
-        """
-        derived = self._derive_visualizer_section_locked(section)
-        if derived is not None:
-            return derived
-        return normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
-
-    def _derive_visualizer_section_locked(self, section: Mapping[str, Any]) -> Dict[str, Any] | None:
-        """The canonical section derived from a remembered (input, canonical) pair of this store under the current
-        preset catalogue, or None when none covers ``section`` (the caller then normalises whole)."""
-        memo = _VISUALIZER_NORMALIZATION_MEMOS.get(self._settings)
-        if memo is None:
-            return None
-        try:
-            catalogue = catalogue_state()
-        except Exception:
-            return None
-        if catalogue != memo[0]:
-            return None
-        for base_in, base_out in memo[1]:
-            derived = normalize_visualizer_section_from_canonical(base_in, base_out, section)
-            if derived is not None:
-                return derived
-        return None
-
-    def _remember_canonical_visualizer_section_locked(
-        self, pairs: tuple[tuple[Mapping[str, Any], Mapping[str, Any]], ...],
-    ) -> None:
-        """Remember (input, canonical) Visualizer sections no one changes (stored objects or private copies).
-
-        A canonical section is its own normalisation (the normaliser is idempotent), so the stored result of a
-        widgets write is remembered as (stored, stored).
-        """
-        try:
-            catalogue = catalogue_state()
-        except Exception:
-            _VISUALIZER_NORMALIZATION_MEMOS.pop(self._settings, None)
-            return
-        _VISUALIZER_NORMALIZATION_MEMOS[self._settings] = (catalogue, pairs)
-
-    def _seed_visualizer_normalization_memo(self) -> None:
-        """At load, remember the stored Visualizer section's normalisation once per store (a lifecycle cost), so
-        the first widgets write of a session (a display move's Save) derives its section instead of paying for it."""
-        with self._lock:
-            if self._settings in _VISUALIZER_NORMALIZATION_MEMOS:
-                return
             widgets = self._peek_locked('widgets')
             stored = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
-            if not isinstance(stored, Mapping):
-                return
-            # The canonical section shares every value it has in common with the stored one (the stored section
-            # itself when it is already canonical), so a write derived from it shares them with the store too.
-            canonical = share_unchanged(
-                stored, normalize_visualizer_section_mapping(stored, apply_preset_overlay=False),
-            )
-            self._remember_canonical_visualizer_section_locked(((stored, canonical), (canonical, canonical)))
+        slices = getattr(stored, "slices", None)
+        if slices is None:
+            return
+        canonical = canonical_visualizer_slices(stored)
+        if all(same_stored_value(slices.get(slice_id, {}), values) for slice_id, values in canonical.items()):
+            with self._lock:
+                self._remember_stored_visualizer_slices_locked()
 
     def _store_widgets_root_locked(self, value: Any) -> Mapping[str, Any]:
         """Persist the canonical widgets root under the current lock; returns the stored root itself: frozen
@@ -942,7 +857,10 @@ class SettingsManager(QObject):
         widgets_dict = dict(value) if isinstance(value, Mapping) else {}
         vis_section = widgets_dict.get("spotify_visualizer")
         if isinstance(vis_section, Mapping):
-            widgets_dict["spotify_visualizer"] = self._normalize_visualizer_section_locked(vis_section)
+            # Each slice the write changed is normalised alone; the others are the memo's (the stored ones, by
+            # identity: ``_remember_stored_visualizer_slices_locked``).
+            widgets_dict["spotify_visualizer"] = normalize_visualizer_section_mapping(
+                vis_section, apply_preset_overlay=False)
         from core.settings.monitor_routes import (
             BINDINGS_KEY, current_screen_identities, reconcile_monitor_bindings,
         )
@@ -954,12 +872,7 @@ class SettingsManager(QObject):
         )
         changed = self._settings.setValue('widgets', widgets_dict)
         if isinstance(vis_section, Mapping) and changed is True:
-            # The store now holds its own copy of this canonical section (an unchanged write keeps the old one,
-            # equal but not necessarily of the same types, so it is not remembered).
-            stored = self._peek_locked('widgets', {})
-            stored = stored.get('spotify_visualizer') if isinstance(stored, Mapping) else None
-            if isinstance(stored, Mapping):
-                self._remember_canonical_visualizer_section_locked(((stored, stored),))
+            self._remember_stored_visualizer_slices_locked()
         return self._peek_locked('widgets', {})
 
     def _store_transitions_root_locked(self, value: Any) -> Mapping[str, Any]:
@@ -1611,16 +1524,13 @@ class SettingsManager(QObject):
             normalize_visualizer_custom_snapshot_cache,
         )
 
-        # A step resolved through the store's preparation (``prepare_visualizer_section_for_write``) is derived from
-        # the canonical section the store remembered for it; anything else is normalised whole, as before.
-        with self._lock:
-            normalized_section = self._derive_visualizer_section_locked(visualizer_section)
-        if normalized_section is None:
-            normalized_section = normalize_visualizer_section_mapping(
-                dict(visualizer_section),
-                apply_preset_overlay=False,
-                resolve_preset_indices=False,
-            )
+        # A step resolved through the store's preparation (``prepare_visualizer_section_for_write``) holds the slice
+        # memo's own canonical slices, so this costs identity checks; any other section pays the slices it changed.
+        normalized_section = normalize_visualizer_section_mapping(
+            visualizer_section,
+            apply_preset_overlay=False,
+            resolve_preset_indices=False,
+        )
         with self._lock:
             stored_cache = self._peek_locked('visualizer_custom_presets', {})
         # Only snapshots that differ from the stored ones are normalized again.
@@ -1659,34 +1569,14 @@ class SettingsManager(QObject):
             old = {key: section.get(key) for key in changed}           # stored values: frozen, shared
             patched = {**section, **changed}
             self._settings.setValue('widgets', {**widgets, 'spotify_visualizer': patched})
-            self._remember_patched_visualizer_section_locked(section, changed)
+            # The view's values are admitted by their controls, canonical as stored: the patched slices are kept.
+            self._remember_stored_visualizer_slices_locked()
             self._invalidate_cache_for_key_locked('widgets.spotify_visualizer')
             self._settings.sync()
 
         for key, value in changed.items():
             self._publish_store_change(f'widgets.spotify_visualizer.{key}', value, old[key])
         return thaw(stored)
-
-    def _remember_patched_visualizer_section_locked(self, previous: Mapping[str, Any], changed: Mapping[str, Any]) -> None:
-        """After a view write, the canonical form of the new stored section is the remembered canonical form of the
-        previous one with the view's own (key-local) values, so the next widgets write still derives its section
-        instead of normalising it whole. Nothing is remembered when the previous section had no known canonical form
-        (the memo's older pairs stay true either way)."""
-        memo = _VISUALIZER_NORMALIZATION_MEMOS.get(self._settings)
-        if memo is None:
-            return
-        try:
-            if catalogue_state() != memo[0]:
-                return
-        except Exception:
-            return
-        canonical = next((base_out for base_in, base_out in memo[1] if base_in is previous), None)
-        widgets = self._peek_locked('widgets', {})
-        stored = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
-        if canonical is None or not isinstance(stored, Mapping):
-            return
-        derived = share_unchanged(stored, {**canonical, **changed})
-        self._remember_canonical_visualizer_section_locked(((stored, derived), (derived, derived)))
 
     def _invalidate_cache_for_key_locked(self, key: str) -> None:
         """Invalidate cached values tied to *key* (and descendants)."""
@@ -1827,9 +1717,9 @@ class SettingsManager(QObject):
                 self.set(k, v)
 
     # Typed helpers -----------------------------------------------------
-    def get_spotify_visualizer_settings(self) -> SpotifyVisualizerSettings:
-        """Return typed settings for the Spotify visualizer widget."""
-        return SpotifyVisualizerSettings.from_settings(self)
+    def get_spotify_visualizer_settings(self) -> VisualizerSettings:
+        """Return typed settings for the Spotify visualizer widget: every mode's (``VisualizerSettings``)."""
+        return VisualizerSettings.from_settings(self)
 
     def resolve_visualizer_mode_activation(self, mode: str) -> ResolvedModeActivation | None:
         """The stored Visualizer section's canonical activation with ``mode`` active, and its settings model.
@@ -1867,7 +1757,7 @@ class SettingsManager(QObject):
                 memo.remember(section, target, resolved, token=token)
         return resolved
 
-    def set_spotify_visualizer_settings(self, model: SpotifyVisualizerSettings) -> None:
+    def set_spotify_visualizer_settings(self, model: VisualizerSettings) -> None:
         """Persist one typed visualizer snapshot as an atomic widgets-root write.
 
         Build the complete section first, then normalize and persist it through

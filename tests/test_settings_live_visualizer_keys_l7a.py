@@ -149,13 +149,16 @@ def test_the_renewed_owners_cycle_skips_the_modes_the_session_disabled(vrig):
 
 
 def test_negative_control_an_owner_holding_the_session_start_activation_cycles_onto_a_disabled_mode(vrig):
+    import copy
     from dataclasses import replace
 
     m = vrig
     _running_mode, stale_next, start = _disable_the_running_mode(m)
     _close(m.rig)
     controller = _running(m).controller
-    controller.settings_model = replace(controller.settings_model, mode_activation=start)
+    held = copy.copy(controller.settings_model)          # the owner's model, its shared slice at the session start
+    held.shared = replace(held.shared, mode_activation=start)
+    controller.settings_model = held
     assert _cycle_target(m) == [stale_next]
 
 

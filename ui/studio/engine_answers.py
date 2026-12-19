@@ -378,12 +378,10 @@ class EngineAnswerMode:
     def mode_kwargs(self, values: Mapping[str, Any]) -> dict:
         """The per-mode kwargs the production configuration applies (``configure_offline_controller``'s own steps),
         plus the 3D Detail tier the display hands the presentation (``scene3d_detail``) when the values carry it."""
-        from dataclasses import asdict
-        from core.settings.models import SpotifyVisualizerSettings
+        from core.settings.models.visualizer import VisualizerSettings
         from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
-        model = SpotifyVisualizerSettings.from_mapping(self.resolved_settings(values), apply_preset_overlay=False,
-                                                       resolve_preset_indices=False)
-        out = resolve_mode_source_config(self.mode_id, asdict(model))
+        model = VisualizerSettings.for_activation(self.resolved_settings(values))
+        out = resolve_mode_source_config(self.mode_id, model.kwargs())
         out.update(self.context(values))
         return out
 

@@ -116,10 +116,10 @@ def _settings_cache(manager, mode, wild):
 
 @pytest.mark.parametrize("mode", [m for m in MODES if _wild(m)])
 def test_settings_the_studio_and_the_model_admit_a_technical_value_identically(manager, mode):
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from ui.studio.registry import create_adapter
     wild = _wild(mode)
-    model = SpotifyVisualizerSettings.from_mapping({"mode": mode, **wild}, apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping({"mode": mode, **wild}, apply_preset_overlay=False)
     schema = create_adapter(mode).schema()
     for key, value in wild.items():
         default = require_canonical_default(f"widgets.spotify_visualizer.{key}")

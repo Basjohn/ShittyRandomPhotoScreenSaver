@@ -32,11 +32,11 @@ def test_signed_gains_scale_existing_and_forming_drift_without_scaling_stream(la
 
 
 def test_gain_endpoints_admit_signed_domain_and_default_to_existing_calibration():
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from core.settings.visualizer_mode_settings import spec_control
     from tests._visualizer_frozen_settings import frozen_visualizer_settings
     from widgets.spotify_visualizer.extruded_bubble_frame_runtime import controls_from_parameters
-    model=SpotifyVisualizerSettings.from_mapping({},apply_preset_overlay=False)
+    model=VisualizerSettings.from_mapping({},apply_preset_overlay=False)
     for suffix in ('large','small','fused'):
         key='extruded_bubble_drift_'+suffix
         assert getattr(model,key)==[1.,1.]

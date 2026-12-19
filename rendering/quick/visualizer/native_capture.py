@@ -190,10 +190,26 @@ def capture_ratio(requested: float) -> float:
 
 
 def release_hidden_host(owner: Any) -> None:
-    """``owner``'s resident scene is gone: captures may resize the host again."""
+    """``owner``'s resident scene is gone: captures may resize the host again, and the kept window forgets the pointer
+    the scene was given (``_forget_pointer``)."""
     global _resident
     if _resident is not None and _resident.owner is owner:
+        _forget_pointer(_resident.host)
         _resident = None
+
+
+def _forget_pointer(host: Any) -> None:
+    """The kept host's window outlives each resident scene, and with it the pointer position and hover its last scene
+    was sent: the next scene's hover handlers would find themselves under that position at their first frame (a Show
+    On Hover reveal held open by a pointer that left with the previous test). A Leave clears both, as the pointer
+    leaving a real window does."""
+    import shiboken6
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    held = _windows.get(id(host))
+    if held is None or held[2]() is not host or host.closed or not shiboken6.isValid(held[0]):
+        return                              # the window was never handed out: no scene was sent a pointer
+    QCoreApplication.sendEvent(held[0], QEvent(QEvent.Type.Leave))
 
 
 def _forget_windows() -> None:

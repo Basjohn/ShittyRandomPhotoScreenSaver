@@ -61,6 +61,9 @@ def test_the_window_host_takes_a_quick_window_and_refuses_anything_else(core, qt
 
     window = QQuickWindow()                                       # never shown: no frame, no device
     plain = QObject()
+    # The module's count is the process's: an earlier test's display keeps the process's one hidden host for the next
+    # (``native_capture.claim_hidden_host``), so this test answers for the hosts it made, none left.
+    before = core.live_hosts()
     try:
         host = core.attach_host(window)
         assert isinstance(host, native.WindowHost)
@@ -85,7 +88,7 @@ def test_the_window_host_takes_a_quick_window_and_refuses_anything_else(core, qt
             core.module.host_attach("window", 0)
         with pytest.raises(ValueError):
             core.module.host_attach("hidden", shiboken6.getCppPointer(window)[0], 64, 64)
-        assert core.live_hosts() == 0
+        assert core.live_hosts() == before
     finally:
         plain.deleteLater()
         window.deleteLater()

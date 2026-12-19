@@ -299,7 +299,7 @@ def test_the_binding_hands_the_owner_the_activations_resolved_inputs(constructed
     # Checkpoint audit 6, A6-L4: the owner's configure records the activation the binding resolved (settings model,
     # resolved activation, technical cache); ``activation=None`` keeps what the controller holds, so a binding that
     # dropped the keyword would leave the controller with no model and an empty technical cache, silently.
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
 
     host = _StubHost(3)
@@ -309,7 +309,7 @@ def test_the_binding_hands_the_owner_the_activations_resolved_inputs(constructed
     activation = owner.configured.get("activation")
     assert activation is not None and set(activation) == {"settings_model", "resolved_activation", "technical_cache"}
     model = activation["settings_model"]
-    assert isinstance(model, SpotifyVisualizerSettings) and model.mode == owner.controller.mode_id
+    assert isinstance(model, VisualizerSettings) and model.mode == owner.controller.mode_id
     assert activation["resolved_activation"] is not None and activation["resolved_activation"].mode == model.mode
     assert isinstance(activation["technical_cache"], dict) and activation["technical_cache"]
     assert owner.configured["playing"] is False

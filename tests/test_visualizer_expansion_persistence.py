@@ -18,7 +18,7 @@ import pytest
 from core.settings.default_contract import DASHBOARD_PROFILE, NORMAL_PROFILE, require_canonical_default
 from core.settings.defaults import get_default_settings
 from core.settings import models
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key, is_mode_active
 from core.settings.visualizer_presets import (
@@ -72,10 +72,10 @@ def test_canonical_default_is_a_bool_in_every_profile(profile):
 
 
 def test_typed_model_field_defaults_from_canonical_authority_and_serialises():
-    model = SpotifyVisualizerSettings()
+    model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
     assert model.expanded_display_requested is _canonical()
-    model.expanded_display_requested = _flipped()
-    assert model.to_dict()[DOTTED] is _flipped()
+    flipped = VisualizerSettings.from_mapping({KEY: _flipped()}, apply_preset_overlay=False)
+    assert flipped.to_dict()[DOTTED] is _flipped()
 
 
 @pytest.mark.parametrize(("raw", "expected"), [
@@ -93,8 +93,9 @@ def test_normaliser_falls_back_to_the_canonical_default_for_malformed_input(raw)
 
 
 def test_model_construction_normalises_a_hand_built_value():
-    assert SpotifyVisualizerSettings(expanded_display_requested="off").expanded_display_requested is False
-    assert SpotifyVisualizerSettings(expanded_display_requested="on").expanded_display_requested is True
+    for raw, expected in (("off", False), ("on", True)):
+        model = VisualizerSettings.from_mapping({KEY: raw}, apply_preset_overlay=False)
+        assert model.expanded_display_requested is expected
 
 
 @pytest.mark.parametrize("value", [True, False])
@@ -227,8 +228,9 @@ def test_typed_settings_write_round_trips_the_intent(tmp_path):
     manager = _manager(tmp_path)
     model = manager.get_spotify_visualizer_settings()
     assert model.expanded_display_requested is _canonical()
-    model.expanded_display_requested = _flipped()
-    manager.set_spotify_visualizer_settings(model)
+    # The model is a value: the write is given one holding the flipped intent.
+    flipped = VisualizerSettings.from_mapping({**model.to_dict(), DOTTED: _flipped()}, apply_preset_overlay=False)
+    manager.set_spotify_visualizer_settings(flipped)
     assert manager.get(DOTTED) is _flipped()
     assert manager.get_spotify_visualizer_settings().expanded_display_requested is _flipped()
 

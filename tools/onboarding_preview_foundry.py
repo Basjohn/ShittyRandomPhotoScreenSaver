@@ -1492,7 +1492,7 @@ def _build_spectrum_preview_snapshot(*, width: int, height: int, mode: str = "sp
     from dataclasses import asdict
 
     from core.settings.default_contract import require_canonical_default
-    from core.settings.models import ShadowSettings, SpotifyVisualizerSettings
+    from core.settings.models import ShadowSettings, VisualizerSettings
     from core.settings.shadow_direction import (
         resolve_directional_extensions,
         resolve_signed_offset,
@@ -1545,11 +1545,11 @@ def _build_spectrum_preview_snapshot(*, width: int, height: int, mode: str = "sp
             mode=mode,
         )
         settings = activation.resolved_config
-    model = SpotifyVisualizerSettings.from_mapping(
+    model = VisualizerSettings.from_mapping(
         settings,
         apply_preset_overlay=False,
     )
-    resolved = asdict(model)
+    resolved = model.kwargs()
     controller = VisualizerRuntimeController(
         runtime_generation=1,
         bar_count=model.resolve_bar_count(get_technical_profile_mode(mode)),

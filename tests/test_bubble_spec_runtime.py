@@ -1,11 +1,10 @@
 """Bubble settings reach the established consumers once, with preserved runtime limits."""
-from dataclasses import asdict
 from types import SimpleNamespace
 
 import pytest
 
 from core.settings.default_contract import require_canonical_default
-from core.settings.models import SpotifyVisualizerSettings
+from core.settings.models import VisualizerSettings
 from core.settings.visualizer_mode_settings import require_mode_settings
 from widgets.spotify_visualizer.config_applier import (
     apply_logical_vis_mode_kwargs, apply_presentation_vis_mode_kwargs,
@@ -47,11 +46,11 @@ def test_each_bubble_control_is_applied_once_per_actual_consumer():
     ('bubble_bounce_big_pct',62.9,62),
 ])
 def test_stored_intent_and_runtime_ranges_preserve_existing_bubble_behavior(key,stored,runtime):
-    model = SpotifyVisualizerSettings.from_mapping({key:stored},apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping({key:stored},apply_preset_overlay=False)
     expected = int(stored) if key in {'bubble_big_count','bubble_bounce_big_pct'} else stored
     assert getattr(model,key) == pytest.approx(expected)
     logical = SimpleNamespace()
-    apply_logical_vis_mode_kwargs(logical,asdict(model))
+    apply_logical_vis_mode_kwargs(logical,model.kwargs())
     assert getattr(logical,'_'+key) == pytest.approx(runtime)
 
 
@@ -59,9 +58,9 @@ def test_stored_intent_and_runtime_ranges_preserve_existing_bubble_behavior(key,
 def test_gradient_ingress_migrates_once_then_round_trips_canonically(version,direction):
     from core.settings.visualizer_migrations import migrate_visualizer_section
     raw = {'bubble_gradient_direction':'top','bubble_gradient_semantics_version':version}
-    model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(raw),apply_preset_overlay=False)
+    model = VisualizerSettings.from_mapping(migrate_visualizer_section(raw),apply_preset_overlay=False)
     assert model.bubble_gradient_direction == direction
     saved = model.to_dict()
     assert saved['widgets.spotify_visualizer.bubble_gradient_semantics_version'] == 2
-    reloaded = SpotifyVisualizerSettings.from_mapping(saved,apply_preset_overlay=False)
+    reloaded = VisualizerSettings.from_mapping(saved,apply_preset_overlay=False)
     assert reloaded.bubble_gradient_direction == direction

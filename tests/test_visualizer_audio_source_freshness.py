@@ -6,7 +6,7 @@ last-read slot and the tick saw "no new audio" (~23% of Spectrum ticks; the bars
 """
 from __future__ import annotations
 
-from dataclasses import asdict, replace
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -101,10 +101,10 @@ def _music_clip(seconds):
 
 
 def _model(mode):
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from tests._visualizer_frozen_settings import frozen_visualizer_settings
 
-    return SpotifyVisualizerSettings.from_mapping(
+    return VisualizerSettings.from_mapping(
         frozen_visualizer_settings(mode), apply_preset_overlay=False, resolve_preset_indices=False)
 
 
@@ -125,8 +125,8 @@ def _production_hot_swap(controller, engine, target):
             resolve_spectrum_motion_span_px(offline_canonical_presentation("spectrum")))
     generation, activation_id = commit_logical_activation(
         controller, kind="mode", target=target, settings_model=model, resolved_activation=None,
-        technical_cache=build_technical_cache(None, model), logical_kwargs=asdict(model),
-        presentation_kwargs=asdict(model))
+        technical_cache=build_technical_cache(None, model), logical_kwargs=model.kwargs(),
+        presentation_kwargs=model.kwargs())
     controller.begin_render_activation(engine_generation=generation, activation_id=activation_id)
 
 

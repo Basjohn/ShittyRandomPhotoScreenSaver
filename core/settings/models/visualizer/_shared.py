@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Mapping, Tuple
 
 from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
-from core.settings.models.visualizer._mode_model import VISUALIZER_PREFIX, visualizer_default
+from core.settings.models.visualizer._mode_model import VISUALIZER_PREFIX, admit_rainbow, visualizer_default
 from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     coerce_visualizer_mode_id,
@@ -58,15 +58,15 @@ def normalize_expanded_display_requested(value: Any) -> bool:
 
 
 # The widget's outer route (admission, display, placement): each one's canonical value is its own stored value
-# coerced, read by no migration, preset or other setting. A widgets write that changes only these (a display
-# move's Save) re-normalises them alone (``normalize_visualizer_section_from_canonical``).
+# coerced, read by no migration, preset or other setting. They are shared keys: a widgets write that changes only these
+# (a display move's Save) pays the shared slice's pass, every mode slice coming from the slice memo.
 _ROUTE_READS: Dict[str, Callable[[Any], Any]] = {
     "enabled": bool,
     "visualizers_enabled": bool,
     "monitor": str,
     "position": str,
 }
-KEY_LOCAL_VISUALIZER_SETTINGS: Tuple[str, ...] = tuple(_ROUTE_READS)
+VISUALIZER_ROUTE_SETTINGS: Tuple[str, ...] = tuple(_ROUTE_READS)
 
 # The shared keys' stored forms, in stored order (the preset indices follow, ``preset_store_rules``).
 SHARED_STORE_RULES: Dict[str, Callable[[Any], Any]] = {
@@ -90,8 +90,8 @@ SHARED_STORE_RULES: Dict[str, Callable[[Any], Any]] = {
 }
 
 
-def normalize_key_local_visualizer_value(key: str, value: Any) -> Any:
-    """The canonical stored form of one key-local setting: its read coercion, then its stored form."""
+def visualizer_route_value(key: str, value: Any) -> Any:
+    """The canonical stored form of one route setting: its read coercion, then its stored form."""
 
     return SHARED_STORE_RULES[key](_ROUTE_READS[key](value))
 
@@ -189,7 +189,7 @@ class VisualizerSharedModel:
 
     @staticmethod
     def normalize_fields(target: Any) -> None:
-        """The shared repairs on ``target``'s attributes (this model, or the flat model until step 3)."""
+        """The shared repairs on the model's attributes (run by ``__post_init__``)."""
         target.expanded_display_requested = normalize_expanded_display_requested(target.expanded_display_requested)
         target.fullscreen_overlays = normalize_fullscreen_overlays(target.fullscreen_overlays)
         target.preset_references = normalize_preset_references(target.preset_references)
@@ -215,7 +215,8 @@ class VisualizerSharedModel:
         values["preset_references"] = normalize_preset_references(
             read_value(PRESET_REFERENCES_KEY, visualizer_default(PRESET_REFERENCES_KEY)))
         values["mode"] = mode
-        values.update(resolve_visualizer_active_mode_rainbow_state(read_active_mode_value))
+        # The mirrors are the active mode's own members as its controls admit them (the runtime reads the mirrors).
+        values.update(admit_rainbow(mode, resolve_visualizer_active_mode_rainbow_state(read_active_mode_value)))
         values.update(preset_indices)
         values["mode_activation"] = normalize_visualizer_mode_activation(
             read_value("mode_activation", visualizer_default("mode_activation")))
@@ -252,6 +253,18 @@ class VisualizerSharedModel:
 
     def to_slice(self) -> Dict[str, Any]:
         return {key: store(getattr(self, key)) for key, store in self.store_rules().items()}
+
+    @staticmethod
+    def read_keys(values: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
+        """What the normalisation of the shared slice ``values`` reads of the member slices, as (slice id, key): the
+        active mode's own Rainbow members, every name ``active_mode_reader`` tries (``sliced_roots.SliceMemo`` keeps a
+        shared slice only while each holds the same value, or stays missing)."""
+        mode = coerce_visualizer_mode_id(values.get("mode", visualizer_default("mode")))
+        names = []
+        for key in ("rainbow_enabled", "rainbow_speed"):
+            names.extend(f"{token}{key}" for token in get_setting_prefixes(mode))
+            names.append(f"{mode}_{key}")
+        return tuple((mode, name) for name in dict.fromkeys(names))
 
     @classmethod
     def normalize_slice(

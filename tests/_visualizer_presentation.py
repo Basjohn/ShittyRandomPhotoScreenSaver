@@ -58,15 +58,15 @@ def default_visualizer_model_and_cache():
     """Build a canonical settings model + per-mode technical cache.
 
     Mirrors what ``engine/display_manager.py`` assembles for a real owner
-    (``SpotifyVisualizerSettings.from_mapping`` + ``build_technical_cache``), so
+    (``VisualizerSettings.from_mapping`` + ``build_technical_cache``), so
     owner-lifecycle tests can resolve technical config without a live widget.
     """
     from core.settings.default_contract import get_raw_default_settings
-    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.models import VisualizerSettings
     from widgets.spotify_visualizer.technical_config import build_technical_cache
 
     config = dict(get_raw_default_settings()["widgets"]["spotify_visualizer"])
-    model = SpotifyVisualizerSettings.from_mapping(config)
+    model = VisualizerSettings.from_mapping(config)
     return model, build_technical_cache(None, model)
 
 

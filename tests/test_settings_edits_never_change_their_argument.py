@@ -417,11 +417,6 @@ CASES = {
         lambda s: thaw(_section(s)),
         lambda value: importlib.import_module(
             "core.settings.visualizer_settings_snapshot").normalize_visualizer_mode_payload(str(value["mode"]), value)),
-    "visualizer_settings_snapshot.normalize_visualizer_section_from_canonical": (
-        lambda s: {"base": thaw(_section(s)), "incoming": {**thaw(_section(s)), "monitor": "ALL"}},
-        lambda value: importlib.import_module(
-            "core.settings.visualizer_settings_snapshot").normalize_visualizer_section_from_canonical(
-                value["base"], value["base"], value["incoming"])),
     "visualizer_settings_snapshot.normalize_visualizer_section_mapping": (
         lambda s: {key: v for key, v in thaw(_section(s)).items() if not key.startswith("spectrum_")},   # to fill
         lambda value: importlib.import_module(
