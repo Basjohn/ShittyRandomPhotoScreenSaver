@@ -17,9 +17,10 @@ Three proofs, all offscreen (no window is ever shown):
 2. **Ordinary round trip.** The ordinary ``ResolvedVisualizerPresentation`` before an expand and after the
    collapse, compared by ``==`` and by ``repr`` bytes; the controller's committed extent likewise; the drawn
    item's presentation as well.
-3. **Production-host renders.** The production ``DisplayScene.qml`` through ``QQuickRenderControl`` into a hidden
-   GL texture (the window is never shown or mapped), with the production ``QuickSceneController``,
-   ``VisualizerRenderItem`` and mode render node; the snapshot is a replayed frame and the record is
+3. **Production-host renders.** The production ``DisplayScene.qml`` in the native core's hidden host
+   (``HiddenDisplayHost``: its render control on the core's render thread, on Vulkan; the window is never shown or
+   mapped), with the production ``QuickSceneController``, ``VisualizerRenderItem`` and the mode's native route;
+   the snapshot is a replayed frame and the record is
    ``resolve_expanded_visualizer_presentation`` of the ordinary card on that display, inset by only what the card's
    chrome needs (``expanded_card_inset``; full display is not edge to edge). Extruded Bubble at 16:9, 16:10, 21:9,
    portrait and three DPRs, every
@@ -236,67 +237,33 @@ def view_message(snapshot: tuple) -> dict:
 
 
 class HiddenDisplayHost:
-    """The production ``DisplayScene.qml`` and ``QuickSceneController`` rendered into a hidden GL texture.
+    """The production ``DisplayScene.qml`` and ``QuickSceneController`` in the process's hidden host of the native core.
 
-    ``QQuickRenderControl`` owns the render loop, so the window is a scene container that is never shown or mapped
-    (the onboarding foundry's pattern). The scene controller gets the few window hooks it binds (input hit tests,
-    orbit target) as inert stand-ins: nothing here receives input.
+    The host is ``rendering.native.HiddenHost`` (the core's render control on its own render thread; its window is never
+    shown or mapped), claimed as a resident scene through ``native_capture.claim_hidden_host`` (facts J1: the owner's
+    one kept host, made again only for another size). It draws on whichever API the process started (Vulkan, the
+    product's default, or the OpenGL fallback): the backend is started here when the caller did not. One display at a
+    time: a second live instance is refused. The scene controller gets the few window hooks it binds (input hit tests,
+    orbit target) as inert stand-ins on the host's window: nothing here receives input.
     """
 
-    def __init__(self, width: int, height: int, *, dpr: float, share: bool = False, overscan_rows: int = 0,
+    def __init__(self, width: int, height: int, *, dpr: float, overscan_rows: int = 0,
                  display_rect: tuple[float, float, float, float] | None = None) -> None:
-        """``share``: the context joins the application's global share group, as every product display window's
-        does (``AA_ShareOpenGLContexts``); two such hosts stand in for two display windows (1C.2). ``overscan_rows``:
-        logical rows of an R-63 overscan above the display, as the product's window has one (Display 1 at 150 %: 2
-        logical, 3 device rows): the window is that much taller and publishes the display's rect inside it as its
-        ``scene_rect``, which the scene controller lays the scene out on (``scene_offset``: where the display starts).
-        ``display_rect``: the general R-63 placement instead (1D.13), the display's logical rect inside a window of
-        ``width`` x ``height`` logical (``compat_native_rect`` and ``visible_rect_in_window`` give both: Display 0 at
-        150 % is a 1708 x 962 window holding the display at (4/3, 2)); ``overscan_rows`` is then unused."""
-        from OpenGL import GL as gl
-        from PySide6.QtCore import Property, QObject, QRectF, QSize, Signal
-        from PySide6.QtGui import QColor, QGuiApplication, QOffscreenSurface, QOpenGLContext
-        from PySide6.QtQuick import QQuickGraphicsDevice, QQuickRenderControl, QQuickRenderTarget, QQuickWindow
+        """``width`` x ``height`` logical at ``dpr``. ``overscan_rows``: logical rows of an R-63 overscan above the
+        display, as the product's window has one (Display 1 at 150 %: 2 logical, 3 device rows): the window is that
+        much taller and publishes the display's rect inside it as its ``scene_rect``, which the scene controller lays
+        the scene out on (``scene_offset``: where the display starts). ``display_rect``: the general R-63 placement
+        instead (1D.13), the display's logical rect inside a window of ``width`` x ``height`` logical
+        (``compat_native_rect`` and ``visible_rect_in_window`` give both: Display 0 at 150 % is a 1708 x 962 window
+        holding the display at (4/3, 2)); ``overscan_rows`` is then unused."""
+        from PySide6.QtGui import QGuiApplication
 
-        from rendering.quick.scene_controller import QuickSceneController, QuickSceneFactory
-
-        class _SceneContainer(QQuickWindow):
-            screen_index = 0
-            runtime_generation = 1
-            scene_rect_changed = Signal(object)
-            scene_rect = None
-            render_dpr = 1.0
-
-            # A product window's QWindow ratio is its screen's, which is the render target's. This container has no
-            # screen of that ratio, so QML (MaterialSurface prefers this over Window.window.devicePixelRatio) is told
-            # the render target's.
-            @Property(float)
-            def srpssRenderPixelRatio(self) -> float:
-                return float(self.render_dpr)
-
-            # The product reads a display window's bound screen, never ``screen()`` (R-278): the application's primary.
-            @property
-            def bound_screen(self):
-                return QGuiApplication.primaryScreen()
-
-            def bind_semantic_double_click_hit_test(self, _test) -> None: pass
-            def bind_semantic_middle_click_hit_test(self, _test) -> None: pass
-            def bind_taken_input_shield(self, _drop) -> None: pass
-            def bind_plain_orbit_target(self, _target, grabber_blocks=None) -> None: pass
-            def watch_plain_orbit_card(self, _card) -> None: pass
-            def set_custom_layout_input_blocked(self, _blocked) -> None: pass
+        from rendering.quick import bootstrap
+        from rendering.quick.visualizer import native_capture
 
         self.app = QGuiApplication.instance()
-        if self.app is None or self.app.platformName().strip().lower() != "windows":
-            raise RuntimeError("the hidden production-host render needs the Windows QPA GL")
-        from PySide6.QtQuick import QSGRendererInterface
-
-        if QQuickWindow.graphicsApi() != QSGRendererInterface.GraphicsApi.OpenGL:
-            # Qt Quick's own default here is Direct3D: an OpenGL graphics device on it dies in the first sync (an
-            # access violation, no Python frame). The product and the tests select OpenGL before the application.
-            raise RuntimeError("the hidden production-host render needs Qt Quick on OpenGL: call "
-                               "rendering.quick.bootstrap.configure_quick_graphics before creating the application")
-        self._gl = gl
+        if self.app is None:
+            raise RuntimeError("the hidden production host needs the application")
         self.logical = (width, height)
         self.dpr = float(dpr)
         overscan = int(overscan_rows)
@@ -311,71 +278,64 @@ class HiddenDisplayHost:
         #: Where the display starts in the window, logical (x, y).
         self.scene_offset = (scene_rect[0], scene_rect[1]) if scene_rect is not None else (0.0, 0.0)
         self.pixels = (round(width * self.dpr), round((height + overscan) * self.dpr))
-        self.context = QOpenGLContext()
-        if share:
-            global_share = QOpenGLContext.globalShareContext()
-            if global_share is None:
-                raise RuntimeError("a shared hidden host needs AA_ShareOpenGLContexts (configure_quick_graphics)")
-            self.context.setShareContext(global_share)
-        if not self.context.create():
-            raise RuntimeError("hidden render GL context is unavailable")
-        self.surface = QOffscreenSurface()
-        self.surface.setFormat(self.context.format())
-        self.surface.create()
-        self.control = QQuickRenderControl()
-        # The control's RHI keeps a raw pointer to this context: Qt children of the control (R-172/R-173).
-        self.context.setParent(self.control)
-        self.surface.setParent(self.control)
-        self.window = _SceneContainer(self.control)
-        self.window.render_dpr = self.dpr
-        self.window.resize(width, height + overscan)
-        if scene_rect is not None:
-            self.window.scene_rect = QRectF(*scene_rect)
-        self.window.setColor(QColor("#0b0d10"))
-        self.window.setGraphicsDevice(QQuickGraphicsDevice.fromOpenGLContext(self.context))
-        if not self.control.initialize():
-            raise RuntimeError("hidden render control did not initialize")
-        # N5.2h: as every product display window, hosted on the native core (its frame driver records the background
-        # layer and the card surface backdrop at the window's edge; without it the cards have no material).
-        from rendering.quick import bootstrap
-
         if bootstrap.native_core() is None:
-            bootstrap.start_quick_backend()
-        self.native = bootstrap.host_quick_window(self.window)
-        self._current()
-        self.texture = int(gl.glGenTextures(1))
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.texture)
-        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA8, *self.pixels, 0, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, None)
-        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR)
-        target = QQuickRenderTarget.fromOpenGLTexture(self.texture, QSize(*self.pixels))
-        target.setDevicePixelRatio(self.dpr)
-        self.window.setRenderTarget(target)
+            bootstrap.start_quick_backend()        # on the API the process chose (configure_quick_graphics)
+        # One resident at a time: a second live display is refused ("already holds another resident scene").
+        self.native = native_capture.claim_hidden_host(self, *self.pixels, dpr=self.dpr)
+        _close_host_at_exit()
+        self._closed = False
+        try:
+            self._open_scene(scene_rect)
+        except BaseException:
+            native_capture.release_hidden_host(self)
+            raise
+
+    def _open_scene(self, scene_rect: tuple[float, float, float, float] | None) -> None:
+        from PySide6.QtCore import QObject, QRectF
+        from PySide6.QtGui import QColor, QGuiApplication
+
+        from rendering.quick.scene_controller import QuickSceneController, QuickSceneFactory
+        from rendering.quick.visualizer import native_capture
+
+        self.window = native_capture.hidden_window(self.native)
+        # The product window's hooks (``QuickDisplayWindow``), on the host's window for this scene's life.
+        self._scene_rect = _scene_rect_type()()
+        hooks = {
+            "screen_index": 0, "runtime_generation": 1,
+            "scene_rect": QRectF(*scene_rect) if scene_rect is not None else None,
+            "scene_rect_changed": self._scene_rect.changed,
+            # The product reads a display window's bound screen, never ``screen()`` (R-278): the primary.
+            "bound_screen": QGuiApplication.primaryScreen(),
+            **{name: _inert for name in _INERT_WINDOW_HOOKS},
+        }
+        for name, value in hooks.items():
+            setattr(self.window, name, value)
+        self._hooks = tuple(hooks)
+        self.window.setColor(QColor("#0b0d10"))
         self._owner = QObject()
         self.factory = QuickSceneFactory(self._owner)
         self.scene = QuickSceneController(window=self.window, factory=self.factory)
-        root = self.window.contentItem()
-        root.setWidth(width)
-        root.setHeight(height + overscan)
         if scene_rect is not None:
-            self.window.scene_rect_changed.emit(self.window.scene_rect)
-
-    def _current(self) -> None:
-        if not self.context.makeCurrent(self.surface):
-            raise RuntimeError("hidden render GL context could not be made current")
+            self._scene_rect.changed.emit(self.window.scene_rect)
 
     def set_wallpaper(self, rgba: tuple[int, int, int, int], identity: str = "hidden-display-wallpaper",
                       timeout_s: float = 10.0) -> None:
         """The display's photo: one flat colour over the whole display, drawn by the native background layer (N5.2h:
         the card surface backdrop is built from that layer, so a material needs a photo under it, as every product
         display has). Returns once the photo is uploaded, drawn and the layer's fade-in has ended (a harness's wait)."""
-        from PySide6.QtCore import QCoreApplication, QEventLoop
-
-        from rendering.quick.bootstrap import native_core
         from rendering.quick.image_state import PresentationImage
 
         width, height = self.pixels
-        image = PresentationImage(identity, identity, (float(width), float(height)), 1.0, (width, height), width * 4,
-                                  bytes(rgba) * (width * height))
+        self.set_photo(PresentationImage(identity, identity, (float(width), float(height)), 1.0, (width, height),
+                                         width * 4, bytes(rgba) * (width * height)), timeout_s)
+
+    def set_photo(self, image: Any, timeout_s: float = 10.0) -> None:
+        """``image`` (a ``PresentationImage`` at the display's device pixels) as the display's photo; returns as
+        :meth:`set_wallpaper` does."""
+        from PySide6.QtCore import QCoreApplication, QEventLoop
+
+        from rendering.quick.bootstrap import native_core
+
         self.scene.set_presentation_image(image)
         self.render()
         core = native_core()
@@ -391,43 +351,91 @@ class HiddenDisplayHost:
         self.render()
 
     def render(self) -> None:
+        """One frame: the GUI thread's queued events delivered, then the core's render thread draws it."""
+        if self._closed:
+            raise RuntimeError("the hidden display is closed")
         self.app.processEvents()
-        self.control.polishItems()
-        self.control.beginFrame()
-        self.control.sync()
-        self.control.render()
-        self.control.endFrame()
+        self.native.frames(1)
 
     def read(self):
-        """The rendered frame, top-down RGBA (numpy, uint8)."""
+        """The frame, top-down RGBA (numpy, uint8). The core reads its target back at the end of a frame it renders,
+        so this renders one more frame of the same state first (a native item whose inputs did not change records
+        nothing new in it)."""
         import numpy
 
-        gl = self._gl
-        self._current()
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.texture)
-        data = gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-        width, height = self.pixels
-        return numpy.flipud(numpy.frombuffer(bytes(data), dtype=numpy.uint8).reshape(height, width, 4)).copy()
+        frame = self.native.read()
+        rows = numpy.frombuffer(frame.rgba, dtype=numpy.uint8)[: frame.width * frame.height * 4]
+        rows = rows.reshape(frame.height, frame.width, 4)
+        return (rows[::-1] if frame.y_up_in_framebuffer else rows).copy()
 
     def close(self) -> None:
+        """The scene gone before this returns, the host kept for the next display (the owner closes it at the quit or
+        the process's exit): the scene's admission closed, its native route and layer closed and its QML retired while
+        the window lives, one frame for the core to release what they held, then the controller, its factory and
+        owner deleted (deferred deletions delivered here: outside an event loop nothing else delivers them, R-173), and
+        the window's hooks taken off. Idempotent."""
         from PySide6.QtCore import QCoreApplication, QEvent
+        from PySide6.QtGui import QColor
+        import shiboken6
 
-        if self.native is not None:
-            # The core's frame driver goes while Qt's QRhi and the context live: a window host releases in the
-            # frame after its detach.
-            self.native.close()
-            self.render()
-        self._current()
-        self.control.invalidate()          # render nodes release their GL with the context current
-        self.scene._retire_qml_objects()   # the scene's own QML retirement (what admission closure triggers)
-        self.app.processEvents()
-        self._current()
-        self._gl.glDeleteTextures([self.texture])
-        self.window.deleteLater()
-        self.control.deleteLater()
-        self.factory.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        self.app.processEvents()
+        from rendering.quick.visualizer import native_capture
+
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self.scene.quiesce_for_retirement()
+            self.scene._retire_qml_objects()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            self.app.processEvents()
+            if not self.native.closed:
+                self.native.frames(1)                 # the core releases what the closed items held at this sync
+            for made in (self.scene, self.factory, self._owner, self._scene_rect):
+                if shiboken6.isValid(made):
+                    made.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            self.app.processEvents()
+            if shiboken6.isValid(self.window):
+                for name in self._hooks:
+                    if name in vars(self.window):
+                        delattr(self.window, name)
+                self.window.setColor(QColor(0, 0, 0, 0))     # the core's own clear (transparent), as it made it
+        finally:
+            native_capture.release_hidden_host(self)
+
+
+_SCENE_RECT_TYPE: list = []
+
+
+def _scene_rect_type() -> type:
+    """The one QObject class whose ``changed`` signal stands in for the product window's ``scene_rect_changed`` (made
+    once: Shiboken keeps every class made for the process's life, ``tests/test_window_edge_release.py``)."""
+    if not _SCENE_RECT_TYPE:
+        from PySide6.QtCore import QObject, Signal
+
+        class _SceneRect(QObject):
+            changed = Signal(object)
+
+        _SCENE_RECT_TYPE.append(_SceneRect)
+    return _SCENE_RECT_TYPE[0]
+
+
+def _inert(*_args: Any, **_kwargs: Any) -> None:
+    """A product window hook this host never needs: nothing here receives input."""
+
+
+#: The ``QuickDisplayWindow`` methods the scene controller calls on its window, each inert here.
+_INERT_WINDOW_HOOKS = ("bind_semantic_double_click_hit_test", "bind_semantic_middle_click_hit_test",
+                       "bind_taken_input_shield", "bind_plain_orbit_target", "watch_plain_orbit_card",
+                       "set_custom_layout_input_blocked", "set_paused_shield")
+
+
+def _close_host_at_exit() -> None:
+    """The kept host closed when the process exits: a tool or test process that never runs an event loop never
+    quits, and the host's live render thread would hold the interpreter's exit (``native_transition_capture``)."""
+    from tools.native_transition_capture import _close_host_at_exit as close_at_exit
+
+    close_at_exit()
 
 
 def _fade_sample(elapsed: float, half: float) -> tuple[bool, float]:
@@ -770,12 +778,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="ordinary digests only (runs on a tree without the M2 route, e.g. main)")
     args = parser.parse_args(argv)
 
-    from rendering.quick.bootstrap import configure_quick_graphics
+    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
 
-    configure_quick_graphics(backend="opengl", reason="expanded-visualizer-evidence")  # HiddenDisplayHost: hidden GL
+    configure_quick_graphics(reason="expanded-visualizer-evidence")   # the product's default backend, Vulkan
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["expanded-visualizer-evidence"])
+    start_quick_backend()                     # before any window: the owner replay's runtime and the hidden host
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
     import subprocess

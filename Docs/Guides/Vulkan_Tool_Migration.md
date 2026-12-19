@@ -73,6 +73,55 @@ Batches of 4-6 tools or test files, in the inventory's order. One commit per fil
 4. **Report per file:** what changed, the tests and their counts, and anything the recipe did not cover. The Auditor
    reads each batch's diff (read only). The lead reviews any file that touches lifecycle, threads or the core.
 
+### What Phase 1 changed (19 Dec)
+
+Evidence: `.artifacts/evidence/architecture/vulkan_tool_migration/20261219_phase1/`.
+
+- **`HiddenDisplayHost` is the native core's hidden host now, on either API.** It claims the owner's one kept host
+  as a resident scene (`native_capture.claim_hidden_host`, facts J1) and dresses the host's own `QQuickWindow` with the
+  `QuickDisplayWindow` hooks the scene controller calls, taking them off at `close()`. The GL context, texture and
+  PyOpenGL readback are gone. Its surface is unchanged except two things:
+  - `share=` is gone. One display lives at a time: a second live one is refused ("another resident scene"). Two
+    displays take turns on the host (`test_the_neighbour_displays_pixels_never_change_with_the_style`).
+  - `read()` renders one more frame, because the core reads back at the end of a frame it draws. A native item whose
+    inputs did not change records nothing new in it. `set_photo(image)` sits beside `set_wallpaper`.
+- **A dependent changes only its pin.** Drop `backend="opengl"` from `configure_quick_graphics`. Then call
+  `start_quick_backend()` right after the application (before any window: an unshown `QuickDisplayRuntime` makes one).
+  The host also starts the backend when no core is loaded. In the suite, which still runs on OpenGL, the same host
+  draws on the core's OpenGL host. A test fixture's "needs the Windows QPA GL" skip becomes the `native_core` fixture,
+  which closes the kept host at the module's end.
+- **The tool-only `srpssRenderPixelRatio` is gone.** On the core's host, QML's `Window.window.devicePixelRatio` is the
+  render target's ratio (measured: 1.25 on a 150 % primary).
+- **Teardown:** 20 create/destroy cycles on Vulkan, one host made: no QObject growth, every scene collectable, RSS
+  flat after warm-up. Kept as `tests/test_hidden_display_host_lifecycle.py`, structural, with a mutation control.
+- **The dependents proved in Phase 1:**
+  - `expanded_visualizer_evidence.render_views` (evidence tool), old GL host against the new Vulkan one: every
+    presentation geometry is identical. Pixels differ by at most 13 levels on Spectrum and Oscilloscope (Vulkan's
+    glow is slightly brighter: lit share +0.008 at most). On Extruded Bubble the bubbles' trails differ in a few
+    pixels, up to 56 levels. Shown at 3x in `views_gl_vs_vulkan_3x.png`.
+  - `owner_production_replay` (replay tool): the logical digests are identical for Spectrum, Bubble, Oscilloscope and
+    DevCurve. Extruded Bubble differs only because a started Vulkan run draws its `Needs(VULKAN)` controls. Control:
+    the same Vulkan run with the abilities reported as OpenGL's gives GL's series exactly (the SideDefects entry on
+    the reactivity stores is the same cause).
+  - `tests/test_fullscreen_visualizer_edges.py` (test file): green. Its mutation control (the expanded card following
+    pixel shift again, in `DisplayScene.qml`) fails both layouts.
+- **A tool that builds a `QuickDisplayRuntime` delivers its deferred deletions** before it returns
+  (`QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)`). Otherwise the runtime's hosted window
+  lives until the interpreter exits, and on Vulkan the process segfaulted after writing its report
+  (`owner_production_replay`, exit 139).
+- **Readers of the old host's GL internals moved to `read()`.** `owner_render_parity`'s `SceneMirror` now reads the
+  frame once and cuts each region from it. `left_gl_errors` and its test are gone, since PyOpenGL no longer reads.
+  `test_visualizer_expansion_overlays._render` no longer calls `glFinish`: the core's offscreen frame waits for the
+  GPU.
+- **`tools/onboarding_preview_foundry.py` has its own GL host, not this one.** Replace it with
+  `tools/surface_material_capture.NativeHiddenScene` (the same face, already native) in its batch.
+- **GL by contract (stays):** `tests/test_native_hidden_host_owns_no_window.py` (the OpenGL fallback surface's
+  render-thread check), `tests/test_bubble_shader_compile.py`, `tests/test_conventions_include.py`,
+  `tests/test_scene3d_glsl_mirrors.py`, `tests/test_qtquick_blinds_transition.py` (GLSL compiled on a GL context),
+  `tests/native_gl_warm_child.py`, `tools/conventions_identity.py` and `tools/card_surface_capture.py` (their subject
+  is the OpenGL identity or a GL texture), and `native_stream_player`'s `--api opengl` side (rule (b) compares both
+  APIs). Check each against its own docstring before its batch.
+
 ## Rules every change keeps
 
 - **No visible window, ever.** The never-shown host only; never `d1_run` (the lead's) and never Display 0.

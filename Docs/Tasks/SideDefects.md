@@ -51,6 +51,13 @@ budget, and several lead reviews of the expanded Visualizer card.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
+- [ ] **`expanded_visualizer_evidence.render_views` cannot draw Extruded Bubble natively (found 19 Dec, Vulkan tool
+  migration Phase 1; the same on the old GL host).** Its offline controller has no `LatestStateMailbox`, so the first
+  stream logs "has no geometry arena: its drift families are not named", a second pass or call finds the arena "owned
+  by another in-process stream", and the route then fails about 150 times a call ("drift serial went backwards within an
+  activation"; the native item fades out). The tool's `renders()` stills of Extruded Bubble after its first display
+  are near black (lit 0.005-0.014 at 1280 x 720 at 150 %, both hosts). Next: give `render_views` the owner's publication
+  path (as `owner_replay` has) or the in-process arena, and a check that an EB still is lit.
 
 #### Active or paused
 
@@ -72,6 +79,8 @@ budget, and several lead reviews of the expanded Visualizer card.
   Normal: D7 point 7 was rejected, operator 29 Nov). Is it acceptable?
 - [~] Lead review on rendered expanded-card frames: the right-hand corners sit further in than the left ones (they keep
   clear of the hover-revealed controls); revisit if the gap reads odd. The three looks wait on
-  `tools/expanded_visualizer_evidence.py`'s hidden host, which is OpenGL only: its move to the Vulkan hidden host is
-  Phase 1 of [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md). (The glyph test's port landed in 4258354f6, on
-  a never-shown render-control window.)
+  `tools/expanded_visualizer_evidence.py`'s hidden host, which is now on the Vulkan hidden host (Phase 1 of
+  [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md)). The frames for the three looks are rendered, not judged:
+  3x sheets and full frames over the operator's three wallpapers are in
+  `.artifacts/evidence/architecture/vulkan_tool_migration/20261219_phase1/looks/`. (The glyph test's port landed in
+  4258354f6, on a never-shown render-control window.)

@@ -1,7 +1,7 @@
 """Fullscreen (Hide Borders) draws nothing but the Visualizer on every edge of its display, whatever pixel shift does
 (Current_Plan 1D.13; plan 01 M3c "Display styles of the expanded card": Geometry, Coverage and clip contract).
 
-The production ``DisplayScene.qml`` and scene controller draw the display on the hidden ``QQuickRenderControl`` host
+The production ``DisplayScene.qml`` and scene controller draw the display in the native core's hidden host
 (``tools/expanded_visualizer_evidence.HiddenDisplayHost``; nothing is ever shown) in the product's R-63 placement: the
 window and the display's rect inside it come from ``compat_native_rect`` and ``visible_rect_in_window``, so the display
 starts at a fractional logical offset (2 device pixels in, 3 down at 150 %; 1 down at 100 %), as on the development
@@ -108,9 +108,7 @@ def _frame_runs(rgba, display, dpr) -> dict[str, tuple[int, int]]:
 
 
 @pytest.fixture
-def placement(qt_app, request):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def placement(qt_app, native_core, request):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
     monitor, dpr = LAYOUTS[request.param]
