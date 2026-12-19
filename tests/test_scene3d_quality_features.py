@@ -42,7 +42,8 @@ def test_every_membership_has_its_canonical_value_and_nothing_else_does():
     members = _members()
     assert ("waveform_ribbon", "vrs") in members
     for mode, feature in members:
-        assert canonical[scene3d_feature_key(mode, feature)] == "Auto"
+        method = QUALITY_FEATURES[feature].kind == "method"            # a method stored explicitly (no Auto, 8.2)
+        assert canonical[scene3d_feature_key(mode, feature)] == (QUALITY_FEATURES[feature].choices[0] if method else "Auto")
     feature_keys = {key for key in canonical for feature in QUALITY_FEATURES if key.endswith(f"_{feature}")}
     assert feature_keys == {scene3d_feature_key(mode, feature) for mode, feature in members}
 
@@ -101,7 +102,7 @@ def test_a_features_default_lives_in_the_registry_and_no_tier_reads_custom():
 def test_a_feature_has_a_known_kind_and_a_method_names_its_choices():
     assert FEATURE_KINDS == ("toggle", "method")
     assert {feature.kind for feature in QUALITY_FEATURES.values()} <= set(FEATURE_KINDS)
-    assert not QUALITY_FEATURES["upscale"].shown          # hidden stays hidden
+    assert QUALITY_FEATURES["render_method"].kind == "method"            # Render Method: Native or DLSS
     with pytest.raises(ValueError):
         QualityFeature("x", "X", "X", "", True, kind="slider")
     with pytest.raises(ValueError):
@@ -260,7 +261,7 @@ def test_a_deleted_card_leaves_nothing_connected(qt_app, tmp_path):
 def test_a_features_backend_note_lives_in_the_registry_not_the_card():
     vrs = QUALITY_FEATURES["vrs"]
     assert vrs.backend == "vulkan" and "OpenGL" in vrs.note
-    assert not QUALITY_FEATURES["upscale"].note
+    assert not QUALITY_FEATURES["render_method"].note
     import inspect
 
     from ui.tabs import scene3d_quality_card
@@ -290,3 +291,48 @@ def test_extruded_bubbles_vrs_shades_only_its_chosen_passes_and_leaves_the_full_
     asked = {p.name: p.shading_rate for p in eb.program(variants[True])["passes"] if getattr(p, "shading_rate", None)}
     assert asked == {name: rate for name, rate in eb.SHADING_RATES.items() if variants[True][1] or "kelp" not in name}
     assert "shells" not in asked
+
+
+def test_ngx_is_prepared_once_and_only_when_a_mode_draws_dlss(monkeypatch):
+    """P3: the first activation with any mode on DLSS asks the core to start NGX on its devices, once a process."""
+    from core.settings import graphics_abilities
+    from engine import display_manager
+    from rendering.quick import bootstrap
+
+    asked = []
+    owner = bootstrap._BackendOwner()
+    owner.core = type("Core", (), {"module": type("Module", (), {"upscale_prepare": lambda: asked.append(1)})})()
+    monkeypatch.setattr(bootstrap, "_owner", owner)
+    monkeypatch.setattr(graphics_abilities, "_run_abilities",
+                        lambda: frozenset((graphics_abilities.VULKAN, graphics_abilities.DLSS)))
+    display_manager._prepare_upscalers({"extruded_bubble_render_method": "Native"})
+    assert asked == []                                                     # nothing on DLSS: NGX never starts
+    display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
+    display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
+    assert asked == [1]                                                    # once a process
+    owner.upscalers_prepared = False
+    monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.VULKAN,)))
+    display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
+    assert asked == [1]                                                    # control: a run without DLSS draws Native
+
+
+def test_the_card_disables_dlss_with_its_reason_where_the_run_lacks_it(qt_app, tmp_path, monkeypatch):
+    from core.settings import graphics_abilities
+    from ui.tabs.scene3d_quality_card import mode_card
+
+    monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.VULKAN,)))
+    manager = _manager(tmp_path, "dlss_card")
+    manager.set("scene3d.extruded_bubble_render_method", "DLSS")
+    card = mode_card(manager, "extruded_bubble")
+    try:
+        control = card._feature_controls["extruded_bubble_render_method"]
+        assert control.value() == "DLSS" and not control.is_item_enabled("DLSS")
+        assert "DLSS" in control.item_tip("DLSS")
+        note = card._feature_notes["extruded_bubble_render_method"]
+        assert not note.isHidden() and note.text().startswith("Draws Native here")
+        monkeypatch.setattr(graphics_abilities, "_run_abilities",
+                            lambda: frozenset((graphics_abilities.VULKAN, graphics_abilities.DLSS)))
+        card.load_from_settings()                                         # control: a run with DLSS offers it
+        assert control.is_item_enabled("DLSS") and note.isHidden()
+    finally:
+        card.deleteLater()

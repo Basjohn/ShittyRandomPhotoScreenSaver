@@ -498,9 +498,9 @@ def test_the_rehearsal_window_renders_on_the_native_core_device_and_completes_it
     host = report["host"]
     assert host["graphics_api"] == "vulkan" and host["attached"] and host["device_alive"]
     assert int(host["device"]["vk_device"]) != 0                    # the module's VkDevice, given before the show
-    dlss = host["device"]["dlss"]                                    # ABI 76: DLSS's requirements, no initialisation
-    assert set(dlss) == {"available", "why"} and isinstance(dlss["available"], bool)
-    assert (dlss["why"] == "") == dlss["available"]                 # a reason exactly where it is missing
+    dlss = host["device"]["dlss"]             # ABI 76: DLSS's requirements, asked off the GUI thread from the device's start
+    assert {"available", "why"} <= set(dlss) <= {"available", "why", "pending"} and isinstance(dlss["available"], bool)
+    assert dlss.get("pending") or (dlss["why"] == "") == dlss["available"]   # once answered, a reason where missing
     assert report["visible"] is False                                # never shown
     # A real frame on the core's Vulkan device: the hidden host's driver counted both edges, off the Python thread.
     assert report["hidden_api"] == "vulkan" and report["hidden_edges"] == 2 and report["hidden_python_edges"] == 0

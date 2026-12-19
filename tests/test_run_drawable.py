@@ -123,7 +123,7 @@ def test_the_device_is_asked_once_and_only_on_vulkan(monkeypatch):
 
         def state(self):
             Host.asked += 1
-            return {"device": {"mesh_shader": self.mesh}}
+            return {"device": {"mesh_shader": self.mesh, "dlss": {"available": True, "why": ""}}}
 
     owner = bootstrap._BackendOwner()
     monkeypatch.setattr(bootstrap, "_owner", owner)
@@ -331,3 +331,25 @@ def test_the_owner_replay_rig_resolves_activation_as_the_product_does_so_kelp_is
     run_on("vulkan")
     assert gate.activation_inputs(widgets, "extruded_bubble")["logical_kwargs"]["extruded_bubble_kelp"] is True
     assert section["extruded_bubble_kelp"] is True                              # the stored section is not changed
+
+
+def test_dlss_pending_counts_as_present_until_its_probe_answers(monkeypatch):
+    """ABI 76: the core asks NGX on a thread of its own from the device's start, so the first state may say pending;
+    DLSS is not missing then, and the abilities ask again until it answers (here: no)."""
+    from core.settings.graphics_abilities import DLSS
+
+    answers = [{"available": False, "why": "", "pending": True},
+               {"available": False, "why": "this graphics card has no DLSS (it needs an NVIDIA RTX card)"}]
+
+    class Host:
+        def state(self):
+            dlss = answers[0] if len(answers) == 1 else answers.pop(0)
+            return {"device": {"mesh_shader": {"available": True}, "dlss": dlss}}
+
+    owner = bootstrap._BackendOwner()
+    monkeypatch.setattr(bootstrap, "_owner", owner)
+    owner.backend = bootstrap.QuickBackend("vulkan", "vulkan")
+    bootstrap._learn_device_abilities(Host())
+    assert owner.dlss_pending and DLSS not in (owner.missing_abilities or frozenset())
+    assert DLSS not in bootstrap.quick_backend_abilities()          # the probe's no arrives with this ask
+    assert not owner.dlss_pending and DLSS in owner.missing_abilities

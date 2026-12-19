@@ -439,6 +439,17 @@ class _SettingsInputHold(QObject):
                 window.removeEventFilter(self)
 
 
+def _prepare_upscalers(section: Any) -> None:
+    """NGX starts on the core's devices once any mode's Render Method is DLSS (the Upscalers guide's P3): at the first
+    activation, or the first after an edit turns DLSS on, so a later switch to that mode finds DLSS ready."""
+    from core.settings.scene3d_quality_features import resolve_method_feature
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
+    from rendering.quick.bootstrap import prepare_upscalers
+
+    if any(resolve_method_feature(section, mode, "render_method") == "DLSS" for mode in VISUALIZER_MODE_IDS):
+        prepare_upscalers()
+
+
 class DisplayManager(QObject):
     """
     Manage authoritative Quick display units across multiple monitors.
@@ -3152,9 +3163,12 @@ class DisplayManager(QObject):
 
         section = None if self.settings_manager is None else read_scene3d_section(self.settings_manager.get)
         gpu = last_validated_gpu()
+        _prepare_upscalers(section)
         # And each 3D quality feature the mode admits, resolved (``scene3d_vrs``: Small_Changes box 2.2).
         return {**asdict(model), "scene3d_detail": resolve_visualizer_tier(section, str(mode_id), gpu=gpu),
                 **resolved_quality_features(section, str(mode_id))}
+
+
 
     def _complete_quick_visualizer_mode_change(self, mode_id: str) -> None:
         """Persist one fully presented target activation and refresh menu truth."""
