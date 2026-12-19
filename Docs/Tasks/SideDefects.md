@@ -4,9 +4,9 @@
 
 ## Summary
 
-The temporary checklist of side defects covers the Vulkan parity switch, an unbounded
-hidden-host frame wait, a Studio tooltip test that fails under the suite's load, two watches with no work owed (an
-unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
+The temporary checklist of side defects covers an unbounded hidden-host frame wait, a Studio tooltip test that fails
+under the suite's load, two watches with no work owed (an unreproduced Extruded Bubble P repeat frame, an unreproduced
+18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -14,12 +14,6 @@ unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) 
 
 ## 3. Side defects
 
-- [ ] **Vulkan parity loses a draw during the Spectrum to Extruded Bubble switch (19 Dec).**
-      `tools/visualizer_replay/owner_render_parity.py:1041` exhausted its 600 hidden frames with
-      `--native-only --runs spectrum` on the shipped 5.5 s clip. The last hash was input 360. The mirror reported
-      seven admission rejections and one retirement. A separate `--windows` capture of inputs [0, 16) matched all
-      sixteen hashes. Trace the watch's arm, the route identity, bind, accept, reject and draw counts around input
-      361 to distinguish a stale mirror watch from a missing core draw. Keep the guard unchanged.
 - [ ] **The core's `frames(n)` has no deadline of its own (found 19 Dec, R-309's diagnosis).** `host_frames`
       (`native/core/src/module.cpp:489`) waits for the hidden host's render thread with no bound, so a stuck render
       thread would hang a tool or test forever instead of raising with a reason (R-309 was a Python loop, not this). Not
