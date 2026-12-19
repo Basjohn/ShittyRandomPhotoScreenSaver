@@ -42,6 +42,8 @@ class QualityFeature:
     kind: str = "toggle"       # how the page draws it: an on/off switch, or a segmented ``method`` choice
     shown: bool = True         # False: resolved, but no control on the pages yet (a feature under evaluation)
     choices: tuple[str, ...] = ()   # a ``method``'s entries (reserved)
+    backend: str = ""          # the graphics backend the feature draws on ("vulkan"); "" = any
+    note: str = ""             # what the page says while the feature is on but the active backend is not ``backend``
 
     def __post_init__(self) -> None:
         if self.kind not in FEATURE_KINDS:
@@ -54,7 +56,7 @@ VRS = QualityFeature(
     "vrs", "Variable Rate Shading", "VRS",
     "Shades broad, smooth surfaces at a coarser rate on Vulkan where the graphics card supports it; edges, lines and "
     "highlights stay at full rate. On by default at every tier.",
-    True)
+    True, backend="vulkan", note="OpenGL draws at full rate; Vulkan shades coarser.")
 
 UPSCALE = QualityFeature(
     "upscale", "DLSS Upscaling", "DLSS",
@@ -87,11 +89,9 @@ def stored_feature_choice(section: Mapping[str, Any] | None, mode: str, feature_
     return str(value) if value in FEATURE_CHOICES else "Auto"
 
 
-def resolve_quality_feature(section: Mapping[str, Any] | None, mode: str, feature_id: str, *,
-                            gpu: tuple[str, str] | None = None) -> bool:
+def resolve_quality_feature(section: Mapping[str, Any] | None, mode: str, feature_id: str) -> bool:
     """Whether ``mode`` draws with ``feature_id`` on: its stored choice, or for Auto the feature's default (the device
-    may still not offer it: the renderer reports that). The tier plays no part (``gpu`` is kept for the callers)."""
-    del gpu
+    may still not offer it: the renderer reports that). The tier plays no part."""
     if feature_id not in dict(mode_quality_features(mode)):
         return False
     choice = stored_feature_choice(section, mode, feature_id)
@@ -100,10 +100,9 @@ def resolve_quality_feature(section: Mapping[str, Any] | None, mode: str, featur
     return QUALITY_FEATURES[feature_id].default
 
 
-def resolved_quality_features(section: Mapping[str, Any] | None, mode: str, *,
-                              gpu: tuple[str, str] | None = None) -> dict[str, bool]:
+def resolved_quality_features(section: Mapping[str, Any] | None, mode: str) -> dict[str, bool]:
     """Every admitted feature of ``mode``, resolved: what an activation hands its renderer (``scene3d_<feature>``)."""
-    return {f"{SCENE3D_SECTION}_{feature_id}": resolve_quality_feature(section, mode, feature_id, gpu=gpu)
+    return {f"{SCENE3D_SECTION}_{feature_id}": resolve_quality_feature(section, mode, feature_id)
             for feature_id, _recipe in mode_quality_features(mode)}
 
 

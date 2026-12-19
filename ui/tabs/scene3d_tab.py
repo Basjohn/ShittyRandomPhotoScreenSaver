@@ -40,6 +40,7 @@ logger = get_logger(__name__)
 PAGES = (("general", "General"), ("transitions", "3D Transitions"), ("visualizers", "3D Visualizers"))
 CARD_GAP = 16
 MAX_COLUMNS = 2
+SCROLLBAR_BAND = 32      # more than any Settings scrollbar's width plus its inset
 
 
 def scene3d_visualizer_entries() -> tuple[tuple[str, str], ...]:
@@ -102,12 +103,22 @@ class CardGrid(QWidget):
     def _card_least_width(self) -> int:
         return max((card.minimumSizeHint().width() for card in self._cards), default=0)
 
-    def columns_for(self, width: int) -> int:
+    def _fit(self, width: int) -> int:
         least = max(1, self._card_least_width())
         return max(1, min(MAX_COLUMNS, (width + CARD_GAP) // (least + CARD_GAP), len(self._cards) or 1))
 
+    def columns_for(self, width: int, current: int = 0) -> int:
+        """The columns ``width`` holds. ``current`` (the columns now drawn) adds a hysteresis band: a scrollbar that
+        appears because a column was dropped, or goes because one was added, narrows or widens the page by up to
+        ``SCROLLBAR_BAND`` and must not flip the layout back; fewer columns are taken only once the width is that
+        much short of holding the current ones."""
+        wanted = self._fit(width)
+        if current and wanted < current and self._fit(width + SCROLLBAR_BAND) >= current:
+            return current
+        return wanted
+
     def _reflow(self, force: bool = False) -> None:
-        columns = self.columns_for(self.width())
+        columns = self.columns_for(self.width(), self._columns)
         if columns == self._columns and not force:
             return
         self._columns = columns

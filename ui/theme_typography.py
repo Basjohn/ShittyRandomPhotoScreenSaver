@@ -20,6 +20,28 @@ _SETTINGS_FONTS = weakref.WeakKeyDictionary()
 _TOOLTIP_FONT = None
 
 
+#: The weights Settings' painted controls take for their chosen state (one owner: no widget hand-sets a weight).
+#: ``SELECTED_TAB_*`` mirrors ``shared_styles.NAV_TAB_FONT_STYLE_ACTIVE``.
+EMPHASIS_WEIGHT = QFont.Weight.DemiBold
+SELECTED_TAB_WEIGHT = QFont.Weight.Bold
+SELECTED_TAB_SPACING = 0.5
+
+
+def emphasized_font(source: QFont) -> QFont:
+    """``source`` at the emphasis weight: the chosen segment of a painted segmented choice."""
+    result = QFont(source)
+    result.setWeight(EMPHASIS_WEIGHT)
+    return result
+
+
+def selected_tab_font(source: QFont) -> QFont:
+    """``source`` as a selected sub-navigation pill draws it (bolder and slightly spaced)."""
+    result = QFont(source)
+    result.setWeight(SELECTED_TAB_WEIGHT)
+    result.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, SELECTED_TAB_SPACING)
+    return result
+
+
 def settings_typography_qss(qss: str, theme) -> str:
     """Select Jost's private variable face only for a light Settings palette."""
     if not settings_theme_is_light(theme):

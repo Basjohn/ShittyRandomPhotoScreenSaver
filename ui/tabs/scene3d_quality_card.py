@@ -184,11 +184,11 @@ class Scene3DQualityCard(QFrame):
                 stored = section.get(key)
                 control.set_value(stored if stored in feature.choices else feature.choices[0])
                 continue
-            on = resolve_quality_feature(section, mode, feature_id, gpu=gpu)
+            on = resolve_quality_feature(section, mode, feature_id)
             control.set_on(on)
             note = self._feature_notes[key]
-            unavailable = on and feature_id == "vrs" and quick_backend_api() != "vulkan"
-            note.setText("OpenGL draws at full rate; Vulkan shades coarser." if unavailable else "")
+            unavailable = bool(on and feature.backend and feature.note and quick_backend_api() != feature.backend)
+            note.setText(feature.note if unavailable else "")
             note.setVisible(unavailable)
 
     def _write(self, key: str, value: str) -> None:

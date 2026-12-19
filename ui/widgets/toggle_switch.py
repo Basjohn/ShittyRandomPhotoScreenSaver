@@ -123,7 +123,7 @@ class ToggleSwitch(QAbstractButton):
         rim.setAlphaF(rim.alphaF() * 0.7)
         muted = theme_color("control.mode.text")
         muted.setAlphaF(muted.alphaF() * 0.7)
-        light_knob = QColor(255, 255, 255) if _luma(accent) < 150 else QColor(28, 28, 28)
+        light_knob = _knob_on(accent)
         fill = _blend(hollow, accent, mix)
         edge = _blend(rim, accent, mix)
         if self.underMouse() and enabled:
@@ -157,6 +157,14 @@ class ToggleSwitch(QAbstractButton):
 
 def _luma(color: QColor) -> float:
     return 0.2126 * color.red() + 0.7152 * color.green() + 0.0722 * color.blue()
+
+
+def _knob_on(accent: QColor) -> QColor:
+    """The theme's own ink (its text colour, or the resting surface) that contrasts most with the accent track."""
+    candidates = [theme_color("text.primary"), theme_color("control.mode.surface")]
+    for color in candidates:
+        color.setAlpha(255)
+    return max(candidates, key=lambda color: abs(_luma(color) - _luma(accent)))
 
 
 def _blend(a: QColor, b: QColor, t: float) -> QColor:

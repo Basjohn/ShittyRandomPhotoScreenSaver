@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize
-from PySide6.QtGui import QFont, QFontMetrics
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QPushButton, QWidget
 
-#: The selected pill's font as the shared style writes it (``shared_styles.NAV_TAB_FONT_STYLE_ACTIVE``).
-_SELECTED_WEIGHT, _SELECTED_SPACING = QFont.Weight.Bold, 0.5
+from ui.theme_typography import selected_tab_font
 
 
 class NavPill(QPushButton):
@@ -19,9 +18,7 @@ class NavPill(QPushButton):
 
     def sizeHint(self) -> QSize:  # noqa: N802
         hint = super().sizeHint()
-        selected = QFont(self.font())
-        selected.setWeight(_SELECTED_WEIGHT)
-        selected.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, _SELECTED_SPACING)
+        selected = selected_tab_font(self.font())
         text = self.text()
         extra = QFontMetrics(selected).horizontalAdvance(text) - self.fontMetrics().horizontalAdvance(text)
         return QSize(hint.width() + max(0, extra), hint.height())

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.theme_typography import emphasized_font
 from ui.widgets.continuous_border import rounded_border_path, theme_color
 
 HEIGHT = 32
@@ -111,9 +112,7 @@ class SegmentedChoice(QWidget):
     # ---- geometry -------------------------------------------------------------------------
 
     def _bold(self) -> QFont:
-        font = QFont(self.font())
-        font.setWeight(QFont.Weight.DemiBold)
-        return font
+        return emphasized_font(self.font())
 
     def _segment_width(self) -> float:
         """The least width every segment needs: the widest label (in the chosen font) and its padding."""
@@ -197,7 +196,7 @@ class SegmentedChoice(QWidget):
     def event(self, event) -> bool:  # type: ignore[override]
         if event.type() == QEvent.Type.ToolTip:
             index = self._index_at(event.pos().x(), event.pos().y())
-            tip = self.item_tip(self._values[index]) if index >= 0 else ""
+            tip = (self.item_tip(self._values[index]) if index >= 0 else "") or self.toolTip()
             if tip:
                 QToolTip.showText(event.globalPos(), tip, self)
             else:

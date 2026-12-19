@@ -65,3 +65,38 @@ def test_both_controls_paint_their_outline_and_leave_the_corners_clear(qt_app):
         image = widget.grab().toImage()
         assert not image.isNull()
         assert image.pixelColor(widget.width() // 2, widget.height() // 2).alpha() > 0
+
+
+def test_the_rows_own_tooltip_shows_where_no_option_has_one(qt_app, monkeypatch):
+    from PySide6.QtCore import QEvent, QPoint
+    from PySide6.QtGui import QHelpEvent
+    from PySide6.QtWidgets import QApplication, QToolTip
+
+    shown = []
+    monkeypatch.setattr(QToolTip, "showText", lambda _pos, text, *_a: shown.append(text))
+    choice = SegmentedChoice([("Native", "Native"), ("DLSS", "DLSS"), ("FSR", "FSR")])
+    choice.resize(choice.sizeHint())
+    choice.setToolTip("The row's own tip.")
+    choice.set_item_enabled("DLSS", False, "Needs an NVIDIA RTX graphics card.")
+    segments = choice._segments()
+
+    def hover(index):
+        point = QPoint(int(segments[index].center().x()), 16)
+        QApplication.sendEvent(choice, QHelpEvent(QEvent.Type.ToolTip, point, choice.mapToGlobal(point)))
+
+    hover(0)
+    assert shown == ["The row's own tip."]           # an option with no tip of its own falls back to the row's
+    hover(1)
+    assert shown[-1] == "Needs an NVIDIA RTX graphics card."
+
+
+def test_painted_controls_take_weights_and_knobs_from_the_theme_owners(qt_app):
+    from PySide6.QtGui import QFont
+
+    from ui.theme_typography import emphasized_font, selected_tab_font
+
+    base = QFont()
+    assert emphasized_font(base).weight() == QFont.Weight.DemiBold and base.weight() != QFont.Weight.DemiBold
+    assert selected_tab_font(base).weight() == QFont.Weight.Bold
+    choice = SegmentedChoice([("a", "A"), ("b", "B")])
+    assert choice._bold().weight() == emphasized_font(choice.font()).weight()
