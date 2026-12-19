@@ -170,9 +170,14 @@ later is told again; the same input is not.
 A skipped step that owns no stored key (the lender promotion, a schema-gated repair) leaves a valid section, and the
 session runs, logged with `logger.exception`. The schema is not stamped by any write this session, so the step runs
 again at the next load. The defaults merge still fills everything, the keys the step would have produced included. The
-keys it fills there are recorded with their values (`visualizer_migration_pending`). At the next load a recorded key
-that still holds that value goes back to missing before the rerun, so the rerun produces it; a key the user changed is
-kept. A reset to defaults clears the record.
+keys it fills there are recorded with their values (`visualizer_migration_pending`). For the Custom cache, each entry's
+missing owned keys are recorded, which a Custom write materialises. At the next load a recorded key that still holds
+that value goes back to missing before the rerun, so the rerun produces it; a key the user changed is kept. If the step
+fails again, the keys come back as stored and the record stays: a load that changes nothing writes nothing, saver
+launches included. A reset to defaults clears the record.
+
+A known edge: a user value set during that one held session equal to the value the defaults filled cannot be told apart
+from it. If the step later succeeds, the promoted value replaces it.
 
 The tests use a deliberately unmigratable key, a refusing step, a step failing once (retried) and twice (set aside,
 then any widget's Save, the saver's activation and normalisation all work), a step owning no stored key (the session
@@ -180,7 +185,8 @@ runs, the rerun promotes the borrowed values and stamps the schema), a repeated 
 Their controls were run, and each fails as it must:
 - nothing set aside: a widget's Save refuses the section;
 - no in-process retry;
-- no record of the merged keys: the rerun is pre-empted;
+- no record of the merged keys (section or Custom entry): the rerun is pre-empted;
+- the dropped keys not restored when the step fails again: every load writes;
 - the schema stamped by a write: the step never reruns;
 - no dedupe;
 - no cap.
