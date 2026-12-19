@@ -168,7 +168,13 @@ is historical. Separate runs do not establish the cause of the difference.
   decompressing every shader pack (22-28 ms offline for Extruded Bubble's 60-81 packs, `mode_program_layout`), not the
   render thread's lock; each native item now keeps its last two programs' shaders by their bytes (`UnpackedShaders`,
   freed with the item). D1 (`20261219_preset_click_cached`): a stage combination seen before now costs the first frame
-  7-13 ms; the first appearance of a combination is still cold (43 ms once).
+  7-13 ms; the first appearance of a combination is still cold (43 ms once). **Entering Arrange (19 Dec, D1 hidden, 6
+  widgets, `20261219_arrange_entry_timed`):** 25-38 ms on the GUI thread (`bind_session` 13-23 ms: QML builds each
+  widget's edit frame, 1.3-1.6 ms a frame offline with no block of the delegate dominating; the scene's bind 5-11 ms),
+  the first entry of a run 116 + 43 ms of frame gaps (QML's first build); a save 22 ms. Publish-to-swap holds 9.0-9.8 ms
+  before, during and after both sessions, so nothing lasts: a mode switch's cost by the operator's rule (19 Dec). The
+  lasting cut, if wanted: build the edit chrome for the selected frame only (most of the delegate's 1550 eager lines),
+  as the child-role layer already is.
 
   The hidden D1 baseline (`display/d1_run/20261219_preset_click_baseline`, EB frozen, six middle-clicks): each click
   stalled the GUI 50-97 ms at the click (the settings work above) and again about a second later, at the apply, 56-108
