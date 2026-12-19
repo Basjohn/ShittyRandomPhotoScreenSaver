@@ -86,11 +86,15 @@ frame, loss sheets, cost). The integration stays: the facts, the
   are compared only over the same window (a second run from the first's whole window).
 - **The whole-scene gain, measured (19 Dec 13:00, module 33bcabac with the defocus cull, Kelp take,
   `whole_scene_s<start>_<scale>` beside it):** the whole record at native 4K against DLSS Quality's input size
-  (`--scale 1440p`, 2/3 per axis). Inputs 1440-1680 (the bubbles close): 9.2 ms median, 22.7 ms p90 at 4K against
-  4.5 and 8.8; inputs 1680-1920: 6.8 and 8.4 against 3.0 and 3.5. Less DLSS Quality's 0.93 ms evaluate, the upscale
-  nets about 3.8 ms median and 13 ms p90 where Extruded Bubble is heaviest, 2.9 and 4.0 elsewhere. An upper bound:
-  post passes that run after the upscale at full size, the motion-vector pass and jitter take some back. Agents'
-  tests shared the GPU.
+  (`--scale 1440p`, 2/3 per axis). Inputs 1440-1680 (the bubbles close): 9.2 ms median, 22.7 ms p90 at 4K against 4.5
+  and 8.8; inputs 1680-1920: 6.8 and 8.4 against 3.0 and 3.5. Less DLSS Quality's 0.93 ms evaluate, the upscale nets
+  about 3.8 ms median and 13 ms p90 where Extruded Bubble is heaviest, 2.9 and 4.0 elsewhere. An upper bound: post
+  passes that run after the upscale at full size, the motion-vector pass and jitter take some back. Agents' tests shared
+  the GPU. The other modes, the same measurement on 40 s takes of the operator's recording (frozen sections,
+  `20261219_whole_scene_<mode>`), median at 4K against Quality's input: Neon Lake 1.30 against 0.78 ms, Bubble 0.40
+  against 0.19, Sphere 0.16 against 0.09, Extruded Spectrum 0.09 against 0.05 (Waveform's whole frame is below one
+  evaluate, above): each saves less than DLSS Quality's 0.93 ms, so the whole-scene upscale is Extruded Bubble's alone
+  until a mode's 4K cost passes about 2.8 ms (0.93 / (1 - 4/9)).
 - **The prototype's order:** (1) a Kelp take with Extruded Bubble's Auto Rotate on from the first second at a fast
   speed (operator: camera motion exposes ghosting and fuzz), checked to turn across its inputs (Auto Rotate is armed
   at a preset activation, `logical_edges.py`); (2) the core's render-scale scene target, Halton jitter in the
