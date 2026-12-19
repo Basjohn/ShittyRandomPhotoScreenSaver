@@ -222,6 +222,29 @@ value, never its slider's admission, so an out-of-range stored speed stays in th
 runtime reads; and the flat model's two readers disagree on a missing active Rainbow member (`from_mapping` takes the
 mirror's default, `from_settings` the stored mirror).
 
+**Step 3 (19 Dec, building): the write path, memos, prepared steps and activation on slices.**
+- *One memo, of slices.* `sliced_roots.SliceMemo` remembers each slice's last canonical forms. A slice that is one of
+  them (the same objects, or the same values and types) costs a comparison, not a pass. A member slice's canonical
+  form is its own normalisation whatever the shared slice is (it holds every key, so it never reads the shared
+  mirrors). The shared slice's entry also names the member slices its model read (the active one), and holds only
+  while they are the same. The entries are kept per preset catalogue (`token`), the shared ones per option.
+- *The whole-section normaliser is the join.* `normalize_visualizer_section_mapping` splits its input, takes each
+  slice from the memo or normalises it alone, and joins them in the order the section has always been written (preset
+  files keep it). A write, a preset step and an activation therefore pay the slices they changed. The whole-section
+  memo (`_CANONICAL_OUTPUTS`), the payload memo (`_CANONICAL_PAYLOADS`), R-212's key-local derivation
+  (`normalize_visualizer_section_from_canonical`) and the store's normalisation pairs are deleted: a route write is a
+  shared-slice pass. The store remembers each slice it keeps as canonical, so the next write that holds the stored
+  objects costs identity checks. A mode payload (a preset, a Custom snapshot) is the shared slice and that mode's slice.
+- *The activation builds what it draws.* `resolve_visualizer_mode_activation` returns the shared slice and the active
+  mode's slice (and its lenders', none today) as the resolved config, and builds `VisualizerSettings`, the composite
+  of the shared model and those mode models. `logical_kwargs` and the presentation values are its `kwargs()`: the
+  shared values, the active slice, the lenders' values and the derived active values. The technical cache holds the
+  modes it built. The activation memo keys on the shared slice (but `mode` and its mirrors), the active slice and the
+  lenders' slices, so an edit of another mode no longer drops a mode's activation.
+- *The flat class is deleted.* Every reader takes the composite: `VisualizerSettings.from_mapping` builds every mode
+  for a whole section, `mode_model(mode_id)` reads one, attribute reads still find a field by its slice.
+
+
 ### 2. Writes declare what they change
 
 Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
