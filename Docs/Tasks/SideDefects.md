@@ -112,12 +112,8 @@ of the expanded Visualizer card.
 - [~] Lead review on rendered stills (Glass over Extruded Bubble, then other modes): a Card on a material shows the
   blurred wallpaper, not the Visualizer, which the Visualizer hides everywhere else (surfaces over the Visualizer stay
   Normal: D7 point 7 was rejected, operator 29 Nov). Is it acceptable?
-- [~] Lead review on rendered expanded-card frames: the right-hand corners sit further in than the left ones (they
-  keep clear of the hover-revealed controls); revisit if the gap reads odd.
-- [ ] `tests/test_visualizer_preset_glyphs.py` opens a real window (offscreen QPA hangs it), so its updated assertion
-  (Edit's glyphs match the card's 26 px) could not be run. Port it to the hidden production host (QQuickRenderControl,
-  as `tests/test_visualizer_glyph_row.py` does) and run it.
-
-  Investigated 18 Dec (no code yet). This and the three looks above wait on the same thing:
-  `tools/expanded_visualizer_evidence.py`'s hidden host is OpenGL only (the tools survey in Small_Changes box 4);
-  migrate that host to the Vulkan hidden host first, then the glyph test's port and the three looks.
+- [~] Lead review on rendered expanded-card frames: the right-hand corners sit further in than the left ones (they keep
+  clear of the hover-revealed controls); revisit if the gap reads odd. The three looks wait on
+  `tools/expanded_visualizer_evidence.py`'s hidden host, which is OpenGL only: its move to the Vulkan hidden host is
+  Phase 1 of [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md). (The glyph test's port landed in 4258354f6, on
+  a never-shown render-control window.)
