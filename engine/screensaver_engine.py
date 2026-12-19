@@ -2607,6 +2607,11 @@ class ScreensaverEngine(QObject):
             if setting_key == getattr(self, "_own_sources_write", None):
                 return  # the collection folder this engine just registered itself
             self._on_sources_changed()
+        elif setting_key == 'visualizer_custom_presets':
+            # The next Visualizer click's prepared steps were resolved from the old Custom presets.
+            written = getattr(self.display_manager, "visualizer_settings_written", None)
+            if callable(written) and getattr(self, "_settings_session", None) is None:
+                written()
         elif setting_key in ('widgets', 'widgets.spotify_visualizer') or setting_key.startswith(
                 'widgets.spotify_visualizer.fullscreen_overlays'):
             # Publish through the same owner/config route as a kept Settings close or a fresh takeover.
@@ -2619,6 +2624,9 @@ class ScreensaverEngine(QObject):
             publish = getattr(manager, "apply_live_expanded_overlays", None)
             if callable(publish):
                 publish()
+            written = getattr(manager, "visualizer_settings_written", None)
+            if callable(written):
+                written()                      # the next click's prepared steps read the old section
     
     def _on_monitors_changed(self, new_count: int) -> None:
         """Handle monitor configuration change."""

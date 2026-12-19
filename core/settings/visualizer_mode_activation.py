@@ -135,9 +135,11 @@ class VisualizerModeActivationMemo:
             return None
         return ResolvedModeActivation(_with_current_preset_path(mode, hit.activation), hit.model)
 
-    def remember(self, section: Mapping[str, Any], mode: str, resolved: ResolvedModeActivation) -> None:
-        """Keep ``resolved``, resolved from ``section`` (the stored object) under the catalogue loaded now."""
-        token = inputs_token()
+    def remember(self, section: Mapping[str, Any], mode: str, resolved: ResolvedModeActivation, *,
+                 token: tuple | None = None) -> None:
+        """Keep ``resolved``, resolved from ``section`` (the stored object) under ``token``: the inputs read before
+        the resolution (``inputs_token()``), or those loaded now."""
+        token = inputs_token() if token is None else token
         if (self._section is None or not same_inputs_token(token, self._token)
                 or (section is not self._section and not _differs_only_in_mode(section, self._section))):
             self._entries = {}

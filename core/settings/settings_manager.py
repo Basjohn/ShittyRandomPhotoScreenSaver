@@ -60,6 +60,7 @@ from core.settings.visualizer_mode_activation import (
     resolve_visualizer_mode_activation,
     same_inputs_token,
 )
+from core.settings.change_text import describe_change
 from core.settings.visualizer_prepared_steps import PreparedPresetStep, PreparedPresetSteps
 from core.settings.transition_retired import RETIRED_ROOT_SETTING_KEYS, strip_retired_transition_settings
 from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
@@ -675,10 +676,10 @@ class SettingsManager(QObject):
             missing = steps.missing(section, custom, token, mode_key, tuple(directions))
             if not missing:
                 return 0
-            # The resolution never changes its inputs (``visualizer_runtime_preset_cycle``), so both directions read
-            # one private copy.
-            section_copy = self._plain_copy(section)
-            custom_copy = {} if custom is None else self._plain_copy(custom)
+        # Copied outside the lock (a stored value is never changed in place, so the peeked objects hold still); the
+        # resolution never changes its inputs (``visualizer_runtime_preset_cycle``), so both directions read one copy.
+        section_copy = self._plain_copy(section)
+        custom_copy = {} if custom is None else self._plain_copy(custom)
         prepared = 0
         for direction in missing:
             pairs: list[tuple | None] = []
@@ -693,9 +694,9 @@ class SettingsManager(QObject):
                     section_copy, custom_copy, mode=mode_key, direction=direction, normalize_section=normalize,
                 )
                 activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
-            except (TypeError, ValueError):
-                # No step to prepare (a mode with one drawable preset, a malformed section): the click resolves it,
-                # and reports it, itself.
+            except (TypeError, ValueError, KeyError, RuntimeError):
+                # No step to prepare (a mode with one drawable preset or none authored, a malformed section): the
+                # click resolves it, and reports it, itself.
                 continue
             step = PreparedPresetStep(target, activation, model, pairs[-1] if pairs else None)
             with self._lock:
@@ -711,8 +712,8 @@ class SettingsManager(QObject):
     def take_prepared_visualizer_preset_step(self, mode: str, direction: int) -> PreparedPresetStep | None:
         """The preset step ``prepare_visualizer_preset_steps`` resolved for ``mode`` and ``direction``, while the
         stored section, Custom cache, catalogue and abilities are the ones it was resolved from; None otherwise (the
-        click resolves it then). Taken once. Its write derives from the step's canonical section, as a click that
-        prepared its own would (``prepare_visualizer_section_for_write``)."""
+        click resolves it then). Taken once; the click hands it to ``adopt_prepared_visualizer_preset_step`` once the
+        owner accepts it."""
         from core.settings.visualizer_mode_activation import inputs_token
         from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 
@@ -723,10 +724,14 @@ class SettingsManager(QObject):
             widgets = self._peek_locked('widgets')
             section = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
             custom = self._peek_locked(VISUALIZER_CUSTOM_STORAGE_KEY)
-            step = steps.take(section, custom, inputs_token(), str(mode), int(direction))
-            if step is not None:
-                self._record_visualizer_write_pair_locked(step.write_pair)
-            return step
+            return steps.take(section, custom, inputs_token(), str(mode), int(direction))
+
+    def adopt_prepared_visualizer_preset_step(self, step: PreparedPresetStep) -> None:
+        """An accepted click's step: its completion's write derives from the step's canonical section, as a click
+        that prepared its own would (``prepare_visualizer_section_for_write``). Only once accepted: a click the owner
+        refuses (an activation still in flight) leaves the pair that activation's completion derives from."""
+        with self._lock:
+            self._record_visualizer_write_pair_locked(step.write_pair)
 
     def _normalize_visualizer_section_locked(self, section: Mapping[str, Any]) -> Dict[str, Any]:
         """The canonical Visualizer section, re-normalising only what changed since a known canonical one.
@@ -1479,11 +1484,11 @@ class SettingsManager(QObject):
                 key, self._published_widgets(value) if key == "widgets" else value, old_value,
             )
 
-        # Compact logging by default so large nested maps (e.g. 'widgets')
-        # do not flood the log. When verbose logging is enabled we still
-        # include the full before/after values for deep debugging.
+        # Compact logging by default so large nested maps (e.g. 'widgets') do not flood the log. Verbose logging adds
+        # the changed paths with their old and new values, never whole maps: the logger's record snapshot walked and
+        # stringified every leaf on the calling (GUI) thread (``core.settings.change_text``).
         if is_verbose_logging():
-            logger.debug("Setting changed: %s: %r -> %r", key, old_value, value)
+            logger.debug("Setting changed: %s: %s", key, describe_change(old_value, value))
         else:
             logger.debug("Setting changed: %s", key)
 
@@ -1779,6 +1784,8 @@ class SettingsManager(QObject):
         model build on the GUI thread. The result is shared with later calls: read it, never change it. None when the
         store holds no Visualizer section.
         """
+        from core.settings.visualizer_mode_activation import inputs_token
+
         target = str(mode)
         with self._lock:
             widgets = self._peek_locked('widgets')
@@ -1791,11 +1798,17 @@ class SettingsManager(QObject):
             hit = memo.lookup(section, target)
             if hit is not None:
                 return hit
-            candidate = self._plain_copy(section)
-        # Resolved outside the store lock (pure: it reads only its own copy and the preset catalogue).
-        resolved = resolve_visualizer_mode_activation(candidate, target)
+            token = inputs_token()
+        # Copied and resolved outside the store lock (pure: it reads only its own copy and the preset catalogue; a
+        # stored value is never changed in place). Remembered only while the section and the inputs it was resolved
+        # from are still current: a write or a preset reload meanwhile would label it current, and clear the
+        # entries of the newer section (a worker resolves here too, ``_prepare_quick_visualizer_next_steps``).
+        resolved = resolve_visualizer_mode_activation(self._plain_copy(section), target)
         with self._lock:
-            memo.remember(section, target, resolved)
+            widgets = self._peek_locked('widgets')
+            current = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
+            if current is section and same_inputs_token(inputs_token(), token):
+                memo.remember(section, target, resolved, token=token)
         return resolved
 
     def set_spotify_visualizer_settings(self, model: SpotifyVisualizerSettings) -> None:
@@ -2577,7 +2590,8 @@ class SettingsManager(QObject):
                 section, self._published_widgets(mapping) if section == "widgets" else mapping, old_value,
             )
         if verbose:
-            logger.debug("Section changed%s: %s: %r -> %r", "" if emit_change else " (silent)", section, old_value, mapping)
+            logger.debug("Section changed%s: %s: %s", "" if emit_change else " (silent)", section,
+                         describe_change(old_value, mapping))
         else:
             logger.debug("Section changed%s: %s", "" if emit_change else " (silent)", section)
 

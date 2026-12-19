@@ -123,3 +123,32 @@ def test_the_expanded_preset_announce_reads_only_its_keys(tmp_path):
 
     assert reads and SECTION not in reads
     assert announced == [expected]
+
+
+def test_the_expanded_overlays_publish_reads_only_its_keys(tmp_path):
+    """Every widgets write republishes the overlays (the engine's settings route): a copy of the whole section there
+    cost each preset click ~5-14 ms of GUI time (19 Dec)."""
+    from tests._display_manager_doubles import bare_display_manager
+    from widgets.spotify_visualizer.expanded_overlays import (
+        resolve_active_preset_display_name,
+        resolve_expanded_overlay_config,
+    )
+
+    manager = _manager(tmp_path)
+    manager.set(f"{SECTION}.mode", MODES[1])
+    configured: list[dict] = []
+    announced: list[str] = []
+    scene = SimpleNamespace(set_visualizer_expanded_overlay_config=configured.append,
+                            announce_visualizer_preset=lambda name, reveal=False: announced.append(name))
+    display = bare_display_manager(settings_manager=manager)
+    display._quick_visualizer_unit = SimpleNamespace(is_retired=False, runtime=SimpleNamespace(scene_controller=scene))
+    whole = manager.get(SECTION)
+
+    reads: list[str] = []
+    real_get = manager.get
+    manager.get = lambda key, *args: reads.append(key) or real_get(key, *args)
+    display._publish_expanded_overlays()
+
+    assert reads and SECTION not in reads
+    assert configured == [resolve_expanded_overlay_config(whole)]
+    assert announced == [resolve_active_preset_display_name(whole)]

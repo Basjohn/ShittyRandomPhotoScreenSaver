@@ -153,16 +153,18 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         live._quick_visualizer_unit = unit
         if owner is None:
             # The one place an admission ends (retire, reload, Settings, topology, a failed construction).
-            edge = live._quick_visualizer_settle_edge
-            if edge is not None:
-                edge.disarm()
+            live._drop_quick_visualizer_preparation()
             _takeover_owner_retired(live)
         else:
             # The first click of a run is prepared too, once the first activation has settled.
             live._prepare_quick_visualizer_next_steps()
 
     def _record_unit(unit: Any) -> None:
-        _live()._quick_visualizer_unit = unit
+        live = _live()
+        live._quick_visualizer_unit = unit
+        countdown = live._quick_visualizer_settle_edge
+        if countdown is not None and countdown.armed:
+            live._prepare_quick_visualizer_next_steps()     # the count moves to the new unit's window
 
     def _caller_retired() -> bool:
         live = manager_ref()
@@ -347,6 +349,57 @@ SETTINGS_EXIT_FADE_OUT_MS = 800
 # pure Python on a worker, and started at the completion it held the GIL against the GUI thread's own apply work in
 # every click of the 19 Dec hidden run. Counting swaps waits out slow frames by itself (~0.5 s at 90 Hz).
 _NEXT_CLICK_SETTLE_FRAMES = 45
+
+class _PresentedFrameCountdown(QObject):
+    """Calls ``fired`` once a window has presented ``count`` frames: one queued connection to its ``frameSwapped``
+    while counting, dropped at zero or when disarmed or re-armed. An event count, never a timer or a poll; ``fired``
+    is a weak method, so the countdown never keeps its owner alive (``DisplayManager._prepare_quick_visualizer_
+    next_steps``). One class for every countdown: a class made per use is a Shiboken type the process keeps."""
+
+    def __init__(self, fired: "weakref.WeakMethod") -> None:
+        super().__init__()
+        self._fired = fired
+        self._window: Any = None
+        self._left = 0
+
+    @property
+    def armed(self) -> bool:
+        return self._window is not None
+
+    def arm(self, window: Any, count: int) -> bool:
+        """Start the count on ``window``; False (nothing armed) when it has no frames to count."""
+
+        self.disarm()
+        signal = getattr(window, "frameSwapped", None)
+        if signal is None:
+            return False
+        try:
+            signal.connect(self.swapped, Qt.ConnectionType.QueuedConnection)
+        except (RuntimeError, TypeError):
+            return False                                    # the window went first
+        self._window = window
+        self._left = max(1, int(count))
+        return True
+
+    def disarm(self) -> None:
+        window, self._window = self._window, None
+        if window is not None:
+            try:
+                window.frameSwapped.disconnect(self.swapped)
+            except (RuntimeError, TypeError):
+                pass                                        # the window went first
+
+    def swapped(self) -> None:
+        if self._window is None:
+            return                                          # a frame queued before the disarm
+        self._left -= 1
+        if self._left > 0:
+            return
+        self.disarm()
+        fired = self._fired()
+        if fired is not None:
+            fired()
+
 
 _SETTINGS_HELD_INPUT = frozenset({
     QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride,
@@ -549,9 +602,8 @@ class DisplayManager(QObject):
         # time, and whether another was asked for while it ran.
         self._quick_visualizer_next_steps_running = False
         self._quick_visualizer_next_steps_again = False
-        # The countdown of presented frames before that job starts (an edge on the unit's window, re-armed per frame).
-        self._quick_visualizer_settle_edge: Any = None
-        self._quick_visualizer_settle_frames = 0
+        # The countdown of presented frames before that job starts (``_PresentedFrameCountdown``).
+        self._quick_visualizer_settle_edge: _PresentedFrameCountdown | None = None
         self._quick_view_pose_owner = None
         # Press-scoped internal pan baseline: owner, mode, generation, pan x/y.
         self._quick_scene_view_gesture = None
@@ -2401,50 +2453,50 @@ class DisplayManager(QObject):
         self._prepare_quick_visualizer_next_steps()
 
     def _prepare_quick_visualizer_next_steps(self) -> None:
-        """After an activation (and the first admission), a worker resolves what the next click may ask for: the preset
-        step either way and the next mode of the cycle. The click then takes it instead of resolving it on the GUI
-        thread (Performance.md, "A preset or mode click pays for what it changes";
-        ``core.settings.visualizer_prepared_steps``). The job starts once the activation has settled,
-        ``_NEXT_CLICK_SETTLE_FRAMES`` presented frames later, so it never holds the GIL against the apply's own GUI
-        work. Asked again meanwhile, the countdown starts over. Best effort: a click that finds nothing prepared
-        resolves as before."""
+        """After an activation, the first admission or a write of the Visualizer's settings, a worker resolves what the
+        next click may ask for: the preset step either way and the next mode of the cycle. The click then takes it
+        instead of resolving it on the GUI thread (Performance.md, "A preset or mode click pays for what it changes";
+        ``core.settings.visualizer_prepared_steps``). The job starts once the window has presented
+        ``_NEXT_CLICK_SETTLE_FRAMES`` frames, so it never holds the GIL against an apply's own GUI work. Asked again
+        meanwhile, the count starts over. Best effort: a click that finds nothing prepared resolves as before."""
 
         if self._retired:
             return
-        edge = self._quick_visualizer_settle_edge
-        if edge is None:
-            from rendering.quick.visualizer.native_route import _WindowEdge
-
-            edge = self._quick_visualizer_settle_edge = _WindowEdge("frameSwapped",
-                                                                   self._quick_visualizer_settle_frame)
-        self._quick_visualizer_settle_frames = _NEXT_CLICK_SETTLE_FRAMES
-        edge.disarm()
-        if not self._arm_quick_visualizer_settle_edge():
-            self._submit_quick_visualizer_next_steps()     # no window that presents: prepare now
-
-    def _arm_quick_visualizer_settle_edge(self) -> bool:
-        """Arm the countdown's edge on the admitted unit's window; False when there is none to arm on."""
-
+        countdown = self._quick_visualizer_settle_edge
+        if countdown is None:
+            countdown = self._quick_visualizer_settle_edge = _PresentedFrameCountdown(
+                weakref.WeakMethod(self._submit_quick_visualizer_next_steps))
         unit = self._quick_visualizer_unit
         try:
             window = unit.runtime.window if unit is not None else None
-            if window is None or not hasattr(window, "frameSwapped"):
-                return False
-            self._quick_visualizer_settle_edge.arm(window)
-        except (AttributeError, RuntimeError, TypeError):
-            return False                                    # the unit's runtime or window has retired
-        return True
+        except (AttributeError, RuntimeError):
+            window = None                                   # the unit's runtime or window has retired
+        if not countdown.arm(window, _NEXT_CLICK_SETTLE_FRAMES):
+            self._submit_quick_visualizer_next_steps()     # no window that presents: prepare now
 
-    def _quick_visualizer_settle_frame(self) -> None:
-        """One presented frame of the countdown (``_prepare_quick_visualizer_next_steps``)."""
+    def _drop_quick_visualizer_preparation(self) -> None:
+        """The admission ended: a countdown still running never starts a job."""
 
-        if self._retired:
+        countdown = self._quick_visualizer_settle_edge
+        if countdown is not None:
+            countdown.disarm()
+
+    def visualizer_settings_written(self) -> None:
+        """The Visualizer section or its Custom presets were written (the engine's settings route): every prepared
+        step was resolved from the old ones, so prepare again once the window settles."""
+
+        if self._quick_visualizer_owner is None or self._retired:
             return
-        self._quick_visualizer_settle_frames -= 1
-        if self._quick_visualizer_settle_frames > 0:
-            self._arm_quick_visualizer_settle_edge()
-            return
-        self._submit_quick_visualizer_next_steps()
+        from core.threading.manager import ThreadManager
+
+        manager_ref = weakref.ref(self)
+
+        def _written() -> None:
+            manager = manager_ref()
+            if manager is not None and manager._quick_visualizer_owner is not None:
+                manager._prepare_quick_visualizer_next_steps()
+
+        ThreadManager.run_on_ui_thread(_written)       # a write may come from any thread; the count is the GUI's
 
     def _submit_quick_visualizer_next_steps(self) -> None:
         """The preparation job itself: one at a time; asked again while one runs, one more follows it."""
@@ -2473,12 +2525,18 @@ class DisplayManager(QObject):
         def prepare() -> None:
             try:
                 # The next mode first: its first read may load its preset list, which changes the catalogue the
-                # preset steps are keyed by.
+                # preset steps are keyed by. Each half on its own: one failing never costs the other.
                 if next_mode is not None:
-                    resolve_mode(next_mode)
-                prepare_steps(mode)
-            except Exception:
-                logger.debug("[VIS_PRESETS] Preparing the next click's settings failed mode=%s", mode, exc_info=True)
+                    try:
+                        resolve_mode(next_mode)
+                    except Exception:
+                        logger.warning("[VIS_PRESETS] Preparing the next mode failed mode=%s", next_mode,
+                                       exc_info=True)
+                try:
+                    prepare_steps(mode)
+                except Exception:
+                    logger.warning("[VIS_PRESETS] Preparing the next preset steps failed mode=%s", mode,
+                                   exc_info=True)
             finally:
                 from core.threading.manager import ThreadManager
 
@@ -2491,7 +2549,9 @@ class DisplayManager(QObject):
             manager._quick_visualizer_next_steps_running = False
             if manager._quick_visualizer_next_steps_again:
                 manager._quick_visualizer_next_steps_again = False
-                manager._submit_quick_visualizer_next_steps()
+                countdown = manager._quick_visualizer_settle_edge
+                if countdown is None or not countdown.armed:   # an armed count submits when it ends
+                    manager._submit_quick_visualizer_next_steps()
 
         self._quick_visualizer_next_steps_running = True
         try:
@@ -3059,7 +3119,7 @@ class DisplayManager(QObject):
             )
             return False
 
-        return bool(
+        accepted = bool(
             owner.request_preset_change(
                 target.mode,
                 settings_model=model,
@@ -3077,6 +3137,9 @@ class DisplayManager(QObject):
                 ),
             )
         )
+        if accepted and prepared is not None:
+            settings.adopt_prepared_visualizer_preset_step(prepared)
+        return accepted
 
     def _cycle_quick_visualizer_preset(self, direction: int = 1) -> None:
         self._request_quick_visualizer_preset_change(direction)
@@ -5346,14 +5409,16 @@ class DisplayManager(QObject):
         )
 
         scene = unit.runtime.scene_controller
-        section = self._visualizer_section()
         self.refresh_expanded_display_style()
         configure = getattr(scene, "set_visualizer_expanded_overlay_config", None)
         if callable(configure):
-            configure(resolve_expanded_overlay_config(section))
+            # Only the key the options are resolved from: this runs on every widgets write (the engine's settings
+            # route), where a copy of the whole section cost ~5-14 ms of GUI time per preset click.
+            configure(resolve_expanded_overlay_config(
+                {"fullscreen_overlays": self._visualizer_setting("fullscreen_overlays")}))
         announce = getattr(scene, "announce_visualizer_preset", None)
         if callable(announce):
-            announce(resolve_active_preset_display_name(section), reveal=False)
+            announce(resolve_active_preset_display_name(self._active_preset_name_inputs()), reveal=False)
         self._publish_expanded_overlay_media(self._quick_visualizer_media_model)
 
     def refresh_expanded_display_style(self) -> bool:
@@ -5392,20 +5457,23 @@ class DisplayManager(QObject):
         announce = getattr(unit.runtime.scene_controller, "announce_visualizer_preset", None)
         if not callable(announce):
             return
-        from widgets.spotify_visualizer.expanded_overlays import (
-            active_preset_display_name_keys,
-            resolve_active_preset_display_name,
-        )
+        from widgets.spotify_visualizer.expanded_overlays import resolve_active_preset_display_name
 
-        # Only the keys the name is resolved from (mode, its preset index, the stored references), not a copy of the
-        # whole section (~8.5 ms a read on a real profile, audit G6 item 1).
+        announce(resolve_active_preset_display_name(self._active_preset_name_inputs()), reveal=True)
+
+    def _active_preset_name_inputs(self) -> dict[str, Any]:
+        """Only the keys the playing preset's name is resolved from (mode, its preset index, the stored references),
+        not a copy of the whole section (~8.5 ms a read on a real profile, audit G6 item 1)."""
+
+        from widgets.spotify_visualizer.expanded_overlays import active_preset_display_name_keys
+
         mode = self._visualizer_setting("mode")
         section: dict[str, Any] = {}
         for key in active_preset_display_name_keys(mode):
             value = mode if key == "mode" else self._visualizer_setting(key)
             if value is not None:
                 section[key] = value
-        announce(resolve_active_preset_display_name(section), reveal=True)
+        return section
 
     def _route_expanded_overlay_transport(self, unit: QuickDisplayUnit, key: str) -> bool:
         """A Media Controls press on the full-display Now Playing: the Media card's own transport owner, through the

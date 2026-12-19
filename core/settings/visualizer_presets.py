@@ -983,28 +983,30 @@ def replace_preset_from_saved_payload(mode: str, index: int, path: Path, payload
     Returns False, with the catalogue untouched, when this cannot be exactly what a reload gives (the caller then
     reloads the mode): the slot is not the one the file loads as, a snapshot override exists, or the folder state
     is not recorded."""
-    presets = _PRESETS.get(mode)
-    slots = _PRESET_SOURCE_SLOTS.get(mode, [])
-    paths = _PRESET_SOURCE_PATHS.get(mode, [])
-    state = _LOADED_FOLDER_STATE.get(mode)
-    if (not presets or _is_unbuilt(mode) or not state or not 0 <= index < len(slots)
-            or index >= len(paths) or paths[index] != path or index >= len(presets) - 1):
-        return False
-    try:
-        if any(_snapshot_presets_root().glob("*.json")):
+    # Under the catalogue's build lock: a worker may be building this mode's list for the next click (Auditor, 19 Dec).
+    with _BUILD_LOCK:
+        presets = _PRESETS.get(mode)
+        slots = _PRESET_SOURCE_SLOTS.get(mode, [])
+        paths = _PRESET_SOURCE_PATHS.get(mode, [])
+        state = _LOADED_FOLDER_STATE.get(mode)
+        if (not presets or _is_unbuilt(mode) or not state or not 0 <= index < len(slots)
+                or index >= len(paths) or paths[index] != path or index >= len(presets) - 1):
             return False
-        parsed = _parse_preset_payload(path, payload, mode, prefer_filename_index=True, prefer_filename_name=True,
-                                       resolved=resolved)
-        entry = (path.name, path.stat().st_size, path.stat().st_mtime_ns)
-    except Exception:
-        return False
-    if parsed is None or parsed[0] != slots[index]:
-        return False
-    rebuilt = list(presets)
-    rebuilt[index] = parsed[1]
-    _PRESETS[mode] = rebuilt
-    _LOADED_FOLDER_STATE[mode] = tuple(sorted([item for item in state if item[0] != path.name] + [entry]))
-    return True
+        try:
+            if any(_snapshot_presets_root().glob("*.json")):
+                return False
+            parsed = _parse_preset_payload(path, payload, mode, prefer_filename_index=True, prefer_filename_name=True,
+                                           resolved=resolved)
+            entry = (path.name, path.stat().st_size, path.stat().st_mtime_ns)
+        except Exception:
+            return False
+        if parsed is None or parsed[0] != slots[index]:
+            return False
+        rebuilt = list(presets)
+        rebuilt[index] = parsed[1]
+        _PRESETS[mode] = rebuilt
+        _LOADED_FOLDER_STATE[mode] = tuple(sorted([item for item in state if item[0] != path.name] + [entry]))
+        return True
 
 
 class NoAuthoredPresets(RuntimeError):
@@ -1192,14 +1194,16 @@ def reload_presets(mode: str | None = None) -> None:
         mode: When provided, only rebuild presets for that visualizer mode.
             When ``None`` (default) every mode is refreshed.
     """
-    if mode is not None:
-        if mode not in MODES:
+    # Under the catalogue's build lock: a worker may be building a mode's list for the next click (Auditor, 19 Dec).
+    with _BUILD_LOCK:
+        if mode is not None:
+            if mode not in MODES:
+                return
+            _rebuild_mode(mode)
             return
-        _rebuild_mode(mode)
-        return
 
-    for _mode in MODES:
-        _rebuild_mode(_mode)
+        for _mode in MODES:
+            _rebuild_mode(_mode)
 
 
 def get_active_preset_index(settings: "SettingsManager", mode: str) -> int:
