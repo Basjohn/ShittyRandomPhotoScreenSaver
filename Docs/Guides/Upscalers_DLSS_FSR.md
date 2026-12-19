@@ -65,6 +65,12 @@ transparent frame:
      (skip the defocus sprites; the gather at half resolution into its own target, then one full-resolution composite),
      so `native_stream_cost.py` measures baseline, no sprites and half gather from one module, and the half gather's
      frames give the 3x sheets; the control becomes the mode's choice only once accepted.
+   - **Exact before lossy (decided 19 Dec):** the gather runs 96 taps (64 wide from the read level, 32 fine from level
+     0, `native/core/shaders/defocus_gather.frag`) at every 4K pixel, also where the near layer is empty. A tile mask by
+     **max** reduction (any non-zero channel of the layer, never an average, so no fp16 flush: the cause of the rejected
+     early-out's 77 pixels), dilated by the radius plus the read level's bilinear footprint (2^(level+1) px), lets the
+     gather return zero exactly where nothing reaches: P unchanged, no look sign-off. Build order: the split control and
+     the tile skip in one build; the half-resolution gather only if the covered tiles still cost too much.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
