@@ -1,0 +1,82 @@
+"""The Visualizer's slice models (Settings_Architecture_For_Growth, proposals 1 and 4): one shared model and one model
+per mode, each built from its own slice of the stored section.
+
+``visualizer_slice_model(slice_id)`` is the Visualizer sliced root's ``slice_model``: the shared model for the shared
+slice, the mode's model for a mode's slice. Readers stay on the flat model (``SpotifyVisualizerSettings``) until
+step 3; it builds, repairs and stores each slice's keys through these models.
+"""
+from __future__ import annotations
+
+from typing import Dict, Tuple
+
+from core.settings.models.visualizer._mode_model import (
+    HandRule,
+    KeyRule,
+    VisualizerModeModel,
+    mode_model,
+    shared_bar_rule,
+    visualizer_default,
+)
+from core.settings.models.visualizer._shared import (
+    KEY_LOCAL_VISUALIZER_SETTINGS,
+    VisualizerSharedModel,
+    normalize_expanded_display_requested,
+    normalize_key_local_visualizer_value,
+)
+from core.settings.models.visualizer.bubble import BubbleModel
+from core.settings.models.visualizer.devcurve import DevCurveModel
+from core.settings.models.visualizer.extruded_bubble import ExtrudedBubbleModel
+from core.settings.models.visualizer.extruded_spectrum import ExtrudedSpectrumModel
+from core.settings.models.visualizer.oscilloscope import OscilloscopeModel
+from core.settings.models.visualizer.shockwave_grid import ShockwaveGridModel
+from core.settings.models.visualizer.sphere import SphereModel
+from core.settings.models.visualizer.spectrum import SpectrumModel
+from core.settings.models.visualizer.waveform_ribbon import WaveformRibbonModel
+from core.settings.sliced_roots import SHARED_SLICE
+from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
+
+VISUALIZER_MODE_MODELS: Dict[str, type] = {model.mode_id: model for model in (
+    SpectrumModel, OscilloscopeModel, BubbleModel, DevCurveModel, SphereModel, ExtrudedSpectrumModel,
+    ShockwaveGridModel, ExtrudedBubbleModel, WaveformRibbonModel,
+)}
+_missing = sorted(set(VISUALIZER_MODE_IDS) - set(VISUALIZER_MODE_MODELS))
+if _missing:
+    raise ImportError(f"Visualizer modes without a slice model: {_missing}")
+
+
+def visualizer_mode_models() -> Tuple[type, ...]:
+    """Every registered mode's model, in registry order."""
+    return tuple(VISUALIZER_MODE_MODELS[mode_id] for mode_id in VISUALIZER_MODE_IDS)
+
+
+def visualizer_slice_model(slice_id: str) -> type:
+    """The model of one slice of the Visualizer section (the sliced root's ``slice_model``)."""
+    if slice_id == SHARED_SLICE:
+        return VisualizerSharedModel
+    return VISUALIZER_MODE_MODELS[slice_id]
+
+
+__all__ = [
+    "BubbleModel",
+    "DevCurveModel",
+    "ExtrudedBubbleModel",
+    "ExtrudedSpectrumModel",
+    "HandRule",
+    "KEY_LOCAL_VISUALIZER_SETTINGS",
+    "KeyRule",
+    "OscilloscopeModel",
+    "ShockwaveGridModel",
+    "SpectrumModel",
+    "SphereModel",
+    "VISUALIZER_MODE_MODELS",
+    "VisualizerModeModel",
+    "VisualizerSharedModel",
+    "WaveformRibbonModel",
+    "mode_model",
+    "normalize_expanded_display_requested",
+    "normalize_key_local_visualizer_value",
+    "shared_bar_rule",
+    "visualizer_default",
+    "visualizer_mode_models",
+    "visualizer_slice_model",
+]

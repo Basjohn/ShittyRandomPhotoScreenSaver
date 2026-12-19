@@ -28,7 +28,7 @@ import pytest
 from core.settings import settings_manager as settings_manager_module
 from core.settings import visualizer_settings_snapshot as snapshot_module
 from core.settings.json_store import JsonSettingsStore
-from core.settings.models._spotify_visualizer import KEY_LOCAL_VISUALIZER_SETTINGS
+from core.settings.models.visualizer import KEY_LOCAL_VISUALIZER_SETTINGS
 from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import StoredValueReadOnly, thaw
 from tests import _settings_cost_counters as cost_counters
@@ -70,7 +70,7 @@ def _other_route_value(key, current):
 
 
 def _full_value(key, value):
-    from core.settings.models._spotify_visualizer import normalize_key_local_visualizer_value
+    from core.settings.models.visualizer import normalize_key_local_visualizer_value
     return normalize_key_local_visualizer_value(key, value)
 
 

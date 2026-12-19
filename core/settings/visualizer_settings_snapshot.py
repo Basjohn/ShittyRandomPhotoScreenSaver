@@ -6,15 +6,9 @@ from __future__ import annotations
 import threading
 from typing import Any, Dict, Mapping
 
-from core.settings.default_contract import require_canonical_default
 from core.settings.models import SpotifyVisualizerSettings
 from core.settings.stored_values import changed_keys, freeze, same_stored_value
-from core.settings.visualizer_mode_registry import (
-    VISUALIZER_MODE_IDS,
-    coerce_visualizer_mode_id,
-    get_setting_prefixes,
-    get_owned_mode_setting_keys,
-)
+from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, coerce_visualizer_mode_id
 
 _PREFIX = "widgets.spotify_visualizer"
 
@@ -46,43 +40,14 @@ def _resolve_per_mode_rainbow_mapping(
     *,
     prefix: str,
 ) -> Dict[str, Any]:
-    active_mode = str(normalized["mode"])
-    global_enabled = bool(normalized["rainbow_enabled"])
-    global_speed = float(normalized["rainbow_speed"])
+    """Each mode's stored Rainbow pair, from ``data`` rather than the model (``VisualizerModeModel.stored_rainbow``)."""
+    from core.settings.models.visualizer import visualizer_mode_models
 
-    for mode in VISUALIZER_MODE_IDS:
-        rainbow_keys = get_owned_mode_setting_keys(mode, "rainbow")
-        if not rainbow_keys:
-            continue
-        enabled_key = rainbow_keys["rainbow_enabled"]
-        speed_key = rainbow_keys["rainbow_speed"]
-        enabled_value = None
-        speed_value = None
-        for setting_prefix in get_setting_prefixes(mode):
-            enabled_value = _lookup_scoped_value(data, f"{setting_prefix}rainbow_enabled", prefix=prefix)
-            if enabled_value is not None:
-                break
-        for setting_prefix in get_setting_prefixes(mode):
-            speed_value = _lookup_scoped_value(data, f"{setting_prefix}rainbow_speed", prefix=prefix)
-            if speed_value is not None:
-                break
+    def lookup(key: str) -> Any:
+        return _lookup_scoped_value(data, key, prefix=prefix)
 
-        enabled_default = require_canonical_default(f"{prefix}.{enabled_key}")
-        speed_default = require_canonical_default(f"{prefix}.{speed_key}")
-        if enabled_value is None:
-            # A legacy shared Rainbow value belonged to the then-active mode;
-            # inactive modes inherit their own canonical baseline instead of a
-            # hard-coded secondary default.
-            enabled_value = global_enabled if mode == active_mode else enabled_default
-        if speed_value is None:
-            speed_value = global_speed if mode == active_mode else speed_default
-
-        normalized[enabled_key] = bool(enabled_value)
-        try:
-            normalized[speed_key] = float(speed_value)
-        except (TypeError, ValueError):
-            normalized[speed_key] = float(speed_default)
-
+    for model in visualizer_mode_models():
+        normalized.update(model.stored_rainbow(lookup, normalized))
     return normalized
 
 
@@ -250,7 +215,7 @@ def normalize_visualizer_section_from_canonical(
     ``incoming`` built from the stored section's own values (``SettingsManager.get_widgets_map_to_write``) costs
     what changed, not a walk of the section.
     """
-    from core.settings.models._spotify_visualizer import (
+    from core.settings.models.visualizer import (
         KEY_LOCAL_VISUALIZER_SETTINGS,
         normalize_key_local_visualizer_value,
     )
