@@ -275,6 +275,13 @@ def _child(args, cleanup) -> dict:
 
     core = load(ROOT / args.module_dir if not Path(args.module_dir).is_absolute() else Path(args.module_dir))
     record["runtime"] = dict(core.info)
+    # Opt-in core stage controls (harness diagnostics, e.g. defocus_sprites_uncull for an exactness A/B), on for
+    # the child's whole run and off at its teardown; one the module does not know is refused.
+    for control in getattr(args, "stage_control", None) or ():
+        if not core.module.stage_control(control, True):
+            raise RuntimeError(f"this module has no stage control {control!r}")
+        cleanup.callback(core.module.stage_control, control, False)
+    record["stage_controls"] = list(getattr(args, "stage_control", None) or ())
     if api == "vulkan":
         instance = core.vulkan_instance(validation=False)
         if not instance.get("ok"):
@@ -621,6 +628,9 @@ def main(argv=None) -> int:
     parser.add_argument("--control", default=None,
                         help="a negative control: one of the mode harness's record controls (bubble_check's "
                              "position_nudged or big_class_bit) applied on the Vulkan child; rule (b) must FAIL")
+    parser.add_argument("--stage-control", action="append", default=[],
+                        help="a core stage control set on in every child (repeatable; diagnostics, e.g. "
+                             "defocus_sprites_uncull)")
     parser.add_argument("--shader-control", default=None,
                         help="a shader control (SHADER_CONTROLS, e.g. ulp_ring) drawn on every API's child: with "
                              "--against a native-before run, the changed frames show it")
@@ -722,6 +732,8 @@ def _run_child(args, out: Path, api: str, frames_dir: Path | None, *, tag: str =
         command += ["--windows", str(Path(args.windows).resolve())]
     if args.shader_control:
         command += ["--shader-control", args.shader_control]
+    for control in getattr(args, "stage_control", None) or ():
+        command += ["--stage-control", control]
     started = time.monotonic()
     try:
         timeout = PROBE_TIMEOUT_S if getattr(args, "probe_runtime", False) else CHILD_TIMEOUT_S
