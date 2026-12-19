@@ -265,7 +265,10 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
         dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
         tab = dialog.visualizers_tab
         tab._select_mode_page(mode)
-        assert _identities(mode) == after_disk          # the page opened on what is on disk now
+        # The page's folder check runs on the catalogue's disk owner (proposal 8); the page follows what it finds.
+        assert vp.wait_for_preset_catalogue_disk_owner()
+        QCoreApplication.processEvents()
+        assert _identities(mode) == after_disk          # the page shows what is on disk now
         expected = (after_disk.index(identity) if identity in after_disk
                     else get_missing_preset_fallback_index(mode))
         slider = tab._get_visualizer_preset_slider(mode)

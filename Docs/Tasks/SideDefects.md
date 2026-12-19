@@ -5,9 +5,9 @@
 ## Summary
 
 The temporary checklist of side defects: one unreproduced 18 Dec stall pair kept as a watch, the reactivity stores blind
-to the Vulkan-only controls, a first preset step's extra Custom-snapshot pass, lab and tooling follow-ups, Studio
-replay stalls for three modes that should take the frame budget, and several lead reviews of the expanded Visualizer
-card.
+to the Vulkan-only controls, a first preset step's extra Custom-snapshot pass, a red lazy-catalogue test, lab and
+tooling follow-ups, Studio replay stalls for three modes that should take the frame budget, and several lead reviews of
+the expanded Visualizer card.
 
 ## Index
 
@@ -41,6 +41,15 @@ card.
       one pass and one model build at the click's write, once per mode per profile. Fix with proposal 3 (immutable
       stored values let the completion trust the step's own snapshot) or by carrying the step's canonical snapshot as
       the section's write pair carries its section. The contracts warm each mode first, so they do not count it.
+- [ ] **Red, standing before 19 Dec: the first normalisation reads every mode's preset catalogue (found 19 Dec, proposal
+      8).**
+      `tests/test_visualizer_lazy_presets_and_stale_configure.py::test_the_first_configure_builds_only_the_configured_mode`
+      fails on HEAD before the proposal 8 change too: the engine worker's first configure builds every mode. The
+      canonicaliser's memo key (`visualizer_settings_snapshot._catalogue_or_none` -> `catalogue_state` ->
+      `get_preset_names`) asks every mode's identities, which reads each unread mode (about 0.7 s for nine). The
+      settings load in the GUI process does the same at startup, before any window, which is why no later GUI path reads
+      a catalogue for the first time. One way to fix it: key the memo on the catalogue lists already loaded
+      (`catalogue_token`) instead of reading the identities, then restore the test's bar (at most the configured mode).
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.

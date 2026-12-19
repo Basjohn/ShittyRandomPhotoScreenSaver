@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import re
+import weakref
 from pathlib import Path
 from typing import Optional, TYPE_CHECKING
 
@@ -38,6 +39,8 @@ from ui.tabs.shared_styles import (
 from core.logging.logger import get_logger
 from core.settings.visualizer_drawable import preset_unmet_reason, step_preset_index
 from core.settings.visualizer_presets import (
+    check_presets_on_disk,
+    get_active_preset_index,
     get_custom_preset_index,
     get_preset_count,
     get_preset_file_path,
@@ -45,7 +48,6 @@ from core.settings.visualizer_presets import (
     get_next_visualizer_preset_ordinal,
     get_visualizer_presets_dir,
     reload_presets,
-    reload_presets_if_changed,
 )
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import StyledPopup
@@ -121,19 +123,24 @@ class VisualizerPresetSlider(QWidget):
 
     preset_changed = Signal(int)
     advanced_toggled = Signal(bool)
+    # The catalogue's disk owner reloaded this mode (its thread; delivered queued to the GUI thread).
+    _catalogue_reloaded = Signal()
 
     def __init__(self, mode: str, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._mode = mode
         self._advanced_container: Optional[QWidget] = None
         self._technical_container: Optional[QWidget] = None
-        # The page opens on the presets that are on disk now, not the catalogue this process loaded (1C.1).
-        reload_presets_if_changed(mode)
         self._preset_names = get_preset_names(mode)
         self._preset_count = get_preset_count(mode)
         self._custom_index = get_custom_preset_index(mode)
 
         self._build_ui()
+        # The page shows the presets on disk (1C.1) without reading the disk on the GUI thread (proposal 8): it opens
+        # on the catalogue loaded, and the catalogue's disk owner compares the folder with it and, when an install or
+        # another process changed it, reloads it and this slider shows the new one.
+        self._catalogue_reloaded.connect(self._show_reloaded_catalogue)
+        check_presets_on_disk(mode, on_reloaded=_reloaded_notice(weakref.ref(self)))
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
@@ -520,6 +527,20 @@ class VisualizerPresetSlider(QWidget):
         if not payload.get("name"):
             payload["name"] = path.stem.replace("_", " ").title()
 
+    def _show_reloaded_catalogue(self) -> None:
+        """The catalogue's disk owner reloaded this mode: show the new catalogue on the stored preset, found again in
+        it by identity (it may have moved slots), without applying any preset."""
+        tab = self._find_tab()
+        settings = getattr(tab, "_settings", None) if tab is not None else None
+        desired = None
+        if settings is not None:
+            try:
+                desired = get_active_preset_index(settings, self._mode)
+            except Exception:
+                logger.debug("[VIS_PRESETS] Stored preset of %s not resolved after a reload", self._mode,
+                             exc_info=True)
+        self.refresh_preset_catalog(desired, reload=False)
+
     def refresh_preset_catalog(self, desired_index: int | None = None, *, force_custom: bool = False,
                                reload: bool = True) -> int | None:
         """Re-read the mode's preset catalogue (reloading it from disk unless ``reload`` is False) and
@@ -567,3 +588,16 @@ class VisualizerPresetSlider(QWidget):
                 tab._on_visualizer_preset_changed(self._mode, target_index)
             finally:
                 tab._preset_slider_changing = previous_flag
+
+
+def _reloaded_notice(slider_ref):
+    """``check_presets_on_disk``'s ``on_reloaded`` for one slider: tells it on the GUI thread, if it still exists."""
+    def notice() -> None:
+        slider = slider_ref()
+        if slider is None:
+            return
+        try:
+            slider._catalogue_reloaded.emit()
+        except RuntimeError:
+            pass                 # the slider's widget was deleted meanwhile
+    return notice

@@ -125,6 +125,44 @@ ran on the GUI thread until each was found in a stall stack. Give every file rea
 one owner off the GUI thread (the ordered writer for writes; a catalogue loaded at startup and on change for reads),
 and add a test that fails when the settings package touches the file system from the GUI thread.
 
+**Built (19 Dec).** The call sites were surveyed with every file-system entry point watched on the GUI thread. The
+paths watched: the saver's clicks, a display move's Save, Settings opening a mode page, and Settings and Studio edits.
+Where each one moved:
+
+| GUI-thread call site (before) | When | Now |
+| --- | --- | --- |
+| `get_preset_file_path` -> `is_file`, from `resolve_visualizer_activation_payload` | every cold preset or mode activation | the catalogue's record of the file it loaded, no disk check |
+| the same, from the activation memo's `_with_current_preset_path` | every mode click, prepared ones too | removed: the path is fixed while the catalogue token is |
+| `reload_presets_if_changed` -> `_folder_state` (list and stat the folder) | Settings or the Studio opening a mode | `check_presets_on_disk` on the catalogue's disk owner; the slider shows a reload when told |
+| `_presets_root` -> `Path(__file__).resolve()`, and the shared tree's `is_dir` in frozen builds | every preset folder lookup | root resolved once at import; a shared tree found stays found |
+| settings writes (`sync`) | every write | already the ordered writer's; unchanged |
+
+A page whose mode changed on disk while the process ran now opens on the catalogue loaded and follows the reload a
+moment later, its slider on the stored preset found again by identity (it opened on the new catalogue before;
+`tests/test_visualizer_preset_references.py` waits for the owner).
+
+Every mode's catalogue is already read at startup: the settings load's first normalisation asks every mode's
+identities (`catalogue_state`), about 0.7 s for nine modes, before any window. A reload replaces a list rather than
+re-seeding it, so no later path reads a catalogue for the first time.
+
+The catalogue's disk owner is one daemon thread in `core/settings/visualizer_presets.py` (`_CatalogueDiskOwner`). It
+runs the folder checks, and the reloads they find, in order. A list it replaces is a new object, so every memo keyed by
+`catalogue_token` misses. The test is `tests/test_settings_no_disk_on_gui_thread.py`, with
+`tests/_gui_thread_disk_watch.py`. Its negative controls:
+- the former folder check and the former `is_file` lookup are both caught on the GUI thread;
+- a worker thread's reads are not.
+
+Not watched, each by its nature:
+- a profile's startup load: the store's construction, before any window;
+- `flush()`: the GUI thread waits on the writer at a durability boundary, but touches no file itself;
+- log records: the logging handlers write each record on the thread that logs it, GUI included. That is the log
+  owner's rule, not the settings package's;
+- explicit file actions (Save To Preset, Save Preset As, the preset repair, import and export): each answers its own
+  user's request behind a dialog.
+
+Moving those file actions to the disk owner as well would need an async completion for each dialog. That is the
+remaining piece of this proposal.
+
 ### 9. SMP gets its own root
 
 When SMP is admitted, give it its own settings root, canonical owner, slices and registry entries from the start,

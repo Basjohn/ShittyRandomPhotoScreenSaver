@@ -126,7 +126,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   proposal 10's cost contracts first, then 5 and 8, 3, 1 with 4, 2 and 6; 9 at SMP; 7 moot once 1-4 land; delete the
   memos it replaces), lead with the Opus helper. The cost contracts (`CONTRACTS` in
   `tests/test_settings_visualizer_route_write_cost.py`) gate every later step beside the L compares: a step that makes
-  a path cheaper lowers its line in the same commit. **Box 4, the tools and suite onto Vulkan, by its recipe
+  a path cheaper lowers its line in the same commit. So does `tests/test_settings_no_disk_on_gui_thread.py` (proposal
+  8: no settings or preset file access on the GUI thread); its remaining piece, the explicit file actions behind
+  dialogs, is in the guide's proposal 8. **Box 4, the tools and suite onto Vulkan, by its recipe
   ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)), re-timed 19 Dec:** Phase 1 (the Opus helper: the GL
   hidden hosts and two or three dependents) runs now, beside the defect tail, since nothing there touches the hosts and
   it closes the expanded-card looks; Phase 2's first batch is the settings-related tools and tests (the operator's

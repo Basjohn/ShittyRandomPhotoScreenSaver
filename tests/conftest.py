@@ -414,6 +414,18 @@ _install_qt_exit_tripwire()
 
 
 @pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_call(item):
+    """A preset catalogue job a test started (``visualizer_presets.check_presets_on_disk``, on the catalogue's disk
+    owner thread) finishes inside that test, before its fixtures undo a redirected preset
+    root: a job left running would read the next test's catalogue from the wrong folder."""
+    yield
+    presets = sys.modules.get("core.settings.visualizer_presets")
+    owner = getattr(presets, "_DISK_OWNER", None) if presets is not None else None
+    if owner is not None and owner._thread is not None and not owner.wait_idle(60.0):
+        pytest.fail(f"{item.nodeid}: a preset catalogue job did not finish within 60 s")
+
+
+@pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_teardown(item, nextitem):
     yield
     if _QT_EXIT_CODES:
