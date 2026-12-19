@@ -3,9 +3,9 @@
     python tools/visualizer_replay/spectrum_filter_diagnostic.py --recording samesea_sustainedchallenge --seconds 10
         --out .artifacts/evidence/performance/spectrum_filter/20261130_reproduction
 
-Two sequential production owners (ordinary and expanded) consume the same immutable inputs. No native module,
-render host, GPU, audio device or acceptance reference is used. Derived tau/t50/t90 describe the observed filter
-equation; reversal delay is sample-quantized. Neither metric establishes physical presentation latency.
+Two sequential production owners (ordinary and expanded) consume the same immutable inputs. The unshown owners start
+the native backend but draw no frames. No audio device or acceptance reference is used. Derived tau/t50/t90 describe the
+observed filter equation; reversal delay is sample-quantized. Neither metric establishes physical presentation latency.
 """
 from __future__ import annotations
 
@@ -308,11 +308,13 @@ def main(argv=None):
     parser.add_argument('--out', type=artifact_paths.evidence_arg, required=True)
     args = parser.parse_args(argv)
     from PySide6.QtWidgets import QApplication
-    if QApplication.instance() is None:           # the owner replay's GL process, by name (Vulkan is the default)
-        from rendering.quick.bootstrap import configure_quick_graphics
+    app = QApplication.instance()
+    if app is None:
+        from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
 
-        configure_quick_graphics(backend="opengl", reason="spectrum-filter-diagnostic")
-    app = QApplication.instance() or QApplication(['spectrum-filter-diagnostic', '-platform', 'offscreen'])
+        configure_quick_graphics(reason="spectrum-filter-diagnostic")
+        app = QApplication(['spectrum-filter-diagnostic'])
+        start_quick_backend()
     result = run(args.recording, args.seconds, args.out, start_input=args.start_input, end_input=args.end_input, settings_file=args.settings_file)
     print(json.dumps(stdout_summary(result, args.out)), flush=True)
     return 0
