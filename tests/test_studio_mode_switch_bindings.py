@@ -25,6 +25,7 @@ from PySide6.QtCore import QCoreApplication, QEvent
 
 from core.settings.default_contract import require_canonical_default
 from tests.test_studio_exit_every_mode import light_adapter
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.usefixtures("native_core_loaded")     # a real Studio window needs the process core: load it in a lone run
 
@@ -56,10 +57,10 @@ def settings_tab(qt_app, tmp_path, monkeypatch):
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     config.update({"enabled": True, "visualizers_enabled": True, "mode": FIRST,
                    "mode_activation": build_visualizer_mode_activation([FIRST, SECOND])})
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()

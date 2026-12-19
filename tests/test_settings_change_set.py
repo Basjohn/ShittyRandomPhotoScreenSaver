@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication
 from core.settings import SettingsManager
 from core.settings.change_set import MAIN_OWNER, VISUALIZER_OWNER, ChangeSet, owner_of, state_change_keys
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+from core.settings.stored_values import thaw
 
 SECTION = "widgets.spotify_visualizer"
 
@@ -308,7 +309,7 @@ def test_I1_the_visualizer_monitor_and_its_binding_are_one_revision(manager):
     monitor = section.get("monitor")
     assert monitor is not None
     section["monitor"] = "ALL" if monitor != "ALL" else 1
-    widgets = manager.get("widgets")
+    widgets = thaw(manager.get("widgets"))
     widgets["spotify_visualizer"] = section
     before = _revision(manager)
     manager.set("widgets", widgets)
@@ -328,7 +329,7 @@ def test_I1_the_visualizer_monitor_and_its_binding_are_one_revision(manager):
     # And back onto a numbered route: that one revision binds it (a dropped reconcile leaves it unbound).
     section = deepcopy(manager.get(SECTION))
     section["monitor"] = monitor if numbered_route(monitor) else 1
-    widgets = manager.get("widgets")
+    widgets = thaw(manager.get("widgets"))
     widgets["spotify_visualizer"] = section
     before = _revision(manager)
     manager.set("widgets", widgets)
@@ -390,7 +391,8 @@ def test_I2_apply_layout_slot_restores_the_section_and_its_main_side_in_one_revi
     assert manager.get(SECTION)[field] is (not slot_section[field])
     before = _revision(manager)
     widgets = manager.get_widgets_map()
-    assert apply_layout_slot(widgets, 1)
+    widgets = apply_layout_slot(widgets, 1)
+    assert widgets is not None
     manager.set_widgets_map(widgets, emit_change=False)
     assert _revision(manager) == before + 1
     assert store.last_change_set.owners == frozenset({MAIN_OWNER, VISUALIZER_OWNER})
@@ -528,10 +530,10 @@ def dialog_manager(tmp_path):
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     config.update({"enabled": True, "visualizers_enabled": True, "mode": modes[0],
                    "mode_activation": build_visualizer_mode_activation(modes)})
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     yield manager

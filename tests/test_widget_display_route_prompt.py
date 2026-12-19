@@ -19,6 +19,7 @@ from core.settings.display_selection import (
 )
 from rendering.widget_descriptors import route_widgets_to_single_monitor, widgets_routed_off_monitors
 from ui.styled_popup import StyledPopup
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.usefixtures("qt_app")
 
@@ -220,7 +221,7 @@ def dialog(tmp_path, monkeypatch, two_displays):
                                storage_base_dir=tmp_path)
     settings.set("sources.folders", [str(tmp_path)])   # an image source: close reaches the leave checks
     settings.set("display.show_on_monitors", [1])
-    widgets = settings.get("widgets")
+    widgets = thaw(settings.get("widgets"))
     widgets["family_activation"]["clocks"] = True
     widgets["clock"].update(enabled=True, monitor="2")
     settings.set("widgets", widgets)
@@ -289,7 +290,7 @@ def test_trust_me_bro_leaves_without_changing_anything(dialog, monkeypatch):
 
 
 def test_leaving_visualizers_asks_about_a_visualizer_on_a_disabled_display(dialog, monkeypatch):
-    widgets = dialog._settings.get("widgets")
+    widgets = thaw(dialog._settings.get("widgets"))
     for key in ("media", "spotify_visualizer"):      # wherever its effective route lives
         widgets[key].update(enabled=True, monitor="2")
     widgets["clock"]["monitor"] = "1"

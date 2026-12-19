@@ -241,7 +241,7 @@ def test_a_settings_owner_on_the_same_store_sees_the_view_and_its_save_keeps_it(
     assert told and all(key.startswith(f"{_SECTION}.") for key in told), f"{mode}: the other manager was not told"
     assert _flat({key: other.get(f"{_SECTION}.{key}") for key in orbited}) == _close(orbited)
 
-    widgets = other.get("widgets")
+    widgets = dict(other.get("widgets"))           # the merge assigns the root's section: a top level of its own
     section, _mode, _index = tab._merge_visualizer_section_save(
         widgets, {"mode": mode, get_preset_key(mode): index}, hydrated=True)
     other.set("widgets", widgets)

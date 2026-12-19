@@ -48,7 +48,7 @@ from core.settings.structured_roots import (
     ATOMIC_SETTINGS_MAPPING_KEYS,
     STRUCTURED_SETTINGS_ROOTS,
 )
-from core.settings.stored_values import same_stored_value, share_unchanged
+from core.settings.stored_values import freeze, same_stored_value, share_unchanged
 from core.settings.structured_input_compat import promote_legacy_structured_store_shape
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 
@@ -73,10 +73,10 @@ def _next_persistence_owner_key() -> int:
 class PreviousValues(Mapping):
     """What a change observer is given for ``previous``: each changed key's value before the write, read-only and lazy.
 
-    ``in``, ``keys()``, iteration and ``len`` cost nothing per value; ``previous[key]`` returns a COPY of that one
-    value (``session_changes.ABSENT``: the key did not exist), so a reader that needs a key's value pays for that key
-    only. Valid only during the observer call (the state it reads is the one the write replaced). One object is shared
-    by every observer of a write: read it, never change it.
+    ``in``, ``keys()``, iteration and ``len`` cost nothing per value; ``previous[key]`` returns that one value as it
+    was stored (``session_changes.ABSENT``: the key did not exist): frozen (proposal 3), so it is handed out with no
+    copy and an observer may keep it. Valid only during the observer call (the state it reads is the one the write
+    replaced). One object is shared by every observer of a write.
     """
 
     __slots__ = ("_keys", "_state", "_meta")
@@ -102,7 +102,7 @@ class PreviousValues(Mapping):
             value = self._meta.get(key[len(METADATA_PREFIX):], ABSENT)
         else:
             value = JsonSettingsStore._state_leaf(self._state, key)
-        return deepcopy(value)
+        return value            # frozen: a listener may keep it, no copy
 
 
 class JsonSettingsStore:
@@ -267,16 +267,20 @@ class JsonSettingsStore:
                     self._path,
                 )
 
-        self._data = flat
+        # Every stored value frozen (Settings_Architecture_For_Growth, proposal 3): a reader gets it as it is.
+        self._data = {key: freeze(value) for key, value in flat.items()}
         if loaded.main_payload is not None:
             self._meta = {
                 "version": payload.get("version", SNAPSHOT_VERSION),
                 "profile": payload.get("profile", self._profile),
-                **(
-                    payload.get("metadata")
-                    if isinstance(payload.get("metadata"), Mapping)
-                    else {}
-                ),
+                **{
+                    name: freeze(value)
+                    for name, value in (
+                        payload.get("metadata")
+                        if isinstance(payload.get("metadata"), Mapping)
+                        else {}
+                    ).items()
+                },
             }
         self._finish_load_locked()
         self._adopt_load_work_locked(loaded)
@@ -362,7 +366,7 @@ class JsonSettingsStore:
                     state_revision=state_revision,
                     # Shallow: a stored value is never changed in place (``peek``), so the writer may share them.
                     data=dict(self._data),
-                    metadata=deepcopy(self._meta),
+                    metadata=dict(self._meta),   # its values are frozen
                     callback=self._persistence_completed,
                     owners=frozenset(self._dirty_owners),
                     moves=tuple(self._pending_moves),
@@ -556,17 +560,17 @@ class JsonSettingsStore:
     # QSettings-like API surface
     # ------------------------------------------------------------------
     def value(self, key: str, default: Any = None) -> Any:
+        """The stored value itself: frozen, so no copy (``thaw`` it to change it)."""
         with self._lock:
             if key in self._data:
-                return deepcopy(self._data[key])
+                return self._data[key]
             return default
 
     def peek(self, key: str, default: Any = None) -> Any:
-        """The stored value itself, not a copy; the caller only reads it.
+        """The stored value itself, not a copy, as ``value`` returns it.
 
-        A stored value is never changed in place (``setValue`` keeps none of the caller's containers and a write
-        replaces a changed container with a new one), so what this returns stays as it was read. ``value`` is the
-        reader that may keep or change what it gets.
+        A stored value is frozen (proposal 3: a mutation in place raises) and a write replaces a changed container
+        with a new one, so what this returns stays as it was read.
         """
         with self._lock:
             return self._data.get(key, default)
@@ -647,7 +651,7 @@ class JsonSettingsStore:
     # Utility used by SettingsManager.reset_to_defaults to repopulate store
     def replace_all(self, items: Mapping[str, Any]) -> None:
         with self._lock:
-            new = {k: deepcopy(v) for k, v in items.items()}
+            new = {k: freeze(v) for k, v in items.items()}
             keys = self._differing_keys(self._data, new)
             if not keys:
                 # Strictly the same state: the stored objects stay, no revision moves.
@@ -673,7 +677,7 @@ class JsonSettingsStore:
             if not changed:
                 return
             before_meta = dict(self._meta) if self._change_observers else None
-            self._meta.update(entries)
+            self._meta.update({name: freeze(value) for name, value in entries.items()})
             self._record_change_locked((f"{METADATA_PREFIX}{name}" for name in changed), before_meta=before_meta)
 
     def metadata(self) -> Mapping[str, Any]:

@@ -33,6 +33,7 @@ from core.settings.visualizer_presets import (
     restore_visualizer_snapshot,
 )
 from core.settings.visualizer_runtime_preset_cycle import resolve_next_visualizer_runtime_preset
+from core.settings.stored_values import thaw
 from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_mode_payload,
     normalize_visualizer_section_mapping,
@@ -216,7 +217,7 @@ def test_replace_visualizer_runtime_preset_state_round_trips_the_intent(tmp_path
 def test_a_later_widgets_root_write_keeps_the_intent(tmp_path):
     manager = _manager(tmp_path)
     manager.set(DOTTED, _flipped())
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["clock"] = {**widgets.get("clock", {}), "enabled": not widgets.get("clock", {}).get("enabled", True)}
     manager.set("widgets", widgets)
     assert manager.get(DOTTED) is _flipped()

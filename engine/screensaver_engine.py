@@ -149,7 +149,9 @@ def _transition_rotation_pool(settings_manager) -> tuple[str | None, list[str] |
     # Canonical activation normalization (the one authority): ensure >=1
     # activated transition and reconcile Random with an empty effective
     # pool before selecting. Persist only on an actual repair (rare).
-    if normalize_transition_capability_state(transitions):
+    repaired = normalize_transition_capability_state(transitions)
+    if repaired is not None:
+        transitions = repaired
         settings_manager.set('transitions', transitions)
         settings_manager.save()
     # random_always is the single live random-mode authority (E2.6). A

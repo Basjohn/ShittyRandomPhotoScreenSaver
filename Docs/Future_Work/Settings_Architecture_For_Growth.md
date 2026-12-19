@@ -7,11 +7,11 @@
 
 The operator asked (19 Dec) for architectural suggestions that keep the settings system cheap and safe as primitives,
 modes and eventually SMP add keys. Today's cost comes from one shape: every Visualizer change goes through one whole
-section of every mode's ~774 keys, built into one flat model and copied whole for safety. R-212, R-216 and R-308 each
-cut one path of that cost, but each new path pays it again until it is cut too. The proposals below change the shape
-so a change pays for what it changes by construction. They are ordered by value against risk; each names the proof it
-would need. The evidence is the preset-click work of 18-19 Dec (`Docs/Tasks/Performance.md`, box "A preset or mode
-click pays for what it changes"; R-308).
+section of every mode's ~774 keys, built into one flat model and (until proposal 3) copied whole for safety. R-212,
+R-216 and R-308 each cut one path of that cost, but each new path pays it again until it is cut too. The proposals below
+change the shape so a change pays for what it changes by construction. They are ordered by value against risk; each
+names the proof it would need. The evidence is the preset-click work of 18-19 Dec (`Docs/Tasks/Performance.md`, box "A
+preset or mode click pays for what it changes"; R-308).
 
 ## Index
 
@@ -59,6 +59,61 @@ Proof: per mode, the whole section's canonical form equals the shared slice plus
 alone. Use the frozen settings and the fixed-point harness of `tests/test_visualizer_canonical_outputs.py`. Migration
 is a one-time split at load.
 
+**Design (19 Dec, from the code; built with proposal 4).** The canonical section's 774 keys already partition cleanly
+by the registry's setting prefixes (`get_setting_prefixes`, no key matches two modes): 20 shared keys (`enabled`,
+`visualizers_enabled`, `monitor`, `position`, `mode`, `mode_activation`, the nine `preset_<mode>` indices,
+`preset_references`, `expanded_display_requested`, `fullscreen_overlays`, and the active-mode mirrors `rainbow_enabled`
+and `rainbow_speed`), and one slice per mode: Oscilloscope 24 keys, Extruded Spectrum 45, Sphere 52, Spectrum 60,
+DevCurve 73, Bubble 84, Extruded Bubble 116, Neon Lake 136, Waveform Ribbon 164.
+
+*The root is data.* One generic owner, `core/settings/sliced_roots.py`, holds `SlicedRoot` declarations and the
+mechanism; it imports nothing of the Visualizer. A declaration names:
+- its store path (`widgets.spotify_visualizer`);
+- its slice ids and a key-to-slice function (unmatched keys are the shared slice);
+- each slice's normaliser and model (proposal 4) and its declared reads of other slices: the shared slice's selection
+  keys (`mode`, the slice's `preset_<mode>`), a borrower's lenders (`get_profile_lender_modes`) and the active-mode
+  mirrors.
+
+The Visualizer's declaration lives beside its registry (`visualizer_mode_registry`), as the first root. The selection
+(mode, preset indices, references) stays shared: it names which slice and which preset; a slice holds what its mode
+draws. Nothing is added for any other root.
+
+*What the store holds.* The value at a sliced path is a `SlicedSection`: a `FrozenDict` of the flat keys (so every
+reader, dotted path, `isinstance(x, dict)` check and the cost counters see the section exactly as today) that also
+carries its slices (`.slices`: the shared slice and one `FrozenDict` per mode, sharing the same value objects). A write
+of the flat section is split by the declaration (a dict lookup per key) and `share_unchanged` runs per slice, so a
+slice nothing changed keeps its identity across writes; the flat view is rebuilt from the slices (774 references, tens
+of microseconds). The store makes it in `setValue`, `replace_all` and the load, the one place `share_unchanged` runs
+(`json_store` asks the root registry whether a path is sliced: the mechanism, no Visualizer name).
+
+*Disk and migration.* The disk image stays flat: presets, SST files, the frozen fixtures, the terrain owner's carved
+paths (`widgets.spotify_visualizer.shockwave_grid_terrain`) and older builds read it unchanged, and no persisted id is
+renamed. The split is the load's in-memory step after proposal 5's migrations (which keep running on the flat section;
+quarantine and the pending record are unchanged): every load splits once, no disk format changes.
+
+*Readers and writers.* Readers keep their API: `get`, dotted keys and the flat section. What changes is who uses
+slices:
+- the write path normalises only the slices whose identity changed, plus their declared dependents (a `mode` change
+  re-derives the rainbow mirrors from the new active slice);
+- the canonical memo, the prepared steps and the activation memo key on slice identities: shared, active and lenders;
+- the Custom snapshot of a mode is its slice: `_filter_settings_for_mode` and `extract_visualizer_snapshot` read
+  `.slices[mode]`;
+- the reactivity digest reads one slice.
+
+R-212's key-local derivation becomes a shared-slice write (route keys are shared keys) and is deleted with the
+whole-section memo (`_CANONICAL_OUTPUTS`, `normalize_visualizer_section_from_canonical`). `_CANONICAL_PAYLOADS` becomes
+the per-slice memo.
+
+*Frozen values carry over.* Slices and the flat view are `FrozenDict`s over the same frozen values; a hit hands out a
+new top level over them, as today.
+
+*Proof.*
+- Per mode, the whole section's canonical form equals the shared slice plus every slice normalised alone. This runs
+  on the frozen settings and the fixed-point harness of `tests/test_visualizer_canonical_outputs.py`, all nine modes.
+- A write that changes one mode's key keeps every other slice's identity.
+- The split and join are exact inverses on every frozen fixture.
+- Its control: a declaration that mis-assigns one key fails the partition test.
+
 ### 2. Writes declare what they change
 
 Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
@@ -82,11 +137,117 @@ share of a click's remaining cost is those copies.
 
 Proof: a mutation of anything a reader receives raises, store-wide.
 
+**Built (19 Dec).** One owner, `core/settings/stored_values.py`, holds the frozen types and the two conversions:
+- `FrozenDict` and `FrozenList` are `dict` and `list` subclasses whose every mutator raises `StoredValueReadOnly` (a
+  `TypeError` naming `thaw`). Being subclasses, they compare equal to plain values, serialise to JSON as they are,
+  pass `isinstance` checks and pickle. `copy.copy` gives a plain shallow copy and `copy.deepcopy` a plain deep one.
+- `freeze(value)` returns the frozen form, a frozen value itself unchanged; `thaw(value)` returns a plain deep copy for
+  a caller that edits.
+
+The store holds frozen values only: a load freezes what it reads, and `setValue`, `replace_all` and `update_metadata`
+freeze what they keep (`share_unchanged` builds frozen containers and still shares unchanged parts). Every reader
+receives the stored object itself, with no copy:
+- `JsonSettingsStore.value` and `peek`;
+- `SettingsManager.get` and its cache; a canonical default is frozen once per key (`frozen_canonical_default`), where
+  every read of a nested key used to deep-copy its default even when a value was stored;
+- change listeners: the stored root itself (`_store_widgets_root_locked` returns it), and any other published value
+  frozen once.
+
+A caller that edits a value it read takes `thaw()` of it, or a shallow `dict()` when it only assigns top-level entries;
+`get_widgets_map` is the thawed root. A mutation in place raises at the line that does it. Exact type checks that meant
+"a stored mapping" became `isinstance` checks, and `same_stored_value` treats a frozen value and its plain form as the
+same type.
+
+A settings function that repairs or edits a value (every `normalize_*`, `apply_*`, `ensure_*`, `repair_*` and
+`set_*_activated` in `core/settings`) never changes its argument: it works on its own copy and returns the result, and
+its callers use what it returns, so no caller has to know whether the value it holds is stored. A repair returns the
+repaired value or None when nothing needed repair (the capability normalisers, `ensure_recovery_transition_activated`),
+a refused edit returns None (`apply_transition_menu_selection`, `apply_layout_slot`). The guard test
+`test_settings_edits_never_change_their_argument.py` calls each of them with a frozen input that needs an edit and
+fails on a new one that is neither covered nor named as taking no settings mapping.
+
+The normaliser and its memos share frozen values instead of copying them:
+- a whole pass freezes the model's nested values as it builds the section (in place of the deep copy it made);
+- the canonical-output memo keeps the frozen output (one top level over values already frozen) and a hit hands out a
+  new top level over them, so a caller may assign entries but changes a nested value only through `thaw`;
+- the write pair the store derives from is the frozen output, not a deep copy;
+- the prepared steps and the activation memo resolve from the stored, frozen section and Custom cache, not from copies;
+- the display manager's snapshot of the section is a top level of its own over the same frozen values.
+
+Every whole-section copy left the cost contracts (proposal 10's table): each `section_copies` line is now 0, guarded by
+a second mutation control (one more copy of the section at the `widgets` store write) on every path. The counters
+count `thaw` as a copy.
+
+Deleted with it:
+- `SettingsManager._plain_copy` and `_PLAIN_SCALARS`, and `_published_widgets` (the listener copy of the root);
+- the per-read copy in `get` and in `_StateSnapshot`, the memo's private and handed-out deep copies, the write pair's
+  deep copy, the step resolver's deep copy of its input, the preset persistence's four notice copies, the view write's
+  copies, the reset's preserved-value copies and the Visualizers tab save's copy of the whole widgets root.
+
+The tests are `tests/test_settings_stored_values_frozen.py`: every value a reader receives, store-wide (each key through
+`get`, `value` and `peek`, the structured roots' children and the metadata), raises on every mutator; a reader gets the
+stored object and a write replaces it; listeners receive frozen values; the frozen types behave as plain values
+elsewhere (equality, JSON, pickle, copies); a write shares unchanged parts and freezes the rest. The negative control,
+run: a store that keeps plain values lets a reader change the stored value through what it was handed. The memo's
+poison test and the structural-sharing tests now assert the refusal and the sharing.
+
 ### 4. One model per mode
 
 Replace the flat model with one typed model per mode plus a shared one. The engine worker needs only the active mode's
 kwargs, so the activation builds one small model, and pickles and `asdict` copies shrink with it. A primitive's new
 controls add fields to one mode's model, not to a class every mode pays for.
+
+**Design (19 Dec, from the code; built with proposal 1).** `SpotifyVisualizerSettings` is one dataclass of every
+mode's fields. `from_mapping` and `to_dict` walk all of them, and `asdict(model)` is the activation's `logical_kwargs`
+(`display_manager`, `visualizer_host_binding`, `feature_replay`). Its slice keys are already declared almost whole by
+the mode specs (`visualizer_mode_settings`):
+- Oscilloscope, Extruded Bubble and Waveform Ribbon are fully declared;
+- Bubble and Sphere are fully declared but for one key each (the gradient semantics stamp; the analysis notches);
+- Spectrum, Extruded Spectrum and Neon Lake are fully declared but for their Spectrum source profile (8-11 keys), plus
+  Neon Lake's terrain and shaper;
+- DevCurve has 37 hand-written layer keys.
+
+*Models from the root's registry.* `core/settings/models/` gets one shared model (the 20 shared keys and the derived
+active-mode values: `bar_count`, the technical gains, the shared bar appearance and the rainbow, read from the active
+slice through the existing `resolve_*` rules) and one model per mode. Each mode model's fields are its slice's keys:
+the spec controls' `coerce`/`admit` plus the hand rules moved from today's `__post_init__` to the mode that owns them
+(DevCurve's layer defaults, ranks and outline clamps; Sphere's notches; the Spectrum source profile for Spectrum,
+Extruded Spectrum and Neon Lake; Neon Lake's terrain and shaper; Bubble's stamp; the per-mode technical families).
+
+The root declaration names the model of each slice (`SlicedRoot.slice_model`), so the mechanism builds and serialises
+a slice without knowing the mode. A mode model's `from_slice(slice, shared)` and `to_slice()` are the slice
+normaliser. The whole-section normaliser joins the shared model and every mode model; it runs at load, import and reset
+only.
+
+*The activation builds what it draws.* `resolve_visualizer_mode_activation` and the prepared steps build the shared
+model, the active mode's model and its lenders' models (through the lenders' own active presets, as
+`apply_lender_presets_to_config` resolves today), not nine. `logical_kwargs` becomes the composite's `kwargs()`: the
+shared values, the active mode's slice, the lender values it reads and the derived active values. The native core's
+inputs (the record, the settings JSON, the card, the blocks) are built from those same names, so the named L digests
+must not move: that is the behaviour proof. The 20 call sites of the flat model take the composite (`shared`,
+`mode(mode_id)`, `kwargs()`): the runtime, presentation, Studio, preset and replay readers. The flat class,
+`_build_constructor_kwargs_from_mode_state`, the cross-mode serialiser tables and the whole-model `asdict` copies are
+deleted, not kept beside it.
+
+*Cost contracts and controls (proposal 10, both proposals).*
+- New counters: slice passes per slice id and model builds per model kind. Whole passes stay counted.
+- After the build, no click or edit path pays a whole pass. A preset step or a mode's Settings, Studio or view edit
+  pays at most one pass of its own slice and one of the shared slice; a mode step pays the target slice.
+- Model builds are of the shared and the active (and lender) models only; `asdict` counts the small models.
+- Each lowered line keeps its controls (one more whole pass; one more copy). It also gains a third: one more pass of a
+  slice the path does not own fails it.
+
+*The reactivity gate.* Each code step runs the scoped L check (one admitted window per mode) of the modes it reaches.
+The storage split (proposal 1) and the model split (proposal 4) reach every mode, so each runs all nine. A mode's
+`--full` set runs only where a scoped window cannot answer. Today Oscilloscope and Bubble refuse every compare (stale
+store provenance, SideDefects 19 Dec) and Sphere is unprotected by decision: those three are covered by the
+canonical-output harness and their tests until the stores are re-admitted, and each commit names that coverage.
+
+*Steps, each its own commit set and gate.*
+1. The root declaration, the partition test and the `SlicedSection` in the store (identity and sharing tests).
+2. The mode models and the slice normaliser, proved equal to the whole normaliser on every frozen fixture.
+3. The write path, memos, prepared steps and activation on slices; the flat model and the whole-section memo deleted;
+   the contracts lowered with their controls.
 
 ### 5. Migrations at load only
 
@@ -352,7 +513,7 @@ then fails a test instead of an operator run.
 - whole-section normalisations, and of them the passes that rebuild and the canonicaliser's remembered answers;
 - `SpotifyVisualizerSettings` builds;
 - whole-model `asdict` copies;
-- deep or plain copies of a whole section.
+- deep copies of a whole section (`copy.deepcopy`, `stored_values.thaw`).
 
 Each line is a ceiling at the 19 Dec count. Normalisations are the stable count: which of them the memo answers
 depends on what ran before. Every path runs once before it is counted, on fresh default stores. The click paths are
@@ -361,31 +522,31 @@ the display manager's own `_request_quick_*` with the owner's completion; the wo
 | Path | Norm. | Passes | Models | `asdict` | Copies |
 | --- | --- | --- | --- | --- | --- |
 | Route write (a display move's Save) | 0 | 0 | 0 | 0 | 0 |
-| Preset step, prepared (onto or off Custom too) | 0 | 0 | 0 | 2 | 3 |
-| Preset step, prepared, a mode's first (no Custom snapshot yet) | 1 | 0 | 0 | 2 | 3 |
-| Preset step, cold (first click, Select Preset) | 2 | 1 | 2 | 2 | 10 |
-| Preset step, cold, onto Custom | 3 | 1 | 2 | 2 | 9 |
-| Preset step, cold, off Custom | 5 | 2 | 3 | 2 | 12 |
-| Mode step, prepared | 1 | 1 | 1 | 2 | 2 |
-| Mode step, cold | 3 | 3 | 4 | 2 | 5 |
-| Studio body edit on Custom | 1 | 1 | 1 | 0 | 12 |
-| Studio lens edit (view keys only) | 0 | 0 | 0 | 0 | 2 |
-| Settings edit (the Visualizers tab's save) | 1 | 1 | 1 | 0 | 8 |
+| Preset step, prepared (onto or off Custom too) | 0 | 0 | 0 | 2 | 0 |
+| Preset step, prepared, a mode's first (no Custom snapshot yet) | 1 | 0 | 0 | 2 | 0 |
+| Preset step, cold (first click, Select Preset) | 2 | 1 | 2 | 2 | 0 |
+| Preset step, cold, onto Custom | 3 | 1 | 2 | 2 | 0 |
+| Preset step, cold, off Custom | 5 | 2 | 3 | 2 | 0 |
+| Mode step, prepared | 1 | 1 | 1 | 2 | 0 |
+| Mode step, cold | 3 | 3 | 4 | 2 | 0 |
+| Studio body edit on Custom | 1 | 1 | 1 | 0 | 0 |
+| Studio lens edit (view keys only) | 0 | 0 | 0 | 0 | 0 |
+| Settings edit (the Visualizers tab's save) | 1 | 1 | 1 | 0 | 0 |
 
-Each contract has a mutation control: one more whole pass at the `widgets` store write fails it. What the counts show
+Each contract has two mutation controls: one more whole pass, or one more copy of the section, at the `widgets` store
+write fails it. The copies went to 0 with proposal 3. What the counts show
 for the next steps:
 - the prepared mode step's one pass is the completion's store write of `mode`, which is not key-local (proposal 2);
-- a Custom snapshot the normaliser returned is a remembered answer when it comes back (`_CANONICAL_PAYLOADS`, two
-  per mode, apart from the sections; 19 Dec): a mode's first prepared step no longer pays a pass and a model build at
-  the click for the snapshot its preparation seeded, and the cold steps onto and off Custom pay one pass less (the
-  lines above are the lowered ones). The re-checks themselves remain, a comparison and a copy (proposal 3 or 1);
-- a Settings or Studio edit copies the whole section 8-12 times (proposal 3).
+- a Custom snapshot the normaliser returned is a remembered answer when it comes back (`_CANONICAL_PAYLOADS`, two per
+  mode, apart from the sections; 19 Dec): a mode's first prepared step no longer pays a pass and a model build at the
+  click for the snapshot its preparation seeded, and the cold steps onto and off Custom pay one pass less (the lines
+  above are the lowered ones). The re-checks themselves remain, a comparison and a new top level over frozen values.
 
 ## Suggested order
 
 1. **Proposal 10 first:** cheap, and it pins today's gains.
 2. **Then 5 and 8:** small and local.
-3. **Then 3:** it removes the copies the memos rely on.
+3. **Then 3:** it removes the copies the memos rely on (built 19 Dec).
 4. **Then 1 with 4:** the structural change, proved slice by slice.
 5. **Then 2 and 6.**
 6. **Proposal 9** waits for SMP's admission.

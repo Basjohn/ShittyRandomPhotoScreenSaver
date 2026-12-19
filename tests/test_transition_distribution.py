@@ -64,6 +64,9 @@ class _FakeSettingsManager:
 
     def set(self, key: str, value) -> None:
         self.set_keys.append(key)
+        if key == "transitions":
+            self._transitions = dict(value)
+            return
         if key.startswith("transitions."):
             current = self._transitions
             parts = key.split(".")[1:]

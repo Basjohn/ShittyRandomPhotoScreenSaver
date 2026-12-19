@@ -15,6 +15,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.capability_activation import set_widget_family_activated
 from core.animation import AnimationManager
 from engine.runtime_destruction import RuntimeDestructionBarrier
+from core.settings.stored_values import thaw
 
 
 @pytest.fixture
@@ -183,26 +184,26 @@ def test_visualizers_navigation_mirrors_media_and_family_capabilities(
     assert button.isEnabled()
     enabled_text_style = button._tab_text_label.styleSheet()
 
-    widgets = settings_manager.get("widgets", {})
-    set_widget_family_activated(widgets, "media", True)
-    set_widget_family_activated(widgets, "visualizers", False)
+    widgets = thaw(settings_manager.get("widgets", {}))
+    widgets = set_widget_family_activated(widgets, "media", True)
+    widgets = set_widget_family_activated(widgets, "visualizers", False)
     settings_manager.set("widgets", widgets)
     dialog._refresh_visualizers_tab_eligibility()
     assert not button.isEnabled()
     assert button.toolTip() == "Enable Visualizers In Widgets"
     assert button._tab_text_label.styleSheet() != enabled_text_style
 
-    widgets = settings_manager.get("widgets", {})
-    set_widget_family_activated(widgets, "visualizers", True)
-    set_widget_family_activated(widgets, "media", False)
+    widgets = thaw(settings_manager.get("widgets", {}))
+    widgets = set_widget_family_activated(widgets, "visualizers", True)
+    widgets = set_widget_family_activated(widgets, "media", False)
     settings_manager.set("widgets", widgets)
     dialog._refresh_visualizers_tab_eligibility()
     assert not button.isEnabled()
     assert button.toolTip() == "Enable Media In Widgets"
 
-    widgets = settings_manager.get("widgets", {})
-    set_widget_family_activated(widgets, "media", True)
-    set_widget_family_activated(widgets, "visualizers", True)
+    widgets = thaw(settings_manager.get("widgets", {}))
+    widgets = set_widget_family_activated(widgets, "media", True)
+    widgets = set_widget_family_activated(widgets, "visualizers", True)
     settings_manager.set("widgets", widgets)
     dialog._refresh_visualizers_tab_eligibility()
     assert button.isEnabled()

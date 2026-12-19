@@ -20,6 +20,7 @@ from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation, iter_visualizer_mode_descriptors
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.qt
 
@@ -35,10 +36,10 @@ def manager(tmp_path, monkeypatch):
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     config.update({"enabled": True, "visualizers_enabled": True, "mode": modes[0],
                    "mode_activation": build_visualizer_mode_activation(modes)})
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     # Settings opens elsewhere, so the visit below is the tab's build.

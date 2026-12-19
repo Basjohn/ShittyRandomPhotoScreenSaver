@@ -14,6 +14,7 @@ from core.settings.visualizer_presets import (
     restore_visualizer_snapshot,
 )
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
+from core.settings.stored_values import thaw
 
 
 def test_each_current_neon_art_file_has_owned_schema_roundtrip_and_independent_view():
@@ -90,7 +91,7 @@ def test_isolated_settings_schema_upgrade_preserves_live_custom_and_cache_before
         return original(mode,index,config,*args,**kwargs)
     monkeypatch.setattr(presets,'apply_preset_to_config',reject_experiment_overlay)
     reloaded=SettingsManager(organization='TestOrg',application=app,storage_base_dir=tmp_path)
-    saved=reloaded.get('widgets.spotify_visualizer')
+    saved=thaw(reloaded.get('widgets.spotify_visualizer'))
     assert saved['preset_shockwave_grid']==get_custom_preset_index('shockwave_grid')
     assert normalize_visualizer_mode_payload('shockwave_grid',saved)==custom
     assert reloaded.get('visualizer_custom_presets')['shockwave_grid']==custom

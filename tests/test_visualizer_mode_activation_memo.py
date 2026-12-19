@@ -83,23 +83,21 @@ def test_the_activation_never_reads_the_shared_rainbow_mirrors(tmp_path, mode):
                         resolve_visualizer_mode_activation(section, mode))
 
 
-def test_get_returns_one_plain_copy_that_cannot_change_the_store(tmp_path):
+def test_get_returns_the_stored_value_itself_and_it_cannot_change_the_store(tmp_path):
+    """A read costs nothing (proposal 3): ``get`` hands out the stored, read-only section with no copy, and any change
+    of it (at any depth) raises instead of reaching the store. Negative control: a ``get`` that copies fails the
+    identity check, a store that keeps plain values fails the read-only checks."""
+    from core.settings.stored_values import StoredValueReadOnly
+
     manager = _manager(tmp_path)
     stored = manager._settings.peek("widgets")["spotify_visualizer"]
-    expected = SettingsManager._to_plain_value(deepcopy(stored))   # what get returned before: two copies
+    expected = deepcopy(stored)
     value = manager.get(SECTION)
-    assert value == expected and type(value) is dict
-
-    def _no_shared_containers(copy, original):
-        if isinstance(original, (dict, list)):
-            assert copy is not original
-            items = zip(copy.values(), original.values()) if isinstance(original, dict) else zip(copy, original)
-            for a, b in items:
-                _no_shared_containers(a, b)
-
-    _no_shared_containers(value, stored)
-    value["mode_activation"][MODES[0]] = "mutated"
-    value["mode"] = "mutated"
+    assert value is stored and value == expected
+    with pytest.raises(StoredValueReadOnly):
+        value["mode_activation"][MODES[0]] = "mutated"
+    with pytest.raises(StoredValueReadOnly):
+        value["mode"] = "mutated"
     assert manager.get(SECTION) == expected
     assert manager.get(f"{SECTION}.mode_activation") == expected["mode_activation"]
 

@@ -18,7 +18,10 @@ from core.settings.models._spotify_visualizer import (
     normalize_key_local_visualizer_value,
 )
 from core.settings.settings_manager import SettingsManager
-from core.settings.stored_values import same_stored_value, share_unchanged
+import pytest
+
+from core.settings.stored_values import (FrozenDict, FrozenList, StoredValueReadOnly, freeze, same_stored_value,
+                                         share_unchanged, thaw)
 
 _PROBE_VALUES = (True, False, 0, 1, 2, "1", "2", "ALL", "Custom", "", None)
 
@@ -43,9 +46,9 @@ def _other_route_value(key, current):
 
 
 def test_a_shared_write_is_strictly_the_new_value_and_reuses_every_unchanged_part():
-    old = {"same": {"list": [1, 2.0, {"x": "y"}], "n": 1}, "changed": {"a": 1, "b": [1, 2]},
-           "typed": {"i": 1, "f": 1.0, "b": True}, "removed": 1, "seq": [1, [2], 3]}
-    new = deepcopy(old)
+    old = freeze({"same": {"list": [1, 2.0, {"x": "y"}], "n": 1}, "changed": {"a": 1, "b": [1, 2]},
+                  "typed": {"i": 1, "f": 1.0, "b": True}, "removed": 1, "seq": [1, [2], 3]})   # stored: frozen
+    new = thaw(old)
     new["changed"]["b"].append(3)
     new["typed"] = {"i": 1.0, "f": 1, "b": 1}          # equal values, other types: stored as the new types
     del new["removed"]
@@ -60,6 +63,8 @@ def test_a_shared_write_is_strictly_the_new_value_and_reuses_every_unchanged_par
     assert share_unchanged(old, deepcopy(old)) is old
     fresh = share_unchanged(None, new)
     assert same_stored_value(fresh, new) and not set(_containers(fresh)) & set(_containers(new))
+    for stored in (result, fresh):                     # every container the store keeps is read-only
+        assert all(type(c) in (FrozenDict, FrozenList, tuple) for c in _containers(stored).values())
 
 
 def test_a_write_never_changes_a_stored_value_in_place(tmp_path):
@@ -112,9 +117,11 @@ def test_a_route_only_save_shares_every_unchanged_part_of_the_widgets_root(tmp_p
         assert same_stored_value(twin._settings.peek("widgets"), stored), key
 
 
-def test_change_listeners_get_their_own_copy_of_the_widgets_root(tmp_path):
-    """A written root shares values with the store; a listener that changes what it is handed must not reach the
-    store. Negative control: publishing the written root itself fails here."""
+def test_change_listeners_get_the_read_only_root_and_cannot_reach_the_store(tmp_path):
+    """A written root shares values with the store, so a listener is handed it read-only (proposal 3): every unchanged
+    section is the stored object itself, nothing is copied, and a listener that tries to change what it is handed
+    raises without reaching the store. Negative control: publishing a plain copy of the root fails the identity
+    check, publishing the written plain root fails the read-only one."""
     manager = _manager(tmp_path)
     route = KEY_LOCAL_VISUALIZER_SETTINGS[0]
     received = []
@@ -124,14 +131,17 @@ def test_change_listeners_get_their_own_copy_of_the_widgets_root(tmp_path):
     manager.set_widgets_map(widgets)
     published = [value for key, value in received if key == "widgets"]
     assert published
-    stored_snapshot = deepcopy(manager._settings.peek("widgets"))
+    stored = manager._settings.peek("widgets")
+    stored_snapshot = deepcopy(stored)
     for root in published:
-        assert not set(_containers(root)) & set(_containers(manager._settings.peek("widgets")))
+        assert all(root[name] is section for name, section in stored.items()), "a section was copied"
         for section in root.values():
             if isinstance(section, dict):
                 for value in section.values():
                     if isinstance(value, dict):
-                        value["changed_by_a_listener"] = True
+                        with pytest.raises(StoredValueReadOnly):
+                            value["changed_by_a_listener"] = True
                     elif isinstance(value, list):
-                        value.append("changed_by_a_listener")
+                        with pytest.raises(StoredValueReadOnly):
+                            value.append("changed_by_a_listener")
     assert same_stored_value(manager._settings.peek("widgets"), stored_snapshot)

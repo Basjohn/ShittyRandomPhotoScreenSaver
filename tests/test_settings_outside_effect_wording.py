@@ -13,6 +13,7 @@ from core.settings.capability_activation import set_widget_family_activated
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
 from ui.settings_outside_effects import OUTSIDE_EFFECT_NOTE, with_outside_effect_note
+from core.settings.stored_values import thaw
 from tests._invisible_windows import keep_off_screen  # noqa: F401  (keeps the suite's no-visible-window guard in force)
 
 pytestmark = pytest.mark.qt
@@ -39,9 +40,9 @@ _READ_ONLY = ("steam_check_connection_btn", "gmail_sound_test_btn")
 def dialog(tmp_path):
     QApplication.instance() or QApplication([])
     manager = SettingsManager(application="settings_outside_effects", storage_base_dir=tmp_path)
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     for family in ("gmail", "steam"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()

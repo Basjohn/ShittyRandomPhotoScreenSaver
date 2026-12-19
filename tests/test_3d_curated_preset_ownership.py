@@ -19,6 +19,7 @@ from core.settings.visualizer_presets import (
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
 from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
 from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
+from core.settings.stored_values import thaw
 
 
 _BASE = get_raw_default_settings()["widgets"]["spotify_visualizer"]
@@ -571,7 +572,7 @@ def test_persisted_startup_promotes_missing_owned_temporal_and_profile_keys_befo
     path.write_text(json.dumps({"version": 2, "snapshot": {
         "widgets": {"spotify_visualizer": legacy}}}), encoding="utf-8")
     manager = SettingsManager(application=app, storage_base_dir=tmp_path)
-    current = manager.get("widgets.spotify_visualizer")
+    current = thaw(manager.get("widgets.spotify_visualizer"))
     for suffix in ("bar_count", "audio_block_size", "shape_nodes", "visual_smoothing_enabled"):
         assert current[f"{mode}_{suffix}"] == expected[f"spectrum_{suffix}"]
     assert current[f"{mode}_visual_smoothing"] == pytest.approx(0.23)

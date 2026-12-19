@@ -116,6 +116,26 @@ def get_canonical_default(
     return deepcopy(value)
 
 
+@lru_cache(maxsize=8192)
+def _frozen_canonical_leaf(profile: str, key: str) -> Any:
+    from core.settings.stored_values import freeze
+    return freeze(_canonical_leaf(profile, key))
+
+
+def frozen_canonical_default(
+    key: str,
+    application: str | None = None,
+    *,
+    missing: Any = MISSING_DEFAULT,
+) -> Any:
+    """One canonical default, read-only and shared (``stored_values.freeze``, once per key): what a settings read hands
+    out, with no copy, where ``get_canonical_default`` hands out the caller's own copy (proposal 3)."""
+    profile, path = _resolve_profile(application), str(key or "").strip()
+    if _canonical_leaf(profile, path) is MISSING_DEFAULT:
+        return missing
+    return _frozen_canonical_leaf(profile, path)
+
+
 _IMMUTABLE_LEAVES = frozenset({bool, int, float, str, type(None)})
 _SHARED, _FLAT, _NESTED = object(), object(), object()
 
@@ -288,6 +308,7 @@ __all__ = [
     "DASHBOARD_PROFILE",
     "MISSING_DEFAULT",
     "NORMAL_PROFILE",
+    "frozen_canonical_default",
     "get_canonical_default",
     "get_raw_default_settings",
     "lookup_default_path",

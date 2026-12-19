@@ -55,7 +55,8 @@ def test_old_tendril_state_is_generically_pruned_by_canonical_normalization():
     transitions["random_choice"] = "Tendril Reveal"
     transitions["last_random_choice"] = "Tendril Reveal"
 
-    assert normalize_transition_capability_state(transitions) is True
+    transitions = normalize_transition_capability_state(transitions)
+    assert transitions is not None
     assert "Tendril Reveal" not in transitions["activation"]
     assert "Tendril Reveal" not in transitions["pool"]
     assert "Tendril Reveal" not in transitions["durations"]

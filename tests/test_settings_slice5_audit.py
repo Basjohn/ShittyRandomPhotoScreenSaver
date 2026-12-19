@@ -17,6 +17,7 @@ import core.settings.persistence as persistence_module
 from core.settings.change_set import CARVED_LEAVES, TERRAIN_OWNER, VISUALIZER_OWNER
 from core.settings.json_store import JsonSettingsStore
 from core.settings.persistence import flush_and_close_settings_persistence
+from core.settings.stored_values import thaw
 
 CUSTOM = "visualizer_custom_presets"
 SECTION_LEAF, CACHE_LEAF = CARVED_LEAVES[0], CARVED_LEAVES[1]
@@ -45,7 +46,7 @@ def _image(store: JsonSettingsStore) -> dict:
 
 
 def _set_path(store: JsonSettingsStore, path: tuple[str, ...], value) -> None:
-    root = store.value(path[0], {})
+    root = thaw(store.value(path[0], {}))
     node = root
     for name in path[1:-1]:
         node = node.setdefault(name, {})
@@ -107,13 +108,13 @@ def test_a_key_added_or_removed_beside_a_carved_leaf_change_owes_both(tmp_path, 
     store = _seed(tmp_path)
     owners = _Owners(monkeypatch)
     if edit == "section_child_removed":
-        widgets = store.value(SECTION_PATH[0])
+        widgets = thaw(store.value(SECTION_PATH[0]))
         section = widgets[SECTION_PATH[1]]
         del section["mode"]
         section[SECTION_LEAF[-1]] = {"heights": [7]}
         store.setValue(SECTION_PATH[0], widgets)
     else:
-        cache = store.value(CUSTOM)
+        cache = thaw(store.value(CUSTOM))
         entry = cache[ENTRY_PATH[1]]
         if edit == "key_added_to_the_entry":
             entry["added"] = 1
@@ -130,7 +131,7 @@ def test_a_key_added_or_removed_beside_a_carved_leaf_change_owes_both(tmp_path, 
 def test_a_cache_entry_replaced_by_a_non_mapping_owes_both(tmp_path, monkeypatch):
     store = _seed(tmp_path)
     owners = _Owners(monkeypatch)
-    cache = store.value(CUSTOM)
+    cache = thaw(store.value(CUSTOM))
     cache[ENTRY_PATH[1]] = [1, 2]                          # the entry, and with it the carved leaf, is gone
     store.setValue(CUSTOM, cache)
     _commit_and_reload(tmp_path, store)
@@ -182,14 +183,14 @@ def _leaf(store: JsonSettingsStore, path: tuple[str, ...]):
 
 def test_a_strict_change_of_a_non_mapping_cache_entry_beside_a_terrain_change_owes_both(tmp_path, monkeypatch):
     store = _seed(tmp_path)
-    cache = store.value(CUSTOM)
+    cache = thaw(store.value(CUSTOM))
     cache[ENTRY_PATH[1]] = [1, 2]                          # an entry on a carved path that is not a mapping
     store.setValue(CUSTOM, cache)
     assert store.sync(wait=True, timeout=5.0) is True
     owners = _Owners(monkeypatch)
     with store.change_set():                               # one revision: the section's leaf and a type flip
         _set_path(store, SECTION_LEAF, {"heights": [7]})
-        cache = store.value(CUSTOM)
+        cache = thaw(store.value(CUSTOM))
         cache[ENTRY_PATH[1]] = [1.0, 2]                    # equal by ``==``, a change by the strict rule
         store.setValue(CUSTOM, cache)
     _commit_and_reload(tmp_path, store)

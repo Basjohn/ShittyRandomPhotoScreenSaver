@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from core.settings.stored_values import thaw
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIPS = ROOT / "assets" / "production" / "studio_clips"
@@ -235,10 +236,10 @@ def test_opening_settings_never_reads_the_studio_clips(qt_app, tmp_path, monkeyp
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     config.update({"enabled": True, "visualizers_enabled": True, "mode": "waveform_ribbon",
                    "mode_activation": build_visualizer_mode_activation(["waveform_ribbon"])})
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     dialog = SettingsDialog(manager, AnimationManager())

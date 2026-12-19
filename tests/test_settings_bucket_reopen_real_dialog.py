@@ -18,6 +18,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
 from ui.settings_dialog import SettingsDialog
 from ui.widgets.continuous_border import BucketToggle
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.qt
 
@@ -29,10 +30,10 @@ def manager(tmp_path):
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     config.update({"enabled": True, "visualizers_enabled": True, "mode": "extruded_bubble",
                    "mode_activation": build_visualizer_mode_activation(["extruded_bubble", "shockwave_grid"])})
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
     for family in ("media", "visualizers", "steam"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     yield manager
@@ -189,7 +190,7 @@ def test_visualizers_tab_opens_on_the_stored_mode_over_another_remembered_mode_p
     mode page other than the live one, which moved the tab's page selection; the entry rule read that selection. The
     visit opens the stored mode's page and its preset, whatever page was remembered."""
     from core.settings.visualizer_presets import get_preset_names
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     preset = min(1, len(get_preset_names("extruded_bubble")) - 1)       # an index, never an authored value
     widgets["spotify_visualizer"]["preset_extruded_bubble"] = preset
     manager.set("widgets", widgets)
@@ -212,7 +213,7 @@ def test_visualizers_tab_opens_on_the_active_mode_and_its_preset(manager):
     its preset row on the stored preset; with Enable Visualizers off there is no active Visualizer and the remembered
     page (Setup) stays (the control)."""
     from core.settings.visualizer_presets import get_preset_names
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     preset = min(1, len(get_preset_names("extruded_bubble")) - 1)       # an index, never an authored value
     widgets["spotify_visualizer"]["preset_extruded_bubble"] = preset
     manager.set("widgets", widgets)

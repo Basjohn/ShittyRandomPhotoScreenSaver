@@ -151,7 +151,9 @@ def test_clock_layout_slot_v2_replays_override_maps_and_clears_saved_empty_state
         },
     }
 
-    assert apply_layout_slot(widgets, "1") is True
+    widgets = apply_layout_slot(widgets, "1")
+
+    assert widgets is not None
     assert widgets["clock"]["display_mode"] == "digital"
     assert widgets["clock"]["display_mode_overrides"] == {"serial:A": "analog"}
     assert widgets["clock2"]["display_mode"] == "analog"
@@ -177,7 +179,9 @@ def test_clock_layout_slot_v1_clears_newer_overrides_and_uses_saved_baseline():
         },
     }
 
-    assert apply_layout_slot(widgets, "1") is True
+    widgets = apply_layout_slot(widgets, "1")
+
+    assert widgets is not None
     assert widgets["clock"]["display_mode"] == "digital"
     assert "display_mode_overrides" not in widgets["clock"]
 
@@ -215,8 +219,9 @@ def test_apply_layout_slot_preserves_sources_and_replaces_layout_fields():
         },
     }
 
-    assert apply_layout_slot(widgets, "1") is True
+    widgets = apply_layout_slot(widgets, "1")
 
+    assert widgets is not None
     assert widgets["clock"]["position"] == "Top Right"
     assert widgets["clock"]["font_size"] == 64
     assert widgets["clock"]["timezone"] == "local"
@@ -248,8 +253,9 @@ def test_layout_slot_replays_ordinary_enabled_state_both_directions():
         },
     }
 
-    assert apply_layout_slot(widgets, "1") is True
+    widgets = apply_layout_slot(widgets, "1")
 
+    assert widgets is not None
     assert widgets["clock"]["enabled"] is True
     assert widgets["clock"]["position"] == "Bottom Right"
     assert widgets["weather"]["enabled"] is False
@@ -275,8 +281,9 @@ def test_layout_slot_saved_on_cannot_reactivate_deactivated_family():
         },
     }
 
-    assert apply_layout_slot(widgets, "1") is True
+    widgets = apply_layout_slot(widgets, "1")
 
+    assert widgets is not None
     assert widgets["family_activation"] == {"clocks": False}
     assert widgets["clock"]["enabled"] is False
     assert widgets["clock"]["position"] == "Bottom Right"
@@ -304,8 +311,9 @@ def test_layout_slot_saved_on_cannot_bypass_deactivated_family_dependency():
         },
     }
 
-    assert apply_layout_slot(widgets, "1") is True
+    widgets = apply_layout_slot(widgets, "1")
 
+    assert widgets is not None
     assert widgets["family_activation"] == {
         "media": False,
         "visualizers": True,
@@ -350,8 +358,9 @@ def test_layout_slot_enabled_replay_preserves_provider_account_and_source_settin
         },
     }
 
-    assert apply_layout_slot(widgets, "1") is True
+    widgets = apply_layout_slot(widgets, "1")
 
+    assert widgets is not None
     assert widgets["reddit"] == {
         "enabled": True,
         "provider": "public_json",
@@ -378,10 +387,12 @@ def test_slot_zero_round_trips_and_invalid_slots_do_not_mutate():
     widgets["reddit"]["limit"] = 2
     before_invalid = deepcopy(widgets)
 
-    assert apply_layout_slot(widgets, "bad") is False
+    assert apply_layout_slot(widgets, "bad") is None
     assert widgets == before_invalid
 
-    assert apply_layout_slot(widgets, "0") is True
+    widgets = apply_layout_slot(widgets, "0")
+
+    assert widgets is not None
     assert widgets["clock"]["position"] == "Top Left"
     assert widgets["reddit"]["limit"] == 5
 
@@ -424,7 +435,8 @@ def test_visualizer_layout_slot_round_trips_active_mode_without_copying_mode_tun
     widgets["spotify_visualizer"].update(
         mode="bubble", sphere_deformation=1.25, bubble_big_count=4
     )
-    assert apply_layout_slot(widgets, "3") is True
+    widgets = apply_layout_slot(widgets, "3")
+    assert widgets is not None
     assert widgets["spotify_visualizer"]["mode"] == "sphere"
     # A geometry slot selects the visible mode, but does not become a second
     # authority for per-mode presets/tuning.
@@ -477,7 +489,9 @@ def test_layout_slot_round_trips_custom_child_size_and_placement_without_aliasin
     live_geometry["artwork"]["x_offset"] = 0.91
     child_geometry["game_name"]["width_scale"] = 2.0
 
-    assert apply_layout_slot(widgets, "1") is True
+    widgets = apply_layout_slot(widgets, "1")
+
+    assert widgets is not None
     restored = widgets["custom_layout"]["displays"]["serial:A"][
         "abandonment_issues"
     ]["default"]["size_payload"]["child_geometry"]
@@ -516,8 +530,8 @@ def test_widget_absent_from_the_slot_loads_disabled():
     widgets["feeds_news_gaming"] = deepcopy(require_canonical_default("widgets.feeds_news_gaming"))
     widgets["feeds_news_gaming"]["enabled"] = True
     widgets["family_activation"]["feeds"] = True
-    assert apply_layout_slot(widgets, "1")
-
+    widgets = apply_layout_slot(widgets, "1")
+    assert widgets is not None
     assert widgets["feeds_news_gaming"]["enabled"] is False
     assert widgets["weather"]["enabled"] is True  # captured widgets keep their saved state
     assert widgets["family_activation"]["feeds"] is True  # families are not slot state

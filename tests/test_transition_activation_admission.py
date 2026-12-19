@@ -111,7 +111,7 @@ def test_engine_disables_random_when_effective_pool_empties():
     assert settings.get("transitions.random_choice") is None
     # A deterministic activated manual selection was persisted.
     manual = settings.get("transitions.type")
-    assert is_transition_activated(transitions, manual)
+    assert is_transition_activated(settings.get("transitions"), manual)    # the repair is what was stored
 
 
 def test_engine_zero_activated_state_repairs_and_selects_activated():
@@ -129,7 +129,7 @@ def test_engine_zero_activated_state_repairs_and_selects_activated():
     engine._prepare_random_transition_if_needed()
 
     # Zero-activated repaired: Crossfade reactivated in canonical state.
-    assert is_transition_activated(transitions, "Crossfade")
+    assert is_transition_activated(settings.get("transitions"), "Crossfade")    # the repair is what was stored
 
 
 # --- C-key cycle seam ------------------------------------------------------
@@ -159,7 +159,7 @@ def test_cycle_never_selects_deactivated_crossfade():
 
     chosen = settings.get("transitions.type")
     assert chosen != "Crossfade"
-    assert is_transition_activated(transitions, chosen)
+    assert is_transition_activated(settings.get("transitions"), chosen)    # the repair is what was stored
     assert chosen == "Ripple"
 
 
@@ -189,4 +189,5 @@ def test_cycle_recovery_reactivates_crossfade_when_no_hw_candidate():
 
     chosen = settings.get("transitions.type")
     assert chosen == "Crossfade"
-    assert is_transition_activated(transitions, "Crossfade") is True
+    # The repair is persisted, never made in the read value (a stored value is read-only, proposal 3).
+    assert is_transition_activated(settings.get("transitions"), "Crossfade") is True

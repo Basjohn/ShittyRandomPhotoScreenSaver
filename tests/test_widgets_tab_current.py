@@ -36,6 +36,7 @@ from rendering.widget_descriptors import get_widget_settings_section_descriptors
 from rendering.widget_descriptors import get_widget_custom_resize_lock_descriptors
 from rendering.widget_descriptors import get_widgets_tab_settings_section_descriptors
 from rendering.widget_descriptors import get_widget_position_option_labels
+from core.settings.stored_values import thaw
 
 
 def _find_toggle(container, text: str) -> QToolButton | None:
@@ -1406,7 +1407,7 @@ def test_build_visualizer_preset_payload_uses_shared_missing_preset_fallback(qt_
     tab = WidgetsTab(settings_manager)
     try:
         mode = "bubble"
-        widgets_cfg = settings_manager.get("widgets", {}) or {}
+        widgets_cfg = thaw(settings_manager.get("widgets", {}) or {})
         widgets_cfg["spotify_visualizer"] = {
             "mode": mode,
             "bubble_gradient_direction": "right",

@@ -21,6 +21,7 @@ from core.settings import visualizer_mode_registry as modes
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.qt
 
@@ -36,13 +37,13 @@ def manager(tmp_path, monkeypatch):
 
     monkeypatch.setattr(StyledPopup, "exec", lambda popup: setattr(popup, "_result_value", None))
     manager = SettingsManager(application="visualizers_backend_modes", storage_base_dir=tmp_path)
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     section = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     section.update({"enabled": True, "visualizers_enabled": True,
                     "mode_activation": modes.build_visualizer_mode_activation(_active_modes())})
     widgets["spotify_visualizer"] = section
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     yield manager

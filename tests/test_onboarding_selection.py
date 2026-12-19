@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt
 from core.settings.capability_activation import is_widget_family_effective
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from ui.onboarding import state
+from core.settings.stored_values import thaw
 from ui.onboarding.selection_pages import (
     ReadyPage,
     ThemePage,
@@ -89,7 +90,7 @@ def test_widget_member_aliases_write_media_and_obey_family_dependencies(qapp, se
 
         settings.writes.clear()
         page._member("mute_button", True)
-        widgets = settings.get("widgets")
+        widgets = thaw(settings.get("widgets"))
         assert widgets["media"]["mute_button_enabled"] is True
         assert widgets["family_activation"]["media"] is True
         assert settings.writes == ["widgets"]
@@ -99,7 +100,7 @@ def test_widget_member_aliases_write_media_and_obey_family_dependencies(qapp, se
         widgets["family_activation"]["visualizers"] = False
         settings.values["widgets"] = widgets
         page._member("spotify_visualizer", True)
-        widgets = settings.get("widgets")
+        widgets = thaw(settings.get("widgets"))
         assert widgets["spotify_visualizer"]["enabled"] is True
         assert is_widget_family_effective(widgets, "visualizers") is False
 
@@ -183,7 +184,7 @@ def test_visualizer_status_asks_for_a_mode_only_while_none_is_chosen(qapp, setti
         next(row for row in rows if row.checkState() == Qt.CheckState.Unchecked).setCheckState(Qt.CheckState.Checked)
         assert page.status.text() == ""
 
-        widgets = settings.get("widgets")
+        widgets = thaw(settings.get("widgets"))
         widgets["family_activation"]["visualizers"] = False
         settings.values["widgets"] = widgets
         page.refresh()

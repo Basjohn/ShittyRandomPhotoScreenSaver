@@ -218,8 +218,8 @@ class VisualizerSettingsContextMixin:
         alone (no normalization or fallback synthesis).
         """
         existing_vis = existing_widgets.get("spotify_visualizer", {})
-        if not isinstance(existing_vis, dict):
-            existing_vis = {}
+        # Its own top level (a stored section is frozen): the merge below assigns entries only.
+        existing_vis = dict(existing_vis) if isinstance(existing_vis, dict) else {}
         stored_vis = dict(existing_vis)
 
         if hydrated:
@@ -255,8 +255,7 @@ class VisualizerSettingsContextMixin:
                 current_vis_mode, spotify_vis_config
             )
             cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
-            if not isinstance(cache, dict):
-                cache = {}
+            cache = dict(cache) if isinstance(cache, dict) else {}
             cache[current_vis_mode] = custom_slot_entry(
                 current_vis_mode, snapshot, cache.get(current_vis_mode),
                 home=self._custom_home_of_save(current_vis_mode, stored_vis, spotify_vis_config))
@@ -317,8 +316,7 @@ class VisualizerSettingsContextMixin:
         if vbar is None:
             return
         positions = self._settings.get(self._SCROLL_POS_KEY, {})
-        if not isinstance(positions, dict):
-            positions = {}
+        positions = dict(positions) if isinstance(positions, dict) else {}
         positions[mode] = vbar.value()
         try:
             self._settings.set(self._SCROLL_POS_KEY, positions)
@@ -559,8 +557,7 @@ class VisualizerSettingsContextMixin:
                 pass
         placed = move_to_custom_pending and preset_index == custom_index
         cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
-        if not isinstance(cache, dict):
-            cache = {}
+        cache = dict(cache) if isinstance(cache, dict) else {}
         # Custom is made from what the controls show now (unsaved edits included), only when it is made.
         snapshots = placed or (preset_index != custom_index and prev_index == custom_index)
         selection = select_visualizer_preset(

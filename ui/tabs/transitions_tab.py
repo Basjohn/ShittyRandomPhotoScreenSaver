@@ -1515,14 +1515,16 @@ class TransitionsTab(QWidget):
 
     def _load_settings_impl(self) -> None:
         transitions_config = self._settings.get('transitions') or {}
-        if not isinstance(transitions_config, dict):
+        if not isinstance(transitions_config, Mapping):
             transitions_config = {}
 
         # E2.6: normalize legacy state to the single Random authority before the
         # UI reads it — most importantly convert a legacy type="Random" into
         # random_always=True + a concrete manual type, and repair any malformed
         # activation/empty-pool state. Persist when a repair actually happened.
-        if normalize_transition_capability_state(transitions_config):
+        repaired = normalize_transition_capability_state(transitions_config)
+        if repaired is not None:
+            transitions_config = repaired
             self._settings.set('transitions', transitions_config)
             self._settings.save()
 
@@ -1891,7 +1893,7 @@ class TransitionsTab(QWidget):
         # Canonical normalization at the mutation boundary (§2): repair
         # zero-activated / empty-effective-pool / deactivated-manual / legacy
         # type="Random" before persistence, then reflect the repair live.
-        normalize_transition_capability_state(config)
+        config = normalize_transition_capability_state(config) or config
 
         self._writing_settings = True
         try:

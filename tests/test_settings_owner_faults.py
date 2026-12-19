@@ -31,6 +31,7 @@ from core.settings.owner_files import (
     sha256_hex,
 )
 from core.settings.persistence import flush_and_close_settings_persistence, get_settings_persistence
+from core.settings.stored_values import thaw
 from core.settings.render_backend import (
     RENDER_BACKEND_KEY,
     RENDER_BACKENDS,
@@ -220,7 +221,7 @@ def test_a_single_owner_crash_reloads_old_and_leaves_the_other_owner_byte_identi
     elif changed == VISUALIZER_OWNER:
         store.setValue(CUSTOM, {"m": {"x": 3}})
     else:
-        widgets = store.value("widgets")
+        widgets = thaw(store.value("widgets"))
         widgets["spotify_visualizer"]["shockwave_grid_terrain"] = {"h": [3]}
         store.setValue("widgets", widgets)                         # only the carved leaf changes
     crash.arm(kind, _paths(tmp_path)[changed])

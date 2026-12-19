@@ -25,6 +25,7 @@ from core.settings.change_set import (
     owner_of,
 )
 from core.settings.json_store import JsonSettingsStore
+from core.settings.stored_values import thaw
 from core.settings.owner_files import (
     OWNERS,
     RecordEntry,
@@ -83,7 +84,7 @@ def _image(store: JsonSettingsStore) -> dict:
 
 def _set_path(store: JsonSettingsStore, path: tuple[str, ...], value) -> None:
     """Write ``value`` at the nested ``path`` by storing the whole root, as the callers do (section, Custom cache)."""
-    root = store.value(path[0], {})
+    root = thaw(store.value(path[0], {}))
     if not isinstance(root, dict):
         root = {}
     node = root

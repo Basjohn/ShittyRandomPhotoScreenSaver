@@ -88,7 +88,8 @@ def test_layout_slot_keeps_physical_assignments():
     before = deepcopy(widgets[routes.BINDINGS_KEY])
     assert save_layout_slot(widgets, "1")
     widgets[routes.BINDINGS_KEY] = {}
-    assert apply_layout_slot(widgets, "1")
+    widgets = apply_layout_slot(widgets, "1")
+    assert widgets is not None
     assert widgets[routes.BINDINGS_KEY] == before
 
 

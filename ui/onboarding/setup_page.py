@@ -9,6 +9,7 @@ from shiboken6 import isValid
 
 from ui.onboarding.common import Page, action, checkbox, text_label
 from ui.tabs.shared_styles import build_bucket_toggle
+from core.settings.stored_values import thaw
 
 
 class SetupPage(Page):
@@ -150,7 +151,7 @@ class SetupPage(Page):
 
     def _set_clock_face(self, mode):
         """An explicit wizard choice applies everywhere, so per-display flips reset."""
-        widgets = self.settings.get("widgets")
+        widgets = thaw(self.settings.get("widgets"))
         for widget_id in ("clock", "clock2", "clock3"):
             section = widgets.get(widget_id)
             if isinstance(section, dict):

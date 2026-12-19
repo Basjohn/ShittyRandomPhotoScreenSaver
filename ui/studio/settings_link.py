@@ -253,13 +253,13 @@ class VisualizerSettingsStore:
     def _draft_config(self) -> dict[str, Any]:
         """The section saving Settings' widgets *would* store, read as Custom (the widgets' own values), without
         writing anything: the held draft exactly as the canonical save would admit it."""
-        from copy import deepcopy
         from core.settings.visualizer_presets import apply_preset_to_config, get_custom_preset_index
         from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
         from ui.tabs.widgets_tab_media import save_visualizer_settings
         tab = self._tab
         widgets = tab._settings.get("widgets")
-        widgets = deepcopy(widgets) if isinstance(widgets, dict) else {}
+        # A top level of its own over the frozen stored sections (proposal 3): the merge assigns the section only.
+        widgets = dict(widgets) if isinstance(widgets, dict) else {}
         # The merge writes the Custom cache beside the section it returns: one change set, one revision, one notice.
         with tab._settings.change_set():
             section, _mode, _index = tab._merge_visualizer_section_save(widgets, save_visualizer_settings(tab),

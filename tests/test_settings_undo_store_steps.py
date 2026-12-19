@@ -23,6 +23,7 @@ from ui.settings_theme_runtime import get_active_settings_theme, set_active_sett
 from ui.settings_undo import settings_undo_for
 from ui.styled_popup import StyledPopup
 from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
+from core.settings.stored_values import thaw
 from tests.test_settings_session_l2d_revert import rig  # noqa: F401 (the L2-d live-session fixture)
 
 pytestmark = pytest.mark.qt
@@ -33,8 +34,8 @@ def dialog(tmp_path):
     QApplication.instance() or QApplication([])
     settings_theme, widget_theme = get_active_settings_theme(), get_active_widget_theme()
     manager = SettingsManager(application=f"settings_undo_steps_{tmp_path.name}", storage_base_dir=tmp_path)
-    widgets = manager.get("widgets", {})
-    set_widget_family_activated(widgets, "weather", True)
+    widgets = thaw(manager.get("widgets", {}))
+    widgets = set_widget_family_activated(widgets, "weather", True)
     widgets["weather"].update(enabled=True, monitor="ALL")       # one arrangeable widget on every display
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
@@ -278,7 +279,7 @@ def _step_child(owner):
 
 def _tab_edit(manager, child, leaf):
     """A later edit of the same section that is not an Undo step (a Widgets-page checkbox save writes the root)."""
-    widgets = manager.get("widgets")
+    widgets = thaw(manager.get("widgets"))
     widgets[child][leaf] = not widgets[child][leaf]
     manager.set("widgets", widgets)
     return widgets[child][leaf]

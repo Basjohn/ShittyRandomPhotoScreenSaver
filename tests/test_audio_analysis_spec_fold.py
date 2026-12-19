@@ -24,6 +24,7 @@ from core.settings.visualizer_mode_registry import (
 )
 from core.settings.visualizer_presets import get_custom_preset_index, preset_artwork_keys
 from core.settings.visualizer_settings_contract import SPECIAL_PER_MODE_KEYS
+from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.qt
 
@@ -74,10 +75,10 @@ def manager(tmp_path, monkeypatch):
     from ui.styled_popup import StyledPopup
     monkeypatch.setattr(StyledPopup, "exec", lambda popup: setattr(popup, "_result_value", None))
     manager = SettingsManager(application="audio_analysis_fold", storage_base_dir=tmp_path)
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
     for family in ("media", "visualizers"):
-        set_widget_family_activated(widgets, family, True)
+        widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
     yield manager
@@ -88,7 +89,7 @@ def _settings_cache(manager, mode, wild):
     """What the real Settings dialog's mode body holds for a profile storing ``wild`` (Custom preset)."""
     from core.settings.visualizer_mode_settings import mode_settings
     from ui.settings_dialog import SettingsDialog
-    widgets = manager.get("widgets", {})
+    widgets = thaw(manager.get("widgets", {}))
     section = dict(widgets["spotify_visualizer"])
     section.update({"enabled": True, "visualizers_enabled": True, "mode": mode,
                     "mode_activation": build_visualizer_mode_activation([mode]),

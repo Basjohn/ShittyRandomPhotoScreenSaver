@@ -1,6 +1,7 @@
 """Stored settings values: strict equality and structural sharing between a stored value and its replacement.
 
-A value the settings store holds is never changed in place (``JsonSettingsStore.peek``). A write therefore need not
+A value the settings store holds is frozen (``FrozenDict``/``FrozenList`` below: proposal 3, a mutation in place
+raises), and every reader receives it with no copy; a caller that edits takes ``thaw`` of it. A write therefore need not
 copy the whole value it is handed: the parts equal to the stored value can be the stored value's own objects, and
 only the containers on a changed path are new. That keeps a write that changes one route of a 300 KB widgets root
 as cheap as the change (Current_Plan 1C.2: a whole-root ``deepcopy`` on the GUI thread, inflated by every GIL
@@ -11,16 +12,110 @@ The scans below find the values that are not the same objects with C iterators (
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
 from itertools import chain, compress, repeat
 from operator import is_, is_not
 from typing import Any
 
-__all__ = ["changed_keys", "same_stored_value", "share_unchanged"]
+__all__ = [
+    "FrozenDict", "FrozenList", "StoredValueReadOnly", "changed_keys", "freeze", "same_stored_value",
+    "share_unchanged", "thaw",
+]
 
 _MISSING: Any = object()
 _EMPTY: dict = {}
 _SCALARS = (str, int, float, bool, type(None), bytes)
+
+
+class StoredValueReadOnly(TypeError):
+    """A stored settings value was changed in place: ``thaw()`` it (a plain deep copy) and change the copy."""
+
+
+def _read_only(self: Any, *_args: Any, **_kwargs: Any) -> Any:
+    raise StoredValueReadOnly(
+        f"a stored settings {type(self).__name__} is read-only: change a thaw() of it (core.settings.stored_values)")
+
+
+class FrozenDict(dict):
+    """A stored mapping: a ``dict`` (equal to the plain one, JSON-serialisable as it is) whose mutators raise.
+    ``copy.copy`` is a plain shallow copy, ``copy.deepcopy`` a plain deep one (``thaw``)."""
+
+    __slots__ = ()
+    __setitem__ = __delitem__ = __ior__ = _read_only
+    clear = pop = popitem = setdefault = update = _read_only
+
+    def copy(self) -> dict:
+        return dict(self)
+
+    def __copy__(self) -> dict:
+        return dict(self)
+
+    def __deepcopy__(self, memo: dict) -> dict:
+        return thaw(self)
+
+    def __reduce__(self) -> tuple:
+        return (FrozenDict, (dict(self),))
+
+    def __repr__(self) -> str:
+        return dict.__repr__(self)
+
+
+class FrozenList(list):
+    """A stored sequence: a ``list`` whose mutators raise (``FrozenDict``'s rules)."""
+
+    __slots__ = ()
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = _read_only
+    append = extend = insert = pop = remove = clear = sort = reverse = _read_only
+
+    def copy(self) -> list:
+        return list(self)
+
+    def __copy__(self) -> list:
+        return list(self)
+
+    def __deepcopy__(self, memo: dict) -> list:
+        return thaw(self)
+
+    def __reduce__(self) -> tuple:
+        return (FrozenList, (list(self),))
+
+    def __repr__(self) -> str:
+        return list.__repr__(self)
+
+
+_FROZEN = (FrozenDict, FrozenList)
+# The type a stored value compares as: a frozen container is its plain kind.
+_KIND = {FrozenDict: dict, FrozenList: list}
+
+
+def freeze(value: Any) -> Any:
+    """``value`` as the store keeps it: every mapping a ``FrozenDict``, every list a ``FrozenList``, a tuple a tuple of
+    frozen items. A frozen container is returned as it is (whatever holds one froze it whole)."""
+    cls = type(value)
+    if cls in _SCALARS or cls in _FROZEN:
+        return value
+    if isinstance(value, Mapping):
+        return FrozenDict({key: freeze(item) for key, item in value.items()})
+    if cls is list or isinstance(value, list):
+        return FrozenList([freeze(item) for item in value])
+    if cls is tuple:
+        return tuple(freeze(item) for item in value)
+    return deepcopy(value)
+
+
+def thaw(value: Any) -> Any:
+    """A plain deep copy of a stored value, for a caller that changes it."""
+    cls = type(value)
+    if cls in _SCALARS:
+        return value
+    if isinstance(value, Mapping):
+        return {key: thaw(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [thaw(item) for item in value]
+    if cls is tuple:
+        return tuple(thaw(item) for item in value)
+    return deepcopy(value)
 
 
 def changed_keys(new: dict, old: dict) -> list:
@@ -40,8 +135,8 @@ def same_stored_value(a: Any, b: Any) -> bool:
     """
     if a is b:
         return True
-    cls = type(a)
-    if cls is not type(b):
+    cls = _KIND.get(type(a), type(a))
+    if cls is not _KIND.get(type(b), type(b)):
         return False
     if cls is dict:
         if a.keys() != b.keys():
@@ -55,7 +150,7 @@ def same_stored_value(a: Any, b: Any) -> bool:
 
 
 def share_unchanged(old: Any, new: Any) -> Any:
-    """A value strictly equal to ``new`` (``same_stored_value``) that holds none of ``new``'s containers.
+    """A frozen value strictly equal to ``new`` (``same_stored_value``) that holds none of ``new``'s plain containers.
 
     Every part of ``new`` strictly equal to the matching part of ``old`` is ``old``'s own object (``old`` itself when
     the whole is unchanged); only the containers on a changed path are new, and everything under a new key is a
@@ -63,25 +158,31 @@ def share_unchanged(old: Any, new: Any) -> Any:
     containers and scalars are deep-copied, as a store write always did.
     """
     if new is old:
-        return old
-    cls = type(new)
+        return old if type(old) in _SCALARS or type(old) in _FROZEN or type(old) is tuple else freeze(new)
+    cls = _KIND.get(type(new), type(new))
     if cls in _SCALARS:
         return old if type(old) is cls and old == new else new
+    old_kind = _KIND.get(type(old), type(old))
+    if type(new) in _FROZEN and _KIND[type(new)] is not old_kind:
+        return new                      # frozen already and nothing of ``old`` to share: kept as it is
     if cls is dict:
-        base = old if type(old) is dict else _EMPTY
+        base = old if old_kind is dict else _EMPTY
         result = dict(new)
         for key in changed_keys(new, base):
             result[key] = share_unchanged(base.get(key, _MISSING), new[key])
-        if (base is old and result.keys() == old.keys()
+        if (base is old and type(old) is FrozenDict and result.keys() == old.keys()
                 and all(map(is_, result.values(), map(old.get, result)))):
             return old
-        return result
+        return FrozenDict(result)
     if cls is list or cls is tuple:
-        base_seq = old if type(old) is cls else ()
+        base_seq = old if old_kind is cls else ()
         items = list(new)
         for index in _changed_indices(new, base_seq):
             items[index] = share_unchanged(base_seq[index] if index < len(base_seq) else _MISSING, new[index])
-        if base_seq is old and len(items) == len(old) and all(map(is_, items, old)):
+        if (base_seq is old and (cls is tuple or type(old) is FrozenList) and len(items) == len(old)
+                and all(map(is_, items, old))):
             return old
-        return items if cls is list else tuple(items)
+        return FrozenList(items) if cls is list else tuple(items)
+    if isinstance(new, Mapping):
+        return freeze(new)
     return deepcopy(new)

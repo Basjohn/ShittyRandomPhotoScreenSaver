@@ -14,6 +14,7 @@ import pytest
 from core.settings import session_changes
 from core.settings.json_store import JsonSettingsStore
 from core.settings.session_changes import ABSENT, STORE_RELOADED
+from core.settings.stored_values import StoredValueReadOnly
 from engine import settings_session as s
 from tests.test_settings_session_state_machine import _Rig
 
@@ -146,8 +147,10 @@ def test_a_load_hands_out_no_values_with_the_reload_sentinel(tmp_path):
     assert calls == [([STORE_RELOADED], {})]
 
 
-def test_a_handed_out_value_is_a_copy_not_the_stores_object(tmp_path):
-    """`deepcopy(value)` in `PreviousValues.__getitem__`."""
+def test_a_handed_out_value_is_the_stored_object_and_read_only(tmp_path):
+    """`PreviousValues.__getitem__` hands out the old stored value itself (proposal 3): no copy, and an observer that
+    tries to change what it was given raises instead of reaching it. Negative control: a store that keeps plain values
+    fails the read-only check."""
     store = _store(tmp_path)
     store.setValue("ui", {"leaf": {"n": [1, 2]}})
     stored_before = store.peek("ui")["leaf"]
@@ -156,9 +159,10 @@ def test_a_handed_out_value_is_a_copy_not_the_stores_object(tmp_path):
     store.setValue("ui", {"leaf": {"n": [1, 3]}})
     remove()
     handed = seen[0]
-    assert handed == {"n": [1, 2]} and handed is not stored_before and handed["n"] is not stored_before["n"]
-    handed["n"].append("tampered")                          # an observer that keeps and changes what it was given
-    assert stored_before == {"n": [1, 2]}                   # the old stored object is untouched
+    assert handed is stored_before and handed == {"n": [1, 2]}
+    with pytest.raises(StoredValueReadOnly):
+        handed["n"].append("tampered")                      # an observer that keeps and changes what it was given
+    assert stored_before == {"n": [1, 2]}
 
 
 def test_an_idle_store_builds_no_old_values(tmp_path, monkeypatch):
@@ -583,20 +587,22 @@ def _bare_session():
     return s.SettingsSession(1, "gen", "", 0.0, 0, 0)
 
 
-def test_previous_is_lazy_a_journaled_key_costs_no_copy_and_a_first_read_copies_once(tmp_path):
-    """`PreviousValues.__getitem__` copies on read only; `if key not in self.journal` guards the read in `record`."""
+def test_previous_is_lazy_and_a_read_copies_nothing(tmp_path):
+    """`PreviousValues.__getitem__` reads the old stored value itself (frozen, proposal 3: the store copied an
+    opaque value once, when it kept it); `if key not in self.journal` guards the read in `record`."""
     store = _store(tmp_path)
     session = _bare_session()
     store.setValue("synth.obj", _Counted("A"))
+    held = store.peek("synth.obj")
     remove = store.observe_changes(session.record)
     _Counted.copies.clear()
-    store.setValue("synth.obj", _Counted("B"))          # first write of the key: reads previous (one copy of A)
+    store.setValue("synth.obj", _Counted("B"))          # first write of the key: reads previous, no copy of A
     first = list(_Counted.copies)
     _Counted.copies.clear()
     store.setValue("synth.obj", _Counted("C"))          # journaled: previous is never read
     remove()
-    assert first.count("A") == 1 and "A" not in _Counted.copies and "B" not in _Counted.copies
-    assert session.journal["synth.obj"].tag == "A"
+    assert "A" not in first and "A" not in _Counted.copies
+    assert session.journal["synth.obj"] is held
 
 
 def test_the_lazy_previous_is_a_read_only_mapping_with_cheap_membership(tmp_path):
