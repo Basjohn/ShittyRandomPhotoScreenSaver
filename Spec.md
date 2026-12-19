@@ -115,7 +115,8 @@ The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK
 device facts (readiness only; no mesh pipeline exists), and it recovers from device loss on Qt's threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
-`Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Docs/Tasks/NativeCore.md` and `NativeModes.md` own their remaining admission, performance and rollout gates; the decisions document routes the retained proof and research.
+`Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Docs/Tasks/NativeCore.md` and `NativeModes.md` own their
+remaining admission, performance and rollout gates; the decisions document routes the retained proof and research.
 
 Wallpaper lookahead uses bounded source batches in the supervised speculative image worker. The parent caches only
 display-ready derivatives; requested images retain their separate foreground worker and authored quality settings. The
@@ -159,8 +160,10 @@ plaintext adoption/removal; the GUI backend commits prepared state after its lif
 is maintained in `Docs/Architecture/Persisted_Input_Compatibility.md`; native Linux keyring validation is tracked in
 `Linux_Plan.md`. Linux per-user application-directory identities and migration/refusal rules are maintained in
 `Docs/Guides/Linux_Guide.md` §2; they do not rename the Settings profiles or shared data root. The forward-only profile
-and settings-key migration is owned by `core/settings/json_store.py` and `core/settings/legacy_setting_aliases.py`. See
-`Docs/Architecture/Persisted_Input_Compatibility.md`.
+and settings-key migration is owned by `core/settings/json_store.py` and `core/settings/legacy_setting_aliases.py`; old
+Visualizer input is migrated only where it is loaded, by `core/settings/visualizer_migrations.py`, and refused on every
+hot path. What no migration consumes is set aside in the profile's Visualizer quarantine, never lost, and Settings
+says so once. See `Docs/Architecture/Persisted_Input_Compatibility.md`.
 
 Installed acceptance does not block source work.
 The canonical runtime dependency probe reads the four exact Qt pins from `requirements.txt` and checks both

@@ -1410,7 +1410,7 @@ def test_build_visualizer_preset_payload_uses_shared_missing_preset_fallback(qt_
         widgets_cfg["spotify_visualizer"] = {
             "mode": mode,
             "bubble_gradient_direction": "right",
-            "bubble_growth": 2.8,
+            "bubble_big_bass_pulse": 0.5,
         }
         settings_manager.set("widgets", widgets_cfg)
 

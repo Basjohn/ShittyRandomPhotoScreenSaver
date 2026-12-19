@@ -324,7 +324,7 @@ def _visualizers(lines: list[str]) -> None:
         lines.append(f"| `{d.mode_id}` | {runtime} | {builder} | {studio} | {camera} |")
 
     from core.settings.visualizer_retired_modes import (
-        _RETIRED_VISUALIZER_PREFIXES,
+        RETIRED_VISUALIZER_PREFIXES,
         RETIRED_VISUALIZER_MODE_IDS,
     )
     _require_keys("RETIRED_MODE_NAMES", RETIRED_MODE_NAMES, list(RETIRED_VISUALIZER_MODE_IDS))
@@ -335,7 +335,7 @@ def _visualizers(lines: list[str]) -> None:
               "| Former name | Mode id | Stripped prefixes |", "|---|---|---|"]
     for mode_id in sorted(RETIRED_VISUALIZER_MODE_IDS):
         squashed = mode_id.replace("_", "")
-        prefixes = [p for p in _RETIRED_VISUALIZER_PREFIXES if squashed.startswith(p.rstrip("_").replace("_", ""))]
+        prefixes = [p for p in RETIRED_VISUALIZER_PREFIXES if squashed.startswith(p.rstrip("_").replace("_", ""))]
         lines.append(f"| {verify(RETIRED_MODE_NAMES[mode_id]).text} | `{mode_id}` | "
                      f"{', '.join(_code(p) for p in prefixes) + ', ' if prefixes else ''}`preset_{mode_id}` |")
 

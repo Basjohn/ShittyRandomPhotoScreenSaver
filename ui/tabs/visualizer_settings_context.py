@@ -30,7 +30,6 @@ from core.settings.visualizer_mode_registry import (
     get_preset_slider_attr,
 )
 from core.settings.visualizer_presets import (
-    MODE_KEY_PREFIXES,
     VISUALIZER_CUSTOM_STORAGE_KEY,
     apply_preset_starting_view,
     custom_slot_entry,
@@ -39,9 +38,7 @@ from core.settings.visualizer_presets import (
     resolve_preset_index_from_mapping,
     select_visualizer_preset,
 )
-from core.settings.visualizer_settings_contract import strip_legacy_global_technical_keys
 from core.settings.visualizer_settings_snapshot import (
-    RETIRED_AUTHORED_TECH_SUFFIXES,
     normalize_visualizer_mode_payload,
     normalize_visualizer_section_mapping,
 )
@@ -429,10 +426,6 @@ class VisualizerSettingsContextMixin:
         # DEBUG: Log what keys remain after filtering
         logger.debug("[VIS_PRESETS_SAVE] After filtering for %s: %d keys - %s", 
                      mode_key, len(snapshot), list(snapshot.keys())[:10])
-        prefixes = MODE_KEY_PREFIXES.get(mode_key, [])
-        for prefix in prefixes:
-            for suffix in RETIRED_AUTHORED_TECH_SUFFIXES:
-                snapshot.pop(f"{prefix}{suffix}", None)
         if not snapshot:
             return {}
 
@@ -469,7 +462,7 @@ class VisualizerSettingsContextMixin:
         """
         config: dict[str, Any] = {}
         if isinstance(base_config, Mapping):
-            config.update(strip_legacy_global_technical_keys(deepcopy(dict(base_config))))
+            config.update(deepcopy(dict(base_config)))
 
         # This helper is used by stack-status/live-preview paths before every
         # lazy-built Media/Visualizer control necessarily exists. In that case,

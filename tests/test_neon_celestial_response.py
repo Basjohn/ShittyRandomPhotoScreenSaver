@@ -12,6 +12,7 @@ from rendering.quick.render.gl_resources import delete_program
 
 
 def test_rim_experiment_has_one_default_off_typed_settings_roundtrip():
+    from core.settings.visualizer_migrations import migrate_visualizer_section
     key='shockwave_grid_celestial_rim_vertices'
     assert isinstance(DEFAULT_SETTINGS['widgets']['spotify_visualizer'][key], bool)
     entry=next(c for c in require_mode_settings('shockwave_grid').entries if getattr(c,'key',None)==key)
@@ -20,7 +21,8 @@ def test_rim_experiment_has_one_default_off_typed_settings_roundtrip():
     for enabled in (False,True):
         model=SpotifyVisualizerSettings.from_mapping({key:enabled},apply_preset_overlay=False,resolve_preset_indices=False)
         assert asdict(model)[key] is enabled
-        assert asdict(SpotifyVisualizerSettings.from_mapping(asdict(model),apply_preset_overlay=False,resolve_preset_indices=False))[key] is enabled
+        # The model's fields hold its active-mode mirrors under the old shared names: loaded, not hot, input.
+        assert asdict(SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(asdict(model)),apply_preset_overlay=False,resolve_preset_indices=False))[key] is enabled
 
 
 @pytest.mark.qt

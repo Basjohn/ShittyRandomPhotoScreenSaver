@@ -1,23 +1,12 @@
-"""Bubble typed Settings binding and versioned gradient input migration."""
+"""Bubble typed Settings binding (the stored gradient label is current: older labels are migrated at load)."""
 from collections.abc import Mapping
 
-from core.settings.bubble_gradient_semantics import (
-    CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION,
-    get_bubble_gradient_semantics_version,
-    resolve_bubble_gradient_direction,
-)
+from core.settings.bubble_gradient_semantics import CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION
 from ui.tabs.media.spec_mode_builder import collect_spec_mode_settings, load_spec_mode_settings
 
 
 def load_bubble_mode_settings(tab, spotify_vis_config) -> None:
-    config = dict(spotify_vis_config) if isinstance(spotify_vis_config, Mapping) else {}
-    default = tab._widget_default("spotify_visualizer", "bubble_gradient_direction")
-    config["bubble_gradient_direction"] = resolve_bubble_gradient_direction(
-        config.get("bubble_gradient_direction", default),
-        semantics_version=get_bubble_gradient_semantics_version(config, prefix="widgets.spotify_visualizer"),
-        default=default,
-    )
-    load_spec_mode_settings(tab, "bubble", config)
+    load_spec_mode_settings(tab, "bubble", dict(spotify_vis_config) if isinstance(spotify_vis_config, Mapping) else {})
 
 
 def collect_bubble_mode_settings(tab) -> dict:

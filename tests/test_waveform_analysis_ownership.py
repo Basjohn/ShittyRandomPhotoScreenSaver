@@ -77,19 +77,23 @@ def test_no_owner_offers_stores_or_authors_them():
     from core.settings.models import SpotifyVisualizerSettings
     from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys, get_visualizer_mode_descriptor
     from core.settings.visualizer_mode_settings import require_mode_settings, spec_control
-    from core.settings.visualizer_retired_modes import _RETIRED_VISUALIZER_KEYS
+    from core.settings.visualizer_retired_modes import RETIRED_VISUALIZER_KEYS
     from ui.studio.technical import technical_properties
 
     owned = set(get_owned_mode_setting_keys(MODE, "technical").values())
     assert NEIGHBOUR in owned
     assert not get_visualizer_mode_descriptor(MODE).technical_hidden_suffixes, "nothing owned and hidden is left"
     defaults = require_canonical_default(PREFIX)
-    model = SpotifyVisualizerSettings.from_mapping({key: 0.5 for key in RETIRED}, apply_preset_overlay=False)
+    from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
+    with pytest.raises(LegacyVisualizerInput):  # dropped where input is loaded, refused after
+        SpotifyVisualizerSettings.from_mapping({key: 0.5 for key in RETIRED}, apply_preset_overlay=False)
+    model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section({key: 0.5 for key in RETIRED}),
+                                                   apply_preset_overlay=False)
     settings_keys = {control.key for control in require_mode_settings(MODE).technical_controls(offered=False)}
     studio_keys = set(technical_properties(MODE, workspace="reactivity"))
     assert settings_keys == owned and studio_keys == owned
     for key in RETIRED:
-        assert key in _RETIRED_VISUALIZER_KEYS and key not in owned
+        assert key in RETIRED_VISUALIZER_KEYS and key not in owned
         assert spec_control(key) is None
         assert key not in defaults
         assert not hasattr(model, key) and not any(name.endswith(key) for name in model.to_dict())

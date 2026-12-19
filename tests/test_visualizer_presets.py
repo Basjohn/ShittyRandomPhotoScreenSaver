@@ -379,7 +379,9 @@ def test_curated_bubble_presets_keep_direction_keys_when_present():
                 )
 
 
-def test_filter_settings_for_mode_preserves_legacy_shared_bar_visuals_for_canonicalization():
+def test_preset_migration_promotes_legacy_shared_bar_visuals_before_the_mode_filter():
+    from core.settings.visualizer_migrations import migrate_preset_section
+
     sv = {
         "mode": "spectrum",
         "bar_fill_color": [12, 12, 12, 230],
@@ -388,11 +390,12 @@ def test_filter_settings_for_mode_preserves_legacy_shared_bar_visuals_for_canoni
         "spectrum_bar_count": 35,
     }
 
-    filtered = vp._filter_settings_for_mode("spectrum", sv)
+    filtered = vp._filter_settings_for_mode("spectrum", migrate_preset_section("spectrum", sv))
 
-    assert filtered["bar_fill_color"] == [12, 12, 12, 230]
-    assert filtered["bar_border_color"] == [255, 255, 255, 255]
-    assert filtered["bar_border_opacity"] == 1.0
+    assert filtered["spectrum_bar_fill_color"] == [12, 12, 12, 230]
+    assert filtered["spectrum_bar_border_color"] == [255, 255, 255, 255]
+    assert filtered["spectrum_bar_border_opacity"] == 1.0
+    assert not {"bar_fill_color", "bar_border_color", "bar_border_opacity"} & set(filtered)
 
 
 def test_parse_preset_payload_promotes_legacy_shared_bar_visuals_to_mode_owned_keys():
@@ -474,7 +477,6 @@ def test_sst_roundtrip_preserves_visualizer_mode_settings(tmp_path):
     bubble_config = {
         "mode": "bubble",
         "monitor": "ALL",
-        "adaptive_sensitivity": True,
         "bubble_specular_direction": "bottom_right",
         "bubble_gradient_direction": "left",
         "bubble_big_bass_pulse": 0.65,
@@ -491,7 +493,8 @@ def test_sst_roundtrip_preserves_visualizer_mode_settings(tmp_path):
     assert sst_io.import_from_sst(target_mgr, str(export_path), merge=True)
 
     round_tripped = target_mgr.get("widgets.spotify_visualizer")
-    assert round_tripped["bubble_gradient_direction"] == "right"
+    # A label written through the store is current (older labels are migrated where they are loaded).
+    assert round_tripped["bubble_gradient_direction"] == "left"
     assert round_tripped["bubble_gradient_semantics_version"] == 2
     assert round_tripped["bubble_specular_direction"] == "bottom_right"
     assert round_tripped["mode"] == "bubble"
@@ -504,7 +507,7 @@ def test_sst_roundtrip_preserves_visualizer_mode_settings(tmp_path):
     )
 
     filtered = vp._filter_settings_for_mode("bubble", round_tripped)
-    assert filtered["bubble_gradient_direction"] == "right"
+    assert filtered["bubble_gradient_direction"] == "left"
     assert filtered["bubble_gradient_semantics_version"] == 2
     assert filtered["bubble_specular_direction"] == "bottom_right"
     assert filtered["mode"] == "bubble"
@@ -905,7 +908,7 @@ def test_repair_tool_keeps_authored_values_and_fills_every_missing_control_at_it
     already resolved to, so nothing changes on screen, and authored values are never touched."""
     from core.settings.visualizer_presets import preset_artwork_keys
 
-    for mode, authored in (("spectrum", {"spectrum_growth": 2.7}), ("oscilloscope", {})):
+    for mode, authored in (("spectrum", {"spectrum_drop_speed": 2.4}), ("oscilloscope", {})):
         payload = {"snapshot": {"widgets": {"spotify_visualizer": {"mode": mode, **authored}}}}
         cleaned, stats = repair._sanitize_settings(mode, payload)
         defaults = repair._canonical_mode_defaults(mode)
@@ -923,17 +926,17 @@ def test_restore_visualizer_snapshot_clears_mode_technical_keys_absent_from_payl
         "mode": "spectrum",
         "spectrum_dynamic_floor": True,
         "spectrum_manual_floor": 0.91,
-        "spectrum_growth": 2.0,
+        "spectrum_drop_speed": 2.0,
     }
     payload = {
         "mode": "spectrum",
-        "spectrum_growth": 1.2,
+        "spectrum_drop_speed": 1.2,
     }
 
     changed = vp.restore_visualizer_snapshot("spectrum", cfg, payload)
 
     assert changed is True
-    assert cfg["spectrum_growth"] == pytest.approx(1.2)
+    assert cfg["spectrum_drop_speed"] == pytest.approx(1.2)
     assert "spectrum_dynamic_floor" not in cfg
     assert "spectrum_manual_floor" not in cfg
 
@@ -943,14 +946,14 @@ def test_restore_visualizer_snapshot_never_applies_widget_route_fields():
         "mode": "spectrum",
         "position": "Custom",
         "monitor": "2",
-        "spectrum_growth": 2.0,
+        "spectrum_drop_speed": 2.0,
     }
     payload = {
         "mode": "spectrum",
         "position": "Top Left",
         "monitor": "ALL",
         "enabled": False,
-        "spectrum_growth": 1.2,
+        "spectrum_drop_speed": 1.2,
     }
 
     changed = vp.restore_visualizer_snapshot("spectrum", cfg, payload)
@@ -959,7 +962,7 @@ def test_restore_visualizer_snapshot_never_applies_widget_route_fields():
     assert cfg["position"] == "Custom"
     assert cfg["monitor"] == "2"
     assert "enabled" not in cfg
-    assert cfg["spectrum_growth"] == pytest.approx(1.2)
+    assert cfg["spectrum_drop_speed"] == pytest.approx(1.2)
 
 
 def test_reindex_curated_presets_fills_gaps_with_markerless_files(tmp_path, monkeypatch):
@@ -1194,8 +1197,9 @@ def test_repair_file_preserves_authored_metadata_and_non_visualizer_blocks(tmp_p
                     "widgets": {
                         "spotify_visualizer": {
                             "mode": mode,
-                            "spectrum_growth": 2.75,
+                            "spectrum_drop_speed": 2.4,
                             "spectrum_dynamic_floor": False,
+                            "spectrum_growth": 2.75,
                             "bubble_growth": 9.9,
                         }
                     }
@@ -1217,8 +1221,10 @@ def test_repair_file_preserves_authored_metadata_and_non_visualizer_blocks(tmp_p
     assert repaired["author_note"] == "keep me"
     assert repaired["widgets"]["clock"]["enabled"] is False
     assert repaired.get("visualizer_preset_override") is None
-    assert sv["spectrum_growth"] == pytest.approx(2.75)
+    assert sv["spectrum_drop_speed"] == pytest.approx(2.4)
     assert sv["spectrum_dynamic_floor"] is False
+    # The retired card-growth keys go, as the loader drops them (SideDefects, 19 Dec).
+    assert "spectrum_growth" not in sv
     assert "bubble_growth" not in sv
 
 

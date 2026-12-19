@@ -7,7 +7,7 @@ from typing import Any, Dict, Mapping
 # Sine Waves retired 2026-11-05: a saved Sine selection becomes the default mode, its activation
 # leaf and Custom snapshot are dropped, and every sine_* setting leaves the section.
 RETIRED_VISUALIZER_MODE_IDS = frozenset({"blob", "sine_wave"})
-_RETIRED_VISUALIZER_KEYS = frozenset({
+RETIRED_VISUALIZER_KEYS = frozenset({
     # Waveform's Adaptive Response (a remembered-peak gain), retired 7 Nov 2026: the response is memoryless (operator:
     # "Adaptivity is the enemy"); saved profiles, custom presets and exports drop it.
     'waveform_ribbon_adaptive_response',
@@ -82,7 +82,7 @@ _RETIRED_VISUALIZER_KEYS = frozenset({
     "extruded_bubble_hero_across",
     "extruded_bubble_hero_height",
 })
-_RETIRED_VISUALIZER_PREFIXES = ("blob_", "sine_", "sinewave_")
+RETIRED_VISUALIZER_PREFIXES = ("blob_", "sine_", "sinewave_")
 
 
 def strip_retired_visualizer_settings(
@@ -92,8 +92,8 @@ def strip_retired_visualizer_settings(
 ) -> Dict[str, Any]:
     """Migrate retired selections and remove their owned settings.
 
-    Both section-local and dotted mappings pass through this helper during
-    settings, import, preset, and generated-default normalization.
+    Both section-local and dotted mappings pass through this helper in the load migrations
+    (``core.settings.visualizer_migrations``): a stored profile, an import, a preset file.
     """
     if not isinstance(data, Mapping):
         return {}
@@ -103,7 +103,7 @@ def strip_retired_visualizer_settings(
     for key, value in data.items():
         key_text = str(key)
         leaf = key_text[len(dotted_prefix):] if key_text.startswith(dotted_prefix) else key_text
-        if leaf in _RETIRED_VISUALIZER_KEYS or leaf.startswith(_RETIRED_VISUALIZER_PREFIXES):
+        if leaf in RETIRED_VISUALIZER_KEYS or leaf.startswith(RETIRED_VISUALIZER_PREFIXES):
             continue
         if leaf == "mode" and str(value or "").strip().lower() in RETIRED_VISUALIZER_MODE_IDS:
             from core.settings.visualizer_mode_registry import get_default_visualizer_mode_id

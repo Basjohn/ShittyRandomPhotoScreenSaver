@@ -6,7 +6,7 @@ import gc
 import uuid
 
 from core.settings.visualizer_retired_modes import (
-    _RETIRED_VISUALIZER_KEYS,
+    RETIRED_VISUALIZER_KEYS,
     strip_retired_visualizer_settings,
 )
 
@@ -19,7 +19,7 @@ def test_hero_keys_are_retired_and_absent_from_canonical_defaults() -> None:
 
     defaults = require_canonical_default(_PREFIX)
     for key in _KEYS:
-        assert key in _RETIRED_VISUALIZER_KEYS
+        assert key in RETIRED_VISUALIZER_KEYS
         assert key not in defaults
 
 

@@ -10,8 +10,7 @@ from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
 from rendering.gl_programs.heightfield import normalize_heightfield
 from core.settings.bubble_gradient_semantics import (
     CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION,
-    get_bubble_gradient_semantics_version,
-    resolve_bubble_gradient_direction,
+    normalize_bubble_gradient_direction,
 )
 from core.settings.visualizer_mode_registry import (
     coerce_visualizer_mode_id,
@@ -23,7 +22,6 @@ from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
 )
 from core.settings.visualizer_mode_settings import read_control_value, spec_control, spec_controls
-from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
 from core.settings.visualizer_preset_indices import (
     PRESET_REFERENCES_KEY,
     normalize_preset_references,
@@ -34,14 +32,9 @@ from core.settings.visualizer_preset_indices import (
     resolve_preset_index_from_mapping,
 )
 from core.settings.visualizer_settings_contract import (
-    migrate_legacy_global_visual_keys,
-    migrate_profile_lender_owned_settings,
-    migrate_legacy_sphere_finish_keys,
-    migrate_legacy_sphere_control_keys,
     PER_MODE_BASELINE_KEYS,
     SPECIAL_PER_MODE_KEYS,
     resolve_visualizer_active_mode_rainbow_state,
-    strip_legacy_global_technical_keys,
 )
 from core.settings.models._visualizer_helpers import (
     _normalize_spectrum_linear_notches,
@@ -444,7 +437,6 @@ def _build_visualizer_model_kwargs(
     read_value: Callable[[str, Any], Any],
     *,
     active_mode: str,
-    bubble_gradient_semantics_version: int,
     active_technical: Mapping[str, Any],
     active_visuals: Mapping[str, Any],
     rainbow_kwargs: Mapping[str, Any],
@@ -455,9 +447,7 @@ def _build_visualizer_model_kwargs(
     def read_typed_value(key: str, fallback: Any) -> Any:
         value = read_value(key, fallback)
         if key == "bubble_gradient_direction":
-            return resolve_bubble_gradient_direction(
-                value, semantics_version=bubble_gradient_semantics_version, default=fallback,
-            )
+            return normalize_bubble_gradient_direction(value, default=fallback)
         return value
 
     data = _build_visualizer_core_kwargs(
@@ -582,19 +572,6 @@ def _build_settings_readers(
         return raw
 
     return _get, _mode_value
-
-
-def _stored_bubble_gradient_in_current_semantics(raw: Mapping[str, Any], *, prefix: str) -> Dict[str, Any]:
-    """A legacy section's stored Bubble gradient label read once in the current semantics, before a preset overlay
-    writes its own labels (already current) over it. Read afterwards as current, a preset's label is never migrated:
-    migrating the overlaid section flipped the preset's label, and its own output flipped back on the next pass
-    (SideDefects, 18 Dec). The stored label resolves exactly as the read without an overlay resolves it."""
-    dotted = f"{prefix}.bubble_gradient_direction"
-    key = dotted if dotted in raw else "bubble_gradient_direction"
-    fallback = _visualizer_default("bubble_gradient_direction")
-    out = dict(raw)
-    out[key] = resolve_bubble_gradient_direction(raw.get(key, fallback), semantics_version=0, default=fallback)
-    return out
 
 
 def _build_mapping_readers(
@@ -1022,7 +999,6 @@ class SpotifyVisualizerSettings:
         *,
         active_mode: str,
         preset_kwargs: Mapping[str, Any],
-        bubble_gradient_semantics_version: int,
     ) -> Dict[str, Any]:
         """Assemble constructor kwargs from shared active-mode reader state."""
 
@@ -1044,7 +1020,6 @@ class SpotifyVisualizerSettings:
         return _build_visualizer_model_kwargs(
             read_value,
             active_mode=active_mode,
-            bubble_gradient_semantics_version=bubble_gradient_semantics_version,
             active_technical=active_technical,
             active_visuals=active_visuals,
             rainbow_kwargs=rainbow_kwargs,
@@ -1057,17 +1032,6 @@ class SpotifyVisualizerSettings:
         get = settings.get
         _get, _mode_value = _build_settings_readers(settings, prefix=prefix)
 
-        try:
-            bubble_gradient_semantics_version = int(
-                _get(
-                    "bubble_gradient_semantics_version",
-                    _visualizer_default("bubble_gradient_semantics_version"),
-                )
-            )
-        except (TypeError, ValueError):
-            bubble_gradient_semantics_version = int(
-                _visualizer_default("bubble_gradient_semantics_version")
-            )
         _preset_kwargs = resolve_all_preset_indices_from_getter(get, prefix=prefix)
         _active_mode = coerce_visualizer_mode_id(
             str(get(f"{prefix}.mode", _visualizer_default("mode")))
@@ -1083,7 +1047,6 @@ class SpotifyVisualizerSettings:
             ),
             active_mode=_active_mode,
             preset_kwargs=_preset_kwargs,
-            bubble_gradient_semantics_version=bubble_gradient_semantics_version,
         )
         kwargs["mode_activation"] = normalize_visualizer_mode_activation(
             get(f"{prefix}.mode_activation", _visualizer_default("mode_activation"))
@@ -1101,37 +1064,27 @@ class SpotifyVisualizerSettings:
         apply_preset_overlay: bool = True,
         resolve_preset_indices: bool = True,
     ) -> "SpotifyVisualizerSettings":
-        """Load Spotify visualizer settings from a plain mapping (e.g., widgets dict)."""
-        # Apply visualizer preset overlay before reading individual fields.
-        # For non-Custom presets with a non-empty settings dict, the preset
-        # values override the stored user values.  Custom (index 3) and empty
-        # preset dicts are no-ops so existing behaviour is fully preserved.
-        from core.settings.visualizer_settings_contract import migrate_retired_neon_surface_style
-        _raw = migrate_retired_neon_surface_style(data, prefix=prefix)
-        _raw = migrate_legacy_sphere_finish_keys(_raw, prefix=prefix)
-        _raw = migrate_legacy_sphere_control_keys(_raw, prefix=prefix)
-        from core.settings.visualizer_settings_contract import migrate_extruded_bubble_ray_controls
-        _raw = migrate_extruded_bubble_ray_controls(_raw, prefix=prefix)
-        _raw = strip_retired_visualizer_settings(_raw, prefix=prefix)
-        _raw = strip_legacy_global_technical_keys(_raw, prefix=prefix)
-        _raw = migrate_legacy_global_visual_keys(_raw, prefix=prefix)
-        _raw = migrate_profile_lender_owned_settings(_raw, prefix=prefix)
+        """Load Spotify visualizer settings from a plain mapping (e.g., widgets dict).
+
+        The mapping is current input: old input is migrated where it is loaded (``core.settings.visualizer_migrations``)
+        and refused here (``LegacyVisualizerInput``), never migrated on this path. With ``apply_preset_overlay`` the
+        selected preset's values override the stored ones (Custom and empty presets change nothing)."""
+        from core.settings.visualizer_migrations import refuse_legacy_visualizer_input
+
+        refuse_legacy_visualizer_input(data, prefix=prefix, where="SpotifyVisualizerSettings.from_mapping")
+        _raw = dict(data)
         _mode = coerce_visualizer_mode_id(
             _raw.get(
                 "mode",
                 _raw.get(f"{prefix}.mode", _visualizer_default("mode")),
             )
         )
-        bubble_gradient_semantics_version = get_bubble_gradient_semantics_version(_raw, prefix=prefix)
         if apply_preset_overlay:
             from core.settings.visualizer_presets import (
                 apply_lender_presets_to_config,
                 apply_preset_to_config,
             )
 
-            if bubble_gradient_semantics_version < CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION:
-                _raw = _stored_bubble_gradient_in_current_semantics(_raw, prefix=prefix)
-                bubble_gradient_semantics_version = CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION
 
             _preset_idx = resolve_preset_index_from_mapping(str(_mode), _raw, prefix=prefix)
             _raw = apply_preset_to_config(str(_mode), _preset_idx, _raw)
@@ -1154,7 +1107,6 @@ class SpotifyVisualizerSettings:
             lambda key, default: _get_mode_value(key, default),
             active_mode=_mode,
             preset_kwargs=_preset_kwargs,
-            bubble_gradient_semantics_version=bubble_gradient_semantics_version,
         )
         kwargs["mode_activation"] = normalize_visualizer_mode_activation(
             _get("mode_activation", _visualizer_default("mode_activation"))

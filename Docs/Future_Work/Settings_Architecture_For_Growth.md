@@ -34,8 +34,8 @@ click pays for what it changes"; R-308).
 
 A preset click, measured 18-19 Dec on the frozen Extruded Bubble section, quiet machine, single thread:
 
-- **One whole pass** (`normalize_visualizer_section_mapping`) runs a dozen migrations, then builds the flat
-  `SpotifyVisualizerSettings` model from all ~774 keys, then serialises it back (~9-10 ms).
+- **One whole pass** (`normalize_visualizer_section_mapping`) ran a dozen migrations (at load only since proposal 5),
+  then builds the flat `SpotifyVisualizerSettings` model from all ~774 keys, then serialises it back (~9-10 ms).
 - **The model is built again** for the activation (~5 ms).
 - **Safety copies** of whole sections: memos keep private deep copies and hand out fresh ones, and reads copy what
   they return.
@@ -92,6 +92,113 @@ controls add fields to one mode's model, not to a class every mode pays for.
 `_normalize_visualizer_section_whole` runs about twelve migration passes on every normalisation, click paths included.
 Run them once when a profile, an import or a preset file is loaded, and stamp the schema version. Then a hot path never
 meets a legacy key, and a stray one is refused rather than migrated quietly.
+
+**Built (19 Dec).** One owner, `core/settings/visualizer_migrations.py`, holds the order of every forward migration of
+Visualizer input. The bridges themselves stay where `Docs/Architecture/Persisted_Input_Compatibility.md` lists them;
+the owner is the only caller. Its entry points run only where input enters:
+
+| Input | Seam |
+| --- | --- |
+| a stored profile's section and Custom cache | `SettingsManager._migrate_visualizer_inputs_before_defaults`, every load, before the defaults merge |
+| an SST import (its preview and category list too) | `normalize_sst_snapshot` |
+| a preset file (curated, snapshot override, saved, imported) | `resolve_preset_payload_settings` |
+| frozen test and tool fixtures | `frozen_visualizer_settings` (tests), `load_frozen` (`tools/freeze_visualizer_settings.py`) |
+| the reactivity stores' settings fixtures | `load_settings_fixture` (`tools/visualizer_replay/reactivity_settings.py`) |
+
+`migrate_visualizer_section` runs, in order:
+1. the profile-only, schema-gated repairs (with the stored schema version; other inputs pass none):
+   - the schema-10 Extruded profile (below 11);
+   - Neon Lake's catalogue selection (below 12);
+2. `enabled_modes` -> `mode_activation`;
+3. the Sphere finish and response-control renames;
+4. Extruded Bubble's Flicker -> Shimmer;
+5. the retired keys and modes, the old card-growth keys among them;
+6. Neon Lake's retired surface styles;
+7. the shared technical keys (dropped), then the shared bar and ghost keys (promoted into each mode's own);
+8. Bubble's gradient labels into the current semantics, stamped with its version;
+9. last, the lender promotion, which resolves a lender's preset from the migrated section.
+
+`migrate_visualizer_custom_cache` does the same for each Custom entry, after dropping retired modes and folding the flat
+`mode.leaf` shape. `migrate_preset_section` runs a preset's own older shapes first (Spectrum's render mode and colours,
+the shared Rainbow keys, doubled prefixes), then the section migration.
+
+The hot path migrates nothing. That is `normalize_visualizer_section_mapping`, `normalize_visualizer_mode_payload`,
+`normalize_visualizer_custom_snapshot_cache`, `restore_visualizer_snapshot` and
+`SpotifyVisualizerSettings.from_mapping`. A whole pass (memo misses only) and a snapshot restore refuse their input with
+`LegacyVisualizerInput` (a `ValueError`) when it holds anything a migration reads:
+- a key: a retired key or prefix, the shared keys, the old Sphere and Flicker names, `enabled_modes`;
+- a value: a retired mode, an old Neon Lake surface style or Sphere material name, or a Bubble gradient version older
+  than the current.
+
+A key no migration knows is still dropped, as before: it carries nothing to lose. The check costs a set intersection
+and one scan of the keys, about 0.1 ms beside the pass's 8 ms; the migrations it replaces cost about 0.2 ms per pass.
+
+The load migration runs at every load, saver launches included, not only when the schema advances. Retiring a key is
+one line in the owner, with no schema bump to remember: a stored key the owner does not migrate at load would otherwise
+be refused at the first click. The schema version (14) still gates the one whole normalisation of a profile whose schema
+advanced.
+
+Its cost, measured on the nine frozen profiles (evidence `settings/migrations_at_load/20261219_load_migration_cost`):
+- on a current profile, what every later load pays: 0.7-1.7 ms of an 11-16 ms load. It was 1.9-2.9 ms until the seam
+  read the stored section and Custom cache without copying them (`peek`; the owner never changes its input, tested on
+  every frozen and legacy input);
+- on a profile that still needs migrating: 3-8 ms once, then it is current;
+- the first load of a process: about 40 ms in all, imports and first-use caches included.
+
+The cost contract `load_migration_current` (`tests/test_settings_visualizer_route_write_cost.py`) holds it on every
+frozen profile: no whole pass, no model build, no section copy, no write. Its mutation controls are a migration that
+grew one normalisation, and the copying read the seam used before. Both break it.
+
+What no migration consumes is quarantined, never left to stick the profile. Such input is a migration that raised, an
+old key no migration reads, or a Custom cache too malformed to migrate. Left in the live section, every later
+normalisation and Save would refuse the whole section. Instead the seam moves it out of the live data into the
+Visualizer quarantine, a list in the profile's metadata that the live path never reads. Each load that sets something
+aside appends one record (its time, the schema, the section's and the Custom cache's keys with their values), so
+nothing is lost. The rest of the profile loads. The next Settings open tells the user once, in a warning popup titled
+"Old Visualizer Settings Set Aside" (`SettingsManager.take_visualizer_quarantine_notice` clears it). The test uses a
+deliberately unmigratable key; its control (nothing set aside) leaves the profile stuck.
+
+An SST file's flat dotted form (`widgets.spotify_visualizer.<leaf>`) is folded into its widget's section (a nested value
+wins) before the section migration, so it migrates like the nested form.
+
+Deleted with it:
+- every migration call in `_normalize_visualizer_section_whole` and `from_mapping`;
+- the migrations inside `_ensure_widgets_defaults`;
+- the defaults merge's skip list (the Bubble version is stamped before the merge);
+- the strips in the activation resolver, the Custom snapshot builder and restore, and the Settings tab's live config;
+- the visualizer strip in `validate_and_repair`;
+- the empty alias migration, the unused `migrate_legacy_global_technical_keys` and `strip_legacy_global_visual_keys`;
+- the mode payload's pops of keys no output holds;
+- the model's per-read Bubble semantics and its overlay pre-step.
+
+Three behaviour changes, all toward the bridges' stated intent:
+- **The rename bridges now run before the defaults merge.** A profile load used to merge the defaults first, so a stored
+  old Sphere material, the old Sphere response controls, Extruded Bubble's Flicker (on a profile at schema 13 or
+  later) or the shared bar colours met a defaulted current key and were dropped (SideDefects, 19 Dec). Now they are
+  kept.
+- **Bubble's labels are migrated once.** A hot-path input without a version reads as current; it used to be converted
+  on every whole pass.
+- **The lender promotion is a load step.** A partial hot-path input without a borrowing mode's own keys (a tool's
+  overlay, a test's few keys) now gets their canonical defaults. It used to get the lender's curated preset values,
+  which made the result depend on a mutable preset. Product sections are complete after the load's defaults merge, so
+  no product path changes.
+
+The tests are `tests/test_visualizer_migrations_at_load.py`; the bridges' own tests that fed old input to the hot path
+now call the owner and assert the refusal. They cover:
+- each seam migrating old input: a raw old profile in a temporary profile folder (at the current schema), an SST file,
+  and a synthetic preset payload;
+- every key the refusal knows being consumed by the owner;
+- the refusal, key by key and value by value;
+- idempotence: a second load writes nothing.
+
+The negative controls, run:
+- the hot path without the refusal passes every legacy input without an error;
+- a profile load without the owner's call leaves the old keys stored, and the next whole pass refuses them.
+
+The frozen fixtures resolve to the same canonical sections as before, all nine modes key for key. This was compared
+against the pre-change checkout by `control_old_vs_new.py` (evidence `settings/migrations_at_load`). On that checkout
+the old profile lost its Sphere material and Flicker values to the defaults, and the hot path accepted the raw
+section.
 
 ### 6. One control registry generates everything
 

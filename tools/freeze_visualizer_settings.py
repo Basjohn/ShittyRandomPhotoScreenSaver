@@ -30,8 +30,11 @@ def resolved_settings(mode: str) -> dict:
 
 
 def load_frozen(mode: str) -> dict:
-    """The frozen settings fixture for ``mode`` (what tests and the replay goldens run on)."""
-    return json.loads((OUTPUT / f"{mode}.json").read_text(encoding="utf-8"))
+    """The frozen settings fixture for ``mode`` (what tests and the replay goldens run on), migrated where it is
+    loaded like any old input (``core.settings.visualizer_migrations``; Settings_Architecture_For_Growth, proposal 5)."""
+    from core.settings.visualizer_migrations import migrate_visualizer_section
+
+    return migrate_visualizer_section(json.loads((OUTPUT / f"{mode}.json").read_text(encoding="utf-8")))
 
 
 def main() -> None:

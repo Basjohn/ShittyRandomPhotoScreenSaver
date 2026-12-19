@@ -9,7 +9,7 @@ import gc
 import uuid
 
 from core.settings.visualizer_retired_modes import (
-    _RETIRED_VISUALIZER_KEYS,
+    RETIRED_VISUALIZER_KEYS,
     strip_retired_visualizer_settings,
 )
 
@@ -20,7 +20,7 @@ _PREFIX = "widgets.spotify_visualizer"
 def test_link_state_is_retired_and_absent_from_canonical_defaults() -> None:
     from core.settings.default_contract import require_canonical_default
 
-    assert _KEY in _RETIRED_VISUALIZER_KEYS
+    assert _KEY in RETIRED_VISUALIZER_KEYS
     assert _KEY not in require_canonical_default(_PREFIX)
 
 
@@ -32,9 +32,15 @@ def test_section_and_dotted_input_drop_the_link_leaf() -> None:
 
 
 def test_typed_model_neither_reads_nor_serializes_the_link_leaf() -> None:
-    from core.settings.models import SpotifyVisualizerSettings
+    import pytest
 
-    model = SpotifyVisualizerSettings.from_mapping({_KEY: True, "mode": "spectrum"})
+    from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
+
+    # Retired: the leaf is dropped where input is loaded; reaching the model it is refused, never read.
+    with pytest.raises(LegacyVisualizerInput):
+        SpotifyVisualizerSettings.from_mapping({_KEY: True, "mode": "spectrum"})
+    model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section({_KEY: True, "mode": "spectrum"}))
     assert not hasattr(model, _KEY)
     serialized = model.to_dict()
     assert not any(key.endswith(_KEY) for key in serialized)

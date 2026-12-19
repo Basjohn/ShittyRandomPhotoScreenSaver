@@ -19,4 +19,9 @@ def frozen_visualizer_settings(mode: str) -> dict:
     # A mode key the model gained after the copy was frozen resolves to its canonical default.
     defaults = get_default_settings()["widgets"]["spotify_visualizer"]
     later = {key: value for key, value in defaults.items() if key.startswith(f"{mode}_") and key not in frozen}
-    return {**later, **frozen}
+    # A frozen copy is old input like a stored profile: it is migrated where it is loaded, after the later keys join
+    # it, as the normaliser migrated it on every pass before migrations moved to load (Settings_Architecture_For_Growth,
+    # proposal 5).
+    from core.settings.visualizer_migrations import migrate_visualizer_section
+
+    return migrate_visualizer_section({**later, **frozen})

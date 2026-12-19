@@ -112,7 +112,8 @@ def capture(output, *, recordings=ROOT/'logs/visualizer_recordings', compare=Non
         raise FileExistsError(f'preserve existing parity evidence: {output}')
     source_provenance(output)
     settings_bytes=FROZEN.read_bytes()
-    settings=json.loads(settings_bytes)
+    from core.settings.visualizer_migrations import migrate_visualizer_section
+    settings=migrate_visualizer_section(json.loads(settings_bytes))
     (output/'frozen_settings.json').write_bytes(settings_bytes)
     document={'format':1,'head':subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,
         capture_output=True,text=True,check=True).stdout.strip(),

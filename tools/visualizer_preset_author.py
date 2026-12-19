@@ -24,9 +24,6 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-# What the Settings save drops from a preset (``ui/tabs/visualizer_settings_context.py``).
-from core.settings.visualizer_settings_snapshot import RETIRED_AUTHORED_TECH_SUFFIXES as _DEPRECATED_EXPORT_SUFFIXES  # noqa: E402
-
 
 def _admitted(mode: str, values: dict) -> dict:
     from core.settings.defaults import get_default_settings
@@ -55,7 +52,6 @@ def author(mode: str, values: dict, *, index: int, title: str, description: str,
     from core.settings.defaults import get_default_settings
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor, get_visualizer_view_pose_keys
     from core.settings.visualizer_presets import (
-        MODE_KEY_PREFIXES,
         apply_preset_starting_view,
         apply_preset_to_config,
         extract_visualizer_snapshot,
@@ -74,9 +70,6 @@ def author(mode: str, values: dict, *, index: int, title: str, description: str,
     config.update(admitted, mode=mode)
     live = normalize_visualizer_section_mapping(config, apply_preset_overlay=False)
     snapshot = normalize_visualizer_mode_payload(mode, extract_visualizer_snapshot(mode, live))
-    for prefix in MODE_KEY_PREFIXES.get(mode, []):
-        for suffix in _DEPRECATED_EXPORT_SUFFIXES:
-            snapshot.pop(f"{prefix}{suffix}", None)
     payload = {"description": description, "mode": mode, "name": f"Preset {index} ({title})", "preset_index": index - 1,
                "visualizer_preset_override": True, "visualizer_preset_mode": mode,
                "snapshot": {"widgets": {"spotify_visualizer": snapshot}}}

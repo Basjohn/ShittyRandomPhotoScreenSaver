@@ -49,7 +49,9 @@ def test_registry_has_no_blob_mode():
     ids=["plain", "dotted"],
 )
 def test_blob_settings_migrate_to_registry_default_without_retired_keys(payload):
-    normalized = normalize_visualizer_section_mapping(payload)
+    from core.settings.visualizer_migrations import migrate_visualizer_section
+
+    normalized = normalize_visualizer_section_mapping(migrate_visualizer_section(payload))
 
     assert normalized["mode"] == get_default_visualizer_mode_id()
     assert normalized["mode"] in VISUALIZER_MODE_IDS
@@ -91,14 +93,16 @@ def test_saved_blob_schema_migration_preserves_sibling_widget_data(tmp_path):
 
 
 def test_retired_keys_never_reemit_from_normalized_section():
-    normalized = normalize_visualizer_section_mapping(
+    from core.settings.visualizer_migrations import migrate_visualizer_section
+
+    normalized = normalize_visualizer_section_mapping(migrate_visualizer_section(
         {
             "mode": "blob",
             "blob_type": "shaped",
             "blob_shaper_enabled": True,
             "blob_shape_base_nodes": [[0.0, 0.8]],
         }
-    )
+    ))
 
     assert not _keys_containing_blob(normalized)
     assert "blob" not in repr(normalized).casefold()

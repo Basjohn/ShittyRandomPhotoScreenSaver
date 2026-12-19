@@ -8,7 +8,6 @@ handed out or changed by a caller; anything else (a retyped value, another catal
 """
 from __future__ import annotations
 
-import json
 from copy import deepcopy
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from core.settings import visualizer_preset_indices as indices_module
 from core.settings import visualizer_settings_snapshot as snapshot
 from core.settings.stored_values import same_stored_value
 from core.settings.visualizer_mode_registry import is_mode_active
+from tests._visualizer_frozen_settings import frozen_visualizer_settings
 
 _FROZEN = Path(__file__).parent / "fixtures" / "visualizer_frozen_settings"
 _MODES = sorted(path.stem for path in _FROZEN.glob("*.json") if is_mode_active(path.stem))
@@ -29,7 +29,7 @@ _PARAMETER_SETS = (
 
 
 def _frozen(mode):
-    section = json.loads((_FROZEN / f"{mode}.json").read_text(encoding="utf-8"))
+    section = frozen_visualizer_settings(mode)       # migrated where it is loaded, like any stored input
     section["mode"] = mode
     return section
 

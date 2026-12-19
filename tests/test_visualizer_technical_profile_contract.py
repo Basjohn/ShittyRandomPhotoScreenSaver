@@ -147,16 +147,17 @@ def test_legacy_sphere_response_controls_migrate_without_retuning() -> None:
 
 
 def test_schema_v8_migrates_cached_custom_sphere_payload_too() -> None:
+    from core.settings.visualizer_migrations import migrate_visualizer_custom_cache
     from core.settings.visualizer_presets import normalize_visualizer_custom_snapshot_cache
 
-    cache = normalize_visualizer_custom_snapshot_cache({
+    cache = normalize_visualizer_custom_snapshot_cache(migrate_visualizer_custom_cache({
         "sphere": {
             "mode": "sphere",
             "sphere_deformation": 2.45,
             "sphere_bump_reactivity": 1.60,
             "sphere_vocal_response": 1.45,
         }
-    })
+    }))
     sphere = cache["sphere"]
     assert sphere["sphere_fragment_strength"] == pytest.approx(3.92)
     assert sphere["sphere_particle_distance"] == 2.45

@@ -72,9 +72,14 @@ def test_bridge_is_idempotent():
 
 
 def test_canonical_section_normalization_never_emits_sine_state():
+    from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
     from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
 
-    normalized = normalize_visualizer_section_mapping(dict(_OLD_SINE_SECTION), apply_preset_overlay=False)
+    # Old Sine state is migrated where it is loaded; reaching the normaliser it is refused, never migrated there.
+    with pytest.raises(LegacyVisualizerInput):
+        normalize_visualizer_section_mapping(dict(_OLD_SINE_SECTION), apply_preset_overlay=False)
+    normalized = normalize_visualizer_section_mapping(migrate_visualizer_section(_OLD_SINE_SECTION),
+                                                      apply_preset_overlay=False)
     assert normalized["mode"] in VISUALIZER_MODE_IDS
     assert _sine_keys(normalized) == []
     assert set(normalized["mode_activation"]) == set(VISUALIZER_MODE_IDS)
@@ -89,13 +94,18 @@ def test_a_sine_only_activation_still_resolves_to_a_live_mode():
 
 
 def test_custom_cache_drops_sine_snapshots_but_still_refuses_unknown_entries():
+    from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_custom_cache
     from core.settings.visualizer_presets import normalize_visualizer_custom_snapshot_cache
 
     cache = {"sine_wave": {"sine_speed": 0.5}, "sine_wave.sine_line_count": 2}
-    assert normalize_visualizer_custom_snapshot_cache(cache) == {}
+    assert migrate_visualizer_custom_cache(cache) == {}
+    # At load only: the cache's own normalisation refuses a Sine entry rather than dropping it quietly.
+    with pytest.raises(LegacyVisualizerInput):
+        normalize_visualizer_custom_snapshot_cache(cache)
     # Negative control: a mode that never existed is still a malformed cache, not a silent drop.
-    with pytest.raises(ValueError):
-        normalize_visualizer_custom_snapshot_cache({"not_a_visualizer_mode": {}})
+    for check in (migrate_visualizer_custom_cache, normalize_visualizer_custom_snapshot_cache):
+        with pytest.raises(ValueError):
+            check({"not_a_visualizer_mode": {}})
 
 
 def test_persisted_profile_migrates_once_and_reloads_without_drift(qt_app, tmp_path):

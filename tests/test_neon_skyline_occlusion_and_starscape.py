@@ -1,6 +1,8 @@
 """Focused mode-only physical contracts, no operator-authored preset goldens."""
 from pathlib import Path
 
+import pytest
+
 from core.settings.default_settings import DEFAULT_SETTINGS
 from core.settings.visualizer_mode_settings import mode_settings, Toggle
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
@@ -89,6 +91,9 @@ def test_thick_glass_sky_and_body_use_existing_depth_surface():
     assert 'gl_FragDepth=0.999999' in program
 
 def test_forward_migration_yields_clean_canonical_runtime_style():
+    from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
+    with pytest.raises(LegacyVisualizerInput):  # migrated where input is loaded, refused after
+        normalize_visualizer_section_mapping({"shockwave_grid_wire_display":"Glass + Both"}, apply_preset_overlay=False)
     normalized=normalize_visualizer_section_mapping(
-        {"shockwave_grid_wire_display":"Glass + Both"}, apply_preset_overlay=False)
+        migrate_visualizer_section({"shockwave_grid_wire_display":"Glass + Both"}), apply_preset_overlay=False)
     assert normalized["shockwave_grid_wire_display"]=="Glass + Vertices"

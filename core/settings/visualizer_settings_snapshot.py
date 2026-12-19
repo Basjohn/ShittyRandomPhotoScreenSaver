@@ -1,11 +1,12 @@
-"""Canonical normalization helpers for visualizer section mappings."""
+"""Canonical normalization helpers for visualizer section mappings.
+
+Nothing here migrates: old input is migrated once where it is loaded (``core.settings.visualizer_migrations``)."""
 from __future__ import annotations
 
 from copy import deepcopy
 import threading
 from typing import Any, Dict, Mapping
 
-from core.logging.logger import get_logger
 from core.settings.default_contract import require_canonical_default
 from core.settings.models import SpotifyVisualizerSettings
 from core.settings.stored_values import changed_keys, same_stored_value
@@ -14,151 +15,9 @@ from core.settings.visualizer_mode_registry import (
     coerce_visualizer_mode_id,
     get_setting_prefixes,
     get_owned_mode_setting_keys,
-    mode_has_rainbow_controls,
-    migrate_legacy_enabled_modes_to_activation,
-)
-from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
-from core.settings.visualizer_settings_contract import (
-    migrate_legacy_global_visual_keys,
-    migrate_profile_lender_owned_settings,
-    migrate_legacy_sphere_finish_keys,
-    migrate_legacy_sphere_control_keys,
-    strip_legacy_global_technical_keys,
 )
 
 _PREFIX = "widgets.spotify_visualizer"
-logger = get_logger(__name__)
-_TECHNICAL_GLOBAL_KEYS = frozenset(
-    {
-        "adaptive_sensitivity",
-        "agc_strength",
-        "audio_block_size",
-        "bar_count",
-        "dynamic_floor",
-        "dynamic_range_enabled",
-        "input_gain",
-        "kick_lane_gain",
-        "manual_floor",
-        "sensitivity",
-        "transient_clamp",
-        "transient_pulse_gain",
-    }
-)
-_RETIRED_AUTHORED_SHARED_VISUAL_KEYS = frozenset(
-    {
-        "bar_fill_color",
-        "bar_border_color",
-        "bar_border_opacity",
-    }
-)
-RETIRED_AUTHORED_TECH_SUFFIXES = frozenset({"energy_boost", "use_raw_energy"})
-_RETIRED_AUTHORED_TECH_SUFFIXES = RETIRED_AUTHORED_TECH_SUFFIXES
-
-_RETIRED_GROWTH_KEYS = frozenset(
-    {
-        "spectrum_growth",
-        "osc_growth",
-        "bubble_growth",
-        "devcurve_growth",
-    }
-)
-_RETIRED_AUTHORED_GLOBAL_VISUAL_KEYS = frozenset(
-    {
-        "ghosting_enabled",
-        "ghost_alpha",
-        "ghost_decay",
-    }
-)
-
-def migrate_legacy_visualizer_mode_activation_schema(
-    data: Mapping[str, Any],
-    *,
-    prefix: str = _PREFIX,
-) -> Dict[str, Any]:
-    """Forward-migrate retired ``enabled_modes`` into ``mode_activation``.
-
-    This is the *only* compatibility reader for the retired persisted list. It
-    removes the legacy key immediately. When old state is actually relied upon
-    to construct current activation, emit a warning so field/test feedback tells
-    us whether the temporary seam can be retired safely.
-    """
-
-    migrated = dict(data)
-    legacy_plain = "enabled_modes"
-    legacy_dotted = f"{prefix}.enabled_modes"
-    current_plain = "mode_activation"
-    current_dotted = f"{prefix}.mode_activation"
-    legacy_present = legacy_plain in migrated or legacy_dotted in migrated
-    if not legacy_present:
-        return migrated
-
-    current_present = current_plain in migrated or current_dotted in migrated
-    if not current_present:
-        legacy_value = (
-            migrated.get(legacy_plain)
-            if legacy_plain in migrated
-            else migrated.get(legacy_dotted)
-        )
-        activation = migrate_legacy_enabled_modes_to_activation(legacy_value)
-        if legacy_plain in migrated:
-            migrated[current_plain] = activation
-        else:
-            migrated[current_dotted] = activation
-        logger.warning(
-            "[VIS_MODE_ACTIVATION][LEGACY] Retired enabled_modes was relied on; "
-            "migrated immediately to mode_activation and removed old key"
-        )
-    else:
-        logger.info(
-            "[VIS_MODE_ACTIVATION][LEGACY] Dropping redundant enabled_modes because "
-            "current mode_activation is already present"
-        )
-
-    migrated.pop(legacy_plain, None)
-    migrated.pop(legacy_dotted, None)
-    return migrated
-
-def _forward_migrate_alias_keys(
-    data: Mapping[str, Any],
-    *,
-    prefix: str,
-) -> Dict[str, Any]:
-    """Rewrite retired visualizer aliases to their canonical modern keys.
-
-    This is the forward-only migration seam for persisted/live settings.
-    We upgrade the mapping once here and keep leaf/runtime call sites free of
-    legacy alias reads.
-    """
-    migrated = dict(data)
-
-    # The last alias (osc_sensitivity) went with the Oscilloscope rework: retired, not renamed.
-    alias_pairs: tuple[tuple[str, str], ...] = ()
-
-    for alias_key, canonical_key in alias_pairs:
-        plain_alias_present = alias_key in migrated
-        dotted_alias_key = f"{prefix}.{alias_key}"
-        dotted_alias_present = dotted_alias_key in migrated
-        if not plain_alias_present and not dotted_alias_present:
-            continue
-
-        plain_canonical_key = canonical_key
-        dotted_canonical_key = f"{prefix}.{canonical_key}"
-        alias_value = (
-            migrated.get(alias_key)
-            if plain_alias_present
-            else migrated.get(dotted_alias_key)
-        )
-
-        if plain_canonical_key not in migrated and dotted_canonical_key not in migrated:
-            if plain_alias_present:
-                migrated[plain_canonical_key] = alias_value
-            else:
-                migrated[dotted_canonical_key] = alias_value
-
-        migrated.pop(alias_key, None)
-        migrated.pop(dotted_alias_key, None)
-
-    return migrated
 
 
 def _lookup_scoped_value(
@@ -349,29 +208,10 @@ def _normalize_visualizer_section_whole(
     apply_preset_overlay: bool,
     resolve_preset_indices: bool,
 ) -> Dict[str, Any]:
-
-    migrated = migrate_legacy_visualizer_mode_activation_schema(data, prefix=prefix)
-    migrated = migrate_legacy_sphere_finish_keys(migrated, prefix=prefix)
-    migrated = migrate_legacy_sphere_control_keys(migrated, prefix=prefix)
-    from core.settings.visualizer_settings_contract import migrate_extruded_bubble_ray_controls
-    migrated = migrate_extruded_bubble_ray_controls(migrated, prefix=prefix)
-    migrated = strip_retired_visualizer_settings(migrated, prefix=prefix)
-    # Per-mode card-height growth was pre-Quick geometry state. The current
-    # retained geometry contract is viewport/aspect driven; strip shipped
-    # growth leaves once here instead of teaching every consumer about them.
-    migrated = dict(migrated)
-    for retired_key in _RETIRED_GROWTH_KEYS:
-        migrated.pop(retired_key, None)
-        migrated.pop(f"{prefix}.{retired_key}", None)
-    migrated = _forward_migrate_alias_keys(migrated, prefix=prefix)
-    from core.settings.visualizer_settings_contract import migrate_retired_neon_surface_style
-    migrated = migrate_retired_neon_surface_style(migrated, prefix=prefix)
-    migrated = strip_legacy_global_technical_keys(migrated, prefix=prefix)
-    migrated = migrate_legacy_global_visual_keys(migrated, prefix=prefix)
-    migrated = migrate_profile_lender_owned_settings(migrated, prefix=prefix)
-
+    # No migration here: old input is migrated where it is loaded (core.settings.visualizer_migrations); the model
+    # refuses what a migration would still read.
     model = SpotifyVisualizerSettings.from_mapping(
-        migrated,
+        data,
         prefix=prefix,
         apply_preset_overlay=apply_preset_overlay,
         resolve_preset_indices=resolve_preset_indices,
@@ -383,8 +223,7 @@ def _normalize_visualizer_section_whole(
         if not key.startswith(prefix_with_sep):
             continue
         normalized[key[len(prefix_with_sep):]] = deepcopy(value)
-    normalized = _resolve_per_mode_rainbow_mapping(migrated, normalized, prefix=prefix)
-    return strip_retired_visualizer_settings(normalized, prefix=prefix)
+    return _resolve_per_mode_rainbow_mapping(data, normalized, prefix=prefix)
 
 
 _same_stored_value = same_stored_value
@@ -480,14 +319,5 @@ def _normalize_visualizer_mode_payload_whole(
     from core.settings.visualizer_presets import _filter_settings_for_mode
 
     filtered = _filter_settings_for_mode(canonical_mode, normalized)
-    for key in _TECHNICAL_GLOBAL_KEYS:
-        filtered.pop(key, None)
-    for key in _RETIRED_AUTHORED_SHARED_VISUAL_KEYS:
-        filtered.pop(key, None)
-    for key in _RETIRED_AUTHORED_GLOBAL_VISUAL_KEYS:
-        filtered.pop(key, None)
-    for retired_suffix in _RETIRED_AUTHORED_TECH_SUFFIXES:
-        filtered.pop(retired_suffix, None)
-        filtered.pop(f"{canonical_mode}_{retired_suffix}", None)
     filtered["mode"] = canonical_mode
     return filtered

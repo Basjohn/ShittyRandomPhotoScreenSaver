@@ -378,6 +378,12 @@ CONTRACTS: dict[str, dict[str, int]] = {
     # A Settings edit: the Visualizers tab's save of one changed control.
     "settings_edit": dict(normalisations=1, whole_passes=1, canonical_hits=0, model_builds=1, model_asdicts=0,
                           section_copies=8),
+    # Every load's Visualizer migration (proposal 5), saver launches included, on a profile already current: it reads
+    # the stored section and Custom cache without copying them, migrates nothing and writes nothing (the Custom
+    # entry's own copy is under the floor). Measured on the frozen profiles: about 1 ms of a 12 ms load (evidence
+    # settings/migrations_at_load/20261219_load_migration_cost).
+    "load_migration_current": dict(normalisations=0, whole_passes=0, canonical_hits=0, model_builds=0,
+                                   model_asdicts=0, section_copies=0),
 }
 
 
@@ -814,3 +820,54 @@ def test_a_studio_view_edit_pays_what_its_contract_allows(visualizers_tab, monke
             assert _breaks("studio_view_edit", spent), spent
         else:
             _assert_contract("studio_view_edit", spent, fraction)
+
+
+_FROZEN = Path(__file__).resolve().parent / "fixtures" / "visualizer_frozen_settings"
+
+
+def _frozen_profile(tmp_path: Path, mode: str) -> SettingsManager:
+    """A temporary profile holding a frozen section as stored (old input) and its Custom entry, loaded once: the
+    load that migrated it. What it returns is the profile every later load finds."""
+    import json
+    from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+    frozen = json.loads((_FROZEN / f"{mode}.json").read_text(encoding="utf-8"))
+    base, app = tmp_path / uuid.uuid4().hex, f"LoadMigration_{uuid.uuid4().hex}"
+    seed = SettingsManager(organization="TestOrg", application=app, storage_base_dir=base)
+    seed._settings.setValue("widgets", {**dict(seed._settings.value("widgets")), "spotify_visualizer": dict(frozen)})
+    seed._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, {mode: dict(frozen)})
+    seed._settings.sync(wait=True)
+    return SettingsManager(organization="TestOrg", application=app, storage_base_dir=base)
+
+
+@pytest.mark.parametrize("mutated", (False, True))
+@pytest.mark.parametrize("mode", sorted(path.stem for path in _FROZEN.glob("*.json")))
+def test_a_load_migration_on_a_current_profile_pays_what_its_contract_allows(tmp_path, monkeypatch, mode, mutated):
+    from core.settings import visualizer_migrations
+    manager = _frozen_profile(tmp_path, mode)
+    writes = []
+    original_set = JsonSettingsStore.setValue
+
+    def counting_set(self, key, value):
+        changed = original_set(self, key, value)
+        if changed:
+            writes.append(key)
+        return changed
+    monkeypatch.setattr(JsonSettingsStore, "setValue", counting_set)
+    costs = cost_counters.install(monkeypatch, _floor(manager))
+    if mutated:
+        # The mutation control: a migration step that grew a whole normalisation of what it returns.
+        migrate = visualizer_migrations.migrate_visualizer_section
+
+        def grown(*args, **kwargs):
+            result = migrate(*args, **kwargs)
+            normalize_visualizer_section_mapping(dict(result), apply_preset_overlay=True)
+            return result
+        monkeypatch.setattr(visualizer_migrations, "migrate_visualizer_section", grown)
+    before = costs.snapshot()
+    manager._migrate_visualizer_inputs_before_defaults()
+    spent = costs.since(before)
+    assert not writes, f"a current profile's load migration wrote {writes}"
+    if mutated:
+        assert _breaks("load_migration_current", spent), spent
+    else:
+        _assert_contract("load_migration_current", spent, mode)

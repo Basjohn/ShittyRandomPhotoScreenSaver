@@ -1375,6 +1375,9 @@ class SettingsDialog(QDialog):
             self._schedule_no_sources_decision()
 
     def _decide_no_sources_after_show(self) -> None:
+        if self._closing or not self.isVisible():
+            return
+        self._show_visualizer_quarantine_notice()
         if self._closing or not self.isVisible() or self._has_image_sources():
             return
         if self._settings.get('sources.guided_setup_silenced'):
@@ -2293,6 +2296,14 @@ class SettingsDialog(QDialog):
         """Check if user has configured at least one image source (folder or RSS feed)."""
         from core.sources.readiness import has_image_sources
         return has_image_sources(self._settings)
+
+    def _show_visualizer_quarantine_notice(self) -> None:
+        """Say once that old Visualizer input was set aside at load (``SettingsManager`` keeps it in the quarantine);
+        taking the notice clears it, so the next open is quiet."""
+        take = getattr(self._settings, "take_visualizer_quarantine_notice", None)
+        message = take() if callable(take) else None
+        if message:
+            StyledPopup.show_warning(self, "Old Visualizer Settings Set Aside", message)
 
     def _show_no_sources_popup(self) -> None:
         """Use the central themed popup when no image source is configured."""

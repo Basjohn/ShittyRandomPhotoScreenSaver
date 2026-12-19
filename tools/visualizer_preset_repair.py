@@ -287,7 +287,18 @@ def _validate_payload_mode(mode: str, payload: Mapping[str, Any]) -> None:
             raise ValueError(f"Preset {key} {payload[key]!r} does not match selected mode {mode!r}")
 
 
+def _without_retired(settings: Mapping[str, Any]) -> Dict[str, Any]:
+    """What the loader drops, the repair drops too: retired keys and the old card-growth keys."""
+    from core.settings.visualizer_migrations import RETIRED_CARD_GROWTH_KEYS
+    from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
+
+    return {key: value for key, value in strip_retired_visualizer_settings(settings).items()
+            if key not in RETIRED_CARD_GROWTH_KEYS}
+
+
 def _sanitize_settings(mode: str, payload: Mapping[str, Any]) -> Tuple[Dict[str, Any], Dict[str, list[str]]]:
+    from core.settings.visualizer_migrations import migrate_preset_own_shapes
+
     _validate_payload_mode(mode, payload)
     sections = _collect_sections(payload)
     if not sections:
@@ -300,11 +311,11 @@ def _sanitize_settings(mode: str, payload: Mapping[str, Any]) -> Tuple[Dict[str,
     for section in sections:
         section_payload = dict(section)
         original_section = dict(section_payload)
-        raw_filtered = vp._filter_settings_for_mode(mode, dict(section_payload))  # type: ignore[attr-defined]
+        raw_filtered = _without_retired(vp._filter_settings_for_mode(mode, dict(section_payload)))  # type: ignore[attr-defined]
         if mode == "spectrum":
             section_payload = _promote_legacy_spectrum_lane_scalars(section_payload)
-        migrated = vp._migrate_preset_settings(mode, section_payload)  # type: ignore[attr-defined]
-        filtered = vp._filter_settings_for_mode(mode, migrated)  # type: ignore[attr-defined]
+        migrated = migrate_preset_own_shapes(mode, section_payload)
+        filtered = _without_retired(vp._filter_settings_for_mode(mode, migrated))  # type: ignore[attr-defined]
         # Every shared migration owns its output keys. A hand-maintained list
         # here lost newly renamed values (Flicker -> Shimmer became default .3).
         migrated_keys.update(set(filtered) - set(raw_filtered))

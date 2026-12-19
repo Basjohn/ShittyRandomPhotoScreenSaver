@@ -482,52 +482,6 @@ def build_visualizer_mode_kwargs(
     return kwargs
 
 
-def migrate_legacy_global_technical_keys(
-    data: Mapping[str, Any] | None,
-    *,
-    prefix: str = "widgets.spotify_visualizer",
-) -> Dict[str, Any]:
-    """Promote retired global technical keys into missing per-mode keys once.
-
-    This helper is for normalization/repair/import flows only. Live runtime
-    resolution must not read the legacy global keys after normalization.
-    """
-    if not isinstance(data, Mapping):
-        return {}
-
-    migrated = dict(data)
-    scoped_prefix = f"{prefix}."
-    shared_values: dict[str, Any] = {}
-
-    for key in LEGACY_GLOBAL_TECHNICAL_KEYS:
-        if key in migrated:
-            shared_values[key] = migrated[key]
-        dotted_key = f"{scoped_prefix}{key}"
-        if dotted_key in migrated and key not in shared_values:
-            shared_values[key] = migrated[dotted_key]
-
-    if not shared_values:
-        return migrated
-
-    for mode in VISUALIZER_MODE_IDS:
-        for key, _coerce in PER_MODE_BASELINE_KEYS:
-            if key not in get_owned_mode_setting_keys(mode, "technical"):
-                continue
-            if key not in shared_values:
-                continue
-            plain_mode_key = f"{mode}_{key}"
-            dotted_mode_key = f"{scoped_prefix}{plain_mode_key}"
-            if plain_mode_key in migrated or dotted_mode_key in migrated:
-                continue
-            migrated[plain_mode_key] = shared_values[key]
-
-    for key in LEGACY_GLOBAL_TECHNICAL_KEYS:
-        migrated.pop(key, None)
-        migrated.pop(f"{scoped_prefix}{key}", None)
-
-    return migrated
-
-
 def strip_legacy_global_technical_keys(
     data: Mapping[str, Any] | None,
     *,
@@ -545,23 +499,6 @@ def strip_legacy_global_technical_keys(
     stripped = dict(data)
     scoped_prefix = f"{prefix}."
     for key in LEGACY_GLOBAL_TECHNICAL_KEYS:
-        stripped.pop(key, None)
-        stripped.pop(f"{scoped_prefix}{key}", None)
-    return stripped
-
-
-def strip_legacy_global_visual_keys(
-    data: Mapping[str, Any] | None,
-    *,
-    prefix: str = "widgets.spotify_visualizer",
-) -> Dict[str, Any]:
-    """Drop retired shared visual keys instead of reviving them at runtime."""
-    if not isinstance(data, Mapping):
-        return {}
-
-    stripped = dict(data)
-    scoped_prefix = f"{prefix}."
-    for key in LEGACY_GLOBAL_SHARED_VISUAL_KEYS:
         stripped.pop(key, None)
         stripped.pop(f"{scoped_prefix}{key}", None)
     return stripped
@@ -675,16 +612,18 @@ _LEGACY_SPHERE_MATERIAL_TO_FINISH: dict[str, str] = {
 }
 
 
+LEGACY_SPHERE_MATERIAL_NAMES = frozenset(_LEGACY_SPHERE_MATERIAL_TO_FINISH)
+
+
 def normalize_sphere_finish(value: Any) -> str:
     """Return one canonical Sphere finish name.
 
-    Old material names are accepted only as forward-migration inputs. Runtime
-    renderers must never branch on these names; the Finish control is a Settings
-    convenience that authors the explicit Gloss/Specular controls.
+    Old material names are migrated at load (``migrate_legacy_sphere_finish_keys``), never here. Runtime renderers
+    must never branch on these names; the Finish control is a Settings convenience that authors the explicit
+    Gloss/Specular controls.
     """
 
     resolved = str(value).strip().title()
-    resolved = _LEGACY_SPHERE_MATERIAL_TO_FINISH.get(resolved, resolved)
     if resolved not in SPHERE_FINISH_VALUES:
         raise ValueError(f"invalid sphere finish {resolved!r}")
     return resolved
@@ -698,7 +637,7 @@ def migrate_legacy_sphere_finish_keys(
     """Forward-migrate retired Sphere material keys to the Finish contract.
 
     ``sphere_material`` is renamed to ``sphere_finish`` and its five historical
-    pseudo-material values are mapped to the nearest curated finish. The retired
+    pseudo-material values (in either key) are mapped to the nearest curated finish. The retired
     ``sphere_material_fx`` key is dropped outright. No runtime leaf is taught to
     read either legacy key.
     """
@@ -713,13 +652,12 @@ def migrate_legacy_sphere_finish_keys(
         if legacy_key not in migrated:
             continue
         if canonical_key not in migrated:
-            value = migrated[legacy_key]
-            migrated[canonical_key] = (
-                normalize_sphere_finish(value)
-                if canonical_key.endswith("sphere_finish")
-                else value
-            )
+            migrated[canonical_key] = migrated[legacy_key]
         migrated.pop(legacy_key, None)
+    for finish_key in ("sphere_finish", f"{prefix}.sphere_finish"):
+        if finish_key in migrated:
+            name = str(migrated[finish_key]).strip().title()
+            migrated[finish_key] = _LEGACY_SPHERE_MATERIAL_TO_FINISH.get(name, migrated[finish_key])
 
     migrated.pop("sphere_material_fx", None)
     migrated.pop(f"{prefix}.sphere_material_fx", None)
@@ -800,14 +738,18 @@ def migrate_extruded_bubble_ray_controls(data, *, prefix="widgets.spotify_visual
     return result
 
 
+_RETIRED_NEON_SURFACE_STYLE_MAP: dict[str, str] = {
+    "Edges": "Vertices", "Both": "Vertices", "Glass + Edges": "Glass", "Glass + Both": "Glass + Vertices",
+}
+RETIRED_NEON_SURFACE_STYLES = frozenset(_RETIRED_NEON_SURFACE_STYLE_MAP)
+
+
 def migrate_retired_neon_surface_style(data, *, prefix="widgets.spotify_visualizer"):
     """Forward-only persisted input migration. Runtime/spec accept canonical styles only."""
-    mapped = {"Edges": "Vertices", "Both": "Vertices",
-              "Glass + Edges": "Glass", "Glass + Both": "Glass + Vertices"}
     result = dict(data)
     for key in ("shockwave_grid_wire_display", f"{prefix}.shockwave_grid_wire_display"):
-        if key in result:
-            result[key] = mapped.get(result[key], result[key])
+        if key in result and result[key] in _RETIRED_NEON_SURFACE_STYLE_MAP:
+            result[key] = _RETIRED_NEON_SURFACE_STYLE_MAP[result[key]]
     return result
 
 

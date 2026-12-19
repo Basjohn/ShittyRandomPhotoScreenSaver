@@ -48,7 +48,6 @@ from core.settings.structured_roots import (
 from core.settings.structured_input_compat import promote_legacy_structured_store_shape
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 from core.settings.visualizer_settings_snapshot import (
-    migrate_legacy_visualizer_mode_activation_schema,
     normalize_visualizer_section_from_canonical,
     normalize_visualizer_section_mapping,
 )
@@ -63,20 +62,6 @@ from core.settings.visualizer_mode_activation import (
 from core.settings.change_text import describe_change
 from core.settings.visualizer_prepared_steps import PreparedPresetStep, PreparedPresetSteps
 from core.settings.transition_retired import RETIRED_ROOT_SETTING_KEYS, strip_retired_transition_settings
-from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
-from core.settings.visualizer_settings_contract import (
-    strip_legacy_global_technical_keys,
-    strip_legacy_global_visual_keys,
-)
-
-_WIDGET_DEFAULT_MERGE_SKIP_KEYS: dict[str, frozenset[str]] = {
-    # Migration authorities/version markers must only be written when a section
-    # has been normalized from real persisted data. Injecting them during
-    # default-merges hides legacy state before its one-time migration runs.
-    "spotify_visualizer": frozenset({
-        "bubble_gradient_semantics_version",
-    }),
-}
 
 logger = get_logger('SettingsManager')
 _MANAGER_REGISTRY_LOCK = threading.RLock()
@@ -199,7 +184,7 @@ class SettingsManager(QObject):
         try:
             self._migrate_legacy_setting_aliases()
         except Exception:
-            logger.debug("Legacy settings alias migration failed", exc_info=True)
+            logger.exception("Legacy settings alias migration failed")
 
         try:
             self._migrate_legacy_resample_filter_before_defaults()
@@ -219,16 +204,12 @@ class SettingsManager(QObject):
             logger.exception("Widget Opacity base migration failed; refusing to shift the stored look")
             raise
 
-        # Upgrade the retired Visualizer enabled-id list *before* current defaults
-        # are merged. Otherwise mode_activation defaults would mask the old user
-        # selection before the one compatibility seam can preserve it.
+        # Every Visualizer migration runs here, at every load, *before* current defaults are merged: a default would
+        # otherwise mask a stored value a migration carries forward (the old enabled-id list, renamed keys).
         try:
-            self._migrate_legacy_visualizer_mode_activation_before_defaults()
+            self._migrate_visualizer_inputs_before_defaults()
         except Exception:
-            logger.debug(
-                "Legacy visualizer mode-activation migration failed",
-                exc_info=True,
-            )
+            logger.exception("Visualizer load migration failed; the stored section is left as it was")
 
         # Recognize exact retired curated URLs before Sources defaults
         # can mask whether the profile has already chosen the new pool policy.
@@ -255,10 +236,7 @@ class SettingsManager(QObject):
         try:
             self._run_persisted_widget_capability_schema_migrations()
         except Exception:
-            logger.debug(
-                "Persisted widget capability schema migration failed",
-                exc_info=True,
-            )
+            logger.exception("Persisted widget capability schema migration failed")
 
         # Repair invalid persisted widget-family capability dependencies (e.g.
         # media=False must force visualizers=False) durably, after defaults are
@@ -266,17 +244,17 @@ class SettingsManager(QObject):
         try:
             self._normalize_persisted_widget_capability_state()
         except Exception:
-            logger.debug("Widget capability dependency normalization failed", exc_info=True)
+            logger.exception("Widget capability dependency normalization failed")
 
         try:
             self._run_persisted_visualizer_schema_migrations()
         except Exception:
-            logger.debug("Persisted visualizer schema migration failed", exc_info=True)
+            logger.exception("Persisted visualizer schema migration failed")
 
         try:
             self.validate_and_repair()
         except Exception:
-            logger.debug("Settings validation failed", exc_info=True)
+            logger.exception("Settings validation failed")
 
         self.ensure_display_monitor_bindings()
 
@@ -534,31 +512,119 @@ class SettingsManager(QObject):
             self._clear_cache_locked()
         logger.info("Migrated stored Widget Opacity to the base-relative offset")
 
-    def _migrate_legacy_visualizer_mode_activation_before_defaults(self) -> None:
-        """Preserve old per-mode dormancy before current defaults can mask it.
+    def _migrate_visualizer_inputs_before_defaults(self) -> None:
+        """Migrate the stored Visualizer section and Custom cache, at every load, before the defaults merge.
 
-        The compatibility signature is temporary and intentionally centralized.
-        ``migrate_legacy_visualizer_mode_activation_schema`` logs a warning only
-        when the retired list is actually relied on, then removes it immediately.
+        The one profile seam of ``core.settings.visualizer_migrations`` (Settings_Architecture_For_Growth, proposal
+        5): nothing after it migrates, and a hot path refuses what a migration would still read. It runs at every load,
+        not only when the schema advances, so retiring a key needs no schema bump; on a current profile it changes
+        nothing and writes nothing. The Custom cache's borrowed-profile bridge reads this raw section.
+
+        What a migration cannot consume (a migration that failed, an old key no migration knows how to read, a Custom
+        cache too malformed to migrate) moves out of the live data into the Visualizer quarantine, kept in the
+        profile's metadata and never read by the live path: the rest of the profile loads, nothing is lost, and the
+        next Settings open says so once (``take_visualizer_quarantine_notice``). Left in place, it would make every
+        later normalisation refuse the whole section.
         """
+        from core.settings.visualizer_migrations import (
+            migrate_visualizer_custom_cache,
+            migrate_visualizer_section,
+            quarantine_unmigrated_visualizer_input,
+        )
+        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 
         with self._lock:
-            raw_widgets = self._settings.value("widgets", None)
-            if not isinstance(raw_widgets, Mapping):
-                return
-            widgets = dict(raw_widgets)
-            raw_vis = widgets.get("spotify_visualizer")
-            if not isinstance(raw_vis, Mapping):
-                return
-            migrated = migrate_legacy_visualizer_mode_activation_schema(raw_vis)
-            if dict(raw_vis) == migrated:
-                return
-            widgets["spotify_visualizer"] = migrated
-            # Deliberately store the narrow pre-default migration result directly.
-            # Full current-schema normalization runs later at its existing seam.
-            self._settings.setValue("widgets", widgets)
+            schema_version = self._visualizer_schema_version()
+            raw_widgets = self._settings.peek("widgets", None)  # read only: the owner never changes its input
+            raw_vis = raw_widgets.get("spotify_visualizer") if isinstance(raw_widgets, Mapping) else None
+            raw_cache = self._settings.peek(VISUALIZER_CUSTOM_STORAGE_KEY, None)
+            changed: list[str] = []
+            held_section: dict[str, Any] = {}
+            held_cache: dict[str, Any] = {}
+            with self._settings.change_set():
+                if isinstance(raw_vis, Mapping):
+                    try:
+                        migrated = migrate_visualizer_section(raw_vis, schema_version=schema_version)
+                    except Exception:
+                        logger.exception("[VIS_MIGRATION] The stored Visualizer section could not be migrated: "
+                                         "what it still holds of old input is quarantined")
+                        migrated = dict(raw_vis)
+                    migrated, held_section = quarantine_unmigrated_visualizer_input(migrated)
+                    if migrated != dict(raw_vis):
+                        self._settings.setValue("widgets", {**raw_widgets, "spotify_visualizer": migrated})
+                        changed.append("section")
+                if isinstance(raw_cache, Mapping):
+                    try:
+                        migrated_cache = migrate_visualizer_custom_cache(
+                            raw_cache,
+                            raw_profile_source=raw_vis if isinstance(raw_vis, Mapping) else None,
+                            schema_version=schema_version,
+                        )
+                    except Exception:
+                        logger.exception("[VIS_MIGRATION] The stored Custom cache could not be migrated: it is "
+                                         "quarantined whole")
+                        held_cache = {"*": dict(raw_cache)}
+                        self._settings.remove(VISUALIZER_CUSTOM_STORAGE_KEY)
+                        changed.append("Custom cache")
+                    else:
+                        live_cache: dict[str, Any] = {}
+                        for mode, entry in migrated_cache.items():
+                            if isinstance(entry, Mapping):
+                                live_cache[mode], held = quarantine_unmigrated_visualizer_input(entry)
+                                if held:
+                                    held_cache[mode] = held
+                            else:
+                                live_cache[mode] = entry
+                        if live_cache != dict(raw_cache):
+                            self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, live_cache)
+                            changed.append("Custom cache")
+                if held_section or held_cache:
+                    self._quarantine_visualizer_input_locked(held_section, held_cache, schema_version)
+            if changed or held_section or held_cache:
+                self._settings.sync()
+                self._clear_cache_locked()
+            if changed:
+                logger.info("[VIS_MIGRATION] Migrated the stored Visualizer %s at load (schema %d)",
+                            " and ".join(changed), schema_version)
+
+    _VISUALIZER_QUARANTINE_METADATA_KEY = "visualizer_quarantine"
+    _VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY = "visualizer_quarantine_notice_pending"
+
+    def _quarantine_visualizer_input_locked(
+        self, section: Mapping[str, Any], custom_cache: Mapping[str, Any], schema_version: int,
+    ) -> None:
+        """Keep old Visualizer input no migration consumed, apart from the live data and appended to what earlier loads
+        kept (never replaced), and ask the next Settings open to say so once."""
+        meta = self._settings.metadata()
+        kept = list(meta.get(self._VISUALIZER_QUARANTINE_METADATA_KEY) or [])
+        kept.append({
+            "at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "schema": schema_version,
+            "section": dict(section),
+            "custom_cache": dict(custom_cache),
+        })
+        self._settings.update_metadata(**{
+            self._VISUALIZER_QUARANTINE_METADATA_KEY: kept,
+            self._VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY: True,
+        })
+        logger.warning("[VIS_MIGRATION] Quarantined old Visualizer input no migration could read: section %s, "
+                       "Custom cache %s", sorted(section), sorted(custom_cache))
+
+    def visualizer_quarantine(self) -> list[dict[str, Any]]:
+        """Every record of old Visualizer input set aside at load (oldest first; empty: none)."""
+        with self._lock:
+            return deepcopy(list(self._settings.metadata().get(self._VISUALIZER_QUARANTINE_METADATA_KEY) or []))
+
+    def take_visualizer_quarantine_notice(self) -> str | None:
+        """The once-only notice for input set aside at load since the last one, or None. Taking it clears it."""
+        with self._lock:
+            meta = self._settings.metadata()
+            if not meta.get(self._VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY):
+                return None
+            self._settings.update_metadata(**{self._VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY: False})
             self._settings.sync()
-            self._clear_cache_locked()
+        return ("Some old Visualizer settings could not be carried over to this version. They were set aside "
+                "unchanged in your settings file, and the rest of your settings loaded normally.")
 
     def _set_defaults(self) -> None:
         """Merge every canonical product default without overwriting user state.
@@ -960,22 +1026,17 @@ class SettingsManager(QObject):
             if schema_version >= self._VISUALIZER_SCHEMA_VERSION:
                 return
 
-            # The migrated data and its stamp are one change set: one revision, one admitted snapshot.
+            # The normalised data and its stamp are one change set: one revision, one admitted snapshot. The data was
+            # migrated at this load (``_migrate_visualizer_inputs_before_defaults``); this is its one whole
+            # normalisation for the advanced schema.
             with self._settings.change_set():
                 widgets = self._settings.value('widgets', {})
                 if isinstance(widgets, Mapping):
                     widgets_dict = dict(widgets)
                     vis_section = widgets_dict.get('spotify_visualizer')
                     if isinstance(vis_section, Mapping):
-                        source_vis = dict(vis_section)
-                        if schema_version < 11:
-                            from core.settings.visualizer_settings_contract import repair_schema10_extruded_owned_profile
-                            source_vis = repair_schema10_extruded_owned_profile(source_vis)
-                        if schema_version < 12:
-                            from core.settings.visualizer_settings_contract import migrate_neon_experimental_catalog_selection
-                            source_vis = migrate_neon_experimental_catalog_selection(source_vis, schema_version=schema_version)
                         normalized_vis = normalize_visualizer_section_mapping(
-                            source_vis,
+                            vis_section,
                             apply_preset_overlay=False,
                         )
                         if dict(vis_section) != normalized_vis:
@@ -989,18 +1050,8 @@ class SettingsManager(QObject):
 
                     raw_cache = self._settings.value('visualizer_custom_presets', None)
                     if raw_cache is not None:
-                        cache_source = raw_cache
-                        if schema_version < 11 and isinstance(raw_cache, Mapping):
-                            from core.settings.visualizer_settings_contract import repair_schema10_extruded_owned_profile
-                            cache_source = deepcopy(dict(raw_cache))
-                            extruded_cache = cache_source.get("extruded_spectrum")
-                            if isinstance(extruded_cache, Mapping):
-                                cache_source["extruded_spectrum"] = repair_schema10_extruded_owned_profile(extruded_cache)
                         try:
-                            normalized_cache = normalize_visualizer_custom_snapshot_cache(
-                                cache_source,
-                                raw_profile_source=vis_section if isinstance(widgets, Mapping) and isinstance(vis_section, Mapping) else None,
-                            )
+                            normalized_cache = normalize_visualizer_custom_snapshot_cache(raw_cache)
                         except (TypeError, ValueError):
                             logger.warning(
                                 "[VIS_PRESETS] Refusing malformed Custom-cache migration",
@@ -1069,48 +1120,9 @@ class SettingsManager(QObject):
                     # the user's existing values even when QSettings returns
                     # a mapping type that is not a plain dict.
                     section_dict = dict(existing_section)
-                    if section_name == 'spotify_visualizer':
-                        # Schema 10's generated Extruded bundle must be classified
-                        # *before* the generic former-lender bridge runs. Otherwise a
-                        # now-retuned Spectrum/Organs preset can populate still-missing
-                        # Extruded-owned keys during default merge and silently become
-                        # the historical migration oracle. The narrow repair freezes
-                        # recognized generated schema-10 state from Extruded's own
-                        # canonical baseline while preserving explicit user-authored
-                        # Extruded values. Normal old-borrower promotion still handles
-                        # profiles that predate that generated bundle.
-                        from core.settings.visualizer_settings_contract import (
-                            migrate_profile_lender_owned_settings,
-                            repair_schema10_extruded_owned_profile,
-                        )
-                        if self._visualizer_schema_version() < 11:
-                            repaired = repair_schema10_extruded_owned_profile(section_dict)
-                            if repaired != section_dict:
-                                section_dict = repaired
-                                changed = True
-                        if self._visualizer_schema_version() < 12:
-                            from core.settings.visualizer_settings_contract import migrate_neon_experimental_catalog_selection
-                            remapped = migrate_neon_experimental_catalog_selection(
-                                section_dict, schema_version=self._visualizer_schema_version())
-                            if remapped != section_dict:
-                                section_dict = remapped
-                                changed = True
-                        if self._visualizer_schema_version() < 13:
-                            from core.settings.visualizer_settings_contract import migrate_extruded_bubble_ray_controls
-                            migrated_rays = migrate_extruded_bubble_ray_controls(section_dict)
-                            if migrated_rays != section_dict:
-                                section_dict = migrated_rays
-                                changed = True
-                        # Promote remaining persisted lender values before canonical
-                        # default fill can mask which owned keys were absent.
-                        promoted = migrate_profile_lender_owned_settings(section_dict)
-                        if promoted != section_dict:
-                            section_dict = promoted
-                            changed = True
-                    skip_keys = _WIDGET_DEFAULT_MERGE_SKIP_KEYS.get(section_name, frozenset())
+                    # The Visualizer section was migrated before this merge
+                    # (``_migrate_visualizer_inputs_before_defaults``): a default fills only what is missing.
                     for k, v in section_defaults.items():
-                        if k in skip_keys and k not in section_dict:
-                            continue
                         if k not in section_dict:
                             section_dict[k] = v
                             changed = True
@@ -2101,23 +2113,7 @@ class SettingsManager(QObject):
                 self._store_widgets_root_locked(dict(canonical_widgets))
                 repairs['widgets'] = f"Invalid type: {type(widgets).__name__}"
             elif isinstance(widgets, Mapping):
-                vis_section = widgets.get('spotify_visualizer')  # type: ignore[index]
-                if isinstance(vis_section, Mapping):
-                    repaired_vis = strip_retired_visualizer_settings(vis_section)
-                    repaired_vis = strip_legacy_global_technical_keys(repaired_vis)
-                    repaired_vis = strip_legacy_global_visual_keys(repaired_vis)
-                    if dict(vis_section) != repaired_vis:
-                        for key, old_value in dict(vis_section).items():
-                            if key in repaired_vis:
-                                continue
-                            repairs[f'widgets.spotify_visualizer.{key}'] = (
-                                "Removed retired visualizer key"
-                            )
-                        widgets_copy = dict(widgets)
-                        widgets_copy['spotify_visualizer'] = repaired_vis
-                        self._store_widgets_root_locked(widgets_copy)
-                        widgets = widgets_copy
-                        repairs['widgets.spotify_visualizer'] = "Normalized retired visualizer keys"
+                # Retired Visualizer keys left at load (``_migrate_visualizer_inputs_before_defaults``).
                 clamp_repairs = self._clamp_visualizer_manual_floors(widgets)
                 if clamp_repairs:
                     repairs.update(clamp_repairs)

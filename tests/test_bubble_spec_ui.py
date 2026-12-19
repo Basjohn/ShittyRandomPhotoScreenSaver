@@ -64,9 +64,11 @@ def test_hydration_is_signal_silent_and_keeps_curated_selection(body):
 
 @pytest.mark.parametrize("version, expected", [(1, "bottom"), (2, "top")])
 def test_gradient_input_migrates_once_and_collects_current_version(body, version, expected):
+    from core.settings.visualizer_migrations import migrate_visualizer_section
     tab, _manager, config = body
-    load_bubble_mode_settings(tab, {**config, "bubble_gradient_direction": "top",
-                                   "bubble_gradient_semantics_version": version})
+    # The tab's config comes from the store, which migrated the label where it was loaded.
+    load_bubble_mode_settings(tab, migrate_visualizer_section({**config, "bubble_gradient_direction": "top",
+                                                              "bubble_gradient_semantics_version": version}))
     canonical = collect_bubble_mode_settings(tab)
     assert canonical["bubble_gradient_direction"] == expected
     assert canonical["bubble_gradient_semantics_version"] == 2
