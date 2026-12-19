@@ -329,7 +329,10 @@ class OwnerRig:
             screen_index=0, runtime_generation=GENERATION, screen=app.primaryScreen(), scene_factory=factory,
             window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False),
         )
-        self._stack.callback(app.processEvents)
+        # Last to run: the window the runtime closes is deleted by a deferred deletion, which outside an event loop nothing
+        # else delivers (R-173). Left undelivered, the window and its hosted device on the native core are still alive
+        # when the interpreter exits, and on Vulkan that crashes the process (0xC0000005, ``release_quick_windows_then``).
+        self._stack.callback(self._deliver_deletions)
         self._stack.callback(factory.deleteLater)
         self._stack.callback(runtime.close_runtime)
         if self.virtual_display is not None:
@@ -441,6 +444,14 @@ class OwnerRig:
         owner = self.owner
         if owner is not None and not owner.is_retired:
             owner.retire()
+
+    @staticmethod
+    def _deliver_deletions() -> None:
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        QCoreApplication.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        QCoreApplication.processEvents()
 
     def _stop_engines(self) -> None:
         for engine in self.engines:
