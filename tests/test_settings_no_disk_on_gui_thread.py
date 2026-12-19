@@ -385,3 +385,132 @@ def test_save_to_preset_shows_in_the_catalogue_at_once(synthetic_presets, no_fol
     assert result.written
     shown = vp.get_preset_settings(mode, 0).get(key)
     assert (shown != value) if mutated else (shown == value)
+
+
+# --- what the GUI thread's wait holds (Auditor, 19 Dec) -------------------------------------------------------------
+
+def _held_action(release: threading.Event, during):
+    """An action that runs until ``release``; ``during()`` runs on the GUI thread inside the wait, then releases."""
+    from PySide6.QtCore import QTimer
+
+    def act() -> str:
+        assert release.wait(30), "the GUI thread's queued call never ran inside the wait"
+        return "done"
+
+    def inside() -> None:
+        try:
+            during()
+        finally:
+            release.set()
+    QTimer.singleShot(0, inside)
+    return act
+
+
+@pytest.mark.parametrize("held", (True, False), ids=("held", "no_holder_control"))
+def test_the_wait_drops_user_input_and_holds_a_window_close_until_the_action_completed(qt_app, monkeypatch, held):
+    from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
+    from PySide6.QtGui import QCloseEvent, QKeyEvent, QMouseEvent
+    from PySide6.QtWidgets import QWidget
+    from core.settings.disk_owner import run_file_action
+
+    class _Window(QWidget):                                # never shown: a native window, as the platform's input sees it
+        def __init__(self):
+            super().__init__()
+            self.inputs, self.close_events = [], []
+            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+        def keyPressEvent(self, event):  # noqa: N802 (Qt)
+            self.inputs.append("key")
+
+        def mousePressEvent(self, event):  # noqa: N802 (Qt)
+            self.inputs.append("mouse")
+
+        def closeEvent(self, event):  # noqa: N802 (Qt)
+            self.close_events.append(1)
+            event.ignore()                                     # the test window stays to be inspected
+
+    if not held:                                               # negative control: nothing holds them
+        from types import SimpleNamespace
+        from core.settings import disk_owner
+        monkeypatch.setattr(disk_owner, "_input_holder", lambda: SimpleNamespace(
+            watch=lambda: None, release=lambda: None, closes=[]))
+    window = _Window()
+    window.winId()
+    native = window.windowHandle()                             # where the window system delivers input and closes
+
+    def key():
+        return QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier)
+
+    def mouse():
+        return QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(5, 5), QPointF(5, 5), Qt.MouseButton.LeftButton,
+                           Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+
+    def deliver():
+        QCoreApplication.sendEvent(native, mouse())
+        QCoreApplication.sendEvent(native, key())
+        QCoreApplication.sendEvent(native, QCloseEvent())      # as Alt+F4 or the title bar's close deliver it
+    seen = {}
+
+    def during() -> None:
+        deliver()
+        seen.update(inputs=list(window.inputs), close_events=len(window.close_events))
+
+    assert run_file_action(_held_action(threading.Event(), during)) == "done"
+    if not held:
+        assert seen["inputs"] == ["mouse", "key"] and seen["close_events"] == 1
+        window.deleteLater()
+        return
+    assert seen == {"inputs": [], "close_events": 0}           # the window system's input and close are held
+    QCoreApplication.processEvents()
+    assert window.close_events == [1]                          # the held close ran once the action completed
+    QCoreApplication.sendEvent(native, mouse())
+    assert window.inputs == ["mouse"]                          # and input reaches the window again (the control)
+    window.deleteLater()
+
+
+def test_a_queued_mode_switch_during_the_wait_applies_and_the_action_keeps_its_result(tmp_path, qt_app):
+    from core.settings.disk_owner import run_file_action
+    first, other = _steppable_modes()[:2]
+    store = _manager(tmp_path)
+    store.set("widgets.spotify_visualizer.mode", first)
+    action = _held_action(threading.Event(), lambda: store.set("widgets.spotify_visualizer.mode", other))
+    assert run_file_action(action) == "done"
+    assert store.get("widgets.spotify_visualizer.mode") == other
+    assert store.flush(timeout=5.0)
+
+
+def test_a_stalled_action_is_reported_and_its_notice_taken_down(monkeypatch, caplog, qt_app):
+    import logging
+    from core.settings import disk_owner
+    shown, dismissed = threading.Event(), []
+    monkeypatch.setattr(disk_owner, "SLOW_ACTION_S", 0.05)
+    monkeypatch.setattr(disk_owner, "_slow_notice", lambda message: (shown.set(), dismissed.append)[1] and
+                        (lambda: dismissed.append(message)))
+
+    def stalled() -> str:
+        assert shown.wait(30), "no notice while the action stalled"
+        return "done"
+    with caplog.at_level(logging.WARNING):
+        assert disk_owner.run_file_action(stalled) == "done"
+    assert len(dismissed) == 1 and "disk" in dismissed[0]
+    assert any("not answering" in record.getMessage() for record in caplog.records)
+
+
+def test_after_the_application_quit_the_wait_sleeps_instead_of_spinning(monkeypatch, qt_app):
+    """A nested loop returns at once after QCoreApplication.exit(); the wait then sleeps on the completion."""
+    import time
+    import PySide6.QtCore as qtcore
+    from core.settings.disk_owner import run_file_action
+    returns = []
+
+    class _QuitLoop(qtcore.QEventLoop):
+        def exec(self, *args):  # noqa: A003 (Qt)
+            returns.append(1)
+            return 0
+    monkeypatch.setattr(qtcore, "QEventLoop", _QuitLoop)
+
+    def slow() -> str:
+        time.sleep(0.3)
+        return "done"
+    assert run_file_action(slow) == "done"
+    assert 1 <= len(returns) <= 60, len(returns)             # ~30 short sleeps, not a busy spin

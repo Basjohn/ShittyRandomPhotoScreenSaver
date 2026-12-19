@@ -19,6 +19,7 @@ from __future__ import annotations
 import functools
 import queue
 import threading
+import time
 from typing import Any, Callable, TypeVar
 
 from core.logging.logger import get_logger
@@ -80,15 +81,90 @@ def _gui_thread_application():
     return app
 
 
+#: After this long a file action still running is reported: a log line and the notice the UI registered.
+SLOW_ACTION_S = 10.0
+_slow_notice: Callable[[str], Callable[[], None] | None] | None = None
+
+
+def set_slow_file_action_notice(notice: Callable[[str], Callable[[], None] | None] | None) -> None:
+    """The UI's notice for a file action still running after ``SLOW_ACTION_S`` (a stalled share, an antivirus scan):
+    ``notice(message)`` shows it and may return a callable that takes it down when the action completes."""
+    global _slow_notice
+    _slow_notice = notice
+
+
+def _input_holder():
+    """An event filter for the wait, installed on every top-level window (where the window system delivers input and
+    closes before a window hands them to its widgets): user input is dropped (a click or key during a save does
+    nothing, as behind a busy cursor); a window's close (Alt+F4, the title bar, the taskbar) is refused and
+    remembered, and run once the action completed. Only live windows are watched (an application-wide Python filter
+    met objects being torn down)."""
+    from PySide6.QtCore import QEvent, QObject
+
+    held_types = {QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride, QEvent.Type.Shortcut,
+                  QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
+                  QEvent.Type.Wheel, QEvent.Type.ContextMenu, QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate,
+                  QEvent.Type.TouchEnd, QEvent.Type.TabletPress, QEvent.Type.TabletRelease}
+
+    class _HoldInput(QObject):
+        def __init__(self) -> None:
+            super().__init__()
+            self.windows: list = []
+            self.closes: list = []
+
+        def watch(self) -> None:
+            from PySide6.QtGui import QGuiApplication
+            for window in QGuiApplication.topLevelWindows():
+                window.installEventFilter(self)
+                self.windows.append(window)
+
+        def release(self) -> None:
+            for window in self.windows:
+                try:
+                    window.removeEventFilter(self)
+                except RuntimeError:            # closed and deleted during the wait
+                    pass
+
+        def eventFilter(self, watched, event):  # noqa: N802 (Qt)
+            kind = event.type()
+            if kind in held_types:
+                return True
+            if kind == QEvent.Type.Close:
+                event.ignore()
+                if not any(held is watched for held in self.closes):
+                    self.closes.append(watched)
+                return True
+            return False
+
+    return _HoldInput()
+
+
+def _close_window(window) -> None:
+    try:
+        window.close()
+    except RuntimeError:                        # gone meanwhile
+        pass
+
+
 def run_file_action(action: Callable[[], T]) -> T:
     """Run ``action`` (an explicit file action: a save, an import, an export) on the settings disk owner and return
     its result, or raise its exception, to the caller.
 
-    On the GUI thread the caller waits in a local event loop that excludes user input, quit by the owner's completion
-    notice; elsewhere (a worker, the owner itself, a process with no Qt application) the action runs in place."""
+    On the GUI thread the caller waits in a local event loop, quit by the owner's completion notice. The loop paints
+    and runs timers and queued calls (a queued settings change applies; the action touches files only, never the
+    store), but holds user input (dropped) and window closes (run once the action completed): see
+    ``_input_holder``. An action still running after ``SLOW_ACTION_S`` is logged and shown with the UI's notice
+    (``set_slow_file_action_notice``) instead of holding input silently. After the application quit a nested loop
+    returns at once, so the wait falls back to sleeping on the completion in short steps. Elsewhere (a worker, the
+    owner itself, a process with no Qt application) the action runs in place.
+
+    Never call a file action (or a ``@file_action`` function) from a timer or animation callback: a local event loop
+    inside an animation tick stops every later animation of the process (Settings' close flush inside the close fade,
+    19 Dec). Only a user's explicit request (a button, a menu, a dialog's answer) runs one; Qt gives no cheap way to
+    tell a tick from those, so this is the caller's rule, not an assert."""
     if DISK_OWNER.on_owner_thread() or _gui_thread_application() is None:
         return action()
-    from PySide6.QtCore import QEventLoop, QObject, Qt, Signal
+    from PySide6.QtCore import QEventLoop, QObject, Qt, QTimer, Signal
 
     class _Completion(QObject):
         done = Signal()
@@ -111,9 +187,48 @@ def run_file_action(action: Callable[[], T]) -> T:
             except RuntimeError:
                 pass
 
-    DISK_OWNER.submit(job)
-    while not finished.is_set():
-        loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+    holder = _input_holder()
+    holder.watch()
+    dismiss: list = []
+
+    def slow() -> None:
+        if finished.is_set() or dismiss:
+            return
+        logger.warning("[SETTINGS_DISK] A file action has run for %.0f s; the disk is not answering", SLOW_ACTION_S)
+        notice = _slow_notice
+        dismiss.append(None)
+        if notice is not None:
+            try:
+                dismiss[0] = notice("Still working with the disk: it is not answering. "
+                                    "This finishes on its own once it does.")
+            except Exception:
+                logger.exception("[SETTINGS_DISK] The slow file action notice failed")
+
+    watchdog = QTimer()
+    watchdog.setSingleShot(True)
+    watchdog.timeout.connect(slow)
+    watchdog.start(int(SLOW_ACTION_S * 1000))
+    started = time.monotonic()
+    try:
+        DISK_OWNER.submit(job)
+        while not finished.is_set():
+            loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+            if not finished.is_set():
+                # The loop returned without the completion (the application quit, so a nested loop returns at once):
+                # wait on the completion itself, in short steps, and still report a stall.
+                finished.wait(0.01)
+                if time.monotonic() - started >= SLOW_ACTION_S:
+                    slow()
+    finally:
+        watchdog.stop()
+        holder.release()
+        if dismiss and dismiss[0] is not None:
+            try:
+                dismiss[0]()
+            except Exception:
+                logger.debug("[SETTINGS_DISK] The slow file action notice did not close", exc_info=True)
+        for window in holder.closes:                    # a close asked during the wait runs once the caller is done
+            QTimer.singleShot(0, lambda window=window: _close_window(window))
     if "error" in box:
         raise box["error"]
     return box["value"]
