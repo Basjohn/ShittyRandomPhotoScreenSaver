@@ -4,10 +4,9 @@
 
 ## Summary
 
-The temporary checklist of side defects: tooling and lab follow-ups, a display that keeps the last 3D mode's content
-after the Visualizer moves away, Waveform tick-cut findings, the Settings dialog heap per open and close, Studio replay
-stalls for three modes that should take the frame budget, and several lead reviews
-of the expanded Visualizer card.
+The temporary checklist of side defects: GUI stalls left from the operator's 18-19 Dec run, the reactivity stores blind
+to the Vulkan-only controls, lab and tooling follow-ups, Studio replay stalls for three modes that should take the frame
+budget, and several lead reviews of the expanded Visualizer card.
 
 ## Index
 
@@ -40,6 +39,15 @@ of the expanded Visualizer card.
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
   and import-checking native modules at 17:28:04-10). Next: `tools/gpu_present_trace.py` beside a D1 run with a build
   download and import check running, to see whether that reproduces it.
+- [ ] **The reactivity stores never see a Vulkan-only control (found 19 Dec, timing the clear glass).**
+      `native_record_identity.py` (L, and the deliveries P plays) never starts the Qt Quick backend, so
+      `graphics_abilities._run_abilities` reports no Vulkan and `visualizer_drawable.drawn_settings` draws all seven
+      `Needs(VULKAN)` controls at their off values: Extruded Bubble's Kelp Habitat, Atmosphere, Murk and the others, and
+      Neon Lake's. Every stored L and P run of those modes holds them off; Extruded Bubble's variant-b sentinel asks for
+      Atmosphere 0.71 and is drawn and stored at 0. The fix starts the backend owner in the identity run
+      (`bootstrap.start_quick_backend` with the run's module, as `native_stream_cost.py` now does), but it moves every
+      stored run that sets one of them (variant b at least), so it lands with the re-baseline (Small_Changes box 4.5),
+      and the pairwise branch sets then include those controls.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.

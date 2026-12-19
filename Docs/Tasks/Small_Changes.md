@@ -216,4 +216,6 @@ The operator's items:
         it (the same late, idle window); their record column is judged, so each is proven by its own replay.
   - [ ] Before the P re-capture, the branch sets as pairwise covering arrays (Fast_Reactivity_Baselines 1.2): Neon Lake
         192 to 9 runs, Extruded Spectrum 24 to 7 (a greedy pairwise set) (`reactivity_settings._neon_edges` and
+  - [ ] First, the identity run starts the Vulkan backend, so the stores see the seven Vulkan-only controls
+        (SideDefects, 19 Dec: today they are drawn off in every L and P run), and the branch sets include them.
         `_es_edges` build the full product today).
