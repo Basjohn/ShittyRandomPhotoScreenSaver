@@ -72,7 +72,7 @@ def settle_style(host, *, timeout_s: float = 20.0) -> None:
     fixed number of frames got depends on how fast they drew. Raises when they do not settle (a read of a style
     part way would be evidence of nothing). The deadline is on ``perf_counter``: the replay runs inside
     ``deterministic_clock``, which pins ``time.monotonic`` and ``time.time`` to the clip's frame time, so a
-    ``monotonic`` deadline never passed and an unsettled style hung the caller forever (R-next)."""
+    ``monotonic`` deadline never passed and an unsettled style hung the caller forever (R-309)."""
     import time
 
     deadline = time.perf_counter() + timeout_s

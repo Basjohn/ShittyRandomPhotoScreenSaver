@@ -352,8 +352,10 @@ class HiddenDisplayHost:
         self.render()
         layer = self.scene.background_item.native_layer
         mode = None if layer is None else layer.mode
-        deadline = time.monotonic() + timeout_s
-        while mode is not None and time.monotonic() < deadline and mode.composite.state().get("fading"):
+        # perf_counter: a replay's deterministic_clock pins time.monotonic to the clip, so a monotonic deadline would
+        # never pass inside one (R-309).
+        deadline = time.perf_counter() + timeout_s
+        while mode is not None and time.perf_counter() < deadline and mode.composite.state().get("fading"):
             QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 16)
             self.render()
         self.render()

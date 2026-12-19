@@ -4,7 +4,7 @@
 
 ## Summary
 
-The temporary checklist of side defects: a hidden-host hang on Vulkan, a Studio tooltip test that fails under the
+The temporary checklist of side defects: an unbounded hidden-host frame wait, a Studio tooltip test that fails under the
 suite's load, two watches with no work owed (an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec
 stall pair) and a lab check owed at reuse.
 
@@ -14,12 +14,11 @@ stall pair) and a lab check owed at reuse.
 
 ## 3. Side defects
 
-- [ ] **The display-styles evidence tool hangs the hidden host on Vulkan (found 19 Dec, the suite after proposal 3).**
-      `tests/test_spectrum_offline_geometry.py::test_expanded_style_diagnostic_replaces_canonical_fact_before_input`
-      blocks forever, alone as in the suite (batch 08 killed at 900 s): `settle_style` -> `HiddenDisplayHost.render` ->
-      the core's `frames(1)` never returns, so the settle loop's own deadline never fires. The tool moved to Vulkan
-      today (779e38c77). With the Workhorse: native stacks, the fix at its owner, and `frames()` raising with a reason
-      rather than blocking a caller forever.
+- [ ] **The core's `frames(n)` has no deadline of its own (found 19 Dec, R-309's diagnosis).** `host_frames`
+      (`native/core/src/module.cpp:489`) waits for the hidden host's render thread with no bound, so a stuck render
+      thread would hang a tool or test forever instead of raising with a reason (R-309 was a Python loop, not this).
+      Next: a bounded wait that raises with the render thread's last step, at the next native build that touches the
+      hidden host.
 - [ ] **A Studio tooltip test fails under the chunked suite's load (found 19 Dec, the suite after proposal 3).**
       `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme` raised "the
       long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run `20261219_144323_d244583e`) after
