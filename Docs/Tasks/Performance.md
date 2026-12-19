@@ -279,13 +279,17 @@ is historical. Separate runs do not establish the cause of the difference.
       it waits there on the saturated render thread; outside transitions it rarely syncs. Card-sized Bubble without
       load, with a native build download mid-run, stalls nothing (`20261219_visible_d1`, `_recover`). Levers: Extruded
       Bubble's own GPU cost (8.4; the defocus sprites' exact cull of 19 Dec takes about 4 ms off a 4K frame,
-      `near_defocus` 5.3 -> 1.2 ms, pixel-identical: Docs/Guides/Upscalers_DLSS_FSR.md; it reaches the operator's saver
-      with the next build; re-run this box's `--game60` visible run then); and whether the covered Crossfade is visible
-      at all through an opaque display-wide mode (if Extruded Bubble's glass samples the photo it is, else drawing it is
-      hidden work). Measured beside it, no cause named: inside a quiet covered Crossfade the frame spacing is median 9.5
-      ms, p95 17.2 ms, against 11.1 and 13.4 ms outside. Not the fix: no transitions while fullscreen (operator, 19
-      Dec). The run's other stalls are settled (Arrange, the Feeds-closing save and new rows, Settings opening, the exit
-      census; 5f7b66476). Analysis: `.artifacts/evidence/performance/stall_hunt/xfade_gpu.py <trace.bin>`.
+      `near_defocus` 5.3 -> 1.2 ms, pixel-identical: Docs/Guides/Upscalers_DLSS_FSR.md; re-run with it, 19 Dec 12:16,
+      the same plan and load on module 33bcabac, `20261219_visible_d1_eb_game60_cull`: GUI stalls 17 in 200 s against 31
+      in 240 s (5.1 against 7.8 a minute, the largest unchanged at 63 ms), frame spacing inside transitions median 14.5
+      ms against 16.1 (p95 25.9 against 26.9), outside 17.9 against 16.4 (p95 27.2 both); not a clean A/B, the
+      Workhorse's pytest load ran beside it, and today's game60 budget is spent, so a quiet re-take waits for the next
+      session); and whether the covered Crossfade is visible at all through an opaque display-wide mode (if Extruded
+      Bubble's glass samples the photo it is, else drawing it is hidden work). Measured beside it, no cause named:
+      inside a quiet covered Crossfade the frame spacing is median 9.5 ms, p95 17.2 ms, against 11.1 and 13.4 ms
+      outside. Not the fix: no transitions while fullscreen (operator, 19 Dec). The run's other stalls are settled
+      (Arrange, the Feeds-closing save and new rows, Settings opening, the exit census; 5f7b66476). Analysis:
+      `.artifacts/evidence/performance/stall_hunt/xfade_gpu.py <trace.bin>`.
 - [ ] **Extruded Bubble's glass run at 4K: 4.5 ms median, 14.4 ms p90 where the bubbles come close (found 19 Dec, the
       upscaler placement).** The near-gate take re-recorded through the Vulkan identity route with code variant a (Kelp
       Habitat on; every earlier Extruded Bubble cost had it off, the identity run drew Vulkan-only controls off),
