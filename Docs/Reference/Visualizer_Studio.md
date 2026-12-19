@@ -449,7 +449,10 @@ never takes the live preview's arena or history, and a replay starts the stream 
   commit frame; a single production tick cannot be split. **Step-state contract:** a step state holds plain values
   only (the snapshot refuses what it cannot copy, naming the holder); a cache in a logical owner never keys or holds a
   NumPy dtype object (it fails every Studio of that mode as "uncopyable Float64DType"), but its string,
-  `dtype.str`, as `core/waveform_ribbon_dynamics.py` keys its HSV columns.
+  `dtype.str`, as `core/waveform_ribbon_dynamics.py` keys its HSV columns. A step state that holds a logical capture's
+  settings epoch (`config_applier.settings_epoch`) restores the runtime and both hosts together: an epoch restored alone
+  matches a cache read under other values (Auditor, 19 Dec). Today the Waveform Studio steps the frame runtime directly,
+  so its `settings_read` stays None.
 - **Waveform presentation edits retain history.** Waveform's history identity is its compiled production
   `HybridControls` and advance options, resolved only when the session revision changes. A material edit whose
   compiled controls are unchanged re-presents the current logical snapshot with the new scene configuration;
