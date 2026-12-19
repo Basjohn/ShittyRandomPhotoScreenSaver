@@ -134,20 +134,33 @@ def migrate_visualizer_section(
 
     ``schema_version`` is a stored profile's own; the profile-only repairs gated on it run only then. Idempotent.
 
-    A step that refuses its data (``TypeError``, ``ValueError``: deterministic, the same input fails the same way)
-    raises, unless the caller passes ``failures``: then the step is skipped, its input left as it was for the later
-    steps, and ``(step, error)`` is appended (the profile seam sets aside what the skipped step owned). Any other
-    exception always propagates: it is not the data's fault, and the caller retries at the next load."""
+    A failing step raises, unless the caller passes ``failures`` (the profile seam: a session never runs on unmigrated
+    data). Then a step that refuses its data (``TypeError``, ``ValueError``: the same input fails the same way) is
+    skipped at once; any other failure (an import, a catalogue not ready) is retried once, and skipped if it fails
+    again. A skipped step leaves its input as it was for the later steps, and ``(step, error)`` is appended: the seam
+    sets aside the stored keys it owned and keeps the schema unstamped so it runs again at the next load."""
     if not isinstance(data, Mapping):
         return {}
     migrated = dict(data)
     for name, step in _section_steps(prefix, schema_version):
         try:
-            migrated = step(migrated)
+            migrated = step(dict(migrated))
         except (TypeError, ValueError) as exc:
             if failures is None:
                 raise
+            logger.exception("[VIS_MIGRATION] The Visualizer migration step %r refused its data", name)
             failures.append((name, f"{type(exc).__name__}: {exc}"))
+        except Exception as exc:
+            if failures is None:
+                raise
+            try:
+                migrated = step(dict(migrated))
+            except Exception as again:
+                logger.exception("[VIS_MIGRATION] The Visualizer migration step %r failed twice", name)
+                failures.append((name, f"{type(again).__name__}: {again} (failed again after one retry)"))
+            else:
+                logger.warning("[VIS_MIGRATION] The Visualizer migration step %r failed once (%s: %s) and succeeded "
+                               "on its retry", name, type(exc).__name__, exc)
     return migrated
 
 

@@ -369,47 +369,120 @@ def test_a_step_refusing_its_data_sets_aside_only_the_keys_it_owns(qt_app, tmp_p
     assert reloaded.flush(timeout=5.0)
 
 
-def test_a_failure_not_of_the_data_leaves_the_profile_and_retries_at_the_next_load(qt_app, tmp_path, monkeypatch):
+def _session_is_normal(manager):
+    """What a session needs of a migrated section: it normalises, any widget's Save writes, the saver's activation
+    resolves."""
+    from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
+    section = manager.get("widgets.spotify_visualizer")
+    normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
+    widgets = manager.get("widgets")
+    clock = dict(widgets["clock"])
+    clock["enabled"] = not clock.get("enabled", True)
+    manager.set("widgets", {**widgets, "clock": clock})                     # a non-Visualizer widget's Save
+    assert manager.get("widgets")["clock"]["enabled"] is clock["enabled"]
+    resolve_visualizer_mode_activation(section, section["mode"])
+
+
+def test_a_step_failing_once_for_no_fault_of_the_data_is_retried_in_process(qt_app, tmp_path, monkeypatch):
+    from core.settings import visualizer_migrations
+    calls = []
+    original = visualizer_migrations.migrate_extruded_bubble_ray_controls
+
+    def once_not_ready(data, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("the catalogue is not ready")
+        return original(data, **kwargs)
+    org = "VisualizerRetryOnce"
+    _store_old_rays(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", once_not_ready)
+    loaded = _manager(tmp_path, org)
+    section = loaded.get("widgets.spotify_visualizer")
+    assert section["extruded_bubble_ray_shimmer"] == 0.72 and "extruded_bubble_ray_flicker" not in section
+    assert loaded.visualizer_quarantine() == [] and loaded.take_visualizer_quarantine_notice() is None
+    _session_is_normal(loaded)
+    assert loaded.flush(timeout=5.0)
+
+
+def test_a_step_failing_twice_sets_its_keys_aside_and_the_session_runs_migrated(qt_app, tmp_path, monkeypatch):
     from core.settings import visualizer_migrations
 
     def not_ready(data, **_kwargs):
         raise RuntimeError("the catalogue is not ready")
-    org = "VisualizerQuarantineTransient"
+    org = "VisualizerRetryTwice"
     _store_old_rays(tmp_path, org)
-    with monkeypatch.context() as patch:
-        patch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", not_ready)
-        first = _manager(tmp_path, org)
-        stored = first._settings.peek("widgets")["spotify_visualizer"]
-        assert stored["extruded_bubble_ray_flicker"] == 0.72 and stored["bar_count"] == 48     # untouched
-        assert first.visualizer_quarantine() == [] and first.take_visualizer_quarantine_notice() is None
-        assert first.flush(timeout=5.0)
-    retried = _manager(tmp_path, org)
-    section = retried.get("widgets.spotify_visualizer")
-    assert section["extruded_bubble_ray_shimmer"] == 0.72 and "extruded_bubble_ray_flicker" not in section
-    assert retried.visualizer_quarantine() == []
-    assert retried.flush(timeout=5.0)
+    monkeypatch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", not_ready)
+    loaded = _manager(tmp_path, org)
+    section = loaded.get("widgets.spotify_visualizer")
+    assert "extruded_bubble_ray_flicker" not in section and "bar_count" not in section
+    [record] = loaded.visualizer_quarantine()
+    assert record["section"] == {"extruded_bubble_ray_flicker": 0.72}      # kept there, nothing lost
+    assert "failed again after one retry" in record["failed_steps"][0]
+    assert loaded.take_visualizer_quarantine_notice()
+    _session_is_normal(loaded)
+    assert loaded.flush(timeout=5.0)
 
 
-@pytest.mark.parametrize("error", (RuntimeError, ValueError), ids=("not-the-data", "a-step-owning-no-stored-key"))
-def test_a_deferred_load_does_not_stamp_the_schema(qt_app, tmp_path, monkeypatch, error):
-    """A schema-gated repair must still run at the retry: a load that left the section as stored keeps its schema.
-    Deferred too: a step that refuses its data but owns no stored key to set aside (the lender promotion)."""
+def test_the_control_without_setting_aside_a_session_on_unmigrated_data_cannot_save(qt_app, tmp_path, monkeypatch):
+    """Negative control: with the failing step's keys left live, any widget's Save refuses the whole section."""
     from core.settings import visualizer_migrations
-    from core.settings.settings_manager import SettingsManager
 
     def not_ready(data, **_kwargs):
-        raise error("the catalogue is not ready")
-    org = f"VisualizerDeferredSchema{error.__name__}"
+        raise RuntimeError("the catalogue is not ready")
+    org = "VisualizerRetryTwiceControl"
+    _store_old_rays(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_extruded_bubble_ray_controls", not_ready)
+    monkeypatch.setattr(visualizer_migrations, "quarantine_unmigrated_visualizer_input", lambda data: (dict(data), {}))
+    loaded = _manager(tmp_path, org)
+    with pytest.raises(LegacyVisualizerInput):
+        _session_is_normal(loaded)
+    assert loaded.flush(timeout=5.0)
+
+
+def _store_borrowed_profile(tmp_path, org):
+    """A profile from before Sphere owned its response profile: no Sphere technical keys, Spectrum's own values
+    differing from Sphere's defaults (what the lender promotion carries over), an older schema."""
+    from core.settings.settings_manager import SettingsManager
     manager = _manager(tmp_path, org)
+    section = dict(manager.get("widgets")["spotify_visualizer"])
+    for key in [key for key in section if key.startswith("sphere_") and key.endswith(("_sensitivity", "_bar_count"))]:
+        section.pop(key)
+    borrowed = {"spectrum_sensitivity": 0.37, "spectrum_bar_count": 41}
+    section.update(borrowed)
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
     older = SettingsManager._VISUALIZER_SCHEMA_VERSION - 1
     manager._settings.update_metadata(visualizer_schema_version=older)
     assert manager.flush(timeout=5.0)
+    return borrowed, older
+
+
+def test_a_step_owning_no_stored_key_is_skipped_for_the_session_and_reruns_unpreempted(qt_app, tmp_path,
+                                                                                       monkeypatch):
+    from core.settings import visualizer_migrations
+    from core.settings.default_contract import require_canonical_default
+    from core.settings.settings_manager import SettingsManager
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+    org = "VisualizerNoKeyStep"
+    borrowed, older = _store_borrowed_profile(tmp_path, org)
+    for key, value in borrowed.items():
+        assert require_canonical_default(f"{_PREFIX}.{key.replace('spectrum_', 'sphere_')}") != value
     with monkeypatch.context() as patch:
         patch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", not_ready)
-        deferred = _manager(tmp_path, org)
-        assert deferred._visualizer_schema_version() == older
-        assert deferred.flush(timeout=5.0)
-    assert _manager(tmp_path, org)._visualizer_schema_version() == SettingsManager._VISUALIZER_SCHEMA_VERSION
+        skipped = _manager(tmp_path, org)
+        assert skipped.visualizer_quarantine() == []                       # nothing of the user's to set aside
+        _session_is_normal(skipped)
+        assert skipped._visualizer_schema_version() == older                # not stamped: the step runs again
+        assert skipped.flush(timeout=5.0)
+    rerun = _manager(tmp_path, org)
+    section = rerun.get("widgets.spotify_visualizer")
+    # The merge filled Sphere's keys with defaults for the skipped session; the rerun still promotes the borrowed values.
+    assert section["sphere_sensitivity"] == borrowed["spectrum_sensitivity"]
+    assert section["sphere_bar_count"] == borrowed["spectrum_bar_count"]
+    assert rerun._visualizer_schema_version() == SettingsManager._VISUALIZER_SCHEMA_VERSION
+    assert rerun._settings.metadata().get("visualizer_migration_pending") is None
+    assert rerun.flush(timeout=5.0)
 
 
 def _quarantine_again(tmp_path, org, value):
