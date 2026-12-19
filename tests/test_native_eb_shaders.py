@@ -274,6 +274,30 @@ def test_only_a_scene_with_atmosphere_draws_the_clear_bubbles_and_the_rest_keep_
     assert drawn["trails"].pack == pack("eb_trails.frag")
 
 
+def test_the_clear_glass_rim_noise_meets_itself_across_the_angle_cut():
+    """Kelp Cathedral, 18 Dec: the clear glass read its rim noise by atan's angle, which jumps a whole turn straight out
+    left of a bubble's middle, and the noise stepped there into a hard line across the rim. Every read by angle goes
+    through ``glassAround`` with its coordinate's own turn, and is blended halfway by the cut, so both sides read the
+    same. Control: a coordinate whose turn is given wrong by any share (or a raw ``skyNoise2`` by angle) fails."""
+    import math
+
+    from rendering.native.extruded_bubble_shaders import shader_files
+
+    body = shader_files()["eb_shells_clear.frag"].split("vec4 clearGlass(", 1)[1].split("\n}\n", 1)[0]
+    assert not re.search(r"skyNoise2\(vec2\((atan|angle|way)\b", body)
+    way = float(re.search(r"float way = angle \* ([0-9.]+)", body).group(1))
+    reads = re.findall(r"glassAround\(vec2\(([^,]+),[^)]*\), angle, ([0-9.]+), \w+\)", body)
+    assert len(reads) == 3
+    for coordinate, turn in reads:
+        def at(angle: float) -> float:
+            return eval(coordinate, {}, {"angle": angle, "way": angle * way})
+
+        assert abs(at(math.pi) - at(-math.pi) - float(turn)) < 1e-3, coordinate
+    join = shader_files()["eb_shells_clear.frag"].split("float glassAround(", 1)[1].split("\n}\n", 1)[0]
+    start, end = (float(v) for v in re.search(r"0\.5 \* smoothstep\(([0-9.]+), ([0-9.]+), abs\(angle\)\)", join).groups())
+    assert start < end and abs(end - math.pi) < 1e-6
+
+
 def test_what_overlaps_counts_by_how_solid_it_is():
     """R-305: a bubble fading out at the eye kept its weight in the averaged overlap, so the solid bubble behind it took
     its dark. The packs' own weight, worked out here for a layer with next to nothing left right at the eye."""
