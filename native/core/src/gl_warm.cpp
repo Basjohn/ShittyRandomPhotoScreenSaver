@@ -53,6 +53,7 @@ QByteArray packOf(const unsigned char *data, unsigned int size)
 // them itself at its first start (the 2160p cold OpenGL session: Glass Shatter's first frame linked five, 56 ms;
 // Exploding Tiles' the bloom chain). Startup's own programs (backdrop, composite, load, probe, pattern, spectrum) are
 // linked before any run and are not here.
+// Vulkan only (no OpenGL run links them, so not warmed): defocus_cull_comp
 struct BuiltIn
 {
     const char *name;
