@@ -149,14 +149,34 @@ The cost contract `load_migration_current` (`tests/test_settings_visualizer_rout
 frozen profile: no whole pass, no model build, no section copy, no write. Its mutation controls are a migration that
 grew one normalisation, and the copying read the seam used before. Both break it.
 
-What no migration consumes is quarantined, never left to stick the profile. Such input is a migration that raised, an
-old key no migration reads, or a Custom cache too malformed to migrate. Left in the live section, every later
-normalisation and Save would refuse the whole section. Instead the seam moves it out of the live data into the
-Visualizer quarantine, a list in the profile's metadata that the live path never reads. Each load that sets something
-aside appends one record (its time, the schema, the section's and the Custom cache's keys with their values), so
-nothing is lost. The rest of the profile loads. The next Settings open tells the user once, in a warning popup titled
-"Old Visualizer Settings Set Aside" (`SettingsManager.take_visualizer_quarantine_notice` clears it). The test uses a
-deliberately unmigratable key; its control (nothing set aside) leaves the profile stuck.
+What no migration consumes is quarantined, never left to stick the profile. Left in the live section, it would make
+every later normalisation and Save refuse the whole section. Only data errors are quarantined, because the same data
+fails the same way at every load:
+- an old key no migration reads;
+- the keys owned by a step that refused its data (a `TypeError` or `ValueError`). The step is skipped and the later
+  steps still run, so only that step's keys are set aside;
+- a Custom-cache entry too malformed to migrate. The other entries load.
+
+The seam moves these out of the live data into the Visualizer quarantine, a list in the profile's metadata that the live
+path never reads. Each record holds its time, the schema, the failed steps, and the section's and Custom cache's keys
+with their values. A record with the same content as one already kept moves to the newest place instead of adding
+another. The newest five are kept, so a build beside this one that writes old keys again cannot grow the list without
+end. The rest of the profile loads. The next Settings open tells the user once, in a warning popup titled "Old
+Visualizer Settings Set Aside" (`SettingsManager.take_visualizer_quarantine_notice` clears it). New input set aside
+later is told again; the same input is not.
+
+Any other failure (an import, a catalogue not ready) is not the data's. The section or cache is left as stored, logged
+with `logger.exception`, and migrated at the next load. The same happens when a refusing step owns no stored key to set
+aside (the lender promotion, a schema-gated repair). Until then the defaults merge does not fill the section, because a
+default would mask what the retry must carry forward. The schema is not stamped either, so a gated repair still runs.
+
+The tests use a deliberately unmigratable key, a refusing step, a failure that is not the data's, a repeated and a new
+quarantine, and the cap. Their controls were run, and each fails as it must:
+- nothing set aside: the profile is stuck;
+- no dedupe;
+- no cap;
+- a deferred load that is merged anyway;
+- a deferred load that is stamped anyway.
 
 An SST file's flat dotted form (`widgets.spotify_visualizer.<leaf>`) is folded into its widget's section (a nested value
 wins) before the section migration, so it migrates like the nested form.
