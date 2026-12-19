@@ -116,6 +116,7 @@ MODE_CORE_MEMBERS = {
     "uQuarters": (1, True),
     "u_srpss_batch": (1, False),   # N3.2 (D15 point 6): a batched pass's batch
     "u_srpss_compute": (4, False), # N3.3 (D16 point 7): a compute entry's (trigger, last trigger, fresh, dispatches)
+    "u_upscale_jitter": (2, False),  # ABI 70/73: the frame's NDC jitter on every pass of a program with an upscale step
 }
 #: The card's keys (``ModeCard::fromJson``).
 MODE_CARD_KEYS = ("quarters", "item_size", "oriented_size", "dpr", "content_fade", "border_width", "window_from_target",

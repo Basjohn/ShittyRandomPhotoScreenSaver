@@ -152,7 +152,7 @@ def cube_passes_are_wired(mode_cpp: str) -> bool:
     return ("&& program.passes.at(last + 1).face == pass.face)" in passes
             and "cube ? t.faceRenderTarget(pass.face) : t.renderTarget.get()" in passes
             and "cleared[runTarget] = false;" in passes
-            and "cube ? cubeInput : t.decl.surfaceSized() ? sceneInput : ownInput" in passes
+            and "cube ? cubeInput : t.decl.surfaceSized() ? surfaceInput : ownInput" in passes
             and "m_cubePrefilter.record(rhi, cb, *cube, &pending, &prefilterError)" in passes
             and "cubeCorrection[c] = (c % 4 == 1) ? -clipCorrection[c] : clipCorrection[c];" in mode_cpp
             and "o[3] = 1.0f - in[3];" in mode_cpp and "o[5] = 1.0f - in[5];" in mode_cpp)
@@ -183,7 +183,7 @@ def test_a_face_pass_and_the_prefilter_are_checked_at_the_parse():
     assert "each of its six faces is drawn by a pass, then one prefilter step" in cpp
     assert "a transparency, mipped or cube target has no capture" in cpp
     assert "type == QShaderDescription::SamplerCube ? kCubeSamplerDimensions" in cpp
-    assert "|| prefilter;                     // ABI 42" in _source("mode_content.h")
+    assert "|| prefilter                      // ABI 42" in _source("mode_content.h")
 
 
 def test_the_abi_is_42_and_the_loader_speaks_it():

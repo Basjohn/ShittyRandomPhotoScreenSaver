@@ -375,13 +375,13 @@ Extruded Bubble's P1-P2.3 found:
         lifted frame is unjittered, DLSS's history restarts at its first frame). NGX starts on every device the core
         made together: at the first request, at `upscale_prepare()`, or at a device's creation while NGX is in use or
         wanted, so one display's initialisation never takes the lock while another draws DLSS (one device a display).
-        Measured on the 4K Kelp orbit take (ABI 74; replay frames include a 4K readback): the first upscaled frame
-        132 ms against 2,297 ms waiting for NGX; 23 frames lifted, then DLSS; frames 30-79 a median 37.8 ms, as
-        lift-only (37.8) and the waiting run (34.3): nothing carries past the switch. The lifted frames sit exactly
-        where DLSS's do, only the opaque scene's edges aliased (`scratch/lead/p3_stall/lift_vs_dlss_3x.png`). The
-        switch frame is 90.7 ms against about 34 (the feature's creation, once a device and size); with
-        `upscale_prepare()` at start it falls on the mode switch's own first frame instead. The take tools set
-        `upscale_wait_ready`, so their frames stay DLSS's from the first.
+        Measured on the 4K Kelp orbit take (ABI 74; replay frames include a 4K readback): the first upscaled frame 132
+        ms against 2,297 ms waiting for NGX; 23 frames lifted, then DLSS; frames 30-79 a median 37.8 ms, as lift-only
+        (37.8) and the waiting run (34.3): nothing carries past the switch. The lifted frames sit exactly where DLSS's
+        do, only the opaque scene's edges aliased (evidence `performance/upscalers/20261219_p3`: the 3x sheet and each
+        run's frame times). The switch frame is 90.7 ms against about 34 (the feature's creation, once a device and
+        size); with `upscale_prepare()` at start it falls on the mode switch's own first frame instead. The take tools
+        set `upscale_wait_ready`, so their frames stay DLSS's from the first.
         - [ ] Python calls `upscale_prepare()` when any mode has DLSS on (at start and when the row turns it on): the
           row's step, below.
      3. *The row.* The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built) replaces the hidden
