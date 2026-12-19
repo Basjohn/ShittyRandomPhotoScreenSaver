@@ -263,6 +263,9 @@ SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsig
     create.Feature.InTargetHeight = outHeight;
     create.Feature.InPerfQualityValue = static_cast<NVSDK_NGX_PerfQuality_Value>(quality);
     create.InFeatureCreateFlags = flags;
+    // The frame's out sits at its allocation's bottom left (a base the evaluate gives): NGX refuses a non-zero output
+    // base unless output subrects are enabled here (19 Dec, its verbose log).
+    create.InEnableOutputSubrects = true;
     NVSDK_NGX_Handle *feature = nullptr;
     const NVSDK_NGX_Result created = NGX_VULKAN_CREATE_DLSS_EXT1(static_cast<VkDevice>(device),
                                                                  static_cast<VkCommandBuffer>(commandBuffer), 1, 1,
