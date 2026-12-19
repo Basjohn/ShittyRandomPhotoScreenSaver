@@ -232,6 +232,32 @@ the modes and primitive
    program (input colour, depth, motion vectors, jitter, reactive mask, exposure), DLSS and FSR as two backends behind
    one step; device extensions at the core's device creation; the method off reproduces today exactly (L and P
    unchanged).
+   **The build plan (lead, 19 Dec), read from the code:** Extruded Bubble's frame is the scene target (`SCENE`:
+   colour and emission RGBA16F, a D32F depth texture written only by the Kelp Habitat, the tier's MSAA samples), the
+   backdrop, specks, the `background` capture, the glass (`GLASS`, order-independent, resolved), the near layer and
+   its defocus, then `scene_bloom` on the emission and `scene_show` compositing `SCENE.colour` onto the card
+   (`rendering/native/extruded_bubble_program.py`). The camera reaches the passes as settings (`uProjection`,
+   `uLensShift`, `uFrameSize`, `uPixel`, `uTargetSize`: the lens, `extruded_bubble_values.settings_values`) and the
+   pose as record fields (`_pose_values`). So:
+   - **The switch:** a presentation value `scene3d_upscale` ("dlss_quality"), carried only while on as `scene3d_vrs`
+     is (`config_applier.py`; `variant_of` appends it), so the off variant's program, settings and records are
+     today's to the byte (L and P unchanged by construction). Until the settings row exists only a harness sets it
+     (the identity tool's run settings); a device without DLSS refuses the variant.
+   - **Python, the on variant:** `SCENE`, `GLASS` and `NEAR` at a render scale of 2/3 of the card (one sample: DLSS
+     antialiases); the settings values computed at that size (`card_geometry` at the render size); a `MOTION` target
+     (RG16F, render size) drawn by a fullscreen motion pass from `SCENE`'s depth, the current pose and the previous
+     drawn frame's (depth 1, the backdrop, reprojects as a direction: rotation only); an `UPSCALED` target (RGBA16F,
+     the card's size) that `scene_show` reads; bloom keeps the render-size emission (the glow is soft).
+   - **Core:** a target's `scale` (declared only when not 1: the same JSON as today otherwise); an `upscale` step
+     (colour, depth, motion, out, method, the members to jitter) that records NGX's Vulkan evaluate inside the frame
+     (`beginExternal`, the images' native layouts handed back with `setNativeLayout`), the feature made at a size
+     change (26-76 ms, a mode switch's moment, never a frame's), reset on a cut; Halton (2, 3) jitter, a phase a
+     drawn frame, added to the step's listed projection and lens-shift members of the scene passes (never the probe's
+     faces), passed to NGX in render pixels; a member `prev_<name>` filled with `<name>`'s value in the previous
+     drawn frame (a repeated record moves nothing). HDR colour with auto-exposure; motion vectors at render size.
+   - **Proof:** the auto-orbit Kelp take (`--preset-at 1.4`, Auto Rotate at 28), deliveries of the on variant, 3x
+     frame-by-frame sheets of orbit and beat-flash windows against the off variant, `native_stream_cost` both; then
+     (step 4) the bubbles', specks' and kelp's own motion or DLSS's bias-current-colour mask where the sheets ghost.
 4. Motion vectors for the whole scene (camera by depth reprojection; kelp, bubbles and particles their own or
    masked), measured and judged behind a harness stage control now; the user-facing settings row (8.10c) comes with
    the settings architecture and nothing waits on it.
