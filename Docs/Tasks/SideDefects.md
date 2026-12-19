@@ -4,7 +4,7 @@
 
 ## Summary
 
-The temporary checklist of side defects: GUI stalls left from the operator's 18-19 Dec run, the reactivity stores blind
+The temporary checklist of side defects: one unreproduced 18 Dec stall pair kept as a watch, the reactivity stores blind
 to the Vulkan-only controls, lab and tooling follow-ups, Studio replay stalls for three modes that should take the frame
 budget, and several lead reviews of the expanded Visualizer card.
 
@@ -17,24 +17,12 @@ budget, and several lead reviews of the expanded Visualizer card.
 
 ## 3. Side defects
 
-- [ ] **GUI stalls in the operator's run of 18-19 Dec (23:41-00:34, Dashboard, D1) that are not preset or mode clicks.**
-  One stack is sampled ~40 ms into each stall, so the leaf is where the GUI had got to: measure each before cutting
-  (map: `.artifacts/evidence/settings/preset_click_cost/20261219/stall_map.py logs/gui_stall_stacks.log`). Open: (1)
-  about ten 45-83 ms stalls with no Python frame. Not reproduced hidden (19 Dec: `native_stall_hunt` 3 min cached and
-  `native_stall_hunt_live` 4 min with `--updates`, D1, frame trace: no gap over 40 ms between startup and exit), so they
-  live in the visible present path (DWM, the driver) or in other programs' load: next, a visible D1 run of a few minutes
-  beside `tools/gpu_present_trace.py` at a quiet time (it takes the operator's TV). Settled, not defects: entering
-  Arrange (a mode switch with no lasting latency, in Performance's click box); an Arrange save that closes a Feeds
-  widget (19 Dec, `20261219_arrange_close_feeds_placed`, hidden D1 with `--updates`: the save 32.5 ms on the GUI thread,
-  the leases' deactivate about 8 ms of it, one 48 ms frame gap, median latency 9.09 ms before Arrange and 9.34 ms after;
-  the operator's 148 ms not reproduced); Feeds committing new stories (`replace_rows` 12.8-25 ms on the same widget, the
-  operator's 77 ms not reproduced); the heightfield during a GC heap census (the opt-in `--life` diagnostic's); Ctrl+\'s
-  grab (the release-capture key, operator 19 Dec); Settings opening at 00:34:03 (paused by design).
-- [ ] **Two GUI stalls the trace cannot attribute (the operator's run, 18 Dec 17:28:22-24, D1).** 260 and 298 ms, the
-  GUI thread inside `app.exec()` (native) with the silence between the native draw and its swap, so a present held
-  outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
-  and import-checking native modules at 17:28:04-10). Next: `tools/gpu_present_trace.py` beside a D1 run with a build
-  download and import check running, to see whether that reproduces it.
+- [ ] **Watch, no work owed: two GUI stalls the trace could not attribute (the operator's run, 18 Dec 17:28:22-24,
+      D1).** 260 and 298 ms inside `app.exec()`, while a GitHub build was downloading and import-checking native
+      modules. Not reproduced twice with that trigger (19 Dec, visible D1 with a native build re-download and import
+      check mid-run: quiet, `20261219_visible_d1_recover`, and under `--game60` with Extruded Bubble display-wide,
+      `20261219_visible_d1_eb_game60`: no frame gap over 43 ms). If it recurs, that run's frame trace and stall stacks
+      name it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - [ ] **The reactivity stores never see a Vulkan-only control (found 19 Dec, timing the clear glass).**
       `native_record_identity.py` (L, and the deliveries P plays) never starts the Qt Quick backend, so
       `graphics_abilities._run_abilities` reports no Vulkan and `visualizer_drawable.drawn_settings` draws all seven

@@ -32,6 +32,9 @@ The owner of the list is Small Changes box 4, "Tools still on OpenGL (survey, 18
 - **Tools that pin `backend="opengl"`.**
 - **Defaults to flip:** `owner_render_parity.py --api` and `bubble_particle_brightness_probe.py --backend`.
 - **The in-process suite:** the tests that build either host or pin a backend.
+- **`tools/gpu_present_trace.py`** reads DxgKrnl queue packets and presents, which a Vulkan saver under hardware GPU
+  scheduling does not emit (19 Dec: 0.7 submissions a second traced for a 90 Hz saver; presents also sit under the
+  Present keyword `0x8000000`, outside its `0xFFFF` mask). PresentMon covers Vulkan presents meanwhile.
 
 ## Phase 1: the pattern (lead or Opus)
 

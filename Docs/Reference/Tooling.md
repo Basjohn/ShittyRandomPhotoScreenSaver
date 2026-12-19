@@ -195,11 +195,12 @@ with Windows, installs a driver or service, or is imported by the product or the
   process's GPU busy and wait per frame (`GPUBusy`, `GPUWait`, every engine packet of the process between two
   presents, its own job-thread and present-copy work included), display latency and displayed time. Runs without
   elevation for processes of the same account (another account's, such as `dwm.exe`, are listed by PID only). The saver
-  of a `d1_run.py` run is the `d1_run.py --runner` process's child; capture it mid-run:
-  `PresentMon-2.6.1-x64.exe --process_id PID --timed 20 --terminate_after_timed --no_console_stats --v2_metrics
-  --output_file OUT.csv` (or without `--process_id` for every process, DWM included). Read GPU cost per frame from
-  `GPUBusy` beside the trace's `gpu_frame`: the Windows `GPU Engine` counter (`usage_sampler`'s `gpu_busy_pct`) reads
-  higher than PresentMon's per-process `GPUBusy` and inflates further when other processes share the GPU.
+  of a `d1_run.py` run is the `d1_run.py --runner` process itself (it runs the entry in process; 19 Dec, a PID finder
+  that skipped it attached nothing); capture it mid-run: `PresentMon-2.6.1-x64.exe --process_id PID --timed 20
+  --terminate_after_timed --no_console_stats --v2_metrics --output_file OUT.csv` (or without `--process_id` for every
+  process, DWM included). Read GPU cost per frame from `GPUBusy` beside the trace's `gpu_frame`: the Windows `GPU
+  Engine` counter (`usage_sampler`'s `gpu_busy_pct`) reads higher than PresentMon's per-process `GPUBusy` and inflates
+  further when other processes share the GPU.
 - **Khronos validation layer 1.4.363.1** (LunarG-signed; `F:\Programming\Portable Installs\VulkanValidation\1.4.363.1`:
   `VkLayer_khronos_validation.dll` and `.json` plus the reference `vk_layer_settings.txt`, taken from the Vulkan SDK
   installer `vulkansdk-windows-X64-1.4.363.1.exe`, sha256 `c02932bd...b0113f5bfefc523dd0a6a` as LunarG publishes it,
