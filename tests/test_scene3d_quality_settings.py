@@ -139,7 +139,7 @@ def test_a_transition_request_carries_the_tier_resolved_from_the_3d_settings(tmp
 
 
 @pytest.mark.qt
-def test_the_tab_writes_only_its_own_level_and_shows_what_resolves(qt_app, tmp_path):
+def test_the_tab_writes_only_its_own_level_and_shows_what_it_stores(qt_app, tmp_path):
     from ui.tabs.scene3d_tab import PAGES, Scene3DTab, scene3d_visualizer_entries
 
     manager = _manager(tmp_path, "tab")
@@ -148,23 +148,50 @@ def test_the_tab_writes_only_its_own_level_and_shows_what_resolves(qt_app, tmp_p
         assert [key for key, _label in PAGES] == ["general", "transitions", "visualizers"]
         entries = dict(scene3d_visualizer_entries())
         assert {"extruded_spectrum", "shockwave_grid"} <= set(entries)
-        before = {key: manager.get(f"scene3d.{key}") for key in tab._combos}
-        combo = tab._combos["visualizers_detail"]
-        combo.setCurrentIndex(combo.findData("Performance"))
-        after = {key: manager.get(f"scene3d.{key}") for key in tab._combos}
-        assert after == {**before, "visualizers_detail": "Performance"}
-        assert tab._now_labels["shockwave_grid_detail"].text() == "Now: Performance"   # inherits
-        entry = tab._combos["shockwave_grid_detail"]
-        entry.setCurrentIndex(entry.findData("High"))
+        general, transitions, visualizers = tab._cards[:3]
+        assert [card.tier_choice.labels()[0] for card in (general, transitions, visualizers)] == [
+            "Auto", "Same as General", "Same as General"]
+        assert general.tier_choice.values() == ("Auto", *SCENE3D_DETAIL_NAMES)
+        keys = ("detail", "transitions_detail", "visualizers_detail", *(f"{m}_detail" for m in entries))
+        before = {key: manager.get(f"scene3d.{key}") for key in keys}
+        visualizers.tier_choice._choose(visualizers.tier_choice.values().index("Performance"))
+        after = {key: manager.get(f"scene3d.{key}") for key in keys}
+        assert after == {**before, "visualizers_detail": "Performance"}      # only its own level is written
+        lake = tab.mode_card("shockwave_grid")
+        assert lake.tier_choice.value() == "Auto"                              # follows All 3D Visualizers
+        lake.tier_choice._choose(lake.tier_choice.values().index("High"))
         assert manager.get("scene3d.shockwave_grid_detail") == "High"
-        assert tab._now_labels["shockwave_grid_detail"].text() == "Now: High"
-        assert tab._now_labels["extruded_spectrum_detail"].text() == "Now: Performance"
+        assert manager.get("scene3d.visualizers_detail") == "Performance"
         tab.show_page("visualizers")
         assert tab._pages["visualizers"].isVisibleTo(tab) and not tab._pages["general"].isVisibleTo(tab)
         # A reload shows what is stored.
         manager.set("scene3d.detail", "KAK")
         tab.load_from_settings()
-        assert tab._combos["detail"].currentData() == "KAK"
+        assert general.tier_choice.value() == "KAK"
+    finally:
+        tab.deleteLater()
+
+
+@pytest.mark.qt
+def test_the_page_is_cards_in_a_grid_that_is_two_columns_wide_and_one_narrow(qt_app, tmp_path):
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QResizeEvent
+    from PySide6.QtWidgets import QApplication
+
+    from ui.tabs.scene3d_tab import CardGrid, Scene3DTab, scene3d_card_modes
+
+    tab = Scene3DTab(_manager(tmp_path, "grid"))
+    try:
+        grid = tab._mode_grid
+        assert isinstance(grid, CardGrid)
+        assert [card.objectName() for card in grid.cards()] == [f"scene3d_card_{m}" for m in scene3d_card_modes()]
+        least = grid._card_least_width()
+        assert grid.columns_for(2 * least + 16) == 2 and grid.columns_for(2 * least + 15) == 1
+        assert grid.columns_for(10) == 1 and grid.columns_for(10_000) == 2
+        for width, columns in ((2 * least + 40, 2), (least + 40, 1)):
+            grid.resize(width, 10)          # never shown: the resize event is sent by hand
+            QApplication.sendEvent(grid, QResizeEvent(grid.size(), QSize()))
+            assert grid.columns() == columns
     finally:
         tab.deleteLater()
 
@@ -228,21 +255,22 @@ def test_visualizer_quality_views_share_3d_tab_keys_without_changing_art(qt_app,
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         features = getattr(get_visualizer_mode_descriptor(mode), "quality_features", ()) or ()
         from core.settings.scene3d_quality_features import QUALITY_FEATURES
-        shown = [feature for feature, _ in features if QUALITY_FEATURES[feature].shown]  # a hidden one has no row yet
-        assert set(controls._combos) == {own_key, *(f"{mode}_{feature}" for feature in shown)}
-        general = page._combos["detail"]
-        general.setCurrentIndex(general.findData("KAK"))
-        own = controls._combos[own_key]
-        own.setCurrentIndex(own.findData("Auto"))
-        assert controls._now_labels[own_key].text() == "Now: KAK"
-        own.setCurrentIndex(own.findData("Balanced"))
-        assert page._combos[own_key].currentData() == "Balanced"
-        assert controls._now_labels[own_key].text() == "Now: Balanced"
+        shown = [feature for feature, _ in features if QUALITY_FEATURES[feature].shown]  # a hidden one has no control yet
+        assert set(controls._feature_controls) == {f"{mode}_{feature}" for feature in shown}
+        assert not controls.title_label.isVisibleTo(controls)          # the section already names the mode
+        general = page._cards[0].tier_choice
+        general._choose(general.values().index("KAK"))
+        own = controls.tier_choice
+        own.set_value("Balanced")
+        own._choose(own.values().index("Auto"))
+        assert controls.tier_choice.value() == "Auto" and manager.get(f"scene3d.{own_key}") == "Auto"
+        own._choose(own.values().index("Balanced"))
+        assert page.mode_card(mode).tier_choice.value() == "Balanced"      # the page's card is a view of the same key
         assert manager.get(f"scene3d.{own_key}") == "Balanced"
         manager.set("scene3d.detail", "High")
-        assert controls._now_labels[own_key].text() == "Now: Balanced"
-        own.setCurrentIndex(own.findData("Auto"))
-        assert controls._now_labels[own_key].text() == "Now: High"
+        assert controls.tier_choice.value() == "Balanced"
+        own._choose(own.values().index("Auto"))
+        assert page.mode_card(mode).tier_choice.value() == "Auto"
         assert manager.get("widgets.spotify_visualizer") == before_art
         assert manager.get("visualizer_custom_presets") == before_custom
     finally:

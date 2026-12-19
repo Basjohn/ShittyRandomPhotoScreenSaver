@@ -1,17 +1,21 @@
 """The 3D quality features: one descriptor per feature, the one resolver of a mode's feature.
 
 Docs/Future_Work/Scene3D_Quality_Architecture.md 3.2-3.5 and 5. The tier stays ``scene3d_quality``'s; a feature owns
-its semantics here (its label, its choices and its Auto policy per resolved tier), a mode's descriptor owns membership
+its semantics here (its label, its kind and its default), a mode's descriptor owns membership
 (``VisualizerModeDescriptor.quality_features``: the features it admits, each with the recipe the page states), and the
 values live flat in the canonical ``scene3d`` section beside the tiers: ``<mode>_<feature>``. A missing or malformed
 stored value means Auto. Import-safe: no Qt, no GL.
 
-VRS (operator, 18 Dec 2026): Auto is On at every tier until Waveform runs at about 40 % GPU or less fullscreen on the
-RTX 4090; Off is one toggle away, so a recipe needs no acceptance gate. A choice that departs from what Auto gives
-shows the tier as Custom.
+A feature never changes the tier (``Custom`` and ``feature_departures`` are retired, 19 Dec 2026): its control shows its
+own value, and a stored ``Auto`` reads as the feature's ``default`` (no migration, no stored value rewritten). The page
+draws a feature by its ``kind``: ``toggle`` (an on/off switch) or ``method`` (a segmented choice among ``choices``;
+reserved: no method feature is shown until Render Method's settings land).
+
+VRS (operator, 18 Dec 2026): On at every tier until Waveform runs at about 40 % GPU or less fullscreen on the
+RTX 4090; Off is one toggle away, so a recipe needs no acceptance gate.
 
 Upscale (19 Dec 2026, Docs/Guides/Upscalers_DLSS_FSR.md): the whole scene drawn at two thirds and upscaled. Under
-evaluation: Auto is Off at every tier and its row is not shown (``shown``) until it is accepted; a stored choice or a
+evaluation: Off by default and its control is not shown (``shown``) until it is accepted; a stored choice or a
 harness still resolves it.
 """
 from __future__ import annotations
@@ -20,9 +24,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from core.settings.scene3d_quality import SCENE3D_SECTION, resolve_visualizer_tier
+from core.settings.scene3d_quality import SCENE3D_SECTION
 
-FEATURE_CHOICES: tuple[str, ...] = ("Auto", "Off", "On")
+FEATURE_CHOICES: tuple[str, ...] = ("Auto", "Off", "On")     # what may be stored; Auto reads as the feature's default
+FEATURE_KINDS: tuple[str, ...] = ("toggle", "method")
 
 
 @dataclass(frozen=True)
@@ -33,24 +38,29 @@ class QualityFeature:
     label: str
     short: str          # the row's name after the mode's ("Waveform Ribbon VRS")
     tip: str
-    auto: Mapping[str, bool]   # the resolved tier -> On
-    shown: bool = True         # False: resolved, but no row on the pages yet (a feature under evaluation)
+    default: bool              # what a stored Auto reads as (and what the control shows until a choice is made)
+    kind: str = "toggle"       # how the page draws it: an on/off switch, or a segmented ``method`` choice
+    shown: bool = True         # False: resolved, but no control on the pages yet (a feature under evaluation)
+    choices: tuple[str, ...] = ()   # a ``method``'s entries (reserved)
 
-    def auto_on(self, tier: str) -> bool:
-        return bool(self.auto.get(tier, False))
+    def __post_init__(self) -> None:
+        if self.kind not in FEATURE_KINDS:
+            raise ValueError(f"quality feature {self.feature_id!r} has unknown kind {self.kind!r}")
+        if self.kind == "method" and len(self.choices) < 2:
+            raise ValueError(f"method feature {self.feature_id!r} needs at least two choices")
 
 
 VRS = QualityFeature(
     "vrs", "Variable Rate Shading", "VRS",
     "Shades broad, smooth surfaces at a coarser rate on Vulkan where the graphics card supports it; edges, lines and "
-    "highlights stay at full rate. Auto is On at every tier.",
-    {"High": True, "Balanced": True, "Performance": True, "KAK": True})
+    "highlights stay at full rate. On by default at every tier.",
+    True)
 
 UPSCALE = QualityFeature(
     "upscale", "DLSS Upscaling", "DLSS",
     "Draws the 3D scene at two thirds of its size and upscales it with NVIDIA DLSS (Quality) on Vulkan where the "
     "graphics card supports it.",
-    {}, shown=False)
+    False, shown=False)
 
 QUALITY_FEATURES: dict[str, QualityFeature] = {VRS.feature_id: VRS, UPSCALE.feature_id: UPSCALE}
 
@@ -79,26 +89,15 @@ def stored_feature_choice(section: Mapping[str, Any] | None, mode: str, feature_
 
 def resolve_quality_feature(section: Mapping[str, Any] | None, mode: str, feature_id: str, *,
                             gpu: tuple[str, str] | None = None) -> bool:
-    """Whether ``mode`` draws with ``feature_id`` on: its stored choice, or for Auto the feature's policy at the tier the
-    mode resolves (the device may still not offer it: the renderer reports that)."""
+    """Whether ``mode`` draws with ``feature_id`` on: its stored choice, or for Auto the feature's default (the device
+    may still not offer it: the renderer reports that). The tier plays no part (``gpu`` is kept for the callers)."""
+    del gpu
     if feature_id not in dict(mode_quality_features(mode)):
         return False
     choice = stored_feature_choice(section, mode, feature_id)
     if choice != "Auto":
         return choice == "On"
-    return QUALITY_FEATURES[feature_id].auto_on(resolve_visualizer_tier(section, mode, gpu=gpu))
-
-
-def feature_departures(section: Mapping[str, Any] | None, mode: str, *,
-                       gpu: tuple[str, str] | None = None) -> tuple[str, ...]:
-    """The features whose stored choice gives what Auto would not at the mode's tier: the tier then reads Custom."""
-    tier = resolve_visualizer_tier(section, mode, gpu=gpu)
-    departed = []
-    for feature_id, _recipe in mode_quality_features(mode):
-        choice = stored_feature_choice(section, mode, feature_id)
-        if choice != "Auto" and (choice == "On") != QUALITY_FEATURES[feature_id].auto_on(tier):
-            departed.append(feature_id)
-    return tuple(departed)
+    return QUALITY_FEATURES[feature_id].default
 
 
 def resolved_quality_features(section: Mapping[str, Any] | None, mode: str, *,
@@ -110,11 +109,11 @@ def resolved_quality_features(section: Mapping[str, Any] | None, mode: str, *,
 
 __all__ = [
     "FEATURE_CHOICES",
+    "FEATURE_KINDS",
     "QUALITY_FEATURES",
     "QualityFeature",
     "UPSCALE",
     "VRS",
-    "feature_departures",
     "mode_quality_features",
     "resolve_quality_feature",
     "resolved_quality_features",

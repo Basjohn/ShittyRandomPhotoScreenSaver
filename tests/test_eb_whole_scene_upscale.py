@@ -112,8 +112,7 @@ def test_the_feature_resolves_but_shows_no_row_yet():
 
     assert not QUALITY_FEATURES["upscale"].shown
     assert resolve_quality_feature({"extruded_bubble_upscale": "On"}, "extruded_bubble", "upscale")
-    for tier in ("High", "Balanced", "Performance", "KAK"):
-        assert not QUALITY_FEATURES["upscale"].auto_on(tier)
+    assert QUALITY_FEATURES["upscale"].default is False and not resolve_quality_feature({}, "extruded_bubble", "upscale")
     assert not any(feature == "upscale" for _key, _mode, _name, feature, _recipe in scene3d_feature_entries())
     assert any(feature == "vrs" for _key, _mode, _name, feature, _recipe in scene3d_feature_entries())
 

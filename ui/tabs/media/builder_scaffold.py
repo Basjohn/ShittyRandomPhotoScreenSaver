@@ -227,7 +227,7 @@ def build_mode_body(
     settings_container_attr: str,
     preset_slider_attr: str,
 ) -> ModeBody:
-    """Build a mode's Settings body: its preset row and, where the mode has one, its 3D Detail row.
+    """Build a mode's Settings body: its preset row and, where the mode has one, its 3D quality card.
 
     Nothing else is built here: every mode is edited in its Studio, and the body's values live in the mode's
     section-lazy value cache (``ui/tabs/media/spec_mode_builder.py``), never in hidden QWidgets.
@@ -263,16 +263,11 @@ def build_mode_body(
     setattr(tab, preset_slider_attr, preset_slider)
     layout.addWidget(preset_slider)
 
-    from core.settings.scene3d_quality import scene3d_entry_key
-    from ui.tabs.scene3d_tab import Scene3DQualityControls, scene3d_quality_rows
-    quality_rows = scene3d_quality_rows()
-    from core.settings.scene3d_quality_features import mode_quality_features, scene3d_feature_key
-    # The mode's own tier row and its 3D quality features' rows: views of the 3D Quality page's keys.
-    quality_keys = [key for key in (scene3d_entry_key(mode_key),
-                                    *(scene3d_feature_key(mode_key, f) for f, _recipe in mode_quality_features(mode_key)))
-                    if key in quality_rows]
-    if quality_keys:
-        quality = Scene3DQualityControls(tab._settings, tuple(quality_rows[key] for key in quality_keys))
+    # The mode's 3D quality card (its Quality and the features its descriptor admits): the one card the 3D Quality
+    # page draws too, a second view of the same keys. The section already names the mode, so the card shows no title.
+    from ui.tabs.scene3d_quality_card import mode_card
+    quality = mode_card(tab._settings, mode_key, show_title=False)
+    if quality is not None:
         quality.setObjectName(f"{mode_key}_quality_controls")
         layout.addWidget(quality)
         setattr(tab, f"_{mode_key}_quality_controls", quality)
