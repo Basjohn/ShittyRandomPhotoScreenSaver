@@ -518,21 +518,38 @@ class SettingsManager(QObject):
         The one profile seam of ``core.settings.visualizer_migrations`` (Settings_Architecture_For_Growth, proposal
         5): nothing after it migrates, and a hot path refuses what a migration would still read. It runs at every load,
         not only when the schema advances, so retiring a key needs no schema bump; on a current profile it changes
-        nothing and writes nothing. The Custom cache's borrowed-profile bridge reads this raw section. A malformed
-        Custom cache is left as stored (logged): its own normalisation refuses it where it is used.
+        nothing and writes nothing. The Custom cache's borrowed-profile bridge reads this raw section.
+
+        What a migration cannot consume (a migration that failed, an old key no migration knows how to read, a Custom
+        cache too malformed to migrate) moves out of the live data into the Visualizer quarantine, kept in the
+        profile's metadata and never read by the live path: the rest of the profile loads, nothing is lost, and the
+        next Settings open says so once (``take_visualizer_quarantine_notice``). Left in place, it would make every
+        later normalisation refuse the whole section.
         """
-        from core.settings.visualizer_migrations import migrate_visualizer_custom_cache, migrate_visualizer_section
+        from core.settings.visualizer_migrations import (
+            migrate_visualizer_custom_cache,
+            migrate_visualizer_section,
+            quarantine_unmigrated_visualizer_input,
+        )
         from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 
         with self._lock:
             schema_version = self._visualizer_schema_version()
-            raw_widgets = self._settings.value("widgets", None)
+            raw_widgets = self._settings.peek("widgets", None)  # read only: the owner never changes its input
             raw_vis = raw_widgets.get("spotify_visualizer") if isinstance(raw_widgets, Mapping) else None
-            raw_cache = self._settings.value(VISUALIZER_CUSTOM_STORAGE_KEY, None)
+            raw_cache = self._settings.peek(VISUALIZER_CUSTOM_STORAGE_KEY, None)
             changed: list[str] = []
+            held_section: dict[str, Any] = {}
+            held_cache: dict[str, Any] = {}
             with self._settings.change_set():
                 if isinstance(raw_vis, Mapping):
-                    migrated = migrate_visualizer_section(raw_vis, schema_version=schema_version)
+                    try:
+                        migrated = migrate_visualizer_section(raw_vis, schema_version=schema_version)
+                    except Exception:
+                        logger.exception("[VIS_MIGRATION] The stored Visualizer section could not be migrated: "
+                                         "what it still holds of old input is quarantined")
+                        migrated = dict(raw_vis)
+                    migrated, held_section = quarantine_unmigrated_visualizer_input(migrated)
                     if migrated != dict(raw_vis):
                         self._settings.setValue("widgets", {**raw_widgets, "spotify_visualizer": migrated})
                         changed.append("section")
@@ -543,17 +560,71 @@ class SettingsManager(QObject):
                             raw_profile_source=raw_vis if isinstance(raw_vis, Mapping) else None,
                             schema_version=schema_version,
                         )
-                    except (TypeError, ValueError):
-                        logger.warning("[VIS_PRESETS] Refusing malformed Custom-cache migration", exc_info=True)
+                    except Exception:
+                        logger.exception("[VIS_MIGRATION] The stored Custom cache could not be migrated: it is "
+                                         "quarantined whole")
+                        held_cache = {"*": dict(raw_cache)}
+                        self._settings.remove(VISUALIZER_CUSTOM_STORAGE_KEY)
+                        changed.append("Custom cache")
                     else:
-                        if migrated_cache != dict(raw_cache):
-                            self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, migrated_cache)
+                        live_cache: dict[str, Any] = {}
+                        for mode, entry in migrated_cache.items():
+                            if isinstance(entry, Mapping):
+                                live_cache[mode], held = quarantine_unmigrated_visualizer_input(entry)
+                                if held:
+                                    held_cache[mode] = held
+                            else:
+                                live_cache[mode] = entry
+                        if live_cache != dict(raw_cache):
+                            self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, live_cache)
                             changed.append("Custom cache")
-            if changed:
+                if held_section or held_cache:
+                    self._quarantine_visualizer_input_locked(held_section, held_cache, schema_version)
+            if changed or held_section or held_cache:
                 self._settings.sync()
                 self._clear_cache_locked()
+            if changed:
                 logger.info("[VIS_MIGRATION] Migrated the stored Visualizer %s at load (schema %d)",
                             " and ".join(changed), schema_version)
+
+    _VISUALIZER_QUARANTINE_METADATA_KEY = "visualizer_quarantine"
+    _VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY = "visualizer_quarantine_notice_pending"
+
+    def _quarantine_visualizer_input_locked(
+        self, section: Mapping[str, Any], custom_cache: Mapping[str, Any], schema_version: int,
+    ) -> None:
+        """Keep old Visualizer input no migration consumed, apart from the live data and appended to what earlier loads
+        kept (never replaced), and ask the next Settings open to say so once."""
+        meta = self._settings.metadata()
+        kept = list(meta.get(self._VISUALIZER_QUARANTINE_METADATA_KEY) or [])
+        kept.append({
+            "at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "schema": schema_version,
+            "section": dict(section),
+            "custom_cache": dict(custom_cache),
+        })
+        self._settings.update_metadata(**{
+            self._VISUALIZER_QUARANTINE_METADATA_KEY: kept,
+            self._VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY: True,
+        })
+        logger.warning("[VIS_MIGRATION] Quarantined old Visualizer input no migration could read: section %s, "
+                       "Custom cache %s", sorted(section), sorted(custom_cache))
+
+    def visualizer_quarantine(self) -> list[dict[str, Any]]:
+        """Every record of old Visualizer input set aside at load (oldest first; empty: none)."""
+        with self._lock:
+            return deepcopy(list(self._settings.metadata().get(self._VISUALIZER_QUARANTINE_METADATA_KEY) or []))
+
+    def take_visualizer_quarantine_notice(self) -> str | None:
+        """The once-only notice for input set aside at load since the last one, or None. Taking it clears it."""
+        with self._lock:
+            meta = self._settings.metadata()
+            if not meta.get(self._VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY):
+                return None
+            self._settings.update_metadata(**{self._VISUALIZER_QUARANTINE_NOTICE_METADATA_KEY: False})
+            self._settings.sync()
+        return ("Some old Visualizer settings could not be carried over to this version. They were set aside "
+                "unchanged in your settings file, and the rest of your settings loaded normally.")
 
     def _set_defaults(self) -> None:
         """Merge every canonical product default without overwriting user state.

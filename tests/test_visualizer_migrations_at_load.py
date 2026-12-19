@@ -249,3 +249,142 @@ def test_a_custom_cache_entry_keeps_only_its_mode_and_its_camera():
     assert all(key.startswith("bubble_") for key in set(entry) - {"starting_view"})
     assert migrate_visualizer_custom_cache(migrated) == migrated
     assert set(migrate_visualizer_custom_cache({mode: {} for mode in VISUALIZER_MODE_IDS})) == set(VISUALIZER_MODE_IDS)
+
+
+# --- The owner never changes its input (the profile seam reads the stored values without copying them) -----------
+
+def _frozen_sections():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent / "fixtures" / "visualizer_frozen_settings"
+    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(root.glob("*.json"))]
+
+
+@pytest.mark.parametrize("data", [*_frozen_sections(), _old_section(), *_legacy_inputs()], ids=lambda data: "input")
+def test_the_owner_never_changes_what_it_is_given(data):
+    given = deepcopy(data)
+    migrate_visualizer_section(data, schema_version=0)
+    migrate_visualizer_custom_cache({"bubble": data, "spectrum.spectrum_drop_speed": 2.4}, raw_profile_source=data,
+                                    schema_version=0)
+    assert data == given
+
+
+# --- What no migration consumes is quarantined, never left to stick the profile ----------------------------------
+
+_UNMIGRATABLE = "zz_unmigratable_legacy_key"
+_UNMIGRATABLE_OWNED = "bubble_zz_unmigratable_legacy_key"   # a Custom entry keeps only its mode's keys
+
+
+@pytest.fixture
+def unmigratable(monkeypatch):
+    """A legacy key the refusal knows and no migration consumes: what a failed or missing migration leaves behind."""
+    from core.settings import visualizer_migrations
+    monkeypatch.setattr(visualizer_migrations, "LEGACY_VISUALIZER_KEYS",
+                        visualizer_migrations.LEGACY_VISUALIZER_KEYS | {_UNMIGRATABLE, _UNMIGRATABLE_OWNED})
+    return _UNMIGRATABLE
+
+
+def _store_stuck_profile(tmp_path, org):
+    manager = _manager(tmp_path, org)
+    section = {**manager.get("widgets")["spotify_visualizer"], _UNMIGRATABLE: [1, 2], "sphere_material": "Chrome"}
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    manager._settings.setValue("visualizer_custom_presets",
+                               {"bubble": {"bubble_big_bass_pulse": 0.5, _UNMIGRATABLE_OWNED: "kept"}})
+    assert manager.flush(timeout=5.0)
+
+
+def test_what_no_migration_consumes_is_quarantined_and_the_rest_loads(qt_app, tmp_path, unmigratable):
+    org = "VisualizerQuarantine"
+    _store_stuck_profile(tmp_path, org)
+    reloaded = _manager(tmp_path, org)
+    section = reloaded.get("widgets.spotify_visualizer")
+    assert unmigratable not in section
+    assert "sphere_material" not in section                                         # migrated, not set aside
+    normalize_visualizer_section_mapping(section, apply_preset_overlay=False)       # not stuck: nothing refused
+    assert _UNMIGRATABLE_OWNED not in reloaded.get("visualizer_custom_presets")["bubble"]
+    [record] = reloaded.visualizer_quarantine()
+    assert record["section"] == {unmigratable: [1, 2]}       # kept value for value; the migratable key is not here
+    assert record["custom_cache"] == {"bubble": {_UNMIGRATABLE_OWNED: "kept"}}
+    # Told once: the first Settings open takes the notice, the next finds none.
+    notice = reloaded.take_visualizer_quarantine_notice()
+    assert notice and "set aside" in notice
+    assert reloaded.take_visualizer_quarantine_notice() is None
+    assert reloaded.flush(timeout=5.0)
+    again = _manager(tmp_path, org)
+    assert again.take_visualizer_quarantine_notice() is None
+    assert again.visualizer_quarantine() == [record]                               # on disk, not grown by a reload
+    assert again.flush(timeout=5.0)
+
+
+def test_the_quarantine_control_without_it_the_profile_is_stuck(qt_app, tmp_path, unmigratable, monkeypatch):
+    """Negative control: with nothing set aside, the stored section keeps the key and every normalisation refuses."""
+    from core.settings import visualizer_migrations
+    monkeypatch.setattr(visualizer_migrations, "quarantine_unmigrated_visualizer_input", lambda data: (dict(data), {}))
+    org = "VisualizerQuarantineControl"
+    _store_stuck_profile(tmp_path, org)
+    reloaded = _manager(tmp_path, org)
+    section = reloaded.get("widgets.spotify_visualizer")
+    assert unmigratable in section
+    with pytest.raises(LegacyVisualizerInput):
+        normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
+    assert reloaded.take_visualizer_quarantine_notice() is None
+    assert reloaded.flush(timeout=5.0)
+
+
+def test_a_failed_migration_quarantines_the_custom_cache_whole_and_the_section_loads(qt_app, tmp_path, monkeypatch):
+    from core.settings import visualizer_migrations
+    org = "VisualizerQuarantineFailed"
+    manager = _manager(tmp_path, org)
+    manager._settings.setValue("visualizer_custom_presets", {"not-a-mode": {"x": 1}})
+    assert manager.flush(timeout=5.0)
+    reloaded = _manager(tmp_path, org)
+    assert not reloaded.get("visualizer_custom_presets")
+    [record] = reloaded.visualizer_quarantine()
+    assert record["custom_cache"] == {"*": {"not-a-mode": {"x": 1}}}
+    assert reloaded.flush(timeout=5.0)
+
+
+def test_the_settings_window_shows_the_quarantine_notice_once(monkeypatch):
+    from types import SimpleNamespace
+    from ui import settings_dialog
+    shown = []
+    monkeypatch.setattr(settings_dialog.StyledPopup, "show_warning",
+                        staticmethod(lambda parent, title, message, *a, **k: shown.append((title, message))))
+    notices = iter(["Some old Visualizer settings could not be carried over.", None])
+    owner = SimpleNamespace(_settings=SimpleNamespace(take_visualizer_quarantine_notice=lambda: next(notices)))
+    settings_dialog.SettingsDialog._show_visualizer_quarantine_notice(owner)
+    settings_dialog.SettingsDialog._show_visualizer_quarantine_notice(owner)
+    assert shown == [("Old Visualizer Settings Set Aside", "Some old Visualizer settings could not be carried over.")]
+
+
+# --- A label written through the store is current ------------------------------------------------------------------
+
+def test_an_unstamped_bubble_label_written_through_the_store_is_current(qt_app, tmp_path):
+    """The SST round trip relies on it: the store writes labels in the current semantics, so a later load never
+    migrates them again. Negative control beside it: the old semantics would have moved this label."""
+    org = "VisualizerBubbleLabelCurrent"
+    label = "left"
+    assert migrate_legacy_bubble_gradient_direction(label) != label
+    manager = _manager(tmp_path, org)
+    section = {**manager.get("widgets")["spotify_visualizer"], "bubble_gradient_direction": label}
+    section.pop("bubble_gradient_semantics_version", None)
+    manager.set("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    stored = manager.get("widgets.spotify_visualizer")
+    assert stored["bubble_gradient_direction"] == label
+    assert stored["bubble_gradient_semantics_version"] == CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION
+    assert manager.flush(timeout=5.0)
+    assert _manager(tmp_path, org).get("widgets.spotify_visualizer")["bubble_gradient_direction"] == label
+
+
+# --- The flat dotted SST form is migrated like the nested one -------------------------------------------------------
+
+def test_the_flat_dotted_sst_form_is_migrated_like_the_nested_one():
+    from core.settings.sst_io import normalize_sst_snapshot
+    flat = {f"widgets.spotify_visualizer.{key}": value for key, value in _old_section().items()}
+    flat["widgets.clock.enabled"] = False
+    normalized = normalize_sst_snapshot(flat)
+    widgets = normalized["widgets"]
+    assert not [key for key in widgets if "." in key]
+    _assert_migrated(widgets["spotify_visualizer"])
+    assert widgets["clock"] == {"enabled": False}
+    nested = normalize_sst_snapshot({"widgets": {"spotify_visualizer": _old_section()}})
+    assert widgets["spotify_visualizer"] == nested["widgets"]["spotify_visualizer"]

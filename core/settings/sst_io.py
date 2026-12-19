@@ -612,6 +612,20 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
             normalized[key] = value
 
     widgets = normalized.get("widgets")
+    if isinstance(widgets, Mapping):
+        # The flat dotted form (``widgets.<widget>.<leaf>``) lands here as ``<widget>.<leaf>``: fold it into its widget's
+        # section (a nested value wins), so the Visualizer's migration sees every leaf it must read.
+        folded: Dict[str, Any] = {key: (dict(value) if isinstance(value, Mapping) else value)
+                                  for key, value in widgets.items() if not (isinstance(key, str) and "." in key)}
+        for key, value in widgets.items():
+            if isinstance(key, str) and "." in key:
+                widget, leaf = key.split(".", 1)
+                section = folded.setdefault(widget, {})
+                if isinstance(section, dict):
+                    section.setdefault(leaf, value)
+                else:
+                    folded[key] = value
+        widgets = normalized["widgets"] = folded
     if isinstance(widgets, Mapping) and isinstance(widgets.get("spotify_visualizer"), Mapping):
         normalized["widgets"] = {**widgets, "spotify_visualizer": migrate_visualizer_section(widgets["spotify_visualizer"])}
     accessibility = normalized.get("accessibility")

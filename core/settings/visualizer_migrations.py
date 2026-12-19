@@ -328,44 +328,66 @@ LEGACY_VISUALIZER_KEYS: frozenset[str] = frozenset({
 })
 
 
-def _scoped(data: Mapping[str, Any], key: str, prefix: str) -> tuple[bool, Any]:
-    if key in data:
-        return True, data[key]
-    dotted = f"{prefix}.{key}"
-    if dotted in data:
-        return True, data[dotted]
-    return False, None
-
-
-def find_legacy_visualizer_input(data: Mapping[str, Any], *, prefix: str = PREFIX) -> list[str]:
-    """What in ``data`` a load migration would still read (empty: nothing). Costs a set intersection and one scan."""
-    found = sorted(LEGACY_VISUALIZER_KEYS.intersection(data))
+def _legacy_visualizer_entries(data: Mapping[str, Any], prefix: str) -> list[tuple[str, str]]:
+    """Each stored key a load migration would still read, with how it reads (the key, or the key and its value)."""
+    entries = [(key, key) for key in sorted(LEGACY_VISUALIZER_KEYS.intersection(data))]
     dotted = f"{prefix}."
     for key in data:
         if type(key) is not str:
             continue
         if key.startswith(RETIRED_VISUALIZER_PREFIXES):
-            found.append(key)
+            entries.append((key, key))
         elif key.startswith(dotted):
             leaf = key[len(dotted):]
             if leaf in LEGACY_VISUALIZER_KEYS or leaf.startswith(RETIRED_VISUALIZER_PREFIXES):
-                found.append(key)
-    present, mode = _scoped(data, "mode", prefix)
-    if present and str(mode or "").strip().lower() in RETIRED_VISUALIZER_MODE_IDS:
-        found.append(f"mode={mode!r}")
-    present, activation = _scoped(data, "mode_activation", prefix)
-    if present and isinstance(activation, Mapping) and any(is_retired_visualizer_mode(m) for m in activation):
-        found.append("mode_activation (a retired mode)")
-    present, style = _scoped(data, "shockwave_grid_wire_display", prefix)
-    if present and style in RETIRED_NEON_SURFACE_STYLES:
-        found.append(f"shockwave_grid_wire_display={style!r}")
-    present, finish = _scoped(data, "sphere_finish", prefix)
-    if present and str(finish).strip().title() in LEGACY_SPHERE_MATERIAL_NAMES:
-        found.append(f"sphere_finish={finish!r}")
-    present, version = _scoped(data, "bubble_gradient_semantics_version", prefix)
-    if present and get_bubble_gradient_semantics_version(data, prefix=prefix) < CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION:
-        found.append(f"bubble_gradient_semantics_version={version!r}")
-    return found
+                entries.append((key, key))
+
+    def scoped(leaf: str) -> tuple[str | None, Any]:
+        for key in (leaf, f"{prefix}.{leaf}"):
+            if key in data:
+                return key, data[key]
+        return None, None
+
+    key, mode = scoped("mode")
+    if key and str(mode or "").strip().lower() in RETIRED_VISUALIZER_MODE_IDS:
+        entries.append((key, f"mode={mode!r}"))
+    key, activation = scoped("mode_activation")
+    if key and isinstance(activation, Mapping) and any(is_retired_visualizer_mode(m) for m in activation):
+        entries.append((key, "mode_activation (a retired mode)"))
+    key, style = scoped("shockwave_grid_wire_display")
+    if key and style in RETIRED_NEON_SURFACE_STYLES:
+        entries.append((key, f"shockwave_grid_wire_display={style!r}"))
+    key, finish = scoped("sphere_finish")
+    if key and str(finish).strip().title() in LEGACY_SPHERE_MATERIAL_NAMES:
+        entries.append((key, f"sphere_finish={finish!r}"))
+    key, version = scoped("bubble_gradient_semantics_version")
+    if key and get_bubble_gradient_semantics_version(data, prefix=prefix) < CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION:
+        entries.append((key, f"bubble_gradient_semantics_version={version!r}"))
+        # An old label without its old version would read as current: the label leaves with it.
+        label_key, _label = scoped("bubble_gradient_direction")
+        if label_key:
+            entries.append((label_key, label_key))
+    return entries
+
+
+def find_legacy_visualizer_input(data: Mapping[str, Any], *, prefix: str = PREFIX) -> list[str]:
+    """What in ``data`` a load migration would still read (empty: nothing). Costs a set intersection and one scan."""
+    return [label for _key, label in _legacy_visualizer_entries(data, prefix)]
+
+
+def quarantine_unmigrated_visualizer_input(
+    data: Mapping[str, Any], *, prefix: str = PREFIX,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Split ``data`` into what the live path may read and what a load migration could not migrate.
+
+    The second part is what the profile seam preserves on disk apart from the live section (``SettingsManager``'s
+    Visualizer quarantine): a key no migration consumed would otherwise make every later normalisation refuse the
+    whole section, so the user would be stuck. Nothing is dropped: the two parts hold every key of ``data``."""
+    stuck = {key for key, _label in _legacy_visualizer_entries(data, prefix)}
+    if not stuck:
+        return dict(data), {}
+    live = {key: value for key, value in data.items() if key not in stuck}
+    return live, {key: data[key] for key in data if key in stuck}
 
 
 def refuse_legacy_visualizer_input(data: Mapping[str, Any], *, prefix: str = PREFIX, where: str) -> None:
