@@ -71,27 +71,26 @@ of this table: it is a re-baseline (9.2).
 
 ### 1.2 Growing the stores without recapturing them (operator, 19 Dec 2026)
 
-The stores grow with the product: primitives, modes and optimisations keep landing, so a store is extended, never
-re-taken whole, and every run answers one question once.
+The stores grow with the product: primitives, modes and optimisations keep landing, and an uplift is usually backported
+to the existing modes (operator, 19 Dec). So the two layers do different jobs.
 
-- **A new feature or primitive adds; it never recaptures.** Both layers hold newer features off (11.2): an older L
-  capture judges over its own names and an older P window draws with the feature off, so neither moves. The feature
-  gets its own admitted sentinel or window, captured with its names; nothing older is re-run. The refusal of a run that
-  sets a newer feature to anything but off (Small_Changes box 4.5) is what makes this safe, and lands before the next
-  primitive.
-- **P is the identity gate; screenshots accept a look.** A change meant to leave pixels alone (most optimisations, a
-  refactor, a settings restructure) is proven by the P compare alone: exact, every frame of the window, unattended, in
-  minutes, and it sees a one-level or one-frame difference no 3x sheet shows. A change meant to alter pixels (an
-  intended look, VRS, a lower-resolution stage) moves P by design: it is accepted on before/after 3x sheets of the named
-  area over the operator's wallpapers, then only the windows it moved are re-captured (9.2). Screenshots never stand in
-  for P, and P never judges whether a new look is right.
-- **P sets stay minimal.** Per mode: the canonical window plus branch sentinels chosen as a pairwise covering array of
-  the branch switches (every pair of switch values appears in some run), not their full product. Re-captures are also
-  the moment to trim: Neon Lake's 191 branch runs (its six switches and terrain origin in full product, about 19 min)
-  become about ten, and Extruded Spectrum's 21 about six.
-- **Recapture only on two grounds** (9.2): an accepted pixel change in a window, or a milestone that moves every hash
-  (a Vulkan, Qt, driver or shader-compiler change). A milestone re-captures the minimal set once, queued with the
-  displays off, never piecemeal.
+- **L is the behaviour guard, and it grows by adding.** The named digests judge over their own names, so a new feature
+  adds its own admitted sentinel, captured with its names, and nothing older is re-run. The refusal of a run that sets
+  a newer feature to anything but off (Small_Changes box 4.5) keeps that safe, and lands before the next primitive.
+- **P is only a small identity gate.** A backported uplift moves P by design, so P judges no look and protects little
+  across feature work. Its value is proving that pixel-preserving work stays pixel-identical: optimisations, refactors,
+  the settings rework. There it is exact, covers every frame of its window, runs unattended in minutes, and sees a
+  one-level or one-frame difference no 3x sheet shows.
+- **Screenshots accept a look.** A change meant to alter pixels is judged on before/after 3x sheets of the named area
+  over the operator's wallpapers, never by P.
+- **P stays minimal and is re-captured in batches.** Per mode it is the canonical window plus branch sentinels chosen
+  as a pairwise covering array of the branch switches (every pair of switch values appears in some run), not their full
+  product: Neon Lake's 191 branch runs (about 19 min) become about ten, Extruded Spectrum's 21 about six. It is
+  re-captured once after each accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler
+  change), queued with the displays off; never per feature.
+- **Open to the operator:** cut P further to the canonical windows alone, dropping the branch sentinels. That saves the
+  branch runs, but a pixel-preserving change that breaks only one switch's branch is then caught by L (when the state
+  moves) or not at all (when only the drawing does).
 
 ---
 
