@@ -276,6 +276,7 @@ Use it for EVERYTHING. EMBRACE IT. HOLD IT. DO NOT LET OTHERS KNOW YOU HAVE IT. 
 | `Shift+W` / `Shift+S`; `Shift+A` / `Shift+D` | Extruded Bubble camera pitch up/down; yaw left/right | [Just use the mouse]
 | `Q` / `E` | Extruded Bubble yaw left/right (alternative to Shift+A/D) | 
 | `R` | Reset framed 3D camera when admitted |
+| `O` | Start or stop a 3D visualizer's auto-rotate at the preset's Auto Rotate Speed (the Auto Rotate setting itself is unchanged) |
 | `PgUp` / `PgDown` | System volume up / down |
 | `Space` | Play/pause |
 | `Home` | Global media play/pause |

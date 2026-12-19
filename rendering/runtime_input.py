@@ -171,6 +171,7 @@ class RuntimeInputOwner(QObject):
     view_orbit_requested = Signal(float, float)
     view_orbit_finished = Signal()
     view_camera_reset_requested = Signal()
+    view_auto_rotate_toggle_requested = Signal()   # O: the 3D view turns or stops at its Auto Rotate Speed
     VIEW_ORBIT_DRAG_PIXELS_PER_STEP = 4.0
     # On the same shown 3D Visualizer, Alt + right drag moves it and Alt + wheel resizes it,
     # outside Edit (in interaction or Ctrl mode, like the orbit): the move as the pointer's
@@ -453,8 +454,19 @@ class RuntimeInputOwner(QObject):
             return True
         camera_reset = (key == Qt.Key.Key_R or text == "r" or native == 0x52) and not event.modifiers() & (
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
-        return not (camera_reset or self._view_orbit_key(event) is not None
+        return not (camera_reset or self._auto_rotate_key(event) or self._view_orbit_key(event) is not None
                     or self._framed_flight_enabled and self._flight_key(event) is not None)
+
+    @staticmethod
+    def _auto_rotate_key(event: QKeyEvent) -> bool:
+        """O without Ctrl or Alt: the 3D view starts or stops turning at its mode's Auto Rotate Speed."""
+        text = (event.text() or "").lower()
+        try:
+            native = int(event.nativeVirtualKey() or 0)
+        except Exception:
+            native = 0
+        return (event.key() == Qt.Key.Key_O or text == "o" or native == 0x4F) and not event.modifiers() & (
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
 
     def _takes_waking_key(self, event: QKeyEvent) -> bool:
         """The key that wakes the displays does nothing else (``waking_input``), nor does its repeat while held."""
@@ -532,6 +544,10 @@ class RuntimeInputOwner(QObject):
                                             | Qt.KeyboardModifier.AltModifier))):
             if not event.isAutoRepeat():
                 self.view_camera_reset_requested.emit()
+            return True
+        if self._view_orbit_enabled and self._auto_rotate_key(event):
+            if not event.isAutoRepeat():
+                self.view_auto_rotate_toggle_requested.emit()
             return True
         if self._view_orbit_enabled and self._framed_flight_enabled:
             flight_key = self._flight_key(event)

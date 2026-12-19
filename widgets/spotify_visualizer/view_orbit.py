@@ -601,15 +601,42 @@ def arm_view_auto_rotate(host: Any, mode_id: str, now: float, *, immediate: bool
     if after <= 0.0 or speed == 0.0:
         setattr(host, _AUTO, None)
         return None
+    return _start_auto_rotate(host, descriptor, mode_id, speed, float(now) if immediate else float(now) + after)
+
+
+def _start_auto_rotate(host: Any, descriptor: Any, mode_id: str, speed: float, start: float) -> AutoRotate:
+    """Publish the swivel of ``mode_id`` at ``speed`` (degrees a second) from ``start`` on, from its current turn."""
     turn_key = descriptor.view_orbit_settings[0]
     sweep = None
     if not descriptor.view_orbit_turn_wraps:
         from widgets.spotify_visualizer.config_applier import presentation_setting_range
         sweep = tuple(float(v) for v in presentation_setting_range(turn_key))
-    record = AutoRotate(mode_id, float(getattr(host, f"_{turn_key}")), speed / 180.0,
-                        float(now) if immediate else float(now) + after, sweep)
+    record = AutoRotate(mode_id, float(getattr(host, f"_{turn_key}")), speed / 180.0, float(start), sweep)
     setattr(host, _AUTO, record)
     return record
+
+
+def toggle_view_auto_rotate(host: Any, mode_id: str, now: float) -> bool | None:
+    """The O key (GUI thread): a swivel already turning stops where it has turned (that view becomes the settled
+    view); otherwise one starts now at the mode's Auto Rotate Speed, whether its Auto Rotate is on or not (the setting
+    and its After delay are untouched). True when one started, False when one stopped, None for a mode without Auto
+    Rotate or with no speed."""
+    try:
+        descriptor = get_visualizer_mode_descriptor(mode_id)
+    except (KeyError, ValueError):
+        return None
+    keys = descriptor.view_auto_rotate_settings
+    if not keys or not descriptor.view_orbit_settings:
+        return None
+    auto = getattr(host, _AUTO, None)
+    if isinstance(auto, AutoRotate) and auto.mode_id == mode_id and float(now) > auto.start:
+        _take_auto_rotation(host, mode_id, now)
+        return False
+    speed = float(getattr(host, f"_{keys[-1]}", 0.0) or 0.0)
+    if speed == 0.0:
+        return None
+    _start_auto_rotate(host, descriptor, mode_id, speed, float(now))
+    return True
 
 
 def set_view_orbit_rates(host: Any, mode_id: str, turn_steps: float, tilt_steps: float,

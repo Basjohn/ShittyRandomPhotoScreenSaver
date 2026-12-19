@@ -69,6 +69,7 @@ class QuickDisplayRuntime(QObject):
     view_orbit_requested = Signal(float, float)
     view_orbit_finished = Signal()
     view_camera_reset_requested = Signal()
+    view_auto_rotate_toggle_requested = Signal()
     visualizer_move_started = Signal()
     # Held-right pan over a pan-capable card (plan 1B.13): start, the global offset since the press, end.
     scene_pan_started = Signal()
@@ -271,6 +272,7 @@ class QuickDisplayRuntime(QObject):
         self._input.view_orbit_requested.connect(self.view_orbit_requested.emit)
         self._input.view_orbit_finished.connect(self.view_orbit_finished.emit)
         self._input.view_camera_reset_requested.connect(self.view_camera_reset_requested.emit)
+        self._input.view_auto_rotate_toggle_requested.connect(self.view_auto_rotate_toggle_requested.emit)
         self._scene.visualizer_camera_reset_requested.connect(self.view_camera_reset_requested.emit)
         self._input.visualizer_move_started.connect(self.visualizer_move_started.emit)
         self._input.visualizer_move_requested.connect(self.visualizer_move_requested.emit)

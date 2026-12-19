@@ -298,3 +298,30 @@ def test_a_preset_saved_without_its_view_keeps_its_lens_but_no_eye_offset(preset
     assert home[fov] == pytest.approx(saved[fov]), f"{mode}: the preset's lens was dropped"
     canonical[fov] = saved[fov]
     assert _flat(home) == _close(canonical), f"{mode}: a view-less preset kept an eye offset from another view"
+
+
+@pytest.mark.parametrize("mode", [d.mode_id for d in iter_visualizer_mode_descriptors()
+                                  if d.view_orbit_settings and d.view_auto_rotate_settings])
+def test_o_turns_the_view_and_its_stop_saves_where_it_turned_without_rearming(manager, mode, monkeypatch):
+    """The O key's route (operator, 19 Dec): the view turns at once at the mode's Auto Rotate Speed; the second press
+    stops it, saves the turned view once as a finished gesture does, and leaves no swivel armed (a stop stays
+    stopped). Custom: no authored preset is read (presets are mutable)."""
+    import engine.display_manager as dm
+    clock = [100.0]
+    monkeypatch.setattr(dm, "authored_now", lambda: clock[0])
+    writes = []
+    write = manager._write_quick_visualizer_view
+    manager._write_quick_visualizer_view = lambda *args: writes.append(dict(args[1])) or write(*args)
+    controller = manager.own(mode, vp.get_custom_preset_index(mode))
+    pres = controller.presentation_state
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+    turn_key = get_visualizer_mode_descriptor(mode).view_orbit_settings[0]
+    before = float(getattr(pres, f"_{turn_key}"))
+    manager._toggle_quick_visualizer_auto_rotate()
+    assert getattr(pres, "_view_orbit_auto_rotate") is not None and writes == []
+    clock[0] = 103.0
+    manager._toggle_quick_visualizer_auto_rotate()
+    turned = float(getattr(pres, f"_{turn_key}"))
+    assert turned != pytest.approx(before), f"{mode}: three seconds of O left the view where it was"
+    assert getattr(pres, "_view_orbit_auto_rotate") is None, f"{mode}: the stop re-armed the swivel"
+    assert len(writes) == 1 and writes[0][turn_key] == pytest.approx(turned)

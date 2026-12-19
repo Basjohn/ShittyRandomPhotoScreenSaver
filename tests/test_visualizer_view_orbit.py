@@ -670,3 +670,62 @@ def test_a_landscape_turn_stops_at_its_ends_instead_of_wrapping(mode):
     assert orbit_visualizer_view(host, mode, 1, 0)[turn] == seen[-1]
     back = [orbit_visualizer_view(host, mode, -1, 0)[turn] for _ in range(round(4.0 / turn_step))]
     assert all(b <= a for a, b in zip(back, back[1:])) and back[-1] < seen[-1]
+
+
+def test_o_starts_the_swivel_at_once_and_stops_it_where_it_turned(monkeypatch):
+    """The O key (operator, 19 Dec): turning now at the mode's Auto Rotate Speed, whatever Auto Rotate After says,
+    and stopped where it has turned; the stopped view is the settled view and holds still."""
+    from widgets.spotify_visualizer.view_orbit import toggle_view_auto_rotate
+
+    host = _auto_rotating(monkeypatch, after=60.0, speed=18.0)
+    turn, _tilt = view_orbit_settings("extruded_spectrum")
+    base = float(getattr(host, f"_{turn}"))
+    assert toggle_view_auto_rotate(host, "extruded_spectrum", 100.0) is True
+    assert _turn_difference(view_orbit_values(host, "extruded_spectrum", 105.0)[turn], base) == pytest.approx(0.5)
+    assert toggle_view_auto_rotate(host, "extruded_spectrum", 105.0) is False
+    stopped = float(getattr(host, f"_{turn}"))
+    assert _turn_difference(stopped, base) == pytest.approx(0.5)
+    assert view_orbit_values(host, "extruded_spectrum", 200.0)[turn] == pytest.approx(stopped)
+    # A swivel only armed (its After not yet passed) is not turning: O starts one now.
+    from widgets.spotify_visualizer.view_orbit import arm_view_auto_rotate
+    arm_view_auto_rotate(host, "extruded_spectrum", 300.0, immediate=False)
+    assert toggle_view_auto_rotate(host, "extruded_spectrum", 301.0) is True
+    assert _turn_difference(view_orbit_values(host, "extruded_spectrum", 306.0)[turn], stopped) == pytest.approx(0.5)
+
+
+def test_o_turns_extruded_bubble_at_its_speed_with_auto_rotate_off():
+    """Extruded Bubble's real declaration: its Auto Rotate toggle off (the default) does not stop O."""
+    from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
+    from widgets.spotify_visualizer.view_orbit import AutoRotate, toggle_view_auto_rotate
+
+    host = _host()
+    apply_presentation_vis_mode_kwargs(host, {"extruded_bubble_auto_rotate": False})
+    speed = float(getattr(host, "_extruded_bubble_auto_rotate_speed"))
+    assert speed > 0.0
+    assert toggle_view_auto_rotate(host, "extruded_bubble", 10.0) is True
+    record = getattr(host, "_view_orbit_auto_rotate")
+    assert isinstance(record, AutoRotate) and record.start == 10.0 and record.rate == pytest.approx(speed / 180.0)
+
+
+def test_o_does_nothing_without_auto_rotate_or_its_speed(monkeypatch):
+    from widgets.spotify_visualizer.view_orbit import toggle_view_auto_rotate
+
+    assert toggle_view_auto_rotate(_auto_rotating(monkeypatch, speed=0.0), "extruded_spectrum", 1.0) is None
+    assert toggle_view_auto_rotate(_host(), "sphere", 1.0) is None
+
+
+def test_the_o_key_asks_for_the_toggle_once_and_never_exits_while_the_view_orbits(qt_app):
+    from rendering.runtime_input import RuntimeInputOwner
+
+    owner = RuntimeInputOwner(interaction_mode_provider=lambda: False)
+    toggles, exits = [], []
+    owner.view_auto_rotate_toggle_requested.connect(lambda: toggles.append(True))
+    owner.exit_requested.connect(lambda: exits.append(True))
+    owner.set_view_orbit_enabled(True)
+    press = _key(QEvent.Type.KeyPress, Qt.Key.Key_O)
+    assert not owner._key_exits(press) and owner.handle_key_press(press)
+    assert owner.handle_key_press(_key(QEvent.Type.KeyPress, Qt.Key.Key_O, repeat=True))   # a held key: once
+    assert toggles == [True] and not exits
+    ctrl = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_O, Qt.KeyboardModifier.ControlModifier, "", False)
+    owner.handle_key_press(ctrl)
+    assert toggles == [True]                                                    # Ctrl+O is not the toggle

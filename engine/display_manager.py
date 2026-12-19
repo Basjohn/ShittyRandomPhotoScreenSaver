@@ -1610,6 +1610,26 @@ class DisplayManager(QObject):
         self._write_quick_visualizer_view(mode, {**home, **lens})
         self._refresh_quick_visualizer_edit_content_envelope()
 
+    def _toggle_quick_visualizer_auto_rotate(self) -> None:
+        """O: the current mode's 3D view starts turning now at its Auto Rotate Speed, or stops where it has turned,
+        that view then saved as a finished orbit's is (never re-armed: a stop stays stopped until the next camera
+        gesture or swap). Not a setting: Auto Rotate and its After delay are untouched."""
+        owner = self._quick_visualizer_owner
+        if owner is None or owner.is_retired:
+            return
+        from widgets.spotify_visualizer.view_orbit import toggle_view_auto_rotate, view_pose_values
+
+        mode_id = str(owner.controller.mode_id)
+        pres = owner.controller.presentation_state
+        now = authored_now()
+        turning = toggle_view_auto_rotate(pres, mode_id, now)
+        logger.info("[VIS_ORBIT] Auto rotate %s mode=%s", {True: "started", False: "stopped"}.get(turning, "unavailable"),
+                    mode_id)
+        if turning is False:
+            self._quick_view_orbit_pending = (mode_id, view_pose_values(pres, mode_id, now))
+            self._quick_view_pose_owner = owner
+            self._persist_quick_visualizer_view(settle_motion=False)
+
     def _persist_quick_visualizer_view(self, *, settle_motion: bool = True) -> None:
         """Settle and save a finished orbit once (no key held and no drag on any more)."""
 
@@ -3360,6 +3380,11 @@ class DisplayManager(QObject):
         )
         runtime.view_camera_reset_requested.connect(
             lambda *args, callback=self._reset_quick_visualizer_camera: live_unit_route(
+                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+            )
+        )
+        runtime.view_auto_rotate_toggle_requested.connect(
+            lambda *args, callback=self._toggle_quick_visualizer_auto_rotate: live_unit_route(
                 lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
             )
         )
