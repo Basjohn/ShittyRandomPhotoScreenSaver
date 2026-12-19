@@ -33,8 +33,12 @@ of the expanded Visualizer card.
   entry pays only the later entries' cost, and measure a save that closes a Feeds widget; Feeds committing rows
   (`feeds.py replace_rows`, 77 ms); a Visualizer model build's heightfield during a GC heap census
   (`normalize_heightfield`, 184 ms: the census is the opt-in `--life` diagnostic's, not the product's); about ten 45-83
-  ms stalls with no Python frame (Qt/native). Settings opening at 00:34:03 (2 s, paused by design; the dialog built in
-  393 ms) is not a defect. Map:
+  ms stalls with no Python frame (Qt/native). Not reproduced hidden (19 Dec: `native_stall_hunt` 3 min cached and
+  `native_stall_hunt_live` 4 min with `--updates`, D1, frame trace: no gap over 40 ms between startup and exit), so they
+  live in the visible present path (DWM, the driver) or in other programs' load: next, a visible D1 run of a few minutes
+  beside `tools/gpu_present_trace.py` at a quiet time (it takes the operator's TV). Feeds' `replace_rows` (77 ms, twice
+  in 90 min) is QML building new story delegates at `endInsertRows`; the artwork is already asynchronous. Settings
+  opening at 00:34:03 (2 s, paused by design; the dialog built in 393 ms) is not a defect. Map:
   `.artifacts/evidence/settings/preset_click_cost/20261219/stall_map.py logs/gui_stall_stacks.log`.
 - [ ] **Extruded Bubble: a hard-edged dark sliver on some bubbles' inner top rim (Kelp Cathedral, 18 Dec).** A short
       dark crescent cut off by a horizontal edge, seen at 3x on orbiting Kelp stills
