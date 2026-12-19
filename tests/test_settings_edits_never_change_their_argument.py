@@ -242,9 +242,11 @@ CASES = {
         lambda value: importlib.import_module(
             "core.settings.sphere_analysis_contract").normalize_sphere_analysis_notches(value)),
     "sst_io.normalize_sst_snapshot": (
-        lambda s: {"widgets.clock.enabled": True, "widgets": {"clock": {"position": "Top Left"}},
-                   "transitions": {"type": "Random"},
-                   "accessibility": {"pause": {"opacity": 0.5}}},          # the retired overall opacity is folded
+        # A nested section before a dotted key into it (the dotted key lands in the section), and the retired
+        # overall Paused Opacity (folded).
+        lambda s: {"accessibility": {"pause": {"opacity": 0.5}}, "accessibility.dimming.enabled": True,
+                   "widgets": {"clock": {"position": "Top Left"}}, "widgets.clock.enabled": True,
+                   "transitions": {"type": "Random"}},
         lambda value: importlib.import_module("core.settings.sst_io").normalize_sst_snapshot(value)),
     "stored_values.share_unchanged": (
         lambda s: {"old": {"a": {"b": 1}, "c": [1]}, "new": {"a": {"b": 2}, "c": [1], "d": {"e": [2]}}},
