@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from core.settings.visualizer_retired_modes import (
-    _RETIRED_VISUALIZER_KEYS,
+    RETIRED_VISUALIZER_KEYS,
     strip_retired_visualizer_settings,
 )
 
@@ -31,10 +31,15 @@ def test_projection_control_default_and_typed_field_are_gone(key) -> None:
     from core.settings.models import SpotifyVisualizerSettings
     from core.settings.visualizer_mode_settings import spec_control
 
-    assert key in _RETIRED_VISUALIZER_KEYS
+    assert key in RETIRED_VISUALIZER_KEYS
     assert spec_control(key) is None
     assert key not in require_canonical_default(_PREFIX)
-    model = SpotifyVisualizerSettings.from_mapping({key: "Orthographic"}, apply_preset_overlay=False)
+    from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
+
+    with pytest.raises(LegacyVisualizerInput):  # dropped where input is loaded, refused after
+        SpotifyVisualizerSettings.from_mapping({key: "Orthographic"}, apply_preset_overlay=False)
+    model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section({key: "Orthographic"}),
+                                                   apply_preset_overlay=False)
     assert not hasattr(model, key)
     assert not any(name.endswith(key) for name in model.to_dict())
     # The FOV no longer depends on a projection condition.

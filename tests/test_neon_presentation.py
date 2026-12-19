@@ -9,6 +9,7 @@ from rendering.gl_programs.neon_lake_basin_program import basin_pixel_scale, _GR
 def test_horizon_width_is_one_canonical_editable_render_control():
     from dataclasses import asdict
     from core.settings.models import SpotifyVisualizerSettings
+    from core.settings.visualizer_migrations import migrate_visualizer_section
     from core.settings.visualizer_mode_settings import require_mode_settings, Slider
 
     key='shockwave_grid_horizon_thickness'
@@ -17,7 +18,8 @@ def test_horizon_width_is_one_canonical_editable_render_control():
     for width in (0.0, .7, 1.8, 4.0):
         model=SpotifyVisualizerSettings.from_mapping({key:width},apply_preset_overlay=False,resolve_preset_indices=False)
         assert asdict(model)[key] == pytest.approx(width)
-        assert asdict(SpotifyVisualizerSettings.from_mapping(asdict(model),apply_preset_overlay=False,resolve_preset_indices=False))[key] == pytest.approx(width)
+        # The model's fields hold its active-mode mirrors under the old shared names: loaded, not hot, input.
+        assert asdict(SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(asdict(model)),apply_preset_overlay=False,resolve_preset_indices=False))[key] == pytest.approx(width)
 
 
 @pytest.mark.parametrize("dpr", [1.0, 1.25, 1.5, 2.0])

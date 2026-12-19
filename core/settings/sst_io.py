@@ -32,6 +32,7 @@ from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.transition_retired import strip_retired_transition_settings
 from core.settings.structured_input_compat import normalize_legacy_structured_mapping_shape
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
+from core.settings.visualizer_migrations import migrate_visualizer_custom_cache, migrate_visualizer_section
 from core.settings.visualizer_presets import (
     normalize_visualizer_custom_snapshot_cache,
 )
@@ -565,7 +566,11 @@ def preview_import_from_sst(mgr: "SettingsManager", path: str, merge: bool = Tru
 
 
 def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
-    """Coerce legacy flat SST snapshots into the canonical nested form."""
+    """Coerce legacy flat SST snapshots into the canonical nested form.
+
+    The SST input seam of the Visualizer load migrations (``core.settings.visualizer_migrations``): the
+    ``spotify_visualizer`` section and the Custom cache are migrated here, once, for an import, its preview and its
+    category list; nothing after this migrates them."""
     normalized: Dict[str, Any] = {}
     # Read the complete incoming RAW profile before normalizing its mode-local
     # Custom cache; section order must not replace borrowed historical values
@@ -588,7 +593,8 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
         if key in STRUCTURED_SETTINGS_ROOTS:
             if isinstance(value, Mapping):
                 normalized[key] = (
-                    normalize_visualizer_custom_snapshot_cache(value, raw_profile_source=raw_profile_source)
+                    normalize_visualizer_custom_snapshot_cache(
+                        migrate_visualizer_custom_cache(value, raw_profile_source=raw_profile_source))
                     if key == 'visualizer_custom_presets'
                     else dict(value)
                 )
@@ -605,6 +611,9 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
         else:
             normalized[key] = value
 
+    widgets = normalized.get("widgets")
+    if isinstance(widgets, Mapping) and isinstance(widgets.get("spotify_visualizer"), Mapping):
+        normalized["widgets"] = {**widgets, "spotify_visualizer": migrate_visualizer_section(widgets["spotify_visualizer"])}
     accessibility = normalized.get("accessibility")
     if isinstance(accessibility, dict):
         fold_paused_opacity_in_section(accessibility)       # the retired overall Paused Opacity, before it is skipped

@@ -19,12 +19,12 @@ from typing import Any, Callable, Dict, Mapping, Tuple
 from core.logging.logger import get_logger
 from core.settings import visualizer_presets as vp
 from core.settings.disk_owner import file_action
-from core.settings.visualizer_settings_contract import LEGACY_GLOBAL_SHARED_VISUAL_KEYS
-from core.settings.visualizer_settings_snapshot import _TECHNICAL_GLOBAL_KEYS, normalize_visualizer_mode_payload
+from core.settings.visualizer_settings_contract import LEGACY_GLOBAL_SHARED_VISUAL_KEYS, PER_MODE_BASELINE_KEYS
+from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
 
 logger = get_logger(__name__)
 
-MANDATORY_TECH_SUFFIXES: Tuple[str, ...] = tuple(sorted(_TECHNICAL_GLOBAL_KEYS))
+MANDATORY_TECH_SUFFIXES: Tuple[str, ...] = tuple(sorted(key for key, _coerce in PER_MODE_BASELINE_KEYS))
 DEPRECATED_AUTHORED_GLOBAL_KEYS: Tuple[str, ...] = (
     "bar_fill_color",
     "bar_border_color",

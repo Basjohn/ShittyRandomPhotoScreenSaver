@@ -397,16 +397,23 @@ def test_engine_drops_history_from_frames_consumed_after_demand_ends(qt_app, mon
 def test_snapshot_restore_never_reinstates_retired_keys():
     from core.settings.default_contract import require_canonical_default
     from core.settings.visualizer_presets import restore_visualizer_snapshot
-    from core.settings.visualizer_retired_modes import _RETIRED_VISUALIZER_KEYS
+    from core.settings.visualizer_retired_modes import RETIRED_VISUALIZER_KEYS
 
     cfg = require_canonical_default("widgets.spotify_visualizer")
     payload = {"mode": "oscilloscope", "osc_gain": 2.25}
-    for key in _RETIRED_VISUALIZER_KEYS:
+    for key in RETIRED_VISUALIZER_KEYS:
         payload[key] = 123
         payload[f"widgets.spotify_visualizer.{key}"] = 123
-    restore_visualizer_snapshot("oscilloscope", cfg, payload)
+    from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section
+
+    # A snapshot holding retired keys is refused (Custom caches are migrated at load), and changes nothing.
+    before = dict(cfg)
+    with pytest.raises(LegacyVisualizerInput):
+        restore_visualizer_snapshot("oscilloscope", cfg, payload)
+    assert cfg == before
+    restore_visualizer_snapshot("oscilloscope", cfg, migrate_visualizer_section(payload))
     assert cfg["osc_gain"] == 2.25  # Restore still applies a live owned key.
-    assert not {key.removeprefix("widgets.spotify_visualizer.") for key in cfg} & _RETIRED_VISUALIZER_KEYS
+    assert not {key.removeprefix("widgets.spotify_visualizer.") for key in cfg} & RETIRED_VISUALIZER_KEYS
 
 
 @pytest.mark.parametrize("count,alphas", [(2, ()), (0, (1.0,)), (5, (0.5, 1.0)), (385, (1.0,))],

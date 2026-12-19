@@ -15,7 +15,7 @@ from core.settings.visualizer_mode_registry import (
     is_mode_active,
     resolve_effective_enabled_modes,
 )
-from core.settings.visualizer_settings_snapshot import (
+from core.settings.visualizer_migrations import (
     migrate_legacy_visualizer_mode_activation_schema,
 )
 

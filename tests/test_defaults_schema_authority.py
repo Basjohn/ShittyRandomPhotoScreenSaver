@@ -369,7 +369,7 @@ def test_retired_visualizer_growth_is_invalidated_once_not_preserved_as_schema()
     visualizer = defaults["widgets"]["spotify_visualizer"]
     snapshot_visualizer = snapshot["widgets"]["spotify_visualizer"]
     model = _text("core/settings/models/_spotify_visualizer.py")
-    normalizer = _text("core/settings/visualizer_settings_snapshot.py")
+    normalizer = _text("core/settings/visualizer_migrations.py")  # retired where input is loaded
 
     retired = {
         "spectrum_growth",

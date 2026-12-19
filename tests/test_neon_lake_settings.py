@@ -18,6 +18,7 @@ def _packed_host(mode='shockwave_grid'):
 
 
 def test_old_profiles_get_default_terrain_and_explicit_terrain_is_strict_and_detached():
+    from core.settings.visualizer_migrations import migrate_visualizer_custom_cache, migrate_visualizer_section
     from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
     from core.settings.visualizer_presets import build_normalized_custom_snapshot, normalize_visualizer_custom_snapshot_cache
 
@@ -26,25 +27,29 @@ def test_old_profiles_get_default_terrain_and_explicit_terrain_is_strict_and_det
            "shockwave_grid_wave_amplitude": 0.61, "shockwave_grid_profile_floor": 0.22,
            "shockwave_grid_drop_speed": 1.77, "shockwave_grid_input_gain": 0.81,
            "shockwave_grid_manual_floor": 0.17, "shockwave_grid_mirrored": False}
-    normalized = normalize_visualizer_section_mapping(old, apply_preset_overlay=False)
+    # An old profile is migrated where it is loaded (the retired overflow leaf goes there), then normalised.
+    loaded = migrate_visualizer_section(old)
+    normalized = normalize_visualizer_section_mapping(loaded, apply_preset_overlay=False)
     canonical = require_canonical_default("widgets.spotify_visualizer.shockwave_grid_terrain")
     assert normalized["shockwave_grid_terrain"] == canonical
     assert "shockwave_grid_allow_overflow" not in normalized
     for key, value in old.items():
         if key != "shockwave_grid_allow_overflow":
             assert normalized[key] == value
-    cached = normalize_visualizer_custom_snapshot_cache({"shockwave_grid": old})["shockwave_grid"]
+    cached = normalize_visualizer_custom_snapshot_cache(
+        migrate_visualizer_custom_cache({"shockwave_grid": old}))["shockwave_grid"]
     assert cached["shockwave_grid_terrain"] == canonical
     assert cached["shockwave_grid_shape_nodes"] == old["shockwave_grid_shape_nodes"]
     assert "shockwave_grid_allow_overflow" not in cached
     authored = deepcopy(FIELD)
-    model = SpotifyVisualizerSettings.from_mapping({**old, "shockwave_grid_terrain": authored}, apply_preset_overlay=False)
+    model = SpotifyVisualizerSettings.from_mapping({**loaded, "shockwave_grid_terrain": authored},
+                                                   apply_preset_overlay=False)
     authored["heights"][0] = 0.91
     saved = model.to_dict()["widgets.spotify_visualizer.shockwave_grid_terrain"]
     assert saved == FIELD
     saved["heights"][0] = 0.99
     assert model.shockwave_grid_terrain == FIELD
-    snapshot = build_normalized_custom_snapshot("shockwave_grid", {**old, "shockwave_grid_terrain": FIELD})
+    snapshot = build_normalized_custom_snapshot("shockwave_grid", {**loaded, "shockwave_grid_terrain": FIELD})
     assert snapshot["shockwave_grid_terrain"] == FIELD
     for bad in (None, {"version": 1, "size": 3, "heights": [0.0] * 8}):
         with pytest.raises(ValueError, match="heightfield"):

@@ -30,7 +30,6 @@ from typing import Any, Dict, List, Mapping, TYPE_CHECKING
 
 from core.logging.logger import get_logger
 from core.visualizer_preset_tree import replace_curated_visualizer_preset_tree
-from core.settings.default_contract import require_canonical_default
 from core.settings.disk_owner import DISK_OWNER
 from core.settings.visualizer_preset_indices import (
     get_missing_preset_fallback_index,          # noqa: F401  intentional re-export
@@ -42,15 +41,7 @@ from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     get_preset_key,
     get_setting_prefixes,
-    get_owned_mode_setting_keys,
     get_visualizer_view_pose_keys,
-)
-from core.settings.visualizer_settings_contract import (
-    LEGACY_GLOBAL_SHARED_VISUAL_KEYS,
-    migrate_legacy_sphere_finish_keys,
-    migrate_legacy_sphere_control_keys,
-    normalize_spectrum_render_mode,
-    strip_legacy_global_technical_keys,
 )
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
@@ -159,7 +150,6 @@ def extract_visualizer_snapshot(mode_key: str, spotify_vis_config: Mapping[str, 
 
 
 def build_normalized_custom_snapshot(mode_key: str, spotify_vis_config: Mapping[str, Any]) -> Dict[str, Any]:
-    spotify_vis_config = strip_legacy_global_technical_keys(spotify_vis_config)
     normalized_live = normalize_visualizer_section_mapping(
         dict(spotify_vis_config),
         apply_preset_overlay=False,
@@ -193,18 +183,14 @@ def normalize_visualizer_custom_snapshot_cache(
     cache: Mapping[str, Any],
     *,
     unchanged_from: Mapping[str, Any] | None = None,
-    raw_profile_source: Mapping[str, Any] | None = None,
 ) -> Dict[str, Dict[str, Any]]:
     """Return the canonical ``mode -> snapshot`` Custom-cache mapping.
 
-    Early JSON snapshots flattened this structured root into keys such as
-    ``bubble.bubble_growth``.  That shipped shape is migrated once by
-    ``SettingsManager``.  Valid nested mode mappings are authoritative; flat
-    material for the same mode is discarded rather than merged into a user
-    snapshot.
-
-    Unknown or malformed entries fail loudly.  Silently keeping an unreadable
-    cache would make the user-owned Custom slot look valid until restoration.
+    The cache is current input: a stored or imported one was migrated where it was loaded
+    (``core.settings.visualizer_migrations.migrate_visualizer_custom_cache``: retired modes, the early flat
+    ``mode.leaf`` shape, a borrowed profile). A retired mode's or a flat entry here is refused
+    (``LegacyVisualizerInput``); any other unknown or malformed entry fails loudly too, since silently keeping an
+    unreadable cache would make the user-owned Custom slot look valid until restoration.
 
     ``unchanged_from`` is the cache as already stored: a mode's snapshot equal to
     its stored one is kept as it is rather than normalized again (each normalization
@@ -213,59 +199,29 @@ def normalize_visualizer_custom_snapshot_cache(
 
     if not isinstance(cache, Mapping):
         raise TypeError("visualizer Custom cache must be a mapping")
-    from core.settings.visualizer_retired_modes import strip_retired_visualizer_custom_cache
+    from core.settings.visualizer_migrations import LegacyVisualizerInput
+    from core.settings.visualizer_retired_modes import is_retired_visualizer_mode
 
-    cache = strip_retired_visualizer_custom_cache(cache)
-
-    nested: Dict[str, Dict[str, Any]] = {}
-    flat: Dict[str, Dict[str, Any]] = {}
-    invalid: list[str] = []
     known_modes = set(MODES)
-
-    for raw_key, value in cache.items():
-        key = str(raw_key)
-        if key in known_modes:
-            if not isinstance(value, Mapping):
-                invalid.append(key)
-                continue
-            nested[key] = deepcopy(dict(value))
-            continue
-
-        mode_key, separator, payload_key = key.partition(".")
-        if separator and mode_key in known_modes and payload_key:
-            flat.setdefault(mode_key, {})[payload_key] = deepcopy(value)
-            continue
-        invalid.append(key)
-
+    legacy = sorted(str(key) for key in cache if str(key) not in known_modes
+                    and (is_retired_visualizer_mode(key) or str(key).partition(".")[0] in known_modes))
+    if legacy:
+        raise LegacyVisualizerInput(
+            "visualizer Custom cache holds entries migrated only at load: " + ", ".join(legacy))
+    invalid = sorted(str(key) for key, value in cache.items()
+                     if str(key) not in known_modes or not isinstance(value, Mapping))
     if invalid:
-        raise ValueError(
-            "visualizer Custom cache contains invalid entries: "
-            + ", ".join(sorted(invalid))
-        )
+        raise ValueError("visualizer Custom cache contains invalid entries: " + ", ".join(invalid))
 
-    for mode_key, payload in flat.items():
-        if mode_key not in nested:
-            nested[mode_key] = payload
     stored = unchanged_from if isinstance(unchanged_from, Mapping) else {}
-    for mode_key, payload in list(nested.items()):
+    nested: Dict[str, Dict[str, Any]] = {}
+    for raw_key, value in cache.items():
+        mode_key = str(raw_key)
+        payload = deepcopy(dict(value))
         if mode_key in stored and stored[mode_key] == payload:
+            nested[mode_key] = payload
             continue
         owned = _filter_snapshot_payload_ownership(mode_key, payload)
-        if isinstance(raw_profile_source, Mapping):
-            from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-            from core.settings.visualizer_settings_contract import migrate_profile_lender_owned_settings
-            descriptor = get_visualizer_mode_descriptor(mode_key)
-            if descriptor.profile_migration_source_mode and not descriptor.lender_preset_resolved:
-                # Historical mode-local Custom snapshots did not contain the
-                # RAW borrowed analysis profile. Promote it from the same
-                # persisted section before canonical filling can erase it.
-                source_prefix = f"{descriptor.profile_migration_source_mode}_"
-                source_values = {
-                    key: value for key, value in raw_profile_source.items()
-                    if str(key).removeprefix("widgets.spotify_visualizer.").startswith(source_prefix)
-                }
-                migrated = migrate_profile_lender_owned_settings({**source_values, **owned})
-                owned = _filter_snapshot_payload_ownership(mode_key, migrated)
         nested[mode_key] = custom_slot_entry(mode_key, normalize_visualizer_mode_payload(mode_key, owned), payload)
     return nested
 
@@ -287,7 +243,7 @@ def resolve_visualizer_activation_payload(
     prefix: str = "widgets.spotify_visualizer",
 ) -> VisualizerActivationPayload:
     """Resolve one canonical runtime/settings activation payload."""
-    source = strip_legacy_global_technical_keys(config)
+    source: Mapping[str, Any] = config if isinstance(config, Mapping) else {}
     normalized_live = normalize_visualizer_section_mapping(
         source,
         prefix=prefix,
@@ -353,15 +309,10 @@ def restore_visualizer_snapshot(
 ) -> bool:
     if not isinstance(payload, Mapping):
         return False
-    from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
-
-    # A snapshot saved before a key was retired (the pre-rework Oscilloscope's) must not bring it
-    # back; migrations have already read it by the time a snapshot is restored.
-    payload = _filter_snapshot_payload_ownership(mode_key, strip_retired_visualizer_settings(payload))
-    sanitized = strip_legacy_global_technical_keys(spotify_vis_config)
-    if dict(sanitized) != dict(spotify_vis_config):
-        spotify_vis_config.clear()
-        spotify_vis_config.update(sanitized)
+    # The snapshot is current (a stored Custom cache was migrated at load): an old one is refused, never restored.
+    from core.settings.visualizer_migrations import refuse_legacy_visualizer_input
+    refuse_legacy_visualizer_input(payload, where="restore_visualizer_snapshot")
+    payload = _filter_snapshot_payload_ownership(mode_key, payload)
     changed = False
     prefixes = MODE_KEY_PREFIXES.get(mode_key, [])
     view_keys = frozenset(get_visualizer_view_pose_keys(mode_key))
@@ -689,13 +640,15 @@ def _collect_visualizer_sections(payload: Mapping[str, Any]) -> List[Mapping[str
 def resolve_preset_payload_settings(mode: str, payload: Mapping[str, Any]) -> Dict[str, Any]:
     """The mode settings a preset payload resolves to when it is loaded (empty: it holds none).
 
-    The curated loader's own admission: every visualizer section, forward migration, mode filtering
-    and canonical normalisation. The view pose is never part of the result (it is ``starting_view``)."""
+    The curated loader's own admission and the one place a preset file is migrated
+    (``core.settings.visualizer_migrations.migrate_preset_section``): every visualizer section, forward migration,
+    mode filtering and canonical normalisation. The view pose is never part of the result (it is ``starting_view``)."""
+    from core.settings.visualizer_migrations import migrate_preset_section
+
     combined: Dict[str, Any] = {}
     for section in _collect_visualizer_sections(payload):
-        # Migrate first so legacy keys (e.g. rainbow_enabled) are converted
-        # to per-mode keys before the filter drops them.
-        migrated = _migrate_preset_settings(mode, dict(section))
+        # Migrate first so legacy keys (e.g. rainbow_enabled) become the mode's own before the filter drops them.
+        migrated = migrate_preset_section(mode, section)
         filtered = _filter_settings_for_mode(mode, migrated)
         if filtered:
             combined.update(filtered)
@@ -754,115 +707,9 @@ def _filter_settings_for_mode(mode: str, sv_settings: Mapping[str, Any]) -> Dict
             filtered[key] = value
         elif key in GLOBAL_ALLOWED_KEYS:
             filtered[key] = value
-        elif key in LEGACY_GLOBAL_SHARED_VISUAL_KEYS:
-            # Legacy curated payloads may still carry shared-authored bar styling.
-            # Keep those long enough for canonical mode-payload normalization to
-            # promote them into {mode}_bar_* keys instead of silently dropping
-            # the authored colors on load/repair.
-            filtered[key] = value
     # Ensure presets never flip the visualizer mode when applied.
     filtered["mode"] = mode
-    # Every preset/save/repair path shares forward retirement. Mode prefixes
-    # cannot retain a removed authority (e.g. framed scene overflow).
-    from core.settings.visualizer_retired_modes import strip_retired_visualizer_settings
-    return strip_retired_visualizer_settings(filtered)
-
-
-def _migrate_preset_settings(mode: str, settings: Dict[str, Any]) -> Dict[str, Any]:
-    """Apply forward-migrations for removed/renamed settings keys."""
-    if mode == "extruded_bubble":
-        from core.settings.visualizer_settings_contract import migrate_extruded_bubble_ray_controls
-        settings = migrate_extruded_bubble_ray_controls(settings)
-    if mode == "shockwave_grid":
-        from core.settings.visualizer_settings_contract import migrate_retired_neon_surface_style
-        settings = migrate_retired_neon_surface_style(settings)
-    if mode == "sphere":
-        settings = migrate_legacy_sphere_finish_keys(settings)
-        settings = migrate_legacy_sphere_control_keys(settings)
-
-    # Collapse accidental double-prefixed keys that older repair/tooling flows
-    # allowed through.
-    for _prefix in MODE_KEY_PREFIXES.get(mode, [""]):
-        if not _prefix:
-            continue
-        _double_prefix = f"{_prefix}{_prefix}"
-        for key in list(settings.keys()):
-            if not key.startswith(_double_prefix):
-                continue
-            normalized = f"{_prefix}{key[len(_double_prefix):]}"
-            if normalized not in settings:
-                settings[normalized] = settings[key]
-            settings.pop(key, None)
-
-    # spectrum_bar_profile → removed (curved is now always-on, shaping is parameterized)
-    if mode == "spectrum":
-        settings.pop("spectrum_bar_profile", None)
-        settings.pop("spectrum_curved_profile", None)
-        if "spectrum_render_mode" not in settings:
-            if "spectrum_single_piece" in settings:
-                settings["spectrum_render_mode"] = (
-                    "bars" if bool(settings.get("spectrum_single_piece")) else "segment"
-                )
-            else:
-                settings["spectrum_render_mode"] = require_canonical_default(
-                    "widgets.spotify_visualizer.spectrum_render_mode"
-                )
-        else:
-            settings["spectrum_render_mode"] = normalize_spectrum_render_mode(
-                settings.get("spectrum_render_mode"),
-                str(require_canonical_default(
-                    "widgets.spotify_visualizer.spectrum_render_mode"
-                )),
-            )
-
-        if "spectrum_unique_colors" not in settings:
-            if "spectrum_rainbow_per_bar" in settings:
-                settings["spectrum_unique_colors"] = bool(settings.get("spectrum_rainbow_per_bar"))
-            elif "rainbow_per_bar" in settings:
-                settings["spectrum_unique_colors"] = bool(settings.get("rainbow_per_bar"))
-            else:
-                settings["spectrum_unique_colors"] = require_canonical_default(
-                    "widgets.spotify_visualizer.spectrum_unique_colors"
-                )
-
-        settings.pop("spectrum_single_piece", None)
-        settings.pop("spectrum_rainbow_per_bar", None)
-        settings.pop("rainbow_per_bar", None)
-        settings.pop("spectrum_vocal_position", None)
-        _shape_default_keys = (
-            "spectrum_lane_strengths_mirrored",
-            "spectrum_lane_strengths_linear",
-            "spectrum_wave_amplitude",
-            "spectrum_profile_floor",
-            "spectrum_glow_enabled",
-            "spectrum_glow_intensity",
-            "spectrum_glow_color",
-            "spectrum_mirrored",
-            "spectrum_shape_nodes",
-        )
-        for _sk in _shape_default_keys:
-            if _sk not in settings:
-                settings[_sk] = require_canonical_default(
-                    f"widgets.spotify_visualizer.{_sk}"
-                )
-        settings.pop("spectrum_bass_emphasis", None)
-        settings.pop("spectrum_mid_suppression", None)
-    # rainbow_enabled / rainbow_speed → per-mode keys for modes that actually
-    # own the shared Rainbow product surface. Experimental modes may opt out in
-    # their descriptor; never synthesize persisted keys that the canonical
-    # schema/defaults intentionally do not contain.
-    rainbow_keys = get_owned_mode_setting_keys(mode, "rainbow")
-    if rainbow_keys:
-        _pm_re_key = rainbow_keys["rainbow_enabled"]
-        _pm_rs_key = rainbow_keys["rainbow_speed"]
-        if "rainbow_enabled" in settings and _pm_re_key not in settings:
-            settings[_pm_re_key] = settings["rainbow_enabled"]
-        if "rainbow_speed" in settings and _pm_rs_key not in settings:
-            settings[_pm_rs_key] = settings["rainbow_speed"]
-    settings.pop("rainbow_enabled", None)
-    settings.pop("rainbow_speed", None)
-
-    return settings
+    return filtered
 
 
 def _load_snapshot_presets(mode: str) -> Dict[int, VisualizerPreset]:

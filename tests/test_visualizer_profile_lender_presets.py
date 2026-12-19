@@ -12,6 +12,7 @@ from core.settings.visualizer_mode_registry import (
     get_visualizer_mode_descriptor,
 )
 from core.settings.visualizer_presets import apply_preset_to_config, get_custom_preset_index
+from core.settings.visualizer_migrations import migrate_visualizer_section
 from core.settings.visualizer_settings_contract import migrate_profile_lender_owned_settings
 from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
 from widgets.spotify_visualizer.technical_config import build_technical_cache, resolve_technical_config
@@ -150,7 +151,7 @@ def test_runtime_profile_resolution_has_no_other_mode_lenders() -> None:
 
 def test_legacy_extruded_fill_promotion_keeps_the_pre_alpha_body_opaque() -> None:
     legacy = SpotifyVisualizerSettings.from_mapping(
-        {"bar_fill_color": [17, 34, 51, 230]}, apply_preset_overlay=False
+        migrate_visualizer_section({"bar_fill_color": [17, 34, 51, 230]}), apply_preset_overlay=False
     )
     explicit = SpotifyVisualizerSettings.from_mapping(
         {"extruded_spectrum_bar_fill_color": [17, 34, 51, 230]},

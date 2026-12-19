@@ -54,8 +54,9 @@ def test_stored_intent_and_runtime_ranges_preserve_existing_bubble_behavior(key,
 
 @pytest.mark.parametrize('version,direction', [(0,'bottom'),(1,'bottom'),(2,'top')])
 def test_gradient_ingress_migrates_once_then_round_trips_canonically(version,direction):
+    from core.settings.visualizer_migrations import migrate_visualizer_section
     raw = {'bubble_gradient_direction':'top','bubble_gradient_semantics_version':version}
-    model = SpotifyVisualizerSettings.from_mapping(raw,apply_preset_overlay=False)
+    model = SpotifyVisualizerSettings.from_mapping(migrate_visualizer_section(raw),apply_preset_overlay=False)
     assert model.bubble_gradient_direction == direction
     saved = model.to_dict()
     assert saved['widgets.spotify_visualizer.bubble_gradient_semantics_version'] == 2

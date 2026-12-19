@@ -38,7 +38,12 @@ def test_flat_shipped_custom_cache_migrates_and_nested_snapshot_wins() -> None:
         "devcurve.devcurve_base_level": 0.7,
     }
 
-    normalized = normalize_visualizer_custom_snapshot_cache(cache)
+    from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_custom_cache
+
+    # The flat shape is migrated where the cache is loaded; its normalisation refuses it.
+    with pytest.raises(LegacyVisualizerInput):
+        normalize_visualizer_custom_snapshot_cache(cache)
+    normalized = normalize_visualizer_custom_snapshot_cache(migrate_visualizer_custom_cache(cache))
 
     # A valid nested mode snapshot wins over flat material for the same mode; a
     # mode present only as flat keys is migrated. Both are canonically
@@ -216,7 +221,7 @@ def test_missing_mode_cache_seeds_from_raw_section_before_first_mutation() -> No
         {
             "mode": mode,
             get_preset_key(mode): 0,
-            "devcurve_growth": 8.125,
+            "devcurve_base_level": 0.7,
         }
     )
     expected = build_normalized_custom_snapshot(mode, config)

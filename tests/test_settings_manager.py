@@ -13,6 +13,7 @@ import pytest
 
 from core.settings.settings_manager import SettingsManager
 from core.settings.default_contract import DASHBOARD_PROFILE, require_canonical_default
+from core.settings.visualizer_migrations import migrate_visualizer_custom_cache
 from core.settings.visualizer_presets import (
     normalize_visualizer_custom_snapshot_cache,
 )
@@ -591,7 +592,8 @@ class TestSettingsManagerDefaults:
         from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
 
         manager = _make_manager(tmp_path)
-        manager.set(
+        # A stale stored section (raw store: a retired key never passes a write, which refuses it).
+        manager._settings.setValue(
             "widgets",
             {
                 "spotify_visualizer": {
@@ -862,10 +864,10 @@ class TestSettingsManagerDefaults:
             storage_base_dir=storage_root,
         )
 
-        # Migration nests the flat cache and canonically materializes it (full
-        # mode-scoped config), matching the one cache-normalization authority.
+        # The load migration nests the flat cache and the schema's normalisation canonically materializes it
+        # (full mode-scoped config), matching the one cache-normalization authority.
         assert reloaded.get("visualizer_custom_presets") == (
-            normalize_visualizer_custom_snapshot_cache(flat_cache)
+            normalize_visualizer_custom_snapshot_cache(migrate_visualizer_custom_cache(flat_cache))
         )
         assert (
             reloaded._settings.metadata().get("visualizer_schema_version")
@@ -904,7 +906,7 @@ class TestSettingsManagerDefaults:
         # The route/geometry leak is stripped and the snapshot is canonically
         # materialized on migration.
         reloaded_cache = reloaded.get("visualizer_custom_presets")
-        assert reloaded_cache == normalize_visualizer_custom_snapshot_cache(leaked_cache)
+        assert reloaded_cache == normalize_visualizer_custom_snapshot_cache(migrate_visualizer_custom_cache(leaked_cache))
         assert not {"monitor", "position", "enabled"}.intersection(
             reloaded_cache["bubble"]
         )
@@ -1025,10 +1027,15 @@ class TestSettingsManagerDefaults:
 
         assert second_pass == first_pass
 
-    def test_existing_visualizer_section_does_not_gain_bubble_semantics_marker_during_default_merge(
+    def test_an_unversioned_bubble_label_is_migrated_before_the_default_merge_and_stamped(
         self,
         tmp_path: Path,
     ) -> None:
+        """The default merge cannot hide a legacy Bubble label: the load migration runs first and stamps it."""
+        from core.settings.bubble_gradient_semantics import (
+            CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION,
+            migrate_legacy_bubble_gradient_direction,
+        )
         from core.settings.defaults import get_default_settings
 
         manager = _make_manager(tmp_path)
@@ -1040,12 +1047,12 @@ class TestSettingsManagerDefaults:
         }
         manager._settings.setValue("widgets", legacy_widgets)
 
+        manager._migrate_visualizer_inputs_before_defaults()
         manager._ensure_widgets_defaults(get_default_settings()["widgets"])
 
-        widgets = manager.get("widgets")
-        vis = widgets["spotify_visualizer"]
-        assert vis["bubble_gradient_direction"] == "left"
-        assert "bubble_gradient_semantics_version" not in vis
+        vis = manager.get("widgets")["spotify_visualizer"]
+        assert vis["bubble_gradient_direction"] == migrate_legacy_bubble_gradient_direction("left")
+        assert vis["bubble_gradient_semantics_version"] == CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION
 
 
 class TestSettingsManagerValidation:
@@ -1103,12 +1110,14 @@ class TestSettingsManagerManualFloorClamp:
             },
         )
 
+        # The retired shared floor leaves at load, before validation (which then has nothing of it to repair).
+        manager._migrate_visualizer_inputs_before_defaults()
         repairs = manager.validate_and_repair()
 
         widgets = manager.get("widgets")
         assert "manual_floor" not in widgets["spotify_visualizer"]
         assert widgets["spotify_visualizer"]["spectrum_manual_floor"] == pytest.approx(0.5)
-        assert "widgets.spotify_visualizer.manual_floor" in repairs
+        assert "widgets.spotify_visualizer.manual_floor" not in repairs
 
     def test_validate_and_repair_clamps_per_mode_manual_floors(self, tmp_path: Path) -> None:
         manager = _make_manager(tmp_path)
@@ -1187,6 +1196,8 @@ class TestSettingsManagerManualFloorClamp:
             },
         )
 
+        # The retired shared keys leave at load; validation keeps the runtime contract.
+        manager._migrate_visualizer_inputs_before_defaults()
         repairs = manager.validate_and_repair()
 
         vis = manager.get("widgets")["spotify_visualizer"]
@@ -1197,7 +1208,7 @@ class TestSettingsManagerManualFloorClamp:
         assert vis["bubble_input_gain"] == pytest.approx(0.33)
         assert "manual_floor" not in vis
         assert "audio_block_size" not in vis
-        assert "widgets.spotify_visualizer" in repairs
+        assert "widgets.spotify_visualizer" not in repairs
 
         model = SpotifyVisualizerSettings.from_mapping(
             vis,

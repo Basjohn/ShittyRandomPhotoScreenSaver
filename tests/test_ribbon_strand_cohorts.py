@@ -71,8 +71,10 @@ def test_repeat_event_updates_pulse_without_rebirth_or_look_replacement():
 
 
 def test_rejected_lifetime_setting_is_removed_at_settings_admission():
+    from core.settings.visualizer_migrations import migrate_visualizer_section
     from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
-    values=normalize_visualizer_section_mapping({'waveform_ribbon_strand_lifetime':[2.,8.]},apply_preset_overlay=False)
+    values=normalize_visualizer_section_mapping(migrate_visualizer_section({'waveform_ribbon_strand_lifetime':[2.,8.]}),
+                                                apply_preset_overlay=False)
     assert 'waveform_ribbon_strand_lifetime' not in values
 
 

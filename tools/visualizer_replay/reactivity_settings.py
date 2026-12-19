@@ -88,7 +88,9 @@ def load_settings_fixture(path: Path, mode: str) -> dict:
     values = document.get('snapshot', {}).get('widgets', {}).get('spotify_visualizer')
     if not isinstance(values, dict) or not values:
         raise ValueError(f'{path}: missing visualizer settings')
-    return dict(values)
+    # A stored-section fixture is loaded input: migrated here, once, as a stored profile is (proposal 5).
+    from core.settings.visualizer_migrations import migrate_visualizer_section
+    return migrate_visualizer_section(values)
 
 
 def _validate_edge(mode: str, edge: dict, *, settings: dict | None = None) -> dict:
