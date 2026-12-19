@@ -503,6 +503,33 @@ struct ModePass
     }
 };
 
+// The shader packs one native item's programs unpacked (19 Dec): a preset that turns a stage of its mode on or off
+// sends the mode's program again, and QShader::fromSerialized decompresses every pack on the GUI thread (22-28 ms for
+// Extruded Bubble's 60-81 packs, 1.4-1.7 MB). Equal bytes are the same shader (a QShader is an implicitly shared
+// value). Kept: the shaders its last two programs used, so a mode's variants share theirs; the item's own, so a mode
+// left behind (its item renewed, native_route._renew_content) holds none. GUI thread, as the item.
+class UnpackedShaders
+{
+public:
+    // One program's parse: the shaders it takes are stamped with it; at its end, those neither it nor the program
+    // before it took are let go.
+    void beginProgram() { ++m_program; }
+    void endProgram();
+    QShader shader(const QByteArray &pack);
+    qsizetype size() const { return m_shaders.size(); }
+    quint64 unpacked() const { return m_unpacked; } // the packs it has decompressed, in all
+
+private:
+    struct Entry
+    {
+        QShader shader;
+        quint64 used = 0;
+    };
+    QHash<QByteArray, Entry> m_shaders;
+    quint64 m_program = 0;
+    quint64 m_unpacked = 0;
+};
+
 struct ModeProgram
 {
     QList<ModePass> passes;
@@ -521,7 +548,9 @@ struct ModeProgram
     // The program from its declaration ({"passes": [{"name", "blend", "samplers"?: [{"name", "texture", "filter",
     // "wrap", "mips"}, ...]}, ...]}) and one fragment pack per pass, in order; false with `error` when a pack does not
     // load or a pass declares what a pass may not (the header), or a sampler is unbound, unknown or doubly bound.
-    static bool fromJson(const QByteArray &json, const QList<QByteArray> &packs, ModeProgram *out, QString *error);
+    // `unpacked` (19 Dec): an item's unpacked shaders, taken from and kept there (null: every pack unpacked anew).
+    static bool fromJson(const QByteArray &json, const QList<QByteArray> &packs, ModeProgram *out, QString *error,
+                         UnpackedShaders *unpacked = nullptr);
     bool valid() const { return !passes.isEmpty(); }
     QJsonObject toJson() const;
     bool declares(const QByteArray &member) const;

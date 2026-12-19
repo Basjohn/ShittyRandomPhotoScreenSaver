@@ -46,6 +46,7 @@ namespace srpss_core {
 class WindowSurfaces;
 class SpectrumSource;
 class ModeSource;
+class UnpackedShaders; // mode_content.h (19 Dec)
 class TexturesLostListener;
 struct CompositeStats;
 struct FieldRecipe; // ABI 43 (field_recipe.h)
@@ -149,6 +150,8 @@ public:
     // ABI 43: the owner's listener of the ready edge (null: none), likewise.
     bool texturesReadyListener(const std::shared_ptr<TexturesLostListener> &listener, QString *error);
     ModeSource *mode() const { return m_mode.get(); }
+    // The shader packs this item's programs unpacked (mode_content.h): its programs' parse takes from and keeps them.
+    UnpackedShaders &unpackedShaders();
 
     // Any thread: composite items alive in the process.
     static int liveItems();
@@ -170,6 +173,7 @@ private:
     std::shared_ptr<CompositeStats> m_stats;
     std::shared_ptr<SpectrumSource> m_spectrum; // shared with the node, which holds it until Qt deletes the node
     std::shared_ptr<ModeSource> m_mode;         // the same, for a generic mode
+    std::unique_ptr<UnpackedShaders> m_unpacked; // made at its first program
     QPropertyAnimation *m_fade = nullptr;       // the item's opacity fade (a child QObject)
     bool m_fadingOut = false;
 };

@@ -2039,14 +2039,39 @@ bool transparentPassState(const QJsonObject &o, ModePass &pass, const QList<Targ
     return true;
 }
 
+// One program's parse with an item's unpacked shaders (or none): stamped at its start, trimmed at its end, whatever
+// the parse's outcome.
+class ProgramUnpacking
+{
+public:
+    explicit ProgramUnpacking(UnpackedShaders *unpacked) : m_unpacked(unpacked)
+    {
+        if (m_unpacked)
+            m_unpacked->beginProgram();
+    }
+    ~ProgramUnpacking()
+    {
+        if (m_unpacked)
+            m_unpacked->endProgram();
+    }
+    ProgramUnpacking(const ProgramUnpacking &) = delete;
+    ProgramUnpacking &operator=(const ProgramUnpacking &) = delete;
+    QShader shader(const QByteArray &pack) const
+    {
+        return m_unpacked ? m_unpacked->shader(pack) : QShader::fromSerialized(pack);
+    }
+
+private:
+    UnpackedShaders *m_unpacked;
+};
+
 // D17 choice D: the sorted pack of a pass on a transparency target binds what the OIT pack binds (one set of bindings
 // serves both), writes the owner's attachments (location n the owner's n) and no depth. Its outputs on the owner:
 // colour 0 premultiplied over, a borrowed attachment as the pass declared it, every other one masked.
-bool checkSortedPack(ModePass &pass, const QByteArray &pack, const QList<TargetDeclaration> &targets, QString *error)
+bool checkSortedPack(ModePass &pass, const QShader &sorted, const QList<TargetDeclaration> &targets, QString *error)
 {
     const QString label = QString::fromLatin1(pass.name);
     const TargetDeclaration &t = targets.at(pass.target);
-    const QShader sorted = QShader::fromSerialized(pack);
     if (!sorted.isValid() || sorted.stage() != QShader::FragmentStage) {
         *error = QStringLiteral("pass '%1': its sorted pack does not load as a fragment shader").arg(label);
         return false;
@@ -2601,9 +2626,35 @@ ModeTextureCounts modeTextureCounts()
 
 // ------------------------------------------------------------------------------------------------- the program
 
-bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &packs, ModeProgram *out, QString *error)
+void UnpackedShaders::endProgram()
+{
+    for (auto it = m_shaders.begin(); it != m_shaders.end();) {
+        if (it->used + 1 < m_program)
+            it = m_shaders.erase(it);
+        else
+            ++it;
+    }
+}
+
+QShader UnpackedShaders::shader(const QByteArray &pack)
+{
+    const auto it = m_shaders.find(pack);
+    if (it != m_shaders.end()) {
+        it->used = m_program;
+        return it->shader;
+    }
+    const QShader shader = QShader::fromSerialized(pack);
+    ++m_unpacked;
+    if (shader.isValid())
+        m_shaders.insert(pack, Entry { shader, m_program });
+    return shader;
+}
+
+bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &packs, ModeProgram *out, QString *error,
+                           UnpackedShaders *unpacked)
 {
     static QAtomicInteger<quint64> generations { 0 };
+    const ProgramUnpacking unpacking(unpacked);
     QJsonParseError parse;
     const QJsonDocument document = QJsonDocument::fromJson(json, &parse);
     const QJsonObject root = document.object();
@@ -2978,7 +3029,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             pass.compute = true;
             if (!parseComputeEntry(o, pass, error))
                 return false;
-            pass.computeShader = QShader::fromSerialized(fragmentPack);
+            pass.computeShader = unpacking.shader(fragmentPack);
             if (!checkComputePass(pass, program, error))
                 return false;
             for (const PassSampler &s : pass.samplers) {
@@ -3133,7 +3184,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             && pass.stage != StageKind::TransparencyResolve
             && pass.stage != StageKind::Bloom && pass.stage != StageKind::Defocus
             && pass.stage != StageKind::Environment) {
-            pass.fragment = coreFragment.isValid() ? coreFragment : QShader::fromSerialized(fragmentPack); // N3.4
+            pass.fragment = coreFragment.isValid() ? coreFragment : unpacking.shader(fragmentPack); // N3.4
             if (!pass.fragment.isValid()) {
                 *error = QStringLiteral("pass '%1': the fragment pack does not load (a .qsb from tools/regen_qrc.py's "
                                         "baker)").arg(QString::fromLatin1(pass.name));
@@ -3141,9 +3192,9 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             }
             if (vertex) {
                 // N3.2: its vertex pack (and a batched pass's draw-parameters pack, when given).
-                pass.vertex = QShader::fromSerialized(vertexPack);
+                pass.vertex = unpacking.shader(vertexPack);
                 if (!drawParametersPack.isEmpty())
-                    pass.vertexDrawParameters = QShader::fromSerialized(drawParametersPack);
+                    pass.vertexDrawParameters = unpacking.shader(drawParametersPack);
                 if (!pass.vertex.isValid() || (!drawParametersPack.isEmpty() && !pass.vertexDrawParameters.isValid())) {
                     *error = QStringLiteral("pass '%1': its vertex pack does not load").arg(QString::fromLatin1(pass.name));
                     return false;
@@ -3151,7 +3202,8 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             }
             if (!checkPass(pass, program.targets, error))
                 return false;
-            if (!sortedPack.isEmpty() && !checkSortedPack(pass, sortedPack, program.targets, error)) // N3.4
+            if (!sortedPack.isEmpty()                                                          // N3.4
+                && !checkSortedPack(pass, unpacking.shader(sortedPack), program.targets, error))
                 return false;
             if (pass.target >= 0)
                 drawn[pass.target] = true;
