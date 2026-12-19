@@ -220,7 +220,7 @@ class _OwnerHost:
         """The host binding's ``construct`` on a stub host, the Settings section naming ``mode`` and ``preset``:
         Media ``playing`` or paused, parked warm or not (``display_on`` False: built while the Settings session parks it,
         the warm park the session's display power edge is; 6B-1)."""
-        from dataclasses import asdict, replace
+        from dataclasses import replace
         from unittest import mock
 
         from tests.test_visualizer_host_binding import _Caller, _StubHost
@@ -234,7 +234,7 @@ class _OwnerHost:
                                                 f"preset_{mode}": preset}
         services = replace(
             caller.services(), thread_manager=lambda: _THREAD_MANAGER, settings_session_paused=lambda: not display_on,
-            presentation_kwargs=lambda model, _mode: asdict(model),
+            presentation_kwargs=lambda model, _mode: model.kwargs(),
             media_model_for=lambda _unit: SimpleNamespace(playbackState="playing" if playing else "paused"))
         self.binding_inputs = {}
         configure = self.owner.configure

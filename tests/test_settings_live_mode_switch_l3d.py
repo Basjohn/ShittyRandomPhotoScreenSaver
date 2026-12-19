@@ -22,7 +22,6 @@ from __future__ import annotations
 import gc
 import logging
 import weakref
-from dataclasses import asdict
 from types import SimpleNamespace
 
 import pytest
@@ -162,7 +161,7 @@ def _mode_edits(settings, mode: str) -> dict:
 
     section = dict(settings.get(_SECTION))
     custom = {get_preset_key(mode): get_custom_preset_index(mode)}
-    before = asdict(settings.resolve_visualizer_mode_activation(mode)[1])
+    before = settings.resolve_visualizer_mode_activation(mode)[1].kwargs()
     for leaf in sorted(section):
         value = section[leaf]
         if (not live.visualizer_leaf_belongs_to_mode(leaf, mode) or leaf.startswith("preset_")
@@ -173,7 +172,7 @@ def _mode_edits(settings, mode: str) -> dict:
             if moved == value:
                 continue
             edits = {**custom, leaf: moved}
-            if asdict(resolve_visualizer_mode_activation({**section, **edits}, mode)[1]) != before:
+            if resolve_visualizer_mode_activation({**section, **edits}, mode)[1].kwargs() != before:
                 return edits
     pytest.skip(f"no numeric leaf of {mode} moves its model")
 
@@ -236,7 +235,7 @@ def _assert_runs_a_fresh_start(m, kwargs, target):
     assert fresh["init"]["initial_mode"] == target
     assert kwargs["logical_kwargs"] == fresh["logical_kwargs"]
     assert kwargs["presentation_kwargs"] == fresh["presentation_kwargs"]
-    assert asdict(kwargs["settings_model"]) == asdict(fresh["activation"]["settings_model"])
+    assert kwargs["settings_model"].kwargs() == fresh["activation"]["settings_model"].kwargs()
     assert kwargs["technical_cache"] == fresh["activation"]["technical_cache"]
 
 
@@ -395,7 +394,7 @@ def test_negative_control_an_owner_admitted_from_the_session_start_snapshot_diff
 
 def _mode_and_values_close(m):
     edits = _mode_edits(m.rig.manager, m.target)
-    before = asdict(m.rig.manager.resolve_visualizer_mode_activation(m.target)[1])
+    before = m.rig.manager.resolve_visualizer_mode_activation(m.target)[1].kwargs()
 
     def writes():
         m.rig.manager.set(_MODE, m.target)
@@ -411,7 +410,7 @@ def test_a_mode_change_with_edits_of_that_mode_runs_the_edited_values(rrig):
     assert m.rig.manager.resolve_visualizer_mode_activation(m.target)[1] is not None
     new = _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
     assert len(m.owners) == 2 and new is m.owners[-1]                 # one fresh owner, no second fade
-    assert asdict(m.rig.manager.resolve_visualizer_mode_activation(m.target)[1]) != before
+    assert m.rig.manager.resolve_visualizer_mode_activation(m.target)[1].kwargs() != before
 
 
 def test_negative_control_an_owner_built_from_the_session_start_misses_the_edits(rrig, monkeypatch):

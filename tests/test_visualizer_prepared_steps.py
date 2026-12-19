@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import uuid
 from copy import deepcopy
-from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,7 +21,7 @@ from core.settings import visualizer_mode_activation as activation_module
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 from core.settings.visualizer_runtime_preset_cycle import resolve_next_visualizer_runtime_preset
-from core.settings.visualizer_settings_snapshot import _same_stored_value
+from core.settings.stored_values import same_stored_value
 from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
 
 
@@ -80,7 +79,7 @@ def test_a_taken_step_is_what_the_click_resolves(tmp_path, mode, direction):
     target, activation, model = _click(_manager(tmp_path, mode), mode, direction)
     assert step.target == target
     assert step.activation == activation
-    assert asdict(step.model) == asdict(model)
+    assert step.model.kwargs() == model.kwargs()
 
 
 @pytest.mark.parametrize("mode", _steppable_modes())
@@ -98,8 +97,8 @@ def test_a_taken_steps_write_stores_what_the_clicks_own_write_stores_with_no_who
     assert len(counted) == before                      # the click and its write: no whole pass on the GUI thread
     stored, cache = _stored(manager)
     own_stored, own_cache = _stored(own)
-    assert _same_stored_value(stored, own_stored)
-    assert _same_stored_value(cache, own_cache)
+    assert same_stored_value(stored, own_stored)
+    assert same_stored_value(cache, own_cache)
 
 
 def test_a_step_is_taken_once_and_its_sibling_waits_for_the_next_write(tmp_path):
@@ -182,7 +181,7 @@ def test_a_taken_step_shares_nothing_with_its_sibling_the_store_or_the_memo(tmp_
     for mapping in (step.target.visualizer_config, step.target.custom_presets):
         for key in list(mapping)[:40]:
             mapping[key] = "poison"                                    # the caller edits what it was handed
-    assert _same_stored_value(_stored(manager)[0], stored_before[0])
+    assert same_stored_value(_stored(manager)[0], stored_before[0])
     assert _normalization_memo(manager) == memo_before
     assert manager.take_prepared_visualizer_preset_step(mode, -1).target == reference
 
@@ -279,7 +278,7 @@ def test_the_click_after_an_activation_takes_its_prepared_step_and_resolves_noth
     owner.complete()                                                     # persisted, then the next click prepared
     assert compute.submitted == ["visualizer_next_click", "visualizer_next_click"]
     stored, _cache = _stored(store)
-    assert _same_stored_value(stored, expected.visualizer_config)
+    assert same_stored_value(stored, expected.visualizer_config)
 
 
 def test_a_click_with_nothing_prepared_resolves_as_before(tmp_path, qt_app):

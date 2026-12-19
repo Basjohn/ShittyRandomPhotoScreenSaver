@@ -39,8 +39,16 @@ def visualizer_slice_memo() -> SliceMemo:
     if _MEMO is None:
         with _MEMO_LOCK:
             if _MEMO is None:
-                _MEMO = SliceMemo(VISUALIZER_SLICED_ROOT, size=6)
+                _MEMO = SliceMemo(VISUALIZER_SLICED_ROOT, size=16, fixed_under=_fixed_under)
     return _MEMO
+
+
+def _fixed_under(options: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]:
+    """A section canonical with preset indices resolved is its own normalisation without (the activation's second
+    pass and a runtime preset write run without; ``test_visualizer_canonical_outputs`` proves it per mode)."""
+    if options.get("resolve_preset_indices", True):
+        return ({"resolve_preset_indices": False},)
+    return ()
 
 
 def forget_canonical_visualizer_sections() -> None:
@@ -48,12 +56,27 @@ def forget_canonical_visualizer_sections() -> None:
     visualizer_slice_memo().clear()
 
 
-def _catalogue_or_none() -> Any:
+class _UnreadCatalogue:
+    """The token of a catalogue that could not be read: equal to nothing, so nothing is remembered or answered."""
+
+    __slots__ = ()
+
+
+def visualizer_catalogue_token() -> Any:
+    """The token the slice memo keeps entries under: the preset catalogue (index resolution reads it)."""
     try:
         from core.settings.visualizer_preset_indices import catalogue_state
         return catalogue_state()
     except Exception:
-        return None
+        return _UnreadCatalogue()
+
+
+def remember_canonical_visualizer_slices(slices: Mapping[str, Mapping[str, Any]]) -> None:
+    """Remember ``slices``, the slices of a section a store keeps after a normalised write (canonical with preset
+    indices resolved, so without too), so the next pass over the very same objects costs identity checks."""
+    token = visualizer_catalogue_token()
+    if not isinstance(token, _UnreadCatalogue):
+        visualizer_slice_memo().remember(slices, token=token, resolve_preset_indices=True)
 
 
 def _plain_section(data: Mapping[str, Any], prefix: str) -> Mapping[str, Any]:
@@ -82,8 +105,8 @@ def canonical_visualizer_slices(
         mode = coerce_visualizer_mode_id(raw.get("mode", visualizer_default("mode")))
         raw = apply_preset_to_config(mode, resolve_preset_index_from_mapping(mode, raw), dict(raw))
         raw = apply_lender_presets_to_config(mode, raw)
-    token = _catalogue_or_none()
-    return visualizer_slice_memo().slices(raw, token=token, token_now=_catalogue_or_none, only=only,
+    token = visualizer_catalogue_token()
+    return visualizer_slice_memo().slices(raw, token=token, token_now=visualizer_catalogue_token, only=only,
                                           resolve_preset_indices=bool(resolve_preset_indices))
 
 
@@ -185,6 +208,8 @@ __all__ = [
     "join_visualizer_slices",
     "normalize_visualizer_mode_payload",
     "normalize_visualizer_section_mapping",
+    "remember_canonical_visualizer_slices",
     "same_canonical_section",
+    "visualizer_catalogue_token",
     "visualizer_slice_memo",
 ]

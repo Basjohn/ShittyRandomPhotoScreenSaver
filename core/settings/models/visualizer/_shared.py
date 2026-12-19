@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Mapping, Tuple
 
 from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
-from core.settings.models.visualizer._mode_model import VISUALIZER_PREFIX, visualizer_default
+from core.settings.models.visualizer._mode_model import VISUALIZER_PREFIX, admit_rainbow, visualizer_default
 from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     coerce_visualizer_mode_id,
@@ -215,7 +215,8 @@ class VisualizerSharedModel:
         values["preset_references"] = normalize_preset_references(
             read_value(PRESET_REFERENCES_KEY, visualizer_default(PRESET_REFERENCES_KEY)))
         values["mode"] = mode
-        values.update(resolve_visualizer_active_mode_rainbow_state(read_active_mode_value))
+        # The mirrors are the active mode's own members as its controls admit them (the runtime reads the mirrors).
+        values.update(admit_rainbow(mode, resolve_visualizer_active_mode_rainbow_state(read_active_mode_value)))
         values.update(preset_indices)
         values["mode_activation"] = normalize_visualizer_mode_activation(
             read_value("mode_activation", visualizer_default("mode_activation")))
@@ -254,10 +255,16 @@ class VisualizerSharedModel:
         return {key: store(getattr(self, key)) for key, store in self.store_rules().items()}
 
     @staticmethod
-    def read_slices(values: Mapping[str, Any]) -> tuple[str, ...]:
-        """The member slices the normalisation of the shared slice ``values`` reads: the active mode's, for the
-        Rainbow mirrors (``sliced_roots.SliceMemo`` keeps a shared slice only while they hold the same values)."""
-        return (coerce_visualizer_mode_id(values.get("mode", visualizer_default("mode"))),)
+    def read_keys(values: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
+        """What the normalisation of the shared slice ``values`` reads of the member slices, as (slice id, key): the
+        active mode's own Rainbow members, every name ``active_mode_reader`` tries (``sliced_roots.SliceMemo`` keeps a
+        shared slice only while each holds the same value, or stays missing)."""
+        mode = coerce_visualizer_mode_id(values.get("mode", visualizer_default("mode")))
+        names = []
+        for key in ("rainbow_enabled", "rainbow_speed"):
+            names.extend(f"{token}{key}" for token in get_setting_prefixes(mode))
+            names.append(f"{mode}_{key}")
+        return tuple((mode, name) for name in dict.fromkeys(names))
 
     @classmethod
     def normalize_slice(

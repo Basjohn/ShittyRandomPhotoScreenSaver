@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import uuid
 from copy import deepcopy
-from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -34,7 +33,7 @@ def _uncached(manager: SettingsManager, mode: str):
 
 
 def _same_result(a, b) -> bool:
-    return a.activation == b.activation and asdict(a.model) == asdict(b.model)
+    return a.activation == b.activation and a.model.kwargs() == b.model.kwargs()
 
 
 def test_a_mode_write_keeps_every_modes_resolved_activation(tmp_path):

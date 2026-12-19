@@ -13,7 +13,7 @@ an error, never a default.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import fields
+from dataclasses import fields, replace
 from functools import lru_cache
 from typing import Any, Callable, Dict, Iterable, Mapping, Tuple
 
@@ -224,6 +224,12 @@ class VisualizerSettings:
                                                           resolve_preset_indices=resolve_preset_indices),
             stamp_references=resolve_preset_indices,
         ))
+        # The active mode's Rainbow pair as the normaliser stores it: a missing member is the shared model's mirror.
+        active = built[mode]
+        pair = type(active).stored_rainbow(get, {"mode": mode, "rainbow_enabled": shared.rainbow_enabled,
+                                                 "rainbow_speed": shared.rainbow_speed})
+        if any(getattr(active, key) != value for key, value in pair.items()):
+            built[mode] = replace(active, **pair)
         borrowed = {}
         for key in get_borrowed_setting_keys(mode):
             owner = visualizer_setting_slice(key)

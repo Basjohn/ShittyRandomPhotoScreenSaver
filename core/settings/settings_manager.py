@@ -50,9 +50,8 @@ from core.settings.structured_input_compat import promote_legacy_structured_stor
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_section_mapping,
-    visualizer_slice_memo,
+    remember_canonical_visualizer_slices,
 )
-from core.settings.visualizer_preset_indices import catalogue_state
 from core.settings.stored_values import freeze, same_stored_value, thaw
 from core.settings.visualizer_mode_activation import (
     ResolvedModeActivation,
@@ -831,13 +830,8 @@ class SettingsManager(QObject):
         widgets = self._peek_locked('widgets', {})
         stored = widgets.get('spotify_visualizer') if isinstance(widgets, Mapping) else None
         slices = getattr(stored, "slices", None)
-        if slices is None:
-            return
-        try:
-            catalogue = catalogue_state()
-        except Exception:
-            return
-        visualizer_slice_memo().remember(slices, token=catalogue, resolve_preset_indices=True)
+        if slices is not None:
+            remember_canonical_visualizer_slices(slices)
 
     def _seed_visualizer_slice_memo(self) -> None:
         """At load, normalise the stored Visualizer section once (a lifecycle cost: every slice is remembered) and,

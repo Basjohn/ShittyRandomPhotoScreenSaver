@@ -59,6 +59,19 @@ _MISSING = object()
 _STORE_RULES: Dict[type, Mapping[str, Callable[[Any], Any]]] = {}
 
 
+def admit_rainbow(mode_id: str, values: Mapping[str, Any]) -> Dict[str, Any]:
+    """The Rainbow pair ``values`` (``rainbow_enabled``, ``rainbow_speed``) as mode ``mode_id``'s own controls admit
+    them: its toggle, and its speed slider's range (an out-of-range speed is brought into it, a value of no usable type
+    is the member's default). A member the mode owns no key for keeps its value."""
+    keys = get_owned_mode_setting_keys(mode_id, "rainbow")
+    if not keys:
+        return dict(values)
+    spec = require_mode_settings(mode_id)
+    return {member: (spec.control(keys[member]).admit(value, visualizer_default(keys[member]))
+                     if member in keys else value)
+            for member, value in values.items()}
+
+
 def visualizer_default(key: str) -> Any:
     """One persisted Visualizer default from the canonical authority (the reader's own copy)."""
     return require_canonical_default(f"{VISUALIZER_PREFIX}.{key}")
@@ -209,27 +222,23 @@ class VisualizerModeModel:
     @classmethod
     def stored_rainbow(cls, lookup: Callable[[str], Any], shared: Mapping[str, Any]) -> Dict[str, Any]:
         """The mode's stored Rainbow pair, read from its raw slice (``lookup(key)``: None when missing) rather than
-        from the model. A missing member of the active mode is the shared mirror's value, another mode's its own
-        canonical default."""
+        from the model: a missing member of the active mode is the shared mirror's value, another mode's its own
+        canonical default. Each is admitted by the mode's own control (``admit_rainbow``), as the model reads it."""
         keys = get_owned_mode_setting_keys(cls.mode_id, "rainbow")
         if not keys:
             return {}
         active = shared.get("mode") == cls.mode_id
-        stored: Dict[str, Any] = {}
-        for member, coerce in (("rainbow_enabled", bool), ("rainbow_speed", float)):
+        raw: Dict[str, Any] = {}
+        for member in ("rainbow_enabled", "rainbow_speed"):
             value = None
             for prefix in get_setting_prefixes(cls.mode_id):
                 value = lookup(f"{prefix}{member}")
                 if value is not None:
                     break
-            default = visualizer_default(keys[member])
             if value is None:
-                value = shared[member] if active else default
-            try:
-                stored[keys[member]] = coerce(value)
-            except (TypeError, ValueError):
-                stored[keys[member]] = coerce(default)
-        return stored
+                value = shared[member] if active else visualizer_default(keys[member])
+            raw[member] = value
+        return {keys[member]: value for member, value in admit_rainbow(cls.mode_id, raw).items()}
 
     # --- the slice normaliser --------------------------------------------------------------------------------
     @classmethod

@@ -10,6 +10,10 @@ handed the raw member slices, of which it reads those it declares. Each member s
 the canonical shared slice, and a whole section's canonical form is the join (``normalize_sliced_section``). The
 mechanism builds and stores a slice without knowing what the slice is.
 
+A ``SliceMemo`` remembers each slice's last canonical forms, so a section pays a pass only for the slices that differ
+from them; a store that keeps a canonical section remembers its own slices, so the next pass over the same objects
+costs identity checks.
+
 A store write splits the new flat section once (a lookup per key). A slice whose members are the very objects the
 previous section's slice held is that slice, so a slice nothing changed keeps its identity across writes (the store's
 ``share_unchanged`` has already made every unchanged value the stored object). The flat view keeps the written
@@ -56,7 +60,8 @@ class SlicedRoot:
     the id of the slice that holds ``key``, None for the shared slice. ``slice_model(slice_id)``: the slice's model,
     whose ``normalize_slice`` is the slice normaliser: ``(shared, members, **options)`` for the shared slice
     (``members``: the raw member slices by id), ``(values, shared)`` for a member slice (``shared``: the canonical
-    shared slice)."""
+    shared slice). The shared model names what it reads of the members with ``read_keys(shared)``, ((member id,
+    key), ...); a ``SliceMemo`` remembers no shared slice whose model does not."""
 
     path: tuple[str, ...]
     slice_ids: tuple[str, ...]
@@ -123,7 +128,7 @@ class _Entry:
     options: tuple
     given: Mapping[str, Any]            # the slice as it was given
     canonical: FrozenDict               # its canonical form
-    reads: tuple                        # the shared slice's: ((member id, the member slice it read), ...)
+    reads: tuple                        # the shared slice's: ((member id, key, the value it read or _MISSING), ...)
     shared: Any                         # a member slice's: the canonical shared slice it was normalised against
 
 
@@ -136,16 +141,22 @@ class SliceMemo:
     * a member slice's canonical form is its own normalisation whatever the shared slice is (it holds every key it
       stores, so nothing falls back to the shared slice: proved per mode by ``test_visualizer_slice_models``); a member
       slice given in another form is answered only against the same canonical shared slice;
-    * the shared slice's entry names the member slices its model read (``read_slices``), and is answered only while
-      they hold the same values, under the same options.
+    * the shared slice's entry names what its model read of the member slices (``read_keys``: each key and the value
+      it held, or that it was missing), and is answered only while each holds the same value, under the same options.
+
+    ``fixed_under(options)`` names the other option sets under which a canonical shared slice of ``options`` is its
+    own normalisation (the Visualizer's: a section canonical with preset indices resolved is canonical without); the
+    canonical form is kept under those too (as itself only: an input form is answered only under its own options).
 
     A pass runs outside the lock; an entry is kept only while ``token_now()`` (when given) is still the ``token`` the
     pass ran under, so a catalogue that changed during it labels nothing. Entries are frozen and handed out as they
     are: a caller that changes one takes a ``thaw`` of it."""
 
-    def __init__(self, root: SlicedRoot, *, size: int = 6) -> None:
+    def __init__(self, root: SlicedRoot, *, size: int = 6,
+                 fixed_under: Callable[[Mapping[str, Any]], tuple[Mapping[str, Any], ...]] | None = None) -> None:
         self._root = root
         self._size = int(size)
+        self._fixed_under = fixed_under
         self._lock = threading.Lock()
         self._entries: dict[str, list[_Entry]] = {}
 
@@ -173,10 +184,11 @@ class SliceMemo:
         shared = slices.get(SHARED_SLICE)
         if shared is None:
             return
-        reads = self._reads(shared, slices)
+        reads = _reads(self._root, shared, slices)
         if reads is None:
             return
-        self._keep(SHARED_SLICE, _Entry(token, _options_key(options), shared, _frozen(shared), reads, None))
+        canonical = _frozen(shared)
+        self._keep_shared(_Entry(token, _options_key(options), shared, canonical, reads, None), options)
         for slice_id in self._root.slice_ids:
             values = slices.get(slice_id)
             if values is not None:
@@ -191,13 +203,20 @@ class SliceMemo:
         key = _options_key(options)
         for entry in self._candidates(SHARED_SLICE, token, key):
             if ((_holds(values, entry.canonical) or _holds(values, entry.given))
-                    and all(_holds(members.get(member, _EMPTY), read) for member, read in entry.reads)):
+                    and all(_same_read(members.get(member, _EMPTY).get(key, _MISSING), value)
+                            for member, key, value in entry.reads)):
                 return entry.canonical
         canonical = _frozen(_slice_pass(self._root, SHARED_SLICE, values, members, **options))
-        reads = self._reads(values, members)
+        reads = _reads(self._root, values, members)
         if reads is not None and (token_now is None or token_now() == token):
-            self._keep(SHARED_SLICE, _Entry(token, key, values, canonical, reads, None))
+            self._keep_shared(_Entry(token, key, values, canonical, reads, None), options)
         return canonical
+
+    def _keep_shared(self, entry: _Entry, options: Mapping[str, Any]) -> None:
+        self._keep(SHARED_SLICE, entry)
+        for other in (self._fixed_under(options) if self._fixed_under is not None else ()):
+            self._keep(SHARED_SLICE, _Entry(entry.token, _options_key(other), entry.canonical, entry.canonical,
+                                            entry.reads, None))
 
     def _member(self, slice_id: str, values: Mapping[str, Any], shared: FrozenDict, token: Any,
                 token_now: Any) -> FrozenDict:
@@ -212,22 +231,35 @@ class SliceMemo:
             self._keep(slice_id, _Entry(token, (), values, canonical, (), shared))
         return canonical
 
-    def _reads(self, shared: Mapping[str, Any], members: Mapping[str, Mapping[str, Any]]) -> tuple | None:
-        read_slices = getattr(self._root.slice_model(SHARED_SLICE), "read_slices", None)
-        if read_slices is None:
-            return None            # a shared model that names no reads is never remembered
-        return tuple((member, members.get(member, _EMPTY)) for member in read_slices(shared))
-
     def _candidates(self, slice_id: str, token: Any, options: tuple) -> list[_Entry]:
         with self._lock:
             entries = self._entries.get(slice_id, ())
             return [entry for entry in reversed(entries) if entry.options == options and entry.token == token]
 
     def _keep(self, slice_id: str, entry: _Entry) -> None:
+        """Keep ``entry`` as the newest; an entry of the same canonical object under the same token and options
+        (a store remembering what it keeps again) is replaced, not doubled."""
         with self._lock:
-            entries = self._entries.setdefault(slice_id, [])
+            entries = [kept for kept in self._entries.get(slice_id, ())
+                       if not (kept.canonical is entry.canonical and kept.token == entry.token
+                               and kept.options == entry.options)]
             entries.append(entry)
-            del entries[:-self._size]
+            self._entries[slice_id] = entries[-self._size:]
+
+
+def _reads(root: SlicedRoot, shared: Mapping[str, Any], members: Mapping[str, Mapping[str, Any]]) -> tuple | None:
+    """What the shared slice's normalisation reads of ``members``: (member id, key, value or ``_MISSING``) for each
+    key its model declares (``read_keys``); None when the model declares none (never remembered then)."""
+    read_keys = getattr(root.slice_model(SHARED_SLICE), "read_keys", None)
+    if read_keys is None:
+        return None
+    return tuple((member, key, members.get(member, _EMPTY).get(key, _MISSING)) for member, key in read_keys(shared))
+
+
+def _same_read(current: Any, remembered: Any) -> bool:
+    if current is remembered:
+        return True
+    return current is not _MISSING and remembered is not _MISSING and same_stored_value(current, remembered)
 
 
 def _options_key(options: Mapping[str, Any]) -> tuple:
