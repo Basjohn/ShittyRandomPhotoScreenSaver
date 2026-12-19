@@ -442,4 +442,8 @@
 //    every NGX call under one process lock the render thread only tries), the card lifted by a bilinear blit and the
 //    scene unjittered until DLSS is ready or where it fails; stage_control's upscale_wait_ready and upscale_lift_only;
 //    upscale_state() (each device's hold, the frames lifted and evaluated).
-#define SRPSS_NATIVE_CORE_ABI 74
+// 75 (the same guide, P3's row): an upscale step's "quality" ("quality", the default, or "balanced": DLSS's
+//    feature at that quality; the program's scaled target holds its scale); the description reports it. NGX starts on
+//    every device the core made together (at the first request, at upscale_prepare(), or at a device's creation while
+//    NGX is in use or wanted); each frame chooses DLSS or the lift before its jitter is packed.
+#define SRPSS_NATIVE_CORE_ABI 75

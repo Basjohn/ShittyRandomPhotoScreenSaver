@@ -44,6 +44,7 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     assert (step["colour"], step["depth"], step["motion"], step["out"]) == (
         "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
     assert len(step["jitter"]) == len(_step(declared)["jitter"]) and step["ngx_jitter_sign"] == [1, 1]
+    assert step["quality"] == "quality"                       # DLSS Quality unless the step names Balanced (ABI 75)
     targets = {t["name"]: t for t in layout["targets"]}
     colours = {c["name"]: c for c in targets["upscaled"]["colour"]}
     assert colours["colour"].get("load_store") is True and not colours["emission"].get("load_store")
@@ -59,6 +60,7 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     {"jitter": [["beads_u_projection", 8, 9, 2]]},    # a sign is 1 or -1
     {"jitter": [["beads_u_projection", 8, 8, 1]]},    # two floats apart
     {"ngx_jitter_sign": [1, 0]},
+    {"quality": "performance"},                       # Quality or Balanced (ABI 75)
     {"surprise": 1},                                  # an unknown key
 ])
 def test_a_malformed_step_is_refused(core, on_variant, edit):
@@ -67,6 +69,14 @@ def test_a_malformed_step_is_refused(core, on_variant, edit):
     _step(copy).update(edit)
     with pytest.raises(Exception):
         _layout(core, copy, packs)
+
+
+def test_balanced_is_the_steps_own_choice(core, on_variant):
+    declared, packs = on_variant
+    copy = json.loads(json.dumps(declared))
+    _step(copy)["quality"] = "balanced"
+    step = next(p for p in _layout(core, copy, packs)["passes"] if p["name"] == "scene_dlss")["upscale"]
+    assert step["quality"] == "balanced"
 
 
 def test_a_second_step_and_a_step_before_its_inputs_are_refused(core, on_variant):
@@ -89,6 +99,7 @@ def test_the_upscale_state_and_its_harness_controls(core):
     module = core.module
     state = json.loads(module.upscale_state())
     assert {"devices", "lifted", "evaluated", "wait_ready", "lift_only"} <= set(state)
+    assert callable(module.upscale_prepare)    # ABI 75: NGX on every core device, Python's call when DLSS is on
     try:
         for control in ("upscale_wait_ready", "upscale_lift_only"):
             assert module.stage_control(control, True)

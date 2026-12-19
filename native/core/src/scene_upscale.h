@@ -29,6 +29,7 @@ struct SceneUpscaleFrame
     QSize render;                   // the scaled content's pixels
     QSize card;                     // the out's content pixels
     QPointF jitter;                 // this frame's, in render pixels as NGX reads it
+    int quality = 2;                // NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1; ABI 75)
     float frameTimeMs = 1000.0f / 90.0f;
 };
 
@@ -52,8 +53,10 @@ public:
     bool live() const { return m_feature != nullptr; }
     int evaluations() const { return m_evaluations; }
     int lifted() const { return m_lifted; }
-    // Whether the scene is drawn jittered this frame: only while DLSS draws the card (a lifted frame holds still).
-    bool jitters() const;
+    // ABI 75: the frame's choice, before its jitter is packed (ModeContent::pack): NGX requested on the device, and
+    // DLSS draws this frame when it is ready there and no other thread holds NGX's lock; else the frame is lifted and
+    // drawn unjittered. The record follows it (a frame that finds the lock taken since is lifted).
+    bool decide(QRhi *rhi);
 
 private:
     struct View
@@ -71,9 +74,11 @@ private:
     void *m_feature = nullptr;
     QSize m_render;
     QSize m_card;
+    int m_quality = 2;
     bool m_reset = true;
     int m_evaluations = 0;
     int m_lifted = 0;
+    bool m_dlssFrame = false;            // decide's
     View m_views[4]; // colour, depth, motion, out
 };
 

@@ -2177,7 +2177,7 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
     const QString label = QString::fromLatin1(pass.name);
     const QStringList allowed { QStringLiteral("name"), QStringLiteral("upscale"), QStringLiteral("colour"),
                                 QStringLiteral("depth"), QStringLiteral("motion"), QStringLiteral("out"),
-                                QStringLiteral("jitter"), QStringLiteral("ngx_jitter_sign") };
+                                QStringLiteral("jitter"), QStringLiteral("ngx_jitter_sign"), QStringLiteral("quality") };
     for (auto it = o.begin(); it != o.end(); ++it) {
         if (!allowed.contains(it.key())) {
             *error = QStringLiteral("upscale step '%1': unknown key '%2'").arg(label, it.key());
@@ -2280,6 +2280,17 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
             return false;
         }
         pass.ngxJitterSign = QPointF(sx, sy);
+    }
+    if (o.contains(QStringLiteral("quality"))) {       // ABI 75: DLSS's quality, the scaled target's scale its own
+        const QString quality = o.value(QStringLiteral("quality")).toString();
+        if (quality == QLatin1String("quality")) {
+            pass.upscaleQuality = 2;
+        } else if (quality == QLatin1String("balanced")) {
+            pass.upscaleQuality = 1;
+        } else {
+            *error = QStringLiteral("upscale step '%1': \"quality\" is \"quality\" or \"balanced\"").arg(label);
+            return false;
+        }
     }
     colour.colour[pass.upscaleColourAttachment].read = true;
     colour.depthRead = true;
@@ -3725,7 +3736,9 @@ QJsonObject ModeProgram::toJson() const
                 { QStringLiteral("motion"), name(pass.upscaleMotion, pass.upscaleMotionAttachment) },
                 { QStringLiteral("out"), name(pass.target, pass.upscaleOutAttachment) },
                 { QStringLiteral("jitter"), jitter },
-                { QStringLiteral("ngx_jitter_sign"), QJsonArray { pass.ngxJitterSign.x(), pass.ngxJitterSign.y() } } });
+                { QStringLiteral("ngx_jitter_sign"), QJsonArray { pass.ngxJitterSign.x(), pass.ngxJitterSign.y() } },
+                { QStringLiteral("quality"),
+                  pass.upscaleQuality == 1 ? QStringLiteral("balanced") : QStringLiteral("quality") } });
         }
         if (pass.depthClear)
             p.insert(QStringLiteral("clear_depth"), true);       // ABI 49
@@ -6652,7 +6665,7 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
         m_jitterPixels = QPointF(jx * sign.x(), jy * sign.y());
         extras.jitterNdc = QPointF(2.0 * jx / qMax(1, m_upscaleRender.width()),
                                    -2.0 * jy / qMax(1, m_upscaleRender.height()));
-        if (!m_upscale.jitters()) {       // ABI 74 (P3): a lifted frame holds still (no DLSS to resolve the jitter)
+        if (!m_upscale.decide(rhi)) {     // ABI 74 (P3): a lifted frame holds still (no DLSS to resolve the jitter)
             m_jitterPixels = QPointF();
             extras.jitterNdc = QPointF();
         }
@@ -9016,6 +9029,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             frame.render = m_upscaleRender;
             frame.card = m_upscaleCard;
             frame.jitter = m_jitterPixels;
+            frame.quality = pass.upscaleQuality;
             QString upscaleError;
             if (!m_upscale.record(rhi, cb, frame, m_registry ? m_registry->edges() : 0, &upscaleError))
                 m_reason = upscaleError;

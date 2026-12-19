@@ -1436,6 +1436,10 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         out->m_jobs = JobService::create(createRhiUploadBackend(jobDevice), out->m_device,
                                          QStringLiteral("device %1").arg(out->m_device));
     }
+    // ABI 75 (upscalers.h): the device known to the upscalers, NGX starting on it now when it is in use or wanted.
+    dlssDeviceKnown(quint64(reinterpret_cast<quintptr>(vk)), out->m_physicalDevice, out->m_device,
+                    reinterpret_cast<void *>(inst->loader.getInstanceProcAddr),
+                    reinterpret_cast<void *>(inst->loader.get<PFN_vkGetDeviceProcAddr>(vk, "vkGetDeviceProcAddr")));
     ++inst->liveDevices;
     return out;
 }

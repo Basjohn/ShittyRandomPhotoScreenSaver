@@ -918,8 +918,29 @@ struct Held
     QString why;
     NgxInitThread *thread = nullptr; // joined and deleted at the device's release
 };
-QMutex g_dlssHeldMutex;              // g_dlssHeld only, held briefly (never across an NGX call or a join)
+struct Known
+{
+    quint64 instance = 0;
+    quint64 physical = 0;
+    void *gipa = nullptr;
+    void *gdpa = nullptr;
+};
+QMutex g_dlssHeldMutex;              // g_dlssHeld and g_dlssKnown, held briefly (never across an NGX call or a join)
 QHash<quint64, Held> g_dlssHeld;     // under g_dlssHeldMutex
+QHash<quint64, Known> g_dlssKnown;   // under g_dlssHeldMutex: the core's devices, creation to release
+bool g_dlssWanted = false;           // under g_dlssHeldMutex: dlssPrepare called (NGX starts on each new device)
+
+// Under g_dlssHeldMutex: NGX's initialisation started on every known device not yet held.
+void startKnownLocked()
+{
+    for (auto it = g_dlssKnown.cbegin(); it != g_dlssKnown.cend(); ++it) {
+        if (g_dlssHeld.contains(it.key()))
+            continue;
+        Held held;
+        held.thread = new NgxInitThread(it->instance, it->physical, it.key(), it->gipa, it->gdpa);
+        g_dlssHeld.insert(it.key(), held).value().thread->start(QThread::LowPriority);
+    }
+}
 
 void NgxInitThread::run()
 {
@@ -972,19 +993,38 @@ DlssCallScope::~DlssCallScope()
         g_ngxCalls.unlock();
 }
 
+void dlssDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
+                     void *getDeviceProcAddr)
+{
+    QMutexLocker lock(&g_dlssHeldMutex);
+    g_dlssKnown.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
+    if (g_dlssWanted || !g_dlssHeld.isEmpty())
+        startKnownLocked();           // NGX in use or wanted: a new device (a loss's replacement) is ready the soonest
+}
+
+void dlssPrepare()
+{
+    QMutexLocker lock(&g_dlssHeldMutex);
+    g_dlssWanted = true;
+    startKnownLocked();
+}
+
+bool dlssCallsIdle()
+{
+    const DlssCallScope probe(true);
+    return probe.held();
+}
+
 DlssHold dlssDeviceRequest(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                            void *getDeviceProcAddr, QString *why)
 {
     NgxInitThread *running = nullptr;
     {
         QMutexLocker lock(&g_dlssHeldMutex);
-        auto it = g_dlssHeld.find(device);
-        if (it == g_dlssHeld.end()) {
-            Held held;
-            held.thread = new NgxInitThread(instance, physicalDevice, device, getInstanceProcAddr, getDeviceProcAddr);
-            it = g_dlssHeld.insert(device, held);
-            it->thread->start(QThread::LowPriority);
-        }
+        if (!g_dlssKnown.contains(device))   // a device the core did not make (a harness's): known from its request
+            g_dlssKnown.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
+        startKnownLocked();
+        const auto it = g_dlssHeld.find(device);
         if (it->state != DlssHold::Pending || g_upscaleWaitReady.loadAcquire() == 0) {
             if (why)
                 *why = it->why;
@@ -1012,6 +1052,7 @@ bool dlssDeviceRelease(quint64 device)
     NgxInitThread *thread = nullptr;
     {
         QMutexLocker lock(&g_dlssHeldMutex);
+        g_dlssKnown.remove(device);  // no initialisation starts on it from here
         const auto it = g_dlssHeld.constFind(device);
         if (it == g_dlssHeld.cend())
             return false;
@@ -1067,9 +1108,8 @@ QJsonObject upscaleStateJson()
 
 #if defined(SRPSS_HAS_DLSS)
 namespace {
-// NVSDK_NGX_DLSS_Feature_Flags (nvsdk_ngx_defs.h): IsHDR, MVLowRes, AutoExposure; NVSDK_NGX_PerfQuality_Value Quality.
+// NVSDK_NGX_DLSS_Feature_Flags (nvsdk_ngx_defs.h): IsHDR, MVLowRes, AutoExposure.
 constexpr int kFrameDlssFlags = (1 << 0) | (1 << 1) | (1 << 6);
-constexpr int kDlssQuality = 2;
 
 SrpssNgxImage frameImage(const DlssImage &image, bool write)
 {
@@ -1080,17 +1120,18 @@ SrpssNgxImage frameImage(const DlssImage &image, bool write)
 } // namespace
 #endif
 
-void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, unsigned *result)
+void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, int quality,
+                        unsigned *result)
 {
 #if defined(SRPSS_HAS_DLSS)
     const Bridge &b = bridge();
     if (!b.create || render.isEmpty() || out.isEmpty())
         return nullptr;
     return b.create(reinterpret_cast<void *>(quintptr(device)), commandBuffer, unsigned(render.width()),
-                    unsigned(render.height()), unsigned(out.width()), unsigned(out.height()), kDlssQuality,
+                    unsigned(render.height()), unsigned(out.width()), unsigned(out.height()), quality,
                     kFrameDlssFlags, result);
 #else
-    Q_UNUSED(device) Q_UNUSED(commandBuffer) Q_UNUSED(render) Q_UNUSED(out) Q_UNUSED(result)
+    Q_UNUSED(device) Q_UNUSED(commandBuffer) Q_UNUSED(render) Q_UNUSED(out) Q_UNUSED(quality) Q_UNUSED(result)
     return nullptr;
 #endif
 }

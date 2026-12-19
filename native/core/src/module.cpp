@@ -2068,6 +2068,14 @@ PyObject *upscaler_facts(PyObject *, PyObject *args)
         QString::fromUtf8(moduleDir)));
 }
 
+// ABI 75 (P3): NGX's initialisation started on every device the core made, and on each it makes from here (Python
+// calls it when any mode has DLSS on, so the first switch to that mode finds DLSS ready).
+PyObject *upscale_prepare(PyObject *, PyObject *)
+{
+    srpss_core::dlssPrepare();
+    Py_RETURN_NONE;
+}
+
 // ABI 74 (P3): the upscale steps' state, process-wide: each device's NGX hold (pending, ready, failed with its reason)
 // and the frames lifted and evaluated.
 PyObject *upscale_state(PyObject *, PyObject *)
@@ -3999,6 +4007,8 @@ PyMethodDef methods[] = {
       "([block sizes], alignment) -> ([offsets], size): D15 point 3's block arena layout (GPU-free)." },
     { "upscaler_benchmark", upscaler_benchmark, METH_VARARGS,
       "(vk_device_handle, width=3840, height=2160, frames=96) -> dict: each upscaler's GPU time (19 Dec)." },
+    { "upscale_prepare", upscale_prepare, METH_NOARGS,
+      "() -> None: NGX initialising on every core device, now and as each is made (ABI 75; any mode with DLSS on)." },
     { "upscale_state", upscale_state, METH_NOARGS,
       "() -> dict: each device's NGX hold and the upscale steps' lifted and evaluated frames (ABI 74)." },
     { "upscaler_facts", upscaler_facts, METH_VARARGS,

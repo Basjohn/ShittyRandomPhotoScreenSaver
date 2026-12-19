@@ -523,6 +523,7 @@ struct ModePass
     int upscaleOutAttachment = -1;
     QList<UpscaleJitter> upscaleJitter;
     QPointF ngxJitterSign = QPointF(1.0, 1.0);
+    int upscaleQuality = 2;                  // ABI 75: NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1)
 
     bool ownVertex() const { return vertex.isValid(); }
     bool batched() const { return !batches.isEmpty(); }

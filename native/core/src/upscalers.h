@@ -59,7 +59,15 @@ private:
 // own from the device's first request, never on a frame path; Pending until it ends, then Ready or Failed (with its
 // reason, for the device's life). Held until the device's teardown (dlssDeviceRelease: its queues idle, the deferred
 // objects released, before vkDestroyDevice; a running initialisation ends first).
+// ABI 75: each device the core makes is known here from its creation (dlssDeviceKnown, vulkan_context.cpp) to its
+// release, and NGX starts on every known device together: at the first request (a step's), at dlssPrepare (Python,
+// when any mode has DLSS on: the first switch finds it ready), or at a device's creation while NGX is in use (a device
+// replaced after a loss). So one display's initialisation never takes NGX's lock while another draws DLSS (each
+// display has its own device).
 enum class DlssHold { Pending, Ready, Failed };
+void dlssDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
+                     void *getDeviceProcAddr);
+void dlssPrepare();
 DlssHold dlssDeviceRequest(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                            void *getDeviceProcAddr, QString *why);
 DlssHold dlssDeviceState(quint64 device, QString *why = nullptr); // no request made: Pending for a device never asked
@@ -71,12 +79,15 @@ void setUpscaleLiftOnly(bool lift);
 bool upscaleLiftOnly();
 // The upscale steps' frames, process-wide (lifted: no DLSS that frame; evaluated) and every device's hold.
 void noteUpscaleFrame(bool evaluated);
+// Whether no thread holds NGX's lock now (a probe; the render thread's frame decision, SceneUpscale::decide).
+bool dlssCallsIdle();
 QJsonObject upscaleStateJson();
-// A feature from `render` to `out` (HDR colour, low-resolution motion, auto-exposure), recorded into `commandBuffer`
+// A feature from `render` to `out` at `quality` (HDR colour, low-resolution motion, auto-exposure), recorded into `commandBuffer`
 // (a VkCommandBuffer of the frame); null with the NGX result. The caller holds a DlssCallScope. Released by
 // dlssReleaseFeature (which takes the scope) once no frame in flight uses it (vulkan_context.h deferRawVulkanDestroy,
 // RawVulkanKind::NgxFeature).
-void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, unsigned *result);
+void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, int quality,
+                        unsigned *result); // quality: NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1)
 void dlssReleaseFeature(void *feature);
 // NGX's last messages (warnings and errors), one a line, for a refusal's reason; empty without DLSS.
 QString dlssMessages();

@@ -139,16 +139,10 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         *error = QStringLiteral("the upscale step found no device functions");
         return false;
     }
-    // P3: NGX's initialisation runs off the frame; until it is ready (or where DLSS fails, or the harness's lift-only
-    // control) the card is lifted, and a frame whose NGX lock another device's initialisation holds is lifted too.
-    const DlssHold hold = upscaleLiftOnly()
-        ? DlssHold::Failed
-        : dlssDeviceRequest(quint64(reinterpret_cast<quintptr>(instance->vkInstance())),
-                            quint64(reinterpret_cast<quintptr>(handles->physDev)), device,
-                            reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetInstanceProcAddr")),
-                            reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetDeviceProcAddr")), nullptr);
+    // P3: the frame decide() chose: DLSS only where NGX is ready on the device and its lock is free now (taken since
+    // by another thread: this frame is lifted, its jitter half a render pixel at most, DLSS's history restarting).
     std::optional<DlssCallScope> calls;
-    if (hold == DlssHold::Ready)
+    if (m_dlssFrame)
         calls.emplace(true);
     if (!calls || !calls->held())
         return lift(cb, f, error);
@@ -164,7 +158,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         return false;
     }
     const VkCommandBuffer vcb = native->commandBuffer;
-    if (!m_feature || m_render != f.render || m_card != f.card) {
+    if (!m_feature || m_render != f.render || m_card != f.card || m_quality != f.quality) {
         if (m_feature) {
             RawVulkanObject object;           // the frames in flight may still evaluate it
             object.device = m_device;
@@ -175,7 +169,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
             m_feature = nullptr;
         }
         unsigned created = 0;
-        m_feature = dlssCreateFeature(device, vcb, f.render, f.card, &created);
+        m_feature = dlssCreateFeature(device, vcb, f.render, f.card, f.quality, &created);
         if (!m_feature) {
             cb->endExternal();
             *error = QStringLiteral("DLSS made no feature for %1 x %2 to %3 x %4 (NGX 0x%5): %6")
@@ -185,6 +179,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         }
         m_render = f.render;
         m_card = f.card;
+        m_quality = f.quality;
         m_reset = true;
     }
     // The content sits at each allocation's bottom left: its first row is the allocation's height less its own.
@@ -254,9 +249,23 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     return true;
 }
 
-bool SceneUpscale::jitters() const
+bool SceneUpscale::decide(QRhi *rhi)
 {
-    return m_device && !upscaleLiftOnly() && dlssDeviceState(m_device) == DlssHold::Ready;
+    m_dlssFrame = false;
+    if (!rhi || rhi->backend() != QRhi::Vulkan || upscaleLiftOnly())
+        return false;
+    const auto *handles = static_cast<const QRhiVulkanNativeHandles *>(rhi->nativeHandles());
+    if (!handles || !handles->dev || !handles->inst || !handles->physDev)
+        return false;
+    QVulkanInstance *instance = handles->inst;
+    const DlssHold hold
+        = dlssDeviceRequest(quint64(reinterpret_cast<quintptr>(instance->vkInstance())),
+                            quint64(reinterpret_cast<quintptr>(handles->physDev)),
+                            quint64(reinterpret_cast<quintptr>(handles->dev)),
+                            reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetInstanceProcAddr")),
+                            reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetDeviceProcAddr")), nullptr);
+    m_dlssFrame = hold == DlssHold::Ready && dlssCallsIdle();
+    return m_dlssFrame;
 }
 
 bool SceneUpscale::lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error)

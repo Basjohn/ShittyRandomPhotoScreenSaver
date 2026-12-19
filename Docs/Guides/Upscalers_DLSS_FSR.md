@@ -366,16 +366,27 @@ Extruded Bubble's P1-P2.3 found:
         this GPU and driver support DLSS; asked once per device and kept with the device's facts, it becomes the
         graphics ability `dlss` (`core.settings.graphics_abilities`, learned as `mesh_shaders` is). The upscale variant
         is chosen only where the run has it; elsewhere the native program draws, whatever is stored.
-     2. *Initialisation off the frame* (built, ABI 74, its proof next). An upscaled program's activation starts NGX's
-        initialisation and the feature's creation on the device's job service (the bench's route); until the feature is
-        ready, and again while a resize recreates it, the step lifts the colour bilinearly (P1's lift) so no frame
-        waits. Device loss drops the held NGX with the device.
+     2. *Initialisation off the frame* (built, ABI 74-75). NGX initialises on its own thread, every NGX call under one
+        process lock the render thread only tries; each frame chooses DLSS or the lift before its jitter is packed (a
+        lifted frame is unjittered, DLSS's history restarts at its first frame). NGX starts on every device the core
+        made together: at the first request, at `upscale_prepare()`, or at a device's creation while NGX is in use or
+        wanted, so one display's initialisation never takes the lock while another draws DLSS (one device a display).
+        Measured on the 4K Kelp orbit take (ABI 74; replay frames include a 4K readback): the first upscaled frame
+        132 ms against 2,297 ms waiting for NGX; 23 frames lifted, then DLSS; frames 30-79 a median 37.8 ms, as
+        lift-only (37.8) and the waiting run (34.3): nothing carries past the switch. The lifted frames sit exactly
+        where DLSS's do, only the opaque scene's edges aliased (`scratch/lead/p3_stall/lift_vs_dlss_3x.png`). The
+        switch frame is 90.7 ms against about 34 (the feature's creation, once a device and size); with
+        `upscale_prepare()` at start it falls on the mode switch's own first frame instead. The take tools set
+        `upscale_wait_ready`, so their frames stay DLSS's from the first.
+        - [ ] Python calls `upscale_prepare()` when any mode has DLSS on (at start and when the row turns it on): the
+          row's step, below.
      3. *The row.* The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built) replaces the hidden
         toggle, and only with DLSS on its quality below it on the same card: Quality, and Balanced only if it earns its
         place, measured first on the same 4K Kelp orbit takes against Quality and native (PSNR, 3x crops, cost;
         operator, 19 Dec: "neatly structured with the toggle, not the mess we've come from"). No `Auto` anywhere (the
         Scene3D_Quality_Architecture 8.2): a mode offers it where its program has the variant, DLSS greyed with the
-        ability's reason where the run lacks it.
+        ability's reason where the run lacks it. Balanced is the step's own `quality` (ABI 75; the scaled target at
+        0.58).
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
 
