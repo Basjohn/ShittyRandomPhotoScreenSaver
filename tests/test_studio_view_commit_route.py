@@ -157,14 +157,18 @@ def test_an_orbit_release_with_include_view_is_view_leaf_notices_only(qt_app, mo
     assert any(key.startswith("widgets.spotify_visualizer.") for key in recorder.keys)
 
 
-def test_custom_body_commit_prepares_once_with_identical_state_notices_and_revision(
+def test_custom_body_commit_pays_its_slice_once_with_identical_state_notices_and_revision(
         qt_app, own_dialog, no_gl_checks, monkeypatch):
-    from core.settings import settings_manager as manager_module
+    """The commit through the store's preparation and the previous direct normalisation store the same state, with
+    the same notices and revision, and each pays the edited mode's slice at most once and no other (the store write
+    holds the slices the first normalisation remembered; the second commit of the same values finds them all)."""
+    from core.settings import sliced_roots
     from core.settings.visualizer_mode_settings import require_mode_settings
     from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+    from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
     from ui.studio.settings_link import VisualizerSettingsStore
     mode = "waveform_ribbon"
-    normalize = manager_module.normalize_visualizer_section_mapping
+    slice_pass = sliced_roots._slice_pass
     control = require_mode_settings(mode).control("waveform_ribbon_pulse_speed")
     records = []
     for baseline in (True, False):
@@ -175,18 +179,18 @@ def test_custom_body_commit_prepares_once_with_identical_state_notices_and_revis
         values[control.key] = control.low if values[control.key] != control.low else control.high
         calls = []
 
-        def counted(*args, **kwargs):
-            calls.append(1)
-            return normalize(*args, **kwargs)
+        def counted(root, slice_id, *args, **kwargs):
+            calls.append(slice_id)
+            return slice_pass(root, slice_id, *args, **kwargs)
         with monkeypatch.context() as patch:
-            patch.setattr(manager_module, "normalize_visualizer_section_mapping", counted)
+            patch.setattr(sliced_roots, "_slice_pass", counted)
             if baseline:
                 # The previous UI merge normalised directly and supplied no prepared value to the manager.
                 patch.setattr(manager, "prepare_visualizer_section_for_write",
-                              lambda section: counted(section, apply_preset_overlay=False))
+                              lambda section: normalize_visualizer_section_mapping(section, apply_preset_overlay=False))
             recorder = Recorder(manager)
             result = store.commit(values, frozenset((control.key,)))
-        assert len(calls) == (2 if baseline else 1)
+        assert calls.count(mode) <= 1 and set(calls) <= {mode}, calls
         custom = manager.get(VISUALIZER_CUSTOM_STORAGE_KEY)
         assert custom[mode] and custom[mode][control.key] == result[control.key]
         records.append((manager.get("widgets.spotify_visualizer"), custom,
@@ -194,9 +198,8 @@ def test_custom_body_commit_prepares_once_with_identical_state_notices_and_revis
     assert records[0] == records[1]
 
 
-def test_curated_body_draft_does_not_prepare_or_replace_the_store_memo(
+def test_curated_body_draft_does_not_prepare_a_store_write(
         qt_app, mode_dialog, no_gl_checks, monkeypatch):
-    from core.settings import settings_manager as manager_module
     from core.settings.visualizer_mode_settings import require_mode_settings
     from ui.studio.settings_link import VisualizerSettingsStore
     mode = "waveform_ribbon"
@@ -206,7 +209,6 @@ def test_curated_body_draft_does_not_prepare_or_replace_the_store_memo(
     values = dict(store.snapshot())
     control = require_mode_settings(mode).control("waveform_ribbon_pulse_speed")
     values[control.key] = control.low if values[control.key] != control.low else control.high
-    memo = manager_module._VISUALIZER_NORMALIZATION_MEMOS[manager._settings]
     before = manager.get("widgets.spotify_visualizer")
     recorder = Recorder(manager)
 
@@ -216,6 +218,5 @@ def test_curated_body_draft_does_not_prepare_or_replace_the_store_memo(
     result = store.commit(values, frozenset((control.key,)))
     assert result[control.key] == values[control.key]
     assert store.holds_draft()
-    assert manager.get("widgets.spotify_visualizer") == before
-    assert manager_module._VISUALIZER_NORMALIZATION_MEMOS[manager._settings] is memo
+    assert manager.get("widgets.spotify_visualizer") is before                 # the stored section itself
     assert recorder.revisions() == 0 and recorder.keys == []

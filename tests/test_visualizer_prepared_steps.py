@@ -4,8 +4,9 @@ pays for what it changes"; ``core.settings.visualizer_prepared_steps``).
 After an activation a worker resolves the preset steps the next click may make; the click takes one while the stored
 section, Custom cache, preset catalogue and drawing abilities are the ones it was resolved from. These tests hold that a
 taken step is what the click would have resolved, that its write stores what the click's own write stores without a
-whole-section pass, that anything which changed the inputs leaves the click to resolve as before, and that the display
-manager's click takes the prepared step. Fresh default stores only: no preset contents are named or pinned.
+slice pass (it holds the slices the worker's preparation remembered), that anything which changed the inputs leaves the
+click to resolve as before, and that the display manager's click takes the prepared step. Fresh default stores only: no
+preset contents are named or pinned.
 """
 from __future__ import annotations
 
@@ -55,19 +56,25 @@ def _stored(manager: SettingsManager):
 
 @pytest.fixture
 def counted(monkeypatch):
-    """Counts whole-section normalisations, wherever the step's path calls one."""
-    from core.settings import visualizer_runtime_preset_cycle as cycle_module
-    from core.settings import visualizer_presets as presets_module
+    """Counts slice passes (the slice memo's misses), wherever the step's path asks for a section."""
+    from core.settings import sliced_roots
 
     calls = []
-    for module in (settings_manager_module, cycle_module, presets_module):
-        original = module.normalize_visualizer_section_mapping
+    original = sliced_roots._slice_pass
 
-        def counting(*args, _original=original, **kwargs):
-            calls.append(1)
-            return _original(*args, **kwargs)
-        monkeypatch.setattr(module, "normalize_visualizer_section_mapping", counting)
+    def counting(*args, **kwargs):
+        calls.append(args[1])
+        return original(*args, **kwargs)
+    monkeypatch.setattr(sliced_roots, "_slice_pass", counting)
     return calls
+
+
+def _memo_entries():
+    """The slice memo's remembered canonical slices, as plain copies."""
+    from core.settings.stored_values import thaw
+    from core.settings.visualizer_settings_snapshot import visualizer_slice_memo
+    return {slice_id: [thaw(entry.canonical) for entry in entries]
+            for slice_id, entries in visualizer_slice_memo()._entries.items()}
 
 
 @pytest.mark.parametrize("mode", _steppable_modes())
@@ -83,7 +90,7 @@ def test_a_taken_step_is_what_the_click_resolves(tmp_path, mode, direction):
 
 
 @pytest.mark.parametrize("mode", _steppable_modes())
-def test_a_taken_steps_write_stores_what_the_clicks_own_write_stores_with_no_whole_pass(tmp_path, counted, mode):
+def test_a_taken_steps_write_stores_what_the_clicks_own_write_stores_with_no_slice_pass(tmp_path, counted, mode):
     own = _manager(tmp_path, mode)
     target, _activation, _model = _click(own, mode, 1)
     own.replace_visualizer_runtime_preset_state(target.visualizer_config, target.custom_presets)
@@ -92,9 +99,8 @@ def test_a_taken_steps_write_stores_what_the_clicks_own_write_stores_with_no_who
     manager.prepare_visualizer_preset_steps(mode)
     before = len(counted)
     step = manager.take_prepared_visualizer_preset_step(mode, 1)
-    manager.adopt_prepared_visualizer_preset_step(step)                 # the owner accepted the click
     manager.replace_visualizer_runtime_preset_state(step.target.visualizer_config, step.target.custom_presets)
-    assert len(counted) == before                      # the click and its write: no whole pass on the GUI thread
+    assert len(counted) == before, counted[before:]    # the click and its write: no slice pass on the GUI thread
     stored, cache = _stored(manager)
     own_stored, own_cache = _stored(own)
     assert same_stored_value(stored, own_stored)
@@ -153,20 +159,15 @@ def test_a_step_for_another_mode_is_not_taken(tmp_path):
     assert manager.take_prepared_visualizer_preset_step(other, 1) is None
 
 
-def _normalization_memo(manager):
-    entry = settings_manager_module._VISUALIZER_NORMALIZATION_MEMOS.get(manager._settings)
-    return None if entry is None else deepcopy(entry)
-
-
-def test_preparing_and_taking_leave_the_write_memo_alone_until_the_click_is_accepted(tmp_path):
+def test_preparing_and_taking_a_step_writes_nothing(tmp_path):
+    """A refused click (taken, never written) leaves the store as it was: what the preparation remembered are the
+    canonical forms of the slices it normalised, true whether or not the click is accepted."""
     mode = _steppable_modes()[0]
     manager = _manager(tmp_path, mode)
-    before = _normalization_memo(manager)
+    section = manager.get("widgets.spotify_visualizer")
     manager.prepare_visualizer_preset_steps(mode)
-    step = manager.take_prepared_visualizer_preset_step(mode, 1)
-    assert _normalization_memo(manager) == before                     # a refused click changes nothing
-    manager.adopt_prepared_visualizer_preset_step(step)
-    assert _normalization_memo(manager) != before
+    assert manager.take_prepared_visualizer_preset_step(mode, 1) is not None
+    assert manager.get("widgets.spotify_visualizer") is section
 
 
 def test_a_taken_step_shares_nothing_with_its_sibling_the_store_or_the_memo(tmp_path):
@@ -175,14 +176,14 @@ def test_a_taken_step_shares_nothing_with_its_sibling_the_store_or_the_memo(tmp_
     manager.prepare_visualizer_preset_steps(mode)
     stored_before = deepcopy(_stored(manager))
     step = manager.take_prepared_visualizer_preset_step(mode, 1)
-    manager.adopt_prepared_visualizer_preset_step(step)
-    memo_before = _normalization_memo(manager)
+    memo_before = _memo_entries()
     reference = _click(_manager(tmp_path, mode), mode, -1)[0]
+    memo_before = _memo_entries()
     for mapping in (step.target.visualizer_config, step.target.custom_presets):
         for key in list(mapping)[:40]:
             mapping[key] = "poison"                                    # the caller edits what it was handed
     assert same_stored_value(_stored(manager)[0], stored_before[0])
-    assert _normalization_memo(manager) == memo_before
+    assert _memo_entries() == memo_before
     assert manager.take_prepared_visualizer_preset_step(mode, -1).target == reference
 
 
