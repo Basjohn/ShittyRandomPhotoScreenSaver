@@ -85,11 +85,6 @@ of the expanded Visualizer card.
   first with `d1_run`'s `rhi_memory`. Investigated 18 Dec (no code yet). Order: (1) measure the claim (d1_run's
   rhi_memory across a 3D mode's move to another display, then the source display drawing Spectrum); (2) only if it
   holds, `_renew_content` after the target's first settings, never at `sync(identity=None)`; (3) re-measure.
-- [ ] **Vocal-band scorer into the music-response tool (8 Nov):** the PCM vocal-band (300-3400 Hz) series behind the
-  mid-led routing evidence and guide §2C lives only in scratch (`lead_audit/vocal_band.py`); add it to
-  `tools/visualizer_replay/waveform_music_response.py` as a lane so it survives scratch pruning. Investigated 18 Dec (no
-  code yet). First check that `lead_audit/vocal_band.py` still exists in scratch (if pruned, rebuild it from guide 2C's
-  definition), then add it as a lane with a fixed-input test.
 - [ ] **Side findings of the Waveform second tick cut (7 Nov, not fixed there):**
   - [ ] `capture_visualizer_logical_frame` refreezes the common style (`freeze_render_fields(_common_style(widget))`,
     logical_frame_capture.py) on every tick of every mode, ~0.02-0.04 ms; the existing `FrozenFieldsMemo`
