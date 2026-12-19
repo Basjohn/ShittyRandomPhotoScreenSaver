@@ -29,6 +29,8 @@ again with no fade; a renewal that binds at once (no fade-out of the held frame)
 """
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from tests.test_visualizer_owner_engine_worker import _pump
@@ -164,6 +166,12 @@ def test_a_pause_ends_the_worker_session_keeps_the_frame_frozen_and_its_end_rebu
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:
         _pump(rig, 1.0)
+        # Its first frame fully shown before the pause (a pause that finds it still fading in runs on until then,
+        # decision 2): the suite's load can stretch the fade past the second above, so wait on the state itself.
+        settled = time.perf_counter() + 15.0
+        while owner._owes_paused_frame() and time.perf_counter() < settled:
+            _pump(rig, 0.1)
+        assert not owner._owes_paused_frame()
         link = owner._worker
         held = link.mailbox.last_taken
         assert held is not None
