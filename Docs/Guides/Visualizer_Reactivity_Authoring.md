@@ -154,7 +154,8 @@ always keep an eye on though as well as of course the waveform reaction trace to
 - **Method for every candidate routing:** score a vocal band taken from the recording's own PCM (300-3400 Hz energy over
   the newest 2048 samples of each feature frame's capture history, correlated in 1 s means over music seconds) beside
   the song's own music trace (`tools/visualizer_replay/waveform_music_response.py`, the waveform reaction trace tool:
-  loudness tracking, saturation, dead and spurious shares), and kick-lock the swell rise on kicks inside sustained bass
+  loudness tracking, saturation, dead and spurious shares; its music trace carries the vocal band as a lane and a
+  correlation, `vocal_tracking.vocal_band`), and kick-lock the swell rise on kicks inside sustained bass
   (PCM bass in the song's top third). Judge whole songs in continuous play on several recordings, including a vocal song
   with little bass and a bass-led one.
 - **The tool for the vocal score (18 Dec, kept for every mode and later diagnostics):**

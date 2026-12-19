@@ -446,7 +446,10 @@ never takes the live preview's arena or history, and a replay starts the stream 
   controller requests them) while the last frame shown stays on screen (the live-applied one after a click or a
   drag), and when a rewind alone used the frame's budget, stepping starts on the next frame. What remains per commit
   is one configuration build (an engine-answer mode's production settings model, Waveform's compiled settings) on the
-  commit frame; a single production tick cannot be split.
+  commit frame; a single production tick cannot be split. **Step-state contract:** a step state holds plain values
+  only (the snapshot refuses what it cannot copy, naming the holder); a cache in a logical owner never keys or holds a
+  NumPy dtype object (it fails every Studio of that mode as "uncopyable Float64DType"), but its string,
+  `dtype.str`, as `core/waveform_ribbon_dynamics.py` keys its HSV columns.
 - **Waveform presentation edits retain history.** Waveform's history identity is its compiled production
   `HybridControls` and advance options, resolved only when the session revision changes. A material edit whose
   compiled controls are unchanged re-presents the current logical snapshot with the new scene configuration;

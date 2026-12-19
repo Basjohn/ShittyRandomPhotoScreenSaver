@@ -582,7 +582,12 @@ pair (P1 1.70 -> 1.45, P4 1.75 -> 1.48, P7 1.74 -> 1.50 ms; p90 -6..-9%), calls 
 `overhead_baseline` (preview render path) branch = main (gl 182, py 7010). The other 11 recordings cannot be replayed by
 the Waveform tick on either tree. Evidence
 `.artifacts/evidence/visualizers/waveform_ribbon/logical_tick/20261107_logical_tick/` and
-`.../20261107_tick_cut2/` (main checkout, local, git-ignored).
+`.../20261107_tick_cut2/` (main checkout, local, git-ignored). Third cut (19 Dec 2026, the cut's side findings): the
+capture's ~160 control reads and whole-configuration comparison run only when a settings epoch moved
+(`config_applier.bump_settings_epoch`, written before and after by `_apply_spec_controls` and
+`apply_presentation_inputs`, the only writers of the stored controls; a host that keeps no epoch is read in full), and
+the common style freezes through the capture host's `FrozenFieldsMemo`; micro-benchmark per tick, reads 26.7 -> 2.3 us
+(x11.5), style freeze 8.6 -> 5.6 us; `tests/test_logical_capture_settings_token.py` (mutation-checked).
 
 **Optional worker start (6 Nov 2026, moved from the plan).** The engine init thread no longer waits up to 10 s for the
 OPTIONAL image_prefetch child's ready signal: `_start_optional_worker` queues that start on a ThreadManager IO worker

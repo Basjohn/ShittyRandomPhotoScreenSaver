@@ -65,31 +65,24 @@ of the expanded Visualizer card.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
-- [ ] **Vocal-band scorer into the music-response tool (8 Nov):** the PCM vocal-band (300-3400 Hz) series behind the
-  mid-led routing evidence and guide §2C lives only in scratch (`lead_audit/vocal_band.py`); add it to
-  `tools/visualizer_replay/waveform_music_response.py` as a lane so it survives scratch pruning. Investigated 18 Dec (no
-  code yet). First check that `lead_audit/vocal_band.py` still exists in scratch (if pruned, rebuild it from guide 2C's
-  definition), then add it as a lane with a fixed-input test.
-- [ ] **Side findings of the Waveform second tick cut (7 Nov, not fixed there):**
-  - [ ] `capture_visualizer_logical_frame` refreezes the common style (`freeze_render_fields(_common_style(widget))`,
-    logical_frame_capture.py) on every tick of every mode, ~0.02-0.04 ms; the existing `FrozenFieldsMemo`
-    (`render_state.py`, already used by the EB and Waveform frame runtimes) would remove it.
-  - [ ] The logical-tick capture reads every Waveform control (~150 getattr) and compares the whole configuration
-    dict every tick (~0.07 ms together); a settings-change token would make the no-change tick free.
-  - [ ] The Studio's step-state copy refuses NumPy dtype objects ("uncopyable Float64DType"); a dtype-keyed cache in a
-    logical owner fails every Waveform Studio (`tests/test_waveform_studio_evaluator.py`; key by `dtype.str`). Add a
-    line to the Studio's step-state contract. Investigated 18 Dec: latent, not live
-    (`tests/test_waveform_studio_evaluator.py` passes 20); the contract line is the guard.
 
 #### Active or paused
 
-- [ ] **Settings dialog native heap per open and close (R-175; record `Docs/Historical_Bugs/R-175_*`):** the main cause
-  is fixed (re-measured 7 Dec: the real dialog's round trip leaves +0.02 MB of native heap offscreen). Left: the
-  Studio's about 1-2 MB a session (not re-measured), and `QuickSceneFactory`'s docstring (it is per display generation,
-  and its unparented `QQmlComponent`s outlive their engine).
-
-  Investigated 18 Dec (no code yet). Two parts: the `QuickSceneFactory` docstring is a text fix now; the Studio's 1-2 MB
-  a session needs the R-175 harness re-run on a Studio session before any change.
+- [ ] **The Studio's native heap per open and close (R-175 left item; record `Docs/Historical_Bugs/R-175_*`):** the
+  Settings dialog's own round trip is fixed (re-measured 7 Dec: +0.02 MB of native heap offscreen). Measured 19 Dec on
+  the Studio itself, in process and hidden (the `tools/waveform_studio_capture.py` route: a `StudioController` over a
+  `HiddenStudioSurface` and the native hidden host, opened, settled on a live viewport, closed, 3 collections,
+  `tools/win_memory_map.py` after each; `live_check_settings_session.py` refuses a Studio and `d1_run`'s Studio session
+  is the lead's): not 1-2 MB, a linear climb of the default heap's large blocks (`heap_large`) with no plateau in 8
+  cycles, on both modes tried. Waveform Ribbon: `heap_large` +3.77 MB a cycle (exactly), `heap` +2.1, `python_arena`
+  +0.4, working set +7.1 (`private_other` swings by tens of MB with the driver and is no reading); Spectrum:
+  `heap_large` +4.47, `heap` +0.95, `python_arena` +0.2, working set +6.1, `private_other` flat. A constant block per
+  cycle across modes points at the Studio shell or the hidden host, not a mode. Open: attribute it (the same loop
+  with the hidden host claim alone, then the controller without its surface; `tools/heap_block_census.py` names the
+  module that keeps the blocks) and say whether the real window route (`d1_run --studio-session`, the lead's) leaves
+  the same block before any change.
+  `QuickSceneFactory`'s docstring is corrected (per display generation, its unparented `QQmlComponent`s outlive their
+  engine).
 
 #### Side defects (Studio stall / clip selection)
 

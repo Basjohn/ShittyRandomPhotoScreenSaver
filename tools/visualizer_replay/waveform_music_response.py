@@ -12,7 +12,8 @@ Three steps (no renderer, no window):
 
   music     the INDEPENDENT music envelope straight from the recording's PCM (each feature frame's capture history:
             RMS dBFS over the newest 1024 samples, 30-150 Hz energy dB and positive spectral flux over 2048), with
-            the pipeline's own real-music loudness (3-17 in music, guide "real music scales") beside it.
+            the pipeline's own real-music loudness (3-17 in music, guide "real music scales") beside it, and the PCM
+            vocal band (300-3400 Hz, guide §2C; ``vocal_tracking.vocal_band``) as its own lane and correlation.
   response  replays continuous-play dynamics inputs (``waveform_ribbon_breathing_probe.record`` output: songs back to
             back without a reset) through a checkout's ``WaveformDynamics`` for curated presets; per tick: visible
             amplitude (|x| <= 16), largest visible swell, drives, effective roll, floor lift.
@@ -46,7 +47,12 @@ if str(ROOT) not in sys.path:
 from tools import artifact_paths  # noqa: E402
 from tools import evidence_media  # noqa: E402
 
-MUSIC_COLUMNS = ("song", "t", "rms_db", "bass_db", "flux", "loudness", "presence")
+from tools.visualizer_replay.vocal_tracking import vocal_band  # noqa: E402
+
+# ``vocal``: the PCM vocal band (300-3400 Hz, guide §2C), scored by ``vocal_tracking.vocal_band``; a music trace
+# written before this column lacks it and its report skips the vocal lane.
+MUSIC_COLUMNS = ("song", "t", "rms_db", "bass_db", "flux", "loudness", "presence", "vocal")
+VOCAL_COLUMN = MUSIC_COLUMNS.index("vocal")
 RESPONSE_COLUMNS = ("t", "song", "song_time", "level", "view", "live", "height", "bend", "lift_drive", "roll",
                     "kick_sense", "floor_lift", "born", "stream", "speed", "power")
 BORN_WINDOW = 4.0   # scene units inside the view edge (or about the centre) where a travelling swell is new
@@ -96,7 +102,8 @@ def music(clips: list[Path], out: Path) -> None:
                 continue
             rms_db, bass_db, flux, previous = pcm_envelope(history, previous)
             loudness, presence = real.musical_level
-            rows.append((song, (frame.timestamp_us - origin) / 1e6, rms_db, bass_db, flux, loudness, presence))
+            rows.append((song, (frame.timestamp_us - origin) / 1e6, rms_db, bass_db, flux, loudness, presence,
+                         vocal_band(history)))
             kept += 1
         songs.append({"song": song, "recording": str(path), "frames": kept, "without_pcm": missing})
         if missing:
@@ -216,6 +223,9 @@ def report(music_path: Path, responses: dict[str, Path], out: Path) -> None:
         white = (235, 235, 235)
         panels = [("loudness 3-17", [(ms[:, 5], white)]), ("rms dBFS", [(ms[:, 2], white)]),
                   ("bass dB", [(ms[:, 3], white)]), ("flux", [(_smooth(ms[:, 4], 9), white)])]
+        has_vocal = ms.shape[1] > VOCAL_COLUMN
+        if has_vocal:
+            panels.append(("vocal band 300-3400 Hz", [(_smooth(ms[:, VOCAL_COLUMN], 9), white)]))
         for column, label in ((4, "view amplitude"), (5, "live swell"), (12, "born / unfrozen swell"),
                               (7, "Pulse Strength (bend)"), (9, "roll deg/s"), (11, "floor lift"),
                               (14, "stream speed (world units/s)")):
@@ -266,6 +276,7 @@ def report(music_path: Path, responses: dict[str, Path], out: Path) -> None:
         # by tens of dB while the 3-17 loudness barely moved), so correlate against all three.
         rms_1s = ms[: len(ms) // step * step, 2].reshape(-1, step).mean(axis=1)
         bass_1s = ms[: len(ms) // step * step, 3].reshape(-1, step).mean(axis=1)
+        vocal_1s = (ms[: len(ms) // step * step, VOCAL_COLUMN].reshape(-1, step).mean(axis=1) if has_vocal else None)
 
         def correlation(a, b):
             return float(np.corrcoef(a, b)[0, 1]) if len(a) > 3 and np.ptp(a) and np.ptp(b) else float("nan")
@@ -291,7 +302,9 @@ def report(music_path: Path, responses: dict[str, Path], out: Path) -> None:
                 if len(early) >= 2 and len(late) >= 2:
                     gaps.append(abs(float(late.mean() - early.mean())) / view_range)
             rescale = max(gaps) if gaps else float("nan")
-            lines.append(f"song {song} {name:10s} corr(view; loudness {corr:+.2f} rms {corr_rms:+.2f} bass {corr_bass:+.2f})"
+            corr_vocal = f" vocal {correlation(vocal_1s, view_1s):+.2f}" if has_vocal else ""
+            lines.append(f"song {song} {name:10s} corr(view; loudness {corr:+.2f} rms {corr_rms:+.2f} bass {corr_bass:+.2f}"
+                         f"{corr_vocal})"
                          f" [music 1 s p5-p95: rms {np.subtract(*np.percentile(rms_1s, [95, 5])):.1f} dB,"
                          f" bass {np.subtract(*np.percentile(bass_1s, [95, 5])):.1f} dB; a flat song"
                          f" makes the correlations noise: judge its beats in the trace]"
