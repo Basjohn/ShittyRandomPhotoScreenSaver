@@ -4,8 +4,8 @@
 
 For each mode (a 2D mode and a 3D framed mode by default) and each display style (Default, Borders To Edge,
 Fullscreen (Hide Borders)), a recorded clip replays through the production controller into the production
-``DisplayScene.qml`` on the hidden ``QQuickRenderControl`` host (``tools/expanded_visualizer_evidence.
-HiddenDisplayHost``; no window is ever shown), on a real photo wallpaper, with the preset toast on its own card.
+``DisplayScene.qml`` in the native core's hidden host (``tools/expanded_visualizer_evidence.HiddenDisplayHost``;
+no window is ever shown), on a real photo wallpaper, with the preset toast on its own card.
 Written (PNG): ``<mode>__<style>.png`` (the whole display), one sheet per mode with the three styles side by side
 and 4x nearest-neighbour crops of the card's top-left corner and right edge, and ``report.json`` (each style's
 record: outer and content rects, border, radius, extent, scale, glyph inset, safe inset).
@@ -184,14 +184,13 @@ def main(argv: list[str] | None = None) -> int:
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
 
     disable_per_call_gl_error_checking()
-    if os.environ.get("QT_QPA_PLATFORM", "").lower() not in ("", "windows"):
-        raise SystemExit("needs the Windows QPA (hidden GL); nothing is ever shown")
-    from rendering.quick.bootstrap import configure_quick_graphics
+    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
 
-    configure_quick_graphics(backend="opengl", reason="expanded-display-styles-evidence")  # hidden GL
+    configure_quick_graphics(reason="expanded-display-styles-evidence")   # the product's default backend, Vulkan
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["expanded-display-styles-evidence"])
+    start_quick_backend()                     # before any window; the hidden host is the native core's, never shown
     destination = artifact_paths.evidence_dir("visualizers/shared", "expanded_display_styles", args.label)
     from PIL import Image
 

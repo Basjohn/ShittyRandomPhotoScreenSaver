@@ -3,8 +3,8 @@
     .venv/Scripts/python tools/now_playing_edit_sheet.py --output .artifacts/evidence/visualizers/expanded/<date>_<name>
 
 Plan 1C.3 (and 1B.7's open evidence gap): the operator's contract is the Media widget's Edit. This harness renders,
-off-screen (the hidden ``QQuickRenderControl`` production host of ``tools/expanded_visualizer_evidence.py``; no window is
-ever shown):
+off-screen (the native core's hidden production host, ``tools/expanded_visualizer_evidence.py``; no window is ever
+shown):
 
 * ``resize_sheet.png``: one row per owner, one panel per gesture (natural, width given, width taken, height given,
   height taken, a corner). The Media card is the production ``MediaPresentation.qml`` through its retained presentation:
@@ -287,12 +287,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label", default="", help="a word for the sheets' titles (before / after)")
     args = parser.parse_args(argv)
 
-    from rendering.quick.bootstrap import configure_quick_graphics
+    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
 
-    configure_quick_graphics(backend="opengl", reason="now-playing-edit-sheet")  # HiddenDisplayHost: hidden GL
+    configure_quick_graphics(reason="now-playing-edit-sheet")   # the product's default backend, Vulkan
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["now-playing-edit-sheet"])
+    start_quick_backend()                     # before any window; HiddenDisplayHost is the native core's hidden host
     from tools.evidence_media import evidence_workspace
 
     with evidence_workspace("now-playing-edit-sheet", Path(args.output)) as work:
