@@ -1,6 +1,7 @@
 """The glyphs, Now Playing and the neighbour display under each display style (Current_Plan 1D.2, box 5).
 
-On the production ``DisplayScene.qml`` through the hidden ``QQuickRenderControl`` host (no window is ever shown):
+On the production ``DisplayScene.qml`` in the native core's hidden host (``HiddenDisplayHost``; no window is ever
+shown):
 
 * The glyph row's inset is relative to the card: ``max(12, border + 6)`` of the frame each style draws (Hide
   Borders: its floor). The overlays' safe area is the card inset by its frame's border plus ``max(24, 2.5 %)``.
@@ -8,8 +9,8 @@ On the production ``DisplayScene.qml`` through the hidden ``QQuickRenderControl`
   (placements are never rewritten by a style).
 * The overlays' own optional cards keep the widget cards' chrome (border width, corner radius, shadow), whatever frame
   the expanded card is handed.
-* The neighbour display (a second hidden host in the same share group, as every product display window) draws exactly
-  the same pixels whatever style the expanded display takes.
+* The neighbour display draws exactly the same pixels whatever style the expanded display took before it (the
+  process's one hidden host holds one display at a time, so the two displays take turns on it).
 """
 from __future__ import annotations
 
@@ -27,13 +28,15 @@ CARD = {"border_width": 5.0, "corner_radius": 8.0, "content_inset": 0.0, "backgr
 OFFSET = (0.125, 0.0625)
 
 
-@pytest.fixture
-def host(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def _display():
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
-    display = HiddenDisplayHost(*DISPLAY, dpr=1.25, share=True)
+    return HiddenDisplayHost(*DISPLAY, dpr=1.25)
+
+
+@pytest.fixture
+def host(qt_app, native_core):
+    display = _display()
     try:
         yield display
     finally:
@@ -149,32 +152,35 @@ def test_an_overlay_card_that_draws_no_border_is_rounder(host, style, borderless
     assert float(host.scene._visualizer_root.property("cardCornerRadius")) == float(record.shell_style["corner_radius"])
 
 
-def test_the_neighbour_displays_pixels_never_change_with_the_style(host):
-    """Two hidden hosts in one share group stand in for two display windows: the neighbour draws exactly the same
-    pixels before and after the expanded display takes each style in turn (its window never reaches past a shared
-    edge, and nothing is shared between the scenes)."""
+def test_a_style_leaves_nothing_that_changes_another_displays_pixels(qt_app, native_core):
+    """The neighbour (an ordinary card on a second display) draws exactly the same pixels before and after the expanded
+    display took each style in turn: nothing a style leaves in the process reaches another display's scene. The
+    process's one hidden host holds one display at a time (facts J1), so the two take turns on it."""
     import numpy
 
-    from tools.expanded_visualizer_evidence import HiddenDisplayHost
+    ordinary, _record = _records("default")
 
-    neighbour = HiddenDisplayHost(*DISPLAY, dpr=1.25, share=True)
-    try:
-        ordinary, _record = _records("default")
-        neighbour.scene.apply_visualizer_presentation(ordinary, active=True)
-        neighbour.render()
-        before = neighbour.read()
-        for style in DISPLAY_STYLES:
-            _show(host, _records(style)[1])
+    def neighbour_frame():
+        neighbour = _display()
+        try:
+            neighbour.scene.apply_visualizer_presentation(ordinary, active=True)
             neighbour.render()
-            assert numpy.array_equal(neighbour.read(), before), style
-        # The check is not vacuous: the expanded display itself does change with the style.
-        frames = []
-        for style in DISPLAY_STYLES:
-            _show(host, _records(style)[1])
-            frames.append(host.read())
-        assert not numpy.array_equal(frames[0], frames[1]) and not numpy.array_equal(frames[1], frames[2])
-    finally:
-        neighbour.close()
+            return neighbour.read()
+        finally:
+            neighbour.close()
+
+    before = neighbour_frame()
+    frames = []
+    for style in DISPLAY_STYLES:
+        expanded = _display()
+        try:
+            _show(expanded, _records(style)[1])
+            frames.append(expanded.read())
+        finally:
+            expanded.close()
+        assert numpy.array_equal(neighbour_frame(), before), style
+    # The check is not vacuous: the expanded display itself does change with the style.
+    assert not numpy.array_equal(frames[0], frames[1]) and not numpy.array_equal(frames[1], frames[2])
 
 
 @pytest.mark.parametrize("overlay,borderless,transparent_border,blurred", [

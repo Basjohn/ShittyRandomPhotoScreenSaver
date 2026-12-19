@@ -99,7 +99,7 @@ _windows: dict[int, Any] = {}
 #: The live captures: their scenes are dropped before any close of the host (never destroyed in a dead window).
 _captures: "weakref.WeakSet[NativeFrameCapture]" = weakref.WeakSet()
 #: The kept host's current device pixel ratio as a capture set it (the host reports none of its own).
-_ratios: dict[int, float] = {}
+_ratios: dict[int, tuple] = {}            # id(host) -> (its weakref: a recycled id is not it, ratio)
 
 #: The single drawing capture; waiting begins hold no host ownership. Weak so tracking never extends lifetime.
 _active_capture: weakref.ReferenceType | None = None
@@ -205,7 +205,9 @@ def hidden_window(host: Any) -> Any:
     import shiboken6
 
     held = _windows.get(id(host))
-    if held is not None and shiboken6.isValid(held[0]):
+    # Keyed by id: a host closed elsewhere (``bootstrap.close_native_hidden_host``) and a new one at a recycled id must
+    # not get the old entry, so the entry names its host and is used only for that host, still open.
+    if (held is not None and held[2]() is host and not host.closed and shiboken6.isValid(held[0])):
         return held[0]
     from PySide6.QtQuick import QQuickItem
 
@@ -219,7 +221,7 @@ def hidden_window(host: Any) -> Any:
     _windows.clear()                        # one host at a time: an older one is closed
     # The probe is kept with the window: PySide ties the ``window()`` wrapper to the item it came from, and the
     # wrapper is invalidated (never the window) when that item goes.
-    _windows[id(host)] = (window, probe)
+    _windows[id(host)] = (window, probe, weakref.ref(host))
     return window
 
 
@@ -274,14 +276,15 @@ def _canvas_host(width: int, height: int) -> tuple[Any, float]:
 
 
 def _host_ratio(host: Any, base: float) -> float:
-    return _ratios.get(id(host), base)
+    held = _ratios.get(id(host))
+    return held[1] if held is not None and held[0]() is host else base
 
 
 def _set_host_ratio(host: Any, ratio: float, base: float) -> None:
     if host is None or host.closed or _host_ratio(host, base) == ratio:
         return
     host.set_device_pixel_ratio(float(ratio))
-    _ratios[id(host)] = float(ratio)
+    _ratios[id(host)] = (weakref.ref(host), float(ratio))
 
 
 # ------------------------------------------------------------------------------------------- the drawn record

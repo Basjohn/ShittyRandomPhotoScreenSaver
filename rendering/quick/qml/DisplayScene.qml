@@ -790,7 +790,7 @@ Item {
             // One device pixel row per 180 device pixels of display height, 6 to 12 (6 at 1080, 8 at 1440, 12 at 2160):
             // one binding on the display's height, evaluated only when the size changes.
             readonly property real devicePixelScale: Window.window
-                ? (Window.window.srpssRenderPixelRatio || Window.window.devicePixelRatio) : 1.0
+                ? Window.window.devicePixelRatio : 1.0
             readonly property real deviceHeight: settingsPausedOverlay.height * devicePixelScale
             readonly property real borderWidthPx: !displayScene.pausedBorderEnabled ? 0
                 : (displayScene.pausedBorderScale
@@ -904,7 +904,7 @@ Item {
         id: overlayControls
         objectName: "overlayControls"
         readonly property real devicePixelScale: Window.window
-            ? (Window.window.srpssRenderPixelRatio || Window.window.devicePixelRatio) : 1.0
+            ? Window.window.devicePixelRatio : 1.0
         // 30 device pixels on a 2160-pixel-high display, in proportion elsewhere (overlay_controls.glyph_px_for_height).
         readonly property real glyphPx: Math.max(1, Math.round(30 * displayScene.height * devicePixelScale / 2160))
         readonly property real glyphSize: glyphPx / devicePixelScale

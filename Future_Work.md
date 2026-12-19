@@ -281,8 +281,10 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   same-turn `set_fade_opacity(1.0)` is skipped; fix at `OrdinaryWidgetPresentationHost._adopt_item`.
 - `tools/overhead_baseline.py` renders render nodes on a bare host and never sees `DisplayScene.qml`; scene dormancy is
   proven by the QObject census instead.
-- `tools/expanded_visualizer_evidence.HiddenDisplayHost.render` queues unthrottled frames, so texture uploads wait on
-  the queue (40-390 ms) and time-based animations jump; finish each frame (`glFinish`).
+- `tests/test_visualizer_expansion_overlays._render` relies on the native hidden host's offscreen frame waiting for
+  the GPU (it called `glFinish` on the old GL host, whose unthrottled frames made uploads wait 40-390 ms and
+  time-based animations jump). Untested: prove it (frame timing across a texture upload) or finish frames
+  explicitly.
 - The overlays' Edit placeholders ("Preset Name", "Track Title", "Artist") are fixed English words.
 - Archive Foundry's close joins a read-only worker for up to 10 s on the GUI thread (bound the join or detach the
   result).

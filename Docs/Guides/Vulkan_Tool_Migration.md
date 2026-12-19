@@ -26,8 +26,9 @@ The owner of the list is Small Changes box 4, "Tools still on OpenGL (survey, 18
 `grep -rn "QOpenGLContext\|backend=\"opengl\"\|QSG_RHI_BACKEND\|GraphicsApi.OpenGL" tools tests`.
 
 - **The two shared GL hosts:**
-  - `tools/expanded_visualizer_evidence.py::HiddenDisplayHost` (QOpenGLContext; it raises off OpenGL; pinned);
-  - `tools/onboarding_preview_foundry.py`, which uses the same host, is pinned too, and pops `QSG_RHI_BACKEND`.
+  - `tools/expanded_visualizer_evidence.py::HiddenDisplayHost`: moved in Phase 1 (the native core's hidden host);
+  - `tools/onboarding_preview_foundry.py`: its own `_HiddenQuickScene` (QOpenGLContext), pinned, and its worker pops
+    `QSG_RHI_BACKEND`.
 - **Their dependents:** the evidence and capture tools box 4 names, and the `visualizer_replay` tools.
 - **Tools that pin `backend="opengl"`.**
 - **Defaults to flip:** `owner_render_parity.py --api` and `bubble_particle_brightness_probe.py --backend`.
@@ -75,6 +76,91 @@ Batches of 4-6 tools or test files, in the inventory's order. One commit per fil
    If a failure is the product's, file it in SideDefects and stop that file.
 4. **Report per file:** what changed, the tests and their counts, and anything the recipe did not cover. The Auditor
    reads each batch's diff (read only). The lead reviews any file that touches lifecycle, threads or the core.
+
+### What Phase 1 changed (19 Dec)
+
+Evidence: `.artifacts/evidence/architecture/vulkan_tool_migration/20261219_phase1/`.
+
+- **`HiddenDisplayHost` is the native core's hidden host now, on either API.** It claims the owner's one kept host
+  as a resident scene (`native_capture.claim_hidden_host`, facts J1) and dresses the host's own `QQuickWindow` with the
+  `QuickDisplayWindow` hooks the scene controller calls, taking them off at `close()`. The GL context, texture and
+  PyOpenGL readback are gone. Its surface is unchanged except two things:
+  - `share=` is gone. One display lives at a time: a second live one is refused ("another resident scene"). Two
+    displays take turns on the host (`test_a_style_leaves_nothing_that_changes_another_displays_pixels`).
+  - `read()` renders one more frame, because the core reads back at the end of a frame it draws. A native item whose
+    inputs did not change records nothing new in it. `set_photo(image)` sits beside `set_wallpaper`.
+- **A dependent changes only its pin.** Drop `backend="opengl"` from `configure_quick_graphics`. Then call
+  `start_quick_backend()` right after the application (before any window: an unshown `QuickDisplayRuntime` makes one).
+  The host also starts the backend when no core is loaded. In the suite, which still runs on OpenGL, the same host
+  draws on the core's OpenGL host. A test fixture's "needs the Windows QPA GL" skip becomes the `native_core` fixture,
+  which closes the kept host at the module's end.
+- **The tool-only `srpssRenderPixelRatio` is gone.** On the core's host, QML's `Window.window.devicePixelRatio` is the
+  render target's ratio (measured: 1.25 on a 150 % primary).
+- **Teardown:** 20 create/destroy cycles on Vulkan, one host made: no QObject growth, every scene collectable, RSS
+  cycles 10-20 +1.1 MB (about 0.1 MB a cycle, inside the run's ±0.8 MB noise; the step to +11 MB came at cycle 4). Kept
+  as `tests/test_hidden_display_host_lifecycle.py`, structural, with a mutation control.
+- **The dependents proved in Phase 1:**
+  - `expanded_visualizer_evidence.render_views` (evidence tool), old GL host against the new Vulkan one: every
+    presentation geometry is identical. Pixels differ by at most 13 levels on Spectrum and Oscilloscope (Vulkan's
+    glow is slightly brighter: lit share +0.008 at most). On Extruded Bubble the bubbles' trails differ in a few
+    pixels, up to 56 levels. Shown at 3x in `views_gl_vs_vulkan_3x.png`.
+  - `owner_production_replay` (replay tool): the logical digests are identical for Spectrum, Bubble, Oscilloscope and
+    DevCurve. Extruded Bubble differs only because a started Vulkan run draws its `Needs(VULKAN)` controls. Control:
+    the same Vulkan run with the abilities reported as OpenGL's gives GL's series exactly (the SideDefects entry on
+    the reactivity stores is the same cause).
+  - `tests/test_fullscreen_visualizer_edges.py` (test file): green. Its mutation control (the expanded card following
+    pixel shift again, in `DisplayScene.qml`) fails both layouts.
+- **A tool that builds a `QuickDisplayRuntime` delivers its deferred deletions** before it returns
+  (`QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)`). Otherwise the runtime's hosted window
+  lives until the interpreter exits, and on Vulkan the process segfaulted after writing its report
+  (`owner_production_replay`, exit 139).
+- **Readers of the old host's GL internals moved to `read()`.** `owner_render_parity`'s `SceneMirror` now reads the
+  frame once and cuts each region from it. `left_gl_errors` and its test are gone, since PyOpenGL no longer reads.
+  `test_visualizer_expansion_overlays._render` no longer calls `glFinish`: the core's offscreen frame waits for the
+  GPU.
+- **The parity mirror reads once per frame.** `owner_render_parity`'s `NativeSceneMirror` no longer attaches a
+  second frame driver to the hidden host's window: in a measured run (19 Dec, `20261219_parity_mirror/`, Spectrum,
+  1098 mirror frames) it recorded no frame beside the host's own (737 recorded). The host draws two frames per input
+  there (`render`, then `read`'s own), and a native surface records only when its stream, program or settings
+  changed. `tests/test_owner_render_parity_mirror_read.py` holds the one read per frame.
+- **`native_capture` remembers the kept host's window and ratio per host, not per `id`.** A host closed through
+  `bootstrap.close_native_hidden_host` and a new one at a recycled id got the old window or ratio
+  (`tests/test_native_capture_host_identity.py`).
+- **A display left open at exit closes before the host** (`_close_live_displays`, registered after the host's own
+  exit hook, so it runs first). A scene that fails part way is torn down as `close` tears one down.
+- **Left for Phase 2's batches (named by the Auditor, 19 Dec):** eight test files still skip off the Windows QPA
+  ("needs the Windows QPA GL") and describe a `QQuickRenderControl` host: `test_overlay_controls`,
+  `test_qtquick_child_lock_scene`, `test_visualizer_control_hint_once_per_mode` and
+  `test_visualizer_expansion_{covered_presentation, fullscreen_edit, two_display_edit, widget_cover, overlays}`. Each
+  takes the `native_core` fixture instead and its docstring names the native core's hidden host.
+- **Untested claim, open in `Future_Work.md`:** `test_visualizer_expansion_overlays._render` relies on the core's
+  offscreen frame waiting for the GPU.
+- **`tools/onboarding_preview_foundry.py` has its own GL host, not this one.** Replace it with
+  `tools/surface_material_capture.NativeHiddenScene` (the same face, already native) in its batch.
+- **GL by contract (stays):** `tests/test_native_hidden_host_owns_no_window.py` (the OpenGL fallback surface's
+  render-thread check), `tests/test_bubble_shader_compile.py`, `tests/test_conventions_include.py`,
+  `tests/test_scene3d_glsl_mirrors.py`, `tests/test_qtquick_blinds_transition.py` (GLSL compiled on a GL context),
+  `tests/native_gl_warm_child.py`, `tools/conventions_identity.py` and `tools/card_surface_capture.py` (their subject
+  is the OpenGL identity or a GL texture), and `native_stream_player`'s `--api opengl` side (rule (b) compares both
+  APIs). Check each against its own docstring before its batch.
+
+### Phase 2, batch 1: the settings tools (19 Dec)
+
+The settings rework's gates run on the product backend first (`Current_Plan.md`'s order entry). Settings' own tools
+(`settings_native_corners`, the Studio captures, `live_check_settings_session`) already ran on Vulkan, and the
+in-process settings tests flip with the suite. Moved here, the tools whose subject is a setting's drawn effect:
+
+- **`tools/expanded_display_styles_evidence.py`** (the Display Style setting) and **`tools/now_playing_edit_sheet.py`**
+  (Fullscreen Edit of the overlays). Pin dropped, `start_quick_backend()` after the application. The styles tool's
+  Windows-QPA refusal is gone: the native host needs no GL.
+  - Now Playing's `geometry.json`, OpenGL against Vulkan: identical.
+  - The styles tool's `report.json`: identical.
+  - Its stills differ in three ways. With the run's abilities reported as OpenGL's (the control), Borders To Edge and
+    Hide Borders match OpenGL within 7 levels, so Extruded Bubble's Vulkan-only controls make that difference. The
+    first style's Extruded Bubble and every style's preset toast differ by capture timing: the tool reads after a
+    fixed frame count, while the item's and the toast's fades run on the wall clock (SideDefects).
+- **`tools/onboarding_preview_foundry.py`** (Settings' onboarding previews) is left for its own batch. Its previews
+  are shipped assets (`onboarding_assets.rcc`), so new pixels are a media change: propose them first.
 
 ## Rules every change keeps
 

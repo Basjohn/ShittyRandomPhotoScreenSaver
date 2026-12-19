@@ -109,11 +109,10 @@ def display(qt_app):
 
 
 def _render(display) -> None:
-    """One frame, finished on the GPU before the next: an unthrottled loop queues frames, and the next texture upload
-    (a glyph, a layer) then waits for the whole queue, jumping the time-based animations past what is sampled."""
+    """One frame, finished on the GPU before the next (the native host's offscreen frame waits for its completion): an
+    unthrottled loop would queue frames, and the next texture upload (a glyph, a layer) would then wait for the whole
+    queue, jumping the time-based animations past what is sampled."""
     display.render()
-    display._current()
-    display._gl.glFinish()
 
 
 def _settle(display, until, timeout_ms: int = 6000) -> None:
