@@ -106,6 +106,16 @@ transparent frame:
      reading its record by `gl_InstanceIndex`; where the device has no DrawIndirect (or the control hides it) today's
      instanced draw stays. Proof: P pixel-identical on the Extruded Bubble deliveries (both paths), `near_defocus`
      before/after at 4K.
+   - **Implementation (lead, 19 Dec):** `Defocus` gains a storage list of 16-byte records (the texel index, the light
+     and circle packed with `packHalf2x16`: exact only if the vertex shader's float values survive, so store them as
+     32-bit floats if halves change a pixel; then 32 bytes) at a capacity of a quarter of the read level's texels, a
+     counter and two indirect commands. Two dispatches between the clip and the onto pass (`mode_content.cpp`, before
+     `beginPass` of the onto target): `defocus_cull.comp` (one thread a texel: today's vertex test once, an atomic
+     append) and `defocus_cull_finish.comp` (one thread: `{4, count, 0, 0}` for the list draw if count fits, else
+     `{4, 0, 0, 0}` and the full instanced command `{4, texels, 0, 0}` for today's shader, so an overflow draws exactly
+     today's sprites). The list draw's vertex shader `defocus_sprites_list.vert` reads its record by `gl_InstanceIndex`;
+     the fragment shader is unchanged. Gated on `QRhi::Compute` and `drawIndirectAvailable(rhi)`; else today's path.
+     Shaders join the core's CMake shader list (`core_shaders.h`).
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
