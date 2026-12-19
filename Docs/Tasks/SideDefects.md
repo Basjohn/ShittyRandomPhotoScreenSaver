@@ -36,12 +36,6 @@ of the expanded Visualizer card.
   ms stalls with no Python frame (Qt/native). Settings opening at 00:34:03 (2 s, paused by design; the dialog built in
   393 ms) is not a defect. Map:
   `.artifacts/evidence/settings/preset_click_cost/20261219/stall_map.py logs/gui_stall_stacks.log`.
-- [ ] **Extruded Bubble Lit Glass: the rim's hot points all reshuffle each time a shell's cell count steps (18 Dec,
-  Sonnet audit of 6a75c49bf; pre-existing).** `litGlassLight` places the rim points in `floor(count)` cells round the
-  rim, and `count` follows the shell's radius in pixels, so as a shell breathes or moves in depth every rim point jumps
-  at each integer step: every 1.43 px of radius before 6a75c49bf, every 3.3 px past 30 px after it (rarer, not gone).
-  Fix: key the rim cells to something a breathing shell keeps (the shell's seed and world radius, or a count
-  quantised with hysteresis), then judge a breathing large shell at 3x before and after.
 - [ ] **Two GUI stalls the trace cannot attribute (the operator's run, 18 Dec 17:28:22-24, D1).** 260 and 298 ms, the
   GUI thread inside `app.exec()` (native) with the silence between the native draw and its swap, so a present held
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
