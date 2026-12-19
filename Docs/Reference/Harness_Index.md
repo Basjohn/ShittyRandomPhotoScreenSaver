@@ -1801,7 +1801,7 @@ docstring before running one. Anything that opens a window is operator-only (pro
   and raw targets, allowing the selector metadata to differ from the original preset activation.
   `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns recipes, the measured viewport mismatch and limits; Spectrum's
   use of the Bubble/EB sustained passage is investigative, with no physical-latency acceptance.
-- `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):
+- `tools/visualizer_replay/native_record_identity.py` (L, no draw; its process starts the Vulkan backend through the owner on `--module-dir`, `--backend opengl` for the old route that draws Vulkan-only controls off) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use
   `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set (when

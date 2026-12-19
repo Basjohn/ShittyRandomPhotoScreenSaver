@@ -87,3 +87,87 @@ def test_a_plain_run_refuses_a_settings_fixture_it_would_ignore(tmp_path):
     """A plain run takes the code variant's settings; a fixture there was silently dropped (19 Dec), so it refuses."""
     with pytest.raises(ValueError, match="settings-file"):
         identity.run("bubble", recording="take", seconds=2, settings_file=tmp_path / "fixture.json")
+
+
+# --- the identity run starts the Vulkan backend (SideDefects, 19 Dec): Vulkan-only controls are drawn, not off -------
+def _vulkan_only_stored(monkeypatch, abilities):
+    """Extruded Bubble's Atmosphere stored on (a frozen canonical section with the control at its high end), drawn by a
+    run with ``abilities``."""
+    from core.settings.default_contract import require_canonical_default
+    from core.settings.visualizer_drawable import drawn_settings
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    import rendering.quick.bootstrap as bootstrap
+
+    key = "extruded_bubble_atmosphere"
+    control = require_mode_settings("extruded_bubble").control(key)
+    stored = dict(require_canonical_default("widgets.spotify_visualizer"))
+    stored[key] = control.high
+    monkeypatch.setattr(bootstrap, "quick_backend_abilities", lambda: frozenset(abilities))
+    return drawn_settings("extruded_bubble", stored)[key], control.high, control.needs.off
+
+
+def test_a_vulkan_only_control_is_drawn_at_its_stored_value_when_the_run_is_vulkan(monkeypatch):
+    drawn, stored, _off = _vulkan_only_stored(monkeypatch, ("vulkan", "mesh_shaders"))
+    assert drawn == stored
+
+
+def test_a_run_without_vulkan_draws_it_off_negative_control(monkeypatch):
+    drawn, stored, off = _vulkan_only_stored(monkeypatch, ("opengl",))      # what every identity run was before
+    assert drawn == off != stored
+
+
+def test_the_identity_backend_starts_through_its_owner_on_the_loaded_core(monkeypatch, tmp_path):
+    import rendering.native as native
+    import rendering.quick.bootstrap as bootstrap
+
+    core = object()
+    seen = {}
+    monkeypatch.setattr(native, "load", lambda directory: seen.setdefault("dir", directory) and core)
+    monkeypatch.setattr(bootstrap, "native_core", lambda: core)
+
+    def start(*, load_core):
+        seen["core"] = load_core()
+        return type("Backend", (), {"api": "vulkan"})()
+
+    assert identity.start_identity_backend(tmp_path, start=start) == "vulkan"
+    assert seen["core"] is core and seen["dir"] == tmp_path
+
+
+@pytest.mark.parametrize("api, owned", [("opengl", True), ("vulkan", False)], ids=["fell back", "another core"])
+def test_the_identity_backend_refuses_a_start_that_is_not_vulkan_on_its_core(monkeypatch, tmp_path, api, owned):
+    import rendering.native as native
+    import rendering.quick.bootstrap as bootstrap
+
+    core = object()
+    monkeypatch.setattr(native, "load", lambda directory: core)
+    monkeypatch.setattr(bootstrap, "native_core", lambda: core if owned else object())
+    with pytest.raises(RuntimeError, match="Vulkan backend did not start"):
+        identity.start_identity_backend(tmp_path, start=lambda *, load_core: type("B", (), {"api": api})())
+
+
+def _main_with_stubs(monkeypatch, tmp_path, extra, start):
+    calls = []
+    monkeypatch.setattr(identity, "start_identity_backend", lambda directory: calls.append(directory) or start())
+    monkeypatch.setattr(identity, "run", lambda *args, **kwargs: calls.append("run")
+                        or {"response_view": {"buckets": []}, "complete": True, "elapsed_s": 0})
+    code = identity.main(["--mode", "oscilloscope", "--recording", "owned", "--response-only", "--out",
+                          str(identity.ROOT / ".artifacts/scratch/response_cli"), *extra])
+    return code, calls
+
+
+def test_a_run_starts_the_vulkan_backend_before_it_replays(qt_app, monkeypatch, tmp_path):
+    code, calls = _main_with_stubs(monkeypatch, tmp_path, [], lambda: "vulkan")
+    assert code == 0 and len(calls) == 2 and calls[1] == "run"
+
+
+def test_the_opengl_route_starts_no_backend(qt_app, monkeypatch, tmp_path):
+    code, calls = _main_with_stubs(monkeypatch, tmp_path, ["--backend", "opengl"], lambda: "vulkan")
+    assert code == 0 and calls == ["run"]
+
+
+def test_a_backend_that_does_not_start_refuses_before_any_replay(qt_app, monkeypatch, tmp_path):
+    def fails():
+        raise RuntimeError("the Vulkan backend did not start on the native module")
+
+    code, calls = _main_with_stubs(monkeypatch, tmp_path, [], fails)
+    assert code == 2 and "run" not in calls

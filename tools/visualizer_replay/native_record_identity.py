@@ -2387,6 +2387,22 @@ def _control(value: str) -> tuple[str, int]:
     return kind, int(at)
 
 
+def start_identity_backend(module_dir: Path, *, start=None) -> str:
+    """Start the Vulkan backend through its owner with ``module_dir``'s native core, as the product and
+    ``native_stream_cost`` do, so ``graphics_abilities`` reports Vulkan and ``visualizer_drawable.drawn_settings``
+    draws the Vulkan-only controls at their stored values (without it they were drawn off in every run). Raises
+    ``RuntimeError`` when the process does not run Vulkan on that core. Returns the API."""
+    from rendering.native import load
+    from rendering.quick import bootstrap
+
+    core = load(Path(module_dir))
+    backend = (start or bootstrap.start_quick_backend)(load_core=lambda: core)
+    if backend.api != "vulkan" or bootstrap.native_core() is not core:
+        raise RuntimeError("the Vulkan backend did not start on the native module (use --backend opengl for the "
+                           "OpenGL route, which draws the Vulkan-only controls off)")
+    return backend.api
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mode", required=True, choices=sorted(MODES))
@@ -2405,6 +2421,10 @@ def main(argv=None) -> int:
                              "':coverage' (shockwave_grid) or ':wallpaper' (extruded_spectrum)")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--module-dir", type=Path, default=Path("release/native_module"))
+    parser.add_argument("--backend", choices=("vulkan", "opengl"), default="vulkan",
+                        help="the process's graphics API (default vulkan: the backend owner starts it with the native "
+                             "module, so the Vulkan-only controls are drawn at their stored values; opengl draws them "
+                             "at their off values)")
     parser.add_argument("--no-blocks", action="store_true", help="skip the block level (no native module needed)")
     parser.add_argument("--control", type=_control, action="append", default=[],
                         help="a negative control: ulp@<input> (the record's ulp field one ulp up from that input's "
@@ -2518,11 +2538,18 @@ def main(argv=None) -> int:
         pass
     from PySide6.QtWidgets import QApplication
 
-    if QApplication.instance() is None:           # the owner replay's GL process, by name (Vulkan is the default)
+    if QApplication.instance() is None:           # the run's graphics API, by name (Vulkan is the default)
         from rendering.quick.bootstrap import configure_quick_graphics
 
-        configure_quick_graphics(backend="opengl", reason="native-record-identity")
+        configure_quick_graphics(backend=args.backend, reason="native-record-identity")
     app = QApplication.instance() or QApplication(["native-record-identity"])
+    if args.backend == "vulkan":
+        try:
+            start_identity_backend(args.module_dir.resolve())
+        except RuntimeError as error:
+            print(f"[BACKEND] {error}", flush=True)
+            del app
+            return 2
     if args.store is not None:
         from tools.visualizer_replay import reactivity_store
 
