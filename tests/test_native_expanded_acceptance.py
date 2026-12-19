@@ -108,9 +108,7 @@ def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, m
         'material_manifest_sha256': identity._material_manifest_sha256(mode, item, corpus.load_manifest()),
         'recording_sha256': 'recording',
         'fixture': {'code_variant': rs.CODE_VARIANT, 'sha256': 'code'},
-        'settings_sha256': hashlib.sha256(json.dumps(
-            identity.acceptance_configuration(mode, '', None).provenance(),
-            sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
+        'settings_sha256': identity.settings_sha256(mode, identity.acceptance_configuration(mode, '', None)),
         'material': dict(item),
     }
     if changed == 'window':
@@ -169,8 +167,8 @@ def test_unrelated_manifest_admission_preserves_run_preflight(tmp_path, monkeypa
     scoped = identity._material_manifest_sha256(mode, item, manifest)
     previous = {'material_manifest_sha256': scoped, 'recording_sha256': 'recording',
         'fixture': {'code_variant': rs.CODE_VARIANT, 'sha256': 'code'},
-        'settings_sha256': hashlib.sha256(json.dumps(identity.acceptance_configuration(mode, '', None).provenance(),
-            sort_keys=True, separators=(',', ':')).encode()).hexdigest(), 'material': dict(item)}
+        'settings_sha256': identity.settings_sha256(mode, identity.acceptance_configuration(mode, '', None)),
+        'material': dict(item)}
     file = rs.path(mode, 'L', store=tmp_path / 'store')
     rs.store_run(file, mode=mode, layer='L', api=None, key=rs.material_key(item), entry={
         'inputs': 2, 'columns': {'record': rs.ZERO * 2}, 'provenance': previous,

@@ -590,6 +590,17 @@ window must not invalidate an unchanged mode's reading. Selected bounds/layers o
 refuse before replay. This corrects the earlier whole-manifest binding before permanent replacement sets are made;
 no legacy hash acceptance is introduced. It permits per-mode admission without repeatedly recapturing other modes.
 
+The settings identity (`settings_sha256`) hashes the presentation and only the Visualizer keys the mode reads: its own,
+its profile lenders' and the shared ones (`visualizer_mode_registry.filter_mode_read_settings`, the one owner). Another
+mode's key, whether a new default or one a frozen fixture predates, never moves it. Before 19 Dec 2026 it hashed every
+key, so the Visualizer migration change of that day (every migration now runs where a fixture is loaded, filling other
+modes' defaults) refused Oscilloscope's and Bubble's stores. A change of identity definition is carried by
+`--store compare --readmit-provenance` (L and P stores, `--stored`, no value re-captured): a run holding the earlier
+definition's identity is rewritten without a replay; one differing in the settings identity alone is replayed and must
+be IDENTICAL; any other difference or digest refuses the whole store and nothing is written. It publishes through the
+capture's staged transaction and interruption marker. 19 Dec 2026: Bubble's and Oscilloscope's stores already held the
+new definition's identity; every other mode's 16 stores were rewritten without a replay.
+
 On a successful staged capture, each published layer/backend retires keys outside that mode's current declared
 material for the layer. A scoped capture preserves other currently declared entries; failed captures and comparisons
 never migrate the store. The capture report and log identify removed keys. Publication remains protected by the

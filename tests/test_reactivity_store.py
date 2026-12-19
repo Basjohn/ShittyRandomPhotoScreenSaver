@@ -757,8 +757,7 @@ def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
     item = rs.select_material(mode, recording='nightsolong_acousticsoft1', layers=('P',))[0]
     key = rs.material_key(item)
     fixture = identity.load_settings_fixture(rs.fixture(mode), mode)
-    values = identity.acceptance_configuration(mode, item['run'], fixture).provenance()
-    settings_sha = hashlib.sha256(json.dumps(identity._jsonable(values), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    settings_sha = identity.settings_sha256(mode, identity.acceptance_configuration(mode, item['run'], fixture))
     manifest = corpus.load_manifest()
     provenance = {'material_manifest_sha256': identity._material_manifest_sha256(mode, item, manifest),
                   'recording_sha256': corpus.admitted(manifest)[item['recording']]['sha256'],

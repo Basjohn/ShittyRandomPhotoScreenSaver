@@ -853,6 +853,23 @@ def get_setting_prefixes(mode_id: str) -> tuple[str, ...]:
     return get_visualizer_mode_descriptor(mode_id).setting_prefixes
 
 
+def mode_reads_setting_key(mode_id: str, key: str) -> bool:
+    """Whether ``mode_id`` can read the persisted Visualizer ``key``: a key under no mode's prefix is shared (selection,
+    widget keys) and read by all; a key under a prefix is read only by that mode and the lenders it borrows from
+    (``get_profile_lender_modes``). The one owner of "which keys does a mode read" for a settings fingerprint."""
+
+    reading = {get_visualizer_mode_descriptor(mode_id).mode_id, *get_profile_lender_modes(mode_id)}
+    owners = {descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()
+              if any(str(key).startswith(prefix) for prefix in descriptor.setting_prefixes)}
+    return not owners or bool(owners & reading)
+
+
+def filter_mode_read_settings(mode_id: str, settings: Mapping) -> dict:
+    """``settings`` without the keys that belong to modes ``mode_id`` does not read."""
+
+    return {key: value for key, value in settings.items() if mode_reads_setting_key(mode_id, key)}
+
+
 def get_visualizer_presentation_policy(
     mode_id: str,
 ) -> VisualizerModePresentationPolicy:
