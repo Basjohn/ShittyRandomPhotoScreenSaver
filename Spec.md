@@ -162,7 +162,8 @@ is maintained in `Docs/Architecture/Persisted_Input_Compatibility.md`; native Li
 `Docs/Guides/Linux_Guide.md` §2; they do not rename the Settings profiles or shared data root. The forward-only profile
 and settings-key migration is owned by `core/settings/json_store.py` and `core/settings/legacy_setting_aliases.py`; old
 Visualizer input is migrated only where it is loaded, by `core/settings/visualizer_migrations.py`, and refused on every
-hot path. See `Docs/Architecture/Persisted_Input_Compatibility.md`.
+hot path. What no migration consumes is set aside in the profile's Visualizer quarantine, never lost, and Settings
+says so once. See `Docs/Architecture/Persisted_Input_Compatibility.md`.
 
 Installed acceptance does not block source work.
 The canonical runtime dependency probe reads the four exact Qt pins from `requirements.txt` and checks both

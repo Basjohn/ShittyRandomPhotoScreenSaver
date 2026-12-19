@@ -30,16 +30,6 @@ three modes that should take the frame budget, and several lead reviews of the e
       so a failed migration of user data left no trace in a normal log (a refused malformed Custom cache too). Fixed on
       the proposal 5 branch: they log with `logger.exception`, as the visualizer load migration does; startup still
       continues. Awaiting the lead's audit.
-- [ ] **Five spec tests are red on main since the settings epoch landed (found 19 Dec, settings proposal 5).**
-      `tests/test_visualizer_mode_settings_spec.py::test_devcurve_production_applier_writes_each_logical_control_once`,
-      `tests/test_bubble_spec_runtime.py::test_each_bubble_control_is_applied_once_per_actual_consumer`,
-      `tests/test_sphere_settings_spec.py::test_sphere_each_control_installs_once_and_freezes_only_on_logical_configuration`
-      and the three cases of
-      `tests/test_spectrum_settings_spec.py::test_spectrum_declared_input_migrations_apply_each_private_alias_once` fail
-      at 785d89be9 (run on a clean archive of it): the owner also receives `_spec_settings_epoch` twice
-      (`bump_settings_epoch` before and after every spec write, `widgets/spotify_visualizer/config_applier.py`), and the
-      test counts every attribute write. Next: the test counts control writes apart from the epoch and asserts the epoch
-      moved by two (the epoch's owner decides).
 - [~] **The preset repair tool kept retired card-growth keys a preset authored (found 19 Dec, settings proposal 5).**
       `tools/visualizer_preset_repair.py` rewrote a preset with `spectrum_growth` kept, and
       `tests/test_visualizer_presets.py` (`test_repair_tool_keeps_authored_values...`,

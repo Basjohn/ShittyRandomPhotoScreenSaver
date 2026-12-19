@@ -133,10 +133,33 @@ The hot path migrates nothing. That is `normalize_visualizer_section_mapping`, `
 A key no migration knows is still dropped, as before: it carries nothing to lose. The check costs a set intersection
 and one scan of the keys, about 0.1 ms beside the pass's 8 ms; the migrations it replaces cost about 0.2 ms per pass.
 
-The load migration runs at every load, not only when the schema advances. It is idempotent and costs about a
-millisecond at startup. Retiring a key is one line in the owner, with no schema bump to remember: a stored key the
-owner does not migrate at load would otherwise be refused at the first click. The schema version (14) still gates the
-one whole normalisation of a profile whose schema advanced.
+The load migration runs at every load, saver launches included, not only when the schema advances. Retiring a key is
+one line in the owner, with no schema bump to remember: a stored key the owner does not migrate at load would otherwise
+be refused at the first click. The schema version (14) still gates the one whole normalisation of a profile whose schema
+advanced.
+
+Its cost, measured on the nine frozen profiles (evidence `settings/migrations_at_load/20261219_load_migration_cost`):
+- on a current profile, what every later load pays: 0.7-1.7 ms of an 11-16 ms load. It was 1.9-2.9 ms until the seam
+  read the stored section and Custom cache without copying them (`peek`; the owner never changes its input, tested on
+  every frozen and legacy input);
+- on a profile that still needs migrating: 3-8 ms once, then it is current;
+- the first load of a process: about 40 ms in all, imports and first-use caches included.
+
+The cost contract `load_migration_current` (`tests/test_settings_visualizer_route_write_cost.py`) holds it on every
+frozen profile: no whole pass, no model build, no section copy, no write. Its mutation controls are a migration that
+grew one normalisation, and the copying read the seam used before. Both break it.
+
+What no migration consumes is quarantined, never left to stick the profile. Such input is a migration that raised, an
+old key no migration reads, or a Custom cache too malformed to migrate. Left in the live section, every later
+normalisation and Save would refuse the whole section. Instead the seam moves it out of the live data into the
+Visualizer quarantine, a list in the profile's metadata that the live path never reads. Each load that sets something
+aside appends one record (its time, the schema, the section's and the Custom cache's keys with their values), so
+nothing is lost. The rest of the profile loads. The next Settings open tells the user once, in a warning popup titled
+"Old Visualizer Settings Set Aside" (`SettingsManager.take_visualizer_quarantine_notice` clears it). The test uses a
+deliberately unmigratable key; its control (nothing set aside) leaves the profile stuck.
+
+An SST file's flat dotted form (`widgets.spotify_visualizer.<leaf>`) is folded into its widget's section (a nested value
+wins) before the section migration, so it migrates like the nested form.
 
 Deleted with it:
 - every migration call in `_normalize_visualizer_section_whole` and `from_mapping`;
