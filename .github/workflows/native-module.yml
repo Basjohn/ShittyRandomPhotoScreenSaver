@@ -141,6 +141,7 @@ jobs:
           path: |
             ${{ env.SDK_ROOT }}\qt
             ${{ env.SDK_ROOT }}\vulkan_headers
+            ${{ env.SDK_ROOT }}\upscalers
             ${{ env.SDK_ROOT }}\native_sdk.json
           key: native-sdk-windows-qt${{ env.QT_VERSION }}-${{ hashFiles('tools/native_sdk_fetch.py') }}
 

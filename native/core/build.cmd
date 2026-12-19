@@ -58,5 +58,6 @@ cmake -S "%SRC%." -B "%BUILD%" -G Ninja ^
   -DCMAKE_PREFIX_PATH="%SDK%\qt" ^
   -DPython_EXECUTABLE="%VENV%\Scripts\python.exe" ^
   -DCORE_QSB="%VENV%\Lib\site-packages\PySide6\qsb.exe" ^
-  -DCORE_VULKAN_INCLUDE="%SDK%\vulkan_headers\include" || exit /b 1
+  -DCORE_VULKAN_INCLUDE="%SDK%\vulkan_headers\include" ^
+  -DCORE_UPSCALERS="%SDK%\upscalers" || exit /b 1
 cmake --build "%BUILD%" || exit /b 1

@@ -410,4 +410,10 @@
 // of QRhi's coarse rates), a per-draw fragment shading rate. A build admits it where QRhi reports VariableRateShading and the rate at the pass's
 // sample count (logged once per build); its pipelines declare UsesShadingRate and its draws set the rate, then 1x1.
 // Backward compatible: a program without the key draws exactly as before.
-#define SRPSS_NATIVE_CORE_ABI 66
+// 67 (Docs/Guides/Upscalers_DLSS_FSR.md, 19 Dec): the defocus highlight sprites' exact cull on Vulkan (defocus_cull.comp,
+// one indirect command a 256-texel segment of the read level; pixels unchanged) and stage_control's harness names
+// skip_defocus_sprites, defocus_sprites_no_fill and defocus_sprites_uncull (the cost split and the cull's A/B);
+// upscaler_facts(vk_device, module_dir), DLSS and FSR built in and available on a core device; vulkan_device_facts'
+// physical_device_handle and enabled_device_extensions; the upscalers' instance and device extensions enabled where
+// offered. Backward compatible: a program draws exactly as before.
+#define SRPSS_NATIVE_CORE_ABI 67

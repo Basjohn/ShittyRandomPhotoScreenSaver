@@ -393,6 +393,15 @@ def stage_native_module(root: Path, build_dir: Path, target_key: str = DEFAULT_N
     (payload / SHADERS_DIR).mkdir(parents=True)
     placed = [Path(shutil.copy2(module, payload / module.name))]
     placed += [Path(shutil.copy2(shader, payload / SHADERS_DIR / shader.name)) for shader in shaders]
+    # The upscalers' runtime libraries and licences (Docs/Guides/Upscalers_DLSS_FSR.md), beside the module where the
+    # build had them (CMake's <build>/upscaler_runtime): NGX and the FFX loader find them in the module's folder.
+    runtime = build_dir / "upscaler_runtime"
+    if runtime.is_dir():
+        for path in sorted(runtime.rglob("*")):
+            if path.is_file():
+                destination = payload / path.relative_to(runtime)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                placed.append(Path(shutil.copy2(path, destination)))
     return tuple(placed)
 
 

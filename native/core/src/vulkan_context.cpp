@@ -1,4 +1,5 @@
 #include "vulkan_context.h"
+#include "upscalers.h"
 
 #include "job_service.h"
 #include "pipeline_cache.h"
@@ -549,6 +550,12 @@ bool createVkInstance(Instance *inst, bool wantValidation, bool wantShaderAccess
             extensions.append(w);
         else
             missing.append(w);
+    }
+
+    // The upscalers' instance extensions (upscalers.h): enabled where the loader offers them, never required.
+    for (const QByteArray &w : upscalerInstanceExtensions()) {
+        if (!extensions.contains(w) && available.contains(w))
+            extensions.append(w);
     }
 
     QByteArrayList layers;
@@ -1125,6 +1132,13 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         if (!extensions.contains(w) && available.contains(w))
             extensions.append(w);
     }
+    // The upscalers' device extensions (upscalers.h), where the device offers them: absent, DLSS is only unavailable.
+    for (const QByteArray &w : upscalerDeviceExtensions(quint64(reinterpret_cast<quintptr>(vk)),
+                                                        quint64(reinterpret_cast<quintptr>(physDev)),
+                                                        reinterpret_cast<void *>(inst->loader.getInstanceProcAddr))) {
+        if (!extensions.contains(w) && available.contains(w))
+            extensions.append(w);
+    }
 
     // D6 / N6.7 readiness (ABI 50; capability plumbing only, no mesh-shader pipeline): VK_EXT_mesh_shader is probed on
     // the selected device, its features and properties queried, and the extension enabled with the supported meshShader
@@ -1272,6 +1286,11 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
                      f2.features.drawIndirectFirstInstance == VK_TRUE);
         facts.insert(QStringLiteral("shader_draw_parameters"), f11.shaderDrawParameters == VK_TRUE);
         facts.insert(QStringLiteral("device_name"), QString::fromUtf8(props.deviceName));
+        // The upscalers (upscalers.h) need the device's physical device and the instance (19 Dec).
+        facts.insert(QStringLiteral("physical_device_handle"),
+                     QString::number(quint64(reinterpret_cast<quintptr>(physDev))));
+        facts.insert(QStringLiteral("enabled_device_extensions"), QJsonArray::fromStringList(
+                         [&extensions] { QStringList names; for (const QByteArray &e : extensions) names.append(QString::fromLatin1(e)); return names; }()));
         facts.insert(QStringLiteral("driver_version"), double(props.driverVersion));
         facts.insert(QStringLiteral("vendor_id"), double(props.vendorID));
         facts.insert(QStringLiteral("device_id"), double(props.deviceID));

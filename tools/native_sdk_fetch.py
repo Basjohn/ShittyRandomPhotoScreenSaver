@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -49,6 +50,7 @@ REQUIREMENTS = REPO_ROOT / "requirements.txt"
 
 QT_DIR = "qt"
 VULKAN_DIR = "vulkan_headers"
+UPSCALERS_DIR = "upscalers"
 # Relative to the prefix, with the separators build.cmd uses.
 VULKAN_INCLUDE_RELATIVE = f"{VULKAN_DIR}\\include"
 STAMP_NAME = "native_sdk.json"
@@ -466,6 +468,135 @@ def fetch_sdk(
     return _layout(prefix, qt_version, fetched=True)
 
 
+@dataclass(frozen=True)
+class UpscalerFile:
+    """One file of an upscaler SDK (19 Dec: NVIDIA DLSS tag v310.9.16 and AMD FSR SDK tag v2.4.0, their newest;
+    Docs/Guides/Upscalers_DLSS_FSR.md), fetched raw at its tag into ``upscalers/<destination>`` and checked against
+    its pinned sha256 and size, hashed from the raw file itself (a clone's line endings may differ). DLSS is NVIDIA's
+    proprietary SDK: it is fetched at build time and never committed."""
+
+    destination: str
+    url: str
+    sha256: str
+    size: int
+
+
+_UPSCALERS_COMMON = (
+    UpscalerFile("dlss/include/nvsdk_ngx.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx.h",
+                 "dc38e7467cf415379c9d12ae1b6e4a494c453ed92720fb53e92aecb523e7b848", 40289),
+    UpscalerFile("dlss/include/nvsdk_ngx_defs.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_defs.h",
+                 "ea23f33497cd274860d1c25a97644fce807dcb0037c594547203343103fad03e", 44313),
+    UpscalerFile("dlss/include/nvsdk_ngx_defs_dlssd.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_defs_dlssd.h",
+                 "2e97fe1595b1334f71b51724f2cb67496e8c296a7a2eec5606da53055882e716", 14693),
+    UpscalerFile("dlss/include/nvsdk_ngx_defs_dlssg.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_defs_dlssg.h",
+                 "c29765ab9e0125f9d724ae9811cc2abe03738d17486ec8eee80d78a1504549e1", 23208),
+    UpscalerFile("dlss/include/nvsdk_ngx_defs_vk.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_defs_vk.h",
+                 "0a24d0861ace7d6b9362a67b7f08bea1b33ea123c5ce730b19133de8a891d031", 3196),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers.h",
+                 "5bcbadfe7478b802cf6d3aca4dc5ddd7d0889b99726e69c63f9e9bd555f44471", 5317),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_cuda.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_cuda.h",
+                 "f2851a76107bdf4fbcb7b261f3c35573c312d8ecb4bc18fb02d9e2cec7705042", 3593),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_d3d.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_d3d.h",
+                 "ec75224f36ed6580baaf250fa83620405ad81a1d98c2c436654a0c9cf6a6b8ba", 31976),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_dlssd.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_dlssd.h",
+                 "a25fdda925b479dfe869593aeba311ef08793da54e0391f2fe2fe756cbef5532", 732),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_dlssd_cuda.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_dlssd_cuda.h",
+                 "7e35cde214d905346a487b9a28c05d35e1c55b480e237fe3de69580a7e332730", 29175),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_dlssd_d3d.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_dlssd_d3d.h",
+                 "6df9d02c6f47feee3afc8d12340a9f554a7ddce4ddacb1b6a13a42b26c2c6293", 72668),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_dlssd_vk.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_dlssd_vk.h",
+                 "11df8fbda532a97fe867c8ef2b40058b49b7898183710f3468e55b1eedb8f40b", 38337),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_dlssg.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_dlssg.h",
+                 "6881d21419c40c78ec948b326902ece09fc112b0223144d51c4905f3fced7a1f", 732),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_dlssg_d3d.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_dlssg_d3d.h",
+                 "6335ebcb95de39a361e87fe0257d6ce0723e5d8deaa15db3b35afacf2b3f4220", 17445),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_dlssg_vk.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_dlssg_vk.h",
+                 "b371d90b9f4372b9a415e68a0afbdc2f31b7b552e219a9637d848749bc965316", 17077),
+    UpscalerFile("dlss/include/nvsdk_ngx_helpers_vk.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_helpers_vk.h",
+                 "c192bff72138f12f770db48e12c1d8f712dfc81ea0e8e055ebb27d8dd1b31623", 19720),
+    UpscalerFile("dlss/include/nvsdk_ngx_loader.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_loader.h",
+                 "abdf5f66a692620538357d29fdf78e3e2a677ee8140b7a638962ecb766585e75", 13252),
+    UpscalerFile("dlss/include/nvsdk_ngx_params.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_params.h",
+                 "943bc8cc5cdae03b6303016fbad3183636f2335ae27a2d18776798c3b4efabbc", 7744),
+    UpscalerFile("dlss/include/nvsdk_ngx_params_dlssd.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_params_dlssd.h",
+                 "d41e3ba8f1d72583b55273092c99bf426dc4a0d46de827229e25d5b1325a370e", 1199),
+    UpscalerFile("dlss/include/nvsdk_ngx_params_dlssg.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_params_dlssg.h",
+                 "c24fa5aa68ffa2808c828b75cfa32843f1606f80a145f84055ac450d7e6c74ad", 6137),
+    UpscalerFile("dlss/include/nvsdk_ngx_standalone_common.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_standalone_common.h",
+                 "38413c3338b0aea0202c07da95d426bfee7080a42913823fa2d9dd585b087b53", 12985),
+    UpscalerFile("dlss/include/nvsdk_ngx_standalone_cuda.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_standalone_cuda.h",
+                 "b23436ed5040051ac8e81554c9af080f2463c941435bbc3b82222e5431a09499", 10906),
+    UpscalerFile("dlss/include/nvsdk_ngx_vk.h", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/include/nvsdk_ngx_vk.h",
+                 "2d364ce7132881eb669e9498fd570d74cba563b1fbebc82c235f8e1ad2dd8b6d", 38382),
+    UpscalerFile("dlss/LICENSE.txt", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/LICENSE.txt",
+                 "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0", 26620),
+)
+_UPSCALERS_WINDOWS = (
+    UpscalerFile("dlss/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib",
+                 "bc43df9ec032004fde681d3e3afd01cde239e03a0125b822e88674c84287f99c", 4090658),
+    UpscalerFile("dlss/lib/Windows_x86_64/rel/nvngx_dlss.dll", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/nvngx_dlss.dll",
+                 "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e", 58956912),
+    UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api.h",
+                 "4d9dcf243ef5efbf03340a02f16b51a22053243a22e8a9a0b3ce91c26982b4bf", 10848),
+    UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api_types.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api_types.h",
+                 "53f07c113a9ba493f297656e4481b6539aed0afc9f3cc8da682aa477d270c46c", 13637),
+    UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api_loader.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api_loader.h",
+                 "18d1901dbbc881e8131b91c65ad44bb3b4a1de6c31435d5b75236f16727ba80e", 2977),
+    UpscalerFile("fsr/Kits/FidelityFX/api/include/vk/ffx_api_vk.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/vk/ffx_api_vk.h",
+                 "09ac1855bc4c2f711243d6982909385072ca3f8d30db44d1a82ee5bd637832ad", 12253),
+    UpscalerFile("fsr/Kits/FidelityFX/upscalers/include/ffx_upscale.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/upscalers/include/ffx_upscale.h",
+                 "13091e7fe5fd9c82b1fb7c044b9f08f664d9653f599d2ea500738709236fca4d", 19576),
+    UpscalerFile("fsr/docs/license.md", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/docs/license.md",
+                 "410f9c138e766e846acf2dc93db768198def0293a017d7e3296815b451688dbe", 65681),
+    UpscalerFile("fsr/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.lib", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.lib",
+                 "7f0b0186c7c207779bee56f44ee6a7881b9c6ebb32038a95e8b960ccce9b3689", 2846),
+    UpscalerFile("fsr/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll",
+                 "38a56a01fb3565c0757d9f5c1e4e69de4b65e5f2e5769b323b200dc1f142bab9", 39184),
+    UpscalerFile("fsr/Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_vk.dll", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_vk.dll",
+                 "4a7e895af6e0b615d40a84d59eb8c2b1054ad91cdd0c739567940270d51bdab7", 36135696),
+)
+_UPSCALERS_LINUX = (
+    UpscalerFile("dlss/lib/Linux_x86_64/libnvsdk_ngx.a", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Linux_x86_64/libnvsdk_ngx.a",
+                 "d3c50bb0d9624fc35e502a8e929b8fc1e2b505017ebdb84c0d5b627e11a235df", 89002),
+    UpscalerFile("dlss/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.16", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.16",
+                 "30982c937afed85c96b8d313323de9a650a2eec6de1bb0f714b21750f4ce98f6", 59481944),
+)
+
+
+def upscaler_files(target: str = WINDOWS_TARGET) -> tuple[UpscalerFile, ...]:
+    """The pinned files for a target: DLSS's headers and licence everywhere; its import library and runtime on
+    Windows (and FSR's headers, licence, loader and Vulkan upscaler, AMD-signed binaries, Windows only); its static
+    library and runtime on Linux (FSR on Linux needs its upscaler built from the SDK's source: a parity item)."""
+    return _UPSCALERS_COMMON + (_UPSCALERS_WINDOWS if target == WINDOWS_TARGET else _UPSCALERS_LINUX)
+
+
+def fetch_upscalers(prefix: Path, *, target: str = WINDOWS_TARGET, transport: Transport | None = None,
+                    log: Log = print) -> int:
+    """Each pinned file already present with its size and sha256 is kept; any other is downloaded beside its
+    destination and replaces it only once verified. Fail closed: one mismatch raises and leaves the old file.
+    Returns how many files were fetched."""
+    transport = transport or urllib_transport
+    root = Path(prefix).resolve() / UPSCALERS_DIR
+    fetched = 0
+    for item in upscaler_files(target):
+        destination = root / PurePosixPath(item.destination)
+        if destination.is_file() and destination.stat().st_size == item.size and sha256_of(destination) == item.sha256:
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        partial = destination.with_name(destination.name + ".part")
+        log(f"[NATIVE-SDK] upscaler {item.destination}: {item.url}")
+        _download(transport, item.url, partial, log)
+        size, actual = partial.stat().st_size, sha256_of(partial)
+        if size != item.size or actual != item.sha256:
+            partial.unlink(missing_ok=True)
+            raise SdkFetchError(f"upscaler {item.destination}: {size} bytes, sha256 {actual}; pinned {item.size} "
+                                f"bytes, sha256 {item.sha256}")
+        os.replace(partial, destination)
+        fetched += 1
+    log(f"[NATIVE-SDK] upscalers: {fetched} fetched, {len(upscaler_files(target)) - fetched} kept in {root}")
+    return fetched
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group(required=True)
@@ -481,6 +612,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(pinned_qt_version())
             return 0
         layout = fetch_sdk(args.prefix, keep_downloads=args.keep_downloads, target=args.target)
+        fetch_upscalers(args.prefix, target=args.target)
     except SdkFetchError as exc:
         print(f"[NATIVE-SDK] REFUSED: {exc}", file=sys.stderr)
         return 1

@@ -92,6 +92,7 @@ jobs:
           path: |
             ${{ runner.temp }}/native_sdk_linux/qt
             ${{ runner.temp }}/native_sdk_linux/vulkan_headers
+            ${{ runner.temp }}/native_sdk_linux/upscalers
             ${{ runner.temp }}/native_sdk_linux/native_sdk.json
           key: native-sdk-linux-x86_64-qt${{ steps.pins.outputs.qt }}-${{ hashFiles('tools/native_sdk_fetch.py') }}
       - name: Verify or fetch Linux SDK

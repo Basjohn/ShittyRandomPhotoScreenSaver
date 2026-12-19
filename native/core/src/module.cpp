@@ -39,6 +39,8 @@
 #include "spectrum.h"
 #include "surfaces.h"
 #include "vulkan_context.h"
+#include "upscalers.h"
+#include <QtGui/QVulkanInstance>
 
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
@@ -2044,6 +2046,28 @@ PyObject *vulkan_device_facts(PyObject *, PyObject *args)
     return pyJson(srpss_core::vulkanDeviceFacts(quint64(device)));
 }
 
+// The upscalers (19 Dec; upscalers.h): on a device the core created (its VkDevice handle), whether DLSS and FSR are
+// built in and available, NGX's and FFX's runtimes looked for in module_dir (the module's own folder).
+PyObject *upscaler_facts(PyObject *, PyObject *args)
+{
+    unsigned long long device = 0;
+    const char *moduleDir = "";
+    if (!PyArg_ParseTuple(args, "Ks", &device, &moduleDir))
+        return nullptr;
+    const QJsonObject facts = srpss_core::vulkanDeviceFacts(quint64(device));
+    const quint64 physical = facts.value(QStringLiteral("physical_device_handle")).toString().toULongLong();
+    QVulkanInstance *instance = srpss_core::processVulkanInstance();
+    if (!instance || !physical || !device) {
+        return pyJson(QJsonObject { { QStringLiteral("error"),
+                                      QStringLiteral("no Vulkan device of the core's with that handle") } });
+    }
+    return pyJson(srpss_core::upscalerFacts(
+        quint64(reinterpret_cast<quintptr>(instance->vkInstance())), physical, quint64(device),
+        reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetInstanceProcAddr")),
+        reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetDeviceProcAddr")),
+        QString::fromUtf8(moduleDir)));
+}
+
 PyObject *mode_core_members(PyObject *, PyObject *)
 {
     QJsonArray rows;
@@ -3931,6 +3955,8 @@ PyMethodDef methods[] = {
       "process-wide." },
     { "mesh_buffer_arena_layout", mesh_buffer_arena_layout, METH_VARARGS,
       "([block sizes], alignment) -> ([offsets], size): D15 point 3's block arena layout (GPU-free)." },
+    { "upscaler_facts", upscaler_facts, METH_VARARGS,
+      "(vk_device_handle, module_dir) -> dict: DLSS and FSR built in and available on a core device (19 Dec)." },
     { "vulkan_device_facts", vulkan_device_facts, METH_VARARGS,
       "(vk_device_handle) -> dict: N3.2, the limits and draw features of a device the core created ({} otherwise)." },
     { "scene_target_control", scene_target_control, METH_VARARGS,

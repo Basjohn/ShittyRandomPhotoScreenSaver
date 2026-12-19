@@ -118,6 +118,7 @@ set(_sources
     src/gl_warm.cpp
     src/conventions.cpp
     src/vulkan_context.cpp
+    src/upscalers.cpp
     src/thread_probe.cpp
     src/process_counters.cpp
     ${_shader_headers})
@@ -130,6 +131,42 @@ target_compile_definitions(_srpss_native_core PRIVATE
     SRPSS_NATIVE_CORE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(_srpss_native_core PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Qml Qt6::Quick
                       Qt6::QuickPrivate)
+
+# The upscalers (19 Dec; Docs/Guides/Upscalers_DLSS_FSR.md): NVIDIA DLSS (NGX, static, its runtime loaded by NGX) and
+# AMD FSR (FFX API, its loader loaded at runtime through ffx_api_loader.h, never linked), each built in only where
+# tools/native_sdk_fetch.py placed its pinned files; absent, the core builds and reports it unavailable. Their runtime
+# libraries and licences go to <build>/upscaler_runtime, which staging places beside the module.
+set(CORE_UPSCALERS "" CACHE PATH "the SDK prefix's upscalers directory (tools/native_sdk_fetch.py)")
+set(_dlss "${CORE_UPSCALERS}/dlss")
+set(_fsr "${CORE_UPSCALERS}/fsr/Kits/FidelityFX")
+set(_upscaler_runtime "${CMAKE_BINARY_DIR}/upscaler_runtime")
+file(REMOVE_RECURSE "${_upscaler_runtime}")
+if(CORE_UPSCALERS AND EXISTS "${_dlss}/include/nvsdk_ngx_vk.h")
+    if(WIN32 AND EXISTS "${_dlss}/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib")
+        target_link_libraries(_srpss_native_core PRIVATE "${_dlss}/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib")
+        file(COPY "${_dlss}/lib/Windows_x86_64/rel/nvngx_dlss.dll" DESTINATION "${_upscaler_runtime}")
+        set(_has_dlss ON)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "${_dlss}/lib/Linux_x86_64/libnvsdk_ngx.a")
+        target_link_libraries(_srpss_native_core PRIVATE "${_dlss}/lib/Linux_x86_64/libnvsdk_ngx.a")
+        file(COPY "${_dlss}/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.16" DESTINATION "${_upscaler_runtime}")
+        set(_has_dlss ON)
+    endif()
+    if(_has_dlss)
+        target_include_directories(_srpss_native_core PRIVATE "${_dlss}/include")
+        target_compile_definitions(_srpss_native_core PRIVATE SRPSS_HAS_DLSS=1)
+        file(COPY "${_dlss}/LICENSE.txt" DESTINATION "${_upscaler_runtime}/licences/dlss")
+        message(STATUS "Upscalers: NVIDIA DLSS from ${_dlss}")
+    endif()
+endif()
+if(WIN32 AND CORE_UPSCALERS AND EXISTS "${_fsr}/api/include/vk/ffx_api_vk.h"
+   AND EXISTS "${_fsr}/signedbin/amd_fidelityfx_loader_vk.dll")
+    target_include_directories(_srpss_native_core PRIVATE "${_fsr}/api/include" "${_fsr}/upscalers/include")
+    target_compile_definitions(_srpss_native_core PRIVATE SRPSS_HAS_FSR=1)
+    file(COPY "${_fsr}/signedbin/amd_fidelityfx_loader_vk.dll" "${_fsr}/signedbin/amd_fidelityfx_upscaler_vk.dll"
+         DESTINATION "${_upscaler_runtime}")
+    file(COPY "${CORE_UPSCALERS}/fsr/docs/license.md" DESTINATION "${_upscaler_runtime}/licences/fsr")
+    message(STATUS "Upscalers: AMD FSR from ${_fsr}")
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_definitions(_srpss_native_core PRIVATE _GNU_SOURCE)
     target_link_libraries(_srpss_native_core PRIVATE ${CMAKE_DL_LIBS})

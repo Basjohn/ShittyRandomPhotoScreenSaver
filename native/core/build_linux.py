@@ -48,6 +48,7 @@ def build(build_dir: Path, venv: Path, sdk_root: Path) -> None:
                     f'-DCMAKE_MAKE_PROGRAM={ninja}', '-DCMAKE_BUILD_TYPE=Release',
                     f'-DCMAKE_PREFIX_PATH={qt}', f'-DPython_EXECUTABLE={python}',
                     f'-DCORE_QSB={qsb}', f'-DCORE_VULKAN_INCLUDE={vulkan}',
+                    f'-DCORE_UPSCALERS={sdk_root / "upscalers"}',
                     # PySide QtGui binds libGL; avoid adding an unmapped libOpenGL provider via SDK interfaces.
                     '-DOpenGL_GL_PREFERENCE=LEGACY',
                     '-DCMAKE_SKIP_BUILD_RPATH=ON'], check=True)
