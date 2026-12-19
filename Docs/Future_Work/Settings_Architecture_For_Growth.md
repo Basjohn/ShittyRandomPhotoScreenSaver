@@ -334,6 +334,13 @@ watched too, and the preset row's own module for Save Preset As). Its negative c
 When SMP is admitted, give it its own settings root, canonical owner, slices and registry entries from the start,
 never keys inside the Visualizer section. It inherits proposals 1-8 instead of retrofitting them.
 
+**The deferral stays clean (operator, 19 Dec: SMP is far away, "no frankenstein"):** proposals 1, 4 and 6 are built
+with the owner root as data, not as the Visualizer section hard-wired: a slice belongs to a named root, a per-mode
+model to its root's registry, and a registry declaration names its root and scope. The Visualizer is then the first
+root, and SMP's admission adds a root declaration and its controls, with no rework of 1-8. Nothing for SMP is added
+before its admission: no key, stub, placeholder root or flag (additive debt). Each of 1, 4 and 6 is audited for one
+thing beside its own proof: no Visualizer-only assumption in the mechanism itself.
+
 ### 10. Cost contracts as tests
 
 `tests/test_settings_visualizer_route_write_cost.py` counts whole passes per click. Grow it into a declared cost
