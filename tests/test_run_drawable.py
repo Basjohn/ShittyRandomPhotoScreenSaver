@@ -333,23 +333,26 @@ def test_the_owner_replay_rig_resolves_activation_as_the_product_does_so_kelp_is
     assert section["extruded_bubble_kelp"] is True                              # the stored section is not changed
 
 
-def test_dlss_pending_counts_as_present_until_its_probe_answers(monkeypatch):
-    """ABI 76: the core asks NGX on a thread of its own from the device's start, so the first state may say pending;
-    DLSS is not missing then, and the abilities ask again until it answers (here: no)."""
-    from core.settings.graphics_abilities import DLSS
+def test_an_upscaler_pending_counts_as_present_until_its_probe_answers(monkeypatch):
+    """ABI 76, 79: the core asks NGX and FFX on a thread of its own from the device's start, so the first state may say
+    pending; an upscaler is not missing then, and the abilities ask again until it answers (here: DLSS no, FSR yes)."""
+    from core.settings.graphics_abilities import DLSS, FSR
 
-    answers = [{"available": False, "why": "", "pending": True},
-               {"available": False, "why": "this graphics card has no DLSS (it needs an NVIDIA RTX card)"}]
+    pending = {"available": False, "why": "", "pending": True}
+    answers = [{"dlss": pending, "fsr": pending},
+               {"dlss": {"available": False, "why": "this graphics card has no DLSS (it needs an NVIDIA RTX card)"},
+                "fsr": {"available": True, "why": ""}}]
 
     class Host:
         def state(self):
-            dlss = answers[0] if len(answers) == 1 else answers.pop(0)
-            return {"device": {"mesh_shader": {"available": True}, "dlss": dlss}}
+            methods = answers[0] if len(answers) == 1 else answers.pop(0)
+            return {"device": {"mesh_shader": {"available": True}, **methods}}
 
     owner = bootstrap._BackendOwner()
     monkeypatch.setattr(bootstrap, "_owner", owner)
     owner.backend = bootstrap.QuickBackend("vulkan", "vulkan")
     bootstrap._learn_device_abilities(Host())
-    assert owner.dlss_pending and DLSS not in (owner.missing_abilities or frozenset())
-    assert DLSS not in bootstrap.quick_backend_abilities()          # the probe's no arrives with this ask
-    assert not owner.dlss_pending and DLSS in owner.missing_abilities
+    assert owner.upscalers_pending == {DLSS, FSR} and not (owner.missing_abilities or frozenset()) & {DLSS, FSR}
+    abilities = bootstrap.quick_backend_abilities()                 # the probe's answers arrive with this ask
+    assert DLSS not in abilities and FSR in abilities
+    assert not owner.upscalers_pending and owner.missing_abilities == {DLSS}

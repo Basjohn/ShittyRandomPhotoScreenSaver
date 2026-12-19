@@ -360,7 +360,8 @@ Extruded Bubble's P1-P2.3 found:
      are back to 0.78 ms at the card's size, and the rest of the rise is the 4K glass and near targets' clears outside
      the units, which native pays too. [~] until the operator has seen it. The NGX log level is back to errors and
      warnings (`NVSDK_NGX_LOGGING_LEVEL_ON`; verbose formatted every evaluate).
-   - [ ] **P3 (lead): availability, no stall, the Render Method row.** Measured 19 Dec (this RTX 4090, the chunked
+   - [~] **P3 (lead): availability, no stall, the Render Method row** (built, its proof below met; `[~]` until the
+     operator has seen the row's sheets). Measured 19 Dec (this RTX 4090, the chunked
      suite loading the CPU): the core's `upscaler_facts` takes 3.5-5.7 s a call (it initialises and shuts down NGX and
      FFX every time), and the first upscaled frame stalls the render thread about 2 s (a 6-input replay 1.8-2.3 s longer
      with the upscale on, three pairs: NGX's initialisation and the DLSS feature's creation in `SceneUpscale::record`).
@@ -390,20 +391,50 @@ Extruded Bubble's P1-P2.3 found:
         graphics ability `dlss`: NGX's requirements on the device's GPU, asked on the core's probe thread from the
         device's start (the first answer takes about 1.6 s, NGX loading itself; on the GUI thread it would have delayed
         every start), `pending` until it answers, and not NVIDIA unavailable at once; where the run lacks it the DLSS
-        choice shows disabled with the reason and draws Native. First planned: and only with DLSS on its quality below
-        it on the same card: Quality, and Balanced only if it earns its place, measured first on the same 4K Kelp orbit
-        takes against Quality and native (PSNR, 3x crops, cost; operator, 19 Dec: "neatly structured with the toggle,
-        not the mess we've come from"). No `Auto` anywhere (the Scene3D_Quality_Architecture 8.2): a mode offers it
-        where its program has the variant, DLSS greyed with the ability's reason where the run lacks it. Balanced
-        measured not worth it on Extruded Bubble (19 Dec, the 4K Kelp orbit takes, inputs 1780-1811; cost from input
-        1200, 240 frames, back to back): PSNR against native 39.45 dB whole and 36.49 at edges against Quality's 38.02
-        and 36.73, the same to the eye; the frame's median 5.37 ms against Quality's 5.35 and 5.39 (the kelp leaves 0.60
-        to 0.48 ms, the units 0.14 ms in all: DLSS's evaluate, the shells and the post work are the card's size either
-        way). So Extruded Bubble's row is Native / DLSS, DLSS at Quality, no quality choice; the step's `quality` stays
-        for a mode whose scaled scene is heavy (the recipe's step 7). Evidence
-        `performance/upscalers/20261219_cost/p3_*`, the take `20261219_takes/extruded_bubble_orbit_4k_balanced`.
+        choice shows disabled with the reason and draws Native (sheets, 3x over the operator's wallpapers in a light and
+        a low-contrast theme: `settings/scene3d_quality/20261219_render_method_dlss` and `_no_dlss`, by
+        `tools/scene3d_quality_sheet.py --run-abilities`). Prepared at launch: on ABI 77 the probe loaded NGX ahead of
+        the initialisation under the same lock (Ready 3.4 s from the device's start), so a switch 3 s in on the 4K Kelp
+        orbit take lifted its first frame, against 24 unprepared; ABI 78 has the probe answer after the initialisation:
+        Ready 2.15 s after the device's host was made, the probe answering with it, and the same switch drew DLSS on all
+        79 frames, none lifted. Frame times from these takes are not comparable with the earlier ones (a loaded machine:
+        the unprepared control's median 92.6 ms against 37.8). Evidence `20261219_p3/times_prepared78.json`. First
+        planned: and only with DLSS on its quality below it on the same card: Quality, and Balanced only if it earns its
+        place, measured first on the same 4K Kelp orbit takes against Quality and native (PSNR, 3x crops, cost;
+        operator, 19 Dec: "neatly structured with the toggle, not the mess we've come from"). No `Auto` anywhere (the
+        Scene3D_Quality_Architecture 8.2): a mode offers it where its program has the variant, DLSS greyed with the
+        ability's reason where the run lacks it. Balanced measured not worth it on Extruded Bubble (19 Dec, the 4K Kelp
+        orbit takes, inputs 1780-1811; cost from input 1200, 240 frames, back to back): PSNR against native 39.45 dB
+        whole and 36.49 at edges against Quality's 38.02 and 36.73, the same to the eye; the frame's median 5.37 ms
+        against Quality's 5.35 and 5.39 (the kelp leaves 0.60 to 0.48 ms, the units 0.14 ms in all: DLSS's evaluate, the
+        shells and the post work are the card's size either way). So Extruded Bubble's row is Native / DLSS, DLSS at
+        Quality, no quality choice; the step's `quality` stays for a mode whose scaled scene is heavy (the recipe's step
+        7). Evidence `performance/upscalers/20261219_cost/p3_*`, the take
+        `20261219_takes/extruded_bubble_orbit_4k_balanced`.
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
+   - [ ] **P4 (lead): FSR at Quality, Render Method's third choice.** The operator (19 Dec): DLSS Quality only "and
+     likely FSR Quality too"; FSR for the cards without DLSS, offered beside it here (never FSR alone on this machine:
+     DLSS is far superior). FFX's Vulkan upscaler is FSR 3.1.6 on this GPU (FSR 4's ML upscaler runs on RDNA 4 only).
+     1. *Availability.* The probe answers `fsr` beside `dlss` per physical device (the FFX loader beside the module and
+        a Vulkan upscaler among its versions; Linux reports it not built, the parity item above): the graphics ability
+        `fsr`, the hosts' device state `"fsr"`.
+     2. *Initialisation off the frame.* FFX's first context costs about 0.9 s (P1: 912 ms, the runtime's load), later
+        ones about 13 ms. A warm context is made and destroyed on an initialisation thread per device (FFX's upscaler
+        backend is given no queue, so it never submits; Vulkan's creates are free-threaded), at `upscale_prepare` or the
+        first request, as NGX's; until ready the card is lifted, as DLSS's.
+     3. *The step.* `"upscale": "dlss" | "fsr"`, one `SceneUpscale` with two backends, the FFX context made on the
+        render thread at a size change (deferred destroy as a feature's). FFX reads and writes from (0, 0) while the
+        content sits at each allocation's bottom left (bucketed allocations, so a base is usually nonzero): where a base
+        is, the inputs are copied to (0, 0) scratch images and the output copied back (the copies' cost measured). Its
+        flags as DLSS's inputs are (HDR linear colour, depth not inverted); its jitter sign measured as DLSS's was; the
+        camera's near, far and vertical field of view read each frame from the projection the step names
+        (`"camera": "<pass>.<member>"`: Extruded Bubble's `scene_motion.shells_u_projection`, GL-style, so near
+        `P14 / (P10 - 1)`, far `P14 / (P10 + 1)`, the field `2 atan(1 / P5)`).
+     4. *The row.* Native | DLSS | FSR; FSR disabled with the ability's reason where the run lacks it; NGX or FFX
+        prepared at launch for the method a mode draws.
+     Proof: the FSR frames' PSNR and 3x crops against native and DLSS on the 4K Kelp orbit takes, ghosting on the
+     auto-orbit take frame by frame, cost (the units and the copies) beside DLSS's, the stall gone.
 
 ## Proof
 

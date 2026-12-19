@@ -2177,18 +2177,21 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
     const QString label = QString::fromLatin1(pass.name);
     const QStringList allowed { QStringLiteral("name"), QStringLiteral("upscale"), QStringLiteral("colour"),
                                 QStringLiteral("depth"), QStringLiteral("motion"), QStringLiteral("out"),
-                                QStringLiteral("jitter"), QStringLiteral("ngx_jitter_sign"), QStringLiteral("quality") };
+                                QStringLiteral("jitter"), QStringLiteral("jitter_sign"), QStringLiteral("quality"),
+                                QStringLiteral("camera") };
     for (auto it = o.begin(); it != o.end(); ++it) {
         if (!allowed.contains(it.key())) {
             *error = QStringLiteral("upscale step '%1': unknown key '%2'").arg(label, it.key());
             return false;
         }
     }
-    if (!pack.isEmpty() || o.value(QStringLiteral("upscale")).toString() != QStringLiteral("dlss")) {
-        *error = QStringLiteral("pass %1 is an upscale step {\"name\", \"upscale\": \"dlss\", \"colour\", \"depth\", "
-                                "\"motion\", \"out\", \"jitter\"} with an empty pack").arg(index);
+    const QString method = o.value(QStringLiteral("upscale")).toString();
+    if (!pack.isEmpty() || (method != QLatin1String("dlss") && method != QLatin1String("fsr"))) {
+        *error = QStringLiteral("pass %1 is an upscale step {\"name\", \"upscale\": \"dlss\" or \"fsr\", \"colour\", "
+                                "\"depth\", \"motion\", \"out\", \"jitter\"} with an empty pack").arg(index);
         return false;
     }
+    pass.upscaleMethod = method == QLatin1String("fsr") ? UpscaleMethod::Fsr : UpscaleMethod::Dlss;
     if (program.upscaleStep >= 0) {
         *error = QStringLiteral("upscale step '%1': a program has one upscale step").arg(label);
         return false;
@@ -2271,15 +2274,34 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
         }
         pass.upscaleJitter.append(j);
     }
-    if (o.contains(QStringLiteral("ngx_jitter_sign"))) {
-        const QJsonArray s = o.value(QStringLiteral("ngx_jitter_sign")).toArray();
+    if (o.contains(QStringLiteral("jitter_sign"))) {
+        const QJsonArray s = o.value(QStringLiteral("jitter_sign")).toArray();
         const double sx = s.at(0).toDouble(0.0);
         const double sy = s.at(1).toDouble(0.0);
         if (s.size() != 2 || (sx != 1.0 && sx != -1.0) || (sy != 1.0 && sy != -1.0)) {
-            *error = QStringLiteral("upscale step '%1': \"ngx_jitter_sign\" is [1 or -1, 1 or -1]").arg(label);
+            *error = QStringLiteral("upscale step '%1': \"jitter_sign\" is [1 or -1, 1 or -1]").arg(label);
             return false;
         }
-        pass.ngxJitterSign = QPointF(sx, sy);
+        pass.upscaleJitterSign = QPointF(sx, sy);
+    }
+    if (o.contains(QStringLiteral("camera")) || pass.upscaleMethod == UpscaleMethod::Fsr) {
+        // ABI 79 (P4): FSR's camera, an earlier pass's mat4 projection, read each frame (FSR needs near, far, field).
+        const QByteArray camera = o.value(QStringLiteral("camera")).toString().toLatin1();
+        const qsizetype dot = camera.indexOf('.');
+        const QByteArray passName = dot > 0 ? camera.left(dot) : QByteArray();
+        const QByteArray member = dot > 0 ? camera.mid(dot + 1) : QByteArray();
+        for (int p = 0; p < int(program.passes.size()); ++p) {
+            if (program.passes.at(p).name == passName)
+                pass.upscaleCameraPass = p;
+        }
+        const BlockMember *m = pass.upscaleCameraPass >= 0 && program.passes.at(pass.upscaleCameraPass).block.valid()
+            ? program.passes.at(pass.upscaleCameraPass).block.member(member) : nullptr;
+        if (!m || m->size != 64 || m->matrixIsRowMajor || m->count != 1) {
+            *error = QStringLiteral("upscale step '%1': \"camera\" is \"<pass>.<member>\", an earlier pass's column-major "
+                                    "mat4 projection (FSR reads the camera's near, far and field from it)").arg(label);
+            return false;
+        }
+        pass.upscaleCameraMember = member;
     }
     if (o.contains(QStringLiteral("quality"))) {       // ABI 75: DLSS's quality, the scaled target's scale its own
         const QString quality = o.value(QStringLiteral("quality")).toString();
@@ -3730,13 +3752,17 @@ QJsonObject ModeProgram::toJson() const
             for (const UpscaleJitter &j : pass.upscaleJitter)
                 jitter.append(QJsonArray { QString::fromLatin1(j.member), j.x, j.y, j.sign });
             p.insert(QStringLiteral("upscale"), QJsonObject {
-                { QStringLiteral("method"), QStringLiteral("dlss") },
+                { QStringLiteral("method"), upscaleMethodName(pass.upscaleMethod) },
                 { QStringLiteral("colour"), name(pass.upscaleColour, pass.upscaleColourAttachment) },
                 { QStringLiteral("depth"), name(pass.upscaleColour, -2) },
                 { QStringLiteral("motion"), name(pass.upscaleMotion, pass.upscaleMotionAttachment) },
                 { QStringLiteral("out"), name(pass.target, pass.upscaleOutAttachment) },
                 { QStringLiteral("jitter"), jitter },
-                { QStringLiteral("ngx_jitter_sign"), QJsonArray { pass.ngxJitterSign.x(), pass.ngxJitterSign.y() } },
+                { QStringLiteral("jitter_sign"), QJsonArray { pass.upscaleJitterSign.x(), pass.upscaleJitterSign.y() } },
+                { QStringLiteral("camera"), pass.upscaleCameraPass >= 0
+                      ? QJsonValue(QStringLiteral("%1.%2").arg(QString::fromLatin1(passes.at(pass.upscaleCameraPass).name),
+                                                               QString::fromLatin1(pass.upscaleCameraMember)))
+                      : QJsonValue() },
                 { QStringLiteral("quality"),
                   pass.upscaleQuality == 1 ? QStringLiteral("balanced") : QStringLiteral("quality") } });
         }
@@ -6661,11 +6687,11 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
         const int index = int(m_jitterFrame % quint64(phases)) + 1;
         const double jx = haltonPoint(index, 2) - 0.5;
         const double jy = haltonPoint(index, 3) - 0.5;
-        const QPointF sign = program.passes.at(up).ngxJitterSign;
+        const QPointF sign = program.passes.at(up).upscaleJitterSign;
         m_jitterPixels = QPointF(jx * sign.x(), jy * sign.y());
         extras.jitterNdc = QPointF(2.0 * jx / qMax(1, m_upscaleRender.width()),
                                    -2.0 * jy / qMax(1, m_upscaleRender.height()));
-        if (!m_upscale.decide(rhi)) {     // ABI 74 (P3): a lifted frame holds still (no DLSS to resolve the jitter)
+        if (!m_upscale.decide(rhi, program.passes.at(up).upscaleMethod)) { // P3: a lifted frame holds still
             m_jitterPixels = QPointF();
             extras.jitterNdc = QPointF();
         }
@@ -9030,6 +9056,25 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             frame.card = m_upscaleCard;
             frame.jitter = m_jitterPixels;
             frame.quality = pass.upscaleQuality;
+            frame.method = pass.upscaleMethod;
+            if (pass.upscaleCameraPass >= 0 && pass.upscaleCameraPass < int(m_blocks.size())) {
+                // ABI 79 (P4): FSR's camera from the named projection as packed this frame (GL-style, or Vulkan-corrected:
+                // its row 1 negated, row 2 halved toward row 3), column-major.
+                const QByteArray bytes = m_blocks.at(pass.upscaleCameraPass).memberBytes(pass.upscaleCameraMember);
+                if (bytes.size() == 64) {
+                    float m[16];
+                    std::memcpy(m, bytes.constData(), sizeof(m));
+                    const bool corrected = m[5] < 0.0f;
+                    const float zNear = corrected ? m[14] / m[10] : m[14] / (m[10] - 1.0f);
+                    const float zFar = m[14] / (m[10] + 1.0f);
+                    if (std::isfinite(zNear) && std::isfinite(zFar) && zNear > 0.0f && zFar > zNear && m[5] != 0.0f) {
+                        frame.cameraNear = zNear;
+                        frame.cameraFar = zFar;
+                        frame.fovY = 2.0f * std::atan(1.0f / std::fabs(m[5]));
+                        frame.cameraKnown = true;
+                    }
+                }
+            }
             QString upscaleError;
             if (!m_upscale.record(rhi, cb, frame, m_registry ? m_registry->edges() : 0, &upscaleError))
                 m_reason = upscaleError;

@@ -2068,11 +2068,20 @@ PyObject *upscaler_facts(PyObject *, PyObject *args)
         QString::fromUtf8(moduleDir)));
 }
 
-// ABI 75 (P3): NGX's initialisation started on every device the core made, and on each it makes from here (Python
-// calls it when any mode has DLSS on, so the first switch to that mode finds DLSS ready).
-PyObject *upscale_prepare(PyObject *, PyObject *)
+// ABI 75 (P3), 79 (P4): a method's initialisation ("dlss": NGX's; "fsr": FFX's warm context) started on every device
+// the core made, and on each it makes from here (Python calls it for each method a mode draws with, so the first switch
+// to that mode finds it ready).
+PyObject *upscale_prepare(PyObject *, PyObject *args)
 {
-    srpss_core::dlssPrepare();
+    const char *method = "dlss";
+    if (!PyArg_ParseTuple(args, "|s", &method))
+        return nullptr;
+    const QByteArray name(method);
+    if (name != "dlss" && name != "fsr") {
+        PyErr_SetString(PyExc_ValueError, "upscale_prepare: the method is \"dlss\" or \"fsr\"");
+        return nullptr;
+    }
+    srpss_core::upscalePrepare(name == "fsr" ? srpss_core::UpscaleMethod::Fsr : srpss_core::UpscaleMethod::Dlss);
     Py_RETURN_NONE;
 }
 
@@ -4007,8 +4016,9 @@ PyMethodDef methods[] = {
       "([block sizes], alignment) -> ([offsets], size): D15 point 3's block arena layout (GPU-free)." },
     { "upscaler_benchmark", upscaler_benchmark, METH_VARARGS,
       "(vk_device_handle, width=3840, height=2160, frames=96) -> dict: each upscaler's GPU time (19 Dec)." },
-    { "upscale_prepare", upscale_prepare, METH_NOARGS,
-      "() -> None: NGX initialising on every core device, now and as each is made (ABI 75; any mode with DLSS on)." },
+    { "upscale_prepare", upscale_prepare, METH_VARARGS,
+      "(method='dlss') -> None: the method ('dlss' or 'fsr') initialising on every core device, now and as each is made "
+      "(ABI 75, 79; a mode drawing with it)." },
     { "upscale_state", upscale_state, METH_NOARGS,
       "() -> dict: each device's NGX hold and the upscale steps' lifted and evaluated frames (ABI 74)." },
     { "upscaler_facts", upscaler_facts, METH_VARARGS,

@@ -185,7 +185,8 @@ SHADING_RATES = {"shafts": "2x2", "backdrop": "2x1", "kelp_rock": "2x1"}
 
 def program(variant: tuple) -> dict:
     """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn, the bubbles clear;
-    a trailing True while VRS is on, a trailing "upscale" while the whole-scene upscale is on)."""
+    a trailing True while VRS is on, a trailing "upscale" while the whole-scene upscale is on, and "fsr" after it while
+    FSR draws it, not DLSS)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
     from rendering.native.extruded_bubble_shaders import pack
     from rendering.native.mode import (
@@ -256,7 +257,7 @@ def program(variant: tuple) -> dict:
                ModePass("backdrop", qsb("eb_backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
                         samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
-               *(_upscale_passes(qsb, replace, linear) if upscale else ()),
+               *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss") if upscale else ()),
                ModePass("specks", qsb("eb_specks.frag"), light, target=card,
                         outputs=(PassOutput(True, light), PassOutput(True, "additive")),
                         depth_test="less" if habitat else None,
@@ -339,10 +340,14 @@ def variant_of(snapshot: Any) -> tuple:
             float(parameter(parameters, "extruded_bubble_atmosphere")) > 0.0)
     # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
     variant = (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
-    # The whole-scene upscale (extruded_bubble_upscale) appends "upscale" only while on: the same rule.
-    from rendering.native.extruded_bubble_upscale import upscale_on
+    # The whole-scene upscale (extruded_bubble_upscale) appends "upscale" only while on, and "fsr" after it while FSR
+    # draws it (DLSS's program is the one before FSR, to the byte): the same rule.
+    from rendering.native.extruded_bubble_upscale import upscale_method
 
-    return (*variant, "upscale") if upscale_on(parameters) else variant
+    method = upscale_method(parameters)
+    if method is None:
+        return variant
+    return (*variant, "upscale", "fsr") if method == "fsr" else (*variant, "upscale")
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
@@ -363,11 +368,12 @@ __all__ = ["DRIFT_OUT", "INSTANCE_STREAMS", "STORAGE_STREAMS", "buffer_bytes", "
            "used_field", "variant_of"]
 
 
-def _upscale_passes(qsb, replace, linear) -> tuple:
+def _upscale_passes(qsb, replace, linear, method: str) -> tuple:
     """The whole-scene upscale's steps after the opaque scene (P2.2, P2.3): the camera's motion from the scene's depth,
     the lift (the glow's emission bilinearly, it is soft, and the card's depth from the scene's at its unjittered
-    places, so the specks and the glass test against the kelp), then DLSS Quality writes the card's colour."""
-    from rendering.native.extruded_bubble_upscale import MOTION, UPSCALED, jitter_members
+    places, so the specks and the glass test against the kelp), then DLSS Quality (or FSR Quality, P4: ``method``)
+    writes the card's colour."""
+    from rendering.native.extruded_bubble_upscale import CAMERA, MOTION, UPSCALED, jitter_members
     from rendering.native.mode import ModePass, PassGeometry, PassOutput, PassSampler, UpscaleStep
 
     depth = PassSampler("uDepth", f"{SCENE}.depth", filter="nearest")
@@ -379,5 +385,6 @@ def _upscale_passes(qsb, replace, linear) -> tuple:
                      geometry=PassGeometry(qsb("eb_lift.vert"), vertices=3), depth_test="always", depth_write=True,
                      samplers=(PassSampler("uScene", f"{SCENE}.colour", **linear),
                                PassSampler("uEmission", f"{SCENE}.emission", **linear), depth)),
-            UpscaleStep("scene_dlss", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour", f"{UPSCALED}.colour",
-                        jitter=jitter_members()))
+            UpscaleStep(f"scene_{method}", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour",
+                        f"{UPSCALED}.colour", jitter=jitter_members(), method=method,
+                        camera=CAMERA if method == "fsr" else ""))

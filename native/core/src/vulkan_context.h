@@ -127,6 +127,7 @@ enum class RawVulkanKind {
     QueryPool = 0, // the GPU timer's timestamp pool (gpu_timer.cpp)
     ImageView = 1, // ABI 70: a view the whole-scene upscale reads or writes a target through (scene_upscale.cpp)
     NgxFeature = 2, // ABI 70: a DLSS feature (upscalers.h dlssReleaseFeature); `handle` is its pointer
+    FfxContext = 3, // ABI 79: an FSR context (upscalers.h fsrReleaseContext); `handle` is its pointer
 };
 struct RawVulkanObject
 {

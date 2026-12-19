@@ -39,45 +39,53 @@ QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 
                               void *getDeviceProcAddr, quint32 family, quint32 queueIndex, int outWidth,
                               int outHeight, int frames);
 
-// P3 (19 Dec, ABI 74): NGX is not thread safe (the SDK guide 5.2.4), so every NGX call runs under one process lock.
-// The render thread only tries it (DlssCallScope(true)) and lifts a frame it could not take; every other caller waits.
-class DlssCallScope
+// P4 (19 Dec, ABI 79): the upscale step's methods. DLSS (NGX) and FSR (FFX's Vulkan upscaler).
+enum class UpscaleMethod { Dlss = 0, Fsr = 1 };
+constexpr int kUpscaleMethodCount = 2;
+QLatin1String upscaleMethodName(UpscaleMethod method); // "dlss", "fsr"
+
+// P3 (ABI 74): NGX is not thread safe (the SDK guide 5.2.4), so every NGX call runs under one process lock; P4: FFX's
+// calls under one of their own. The render thread only tries it (tryOnly) and lifts a frame it could not take; every
+// other caller waits.
+class UpscaleCallScope
 {
 public:
-    explicit DlssCallScope(bool tryOnly);
-    ~DlssCallScope();
-    DlssCallScope(const DlssCallScope &) = delete;
-    DlssCallScope &operator=(const DlssCallScope &) = delete;
+    UpscaleCallScope(UpscaleMethod method, bool tryOnly);
+    ~UpscaleCallScope();
+    UpscaleCallScope(const UpscaleCallScope &) = delete;
+    UpscaleCallScope &operator=(const UpscaleCallScope &) = delete;
     bool held() const { return m_held; }
 
 private:
+    UpscaleMethod m_method;
     bool m_held = false;
 };
 
-// P2.1 (19 Dec, ABI 70; the guide's "DLSS in the frame"): DLSS Super Resolution at Quality inside a frame of a device
-// the core made. P3 (ABI 74): NGX's initialisation on the device (about 2 s on the RTX 4090) runs on a thread of its
-// own from the device's first request, never on a frame path; Pending until it ends, then Ready or Failed (with its
-// reason, for the device's life). Held until the device's teardown (dlssDeviceRelease: its queues idle, the deferred
-// objects released, before vkDestroyDevice; a running initialisation ends first).
-// ABI 75: each device the core makes is known here from its creation (dlssDeviceKnown, vulkan_context.cpp) to its
-// release, and NGX starts on every known device together: at the first request (a step's), at dlssPrepare (Python,
-// when any mode has DLSS on: the first switch finds it ready), or at a device's creation while NGX is in use (a device
-// replaced after a loss). So one display's initialisation never takes NGX's lock while another draws DLSS (each
-// display has its own device).
-enum class DlssHold { Pending, Ready, Failed };
-void dlssDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                     void *getDeviceProcAddr, quint32 vendorId);
-void dlssPrepare();
-// ABI 76: whether DLSS runs on a device the core made: NGX's requirements on its physical device, no initialisation,
-// asked on a thread of its own from the first device made on it (dlssDeviceKnown: NGX's first answer takes about 1.6 s,
-// later ones 2 ms) and kept for the process; not an NVIDIA device: unavailable at once, with no NGX call. {"available",
-// "why"}, with "pending": true until the answer comes. The hosts' device state carries it live ("dlss"); Python's
-// graphics ability ``dlss`` reads it.
-QJsonObject dlssAvailabilityOf(quint64 device);
-DlssHold dlssDeviceRequest(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                           void *getDeviceProcAddr, QString *why);
-DlssHold dlssDeviceState(quint64 device, QString *why = nullptr); // no request made: Pending for a device never asked
-bool dlssDeviceRelease(quint64 device);                            // true when NGX was held on it
+// P2.1 (ABI 70), P3 (ABI 74), P4 (ABI 79): a method on a device the core made, held per (device, method). Its
+// initialisation runs on a thread of its own from the device's first request, never on a frame path: DLSS's NGX
+// initialisation (about 2 s on the RTX 4090); FSR's warm context (FFX's runtime loads on its first context, about 0.9
+// s, later ones about 13 ms). Pending until it ends, then Ready or Failed (with its reason, for the device's life). Each
+// device the core makes is known here from its creation (upscaleDeviceKnown, vulkan_context.cpp) to its release
+// (upscaleDeviceRelease: its queues idle and the deferred objects released, before vkDestroyDevice; a running
+// initialisation and probe end first), and a method starts on every known device together: at the first request (a
+// step's), at upscalePrepare (Python, when a mode draws with it: the first switch finds it ready), or at a device's
+// creation while the method is in use or wanted (a device replaced after a loss).
+enum class UpscaleHold { Pending, Ready, Failed };
+void upscaleDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
+                        void *getDeviceProcAddr, quint32 vendorId);
+void upscalePrepare(UpscaleMethod method);
+// ABI 76, 79: each method's availability on a device the core made, asked on a thread of its own from the first device
+// made on its physical device and kept for the process: DLSS's NGX requirements (no initialisation; not NVIDIA:
+// unavailable with no NGX call), FSR's Vulkan upscaler among FFX's versions. {"dlss": {"available", "why"}, "fsr": {...}},
+// each with "pending": true until the answer comes. The hosts' device state carries both live; Python's graphics
+// abilities ``dlss`` and ``fsr`` read them.
+QJsonObject upscaleAvailabilityOf(quint64 device);
+UpscaleHold upscaleDeviceRequest(UpscaleMethod method, quint64 instance, quint64 physicalDevice, quint64 device,
+                                 void *getInstanceProcAddr, void *getDeviceProcAddr, QString *why);
+UpscaleHold upscaleDeviceState(UpscaleMethod method, quint64 device, QString *why = nullptr); // never asked: Pending
+bool upscaleDeviceRelease(quint64 device);                     // true when NGX was held on it (shut down here)
+// Whether no thread holds the method's lock now (a probe; the render thread's frame decision, SceneUpscale::decide).
+bool upscaleCallsIdle(UpscaleMethod method);
 // The harness controls (stage_control): upscale_wait_ready (a request waits for the initialisation: a take's frames
 // are DLSS's from its first, as before ABI 74) and upscale_lift_only (DLSS treated as unavailable: the lift's proof).
 void setUpscaleWaitReady(bool wait);
@@ -85,11 +93,9 @@ void setUpscaleLiftOnly(bool lift);
 bool upscaleLiftOnly();
 // The upscale steps' frames, process-wide (lifted: no DLSS that frame; evaluated) and every device's hold.
 void noteUpscaleFrame(bool evaluated);
-// Whether no thread holds NGX's lock now (a probe; the render thread's frame decision, SceneUpscale::decide).
-bool dlssCallsIdle();
 QJsonObject upscaleStateJson();
 // A feature from `render` to `out` at `quality` (HDR colour, low-resolution motion, auto-exposure), recorded into `commandBuffer`
-// (a VkCommandBuffer of the frame); null with the NGX result. The caller holds a DlssCallScope. Released by
+// (a VkCommandBuffer of the frame); null with the NGX result. The caller holds an UpscaleCallScope (DLSS). Released by
 // dlssReleaseFeature (which takes the scope) once no frame in flight uses it (vulkan_context.h deferRawVulkanDestroy,
 // RawVulkanKind::NgxFeature).
 void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, int quality,
@@ -107,9 +113,38 @@ struct DlssImage
 };
 // The evaluate, recorded into `commandBuffer`: the inputs' content of `render` pixels at `inputBase` (colour, depth and
 // motion share one layout), the out's at `outBase`, both in rows from each image's first; `jitter` in render pixels.
-// The NGX result (1: success). The caller holds a DlssCallScope.
+// The NGX result (1: success). The caller holds an UpscaleCallScope (DLSS).
 unsigned dlssEvaluate(quint64 device, void *commandBuffer, void *feature, const DlssImage &colour,
                       const DlssImage &depth, const DlssImage &motion, const DlssImage &out, const QSize &render,
                       const QPoint &inputBase, const QPoint &outBase, const QPointF &jitter, bool reset,
                       float frameTimeMs);
+// P4 (ABI 79): FSR in a frame. A context from at most `maxRender` to at most `maxOut` (HDR colour, auto-exposure; the
+// per-frame sizes within those), made on the render thread under an UpscaleCallScope (FSR); null with the reason.
+// Released by fsrReleaseContext (which takes the scope) once no frame in flight uses it (vulkan_context.h
+// deferRawVulkanDestroy, RawVulkanKind::FfxContext).
+void *fsrCreateContext(quint64 physicalDevice, quint64 device, void *getDeviceProcAddr, const QSize &maxRender,
+                       const QSize &maxOut, QString *why);
+void fsrReleaseContext(void *context);
+// An image FSR reads (in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL; the depth through its depth aspect) or writes (the
+// out, VK_IMAGE_LAYOUT_GENERAL). FFX reads and writes from the images' first row and column (no subrects).
+struct FsrImage
+{
+    quint64 image = 0;   // VkImage
+    QSize size;          // its pixels
+    bool depth = false;  // D32 (else RGBA16F)
+};
+struct FsrFrame
+{
+    FsrImage colour, depth, motion, out;
+    QSize render;        // the inputs' content, from (0, 0)
+    QSize card;          // the out's content, from (0, 0)
+    QPointF jitter;      // render pixels
+    bool reset = false;
+    float frameTimeMs = 1000.0f / 90.0f;
+    float cameraNear = 0.1f;
+    float cameraFar = 1000.0f;
+    float fovY = 1.0f;   // radians
+};
+// The dispatch, recorded into `commandBuffer` under an UpscaleCallScope (FSR): FFX's return code (0: success).
+int fsrDispatch(void *context, void *commandBuffer, const FsrFrame &frame);
 } // namespace srpss_core

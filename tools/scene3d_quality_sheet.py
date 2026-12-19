@@ -48,6 +48,10 @@ def main(argv=None) -> int:
     parser.add_argument("--repo", default=".")
     parser.add_argument("--label", default="run")
     parser.add_argument("--wallpapers", type=Path, nargs="+", default=list(DEFAULT_WALLPAPERS))
+    parser.add_argument("--run-abilities", default=None,
+                        help="the run's graphics abilities the page is drawn for, comma-separated (vulkan, "
+                             "mesh_shaders, dlss): an offscreen run has no device, so without it every Vulkan-only "
+                             "row shows what a non-Vulkan run shows")
     args = parser.parse_args(argv)
     missing = [str(path) for path in args.wallpapers if not path.is_file()]
     if missing:
@@ -69,6 +73,11 @@ def main(argv=None) -> int:
         raise RuntimeError("refusing to run: the Qt platform is not offscreen")
     from copy import deepcopy
 
+    if args.run_abilities is not None:
+        from core.settings import graphics_abilities
+
+        drawn_for = frozenset(a.strip() for a in args.run_abilities.split(",") if a.strip())
+        graphics_abilities._run_abilities = lambda: drawn_for
     from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
@@ -156,7 +165,7 @@ def main(argv=None) -> int:
         return crops
 
     catalog = build_settings_theme_catalog(root / "themes")
-    report = {"themes": [], "sheets": []}
+    report = {"themes": [], "sheets": [], "run_abilities": args.run_abilities}
     for tone, entry in pick_themes(catalog.entries):
         profile = profile_root / tone
         profile.mkdir(parents=True, exist_ok=True)

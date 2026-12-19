@@ -301,7 +301,7 @@ def test_ngx_is_prepared_once_and_only_when_a_mode_draws_dlss(monkeypatch):
 
     asked = []
     owner = bootstrap._BackendOwner()
-    owner.core = type("Core", (), {"module": type("Module", (), {"upscale_prepare": lambda: asked.append(1)})})()
+    owner.core = type("Core", (), {"module": type("Module", (), {"upscale_prepare": staticmethod(asked.append)})})()
     monkeypatch.setattr(bootstrap, "_owner", owner)
     monkeypatch.setattr(graphics_abilities, "_run_abilities",
                         lambda: frozenset((graphics_abilities.VULKAN, graphics_abilities.DLSS)))
@@ -309,11 +309,17 @@ def test_ngx_is_prepared_once_and_only_when_a_mode_draws_dlss(monkeypatch):
     assert asked == []                                                     # nothing on DLSS: NGX never starts
     display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
     display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
-    assert asked == [1]                                                    # once a process
-    owner.upscalers_prepared = False
+    assert asked == ["dlss"]                                               # once a process
+    display_manager._prepare_upscalers({"extruded_bubble_render_method": "FSR"})   # the run has no FSR: Native
+    assert asked == ["dlss"]
+    monkeypatch.setattr(graphics_abilities, "_run_abilities",
+                        lambda: frozenset((graphics_abilities.VULKAN, graphics_abilities.FSR)))
+    display_manager._prepare_upscalers({"extruded_bubble_render_method": "FSR"})
+    assert asked == ["dlss", "fsr"]                                        # each method once
+    owner.upscalers_prepared = set()
     monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.VULKAN,)))
     display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
-    assert asked == [1]                                                    # control: a run without DLSS draws Native
+    assert asked == ["dlss", "fsr"]                                        # control: a run without DLSS draws Native
 
 
 def test_the_card_disables_dlss_with_its_reason_where_the_run_lacks_it(qt_app, tmp_path, monkeypatch):

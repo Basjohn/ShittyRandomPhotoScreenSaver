@@ -64,16 +64,21 @@ VRS = QualityFeature(
     True, backend="vulkan", note="OpenGL draws at full rate; Vulkan shades coarser.")
 
 def _render_method() -> QualityFeature:
-    from core.settings.graphics_abilities import DLSS
+    from core.settings.graphics_abilities import DLSS, FSR
 
     return QualityFeature(
         "render_method", "Render Method", "Render Method",
-        "Native draws the 3D scene at full size. DLSS draws it at two thirds and upscales it with NVIDIA DLSS "
-        "(Quality), on Vulkan where the graphics card supports it: the same look for less of the GPU.",
-        False, kind="method", choices=("Native", "DLSS"), choice_needs=(("DLSS", DLSS),), backend="vulkan")
+        "Native draws the 3D scene at full size. DLSS and FSR draw it at two thirds and upscale it, with NVIDIA DLSS or "
+        "AMD FSR (Quality), on Vulkan where the graphics card supports it: much the same look for less of the GPU. DLSS "
+        "is the sharper where both run.",
+        False, kind="method", choices=("Native", "DLSS", "FSR"), choice_needs=(("DLSS", DLSS), ("FSR", FSR)),
+        backend="vulkan")
 
 
 RENDER_METHOD = _render_method()
+#: Render Method's upscaling choices and the core's upscale method each draws with (``upscale_prepare``, the step's
+#: ``"upscale"``); Native is none.
+RENDER_METHOD_UPSCALERS = {"DLSS": "dlss", "FSR": "fsr"}
 
 QUALITY_FEATURES: dict[str, QualityFeature] = {VRS.feature_id: VRS, RENDER_METHOD.feature_id: RENDER_METHOD}
 
@@ -147,6 +152,7 @@ __all__ = [
     "FEATURE_CHOICES",
     "FEATURE_KINDS",
     "QUALITY_FEATURES",
+    "RENDER_METHOD_UPSCALERS",
     "QualityFeature",
     "RENDER_METHOD",
     "VRS",

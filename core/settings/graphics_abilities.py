@@ -16,10 +16,15 @@ VULKAN = "vulkan"
 MESH_SHADERS = "mesh_shaders"
 #: NVIDIA DLSS Super Resolution on the core's device (NGX's requirements, ABI 76: an RTX card and a driver that has it).
 DLSS = "dlss"
+#: AMD FSR through FFX's Vulkan upscaler (ABI 79; Windows builds: Linux's needs the SDK's source built, a parity item).
+FSR = "fsr"
+#: The upscalers the core's probe answers for a device (each its device state's key).
+UPSCALERS = (DLSS, FSR)
 
 _NAMES = {OPENGL: "OpenGL", VULKAN: "Vulkan"}
 _LACKING = {MESH_SHADERS: "Needs mesh shaders, which this graphics card does not have.",
-            DLSS: "Needs NVIDIA DLSS, which this graphics card or its driver does not offer."}
+            DLSS: "Needs NVIDIA DLSS, which this graphics card or its driver does not offer.",
+            FSR: "Needs AMD FSR, which this build or graphics card does not offer."}
 
 
 @dataclass(frozen=True)
@@ -67,4 +72,5 @@ def backend_unmet_reason(backends: Iterable[str], needs: Iterable[str] = (), *, 
     return ""
 
 
-__all__ = ["DLSS", "MESH_SHADERS", "Needs", "OPENGL", "VULKAN", "ability_unmet_reason", "backend_unmet_reason"]
+__all__ = ["DLSS", "FSR", "MESH_SHADERS", "Needs", "OPENGL", "UPSCALERS", "VULKAN", "ability_unmet_reason",
+           "backend_unmet_reason"]
