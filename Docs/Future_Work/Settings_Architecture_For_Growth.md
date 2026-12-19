@@ -229,6 +229,13 @@ Dec). A frozen snapshot raised at either; a plain one was changed in the caller'
 dotted key writes only into a section the function built (a snapshot's section is copied before the first dotted key
 lands in it).
 
+*Scope:* the guard covers module-level functions. Class methods are not walked yet: about 80 public methods of 28
+`core/settings` classes (19 Dec) take a value a stored one could be, among them `SettingsManager`'s and
+`JsonSettingsStore`'s, the spec controls' `admit`/`coerce` and the models' `from_mapping`. A stored value one of them
+changed in place would raise at that line (every reader is handed the frozen value,
+`test_settings_stored_values_frozen.py`), and the frozen-store tests of the seams that call them run several, but
+nothing reads their sources.
+
 The saver's two transition seams run against a real store over a copy of the frozen saver profile
 (`test_transition_choices_on_a_frozen_store.py`): the context menu's choice (concrete, Random, a refused deactivated
 one) and the C key's cycle, including the fallback whose recovery repair is written once and whose selection reads the

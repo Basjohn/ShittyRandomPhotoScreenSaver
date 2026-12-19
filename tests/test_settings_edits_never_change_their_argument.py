@@ -16,6 +16,12 @@ unannotated, ``Any`` or ``object`` parameter) is followed through its body and t
 
 A new editor, ``sync_``, ``migrate_`` or ``prune_`` alike, therefore fails until it has a frozen case, and a new
 function that writes into its argument fails outright.
+
+Scope: module-level functions only. Class methods are not walked yet (about 80 public methods of 28 ``core/settings``
+classes, 19 Dec: ``SettingsManager``'s and ``JsonSettingsStore``'s, the spec controls' ``admit``/``coerce``, the
+models' ``from_mapping``). A stored value one of them changed in place would raise at that line, since every reader is
+handed the frozen value (``test_settings_stored_values_frozen.py``), and the frozen-store tests of the seams that call
+them run several; but nothing reads their sources.
 """
 from __future__ import annotations
 

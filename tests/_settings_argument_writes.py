@@ -20,7 +20,7 @@ the argument's), ``COPY`` a deep copy (or a part of one). Each ``HAS`` before it
 private helpers and local imports. A nested function or a lambda is walked over the enclosing values (its closure):
 once where it is defined, again at each call with the call's arguments, and, handed to another call (``map``, a
 ``key=``), with that call's other arguments and their items. Calls outside ``core.settings`` are taken as fresh values
-with no effect on their arguments. Methods are not walked: the guard covers module-level functions.
+with no effect on their arguments. Class methods are not walked (the guard's scope note).
 
 Where a write is into the function's own copy but the walk cannot see it (a container that holds copies of every
 mapping and the plain scalars beside them), the line carries ``# own copy: <why>`` and its writes are not counted.
