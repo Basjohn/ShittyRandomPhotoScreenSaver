@@ -143,27 +143,19 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   settings proposals 10, 8, 5 and 3 are merged (3 audited twice); the chunked full suite runs after it; proposals 1 and
   4 step 1 (with proposal 3's two audit follow-ups: the guard test finds edit functions by what they take, the
   transition menu and cycle call sites tested) are with a fresh Opus helper, then 2 with 6. The store provenance fix and
-  the precise-timer fix are merged. The whole-scene upscale P1 (ABI 69) is landed and corrected (the lift's sizes are
-  the core's, its sample inside the content); the paired expanded 4K auto-orbit takes are merged (pose equal at all 3635
-  inputs); P2.1 and P2.2 are landed (ABI 71: DLSS Quality in the frame, the motion pass): on the 4K Kelp orbit DLSS is
-  softer than native and the camera's motion does not carry the particles and glass (Upscalers guide, P2.3: the cost
-  first, by a low-load pop-up, then a bias mask). The 3D Quality page redesign is merged (box Q-page, [~] until the
-  operator sees it); proposals 1 and 4 step 1 and its audit fixes are merged (the last in-place editors are
-  copy-and-return); step 2 (the slice models) is merged; step 3 (the write path, memos, prepared steps and activation on
-  slices, the flat model deleted: it closes the click stall) is with the Opus helper, with the Show On Hover test-order
-  red; the Auditor reads steps 2 and 3 together. P2.3 is built [~] (ABI 73): DLSS's current models ignore a bias mask,
-  so the specks and the glass draw on the card after DLSS, native's own at 6x; 5.38/7.63 ms against native's 6.81/9.20
-  (4K Kelp orbit). The chunked suite's unfinished batches rerun; the hidden-host hang was the settle loop's pinned clock
-  (R-309, fixed). DLSS P3: the no-stall step built and proven (ABI 74-75: NGX initialises off the frame on every device
-  together, the card lifted until ready); Balanced measured not worth it (DLSS and FSR at Quality only); availability as
-  the Render Method row (Native | DLSS) landed `[~]` with its sheets for the operator; the `dlss` ability on a probe
-  thread and NGX at launch proven (ABI 78: Ready 2.15 s from a prepared device, DLSS from a switch's first frame). P4,
-  FSR at Quality as the row's third choice (ABI 79), built and proven `[~]` (guide's P4: 39.7 dB against native, DLSS
-  38.1; 5.14 ms a frame against DLSS's 5.38; no stall), for the operator's view. The Workhorse's two side defects are
-  merged (the parity compare warms every unit; the Studio tooltip flake a watch); the No-Auto box waits for
-  step 3's merge (the same settings files). Codex's migration batches 2 and 3 are merged. No `Auto` anywhere (operator,
-  19 Dec): [Scene3D_Quality_Architecture 8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), box No-Auto, for the
-  Workhorse. Phase 2's migration batches; the glass run's lossless work; the full build.
+  the precise-timer fix are merged. The upscalers are accepted (operator, 19 Dec: DLSS "seems good running live", DLSS
+  and FSR approved): Render Method's Native | DLSS | FSR at Quality (ABI 69-79,
+  [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md)); one box left there, P5, the frozen product shipping their
+  runtimes and licences (the Workhorse; it blocks the full build). The 3D Quality page redesign is merged (box Q-page,
+  [~] until the operator sees it); proposals 1 and 4 step 1 and its audit fixes are merged (the last in-place editors
+  are copy-and-return); step 2 (the slice models) is merged; step 3 (the write path, memos, prepared steps and
+  activation on slices, the flat model deleted: it closes the click stall) is with the Opus helper, with the Show On
+  Hover test-order red; the Auditor reads steps 2 and 3 together. The chunked suite's unfinished batches rerun; the
+  hidden-host hang was the settle loop's pinned clock (R-309, fixed). The Workhorse's two side defects are merged (the
+  parity compare warms every unit; the Studio tooltip flake a watch); the No-Auto box waits for step 3's merge (the same
+  settings files). Codex's migration batches 2 and 3 are merged. No `Auto` anywhere (operator, 19 Dec):
+  [Scene3D_Quality_Architecture 8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), box No-Auto, for the Workhorse.
+  Phase 2's migration batches; the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built

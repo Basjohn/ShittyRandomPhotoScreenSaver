@@ -5,9 +5,11 @@
 ## Summary
 
 The operator ordered (19 Dec 2026) the current NVIDIA DLSS and the current AMD FSR as optional render methods for the
-modes, or parts of modes, where they lose least, never FSR alone (DLSS is far superior on this RTX 4090), proven with no
-ghosting and minimal loss. This guide records what "current" means, where each method goes and how it is proven. It
-promotes Future_Work N6.9 and Performance 8.10c (the Render Method row: `Auto / Native / NVIDIA DLSS / AMD FSR`).
+modes, or parts of modes, where they lose least, never FSR alone on this RTX 4090, proven with no ghosting and minimal
+loss. Accepted by the operator (19 Dec): Render Method's Native | DLSS | FSR at Quality, Extruded Bubble's whole scene
+(P1-P4); P5, the frozen product shipping the runtimes, is open. This guide records what "current" means, where each
+method goes and how it is proven. It promotes Future_Work N6.9 and Performance 8.10c (the Render Method row; no Auto,
+operator 19 Dec).
 
 ## Index
 
@@ -335,7 +337,8 @@ Extruded Bubble's P1-P2.3 found:
      Quality is visibly softer than native at 4K: the dust grain, small bubbles' rims and the kelp's bark fade. The
      detail lives in particles and glass that move on their own and write no depth, so the camera's motion cannot
      carry them (zero motion even keeps more dust).
-   - [~] **P2.3 (lead): particles and glass.** The cost decided it is worth building (19 Dec, low load, the paired 4K
+      - [x] **P2.3 (lead): particles and glass** (accepted by the operator, 19 Dec). The cost decided it is worth
+            building (19 Dec, low load, the paired 4K
      Kelp orbit takes from input 1200, 240 frames, `native_stream_cost`, Vulkan, evidence
      `performance/upscalers/20261219_cost`): the whole frame 6.78 ms median and 9.09 p90 native against 4.14 and 5.02
      with DLSS, its evaluate 1.07 ms included (the kelp leaves 2.00 to 0.61 ms, the shells 0.84 to 0.42). DLSS's
@@ -360,8 +363,8 @@ Extruded Bubble's P1-P2.3 found:
      are back to 0.78 ms at the card's size, and the rest of the rise is the 4K glass and near targets' clears outside
      the units, which native pays too. [~] until the operator has seen it. The NGX log level is back to errors and
      warnings (`NVSDK_NGX_LOGGING_LEVEL_ON`; verbose formatted every evaluate).
-   - [~] **P3 (lead): availability, no stall, the Render Method row** (built, its proof below met; `[~]` until the
-     operator has seen the row's sheets). Measured 19 Dec (this RTX 4090, the chunked
+      - [x] **P3 (lead): availability, no stall, the Render Method row** (built, its proof below met; accepted by the
+            operator, 19 Dec). Measured 19 Dec (this RTX 4090, the chunked
      suite loading the CPU): the core's `upscaler_facts` takes 3.5-5.7 s a call (it initialises and shuts down NGX and
      FFX every time), and the first upscaled frame stalls the render thread about 2 s (a 6-input replay 1.8-2.3 s longer
      with the upscale on, three pairs: NGX's initialisation and the DLSS feature's creation in `SceneUpscale::record`).
@@ -413,7 +416,8 @@ Extruded Bubble's P1-P2.3 found:
         `20261219_takes/extruded_bubble_orbit_4k_balanced`.
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
-   - [~] **P4 (lead): FSR at Quality, Render Method's third choice.** The operator (19 Dec): DLSS Quality only "and
+      - [x] **P4 (lead): FSR at Quality, Render Method's third choice** (accepted by the operator, 19 Dec). The operator
+            (19 Dec): DLSS Quality only "and
      likely FSR Quality too"; FSR for the cards without DLSS, offered beside it here (never FSR alone on this machine:
      DLSS is far superior). FFX's Vulkan upscaler is FSR 3.1.6 on this GPU (FSR 4's ML upscaler runs on RDNA 4 only).
      1. *Availability.* The probe answers `fsr` beside `dlss` per physical device (the FFX loader beside the module and
@@ -434,24 +438,31 @@ Extruded Bubble's P1-P2.3 found:
      4. *The row.* Native | DLSS | FSR; FSR disabled with the ability's reason where the run lacks it; NGX or FFX
         prepared at launch for the method a mode draws.
      Proof: the FSR frames' PSNR and 3x crops against native and DLSS on the 4K Kelp orbit takes, ghosting on the
-     auto-orbit take frame by frame, cost (the units and the copies) beside DLSS's, the stall gone.
-     As built (19 Dec, ABI 79, 5646c6577): as above, the holds one per (device, method) under each method's own call
-     lock (`UpscaleCallScope`), the probe's answer `{"dlss": ..., "fsr": ...}`, `upscale_prepare(method)`; the camera
-     also read from a Vulkan-corrected projection (near `P14 / P10`); `"ngx_jitter_sign"` renamed `"jitter_sign"`.
-     FSR's jitter sign is (1, -1): FFX takes the offset in its y-up clip space, which QRhi's correction flips
-     (inputs 1780-1810 against native: (1, -1) 39.73 dB, (-1, -1) 39.52, (-1, 1) 39.41, (1, 1) 39.33).
-     Proof met (19 Dec), on fresh 40 s 4K takes of the auto-orbit Kelp fixture at `--preset-at 1.4`, one per method
+     auto-orbit take frame by frame, cost (the units and the copies) beside DLSS's, the stall gone. As built (19 Dec,
+     ABI 79, 5646c6577): as above, the holds one per (device, method) under each method's own call lock
+     (`UpscaleCallScope`), the probe's answer `{"dlss": ..., "fsr": ...}`, `upscale_prepare(method)`; the camera also
+     read from a Vulkan-corrected projection (near `P14 / P10`); `"ngx_jitter_sign"` renamed `"jitter_sign"`. FSR's
+     jitter sign is (1, -1): FFX takes the offset in its y-up clip space, which QRhi's correction flips (inputs
+     1780-1810 against native: (1, -1) 39.73 dB, (-1, -1) 39.52, (-1, 1) 39.41, (1, 1) 39.33). Proof met (19 Dec), on
+     fresh 40 s 4K takes of the auto-orbit Kelp fixture at `--preset-at 1.4`, one per method
      (`20261219_p4_takes/orbit_4k_{Native,DLSS,FSR}`, 3635 drawn inputs each, no failures), evidence in
-     `.artifacts/evidence/performance/upscalers/20261219_p4/`: against native over inputs 1780-1810, FSR 39.73 dB
-     whole and 31.84 dB on native's strongest edges (top 10 % gradient), DLSS 38.05 and 30.79 (`psnr.json`; FSR
-     against DLSS 42.06). The 3x crop (`native_dlss_fsr_input1810_3x.png`) and the frame-by-frame strip of inputs
-     1803-1810 at 2x (`strip_native_fsr_dlss_1803_1810_2x.png`, native, FSR, DLSS) show no ghosting or trails on
-     the orbit; DLSS is the softer on kelp edges here. Cost at `--scale card` (3812 x 2132, `native_stream_cost`,
-     back to back): FSR 5.14 ms whole median, units 3.80 (the copies included), DLSS 5.38 and 4.00
-     (`cost_card_{dlss,fsr}.json`). The stall: FFX ready 0.43 s after the host's device (DLSS 2.5 s); a switch to
-     FSR 3 s in on the prepared path draws FSR on all 79 frames, none lifted, first frame 169 ms then about 48
-     (DLSS 211 then about 60: `times_prepared_fsr79.json`, the first frame each run's pipelines). [~] until the
-     operator sees the sheets; the row's text no longer ranks DLSS above FSR, the measurements not bearing it here.
+     `.artifacts/evidence/performance/upscalers/20261219_p4/`: against native over inputs 1780-1810, FSR 39.73 dB whole
+     and 31.84 dB on native's strongest edges (top 10 % gradient), DLSS 38.05 and 30.79 (`psnr.json`; FSR against DLSS
+     42.06). The 3x crop (`native_dlss_fsr_input1810_3x.png`) and the frame-by-frame strip of inputs 1803-1810 at 2x
+     (`strip_native_fsr_dlss_1803_1810_2x.png`, native, FSR, DLSS) show no ghosting or trails on the orbit; DLSS is the
+     softer on kelp edges here. Cost at `--scale card` (3812 x 2132, `native_stream_cost`, back to back): FSR 5.14 ms
+     whole median, units 3.80 (the copies included), DLSS 5.38 and 4.00 (`cost_card_{dlss,fsr}.json`). The stall: FFX
+     ready 0.43 s after the host's device (DLSS 2.5 s); a switch to FSR 3 s in on the prepared path draws FSR on all 79
+     frames, none lifted, first frame 169 ms then about 48 (DLSS 211 then about 60: `times_prepared_fsr79.json`, the
+     first frame each run's pipelines). The row's text no longer ranks DLSS above FSR, the measurements not bearing it
+     here.
+   - [ ] **P5 (Workhorse): the frozen product ships the runtimes** (found 19 Dec; blocks the full build). The core loads
+     `srpss_ngx.dll`, `nvngx_dlss.dll` and FFX's loader and upscaler DLLs from its own folder at run time
+     (`upscalers.cpp`), so Nuitka never sees them, and `tools/build_layout.ps1` copies only the `.pyd`: a frozen build
+     would report DLSS and FSR missing. Their licence texts do not ship either. Box: the layout ships each runtime the
+     module's manifest lists beside the core, the frozen-build audit holds them to the staged copies, and the
+     third-party notices name NVIDIA DLSS and AMD FidelityFX with their licences; proven by the tools' tests, then by
+     the full build (the core's `upscaler_facts` in the frozen product).
 
 ## Proof
 
