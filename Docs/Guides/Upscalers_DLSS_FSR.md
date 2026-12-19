@@ -306,12 +306,14 @@ the modes and primitive
      Quality is visibly softer than native at 4K: the dust grain, small bubbles' rims and the kelp's bark fade. The
      detail lives in particles and glass that move on their own and write no depth, so the camera's motion cannot
      carry them (zero motion even keeps more dust).
-   - [ ] **P2.3 (lead): the cost, then particles and glass.** First the cost on the paired 4K takes
-     (`native_stream_cost`, native against upscale, low load: asked by pop-up), since it decides whether the rest is
-     worth building. Then DLSS's current-colour bias mask (`InBiasCurrentColorMask`, the bridge's evaluate) written by
-     the glass and particle passes, so they come from the current frame at render resolution while the kelp and the
-     terrain accumulate; judged on the same takes' 3x crops against native and zero-mask DLSS. The NGX log level
-     returns to warnings once nothing is being diagnosed (verbose formats every evaluate).
+   - [ ] **P2.3 (lead): particles and glass.** The cost decided it is worth building (19 Dec, low load, the paired 4K
+     Kelp orbit takes from input 1200, 240 frames, `native_stream_cost`, Vulkan, evidence
+     `performance/upscalers/20261219_cost`): the whole frame 6.78 ms median and 9.09 p90 native against 4.14 and 5.02
+     with DLSS, its evaluate 1.07 ms included (the kelp leaves 2.00 to 0.61 ms, the shells 0.84 to 0.42). Next DLSS's
+     current-colour bias mask (`InBiasCurrentColorMask`, the bridge's evaluate) written by the glass and particle
+     passes, so they come from the current frame at render resolution while the kelp and the terrain accumulate; judged
+     on the same takes' 3x crops against native and zero-mask DLSS. The NGX log level returns to warnings once nothing
+     is being diagnosed (verbose formats every evaluate).
 
 ## Proof
 
