@@ -1,9 +1,9 @@
 """The Settings on/off switch: a painted track and knob for a setting with only two states.
 
-A combobox for On/Off hides the value behind a click; this shows it. The track, knob and outline take the Settings
-theme's mode-control tokens (``control.mode.*``), the outline is stroked as one continuous path so it stays seam-free on
-translucent themes (``ui/widgets/continuous_border.py``), and the knob takes the mode control's text / checked ink, so
-it contrasts with the track in a light theme as in a dark one. An optional label is drawn at the left and the whole
+A combobox for On/Off hides the value behind a click; this shows it. Off is a hollow track with a muted knob at the left, On the
+theme's chrome accent filled solid with a contrasting knob at the right. The colours take the Settings theme's
+mode-control tokens (``control.mode.*``) and the outline is stroked as one continuous path so it stays seam-free on
+translucent themes (``ui/widgets/continuous_border.py``). An optional label is drawn at the left and the whole
 widget is the click target (a switch in a row is the row's control, not a small target at its end).
 """
 from __future__ import annotations
@@ -111,16 +111,23 @@ class ToggleSwitch(QAbstractButton):
         fade = 1.0 if enabled else _DISABLED_ALPHA
         track = self._track_rect()
         radius = track.height() / 2.0
-        # The mode control's pairs: its checked fill and ink, and its resting fill and text, are held readable against
-        # each other by the theme's own projection, so the knob always contrasts with its track.
-        off_fill, on_fill = theme_color("control.mode.surface"), theme_color("control.mode.checked_surface")
-        off_edge, on_edge = theme_color("control.mode.border"), theme_color("control.mode.checked_border")
-        off_knob, on_knob = theme_color("control.mode.text"), _ink_checked()
         mix = self._slide
-        fill = _blend(off_fill, on_fill, mix)
-        edge = _blend(off_edge, on_edge, mix)
+        # Off is hollow: the resting surface barely filled, a dim outline and a muted knob at the left. On is the
+        # theme's chrome accent (its checked outline colour) filled solid with a knob that contrasts with it at the
+        # right, so the two states differ in colour and not only in where the knob sits.
+        accent = theme_color("control.mode.checked_border")
+        accent.setAlpha(255)
+        hollow = theme_color("control.mode.surface")
+        hollow.setAlphaF(hollow.alphaF() * 0.35)
+        rim = theme_color("control.mode.border")
+        rim.setAlphaF(rim.alphaF() * 0.7)
+        muted = theme_color("control.mode.text")
+        muted.setAlphaF(muted.alphaF() * 0.7)
+        light_knob = QColor(255, 255, 255) if _luma(accent) < 150 else QColor(28, 28, 28)
+        fill = _blend(hollow, accent, mix)
+        edge = _blend(rim, accent, mix)
         if self.underMouse() and enabled:
-            edge = _blend(edge, theme_color("control.mode.checked_border"), 0.5)
+            edge = _blend(edge, theme_color("control.mode.text"), 0.35)
         body = QPainterPath()
         body.addRoundedRect(track, radius, radius)
         painter.fillPath(body, _faded(fill, fade))
@@ -131,9 +138,8 @@ class ToggleSwitch(QAbstractButton):
         knob_d = track.height() - 2 * _KNOB_MARGIN
         travel = track.width() - knob_d - 2 * _KNOB_MARGIN
         knob = QRectF(track.left() + _KNOB_MARGIN + travel * mix, track.top() + _KNOB_MARGIN, knob_d, knob_d)
-        knob_color = _blend(off_knob, on_knob, mix)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_faded(knob_color, fade))
+        painter.setBrush(_faded(_blend(muted, light_knob, mix), fade))
         painter.drawEllipse(knob)
         if self.hasFocus():
             ring = rounded_border_path(track.adjusted(-2, -2, 2, 2), 1.5, radius + 2)
@@ -149,10 +155,8 @@ class ToggleSwitch(QAbstractButton):
         painter.end()
 
 
-def _ink_checked() -> QColor:
-    from ui.settings_theme_runtime import get_active_settings_theme
-
-    return QColor(*get_active_settings_theme().mode_state_ink("checked").as_tuple())
+def _luma(color: QColor) -> float:
+    return 0.2126 * color.red() + 0.7152 * color.green() + 0.0722 * color.blue()
 
 
 def _blend(a: QColor, b: QColor, t: float) -> QColor:

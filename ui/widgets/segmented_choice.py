@@ -1,11 +1,13 @@
 """The Settings segmented choice: one row of buttons, exactly one chosen, every option visible.
 
 For a short list (a detail level, a render method) a combobox hides the options behind a click; this shows them all.
-The track, the chosen segment and the text take the Settings theme's mode-control tokens (``control.mode.*``, the same
-roles as the Settings mode toggles), the outlines are single continuous paths so they stay seam-free on translucent
-themes (``ui/widgets/continuous_border.py``), and the chosen segment is a pill inside the track so the track's end
-corners never need a second shape. A segment can be disabled with its reason as the tooltip, and one can carry a
-marker (the level this graphics card is recommended).
+Every segment is the same width and a divider sits exactly between two segments. The track, the chosen segment and
+the text take the Settings theme's mode-control tokens (``control.mode.*``: the opaque checked fill and its
+readable ink, the same selected language as the Visualizers page's tabs; the left navigation's own selected fill is
+translucent and vanishes on a light theme), the single outline is one continuous path so it stays seam-free on translucent themes
+(``ui/widgets/continuous_border.py``), and the chosen segment is one filled segment clipped to the track's own corners
+(no second outline). A segment can be disabled with its reason as the tooltip, and one can carry a marker, a dot beside
+its label (the level this graphics card is recommended).
 """
 from __future__ import annotations
 
@@ -22,9 +24,10 @@ from ui.widgets.continuous_border import rounded_border_path, theme_color
 HEIGHT = 32
 _BORDER = 1.5
 _PAD = 14
-_PILL_INSET = 3.0
+_MIN_PAD = 8          # the least padding a tight row keeps; a label that no longer fits is elided
 _DISABLED_ALPHA = 0.5
 _MARKER_RADIUS = 2.5
+_MARKER_GAP = 7.0
 
 
 def _ink(state: str) -> QColor:
@@ -112,26 +115,25 @@ class SegmentedChoice(QWidget):
         font.setWeight(QFont.Weight.DemiBold)
         return font
 
-    def _natural(self) -> list[float]:
+    def _segment_width(self) -> float:
+        """The least width every segment needs: the widest label (in the chosen font) and its padding."""
         metrics = QFontMetrics(self._bold())
-        return [metrics.horizontalAdvance(label) + 2 * _PAD for label in self._labels]
+        return max(metrics.horizontalAdvance(label) for label in self._labels) + 2 * _PAD
 
     def sizeHint(self) -> QSize:  # type: ignore[override]
-        return QSize(int(sum(self._natural())) + 2, HEIGHT)
+        return QSize(int(self._segment_width() * len(self._labels)) + 2 * int(_BORDER + 0.5), HEIGHT)
 
     def minimumSizeHint(self) -> QSize:  # type: ignore[override]
-        return self.sizeHint()
+        # Every label but the first fits whole (the first is the inherited entry, the longest: it may elide).
+        metrics = QFontMetrics(self._bold())
+        least = max(metrics.horizontalAdvance(label) for label in self._labels[1:]) + 2 * _MIN_PAD
+        return QSize(int(least * len(self._labels)) + 2 * int(_BORDER + 0.5), HEIGHT)
 
     def _segments(self) -> list[QRectF]:
-        natural = self._natural()
-        total = sum(natural)
         inner = max(1.0, self.width() - 2.0 * _BORDER)
-        scale = inner / total if total else 1.0
-        rects, x = [], _BORDER
-        for width in natural:
-            rects.append(QRectF(x, _BORDER, width * scale, self.height() - 2 * _BORDER))
-            x += width * scale
-        return rects
+        each = inner / len(self._labels)
+        return [QRectF(_BORDER + index * each, _BORDER, each, self.height() - 2 * _BORDER)
+                for index in range(len(self._labels))]
 
     def _index_at(self, x: float, y: float) -> int:
         for index, rect in enumerate(self._segments()):
@@ -216,49 +218,42 @@ class SegmentedChoice(QWidget):
         track = QPainterPath()
         track.addRoundedRect(bounds, radius, radius)
         painter.fillPath(track, theme_color("control.mode.surface"))
+        inner = QPainterPath()
+        inner_radius = max(0.0, radius - _BORDER)
+        inner.addRoundedRect(bounds.adjusted(_BORDER, _BORDER, -_BORDER, -_BORDER), inner_radius, inner_radius)
         segments = self._segments()
         bold = self._bold()
         for index, rect in enumerate(segments):
             enabled = whole and self._enabled[index]
             selected = index == self._index
             hovered = index == self._hover and enabled and not selected
-            pill = rect.adjusted(_PILL_INSET - _BORDER, _PILL_INSET - _BORDER,
-                                 -(_PILL_INSET - _BORDER), -(_PILL_INSET - _BORDER))
-            pill_radius = max(0.0, radius - _PILL_INSET)
             fade = 1.0 if enabled else _DISABLED_ALPHA
             if selected or hovered:
                 surface = theme_color("control.mode.checked_surface" if selected else "control.mode.hover_surface")
                 surface.setAlphaF(surface.alphaF() * (1.0 if whole else _DISABLED_ALPHA))
                 body = QPainterPath()
-                body.addRoundedRect(pill, pill_radius, pill_radius)
-                painter.fillPath(body, surface)
-                if selected:
-                    edge = theme_color("control.mode.checked_border")
-                    edge.setAlphaF(edge.alphaF() * (1.0 if whole else _DISABLED_ALPHA))
-                    painter.setPen(QPen(edge, _BORDER))
-                    painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.drawPath(rounded_border_path(pill, _BORDER, pill_radius))
-            elif index > 0 and index - 1 != self._index and index - 1 != self._hover:
+                body.addRect(rect)
+                painter.fillPath(body.intersected(inner), surface)      # one segment, clipped to the track's corners
+            if index > 0 and index != self._index and index - 1 != self._index:
                 divider = theme_color("control.mode.border")
-                divider.setAlphaF(divider.alphaF() * 0.35)
+                divider.setAlphaF(divider.alphaF() * 0.4)
                 painter.setPen(QPen(divider, 1.0))
                 painter.drawLine(QPointF(rect.left(), rect.top() + 7), QPointF(rect.left(), rect.bottom() - 7))
-            ink = _ink("checked") if selected else (_ink("hover") if hovered else theme_color("control.mode.text"))
-            if not enabled:
-                ink = theme_color("control.mode.disabled_text")
-            else:
-                ink.setAlphaF(ink.alphaF() * fade)
-            painter.setPen(ink)
+            ink = _ink("checked") if selected else _ink("hover") if hovered else theme_color("control.mode.text")
+            ink.setAlphaF(ink.alphaF() * fade)
             painter.setFont(bold if selected else self.font())
-            painter.drawText(rect, int(Qt.AlignmentFlag.AlignCenter),
-                             QFontMetrics(painter.font()).elidedText(self._labels[index], Qt.TextElideMode.ElideRight,
-                                                                     int(rect.width() - 8)))
-            if self._values[index] in self._markers:
+            painter.setPen(ink)
+            marked = self._values[index] in self._markers
+            room = int(rect.width() - 2 * _MIN_PAD - (2 * _MARKER_GAP if marked else 0))
+            shown = QFontMetrics(painter.font()).elidedText(self._labels[index], Qt.TextElideMode.ElideRight, room)
+            painter.drawText(rect, int(Qt.AlignmentFlag.AlignCenter), shown)
+            if marked:
+                text_width = QFontMetrics(painter.font()).horizontalAdvance(shown)
                 dot = QColor(ink)
                 dot.setAlphaF(dot.alphaF() * 0.9)
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(dot)
-                painter.drawEllipse(QPointF(rect.right() - _PILL_INSET - 5.0, rect.top() + _PILL_INSET + 5.0),
+                painter.drawEllipse(QPointF(rect.center().x() + text_width / 2.0 + _MARKER_GAP, rect.center().y()),
                                     _MARKER_RADIUS, _MARKER_RADIUS)
         outline = theme_color("control.mode.border")
         if not whole:

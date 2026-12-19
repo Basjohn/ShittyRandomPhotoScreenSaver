@@ -34,7 +34,6 @@ from core.settings.settings_manager import SettingsManager
 from ui.flow_layout import FlowContainer
 from ui.tabs import shared_styles
 from ui.tabs.scene3d_quality_card import Scene3DQualityCard, family_card, general_card, mode_card
-from ui.widgets.nav_pill import NavPill
 
 logger = get_logger(__name__)
 
@@ -166,8 +165,10 @@ class Scene3DTab(QWidget):
         self._nav_group.setExclusive(True)
         self._nav_buttons: dict[str, QPushButton] = {}
         for key, label in PAGES:
-            button = NavPill(label)
-            shared_styles.bind_shared_styles(button, "TRANSITION_NAV_PILL_STYLE", base_style="")
+            button = QPushButton(label)          # the Visualizers page's own tab control (mode pills)
+            button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            shared_styles.bind_shared_styles(button, "MODE_TOGGLE_BUTTON_STYLE", base_style="")
             button.clicked.connect(lambda _checked=False, k=key: self.show_page(k))
             self._nav_group.addButton(button)
             self._nav_buttons[key] = button
@@ -187,7 +188,7 @@ class Scene3DTab(QWidget):
         self._mode_grid = grid
         self._pages["visualizers"] = visualizers
 
-        layout.addStretch()
+        layout.addStretch(1)
         scroll.setWidget(content)
         main = QVBoxLayout(self)
         main.setContentsMargins(0, 0, 0, 0)
