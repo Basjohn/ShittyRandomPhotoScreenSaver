@@ -261,17 +261,28 @@ the modes and primitive
    - **P1 as built (19 Dec, ABI 69; the scaled scene with a bilinear lift, DLSS next):** the core's target `"scale"`
      ([n, d], one a program; a transparency target takes its owner's) draws a surface-sized target under
      `scaledSceneCard` (`native/core/src/mode_content.cpp`: round(item * n / d) a side, half up, bucketed, the content
-     at the bottom left, the window map taking the scaled content exactly onto the scene's), its passes packed with
-     that card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python: the quality
-     feature `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted: no row on
-     the pages), admitted by Extruded Bubble and carried as `scene3d_upscale` only while on;
+     at the bottom left, the window map taking the scaled content exactly onto the scene's), its passes packed with that
+     card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python: the quality feature
+     `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted: no row on the
+     pages), admitted by Extruded Bubble and carried as `scene3d_upscale` only while on;
      `rendering/native/extruded_bubble_upscale.py` (the scale, the lift's packs and settings); the on variant scales
-     `scene` and `near`, one sample, then `scene_lift` (bilinear, colour and emission) into `upscaled`, which the
-     bloom and the composite read; `card_geometry(..., scaled=True)` gives the settings, the record and the shafts the
-     scaled pixels and keeps the card's aspect (`card_size`). The off variant's program is byte-identical to before
-     (four variants hashed against HEAD). Harness: `native_record_identity.py --scene3d extruded_bubble_upscale=On`
-     (plain `--deliveries` runs only; the rig resolves a given 3D section's features as the product does and none
-     without one, as the stores were taken). Tests: `tests/test_eb_whole_scene_upscale.py`.
+     `scene` and `near`, one sample, then `scene_lift` (bilinear, colour and emission) into `upscaled`, which the bloom
+     and the composite read; `card_geometry(..., scaled=True)` gives the settings, the record and the shafts the scaled
+     pixels and keeps the card's aspect (`card_size`). The off variant's program is byte-identical to before (four
+     variants hashed against HEAD). Harness: `native_record_identity.py --scene3d extruded_bubble_upscale=On` (plain
+     `--deliveries` runs only; the rig resolves a given 3D section's features as the product does and none without one,
+     as the stores were taken). Tests: `tests/test_eb_whole_scene_upscale.py`. Corrected the same day by the lead's 3x
+     sheet: the lift's sizes are the core's (the card's `u_scene_item`, the scaled scene's by the core's rule in the
+     shader), never a setting (a take redrawn at 4K kept the delivered card's and lifted only its corner), and its
+     sample is clamped to the content's texel centres (a bilinear tap into the bucket's empty slack darkened the card's
+     top row and right column by about 20 levels).
+   - [ ] **Paired takes for the judgement (Workhorse, 19 Dec).** Plain `--deliveries` takes do not repeat the orbit's
+     phase run to run, and a take redrawn at `--scale 4k` keeps the delivered card's settings (Extruded Bubble's lens
+     sizes are settings), so neither pairs native against the upscale at 4K. Box: find why the pose differs between
+     plain runs; let the expanded capture (`--delivery-only --presentation expanded`, 3840 x 2160) take
+     `--settings-file`, `--scene3d` and `--preset-at` with the preset event at a fixed input; prove on and off 40 s
+     takes have the same camera turn at every input (decoded records), with a negative control. Then the lead judges
+     3x sheets and `native_stream_cost` at `--scale card` on those takes (P1 against native; P2's ghosting).
 4. Motion vectors for the whole scene (camera by depth reprojection; kelp, bubbles and particles their own or
    masked), measured and judged behind a harness stage control now; the user-facing settings row (8.10c) comes with
    the settings architecture and nothing waits on it.

@@ -139,6 +139,7 @@ def test_the_lifts_sizes_are_the_cores_never_a_setting():
     block = fragment[fragment.index("uniform EbLift {"):fragment.index("} blk_EbLift;")]
     assert set(re.findall(r"\b(u_\w+);", block)) == {"u_scene_item", "u_target_px"}     # the core fills both
     assert content_rule() in fragment and "frame = floor(blk_EbLift.u_scene_item.zw)" in fragment
+    assert "clamp(p / frame * content, vec2(0.5), content - 0.5)" in fragment     # never into the bucket's slack
     twice_n, d, twice_d = (float(v) for v in re.findall(r"frame \* ([\d.]+) \+ ([\d.]+)\) / ([\d.]+)", content_rule())[0])
     for width in (1, 2, 3, 627, 1001, 2560, 3840, 7680):
         glsl = max(math.floor((width * twice_n + d) / twice_d), 1)

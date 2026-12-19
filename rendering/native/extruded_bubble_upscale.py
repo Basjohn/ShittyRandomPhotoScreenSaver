@@ -75,7 +75,9 @@ void main() {
     vec2 p = srpssGlFragPixel(blk_EbLift.u_target_px);      // rows up from the scene's bottom, the pixel's centre
     if (p.x >= frame.x || p.y >= frame.y) discard;          // the bucket's slack
     vec2 held = vec2(textureSize(uScene, 0));
-    vec2 at = srpssSceneUv(p / frame * content / held);
+    // Never past the content's last texel centre: the bucket's slack beyond it is empty, and a bilinear tap across it
+    // darkened the card's top row and right column (19 Dec, 3x sheet).
+    vec2 at = srpssSceneUv(clamp(p / frame * content, vec2(0.5), content - 0.5) / held);
     FragColor = textureLod(uScene, at, 0.0);
     Emission = textureLod(uEmission, at, 0.0);
 }
