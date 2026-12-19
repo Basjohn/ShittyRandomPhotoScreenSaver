@@ -44,7 +44,7 @@ implementation order Q0 to Q5, tests and non-goals. The plan owns the live seque
   - [8.1 The page as it ships next (operator, 19 Dec; supersedes the per-row `Auto` /
     `Now:`…](#81-the-page-as-it-ships-next-operator-19-dec-supersedes-the-per-row-auto--now-sketch-above)
   - [8.2 No Auto anywhere (operator, 19 Dec: "'Auto' really shouldn't exist anywhere, it's
-    a…](#82-no-auto-anywhere-operator-19-dec-auto-really-shouldnt-exist-anywhere-its-a-fake-setting)
+    a…](#82-no-auto-anywhere-operator-19-dec-auto-really-shouldnt-exist-anywhere-its-a-fake-setting-not-built)
 - [9. Implementation order: do the god-struct avoidance
   first](#9-implementation-order-do-the-god-struct-avoidance-first)
   - [Q0 — inventory and freeze current behaviour](#q0--inventory-and-freeze-current-behaviour)
@@ -578,12 +578,12 @@ the mode's tier to `Custom`. The page is rebuilt so:
   Proof: the real `SettingsDialog` on a fresh tmp profile (never shown, `StyledPopup` patched, a negative control: the
   old combobox and the tier rewrite gone), the focused 3D quality tests and the contract tests; 3x sheets of both tabs
   and an Extruded Bubble section, wide and narrow, on the operator wallpapers with a light and a low-contrast theme, and
-  8x edge crops of the toggle and segmented controls (no seams). Built, not accepted `[~]`:
+  8x edge crops of the toggle and segmented controls (no seams). Built and accepted (operator, 19 Dec late):
   `ui/widgets/toggle_switch.py`, `segmented_choice.py` and `ui/tabs/scene3d_quality_card.py` (one card for the pages and
   the Visualizers sections); registry kinds `toggle` / `method` (reserved), `Custom` and `feature_departures` retired.
   Sheets: `tools/scene3d_quality_sheet.py` (evidence `settings/scene3d_quality`).
 
-### 8.2 No Auto anywhere (operator, 19 Dec: "'Auto' really shouldn't exist anywhere, it's a fake setting")
+### 8.2 No Auto anywhere (operator, 19 Dec: "'Auto' really shouldn't exist anywhere, it's a fake setting") (not built)
 
 This supersedes 8.1 and 2.1 where they keep `Auto` (the per-mode "Same as All", the feature `Auto`, a transition's
 "Auto follows the tier") and 5.2's Auto policy. Every stored 3D quality value is what draws; nothing stored means
@@ -611,11 +611,10 @@ This supersedes 8.1 and 2.1 where they keep `Auto` (the per-mode "Same as All", 
   L stores key on the core's inputs, so they stay identical), the focused 3D quality tests and the contract tests, a
   test that no stored 3D quality value is `Auto` after load, and 3x sheets of both tabs with "Mixed" shown.
 
-- [ ] **No-Auto (Workhorse, isolated; the lead reviews the migration and judges the sheets, the Auditor reads the
-  diff).** Build 8.2 in `core/settings/scene3d_quality.py`, `scene3d_quality_features.py`, the canonical defaults, the
-  load-time migration, `rendering/quick/transitions/parameter_resolution.py` and `rendering/gl_programs/scene3d.py`'s
-  choice tuples, and the cards (`ui/tabs/scene3d_quality_card.py`, `scene3d_tab.py`). Off the Visualizer section's
-  slicing (proposals 1 and 4) and its files.
+**Not built (operator, 19 Dec late: "We can leave Auto with the current visual design improvements"):** Auto stays as
+8.1 ships it (the cards, the segmented Quality, the toggles). This section is kept as the design if the operator
+asks for it again. Nothing reads the retired `<mode>_upscale` keys (Render Method replaced them; the operator's
+profile holds none), so dropping them needs no box of its own.
 
 ## 9. Implementation order: do the god-struct avoidance first
 

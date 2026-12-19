@@ -148,10 +148,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   (steps 1-3) are merged: step 3 (19 Dec ~21:30) puts the write path, memos, prepared steps and activation on slices and
   deletes the flat model, which closes the click stall (cold preset 23.6 to 8.0 ms, cold mode 24.2 to 6.1 ms, prepared
   4.6 to 2.9 and 7.1 to 3.9 ms; the doc's Step 3 built) and the Show On Hover and both Rainbow side defects. Next, in
-  order: the Auditor reads steps 2 and 3 together; the No-Auto box ([Scene3D_Quality_Architecture
-  8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), the Workhorse; it drops the retired `<mode>_upscale` keys);
-  the full build (it proves P5); proposals 2 with 6; Phase 2's migration batches. The 3D Quality page stays `[~]` until
-  the operator sees it. O starts or stops a 3D visualizer's auto-rotate (operator, 19 Dec).
+  order: the Auditor reads steps 2 and 3 together; the full build (it proves P5); proposals 2 with 6; Phase 2's
+  migration batches. The 3D Quality page is accepted as built, Auto included (operator, 19 Dec late: "We can leave Auto
+  with the current visual design improvements"); its cards no longer flash windows at a Settings open (R-310). O starts
+  or stops a 3D visualizer's auto-rotate (operator, 19 Dec).
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
