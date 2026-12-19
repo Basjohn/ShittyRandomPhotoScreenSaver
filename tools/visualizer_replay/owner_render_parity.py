@@ -644,8 +644,8 @@ NATIVE_STAGE_CONTROL: str | None = None
 #: N29 round 2, M3: the product's unprimed path, its first frame waiting on the window's edge), a reported case, not a
 #: gate.
 NATIVE_UNPRIMED = False
-#: ``--api``: the graphics API the native frames are drawn on. "opengl": the owner's scene in a hidden GL texture
-#: (``NativeSceneMirror``); "vulkan": the native route in the module's own hidden host (``VulkanNativeSceneMirror``;
+#: ``--api``: the graphics API the native frames are drawn on. "opengl": the owner's scene in the hidden display host
+#: (``NativeSceneMirror``, the native core's host on this process's OpenGL); "vulkan": the native route in the module's own hidden host (``VulkanNativeSceneMirror``;
 #: ``native_only`` runs only, at the card's own placement).
 NATIVE_API = "opengl"
 
@@ -747,8 +747,8 @@ def route_trace(route, owner) -> dict:
 
 class NativeSceneMirror(SceneMirror):
     """``SceneMirror`` whose hidden production scene draws through a parity route (``_ParityRoute``: the product's
-    ``NativeVisualizerRoute`` with its setup refusals kept, D10 point 4): the module's frame driver attached to its
-    window and the route attached to its Visualizer item, as ``QuickSceneController`` attaches the product's. The
+    ``NativeVisualizerRoute`` with its setup refusals kept, D10 point 4): the hidden host's own frame driver records
+    its window and the route is attached to its Visualizer item, as ``QuickSceneController`` attaches the product's. The
     item's own update requests are the route's takes (``VisualizerRenderItem.update``)."""
 
     def __init__(self, core, *, keep_frames: bool = True, paired_pixels: bool = False) -> None:
@@ -758,7 +758,6 @@ class NativeSceneMirror(SceneMirror):
         self.core = core
         # Diagnostic pixel preparation only. Native-only and timing probes retain product warm-up scheduling.
         self.paired_pixels = bool(paired_pixels)
-        self.window_host = None
         self.route = None
         self.native_frames = 0
         #: Called with (input, its record, its compressed frame) as each frame is drawn (``native_only``'s hashes).
@@ -793,7 +792,8 @@ class NativeSceneMirror(SceneMirror):
         with product_route_withheld():
             super().attach(runtime)
             hidden = self.host.scene
-            self.window_host = self.core.attach_host(self.host.window)
+            # The hidden host's own frame driver records the window's surfaces (a second one attached here recorded no
+            # frame in a measured run, 19 Dec: ``20261219_parity_mirror/mirror_probe.json``).
             item = hidden._ensure_visualizer_items()
         self.route = _ParityRoute.make(self.core, item.parentItem(), self)
         item.attach_native_route(self.route)
@@ -885,9 +885,6 @@ class NativeSceneMirror(SceneMirror):
         if self.host is not None and self.route is not None:
             self.route.close()
             self.host.render()                           # Qt deletes the node: the reader goes on its thread
-            if self.window_host is not None:
-                self.window_host.close()
-                self.window_host = None
         super().close()
 
 

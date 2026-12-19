@@ -36,6 +36,7 @@ import hashlib
 import json
 import sys
 import time
+import weakref
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -284,10 +285,14 @@ class HiddenDisplayHost:
         self.native = native_capture.claim_hidden_host(self, *self.pixels, dpr=self.dpr)
         _close_host_at_exit()
         self._closed = False
+        # What ``close`` takes down, each set as it is made: a scene that fails part way is torn down the same way.
+        self.window = self.scene = self.factory = self._owner = self._scene_rect = None
+        self._hooks: tuple[str, ...] = ()
+        _LIVE.add(self)
         try:
             self._open_scene(scene_rect)
         except BaseException:
-            native_capture.release_hidden_host(self)
+            self.close()
             raise
 
     def _open_scene(self, scene_rect: tuple[float, float, float, float] | None) -> None:
@@ -308,9 +313,9 @@ class HiddenDisplayHost:
             "bound_screen": QGuiApplication.primaryScreen(),
             **{name: _inert for name in _INERT_WINDOW_HOOKS},
         }
+        self._hooks = tuple(hooks)
         for name, value in hooks.items():
             setattr(self.window, name, value)
-        self._hooks = tuple(hooks)
         self.window.setColor(QColor("#0b0d10"))
         self._owner = QObject()
         self.factory = QuickSceneFactory(self._owner)
@@ -383,19 +388,21 @@ class HiddenDisplayHost:
         if self._closed:
             return
         self._closed = True
+        _LIVE.discard(self)
         try:
-            self.scene.quiesce_for_retirement()
-            self.scene._retire_qml_objects()
+            if self.scene is not None:
+                self.scene.quiesce_for_retirement()
+                self.scene._retire_qml_objects()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             self.app.processEvents()
             if not self.native.closed:
                 self.native.frames(1)                 # the core releases what the closed items held at this sync
             for made in (self.scene, self.factory, self._owner, self._scene_rect):
-                if shiboken6.isValid(made):
+                if made is not None and shiboken6.isValid(made):
                     made.deleteLater()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             self.app.processEvents()
-            if shiboken6.isValid(self.window):
+            if self.window is not None and shiboken6.isValid(self.window):
                 for name in self._hooks:
                     if name in vars(self.window):
                         delattr(self.window, name)
@@ -430,12 +437,28 @@ _INERT_WINDOW_HOOKS = ("bind_semantic_double_click_hit_test", "bind_semantic_mid
                        "set_custom_layout_input_blocked", "set_paused_shield")
 
 
+#: The displays still open: closed at the process's exit before the host is (never a host closed under a scene).
+_LIVE: "weakref.WeakSet[HiddenDisplayHost]" = weakref.WeakSet()
+_EXIT_HOOK: list = []
+
+
 def _close_host_at_exit() -> None:
     """The kept host closed when the process exits: a tool or test process that never runs an event loop never
-    quits, and the host's live render thread would hold the interpreter's exit (``native_transition_capture``)."""
+    quits, and the host's live render thread would hold the interpreter's exit (``native_transition_capture``).
+    The displays still open close first (``atexit`` runs the later registration first), releasing the resident."""
+    import atexit
+
     from tools.native_transition_capture import _close_host_at_exit as close_at_exit
 
     close_at_exit()
+    if not _EXIT_HOOK:
+        _EXIT_HOOK.append(True)
+        atexit.register(_close_live_displays)
+
+
+def _close_live_displays() -> None:
+    for display in list(_LIVE):
+        display.close()
 
 
 def _fade_sample(elapsed: float, half: float) -> tuple[bool, float]:

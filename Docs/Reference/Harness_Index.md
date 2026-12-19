@@ -1774,8 +1774,9 @@ docstring before running one. Anything that opens a window is operator-only (pro
   the repeat because a multisampled target is not reproducible draw to draw; contact sheets and
   `owner_render_parity.json` under `--out`).
   `.\.venv\Scripts\python.exe -m tools.visualizer_replay.owner_render_parity --out .artifacts/evidence/native_core/<YYYYMMDD>_<label> [--modes ...] [--variants a b] [--sampling single product]`.
-  The hidden host (`tools/expanded_visualizer_evidence.py: HiddenDisplayHost`) needs
-  `rendering.quick.bootstrap.configure_quick_graphics` before the application and refuses to start otherwise.
+  The hidden host (`tools/expanded_visualizer_evidence.py: HiddenDisplayHost`) is the native core's kept hidden host on
+  the API the process chose (`configure_quick_graphics` before the application, Vulkan by default); it starts the
+  backend itself when no core is loaded.
 
 **Native core: harnesses and helpers without a routed command above (inventory rows in [Tooling.md](Tooling.md) sections
 3, 4, 5 and 8)**

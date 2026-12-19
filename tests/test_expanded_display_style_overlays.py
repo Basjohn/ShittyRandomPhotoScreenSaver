@@ -152,7 +152,7 @@ def test_an_overlay_card_that_draws_no_border_is_rounder(host, style, borderless
     assert float(host.scene._visualizer_root.property("cardCornerRadius")) == float(record.shell_style["corner_radius"])
 
 
-def test_the_neighbour_displays_pixels_never_change_with_the_style(qt_app, native_core):
+def test_a_style_leaves_nothing_that_changes_another_displays_pixels(qt_app, native_core):
     """The neighbour (an ordinary card on a second display) draws exactly the same pixels before and after the expanded
     display took each style in turn: nothing a style leaves in the process reaches another display's scene. The
     process's one hidden host holds one display at a time (facts J1), so the two take turns on it."""

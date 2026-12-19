@@ -108,3 +108,49 @@ def test_mutation_control_an_undeleted_controller_is_seen(qt_app, native_core, m
         from PySide6.QtCore import QCoreApplication, QEvent
 
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_a_scene_that_fails_part_way_is_torn_down_as_a_closed_one(qt_app, native_core, monkeypatch):
+    """The controller's construction fails after the window was dressed and the factory made: the hooks come off, the
+    factory and its owner go, and the host takes the next display (the resident is released)."""
+    import weakref as weak
+
+    from tools import expanded_visualizer_evidence as evidence
+    from tools.expanded_visualizer_evidence import HiddenDisplayHost, _INERT_WINDOW_HOOKS
+
+    made: dict = {}
+    real_factory = __import__("rendering.quick.scene_controller", fromlist=["QuickSceneFactory"]).QuickSceneFactory
+
+    class Recorded(real_factory):
+        def __init__(self, owner):
+            super().__init__(owner)
+            made["factory"] = weak.ref(self)
+
+    def refuse(**_kwargs):
+        raise RuntimeError("the controller failed part way")
+
+    monkeypatch.setattr("rendering.quick.scene_controller.QuickSceneFactory", Recorded)
+    monkeypatch.setattr("rendering.quick.scene_controller.QuickSceneController", refuse)
+    with pytest.raises(RuntimeError, match="part way"):
+        HiddenDisplayHost(*DISPLAY, dpr=1.25)
+    monkeypatch.undo()
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer import native_capture
+
+    window = native_capture.hidden_window(bootstrap._owner.hidden_host)
+    assert not {"screen_index", "scene_rect_changed", *_INERT_WINDOW_HOOKS} & set(vars(window))
+    gc.collect()
+    assert made["factory"]() is None
+    HiddenDisplayHost(*DISPLAY, dpr=1.25).close()               # the resident was released
+    assert not evidence._LIVE
+
+
+def test_open_displays_close_before_the_host_at_exit(qt_app, native_core):
+    """The exit hook closes every display still open (releasing the resident) before the host is closed."""
+    from rendering.quick.visualizer import native_capture
+    from tools import expanded_visualizer_evidence as evidence
+
+    display = evidence.HiddenDisplayHost(*DISPLAY, dpr=1.25)
+    assert native_capture._resident is not None and native_capture._resident.owner is display
+    evidence._close_live_displays()
+    assert display._closed and native_capture._resident is None and not evidence._LIVE

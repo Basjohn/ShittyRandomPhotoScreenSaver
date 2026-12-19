@@ -109,10 +109,10 @@ Other lead runs:
 - Harness and tooling audit (operator asked, 6 Dec; static, nothing run): full table in
   `.artifacts/audits/tooling_audit_20261206.md`. Every delete or merge removes its Tooling.md row in the same commit
   (`tests/test_tooling_inventory.py`); `tests/test_artifact_paths_contract.py` lists several of these tools.
-- [ ] Consolidate the four hidden display hosts onto `surface_material_capture.NativeHiddenScene` (built on
-  `bootstrap.native_hidden_host`): `expanded_visualizer_evidence.HiddenDisplayHost` (5 test importers),
-  `onboarding_preview_foundry._HiddenQuickScene` (2 smokes), `native_transition_capture`. Move the display-rect,
-  share and overscan options in first. Highest value, highest risk (test importers).
+- [ ] Consolidate the hidden display hosts onto the native core's kept host: `expanded_visualizer_evidence.
+  HiddenDisplayHost` is on it since 19 Dec (14 test files and 3 tools import it; `share` is gone), and
+  `surface_material_capture.NativeHiddenScene` and `native_transition_capture` already were; left:
+  `onboarding_preview_foundry._HiddenQuickScene` (2 smokes), whose face `NativeHiddenScene` already has.
 - [ ] Merge the five shader bakers (`eb_`, `es_`, `neon_`, `sphere_native_shaders.py`, `waveform_shader_files.py`)
   into one `--mode X --check/--write` tool (Waveform writes files, not packs: its own branch).
 - [ ] Fold the per-mode music-response scripts (Extruded Bubble, Waveform, Neon Lake) into one, and the eight
