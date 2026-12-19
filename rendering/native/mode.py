@@ -617,9 +617,11 @@ class UpscaleStep:
     attachment, its .rg in render pixels), into ``out`` (an unscaled surface-sized target's RGBA16F attachment, which
     the core makes with load/store); after the passes that drew them. ``jitter``: (member, x float, y float, sign)
     entries, the frame's jitter (NDC) times sign added to those floats of every pass drawing a scaled target;
-    ``ngx_jitter_sign``: the signs the jitter reaches NGX with (render pixels). ``quality`` (ABI 75): DLSS's, "quality"
-    or "balanced" (the scaled target's scale is the program's: 2/3 for Quality, 4/7 the nearest to Balanced's 0.58).
-    One a program; Vulkan with DLSS only. No pack."""
+    ``jitter_sign``: the signs the jitter reaches the method with (render pixels). ``quality`` (ABI 75): DLSS's,
+    "quality" or "balanced" (the scaled target's scale is the program's: 2/3 for Quality, 4/7 the nearest to Balanced's
+    0.58). ``method`` (ABI 79): "dlss" or "fsr"; FSR's ``camera`` ("<pass>.<member>": an earlier pass's mat4
+    projection, the core reading the camera's near, far and field from it each frame). One a program; Vulkan only. No
+    pack."""
 
     name: str
     colour: str
@@ -627,17 +629,21 @@ class UpscaleStep:
     motion: str
     out: str
     jitter: tuple[tuple[str, int, int, int], ...] = ()
-    ngx_jitter_sign: tuple[int, int] = (1, 1)
+    jitter_sign: tuple[int, int] = (1, 1)
     quality: str = "quality"
+    method: str = "dlss"
+    camera: str = ""
 
     def declaration(self) -> dict:
-        out = {"name": self.name, "upscale": "dlss", "colour": self.colour, "depth": self.depth,
+        out = {"name": self.name, "upscale": str(self.method), "colour": self.colour, "depth": self.depth,
                "motion": self.motion, "out": self.out,
                "jitter": [[str(m), int(x), int(y), int(sign)] for m, x, y, sign in self.jitter]}
-        if tuple(self.ngx_jitter_sign) != (1, 1):
-            out["ngx_jitter_sign"] = [int(v) for v in self.ngx_jitter_sign]
+        if tuple(self.jitter_sign) != (1, 1):
+            out["jitter_sign"] = [int(v) for v in self.jitter_sign]
         if self.quality != "quality":
             out["quality"] = str(self.quality)
+        if self.camera:
+            out["camera"] = str(self.camera)
         return out
 
 

@@ -1437,7 +1437,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
                                          QStringLiteral("device %1").arg(out->m_device));
     }
     // ABI 75 (upscalers.h): the device known to the upscalers, NGX starting on it now when it is in use or wanted.
-    dlssDeviceKnown(quint64(reinterpret_cast<quintptr>(vk)), out->m_physicalDevice, out->m_device,
+    upscaleDeviceKnown(quint64(reinterpret_cast<quintptr>(vk)), out->m_physicalDevice, out->m_device,
                     reinterpret_cast<void *>(inst->loader.getInstanceProcAddr),
                     reinterpret_cast<void *>(inst->loader.get<PFN_vkGetDeviceProcAddr>(vk, "vkGetDeviceProcAddr")),
                     props.vendorID);
@@ -1790,6 +1790,9 @@ void destroyRaw(const RawVulkanObject &object)
     case RawVulkanKind::NgxFeature:
         dlssReleaseFeature(reinterpret_cast<void *>(quintptr(object.handle)));
         break;
+    case RawVulkanKind::FfxContext:
+        fsrReleaseContext(reinterpret_cast<void *>(quintptr(object.handle)));
+        break;
     }
 }
 
@@ -1906,8 +1909,9 @@ QStringList VulkanDevice::destroy()
         const int raw = releaseAllRawVulkan(m_device);
         if (raw)
             steps << QStringLiteral("raw Vulkan objects destroyed at idle: %1").arg(raw);
-        // ABI 70: NGX held on the device (its features went with the raw objects above) shut down before the device.
-        if (dlssDeviceRelease(m_device))
+        // ABI 70: NGX held on the device (its features went with the raw objects above) shut down before the device;
+        // ABI 79: every method's initialisation and the probe joined (FSR's contexts went with the raw objects).
+        if (upscaleDeviceRelease(m_device))
             steps << QStringLiteral("NGX shut down");
         if (destroyDevice) {
             destroyDevice(device, nullptr);

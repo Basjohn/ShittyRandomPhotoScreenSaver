@@ -465,7 +465,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         framed_camera="core.settings.extruded_bubble_camera:SPEC",
         quality_features=(('vrs', 'the light shafts shaded in 2x2 blocks, the backdrop and the rock two pixels'
                                   ' wide; the glass, kelp leaves and stems, specks and trails at full rate'),
-                          ('render_method', 'DLSS: the opaque scene (kelp, backdrop, terrain) drawn at two thirds'
+                          ('render_method', 'DLSS or FSR: the opaque scene (kelp, backdrop, terrain) drawn at two thirds'
                                             ' and upscaled; the specks, glass and near layer at full size')),
         # A volume, not a landscape: pan keeps its centre in view at every zoom.
         scene_pan_envelope=(0.50, 0.50, 0.50, 0.15, 0.85),

@@ -440,14 +440,15 @@ class _SettingsInputHold(QObject):
 
 
 def _prepare_upscalers(section: Any) -> None:
-    """NGX starts on the core's devices once any mode's Render Method is DLSS (the Upscalers guide's P3): at the first
-    activation, or the first after an edit turns DLSS on, so a later switch to that mode finds DLSS ready."""
-    from core.settings.scene3d_quality_features import resolve_method_feature
+    """Each upscaler any mode's Render Method draws with starts on the core's devices (the Upscalers guide's P3, P4):
+    at the first activation, or the first after an edit picks it, so a later switch to that mode finds it ready."""
+    from core.settings.scene3d_quality_features import RENDER_METHOD_UPSCALERS, resolve_method_feature
     from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
     from rendering.quick.bootstrap import prepare_upscalers
 
-    if any(resolve_method_feature(section, mode, "render_method") == "DLSS" for mode in VISUALIZER_MODE_IDS):
-        prepare_upscalers()
+    for method in {RENDER_METHOD_UPSCALERS[choice] for mode in VISUALIZER_MODE_IDS
+                   if (choice := resolve_method_feature(section, mode, "render_method")) in RENDER_METHOD_UPSCALERS}:
+        prepare_upscalers(method)
 
 
 class DisplayManager(QObject):

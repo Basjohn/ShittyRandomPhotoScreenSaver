@@ -111,10 +111,12 @@ def _snapshot(parameters: dict):
 
 
 def test_the_switch_is_carried_only_while_not_native():
-    from rendering.native.extruded_bubble_upscale import upscale_on
+    from rendering.native.extruded_bubble_upscale import upscale_method, upscale_on
 
     assert upscale_on({"scene3d_render_method": "DLSS"}) and not upscale_on({})
     assert not upscale_on({"scene3d_render_method": "Native"}) and not upscale_on(None)
+    assert upscale_method({"scene3d_render_method": "DLSS"}) == "dlss"     # ABI 79: the step's method each draws with
+    assert upscale_method({"scene3d_render_method": "FSR"}) == "fsr" and upscale_method({}) is None
 
 
 def test_the_scaled_geometry_keeps_the_cards_aspect(monkeypatch):
@@ -137,7 +139,7 @@ def test_render_method_is_the_modes_row_native_by_default_and_dlss_only_where_th
     from ui.tabs.scene3d_tab import scene3d_feature_entries
 
     method = QUALITY_FEATURES["render_method"]
-    assert method.shown and method.kind == "method" and method.choices == ("Native", "DLSS")   # Quality only: no level
+    assert method.shown and method.kind == "method" and method.choices == ("Native", "DLSS", "FSR")  # Quality only
     assert any(feature == "render_method" for _key, mode, _name, feature, _recipe in scene3d_feature_entries()
                if mode == "extruded_bubble")
     monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((VULKAN, MESH_SHADERS, DLSS)))

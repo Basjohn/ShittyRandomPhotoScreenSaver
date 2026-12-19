@@ -453,4 +453,9 @@
 // 77: 76's check moved off the device's creation (the GUI thread): the probe thread, "pending" until it answers.
 // 78: the probe answers after an initialisation already running on its GPU (NGX Ready 2 s from a prepared device's
 //    start, not 3.4: the two no longer queue on NGX's lock).
-#define SRPSS_NATIVE_CORE_ABI 78
+// 79 (the same guide, P4): FSR as the upscale step's other method ("upscale": "fsr", its "camera": "<pass>.<member>"
+//    projection read each frame for FFX's near, far and field; inputs copied to (0, 0) where the content sits lower in
+//    its allocation, the output copied back); "ngx_jitter_sign" renamed "jitter_sign" (the method's); one hold per
+//    (device, method), FSR's initialisation a warm context on its own thread; the probe answers "dlss" and "fsr" (the
+//    hosts' device state carries both); upscale_prepare(method); upscale_state's devices name their method.
+#define SRPSS_NATIVE_CORE_ABI 79

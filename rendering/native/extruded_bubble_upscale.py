@@ -6,8 +6,9 @@ brought to the card's size in ``UPSCALED``; the specks, the glass and the near l
 draw on the scene without the upscale, and the bloom and the composite read it exactly as they read the scene. P2.3 (19
 Dec): what moves on its own (the specks, the bubbles) lost its grain and ghosted through DLSS, and DLSS's current models
 ignore the current-colour bias mask (the SDK guide 3.15; measured bit-identical), so it never goes through DLSS. Its switch is the
-3D quality method ``render_method`` (``core.settings.scene3d_quality_features``: Native or DLSS), carried as
+3D quality method ``render_method`` (``core.settings.scene3d_quality_features``: Native, DLSS or FSR), carried as
 ``scene3d_render_method`` only while not Native, so the program, settings and records without it are today's to the byte.
+P4 (ABI 79): FSR is the same scaled program with FSR's step (``"fsr"`` after ``"upscale"`` in the variant).
 
 P1 (19 Dec): the lift is bilinear (colour and emission), the path whose cost and placement are proven first; P2 hands
 the colour to DLSS Quality's evaluate and keeps the lift for the emission (the glow is soft). Native only: the Python
@@ -28,10 +29,22 @@ MOTION = "motion"
 FEATURE_KEY = "scene3d_render_method"
 
 
-def upscale_on(parameters: Any) -> bool:
-    """Whether the drawn snapshot's parameters carry Render Method DLSS (absent: Native, today's program)."""
+#: FSR's camera: the motion pass's projection (this frame's, jittered only in its column 2's x and y).
+CAMERA = "scene_motion.shells_u_projection"
+
+
+def upscale_method(parameters: Any) -> str | None:
+    """The step's method the drawn snapshot's Render Method draws with ("dlss", "fsr"), or None for Native (absent:
+    Native, today's program)."""
+    from core.settings.scene3d_quality_features import RENDER_METHOD_UPSCALERS
+
     getter = getattr(parameters, "get", None)
-    return callable(getter) and getter(FEATURE_KEY, "Native") == "DLSS"
+    return RENDER_METHOD_UPSCALERS.get(getter(FEATURE_KEY, "Native")) if callable(getter) else None
+
+
+def upscale_on(parameters: Any) -> bool:
+    """Whether the drawn snapshot's parameters carry an upscaling Render Method (the scaled program, either method)."""
+    return upscale_method(parameters) is not None
 
 
 def scaled_size(width: int, height: int) -> tuple[int, int]:
@@ -181,5 +194,5 @@ void main() {
             "eb_motion.frag": motion}
 
 
-__all__ = ["FEATURE_KEY", "MOTION", "SCALE", "UPSCALED", "content_rule", "jitter_members", "scaled_size",
-           "shader_files", "upscale_on"]
+__all__ = ["CAMERA", "FEATURE_KEY", "MOTION", "SCALE", "UPSCALED", "content_rule", "jitter_members", "scaled_size",
+           "shader_files", "upscale_method", "upscale_on"]

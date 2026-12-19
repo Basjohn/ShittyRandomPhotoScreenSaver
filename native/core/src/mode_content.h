@@ -522,8 +522,13 @@ struct ModePass
     int upscaleMotionAttachment = -1;
     int upscaleOutAttachment = -1;
     QList<UpscaleJitter> upscaleJitter;
-    QPointF ngxJitterSign = QPointF(1.0, 1.0);
+    QPointF upscaleJitterSign = QPointF(1.0, 1.0);  // ABI 79: "jitter_sign", the method's (ABI 70's "ngx_jitter_sign")
     int upscaleQuality = 2;                  // ABI 75: NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1)
+    // ABI 79 (P4): "upscale": "dlss" or "fsr"; FSR's "camera": "<pass>.<member>", an earlier pass's mat4 projection
+    // (GL-style or Vulkan-corrected) the camera's near, far and vertical field are read from each frame.
+    UpscaleMethod upscaleMethod = UpscaleMethod::Dlss;
+    int upscaleCameraPass = -1;
+    QByteArray upscaleCameraMember;
 
     bool ownVertex() const { return vertex.isValid(); }
     bool batched() const { return !batches.isEmpty(); }

@@ -43,8 +43,9 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     step = next(p for p in layout["passes"] if p["name"] == "scene_dlss")["upscale"]
     assert (step["colour"], step["depth"], step["motion"], step["out"]) == (
         "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
-    assert len(step["jitter"]) == len(_step(declared)["jitter"]) and step["ngx_jitter_sign"] == [1, 1]
+    assert len(step["jitter"]) == len(_step(declared)["jitter"]) and step["jitter_sign"] == [1, 1]
     assert step["quality"] == "quality"                       # DLSS Quality unless the step names Balanced (ABI 75)
+    assert step["method"] == "dlss" and step["camera"] is None
     targets = {t["name"]: t for t in layout["targets"]}
     colours = {c["name"]: c for c in targets["upscaled"]["colour"]}
     assert colours["colour"].get("load_store") is True and not colours["emission"].get("load_store")
@@ -56,10 +57,15 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     {"colour": "upscaled.colour"},                    # the colour a scaled target's
     {"depth": "near.depth"},                          # the depth the colour's own target's
     {"motion": "upscaled.colour"},                    # the motion a scaled target's
-    {"upscale": "fsr"},                               # DLSS only
+    {"upscale": "xess"},                              # DLSS or FSR (ABI 79)
+    {"upscale": "fsr"},                               # FSR names its camera
+    {"upscale": "fsr", "camera": "scene_motion.no_such_member"},
+    {"upscale": "fsr", "camera": "no_such_pass.shells_u_projection"},
+    {"camera": "scene_motion.u_target_px"},           # a mat4, not a vec2
     {"jitter": [["beads_u_projection", 8, 9, 2]]},    # a sign is 1 or -1
     {"jitter": [["beads_u_projection", 8, 8, 1]]},    # two floats apart
-    {"ngx_jitter_sign": [1, 0]},
+    {"jitter_sign": [1, 0]},
+    {"ngx_jitter_sign": [1, 1]},                      # renamed jitter_sign (ABI 79)
     {"quality": "performance"},                       # Quality or Balanced (ABI 75)
     {"surprise": 1},                                  # an unknown key
 ])
@@ -69,6 +75,20 @@ def test_a_malformed_step_is_refused(core, on_variant, edit):
     _step(copy).update(edit)
     with pytest.raises(Exception):
         _layout(core, copy, packs)
+
+
+def test_the_fsr_variant_parses_with_its_camera(core):
+    """ABI 79 (P4): FSR's variant is DLSS's program with FSR's step, reading the motion pass's projection each frame."""
+    from rendering.native.extruded_bubble_program import program
+    from rendering.native.mode import program_json
+
+    built = program((4, True, False, "upscale", "fsr"))
+    declared, packs = program_json(built["passes"], built["targets"], built["streams"], built["buffers"],
+                                   built["images"], unread=built["unread"])
+    step = next(p for p in _layout(core, json.loads(declared), packs)["passes"] if p["name"] == "scene_fsr")["upscale"]
+    assert step["method"] == "fsr" and step["camera"] == "scene_motion.shells_u_projection"
+    assert (step["colour"], step["depth"], step["motion"], step["out"]) == (
+        "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
 
 
 def test_balanced_is_the_steps_own_choice(core, on_variant):
@@ -99,7 +119,9 @@ def test_the_upscale_state_and_its_harness_controls(core):
     module = core.module
     state = json.loads(module.upscale_state())
     assert {"devices", "lifted", "evaluated", "wait_ready", "lift_only"} <= set(state)
-    assert callable(module.upscale_prepare)    # ABI 75: NGX on every core device, Python's call when DLSS is on
+    assert callable(module.upscale_prepare)    # ABI 75, 79: a method on every core device, Python's call when in use
+    with pytest.raises(ValueError):
+        module.upscale_prepare("xess")
     try:
         for control in ("upscale_wait_ready", "upscale_lift_only"):
             assert module.stage_control(control, True)
