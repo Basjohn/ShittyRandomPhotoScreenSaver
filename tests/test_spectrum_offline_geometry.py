@@ -107,11 +107,28 @@ def test_expanded_style_diagnostic_replaces_canonical_fact_before_input(monkeypa
         observed.append(expected)
         return object()
     monkeypatch.setattr(evidence,'HiddenDisplayHost',Host)
+    monkeypatch.setattr(tool,'style_settled',lambda _scene:True) # the fake scene has no stage to settle
     monkeypatch.setattr(evidence,'shipped_clip',lambda _:FeatureClip('test_owned_expanded_setup',(_frame(0,loudness=8.,presence=1.),)))
     monkeypatch.setattr(quick_presentation_sync,'QuickVisualizerPresentationSync',sync)
     monkeypatch.setattr(tick_pipeline,'logical_tick',tick)
     results=tool.render_mode('spectrum',logical=(1200,800),dpr=1.5,frames=1,photo=tmp_path/'absent.png')
     assert len(observed)==len(results)>0
+
+
+def test_style_settle_deadline_fires_under_the_replays_pinned_clock(monkeypatch):
+    """The replay runs inside ``deterministic_clock`` (``time.monotonic`` pinned to the clip's frame time): the settle
+    deadline must still pass and raise, not hang the caller forever on a style that never settles."""
+    from tools import expanded_display_styles_evidence as tool
+    from widgets.spotify_visualizer.feature_replay import deterministic_clock
+    renders=[]
+    host=SimpleNamespace(scene=object(),render=lambda:renders.append(1))
+    monkeypatch.setattr(tool,'style_settled',lambda _scene:False)
+    monkeypatch.setattr(tool,'overlay_slot_presences',lambda _scene:{})
+    monkeypatch.setattr(tool,'native_item_fading',lambda _scene:False)
+    with deterministic_clock():
+        with pytest.raises(RuntimeError,match='did not settle'):
+            tool.settle_style(host,timeout_s=0.2)
+    assert renders
 
 
 @pytest.mark.usefixtures('qt_app')
