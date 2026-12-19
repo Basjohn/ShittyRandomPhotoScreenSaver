@@ -157,26 +157,26 @@ for all original Visualizers before commencing shared 3D-primitive work.
 `test_extruded_bubble_simulation.py` covers Extruded Bubble's own simulation and frame runtime without Qt/GL:
 determinism, population across its quiet..loud counts, stream direction, breathing/smoothing, each Fuse/Pop/Bounce
 outcome alone, Off and scope, idle, and the runtime's logical-time, onset-once and activation fences.
-`test_extruded_bubble_kelp.py` runs the Kelp Habitat's compute entries and its bend in OpenGL on its own numbers:
-every plant rooted on the rock and out of the bubbles' way, the home view in open water in all 24 layouts, roots that
-never move, leaves that stay on their bent stalk, density that grows the stands one by one, light that only ever lessens behind what stands in it, kelp in the eye's way that withers or keeps its place and crown, relief tiles that
-repeat, what settles it again and what never does, the fixed light's place, every gain as a control of its own that rests undrawn, and a program
-without it that has none of it.
-`test_visual_controls.py` covers the shared visual controls: spec admission (order, clamp, normalise, wrap), real
-mouse/keyboard gestures (a range handle never passes the other, stacked handles follow the drag, corner/centre and
-spoke snapping, clamping outside), wheel ignored, and the spec builder's build/load/collect with one save per gesture
-(negative control: saving on the live signal fails it). Widgets are never shown.
-`test_visualizer_mode_settings_spec.py` requires exact coverage of every registered original mode and exercises
+`test_extruded_bubble_kelp.py` runs the Kelp Habitat's compute entries and its bend in OpenGL on its own numbers: every
+plant rooted on the rock and out of the bubbles' way, the home view in open water in all 24 layouts, roots that never
+move, leaves that stay on their bent stalk, density that grows the stands one by one, light that only ever lessens
+behind what stands in it, kelp in the eye's way that withers or keeps its place and crown, relief tiles that repeat,
+what settles it again and what never does, the fixed light's place, every gain as a control of its own that rests
+undrawn, and a program without it that has none of it. `test_visual_controls.py` covers the shared visual controls: spec
+admission (order, clamp, normalise, wrap), real mouse/keyboard gestures (a range handle never passes the other, stacked
+handles follow the drag, corner/centre and spoke snapping, clamping outside), wheel ignored, and the spec builder's
+build/load/collect with one save per gesture (negative control: saving on the live signal fails it). Widgets are never
+shown. `test_visualizer_mode_settings_spec.py` requires exact coverage of every registered original mode and exercises
 their real lazy Settings bodies, canonical model/default admission, conditional rows and actual consumer routes.
 `test_bubble_spec_ui.py` replaces the retired fake-widget Bubble binding checks with real-body tests for all nine
 drift/Swirl choices, silent hydration, one-time gradient migration, ghost conditions, labels/quantization and external
-accessory ownership. `test_bubble_spec_runtime.py` counts one application per existing consumer and checks stored
-versus runtime bounds. `test_bubble_parity_capture.py` proves full replay observation is non-mutating and detects
-trail, extra, protected-event and fade differences that position-only comparisons miss.
-`tools.visualizer_replay.bubble_parity` saves native-recording full-frame fingerprints, source/settings provenance
-and actual GPU stills, then fails on drift against a separately saved frozen-settings run. This is deterministic
-output evidence, not physical display cadence or audible latency. Existing lazy-body/preset/resource checks retain
-zero unopened bodies, canonical Custom saves and reusable renderer data ownership.
+accessory ownership. `test_bubble_spec_runtime.py` counts one application per existing consumer and checks stored versus
+runtime bounds. `test_bubble_parity_capture.py` proves full replay observation is non-mutating and detects trail, extra,
+protected-event and fade differences that position-only comparisons miss. `tools.visualizer_replay.bubble_parity` saves
+native-recording full-frame fingerprints, source/settings provenance and actual GPU stills, then fails on drift against
+a separately saved frozen-settings run. This is deterministic output evidence, not physical display cadence or audible
+latency. Existing lazy-body/preset/resource checks retain zero unopened bodies, canonical Custom saves and reusable
+renderer data ownership.
 
 Neon Lake (`shockwave_grid`) is operator-accepted; its historical closure required actual rendered horizon/depth and
 size/DPR evidence. Future visual/temporal changes to star/celestial response, terrain reactivity or water must still be
@@ -1192,8 +1192,13 @@ structure, never authored values:
   module.
 - `tests/test_scene3d_quality_features.py` — the 3D quality features: every mode's membership has its canonical
   `scene3d.<mode>_<feature>` value and nothing else does; VRS Auto is On at every tier, a choice wins, a malformed value
-  means Auto and a non-member never has it; the activation hands the mode its resolved `scene3d_vrs`; the 3D Quality row
-  shows what resolves and the tier reads Custom while a choice departs.
+  means Auto and a non-member never has it; the activation hands the mode its resolved `scene3d_vrs`; on the real
+  Settings dialog a feature switch shows its own value and never changes or relabels the tier (no Custom text anywhere),
+  an old store's `Custom` and `Auto` read back unchanged (also after the dialog closes), a mode section reuses its card
+  through reselection with one handler call per change, and a deleted card leaves nothing connected.
+- `tests/test_scene3d_quality_widgets.py` — the shared painted controls of the 3D Quality cards: the switch and the
+  segmented choice report only the user's change (never a reload), a disabled option is skipped with its reason, the
+  recommended marker, the row's own tooltip where an option has none, and weights taken from the theme typography owner.
 - `tests/test_waveform_no_twitch.py` — velocity-continuous body motion on strong beats with the production constants;
 - `tests/test_waveform_trough_clearance.py` — the floor is never hit and the floor rule only lifts a ribbon as a whole;
 - `tests/test_waveform_dynamic_zoom.py` — Auto-Zoom: the Choice admits the former toggle, Follow Loudness's

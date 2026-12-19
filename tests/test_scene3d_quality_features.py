@@ -1,9 +1,9 @@
 """The 3D quality features (core/settings/scene3d_quality_features.py; Scene3D_Quality_Architecture 3.2-3.5, 5).
 
-A feature owns its choices and Auto policy, a mode's descriptor its membership, the canonical ``scene3d`` section its
-value (``<mode>_<feature>``). VRS first (Small_Changes box 2.2): Auto On at every tier (operator, 18 Dec), the 3D
-Quality page and the mode's own page show one row of the same key, a choice departing from the tier reads Custom, and
-the activation hands the mode its resolved value (``scene3d_vrs``).
+A feature owns its kind and default, a mode's descriptor its membership, the canonical ``scene3d`` section its
+value (``<mode>_<feature>``). VRS first (Small_Changes box 2.2): On at every tier (operator, 18 Dec), the 3D Quality
+page and the mode's own page draw one switch of the same key, a choice never changes the tier (Q-page: ``Custom`` and
+``feature_departures`` are retired), and the activation hands the mode its resolved value (``scene3d_vrs``).
 """
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from types import SimpleNamespace
 import pytest
 
 from core.settings.scene3d_quality_features import (
-    FEATURE_CHOICES,
+    FEATURE_KINDS,
     QUALITY_FEATURES,
-    feature_departures,
+    QualityFeature,
     mode_quality_features,
     resolve_quality_feature,
     scene3d_feature_key,
@@ -51,11 +51,9 @@ def test_every_membership_has_its_canonical_value_and_nothing_else_does():
 def test_vrs_auto_is_on_at_every_tier_and_a_choice_wins(tier):
     section = {"visualizers_detail": tier}
     assert resolve_quality_feature(section, "waveform_ribbon", "vrs") is True     # operator, 18 Dec: High included
-    assert feature_departures(section, "waveform_ribbon") == ()
     for choice, on in (("Off", False), ("On", True)):
         chosen = {**section, scene3d_feature_key("waveform_ribbon", "vrs"): choice}
         assert resolve_quality_feature(chosen, "waveform_ribbon", "vrs") is on
-        assert feature_departures(chosen, "waveform_ribbon") == (() if on else ("vrs",))
     # A malformed stored value means Auto; a mode that does not admit the feature never has it.
     assert resolve_quality_feature({**section, "waveform_ribbon_vrs": "Sometimes"}, "waveform_ribbon", "vrs") is True
     assert resolve_quality_feature({**section, "spectrum_vrs": "On"}, "spectrum", "vrs") is False
@@ -79,28 +77,195 @@ def test_an_activation_hands_the_mode_its_resolved_feature(tmp_path):
     assert host._scene3d_vrs is False
 
 
-@pytest.mark.qt
-def test_the_row_shows_what_resolves_and_the_tier_reads_custom_when_it_departs(qt_app, tmp_path):
-    from ui.tabs.scene3d_tab import Scene3DTab, scene3d_quality_rows
+def test_a_features_default_lives_in_the_registry_and_no_tier_reads_custom():
+    """Retired (Q-page): a feature never rewrites or relabels the tier, and a stored Auto reads as the default."""
+    import core.settings.scene3d_quality_features as features
 
+    assert not hasattr(features, "feature_departures")
+    assert QUALITY_FEATURES["vrs"].default is True and QUALITY_FEATURES["vrs"].kind == "toggle"
+    assert not hasattr(QUALITY_FEATURES["vrs"], "auto")
     key = scene3d_feature_key("waveform_ribbon", "vrs")
-    assert scene3d_quality_rows()[key][2] == FEATURE_CHOICES
-    manager = _manager(tmp_path, "tab")
-    manager.set("scene3d.visualizers_detail", "High")
-    tab = Scene3DTab(manager)
-    try:
-        assert tab._now_labels[key].text() in {"Now: On", "Now: Off (OpenGL draws at full rate)"}
-        assert tab._now_labels["visualizers_detail"].text() == "Now: High"
-        combo = tab._combos[key]
-        combo.setCurrentIndex(combo.findData("Off"))
-        assert manager.get(f"scene3d.{key}") == "Off"
-        assert tab._now_labels[key].text() == "Now: Off"
-        assert tab._now_labels["visualizers_detail"].text() == "Now: Custom (High; Waveform Ribbon VRS Off)"
-        combo.setCurrentIndex(combo.findData("Auto"))
-        assert tab._now_labels["visualizers_detail"].text() == "Now: High"
-    finally:
-        tab.deleteLater()
+    for tier in SCENE3D_DETAIL_NAMES:
+        for stored, on in (("Auto", True), ("Off", False), ("On", True), ("Custom", True), (None, True)):
+            section = {"visualizers_detail": tier, key: stored}
+            assert resolve_quality_feature(section, "waveform_ribbon", "vrs") is on
+    # A stored Custom tier is no tier: the resolver reads it as Auto (the General tier, then the GPU's).
+    from core.settings.scene3d_quality import resolve_scene3d_tier, resolve_visualizer_tier
 
+    for entry in ("waveform_ribbon_detail", "visualizers_detail", "detail"):
+        section = {"detail": "Balanced", "visualizers_detail": "General", "waveform_ribbon_detail": "Auto", entry: "Custom"}
+        expected = "Balanced" if entry != "detail" else resolve_scene3d_tier({"detail": "Auto"}, "visualizers")
+        assert resolve_visualizer_tier(section, "waveform_ribbon") == expected
+
+
+def test_a_feature_has_a_known_kind_and_a_method_names_its_choices():
+    assert FEATURE_KINDS == ("toggle", "method")
+    assert {feature.kind for feature in QUALITY_FEATURES.values()} <= set(FEATURE_KINDS)
+    assert not QUALITY_FEATURES["upscale"].shown          # hidden stays hidden
+    with pytest.raises(ValueError):
+        QualityFeature("x", "X", "X", "", True, kind="slider")
+    with pytest.raises(ValueError):
+        QualityFeature("x", "X", "X", "", True, kind="method")
+    method = QualityFeature("render_method", "Render Method", "Method", "", True, kind="method",
+                            choices=("Native", "DLSS", "FSR"))
+    assert method.choices == ("Native", "DLSS", "FSR")
+
+
+def _dialog(tmp_path, name):
+    from core.animation import AnimationManager
+    from ui.settings_dialog import SettingsDialog
+
+    manager = SettingsManager(organization="Test", application=f"scene3d_features_{name}_{uuid.uuid4().hex}",
+                              storage_base_dir=tmp_path / name)
+    dialog = SettingsDialog(manager, AnimationManager())
+    dialog.isVisible = lambda: False        # never shown
+    return manager, dialog
+
+
+def _close(dialog):
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    dialog.close()
+    QCoreApplication.processEvents()
+    dialog.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def _texts(root) -> list[str]:
+    """Every text the page draws: labels, a switch's label and each segmented row's segments."""
+    from PySide6.QtWidgets import QLabel
+
+    from ui.widgets.segmented_choice import SegmentedChoice
+    from ui.widgets.toggle_switch import ToggleSwitch
+
+    texts = [label.text() for label in root.findChildren(QLabel)]
+    texts += [switch.text() for switch in root.findChildren(ToggleSwitch)]
+    for row in root.findChildren(SegmentedChoice):
+        texts += list(row.labels())
+    return [text for text in texts if text]
+
+
+@pytest.mark.qt
+def test_the_vrs_switch_shows_its_own_value_and_never_touches_the_tier(qt_app, tmp_path):
+    from PySide6.QtWidgets import QComboBox
+
+    key = scene3d_feature_key("extruded_bubble", "vrs")
+    manager, dialog = _dialog(tmp_path, "tab")
+    try:
+        tab = dialog._get_tab_instance("scene3d")
+        card = tab.mode_card("extruded_bubble")
+        card.tier_choice._choose(card.tier_choice.values().index("Balanced"))
+        switch = card._feature_controls[key]
+        assert switch.is_on() is True                       # the registry's default, from a stored Auto
+        shown_before, stored_before = card.tier_choice.value(), manager.get("scene3d.extruded_bubble_detail")
+        family_before = tab._cards[2].tier_choice.value()
+        for choice, on in (("Off", False), ("On", True)):
+            switch.click()
+            assert manager.get(f"scene3d.{key}") == choice and switch.is_on() is on
+            # The old page relabelled the tier Custom while a choice departed from Auto: neither the displayed tier
+            # nor the stored one may move now, and no text on the page says Custom.
+            assert card.tier_choice.value() == shown_before == "Balanced"
+            assert manager.get("scene3d.extruded_bubble_detail") == stored_before == "Balanced"
+            assert tab._cards[2].tier_choice.value() == family_before
+            assert not [t for t in _texts(tab) if "Custom" in t or "Now:" in t]
+        assert "Balanced" in _texts(card) and "Variable Rate Shading" in _texts(card)
+        # A reload from the store moves the switch without a write.
+        manager.set(f"scene3d.{key}", "Off")
+        assert switch.is_on() is False
+        manager.set(f"scene3d.{key}", "Auto")
+        assert switch.is_on() is True
+        # Negative control: no combobox draws the feature or any tier on the page.
+        assert not tab.findChildren(QComboBox)
+        # Waveform Ribbon has no quality of its own: its card is the switch alone.
+        assert tab.mode_card("waveform_ribbon").tier_choice is None
+    finally:
+        _close(dialog)
+
+
+@pytest.mark.qt
+def test_an_old_stores_custom_and_auto_read_back_unchanged(qt_app, tmp_path):
+    key = scene3d_feature_key("extruded_bubble", "vrs")
+    manager, dialog = _dialog(tmp_path, "old_store")
+    old = {"scene3d.detail": "Custom", "scene3d.visualizers_detail": "Custom", "scene3d.extruded_bubble_detail": "Custom",
+           f"scene3d.{key}": "Auto"}
+    try:
+        for stored_key, value in old.items():
+            manager.set(stored_key, value)
+        tab = dialog._get_tab_instance("scene3d")
+        tab.load_from_settings()
+        card = tab.mode_card("extruded_bubble")
+        assert card.tier_choice.value() == "Auto" and card._feature_controls[key].is_on() is True
+        assert tab._cards[0].tier_choice.value() == "Auto"            # General reads Custom as Auto
+        assert tab._cards[2].tier_choice.value() == "General"         # the visualizers family reads it as General
+        assert {k: manager.get(k) for k in old} == old                # nothing rewritten by reading
+    finally:
+        _close(dialog)
+    assert {k: manager.get(k) for k in old} == old                    # nor by closing the page
+
+
+def _enable_bubble(manager) -> None:
+    from copy import deepcopy
+
+    from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
+
+    config = deepcopy(manager.get("widgets.spotify_visualizer"))
+    config.update(mode="extruded_bubble", enabled=True, visualizers_enabled=True,
+                  mode_activation=build_visualizer_mode_activation(["extruded_bubble"]))
+    manager.set("widgets.spotify_visualizer", config)
+
+
+@pytest.mark.qt
+def test_a_mode_section_keeps_one_card_through_reselection_and_one_handler_call_per_change(qt_app, tmp_path):
+    from ui.tabs.scene3d_quality_card import Scene3DQualityCard
+
+    manager, dialog = _dialog(tmp_path, "lifecycle")
+    try:
+        _enable_bubble(manager)
+        visualizers = dialog._get_tab_instance("visualizers")
+        visualizers._select_mode_page("extruded_bubble")
+        card = visualizers._extruded_bubble_quality_controls
+        calls = []
+        original = card.load_from_settings
+        card.load_from_settings = lambda: (calls.append(1), original())[1]       # looked up at each store change
+        for _round in range(2):
+            calls.clear()
+            manager.set("scene3d.detail", "Balanced" if _round == 0 else "Performance")
+            assert calls == [1]                                      # one change, one handler call
+            visualizers._select_setup_page()
+            visualizers._select_mode_page("extruded_bubble")         # reselect: the body is reused, never rebuilt
+            assert visualizers._extruded_bubble_quality_controls is card
+            assert len(visualizers.findChildren(Scene3DQualityCard)) == 1
+    finally:
+        _close(dialog)
+
+
+@pytest.mark.qt
+def test_a_deleted_card_leaves_nothing_connected(qt_app, tmp_path):
+    import shiboken6
+    from PySide6.QtCore import SIGNAL
+
+    from ui.tabs.scene3d_quality_card import mode_card
+
+    manager = _manager(tmp_path, "deleted")
+    signal = SIGNAL("settings_changed(QString,PyObject)")
+    before = manager.receivers(signal)
+    card = mode_card(manager, "extruded_bubble")
+    assert manager.receivers(signal) == before + 1
+    shiboken6.delete(card)
+    assert manager.receivers(signal) == before
+    manager.set("scene3d.detail", "Balanced")                 # nothing reaches the deleted card: no error
+    manager.set("scene3d.extruded_bubble_vrs", "Off")
+
+
+def test_a_features_backend_note_lives_in_the_registry_not_the_card():
+    vrs = QUALITY_FEATURES["vrs"]
+    assert vrs.backend == "vulkan" and "OpenGL" in vrs.note
+    assert not QUALITY_FEATURES["upscale"].note
+    import inspect
+
+    from ui.tabs import scene3d_quality_card
+
+    assert '"vrs"' not in inspect.getsource(scene3d_quality_card)          # the card has no per-feature code
 
 
 def test_extruded_bubbles_vrs_shades_only_its_chosen_passes_and_leaves_the_full_rate_variant_as_it_was():

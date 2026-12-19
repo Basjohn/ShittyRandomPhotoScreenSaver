@@ -89,10 +89,13 @@ artistic buckets; Extruded Bubble's Camera bucket is advanced. The same disclosu
 and the ancestors it requires. Legacy Technical-only opens acquire the Advanced ancestor; opening a normal leaf retires
 both hidden disclosures. This remains Custom-only UI and does not change authored values or runtime configuration.
 
-Each tier-aware 3D mode page exposes only its own Detail through `Scene3DQualityControls`, the same editor used by the
-3D Quality tab. General and family controls stay on the 3D Quality tab. Both surfaces read/write the existing `scene3d`
-leaves and refresh from Settings change edges; their resolved labels use `resolve_scene3d_tier`. Quality edits never
-select Custom or overwrite artistic presets. These tier views do not introduce per-mode AA/Bloom overrides. Existing
+Each tier-aware 3D mode page embeds its mode's quality card (`Scene3DQualityCard`, `ui/tabs/scene3d_quality_card.py`),
+the same card the 3D Quality tab draws for that mode: a segmented Quality row (its first entry "Same as All" is the
+stored `Auto`) and one control per feature the mode admits, drawn by the feature's registry kind (a switch for VRS).
+General and family cards stay on the 3D Quality tab. Both surfaces read/write the existing `scene3d` leaves and refresh
+from Settings change edges. A feature choice never changes the tier (no Custom: a stored `Custom` tier reads as
+`Auto`, a stored feature `Auto` as the feature's registry default), and quality edits never overwrite artistic
+presets. These tier views do not introduce per-mode AA/Bloom overrides. Existing
 transition AA/Bloom choices already pass through `resolve_scene_quality`; visualizer glow and Extruded Spectrum's Smooth
 Edges retain their mode-owned consumers. New visualizer overrides require explicit renderer/resolver admission and must
 not be inferred from the transition settings schema.

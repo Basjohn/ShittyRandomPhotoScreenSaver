@@ -576,7 +576,10 @@ the mode's tier to `Custom`. The page is rebuilt so:
   Proof: the real `SettingsDialog` on a fresh tmp profile (never shown, `StyledPopup` patched, a negative control: the
   old combobox and the tier rewrite gone), the focused 3D quality tests and the contract tests; 3x sheets of both tabs
   and an Extruded Bubble section, wide and narrow, on the operator wallpapers with a light and a low-contrast theme, and
-  8x edge crops of the toggle and segmented controls (no seams).
+  8x edge crops of the toggle and segmented controls (no seams). Built, not accepted `[~]`:
+  `ui/widgets/toggle_switch.py`, `segmented_choice.py` and `ui/tabs/scene3d_quality_card.py` (one card for the pages and
+  the Visualizers sections); registry kinds `toggle` / `method` (reserved), `Custom` and `feature_departures` retired.
+  Sheets: `tools/scene3d_quality_sheet.py` (evidence `settings/scene3d_quality`).
 
 ## 9. Implementation order: do the god-struct avoidance first
 

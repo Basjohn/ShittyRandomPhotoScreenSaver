@@ -54,6 +54,17 @@ def scene3d_auto_tier(gpu: tuple[str, str] | None) -> str:
     return "High" if gpu is None else _AUTO_TIERS[classify_gpu(*gpu)]
 
 
+_AUTO_REASONS = {"discrete": "a dedicated graphics card", "integrated": "shared graphics memory",
+                 "software": "software rendering"}
+
+
+def scene3d_auto_reason(gpu: tuple[str, str] | None) -> str:
+    """The one-line reason ``scene3d_auto_tier`` gives for ``gpu`` (the page marks the recommended level with it)."""
+    if gpu is None:
+        return "until the graphics card is known"
+    return _AUTO_REASONS[classify_gpu(*gpu)]
+
+
 def _value(section: Mapping[str, Any] | None, key: str) -> Any:
     if isinstance(section, Mapping) and key in section:
         return section[key]
@@ -115,6 +126,7 @@ __all__ = [
     "read_scene3d_section",
     "resolve_scene3d_tier",
     "resolve_visualizer_tier",
+    "scene3d_auto_reason",
     "scene3d_auto_tier",
     "scene3d_entry_key",
 ]
