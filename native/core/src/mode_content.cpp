@@ -8355,6 +8355,8 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     mips->generateMips(layer->colour[1].get());
     countGeneratedMips(2);
     m_post.recordDefocusClip(rhi, cb, index, ownInput, mips, r.passes[index].blockOffset, r.conventionsOffset);
+    if (defocusRadius(index) >= 0.5f)       // the sprites' cull, outside the passes (the layer's mips made)
+        m_post.recordDefocusCull(cb, index, r.passes[index].blockOffset);
     // The onto target's run: loaded and primed as any run (rule C, depth, resolves), then the gather and the sprites.
     QRhiTexture *textures[kMaxTargetColour];
     primeForLoad(rhi, cb, textures, m_targets.loadedColour(pass.target, textures));

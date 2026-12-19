@@ -104,7 +104,7 @@ constexpr char kShaftsSampler[] = "uShafts";
 QShader transparencyResolveShader(bool multisampled, bool firstSampleControl);
 enum class BloomShader { DownFirst = 0, Down = 1, Up = 2 };
 QShader bloomShader(BloomShader which);
-enum class DefocusShader { Clip = 0, Gather = 1, SpritesVertex = 2, SpritesFragment = 3 };
+enum class DefocusShader { Clip = 0, Gather = 1, SpritesVertex = 2, SpritesFragment = 3, Cull = 4 };
 QShader defocusShader(DefocusShader which);
 QShader environmentShader();               // N5.2c: shaders/environment.frag
 constexpr char kCompositeBlock[] = "SceneComposite";
@@ -182,6 +182,7 @@ void setDeclareDefocusExternal(bool on);       // declaration only, without exte
 void setDisableDefocusComputeTracking(bool on); // tracking flag only; harness must prove the whole program has no compute
 void setSkipDefocusSprites(bool on);  // harness (19 Dec): no highlight sprites, to split the step's cost
 void setDefocusSpritesNoFill(bool on); // harness (19 Dec): the sprites under a 1x1 scissor (vertices, no fill)
+void setDefocusSpritesUncull(bool on); // harness (19 Dec): the sprites without their cull (today's instanced draw)
 // A new number at every control change (a content's gate is decided again only then).
 quint64 stageControlGeneration();
 
@@ -318,6 +319,8 @@ public:
                            QRhiResourceUpdateBatch *mips, quint32 blockOffset, quint32 conventionsOffset);
     void recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCommandBuffer::VertexInput &triangle,
                            quint32 blockOffset, quint32 conventionsOffset, bool drawSprites, const QRect &scissor);
+    // Outside any render pass, after the clip (the layer's mips made): the sprites' cull, where the step has one.
+    void recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 blockOffset);
     bool hasDefocus(int pass) const { return defocusFor(pass) != nullptr; }
     QRhiCommandBuffer::BeginPassFlags defocusPassFlags() const { return m_defocusPassFlags; }
 
@@ -374,6 +377,14 @@ private:
         RhiOwned<QRhiGraphicsPipeline> clip;
         RhiOwned<QRhiGraphicsPipeline> gather;
         RhiOwned<QRhiGraphicsPipeline> sprites;
+        // The sprites' cull (19 Dec, Vulkan with compute, multi-draw indirect and first instance): one indirect
+        // command a segment of the read level's texels (defocus_cull.comp), made at the allocation edge with the
+        // read level; its bindings and pipeline at a build. Absent, the sprites draw as one instanced draw.
+        RhiOwned<QRhiBuffer> spriteCommands;
+        quint32 spriteSegments = 0;
+        RhiOwned<QRhiShaderResourceBindings> cullBindings;
+        RhiOwned<QRhiComputePipeline> cull;
+        bool culled = false;             // this record's cull ran (the sprites draw from its commands)
         qint64 bytes = 0;
     };
     // N5.2c: one photo environment (its texture and render target at the spec's size; its sampler, block, bindings and

@@ -1,0 +1,72 @@
+#version 440
+// The defocus highlight sprites' cull (Docs/Guides/Upscalers_DLSS_FSR.md, 19 Dec; native/core/src/post_stages.h): one
+// workgroup a segment of SEGMENT consecutive texels of the read level, in the sprites' instance order (row major, as
+// defocus_sprites.vert reads gl_InstanceIndex). Each texel runs the sprite vertex shader's own test once, made
+// conservative by a relative margin, and the segment's indirect command draws the instances from its first candidate
+// to its last, or none. The vertex shader still runs its exact test on every instance drawn and parks the ones that add
+// nothing, so the sprites drawn are today's, in today's order (additive blending into half floats is order-sensitive):
+// the pixels are unchanged and the dark texels cost no vertices.
+layout(local_size_x = 256) in;
+
+layout(std140, binding = 0) uniform SceneDefocus {
+    float u_defocus_radius;     // the mode's: Python's uMaxRadius (pixels)
+    float u_defocus_highlight;  // the mode's: Python's uHighlight
+    int u_defocus_level;        // the mode's: Python's uLevel (_read_size)
+};
+layout(binding = 1) uniform sampler2D uColour;
+layout(binding = 2) uniform sampler2D uCircle;
+// {vertexCount, instanceCount, firstVertex, firstInstance} a segment.
+layout(std430, binding = 3) writeonly buffer Commands { uvec4 commands[]; };
+
+const uint SEGMENT = 256u;
+
+shared uint firstCandidate;
+shared uint lastCandidate;
+
+// defocus_sprites.vert's, verbatim.
+float fineRadius(float maximum) {
+    float tapSpacing = sqrt(3.14159265 * maximum * maximum / 64.0);
+    float wideTexel = exp2(max(floor(log2(max(tapSpacing, 1.0))), 0.0));
+    return min(maximum, max(wideTexel, max(4.0, maximum * sqrt(0.5 / 64.0) + 0.5)));
+}
+float sceneHighlightAt(sampler2D colour, ivec2 texel, int level, float floorLevel) {
+    vec2 uv = (vec2(texel) + 0.5) / vec2(textureSize(colour, level));
+    float local = dot(textureLod(colour, uv, float(level + 2)).rgb, vec3(0.2126, 0.7152, 0.0722));
+    return max(floorLevel, local);
+}
+
+void main() {
+    uint local = gl_LocalInvocationID.x;
+    if (local == 0u) {
+        firstCandidate = 0xFFFFFFFFu;
+        lastCandidate = 0u;
+    }
+    barrier();
+    int uLevel = u_defocus_level;
+    ivec2 grid = textureSize(uColour, uLevel);
+    uint total = uint(grid.x) * uint(grid.y);
+    uint index = gl_WorkGroupID.x * SEGMENT + local;
+    if (index < total) {
+        ivec2 texel = ivec2(int(index % uint(grid.x)), int(index / uint(grid.x)));
+        vec4 c = texelFetch(uColour, texel, uLevel);
+        vec2 circleData = texelFetch(uCircle, texel, uLevel).rg;
+        float circle = circleData.y > 1e-4 ? circleData.x / circleData.y : 0.0;
+        float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float limit = sceneHighlightAt(uColour, texel, uLevel, u_defocus_highlight);
+        float resolved = max(fineRadius(u_defocus_radius), float(1 << uLevel));
+        // The vertex shader parks a sprite where l <= limit or circle <= resolved (smoothstep's share is 0 there);
+        // a texel is a candidate unless it is clearly parked, so a rounding difference between the stages only
+        // draws an instance more, never one less.
+        bool parked = l <= limit - abs(limit) * 1e-3 || circle <= resolved - abs(resolved) * 1e-3;
+        if (!parked) {
+            atomicMin(firstCandidate, index);
+            atomicMax(lastCandidate, index);
+        }
+    }
+    barrier();
+    if (local == 0u) {
+        commands[gl_WorkGroupID.x] = firstCandidate == 0xFFFFFFFFu
+            ? uvec4(4u, 0u, 0u, 0u)
+            : uvec4(4u, lastCandidate - firstCandidate + 1u, 0u, firstCandidate);
+    }
+}
