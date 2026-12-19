@@ -29,8 +29,12 @@ promotes Future_Work N6.9 and Performance 8.10c (the Render Method row: `Auto / 
   tag `v310.9.16` (16 Oct 2026, the newest; `include`, `lib` with the Windows and Linux runtime libraries, `doc`,
   NVIDIA's licence) at `F:\Programming\Portable Installs\DLSS_SDK\310.9.16`; AMD
   `GPUOpen-LibrariesAndSDKs/FidelityFX-SDK` tag `v2.4.0` (28 Oct 2026, the newest) at
-  `F:\Programming\Portable Installs\FSR_SDK\2.4.0`. The core links neither until the licences are read and the
-  redistributables named.
+  `F:\Programming\Portable Installs\FSR_SDK\2.4.0`. Licences read 19 Dec: SRPSS is MIT. DLSS is NVIDIA's proprietary SDK
+  (its clause: the SDK may never be made subject to an open-source licence), so its headers and libraries never enter
+  the repository: the GitHub native build fetches tag `v310.9.16` and links NVIDIA's NGX loader
+  (`include/nvsdk_ngx_helpers_vk.h`, Vulkan direct, no Streamline needed), and the frozen build ships NVIDIA's runtime
+  library (`nvngx_dlss.dll`, `libnvidia-ngx-dlss.so` on Linux) under NVIDIA's terms with its notice. FSR SDK 2.4 is MIT
+  (`docs/license.md`) and may be vendored or fetched the same way.
 - Sources: [DLSS 4.5
   SDK](https://wccftech.com/nvidia-dlss-4-5-sdk-now-available-enabling-devs-to-integrate-dynamic-frame-gen-in-games/),
   [DLSS 4.5 Super
