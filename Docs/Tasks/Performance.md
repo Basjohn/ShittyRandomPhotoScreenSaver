@@ -143,6 +143,28 @@ is historical. Separate runs do not establish the cause of the difference.
   render side's apply: a 57-88 ms frame gap per click (`PERF_HUD` dt_max), the core's program change and first records
   at the new activation, and a 176 ms frame with no Python at the first click. Next: attribute that in the core (the box
   below, "Attribute shared program changes on D1"), and measure the mode click (double-click) with the warmed next mode.
+  No lasting frame latency from a click (the operator's question, 19 Dec: what matters is latency going forward, not the
+  switch): logical publish to presented swap, median 9.5 ms before the first click and 9.6-10.5 ms in each window
+  between later clicks, frame intervals 11.05 ms throughout; the one higher window (13.8 ms) is an image transition
+  running beside the Visualizer at that time, in the baseline run too
+  (`.artifacts/evidence/settings/preset_click_cost/20261219/steady_latency.py`, `latency_stages.py`). Audited (Sonnet
+  High, read only): no must-fix; fixed after it: a step's write pair is recorded only once the owner accepts the click
+  (a refused click left the in-flight completion to normalise whole), the activation memo remembers only under the
+  inputs it was resolved from, the copies run outside the store lock, any Visualizer or Custom write prepares again once
+  the window settles (`DisplayManager.visualizer_settings_written`, from the engine's settings route), the countdown is
+  one connection held weakly (`_PresentedFrameCountdown`), and the catalogue's writers take its build lock. The apply
+  side, timed per call on the GUI thread (hidden D1, EB, `20261219_preset_click_timed*`, a temporary hook, never
+  committed): the worker's commit reply 8-14 ms (`configure_presentation_side` 6.5-12 ms: the presentation reset to
+  defaults and every control re-applied, 4.7 ms of it on a quiet thread), then the new activation's first `_sync` in the
+  same frame: 13-34 ms, of which a preset step that changes the program variant (Extruded Bubble's Kelp, Atmosphere or
+  scene samples; two clicks in four) pays `item.program` 20-32 ms (the Python description is 2 ms: the core's
+  `ModeSource::setProgram` takes the mutex the render thread holds, or the program's conversion costs; attribute it
+  inside the binding, the box "Attribute shared program changes on D1"), and an unchanged variant pays `item.settings`
+  3-6 ms plus `item.bind` to the activation's new frame mapping 3.3-4.2 ms; then the completion 8.6-10.4 ms (the store
+  write 6-7.7 ms). Next, by size: the variant change (keep the last variant's program, or build the next step's variant
+  ahead, in the core), the reset and re-apply (only what the activation changes), the store write, the per-activation
+  frame mapping (one per stream, not per activation). The per-frame route sync on the GUI thread is 1.5 ms median
+  (encode 1.2 ms), outside the click.
 
   The hidden D1 baseline (`display/d1_run/20261219_preset_click_baseline`, EB frozen, six middle-clicks): each click
   stalled the GUI 50-97 ms at the click (the settings work above) and again about a second later, at the apply, 56-108

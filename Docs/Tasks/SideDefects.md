@@ -23,17 +23,18 @@ of the expanded Visualizer card.
       theme's (`rendering/quick/scene_controller.py` ~2839): the two are the same colour today, so nothing shows.
       (2) `resize_visualizer_presentation` does not carry `display_style`, so a resized non-Default expanded record
       would fall back to Default; check whether anything resizes an expanded record before fixing.
-- [ ] **GUI stalls in the operator's run of 18-19 Dec (23:41-00:34, Dashboard, D1) that are not preset or mode
-      clicks.** One stack is sampled ~40 ms into each stall, so the leaf is where the GUI had got to, not proof of a
-      slow call: measure each before cutting. An Arrange save's scene retire (`custom_layout_owner.save -> _finish ->
-      custom_layout_scene.retire`, 148 ms) and its session bind (`custom_layout_overlay.bind_session`, 54-66 ms); Feeds
-      scheduling a timer (`feed_runtime._default_schedule -> single_shot`, 159 ms) and committing rows (`feeds.py
-      replace_rows`, 77 ms); a Visualizer model build's heightfield during a GC heap census (`normalize_heightfield`,
-      184 ms, `--life`'s census); the verbose logger's value snapshot (`logger._safe_log_text`, 99 ms); Ctrl+\'s screen
-      grab (`capture_whole_screen`: `grabWindow` and the image copy stay on the GUI thread, 75-133 ms at 4K, the PNG
-      write is already off it); about ten 45-83 ms stalls with no Python frame (Qt/native). Settings opening at
-      00:34:03 (2 s, paused by design; the dialog built in 393 ms) is not a defect. Map:
-      `.artifacts/evidence/settings/preset_click_cost/20261219/stall_map.py logs/gui_stall_stacks.log`.
+- [ ] **GUI stalls in the operator's run of 18-19 Dec (23:41-00:34, Dashboard, D1) that are not preset or mode clicks
+  (Ctrl+\'s 75-133 ms grab is the release-capture key, not a defect: operator, 19 Dec).** One stack is sampled ~40 ms
+  into each stall, so the leaf is where the GUI had got to, not proof of a slow call: measure each before cutting. An
+  Arrange save's scene retire (`custom_layout_owner.save -> _finish -> custom_layout_scene.retire`, 148 ms) (the 159 ms
+  `feed_runtime._default_schedule -> single_shot` sample is the same retire: a Feeds widget closed in the gesture, its
+  lease's deactivate rescheduling the family's shared deadline) and, entering Arrange (a double-click, not the save),
+  the session bind (`custom_layout_overlay.bind_session`, 54-66 ms: setting `sessionModel` on the overlay builds its QML
+  handles at once; asynchronous delegate creation would spread it); Feeds committing rows (`feeds.py replace_rows`, 77
+  ms); a Visualizer model build's heightfield during a GC heap census (`normalize_heightfield`, 184 ms: the census is
+  the opt-in `--life` diagnostic's, not the product's); about ten 45-83 ms stalls with no Python frame (Qt/native).
+  Settings opening at 00:34:03 (2 s, paused by design; the dialog built in 393 ms) is not a defect. Map:
+  `.artifacts/evidence/settings/preset_click_cost/20261219/stall_map.py logs/gui_stall_stacks.log`.
 - [ ] **Three Linux-only tests fail at head on Debian (health check, 18 Dec; skipped on Windows, so no Windows run sees
       them).** `test_linux_dashboard_build_contract.py`:
       `test_linux_dashboard_only_appears_as_an_optional_github_remote_job` (asserts the Linux Dashboard job is not
@@ -74,17 +75,16 @@ of the expanded Visualizer card.
   at each integer step: every 1.43 px of radius before 6a75c49bf, every 3.3 px past 30 px after it (rarer, not gone).
   Fix: key the rim cells to something a breathing shell keeps (the shell's seed and world radius, or a count
   quantised with hysteresis), then judge a breathing large shell at 3x before and after.
+- [ ] **Preset catalogue writers take no build lock (Auditor, 19 Dec, read only).** `reload_presets` and
+      `replace_preset_from_saved_payload` (`core/settings/visualizer_presets.py`) change the catalogue without
+      `_BUILD_LOCK`, so a Settings or Studio reload on the GUI thread can interleave with a worker's first build of the
+      same mode (the next click's preparation, `DisplayManager._submit_quick_visualizer_next_steps`). Rare: it needs a
+      reload during a once-per-mode build. Fix: take `_BUILD_LOCK` in both writers; test with two threads.
 - [ ] **Two GUI stalls the trace cannot attribute (the operator's run, 18 Dec 17:28:22-24, D1).** 260 and 298 ms, the
   GUI thread inside `app.exec()` (native) with the silence between the native draw and its swap, so a present held
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
   and import-checking native modules at 17:28:04-10). Next: `tools/gpu_present_trace.py` beside a D1 run with a build
   download and import check running, to see whether that reproduces it.
-- [ ] **The Visualizer normaliser with the preset overlay is not idempotent (Bubble; found 18 Dec by
-  `tests/test_visualizer_canonical_outputs.py`).** `normalize_visualizer_section_mapping(x, apply_preset_overlay=True)`
-  run on its own output changes Bubble's frozen section again; without the overlay every mode is a fixed point. The
-  canonical-output memo never serves overlay passes, so nothing new depends on it. Next: find which Bubble keys move
-  on the second pass (the overlay re-applies a preset over values the first pass already overlaid, or a Bubble
-  migration is not idempotent) and who still calls with the overlay (grep `apply_preset_overlay=`).
 - [ ] **Waveform's validation round is not clean on Vulkan** (18 Dec, found beside Small_Changes box 2.2):
       `native/core/python/waveform_check.py --require-validation` reports 10 unexplained errors with the ABI 66 module
       before and after the stencil trial (`native_core/n5_4_waveform/20261218_stencil_validation*`): a WRITE_AFTER_WRITE
