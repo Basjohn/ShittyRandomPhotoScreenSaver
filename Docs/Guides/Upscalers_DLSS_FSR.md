@@ -456,13 +456,18 @@ Extruded Bubble's P1-P2.3 found:
      frames, none lifted, first frame 169 ms then about 48 (DLSS 211 then about 60: `times_prepared_fsr79.json`, the
      first frame each run's pipelines). The row's text no longer ranks DLSS above FSR, the measurements not bearing it
      here.
-   - [ ] **P5 (Workhorse): the frozen product ships the runtimes** (found 19 Dec; blocks the full build). The core loads
+      - [~] **P5 (Workhorse): the frozen product ships the runtimes** (found 19 Dec; tooling landed 19 Dec, proven by
+            the full build). The core loads
      `srpss_ngx.dll`, `nvngx_dlss.dll` and FFX's loader and upscaler DLLs from its own folder at run time
      (`upscalers.cpp`), so Nuitka never sees them, and `tools/build_layout.ps1` copies only the `.pyd`: a frozen build
      would report DLSS and FSR missing. Their licence texts do not ship either. Box: the layout ships each runtime the
      module's manifest lists beside the core, the frozen-build audit holds them to the staged copies, and the
      third-party notices name NVIDIA DLSS and AMD FidelityFX with their licences; proven by the tools' tests, then by
-     the full build (the core's `upscaler_facts` in the frozen product).
+     the full build (the core's `upscaler_facts` in the frozen product). Landed 19 Dec: `build_layout.ps1` ships every
+     DLL the module's manifest lists beside the core (`--include-data-files` to `rendering/native/`, where Nuitka 4.2
+     places `rendering.native._srpss_native_core`; checked on the real staged module: all four), `frozen_build_audit.py`
+     holds each build copy to the staged one and fingerprints both, `third_party_notices.py` names NVIDIA DLSS 310.9.16
+     and AMD FidelityFX FSR 3.1.6 with their licences and refuses a runtime without one. Left: the full build's proof.
 
 ## Proof
 
