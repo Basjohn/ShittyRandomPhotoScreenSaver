@@ -2,6 +2,7 @@
 #include "upscalers.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QStandardPaths>
 
@@ -10,12 +11,21 @@
 #include <QtCore/QList>
 
 #if defined(SRPSS_HAS_DLSS)
-#include <nvsdk_ngx_vk.h>
-#include <nvsdk_ngx_helpers_vk.h>
+#include "../ngx_bridge/ngx_bridge.h"
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 #endif
 
 #if defined(SRPSS_HAS_FSR)
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #include <ffx_api.h>
 #include <ffx_api_loader.h>
@@ -33,12 +43,8 @@ QString hexResult(unsigned long long value)
     return QStringLiteral("0x%1").arg(value, 8, 16, QLatin1Char('0'));
 }
 
-// NGX's project identity for an application without an NVIDIA-issued id (a custom engine; nvsdk_ngx_defs.h).
-constexpr char kProjectId[] = "6f1d2c84-93b7-4e0a-a5c1-3e8b9d27f416";
-constexpr char kEngineVersion[] = "1.0";
-
 // A path as NGX's wide string, in a fixed buffer: the core imports nothing from msvcp140 (the import check: the
-// process's copy is shiboken6's), so no std::wstring or std::vector here.
+// process's copy is shiboken6's), so no std::wstring here.
 struct WidePath
 {
     wchar_t text[1024] = {};
@@ -47,7 +53,6 @@ struct WidePath
         const QString native = QDir::toNativeSeparators(path).left(1023);
         text[native.toWCharArray(text)] = 0;
     }
-    bool empty() const { return text[0] == 0; }
 };
 
 // Where NGX writes its logs and cache: the user's cache folder, never the repository or the install folder.
@@ -61,72 +66,102 @@ QString ngxDataPath()
     return path;
 }
 
-struct Discovery
+// The folder the core module itself was loaded from (its bridge and the upscalers' runtimes sit beside it).
+QString coreModuleDir()
 {
-    WidePath dataPath { ngxDataPath() };
-    WidePath moduleDir;
-    const wchar_t *paths[1] = { nullptr };
-    NVSDK_NGX_FeatureCommonInfo common = {};
-    NVSDK_NGX_FeatureDiscoveryInfo info = {};
+#if defined(_WIN32)
+    HMODULE self = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&coreModuleDir), &self))
+        return QString();
+    wchar_t path[2048] = {};
+    const DWORD length = GetModuleFileNameW(self, path, 2047);
+    return length ? QFileInfo(QString::fromWCharArray(path, int(length))).absolutePath() : QString();
+#else
+    Dl_info info = {};
+    return dladdr(reinterpret_cast<void *>(&coreModuleDir), &info) && info.dli_fname
+        ? QFileInfo(QString::fromLocal8Bit(info.dli_fname)).absolutePath() : QString();
+#endif
+}
 
-    explicit Discovery(const QString &dir = QString())
-        : moduleDir(dir)
-    {
-        if (!moduleDir.empty()) {           // NGX looks for nvngx_dlss there as well as beside the executable
-            paths[0] = moduleDir.text;
-            common.PathListInfo.Path = paths;
-            common.PathListInfo.Length = 1;
-        }
-        info.SDKVersion = NVSDK_NGX_Version_API;
-        info.FeatureID = NVSDK_NGX_Feature_SuperSampling;
-        info.Identifier.IdentifierType = NVSDK_NGX_Application_Identifier_Type_Project_Id;
-        info.Identifier.v.ProjectDesc.ProjectId = kProjectId;
-        info.Identifier.v.ProjectDesc.EngineType = NVSDK_NGX_ENGINE_TYPE_CUSTOM;
-        info.Identifier.v.ProjectDesc.EngineVersion = kEngineVersion;
-        info.ApplicationDataPath = dataPath.text;
-        info.FeatureInfo = &common;
-    }
+// The NGX bridge (ngx_bridge.h), loaded once from the module's folder and kept for the process; null when absent.
+struct Bridge
+{
+    SrpssNgxInstanceExtensionsFn instanceExtensions = nullptr;
+    SrpssNgxDeviceExtensionsFn deviceExtensions = nullptr;
+    SrpssNgxFactsFn facts = nullptr;
+    QString why;
 };
 
-QJsonObject dlssFacts(VkInstance instance, VkPhysicalDevice physical, VkDevice device,
-                      PFN_vkGetInstanceProcAddr gipa, PFN_vkGetDeviceProcAddr gdpa, const QString &moduleDir)
+const Bridge &bridge()
+{
+    static const Bridge loaded = [] {
+        Bridge b;
+        const QDir dir(coreModuleDir());
+#if defined(_WIN32)
+        const QString path = QDir::toNativeSeparators(dir.filePath(QStringLiteral("srpss_ngx.dll")));
+        HMODULE library = LoadLibraryExW(reinterpret_cast<LPCWSTR>(path.utf16()), nullptr,
+                                         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        const auto symbol = [library](const char *name) {
+            return reinterpret_cast<void *>(GetProcAddress(library, name));
+        };
+#else
+        const QString path = dir.filePath(QStringLiteral("libsrpss_ngx.so"));
+        void *library = dlopen(path.toLocal8Bit().constData(), RTLD_NOW | RTLD_LOCAL);
+        const auto symbol = [library](const char *name) { return dlsym(library, name); };
+#endif
+        if (!library) {
+            b.why = QStringLiteral("the NGX bridge is not beside the module (%1)").arg(path);
+            return b;
+        }
+        const auto version = reinterpret_cast<SrpssNgxBridgeVersionFn>(symbol("srpss_ngx_bridge_version"));
+        if (!version || version() != SRPSS_NGX_BRIDGE_VERSION) {
+            b.why = QStringLiteral("the NGX bridge beside the module is another version");
+            return b;
+        }
+        b.instanceExtensions = reinterpret_cast<SrpssNgxInstanceExtensionsFn>(symbol("srpss_ngx_instance_extensions"));
+        b.deviceExtensions = reinterpret_cast<SrpssNgxDeviceExtensionsFn>(symbol("srpss_ngx_device_extensions"));
+        b.facts = reinterpret_cast<SrpssNgxFactsFn>(symbol("srpss_ngx_facts"));
+        if (!b.instanceExtensions || !b.deviceExtensions || !b.facts)
+            b.why = QStringLiteral("the NGX bridge lacks an entry point");
+        return b;
+    }();
+    return loaded;
+}
+
+QByteArrayList names(const SrpssNgxNames &list)
+{
+    QByteArrayList out;
+    for (int i = 0; i < list.count && i < SRPSS_NGX_MAX_NAMES; ++i)
+        out.append(QByteArray(list.names[i]));
+    return out;
+}
+
+QJsonObject dlssFacts(void *instance, void *physical, void *device, void *gipa, void *gdpa)
 {
     QJsonObject facts { { QStringLiteral("built_in"), true }, { QStringLiteral("sdk"), QStringLiteral("310.9.16") } };
-    Discovery discovery(moduleDir);
-    NVSDK_NGX_FeatureRequirement requirement = {};
-    const NVSDK_NGX_Result supported = NVSDK_NGX_VULKAN_GetFeatureRequirements(instance, physical, &discovery.info,
-                                                                               &requirement);
-    facts.insert(QStringLiteral("requirements_result"), hexResult(quint32(supported)));
-    facts.insert(QStringLiteral("feature_supported_bits"), double(quint32(requirement.FeatureSupported)));
-    const NVSDK_NGX_Result init = NVSDK_NGX_VULKAN_Init_with_ProjectID(
-        kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, kEngineVersion, discovery.dataPath.text, instance, physical,
-        device, gipa, gdpa, &discovery.common, NVSDK_NGX_Version_API);
-    facts.insert(QStringLiteral("init_result"), hexResult(quint32(init)));
-    if (NVSDK_NGX_FAILED(init)) {
+    const Bridge &b = bridge();
+    if (!b.facts) {
         facts.insert(QStringLiteral("available"), false);
-        facts.insert(QStringLiteral("why"), QStringLiteral("NGX did not initialise on this device"));
+        facts.insert(QStringLiteral("why"), b.why);
         return facts;
     }
-    NVSDK_NGX_Parameter *parameters = nullptr;
-    const NVSDK_NGX_Result got = NVSDK_NGX_VULKAN_GetCapabilityParameters(&parameters);
-    int available = 0, needsDriver = 0, major = 0, minor = 0, initResult = 0;
-    if (NVSDK_NGX_SUCCEED(got) && parameters) {
-        NVSDK_NGX_Parameter_GetI(parameters, NVSDK_NGX_Parameter_SuperSampling_Available, &available);
-        NVSDK_NGX_Parameter_GetI(parameters, NVSDK_NGX_Parameter_SuperSampling_NeedsUpdatedDriver, &needsDriver);
-        NVSDK_NGX_Parameter_GetI(parameters, NVSDK_NGX_Parameter_SuperSampling_MinDriverVersionMajor, &major);
-        NVSDK_NGX_Parameter_GetI(parameters, NVSDK_NGX_Parameter_SuperSampling_MinDriverVersionMinor, &minor);
-        NVSDK_NGX_Parameter_GetI(parameters, NVSDK_NGX_Parameter_SuperSampling_FeatureInitResult, &initResult);
-        NVSDK_NGX_VULKAN_DestroyParameters(parameters);
-    }
-    facts.insert(QStringLiteral("capability_result"), hexResult(quint32(got)));
-    facts.insert(QStringLiteral("available"), available != 0);
-    facts.insert(QStringLiteral("needs_updated_driver"), needsDriver != 0);
-    facts.insert(QStringLiteral("min_driver"), QStringLiteral("%1.%2").arg(major).arg(minor));
-    facts.insert(QStringLiteral("feature_init_result"), hexResult(quint32(initResult)));
-    if (!available)
-        facts.insert(QStringLiteral("why"), needsDriver ? QStringLiteral("the driver is older than DLSS needs")
-                                                        : QStringLiteral("NGX reports Super Resolution unavailable"));
-    NVSDK_NGX_VULKAN_Shutdown1(device);
+    const WidePath dataPath { ngxDataPath() };
+    const WidePath moduleDir { coreModuleDir() };
+    SrpssNgxFacts out = {};
+    b.facts(instance, physical, device, gipa, gdpa, moduleDir.text, dataPath.text, &out);
+    facts.insert(QStringLiteral("requirements_result"), hexResult(out.requirements_result));
+    facts.insert(QStringLiteral("feature_supported_bits"), double(out.feature_supported_bits));
+    facts.insert(QStringLiteral("init_result"), hexResult(out.init_result));
+    facts.insert(QStringLiteral("capability_result"), hexResult(out.capability_result));
+    facts.insert(QStringLiteral("available"), out.available != 0);
+    facts.insert(QStringLiteral("needs_updated_driver"), out.needs_updated_driver != 0);
+    facts.insert(QStringLiteral("min_driver"), QStringLiteral("%1.%2").arg(out.min_driver_major).arg(out.min_driver_minor));
+    facts.insert(QStringLiteral("feature_init_result"), hexResult(out.feature_init_result));
+    if (!out.available)
+        facts.insert(QStringLiteral("why"), out.init_result != 1 ? QStringLiteral("NGX did not initialise on this device")
+                                            : out.needs_updated_driver ? QStringLiteral("the driver is older than DLSS needs")
+                                            : QStringLiteral("NGX reports Super Resolution unavailable"));
     return facts;
 }
 #endif
@@ -177,40 +212,30 @@ QJsonObject fsrFacts(VkPhysicalDevice physical, VkDevice device, PFN_vkGetDevice
 
 QByteArrayList upscalerInstanceExtensions()
 {
-    QByteArrayList out;
 #if defined(SRPSS_HAS_DLSS)
-    Discovery discovery;
-    uint32_t count = 0;
-    VkExtensionProperties *properties = nullptr;
-    if (NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements(&discovery.info, &count,
-                                                                                    &properties))) {
-        for (uint32_t i = 0; properties && i < count; ++i)
-            out.append(QByteArray(properties[i].extensionName));
-    }
+    const Bridge &b = bridge();
+    SrpssNgxNames list = {};
+    if (b.instanceExtensions && b.instanceExtensions(WidePath { ngxDataPath() }.text, &list))
+        return names(list);
 #endif
-    return out;
+    return {};
 }
 
 QByteArrayList upscalerDeviceExtensions(quint64 instance, quint64 physicalDevice, void *getInstanceProcAddr)
 {
-    QByteArrayList out;
-#if defined(SRPSS_HAS_DLSS)
     Q_UNUSED(getInstanceProcAddr);
-    Discovery discovery;
-    uint32_t count = 0;
-    VkExtensionProperties *properties = nullptr;
-    if (NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureDeviceExtensionRequirements(
-            reinterpret_cast<VkInstance>(quintptr(instance)), reinterpret_cast<VkPhysicalDevice>(quintptr(physicalDevice)),
-            &discovery.info, &count, &properties))) {
-        for (uint32_t i = 0; properties && i < count; ++i)
-            out.append(QByteArray(properties[i].extensionName));
-    }
+#if defined(SRPSS_HAS_DLSS)
+    const Bridge &b = bridge();
+    SrpssNgxNames list = {};
+    if (b.deviceExtensions && b.deviceExtensions(reinterpret_cast<void *>(quintptr(instance)),
+                                                 reinterpret_cast<void *>(quintptr(physicalDevice)),
+                                                 WidePath { ngxDataPath() }.text, &list))
+        return names(list);
 #else
     Q_UNUSED(instance);
     Q_UNUSED(physicalDevice);
-    Q_UNUSED(getInstanceProcAddr);
 #endif
-    return out;
+    return {};
 }
 
 QJsonObject upscalerFacts(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
@@ -224,7 +249,8 @@ QJsonObject upscalerFacts(quint64 instance, quint64 physicalDevice, quint64 devi
     const auto gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getDeviceProcAddr);
 #if defined(SRPSS_HAS_DLSS)
     out.insert(QStringLiteral("dlss"), vkInstance && vkPhysical && vkDevice && gipa && gdpa
-                   ? dlssFacts(vkInstance, vkPhysical, vkDevice, gipa, gdpa, moduleDir)
+                   ? dlssFacts(vkInstance, vkPhysical, vkDevice, reinterpret_cast<void *>(gipa),
+                               reinterpret_cast<void *>(gdpa))
                    : QJsonObject { { QStringLiteral("built_in"), true }, { QStringLiteral("available"), false },
                                    { QStringLiteral("why"), QStringLiteral("no Vulkan device") } });
 #else

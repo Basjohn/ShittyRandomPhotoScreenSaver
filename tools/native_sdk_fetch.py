@@ -532,8 +532,8 @@ _UPSCALERS_COMMON = (
                  "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0", 26620),
 )
 _UPSCALERS_WINDOWS = (
-    UpscalerFile("dlss/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib",
-                 "bc43df9ec032004fde681d3e3afd01cde239e03a0125b822e88674c84287f99c", 4090658),
+    UpscalerFile("dlss/lib/Windows_x86_64/x64/nvsdk_ngx_s.lib", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/x64/nvsdk_ngx_s.lib",
+                 "7b9a5239c1145af5f645ab472aa066f9ea79db36ac819562312aae69d65f3765", 3782490),
     UpscalerFile("dlss/lib/Windows_x86_64/rel/nvngx_dlss.dll", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/nvngx_dlss.dll",
                  "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e", 58956912),
     UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api.h",
@@ -565,7 +565,7 @@ _UPSCALERS_LINUX = (
 
 def upscaler_files(target: str = WINDOWS_TARGET) -> tuple[UpscalerFile, ...]:
     """The pinned files for a target: DLSS's headers and licence everywhere; its import library and runtime on
-    Windows (and FSR's headers, licence, loader and Vulkan upscaler, AMD-signed binaries, Windows only); its static
+    Windows (the static-runtime NGX library for the NGX bridge; and FSR's headers, licence, loader and Vulkan upscaler, AMD-signed binaries, Windows only); its static
     library and runtime on Linux (FSR on Linux needs its upscaler built from the SDK's source: a parity item)."""
     return _UPSCALERS_COMMON + (_UPSCALERS_WINDOWS if target == WINDOWS_TARGET else _UPSCALERS_LINUX)
 
