@@ -283,6 +283,28 @@ the modes and primitive
      `--settings-file`, `--scene3d` and `--preset-at` with the preset event at a fixed input; prove on and off 40 s
      takes have the same camera turn at every input (decoded records), with a negative control. Then the lead judges
      3x sheets and `native_stream_cost` at `--scale card` on those takes (P1 against native; P2's ghosting).
+   - [ ] **P2.1 (lead; core, ABI 70): DLSS in the frame, its plumbing proven on a zero motion target.**
+     A program step `{"name", "upscale": "dlss", "colour", "depth", "motion": a scaled target's texture each,
+     "out": an unscaled surface-sized target's colour, "jitter": [[member, x index, y index, sign], ...]}` with an
+     empty pack, after the passes that draw its inputs and the one that draws its out target (its clear); the out
+     attachment made with load/store (the parse derives it: no JSON). Render (Vulkan, `SRPSS_HAS_DLSS`): NGX held per
+     device from its first such step to the device's teardown (released after the deferred objects, before
+     `vkDestroyDevice`); the feature made at a size change and its predecessor retired on the frame edges as the core's
+     other raw objects (`deferRawVulkanDestroy`), as are the image views it reads through; inside the frame
+     (`beginExternal`) the inputs to shader-read and the out to general, the evaluate with the subrects' bases (the
+     content sits at the allocations' bottom left; bridge version 3), then the out to shader-read and the layouts
+     handed back (`setNativeLayout`); reset at a feature's first evaluate. Jitter: Halton (2, 3), a phase a drawn
+     frame (max(8, 8 x out area / render area) phases), in render pixels to NGX and in NDC (2 j / render size, times
+     the entry's sign) added to each listed float of every pass drawing a scaled target, its base restored from the
+     settings first (the blocks keep the settings between their changes: never compounded). `prev_<name>`: a core
+     member holding `<name>`'s value from the previous accepted frame (`frameSerial`) before jitter; a repeated
+     frame's is its own (no motion). Elsewhere (OpenGL, Linux, a device without DLSS) the step refuses the frame with
+     its reason; Python selects the variant only where the facts say DLSS is available. Python: `MOTION` (RG16F,
+     scaled) written zero by its own pass; `scene_lift` writes only the emission; the step into `upscaled.colour`.
+     Proof: GPU-free parse tests (refusals, the derived load/store, `prev_` rules, jitter restoring), then the paired
+     takes' frames (a still scene converges; the orbit ghosts until P2.2).
+   - [ ] **P2.2 (lead; Python only): the motion pass** from `SCENE`'s depth, the jittered rays and `prev_` pose
+     (depth 1 reprojects as a direction), in render pixels as NGX reads them; then the sheets and the cost.
 4. Motion vectors for the whole scene (camera by depth reprojection; kelp, bubbles and particles their own or
    masked), measured and judged behind a harness stage control now; the user-facing settings row (8.10c) comes with
    the settings architecture and nothing waits on it.
