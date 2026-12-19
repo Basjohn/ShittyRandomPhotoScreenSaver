@@ -457,7 +457,7 @@ def card_geometry(presentation: Any, scaled: bool = False) -> dict:
     target's bucketed allocation and the shafts' half resolution (``render``'s ``item_pixel_rect``,
     ``framed_aperture_scale``, ``SceneTarget.allocation``, ``_ShaftTargets.size``). ``scaled`` (the whole-scene
     upscale, ``extruded_bubble_upscale``): the scene's pixels are the scaled scene's, and ``card_size`` keeps the card's
-    (its aspect, the lift); without it the dict is exactly as before."""
+    (its aspect); without it the dict is exactly as before."""
     from dataclasses import replace
 
     from rendering.native.scene_targets import bucket_pixels as _bucket
@@ -609,10 +609,6 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
             if member not in STATE_MEMBERS[program]:
                 out[member_name(program, member)] = _plain(value)
     out.update({name: _plain(value) for name, value in scoped.items()})
-    if "card_size" in geometry:                  # the whole-scene upscale's lift (extruded_bubble_upscale)
-        from rendering.native.extruded_bubble_upscale import settings_values as upscale_settings
-
-        out.update({name: _plain(value) for name, value in upscale_settings(geometry).items()})
     # The gather spreads the widest circle still drawn, not the whole lens budget: a near shell has faded out by
     # EB_LENS_FADE's end, and a budget twice that read every mid circle (16-36 px at 4K) from 16 px texels, the
     # operator's "low detail bubble" (30 Nov). The same taps from 8 px texels halve the error at those circles.

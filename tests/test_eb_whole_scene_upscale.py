@@ -124,3 +124,22 @@ def test_the_core_parses_the_on_variant_with_its_scale():
     layout = json.loads(core.module.mode_program_layout(declared, packs))
     scales = {t["name"]: t.get("scale") for t in layout["targets"]}
     assert scales["scene"] == [2, 3] and scales["near"] == [2, 3] and scales["upscaled"] is None
+
+
+def test_the_lifts_sizes_are_the_cores_never_a_setting():
+    """The lift's frame is the core's ``u_scene_item`` and the scaled scene's pixels follow the core's rule: a setting
+    computed for another card (a take redrawn at 4K kept the delivered card's) lifted a corner of the card (19 Dec)."""
+    import math
+    import re
+
+    from rendering.native.extruded_bubble_upscale import SCALE, content_rule, shader_files
+    from rendering.native.scene_targets import scaled_scene_pixels
+
+    fragment = shader_files()["eb_lift.frag"]
+    block = fragment[fragment.index("uniform EbLift {"):fragment.index("} blk_EbLift;")]
+    assert set(re.findall(r"\b(u_\w+);", block)) == {"u_scene_item", "u_target_px"}     # the core fills both
+    assert content_rule() in fragment and "frame = floor(blk_EbLift.u_scene_item.zw)" in fragment
+    twice_n, d, twice_d = (float(v) for v in re.findall(r"frame \* ([\d.]+) \+ ([\d.]+)\) / ([\d.]+)", content_rule())[0])
+    for width in (1, 2, 3, 627, 1001, 2560, 3840, 7680):
+        glsl = max(math.floor((width * twice_n + d) / twice_d), 1)
+        assert glsl == scaled_scene_pixels(width, width, SCALE)[0]

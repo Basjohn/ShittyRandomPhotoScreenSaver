@@ -216,8 +216,8 @@ def test_control_settings_carrying_the_pose_are_seen(qt_app):
 
     carried = _mutated(values, ('_POSE = frozenset({"uViewToWorld", "uEye", "uSunBelow"})', '_POSE = frozenset()'),
                        ('_VIEW_POSE = _POSE | {"uWorldToView", "uSunScreen"}', '_VIEW_POSE = _POSE'),
-                       ('        0.0, 0.0, width / height,',
-                        '        float(parameter(parameters, "extruded_bubble_turn")), 0.0, width / height,'))
+                       ('        0.0, 0.0, card_w / card_h,',
+                        '        float(parameter(parameters, "extruded_bubble_turn")), 0.0, card_w / card_h,'))
     with pytest.raises(AssertionError):
         _check_pose(carried)
 

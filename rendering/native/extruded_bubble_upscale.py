@@ -35,25 +35,26 @@ def scaled_size(width: int, height: int) -> tuple[int, int]:
     return scaled_scene_pixels(width, height, SCALE)
 
 
-def settings_values(geometry: dict) -> dict[str, Any]:
-    """The lift's settings: the card's scene pixels and the scaled scene's (a scaled geometry's ``card_size``)."""
-    width, height = geometry["card_size"]
-    sw, sh = geometry["size"]
-    return {"u_lift_frame": (float(width), float(height)), "u_lift_content": (float(sw), float(sh))}
-
-
 _BLOCK = """layout(std140, binding = 0) uniform EbLift {
-    vec2 u_lift_frame;      // the card's scene pixels (the scene the composite reads)
-    vec2 u_lift_content;    // the scaled scene's pixels (its content at its allocation's bottom left)
-    vec4 u_scene_item;      // the core's: the scene's cover in the target
+    vec4 u_scene_item;      // the core's: the card's scene in the target (its size, the frame the lift fills)
     vec2 u_target_px;       // the core's: the target's pixels
 } blk_EbLift;
 """
 
 
+def content_rule() -> str:
+    """The scaled scene's pixels for the card's ``frame`` in GLSL: round(frame * n / d) half up, the core's
+    ``scaledSceneCard`` rule (``scene_targets.scaled_scene_pixels``), in floats exact for every whole frame below 2**22
+    (the quotient of two exact integers, correctly rounded, floored)."""
+    n, d = SCALE
+    return f"max(floor((frame * {2 * n}.0 + {d}.0) / {2 * d}.0), vec2(1.0))"
+
+
 def shader_files() -> dict[str, str]:
     """The lift's packs: a placed triangle over the card's scene (``srpssTargetClip``, as every scene program) and a
-    fragment reading the scaled scene at the same place, in the core's row order (``srpssSceneUv``)."""
+    fragment reading the scaled scene at the same place, in the core's row order (``srpssSceneUv``). Its sizes are the
+    core's (the card's ``u_scene_item``; the scaled scene's by the core's rule), never a setting: a setting computed for
+    another card (a resized card before its next settings, a take redrawn larger) would lift the wrong rectangle."""
     from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 
     version = "#version 460 core\n"
@@ -69,16 +70,18 @@ layout(binding = 2) uniform sampler2D uEmission;
 layout(location = 0) out vec4 FragColor;
 layout(location = 1) out vec4 Emission;
 void main() {
-    vec2 frame = blk_EbLift.u_lift_frame;
+    vec2 frame = floor(blk_EbLift.u_scene_item.zw);         // the card's scene pixels, as the core's scaled card reads them
+    vec2 content = CONTENT_RULE;                            // the scaled scene's pixels: the core's rule
     vec2 p = srpssGlFragPixel(blk_EbLift.u_target_px);      // rows up from the scene's bottom, the pixel's centre
     if (p.x >= frame.x || p.y >= frame.y) discard;          // the bucket's slack
     vec2 held = vec2(textureSize(uScene, 0));
-    vec2 at = srpssSceneUv(p / frame * blk_EbLift.u_lift_content / held);
+    vec2 at = srpssSceneUv(p / frame * content / held);
     FragColor = textureLod(uScene, at, 0.0);
     Emission = textureLod(uEmission, at, 0.0);
 }
 """)
+    fragment = fragment.replace("CONTENT_RULE", content_rule())
     return {"eb_lift.vert": vertex, "eb_lift.frag": fragment}
 
 
-__all__ = ["FEATURE_KEY", "SCALE", "UPSCALED", "scaled_size", "settings_values", "shader_files", "upscale_on"]
+__all__ = ["FEATURE_KEY", "SCALE", "UPSCALED", "content_rule", "scaled_size", "shader_files", "upscale_on"]
