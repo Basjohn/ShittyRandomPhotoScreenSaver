@@ -130,7 +130,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   lead's: defocus first (small, native, one build); in parallel the Opus helper takes the settings architecture after
   migration Phase 1 and the Workhorse takes Phase 2 after the Studio replay, each read by the Auditor; the lead
   researches, acquires and integrates DLSS and FSR in the core (hardest, native). The full build follows the Studio
-  replay landing.
+  replay landing. Re-baseline captures run when appropriate without asking (operator, 19 Dec ~04:50): on an idle system
+  (no agent GPU work), after the identity run's Vulkan-only fix and the pairwise branch trim, before the settings
+  rework.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
