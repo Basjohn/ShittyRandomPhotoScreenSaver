@@ -233,6 +233,7 @@ Item {
     // card with another frame (Borders To Edge: square; Hide Borders: none); the overlays' cards keep these. Bound to
     // the card's own chrome unless the scene projects them.
     property real overlayCardBorderWidth: cardBorderWidth
+    property color overlayCardBorderColor: cardBorderColor
     property real overlayCardCornerRadius: cardCornerRadius
     property bool overlayCardShadowEnabled: cardShadowEnabled
     property real overlayCardShadowBlur: cardShadowBlur
@@ -503,7 +504,7 @@ Item {
             revealOpen: visualizerPresentationRoot.startupRevealOpacity > 0.0
             inputAdmitted: visualizerPresentationRoot.widgetGlowAdmitted
                 && visualizerPresentationRoot.volumeWheelEnabled
-            borderColor: visualizerPresentationRoot.cardBorderColor
+            borderColor: visualizerPresentationRoot.overlayCardBorderColor
             // The safe area is inset by the frame the card draws; the overlays' own cards draw the widget chrome.
             borderWidth: visualizerPresentationRoot.cardBorderWidth
             cardBorderWidth: visualizerPresentationRoot.overlayCardBorderWidth

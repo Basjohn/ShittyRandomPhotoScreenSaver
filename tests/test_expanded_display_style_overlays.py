@@ -282,3 +282,31 @@ def test_now_playing_keeps_the_bordered_widget_chrome_over_a_frameless_mode(host
     root_border = float(scene._visualizer_root.property("cardBorderWidth"))
     assert root_border == record.border_width
     assert (root_border == 0.0) is (frameless or style == "hide_borders")
+
+
+@pytest.mark.parametrize("frame_open,chrome_open", [(False, True), (True, False)])
+def test_the_overlay_card_is_borderless_by_the_widget_themes_colour_not_the_frames(host, frame_open, chrome_open):
+    """Side defect 19 Dec: whether the overlays' card draws a border follows the colour the record carries as the widget
+    chrome, never the frame's own (the frame under Hide Borders is not that card). The two differ only here, in a
+    hand-built record."""
+    from dataclasses import replace
+
+    from PySide6.QtQuick import QQuickItem
+
+    from core.settings.surface_borders import BORDERLESS_RADIUS_SCALE
+    from widgets.spotify_visualizer.render_state import freeze_render_fields
+
+    def colour(opened):
+        return (230, 234, 240, 255 if opened else 0)
+
+    ordinary, record = _records("hide_borders")
+    record = replace(record, shell_style=freeze_render_fields({**record.shell_style, "border_color": colour(frame_open)}),
+                     overlay_chrome=freeze_render_fields({**record.overlay_chrome, "border_color": colour(chrome_open)}))
+    _show(host, record)
+    stage = host.scene._expanded_overlay_stage()
+    card = stage.findChild(QQuickItem, "expandedOverlayPreset").findChild(QQuickItem, "expandedOverlayCard").property("item")
+    widget_corner = float(ordinary.shell_style["corner_radius"])
+    expected = widget_corner if chrome_open else widget_corner * BORDERLESS_RADIUS_SCALE
+    assert float(card.property("cornerRadius")) == pytest.approx(expected)
+    # And it is drawn with the colour it is judged by: the chrome's, never the frame's.
+    assert card.property("borderColor").alpha() == (255 if chrome_open else 0)

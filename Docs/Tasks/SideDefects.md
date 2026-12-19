@@ -6,7 +6,7 @@
 
 The temporary checklist of side defects: tooling and lab follow-ups, a display that keeps the last 3D mode's content
 after the Visualizer moves away, Waveform tick-cut findings, the Settings dialog heap per open and close, Studio replay
-stalls for three modes that should take the frame budget, tests that still build real windows, and several lead reviews
+stalls for three modes that should take the frame budget, and several lead reviews
 of the expanded Visualizer card.
 
 ## Index
@@ -18,11 +18,6 @@ of the expanded Visualizer card.
 
 ## 3. Side defects
 
-- [ ] **Two expanded-overlay findings (found fixing Now Playing's border over a frameless mode, 19 Dec; not fixed).**
-      (1) Under Hide Borders the overlay card decides it is borderless from the frame's border colour, not the widget
-      theme's (`rendering/quick/scene_controller.py` ~2839): the two are the same colour today, so nothing shows.
-      (2) `resize_visualizer_presentation` does not carry `display_style`, so a resized non-Default expanded record
-      would fall back to Default; check whether anything resizes an expanded record before fixing.
 - [ ] **GUI stalls in the operator's run of 18-19 Dec (23:41-00:34, Dashboard, D1) that are not preset or mode clicks
   (Ctrl+\'s 75-133 ms grab is the release-capture key, not a defect: operator, 19 Dec).** One stack is sampled ~40 ms
   into each stall, so the leaf is where the GUI had got to, not proof of a slow call: measure each before cutting. An
@@ -35,24 +30,6 @@ of the expanded Visualizer card.
   the opt-in `--life` diagnostic's, not the product's); about ten 45-83 ms stalls with no Python frame (Qt/native).
   Settings opening at 00:34:03 (2 s, paused by design; the dialog built in 393 ms) is not a defect. Map:
   `.artifacts/evidence/settings/preset_click_cost/20261219/stall_map.py logs/gui_stall_stacks.log`.
-- [ ] **Three Linux-only tests fail at head on Debian (health check, 18 Dec; skipped on Windows, so no Windows run sees
-      them).** `test_linux_dashboard_build_contract.py`:
-      `test_linux_dashboard_only_appears_as_an_optional_github_remote_job` (asserts the Linux Dashboard job is not
-      default-selected; it now is) and `test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_together`
-      (IndexError at line 113: the gitpack list it indexes changed shape);
-      `test_linux_native_vulkan_admission.py::test_linux_bootstrap_installs_graphics_error_receiver_before_native_attach`
-      (its SimpleNamespace host lacks `.state`, which `bootstrap.host_quick_window` now reads at bootstrap.py:555).
-      Each: decide whether the product or the test moved, then rewrite against the current owner with a mutation
-      control.
-  Investigated 18 Dec (no code yet). All three are the tests', not the product's. (1) The Linux Dashboard job is
-  default-selected since 49b9fefc9 (operator, 8 Dec: both cores and the Linux Dashboard are defaults): assert that it
-  is. (2) The fan-out test's own parsing: `split("\njobs:\n")` eats the newline before `  build:`, so
-  `split("\n  build:\n")` never matches (it fails on Windows too when called): read the workflow as YAML and assert the
-  job graph (build, deb needs build, deb-install needs deb, both in `debian:trixie`, the named steps). (3) aa9c8f8e8 (17
-  Dec) reads `host.state()` in `_learn_device_abilities`: the stand-in host gains `state`. Root cause:
-  `tests/conftest.py:93` skips every `test_linux_*.py` off Linux by name, so contract tests that need no Linux rot
-  between health checks; move the platform-free ones out of the prefix so the Windows chunked suite runs them, keeping
-  the prefix for Linux-runtime tests. Each rewrite with a mutation control.
 - [ ] **Extruded Bubble: a hard-edged dark sliver on some bubbles' inner top rim (Kelp Cathedral, 18 Dec).** A short
       dark crescent cut off by a horizontal edge, seen at 3x on orbiting Kelp stills
       (`extruded_bubble/live_check/20261218_ebvrs_kelp_orbit/orbit_pairs_3x.png`, the 23 s pair) and on the VRS-off
@@ -126,11 +103,6 @@ of the expanded Visualizer card.
 
 #### Active or paused
 
-- [ ] Repair the shared Achievement Pulse mock field IDs (`build_mock_steam_view_model`): it emits rarity/session, while
-  the card accepts total/latest/playtime/previous/source/selected. Existing fixtures can test impossible rows.
-  Investigated 18 Dec (no code yet). `widgets/steam_card_models.py:87`; six tests use it. Steps: take the card's
-  accepted fields from its view-model owner, make the mock emit exactly those, drop rarity and session, run the six; a
-  test asserting a rarity or session row tested an impossible row and is rewritten on a real field.
 - [ ] **Settings dialog native heap per open and close (R-175; record `Docs/Historical_Bugs/R-175_*`):** the main cause
   is fixed (re-measured 7 Dec: the real dialog's round trip leaves +0.02 MB of native heap offscreen). Left: the
   Studio's about 1-2 MB a session (not re-measured), and `QuickSceneFactory`'s docstring (it is per display generation,
@@ -147,10 +119,6 @@ of the expanded Visualizer card.
   replay under the 8 ms budget (about 0.7 s on Waveform, 1 s on DevCurve, "Updating...") stays as it is. Investigated 18
   Dec (no code yet). `ui/studio/exact_replay.py:94` (`ExactReplay`) is Waveform's; route the three modes' paused-edit
   replay through it from their Studio adapters, then re-measure the 6 s Human edit (1.5, 0.3, 0.2 s before).
-- [ ] `tests/test_visualizer_control_hints.py::test_lazy_visualizer_root_retains_initial_hint_capability` still builds a
-  `QuickDisplayWindow` (it is never shown), which the probe rule forbids. Move it to the render-control pattern.
-  Investigated 18 Dec (no code yet). Still true (`QuickDisplayWindow` at lines 290-292); port it to the hidden
-  QQuickRenderControl host as `tests/test_visualizer_glyph_row.py` does.
 
 #### Expanded Visualizer: the lead's looks and one test
 

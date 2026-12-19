@@ -51,7 +51,7 @@ def test_linux_bootstrap_installs_graphics_error_receiver_before_native_attach(m
     from rendering.quick import bootstrap
 
     calls = []
-    host = SimpleNamespace(handle=31, close=lambda: calls.append("closed"))
+    host = SimpleNamespace(handle=31, close=lambda: calls.append("closed"), state=lambda: {})
 
     def attach(window):
         window.sceneGraphError.emit(QQuickWindow.ContextNotAvailable, "surface generation refused")

@@ -108,6 +108,10 @@ that stay true.
   run: `tools/impacted_tests.all_test_files()` (whole-suite and `--changed` selection) leaves them out and
   `tests/conftest.py` neither collects nor runs them (directory or explicit file). Never put a Linux-branch test
   in a shared file.
+- A contract that needs no Linux (a build job's selection, the workflow's job graph, an installer script, a
+  platform-injected non-Windows branch) stays out of the `test_linux_*` prefix, which would hide it from the Windows
+  suite: `tests/test_build_linux_*.py` and `tests/test_settings_material_underlay_non_windows.py` run everywhere,
+  so they cannot rot between Linux health checks.
 - Each Windows owner's platform selection ("Windows still constructs the Windows owner") is pinned in
   `tests/test_platform_selection.py`, which runs everywhere.
 - **The general admitted form of a non-Windows case in a shared file:** a platform-injected case of a shared selection

@@ -551,7 +551,7 @@ def test_the_github_tab_offers_the_remote_products_and_local_steps(tmp_path):
     github = {job.key: job for job in build_runner.jobs_for_mode("github", tmp_path)}
     venv = {job.key: job for job in build_runner.jobs_for_mode("venv", tmp_path)}
     # The remote products and local steps, then the optional Linux jobs: the other tabs' own Linux job, and Linux
-    # Dashboard, which only this tab offers (its own contract: tests/test_linux_dashboard_build_contract.py); last the
+    # Dashboard, which only this tab offers (its own contract: tests/test_build_linux_dashboard_contract.py); last the
     # optional native modules, the product's core and the P1 harness (their own contract:
     # tests/test_native_module_build.py).
     assert list(github) == ["screensaver", "dashboard", "reddit_helper", "screensaver_installer", "dashboard_installer",

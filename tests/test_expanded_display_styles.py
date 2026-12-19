@@ -363,3 +363,20 @@ def test_a_frameless_shell_carries_the_widget_chrome_for_the_overlay_cards_throu
     card = resolve_presentation(policy=get_visualizer_presentation_policy("devcurve"), display_size=size, dpr=dpr,
                                 outer_origin=(32.0, 400.0), **chrome)
     assert len(card.overlay_chrome) == 0
+
+
+@pytest.mark.parametrize("style", DISPLAY_STYLES)
+def test_a_resized_expanded_record_keeps_its_display_style_and_chrome(style):
+    """Side defect 19 Dec: ``resize_visualizer_presentation`` rebuilt the record from the canonical resolver and so
+    dropped the style an expanded record was resolved for (a resized Hide Borders card fell back to Default). The
+    widget theme's border colour rides with the chrome the overlays' cards draw."""
+    from widgets.spotify_visualizer.presentation_geometry import resize_visualizer_presentation
+
+    size, dpr = DISPLAYS["1920x1080_125"]
+    base = ordinary("devcurve", "canonical", "shadow_se", "1920x1080_125")
+    expanded = resolve_expanded_visualizer_presentation(base, display_size=size, dpr=dpr, display_style=style)
+    resized = resize_visualizer_presentation(expanded, display_size=size, outer_origin=(0.0, 0.0), relative_scale=1.0)
+    assert resized.display_style == expanded.display_style == style
+    assert resized.overlay_chrome == expanded.overlay_chrome
+    if style != "default":
+        assert tuple(expanded.overlay_chrome["border_color"]) == tuple(base.shell_style["border_color"])
