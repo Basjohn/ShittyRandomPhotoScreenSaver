@@ -25,6 +25,12 @@ promotes Future_Work N6.9 and Performance 8.10c (the Render Method row: `Auto / 
 - **AMD FSR SDK 2.4 "Redstone"** (28 Oct 2026): the first Redstone release with Vulkan; FSR Upscaling 4.1.2 (machine
   learning, AMD hardware) with the analytical FSR 3.1.6 as its fallback, which is what an NVIDIA GPU runs. Vulkan comes
   through the SDK's own DLLs. To confirm before code: the files, licence, and whether the Vulkan path builds on Linux.
+- **Acquired 19 Dec (official GitHub, shallow clones at the tag; the operator's authorisation):** NVIDIA `NVIDIA/DLSS`
+  tag `v310.9.16` (16 Oct 2026, the newest; `include`, `lib` with the Windows and Linux runtime libraries, `doc`,
+  NVIDIA's licence) at `F:\Programming\Portable Installs\DLSS_SDK\310.9.16`; AMD
+  `GPUOpen-LibrariesAndSDKs/FidelityFX-SDK` tag `v2.4.0` (28 Oct 2026, the newest) at
+  `F:\Programming\Portable Installs\FSR_SDK\2.4.0`. The core links neither until the licences are read and the
+  redistributables named.
 - Sources: [DLSS 4.5
   SDK](https://wccftech.com/nvidia-dlss-4-5-sdk-now-available-enabling-devs-to-integrate-dynamic-frame-gen-in-games/),
   [DLSS 4.5 Super
