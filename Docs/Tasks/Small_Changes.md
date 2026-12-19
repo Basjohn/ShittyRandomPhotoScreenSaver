@@ -215,5 +215,5 @@ The operator's items:
   - [ ] Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum convert with `--convert` when the operator orders
         it (the same late, idle window); their record column is judged, so each is proven by its own replay.
   - [ ] Before the P re-capture, the branch sets as pairwise covering arrays (Fast_Reactivity_Baselines 1.2): Neon Lake
-        191 to about ten runs, Extruded Spectrum 21 to about six (`reactivity_settings._neon_edges` and `_es_edges`
-        build the full product today).
+        192 to 9 runs, Extruded Spectrum 24 to 7 (a greedy pairwise set) (`reactivity_settings._neon_edges` and
+        `_es_edges` build the full product today).

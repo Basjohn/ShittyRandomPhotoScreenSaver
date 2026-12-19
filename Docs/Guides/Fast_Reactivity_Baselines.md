@@ -83,14 +83,15 @@ to the existing modes (operator, 19 Dec). So the two layers do different jobs.
   one-level or one-frame difference no 3x sheet shows.
 - **Screenshots accept a look.** A change meant to alter pixels is judged on before/after 3x sheets of the named area
   over the operator's wallpapers, never by P.
-- **P stays minimal and is re-captured in batches.** Per mode it is the canonical window plus branch sentinels chosen
-  as a pairwise covering array of the branch switches (every pair of switch values appears in some run), not their full
-  product: Neon Lake's 191 branch runs (about 19 min) become about ten, Extruded Spectrum's 21 about six. It is
-  re-captured once after each accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler
-  change), queued with the displays off; never per feature.
-- **Open to the operator:** cut P further to the canonical windows alone, dropping the branch sentinels. That saves the
-  branch runs, but a pixel-preserving change that breaks only one switch's branch is then caught by L (when the state
-  moves) or not at all (when only the drawing does).
+- **P stays minimal and is re-captured in batches.** Per mode it is the canonical window plus a pairwise branch set
+  (decided 19 Dec, the operator asking for a middle ground): every value of every branch switch, and every pair of
+  values of any two switches, appears in some run. Neon Lake's full product of 192 becomes 9 runs (about 19 min to
+  about 1 min), Extruded Spectrum's 24 becomes 7. A drawing break that needs one switch or two switches together is
+  caught; only one that needs three or more at once can pass. The ladder it was chosen from, cheapest first: the
+  canonical window alone (misses any break in a branch drawing); plus all switches on and all off (each switch drawn
+  both ways, but a break visible only in a mix passes); pairwise; the full product. It is re-captured once after each
+  accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler change), queued with the
+  displays off; never per feature.
 
 ---
 
