@@ -4,6 +4,7 @@ vulkan_context; rendering/native/hosts.py; native/core/python/host_check.py), th
 - the core's shaders bake for every shipped target with the production conventions include spliced in, and the copy
   the core bakes is the production text;
 - the build lists every C++ source, and no core source uses the STL's DLL-backed types (msvcp140, refused at load);
+- the hidden host primes its Qt Quick target before every Qt Quick pass on Vulkan (Qt's defect B, since ABI 62);
 - the probe's analysis tells the decided conventions from a mirrored image, a wrong cull and a missing clip-NDC flip,
   and its facts checks hold for Vulkan, OpenGL and D3D's QRhi facts and refuse an uncorrected matrix;
 - the Python face refuses what the module would refuse and decodes what it returns, on a stand-in module.
@@ -155,6 +156,50 @@ def test_no_core_source_declares_a_function_where_it_meant_a_sized_object():
     # A return of a call of a call, at any indent (audit 2, M2's false positive).
     assert vexing_parses("    return textureBytesPerSample(targetRhiFormat(format));\n") == []
     assert vexing_parses("return f(g(x));\n\treturn f(g(x));\n") == []
+
+
+_QUICK_PRIME_CALL = "primeColorForClear(s.control->rhi(), s.control->commandBuffer(), s.target.texture.get());"
+
+
+def _function_body(text: str, signature: str) -> str:
+    start = text.find(signature)
+    return text[start:text.find("\n}\n", start)] if start >= 0 else ""
+
+
+def quick_target_prime_problems(host: str, targets: str) -> list[str]:
+    """Vulkan's defect B on the hidden host's Qt Quick target (it does not keep its contents since ABI 62, so Qt Quick's
+    pass clears it): every frame's Qt Quick pass begins from UNDEFINED, so it must follow an always-recorded
+    ALL_COMMANDS colour barrier (the WRITE_AFTER_WRITE every hidden-host frame after the first raised, 19 Dec)."""
+    problems = []
+    prime = _function_body(targets, "bool primeColorForClear(")
+    if "colourBarriers(rhi, cb, &texture, 1, true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT," not in prime:
+        problems.append("the barrier is not recorded every time into every later stage")
+    if "VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT" not in prime:
+        problems.append("the barrier does not make the target visible to every later access")
+    frame = _function_body(host, "bool HiddenHost::renderFrames(")
+    if _QUICK_PRIME_CALL not in frame:
+        problems.append("Qt Quick's pass is not primed")
+    elif not (frame.index("s.control->beginFrame();") < frame.index(_QUICK_PRIME_CALL)
+              < frame.index("s.control->render();")):
+        problems.append("the prime is not between the frame's begin and Qt Quick's pass")
+    return problems
+
+
+def test_the_hidden_hosts_quick_pass_is_primed_against_defect_b():
+    host = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    targets = (CORE / "src" / "targets.cpp").read_text(encoding="utf-8")
+    assert quick_target_prime_problems(host, targets) == []
+    # Controls: the barrier only when the layout differs (rule C's), its second scope the colour output alone, the call
+    # dropped, the call moved after Qt Quick's pass.
+    assert quick_target_prime_problems(host, targets.replace("colourBarriers(rhi, cb, &texture, 1, true,",
+                                                             "colourBarriers(rhi, cb, &texture, 1, false,"))
+    assert quick_target_prime_problems(host, targets.replace(
+        "&texture, 1, true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,",
+        "&texture, 1, true, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,"))
+    assert quick_target_prime_problems(host.replace(_QUICK_PRIME_CALL, ""), targets)
+    moved = host.replace(_QUICK_PRIME_CALL, "").replace("s.control->render();",
+                                                        "s.control->render();\n" + _QUICK_PRIME_CALL)
+    assert quick_target_prime_problems(moved, targets)
 
 
 # ------------------------------------------------------------------------------------------------- the probe's analysis
@@ -671,8 +716,13 @@ def test_the_loaders_warnings_are_skipped_and_its_errors_counted():
     warnings_only = {"errors": 0, "warnings": 3, "entries": [loader("warning", 3)]}
     summary = validation.validation_summary(warnings_only)
     assert summary["clean"] is True and summary["warnings_total"] == 0
+    # Named in the evidence as environmental (19 Dec: the registry lookup of a layer loaded by path), never counted.
+    assert summary["groups"][0]["excused"] is True
+    assert summary["groups"][0]["excuse_reason"] == validation.LOADER_WARNINGS
+    assert summary["recorded_qt_defects_excused"] == {}
     an_error = {"errors": 2, "warnings": 0, "entries": [loader("error", 2)]}
     assert validation.validation_summary(an_error)["unexplained_errors"] == 2
+    assert validation.validation_summary(an_error)["groups"][0]["excused"] is False
     # A warning first must not carry the error's group (and its count) out with it.
     both = {"errors": 1, "warnings": 1, "entries": [loader("warning"), loader("error")]}
     summary = validation.validation_summary(both)
