@@ -1523,6 +1523,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     if mode not in MODES:
         raise ValueError(f"layer L declares {sorted(MODES)}, not {mode!r}")
     virtual_display = None
+    store_run = bool(acceptance)       # the caller's acceptance (a store's run), before delivery-only takes the inputs as they are
     if response_only:
         if (not recording or module_dir is not None or deliveries is not None or delivery_only
                 or delivery_presentation is not None or restart or placement != "display" or expect is not None
@@ -1554,13 +1555,13 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         raise ValueError("--settings-file is an acceptance run's fixture (--window/--run with --store) or a plain "
                          "delivery run's (--deliveries); any other plain run takes the code variant's settings "
                          "(--variant), and would ignore it")
-    if preset_at is not None and (acceptance or delivery_only or deliveries is None or run_key not in (None, "")
+    if preset_at is not None and (store_run or response_only or deliveries is None or run_key not in (None, "")
                                   or not math.isfinite(preset_at) or preset_at < 0):
-        raise ValueError("--preset-at belongs to a plain --deliveries run (no acceptance, store, delivery-only or "
-                         "sentinel run) and takes a finite non-negative time")
-    if scene3d is not None and (acceptance or delivery_only or deliveries is None or run_key not in (None, "")):
-        raise ValueError("--scene3d belongs to a plain --deliveries run (no acceptance, store, delivery-only or "
-                         "sentinel run): the stores were taken without a 3D section")
+        raise ValueError("--preset-at belongs to a plain --deliveries run or an expanded delivery-only capture (no "
+                         "store, response-only or sentinel run) and takes a finite non-negative time")
+    if scene3d is not None and (store_run or response_only or deliveries is None or run_key not in (None, "")):
+        raise ValueError("--scene3d belongs to a plain --deliveries run or an expanded delivery-only capture (no "
+                         "store, response-only or sentinel run): the stores were taken without a 3D section")
     fixture_settings = load_settings_fixture(settings_file, mode) if settings_file is not None else None
     core = None
     if module_dir is not None:
@@ -1653,6 +1654,10 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                        "input_clip_sha256": clip_hash.hexdigest(),
                        "settings_sha256": hashlib.sha256(json.dumps(acceptance_config.provenance(), sort_keys=True).encode()).hexdigest(),
                        "presentation_settings": asdict(acceptance_config.presentation)}
+        if preset_at is not None:
+            mirror.meta["preset_at"] = preset_at
+        if scene3d is not None:
+            mirror.meta["scene3d"] = dict(scene3d)
     engine_worker_link.reset_run_state_for_testing()
     register = MODES[mode].register
     try:
@@ -2645,11 +2650,12 @@ def main(argv=None) -> int:
     parser.add_argument("--seconds", type=float, default=60.0)
     parser.add_argument("--variant", default="a", choices=("a", "b"))
     parser.add_argument("--scene3d", action="append", default=None, metavar="KEY=VALUE",
-                        help="plain --deliveries runs only: a 3D section entry resolved into the activation as the "
+                        help="plain --deliveries runs and --delivery-only captures: a 3D section entry resolved into the activation as the "
                              "product resolves it (e.g. extruded_bubble_upscale=On, the whole-scene upscale)")
     parser.add_argument("--preset-at", type=float, default=None, metavar="SECONDS",
-                        help="plain --deliveries runs only: the rig's same-mode preset re-activation (arms Auto Rotate) "
-                             "before the first input at or after SECONDS")
+                        help="plain --deliveries runs and --delivery-only captures: the rig's same-mode preset re-activation "
+                             "(arms Auto Rotate) before the first input at or after SECONDS (of the clip's own input "
+                             "times)")
     parser.add_argument("--settings-file", type=Path, help="frozen fixture JSON: an acceptance run's, or a plain --deliveries run's settings")
     parser.add_argument("--start-input", type=int, help="first input to hash, inclusive (logic still starts at zero)")
     parser.add_argument("--end-input", type=int, help="last input to hash, exclusive")
@@ -2772,9 +2778,9 @@ def main(argv=None) -> int:
     if args.stored and (args.recording is not None or args.window is not None or args.role is not None
                         or bool(args.run) or args.variant != "a"):
         parser.error("--stored selects the full mode material; do not combine it with recording/window/role/run/variant selectors")
-    if args.preset_at is not None and (args.store is not None or args.deliveries is None or args.delivery_only
+    if args.preset_at is not None and (args.store is not None or args.deliveries is None
                                        or args.response_only or bool(args.run)):
-        parser.error("--preset-at belongs to a plain --deliveries run (no --store, --delivery-only, "
+        parser.error("--preset-at belongs to a plain --deliveries run or a --delivery-only capture (no --store, "
                      "--response-only or --run)")
     if args.store is not None and args.settings_file is not None:
         parser.error("--settings-file with --store is not yet supported")
@@ -2794,9 +2800,9 @@ def main(argv=None) -> int:
 
         configure_quick_graphics(backend=args.backend, reason="native-record-identity")
     app = QApplication.instance() or QApplication(["native-record-identity"])
-    # The routes that draw nothing (no blocks, delivery-only, response-only) stay free of the native module; the process
+    # The routes that draw nothing (no blocks, response-only) stay free of the native module (a delivery-only capture hosts the owner window, which needs the core); the process
     # is still configured for the backend, so the settings they derive are that backend's.
-    if args.backend == "vulkan" and not (args.no_blocks or args.delivery_only or args.response_only):
+    if args.backend == "vulkan" and not (args.no_blocks or args.response_only):
         try:
             start_identity_backend(args.module_dir.resolve())
         except RuntimeError as error:
