@@ -6,8 +6,8 @@
 
 The temporary checklist of side defects: an unbounded hidden-host frame wait, a Studio tooltip test that fails under the
 suite's load, two Rainbow storage mismatches (a stored speed its slider never admits; the flat model's readers on a
-missing member), two watches with no work owed (an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec
-stall pair) and a lab check owed at reuse.
+missing member), a test order that fails the Show On Hover tests, two watches with no work owed (an unreproduced
+Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -54,3 +54,11 @@ stall pair) and a lab check owed at reuse.
       default (off, 0.5); `from_settings` (`SettingsManager.get_spotify_visualizer_settings`) as the stored shared
       mirror. A normalised store holds both, so no product path differs today. Next: step 3 deletes the flat model; the
       composite's one reader takes the shared model's mirror, and this entry closes with it.
+- [ ] **The Show On Hover tests fail after the Fullscreen Edit file in one process (found 19 Dec, step 2's wide run).**
+      `pytest tests/test_visualizer_expansion_fullscreen_edit.py tests/test_visualizer_expansion_overlays.py`: three
+      `test_show_on_hover_*` tests raise "the overlays did not reach the expected state before the deadline" (the
+      entering reveal never retires, `test_visualizer_expansion_overlays.py:453` and `:524`); each file passes alone.
+      The same at `e9297f46f`, before step 2, so it predates it; the chunked suite meets it whenever a batch puts the
+      two files in that order (batch 8 of run `20261219_171027_34d7ee55`). Next: find the state the Fullscreen Edit file
+      leaves that holds a hover (a pointer position or hover state kept past its host's teardown), by running the
+      overlays file after each Fullscreen Edit test in turn; fix that leak, not the deadline.
