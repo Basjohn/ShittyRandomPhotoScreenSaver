@@ -4,10 +4,9 @@
 
 ## Summary
 
-The temporary checklist of side defects covers Extruded Bubble's surface glass and rim, an L settings
-fingerprint that omits a key three modes borrow, four watches with no work owed (an unreproduced Studio tooltip failure,
-an unreproduced rehearsal probe failure, an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall
-pair) and a lab check owed at reuse.
+The temporary checklist of side defects covers an L settings fingerprint that omits a key three modes borrow, four
+watches with no work owed (an unreproduced Studio tooltip failure, an unreproduced rehearsal probe failure, an
+unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -15,15 +14,6 @@ pair) and a lab check owed at reuse.
 
 ## 3. Side defects
 
-- [ ] **Extruded Bubble, surface glass (19 Dec).** Measure native stream cost against the previous packs
-      (45 extra reads plus up to 48 at the boundary) and check another camera and light. Keep the approved
-      fill in `.artifacts/evidence/visualizer/eb_glass_fill_20261219/optics_proposal/` as the visual reference.
-- [ ] **Rim follow-up after the fill checkpoint.** Isolate the left white line and abrupt top highlight on
-      input 1055 with baked Vulkan controls. Propose a gentler taper beside the goal and the checkpoint at
-      1x and nearest 3x. Check the rise in motion. Preserve one thin rim, both glints, a narrow inner ring
-      and the transparent centre. Require the normal box (770,690)-(1190,1060) and input 881 to match
-      exactly. Replay scripts in `.artifacts/scratch/lead/surface_optics/`, take in bead-base under
-      `.artifacts/scratch/lead/glass/kelp2/deliveries/`.
 - [ ] **Watch, no work owed: a Studio tooltip test failed once under the chunked suite's load (19 Dec, the suite after
       proposal 3).** `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`
       raised "the long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run
