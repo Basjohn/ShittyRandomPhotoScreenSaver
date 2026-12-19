@@ -660,6 +660,33 @@ def test_a_route_write_pays_what_its_contract_allows(tmp_path, monkeypatch, one_
             _assert_contract("route_write", spent, key)
 
 
+@pytest.mark.parametrize("kind", ("model_builds", "model_asdicts", "section_copies"))
+def test_a_route_write_with_one_more_model_asdict_or_copy_breaks_its_contract(tmp_path, monkeypatch, kind):
+    """Mutation control for the counts beside the passes: the store write builds one more settings model, takes one
+    more whole-model ``asdict`` or copies the whole section once more."""
+    import copy
+    import dataclasses
+    from core.settings.models import SpotifyVisualizerSettings
+    manager = _manager(tmp_path)
+    _route_write(manager, KEY_LOCAL_VISUALIZER_SETTINGS[0])
+    model = SpotifyVisualizerSettings.from_mapping(manager.get("widgets")["spotify_visualizer"])
+    costs = cost_counters.install(monkeypatch, _floor(manager))
+    original = JsonSettingsStore.setValue
+    extra = {"model_builds": lambda section: dataclasses.replace(model),
+             "model_asdicts": lambda section: dataclasses.asdict(model),
+             "section_copies": lambda section: copy.deepcopy(section)}[kind]
+
+    def setValue(self, key, value):
+        if key == "widgets" and isinstance(value, Mapping) and isinstance(value.get("spotify_visualizer"), Mapping):
+            extra(value["spotify_visualizer"])
+        return original(self, key, value)
+    monkeypatch.setattr(JsonSettingsStore, "setValue", setValue)
+    before = costs.snapshot()
+    _route_write(manager, KEY_LOCAL_VISUALIZER_SETTINGS[0])
+    spent = costs.since(before)
+    assert any(item.startswith(kind) for item in _over_contract("route_write", spent)), spent
+
+
 # Studio and Settings edits: the real Visualizers tab in a never-shown dialog, on a fresh default store on Custom.
 
 @pytest.fixture
