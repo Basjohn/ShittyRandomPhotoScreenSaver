@@ -94,7 +94,9 @@ frame, loss sheets, cost). The integration stays: the facts, the
   `20261219_whole_scene_<mode>`), median at 4K against Quality's input: Neon Lake 1.30 against 0.78 ms, Bubble 0.40
   against 0.19, Sphere 0.16 against 0.09, Extruded Spectrum 0.09 against 0.05 (Waveform's whole frame is below one
   evaluate, above): each saves less than DLSS Quality's 0.93 ms, so the whole-scene upscale is Extruded Bubble's alone
-  until a mode's 4K cost passes about 2.8 ms (0.93 / (1 - 4/9)). The integration is kept for the modes and primitive
+  until a mode saves more than the evaluate: a pixel-bound frame over about 1.67 ms at 4K (0.93 / (1 -
+4/9), the break-even of Stage 2 below), judged by the measured saving, not that estimate. The integration is kept for
+the modes and primitive
   presets to come, each placed by that threshold (operator, 19 Dec: Melt Pool, visually intense, the likeliest next).
   Waveform's heaviest preset (4, Violet Ice, the most used) is measured on its own take before Waveform is ruled out:
   the 0.93 ms above is the frozen section's, and Waveform has no pixel accumulation of its own (its "history" is the
@@ -225,11 +227,13 @@ frame, loss sheets, cost). The integration stays: the facts, the
      evaluate, so DLSS Quality needs a layer over 1.67 ms at 4K and Performance over 1.65 ms; FSR Quality over 0.92 ms
      and Performance over 0.59 ms.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
-3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
-   reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
-   creation; the method off reproduces today exactly (L and P unchanged).
-4. Motion vectors for the chosen layers (kelp, terrain, camera; ribbons), then the settings row (8.10c) through the
-   settings architecture.
+3. Core (Extruded Bubble's whole scene first, DLSS Quality only): a render-scale target and an upscale step in the mode
+   program (input colour, depth, motion vectors, jitter, reactive mask, exposure), DLSS and FSR as two backends behind
+   one step; device extensions at the core's device creation; the method off reproduces today exactly (L and P
+   unchanged).
+4. Motion vectors for the whole scene (camera by depth reprojection; kelp, bubbles and particles their own or
+   masked), measured and judged behind a harness stage control now; the user-facing settings row (8.10c) comes with
+   the settings architecture and nothing waits on it.
 
 ## Proof
 
