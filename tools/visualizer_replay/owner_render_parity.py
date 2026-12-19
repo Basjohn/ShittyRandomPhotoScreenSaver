@@ -326,16 +326,12 @@ class SceneMirror:
         #: The inputs drawn (None: every one): a windowed run (``coverage_windows``) skips the drawing of the rest, while
         #: the owner's simulation ticks every input (guide section 3: never restarted at a window).
         self.draw_inputs: set | None = None
-        self._fbo = 0
-        #: GL error codes the drawn frames left pending, by code (``_read`` takes them before its own calls). Qt's GL
-        #: backend applies sampler state to a multisample texture a binding samples (the core's transparency resolve),
-        #: which the driver refuses with GL_INVALID_ENUM and ignores; PyOpenGL would report it at the read's first call.
-        self.left_gl_errors: dict[int, int] = {}
         self._region: tuple[int, int, int, int] | None = None
         self._scene: Any = None
         self._saved: dict = {}
         #: The first committed record's outer origin (display-logical): what the run's placement put the card at.
         self.first_outer_origin: tuple[float, float] | None = None
+        self._rows: Any = None                           # the last drawn frame's rows, read once (``_read``)
 
     def attach(self, runtime: Any) -> None:
         import tools.expanded_visualizer_evidence as evidence
@@ -390,33 +386,12 @@ class SceneMirror:
         """Optional diagnostic snapshot around the render and first-draw wait."""
 
     def _read(self, region: tuple[int, int, int, int]):
-        """Top-down RGBA of ``region`` (left, top, width, height in device pixels) of the hidden texture."""
-        import numpy
-
-        host = self.host
-        gl = host._gl
-        host._current()
-        for _ in range(64):                              # the frame's own errors, not the read's (``left_gl_errors``)
-            code = int(gl.glGetError())
-            if code == gl.GL_NO_ERROR:
-                break
-            self.left_gl_errors[code] = self.left_gl_errors.get(code, 0) + 1
-        previous = int(gl.glGetIntegerv(gl.GL_READ_FRAMEBUFFER_BINDING))
-        if not self._fbo:
-            self._fbo = int(gl.glGenFramebuffers(1))
-            gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, self._fbo)
-            gl.glFramebufferTexture2D(gl.GL_READ_FRAMEBUFFER, gl.GL_COLOR_ATTACHMENT0, gl.GL_TEXTURE_2D,
-                                      host.texture, 0)
-            if gl.glCheckFramebufferStatus(gl.GL_READ_FRAMEBUFFER) != gl.GL_FRAMEBUFFER_COMPLETE:
-                raise RuntimeError("the hidden texture's read framebuffer is incomplete")
-        else:
-            gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, self._fbo)
+        """Top-down RGBA of ``region`` (left, top, width, height in device pixels) of the frame drawn last: the hidden
+        host reads its whole target back once per frame (``HiddenDisplayHost.read``), every region is cut from it."""
+        if self._rows is None:
+            self._rows = self.host.read()
         left, top, width, height = region
-        gl.glPixelStorei(gl.GL_PACK_ALIGNMENT, 1)
-        data = gl.glReadPixels(left, host.pixels[1] - top - height, width, height, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-        gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, previous)
-        raw = data if isinstance(data, (bytes, bytearray)) else numpy.asarray(data).tobytes()
-        return numpy.flipud(numpy.frombuffer(raw, dtype=numpy.uint8).reshape(height, width, 4))
+        return self._rows[top:top + height, left:left + width]
 
     def frame(self, index: int) -> dict:
         """Draw the hidden scene and record what it drew: the card's region, and the whole display when due."""
@@ -425,6 +400,7 @@ class SceneMirror:
             self.modes.append(None)
             return {"region": None, "hash": None, "skipped": True}
         host = self.host
+        self._rows = None                                # the frame drawn next is read once
         self._trace_edge("before_render")
         host.render()
         self._trace_edge("after_render")
@@ -457,10 +433,7 @@ class SceneMirror:
         for name, own in self._saved.items():
             setattr(self._scene, name, own)
         self._saved.clear()
-        if self._fbo:
-            host._current()
-            host._gl.glDeleteFramebuffers(1, [self._fbo])
-            self._fbo = 0
+        self._rows = None
         host.close()
 
 
@@ -1421,7 +1394,6 @@ def native_drawn_run(mode: str, script, *, settings: dict, core, on_frame=None, 
     report["native_frames"] = mirror.native_frames
     report["native_published"] = mirror.native_published
     report["outer_origin"] = mirror.first_outer_origin
-    report["left_gl_errors"] = {hex(code): count for code, count in mirror.left_gl_errors.items()}
     return report
 
 
@@ -1482,7 +1454,7 @@ def native_only(core, mode: str, suffix: str, settings: dict, clip_frames, out: 
                "switch_input": switch_input, "native_frames": native["native_frames"],
                "native_published": native["native_published"], "native_hashes": hashes,
                "region": native["pixels"][0]["region"] if native["pixels"] else None, "progress": str(progress),
-               "frames_drawn": [None, len(hashes)], "left_gl_errors": native["left_gl_errors"],
+               "frames_drawn": [None, len(hashes)],
                "outer_origin": native["outer_origin"]}
     if baseline is not None:
         half = switch_input // 2

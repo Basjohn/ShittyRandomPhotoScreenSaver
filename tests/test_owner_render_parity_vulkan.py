@@ -53,7 +53,7 @@ def _compare(monkeypatch, tmp_path, hashes: list[str], against: list[str] | None
         for index, digest in enumerate(hashes):
             on_frame(index, {"hash": digest}, None)
         return {"pixels": [{"hash": digest, "region": [0, 0, 4, 4]} for digest in hashes], "inputs": len(hashes),
-                "native_frames": len(hashes), "native_published": len(hashes), "left_gl_errors": {},
+                "native_frames": len(hashes), "native_published": len(hashes),
                 "outer_origin": None}
 
     monkeypatch.setattr(parity, "native_drawn_run", drawn)
