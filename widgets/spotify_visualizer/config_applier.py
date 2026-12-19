@@ -7,6 +7,8 @@ contains no retired QWidget catch-all configuration authority.
 """
 from __future__ import annotations
 
+import threading
+
 from typing import Any, Dict
 
 from core.logging.logger import get_logger
@@ -251,11 +253,17 @@ def apply_presentation_vis_mode_kwargs(host: Any, kwargs: Dict[str, Any]) -> Non
 _SETTINGS_EPOCH = "_spec_settings_epoch"
 
 
+_SETTINGS_EPOCH_LOCK = threading.Lock()
+
+
 def bump_settings_epoch(host: Any) -> None:
     """Count a write of the spec'd controls' stored values onto ``host`` (every writer calls it before and after, so a
-    reader that sees an epoch twice has seen no write between: it may reuse what it read at the first look)."""
-    current = getattr(host, _SETTINGS_EPOCH, 0)
-    setattr(host, _SETTINGS_EPOCH, (current if type(current) is int else 0) + 1)
+    reader that sees an epoch twice has seen no write between: it may reuse what it read at the first look). Atomic
+    (Auditor, 19 Dec): two writers never lose a count or move it back. The reuse rests on one rule: a stored control
+    value is replaced through an applier, never mutated in place (no ``.append``, ``[i] =`` or ``.update`` on it)."""
+    with _SETTINGS_EPOCH_LOCK:
+        current = getattr(host, _SETTINGS_EPOCH, 0)
+        setattr(host, _SETTINGS_EPOCH, (current if type(current) is int else 0) + 1)
 
 
 def settings_epoch(host: Any) -> int | None:
