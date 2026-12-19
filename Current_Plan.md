@@ -118,6 +118,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
+- **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
+  Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
+  ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
+  for it is thrown away by the settings rework. (2) The full build. (3) In parallel: the settings architecture in full,
+  all ten proposals ([Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md), promoted
+  19 Dec: proposal 10's cost contracts first, then 5 and 8, 3, 1 with 4, 2 and 6; 9 at SMP; 7 moot once 1-4 land; delete
+  the memos it replaces), lead with the Opus helper; and box 4, the tools and suite onto Vulkan, by its recipe
+  ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)): the lead moves the two GL hidden hosts and two or
+  three dependents, then the Workhorse migrates the rest in batches, each batch read by the Auditor. The WSL2 check
+  follows the build.
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
 - **Load runs:** game60 at most 10 minutes in total, started by the lead only; agents never start load (invisible

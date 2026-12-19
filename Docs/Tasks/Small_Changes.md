@@ -166,11 +166,11 @@ The operator's items:
       SDK through Streamline or NGX, AMD's FidelityFX SDK; licences and their size in the release checked first), Linux
       at parity where the SDK allows. Measure each against Native at display-wide 4K on D1 (`live_check --gpu-units`, ms
       x MHz).
-- [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). At the same time, examine the
-  tests for waste, churn, excessive length and poor logic or design, and fix what is found or record it there. Replace
-  brittleness with durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its
-  exact value; exact values stay only in reactivity work and its hashes
-  ([Test_Durability](../Guides/Test_Durability.md)).
+- [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). The recipe, locked 19 Dec:
+  [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md). At the same time, examine the tests for waste, churn,
+  excessive length and poor logic or design, and fix what is found or record it there. Replace brittleness with
+  durability where it fits (operator, 18 Dec): a test proves a setting works and functions, never its exact value; exact
+  values stay only in reactivity work and its hashes ([Test_Durability](../Guides/Test_Durability.md)).
   - [ ] **Tools still on OpenGL (survey, 18 Dec; read-only).** Must migrate to the Vulkan hidden host
         (`rendering/native/hosts.py::HiddenHost`, the core's readback as in `native/core/python/host_check.py` and
         `tools/visualizer_replay/native_stream_player.py`): the two GL hidden hosts everything else leans on,
