@@ -137,7 +137,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   `upscaler_facts`, `upscaler_benchmark`) and measured at 4K on the RTX 4090; placement by those numbers ships no
   per-layer upscale (Waveform's whole frame is below one DLSS evaluate; Extruded Bubble's opaque layer nets under 1 ms).
   The upscaler's next step is Extruded Bubble's whole-scene upscale (motion vectors, glass and particle masks), after
-  the glass run's lossless work (Performance, the glass-run box: 4.5 ms median, 14.4 ms p90 at 4K) and after (3).
+  the glass run's lossless work (Performance, the glass-run box: 4.5 ms median, 14.4 ms p90 at 4K) and after (3). **In
+  flight:** the identity run's Vulkan exit crash (SideDefects), then the pairwise branch trim (Small_Changes 4.5);
+  settings proposal 8's remaining file actions with the first-configure red and the in-app save's catalogue update
+  (proposal 10's contracts and 8's GUI-path checks are committed on their branch, awaiting the Auditor). Then the
+  re-baseline batch (lead, idle system), settings proposals 5, 3, 1 with 4, 2 with 6, Phase 2's next migration batches,
+  the glass run's lossless work, the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
