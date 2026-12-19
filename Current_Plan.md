@@ -136,13 +136,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   off a 4K frame; reduced resolution was not needed). (2) DLSS 310.9.16 and FSR 3.1.6 are in the core (the NGX bridge,
   `upscaler_facts`, `upscaler_benchmark`) and measured at 4K on the RTX 4090; placement by those numbers ships no
   per-layer upscale (Waveform's whole frame is below one DLSS evaluate; Extruded Bubble's opaque layer nets under 1 ms).
-  The upscaler's next step is Extruded Bubble's whole-scene upscale (motion vectors, glass and particle masks), after
-  the glass run's lossless work (Performance, the glass-run box: 4.5 ms median, 14.4 ms p90 at 4K) and after (3). **In
-  flight (19 Dec ~12:30):** the re-baseline is done (Small_Changes 4.5: every store named and drawn on Vulkan, proven
-  against the OpenGL-made ones). Settings proposals 10, 8 and 5 are merged (5 with its audited follow-ups: migrations
-  once at load, quarantine, never a session on unmigrated data). Next: proposal 3, then 1 with 4, 2 with 6, by the Opus
-  helper, each audited; the chunked full suite again after proposal 3; Phase 2's next migration batches; the glass run's
-  lossless work; the full build.
+  The upscaler's next step is Extruded Bubble's whole-scene upscale at DLSS Quality, taken now beside (3) (operator, 19
+  Dec afternoon: nothing waits on the settings work; a harness stage control until the settings row exists): measured to
+  net about 3.8 ms median and 13 ms p90 where the bubbles come close (Upscalers guide, the prototype's order: an Auto
+  Rotate Kelp take first, then jitter, depth, camera motion vectors and the evaluate). **In flight (19 Dec ~13:30):**
+  the re-baseline is done (Small_Changes 4.5: every store named and drawn on Vulkan, proven against the OpenGL-made
+  ones). Settings proposals 10, 8 and 5 are merged (5 with its audited follow-ups: migrations once at load, quarantine,
+  never a session on unmigrated data). Next: proposal 3, then 1 with 4, 2 with 6, by the Opus helper, each audited; the
+  chunked full suite again after proposal 3; Phase 2's next migration batches (Workhorse); the whole-scene upscale
+  prototype (lead); the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
