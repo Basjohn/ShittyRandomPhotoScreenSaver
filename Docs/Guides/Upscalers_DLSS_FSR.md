@@ -65,19 +65,22 @@ transparent frame:
   (near gate) after the defocus cull. DLSS Quality on it nets +0.59 ms at best and loses 0.52 ms on the sparse take; FSR
   Quality nets +1.0 ms at best.
 - **Extruded Bubble, Kelp Habitat on** (code variant a through the Vulkan identity route, the near-gate take
-  re-recorded, `20261219_eb_kelp`): whole frame 9.4 ms median, **19.3 ms p90**; the opaque scene run (kelp, rock,
-  backdrop, specks) 2.64 ms, the glass run (shells, clusters, beads, trails, near kelp) 0.70 ms median but 4.95 ms p90,
-  the shafts 0.67. Upscaling the opaque run alone nets about +0.5 ms (DLSS Quality), +0.7 ms (DLSS Performance), +1.0 ms
-  (FSR Quality), +1.5 ms (FSR Performance): under a fifth of the frame, against thin kelp leaves, the classic
-  temporal-upscaler weakness. About 3.7 ms median and 9.3 ms p90 of the frame lie outside every timed unit (the units
-  sum 5.65 / 10.0 ms): attributing that, and the glass run's spikes, is lossless and larger than any upscaler placement
-  (Docs/Tasks/Performance.md, the Kelp Habitat 4K box).
+  re-recorded, `20261219_eb_kelp`): the opaque scene run (kelp, rock, backdrop, specks) is a steady 2.64 ms and the
+  shafts 0.67, but the glass run (shells, clusters, beads, trails, near kelp) is 0.70 ms median over inputs 1200-1440
+  and **4.53 ms median, 14.4 ms p90** over 1440-1680, where the bubbles come close (the whole frame there: 9.4 ms
+  median, 19.4 ms p90; the timed units sum to it, nothing lies outside them). Upscaling the opaque run alone nets about
+  +0.5 ms (DLSS Quality), +0.7 ms (DLSS Performance), +1.0 ms (FSR Quality), +1.5 ms (FSR Performance), against thin
+  kelp leaves, the classic temporal-upscaler weakness. The frame's spikes are the glass run's overdraw, which only a
+  whole-scene upscale would reach (Quality would save about 8 ms of its 14 ms p90), and which lossless work on the glass
+  may cut first (Docs/Tasks/Performance.md, the Kelp Habitat 4K box).
 - **Decision:** no per-layer upscale ships on today's numbers: the only placement that saves several ms is Extruded
   Bubble's whole scene before its post passes, which upscales the glass and particles (motion vectors for camera, kelp
   and bubbles; DLSS's bias-current-colour mask and FSR's reactive mask on glass and particles; jitter in every scene
-  shader). That is the next upscaler step, taken after the lossless attribution above settles what remains to save, and
-  proven as Proof says (no ghosting at 3x frame by frame, loss sheets, cost). The integration stays: the facts, the
-  bench and the bridge serve it and the primitives to come, each placed by its own numbers.
+  shader). That is the next upscaler step, taken after the lossless work on the glass run settles what remains to save,
+  and proven as Proof says (no ghosting at 3x frame by frame, loss sheets, cost). The integration stays: the facts, the
+  bench and the bridge serve it and the primitives to come, each placed by its own numbers. Measurement note:
+  `native_stream_cost.py` times the units over `--start`'s 240 frames and the whole record over the next 240, so the two
+  are compared only over the same window (a second run from the first's whole window).
 
 ## Steps
 

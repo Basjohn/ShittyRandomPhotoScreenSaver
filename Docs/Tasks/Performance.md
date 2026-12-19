@@ -286,15 +286,16 @@ is historical. Separate runs do not establish the cause of the difference.
       ms, p95 17.2 ms, against 11.1 and 13.4 ms outside. Not the fix: no transitions while fullscreen (operator, 19
       Dec). The run's other stalls are settled (Arrange, the Feeds-closing save and new rows, Settings opening, the exit
       census; 5f7b66476). Analysis: `.artifacts/evidence/performance/stall_hunt/xfade_gpu.py <trace.bin>`.
-- [ ] **Extruded Bubble with Kelp Habitat at 4K: 9.4 ms median, 19.3 ms p90 on the RTX 4090 (found 19 Dec, the upscaler
-      placement).** The near-gate take re-recorded through the Vulkan identity route with code variant a (Kelp Habitat
-      on; every earlier Extruded Bubble cost had it off, the identity run drew Vulkan-only controls off),
-      `native_stream_cost.py --scale 4k`, `.artifacts/evidence/performance/upscalers/20261219_eb_kelp`. Units: the
-      opaque scene run 2.64 ms, the glass run 0.70 ms median but 4.95 ms p90, the shafts 0.67, the probe prefilter 0.28;
-      their sum 5.65 / 10.0 ms against the whole bracket's 9.4 / 19.3 ms, so about 3.7 ms median and 9.3 ms p90 lie
-      outside every timed unit (no defocus in this variant: `time_defocus_draws` adds no scope). Next: attribute the gap
-      (what the whole bracket holds between units: barriers, the job queue's kelp work and waits, resolves, captures),
-      then the glass run's spikes (which frames, which stream), each lossless; the upscaler placement waits for what
+- [ ] **Extruded Bubble's glass run at 4K: 4.5 ms median, 14.4 ms p90 where the bubbles come close (found 19 Dec, the
+      upscaler placement).** The near-gate take re-recorded through the Vulkan identity route with code variant a (Kelp
+      Habitat on; every earlier Extruded Bubble cost had it off, the identity run drew Vulkan-only controls off),
+      `native_stream_cost.py --scale 4k`, `.artifacts/evidence/performance/upscalers/20261219_eb_kelp` (`cost_4k`,
+      `cost_4k_from1440`). Over inputs 1440-1680 the frame is 9.4 ms median, 19.4 ms p90 on the RTX 4090, and the glass
+      run (shells, clusters, beads, trails, near kelp: the transparency target at the scene's 2x samples) is 4.5 ms of
+      it at the median and 14.4 ms at p90; over 1200-1440 the same run is 0.7 ms. The opaque scene run (kelp, rock,
+      backdrop, specks) is a steady 2.64 ms, the shafts 0.67. Next: which stream and what per-fragment work makes the
+      near frames' glass cost (overdraw of large near shells, per-sample shading at 2x, the refraction reads), each
+      change lossless and pixel-proven as the defocus cull was; then the upscaler's whole-scene placement waits for what
       remains (Docs/Guides/Upscalers_DLSS_FSR.md, Placement by numbers). It feeds the stall box above: under game load
       this p90 is the saturation.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
