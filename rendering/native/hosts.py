@@ -19,7 +19,10 @@ and the one kept hidden host.
 """
 from __future__ import annotations
 
+import atexit
 import json
+import weakref
+from contextlib import suppress
 from dataclasses import dataclass, field
 from types import ModuleType
 from typing import Any, Mapping
@@ -166,6 +169,29 @@ class Host:
         return self._closed
 
 
+_OPEN_HIDDEN: "weakref.WeakSet[HiddenHost]" = weakref.WeakSet()
+_EXIT_CLOSE_REGISTERED = False
+
+
+def _open_hidden_hosts(host: "HiddenHost") -> None:
+    """Keeps ``host`` for the exit close. The hook is registered with the first host, so after Qt's own (atexit runs
+    last-registered first): the hosts close while the application and their render threads still live."""
+    global _EXIT_CLOSE_REGISTERED
+    if not _EXIT_CLOSE_REGISTERED:
+        atexit.register(_close_open_hidden_hosts)
+        _EXIT_CLOSE_REGISTERED = True
+    _OPEN_HIDDEN.add(host)
+
+
+def _close_open_hidden_hosts() -> None:
+    """Closes every hidden host still open at interpreter exit. Left to the module's teardown, a host's close waits on
+    its render thread after the process has ended it, and the exit hung forever (19 Dec: any script or test child
+    that failed with a host open never exited)."""
+    for host in list(_OPEN_HIDDEN):
+        with suppress(RuntimeError, KeyError):   # a failed close at exit leaves nothing to report it to
+            host.close()
+
+
 class WindowHost(Host):
     """A Qt Quick window the product shows. Closing the host leaves the window alone; the module's device (Vulkan) goes
     when the window object is destroyed."""
@@ -182,9 +208,14 @@ class WindowHost(Host):
 
 
 class HiddenHost(Host):
-    """A Qt Quick window the core drives with a render control on its own render thread; never shown."""
+    """A Qt Quick window the core drives with a render control on its own render thread; never shown. One still open at
+    interpreter exit is closed then (:func:`_close_open_hidden_hosts`)."""
 
     kind = "hidden"
+
+    def __init__(self, module: ModuleType, handle: int) -> None:
+        super().__init__(module, handle)
+        _open_hidden_hosts(self)
 
     def set_content(self, item: Any | None) -> None:
         """The Qt Quick item it renders (parented to its window and sized to it; never owned). None removes it."""

@@ -4,10 +4,10 @@
 
 ## Summary
 
-The temporary checklist of side defects covers an unbounded hidden-host frame wait, two Rainbow storage mismatches (a
-stored speed its slider never admits; the flat model's readers on a missing member), a test order that fails the Show On
-Hover tests, four watches with no work owed (an unreproduced Studio tooltip failure, an unreproduced Extruded Bubble P
-repeat frame, an unreproduced 18 Dec stall pair, an unreproduced rehearsal probe failure) and a lab check owed at reuse.
+The temporary checklist of side defects covers two Rainbow storage mismatches (a stored speed its slider never admits;
+the flat model's readers on a missing member), a test order that fails the Show On Hover tests, four watches with no
+work owed (an unreproduced Studio tooltip failure, an unreproduced Extruded Bubble P repeat frame, an unreproduced 18
+Dec stall pair, an unreproduced rehearsal probe failure) and a lab check owed at reuse.
 
 ## Index
 
@@ -15,15 +15,6 @@ repeat frame, an unreproduced 18 Dec stall pair, an unreproduced rehearsal probe
 
 ## 3. Side defects
 
-- [ ] **The core's `frames(n)` has no deadline of its own (found 19 Dec, R-309's diagnosis).** `host_frames`
-      (`native/core/src/module.cpp:489`) waits for the hidden host's render thread with no bound, so a stuck render
-      thread would hang a tool or test forever instead of raising with a reason (R-309 was a Python loop, not this). Not
-      a plain timeout: `RenderThread::run` is a blocking queued call whose work captures the caller's stack
-      (`renderFrames`' `&ok`, `&lostError`, the host's `&s`), so a wait that timed out and returned would let the render
-      thread write into a dead frame. The safe shape: the work's results held on the heap, a timeout marking the host
-      wedged (every later call refuses with the step it was in, and close leaks the thread instead of joining it), the
-      deadline generous (first-frame pipeline compiles). Lifecycle code, so the lead's review; no live hang needs it
-      (R-309 was Python), so it waits for the next native work on the hidden host.
 - [ ] **Watch, no work owed: a Studio tooltip test failed once under the chunked suite's load (19 Dec, the suite after
       proposal 3).** `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`
       raised "the long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run

@@ -224,7 +224,12 @@ passes included) beside `gpu_pass=surface` and the rest; without the flag Qt cre
 All of these draw or run through the production owners offscreen or in unshown runtimes and never show a window or open
 a device. The hidden host (`tools/expanded_visualizer_evidence.py: HiddenDisplayHost`) is the native core's kept hidden
 host on the API the process chose (`configure_quick_graphics` before the application, Vulkan by default); it starts the
-backend itself when no core is loaded.
+backend itself when no core is loaded. A hidden host never hangs its caller (ABI 80): each frame of `frames(n)` and
+`read()` has a deadline (`deadline_s`, the core's 60 s by default), and a frame past it wedges the host (RuntimeError
+naming the frame's render-thread step; every later call but `state` and `close` refuses, and close leaks the thread,
+window, render control and device that frame holds); one still open at interpreter exit is closed then
+(`rendering/native/hosts.py`), since the module's own teardown waited forever on a render thread the exit had ended.
+`tests/test_native_hidden_frame_deadline.py`.
 
 | Path | What it does and how to run it | Who | Out | Tests / docs |
 |---|---|---|---|---|
