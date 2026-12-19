@@ -11,6 +11,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
+
+from core.settings.sliced_roots import SlicedRoot
 
 # R128: hard-disabled pending a physically accepted shadow implementation.
 # Preserve saved keys/presets for compatibility, but never admit the render pass.
@@ -853,15 +856,36 @@ def get_setting_prefixes(mode_id: str) -> tuple[str, ...]:
     return get_visualizer_mode_descriptor(mode_id).setting_prefixes
 
 
-def mode_reads_setting_key(mode_id: str, key: str) -> bool:
-    """Whether ``mode_id`` can read the persisted Visualizer ``key``: a key under no mode's prefix is shared (selection,
-    widget keys) and read by all; a key under a prefix is read only by that mode and the lenders it borrows from
-    (``get_profile_lender_modes``). The one owner of "which keys does a mode read" for a settings fingerprint."""
+@lru_cache(maxsize=4096)
+def visualizer_setting_slice(key: str) -> str | None:
+    """The mode whose slice of the stored Visualizer section holds ``key``: the mode whose setting prefix it starts with
+    (no key starts with two modes' prefixes: the partition test). None for a shared key: the selection (``mode``, the
+    preset indices and references), the widget's own keys and the active-mode mirrors. The one owner of "which mode
+    owns a key", and the key-to-slice function of the Visualizer's sliced root."""
+    text = key if isinstance(key, str) else str(key)
+    for descriptor in _ALL_DESCRIPTORS:
+        if text.startswith(descriptor.setting_prefixes):
+            return descriptor.mode_id
+    return None
 
+
+# The Visualizer section as the first sliced root (Settings_Architecture_For_Growth, proposal 1): shared keys plus one
+# slice per mode, the store keeping each slice's identity while nothing in it changes.
+VISUALIZER_SLICED_ROOT = SlicedRoot(
+    path=("widgets", "spotify_visualizer"),
+    slice_ids=VISUALIZER_MODE_IDS,
+    slice_of_key=visualizer_setting_slice,
+)
+
+
+def mode_reads_setting_key(mode_id: str, key: str) -> bool:
+    """Whether ``mode_id`` can read the persisted Visualizer ``key``: a shared key (``visualizer_setting_slice``) is
+    read by all; a mode's key only by that mode and the lenders it borrows from (``get_profile_lender_modes``). The one
+    owner of "which keys does a mode read" for a settings fingerprint."""
+
+    owner = visualizer_setting_slice(key)
     reading = {get_visualizer_mode_descriptor(mode_id).mode_id, *get_profile_lender_modes(mode_id)}
-    owners = {descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()
-              if any(str(key).startswith(prefix) for prefix in descriptor.setting_prefixes)}
-    return not owners or bool(owners & reading)
+    return owner is None or owner in reading
 
 
 def filter_mode_read_settings(mode_id: str, settings: Mapping) -> dict:

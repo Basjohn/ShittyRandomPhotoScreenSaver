@@ -145,6 +145,7 @@ def test_the_control_without_freezing_a_reader_could_change_the_store(tmp_path, 
     from core.settings import json_store
     monkeypatch.setattr(json_store, "freeze", lambda value: thaw(value))
     monkeypatch.setattr(json_store, "share_unchanged", lambda old, new: thaw(new))
+    monkeypatch.setattr(json_store, "slice_stored", lambda key, old, new: new)     # a sliced section is frozen too
     manager = _manager(tmp_path)
     section = manager._settings.value("widgets")
     section["clock"] = {"changed": True}                               # no error: the store itself changed

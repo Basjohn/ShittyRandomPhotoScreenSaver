@@ -48,6 +48,7 @@ from core.settings.structured_roots import (
     ATOMIC_SETTINGS_MAPPING_KEYS,
     STRUCTURED_SETTINGS_ROOTS,
 )
+from core.settings.sliced_roots import slice_stored, sliced_roots
 from core.settings.stored_values import freeze, same_stored_value, share_unchanged
 from core.settings.structured_input_compat import promote_legacy_structured_store_shape
 from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
@@ -150,6 +151,7 @@ class JsonSettingsStore:
         self._change_ops = 0
         self._change_observers: list = []
         self._last_change_set: Optional[ChangeSet] = None
+        sliced_roots()      # the sliced-root declarations are read once, here, never under the store lock
         self.load()
 
     # ------------------------------------------------------------------
@@ -267,8 +269,9 @@ class JsonSettingsStore:
                     self._path,
                 )
 
-        # Every stored value frozen (Settings_Architecture_For_Growth, proposal 3): a reader gets it as it is.
-        self._data = {key: freeze(value) for key, value in flat.items()}
+        # Every stored value frozen (Settings_Architecture_For_Growth, proposal 3): a reader gets it as it is. A sliced
+        # root's section is split once here (proposal 1); the disk image stays flat.
+        self._data = {key: slice_stored(key, None, freeze(value)) for key, value in flat.items()}
         if loaded.main_payload is not None:
             self._meta = {
                 "version": payload.get("version", SNAPSHOT_VERSION),
@@ -582,7 +585,8 @@ class JsonSettingsStore:
         does not copy the whole value either (``share_unchanged``): the parts equal to the stored value stay the
         stored objects and only the containers on a changed path are new, so a write costs what it changes. A
         caller that builds ``value`` from ``peek``ed parts (``SettingsManager.get_widgets_map_to_write``) makes
-        both this comparison and the write proportional to its change (Current_Plan 1C.2).
+        both this comparison and the write proportional to its change (Current_Plan 1C.2). A sliced root's section
+        under ``key`` is kept as its ``SlicedSection``, a slice nothing changed keeping its identity (proposal 1).
         """
         with self._lock:
             # Missing and explicit JSON null are distinct persisted states.  Using
@@ -595,7 +599,7 @@ class JsonSettingsStore:
                 return False
             # A missing key shares nothing (``None`` holds no parts): the value is stored as a fresh copy.
             old = self._data.get(key)
-            stored = share_unchanged(old, value)
+            stored = slice_stored(key, old, share_unchanged(old, value))
             self._data[key] = stored
             self._record_change_locked(
                 state_change_keys(key, old, stored) if present else self._new_key_changes(key, stored),
@@ -650,8 +654,11 @@ class JsonSettingsStore:
 
     # Utility used by SettingsManager.reset_to_defaults to repopulate store
     def replace_all(self, items: Mapping[str, Any]) -> None:
+        """Replace the whole state; the parts strictly equal to the stored ones stay the stored objects (``setValue``'s
+        rule), so a sliced section's unchanged slices keep their identity."""
         with self._lock:
-            new = {k: freeze(v) for k, v in items.items()}
+            new = {k: slice_stored(k, self._data.get(k), share_unchanged(self._data.get(k), v))
+                   for k, v in items.items()}
             keys = self._differing_keys(self._data, new)
             if not keys:
                 # Strictly the same state: the stored objects stay, no revision moves.

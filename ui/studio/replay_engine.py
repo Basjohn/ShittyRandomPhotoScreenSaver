@@ -411,7 +411,7 @@ def _clone(value: Any, memo: dict, shared: tuple) -> Any:
         out.extend(_clone(item, memo, shared) for item in value)
         return out
     if isinstance(value, dict):
-        out = memo.setdefault(key, {} if type(value) in (dict, FrozenDict) else type(value)())
+        out = memo.setdefault(key, {} if type(value) is dict or isinstance(value, FrozenDict) else type(value)())
         for k, item in value.items():
             out[_clone(k, memo, shared)] = _clone(item, memo, shared)
         return out

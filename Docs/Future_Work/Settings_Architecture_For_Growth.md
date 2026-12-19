@@ -114,6 +114,48 @@ new top level over them, as today.
 - The split and join are exact inverses on every frozen fixture.
 - Its control: a declaration that mis-assigns one key fails the partition test.
 
+**Step 1 built (19 Dec): the root declaration, the partition and the `SlicedSection` in the store.**
+- `core/settings/sliced_roots.py` holds `SlicedRoot` (the store path, the slice ids, the key-to-slice function), the
+  registry and the split. Its only project import is `stored_values`.
+- The Visualizer's declaration, `VISUALIZER_SLICED_ROOT`, sits beside its registry in `visualizer_mode_registry`. Its
+  key-to-slice function, `visualizer_setting_slice`, is the one owner of "which mode owns a key":
+  `mode_reads_setting_key` now reads it instead of scanning the prefixes itself.
+- `JsonSettingsStore` keeps the section as a `SlicedSection` after a load, `setValue` and `replace_all`. Readers are
+  unchanged: nothing reads `.slices` before step 3, so no mode's inputs move and step 1 needs no L check.
+
+Where the design above was ambiguous or did not fit the code, these were decided by its intent:
+- *`SlicedSection` is a frozen type, so it lives in `stored_values`* (the one owner of the frozen types: `freeze`,
+  `thaw`, `same_stored_value` and `share_unchanged` must treat it as a frozen dict), not in `sliced_roots`. It copies,
+  thaws and pickles as its flat section (the slices are the store's index; a worker reads flat keys), and its `slices`
+  cannot be replaced.
+- *Sharing runs once, then the split.* The store's `share_unchanged` runs on the whole written value as before, which
+  already makes every unchanged value the stored object. The flat section is then split, and a slice whose members are
+  the very same objects under the same keys is the previous slice. That is the identity "`share_unchanged` per slice"
+  asked for in one pass. The flat view keeps the written key order (a join from the slices would regroup the keys).
+- *The declaration holds what step 1 uses.* The slice models and normalisers (`slice_model`) and the declared reads of
+  other slices join in steps 2 and 3, which consume them: no field is added before it has a reader.
+- *The registry is data.* `sliced_roots.ROOT_DECLARATIONS` lists each declaration as "module:attribute", read once on
+  first use. The store calls `sliced_roots()` in its constructor, outside its lock. The mechanism imports no root's
+  module, the store names none, and slicing never depends on whether the Visualizer registry was imported first. SMP's
+  admission adds its line (proposal 9).
+- *`replace_all` shares as `setValue` does*: it kept fresh frozen copies, so a reset or an import replace kept no slice;
+  it now keeps strictly equal parts as the stored objects. A load splits from scratch.
+
+The tests are `tests/test_settings_sliced_roots.py`:
+- the partition against the modes' own authorities (Settings specs, owned families, view poses, the registry's
+  prefixes) and the shared selection and mirrors; its controls mis-assign one mode key and one shared key;
+- split and join exact inverses (keys, order, the same value objects) on the nine frozen fixtures, the canonical
+  section and the frozen saver profile's stored section;
+- the store's identities: one mode's key written keeps every other slice and the shared one, a shared key keeps every
+  mode slice, an unchanged write or replace keeps the section itself, through the store and the `SettingsManager`;
+- the frozen type's refusals, plain copies and pickle;
+- a root that is not the Visualizer, sliced by the same store.
+
+The plain-store negative control of proposal 3 now also turns the slicing off, since a sliced section is frozen too.
+Side fix: the Studio replay's `_clone` built `type(value)()` for any dict that was not exactly a `dict` or `FrozenDict`
+(a `SlicedSection` would have been built empty and then refused its first entry); it now clones every frozen dict as a
+plain one.
+
 ### 2. Writes declare what they change
 
 Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
@@ -264,7 +306,8 @@ store provenance, SideDefects 19 Dec) and Sphere is unprotected by decision: tho
 canonical-output harness and their tests until the stores are re-admitted, and each commit names that coverage.
 
 *Steps, each its own commit set and gate.*
-1. The root declaration, the partition test and the `SlicedSection` in the store (identity and sharing tests).
+1. The root declaration, the partition test and the `SlicedSection` in the store (identity and sharing tests). Built
+   19 Dec: proposal 1's "Step 1 built".
 2. The mode models and the slice normaliser, proved equal to the whole normaliser on every frozen fixture.
 3. The write path, memos, prepared steps and activation on slices; the flat model and the whole-section memo deleted;
    the contracts lowered with their controls.
