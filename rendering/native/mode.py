@@ -617,8 +617,8 @@ class UpscaleStep:
     the core makes with load/store); after the passes that drew them. ``jitter``: (member, x float, y float, sign)
     entries, the frame's jitter (NDC) times sign added to those floats of every pass drawing a scaled target;
     ``ngx_jitter_sign``: the signs the jitter reaches NGX with (render pixels). ``quality`` (ABI 75): DLSS's, "quality"
-    or "balanced" (the scaled target's scale is the program's: 2/3 and 0.58 by DLSS's own ratios). One a program;
-    Vulkan with DLSS only. No pack."""
+    or "balanced" (the scaled target's scale is the program's: 2/3 for Quality, 4/7 the nearest to Balanced's 0.58).
+    One a program; Vulkan with DLSS only. No pack."""
 
     name: str
     colour: str

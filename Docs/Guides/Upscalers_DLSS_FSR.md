@@ -131,9 +131,13 @@ Extruded Bubble's P1-P2.3 found:
 5. **Values.** A program on the card takes the card's pixel values, one drawn scaled the scaled scene's
    (`extruded_bubble_values`' `card_*`); a pass of a scaled program that draws on the card is given its own by
    `member@pass`.
-6. **Proof and placement.** A fresh take with the feature on (a take's settings are computed at capture), PSNR and
-   3x/6x crops against native, the cost on an idle GPU; the feature stays per mode (`scene3d_<mode>_upscale`) and is
-   offered only where it nets a gain at native-like quality.
+6. **Proof and placement.** A fresh take with the feature on (a take's settings are computed at capture), PSNR and 3x/6x
+   crops against native, the cost on an idle GPU; the feature stays per mode (`scene3d_<mode>_upscale`) and is offered
+   only where it nets a gain at native-like quality.
+7. **Quality.** DLSS Quality unless the mode measures Balanced worth it (the step's `quality`, ABI 75; the scaled target
+   at 4/7, scales being n/d with d at most 8, and the lift's pack compiled at that scale: its `content_rule` bakes the
+   scale in). Balanced pays only where the scaled scene's own work is heavy: DLSS's evaluate and everything after the
+   step are the card's size either way.
 
 ## Steps
 
@@ -385,8 +389,14 @@ Extruded Bubble's P1-P2.3 found:
         place, measured first on the same 4K Kelp orbit takes against Quality and native (PSNR, 3x crops, cost;
         operator, 19 Dec: "neatly structured with the toggle, not the mess we've come from"). No `Auto` anywhere (the
         Scene3D_Quality_Architecture 8.2): a mode offers it where its program has the variant, DLSS greyed with the
-        ability's reason where the run lacks it. Balanced is the step's own `quality` (ABI 75; the scaled target at
-        0.58).
+        ability's reason where the run lacks it. Balanced measured not worth it on Extruded Bubble (19 Dec, the 4K Kelp
+        orbit takes, inputs 1780-1811; cost from input 1200, 240 frames, back to back): PSNR against native 39.45 dB
+        whole and 36.49 at edges against Quality's 38.02 and 36.73, the same to the eye; the frame's median 5.37 ms
+        against Quality's 5.35 and 5.39 (the kelp leaves 0.60 to 0.48 ms, the units 0.14 ms in all: DLSS's evaluate, the
+        shells and the post work are the card's size either way). So Extruded Bubble's row is Native / DLSS, DLSS at
+        Quality, no quality choice; the step's `quality` stays for a mode whose scaled scene is heavy (the recipe's step
+        7). Evidence `performance/upscalers/20261219_cost/p3_*`, the take
+        `20261219_takes/extruded_bubble_orbit_4k_balanced`.
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
 
