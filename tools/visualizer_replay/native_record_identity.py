@@ -2124,11 +2124,153 @@ def _conversion_problem(mode: str, key: str, old: dict | None, digests: dict, pr
     return None
 
 
+def settings_sha256(mode: str, configuration, *, legacy: bool = False) -> str:
+    """The settings identity of an acceptance configuration: its presentation and the Visualizer keys the mode reads (its
+    own, its lenders' and the shared ones, ``visualizer_mode_registry.filter_mode_read_settings``), so another mode's
+    key (a default added for it, or one a fixture predates) never moves it. ``legacy``: the earlier definition over
+    every key, which a store captured before 19 Dec 2026 holds."""
+    from core.settings.visualizer_mode_registry import filter_mode_read_settings
+
+    values = configuration.provenance()
+    if not legacy:
+        values = {**values, 'visualizer': filter_mode_read_settings(mode, values['visualizer'])}
+    return hashlib.sha256(json.dumps(_jsonable(values), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def material_identities(mode: str, runs, manifest: dict, *, legacy: bool = False) -> dict:
+    """Material key -> the provenance a stored run of ``runs`` carries (``legacy``: with the earlier settings identity)."""
+    from tools import recording_corpus as corpus
+    from tools.visualizer_replay import reactivity_store as rs
+
+    fixture = rs.fixture(mode)
+    fixture_id = rs.fixture_identity(mode)
+    if fixture is None:
+        fixture_id = {**fixture_id, 'sha256': corpus.sha256_of(ROOT / 'tools/visualizer_replay/owner_render_parity.py')[0]}
+    entries = corpus.admitted(manifest)
+    identities = {}
+    for item in runs:
+        values = acceptance_configuration(mode, item['run'], load_settings_fixture(fixture, mode) if fixture else None)
+        identities[rs.material_key(item)] = {
+            'material_manifest_sha256': _material_manifest_sha256(mode, item, manifest),
+            'recording_sha256': entries[item['recording']]['sha256'], 'fixture': fixture_id,
+            'settings_sha256': settings_sha256(mode, values, legacy=legacy), 'material': item}
+    return identities
+
+
+def _without_settings(provenance) -> dict:
+    return {key: value for key, value in (provenance or {}).items() if key != 'settings_sha256'}
+
+
+def readmit_provenance(mode: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
+                       layers: tuple[str, ...] = ('L',), apis: tuple[str, ...] | None = None,
+                       scratch: Path | None = None, full: bool = False, milestone_reason: str | None = None) -> dict:
+    """Re-admit the stored runs of ``runs`` under the current settings identity, never re-capturing a value. Per stored
+    run: already current (nothing); holding the earlier definition's identity of today's inputs (rewritten without a
+    replay: its equality proves the inputs are what was stored); or differing in the settings identity alone (replayed
+    through the ordinary compare, which must be IDENTICAL). Any other difference, or any differing digest, refuses the
+    whole call and nothing is written. The rewrite touches only ``provenance`` inside the capture's staged publication and
+    interruption marker."""
+    import tempfile
+    from rendering.quick.bootstrap import quick_backend_api
+    from tools import recording_corpus as corpus
+    from tools.visualizer_replay import reactivity_store as rs
+
+    drawn_on = quick_backend_api()
+    target = Path(store) if store is not None else rs.STORE
+    marker = target / f'.{mode}.publication-incomplete.json'
+    if marker.exists():
+        raise rs.Refused(f'{marker}: prior publication was interrupted; inspect and recover the reference set before removing this marker')
+    apis = tuple(apis) if apis else rs.P_APIS.get(mode, ())
+    runs = tuple(runs)
+    manifest = corpus.load_manifest()
+    declared = rs.material(mode, manifest)
+    if not runs or any(item not in declared for item in runs):
+        raise rs.Refused('material provenance does not match the manifest')
+    current = material_identities(mode, runs, manifest)
+    earlier = material_identities(mode, runs, manifest, legacy=True)
+    files: dict = {}
+    outcome: dict = {}
+    replay = {layer: [] for layer in ('L', 'P')}
+    for item in runs:
+        key = rs.material_key(item)
+        for layer in set(layers) & set(item['layers']):
+            for api in (apis if layer == 'P' else (None,)):
+                file = rs.path(mode, layer, api, target)
+                document = files.get(file)
+                if document is None:
+                    try:
+                        document = files[file] = rs.check(rs.load(file), drawn_on=drawn_on)
+                    except rs.BackendMismatch:
+                        raise
+                    except (OSError, ValueError) as error:
+                        raise rs.Refused(f'{file}: unreadable store: {error}') from error
+                stored = (document.get('runs') or {}).get(key)
+                if stored is None:
+                    raise rs.Refused(f'{file}: holds no run {key}')
+                prov = stored.get('provenance')
+                if prov == current[key]:
+                    verdict = 'current'
+                elif prov == earlier[key]:
+                    verdict = 'rewritten without replay'
+                elif _without_settings(prov) == _without_settings(current[key]):
+                    verdict = 'replayed'
+                    if item not in replay[layer]:
+                        replay[layer].append(item)
+                else:
+                    different = sorted(name for name in set(prov or {}) | set(current[key]) if (prov or {}).get(name) != current[key].get(name))
+                    raise rs.Refused(f'{file}: {key} differs in {different}, not in the settings identity alone')
+                outcome.setdefault(file.name, {})[key] = verdict
+    report: dict = {'mode': mode, 'stores': outcome, 'replays': {}}
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    for layer, chosen in replay.items():
+        if not chosen:
+            continue
+        sub = out / f'replay_{layer}'
+        result = _baseline_runs(mode, 'compare', chosen, out=sub, module_dir=module_dir, store=store, layers=(layer,),
+                                apis=apis, scratch=scratch, full=full, milestone_reason=milestone_reason,
+                                settings_drift=frozenset(rs.material_key(item) for item in chosen))
+        report['replays'][layer] = {'runs': len(chosen), 'pass': bool(result.get('pass')), 'elapsed_s': result.get('elapsed_s')}
+        if not result.get('pass'):
+            report['pass'] = False
+            (out / 'readmit_provenance.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+            raise rs.Refused(f'{mode} {layer}: a replayed run is not identical to its store; nothing was written (see {sub})')
+    changed = {file for file in files if any(v != 'current' for v in outcome[file.name].values())}
+    if changed:
+        target.mkdir(parents=True, exist_ok=True)
+        before = {file: corpus.sha256_of(file)[0] for file in changed}
+        with tempfile.TemporaryDirectory(prefix='.reactivity-stage-', dir=target) as temporary:
+            staged = Path(temporary)
+            for file in sorted(changed):
+                document = rs.load(file)
+                rs.check(document, drawn_on=drawn_on)
+                for item in runs:
+                    key = rs.material_key(item)
+                    if outcome[file.name].get(key, 'current') != 'current':
+                        document['runs'][key]['provenance'] = current[key]
+                rs.save(staged / file.name, document)
+            try:
+                with marker.open('x', encoding='utf-8') as stream:
+                    json.dump({'mode': mode, 'files': sorted(f.name for f in changed), 'reason': 'readmit provenance'}, stream)
+            except FileExistsError as error:
+                raise rs.Refused(f'{marker}: publication marker already exists; inspect and recover first') from error
+            if {file: corpus.sha256_of(file)[0] for file in changed} != before:
+                marker.unlink()
+                raise rs.Refused('reference set changed during re-admission; nothing was published, repeat it')
+            for file in sorted(changed):
+                (staged / file.name).replace(file)
+            marker.unlink()
+    report['pass'] = True
+    (out / 'readmit_provenance.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+    return report
+
+
 def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
                   reason: str | None = None, scratch: Path | None = None, full: bool = False,
-                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None) -> dict:
+                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None,
+                  settings_drift: frozenset = frozenset()) -> dict:
     """The stored reactivity baselines (``reactivity_store``) of structured manifest material ``runs``, each native
     only: layer L's digests from ``run`` and, with ``"P" in layers``, its delivery stream played by
     ``native_stream_player.py --store`` per API. ``action``: ``capture`` stores them, ``compare`` judges them against
@@ -2195,17 +2337,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     except (corpus.CorpusError, OSError) as error:
         raise rs.Refused(str(error)) from error
     manifest_hash = corpus.manifest_digest()
-    fixture_id = rs.fixture_identity(mode)
-    if fixture is None:
-        fixture_id = {**fixture_id, 'sha256': corpus.sha256_of(ROOT / 'tools/visualizer_replay/owner_render_parity.py')[0]}
     entries = corpus.admitted(manifest)
-    identities = {}
-    for item in runs:
-        values = acceptance_configuration(mode, item['run'], load_settings_fixture(fixture, mode) if fixture else None)
-        settings_sha = hashlib.sha256(json.dumps(_jsonable(values.provenance()), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-        identities[rs.material_key(item)] = {'material_manifest_sha256': _material_manifest_sha256(mode, item, manifest),
-            'recording_sha256': entries[item['recording']]['sha256'], 'fixture': fixture_id,
-            'settings_sha256': settings_sha, 'material': item}
+    identities = material_identities(mode, runs, manifest)
     prior_p_runtime = []
     prior_modules = []
     if action == 'compare':
@@ -2221,7 +2354,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                     except (OSError, ValueError, KeyError) as error:
                         raise rs.Refused(f'{file}: missing or stale material provenance for {key}') from error
                     prior_module = old.get('module') or {}
-                    if (old.get('provenance') != identities[key] or not prior_module.get('sha256')
+                    drifted = (key in settings_drift and _without_settings(old.get('provenance')) == _without_settings(identities[key]))
+                    if ((old.get('provenance') != identities[key] and not drifted) or not prior_module.get('sha256')
                             or type(prior_module.get('abi')) is not int or prior_module['abi'] < 0):
                         raise rs.Refused(f'{file}: missing or stale material provenance for {key}')
                     prior_modules.append({'store': str(file), 'material_key': key, 'module': prior_module})
@@ -2551,6 +2685,11 @@ def main(argv=None) -> int:
                         help="with --store capture --layers L: re-store each stored run with named digests (11.2), only "
                              "where every column the old capture judges is identical at every input; the old file is "
                              "kept in --out")
+    parser.add_argument("--readmit-provenance", action="store_true",
+                        help="with --store compare: re-admit the selected stored runs under the current settings identity "
+                             "(L and P stores; no value is re-captured): a run holding the earlier definition's identity is "
+                             "rewritten without a replay, one differing in the settings identity alone is replayed and must "
+                             "be IDENTICAL, anything else refuses the whole store and nothing is written")
     parser.add_argument("--replace-backend", action="store_true",
                         help="with --store capture of the mode's whole material: replace a store drawn under another "
                              "graphics API than this run's (the old file is kept in --out as *.before.json.xz)")
@@ -2664,6 +2803,16 @@ def main(argv=None) -> int:
             runs = reactivity_store.select_material(args.mode, recording=args.recording, window=args.window,
                         role=args.role, run=args.run or ("" if args.variant == "a" else ":b"),
                         all_material=args.stored, layers=tuple(args.layers))
+            if args.readmit_provenance:
+                if args.store != "compare":
+                    parser.error("--readmit-provenance goes with --store compare")
+                report = readmit_provenance(args.mode, runs, out=args.out, module_dir=args.module_dir.resolve(),
+                                            store=args.store_dir, layers=tuple(args.layers),
+                                            apis=tuple(args.apis) if args.apis else None, scratch=args.scratch,
+                                            full=args.full, milestone_reason=args.milestone_reason)
+                print(f"[READMIT] {args.mode}: {json.dumps(report['stores'])}; replays {json.dumps(report['replays'])}", flush=True)
+                del app
+                return 0
             report = baseline_runs(args.mode, args.store, runs, out=args.out, module_dir=args.module_dir.resolve(),
                                    store=args.store_dir, layers=tuple(args.layers),
                                    apis=tuple(args.apis) if args.apis else None, controls=tuple(args.control),
