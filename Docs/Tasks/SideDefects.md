@@ -17,6 +17,13 @@ budget, and several lead reviews of the expanded Visualizer card.
 
 ## 3. Side defects
 
+- [ ] **The identity run on Vulkan dies at process exit (found 19 Dec, recording the Kelp Habitat take).**
+      `native_record_identity.py` prints COMPLETE, then the process ends in a native access violation (bash exit 139, no
+      faulthandler output: after Python's finalisation or in native teardown), any mode (Spectrum, Extruded Bubble);
+      `--backend opengl` exits 0. Not the upscalers: with `srpss_ngx.dll` moved aside it still crashes, and the facts
+      tool (the core's instance and hidden host, closed in order) exits 0. The captures complete before it, so no result
+      is lost, but a crash at exit is a defect. Next: the teardown order after `start_identity_backend` (the backend
+      owner, device, hidden host and instance at exit), fixed at the owner, and the child tests assert return code 0.
 - [ ] **Watch, no work owed: two GUI stalls the trace could not attribute (the operator's run, 18 Dec 17:28:22-24,
       D1).** 260 and 298 ms inside `app.exec()`, while a GitHub build was downloading and import-checking native
       modules. Not reproduced twice with that trigger (19 Dec, visible D1 with a native build re-download and import

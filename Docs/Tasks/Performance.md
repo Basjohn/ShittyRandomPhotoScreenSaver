@@ -286,6 +286,25 @@ is historical. Separate runs do not establish the cause of the difference.
       ms, p95 17.2 ms, against 11.1 and 13.4 ms outside. Not the fix: no transitions while fullscreen (operator, 19
       Dec). The run's other stalls are settled (Arrange, the Feeds-closing save and new rows, Settings opening, the exit
       census; 5f7b66476). Analysis: `.artifacts/evidence/performance/stall_hunt/xfade_gpu.py <trace.bin>`.
+- [ ] **Extruded Bubble's glass run at 4K: 4.5 ms median, 14.4 ms p90 where the bubbles come close (found 19 Dec, the
+      upscaler placement).** The near-gate take re-recorded through the Vulkan identity route with code variant a (Kelp
+      Habitat on; every earlier Extruded Bubble cost had it off, the identity run drew Vulkan-only controls off),
+      `native_stream_cost.py --scale 4k`, `.artifacts/evidence/performance/upscalers/20261219_eb_kelp` (`cost_4k`,
+      `cost_4k_from1440`). Over inputs 1440-1680 the frame is 9.4 ms median, 19.4 ms p90 on the RTX 4090, and the glass
+      run (shells, clusters, beads, trails, near kelp: the transparency target at the scene's 2x samples) is 4.5 ms of
+      it at the median and 14.4 ms at p90; over 1200-1440 the same run is 0.7 ms. The opaque scene run (kelp, rock,
+      backdrop, specks) is a steady 2.64 ms, the shafts 0.67. Next: which stream and what per-fragment work makes the
+      near frames' glass cost (overdraw of large near shells, per-sample shading at 2x, the refraction reads), each
+      change lossless and pixel-proven as the defocus cull was; First candidate (read 19 Dec): the glass fragments write
+      `gl_FragDepth` (`extruded_bubble_glass_glsl.py`, every path, for the depth test against the Kelp Habitat), which
+      turns off early depth rejection for the whole run, and the quad rasterises at a fixed window depth 0.5
+      (`sceneSphereClipCorner`, clip z 0). Placing the quad at its sphere's nearest depth (`depth - reach`; 0 when the
+      sphere crosses the near plane) and declaring `layout(depth_greater) out float gl_FragDepth` keeps every written
+      depth at or beyond the rasterised one, so the hardware rejects early exactly the fragments the late test rejects:
+      pixel-identical by construction, worth something only where shells stand behind kelp or rock (the open water
+      writes no depth), and the spike frames' near shells may be in front of everything; measure before building. then
+      the upscaler's whole-scene placement waits for what remains (Docs/Guides/Upscalers_DLSS_FSR.md, Placement by
+      numbers). It feeds the stall box above: under game load this p90 is the saturation.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
   EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before Melt Pool (step
