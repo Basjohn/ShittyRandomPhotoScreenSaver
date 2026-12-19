@@ -196,12 +196,12 @@ def program(variant: tuple) -> dict:
 
     samples, habitat, clear, *flags = variant
     vrs = any(flag is True for flag in flags)
-    # The whole-scene upscale (extruded_bubble_upscale): the scene, its glass and its near layer under the core's scaled
-    # card, one sample (the upscale antialiases), then lifted to the card's size, which the bloom and composite read.
+    # The whole-scene upscale (extruded_bubble_upscale): the opaque scene under the core's scaled card, one sample (the
+    # upscale antialiases), DLSS bringing it to the card's size; then the specks, the glass and the near layer draw on
+    # the card itself as they draw on the scene without it (P2.3), and the bloom and composite read the card.
     upscale = "upscale" in flags
     if upscale:
-        from rendering.native.extruded_bubble_upscale import MOTION, SCALE, UPSCALED, jitter_members
-        from rendering.native.mode import UpscaleStep
+        from rendering.native.extruded_bubble_upscale import MOTION, SCALE, UPSCALED
 
         samples = 1
 
@@ -218,7 +218,8 @@ def program(variant: tuple) -> dict:
     # alpha stayed the cleared 0 and the scene composed as glass over nothing (28 Nov, R-256).
     replace = BlendState(("add", "one", "zero"), ("add", "one", "zero"))
     linear = dict(filter="linear", wrap="clamp")
-    background = PassSampler("uBackground", f"{SCENE}.capture_colour", **linear)
+    card = UPSCALED if upscale else SCENE                    # where the specks, the glass and the near layer draw
+    background = PassSampler("uBackground", f"{card}.capture_colour", **linear)
     shafts = PassSampler("uShafts", f"{SHAFTS_A}.colour", **linear)
     probe = PassSampler("uProbe", f"{PROBE}.colour", "linear", "clamp", "linear")
 
@@ -255,14 +256,16 @@ def program(variant: tuple) -> dict:
                ModePass("backdrop", qsb("eb_backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
                         samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
-               ModePass("specks", qsb("eb_specks.frag"), light, target=SCENE,
+               *(_upscale_passes(qsb, replace, linear) if upscale else ()),
+               ModePass("specks", qsb("eb_specks.frag"), light, target=card,
                         outputs=(PassOutput(True, light), PassOutput(True, "additive")),
                         depth_test="less" if habitat else None,
                         geometry=PassGeometry(qsb("eb_specks.vert"), topology="triangle_strip", vertices=4,
                                               instances="speck_count",
                                               storage=(("EbMaterialDrift", DRIFT_OUT),))),
-               CapturePass("background", SCENE)]
-    if habitat:                                              # its outlines smoothed, from the copy just taken
+               CapturePass("background", card)]
+    if habitat and not upscale:                              # its outlines smoothed, from the copy just taken (DLSS
+        # antialiases them under the upscale)
         passes.append(ModePass("kelp_edges", qsb("eb_kelp_edges.frag"), "replace", target=SCENE, geometry=full("kelp_edges"),
                                outputs=(PassOutput(True, replace), PassOutput(False)), samplers=(background,)))
     glass = (PassOutput(True), PassOutput(True), PassOutput(True, "additive"))
@@ -293,26 +296,9 @@ def program(variant: tuple) -> dict:
                         samplers=(background, probe), geometry=quads("near", instance_from="shells")),
                ModePass("near_clusters", qsb("eb_near_clusters.frag"), "premultiplied", target=NEAR, outputs=near,
                         samplers=(background, probe), geometry=quads("near_clusters", instance_from="clusters")),
-               DefocusStep("near_defocus", NEAR, SCENE, when="near_layer")]
-    shown = SCENE
-    if upscale:
-        # The motion DLSS reads (the camera's, from the scene's depth: P2.2), the glow's emission lifted bilinearly (it
-        # is soft), then DLSS Quality writes the card's colour from the scaled scene, its depth and the motion.
-        lifted = PassGeometry(qsb("eb_lift.vert"), vertices=3)
-        passes += [ModePass("scene_motion", qsb("eb_motion.frag"), "replace", target=MOTION,
-                            outputs=(PassOutput(True, replace),),
-                            geometry=PassGeometry(qsb("eb_motion.vert"), vertices=3),
-                            samplers=(PassSampler("uDepth", f"{SCENE}.depth", filter="nearest"),)),
-                   ModePass("scene_lift", qsb("eb_lift.frag"), "replace", target=UPSCALED,
-                            outputs=(PassOutput(False), PassOutput(True, replace)), geometry=lifted,
-                            samplers=(PassSampler("uScene", f"{SCENE}.colour", **linear),
-                                      PassSampler("uEmission", f"{SCENE}.emission", **linear))),
-                   UpscaleStep("scene_dlss", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour",
-                               f"{UPSCALED}.colour", jitter=jitter_members(),
-                               bias=f"{GLASS}.coverage")]   # the glass from the current frame (P2.3)
-        shown = UPSCALED
-    passes += [BloomStep("scene_bloom", f"{shown}.emission"),
-               CompositeStep("scene_show", "overlay_glow", f"{shown}.colour", "scene_bloom.glow",
+               DefocusStep("near_defocus", NEAR, card, when="near_layer")]
+    passes += [BloomStep("scene_bloom", f"{card}.emission"),
+               CompositeStep("scene_show", "overlay_glow", f"{card}.colour", "scene_bloom.glow",
                              scene_frame="oriented")]
     one = (1, 1)
     targets = [
@@ -322,15 +308,15 @@ def program(variant: tuple) -> dict:
         ModeTarget(SHAFTS_B, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
         ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f"), TargetAttachment("emission", "rgba16f")),
                    depth=True, samples=int(samples), scale=SCALE if upscale else None),
-        TransparencyTarget(GLASS, SCENE, borrow=("emission",)),
     ]
-    if not clear:
-        targets.append(ModeTarget(NEAR, (TargetAttachment("colour", "rgba16f"), TargetAttachment("circle", "rgba16f")),
-                                  mips=True, scale=SCALE if upscale else None))
-    if upscale:
+    if upscale:                                              # the card: its depth the lift's, for the glass's test
         targets += [ModeTarget(MOTION, (TargetAttachment("colour", "rgba16f"),), scale=SCALE),
                     ModeTarget(UPSCALED, (TargetAttachment("colour", "rgba16f"),
-                                          TargetAttachment("emission", "rgba16f")))]
+                                          TargetAttachment("emission", "rgba16f")), depth=True)]
+    targets.append(TransparencyTarget(GLASS, card, borrow=("emission",)))
+    if not clear:
+        targets.append(ModeTarget(NEAR, (TargetAttachment("colour", "rgba16f"), TargetAttachment("circle", "rgba16f")),
+                                  mips=True))
     streams = [ModeStream(name, name, "instance", _layout(name), used=used_field(name)) for name in INSTANCE_STREAMS]
     streams += [ModeStream("wakes", "wakes", "storage", used=used_field("wakes")),
                 # The drift window (``pack_drift_stream``), the record's ``drift_stream`` field.
@@ -375,3 +361,23 @@ def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
 
 __all__ = ["DRIFT_OUT", "INSTANCE_STREAMS", "STORAGE_STREAMS", "buffer_bytes", "program", "target_sizes",
            "used_field", "variant_of"]
+
+
+def _upscale_passes(qsb, replace, linear) -> tuple:
+    """The whole-scene upscale's steps after the opaque scene (P2.2, P2.3): the camera's motion from the scene's depth,
+    the lift (the glow's emission bilinearly, it is soft, and the card's depth from the scene's at its unjittered
+    places, so the specks and the glass test against the kelp), then DLSS Quality writes the card's colour."""
+    from rendering.native.extruded_bubble_upscale import MOTION, UPSCALED, jitter_members
+    from rendering.native.mode import ModePass, PassGeometry, PassOutput, PassSampler, UpscaleStep
+
+    depth = PassSampler("uDepth", f"{SCENE}.depth", filter="nearest")
+    return (ModePass("scene_motion", qsb("eb_motion.frag"), "replace", target=MOTION,
+                     outputs=(PassOutput(True, replace),), geometry=PassGeometry(qsb("eb_motion.vert"), vertices=3),
+                     samplers=(depth,)),
+            ModePass("scene_lift", qsb("eb_lift.frag"), "replace", target=UPSCALED,
+                     outputs=(PassOutput(False), PassOutput(True, replace)),
+                     geometry=PassGeometry(qsb("eb_lift.vert"), vertices=3), depth_test="always", depth_write=True,
+                     samplers=(PassSampler("uScene", f"{SCENE}.colour", **linear),
+                               PassSampler("uEmission", f"{SCENE}.emission", **linear), depth)),
+            UpscaleStep("scene_dlss", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour", f"{UPSCALED}.colour",
+                        jitter=jitter_members()))

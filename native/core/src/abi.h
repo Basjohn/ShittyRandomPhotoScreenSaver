@@ -434,4 +434,8 @@
 //    pass drawing the scaled scene of a program with an upscale step, zero elsewhere (the motion pass's current pixel).
 // 72 (the same guide, P2.3): the upscale step's optional "bias", a scaled one-sample target's R16F/R32F/R8
 //    attachment handed to DLSS as its current-colour bias mask (the NGX bridge is version 4).
-#define SRPSS_NATIVE_CORE_ABI 72
+// 73 (the same guide, P2.3 as built): 72's bias is gone (DLSS's current models ignore the current-colour bias mask:
+//    the SDK guide 3.15, measured bit-identical), the NGX bridge back to version 3; ``u_upscale_jitter`` carries the
+//    frame's jitter on every pass of a program with an upscale step, so the card's passes after it can read the
+//    scaled scene's depth at its unjittered places.
+#define SRPSS_NATIVE_CORE_ABI 73

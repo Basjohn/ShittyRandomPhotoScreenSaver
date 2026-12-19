@@ -616,9 +616,8 @@ class UpscaleStep:
     attachment, its .rg in render pixels), into ``out`` (an unscaled surface-sized target's RGBA16F attachment, which
     the core makes with load/store); after the passes that drew them. ``jitter``: (member, x float, y float, sign)
     entries, the frame's jitter (NDC) times sign added to those floats of every pass drawing a scaled target;
-    ``ngx_jitter_sign``: the signs the jitter reaches NGX with (render pixels). ``bias`` (ABI 72, optional): a scaled
-    one-sample target's R16F/R32F/R8 attachment, DLSS's current-colour bias mask (1: the current frame's colour). One a
-    program; Vulkan with DLSS only. No pack."""
+    ``ngx_jitter_sign``: the signs the jitter reaches NGX with (render pixels). One a program; Vulkan with DLSS only.
+    No pack."""
 
     name: str
     colour: str
@@ -627,7 +626,6 @@ class UpscaleStep:
     out: str
     jitter: tuple[tuple[str, int, int, int], ...] = ()
     ngx_jitter_sign: tuple[int, int] = (1, 1)
-    bias: str = ""
 
     def declaration(self) -> dict:
         out = {"name": self.name, "upscale": "dlss", "colour": self.colour, "depth": self.depth,
@@ -635,8 +633,6 @@ class UpscaleStep:
                "jitter": [[str(m), int(x), int(y), int(sign)] for m, x, y, sign in self.jitter]}
         if tuple(self.ngx_jitter_sign) != (1, 1):
             out["ngx_jitter_sign"] = [int(v) for v in self.ngx_jitter_sign]
-        if self.bias:
-            out["bias"] = str(self.bias)
         return out
 
 

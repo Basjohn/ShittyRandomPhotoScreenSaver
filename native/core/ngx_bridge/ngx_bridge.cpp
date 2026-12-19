@@ -278,8 +278,7 @@ SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsig
 SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, void *feature,
                                              const SrpssNgxImage *color, const SrpssNgxImage *depth,
                                              const SrpssNgxImage *motion, const SrpssNgxImage *output,
-                                             const SrpssNgxImage *bias, unsigned renderWidth, unsigned renderHeight,
-                                             unsigned inputBaseX,
+                                             unsigned renderWidth, unsigned renderHeight, unsigned inputBaseX,
                                              unsigned inputBaseY, unsigned outputBaseX, unsigned outputBaseY,
                                              float jitterX, float jitterY, float motionScaleX, float motionScaleY,
                                              int reset, float frameTimeMs)
@@ -291,10 +290,6 @@ SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, 
     NVSDK_NGX_Resource_VK inDepth = resource(*depth);
     NVSDK_NGX_Resource_VK inMotion = resource(*motion);
     NVSDK_NGX_Resource_VK outColor = resource(*output);
-    // Version 4: the current-colour bias mask (1: the current frame's colour), at the inputs' base; none is no mask.
-    NVSDK_NGX_Resource_VK inBias = {};
-    if (bias)
-        inBias = resource(*bias);
     NVSDK_NGX_VK_DLSS_Eval_Params eval = {};
     eval.Feature.pInColor = &inColor;
     eval.Feature.pInOutput = &outColor;
@@ -313,11 +308,6 @@ SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, 
     eval.InMVSubrectBase.Y = inputBaseY;
     eval.InOutputSubrectBase.X = outputBaseX;
     eval.InOutputSubrectBase.Y = outputBaseY;
-    if (bias) {
-        eval.pInBiasCurrentColorMask = &inBias;
-        eval.InBiasCurrentColorSubrectBase.X = inputBaseX;
-        eval.InBiasCurrentColorSubrectBase.Y = inputBaseY;
-    }
     eval.InReset = reset;
     eval.InMVScaleX = motionScaleX;
     eval.InMVScaleY = motionScaleY;

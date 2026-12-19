@@ -23,12 +23,6 @@ VkFormat vulkanFormat(QRhiTexture *texture)
         return VK_FORMAT_R16G16B16A16_SFLOAT;
     case QRhiTexture::D32F:
         return VK_FORMAT_D32_SFLOAT;
-    case QRhiTexture::R16F:
-        return VK_FORMAT_R16_SFLOAT;
-    case QRhiTexture::R32F:
-        return VK_FORMAT_R32_SFLOAT;
-    case QRhiTexture::R8:
-        return VK_FORMAT_R8_UNORM;
     default:
         return VK_FORMAT_UNDEFINED;
     }
@@ -152,8 +146,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         return false;
     }
     if (!ensureView(m_views[0], f.colour, false, edge, error) || !ensureView(m_views[1], f.depth, true, edge, error)
-        || !ensureView(m_views[2], f.motion, false, edge, error) || !ensureView(m_views[3], f.out, false, edge, error)
-        || (f.bias && !ensureView(m_views[4], f.bias, false, edge, error)))
+        || !ensureView(m_views[2], f.motion, false, edge, error) || !ensureView(m_views[3], f.out, false, edge, error))
         return false;
 
     cb->beginExternal();
@@ -222,11 +215,6 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     };
     m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
                                       0, nullptr, 0, nullptr, 4, in);
-    if (f.bias) {
-        const VkImageMemoryBarrier mask = imageBarrier(f.bias, false, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                          VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 1, &mask);
-    }
     const auto image = [](QRhiTexture *texture, const View &view) {
         DlssImage i;
         i.image = quint64(texture->nativeTexture().object);
@@ -235,11 +223,9 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
         i.size = texture->pixelSize();
         return i;
     };
-    const DlssImage biasImage = f.bias ? image(f.bias, m_views[4]) : DlssImage {};
     const unsigned result = dlssEvaluate(m_device, vcb, m_feature, image(f.colour, m_views[0]),
                                          image(f.depth, m_views[1]), image(f.motion, m_views[2]),
-                                         image(f.out, m_views[3]), f.bias ? &biasImage : nullptr, f.render,
-                                         inputBase, outBase, f.jitter, m_reset,
+                                         image(f.out, m_views[3]), f.render, inputBase, outBase, f.jitter, m_reset,
                                          f.frameTimeMs);
     // Out: the out to shader-read for the passes that sample it; every access of the evaluate made visible before
     // what QRhi records next (its own barriers know nothing of the evaluate's stages).
@@ -248,10 +234,8 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
                                       0, nullptr, 0, nullptr, 1, &shown);
     cb->endExternal();
-    for (QRhiTexture *t : { f.colour, f.depth, f.motion, f.out, f.bias }) {
-        if (t)
-            t->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
-    }
+    for (QRhiTexture *t : { f.colour, f.depth, f.motion, f.out })
+        t->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
     if (result != 1) {
         *error = QStringLiteral("DLSS's evaluate failed (NGX 0x%1): %2\nNGX: %3").arg(result, 8, 16, QLatin1Char('0'))
                      .arg(facts(), dlssMessages().right(6000));

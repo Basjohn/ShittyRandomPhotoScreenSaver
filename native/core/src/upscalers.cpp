@@ -735,7 +735,7 @@ QJsonObject dlssRun(Bench &bench, void *device, int quality, const QString &name
         unsigned evaluated = 1;
         for (int i = 0; i < frames; ++i) {
             bench.stamp(uint32_t(2 * i), false);
-            const unsigned result = b.evaluate(device, cb, feature, &color, &depth, &motion, &output, nullptr, rw, rh, 0, 0,
+            const unsigned result = b.evaluate(device, cb, feature, &color, &depth, &motion, &output, rw, rh, 0, 0,
                                                0, 0, halton(i % phases + 1, 2) - 0.5f, halton(i % phases + 1, 3) - 0.5f,
                                                1.0f, 1.0f, i == 0 ? 1 : 0, 1000.0f / 60.0f);
             if (result != 1)
@@ -980,8 +980,7 @@ void dlssReleaseFeature(void *feature)
 }
 
 unsigned dlssEvaluate(quint64 device, void *commandBuffer, void *feature, const DlssImage &colour,
-                      const DlssImage &depth, const DlssImage &motion, const DlssImage &out, const DlssImage *bias,
-                      const QSize &render,
+                      const DlssImage &depth, const DlssImage &motion, const DlssImage &out, const QSize &render,
                       const QPoint &inputBase, const QPoint &outBase, const QPointF &jitter, bool reset,
                       float frameTimeMs)
 {
@@ -993,15 +992,13 @@ unsigned dlssEvaluate(quint64 device, void *commandBuffer, void *feature, const 
     const SrpssNgxImage d = frameImage(depth, false);
     const SrpssNgxImage m = frameImage(motion, false);
     const SrpssNgxImage o = frameImage(out, true);
-    const SrpssNgxImage k = bias ? frameImage(*bias, false) : SrpssNgxImage {};
     return b.evaluate(reinterpret_cast<void *>(quintptr(device)), commandBuffer, feature, &c, &d, &m, &o,
-                      bias ? &k : nullptr,
                       unsigned(render.width()), unsigned(render.height()), unsigned(inputBase.x()),
                       unsigned(inputBase.y()), unsigned(outBase.x()), unsigned(outBase.y()), float(jitter.x()),
                       float(jitter.y()), 1.0f, 1.0f, reset ? 1 : 0, frameTimeMs);
 #else
     Q_UNUSED(device) Q_UNUSED(commandBuffer) Q_UNUSED(feature) Q_UNUSED(colour) Q_UNUSED(depth) Q_UNUSED(motion)
-    Q_UNUSED(out) Q_UNUSED(bias) Q_UNUSED(render) Q_UNUSED(inputBase) Q_UNUSED(outBase) Q_UNUSED(jitter) Q_UNUSED(reset)
+    Q_UNUSED(out) Q_UNUSED(render) Q_UNUSED(inputBase) Q_UNUSED(outBase) Q_UNUSED(jitter) Q_UNUSED(reset)
     Q_UNUSED(frameTimeMs)
     return 0;
 #endif

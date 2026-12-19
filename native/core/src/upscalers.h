@@ -65,8 +65,7 @@ struct DlssImage
 // motion share one layout), the out's at `outBase`, both in rows from each image's first; `jitter` in render pixels.
 // The NGX result (1: success).
 unsigned dlssEvaluate(quint64 device, void *commandBuffer, void *feature, const DlssImage &colour,
-                      const DlssImage &depth, const DlssImage &motion, const DlssImage &out, const DlssImage *bias,
-                      const QSize &render,
+                      const DlssImage &depth, const DlssImage &motion, const DlssImage &out, const QSize &render,
                       const QPoint &inputBase, const QPoint &outBase, const QPointF &jitter, bool reset,
                       float frameTimeMs);
 } // namespace srpss_core

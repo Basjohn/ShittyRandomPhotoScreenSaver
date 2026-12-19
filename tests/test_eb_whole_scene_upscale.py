@@ -50,19 +50,41 @@ def test_off_the_program_has_no_scale_and_no_lift():
 def test_on_the_scene_is_scaled_single_sampled_and_upscaled_by_dlss():
     passes, targets = _built((4, True, False, "upscale"))
     assert targets["scene"].scale == (2, 3) and int(targets["scene"].samples) == 1
-    assert targets["near"].scale == (2, 3) and targets["motion"].scale == (2, 3)
-    assert targets["upscaled"].scale is None and targets["upscaled"].size is None
-    lift = passes["scene_lift"]           # the glow's emission only: DLSS writes the colour
+    assert targets["motion"].scale == (2, 3)
+    assert targets["upscaled"].scale is None and targets["upscaled"].size is None and targets["upscaled"].depth
+    lift = passes["scene_lift"]           # the glow's emission and the card's depth: DLSS writes the colour
     assert lift.target == "upscaled" and [o.write for o in lift.outputs] == [False, True]
+    assert (lift.depth_test, lift.depth_write) == ("always", True)
+    assert {s.name: s.texture for s in lift.samplers}["uDepth"] == "scene.depth"
     dlss = passes["scene_dlss"].declaration()
     assert (dlss["upscale"], dlss["colour"], dlss["depth"], dlss["motion"], dlss["out"]) == (
         "dlss", "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
-    assert dlss["bias"] == "glass.coverage"       # P2.3: the glass from the current frame
+    assert "bias" not in dlss                 # DLSS's current models ignore it (the SDK guide 3.15)
     order = list(passes)
-    assert (order.index("near_defocus") < order.index("scene_motion") < order.index("scene_lift")
+    assert (order.index("backdrop") < order.index("scene_motion") < order.index("scene_lift")
             < order.index("scene_dlss") < order.index("scene_bloom"))
     assert passes["scene_bloom"].declaration()["bloom"] == "upscaled.emission"
     assert passes["scene_show"].declaration()["scene"] == "upscaled.colour"
+
+
+def test_what_moves_on_its_own_draws_on_the_card_after_dlss():
+    """P2.3: the specks, the refraction's copy, the glass and the near layer draw on the card at its size after DLSS,
+    as they draw on the scene without it; DLSS antialiases the kelp, so its edge pass is not drawn."""
+    passes, targets = _built((4, True, False, "upscale"))
+    order = list(passes)
+    dlss = order.index("scene_dlss")
+    for name in ("specks", "background", "shells", "clusters", "beads", "trails", "kelp_near", "glass_resolve",
+                 "near", "near_defocus"):
+        assert order.index(name) > dlss, name
+    assert passes["specks"].target == "upscaled"
+    assert passes["background"].target == "upscaled"
+    assert targets["glass"].declaration()["transparency"]["of"] == "upscaled"
+    assert targets["near"].scale is None
+    assert passes["near_defocus"].onto == "upscaled"
+    assert "kelp_edges" not in passes
+    native, native_targets = _built((4, True, False))           # off: the scene itself, as today
+    assert native["specks"].target == "scene" and "kelp_edges" in native
+    assert native_targets["glass"].declaration()["transparency"]["of"] == "scene"
 
 
 def test_the_jitter_moves_raster_and_rays_together():
@@ -153,7 +175,7 @@ def test_the_lifts_sizes_are_the_cores_never_a_setting():
 
     fragment = shader_files()["eb_lift.frag"]
     block = fragment[fragment.index("uniform EbLift {"):fragment.index("} blk_EbLift;")]
-    assert set(re.findall(r"\b(u_\w+);", block)) == {"u_scene_item", "u_target_px"}     # the core fills both
+    assert set(re.findall(r"\b(u_\w+);", block)) == {"u_scene_item", "u_target_px", "u_upscale_jitter"}  # the core's
     assert content_rule() in fragment and "frame = floor(blk_EbLift.u_scene_item.zw)" in fragment
     assert "clamp(p / frame * content, vec2(0.5), content - 0.5)" in fragment     # never into the bucket's slack
     twice_n, d, twice_d = (float(v) for v in re.findall(r"frame \* ([\d.]+) \+ ([\d.]+)\) / ([\d.]+)", content_rule())[0])

@@ -1,8 +1,11 @@
 """Extruded Bubble's whole-scene upscale (Docs/Guides/Upscalers_DLSS_FSR.md, Steps 3, the build plan).
 
-The scene, its glass and its near layer are drawn at a render scale of the card (``SCALE``) under the core's scaled card
-(ABI 69: a surface-sized target's ``"scale"``, ``mode_content.cpp`` ``scaledSceneCard``), then brought to the card's
-size in ``UPSCALED``, which the bloom and the composite read exactly as they read the scene without it. Its switch is the
+The opaque scene (the kelp, the backdrop, the terrain) is drawn at a render scale of the card (``SCALE``) under the
+core's scaled card (ABI 69: a surface-sized target's ``"scale"``, ``mode_content.cpp`` ``scaledSceneCard``), then
+brought to the card's size in ``UPSCALED``; the specks, the glass and the near layer then draw on ``UPSCALED`` as they
+draw on the scene without the upscale, and the bloom and the composite read it exactly as they read the scene. P2.3 (19
+Dec): what moves on its own (the specks, the bubbles) lost its grain and ghosted through DLSS, and DLSS's current models
+ignore the current-colour bias mask (the SDK guide 3.15; measured bit-identical), so it never goes through DLSS. Its switch is the
 3D quality feature ``upscale`` (``core.settings.scene3d_quality_features``), carried as ``scene3d_upscale`` only while
 on, so the program, settings and records without it are today's to the byte.
 
@@ -41,6 +44,7 @@ def scaled_size(width: int, height: int) -> tuple[int, int]:
 _BLOCK = """layout(std140, binding = 0) uniform EbLift {
     vec4 u_scene_item;      // the core's: the card's scene in the target (its size, the frame the lift fills)
     vec2 u_target_px;       // the core's: the target's pixels
+    vec2 u_upscale_jitter;  // the core's: the frame's NDC jitter (ABI 73: on every pass of an upscaled program)
 } blk_EbLift;
 """
 
@@ -140,6 +144,7 @@ void main() {
     fragment = (version + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + _BLOCK + """
 layout(binding = 1) uniform sampler2D uScene;
 layout(binding = 2) uniform sampler2D uEmission;
+layout(binding = 3) uniform sampler2D uDepth;
 layout(location = 0) out vec4 FragColor;
 layout(location = 1) out vec4 Emission;
 void main() {
@@ -153,6 +158,12 @@ void main() {
     vec2 at = srpssSceneUv(clamp(p / frame * content, vec2(0.5), content - 0.5) / held);
     FragColor = textureLod(uScene, at, 0.0);
     Emission = textureLod(uEmission, at, 0.0);
+    // The card's depth (P2.3): the scene's nearest texel where this pixel's point was drawn, its unjittered place moved
+    // by the frame's jitter (drawn = unjittered + jitter * content / 2, the motion pass's rule), so the occlusion edge
+    // holds still under DLSS's stable colour.
+    vec2 drawn = clamp(p / frame * content + blk_EbLift.u_upscale_jitter * 0.5 * content, vec2(0.5), content - 0.5);
+    vec2 deep = vec2(textureSize(uDepth, 0));
+    gl_FragDepth = texelFetch(uDepth, ivec2(srpssSceneUv(drawn / deep) * deep), 0).r;
 }
 """)
     fragment = fragment.replace("CONTENT_RULE", content_rule())

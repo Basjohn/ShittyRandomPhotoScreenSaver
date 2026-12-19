@@ -309,14 +309,20 @@ the modes and primitive
    - [ ] **P2.3 (lead): particles and glass.** The cost decided it is worth building (19 Dec, low load, the paired 4K
      Kelp orbit takes from input 1200, 240 frames, `native_stream_cost`, Vulkan, evidence
      `performance/upscalers/20261219_cost`): the whole frame 6.78 ms median and 9.09 p90 native against 4.14 and 5.02
-     with DLSS, its evaluate 1.07 ms included (the kelp leaves 2.00 to 0.61 ms, the shells 0.84 to 0.42). Next DLSS's
-     current-colour bias mask (`InBiasCurrentColorMask`): the glass's own coverage (`glass.coverage`, the transparency
-     target's R16F revealage stored inverted: 1 where glass covers, at the scaled scene's size) handed to the evaluate
-     as the step's optional `"bias"` texture (bridge version 4, its subrect base the inputs'), no new pass; the specks
-     (additive in the scene) only if the glass alone does not answer, so they come from the current frame at render
-     resolution while the kelp and the terrain accumulate; judged on the same takes' 3x crops against native and
-     zero-mask DLSS. The NGX log level returns to warnings once nothing is being diagnosed (verbose formats every
-     evaluate).
+     with DLSS, its evaluate 1.07 ms included (the kelp leaves 2.00 to 0.61 ms, the shells 0.84 to 0.42). DLSS's
+     current-colour bias mask was built (ABI 72: the glass's coverage) and measured bit-identical to no mask: the SDK
+     guide (310.9.16, 3.15) says it "has not been introduced for use with latest models", only Preset F reads it, and
+     the guide's other masks (is-particle and the rest, 9.4) are research inputs. The 3x crops showed what DLSS costs
+     (4K Kelp orbit, input 1811): the faint specks mostly gone, small bubble rims faded, a large bubble's rim doubled
+     (it moves on its own; the motion knows the camera), the kelp itself held. So ABI 73 removes the mask and the
+     upscale variant draws only the opaque scene (the kelp, the backdrop, the terrain) through DLSS; the specks, the
+     refraction's copy, the glass and the near layer then draw on the card (`upscaled`) at its size, exactly as they
+     draw on the scene without the upscale, unjittered and never accumulated. The lift writes the card's depth from the
+     scene's nearest texel at the pixel's drawn place (its unjittered place plus the frame's jitter, the core's
+     `u_upscale_jitter`, which ABI 73 gives every pass of an upscaled program), so the glass and specks test against the
+     kelp with a still edge; DLSS antialiases the kelp, so `kelp_edges` is not drawn. Judged on the same takes' 3x crops
+     against native and the previous DLSS, and its cost on the same 240 frames. The NGX log level returns to warnings
+     once nothing is being diagnosed (verbose formats every evaluate).
 
 ## Proof
 

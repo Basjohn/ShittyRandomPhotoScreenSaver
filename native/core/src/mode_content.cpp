@@ -2177,7 +2177,7 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
     const QString label = QString::fromLatin1(pass.name);
     const QStringList allowed { QStringLiteral("name"), QStringLiteral("upscale"), QStringLiteral("colour"),
                                 QStringLiteral("depth"), QStringLiteral("motion"), QStringLiteral("out"),
-                                QStringLiteral("jitter"), QStringLiteral("ngx_jitter_sign"), QStringLiteral("bias") };
+                                QStringLiteral("jitter"), QStringLiteral("ngx_jitter_sign") };
     for (auto it = o.begin(); it != o.end(); ++it) {
         if (!allowed.contains(it.key())) {
             *error = QStringLiteral("upscale step '%1': unknown key '%2'").arg(label, it.key());
@@ -2281,25 +2281,10 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
         }
         pass.ngxJitterSign = QPointF(sx, sy);
     }
-    if (o.contains(QStringLiteral("bias"))) {   // ABI 72: a scaled one-sample target's one-channel attachment
-        if (!texture("bias", &pass.upscaleBias, &pass.upscaleBiasAttachment))
-            return false;
-        const TargetDeclaration &bias = program.targets.at(pass.upscaleBias);
-        const TargetFormat f = pass.upscaleBiasAttachment >= 0 ? bias.colour.at(pass.upscaleBiasAttachment).format
-                                                               : TargetFormat::RGBA8;
-        if (pass.upscaleBiasAttachment < 0 || !bias.scaled() || bias.samples != 1 || bias.cube
-            || (f != TargetFormat::R16F && f != TargetFormat::R32F && f != TargetFormat::R8)) {
-            *error = QStringLiteral("upscale step '%1': its bias is a scaled one-sample target's R16F, R32F or R8 "
-                                    "attachment").arg(label);
-            return false;
-        }
-    }
     colour.colour[pass.upscaleColourAttachment].read = true;
     colour.depthRead = true;
     colour.depthSampled = true;
     motion.colour[pass.upscaleMotionAttachment].read = true;
-    if (pass.upscaleBias >= 0)
-        program.targets[pass.upscaleBias].colour[pass.upscaleBiasAttachment].read = true;
     out.colour[pass.upscaleOutAttachment].loadStore = true;
     pass.upscale = true;
     pass.target = outTarget;
@@ -3738,9 +3723,6 @@ QJsonObject ModeProgram::toJson() const
                 { QStringLiteral("colour"), name(pass.upscaleColour, pass.upscaleColourAttachment) },
                 { QStringLiteral("depth"), name(pass.upscaleColour, -2) },
                 { QStringLiteral("motion"), name(pass.upscaleMotion, pass.upscaleMotionAttachment) },
-                { QStringLiteral("bias"), pass.upscaleBias >= 0 ? QJsonValue(name(pass.upscaleBias,
-                                                                                  pass.upscaleBiasAttachment))
-                                                                : QJsonValue() },
                 { QStringLiteral("out"), name(pass.target, pass.upscaleOutAttachment) },
                 { QStringLiteral("jitter"), jitter },
                 { QStringLiteral("ngx_jitter_sign"), QJsonArray { pass.ngxJitterSign.x(), pass.ngxJitterSign.y() } } });
@@ -4768,12 +4750,14 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
                     return false;
                 }
             }
-            if (pass.block.member("u_upscale_jitter")
-                && (!block.addToFloat("u_upscale_jitter", 0, extras->jitterNdc.x())
-                    || !block.addToFloat("u_upscale_jitter", 1, extras->jitterNdc.y()))) {
-                *error = QStringLiteral("pass '%1': u_upscale_jitter is not a vec2").arg(QString::fromLatin1(pass.name));
-                return false;
-            }
+        }
+        // ABI 73: the frame's NDC jitter on every pass that declares it, scaled or not (a pass on the card after the
+        // step reads the scaled scene's jittered textures at their unjittered places).
+        if (jitters && pass.block.member("u_upscale_jitter")
+            && (!block.addToFloat("u_upscale_jitter", 0, extras->jitterNdc.x())
+                || !block.addToFloat("u_upscale_jitter", 1, extras->jitterNdc.y()))) {
+            *error = QStringLiteral("pass '%1': u_upscale_jitter is not a vec2").arg(QString::fromLatin1(pass.name));
+            return false;
         }
     }
     if (extras && extras->current)
@@ -9024,10 +9008,6 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 frame.depth = scene->depth.get();
                 frame.motion = motion->colour[pass.upscaleMotionAttachment].get();
                 frame.out = out->colour[pass.upscaleOutAttachment].get();
-            }
-            if (pass.upscaleBias >= 0) {
-                const SceneTargets::Target *bias = m_targets.target(pass.upscaleBias);
-                frame.bias = bias ? bias->colour[pass.upscaleBiasAttachment].get() : nullptr;
             }
             frame.render = m_upscaleRender;
             frame.card = m_upscaleCard;

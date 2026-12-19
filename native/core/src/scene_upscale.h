@@ -24,7 +24,6 @@ struct SceneUpscaleFrame
     QRhiTexture *depth = nullptr;   // its depth (D32F)
     QRhiTexture *motion = nullptr;  // the motion (RGBA16F, its .rg in render pixels)
     QRhiTexture *out = nullptr;     // the card's colour (RGBA16F, made with load/store)
-    QRhiTexture *bias = nullptr;    // ABI 72: the current-colour bias mask (one channel, scaled), or none
     QSize render;                   // the scaled content's pixels
     QSize card;                     // the out's content pixels
     QPointF jitter;                 // this frame's, in render pixels as NGX reads it
@@ -67,7 +66,7 @@ private:
     QSize m_card;
     bool m_reset = true;
     int m_evaluations = 0;
-    View m_views[5]; // colour, depth, motion, out, bias
+    View m_views[4]; // colour, depth, motion, out
 };
 
 } // namespace srpss_core

@@ -44,7 +44,6 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     assert (step["colour"], step["depth"], step["motion"], step["out"]) == (
         "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
     assert len(step["jitter"]) == len(_step(declared)["jitter"]) and step["ngx_jitter_sign"] == [1, 1]
-    assert step["bias"] == "glass.coverage"
     targets = {t["name"]: t for t in layout["targets"]}
     colours = {c["name"]: c for c in targets["upscaled"]["colour"]}
     assert colours["colour"].get("load_store") is True and not colours["emission"].get("load_store")
@@ -61,8 +60,6 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     {"jitter": [["beads_u_projection", 8, 8, 1]]},    # two floats apart
     {"ngx_jitter_sign": [1, 0]},
     {"surprise": 1},                                  # an unknown key
-    {"bias": "scene.colour"},                         # a bias is one channel
-    {"bias": "upscaled.emission"},                    # and a scaled target's
 ])
 def test_a_malformed_step_is_refused(core, on_variant, edit):
     declared, packs = on_variant
