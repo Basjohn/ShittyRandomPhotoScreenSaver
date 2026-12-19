@@ -463,7 +463,12 @@ def test_acceptance_fixture_is_loaded_and_validated(tmp_path):
     from tools.visualizer_replay import native_record_identity as identity
     file = tmp_path / 'fixture.json'
     file.write_text(json.dumps({'mode': 'bubble', 'acceptance_fixture': {'tier': rs.tier('bubble')}, 'snapshot': {'widgets': {'spotify_visualizer': {'a_setting': 42}}}}), encoding='utf-8')
-    assert identity.load_settings_fixture(file, 'bubble') == {'a_setting': 42}
+    # A fixture is loaded input: the loader is its load seam, so it returns the section as migrated at load
+    # (proposal 5), its own values kept.
+    from core.settings.visualizer_migrations import migrate_visualizer_section
+    loaded = identity.load_settings_fixture(file, 'bubble')
+    assert loaded['a_setting'] == 42
+    assert loaded == migrate_visualizer_section({'a_setting': 42})
     with pytest.raises(ValueError):
         identity.load_settings_fixture(file, 'sphere')
 
