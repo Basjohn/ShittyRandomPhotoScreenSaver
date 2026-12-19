@@ -11,8 +11,8 @@ ordinary development loop in seconds or a few minutes, and reserve broad proof f
 a true platform milestone**.
 
 `Native_Parity_And_Timing_Proof.md` section 6 still owns the general rules: a moved hash is investigated before it is
-re-captured, and re-baselining is the operator's ruling on one of two grounds (9.2). This document narrows how the Visualizer
-recording corpus, warm windows, render branches and proof budgets are used.
+re-captured, and re-baselining is the operator's ruling on one of two grounds (9.2). This document narrows how the
+Visualizer recording corpus, warm windows, render branches and proof budgets are used.
 
 ---
 
@@ -85,27 +85,27 @@ to the existing modes (operator, 19 Dec). So the two layers do different jobs.
   over the operator's wallpapers, never by P.
 - **P stays minimal and is re-captured in batches.** Per mode it is the canonical window plus a pairwise branch set
   (decided 19 Dec, the operator asking for a middle ground): every value of every branch switch, and every pair of
-  values of any two switches, appears in some run. Neon Lake's full product of 192 becomes 9 runs (about 19 min to
-  about 1 min), Extruded Spectrum's 24 becomes 6 (7 before redundant rows were dropped). A drawing break that needs one switch or two switches together is
-  caught; only one that needs three or more at once can pass. The ladder it was chosen from, cheapest first: the
-  canonical window alone (misses any break in a branch drawing); plus all switches on and all off (each switch drawn
-  both ways, but a break visible only in a mix passes); pairwise; the full product. It is re-captured once after each
-  accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler change), queued with the
-  displays off; never per feature.
+  values of any two switches, appears in some run. Neon Lake's full product of 192 becomes 9 runs (about 19 min to about
+  1 min), Extruded Spectrum's 24 becomes 6 (7 before redundant rows were dropped). A drawing break that needs one switch
+  or two switches together is caught; only one that needs three or more at once can pass. The ladder it was chosen from,
+  cheapest first: the canonical window alone (misses any break in a branch drawing); plus all switches on and all off
+  (each switch drawn both ways, but a break visible only in a mix passes); pairwise; the full product. It is re-captured
+  once after each accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler change),
+  queued with the displays off; never per feature.
 - **The branch coverage contract (built 19 Dec).** `reactivity_settings.pairwise_rows` builds each set (a deterministic
-  greedy pick, first row in product order that covers the most uncovered pairs) and `reactivity_store.uncovered_variants`
-  judges it. For Neon Lake (`_neon_edges`: glow, sky, celestial body/rays, marks, lines, reflection, terrain origin: 9
-  runs) and Extruded Spectrum (`_es_edges`: smooth edges, bar fill, reflection, ghost, over the 22 classes that draw
-  something: 6 runs) the contract is that every pair of values of any two switches that some drawable program variant
-  holds is in the canonical or a sentinel run, which includes every value of every switch. It is not that every program
-  variant (192 and 22) is reached. What it catches: a break that needs one switch, or two together (the whole of what a
-  mix needs in practice: a pass that is skipped, bound or sorted wrongly under one setting or a pair). What it cannot
-  catch: a break visible only when three or more switches are set together, which can pass. Reachability of every
-  variant from settings is still proved, once, by the tests over the full product (`_neon_edges(True)`,
-  `_es_edges(True)`), so a variant no setting reaches stays a failing test; only drawing every one is dropped. The
-  other modes keep the exact contract (every material variant has a run). A change that makes a three-way interaction
-  matter, or a new switch, extends the levels in `reactivity_settings` and the set follows; the tests check the
-  pairwise property itself and fail when a run is removed.
+  greedy pick, first row in product order that covers the most uncovered pairs) and
+  `reactivity_store.uncovered_variants` judges it. For Neon Lake (`_neon_edges`: glow, sky, celestial body/rays, marks,
+  lines, reflection, terrain origin: 9 runs) and Extruded Spectrum (`_es_edges`: smooth edges, bar fill, reflection,
+  ghost, over the 22 classes that draw something: 6 runs) the contract is that every pair of values of any two switches
+  that some drawable program variant holds is in the canonical or a sentinel run, which includes every value of every
+  switch. It is not that every program variant (192 and 22) is reached. What it catches: a break that needs one switch,
+  or two together (the whole of what a mix needs in practice: a pass that is skipped, bound or sorted wrongly under one
+  setting or a pair). What it cannot catch: a break visible only when three or more switches are set together, which can
+  pass. Reachability of every variant from settings is still proved, once, by the tests over the full product
+  (`_neon_edges(True)`, `_es_edges(True)`), so a variant no setting reaches stays a failing test; only drawing every one
+  is dropped. The other modes keep the exact contract (every material variant has a run). A change that makes a
+  three-way interaction matter, or a new switch, extends the levels in `reactivity_settings` and the set follows; the
+  tests check the pairwise property itself and fail when a run is removed.
 
 ---
 
@@ -458,14 +458,14 @@ negative control found 12). Every other mode stays byte identity.
 
 ### 9.1 What a P frame is, and references captured before ABI 62
 
-**What P hashes.** `native_stream_player.py` draws each delivery in the native core's hidden host
-(`core.hidden_host`) and hashes the frame `scene.read(card)` returns: Qt Quick's composed frame of the native item
-alone, over a bare transparent root (`SCENE_QML`; Spectrum's own scene the same; "the player's alpha belongs to the
-native item"). The product's card fill, shadow and frame are Qt Quick items (`Docs/Architecture/Compositor_Architecture.md`),
-so they are not in the frame: wherever a carded mode draws nothing, its P frame is alpha 0, and every pixel a mode
-leaves below alpha 255 (a translucent sky, a glow over nothing, an antialiased edge) is judged as the mode drew it.
-The core clears its own surface at every drawn record. The product's window clears its swapchain image every frame,
-and the Studio draws over an opaque backing (`ui/studio/native_viewport.py`, `SCENE_BACKING`).
+**What P hashes.** `native_stream_player.py` draws each delivery in the native core's hidden host (`core.hidden_host`)
+and hashes the frame `scene.read(card)` returns: Qt Quick's composed frame of the native item alone, over a bare
+transparent root (`SCENE_QML`; Spectrum's own scene the same; "the player's alpha belongs to the native item"). The
+product's card fill, shadow and frame are Qt Quick items (`Docs/Architecture/Compositor_Architecture.md`), so they are
+not in the frame: wherever a carded mode draws nothing, its P frame is alpha 0, and every pixel a mode leaves below
+alpha 255 (a translucent sky, a glow over nothing, an antialiased edge) is judged as the mode drew it. The core clears
+its own surface at every drawn record. The product's window clears its swapchain image every frame, and the Studio draws
+over an opaque backing (`ui/studio/native_viewport.py`, `SCENE_BACKING`).
 
 **Before ABI 62 the hidden host never cleared.** From the hidden host's first form (13 Nov, a137e1087) until ABI 62
 (e27a94ff6, 8 Dec), its Qt Quick target was made with `PreserveColorContents`, so Qt Quick's clear never ran. Each
@@ -633,7 +633,8 @@ comparison receipt records original and current runtime and OS context. New capt
 historical OS context may be unknown.
 Other incompatible runtime changes require a decision. L remains meaningful because it is not a driver render result.
 
-A re-baseline is explicit (`capture` + reason), never the automatic response to a mismatch; its ground and who rules are 9.2.
+A re-baseline is explicit (`capture` + reason), never the automatic response to a mismatch; its ground and who rules are
+9.2.
 
 ### 11.1 Replacing readings after an intentional reactivity change
 
@@ -706,18 +707,20 @@ that sets a newer feature to anything but off (the newer names are reported, `le
 - **Captures stored before names (format 1)** hold digests only. Until they are converted, a check against one judges
   the geometry column and, where the record's layout is unchanged since the capture, the record column (the stored
   response view's layout fingerprint and schema id equal today's), with every newer feature held off. The settings, card
-  and blocks columns, and a record whose layout has gained or lost members, are reported as not judged. On 18 Dec 2026
-  that judges the record of Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum. Extruded Bubble, Shockwave
-  Grid and Waveform Ribbon name what they digest since 18 Dec 2026 (converted or captured fresh) and are judged on
-  every column. A check with no column left to judge says NOTHING JUDGED, never identical.
+  and blocks columns, and a record whose layout has gained or lost members, are reported as not judged. Since the
+  re-baseline of 19 December 2026 no stored capture is format 1: every mode's runs name what they digest. A check with
+  no column left to judge says NOTHING JUDGED, never identical.
 - **Converting them is the operator's call, at a re-baseline.** Re-running every capture is system-intensive and slow,
   so it waits for the operator, who orders one only after using the new settings for some time (18 Dec 2026: not before
   the current miscellaneous tasks are done and look right, or one or two more primitives have landed). At that point
-  each run converts (`--store capture --stored --layers L --convert`): it is replayed once and re-stored named only
-  where every column the old capture judges is identical at every input, or, where it judges none, `--proof` names a
-  passing P compare of the same material; a run that cannot convert keeps its stored digests and is reported. The old
-  file is kept beside its evidence. 18 Dec 2026 (operator's order): Extruded Bubble converted (13 of 13, by geometry);
-  Neon Lake and Waveform captured fresh, their P unable to prove them.
+  each run converts (`--store capture --stored --layers L --convert`, with `--backend opengl` for a store drawn under
+  OpenGL): it is replayed once and re-stored named only where every column the old capture judges is identical at every
+  input, or, where it judges none, `--proof` names a passing P compare of the same material; a run that cannot convert
+  keeps its stored digests and is reported. The old file is kept beside its evidence. A store drawn under another
+  graphics API than the run's is replaced only by a capture of every run of that file's layer (`--replace-backend`; the
+  old file kept as `*.before.json.xz`), judged per file, so a P-only re-baseline replaces the P files. 19 Dec 2026
+  (operator's standing order): every format-1 capture converted (33 of 33), then every store captured on Vulkan and
+  proven against the OpenGL-made one (Small_Changes 4.5).
 
 ---
 
@@ -797,9 +800,9 @@ never whole-run clean health. Receipt integrity establishes sink/retained-chain 
 resolved logical joins, production Qt swaps and physical response remain separate gates. Native freshness acceptance
 therefore stays unavailable even with `trace_sink_health=clean`.
 
-The audited CPU/binary gate passes 82 checks, including whole-pair loss, missing/extra/mutated/truncated segments,
-nonce mismatch, startup interruption, pruning, writer failure after dequeue, stalled producers, timeout then late
-completion, atomic sidecar failure and reserved-marker refusal. Run it with:
+The audited CPU/binary gate passes 82 checks, including whole-pair loss, missing/extra/mutated/truncated segments, nonce
+mismatch, startup interruption, pruning, writer failure after dequeue, stalled producers, timeout then late completion,
+atomic sidecar failure and reserved-marker refusal. Run it with:
 `python -m pytest -q tests/test_frame_trace_health.py tests/test_frame_trace.py tests/test_frame_trace_cadence_identity.py tests/test_frame_trace_cadence_native.py tests/test_frame_trace_cadence_long_gaps.py tests/test_frame_trace_gc.py tests/test_first_use_frame_trace_contract.py`.
 
 ---
@@ -812,14 +815,15 @@ The existing response tools remain valuable because they explain *why* L changed
 - mode adapters such as Waveform, Extruded Bubble, Neon Lake and Bubble response comparison;
 - new Tier 2 modes need a lightweight response adapter only where a meaningful visible measure exists.
 
-Capture an accepted reference response view with the baseline. Its source is the same native record that reaches
-the L digest seam, under the same frozen fixture and original input order. Store only explicitly whitelisted,
-pooled response measures in fixed input-index buckets (counts, minima, maxima and means); never store raw records,
-waveform samples, positions, trajectories or audio. Waveform's response adapter pools retained valid knot half-width
-and emission from the used ring slots, plus the used Pulse Rim appearance field while its native strength is
-positive. These are geometry/light input aggregates, not acoustic energy or visible contribution. Burst instance
-counts remain fixed-capacity draw structure, never event counts; burst/cohort rows are not pooled. Bind the view to its schema, recording/manifest, fixture and
-selected material/window, and publish it in the same transaction as the accepted L reference.
+Capture an accepted reference response view with the baseline. Its source is the same native record that reaches the L
+digest seam, under the same frozen fixture and original input order. Store only explicitly whitelisted, pooled response
+measures in fixed input-index buckets (counts, minima, maxima and means); never store raw records, waveform samples,
+positions, trajectories or audio. Waveform's response adapter pools retained valid knot half-width and emission from the
+used ring slots, plus the used Pulse Rim appearance field while its native strength is positive. These are
+geometry/light input aggregates, not acoustic energy or visible contribution. Burst instance counts remain
+fixed-capacity draw structure, never event counts; burst/cohort rows are not pooled. Bind the view to its schema,
+recording/manifest, fixture and selected material/window, and publish it in the same transaction as the accepted L
+reference.
 
 Extruded Bubble additionally pools positive reacted physical radii from the **used standalone-shell instance
 stream**, reporting `shells.radius.mean`, `shells.radius.max` and `shells.positive_instances`. Production
@@ -1013,10 +1017,10 @@ new expensive captures.
   Done 30 Nov: `recording_corpus.py init-master` copied all nine (never linked: link count 1), both copies verified
   against the manifest; the path lives only in the git-ignored `tools/baselines/reactivity/corpus.local.json`.
 - [x] Treat `logs/visualizer_recordings/` as a replaceable working corpus. Add a verify/restore path from the protected
-  master; never restore automatically from an unverified file.
-  Done 30 Nov: `recording_corpus.py verify [--master]`, `restore NAME|--missing` (only a missing file, only from a master
-  copy that verifies; a same-named file with another hash is refused, never replaced). Working copies are not marked
-  read-only: the attribute is shared by every hard link and `agent_handover.remove_tree` clears it to delete a link.
+  master; never restore automatically from an unverified file. Done 30 Nov: `recording_corpus.py verify [--master]`,
+  `restore NAME|--missing` (only a missing file, only from a master copy that verifies; a same-named file with another
+  hash is refused, never replaced). Working copies are not marked read-only: the attribute is shared by every hard link
+  and `agent_handover.remove_tree` clears it to delete a link.
 - [x] Recorder refuses to overwrite an admitted name. New recordings are staged, hashed, then explicitly admitted.
   Done 30 Nov: `record.clip_name` refuses every admitted name, even with its file missing (the GUI shows why); a take
   under a new name is staged in the working folder and admitted by `recording_corpus.py admit NAME --roles --reason`.
@@ -1042,11 +1046,11 @@ new expensive captures.
 - [x] Keep `nightsolong_acousticsoft1` as Tier 2 canonical take by default.
   Done 30 Nov: `CANONICAL[2]` (L and P); another take only through `CANONICAL_OVERRIDES` with a recorded decision.
 - [x] Admit `samesea_sustainedchallenge`; determine and commit the exact failure window from the current smoothing
-  evidence. Map it only to the modes/layers it genuinely exercises.
-  Done 30 Nov: inputs 3366-4085 (37.0-45.0 s, 720 inputs). From the replay traces that exposed the gap (Bubble's old hero
-  smoother against its unsmoothed twin, same recording SHA): the 8 s window with the largest smoothed-to-raw gap of
-  the big bubbles (.115; seconds 41-44 at .12-.15), lead-in included; on the same trace Extruded Bubble's busiest
-  big-bubble window (1 of 52). Bubble and Extruded Bubble, L only (simulation state, not presentation or delivery).
+  evidence. Map it only to the modes/layers it genuinely exercises. Done 30 Nov: inputs 3366-4085 (37.0-45.0 s, 720
+  inputs). From the replay traces that exposed the gap (Bubble's old hero smoother against its unsmoothed twin, same
+  recording SHA): the 8 s window with the largest smoothed-to-raw gap of the big bubbles (.115; seconds 41-44 at
+  .12-.15), lead-in included; on the same trace Extruded Bubble's busiest big-bubble window (1 of 52). Bubble and
+  Extruded Bubble, L only (simulation state, not presentation or delivery).
 - [x] Convert old Extruded Bubble alternate-offer coverage into short branch sentinels rather than deleting it.
   Variant b and three distinct Choice offers use L and P on `human_heavy1` inputs 2619-2978 (4 s, warm). The frozen
   fixture already resolves the old light-type-0 offer, so the explicitly admitted Deep Light edge replaces that
@@ -1082,18 +1086,18 @@ new expensive captures.
 
 - [x] `native_stream_player`: allocate a 4K P target (`--scale 4k`, store default; 3840 x 2112).
 - [x] Generate Oscilloscope deliveries at the expanded presentation before claiming product 4K geometry. A large target
-  alone does not rescale layout-dependent settings/record values: the short Oscilloscope image occupies roughly 445 x 250
-  pixels within its 3840 x 2112 target. `native_stream_cost` shares this rescale limitation. Existing target-scale
+  alone does not rescale layout-dependent settings/record values: the short Oscilloscope image occupies roughly 445 x
+  250 pixels within its 3840 x 2112 target. `native_stream_cost` shares this rescale limitation. Existing target-scale
   equivalence/control evidence remains diagnostic, not proof of expanded product geometry. Oscilloscope points are
   normalized. The first tool candidate projected its field/layout settings and card through production expansion
-  helpers; it is superseded by the actual expanded production-owner capture in 18.4. The projection implementation
-  is removed, and old projected provenance refuses rather than becoming a fallback. The explicit P presentation
-  definition lives in `reactivity_store.P_PRESENTATIONS`: Oscilloscope uses a 3840 x 2160 display at DPR 1, default
-  style. Its delivery header records the normalized method/dimensions/style; the player uses `--scale card` and
-  refuses double scaling, as does the stream-cost consumer. Native 46-input proof now draws a 3812 x 2132 item from
-  that display definition; the graticule/beam span the expanded scene, rather than its former 445 x 250 corner.
-  The lead inspected input 45's native image. Canonical L digests are unchanged. Other modes without a verified
-  presentation policy refuse acceptance P before native work; their target-allocation playback remains diagnostic.
+  helpers; it is superseded by the actual expanded production-owner capture in 18.4. The projection implementation is
+  removed, and old projected provenance refuses rather than becoming a fallback. The explicit P presentation definition
+  lives in `reactivity_store.P_PRESENTATIONS`: Oscilloscope uses a 3840 x 2160 display at DPR 1, default style. Its
+  delivery header records the normalized method/dimensions/style; the player uses `--scale card` and refuses double
+  scaling, as does the stream-cost consumer. Native 46-input proof now draws a 3812 x 2132 item from that display
+  definition; the graticule/beam span the expanded scene, rather than its former 445 x 250 corner. The lead inspected
+  input 45's native image. Canonical L digests are unchanged. Other modes without a verified presentation policy refuse
+  acceptance P before native work; their target-allocation playback remains diagnostic.
 - [x] Make diagnostic startup preparation deterministic without changing material simulation or product cadence.
   ABI 53's elapsed-time pipeline warm-up can withhold 1-2 initial material draws, with persistent pixel differences.
   In the 46-input Oscilloscope diagnostic, one initial native target-read request finishes all 7 units and draws
@@ -1140,15 +1144,17 @@ new expensive captures.
   publication. Vulkan repeats now stop at the first absolute-input difference and retain failed-capture hashes,
   progress and the differing image pointer; rejected captures are never reported as stored or as a Vulkan floor.
 - [x] Integrate all registry adapters and actual ordered resource bytes/changes (meshes/textures/removals), including
-  undrawn program epochs, pre-roll and scene recreation. Format 3 and the shared player/cost adapters are described
-  in 18.2. Root focused gate: 81 passed; source audit found no remaining transport blocker. Native Spectrum's selected
-  32-input Vulkan replay passes the exact-draw guard. This completes transport/mapping, not native readiness or P admission.
-- [x] Prove same-record diagnostic native resource readiness for the changed adapters. Selected ES replay on
-  ABI 56 refuses at input 0 with zero native draws: failure-only state reports two pending texture jobs, zero resident
-  textures and finished diagnostic pipeline warm-up. Evidence `native_core/fast_proof/20261130_resources56/{es_player,es_readiness}`.
-  ABI 57's explicitly versioned/default-off preparation policy resolves it through the canonical native resource path;
-  no extra material frame or rewritten delivery bytes/flags. The selected ES, Sphere, Neon Lake and Waveform Vulkan
-  checks pass; section 18.3 owns the build/receipts and their limits. This is diagnostic preparation, not production timing.
+  undrawn program epochs, pre-roll and scene recreation. Format 3 and the shared player/cost adapters are described in
+  18.2. Root focused gate: 81 passed; source audit found no remaining transport blocker. Native Spectrum's selected
+  32-input Vulkan replay passes the exact-draw guard. This completes transport/mapping, not native readiness or P
+  admission.
+- [x] Prove same-record diagnostic native resource readiness for the changed adapters. Selected ES replay on ABI 56
+  refuses at input 0 with zero native draws: failure-only state reports two pending texture jobs, zero resident textures
+  and finished diagnostic pipeline warm-up. Evidence
+  `native_core/fast_proof/20261130_resources56/{es_player,es_readiness}`. ABI 57's explicitly versioned/default-off
+  preparation policy resolves it through the canonical native resource path; no extra material frame or rewritten
+  delivery bytes/flags. The selected ES, Sphere, Neon Lake and Waveform Vulkan checks pass; section 18.3 owns the
+  build/receipts and their limits. This is diagnostic preparation, not production timing.
 - [ ] Later: implement diagnostic GPU-side tile hashing/reduction with one-pixel/small-region/full-region negative
   controls. Do not weaken current full-frame coverage until this proves equivalent detection.
 
@@ -1193,8 +1199,8 @@ no legacy hash acceptance is retained. Keep their observed native pixels, draw c
 historical evidence. No full canonical rerun is required to restore temporary compatibility, and permanent
 replacement references had not yet been captured at that boundary; §18.5 owns the subsequent permanent Oscilloscope set.
 
-- [x] Update `Native_Parity_And_Timing_Proof.md`, `Harness_Index.md`, `Docs/Guardrails.md` and tool help so they agree on
-  local-only master/working recordings, tiers, challenges, branch sentinels and run budgets.
+- [x] Update `Native_Parity_And_Timing_Proof.md`, `Harness_Index.md`, `Docs/Guardrails.md` and tool help so they agree
+  on local-only master/working recordings, tiers, challenges, branch sentinels and run budgets.
 - [x] Remove/retire old OpenGL routine baseline instructions where Vulkan is the sole judge.
 - [x] Tests cover missing/mutated recording, manifest mismatch, moved challenge window, uncovered branch, accidental
   re-baseline, too-costly run, worktree retirement, and protected-master immutability.
@@ -1224,24 +1230,23 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
     one registry layer-manifest lookup warning; validation layers were not enabled. The lead admits this fixed
     L/P branch sentinel from that evidence. It is not a permanent reference set, repeat-P determinism or live T
     acceptance; those gates remain distinct. The existing canonical on proof was reused without another replay.
-  - ES: sample policy, bar pass family (opaque/translucent/no bars), reflection and ghost dependencies. A no-bar
-    tuple or skipped pass cannot establish pixel coverage of a drawn branch.
-    At concrete High, the reachable program tuples are `{4, 8}` samples (Smooth Edges off/on) ×
-    `{opaque, translucent, no base bars}` × floor reflection off/on × ghost off/on: 24 finite tuples.
-    Twenty-two can draw material; the two no-base-bars/effects-off tuples are transparent negative controls,
-    never successful P coverage. No-base-bars with an enabled reflection or ghost is a real effect-only program.
-    Resolve named spec-owned setting edges through the actual activation/model/presentation applier and ES
-    parameter/style capture before calling its production predicate. Alpha edges preserve the fixture's RGB.
-    Keep all 24 reachable tuples explicit, partitioned by the production `pass_names`: 22 material-required tuples
-    need observed native coverage; the two skipped tuples need CPU record controls with positive source bar count,
-    valid geometry and positive fade but zero `drawn`/instances. They never need positive P baselines. Enabling either
-    effect returns a case to the material-required set. A smaller structural basis or CPU builder checks do not
-    admit missing positive tuples. The vertex shader admits a ghost only when the consumed peak exceeds its bar
-    by more than one logical field unit (`extruded_height(uploaded, height_scale) * bars_u_field[3]`); base bars
-    and reflections require bar height of at least 0.5 in those same units. These tests precede DPR, fit and camera
-    projection, so they are not physical-pixel or visible-area measurements. Mirror Faces' actual wallpaper/history is a separate
-    state/resource gate. Reuse the actual expanded DPR 1.5 and final fullscreen-fit receipts in §18.4 and the
-    Expanded Visualizer plan §0.6. Section18.6 owns subsequent sentinel/P-policy admission and the complete reference set.
+  - ES: sample policy, bar pass family (opaque/translucent/no bars), reflection and ghost dependencies. A no-bar tuple
+    or skipped pass cannot establish pixel coverage of a drawn branch. At concrete High, the reachable program tuples
+    are `{4, 8}` samples (Smooth Edges off/on) × `{opaque, translucent, no base bars}` × floor reflection off/on × ghost
+    off/on: 24 finite tuples. Twenty-two can draw material; the two no-base-bars/effects-off tuples are transparent
+    negative controls, never successful P coverage. No-base-bars with an enabled reflection or ghost is a real
+    effect-only program. Resolve named spec-owned setting edges through the actual activation/model/presentation applier
+    and ES parameter/style capture before calling its production predicate. Alpha edges preserve the fixture's RGB. Keep
+    all 24 reachable tuples explicit, partitioned by the production `pass_names`: 22 material-required tuples need
+    observed native coverage; the two skipped tuples need CPU record controls with positive source bar count, valid
+    geometry and positive fade but zero `drawn`/instances. They never need positive P baselines. Enabling either effect
+    returns a case to the material-required set. A smaller structural basis or CPU builder checks do not admit missing
+    positive tuples. The vertex shader admits a ghost only when the consumed peak exceeds its bar by more than one
+    logical field unit (`extruded_height(uploaded, height_scale) * bars_u_field[3]`); base bars and reflections require
+    bar height of at least 0.5 in those same units. These tests precede DPR, fit and camera projection, so they are not
+    physical-pixel or visible-area measurements. Mirror Faces' actual wallpaper/history is a separate state/resource
+    gate. Reuse the actual expanded DPR 1.5 and final fullscreen-fit receipts in §18.4 and the Expanded Visualizer plan
+    §0.6. Section18.6 owns subsequent sentinel/P-policy admission and the complete reference set.
   - Sphere is intentionally unprotected and deferred (operator, 1 Dec); no current branch/window/capture work.
     If reactivity protection is later admitted, review sample policy, shadow/soft-shadow eligibility, incoming/outtake
     cohorts and Vulkan winding. A selected outtake program alone would not establish a departing cohort draw.
@@ -1409,8 +1414,9 @@ and this transport does not change the L digest definition.
 Replay validates the sidecar before native work and verifies each input's payload batch again before applying that
 input's calls. It retains span metadata, live resources and the current batch, rather than every historical payload.
 Fresh scenes restore only that item's live state; removals cannot resurrect an old texture or mesh. Program changes
-detach the old replay item even on an undrawn input; the next drawn input creates a fresh scene. Older resourceful streams must be
-regenerated explicitly; settings-derived assets and placeholder textures cannot substitute for delivered bytes.
+detach the old replay item even on an undrawn input; the next drawn input creates a fresh scene. Older resourceful
+streams must be regenerated explicitly; settings-derived assets and placeholder textures cannot substitute for delivered
+bytes.
 
 The player and stream-cost tool share these adapters:
 
@@ -1421,16 +1427,16 @@ The player and stream-cost tool share these adapters:
 | Waveform Ribbon | Generic scene with the production Waveform program/schema | Actual floor resources; no synthetic floor factory or extra texture-wait material frames. |
 | Spectrum | Dedicated `spectrum_check.Scene/Stream` and native Spectrum item | Its own `present_raw`/settings contract; no generic program alias or generic warm setter. |
 
-Generic playback uses `diagnostic_warm_all_v2` (ABI 57); Spectrum identifies its distinct policy as `spectrum_record_v1`.
-The generic policy completes queued pipelines and prepares new texture/field generations through the existing
-canonical in-frame path in the same material record. It preserves delivered bytes/upload flags and existing jobs,
-requests no additional frame or readback, and starts disabled for ordinary product sources. Its resource-policy
+Generic playback uses `diagnostic_warm_all_v2` (ABI 57); Spectrum identifies its distinct policy as
+`spectrum_record_v1`. The generic policy completes queued pipelines and prepares new texture/field generations through
+the existing canonical in-frame path in the same material record. It preserves delivered bytes/upload flags and existing
+jobs, requests no additional frame or readback, and starts disabled for ordinary product sources. Its resource-policy
 checks occur only at new resource generations, never as an idle poll. This explicitly changes diagnostic upload
-scheduling; it does not establish product asynchronous-upload or timing parity. Older policy references refuse
-instead of being treated as interchangeable. Section 18.3 records the built native readiness/negative-control gate.
-Every material input submitted by the player must produce exactly one native draw. Adapter availability alone does
-not prove expanded geometry, pixel determinism or a permanent baseline. Spectrum's cost report explicitly marks
-scene-pass units unavailable and measures the whole record; the generic modes retain their unit/whole comparison.
+scheduling; it does not establish product asynchronous-upload or timing parity. Older policy references refuse instead
+of being treated as interchangeable. Section 18.3 records the built native readiness/negative-control gate. Every
+material input submitted by the player must produce exactly one native draw. Adapter availability alone does not prove
+expanded geometry, pixel determinism or a permanent baseline. Spectrum's cost report explicitly marks scene-pass units
+unavailable and measures the whole record; the generic modes retain their unit/whole comparison.
 
 A short diagnostic for one changed adapter, before references exist, is:
 
@@ -1448,10 +1454,9 @@ provenance already answer the question.
 ### 18.3 ABI 57 selected native readiness receipt (30 Nov)
 
 GitHub native-module run [46503448171](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/actions/runs/46503448171)
-built `828c81b96fc2373d606cf0c1fe6c3fea59d52f8b`, verified all 48 manifest files and deployed ABI 57 against
-Qt/PySide6 6.12.0 and MSVC 19.44.35230. Pyd SHA-256:
-`73be5c81bb807867259a7dd53162d460f5bea44e4b46f3d8b6d7a99a539d6e9d`.
-Log: `logs/build_runner_native_module_20261130_221140_666499.log`. Root's policy/transport focused gate passes 94 checks.
+built `828c81b96fc2373d606cf0c1fe6c3fea59d52f8b`, verified all 48 manifest files and deployed ABI 57 against Qt/PySide6
+6.12.0 and MSVC 19.44.35230. Pyd SHA-256: `73be5c81bb807867259a7dd53162d460f5bea44e4b46f3d8b6d7a99a539d6e9d`. Log:
+`logs/build_runner_native_module_20261130_221140_666499.log`. Root's policy/transport focused gate passes 94 checks.
 
 Only changed adapters were selected, serially; the existing Neon CPU delivery was reused. These are ordinary-card
 resource/readiness diagnostics, not a registry sweep or expanded acceptance set:
@@ -1465,9 +1470,9 @@ resource/readiness diagnostics, not a registry sweep or expanded acceptance set:
 | Spectrum cost, start 50/warm span 20 | 240 whole-record timing samples pass actual-draw/teardown checks; unavailable generic scene units are explicitly reported. | `spectrum_cost` |
 
 Spectrum's dedicated player had already passed the same 32-input/12-hash selection on ABI 56
-(`20261130_resources56/spectrum_player`); the ABI 57 cost check exercises its unchanged dedicated item.
-The selected short CPU captures each contain 547 inputs from `human_heavy1` at 5.5 seconds; the player warms only
-the required prefix. This proves startup/resource plumbing, not the complete material or every resource-transition branch.
+(`20261130_resources56/spectrum_player`); the ABI 57 cost check exercises its unchanged dedicated item. The selected
+short CPU captures each contain 547 inputs from `human_heavy1` at 5.5 seconds; the player warms only the required
+prefix. This proves startup/resource plumbing, not the complete material or every resource-transition branch.
 
 The explicitly selected field control is:
 
@@ -1476,11 +1481,12 @@ python native/core/python/field_check.py --module-dir release/native_module --ro
 ```
 
 All 11 controls pass: one first-record draw, field preparation in-frame with zero submitted/pending jobs, unchanged
-captured texture flags, ordinary policy-off job scheduling, exact output equality with the settled ordinary job,
-and a changed-threshold negative control. Host/composite teardown and Vulkan validation also pass. Evidence:
-`native_core/n5_2g/20261130_diagnostic57/summary.json`. The round is opt-in; existing default field rounds are unchanged.
-Target readback for this static field control occurs only after its first-record verdict and is separate from the
-material player's one-draw contract. Native freshness, physical response and complete expanded-mode P admission remain open.
+captured texture flags, ordinary policy-off job scheduling, exact output equality with the settled ordinary job, and a
+changed-threshold negative control. Host/composite teardown and Vulkan validation also pass. Evidence:
+`native_core/n5_2g/20261130_diagnostic57/summary.json`. The round is opt-in; existing default field rounds are
+unchanged. Target readback for this static field control occurs only after its first-record verdict and is separate from
+the material player's one-draw contract. Native freshness, physical response and complete expanded-mode P admission
+remain open.
 
 ### 18.4 Actual expanded production-owner diagnostic
 
@@ -1532,18 +1538,17 @@ Prefix/completion, serial owner ordering, explicit player success, positive stor
 unknown old-cost controls are covered by `tests/test_native_expanded_acceptance.py` and adjacent store/player tests.
 
 The full canonical tooling milestone also passes on 30 Nov: one 60 s `nightsolong_acousticsoft1` take, frozen
-Oscilloscope fixture, Vulkan only, actual expanded-owner method and ABI 57. Capture judges all 5,455 L inputs,
-captures all 5,455 expanded inputs with zero route/resource failures, and repeats native P with exact identity.
-Capture takes 610.7 s: ordinary L 20.8 s, expanded delivery 18.6 s, native capture/repeat 571.1 s. Its subsequent
-single compare matches every L column and all 5,455 P images in 331.3 s: L 21.5 s, expanded delivery 19.8 s,
-native rendering 289.9 s. The saved component estimate is 325.5 s, within 2% of measured compare wall time.
-Passing compare performs no response replay. The temporary L reference includes 61 response buckets; compressed
-L/P references total 145,072 bytes. Evidence reports are
-`native_core/fast_proof/20261130_full_owner57_capture/reactivity_baselines.json` and
+Oscilloscope fixture, Vulkan only, actual expanded-owner method and ABI 57. Capture judges all 5,455 L inputs, captures
+all 5,455 expanded inputs with zero route/resource failures, and repeats native P with exact identity. Capture takes
+610.7 s: ordinary L 20.8 s, expanded delivery 18.6 s, native capture/repeat 571.1 s. Its subsequent single compare
+matches every L column and all 5,455 P images in 331.3 s: L 21.5 s, expanded delivery 19.8 s, native rendering 289.9 s.
+The saved component estimate is 325.5 s, within 2% of measured compare wall time. Passing compare performs no response
+replay. The temporary L reference includes 61 response buckets; compressed L/P references total 145,072 bytes. Evidence
+reports are `native_core/fast_proof/20261130_full_owner57_capture/reactivity_baselines.json` and
 `native_core/fast_proof/20261130_full_owner57_compare/reactivity_baselines.json`; references remain under
-`.artifacts/scratch/reactivity_resume/full_owner57_store`. The preview CLI in 18.1 reads these measured costs.
-This earlier tooling proof preceded fixed-window and Glow-branch admission. Section 18.5.1 owns the subsequent
-complete Oscilloscope reference set. Do not repeat this take for an unrelated change or extend it into an all-mode sweep.
+`.artifacts/scratch/reactivity_resume/full_owner57_store`. The preview CLI in 18.1 reads these measured costs. This
+earlier tooling proof preceded fixed-window and Glow-branch admission. Section 18.5.1 owns the subsequent complete
+Oscilloscope reference set. Do not repeat this take for an unrelated change or extend it into an all-mode sweep.
 
 ### 18.5 Accepted response views and failure-only replay
 
@@ -1627,9 +1632,10 @@ from the native consumed bar lanes, before any permanent capture; compare never 
 | human_heavy1 | es_sustained_bar_level [2160,2700) | Maximum six-bucket mean uploaded mean bar level. |
 | ragdoll_quiet_intro_loud_end1 | es_bar_level_rise [1980,2520) | Maximum last-three minus first-three bucket mean uploaded mean bar level; input zero eligible. |
 
-Ties choose the earliest eligible window. All selected inputs are drawn with 29 bar instances. These are coarse
-bar excursion/sustained level/relative rise criteria, not onset counts or audio-loudness claims. Exact timestamps,
-recording/fixture SHAs and scores are retained in `20261201_es_regime_selection/selected_mode_enabled/selection_proposal.json`.
+Ties choose the earliest eligible window. All selected inputs are drawn with 29 bar instances. These are coarse bar
+excursion/sustained level/relative rise criteria, not onset counts or audio-loudness claims. Exact timestamps,
+recording/fixture SHAs and scores are retained in
+`20261201_es_regime_selection/selected_mode_enabled/selection_proposal.json`.
 
 Twenty-one missing High material tuples have current bounded native controls in
 `20261201_es_branch_controls/coverage_receipt.json`: each independently captures the original human_heavy1 prefix
@@ -1661,14 +1667,22 @@ Routine verification selects one affected case/layer through §18.1; intentional
 
 ### 18.7 Waveform Ribbon High material admission
 
-The lead admits the frozen Custom fixture, expanded 3840×2160/DPR 1.5/default P definition, and three fixed L windows: `waveform_pulse_excursion` [360,900), `waveform_sustained_width` [4500,5040), and `waveform_emission_rise` [90,630). Selection used respectively the sum of within-bucket pooled pulse ranges, mean retained knot width, and last-three minus first-three bucket mean emission. Each uses six fully drawn 90-input buckets and earliest ties; these describe consumed fields, not audio semantics. See `20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json`.
+The lead admits the frozen Custom fixture, expanded 3840×2160/DPR 1.5/default P definition, and three fixed L windows:
+`waveform_pulse_excursion` [360,900), `waveform_sustained_width` [4500,5040), and `waveform_emission_rise` [90,630).
+Selection used respectively the sum of within-bucket pooled pulse ranges, mean retained knot width, and last-three minus
+first-three bucket mean emission. Each uses six fully drawn 90-input buckets and earliest ties; these describe consumed
+fields, not audio semantics. See `20261201_waveform_regime_selection/actual_response_lanes/selection_proposal.json`.
 
-The `waveform_stages` L/P sentinel selects original anything_mixed2 [360,372), warming from input zero. The expanded owner records positive ribbon, fog, floor-give, prepass, live stray-cohort and active burst payloads; `20261201_waveform_stage_eligibility/eligibility_receipt.json` records the gates. The bounded Vulkan control `20261201_waveform_stage_native/child.json` drew 309 inputs after legitimate priming and read back the selected 12. This is stage eligibility and readback, not isolated visible-pass contribution. The permanent five-case High/Vulkan set is complete. Capture took 907.1 s and comparison 562.9 s; all five L cases
-and both P cases compare exactly, and both P captures repeat exactly in fresh processes. The committed files
-contain 7,087 L input entries and 5,467 P entries. Canonical input-zero priming legitimately leaves 63 undrawn entries;
-the canonical native child draws 5,392 of 5,455 inputs, and the stage-prefix child draws 309 of 372. All six native
-children across capture/repeats/comparison complete clean teardown. The selected P windows therefore contain
-5,404 actual readbacks plus 63 undrawn priming placeholders.
+The `waveform_stages` L/P sentinel selects original anything_mixed2 [360,372), warming from input zero. The expanded
+owner records positive ribbon, fog, floor-give, prepass, live stray-cohort and active burst payloads;
+`20261201_waveform_stage_eligibility/eligibility_receipt.json` records the gates. The bounded Vulkan control
+`20261201_waveform_stage_native/child.json` drew 309 inputs after legitimate priming and read back the selected 12. This
+is stage eligibility and readback, not isolated visible-pass contribution. The permanent five-case High/Vulkan set is
+complete. Capture took 907.1 s and comparison 562.9 s; all five L cases and both P cases compare exactly, and both P
+captures repeat exactly in fresh processes. The committed files contain 7,087 L input entries and 5,467 P entries.
+Canonical input-zero priming legitimately leaves 63 undrawn entries; the canonical native child draws 5,392 of 5,455
+inputs, and the stage-prefix child draws 309 of 372. All six native children across capture/repeats/comparison complete
+clean teardown. The selected P windows therefore contain 5,404 actual readbacks plus 63 undrawn priming placeholders.
 
 `20261201_waveform_high_capture/acceptance_receipt.json` binds reference hashes and child reports;
 `20261201_waveform_high_compare/reactivity_baselines.json` owns the comparison. Reuse this before-optimisation
@@ -1719,32 +1733,47 @@ Routine work selects an affected case/layer (§18.1); intentional replacement fo
 
 ### 18.9 Spectrum High material admission
 
-The admitted frozen codevariant-a Custom fixture and expanded 3840×2160/DPR 1.5/default P definition accompany three L-only windows: `spectrum_bar_excursion` [1620,2160), `spectrum_sustained_bar_level` [2160,2700), and `spectrum_bar_level_rise` [1980,2520). Each was selected once from six fully drawn 90-input buckets using respectively pooled mean-bar excursion, sustained mean, and last-three minus first-three mean; earliest ties, input zero eligible. These are consumed bar statistics, not audio semantics. The receipt `20261201_spectrum_regime_selection/selection_proposal.json` records identities and exact timestamps. The LF fixture SHA is `1b7f78503e92addb69db6e4802f2943646ce06c1c41a7729e109981aa44bcf20`; this is separate from the Spectrum smoothing investigation.
+The admitted frozen codevariant-a Custom fixture and expanded 3840×2160/DPR 1.5/default P definition accompany three
+L-only windows: `spectrum_bar_excursion` [1620,2160), `spectrum_sustained_bar_level` [2160,2700), and
+`spectrum_bar_level_rise` [1980,2520). Each was selected once from six fully drawn 90-input buckets using respectively
+pooled mean-bar excursion, sustained mean, and last-three minus first-three mean; earliest ties, input zero eligible.
+These are consumed bar statistics, not audio semantics. The receipt
+`20261201_spectrum_regime_selection/selection_proposal.json` records identities and exact timestamps. The LF fixture SHA
+is `1b7f78503e92addb69db6e4802f2943646ce06c1c41a7729e109981aa44bcf20`; this is separate from the Spectrum smoothing
+investigation.
 
-`20261201_spectrum_expanded_control/eligibility_receipt.json` records a CPU owner prefix [0,32), selected [20,32), actual expanded geometry and29positive-data bars. The dedicated Spectrum Vulkan control in
-`20261201_spectrum_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean
-teardown in2.074s, with preselected GPU/runtime and a hashed native module. The lead admits the material;
-the initial complete reference set, deterministic P repeat and comparison now pass. Physical smoothness/response
-remains the separate 8.14 hold, not an L/P claim.
+`20261201_spectrum_expanded_control/eligibility_receipt.json` records a CPU owner prefix [0,32), selected [20,32),
+actual expanded geometry and29positive-data bars. The dedicated Spectrum Vulkan control in
+`20261201_spectrum_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean teardown
+in2.074s, with preselected GPU/runtime and a hashed native module. The lead admits the material; the initial complete
+reference set, deterministic P repeat and comparison now pass. Physical smoothness/response remains the separate 8.14
+hold, not an L/P claim.
 
-The complete set has four L cases (7,075 input entries) and one P case (5,455 actual readbacks). Capture took
-690.3 s and comparison 360.8 s. Both capture children and the comparison child drew all 5,455 inputs, completed
-without a stop/error and reported clean teardown. L has no differing inputs and P is byte-identical.
-The references are `spectrum_L.json.xz` (128,276 bytes, SHA `199a2bb6c89f2439d39d9fe7b8151bce07571ed4ed0a9e0b9c7df6872463a49e`)
-and `spectrum_P_vulkan.json.xz` (43,588 bytes, SHA `9f12ea292975cb59e4621cf81ec00e8ada65d352944cda7a276cad6ce9cf09ae`).
+The complete set has four L cases (7,075 input entries) and one P case (5,455 actual readbacks). Capture took 690.3 s
+and comparison 360.8 s. Both capture children and the comparison child drew all 5,455 inputs, completed without a
+stop/error and reported clean teardown. L has no differing inputs and P is byte-identical. The references are
+`spectrum_L.json.xz` (128,276 bytes, SHA `199a2bb6c89f2439d39d9fe7b8151bce07571ed4ed0a9e0b9c7df6872463a49e`) and
+`spectrum_P_vulkan.json.xz` (43,588 bytes, SHA `9f12ea292975cb59e4621cf81ec00e8ada65d352944cda7a276cad6ce9cf09ae`).
 `20261201_spectrum_high_capture/acceptance_receipt.json` binds these files, exact current material/fixture/settings
-provenance and native child reports; `20261201_spectrum_high_compare/reactivity_baselines.json` owns comparison.
-Routine work selects an affected case/layer (§18.1); intentional replacement follows §11.1.
+provenance and native child reports; `20261201_spectrum_high_compare/reactivity_baselines.json` owns comparison. Routine
+work selects an affected case/layer (§18.1); intentional replacement follows §11.1.
 
 ### 18.10 Bubble High material admission
 
-The existing frozen Bubble fixture and expanded 3840×2160/DPR 1.5/default P definition accompany five L-only 720-input windows, all selected from eight fully drawn 90-input buckets with positive radius pools, earliest ties and input zero eligible. Existing `samesea` challenge material remains unchanged. The windows and consumed-radius criteria are recorded in `20261201_bubble_regime_selection/selection_proposal.json`: ragdoll `bubble_radius_rise` [1890,2610), anything `bubble_radius_excursion` [1530,2250), cindarellaman `bubble_sustained_large_radius` [3870,4590), dontyousee `bubble_max_radius_excursion` [4590,5310), and growingpains `bubble_sustained_mean_radius` [4680,5400). These are radius statistics, not onset counts or audio semantics.
+The existing frozen Bubble fixture and expanded 3840×2160/DPR 1.5/default P definition accompany five L-only 720-input
+windows, all selected from eight fully drawn 90-input buckets with positive radius pools, earliest ties and input zero
+eligible. Existing `samesea` challenge material remains unchanged. The windows and consumed-radius criteria are recorded
+in `20261201_bubble_regime_selection/selection_proposal.json`: ragdoll `bubble_radius_rise` [1890,2610), anything
+`bubble_radius_excursion` [1530,2250), cindarellaman `bubble_sustained_large_radius` [3870,4590), dontyousee
+`bubble_max_radius_excursion` [4590,5310), and growingpains `bubble_sustained_mean_radius` [4680,5400). These are radius
+statistics, not onset counts or audio semantics.
 
-`20261201_bubble_expanded_control/eligibility_receipt.json` records CPU owner prefix [0,32), selected [20,32), positive radius and alpha, ambient and trail payloads. The dedicated Bubble Vulkan control in
-`20261201_bubble_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean
-teardown in2.056s, with preselected GPU/runtime and a hashed native module. The lead admits this material;
-the initial complete reference set, deterministic P repeat and comparison now pass. The control does not isolate
-visible contribution of every pass or establish physical cadence.
+`20261201_bubble_expanded_control/eligibility_receipt.json` records CPU owner prefix [0,32), selected [20,32), positive
+radius and alpha, ambient and trail payloads. The dedicated Bubble Vulkan control in
+`20261201_bubble_expanded_native/control_receipt.json` confirms32actualdraws,12selectedhashes and clean teardown
+in2.056s, with preselected GPU/runtime and a hashed native module. The lead admits this material; the initial complete
+reference set, deterministic P repeat and comparison now pass. The control does not isolate visible contribution of
+every pass or establish physical cadence.
 
 The initial complete set has nine L cases (20,685 input entries) and one P case (5,455 actual readbacks). Capture took
 843.9 s and comparison 565.2 s; all three native children drew every input and completed clean teardown without
@@ -1771,8 +1800,8 @@ preserved, and all other 15 reference files (including all L files) remain byte-
 
 **Glow Brightness sentinel (16 Dec, an admission, no rebaseline).** The opt-in Glow Brightness (`db7f8c9de`, 12 Dec,
 after that morning's re-capture) gave Bubble a second program that the set did not list, so every Bubble capture was
-refused. `glow_brightness` (`:bubble_particle_glow_brightness=4`, L and P) runs on `human_heavy1` inputs [20,32), where the
-1 Dec owner receipt shows the ambient points and light drawn. Its 12 frames repeat exactly and all differ from plain
+refused. `glow_brightness` (`:bubble_particle_glow_brightness=4`, L and P) runs on `human_heavy1` inputs [20,32), where
+the 1 Dec owner receipt shows the ambient points and light drawn. Its 12 frames repeat exactly and all differ from plain
 Bubble's at the same inputs. The nine L readings and the one P reading from before are identical in the new files; the
 canonical L take and one L window were compared again on ABI 63 and match. `bubble_L.json.xz` is 364,444 bytes, SHA
 `8b85e47c302464e353e883fb69e7f41cedabafb3622c5e1f7bf0683682c30af7`; `bubble_P_vulkan.json.xz` is 47,116 bytes, SHA
@@ -1802,10 +1831,10 @@ The three admitted L windows reuse **rankings only** from
 | ragdoll_quiet_intro_loud_end1 | neon_terrain_drive_rise [0,540) | Maximum last-three minus first-three bucket mean pooled reaction-band drive. |
 
 These lanes are independent of static terrain size/origin through production logical capture, `frame_terms` and
-`bind_reaction`; unchanged frozen reactivity controls permit ranking reuse. Old fixture/settings provenance,
-geometry, resources, native pixels and visibility do **not** transfer. New captures bind the extended fixture.
-Each window has six complete all-drawn 90-input buckets; ties choose the earliest and input zero is valid, so the
-ragdoll window has no invented warm prefix. The measures describe consumed pulse/drives, not onset counts or audio loudness.
+`bind_reaction`; unchanged frozen reactivity controls permit ranking reuse. Old fixture/settings provenance, geometry,
+resources, native pixels and visibility do **not** transfer. New captures bind the extended fixture. Each window has six
+complete all-drawn 90-input buckets; ties choose the earliest and input zero is valid, so the ragdoll window has no
+invented warm prefix. The measures describe consumed pulse/drives, not onset counts or audio loudness.
 
 The authoritative finite High set remains all 192 program tuples from §17G. The actual resolved canonical
 fixture selects marks **off**, so the explicit 191 named L/P sentinels exclude only its matching tuple and cover
@@ -1825,20 +1854,25 @@ The lead admits these settings, windows and P policy from that evidence. Branch 
 prerequisites, not isolated visible contribution. The initial complete reference set, deterministic repeats and
 comparison now pass. Routine changes select the affected named case, rather than all 195 admitted cases.
 
-The complete set has 195 L cases (9,367 input entries) and 192 P cases (7,747 selected readbacks). Capture took
-1,960.8 s and comparison 1,300.4 s. All 576 fresh native children completed their original prefix, drew every input
-and reported clean teardown without a stop/error. All L entries and P readbacks compare identically. Publication
-reports `retired_material_keys={}`: only current material keys exist, with no stale entries to remove.
-The references are `shockwave_grid_L.json.xz` (177,712 bytes, SHA `eb6acff1cc90509f736964ed54adc37ae34886b5ee424769b817a1e1c14bb830`)
-and `shockwave_grid_P_vulkan.json.xz` (76,868 bytes, SHA `02eacb1c554de13659835901378305815ec18bb9e1fecb837c5845dcf5838667`).
+The complete set has 195 L cases (9,367 input entries) and 192 P cases (7,747 selected readbacks). Capture took 1,960.8
+s and comparison 1,300.4 s. All 576 fresh native children completed their original prefix, drew every input and reported
+clean teardown without a stop/error. All L entries and P readbacks compare identically. Publication reports
+`retired_material_keys={}`: only current material keys exist, with no stale entries to remove. The references are
+`shockwave_grid_L.json.xz` (177,712 bytes, SHA `eb6acff1cc90509f736964ed54adc37ae34886b5ee424769b817a1e1c14bb830`) and
+`shockwave_grid_P_vulkan.json.xz` (76,868 bytes, SHA
+`02eacb1c554de13659835901378305815ec18bb9e1fecb837c5845dcf5838667`).
 `20261201_shockwave_grid_high_capture/acceptance_receipt.json` binds the reference hashes, current material/fixture/
-settings provenance and child reports; `20261201_shockwave_grid_high_compare/reactivity_baselines.json` owns
-comparison. Intentional replacement follows §11.1; physical cadence and isolated visible-pass contribution remain
-separate gates.
+settings provenance and child reports; `20261201_shockwave_grid_high_compare/reactivity_baselines.json` owns comparison.
+Intentional replacement follows §11.1; physical cadence and isolated visible-pass contribution remain separate gates.
 
 ### 18.12 Extruded Bubble High material admission
 
-The existing frozen Tier 1 fixture, `samesea_sustainedchallenge`, variant b and three distinct Choice sentinels remain in use. The corrected Deep Light edge replaces the old light-type-0 sentinel because that offer resolves to the canonical frozen setting. The admitted expanded P owner uses 3840×2160/DPR 1.5/default. The five L windows below were selected once from actual positive used-shell radius fields; each has eight fully drawn 90-input buckets, positive shell/pool counts and earliest ties, with input zero eligible. These are shell-radius statistics, not audio or event semantics.
+The existing frozen Tier 1 fixture, `samesea_sustainedchallenge`, variant b and three distinct Choice sentinels remain
+in use. The corrected Deep Light edge replaces the old light-type-0 sentinel because that offer resolves to the
+canonical frozen setting. The admitted expanded P owner uses 3840×2160/DPR 1.5/default. The five L windows below were
+selected once from actual positive used-shell radius fields; each has eight fully drawn 90-input buckets, positive
+shell/pool counts and earliest ties, with input zero eligible. These are shell-radius statistics, not audio or event
+semantics.
 
 | Recording | Fixed L-only window | Consumed-radius criterion |
 | --- | --- | --- |
@@ -1848,22 +1882,25 @@ The existing frozen Tier 1 fixture, `samesea_sustainedchallenge`, variant b and 
 | dontyouseemetrying_mixed | eb_shell_max_radius_excursion [3060,3780) | Sum of within-bucket maximum-radius ranges. |
 | growingpains_triplehitbeat | eb_shell_sustained_mean_radius [4410,5130) | Eight-bucket mean pooled mean radius. |
 
-The selection receipt is `20261201_eb_regime_selection/shell_radius/selection_proposal.json`. Expanded CPU owner controls for canonical and the existing branch inputs are in `20261201_eb_expanded_controls/`; the corrected Deep Light control has its own receipt. Positive payloads and arena writes are prerequisites, not isolated visibility. The bounded native controls in
-`20261201_eb_expanded_native/coverage_receipt.json` pass for canonical and all four distinct branches. Canonical
-draws 32 original inputs; the other cases each draw 2,631, hashing only their selected 12 inputs. All use the same
-preselected Vulkan runtime/module and complete clean teardown. Their wall times are 2.519/41.937/25.525/21.674/22.262 s;
-the redundant Sunlit Surface control is retained as CPU evidence and was not redrawn. The lead admits the material.
-The initial complete reference set, deterministic repeats and comparison now pass. The accepted 114.25 s EB L
-cost is not an optimisation target; physical cadence remains a separate hold.
+The selection receipt is `20261201_eb_regime_selection/shell_radius/selection_proposal.json`. Expanded CPU owner
+controls for canonical and the existing branch inputs are in `20261201_eb_expanded_controls/`; the corrected Deep Light
+control has its own receipt. Positive payloads and arena writes are prerequisites, not isolated visibility. The bounded
+native controls in `20261201_eb_expanded_native/coverage_receipt.json` pass for canonical and all four distinct
+branches. Canonical draws 32 original inputs; the other cases each draw 2,631, hashing only their selected 12 inputs.
+All use the same preselected Vulkan runtime/module and complete clean teardown. Their wall times are
+2.519/41.937/25.525/21.674/22.262 s; the redundant Sunlit Surface control is retained as CPU evidence and was not
+redrawn. The lead admits the material. The initial complete reference set, deterministic repeats and comparison now
+pass. The accepted 114.25 s EB L cost is not an optimisation target; physical cadence remains a separate hold.
 
-The complete set has thirteen L cases (22,125 input entries) and five P cases (6,895 selected readbacks). Capture
-took 2,135.1 s and comparison 1,654.1 s. All fifteen fresh native children drew every original prefix input,
-reported no stop/error and completed clean teardown. All L entries and P readbacks compare identically.
-The references are `extruded_bubble_L.json.xz` (400,588 bytes, SHA `b26a46a81dae57079bad925d1eb01781392b8f5fb3e082605fd6ef2791d5d359`)
-and `extruded_bubble_P_vulkan.json.xz` (58,912 bytes, SHA `1dc63a24eb945c3606ee5c8780772cfd4818a253c11393be755ab68c472bfb5c`).
-`20261201_extruded_bubble_high_capture/acceptance_receipt.json` binds current material/fixture/settings provenance
-and all child reports. The sibling `key_migration_receipt.json` records removal of eleven obsolete keys per layer
-after comparison, including the superseded light-type-0 identity. Admitted entry mappings retain identical
-before/after hashes and raw pre-migration files remain evidence; no reading was changed or recaptured.
+The complete set has thirteen L cases (22,125 input entries) and five P cases (6,895 selected readbacks). Capture took
+2,135.1 s and comparison 1,654.1 s. All fifteen fresh native children drew every original prefix input, reported no
+stop/error and completed clean teardown. All L entries and P readbacks compare identically. The references are
+`extruded_bubble_L.json.xz` (400,588 bytes, SHA `b26a46a81dae57079bad925d1eb01781392b8f5fb3e082605fd6ef2791d5d359`) and
+`extruded_bubble_P_vulkan.json.xz` (58,912 bytes, SHA
+`1dc63a24eb945c3606ee5c8780772cfd4818a253c11393be755ab68c472bfb5c`).
+`20261201_extruded_bubble_high_capture/acceptance_receipt.json` binds current material/fixture/settings provenance and
+all child reports. The sibling `key_migration_receipt.json` records removal of eleven obsolete keys per layer after
+comparison, including the superseded light-type-0 identity. Admitted entry mappings retain identical before/after hashes
+and raw pre-migration files remain evidence; no reading was changed or recaptured.
 `20261201_extruded_bubble_high_compare/reactivity_baselines.json` owns comparison. Routine work selects only the
 affected case/layer (§18.1); intentional replacement follows §11.1.

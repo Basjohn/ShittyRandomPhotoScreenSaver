@@ -203,24 +203,17 @@ The operator's items:
   - Neon Lake: 195 entries captured fresh;
   - Waveform: 5 entries captured fresh.
 
-  Neon Lake and Waveform were captured fresh because their old L judged nothing and their stored P could not prove the
-  behaviour. Old files are in `.artifacts/evidence/visualizers/<mode>/reactivity_convert/20261218_*`. Left:
+  The re-baseline of 19 Dec (operator's standing order: when appropriate, without asking; idle system, displays off)
+  made every store named and drawn on Vulkan, the Vulkan-only controls at their stored values (the identity run starts
+  the Vulkan backend; `--backend opengl` keeps the old route). Bubble, DevCurve, Extruded Spectrum, Oscilloscope and
+  Spectrum converted first as made (33 of 33 runs proven against their format-1 captures), then every store of eight
+  modes was captured on Vulkan with `--replace-backend` and proven against the OpenGL-made store it replaced: every L
+  run identical except Extruded Bubble's variant b (it sets Atmosphere and the other Vulkan-only controls); every P run
+  identical except Waveform's (its old P predated its renderer work) and Extruded Bubble's (the old P was ABI 62). The
+  branch sets are pairwise covering arrays (Fast_Reactivity_Baselines 1.2: Neon Lake 192 to 9 runs, Extruded Spectrum 24
+  to 6; the old names retired at the capture). Old files and the proof are in
+  `.artifacts/evidence/visualizers/<mode>/reactivity_rebaseline/20261219_*` and
+  `.artifacts/evidence/visualizers/rebaseline_20261219_cross_backend*.json`. Left:
   - [ ] A run that sets a feature newer than its capture to anything but off is refused before replay (11.2). Today the
         newer names are only reported (`left_out`).
   - [ ] `--proof` binds the P report's module and runtime identity to the replay's.
-  - [ ] The stored P of Neon Lake and Waveform. Neon Lake's canonical P differs from frame 0, because its features
-        landed after that capture. Waveform's canonical P has stale material provenance, so its compare refuses.
-        Re-baselining P is the operator's call (Fast_Reactivity_Baselines 9.2): much later, around 4am on an idle
-        system, after the defects and settings bugs with their stalls are dealt with (operator, 18 Dec).
-  - [ ] Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum convert with `--convert` when the operator orders
-        it (the same late, idle window); their record column is judged, so each is proven by its own replay.
-  - [x] First, the identity run starts the Vulkan backend (19 Dec, `start_identity_backend`: the owner's
-        `start_quick_backend` on the run's module, refused unless Vulkan on that core; `--backend opengl` keeps the old
-        route), so the seven Vulkan-only controls are drawn at their stored values, not off. Every stored run that sets
-        one of them (Extruded Bubble's variant b at least) moves with the re-baseline.
-  - [x] The branch sets as pairwise covering arrays (19 Dec, Fast_Reactivity_Baselines 1.2): Neon Lake 192 to 9 runs,
-        Extruded Spectrum 24 to 6 (`pairwise_sets.pairwise_rows`, which drops a row a later pick made redundant; the sentinels are generated from the edges). Neither
-        mode has a Vulkan-only control (all seven are Extruded Bubble's), so the sets hold none. The old sentinel names
-        that are not in the sets retire at the re-baseline (the capture publishes, then deletes the stored runs whose
-        material key is no longer declared, and prints `retired N obsolete keys`); the 9 and 7 kept names are unchanged,
-        so nothing new is drawn for them.

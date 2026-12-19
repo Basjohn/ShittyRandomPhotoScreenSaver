@@ -138,14 +138,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   per-layer upscale (Waveform's whole frame is below one DLSS evaluate; Extruded Bubble's opaque layer nets under 1 ms).
   The upscaler's next step is Extruded Bubble's whole-scene upscale (motion vectors, glass and particle masks), after
   the glass run's lossless work (Performance, the glass-run box: 4.5 ms median, 14.4 ms p90 at 4K) and after (3). **In
-  flight (19 Dec ~08:15):** the exit fix and the pairwise sets are merged (cc4cd048b, 7931842b7), and settings proposals
-  10 and 8 (6e0a10810). The lead's re-baseline batch runs on the idle system from bead-base
-  (`.artifacts/scratch/lead/rebaseline.sh`, log `rebaseline.log`): L `--convert` for Bubble, DevCurve, Extruded
-  Spectrum, Oscilloscope and Spectrum; Neon Lake (`shockwave_grid`) L and P, Waveform P and Extruded Bubble L and P
-  captured with `--replace-backend`; then check each step (a refusal is reported, never forced), commit the stores,
-  update Small_Changes 4.5 and Fast_Reactivity_Baselines 11.2. Next: proposal 5 by a fresh Opus helper after the 5-hour
-  reset (above 75% one working agent), then 3, 1 with 4, 2 with 6; Phase 2's next migration batches; the glass run's
-  lossless work; the full build.
+  flight (19 Dec ~11:00):** the re-baseline is done (Small_Changes 4.5: every store named and drawn on Vulkan, proven
+  against the OpenGL-made ones). Settings proposals 10, 8 and 5 are merged (5 with its audited follow-ups: migrations
+  once at load, quarantine, never a session on unmigrated data). Next: proposal 3, then 1 with 4, 2 with 6, by the Opus
+  helper, each audited; a chunked full-suite run by a subagent after proposal 3 (focused runs missed six spec reds for a
+  morning); Phase 2's next migration batches; the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
