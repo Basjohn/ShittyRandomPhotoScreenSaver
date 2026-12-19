@@ -13,6 +13,13 @@ frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## 3. Side defects
 
+- [ ] **Windows refuses precise timers when Settings opens (operator's log, 19 Dec 13:52:
+      "QEventDispatcherWin32Private::registerTimer: Failed to create a precise timer with interval 20 ms, downgrading to
+      a coarse one", three times).** A precise timer on Windows is a multimedia timer, a scarce kind;
+      `core/threading/manager.py` `recurring_timer_type` makes every recurring timer up to 1,000,000 ms precise, so
+      second- and minute-long refreshes may hold the slots the 20 ms ones then miss. Next (Workhorse): count the live
+      precise timers at the Settings open (their owners and intervals), confirm, and make precise only what needs sub-20
+      ms accuracy (coarse beyond); never the 90 Hz pacer, presentation or cadence.
 - [ ] **Watch, no work owed: one transient Vulkan frame in Extruded Bubble's P repeat (19 Dec, the re-baseline).** The
       capture's repeat (a fresh player process) drew input 149 differently once (`f91c9865…` against the first pass's
       `9fbadbcb…`; `20261219_capture_extruded_bubble`), so that capture was refused. Not reproduced: the same capture on

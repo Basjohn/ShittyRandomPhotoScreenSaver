@@ -139,12 +139,17 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   The upscaler's next step is Extruded Bubble's whole-scene upscale at DLSS Quality, taken now beside (3) (operator, 19
   Dec afternoon: nothing waits on the settings work; a harness stage control until the settings row exists): measured to
   net about 3.8 ms median and 13 ms p90 where the bubbles come close (Upscalers guide, the prototype's order: an Auto
-  Rotate Kelp take first, then jitter, depth, camera motion vectors and the evaluate). **In flight (19 Dec ~13:30):**
-  the re-baseline is done (Small_Changes 4.5: every store named and drawn on Vulkan, proven against the OpenGL-made
-  ones). Settings proposals 10, 8 and 5 are merged (5 with its audited follow-ups: migrations once at load, quarantine,
-  never a session on unmigrated data). Next: proposal 3, then 1 with 4, 2 with 6, by the Opus helper, each audited; the
-  chunked full suite again after proposal 3; Phase 2's next migration batches (Workhorse); the whole-scene upscale
-  prototype (lead); the glass run's lossless work; the full build.
+  Rotate Kelp take first, then jitter, depth, camera motion vectors and the evaluate). **In flight (19 Dec ~16:00):**
+  the re-baseline is done (Small_Changes 4.5); settings proposals 10, 8 and 5 are merged. Proposal 3 (frozen stored
+  values) is built and audited: its two findings (the saver's transition menu and the transition repair mutating a
+  frozen section) are being fixed at the owner on its branch, then it merges; proposals 1 and 4 are designed (the
+  guide's sections 1 and 4) and step 1 goes to a fresh Opus helper; then 2 with 6; the chunked full suite after proposal
+  3. The store provenance fix (a mode's settings hash covers only the keys it reads, `--readmit-provenance`; the gate
+  covers eight modes again) is on the Workhorse's branch `worktree-readmit`, reviewed, to merge. The whole-scene upscale
+  P1 (ABI 69, the scaled scene with a bilinear lift; Upscalers guide, Steps 3) is landed and building; next its take
+  with `--scene3d extruded_bubble_upscale=On` on the auto-orbit fixture, sheets and cost, then P2 (DLSS's evaluate,
+  jitter, motion vectors). The 3D Quality page redesign (Scene3D_Quality_Architecture.md 8.1, operator 19 Dec) follows
+  the timer side defect on the Workhorse. Phase 2's migration batches; the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
