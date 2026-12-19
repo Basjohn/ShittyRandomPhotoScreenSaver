@@ -1237,6 +1237,13 @@ def get_next_visualizer_preset_ordinal(mode: str) -> int:
     return max(slots) + 2
 
 
+def get_loaded_preset_names(mode: str) -> List[str]:
+    """The display names of the list *mode* holds now, read without building it: an unbuilt mode answers its
+    Custom-only seed. A key for results derived from the catalogue (``catalogue_state``): a mode's first read
+    replaces its seed (a built mode always holds an authored preset beside Custom), so the key changes then."""
+    return [p.name for p in _PRESETS.get(mode, ())]
+
+
 def get_preset_names(mode: str) -> List[str]:
     """Return display names for the mode's presets."""
     return [p.name for p in get_presets(mode)]

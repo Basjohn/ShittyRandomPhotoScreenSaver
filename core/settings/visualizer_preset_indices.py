@@ -80,8 +80,13 @@ def _catalogue_identities(mode: str) -> list[str]:
 
 
 def catalogue_state() -> tuple[tuple[str, ...], ...]:
-    """Every registered mode's catalogue identities in slot order: all that index resolution reads of the presets."""
-    return tuple(tuple(_catalogue_identities(mode)) for mode in VISUALIZER_MODE_IDS)
+    """Every registered mode's catalogue identities in slot order, as loaded: all that index resolution reads of the
+    presets. The key of results derived from the catalogue (the normaliser's outputs, a store's write pairs), so it
+    reads no folder: an unread mode answers its Custom-only seed, and its first read changes the key (asking every
+    mode for its names read all nine on the first normalisation, ~0.7 s; the worker's first configure reads one)."""
+    from core.settings.visualizer_presets import get_loaded_preset_names
+    return tuple(tuple(preset_identity(name) for name in get_loaded_preset_names(mode))
+                 for mode in VISUALIZER_MODE_IDS)
 
 
 def catalogue_signature(identities: list[str]) -> str:

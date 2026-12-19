@@ -141,8 +141,10 @@ A page whose mode changed on disk while the process ran now opens on the catalog
 moment later, its slider on the stored preset found again by identity (it opened on the new catalogue before;
 `tests/test_visualizer_preset_references.py` waits for the owner).
 
-Every mode's catalogue is already read at startup: the settings load's first normalisation asks every mode's
-identities (`catalogue_state`), about 0.7 s for nine modes, before any window. A reload replaces a list rather than
+Every mode's catalogue is already read at startup: the settings load resolves every mode's preset index, about 0.7 s
+for nine modes, before any window. The canonicaliser's catalogue key (`catalogue_state`) reads only the lists already
+loaded (an unread mode answers its Custom-only seed), so a process that resolves one mode, like the engine worker's
+first configure, reads that mode alone. A reload replaces a list rather than
 re-seeding it, so no later path reads a catalogue for the first time.
 
 The catalogue's disk owner is one daemon thread in `core/settings/visualizer_presets.py` (`_CatalogueDiskOwner`). It

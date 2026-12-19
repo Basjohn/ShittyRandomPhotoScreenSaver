@@ -2,7 +2,7 @@
 proposal 8).
 
 Every settings write goes to the ordered writer (``JsonSettingsStore.sync`` only admits a snapshot); the preset
-catalogue is read whole at startup (the settings load asks every mode's catalogue) and checked against the disk by its
+catalogue is read whole at startup (the settings load resolves every mode's preset index) and checked against the disk by its
 disk owner (``visualizer_presets.check_presets_on_disk``), and what the GUI thread asks of it (a preset's file, the
 presets folder) is answered from memory. These tests run the
 saver's clicks, a display move's Save, Settings opening a mode page, a Settings edit and Studio edits with every

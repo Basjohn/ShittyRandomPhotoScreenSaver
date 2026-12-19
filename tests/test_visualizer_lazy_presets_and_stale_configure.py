@@ -136,6 +136,9 @@ request = offline_activation_request(mode, 0, None, None)      # what the main s
 activation = {key: request[key] for key in ACTIVATION_KEYS}
 for name in vp.MODES:                                           # the worker's process holds no catalogue yet
     vp._PRESETS[name] = [vp._custom_preset()]
+if sys.argv[2:] == ["every-mode"]:                              # mutation: the catalogue key reads every mode
+    from core.settings import visualizer_preset_indices as indices
+    indices.catalogue_state = lambda: tuple(tuple(vp.get_preset_names(m)) for m in vp.MODES)
 mark = len(H.builds)
 worker = VisualizerEngineWorker(queue.Queue(), queue.Queue())
 reader = PacketMailbox(role="reader")
@@ -149,20 +152,32 @@ print("RESULT " + json.dumps({"mode": mode, "ok": bool(reply.success), "error": 
 '''
 
 
-def test_the_first_configure_builds_only_the_configured_mode(tmp_path):
-    """Import plus the first-configure handler, in one fresh process: no mode is read at import, and the handler
-    reads at most the configured mode. The times are printed for the report (import_s, handler_s)."""
+def _first_configure(tmp_path, *extra: str) -> dict:
     root = tmp_path / "curated"
     _write_synthetic(root)
-    done = subprocess.run([sys.executable, "-c", _FIRST_CONFIGURE, str(root)], cwd=REPO, capture_output=True,
+    done = subprocess.run([sys.executable, "-c", _FIRST_CONFIGURE, str(root), *extra], cwd=REPO, capture_output=True,
                           text=True, timeout=600)
     line = next((l for l in done.stdout.splitlines() if l.startswith("RESULT ")), None)
     assert line is not None, done.stdout[-2000:] + done.stderr[-2000:]
-    result = json.loads(line[len("RESULT "):])
+    return json.loads(line[len("RESULT "):])
+
+
+def test_the_first_configure_builds_only_the_configured_mode(tmp_path):
+    """Import plus the first-configure handler, in one fresh process: no mode is read at import, and the handler
+    reads at most the configured mode. The times are printed for the report (import_s, handler_s)."""
+    result = _first_configure(tmp_path)
     print("first-configure timing", {k: round(result[k], 3) for k in ("import_s", "handler_s")})
     assert result["ok"], result["error"]
     assert result["at_import"] == [], result["at_import"]
     assert set(result["at_configure"]) <= {result["mode"]}, result["at_configure"]
+
+
+def test_the_first_configure_check_sees_a_catalogue_key_that_reads_every_mode(tmp_path):
+    """Mutation control: the first normalisation's catalogue key asking every mode for its names (the cause of the
+    standing red of 19 Dec) builds the other modes at the first configure, which the check above refuses."""
+    result = _first_configure(tmp_path, "every-mode")
+    assert result["ok"], result["error"]
+    assert set(result["at_configure"]) - {result["mode"]}, result["at_configure"]
 
 
 def test_a_configure_for_a_released_mapping_is_logged_stale_not_an_error(caplog):
