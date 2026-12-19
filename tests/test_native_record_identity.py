@@ -560,3 +560,23 @@ def test_a_plain_delivery_run_honours_a_settings_fixture_and_a_plain_run_without
     with pytest.raises(Reached):
         layer_l.run(mode, seconds=SECONDS, settings_file=fixture, deliveries=tmp_path / "deliveries")
     assert seen["shockwave_grid_marker_for_test"] == 7
+
+
+def test_preset_at_lands_once_at_the_first_input_at_or_after_its_time_and_only_on_a_plain_delivery_run(tmp_path):
+    from types import SimpleNamespace
+
+    from tools.visualizer_replay import native_record_identity as layer_l
+
+    frames = [SimpleNamespace(timestamp_us=i * 500_000) for i in range(6)]
+    script = [("reflect", True)] + [("input", f) for f in frames]
+    out = layer_l.with_preset_at(script, "extruded_bubble", 1.2)
+    assert out.count(("preset", "extruded_bubble")) == 1
+    at = out.index(("preset", "extruded_bubble"))
+    assert out[at + 1] == ("input", frames[3]) and out[at - 1] == ("input", frames[2])
+    assert [e for e in out if e != ("preset", "extruded_bubble")] == script
+    with pytest.raises(ValueError, match="past the end"):
+        layer_l.with_preset_at(script, "extruded_bubble", 99)
+    mode = "extruded_bubble"
+    for options in ({}, {"acceptance": True, "deliveries": tmp_path}, {"deliveries": tmp_path, "run_key": ":x"}):
+        with pytest.raises(ValueError, match="--preset-at"):
+            layer_l.run(mode, seconds=SECONDS, preset_at=1.4, **options)
