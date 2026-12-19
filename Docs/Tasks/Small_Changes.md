@@ -214,7 +214,7 @@ The operator's items:
         system, after the defects and settings bugs with their stalls are dealt with (operator, 18 Dec).
   - [ ] Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum convert with `--convert` when the operator orders
         it (the same late, idle window); their record column is judged, so each is proven by its own replay.
-  - [~] First, the identity run starts the Vulkan backend (19 Dec, `start_identity_backend`: the owner's
+  - [x] First, the identity run starts the Vulkan backend (19 Dec, `start_identity_backend`: the owner's
         `start_quick_backend` on the run's module, refused unless Vulkan on that core; `--backend opengl` keeps the old
         route), so the seven Vulkan-only controls are drawn at their stored values, not off. Every stored run that sets
         one of them (Extruded Bubble's variant b at least) moves with the re-baseline.
