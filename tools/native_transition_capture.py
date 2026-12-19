@@ -32,15 +32,16 @@ WARM_FRAMES = 120
 
 def ensure_application():
     """The process's application, made with the Quick graphics bootstrap when there is none yet."""
-    from rendering.quick.bootstrap import configure_quick_graphics
+    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
 
     from PySide6.QtCore import QCoreApplication
     from PySide6.QtGui import QGuiApplication
 
     app = QCoreApplication.instance()
     if app is None:
-        configure_quick_graphics(backend="opengl", reason="native-transition-capture")
+        configure_quick_graphics(reason="native-transition-capture")
         app = QGuiApplication([sys.argv[0] if sys.argv else "native-transition-capture"])
+        start_quick_backend()
     elif not isinstance(app, QGuiApplication):
         raise RuntimeError("the native transition capture needs a QGuiApplication, not a QCoreApplication")
     return app
