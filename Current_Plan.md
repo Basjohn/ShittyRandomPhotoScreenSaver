@@ -148,10 +148,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     Lit Glass rim points (shader packs, no GPU regression visible), and two tool defects (`native_stream_cost` starts
     the backend owner; `native_record_identity` refuses an ignored `--settings-file`). Open, in order: (1) the Studio
     paused-edit replay onto `ExactReplay` (Workhorse, read by the Auditor); (2) the no-Python stalls and the 18 Dec
-    260/298 ms pair: one visible D1 run beside `gpu_present_trace.py` at a quiet time, a build download and import check
-    running for the pair; (3) the Feeds-closing Arrange save (a frozen profile copy with Feeds placed) and Feeds'
-    `replace_rows` 77 ms. Then the full build. The stores' Vulkan-only gap lands first in the re-baseline; the
-    expanded-card looks wait on the migration's Phase 1.
+    260/298 ms pair: once both agents have landed (their GPU work would blur it), one visible D1 run of a few minutes
+    beside `gpu_present_trace.py`, with `github_remote_build.py recover` re-downloading and import-checking the last
+    native build mid-run for the pair (the original commit and token from its dispatch log). The Feeds-closing save and
+    `replace_rows` are settled (SideDefects). Then the full build. The stores' Vulkan-only gap lands first in the
+    re-baseline; the expanded-card looks wait on the migration's Phase 1.
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
 - **Load runs:** game60 at most 10 minutes in total, started by the lead only; agents never start load (invisible
