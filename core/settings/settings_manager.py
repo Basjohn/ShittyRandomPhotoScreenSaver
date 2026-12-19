@@ -550,35 +550,32 @@ class SettingsManager(QObject):
             held_cache: dict[str, Any] = {}
             failures: list[tuple[str, str]] = []
             self._visualizer_schema_stamp_held = False
+            pending = pending if isinstance(pending, Mapping) else {}
+            next_pending: dict[str, Any] = {}
             with self._settings.change_set():
                 if isinstance(raw_vis, Mapping):
-                    source: Mapping[str, Any] = raw_vis
-                    filled = pending.get("filled") if isinstance(pending, Mapping) else None
-                    if isinstance(filled, Mapping):
-                        # The last load skipped a step and the defaults merge filled its keys: untouched ones go back to
-                        # missing, so the step produces them now.
-                        source = {key: value for key, value in raw_vis.items()
-                                  if not (key in filled and same_stored_value(value, filled[key]))}
+                    source, dropped = _without_filled_keys(raw_vis, pending.get("filled"))
                     section_failures: list[tuple[str, str]] = []
                     migrated = migrate_visualizer_section(source, schema_version=schema_version,
                                                           failures=section_failures)
                     migrated, held_section = quarantine_unmigrated_visualizer_input(migrated)
                     failures += section_failures
+                    if section_failures:
+                        defaults = get_default_settings(self._application)["widgets"]["spotify_visualizer"]
+                        next_pending["filled"] = _filled_by_defaults(migrated, defaults)
+                        _restore_dropped(migrated, raw_vis, dropped)
+                        next_pending["steps"] = [f"{step}: {error}" for step, error in section_failures]
                     if migrated != dict(raw_vis):
                         self._settings.setValue("widgets", {**raw_widgets, "spotify_visualizer": migrated})
                         changed.append("section")
-                    if section_failures:
-                        self._visualizer_schema_stamp_held = True
-                        defaults = get_default_settings(self._application)["widgets"]["spotify_visualizer"]
-                        self._settings.update_metadata(**{self._VISUALIZER_PENDING_METADATA_KEY: {
-                            "steps": [f"{step}: {error}" for step, error in section_failures],
-                            "filled": {key: deepcopy(value) for key, value in defaults.items() if key not in migrated},
-                        }})
-                        logger.error("[VIS_MIGRATION] Visualizer migration steps skipped for this session, run again "
-                                     "at the next load: %s", section_failures)
-                    elif pending is not None:
-                        self._settings.update_metadata(**{self._VISUALIZER_PENDING_METADATA_KEY: None})
                 if isinstance(raw_cache, Mapping):
+                    custom_filled = pending.get("custom_filled")
+                    custom_filled = custom_filled if isinstance(custom_filled, Mapping) else {}
+                    cache_source: dict[str, Any] = dict(raw_cache)
+                    cache_dropped: dict[str, set[str]] = {}
+                    for mode, entry in raw_cache.items():
+                        if isinstance(entry, Mapping) and mode in custom_filled:
+                            cache_source[mode], cache_dropped[mode] = _without_filled_keys(entry, custom_filled[mode])
                     invalid: dict[str, Any] = {}
                     cache_failures: list[tuple[str, str]] = []
                     migrated_cache: dict[str, Any] | None = None
@@ -587,7 +584,7 @@ class SettingsManager(QObject):
                         cache_failures.clear()
                         try:
                             migrated_cache = migrate_visualizer_custom_cache(
-                                raw_cache,
+                                cache_source,
                                 raw_profile_source=raw_vis if isinstance(raw_vis, Mapping) else None,
                                 schema_version=schema_version,
                                 failures=cache_failures,
@@ -614,10 +611,31 @@ class SettingsManager(QObject):
                         held_cache.update(invalid)
                         failures += cache_failures
                         if cache_failures:
-                            self._visualizer_schema_stamp_held = True
+                            # A Custom write this session materialises each entry's missing keys from the defaults:
+                            # recorded like the section's, so the next load's rerun is not pre-empted.
+                            from core.settings.visualizer_presets import _filter_snapshot_payload_ownership
+                            defaults = get_default_settings(self._application)["widgets"]["spotify_visualizer"]
+                            next_pending["custom_filled"] = {
+                                mode: _filled_by_defaults(entry, _filter_snapshot_payload_ownership(mode, defaults))
+                                for mode, entry in live_cache.items() if isinstance(entry, Mapping)
+                            }
+                            for mode, keys in cache_dropped.items():
+                                if isinstance(live_cache.get(mode), dict) and isinstance(raw_cache.get(mode), Mapping):
+                                    _restore_dropped(live_cache[mode], raw_cache[mode], keys)
+                            next_pending["steps"] = [*next_pending.get("steps", []),
+                                                     *(f"Custom: {step}: {error}" for step, error in cache_failures)]
                         if live_cache != dict(raw_cache):
                             self._settings.setValue(VISUALIZER_CUSTOM_STORAGE_KEY, live_cache)
                             changed.append("Custom cache")
+                if next_pending:
+                    # A skipped step owning no stored key: the schema stays unstamped this session (every write), and
+                    # what the defaults fill in its place is recorded for the next load's rerun.
+                    self._visualizer_schema_stamp_held = True
+                    self._settings.update_metadata(**{self._VISUALIZER_PENDING_METADATA_KEY: next_pending})
+                    logger.error("[VIS_MIGRATION] Visualizer migration steps skipped for this session, run again at "
+                                 "the next load: %s", next_pending["steps"])
+                elif pending:
+                    self._settings.update_metadata(**{self._VISUALIZER_PENDING_METADATA_KEY: None})
                 if held_section or held_cache:
                     self._quarantine_visualizer_input_locked(held_section, held_cache, schema_version, failures)
             if changed or held_section or held_cache or failures:
@@ -2756,3 +2774,25 @@ class SettingsManager(QObject):
         """Delegates to core.settings.sst_io."""
         from core.settings.sst_io import normalize_sst_snapshot
         return normalize_sst_snapshot(snapshot)
+
+
+def _without_filled_keys(data: Mapping[str, Any], filled: Any) -> tuple[dict[str, Any], set[str]]:
+    """``data`` without the keys a skipped load step's session filled from the defaults and nobody changed since, and
+    those keys: back to missing, the rerun produces them (a user value equal to the filled one is indistinguishable)."""
+    if not isinstance(filled, Mapping):
+        return dict(data), set()
+    dropped = {key for key, value in data.items() if key in filled and same_stored_value(value, filled[key])}
+    return {key: value for key, value in data.items() if key not in dropped}, dropped
+
+
+def _filled_by_defaults(migrated: Mapping[str, Any], defaults: Mapping[str, Any]) -> dict[str, Any]:
+    """What the defaults will fill in ``migrated`` this session, with the values they fill it with."""
+    return {key: deepcopy(value) for key, value in defaults.items() if key not in migrated}
+
+
+def _restore_dropped(migrated: dict[str, Any], stored: Mapping[str, Any], dropped: set[str]) -> None:
+    """The step failed again: the dropped keys come back as stored (the defaults would refill the same values), so a
+    load that changes nothing writes nothing."""
+    for key in dropped:
+        if key not in migrated:
+            migrated[key] = stored[key]

@@ -565,3 +565,71 @@ def test_the_flat_dotted_sst_form_is_migrated_like_the_nested_one():
     assert widgets["clock"] == {"enabled": False}
     nested = normalize_sst_snapshot({"widgets": {"spotify_visualizer": _old_section()}})
     assert widgets["spotify_visualizer"] == nested["widgets"]["spotify_visualizer"]
+
+
+def test_a_load_where_the_skipped_step_fails_again_writes_nothing(qt_app, tmp_path, monkeypatch):
+    """Every saver launch is a load: while a no-key step keeps failing, a load that changes nothing must not write."""
+    from core.settings import visualizer_migrations
+    from core.settings.json_store import JsonSettingsStore
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+    org = "VisualizerNoKeyStepQuiet"
+    _store_borrowed_profile(tmp_path, org)
+    monkeypatch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", not_ready)
+    first = _manager(tmp_path, org)
+    assert first.flush(timeout=5.0)
+    writes = []
+    set_value, update_metadata = JsonSettingsStore.setValue, JsonSettingsStore.update_metadata
+
+    def counting_set(self, key, value):
+        changed = set_value(self, key, value)
+        if changed and key in ("widgets", "visualizer_custom_presets"):
+            writes.append(key)
+        return changed
+
+    def counting_meta(self, **entries):
+        before = dict(self.metadata())
+        update_metadata(self, **entries)
+        writes.extend(name for name in entries if self.metadata().get(name) != before.get(name))
+    monkeypatch.setattr(JsonSettingsStore, "setValue", counting_set)
+    monkeypatch.setattr(JsonSettingsStore, "update_metadata", counting_meta)
+    again = _manager(tmp_path, org)
+    assert writes == []
+    assert again._settings.metadata()["visualizer_migration_pending"]          # still owed to the next load
+    assert again.flush(timeout=5.0)
+
+
+def test_a_custom_entry_whose_lender_step_was_skipped_is_promoted_at_the_rerun(qt_app, tmp_path, monkeypatch):
+    """A Custom write in the held session fills the entry's missing keys from the defaults; they are recorded, so the
+    next load's promotion still writes them. The promotion is a stand-in (presets are authored content)."""
+    from core.settings import visualizer_migrations
+    from core.settings.visualizer_presets import normalize_visualizer_custom_snapshot_cache
+
+    def not_ready(data, **_kwargs):
+        raise RuntimeError("the catalogue is not ready")
+
+    def promote(data, **_kwargs):
+        promoted = dict(data)
+        promoted.setdefault("extruded_spectrum_sensitivity", 0.123)
+        return promoted
+    org = "VisualizerNoKeyStepCustom"
+    manager = _manager(tmp_path, org)
+    manager._settings.setValue("visualizer_custom_presets",
+                               {"extruded_spectrum": {"extruded_spectrum_bar_count": 30}})
+    assert manager.flush(timeout=5.0)
+    with monkeypatch.context() as patch:
+        patch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", not_ready)
+        held = _manager(tmp_path, org)
+        cache = held.get("visualizer_custom_presets")
+        assert "extruded_spectrum_sensitivity" not in cache["extruded_spectrum"]
+        held.set("visualizer_custom_presets", normalize_visualizer_custom_snapshot_cache(cache))   # a Custom write
+        assert "extruded_spectrum_sensitivity" in held.get("visualizer_custom_presets")["extruded_spectrum"]
+        assert held.flush(timeout=5.0)
+    with monkeypatch.context() as patch:
+        patch.setattr(visualizer_migrations, "migrate_profile_lender_owned_settings", promote)
+        rerun = _manager(tmp_path, org)
+        entry = rerun.get("visualizer_custom_presets")["extruded_spectrum"]
+        assert entry["extruded_spectrum_sensitivity"] == 0.123
+        assert entry["extruded_spectrum_bar_count"] == 30
+        assert rerun.flush(timeout=5.0)
