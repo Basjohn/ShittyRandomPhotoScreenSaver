@@ -61,8 +61,7 @@ def test_a_worktree_write_lands_on_the_drive_side_target(tmp_path):
     main, worktree, drive = _fake_worktree(tmp_path)
     owner = _load_owner_from(worktree)
     owner.SCRATCH_DRIVE_ROOT = drive
-    (worktree / ".artifacts" / "webp").mkdir(parents=True)
-    (worktree / ".artifacts" / "webp" / "keep.txt").write_text("real folder stays")
+    (worktree / ".artifacts" / "webp").mkdir(parents=True)              # an empty real folder: replaced by its link
 
     folder = owner.evidence_dir("tests", "probe", "run", date="20261122")     # first use links the folders
     folder.mkdir(parents=True)
@@ -73,15 +72,35 @@ def test_a_worktree_write_lands_on_the_drive_side_target(tmp_path):
     assert owner.junction_target(worktree / ".artifacts" / "scratch") is not None
     owner.checked_output(folder / "data.json")                                 # still inside the layout
 
-    # control: an existing real folder is never moved or replaced
-    assert owner.junction_target(worktree / ".artifacts" / "webp") is None
-    assert (worktree / ".artifacts" / "webp" / "keep.txt").read_text() == "real folder stays"
-    assert not (drive / "worktrees" / "agent" / "webp").exists()
+    assert owner._norm(owner.junction_target(worktree / ".artifacts" / "webp")) == owner._norm(
+        drive / "worktrees" / "agent" / "webp")
     # control: the main checkout gets no junctions
     assert owner.link_worktree_artifacts(main, drive) == []
     assert not (main / ".artifacts").exists()
     # control: no drive, nothing linked
     assert owner.link_worktree_artifacts(worktree, tmp_path / "absent") == []
+
+
+def test_a_real_folder_holding_anything_is_refused_and_left_as_it_is(tmp_path):
+    """19 Dec: a worktree's real ``evidence`` folder was skipped silently and 21 GB of captures filled F:. Now the
+    first use of the layout refuses it, names where its contents go, leaves them untouched, and asks again next use."""
+    main, worktree, drive = _fake_worktree(tmp_path)
+    owner = _load_owner_from(worktree)
+    owner.SCRATCH_DRIVE_ROOT = drive
+    real = worktree / ".artifacts" / "evidence"
+    real.mkdir(parents=True)
+    (real / "take.bin").write_text("on the repo drive")
+    with pytest.raises(owner.ArtifactPathError, match="real folder"):
+        owner.evidence_dir("tests", "probe", "run", date="20261219")
+    assert owner.junction_target(real) is None and (real / "take.bin").read_text() == "on the repo drive"
+    with pytest.raises(owner.ArtifactPathError):                            # not remembered as linked: refused again
+        owner.evidence_dir("tests", "probe", "run", date="20261219")
+    # control: once the folder is emptied and removed, the same call links it and lands on the drive
+    shutil.rmtree(real)
+    folder = owner.evidence_dir("tests", "probe", "run", date="20261219")
+    folder.mkdir(parents=True)
+    (folder / "data.json").write_text("{}")
+    assert (drive / "worktrees" / "agent" / "evidence" / "tests" / "probe" / "20261219_run" / "data.json").is_file()
 
 
 def test_a_junction_target_outside_the_scratch_drive_is_refused(tmp_path):

@@ -150,9 +150,11 @@ def link_worktree_artifacts(repo: Path | None = None, drive_root: Path | None = 
     """In a linked worktree, make each missing ``.artifacts/{webp,evidence,scratch}`` a junction to
     ``<drive_root>/worktrees/<worktree name>/<folder>``. Returns the junctions made.
 
-    The main checkout is unchanged, and an existing real folder is never moved or replaced. A junction (existing or
-    to be made) whose target lies outside ``drive_root`` is refused with ``ArtifactPathError``. Nothing happens
-    where ``drive_root`` does not exist (a machine without the scratch drive keeps real folders).
+    The main checkout is unchanged. An empty real folder is replaced by its junction; a real folder holding anything
+    is refused with ``ArtifactPathError`` and left as it is: whatever it holds is on the repo drive and everything
+    written there would fill it (19 Dec: 21 GB of a worktree's evidence on F:, its real ``evidence`` folder skipped
+    silently). A junction (existing or to be made) whose target lies outside ``drive_root`` is refused too. Nothing
+    happens where ``drive_root`` does not exist (a machine without the scratch drive keeps real folders).
     """
     repo = Path(REPO_ROOT if repo is None else repo)
     drive_root = Path(SCRATCH_DRIVE_ROOT if drive_root is None else drive_root)
@@ -162,12 +164,20 @@ def link_worktree_artifacts(repo: Path | None = None, drive_root: Path | None = 
     artifacts = repo / ".artifacts"
     for folder in ("webp", "evidence", "scratch"):
         link = artifacts / folder
-        if os.path.lexists(link):
-            target = junction_target(link)
-            if target is not None and not _inside(target, drive_root):
-                raise ArtifactPathError(f"refusing {link}: its junction target {target} is outside {drive_root}")
-            continue
         target = drive_root / WORKTREE_TARGETS / repo.name / folder
+        if os.path.lexists(link):
+            existing = junction_target(link)
+            if existing is not None:
+                if not _inside(existing, drive_root):
+                    raise ArtifactPathError(f"refusing {link}: its junction target {existing} is outside {drive_root}")
+                continue
+            if link.is_dir() and not any(link.iterdir()):
+                link.rmdir()                     # an empty real folder: its junction replaces it, nothing is lost
+            else:
+                raise ArtifactPathError(
+                    f"refusing to write into {link}: it is a real folder on the repository's drive, so everything "
+                    f"written to it fills that drive. Move what it holds to {target} (or delete it once its task "
+                    f"landed), remove the folder, and run again: it is then linked to {target}.")
         if not _inside(target, drive_root) or ".." in repo.name:
             raise ArtifactPathError(f"refusing junction target {target}: outside {drive_root}")
         target.mkdir(parents=True, exist_ok=True)
@@ -182,8 +192,8 @@ def _ensure_layout() -> None:
     global _LAYOUT_LINKED
     if _LAYOUT_LINKED:
         return
+    link_worktree_artifacts()          # raises on a real folder holding anything: asked again at the next use
     _LAYOUT_LINKED = True
-    link_worktree_artifacts()
 
 
 def is_protected(path: str | Path) -> bool:
