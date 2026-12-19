@@ -2068,6 +2068,37 @@ PyObject *upscaler_facts(PyObject *, PyObject *args)
         QString::fromUtf8(moduleDir)));
 }
 
+// The upscalers' GPU bench (19 Dec; upscalers.h): on a core device (its VkDevice handle), every built-in upscaler at
+// every quality mode upscaling synthetic inputs to width x height, the evaluate GPU-timed over `frames` evaluations.
+// On the device's job queue when it has one (index 1 of Qt's family), else Qt's: a harness on an idle hidden host.
+PyObject *upscaler_benchmark(PyObject *, PyObject *args)
+{
+    unsigned long long device = 0;
+    int width = 3840;
+    int height = 2160;
+    int frames = 96;
+    if (!PyArg_ParseTuple(args, "K|iii", &device, &width, &height, &frames))
+        return nullptr;
+    const QJsonObject facts = srpss_core::vulkanDeviceFacts(quint64(device));
+    const quint64 physical = facts.value(QStringLiteral("physical_device_handle")).toString().toULongLong();
+    const auto family = quint32(facts.value(QStringLiteral("queue_family")).toInt(-1));
+    const int queues = facts.value(QStringLiteral("queue_count")).toInt(1);
+    QVulkanInstance *instance = srpss_core::processVulkanInstance();
+    if (!instance || !physical || !device || !facts.contains(QStringLiteral("queue_family"))) {
+        return pyJson(QJsonObject { { QStringLiteral("error"),
+                                      QStringLiteral("no Vulkan device of the core's with that handle") } });
+    }
+    const quint64 vkInstance = quint64(reinterpret_cast<quintptr>(instance->vkInstance()));
+    void *gipa = reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetInstanceProcAddr"));
+    void *gdpa = reinterpret_cast<void *>(instance->getInstanceProcAddr("vkGetDeviceProcAddr"));
+    QJsonObject result;
+    Py_BEGIN_ALLOW_THREADS
+    result = srpss_core::upscalerBenchmark(vkInstance, physical, quint64(device), gipa, gdpa, family,
+                                           queues > 1 ? 1u : 0u, width, height, frames);
+    Py_END_ALLOW_THREADS
+    return pyJson(result);
+}
+
 PyObject *mode_core_members(PyObject *, PyObject *)
 {
     QJsonArray rows;
@@ -3955,6 +3986,8 @@ PyMethodDef methods[] = {
       "process-wide." },
     { "mesh_buffer_arena_layout", mesh_buffer_arena_layout, METH_VARARGS,
       "([block sizes], alignment) -> ([offsets], size): D15 point 3's block arena layout (GPU-free)." },
+    { "upscaler_benchmark", upscaler_benchmark, METH_VARARGS,
+      "(vk_device_handle, width=3840, height=2160, frames=96) -> dict: each upscaler's GPU time (19 Dec)." },
     { "upscaler_facts", upscaler_facts, METH_VARARGS,
       "(vk_device_handle, module_dir) -> dict: DLSS and FSR built in and available on a core device (19 Dec)." },
     { "vulkan_device_facts", vulkan_device_facts, METH_VARARGS,

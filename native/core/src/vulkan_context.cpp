@@ -1289,6 +1289,8 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         // The upscalers (upscalers.h) need the device's physical device and the instance (19 Dec).
         facts.insert(QStringLiteral("physical_device_handle"),
                      QString::number(quint64(reinterpret_cast<quintptr>(physDev))));
+        facts.insert(QStringLiteral("queue_family"), double(family));
+        facts.insert(QStringLiteral("queue_count"), double(queueCount)); // index 1: the job queue (N3.8)
         facts.insert(QStringLiteral("enabled_device_extensions"), QJsonArray::fromStringList(
                          [&extensions] { QStringList names; for (const QByteArray &e : extensions) names.append(QString::fromLatin1(e)); return names; }()));
         facts.insert(QStringLiteral("driver_version"), double(props.driverVersion));

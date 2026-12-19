@@ -8,7 +8,12 @@
 
 #include <vulkan/vulkan.h>
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
+
+#include <math.h>
+
+#include <algorithm>
 
 #if defined(SRPSS_HAS_DLSS)
 #include "../ngx_bridge/ngx_bridge.h"
@@ -66,6 +71,9 @@ QString ngxDataPath()
     return path;
 }
 
+#endif
+
+#if defined(SRPSS_HAS_DLSS) || defined(SRPSS_HAS_FSR)
 // The folder the core module itself was loaded from (its bridge and the upscalers' runtimes sit beside it).
 QString coreModuleDir()
 {
@@ -83,6 +91,9 @@ QString coreModuleDir()
         ? QFileInfo(QString::fromLocal8Bit(info.dli_fname)).absolutePath() : QString();
 #endif
 }
+#endif
+
+#if defined(SRPSS_HAS_DLSS)
 
 // The NGX bridge (ngx_bridge.h), loaded once from the module's folder and kept for the process; null when absent.
 struct Bridge
@@ -90,6 +101,12 @@ struct Bridge
     SrpssNgxInstanceExtensionsFn instanceExtensions = nullptr;
     SrpssNgxDeviceExtensionsFn deviceExtensions = nullptr;
     SrpssNgxFactsFn facts = nullptr;
+    SrpssNgxInitFn init = nullptr;
+    SrpssNgxOptimalFn optimal = nullptr;
+    SrpssNgxCreateFn create = nullptr;
+    SrpssNgxEvaluateFn evaluate = nullptr;
+    SrpssNgxReleaseFn release = nullptr;
+    SrpssNgxShutdownFn shutdown = nullptr;
     QString why;
 };
 
@@ -122,8 +139,17 @@ const Bridge &bridge()
         b.instanceExtensions = reinterpret_cast<SrpssNgxInstanceExtensionsFn>(symbol("srpss_ngx_instance_extensions"));
         b.deviceExtensions = reinterpret_cast<SrpssNgxDeviceExtensionsFn>(symbol("srpss_ngx_device_extensions"));
         b.facts = reinterpret_cast<SrpssNgxFactsFn>(symbol("srpss_ngx_facts"));
-        if (!b.instanceExtensions || !b.deviceExtensions || !b.facts)
+        b.init = reinterpret_cast<SrpssNgxInitFn>(symbol("srpss_ngx_init"));
+        b.optimal = reinterpret_cast<SrpssNgxOptimalFn>(symbol("srpss_ngx_optimal"));
+        b.create = reinterpret_cast<SrpssNgxCreateFn>(symbol("srpss_ngx_create"));
+        b.evaluate = reinterpret_cast<SrpssNgxEvaluateFn>(symbol("srpss_ngx_evaluate"));
+        b.release = reinterpret_cast<SrpssNgxReleaseFn>(symbol("srpss_ngx_release"));
+        b.shutdown = reinterpret_cast<SrpssNgxShutdownFn>(symbol("srpss_ngx_shutdown"));
+        if (!b.instanceExtensions || !b.deviceExtensions || !b.facts || !b.init || !b.optimal || !b.create
+            || !b.evaluate || !b.release || !b.shutdown) {
+            b = Bridge {};
             b.why = QStringLiteral("the NGX bridge lacks an entry point");
+        }
         return b;
     }();
     return loaded;
@@ -268,6 +294,671 @@ QJsonObject upscalerFacts(quint64 instance, quint64 physicalDevice, quint64 devi
 #endif
     Q_UNUSED(vkInstance);
     Q_UNUSED(gipa);
+    return out;
+}
+
+namespace {
+
+// The benchmark's Vulkan entry points, from the loader's GIPA/GDPA (the core links no Vulkan library).
+struct BenchVk
+{
+    PFN_vkGetPhysicalDeviceMemoryProperties memoryProperties = nullptr;
+    PFN_vkGetPhysicalDeviceProperties properties = nullptr;
+    PFN_vkGetPhysicalDeviceQueueFamilyProperties queueFamilies = nullptr;
+    PFN_vkGetDeviceQueue getQueue = nullptr;
+    PFN_vkCreateImage createImage = nullptr;
+    PFN_vkDestroyImage destroyImage = nullptr;
+    PFN_vkGetImageMemoryRequirements imageRequirements = nullptr;
+    PFN_vkAllocateMemory allocate = nullptr;
+    PFN_vkFreeMemory freeMemory = nullptr;
+    PFN_vkBindImageMemory bind = nullptr;
+    PFN_vkCreateImageView createView = nullptr;
+    PFN_vkDestroyImageView destroyView = nullptr;
+    PFN_vkCreateCommandPool createPool = nullptr;
+    PFN_vkDestroyCommandPool destroyPool = nullptr;
+    PFN_vkAllocateCommandBuffers allocateBuffers = nullptr;
+    PFN_vkResetCommandBuffer resetBuffer = nullptr;
+    PFN_vkBeginCommandBuffer begin = nullptr;
+    PFN_vkEndCommandBuffer end = nullptr;
+    PFN_vkCmdPipelineBarrier barrier = nullptr;
+    PFN_vkCmdClearColorImage clear = nullptr;
+    PFN_vkCreateQueryPool createQueries = nullptr;
+    PFN_vkDestroyQueryPool destroyQueries = nullptr;
+    PFN_vkCmdResetQueryPool resetQueries = nullptr;
+    PFN_vkCmdWriteTimestamp timestamp = nullptr;
+    PFN_vkGetQueryPoolResults queryResults = nullptr;
+    PFN_vkCreateFence createFence = nullptr;
+    PFN_vkDestroyFence destroyFence = nullptr;
+    PFN_vkWaitForFences waitFences = nullptr;
+    PFN_vkResetFences resetFences = nullptr;
+    PFN_vkQueueSubmit submit = nullptr;
+
+    bool load(VkInstance instance, VkDevice device, PFN_vkGetInstanceProcAddr gipa, PFN_vkGetDeviceProcAddr gdpa)
+    {
+#define SRPSS_BENCH_I(member, name)                                                                                   \
+    member = reinterpret_cast<decltype(member)>(gipa(instance, name));                                                \
+    if (!member)                                                                                                       \
+        return false;
+#define SRPSS_BENCH_D(member, name)                                                                                   \
+    member = reinterpret_cast<decltype(member)>(gdpa(device, name));                                                  \
+    if (!member)                                                                                                       \
+        return false;
+        SRPSS_BENCH_I(memoryProperties, "vkGetPhysicalDeviceMemoryProperties")
+        SRPSS_BENCH_I(properties, "vkGetPhysicalDeviceProperties")
+        SRPSS_BENCH_I(queueFamilies, "vkGetPhysicalDeviceQueueFamilyProperties")
+        SRPSS_BENCH_D(getQueue, "vkGetDeviceQueue")
+        SRPSS_BENCH_D(createImage, "vkCreateImage")
+        SRPSS_BENCH_D(destroyImage, "vkDestroyImage")
+        SRPSS_BENCH_D(imageRequirements, "vkGetImageMemoryRequirements")
+        SRPSS_BENCH_D(allocate, "vkAllocateMemory")
+        SRPSS_BENCH_D(freeMemory, "vkFreeMemory")
+        SRPSS_BENCH_D(bind, "vkBindImageMemory")
+        SRPSS_BENCH_D(createView, "vkCreateImageView")
+        SRPSS_BENCH_D(destroyView, "vkDestroyImageView")
+        SRPSS_BENCH_D(createPool, "vkCreateCommandPool")
+        SRPSS_BENCH_D(destroyPool, "vkDestroyCommandPool")
+        SRPSS_BENCH_D(allocateBuffers, "vkAllocateCommandBuffers")
+        SRPSS_BENCH_D(resetBuffer, "vkResetCommandBuffer")
+        SRPSS_BENCH_D(begin, "vkBeginCommandBuffer")
+        SRPSS_BENCH_D(end, "vkEndCommandBuffer")
+        SRPSS_BENCH_D(barrier, "vkCmdPipelineBarrier")
+        SRPSS_BENCH_D(clear, "vkCmdClearColorImage")
+        SRPSS_BENCH_D(createQueries, "vkCreateQueryPool")
+        SRPSS_BENCH_D(destroyQueries, "vkDestroyQueryPool")
+        SRPSS_BENCH_D(resetQueries, "vkCmdResetQueryPool")
+        SRPSS_BENCH_D(timestamp, "vkCmdWriteTimestamp")
+        SRPSS_BENCH_D(queryResults, "vkGetQueryPoolResults")
+        SRPSS_BENCH_D(createFence, "vkCreateFence")
+        SRPSS_BENCH_D(destroyFence, "vkDestroyFence")
+        SRPSS_BENCH_D(waitFences, "vkWaitForFences")
+        SRPSS_BENCH_D(resetFences, "vkResetFences")
+        SRPSS_BENCH_D(submit, "vkQueueSubmit")
+#undef SRPSS_BENCH_I
+#undef SRPSS_BENCH_D
+        return true;
+    }
+};
+
+struct BenchImage
+{
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+    VkFormat format = VK_FORMAT_UNDEFINED;
+    uint32_t width = 0;
+    uint32_t height = 0;
+};
+
+// A harness's GPU bench on a core device: its own command pool, fence and timestamp pool on one queue of the
+// device's family. The caller keeps that queue idle (a hidden host that draws nothing meanwhile; the job queue).
+class Bench
+{
+public:
+    Bench(const BenchVk &vk, VkDevice device, VkPhysicalDevice physical)
+        : m_vk(vk), m_device(device), m_physical(physical)
+    {
+    }
+    ~Bench() { close(); }
+
+    bool open(uint32_t family, uint32_t queueIndex, uint32_t queries, QString *error)
+    {
+        uint32_t familyCount = 0;
+        m_vk.queueFamilies(m_physical, &familyCount, nullptr);
+        QList<VkQueueFamilyProperties> families(qsizetype(familyCount), VkQueueFamilyProperties {});
+        m_vk.queueFamilies(m_physical, &familyCount, families.data());
+        if (family >= familyCount || families[family].timestampValidBits == 0) {
+            *error = QStringLiteral("the queue family writes no timestamps");
+            return false;
+        }
+        VkPhysicalDeviceProperties props = {};
+        m_vk.properties(m_physical, &props);
+        m_periodNs = double(props.limits.timestampPeriod);
+        m_vk.memoryProperties(m_physical, &m_memory);
+        m_vk.getQueue(m_device, family, queueIndex, &m_queue);
+        VkCommandPoolCreateInfo pool = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
+        pool.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        pool.queueFamilyIndex = family;
+        VkFenceCreateInfo fence = { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+        VkQueryPoolCreateInfo query = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
+        query.queryType = VK_QUERY_TYPE_TIMESTAMP;
+        query.queryCount = queries;
+        m_queries = queries;
+        if (!m_queue || m_vk.createPool(m_device, &pool, nullptr, &m_pool) != VK_SUCCESS
+            || m_vk.createFence(m_device, &fence, nullptr, &m_fence) != VK_SUCCESS
+            || m_vk.createQueries(m_device, &query, nullptr, &m_queryPool) != VK_SUCCESS) {
+            *error = QStringLiteral("the bench's queue, pool, fence or timestamps could not be made");
+            return false;
+        }
+        VkCommandBufferAllocateInfo allocate = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
+        allocate.commandPool = m_pool;
+        allocate.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        allocate.commandBufferCount = 1;
+        if (m_vk.allocateBuffers(m_device, &allocate, &m_cb) != VK_SUCCESS) {
+            *error = QStringLiteral("the bench's command buffer could not be allocated");
+            return false;
+        }
+        return true;
+    }
+
+    void close()
+    {
+        if (m_queryPool)
+            m_vk.destroyQueries(m_device, m_queryPool, nullptr);
+        if (m_fence)
+            m_vk.destroyFence(m_device, m_fence, nullptr);
+        if (m_pool)
+            m_vk.destroyPool(m_device, m_pool, nullptr);
+        m_queryPool = VK_NULL_HANDLE;
+        m_fence = VK_NULL_HANDLE;
+        m_pool = VK_NULL_HANDLE;
+        m_cb = VK_NULL_HANDLE;
+    }
+
+    bool makeImage(VkFormat format, uint32_t width, uint32_t height, BenchImage *out)
+    {
+        *out = BenchImage {};
+        out->format = format;
+        out->width = width;
+        out->height = height;
+        VkImageCreateInfo info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
+        info.imageType = VK_IMAGE_TYPE_2D;
+        info.format = format;
+        info.extent = { width, height, 1 };
+        info.mipLevels = 1;
+        info.arrayLayers = 1;
+        info.samples = VK_SAMPLE_COUNT_1_BIT;
+        info.tiling = VK_IMAGE_TILING_OPTIMAL;
+        info.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
+            | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        if (m_vk.createImage(m_device, &info, nullptr, &out->image) != VK_SUCCESS)
+            return false;
+        VkMemoryRequirements needs = {};
+        m_vk.imageRequirements(m_device, out->image, &needs);
+        uint32_t type = UINT32_MAX;
+        for (uint32_t i = 0; i < m_memory.memoryTypeCount; ++i) {
+            if ((needs.memoryTypeBits & (1u << i))
+                && (m_memory.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
+                type = i;
+                break;
+            }
+        }
+        VkMemoryAllocateInfo allocate = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+        allocate.allocationSize = needs.size;
+        allocate.memoryTypeIndex = type;
+        if (type == UINT32_MAX || m_vk.allocate(m_device, &allocate, nullptr, &out->memory) != VK_SUCCESS
+            || m_vk.bind(m_device, out->image, out->memory, 0) != VK_SUCCESS)
+            return false;
+        VkImageViewCreateInfo view = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+        view.image = out->image;
+        view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        view.format = format;
+        view.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        return m_vk.createView(m_device, &view, nullptr, &out->view) == VK_SUCCESS;
+    }
+
+    void dropImage(BenchImage &image)
+    {
+        if (image.view)
+            m_vk.destroyView(m_device, image.view, nullptr);
+        if (image.image)
+            m_vk.destroyImage(m_device, image.image, nullptr);
+        if (image.memory)
+            m_vk.freeMemory(m_device, image.memory, nullptr);
+        image = BenchImage {};
+    }
+
+    VkCommandBuffer begin()
+    {
+        m_vk.resetBuffer(m_cb, 0);
+        VkCommandBufferBeginInfo info = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+        info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        m_vk.begin(m_cb, &info);
+        return m_cb;
+    }
+
+    bool submit(QString *error)
+    {
+        m_vk.end(m_cb);
+        VkSubmitInfo info = { VK_STRUCTURE_TYPE_SUBMIT_INFO };
+        info.commandBufferCount = 1;
+        info.pCommandBuffers = &m_cb;
+        m_vk.resetFences(m_device, 1, &m_fence);
+        if (m_vk.submit(m_queue, 1, &info, m_fence) != VK_SUCCESS) {
+            *error = QStringLiteral("the bench's submit failed");
+            return false;
+        }
+        if (m_vk.waitFences(m_device, 1, &m_fence, VK_TRUE, 20ull * 1000 * 1000 * 1000) != VK_SUCCESS) {
+            *error = QStringLiteral("the bench's work did not finish within 20 s");
+            return false;
+        }
+        return true;
+    }
+
+    // Inputs cleared, then sampled (SHADER_READ_ONLY_OPTIMAL); the output cleared, then storage (GENERAL): the
+    // states both upscalers expect at their evaluation and return them in.
+    void prepare(const QList<BenchImage *> &inputs, const BenchImage &output)
+    {
+        QList<VkImageMemoryBarrier> toTransfer;
+        for (const BenchImage *i : inputs)
+            toTransfer.append(layout(i->image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
+                                     VK_ACCESS_TRANSFER_WRITE_BIT));
+        toTransfer.append(layout(output.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
+                                 VK_ACCESS_TRANSFER_WRITE_BIT));
+        m_vk.barrier(m_cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
+                     nullptr, uint32_t(toTransfer.size()), toTransfer.data());
+        const VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        VkClearColorValue values[3] = {};
+        values[0].float32[0] = 0.45f;
+        values[0].float32[1] = 0.38f;
+        values[0].float32[2] = 0.30f;
+        values[0].float32[3] = 1.0f;
+        values[1].float32[0] = 0.5f;
+        for (qsizetype i = 0; i < inputs.size(); ++i)
+            m_vk.clear(m_cb, inputs[i]->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &values[qMin<qsizetype>(i, 2)],
+                       1, &range);
+        m_vk.clear(m_cb, output.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &values[2], 1, &range);
+        QList<VkImageMemoryBarrier> toUse;
+        for (const BenchImage *i : inputs)
+            toUse.append(layout(i->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT));
+        toUse.append(layout(output.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
+                            VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT));
+        m_vk.barrier(m_cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0,
+                     nullptr, uint32_t(toUse.size()), toUse.data());
+    }
+
+    void resetQueries() { m_vk.resetQueries(m_cb, m_queryPool, 0, m_queries); }
+    void stamp(uint32_t index, bool end)
+    {
+        m_vk.timestamp(m_cb, end ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                       m_queryPool, index);
+    }
+    // Between evaluations: every write finished and visible before the next one starts (no overlap in the timing).
+    void serialise()
+    {
+        VkMemoryBarrier memory = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+        memory.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+        memory.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+        m_vk.barrier(m_cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &memory, 0,
+                     nullptr, 0, nullptr);
+    }
+    // Each pair's GPU time in ms (begin at 2i, end at 2i+1); empty when the results are unavailable.
+    QList<double> durations(uint32_t pairs)
+    {
+        QList<quint64> raw(qsizetype(pairs) * 2, 0);
+        if (m_vk.queryResults(m_device, m_queryPool, 0, pairs * 2, size_t(raw.size()) * sizeof(quint64), raw.data(),
+                              sizeof(quint64), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT)
+            != VK_SUCCESS)
+            return {};
+        QList<double> out;
+        for (uint32_t i = 0; i < pairs; ++i)
+            out.append(double(raw[2 * i + 1] - raw[2 * i]) * m_periodNs / 1.0e6);
+        return out;
+    }
+
+private:
+    static VkImageMemoryBarrier layout(VkImage image, VkImageLayout from, VkImageLayout to, VkAccessFlags src,
+                                       VkAccessFlags dst)
+    {
+        VkImageMemoryBarrier b = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
+        b.srcAccessMask = src;
+        b.dstAccessMask = dst;
+        b.oldLayout = from;
+        b.newLayout = to;
+        b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.image = image;
+        b.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        return b;
+    }
+
+    const BenchVk &m_vk;
+    VkDevice m_device = VK_NULL_HANDLE;
+    VkPhysicalDevice m_physical = VK_NULL_HANDLE;
+    VkPhysicalDeviceMemoryProperties m_memory = {};
+    VkQueue m_queue = VK_NULL_HANDLE;
+    VkCommandPool m_pool = VK_NULL_HANDLE;
+    VkCommandBuffer m_cb = VK_NULL_HANDLE;
+    VkFence m_fence = VK_NULL_HANDLE;
+    VkQueryPool m_queryPool = VK_NULL_HANDLE;
+    uint32_t m_queries = 0;
+    double m_periodNs = 1.0;
+};
+
+// Halton(2, 3): the sub-pixel jitter the upscalers expect (0 .. 1; the caller centres it).
+float halton(int index, int base)
+{
+    float f = 1.0f;
+    float r = 0.0f;
+    for (int i = index; i > 0; i /= base) {
+        f /= float(base);
+        r += f * float(i % base);
+    }
+    return r;
+}
+
+QJsonObject timing(QList<double> ms, int warmup)
+{
+    QJsonObject out;
+    if (ms.size() <= warmup)
+        return out;
+    ms = ms.mid(warmup);
+    std::sort(ms.begin(), ms.end());
+    const auto at = [&ms](double q) { return ms[qMin<qsizetype>(ms.size() - 1, qsizetype(q * double(ms.size())))]; };
+    out.insert(QStringLiteral("median_ms"), at(0.5));
+    out.insert(QStringLiteral("p90_ms"), at(0.9));
+    out.insert(QStringLiteral("min_ms"), ms.first());
+    out.insert(QStringLiteral("samples"), double(ms.size()));
+    return out;
+}
+
+struct BenchTargets
+{
+    BenchImage color;
+    BenchImage depth;
+    BenchImage motion;
+    BenchImage output;
+};
+
+bool makeTargets(Bench &bench, uint32_t renderWidth, uint32_t renderHeight, uint32_t outWidth, uint32_t outHeight,
+                 BenchTargets *t)
+{
+    return bench.makeImage(VK_FORMAT_R16G16B16A16_SFLOAT, renderWidth, renderHeight, &t->color)
+        && bench.makeImage(VK_FORMAT_R32_SFLOAT, renderWidth, renderHeight, &t->depth)
+        && bench.makeImage(VK_FORMAT_R16G16_SFLOAT, renderWidth, renderHeight, &t->motion)
+        && bench.makeImage(VK_FORMAT_R16G16B16A16_SFLOAT, outWidth, outHeight, &t->output);
+}
+
+void dropTargets(Bench &bench, BenchTargets &t)
+{
+    bench.dropImage(t.color);
+    bench.dropImage(t.depth);
+    bench.dropImage(t.motion);
+    bench.dropImage(t.output);
+}
+
+#if defined(SRPSS_HAS_DLSS)
+SrpssNgxImage ngxImage(const BenchImage &image, bool readWrite)
+{
+    return SrpssNgxImage { reinterpret_cast<void *>(image.image), reinterpret_cast<void *>(image.view),
+                           unsigned(image.format), image.width, image.height, readWrite ? 1 : 0 };
+}
+
+// NVSDK_NGX_DLSS_Feature_Flags (nvsdk_ngx_defs.h; the bridge owns NGX's headers).
+constexpr int kDlssMvLowRes = 1 << 1;
+constexpr int kDlssAutoExposure = 1 << 6;
+
+QJsonObject dlssRun(Bench &bench, void *device, int quality, const QString &name, uint32_t outWidth,
+                    uint32_t outHeight, int frames, int warmup)
+{
+    const Bridge &b = bridge();
+    QJsonObject run { { QStringLiteral("method"), QStringLiteral("dlss") }, { QStringLiteral("quality"), name } };
+    SrpssNgxOptimal optimal = {};
+    if (!b.optimal(device, outWidth, outHeight, quality, &optimal) || !optimal.render_width) {
+        run.insert(QStringLiteral("error"), QStringLiteral("no optimal settings (%1)").arg(hexResult(optimal.result)));
+        return run;
+    }
+    const uint32_t rw = optimal.render_width;
+    const uint32_t rh = optimal.render_height;
+    run.insert(QStringLiteral("render_size"), QJsonArray { double(rw), double(rh) });
+    BenchTargets t;
+    QString error;
+    if (!makeTargets(bench, rw, rh, outWidth, outHeight, &t)) {
+        dropTargets(bench, t);
+        run.insert(QStringLiteral("error"), QStringLiteral("the bench's images could not be made"));
+        return run;
+    }
+    VkCommandBuffer cb = bench.begin();
+    bench.prepare({ &t.color, &t.depth, &t.motion }, t.output);
+    unsigned created = 0;
+    QElapsedTimer clock;
+    clock.start();
+    void *feature = b.create(device, cb, rw, rh, outWidth, outHeight, quality, kDlssMvLowRes | kDlssAutoExposure,
+                             &created);
+    const bool setUp = bench.submit(&error);
+    run.insert(QStringLiteral("create_ms"), double(clock.nsecsElapsed()) / 1.0e6);
+    run.insert(QStringLiteral("create_result"), hexResult(created));
+    if (feature && setUp) {
+        const SrpssNgxImage color = ngxImage(t.color, false);
+        const SrpssNgxImage depth = ngxImage(t.depth, false);
+        const SrpssNgxImage motion = ngxImage(t.motion, false);
+        const SrpssNgxImage output = ngxImage(t.output, true);
+        const int phases = qMax(8, int(ceil(8.0 * double(outWidth) * outHeight / (double(rw) * rh))));
+        cb = bench.begin();
+        bench.resetQueries();
+        unsigned evaluated = 1;
+        for (int i = 0; i < frames; ++i) {
+            bench.stamp(uint32_t(2 * i), false);
+            const unsigned result = b.evaluate(device, cb, feature, &color, &depth, &motion, &output, rw, rh,
+                                               halton(i % phases + 1, 2) - 0.5f, halton(i % phases + 1, 3) - 0.5f,
+                                               1.0f, 1.0f, i == 0 ? 1 : 0, 1000.0f / 60.0f);
+            if (result != 1)
+                evaluated = result;
+            bench.stamp(uint32_t(2 * i + 1), true);
+            bench.serialise();
+        }
+        if (bench.submit(&error))
+            run.insert(QStringLiteral("evaluate"), timing(bench.durations(uint32_t(frames)), warmup));
+        run.insert(QStringLiteral("evaluate_result"), hexResult(evaluated));
+    }
+    if (!error.isEmpty())
+        run.insert(QStringLiteral("error"), error);
+    b.release(feature);
+    dropTargets(bench, t);
+    return run;
+}
+#endif
+
+#if defined(SRPSS_HAS_FSR)
+FfxApiResource ffxImage(const BenchImage &image, uint32_t format, bool output)
+{
+    FfxApiResourceDescription desc = {};
+    desc.type = FFX_API_RESOURCE_TYPE_TEXTURE2D;
+    desc.format = format;
+    desc.width = image.width;
+    desc.height = image.height;
+    desc.depth = 1;
+    desc.mipCount = 1;
+    desc.flags = FFX_API_RESOURCE_FLAGS_NONE;
+    desc.usage = output ? uint32_t(FFX_API_RESOURCE_USAGE_UAV) : uint32_t(FFX_API_RESOURCE_USAGE_READ_ONLY);
+    return ffxApiGetResourceVK(reinterpret_cast<void *>(image.image), desc,
+                               output ? FFX_API_RESOURCE_STATE_UNORDERED_ACCESS : FFX_API_RESOURCE_STATE_COMPUTE_READ);
+}
+
+QJsonObject fsrRun(Bench &bench, const ffxFunctions &f, VkPhysicalDevice physical, VkDevice device,
+                   PFN_vkGetDeviceProcAddr gdpa, uint32_t quality, const QString &name, uint32_t outWidth,
+                   uint32_t outHeight, int frames, int warmup)
+{
+    QJsonObject run { { QStringLiteral("method"), QStringLiteral("fsr") }, { QStringLiteral("quality"), name } };
+    ffxCreateBackendVKDesc backend = {};
+    backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK;
+    backend.deviceContext = VkDeviceContext { device, physical, gdpa };
+    ffxCreateContextDescUpscale create = {};
+    create.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
+    create.header.pNext = &backend.header;
+    create.flags = FFX_UPSCALE_ENABLE_AUTO_EXPOSURE;
+    create.maxRenderSize = { outWidth, outHeight };
+    create.maxUpscaleSize = { outWidth, outHeight };
+    ffxContext context = nullptr;
+    QElapsedTimer clock;
+    clock.start();
+    const ffxReturnCode_t made = f.CreateContext(&context, &create.header, nullptr);
+    run.insert(QStringLiteral("create_ms"), double(clock.nsecsElapsed()) / 1.0e6);
+    run.insert(QStringLiteral("create_result"), double(made));
+    if (made != FFX_API_RETURN_OK || !context) {
+        run.insert(QStringLiteral("error"), QStringLiteral("the FSR context could not be created"));
+        return run;
+    }
+    ffxQueryGetProviderVersion version = {};
+    version.header.type = FFX_API_QUERY_DESC_TYPE_GET_PROVIDER_VERSION;
+    if (f.Query(&context, &version.header) == FFX_API_RETURN_OK && version.versionName)
+        run.insert(QStringLiteral("version"), QString::fromUtf8(version.versionName));
+    uint32_t rw = outWidth;
+    uint32_t rh = outHeight;
+    ffxQueryDescUpscaleGetRenderResolutionFromQualityMode size = {};
+    size.header.type = FFX_API_QUERY_DESC_TYPE_UPSCALE_GETRENDERRESOLUTIONFROMQUALITYMODE;
+    size.displayWidth = outWidth;
+    size.displayHeight = outHeight;
+    size.qualityMode = quality;
+    size.pOutRenderWidth = &rw;
+    size.pOutRenderHeight = &rh;
+    f.Query(&context, &size.header);
+    run.insert(QStringLiteral("render_size"), QJsonArray { double(rw), double(rh) });
+    int32_t phases = 8;
+    ffxQueryDescUpscaleGetJitterPhaseCount phase = {};
+    phase.header.type = FFX_API_QUERY_DESC_TYPE_UPSCALE_GETJITTERPHASECOUNT;
+    phase.renderWidth = rw;
+    phase.displayWidth = outWidth;
+    phase.pOutPhaseCount = &phases;
+    f.Query(&context, &phase.header);
+    BenchTargets t;
+    QString error;
+    if (makeTargets(bench, rw, rh, outWidth, outHeight, &t)) {
+        bench.begin();
+        bench.prepare({ &t.color, &t.depth, &t.motion }, t.output);
+        if (bench.submit(&error)) {
+            VkCommandBuffer cb = bench.begin();
+            bench.resetQueries();
+            ffxReturnCode_t dispatched = FFX_API_RETURN_OK;
+            for (int i = 0; i < frames; ++i) {
+                bench.stamp(uint32_t(2 * i), false);
+                float jx = 0.0f;
+                float jy = 0.0f;
+                ffxQueryDescUpscaleGetJitterOffset jitter = {};
+                jitter.header.type = FFX_API_QUERY_DESC_TYPE_UPSCALE_GETJITTEROFFSET;
+                jitter.index = i;
+                jitter.phaseCount = qMax<int32_t>(1, phases);
+                jitter.pOutX = &jx;
+                jitter.pOutY = &jy;
+                f.Query(&context, &jitter.header);
+                ffxDispatchDescUpscale d = {};
+                d.header.type = FFX_API_DISPATCH_DESC_TYPE_UPSCALE;
+                d.commandList = reinterpret_cast<void *>(cb);
+                d.color = ffxImage(t.color, FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT, false);
+                d.depth = ffxImage(t.depth, FFX_API_SURFACE_FORMAT_R32_FLOAT, false);
+                d.motionVectors = ffxImage(t.motion, FFX_API_SURFACE_FORMAT_R16G16_FLOAT, false);
+                d.output = ffxImage(t.output, FFX_API_SURFACE_FORMAT_R16G16B16A16_FLOAT, true);
+                d.jitterOffset = { jx, jy };
+                d.motionVectorScale = { 1.0f, 1.0f };
+                d.renderSize = { rw, rh };
+                d.upscaleSize = { outWidth, outHeight };
+                d.enableSharpening = false;
+                d.frameTimeDelta = 1000.0f / 60.0f;
+                d.preExposure = 1.0f;
+                d.reset = i == 0;
+                d.cameraNear = 0.1f;
+                d.cameraFar = 1000.0f;
+                d.cameraFovAngleVertical = 1.0f;
+                d.viewSpaceToMetersFactor = 1.0f;
+                const ffxReturnCode_t result = f.Dispatch(&context, &d.header);
+                if (result != FFX_API_RETURN_OK)
+                    dispatched = result;
+                bench.stamp(uint32_t(2 * i + 1), true);
+                bench.serialise();
+            }
+            if (bench.submit(&error))
+                run.insert(QStringLiteral("evaluate"), timing(bench.durations(uint32_t(frames)), warmup));
+            run.insert(QStringLiteral("evaluate_result"), double(dispatched));
+        }
+    } else {
+        error = QStringLiteral("the bench's images could not be made");
+    }
+    if (!error.isEmpty())
+        run.insert(QStringLiteral("error"), error);
+    f.DestroyContext(&context, nullptr);
+    dropTargets(bench, t);
+    return run;
+}
+#endif
+
+} // namespace
+
+QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
+                              void *getDeviceProcAddr, quint32 family, quint32 queueIndex, int outWidth,
+                              int outHeight, int frames)
+{
+    QJsonObject out { { QStringLiteral("output_size"), QJsonArray { double(outWidth), double(outHeight) } } };
+    const auto vkInstance = reinterpret_cast<VkInstance>(quintptr(instance));
+    const auto vkPhysical = reinterpret_cast<VkPhysicalDevice>(quintptr(physicalDevice));
+    const auto vkDevice = reinterpret_cast<VkDevice>(quintptr(device));
+    const auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(getInstanceProcAddr);
+    const auto gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getDeviceProcAddr);
+    frames = qBound(16, frames, 512);
+    const int warmup = qMin(16, frames / 4);
+    out.insert(QStringLiteral("frames"), double(frames));
+    out.insert(QStringLiteral("warmup"), double(warmup));
+    out.insert(QStringLiteral("queue"), QJsonArray { double(family), double(queueIndex) });
+    BenchVk vk;
+    if (!vkInstance || !vkPhysical || !vkDevice || !gipa || !gdpa || outWidth < 64 || outHeight < 64
+        || !vk.load(vkInstance, vkDevice, gipa, gdpa)) {
+        out.insert(QStringLiteral("error"), QStringLiteral("no Vulkan device, entry points or output size"));
+        return out;
+    }
+    Bench bench(vk, vkDevice, vkPhysical);
+    QString error;
+    if (!bench.open(family, queueIndex, uint32_t(frames) * 2, &error)) {
+        out.insert(QStringLiteral("error"), error);
+        return out;
+    }
+    QJsonArray runs;
+    const auto ow = uint32_t(outWidth);
+    const auto oh = uint32_t(outHeight);
+#if defined(SRPSS_HAS_DLSS)
+    {
+        const Bridge &b = bridge();
+        unsigned init = 0;
+        if (b.init && b.init(vkInstance, vkPhysical, vkDevice, reinterpret_cast<void *>(gipa),
+                             reinterpret_cast<void *>(gdpa), WidePath { coreModuleDir() }.text,
+                             WidePath { ngxDataPath() }.text, &init)) {
+            // NVSDK_NGX_PerfQuality_Value: DLAA 5, MaxQuality 2, Balanced 1, MaxPerf 0, UltraPerformance 3.
+            const struct
+            {
+                int quality;
+                const char *name;
+            } modes[] = { { 5, "dlaa" }, { 2, "quality" }, { 1, "balanced" }, { 0, "performance" },
+                          { 3, "ultra_performance" } };
+            for (const auto &mode : modes)
+                runs.append(dlssRun(bench, vkDevice, mode.quality, QString::fromLatin1(mode.name), ow, oh, frames,
+                                    warmup));
+            b.shutdown(vkDevice);
+        } else {
+            runs.append(QJsonObject {
+                { QStringLiteral("method"), QStringLiteral("dlss") },
+                { QStringLiteral("error"),
+                  b.init ? QStringLiteral("NGX did not initialise (%1)").arg(hexResult(init)) : b.why } });
+        }
+    }
+#endif
+#if defined(SRPSS_HAS_FSR)
+    {
+        const QString loaderPath = QDir(coreModuleDir()).filePath(QStringLiteral("amd_fidelityfx_loader_vk.dll"));
+        HMODULE loader = LoadLibraryW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(loaderPath).utf16()));
+        if (loader) {
+            ffxFunctions functions = {};
+            ffxLoadFunctions(&functions, loader);
+            const struct
+            {
+                uint32_t quality;
+                const char *name;
+            } modes[] = { { FFX_UPSCALE_QUALITY_MODE_NATIVEAA, "native_aa" },
+                          { FFX_UPSCALE_QUALITY_MODE_QUALITY, "quality" },
+                          { FFX_UPSCALE_QUALITY_MODE_BALANCED, "balanced" },
+                          { FFX_UPSCALE_QUALITY_MODE_PERFORMANCE, "performance" },
+                          { FFX_UPSCALE_QUALITY_MODE_ULTRA_PERFORMANCE, "ultra_performance" } };
+            for (const auto &mode : modes)
+                runs.append(fsrRun(bench, functions, vkPhysical, vkDevice, gdpa, mode.quality,
+                                   QString::fromLatin1(mode.name), ow, oh, frames, warmup));
+            FreeLibrary(loader);
+        } else {
+            runs.append(QJsonObject { { QStringLiteral("method"), QStringLiteral("fsr") },
+                                      { QStringLiteral("error"), QStringLiteral("no FFX loader beside the module") } });
+        }
+    }
+#endif
+    bench.close();
+    out.insert(QStringLiteral("runs"), runs);
     return out;
 }
 

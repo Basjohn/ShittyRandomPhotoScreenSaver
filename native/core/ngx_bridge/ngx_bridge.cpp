@@ -39,6 +39,35 @@ struct Discovery
     }
 };
 
+// The devices NGX is initialised on (srpss_ngx_init), with their capability parameters; one caller thread at a time.
+struct Held
+{
+    VkDevice device = VK_NULL_HANDLE;
+    NVSDK_NGX_Parameter *parameters = nullptr;
+};
+Held g_held[8];
+
+Held *held(VkDevice device)
+{
+    for (Held &h : g_held) {
+        if (h.device == device && device != VK_NULL_HANDLE)
+            return &h;
+    }
+    return nullptr;
+}
+
+NVSDK_NGX_Resource_VK resource(const SrpssNgxImage &image)
+{
+    VkImageSubresourceRange range = {};
+    range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    range.levelCount = 1;
+    range.layerCount = 1;
+    return NVSDK_NGX_Create_ImageView_Resource_VK(static_cast<VkImageView>(image.view),
+                                                  static_cast<VkImage>(image.image), range,
+                                                  static_cast<VkFormat>(image.format), image.width, image.height,
+                                                  image.read_write != 0);
+}
+
 void copyNames(uint32_t count, const VkExtensionProperties *properties, SrpssNgxNames *out)
 {
     out->count = 0;
@@ -100,6 +129,12 @@ SRPSS_NGX_EXPORT int srpss_ngx_facts(void *instance, void *physicalDevice, void 
     const auto vkInstance = static_cast<VkInstance>(instance);
     const auto vkPhysical = static_cast<VkPhysicalDevice>(physicalDevice);
     const auto vkDevice = static_cast<VkDevice>(device);
+    if (held(vkDevice)) {      // srpss_ngx_init holds NGX on this device: report, never shut it down here
+        out->requirements_result = out->init_result = out->capability_result = unsigned(NVSDK_NGX_Result_Success);
+        NVSDK_NGX_Parameter_GetI(held(vkDevice)->parameters, NVSDK_NGX_Parameter_SuperSampling_Available,
+                                 &out->available);
+        return 1;
+    }
     Discovery discovery(dataPath, moduleDir);
     NVSDK_NGX_FeatureRequirement requirement = {};
     out->requirements_result = unsigned(NVSDK_NGX_VULKAN_GetFeatureRequirements(vkInstance, vkPhysical,
@@ -130,6 +165,133 @@ SRPSS_NGX_EXPORT int srpss_ngx_facts(void *instance, void *physicalDevice, void 
     }
     NVSDK_NGX_VULKAN_Shutdown1(vkDevice);
     return 1;
+}
+
+SRPSS_NGX_EXPORT int srpss_ngx_init(void *instance, void *physicalDevice, void *device, void *getInstanceProcAddr,
+                                    void *getDeviceProcAddr, const wchar_t *moduleDir, const wchar_t *dataPath,
+                                    unsigned *result)
+{
+    const auto vkDevice = static_cast<VkDevice>(device);
+    if (held(vkDevice)) {
+        if (result)
+            *result = unsigned(NVSDK_NGX_Result_Success);
+        return 1;
+    }
+    Held *slot = nullptr;
+    for (Held &h : g_held) {
+        if (h.device == VK_NULL_HANDLE) {
+            slot = &h;
+            break;
+        }
+    }
+    if (!slot)
+        return 0;
+    Discovery discovery(dataPath, moduleDir);
+    NVSDK_NGX_Result init = NVSDK_NGX_VULKAN_Init_with_ProjectID(
+        kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, kEngineVersion, dataPath, static_cast<VkInstance>(instance),
+        static_cast<VkPhysicalDevice>(physicalDevice), vkDevice,
+        reinterpret_cast<PFN_vkGetInstanceProcAddr>(getInstanceProcAddr),
+        reinterpret_cast<PFN_vkGetDeviceProcAddr>(getDeviceProcAddr), &discovery.common, NVSDK_NGX_Version_API);
+    NVSDK_NGX_Parameter *parameters = nullptr;
+    if (NVSDK_NGX_SUCCEED(init))
+        init = NVSDK_NGX_VULKAN_GetCapabilityParameters(&parameters);
+    if (result)
+        *result = unsigned(init);
+    if (NVSDK_NGX_FAILED(init) || !parameters) {
+        NVSDK_NGX_VULKAN_Shutdown1(vkDevice);
+        return 0;
+    }
+    slot->device = vkDevice;
+    slot->parameters = parameters;
+    return 1;
+}
+
+SRPSS_NGX_EXPORT int srpss_ngx_optimal(void *device, unsigned outWidth, unsigned outHeight, int quality,
+                                       SrpssNgxOptimal *out)
+{
+    Held *h = held(static_cast<VkDevice>(device));
+    if (!h || !out)
+        return 0;
+    memset(out, 0, sizeof(*out));
+    out->result = unsigned(NGX_DLSS_GET_OPTIMAL_SETTINGS(
+        h->parameters, outWidth, outHeight, static_cast<NVSDK_NGX_PerfQuality_Value>(quality), &out->render_width,
+        &out->render_height, &out->max_width, &out->max_height, &out->min_width, &out->min_height, &out->sharpness));
+    return NVSDK_NGX_SUCCEED(static_cast<NVSDK_NGX_Result>(out->result)) ? 1 : 0;
+}
+
+SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsigned renderWidth,
+                                        unsigned renderHeight, unsigned outWidth, unsigned outHeight, int quality,
+                                        int flags, unsigned *result)
+{
+    Held *h = held(static_cast<VkDevice>(device));
+    if (!h) {
+        if (result)
+            *result = unsigned(NVSDK_NGX_Result_FAIL_NotInitialized);
+        return nullptr;
+    }
+    NVSDK_NGX_DLSS_Create_Params create = {};
+    create.Feature.InWidth = renderWidth;
+    create.Feature.InHeight = renderHeight;
+    create.Feature.InTargetWidth = outWidth;
+    create.Feature.InTargetHeight = outHeight;
+    create.Feature.InPerfQualityValue = static_cast<NVSDK_NGX_PerfQuality_Value>(quality);
+    create.InFeatureCreateFlags = flags;
+    NVSDK_NGX_Handle *feature = nullptr;
+    const NVSDK_NGX_Result created = NGX_VULKAN_CREATE_DLSS_EXT1(static_cast<VkDevice>(device),
+                                                                 static_cast<VkCommandBuffer>(commandBuffer), 1, 1,
+                                                                 &feature, h->parameters, &create);
+    if (result)
+        *result = unsigned(created);
+    return NVSDK_NGX_SUCCEED(created) ? feature : nullptr;
+}
+
+SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, void *feature,
+                                             const SrpssNgxImage *color, const SrpssNgxImage *depth,
+                                             const SrpssNgxImage *motion, const SrpssNgxImage *output,
+                                             unsigned renderWidth, unsigned renderHeight, float jitterX,
+                                             float jitterY, float motionScaleX, float motionScaleY, int reset,
+                                             float frameTimeMs)
+{
+    Held *h = held(static_cast<VkDevice>(device));
+    if (!h || !feature || !color || !depth || !motion || !output)
+        return unsigned(NVSDK_NGX_Result_FAIL_InvalidParameter);
+    NVSDK_NGX_Resource_VK inColor = resource(*color);
+    NVSDK_NGX_Resource_VK inDepth = resource(*depth);
+    NVSDK_NGX_Resource_VK inMotion = resource(*motion);
+    NVSDK_NGX_Resource_VK outColor = resource(*output);
+    NVSDK_NGX_VK_DLSS_Eval_Params eval = {};
+    eval.Feature.pInColor = &inColor;
+    eval.Feature.pInOutput = &outColor;
+    eval.pInDepth = &inDepth;
+    eval.pInMotionVectors = &inMotion;
+    eval.InJitterOffsetX = jitterX;
+    eval.InJitterOffsetY = jitterY;
+    eval.InRenderSubrectDimensions.Width = renderWidth;
+    eval.InRenderSubrectDimensions.Height = renderHeight;
+    eval.InReset = reset;
+    eval.InMVScaleX = motionScaleX;
+    eval.InMVScaleY = motionScaleY;
+    eval.InFrameTimeDeltaInMsec = frameTimeMs;
+    return unsigned(NGX_VULKAN_EVALUATE_DLSS_EXT(static_cast<VkCommandBuffer>(commandBuffer),
+                                                 static_cast<NVSDK_NGX_Handle *>(feature), h->parameters, &eval));
+}
+
+SRPSS_NGX_EXPORT unsigned srpss_ngx_release(void *feature)
+{
+    return feature ? unsigned(NVSDK_NGX_VULKAN_ReleaseFeature(static_cast<NVSDK_NGX_Handle *>(feature)))
+                   : unsigned(NVSDK_NGX_Result_Success);
+}
+
+SRPSS_NGX_EXPORT unsigned srpss_ngx_shutdown(void *device)
+{
+    Held *h = held(static_cast<VkDevice>(device));
+    if (!h)
+        return unsigned(NVSDK_NGX_Result_Success);
+    NVSDK_NGX_VULKAN_DestroyParameters(h->parameters);
+    const NVSDK_NGX_Result result = NVSDK_NGX_VULKAN_Shutdown1(h->device);
+    h->device = VK_NULL_HANDLE;
+    h->parameters = nullptr;
+    return unsigned(result);
 }
 
 } // extern "C"

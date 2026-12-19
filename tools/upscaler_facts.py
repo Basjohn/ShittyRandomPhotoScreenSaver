@@ -4,6 +4,10 @@ Docs/Guides/Upscalers_DLSS_FSR.md): the core's own Vulkan instance and a 4x4 hid
 the module's own folder.
 
     python tools/upscaler_facts.py [--module-dir release/native_module] [--out <evidence folder>]
+        [--benchmark [--size 3840x2160] [--frames 96]]
+
+--benchmark adds stage 2: each built-in upscaler at each quality mode upscaling synthetic inputs to --size, the
+evaluate GPU-timed (``upscaler_benchmark``) on the idle hidden host's device.
 
 Prints the facts as JSON (and writes ``upscaler_facts.json`` under ``--out``). Exit status 0 when the query ran, whatever
 it found; 1 when the backend or the host could not start.
@@ -20,7 +24,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-def facts(module_dir: Path) -> dict:
+def facts(module_dir: Path, benchmark: tuple | None = None) -> dict:
     import contextlib
 
     from PySide6.QtGui import QGuiApplication
@@ -51,6 +55,10 @@ def facts(module_dir: Path) -> dict:
         result["device"] = {key: device.get(key) for key in ("device_name", "driver_version", "api_version",
                                                              "enabled_device_extensions")}
         result["abi"] = core.info.get("abi")
+        if benchmark is not None:
+            width, height, frames = benchmark
+            raw = core.module.upscaler_benchmark(int(handle), width, height, frames)
+            result["benchmark"] = json.loads(raw) if isinstance(raw, str) else dict(raw)
         return result
 
 
@@ -58,8 +66,15 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--module-dir", type=Path, default=ROOT / "release" / "native_module")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--benchmark", action="store_true", help="GPU-time each upscaler's evaluate (stage 2)")
+    parser.add_argument("--size", default="3840x2160", help="the output size WxH (default 4K)")
+    parser.add_argument("--frames", type=int, default=96)
     args = parser.parse_args(argv)
-    result = facts(args.module_dir)
+    benchmark = None
+    if args.benchmark:
+        width, height = (int(v) for v in args.size.lower().split("x"))
+        benchmark = (width, height, args.frames)
+    result = facts(args.module_dir, benchmark)
     text = json.dumps(result, indent=1, default=str)
     print(text)
     if args.out is not None:

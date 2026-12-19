@@ -416,4 +416,7 @@
 // upscaler_facts(vk_device, module_dir), DLSS and FSR built in and available on a core device; vulkan_device_facts'
 // physical_device_handle and enabled_device_extensions; the upscalers' instance and device extensions enabled where
 // offered. Backward compatible: a program draws exactly as before.
-#define SRPSS_NATIVE_CORE_ABI 67
+// 68 (the same guide, stage 2): upscaler_benchmark(vk_device, width, height, frames), each built-in upscaler's GPU
+// time at each quality mode on synthetic inputs; vulkan_device_facts' queue_family and queue_count. Backward
+// compatible.
+#define SRPSS_NATIVE_CORE_ABI 68
