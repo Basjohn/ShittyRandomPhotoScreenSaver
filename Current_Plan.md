@@ -149,11 +149,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   softer than native and the camera's motion does not carry the particles and glass (Upscalers guide, P2.3: the cost
   first, by a low-load pop-up, then a bias mask). The 3D Quality page redesign is merged (box Q-page, [~] until the
   operator sees it); proposals 1 and 4 step 1 and its audit fixes are merged (the last in-place editors are
-  copy-and-return); step 2 (the slice models) is with the Opus helper. P2.3 is built [~] (ABI 73): DLSS's current models
-  ignore a bias mask, so the specks and the glass draw on the card after DLSS, native's own at 6x; 5.38/7.63 ms against
-  native's 6.81/9.20 (4K Kelp orbit). The chunked suite's unfinished batches rerun; the hidden-host hang was the settle
-  loop's pinned clock (R-309, fixed). DLSS P3's no-stall step is built (ABI 74: NGX initialises off the frame, the card
-  lifted until ready). No `Auto` anywhere (operator, 19 Dec): [Scene3D_Quality_Architecture
+  copy-and-return); step 2 (the slice models) is merged; step 3 (the write path, memos, prepared steps and activation on
+  slices, the flat model deleted: it closes the click stall) is with the Opus helper, with the Show On Hover test-order
+  red; the Auditor reads steps 2 and 3 together. P2.3 is built [~] (ABI 73): DLSS's current models ignore a bias mask,
+  so the specks and the glass draw on the card after DLSS, native's own at 6x; 5.38/7.63 ms against native's 6.81/9.20
+  (4K Kelp orbit). The chunked suite's unfinished batches rerun; the hidden-host hang was the settle loop's pinned clock
+  (R-309, fixed). DLSS P3: the no-stall step built and proven (ABI 74-75: NGX initialises off the frame on every device
+  together, the card lifted until ready); Balanced measured not worth it (DLSS and FSR at Quality only); availability as
+  the `dlss` ability (ABI 76, building) and the Render Method row next (lead). Codex's migration batches 2 and 3 are
+  merged. No `Auto` anywhere (operator, 19 Dec): [Scene3D_Quality_Architecture
   8.2](Docs/Future_Work/Scene3D_Quality_Architecture.md), box No-Auto, for the Workhorse. Phase 2's migration batches;
   the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
