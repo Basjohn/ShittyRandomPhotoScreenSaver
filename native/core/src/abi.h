@@ -458,4 +458,7 @@
 //    its allocation, the output copied back); "ngx_jitter_sign" renamed "jitter_sign" (the method's); one hold per
 //    (device, method), FSR's initialisation a warm context on its own thread; the probe answers "dlss" and "fsr" (the
 //    hosts' device state carries both); upscale_prepare(method); upscale_state's devices name their method.
-#define SRPSS_NATIVE_CORE_ABI 79
+// 80 (SideDefects, the frames(n) deadline): host_frames and host_read take deadline_s (default 60 s a frame); a frame
+//    past it wedges the hidden host (RuntimeError naming the frame and its render-thread step; later calls refuse but
+//    close and host_state, whose "wedged" names it; close leaks the render thread, window, render control and device).
+#define SRPSS_NATIVE_CORE_ABI 80

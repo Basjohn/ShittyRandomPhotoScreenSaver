@@ -9,7 +9,9 @@
 #include <rhi/qrhi.h>
 #include <rhi/qrhi_platform.h>
 
+#include <QtCore/QAtomicPointer>
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -18,6 +20,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QThread>
+#include <QtCore/QWaitCondition>
 #include <QtGui/QColor>
 #include <QtGui/QOffscreenSurface>
 #include <QtGui/QOpenGLContext>
@@ -35,6 +38,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <utility>
 #ifdef Q_OS_LINUX
 #include <QtCore/QEvent>
@@ -774,6 +778,37 @@ public:
         QMetaObject::invokeMethod(m_context, std::move(work), Qt::BlockingQueuedConnection);
     }
 
+    // run, waiting at most `deadlineMs`: false when the work has not finished by then (it still runs to its end on the
+    // render thread, so it must capture nothing of the caller's stack: its results go through the heap).
+    template <typename Work>
+    bool runWithin(Work work, int deadlineMs)
+    {
+        if (!m_threaded) {
+            work();
+            return true;
+        }
+        struct Done
+        {
+            QMutex mutex;
+            QWaitCondition settled;
+            bool finished = false;
+        };
+        const std::shared_ptr<Done> done = std::make_shared<Done>();
+        QMetaObject::invokeMethod(m_context, [work, done]() mutable {
+            work();
+            QMutexLocker lock(&done->mutex);
+            done->finished = true;
+            done->settled.wakeAll();
+        }, Qt::QueuedConnection);
+        QMutexLocker lock(&done->mutex);
+        const QDeadlineTimer deadline(deadlineMs);
+        while (!done->finished) {
+            if (!done->settled.wait(&done->mutex, deadline))
+                break;
+        }
+        return done->finished;
+    }
+
 private:
     bool m_threaded;
     std::unique_ptr<QThread> m_thread;
@@ -801,6 +836,11 @@ struct HiddenHost::State
     bool initialized = false;
     bool sceneGraphInvalidated = false;
     bool closed = false;
+    // A frame that outlived its deadline (frames(), readFrame()): the reason, and every later call refuses with it. The
+    // render thread may still be in that frame, holding this state, the window, the render control and the device, so
+    // close leaks them all with the thread instead of joining it (a forever wait is what the deadline replaces).
+    QString wedged;
+    QAtomicPointer<const char> step; // the frame's step (render thread), named in a wedged host's reason
     qint64 frames = 0;
     QString backend;
     QString deviceName;
@@ -1005,7 +1045,19 @@ HiddenHost::HiddenHost() : m_state(new State) {}
 HiddenHost::~HiddenHost()
 {
     close();
+    if (!m_state->wedged.isEmpty())
+        (void)m_state.release(); // the render thread's frame still holds it (close's record says what was leaked)
 }
+
+namespace {
+bool refusedWedged(const QString &wedged, QString *error)
+{
+    if (wedged.isEmpty())
+        return false;
+    *error = QStringLiteral("the hidden host is wedged: %1").arg(wedged);
+    return true;
+}
+} // namespace
 
 std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threaded, double dpr, QString *error,
                                                bool timestamps)
@@ -1097,6 +1149,8 @@ std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threa
 bool HiddenHost::attach(QString *error)
 {
     State &s = *m_state;
+    if (refusedWedged(s.wedged, error))
+        return false;
     if (s.closed || !s.initialized) {
         *error = QStringLiteral("the hidden host is closed");
         return false;
@@ -1114,6 +1168,8 @@ bool HiddenHost::attach(QString *error)
 bool HiddenHost::detach(QString *error)
 {
     State &s = *m_state;
+    if (refusedWedged(s.wedged, error))
+        return false;
     if (!m_driver) {
         *error = QStringLiteral("the host is not attached");
         return false;
@@ -1129,6 +1185,8 @@ bool HiddenHost::detach(QString *error)
 
 bool HiddenHost::detachAtFrameEdge(QString *error)
 {
+    if (refusedWedged(m_state->wedged, error))
+        return false;
     if (!m_driver) {
         *error = QStringLiteral("the host is not attached");
         return false;
@@ -1142,6 +1200,8 @@ bool HiddenHost::detachAtFrameEdge(QString *error)
 bool HiddenHost::setContent(QQuickItem *item, QString *error)
 {
     State &s = *m_state;
+    if (refusedWedged(s.wedged, error))
+        return false;
     if (s.closed) {
         *error = QStringLiteral("the hidden host is closed");
         return false;
@@ -1159,6 +1219,8 @@ bool HiddenHost::setContent(QQuickItem *item, QString *error)
 bool HiddenHost::setDevicePixelRatio(double dpr, QString *error)
 {
     State &s = *m_state;
+    if (refusedWedged(s.wedged, error))
+        return false;
     if (s.closed || !s.initialized) {
         *error = QStringLiteral("the hidden host is closed");
         return false;
@@ -1173,14 +1235,16 @@ bool HiddenHost::setDevicePixelRatio(double dpr, QString *error)
     return true;
 }
 
-bool HiddenHost::frames(int count, QString *error)
+bool HiddenHost::frames(int count, QString *error, int deadlineMs)
 {
-    return renderFrames(count, nullptr, error);
+    return renderFrames(count, nullptr, error, deadlineMs);
 }
 
 bool HiddenHost::invalidateSceneGraph(QString *error)
 {
     State &s = *m_state;
+    if (refusedWedged(s.wedged, error))
+        return false;
     if (s.closed || !s.initialized) {
         *error = QStringLiteral("the hidden host is closed or uninitialised");
         return false;
@@ -1196,14 +1260,16 @@ bool HiddenHost::invalidateSceneGraph(QString *error)
     return true;
 }
 
-bool HiddenHost::readFrame(QuickReadback *out, QString *error)
+bool HiddenHost::readFrame(QuickReadback *out, QString *error, int deadlineMs)
 {
-    return renderFrames(1, out, error);
+    return renderFrames(1, out, error, deadlineMs);
 }
 
 bool HiddenHost::forceDeviceLoss(bool swapDevice, QString *error)
 {
     State &s = *m_state;
+    if (refusedWedged(s.wedged, error))
+        return false;
     if (s.closed || !s.initialized || s.sceneGraphInvalidated) {
         *error = QStringLiteral("the hidden host is closed, uninitialised or invalidated");
         return false;
@@ -1220,6 +1286,8 @@ bool HiddenHost::forceDeviceLoss(bool swapDevice, QString *error)
 bool HiddenHost::injectDeviceLoss(bool sticky, QString *error)
 {
     State &s = *m_state;
+    if (refusedWedged(s.wedged, error))
+        return false;
     if (s.closed || !s.initialized || s.sceneGraphInvalidated) {
         *error = QStringLiteral("the hidden host is closed, uninitialised or invalidated");
         return false;
@@ -1234,9 +1302,11 @@ bool HiddenHost::injectDeviceLoss(bool sticky, QString *error)
     return injectSubmitLoss(s.device->device(), s.device->family(), sticky, error);
 }
 
-bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error)
+bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error, int deadlineMs)
 {
     State &s = *m_state;
+    if (refusedWedged(s.wedged, error))
+        return false;
     if (s.sceneGraphInvalidated) {
         *error = QStringLiteral("the hidden host's scene graph was invalidated; close it before rendering again");
         return false;
@@ -1248,10 +1318,22 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
     const std::shared_ptr<FrameDriver> driver = m_driver;
     for (int i = 0; i < count; ++i) {
         s.control->polishItems(); // the calling (GUI) thread
-        bool ok = true;
-        QString lostError;
-        QuickReadback *read = (readLast && i == count - 1) ? readLast : nullptr;
-        s.thread->run([&s, &ok, &lostError, driver, read]() {
+        // The frame's results on the heap: a frame that outlives its deadline writes them after the caller has gone.
+        struct FrameResult
+        {
+            bool ok = true;
+            QString lostError;
+            QuickReadback read;
+        };
+        const std::shared_ptr<FrameResult> frame = std::make_shared<FrameResult>();
+        const bool read = readLast && i == count - 1;
+        s.step.storeRelease(nullptr); // "the queue" until the render thread takes the frame
+        // The state by its heap address (never the caller's reference): leaked with the thread when the frame outlives
+        // its deadline (close).
+        const bool finished = s.thread->runWithin([&s = *m_state, frame, driver, read]() {
+            bool &ok = frame->ok;
+            QString &lostError = frame->lostError;
+            s.step.storeRelease("the lost path's check or a rebuild");
             // N3.6, the lost path, outside any frame: the harness's forced loss, or a QRhi that reported its device lost
             // (the last frame's end, or this frame's begin below), or a replacement device still to be made (M2).
             QRhi *previous = s.control->rhi();
@@ -1263,6 +1345,7 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
                     return;
                 }
             }
+            s.step.storeRelease("beginFrame");
             s.control->beginFrame();
             QRhi *begun = s.control->rhi();
             if (begun && !begun->isRecordingFrame() && begun->isDeviceLost()) {
@@ -1278,11 +1361,13 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
                 ok = false;
                 return;
             }
+            s.step.storeRelease("sync");
             s.control->sync();   // the GUI thread is blocked here, as with Qt's threaded render loop
             // Qt Quick's target does not keep its contents (8.3), so QRhi begins Qt Quick's pass on it from UNDEFINED
             // with no external dependency (defect B): on Vulkan its transition is ordered after the previous frame's
             // store here, every frame, before that pass (targets.h primeColorForClear); elsewhere nothing.
             primeColorForClear(s.control->rhi(), s.control->commandBuffer(), s.target.texture.get());
+            s.step.storeRelease("render");
             s.control->render(); // emits beforeRendering: the frame driver records here
             QRhi *rhi = s.control->rhi();
             QRhiReadbackResult result;
@@ -1292,8 +1377,10 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
                 batch->readBackTexture(QRhiReadbackDescription(s.target.texture.get()), &result);
                 cb->resourceUpdate(batch);
             }
+            s.step.storeRelease("endFrame");
             s.control->endFrame(); // an offscreen frame: Vulkan's waits for the GPU, readbacks complete
             // A probe readback recorded in this frame completes now, outside the frame (QRhi::finish).
+            s.step.storeRelease("finish");
             if (read || (driver && driver->readbackPending()))
                 rhi->finish();
             // R-223: QRhi's OpenGL offscreen frame only flushes, and QRhi::finish() outside a frame waits for nothing
@@ -1314,25 +1401,38 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
                     registry->releaseAllRetired();
             }
             if (read) {
-                read->rgba = result.data;
-                read->width = result.pixelSize.width();
-                read->height = result.pixelSize.height();
-                read->yUpInFramebuffer = rhi->isYUpInFramebuffer();
-                read->frame = s.frames + 1;
+                frame->read.rgba = result.data;
+                frame->read.width = result.pixelSize.width();
+                frame->read.height = result.pixelSize.height();
+                frame->read.yUpInFramebuffer = rhi->isYUpInFramebuffer();
+                frame->read.frame = s.frames + 1;
                 // Rule C: the readback left the target in a transfer layout. Its next pass clears it (a Qt Quick
                 // target, 8.3), which any layout allows; the prime stays as the load's layout, harmless before a clear.
-                read->prime = primeForLoadOutsideFrame(rhi, s.target.texture.get());
+                frame->read.prime = primeForLoadOutsideFrame(rhi, s.target.texture.get());
             }
-        });
-        if (!ok) {
-            *error = lostError.isEmpty() ? QStringLiteral("QQuickRenderControl::beginFrame failed at frame %1").arg(s.frames)
-                                         : lostError;
+            s.step.storeRelease("done");
+        }, deadlineMs);
+        if (!finished) {
+            const char *step = s.step.loadAcquire();
+            s.wedged = QStringLiteral("frame %1 did not finish within %2 s (the render thread in %3); close it: its render "
+                                      "thread, window, render control and device are leaked")
+                           .arg(s.frames + 1)
+                           .arg(deadlineMs / 1000.0)
+                           .arg(QString::fromLatin1(step ? step : "the queue"));
+            *error = QStringLiteral("the hidden host is wedged: %1").arg(s.wedged);
+            return false;
+        }
+        if (!frame->ok) {
+            *error = frame->lostError.isEmpty()
+                ? QStringLiteral("QQuickRenderControl::beginFrame failed at frame %1").arg(s.frames)
+                : frame->lostError;
             return false;
         }
         ++s.frames;
         if (read) {
+            *readLast = std::move(frame->read);
             ++s.readbacks;
-            if (read->rgba.isEmpty()) {
+            if (readLast->rgba.isEmpty()) {
                 *error = QStringLiteral("Qt Quick's target was not read back at frame %1").arg(s.frames);
                 return false;
             }
@@ -1356,6 +1456,18 @@ QJsonObject HiddenHost::close()
     const std::shared_ptr<FrameDriver> driver = m_driver;
     if (driver)
         driver->requestDetach();
+    if (!s.wedged.isEmpty()) {
+        // The render thread may still be in the frame that outlived its deadline: nothing it holds is freed or joined.
+        (void)s.thread.release();
+        if (driver) {
+            m_lastDriver = driver;
+            m_driver.reset();
+        }
+        steps.append(QStringLiteral("wedged: render thread, window, render control and device leaked"));
+        s.closeRecord.insert(QStringLiteral("wedged"), s.wedged);
+        s.closeRecord.insert(QStringLiteral("steps"), steps);
+        return s.closeRecord;
+    }
     QThread *guiThread = QCoreApplication::instance() ? QCoreApplication::instance()->thread() : nullptr;
     if (s.thread) {
         s.thread->run([&s, driver, guiThread]() {
@@ -1428,6 +1540,7 @@ QJsonObject HiddenHost::stateJson() const
     o.insert(QStringLiteral("threaded"), s.thread ? s.thread->threaded() : false);
     o.insert(QStringLiteral("initialized"), s.initialized);
     o.insert(QStringLiteral("closed"), s.closed);
+    o.insert(QStringLiteral("wedged"), s.wedged.isEmpty() ? QJsonValue() : QJsonValue(s.wedged));
     o.insert(QStringLiteral("frames"), s.frames);
     o.insert(QStringLiteral("backend"), s.backend);
     o.insert(QStringLiteral("device_name"), s.deviceName);

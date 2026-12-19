@@ -486,11 +486,28 @@ PyObject *host_set_content(PyObject *, PyObject *args)
     Py_RETURN_NONE;
 }
 
+// A frame deadline in seconds (host_frames, host_read): absent, the core's own (kHiddenFrameDeadlineMs).
+bool frameDeadline(double seconds, int *deadlineMs)
+{
+    if (seconds < 0) {
+        *deadlineMs = srpss_core::kHiddenFrameDeadlineMs;
+        return true;
+    }
+    if (!(seconds >= 0.001 && seconds <= 3600.0)) {
+        PyErr_SetString(PyExc_ValueError, "a frame deadline is 0.001 to 3600 s");
+        return false;
+    }
+    *deadlineMs = int(std::ceil(seconds * 1000.0));
+    return true;
+}
+
 PyObject *host_frames(PyObject *, PyObject *args)
 {
     long long handle = 0;
     int count = 1;
-    if (!PyArg_ParseTuple(args, "L|i", &handle, &count))
+    double seconds = -1.0;
+    int deadlineMs = 0;
+    if (!PyArg_ParseTuple(args, "L|id", &handle, &count, &seconds) || !frameDeadline(seconds, &deadlineMs))
         return nullptr;
     srpss_core::HiddenHost *host = hiddenOf(handle);
     if (!host)
@@ -498,7 +515,7 @@ PyObject *host_frames(PyObject *, PyObject *args)
     QString error;
     bool ok = false;
     Py_BEGIN_ALLOW_THREADS
-    ok = host->frames(count, &error);
+    ok = host->frames(count, &error, deadlineMs);
     Py_END_ALLOW_THREADS
     if (!ok)
         return runtimeError(error);
@@ -602,7 +619,9 @@ PyObject *host_set_dpr(PyObject *, PyObject *args)
 PyObject *host_read(PyObject *, PyObject *args)
 {
     long long handle = 0;
-    if (!PyArg_ParseTuple(args, "L", &handle))
+    double seconds = -1.0;
+    int deadlineMs = 0;
+    if (!PyArg_ParseTuple(args, "L|d", &handle, &seconds) || !frameDeadline(seconds, &deadlineMs))
         return nullptr;
     srpss_core::HiddenHost *host = hiddenOf(handle);
     if (!host)
@@ -611,7 +630,7 @@ PyObject *host_read(PyObject *, PyObject *args)
     QString error;
     bool ok = false;
     Py_BEGIN_ALLOW_THREADS
-    ok = host->readFrame(&read, &error);
+    ok = host->readFrame(&read, &error, deadlineMs);
     Py_END_ALLOW_THREADS
     if (!ok)
         return runtimeError(error);
@@ -3756,8 +3775,8 @@ PyMethodDef methods[] = {
     { "host_set_dpr", host_set_dpr, METH_VARARGS,
       "(handle, dpr) -> None: the hidden host renders its device pixels at this device pixel ratio." },
     { "host_read", host_read, METH_VARARGS,
-      "(handle) -> dict: the hidden host renders one frame and reads Qt Quick's target back (raw rows, size, "
-      "y_up_in_framebuffer, frame)." },
+      "(handle, deadline_s=60) -> dict: the hidden host renders one frame and reads Qt Quick's target back (raw rows, "
+      "size, y_up_in_framebuffer, frame); a frame past its deadline wedges the host (RuntimeError naming its step)." },
     { "host_reattach", host_reattach, METH_VARARGS, "(handle) -> None: a new frame driver on the host's window." },
     { "host_detach", host_detach, METH_VARARGS,
       "(handle, at_frame_edge=False) -> None: the frame driver stops and releases on the render thread; at_frame_edge "
@@ -3768,7 +3787,10 @@ PyMethodDef methods[] = {
     { "host_state", host_state, METH_VARARGS, "(handle) -> JSON str: the host and its frame drivers." },
     { "host_set_content", host_set_content, METH_VARARGS,
       "(handle, quick_item_address) -> None: the hidden host renders this item (0: none)." },
-    { "host_frames", host_frames, METH_VARARGS, "(handle, count=1) -> None: the hidden host renders frames." },
+    { "host_frames", host_frames, METH_VARARGS,
+      "(handle, count=1, deadline_s=60) -> None: the hidden host renders frames, each within its deadline: one past it "
+      "wedges the host (RuntimeError naming the frame's step; every later call but close and state refuses; close "
+      "leaks the render thread, window, render control and device that frame holds)." },
     { "host_invalidate_scene_graph", host_invalidate_scene_graph, METH_VARARGS,
       "(handle) -> None: harness; invalidate the hidden host's actual scene graph on its render thread; close next." },
     { "host_force_device_lost", host_force_device_lost, METH_VARARGS,

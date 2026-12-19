@@ -109,6 +109,9 @@ struct QuickReadback
     QString prime; // rule C after the readback (the target's next pass loads it)
 };
 
+// A hidden host's frame deadline: generous, as a first frame compiles its pipelines.
+inline constexpr int kHiddenFrameDeadlineMs = 60000;
+
 class HiddenHost final : public Host
 {
 public:
@@ -132,10 +135,12 @@ public:
     // to the new logical size). Call with the GIL released.
     bool setDevicePixelRatio(double dpr, QString *error);
     // `count` frames: polish on the calling thread, then begin, sync, render and end on the render thread (beforeRendering
-    // drives the frame driver there). Call with the GIL released.
-    bool frames(int count, QString *error);
-    // One frame, with Qt Quick's target read back at its end. Call with the GIL released.
-    bool readFrame(QuickReadback *out, QString *error);
+    // drives the frame driver there). Call with the GIL released. Each frame has `deadlineMs`: one that outlives it
+    // wedges the host (this call and every later one but close and stateJson refuse with the frame and the render
+    // thread's step; close leaks the thread, the window, the render control and the device, which that frame holds).
+    bool frames(int count, QString *error, int deadlineMs = kHiddenFrameDeadlineMs);
+    // One frame, with Qt Quick's target read back at its end, under the same deadline. Call with the GIL released.
+    bool readFrame(QuickReadback *out, QString *error, int deadlineMs = kHiddenFrameDeadlineMs);
     // Harness only: invalidate Qt's actual scene graph on the render thread, with the driver still connected.
     // Terminal for rendering; close remains required and idempotent.
     bool invalidateSceneGraph(QString *error);
@@ -165,7 +170,7 @@ public:
 
 private:
     HiddenHost();
-    bool renderFrames(int count, QuickReadback *readLast, QString *error);
+    bool renderFrames(int count, QuickReadback *readLast, QString *error, int deadlineMs);
     std::unique_ptr<State> m_state;
 };
 

@@ -194,9 +194,15 @@ class HiddenHost(Host):
             raise TypeError(f"the content is a QQuickItem, not {type(item).__name__}")
         self._module.host_set_content(self._live(), 0 if item is None else _address(item))
 
-    def frames(self, count: int = 1) -> None:
-        """Renders ``count`` frames (the GIL is released while the render thread works)."""
-        self._module.host_frames(self._live(), int(count))
+    def frames(self, count: int = 1, *, deadline_s: float | None = None) -> None:
+        """Renders ``count`` frames (the GIL is released while the render thread works), each within ``deadline_s``
+        (None: the core's 60 s). A frame past it wedges the host: RuntimeError naming the frame's render-thread step,
+        every later call refused but ``state`` and ``close``, whose record lists what it leaked (ABI 80)."""
+        handle = self._live()
+        if deadline_s is None:
+            self._module.host_frames(handle, int(count))
+        else:
+            self._module.host_frames(handle, int(count), float(deadline_s))
 
     def invalidate_scene_graph(self) -> None:
         """Harness only: actual render-thread scene-graph invalidation. Rendering is refused afterward; close next."""
@@ -224,9 +230,11 @@ class HiddenHost(Host):
         the new logical size."""
         self._module.host_set_dpr(self._live(), float(dpr))
 
-    def read(self) -> QuickFrame:
-        """Renders one frame and reads Qt Quick's target back at its end."""
-        raw = self._module.host_read(self._live())
+    def read(self, *, deadline_s: float | None = None) -> QuickFrame:
+        """Renders one frame and reads Qt Quick's target back at its end, within ``deadline_s`` as ``frames``."""
+        handle = self._live()
+        raw = (self._module.host_read(handle) if deadline_s is None
+               else self._module.host_read(handle, float(deadline_s)))
         return QuickFrame(raw["rgba"], int(raw["width"]), int(raw["height"]), bool(raw["y_up_in_framebuffer"]),
                           int(raw["frame"]), str(raw.get("prime", "")))
 
