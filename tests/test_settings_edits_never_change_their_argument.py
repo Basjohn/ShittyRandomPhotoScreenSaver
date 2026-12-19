@@ -495,13 +495,64 @@ def thawed_edit(section):
 
 def read_mode(section):
     return section.get("mode")
+
+
+def fold_dotted(snapshot):
+    folded = {}
+
+    def assign(section, subkey, value):
+        container = folded.get(section)
+        if container is None:
+            container = folded[section] = {}
+        container[subkey] = value
+
+    for key, value in snapshot.items():
+        if "." in key:
+            section, _, subkey = key.partition(".")
+            assign(section, subkey, value)
+        else:
+            folded[key] = value
+    return folded
+
+
+def fold_dotted_into_copies(snapshot):
+    folded = {}
+    built = {}
+
+    def assign(section, subkey, value):
+        container = built.get(section)
+        if container is None:
+            current = folded.get(section)
+            container = built[section] = dict(current) if current is not None else {}
+            folded[section] = container
+        container[subkey] = value
+
+    for key, value in snapshot.items():
+        if "." in key:
+            section, _, subkey = key.partition(".")
+            assign(section, subkey, value)
+        else:
+            folded[key] = value
+    return folded
+
+
+def stamp_every_mode(section):
+    list(map(lambda mode: mode.update(stamped=True), section["modes"].values()))
+    return section
+
+
+def stamp_through_a_named_lambda(section):
+    stamp = lambda mode: mode.setdefault("stamped", True)
+    for mode in section["modes"].values():
+        stamp(mode)
+    return section
 '''
 
 
 def test_the_control_a_new_writer_or_editor_is_found_whatever_its_name():
     """Negative control for the discovery: names no pattern ever listed. A write into the argument (directly, into a
-    value inside a shallow copy, or through a private helper) is a write; an edit of the function's own copy is an
-    editor (so it needs a frozen case); a read is neither."""
+    value inside a shallow copy, through a private helper, a nested function or a lambda) is a write; an edit of the
+    function's own copy is an editor (so it needs a frozen case); a read is neither."""
     sources = SettingsSources()
     sources.add_source(_CONTROL_MODULE, _CONTROL_SOURCE)
 
@@ -515,3 +566,10 @@ def test_the_control_a_new_writer_or_editor_is_found_whatever_its_name():
     assert found("prune_retired_keys") == (set(), {"section"})
     assert found("thawed_edit") == (set(), {"section"})
     assert found("read_mode") == (set(), set())
+    # A closure writing into a section the argument holds (normalize_sst_snapshot's old ``assign``), and the same shape
+    # writing only into the copies it built.
+    assert found("fold_dotted") == ({"snapshot"}, set())
+    assert found("fold_dotted_into_copies") == (set(), {"snapshot"})          # an editor of its copies
+    # A lambda writing into the argument's values: handed to ``map``, and bound to a name and called.
+    assert found("stamp_every_mode") == ({"section"}, set())
+    assert found("stamp_through_a_named_lambda") == ({"section"}, set())

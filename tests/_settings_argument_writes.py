@@ -16,8 +16,10 @@ argument itself, ``IN`` an object inside it, ``TOP`` a shallow copy (its top lev
 the argument's), ``COPY`` a deep copy (or a part of one). Each ``HAS`` before it is a fresh container level: a tuple
 ``(dict(arg), n)`` is ``(HAS, TOP)``, and indexing it gives back ``(TOP,)``. The walk is flow-sensitive
 (``x = thaw(x)`` then ``x[k] = v`` is an edit) and follows calls into other ``core.settings`` functions, including
-private helpers and local imports. Calls outside ``core.settings`` are taken as fresh values with no effect on their
-arguments.
+private helpers and local imports. A nested function or a lambda is walked over the enclosing values (its closure):
+once where it is defined, again at each call with the call's arguments, and, handed to another call (``map``, a
+``key=``), with that call's other arguments and their items. Calls outside ``core.settings`` are taken as fresh values
+with no effect on their arguments. Methods are not walked: the guard covers module-level functions.
 
 Where a write is into the function's own copy but the walk cannot see it (a container that holds copies of every
 mapping and the plain scalars beside them), the line carries ``# own copy: <why>`` and its writes are not counted.
@@ -184,6 +186,10 @@ class _FunctionWalk:
         self.namespace = namespace
         self.local_imports: dict[str, tuple[str, str]] = {}
         self.module_name = namespace.get("__name__", "")
+        # Nested functions and lambdas bound to a name: walked again at each call with the call's argument tags.
+        self.local_callables: dict[str, ast.AST] = {}
+        self._active: set[int] = set()                  # local callables being walked (a recursive call stops)
+        self._returns: set = summary.returns            # where a ``return`` adds its tags (a local's own set)
 
     # --- the walk ------------------------------------------------------------------------------------------------
     def run(self, node: ast.AST) -> None:
@@ -222,7 +228,7 @@ class _FunctionWalk:
         if isinstance(node, ast.Return):
             if node.value is not None:
                 self._scan(node.value, env)
-                self.summary.returns |= self._eval(node.value, env)
+                self._returns |= self._eval(node.value, env)
             return env
         if isinstance(node, ast.If):
             self._scan(node.test, env)
@@ -257,12 +263,8 @@ class _FunctionWalk:
             self._scan(node.subject, env)
             return _merge(env, *(self._block(case.body, dict(env)) for case in node.cases))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            inner = dict(env)                         # a closure writes into what the enclosing function holds
-            arguments = node.args
-            for argument in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs,
-                             *(a for a in (arguments.vararg, arguments.kwarg) if a is not None)):
-                inner[argument.arg] = NOTHING
-            self._block(node.body, inner)
+            self._walk_local(node, env, {})           # a closure writes into what the enclosing function holds
+            self.local_callables[node.name] = node    # and each call walks it again with its arguments
             env[node.name] = NOTHING
             return env
         if isinstance(node, ast.ImportFrom):
@@ -277,6 +279,8 @@ class _FunctionWalk:
         return env
 
     def _assign(self, target: ast.expr, value: ast.expr, env: dict) -> None:
+        if isinstance(target, ast.Name) and isinstance(value, ast.Lambda):
+            self.local_callables[target.id] = value
         if isinstance(target, (ast.Subscript, ast.Attribute)):
             self._scan(target.value, env)
             self._write(target.value, env, target.lineno)
@@ -349,8 +353,92 @@ class _FunctionWalk:
         if isinstance(node, ast.Call):
             self._call_effects(node, env)
 
+    # --- nested functions and lambdas ------------------------------------------------------------------------------
+    @staticmethod
+    def _parameters(node: ast.AST) -> list[str]:
+        arguments = node.args
+        return [a.arg for a in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs,
+                                *(a for a in (arguments.vararg, arguments.kwarg) if a is not None))]
+
+    def _walk_local(self, node: ast.AST, env: dict, bindings: dict[str, frozenset]) -> frozenset:
+        """Walk a nested function's or lambda's body over the enclosing values (its closure) with its parameters
+        bound to ``bindings``; its writes are the enclosing function's. Returns what it may return."""
+        if id(node) in self._active:
+            return NOTHING
+        self._active.add(id(node))
+        saved, self._returns = self._returns, set()
+        try:
+            inner = dict(env)
+            for name in self._parameters(node):
+                inner[name] = bindings.get(name, NOTHING)
+            if isinstance(node, ast.Lambda):
+                self._scan(node.body, inner)
+                return self._eval(node.body, inner)
+            self._block(node.body, inner)
+            return frozenset(self._returns)
+        finally:
+            self._returns = saved
+            self._active.discard(id(node))
+
+    def _call_bindings(self, node: ast.AST, call: ast.Call, env: dict) -> dict[str, frozenset]:
+        """A local callable's parameters bound to what ``call`` passes them (a starred argument to every positional
+        parameter it may fill, extra arguments to ``*args``/``**kwargs``)."""
+        arguments = node.args
+        positional = [a.arg for a in (*arguments.posonlyargs, *arguments.args)]
+        keyword_names = {*positional, *(a.arg for a in arguments.kwonlyargs)}
+        bindings: dict[str, frozenset] = {}
+        extra = NOTHING
+        starred = NOTHING
+        for index, argument in enumerate(call.args):
+            if isinstance(argument, ast.Starred):
+                starred |= _nested(self._eval(argument.value, env))
+            elif index < len(positional):
+                bindings[positional[index]] = self._eval(argument, env)
+            else:
+                extra |= self._eval(argument, env)
+        for keyword in call.keywords:
+            tags = self._eval(keyword.value, env)
+            if keyword.arg in keyword_names:
+                bindings[keyword.arg] = tags
+            else:
+                extra |= _nested(tags) if keyword.arg is None else tags
+        for name in positional:
+            if starred:
+                bindings[name] = bindings.get(name, NOTHING) | starred
+        for spare in (arguments.vararg, arguments.kwarg):
+            if spare is not None:
+                bindings[spare.arg] = _holding(extra | starred)
+        return bindings
+
+    def _local_callable(self, node: ast.expr) -> ast.AST | None:
+        if isinstance(node, ast.Lambda):
+            return node
+        if isinstance(node, ast.Name):
+            return self.local_callables.get(node.id)
+        return None
+
+    def _callbacks(self, call: ast.Call, env: dict) -> None:
+        """A lambda or nested function handed to another call (``map(lambda d: d.update(...), arg.values())``) is
+        called with what that call holds: every parameter is bound to the other arguments and their items (and to the
+        object whose method takes it)."""
+        arguments = [*call.args, *(k.value for k in call.keywords)]
+        callbacks = [node for node in map(self._local_callable, arguments) if node is not None]
+        if not callbacks:
+            return
+        others = frozenset().union(*(self._eval(a, env) for a in arguments if self._local_callable(a) is None))
+        if isinstance(call.func, ast.Attribute):
+            others |= self._eval(call.func.value, env)
+        passed = others | _nested(others)
+        for node in callbacks:
+            self._walk_local(node, env, {name: passed for name in self._parameters(node)})
+
     def _call_effects(self, call: ast.Call, env: dict) -> None:
         func = call.func
+        self._callbacks(call, env)
+        local = self._local_callable(func)
+        if local is not None:
+            self._walk_local(local, env, self._call_bindings(local, call, env))
+            return
         if isinstance(func, ast.Attribute):
             if func.attr in _MUTATORS:
                 if isinstance(func.value, ast.Name) and func.value.id in ("dict", "list", "set") and call.args:
@@ -455,6 +543,9 @@ class _FunctionWalk:
 
     def _call_result(self, call: ast.Call, env: dict) -> frozenset:
         func = call.func
+        local = self._local_callable(func)
+        if local is not None:
+            return self._walk_local(local, env, self._call_bindings(local, call, env))
         arguments = frozenset().union(*(self._eval(a, env) for a in call.args)) if call.args else NOTHING
         if isinstance(func, ast.Name) and func.id not in env and func.id not in self.defs:
             name = func.id

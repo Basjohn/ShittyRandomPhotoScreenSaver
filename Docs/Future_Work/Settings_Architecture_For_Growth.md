@@ -206,10 +206,11 @@ is stored. A repair returns the repaired value or None when nothing needed repai
 `ensure_recovery_transition_activated`), a refused edit returns None (`apply_transition_menu_selection`,
 `apply_layout_slot`).
 
-The guard test `test_settings_edits_never_change_their_argument.py` finds these functions by what their code does,
-not by a name pattern. `tests/_settings_argument_writes.py` follows each parameter that can take a settings value (a
-mapping, a list, or an unannotated, `Any` or `object` one) of every public `core/settings` function through its body
-and the settings functions it calls, private helpers included:
+The guard test `test_settings_edits_never_change_their_argument.py` finds these functions by what their code does, not
+by a name pattern. `tests/_settings_argument_writes.py` follows each parameter that can take a settings value (a
+mapping, a list, or an unannotated, `Any` or `object` one) of every public `core/settings` function through its body and
+the settings functions it calls, private helpers, nested functions and lambdas included (a nested function or lambda
+with its parameters bound at each call, or to what the call it is handed to holds):
 - none writes into such an argument;
 - each that edits its own copy of one (an editor: a `thaw`, or a shallow copy whose top level it changes) is also
   called with a frozen input that needs the edit.
@@ -219,8 +220,9 @@ of `save_layout_slot`, the Settings dialog's bucket maps, the migrations' failur
 `restore_visualizer_snapshot`'s working section. A write into the function's own copy that the walk cannot see as one
 carries `# own copy: <why>` on its line. The negative controls: a transition normaliser with its copy taken away raises
 on a frozen value, and functions no name pattern listed (`sync_`, `prune_`, `migrate_`), writing directly, into a value
-inside a shallow copy or through a private helper, are found as writers or editors. The broadened guard found one
-writer, `normalize_sst_snapshot`, in two places: it folded the retired Paused Opacity into the snapshot's own
+inside a shallow copy, through a private helper, a closure or a lambda (handed to `map` or bound to a name), are found
+as writers or editors; the closure control has the old `assign` shape of `normalize_sst_snapshot`. The broadened guard
+found one writer, `normalize_sst_snapshot`, in two places: it folded the retired Paused Opacity into the snapshot's own
 `accessibility` section, and a dotted key (`accessibility.dimming.enabled`) after its nested section was written into
 the snapshot's own section (Auditor, 19 Dec). A frozen snapshot raised at either; a plain one was changed in the
 caller's data. It now folds a thaw, and a dotted key writes only into a section the function built (a snapshot's section

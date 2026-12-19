@@ -583,16 +583,16 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
         if isinstance(raw_visualizer, Mapping):
             raw_profile_source.update(raw_visualizer)
 
-    # Sections this function built itself: a dotted key writes only into those, so a nested section the snapshot
+    # The sections this function built: a dotted key writes only into one of these, so a nested section the snapshot
     # holds is copied before its first dotted key lands in it (proposal 3: the snapshot is never changed).
-    own_sections: set[str] = set()
+    built: Dict[str, Dict[str, Any]] = {}
 
     def assign(section: str, subkey: str, value: Any) -> None:
-        container = normalized.get(section)
-        if section not in own_sections:
-            container = dict(container) if isinstance(container, Mapping) else {}
+        container = built.get(section)
+        if container is None:
+            current = normalized.get(section)
+            container = built[section] = dict(current) if isinstance(current, Mapping) else {}
             normalized[section] = container
-            own_sections.add(section)
         container[subkey] = value
 
     for key, value in snapshot.items():
@@ -606,7 +606,7 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
                 )
             else:
                 normalized[key] = value
-            own_sections.discard(key)
+            built.pop(key, None)
             continue
         if key in {"custom_preset_backup", "preset"}:
             # Legacy global preset payloads are ignored on import.
@@ -617,7 +617,7 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
             assign(section, subkey, value)
         else:
             normalized[key] = value
-            own_sections.discard(key)
+            built.pop(key, None)
 
     widgets = normalized.get("widgets")
     if isinstance(widgets, Mapping):
