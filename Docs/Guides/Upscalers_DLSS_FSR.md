@@ -276,13 +276,25 @@ the modes and primitive
      shader), never a setting (a take redrawn at 4K kept the delivered card's and lifted only its corner), and its
      sample is clamped to the content's texel centres (a bilinear tap into the bucket's empty slack darkened the card's
      top row and right column by about 20 levels).
-   - [ ] **Paired takes for the judgement (Workhorse, 19 Dec).** Plain `--deliveries` takes do not repeat the orbit's
+   - [x] **Paired takes for the judgement (Workhorse, 19 Dec).** Plain `--deliveries` takes do not repeat the orbit's
      phase run to run, and a take redrawn at `--scale 4k` keeps the delivered card's settings (Extruded Bubble's lens
      sizes are settings), so neither pairs native against the upscale at 4K. Box: find why the pose differs between
      plain runs; let the expanded capture (`--delivery-only --presentation expanded`, 3840 x 2160) take
      `--settings-file`, `--scene3d` and `--preset-at` with the preset event at a fixed input; prove on and off 40 s
      takes have the same camera turn at every input (decoded records), with a negative control. Then the lead judges
      3x sheets and `native_stream_cost` at `--scale card` on those takes (P1 against native; P2's ghosting).
+     Result (19 Dec): plain `--deliveries` runs did NOT differ here (8 s, 40 s, parallel pairs, on against off: every
+     camera field bit-equal at every drawn input), so no plain-run defect was found; Auto Rotate is armed at the
+     logical clock the rig pins (`authored_now` = the input's time) and the preset commit runs on that clock too.
+     What was missing was the 4K route: `--delivery-only` took no `--preset-at`, `--scene3d` or (in effect) the
+     upscale (the acceptance presentation returned before the 3D section's features), and its Vulkan default never
+     started the core (the window refused). Now `--delivery-only --presentation expanded` takes `--settings-file`,
+     `--scene3d` and `--preset-at` (the event at the first input at or after that time of the clip's own input times;
+     none in a store or response run), starts the backend as a plain run does, and the section's features reach the
+     activation. Takes: `.artifacts/evidence/performance/upscalers/20261219_takes/extruded_bubble_orbit_4k_native/` and
+     `..._4k_upscale/` (anything_mixed2, 40 s, 3840 x 2160, `--preset-at 1.4`, the kelp fixture): the camera eye and
+     view matrices are bit-equal at all 3635 drawn inputs, the turn sweeps the full circle (3486 distinct poses);
+     the control at `--preset-at 2.6` differs at 3483 of 3633 (first at input 152). `pose_proof.json` beside them.
    - [ ] **P2.1 (lead; core, ABI 70): DLSS in the frame, its plumbing proven on a zero motion target.**
      A program step `{"name", "upscale": "dlss", "colour", "depth", "motion": a scaled target's texture each,
      "out": an unscaled surface-sized target's colour, "jitter": [[member, x index, y index, sign], ...]}` with an

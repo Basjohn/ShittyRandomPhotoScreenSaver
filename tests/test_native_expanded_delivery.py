@@ -270,6 +270,7 @@ def test_capture_end_requires_enough_original_inputs_before_owner_is_built(tmp_p
 
 
 def test_cli_passes_explicit_capture_end_without_hash_window(qt_app, tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, 'start_identity_backend', lambda *_a, **_k: 'vulkan')
     def run(mode, **kwargs):
         assert mode == 'bubble' and kwargs['delivery_only'] and kwargs['capture_end_input'] == 5
         assert kwargs['window'] is None and kwargs['module_dir'] is None
@@ -282,3 +283,111 @@ def test_cli_passes_explicit_capture_end_without_hash_window(qt_app, tmp_path, m
         '--deliveries', str(tmp_path / 'delivery'), '--delivery-only', '--presentation', 'expanded',
         '--display-pixels', '1200', '750', '--dpr', '1.5', '--display-style', 'hide_borders',
         '--capture-end-input', '5']) == 0
+
+
+def _reaches_identity_run(tmp_path, monkeypatch, **options):
+    """``capture.run`` of an expanded delivery-only capture stopped at the owner: its script and the rig's options."""
+    import tools.expanded_visualizer_evidence as evidence
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    clip = evidence.shipped_clip(1.0)
+    seen: dict = {}
+
+    class Reached(Exception):
+        pass
+
+    def identity_run(_mode, script, **kwargs):
+        seen.update(script=script, options=kwargs)
+        raise Reached
+
+    monkeypatch.setattr(evidence, "load_recording", lambda *args: clip)
+    monkeypatch.setattr(gate, "identity_run", identity_run)
+    with pytest.raises(Reached):
+        capture.run("bubble", recording="test_owned", delivery_only=True, deliveries=tmp_path / "d",
+                    delivery_presentation=descriptor(), **options)
+    return clip, seen
+
+
+def test_an_expanded_capture_takes_a_preset_event_at_a_fixed_input_and_a_3d_section_and_a_fixture(tmp_path, monkeypatch):
+    from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import reactivity_store as rs
+
+    mode = "bubble"
+    fixture = tmp_path / "fixture.json"
+    fixture.write_text(json.dumps({"mode": mode, "acceptance_fixture": {"tier": rs.tier(mode)},
+                                   "snapshot": {"widgets": {"spotify_visualizer": parity.section_settings(mode, "a")}}}),
+                       encoding="utf-8")
+    clip, plain = _reaches_identity_run(tmp_path, monkeypatch)
+    assert [kind for kind, _v in plain["script"]] == ["input"] * len(clip.frames)     # a store's inputs, untouched
+    assert plain["options"].get("scene3d_section") is None
+    start = clip.frames[0].timestamp_us
+    at = next(i for i, f in enumerate(clip.frames) if f.timestamp_us - start >= 0.4e6)
+    _clip, taken = _reaches_identity_run(tmp_path, monkeypatch, preset_at=0.4, scene3d={"some_feature": "On"},
+                                         settings_file=fixture)
+    script = taken["script"]
+    assert [i for i, (kind, _v) in enumerate(script) if kind == "preset"] == [at]
+    assert script[at] == ("preset", mode)
+    assert [e for e in script if e[0] == "input"] == plain["script"]                  # nothing else moved
+    assert taken["options"]["scene3d_section"] == {"some_feature": "On"}
+    # the position follows the take's input times, not a count: a later time lands later, and past the end refuses
+    _clip, later = _reaches_identity_run(tmp_path, monkeypatch, preset_at=0.8)
+    assert [i for i, (kind, _v) in enumerate(later["script"]) if kind == "preset"][0] > at
+    with pytest.raises(ValueError, match="past the end"):
+        _reaches_identity_run(tmp_path, monkeypatch, preset_at=99.0)
+
+
+@pytest.mark.parametrize("options", [
+    {"acceptance": True}, {"response_only": True}, {"run_key": ":x"}, {"preset_at": float("nan")}, {"preset_at": -1.0},
+])
+def test_the_preset_event_and_the_3d_section_refuse_a_store_run_a_response_run_a_sentinel_and_a_bad_time(
+        tmp_path, monkeypatch, options):
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    monkeypatch.setattr(gate, "identity_run", lambda *a, **k: pytest.fail("a refused run reached the owner"))
+    call = dict(preset_at=0.4, scene3d={"some_feature": "On"})
+    if options.get("response_only") or options.get("acceptance"):
+        call.update(deliveries=None, delivery_only=False, delivery_presentation=None)
+    else:
+        call.update(deliveries=tmp_path / "d", delivery_only=True, delivery_presentation=descriptor())
+    call.update(options)
+    with pytest.raises(ValueError, match="--preset-at|--scene3d"):
+        capture.run("bubble", recording="test_owned", **call)
+    assert not (tmp_path / "d" / "deliveries.jsonl").exists()
+
+
+def test_the_cli_takes_preset_at_with_an_expanded_delivery_only_capture(qt_app, tmp_path, monkeypatch):
+    seen = {}
+    started = []
+    monkeypatch.setattr(capture, 'start_identity_backend', lambda *a, **k: started.append(a) or 'vulkan')
+
+    def run(mode, **kwargs):
+        seen.update(kwargs)
+        return {'captured_inputs': 5, 'drawn_inputs': 1, 'undrawn_inputs': 4, 'route_failures': 0,
+                'resource_failures': 0, 'complete': True, 'elapsed_s': 0.1}
+
+    monkeypatch.setattr(capture, 'run', run)
+    base = ['--mode', 'bubble', '--out', str(capture.ROOT / '.artifacts/scratch/packer_design/cli'),
+            '--recording', 'test_owned', '--deliveries', str(tmp_path / 'delivery'), '--preset-at', '1.4',
+            '--scene3d', 'some_feature=On']
+    expanded = ['--delivery-only', '--presentation', 'expanded', '--display-pixels', '1200', '750', '--dpr', '1.5',
+                '--display-style', 'hide_borders']
+    assert capture.main(base + expanded) == 0
+    assert seen['preset_at'] == 1.4 and seen['scene3d'] == {'some_feature': 'On'} and seen['delivery_only']
+    assert len(started) == 1                     # the capture hosts the owner window: the core is up first, as in a plain run
+    for refused in (["--store", "capture"], ["--response-only"]):
+        with pytest.raises(SystemExit) as error:
+            capture.main(base + refused)
+        assert error.value.code == 2
+
+
+def test_an_acceptance_presentation_still_carries_a_given_3d_sections_quality_features():
+    from types import SimpleNamespace as NS
+
+    from tools.visualizer_replay.owner_production_replay import _presentation_kwargs
+
+    stub = NS(parameters=lambda model, mode: {"from_acceptance": mode})
+    off = _presentation_kwargs(None, "extruded_bubble", acceptance_presentation=stub)
+    on = _presentation_kwargs(None, "extruded_bubble", acceptance_presentation=stub,
+                              scene3d={"extruded_bubble_upscale": "On"})
+    assert off == {"from_acceptance": "extruded_bubble"}                 # no section: a store's presentation, untouched
+    assert on["from_acceptance"] == "extruded_bubble" and on.get("scene3d_upscale") is True
