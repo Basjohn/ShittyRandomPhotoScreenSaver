@@ -451,4 +451,6 @@
 //    own from the first device made on it, kept for the process (not NVIDIA: unavailable at once); the NGX bridge at
 //    version 4 (srpss_ngx_requirements).
 // 77: 76's check moved off the device's creation (the GUI thread): the probe thread, "pending" until it answers.
-#define SRPSS_NATIVE_CORE_ABI 77
+// 78: the probe answers after an initialisation already running on its GPU (NGX Ready 2 s from a prepared device's
+//    start, not 3.4: the two no longer queue on NGX's lock).
+#define SRPSS_NATIVE_CORE_ABI 78

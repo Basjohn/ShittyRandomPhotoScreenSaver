@@ -14,6 +14,8 @@
 #include <QtCore/QHash>
 #include <QtCore/QMutex>
 #include <QtCore/QThread>
+#include <QtCore/QDeadlineTimer>
+#include <QtCore/QWaitCondition>
 
 #include <math.h>
 
@@ -933,6 +935,18 @@ QMutex g_dlssHeldMutex;              // g_dlssHeld and g_dlssKnown, held briefly
 QHash<quint64, Held> g_dlssHeld;     // under g_dlssHeldMutex
 QHash<quint64, Known> g_dlssKnown;   // under g_dlssHeldMutex: the core's devices, creation to release
 bool g_dlssWanted = false;           // under g_dlssHeldMutex: dlssPrepare called (NGX starts on each new device)
+QWaitCondition g_initSettled;        // with g_dlssHeldMutex: an initialisation left Pending (the probes wait on it)
+
+// Under g_dlssHeldMutex: an initialisation still running on a device of `physical`.
+[[maybe_unused]] bool initPendingLocked(quint64 physical)
+{
+    for (auto it = g_dlssHeld.cbegin(); it != g_dlssHeld.cend(); ++it) {
+        const auto known = g_dlssKnown.constFind(it.key());
+        if (it->state == DlssHold::Pending && known != g_dlssKnown.cend() && known->physical == physical)
+            return true;
+    }
+    return false;
+}
 
 // ABI 76: DLSS's requirements on one physical device, off every frame and the GUI thread (NGX loads itself on its
 // first call: about 1.6 s on the RTX 4090).
@@ -975,6 +989,13 @@ void DlssProbeThread::run()
     if (!b.requirements) {
         why = b.why.isEmpty() ? QStringLiteral("the NGX bridge is not loaded") : b.why;
     } else {
+        {   // NGX initialising on this GPU (wanted at its device's start): answer after it, in milliseconds then,
+            // instead of loading NGX ahead of it under the same lock (Ready 3.4 s from the device, not 2.0 s)
+            QMutexLocker lock(&g_dlssHeldMutex);
+            const QDeadlineTimer deadline(10000);
+            while (initPendingLocked(m_physical) && !deadline.hasExpired())
+                g_initSettled.wait(&g_dlssHeldMutex, deadline);
+        }
         unsigned result = 0;
         unsigned supported = 0;
         {
@@ -1068,6 +1089,7 @@ void NgxInitThread::run()
         it->state = ok ? DlssHold::Ready : DlssHold::Failed;
         it->why = why;
     }
+    g_initSettled.wakeAll();
 }
 
 const char *holdName(DlssHold hold)
@@ -1095,11 +1117,13 @@ DlssCallScope::~DlssCallScope()
 void dlssDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                      void *getDeviceProcAddr, quint32 vendorId)
 {
-    startProbe(instance, physicalDevice, vendorId);  // ABI 76: DLSS's availability, off this thread
-    QMutexLocker lock(&g_dlssHeldMutex);
-    g_dlssKnown.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
-    if (g_dlssWanted || !g_dlssHeld.isEmpty())
-        startKnownLocked();           // NGX in use or wanted: a new device (a loss's replacement) is ready the soonest
+    {
+        QMutexLocker lock(&g_dlssHeldMutex);
+        g_dlssKnown.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
+        if (g_dlssWanted || !g_dlssHeld.isEmpty())
+            startKnownLocked();       // NGX in use or wanted: a new device (a loss's replacement) is ready the soonest
+    }
+    startProbe(instance, physicalDevice, vendorId);  // DLSS's availability, after any initialisation started here
 }
 
 void dlssPrepare()
