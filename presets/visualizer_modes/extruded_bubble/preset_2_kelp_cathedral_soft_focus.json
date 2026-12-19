@@ -11,7 +11,7 @@
                 "extruded_bubble_audio_block_size": 512,
                 "extruded_bubble_auto_rotate": false,
                 "extruded_bubble_auto_rotate_after": 20,
-                "extruded_bubble_auto_rotate_speed": 6,
+                "extruded_bubble_auto_rotate_speed": 1,
                 "extruded_bubble_band_contrast": 0.5,
                 "extruded_bubble_band_gather": 0.0,
                 "extruded_bubble_bar_count": 32,
@@ -227,11 +227,11 @@
         }
     },
     "starting_view": {
-        "extruded_bubble_scene_pan_x": 0.0,
-        "extruded_bubble_scene_pan_y": 0.0,
+        "extruded_bubble_turn": -0.03598099117447451,
+        "extruded_bubble_tilt": -0.2222222222222222,
         "extruded_bubble_scene_scale": 1.0,
-        "extruded_bubble_tilt": -0.25,
-        "extruded_bubble_turn": 0.0
+        "extruded_bubble_scene_pan_x": 0.0,
+        "extruded_bubble_scene_pan_y": 0.0
     },
     "visualizer_preset_mode": "extruded_bubble",
     "visualizer_preset_override": true
