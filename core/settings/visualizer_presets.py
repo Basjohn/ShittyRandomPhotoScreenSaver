@@ -31,6 +31,7 @@ from typing import Any, Dict, List, Mapping, TYPE_CHECKING
 from core.logging.logger import get_logger
 from core.visualizer_preset_tree import replace_curated_visualizer_preset_tree
 from core.settings.default_contract import require_canonical_default
+from core.settings.disk_owner import DISK_OWNER
 from core.settings.visualizer_preset_indices import (
     get_missing_preset_fallback_index,          # noqa: F401  intentional re-export
     resolve_all_preset_indices_from_getter,     # noqa: F401  intentional re-export
@@ -444,7 +445,10 @@ def _presets_root() -> Path:
     # Frozen SCR/Dashboard builds must always resolve curated presets from the shared
     # machine-wide tree so both binaries consume the exact same authored files.
     # Never fall back to onefile extraction paths for curated preset reads.
-    if shared_root.is_dir():
+    # The tree is looked for once (the first catalogue read, at startup): a folder found stays the root, so a later
+    # lookup on the GUI thread costs no disk check (Settings_Architecture_For_Growth.md, proposal 8).
+    if shared_root in _FOUND_SHARED_ROOTS or shared_root.is_dir():
+        _FOUND_SHARED_ROOTS.add(shared_root)
         return shared_root
 
     if not bundled_root.is_dir():
@@ -456,8 +460,12 @@ def _presets_root() -> Path:
     except Exception:
         logger.error("[VIS_PRESETS] Failed to bootstrap shared preset tree", exc_info=True)
         raise
+    _FOUND_SHARED_ROOTS.add(shared_root)
     return shared_root
 
+
+# Shared preset roots found on disk (``_presets_root``): looked for once each.
+_FOUND_SHARED_ROOTS: set[Path] = set()
 
 
 def get_visualizer_presets_dir(mode: str | None = None) -> Path:
@@ -509,12 +517,16 @@ def _is_frozen_build() -> bool:
     return False
 
 
+# The repository (or bundle) root, resolved once at import: a resolve per lookup was a disk call on every preset read.
+_SOURCE_ROOT = Path(__file__).resolve().parents[2]
+
+
 def _bundled_presets_root() -> Path:
-    return Path(__file__).resolve().parents[2] / "presets" / "visualizer_modes"
+    return _SOURCE_ROOT / "presets" / "visualizer_modes"
 
 
 def _bundled_snapshot_overrides_root() -> Path:
-    return Path(__file__).resolve().parents[2] / "presets" / "visualizer_mode_overrides"
+    return _SOURCE_ROOT / "presets" / "visualizer_mode_overrides"
 
 
 def _shared_presets_base_dir() -> Path:
@@ -963,8 +975,8 @@ def _folder_state(folder: Path) -> tuple:
 
 def reload_presets_if_changed(mode: str) -> bool:
     """Rebuild ``mode``'s catalogue when its folder no longer holds what was loaded (an install replaced the tree,
-    another process saved or removed a preset). Called where Settings and the Studio open a mode, never per frame.
-    Returns whether it reloaded."""
+    another process saved or removed a preset). Reads the folder: the catalogue's disk owner runs it
+    (``check_presets_on_disk``), never the GUI thread. Returns whether it reloaded."""
     if mode not in MODES:
         return False
     if _folder_state(_presets_root() / mode) == _LOADED_FOLDER_STATE.get(mode):
@@ -972,6 +984,27 @@ def reload_presets_if_changed(mode: str) -> bool:
     logger.info("[VIS_PRESETS] %s presets changed on disk since they were loaded; reloading", mode)
     reload_presets(mode)
     return True
+
+
+# The preset folders are read, once a process runs, by the settings package's one disk owner (``disk_owner``): the
+# folder checks and the reloads they find, in order. A catalogue it replaces is a new list, so every result derived
+# from the old one misses (``catalogue_token``).
+_DISK_OWNER = DISK_OWNER
+
+
+def check_presets_on_disk(mode: str, on_reloaded=None) -> None:
+    """Have the catalogue's disk owner compare ``mode``'s folder with what was loaded and reload the mode there when
+    it changed (``reload_presets_if_changed``); ``on_reloaded()`` then runs, on the owner's thread. Where Settings and
+    the Studio open a mode: the page opens on the catalogue already loaded and follows a change it reports."""
+    def check() -> None:
+        if reload_presets_if_changed(mode) and on_reloaded is not None:
+            on_reloaded()
+    _DISK_OWNER.submit(check)
+
+
+def wait_for_preset_catalogue_disk_owner(timeout: float = 30.0) -> bool:
+    """Every catalogue job submitted so far has run (tests and tools only)."""
+    return _DISK_OWNER.wait_idle(timeout)
 
 
 def replace_preset_from_saved_payload(mode: str, index: int, path: Path, payload: Mapping[str, Any],
@@ -1143,14 +1176,16 @@ def catalogue_token() -> tuple:
 
 
 def get_preset_file_path(mode: str, preset_index: int) -> Path | None:
-    """Return the authored JSON backing one compact runtime preset position."""
+    """Return the authored JSON one compact runtime preset position was loaded from: the catalogue's record, never
+    looked up on disk (every activation asks, on the GUI thread too: proposal 8). A file removed or replaced since the
+    load is the catalogue's change check to find (``check_presets_on_disk``); a writer reading it meets the missing
+    file itself."""
     custom_idx = get_custom_preset_index(mode)
     if preset_index >= custom_idx or preset_index < 0:
         return None
     paths = _PRESET_SOURCE_PATHS.get(mode, [])
     if preset_index < len(paths):
-        path = paths[preset_index]
-        return path if path.is_file() else None
+        return paths[preset_index]
     return None
 
 
@@ -1170,6 +1205,13 @@ def get_next_visualizer_preset_ordinal(mode: str) -> int:
     if not slots:
         return 1
     return max(slots) + 2
+
+
+def get_loaded_preset_names(mode: str) -> List[str]:
+    """The display names of the list *mode* holds now, read without building it: an unbuilt mode answers its
+    Custom-only seed. A key for results derived from the catalogue (``catalogue_state``): a mode's first read
+    replaces its seed (a built mode always holds an authored preset beside Custom), so the key changes then."""
+    return [p.name for p in _PRESETS.get(mode, ())]
 
 
 def get_preset_names(mode: str) -> List[str]:

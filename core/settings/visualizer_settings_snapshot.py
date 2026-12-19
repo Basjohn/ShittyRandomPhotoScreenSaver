@@ -240,6 +240,13 @@ _CANONICAL_OUTPUTS: list[tuple[tuple, Any, int, Dict[str, Any]]] = []
 _SIGNATURE_SCALARS = (bool, int, float, str, type(None))
 _CANONICAL_OUTPUTS_SIZE = 4
 _CANONICAL_OUTPUTS_LOCK = threading.Lock()
+# The same for mode payloads (``normalize_visualizer_mode_payload``, idempotent for every mode: proven in
+# tests/test_visualizer_canonical_outputs.py), two per mode, apart from the sections so the section passes between a
+# step's preparation and its click never evict them: a mode's first preset step seeds its Custom snapshot on the worker
+# and the click's completion normalises the same snapshot again (19 Dec side defect: one pass and one model build at
+# the click's write, on the GUI thread).
+_CANONICAL_PAYLOADS: list[tuple[tuple, Any, int, Dict[str, Any]]] = []
+_CANONICAL_PAYLOADS_SIZE = 2 * len(VISUALIZER_MODE_IDS)
 
 
 def _same_section(data: Mapping[str, Any], known: Mapping[str, Any]) -> bool:
@@ -263,12 +270,13 @@ def _scalar_signature(data: Mapping[str, Any]) -> int:
     return hash(tuple((key, type(value), value) for key, value in data.items() if type(value) in _SIGNATURE_SCALARS))
 
 
-def _known_canonical(params: tuple, catalogue: Any, data: Mapping[str, Any]) -> Dict[str, Any] | None:
+def _known_canonical(params: tuple, catalogue: Any, data: Mapping[str, Any], *,
+                     outputs: list | None = None) -> Dict[str, Any] | None:
     if type(data) is not dict:
         return None
     signature = _scalar_signature(data)
     with _CANONICAL_OUTPUTS_LOCK:
-        candidates = [output for key, state, sign, output in _CANONICAL_OUTPUTS
+        candidates = [output for key, state, sign, output in (_CANONICAL_OUTPUTS if outputs is None else outputs)
                       if sign == signature and key == params and state == catalogue]
     for output in reversed(candidates):
         if _same_section(data, output):
@@ -276,18 +284,22 @@ def _known_canonical(params: tuple, catalogue: Any, data: Mapping[str, Any]) -> 
     return None
 
 
-def _remember_canonical(params: tuple, catalogue: Any, output: Mapping[str, Any]) -> None:
+def _remember_canonical(params: tuple, catalogue: Any, output: Mapping[str, Any], *,
+                        outputs: list | None = None) -> None:
     private = deepcopy(dict(output))
     signature = _scalar_signature(private)
+    kept, size = ((_CANONICAL_OUTPUTS, _CANONICAL_OUTPUTS_SIZE) if outputs is None
+                  else (outputs, _CANONICAL_PAYLOADS_SIZE))
     with _CANONICAL_OUTPUTS_LOCK:
-        _CANONICAL_OUTPUTS.append((params, catalogue, signature, private))
-        del _CANONICAL_OUTPUTS[:-_CANONICAL_OUTPUTS_SIZE]
+        kept.append((params, catalogue, signature, private))
+        del kept[:-size]
 
 
 def forget_canonical_visualizer_sections() -> None:
     """Drop every remembered output (tests that change what normalisation reads, e.g. canonical defaults)."""
     with _CANONICAL_OUTPUTS_LOCK:
         _CANONICAL_OUTPUTS.clear()
+        _CANONICAL_PAYLOADS.clear()
 
 
 def _catalogue_or_none() -> Any:
@@ -434,8 +446,28 @@ def normalize_visualizer_mode_payload(
 
     This keeps only mode-owned authored visual and technical controls. Widget
     admission, routing, and outer geometry stay in the live section and are not
-    preset/Custom payload state.
+    preset/Custom payload state. An input that is one of the last payloads it returned for the mode (same prefix
+    and preset catalogue) is returned as a copy of it without a rebuild (``_CANONICAL_PAYLOADS``).
     """
+    canonical_mode = coerce_visualizer_mode_id(mode)
+    params = ("mode_payload", canonical_mode, prefix)
+    catalogue = _catalogue_or_none() if isinstance(data, Mapping) else None
+    if catalogue is not None:
+        known = _known_canonical(params, catalogue, data, outputs=_CANONICAL_PAYLOADS)
+        if known is not None:
+            return known
+    filtered = _normalize_visualizer_mode_payload_whole(canonical_mode, data, prefix=prefix)
+    if filtered and catalogue is not None and _catalogue_or_none() == catalogue:
+        _remember_canonical(params, catalogue, filtered, outputs=_CANONICAL_PAYLOADS)
+    return filtered
+
+
+def _normalize_visualizer_mode_payload_whole(
+    canonical_mode: str,
+    data: Mapping[str, Any] | None,
+    *,
+    prefix: str,
+) -> Dict[str, Any]:
     normalized = normalize_visualizer_section_mapping(
         data,
         prefix=prefix,
@@ -447,7 +479,6 @@ def normalize_visualizer_mode_payload(
 
     from core.settings.visualizer_presets import _filter_settings_for_mode
 
-    canonical_mode = coerce_visualizer_mode_id(mode)
     filtered = _filter_settings_for_mode(canonical_mode, normalized)
     for key in _TECHNICAL_GLOBAL_KEYS:
         filtered.pop(key, None)

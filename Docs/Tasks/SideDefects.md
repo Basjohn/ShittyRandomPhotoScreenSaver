@@ -5,8 +5,8 @@
 ## Summary
 
 The temporary checklist of side defects: one unreproduced 18 Dec stall pair kept as a watch, the reactivity stores blind
-to the Vulkan-only controls, lab and tooling follow-ups, Studio replay stalls for three modes that should take the frame
-budget, and several lead reviews of the expanded Visualizer card.
+to the Vulkan-only controls, lab and tooling follow-ups (a worktree's Studio tests among them), Studio replay stalls for
+three modes that should take the frame budget, and several lead reviews of the expanded Visualizer card.
 
 ## Index
 
@@ -42,6 +42,13 @@ budget, and several lead reviews of the expanded Visualizer card.
   the Preset slot at presence 0.20 over Spectrum, 0.94 over Extruded Bubble, both 1.0 once settled). Next: settle each
   style (the overlay slots' opacity and the native item's fade) before the read, and set the photo through
   `HiddenDisplayHost.set_photo`, which waits for its fade.
+- [ ] **A worktree cut from an older commit cannot run the Studio tests (found 19 Dec, settings proposal 8).** The
+      source checkout loads the native core from `release/native_module`, which a worktree lacks, and the main
+      checkout's copy speaks the ABI of main's commit (67 against the branch's 66), so every Studio-opening test fails
+      with `NativeCoreUnavailable`: `tests/test_studio_preset_row_and_save_to_preset.py` and
+      `tests/test_studio_view_commit_route.py` were not run on the settings branch (the lead ran them on the merge:
+      passed). Fix: a worktree helper that fetches the GitHub build of its own commit's native module (never a local
+      build).
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.

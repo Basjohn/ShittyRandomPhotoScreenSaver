@@ -27,6 +27,7 @@ from core.settings.scene3d_detail_input_compat import (
 from core.settings.resample_filter_input_compat import (
     promote_legacy_display_resample_filter,
 )
+from core.settings.disk_owner import run_file_action
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.transition_retired import strip_retired_transition_settings
 from core.settings.structured_input_compat import normalize_legacy_structured_mapping_shape
@@ -134,9 +135,14 @@ def available_snapshot_categories(path: str) -> tuple[str, ...]:
     return tuple(key for key, _label in IMPORT_CATEGORIES if parts[key])
 
 
+def _read_text(path: str) -> str:
+    """A snapshot file's text, read by the settings disk owner (a file action: the GUI thread waits responsive)."""
+    return run_file_action(lambda: Path(path).read_text(encoding="utf-8"))
+
+
 def _read_snapshot_root(path: str) -> Mapping[str, Any] | None:
     try:
-        loaded = json.loads(Path(path).read_text(encoding="utf-8"))
+        loaded = json.loads(_read_text(path))
     except Exception:
         logger.exception("Failed to read settings snapshot from %s", path)
         return None
@@ -423,7 +429,8 @@ def export_to_sst(mgr: "SettingsManager", path: str) -> bool:
         }
 
         target = Path(path)
-        target.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding='utf-8')
+        text = json.dumps(payload, indent=2, sort_keys=True)
+        run_file_action(lambda: target.write_text(text, encoding='utf-8'))
         logger.info("Exported settings snapshot to %s", target)
         return True
     except Exception:
@@ -441,7 +448,7 @@ def import_from_sst(mgr: "SettingsManager", path: str, merge: bool = True, categ
     Credentials are never part of a snapshot in either direction.
     """
     try:
-        raw = Path(path).read_text(encoding='utf-8')
+        raw = _read_text(path)
         loaded = json.loads(raw)
     except Exception:
         logger.exception("Failed to read settings snapshot from %s", path)
@@ -519,7 +526,7 @@ def preview_import_from_sst(mgr: "SettingsManager", path: str, merge: bool = Tru
     the same arguments.
     """
     try:
-        raw = Path(path).read_text(encoding='utf-8')
+        raw = _read_text(path)
         loaded = json.loads(raw)
     except Exception:
         logger.exception("Failed to read settings snapshot for preview from %s", path)

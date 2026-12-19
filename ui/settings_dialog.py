@@ -672,6 +672,8 @@ class SettingsDialog(QDialog):
             )
 
         super().__init__(parent)
+        from ui import settings_disk_notice
+        settings_disk_notice.install()          # a file action waiting on a stalled disk says so (proposal 8)
         if settings_theme_catalog is not None:
             # The catalogue this dialog built leaves with it: only the active theme outlives the dialog.
             from ui.settings_theme_catalog import release_settings_theme_catalog

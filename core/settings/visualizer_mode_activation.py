@@ -97,17 +97,6 @@ def same_inputs_token(a: tuple, b: tuple) -> bool:
     return len(a) == len(b) and all(map(is_, a, b))
 
 
-def _with_current_preset_path(mode: str, activation: Any) -> Any:
-    """The preset file is looked up on disk at each request (``get_preset_file_path`` checks it exists), as before."""
-    if activation.is_custom:
-        return activation
-    from core.settings.visualizer_presets import get_preset_file_path
-
-    path = get_preset_file_path(mode, activation.preset_index)
-    path = str(path) if path is not None else None
-    return activation if path == activation.preset_path else replace(activation, preset_path=path)
-
-
 class VisualizerModeActivationMemo:
     """Each mode's ``ResolvedModeActivation`` for one stored section (modulo ``mode``) and preset catalogue."""
 
@@ -130,10 +119,8 @@ class VisualizerModeActivationMemo:
         if not same_inputs_token(inputs_token(), self._token):
             self.clear()
             return None
-        hit = self._entries.get(mode)
-        if hit is None:
-            return None
-        return ResolvedModeActivation(_with_current_preset_path(mode, hit.activation), hit.model)
+        # The preset's file path is the catalogue's record (``get_preset_file_path``), the same while the token is.
+        return self._entries.get(mode)
 
     def remember(self, section: Mapping[str, Any], mode: str, resolved: ResolvedModeActivation, *,
                  token: tuple | None = None) -> None:

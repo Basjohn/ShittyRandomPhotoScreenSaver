@@ -293,7 +293,7 @@ def test_the_settings_slider_keeps_a_stored_preset_shown_and_steps_over_the_rest
 
     mode, key, _follower = effect()
     _catalogue(monkeypatch, mode, {key: True}, {key: False}, {key: True}, {key: False})
-    monkeypatch.setattr(preset_slider, "reload_presets_if_changed", lambda _mode: None)
+    monkeypatch.setattr(preset_slider, "check_presets_on_disk", lambda _mode, on_reloaded=None: None)
     run_on("opengl")
     slider = preset_slider.VisualizerPresetSlider(mode)
     try:

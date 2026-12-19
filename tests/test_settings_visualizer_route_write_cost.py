@@ -1,4 +1,13 @@
-"""A widgets write that changes only the Visualizer's route re-normalises only that route (Current_Plan 1C.2).
+"""The Visualizer settings' hot paths pay what their cost contracts allow (Settings_Architecture_For_Growth.md,
+proposal 10), and a widgets write that changes only the Visualizer's route re-normalises only that route (Current_Plan
+1C.2).
+
+The cost contracts (end of this file, ``CONTRACTS``) name, per hot path, how many whole-section passes, remembered
+canonical outputs, settings-model builds, whole-model ``asdict`` copies and whole-section copies it may pay, counted
+(``tests/_settings_cost_counters.py``), never timed. They are the counts the 18-19 Dec work reached (Performance.md,
+box "A preset or mode click pays for what it changes"; R-308): a new path that pays the whole section fails here, and
+each contract has a mutation control (one more whole pass at the store write fails it). A path made cheaper lowers
+its contract.
 
 A display move's Save writes the whole widgets map from the GUI thread at the fade's midpoint. Each write re-ran the
 whole Visualizer section's normalisation (15-27 ms on a real profile) although the move changes only the widget's
@@ -9,15 +18,19 @@ for type. The keys and values here come from the canonical owners, never from pr
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from core.settings import settings_manager as settings_manager_module
+from core.settings import visualizer_settings_snapshot as snapshot_module
 from core.settings.json_store import JsonSettingsStore
 from core.settings.models._spotify_visualizer import KEY_LOCAL_VISUALIZER_SETTINGS
 from core.settings.settings_manager import SettingsManager
+from tests import _settings_cost_counters as cost_counters
 from core.settings.visualizer_settings_snapshot import (
     _same_stored_value,
     normalize_visualizer_section_from_canonical,
@@ -312,3 +325,492 @@ def test_a_catalogue_change_between_the_click_and_its_write_stores_what_the_old_
     monkeypatch.setattr(settings_manager_module, "catalogue_state", lambda: current)
     assert _same_stored_value(manager.get_widgets_map()["spotify_visualizer"], old_section)
     assert _same_stored_value(manager.get(VISUALIZER_CUSTOM_STORAGE_KEY, {}), old_cache)
+
+
+# --- Cost contracts (proposal 10) ---------------------------------------------------------------------------------
+# Per hot path, what one operation may pay (``tests/_settings_cost_counters.py``): whole-section normalisations (the
+# stable count), of them the passes that rebuild and the answers from the canonicaliser's remembered outputs (which of
+# the two depends on what ran before), settings-model builds, whole-model ``asdict`` copies, whole-section copies.
+# Ceilings at today's counts (19 Dec, fresh default stores, every steppable mode and both directions): a path that pays
+# more fails; a path made cheaper lowers its line. Each path is run once before it is counted (its lazy imports and
+# first-use caches are lifecycle costs). The click paths are the display manager's own (``_request_quick_*`` with the
+# owner's completion), the preparation off the GUI thread excluded; a step that leaves or lands on Custom restores or
+# captures the mode's Custom snapshot and has its own line.
+CONTRACTS: dict[str, dict[str, int]] = {
+    # A display move's Save: the route is key-local (R-212).
+    "route_write": dict(normalisations=0, whole_passes=0, canonical_hits=0, model_builds=0, model_asdicts=0,
+                        section_copies=0),
+    # A middle-click preset step the worker prepared, onto or off Custom too: its resolve, activation and write derive
+    # from the prepared step (the two asdicts are the owner's logical and presentation kwargs; the copies the two
+    # notice copies and the display manager's snapshot).
+    "preset_step_prepared": dict(normalisations=0, whole_passes=0, canonical_hits=0, model_builds=0, model_asdicts=2,
+                                 section_copies=3),
+    # A mode's first prepared step on a profile with no Custom snapshot for it: the worker seeds the snapshot with the
+    # step and the completion finds it among the payloads the normaliser remembered (a comparison and a copy of one
+    # mode's payload, no pass or model build: 19 Dec).
+    "preset_step_prepared_first": dict(normalisations=1, whole_passes=0, canonical_hits=1, model_builds=0,
+                                       model_asdicts=2, section_copies=3),
+    # The same click with nothing prepared (the first click, a write since the preparation, Select Preset): one pass
+    # for the step at the store, the activation's re-check answered by the remembered output.
+    "preset_step_cold": dict(normalisations=2, whole_passes=1, canonical_hits=1, model_builds=2, model_asdicts=2,
+                             section_copies=10),
+    # Onto Custom (Select Preset, or a step): the mode's Custom snapshot is restored into the section, the snapshot's
+    # re-check answered by the remembered payload.
+    "preset_step_cold_onto_custom": dict(normalisations=3, whole_passes=1, canonical_hits=2, model_builds=2,
+                                         model_asdicts=2, section_copies=9),
+    # Off Custom: the stored Custom snapshot is re-checked (the remembered payload answers) and the outgoing section
+    # captured as the new one.
+    "preset_step_cold_off_custom": dict(normalisations=5, whole_passes=2, canonical_hits=3, model_builds=3,
+                                        model_asdicts=2, section_copies=12),
+    # A double-click mode step with the next mode's activation prepared: the completion's store write of ``mode``
+    # still normalises the section (``mode`` is not key-local; proposal 2).
+    "mode_step_prepared": dict(normalisations=1, whole_passes=1, canonical_hits=0, model_builds=1, model_asdicts=2,
+                               section_copies=2),
+    # Nothing prepared: the activation resolves (two normalisations), then the completion's write.
+    "mode_step_cold": dict(normalisations=3, whole_passes=3, canonical_hits=1, model_builds=4, model_asdicts=2,
+                           section_copies=5),
+    # A Studio body edit on Custom (``VisualizerSettingsStore.commit``): the tab's save, then the Studio's snapshot.
+    "studio_edit": dict(normalisations=1, whole_passes=1, canonical_hits=0, model_builds=1, model_asdicts=0,
+                        section_copies=12),
+    # A Studio lens edit (view keys only): the view write, no section pass.
+    "studio_view_edit": dict(normalisations=0, whole_passes=0, canonical_hits=0, model_builds=0, model_asdicts=0,
+                             section_copies=2),
+    # A Settings edit: the Visualizers tab's save of one changed control.
+    "settings_edit": dict(normalisations=1, whole_passes=1, canonical_hits=0, model_builds=1, model_asdicts=0,
+                          section_copies=8),
+}
+
+
+def _over_contract(path: str, spent: dict[str, int]) -> list[str]:
+    allowed = CONTRACTS[path]
+    return [f"{kind} {spent[kind]} > {allowed[kind]}" for kind in cost_counters.KINDS if spent[kind] > allowed[kind]]
+
+
+def _assert_contract(path: str, spent: dict[str, int], case: object = "") -> None:
+    over = _over_contract(path, spent)
+    assert not over, f"{path} {case}: pays more than its contract: {', '.join(over)} (spent {spent})"
+
+
+def _floor(manager: SettingsManager) -> int:
+    return len(manager.get_widgets_map()["spotify_visualizer"]) // 2
+
+
+@pytest.fixture
+def one_more_whole_pass(monkeypatch):
+    """The mutation control: every ``widgets`` store write pays one more whole pass (an overlay pass, which the
+    canonicaliser never remembers), as a path that re-normalised its section at the store would."""
+    def install():
+        original = JsonSettingsStore.setValue
+
+        def setValue(self, key, value):
+            if key == "widgets" and isinstance(value, Mapping) and isinstance(value.get("spotify_visualizer"), Mapping):
+                normalize_visualizer_section_mapping(dict(value["spotify_visualizer"]), apply_preset_overlay=True)
+            return original(self, key, value)
+        monkeypatch.setattr(JsonSettingsStore, "setValue", setValue)
+    return install
+
+
+class _ClickOwner:
+    """The admitted owner's request seam: records each preset or mode request; ``complete`` finishes the latest."""
+
+    def __init__(self, mode: str) -> None:
+        from tests._display_manager_doubles import visualizer_owner_double
+        self.requests: list[dict] = []
+        self.controller = SimpleNamespace(mode_id=mode, settings_model=None)
+        self.double = visualizer_owner_double(self.controller, request_preset_change=self._request,
+                                              request_mode_change=self._request)
+
+    def _request(self, target_mode, **kwargs):
+        self.requests.append({"mode": target_mode, **kwargs})
+        return True
+
+    def complete(self) -> None:
+        request = self.requests[-1]
+        self.controller.mode_id = request["mode"]
+        request["on_complete"](request["mode"])
+
+
+class _DeferredCompute:
+    """The thread manager's COMPUTE seam: jobs wait until ``run`` (the preparation is the worker's, never counted)."""
+
+    def __init__(self) -> None:
+        self.jobs: list = []
+
+    def submit_compute_task(self, func, *args, category=None, **kwargs):
+        self.jobs.append((func, args, kwargs))
+        return "task"
+
+    def run(self) -> None:
+        while self.jobs:
+            func, args, kwargs = self.jobs.pop(0)
+            func(*args, **kwargs)
+
+
+def _saver(store: SettingsManager, mode: str):
+    from tests._display_manager_doubles import bare_display_manager
+    owner = _ClickOwner(mode)
+    compute = _DeferredCompute()
+    saver = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
+                                 _thread_manager=compute,
+                                 _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False))
+    for name in ("_refresh_all_quick_context_menus", "_refresh_quick_visualizer_edit_content_envelope",
+                 "_announce_quick_visualizer_activation_to_takeover", "_publish_quick_view_orbit_admission"):
+        setattr(saver, name, lambda *_args, **_kwargs: None)
+    return saver, owner, compute
+
+
+def _preset_click(store, saver, owner, compute, mode, direction, costs, *, prepared: bool, index: int | None = None):
+    """One display-manager preset click (a step in ``direction``, or Select Preset ``index``) and its completion,
+    counted; returns (contract path, spent)."""
+    from core.settings.visualizer_presets import get_active_preset_index, get_custom_preset_index
+    compute.run()
+    if prepared:
+        saver._prepare_quick_visualizer_next_steps()
+        compute.run()
+    else:
+        settings_manager_module._VISUALIZER_PREPARED_STEPS.pop(store._settings, None)
+    source = get_active_preset_index(store, mode)
+    before = costs.snapshot()
+    assert saver._request_quick_visualizer_preset_change(direction, index=index) is True
+    owner.complete()
+    spent = costs.since(before)
+    target = owner.requests[-1]["resolved_activation"].preset_index
+    compute.run()
+    if prepared and index is None:
+        return "preset_step_prepared", spent
+    custom = get_custom_preset_index(mode)
+    return ("preset_step_cold_onto_custom" if target == custom else "preset_step_cold_off_custom" if source == custom
+            else "preset_step_cold"), spent
+
+
+def _warm_store(tmp_path, monkeypatch, mode):
+    """A fresh default store on ``mode`` after one click each way and a round trip through Custom (the mode's Custom
+    snapshot exists, every lazy import is done), with the counters installed."""
+    from core.settings.visualizer_presets import get_custom_preset_index
+    store = _manager(tmp_path)
+    store.set("widgets.spotify_visualizer.mode", mode)
+    saver, owner, compute = _saver(store, mode)
+    unused = cost_counters.Costs(floor=1)
+    for direction in (1, -1):
+        _preset_click(store, saver, owner, compute, mode, direction, unused, prepared=True)
+    _preset_click(store, saver, owner, compute, mode, 1, unused, prepared=False, index=get_custom_preset_index(mode))
+    _preset_click(store, saver, owner, compute, mode, 1, unused, prepared=True)
+    return store, saver, owner, compute, cost_counters.install(monkeypatch, _floor(store))
+
+
+def _preset_clicks(store, saver, owner, compute, mode, costs):
+    """Every kind of preset click: steps prepared and not, either way, Select Preset onto Custom, and steps off it."""
+    from core.settings.visualizer_presets import get_active_preset_index, get_custom_preset_index
+    custom = get_custom_preset_index(mode)
+    for prepared in (True, False):
+        for direction in (1, -1, 1):
+            yield _preset_click(store, saver, owner, compute, mode, direction, costs, prepared=prepared)
+        if get_active_preset_index(store, mode) == custom:
+            yield _preset_click(store, saver, owner, compute, mode, 1, costs, prepared=prepared)
+        yield _preset_click(store, saver, owner, compute, mode, 1, costs, prepared=False, index=custom)
+        yield _preset_click(store, saver, owner, compute, mode, 1, costs, prepared=prepared)
+
+
+@pytest.mark.parametrize("mode", _steppable_modes())
+def test_a_preset_click_pays_what_its_contract_allows(tmp_path, monkeypatch, qt_app, mode):
+    store, saver, owner, compute, costs = _warm_store(tmp_path, monkeypatch, mode)
+    paths = set()
+    for path, spent in _preset_clicks(store, saver, owner, compute, mode, costs):
+        _assert_contract(path, spent, mode)
+        paths.add(path)
+    assert {"preset_step_prepared", "preset_step_cold_onto_custom", "preset_step_cold_off_custom"} <= paths
+
+
+def _first_prepared_step(tmp_path, monkeypatch, mode):
+    """A mode's first preset step on a fresh default store (no Custom snapshot for it yet), prepared: what the click
+    pays on the GUI thread."""
+    store = _manager(tmp_path)
+    store.set("widgets.spotify_visualizer.mode", mode)
+    assert mode not in (store.get("visualizer_custom_presets") or {})
+    saver, owner, compute = _saver(store, mode)
+    costs = cost_counters.install(monkeypatch, _floor(store))
+    path, spent = _preset_click(store, saver, owner, compute, mode, 1, costs, prepared=True)
+    assert path == "preset_step_prepared"
+    assert mode in store.get("visualizer_custom_presets")      # the step seeded the mode's Custom snapshot
+    return "preset_step_prepared_first", spent
+
+
+@pytest.mark.parametrize("mode", _steppable_modes())
+def test_a_modes_first_prepared_step_pays_no_pass_for_its_seeded_custom_snapshot(tmp_path, monkeypatch, qt_app,
+                                                                                mode):
+    """The worker seeds the snapshot with the step; the completion finds it canonical (the payload memo), not a
+    whole pass and a model build at the click's write (side defect of 19 Dec)."""
+    path, spent = _first_prepared_step(tmp_path, monkeypatch, mode)
+    _assert_contract(path, spent, mode)
+
+
+def test_a_first_prepared_step_without_the_payload_memo_breaks_its_contract(tmp_path, monkeypatch, qt_app):
+    """Mutation control: the completion normalising the seeded snapshot again is one pass over the contract."""
+    known = snapshot_module._known_canonical
+
+    def no_payloads(params, catalogue, data, *, outputs=None):
+        return None if outputs is snapshot_module._CANONICAL_PAYLOADS else known(params, catalogue, data)
+    monkeypatch.setattr(snapshot_module, "_known_canonical", no_payloads)
+    path, spent = _first_prepared_step(tmp_path, monkeypatch, _steppable_modes()[0])
+    assert _breaks(path, spent), spent
+
+
+def _breaks(path: str, spent: dict[str, int]) -> bool:
+    return any(item.startswith(("normalisations", "whole_passes")) for item in _over_contract(path, spent))
+
+
+def test_a_preset_click_with_one_more_whole_pass_breaks_its_contract(tmp_path, monkeypatch, qt_app,
+                                                                       one_more_whole_pass):
+    mode = _steppable_modes()[0]
+    store, saver, owner, compute, costs = _warm_store(tmp_path, monkeypatch, mode)
+    one_more_whole_pass()
+    paths = set()
+    for path, spent in _preset_clicks(store, saver, owner, compute, mode, costs):
+        assert _breaks(path, spent), (path, spent)
+        paths.add(path)
+    assert {"preset_step_prepared", "preset_step_cold_onto_custom", "preset_step_cold_off_custom"} <= paths
+
+
+def _mode_pairs():
+    """(mode, next mode) pairs the double-click cycle makes on a fresh default store and this run can draw."""
+    from core.settings.visualizer_mode_registry import mode_unmet_reason, resolve_effective_enabled_modes
+    from core.settings.defaults import get_default_settings
+    from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
+    enabled = resolve_effective_enabled_modes(
+        get_default_settings("Screensaver")["widgets"]["spotify_visualizer"].get("mode_activation"))
+    pairs = []
+    for mode in _steppable_modes():
+        # As the saver's preparation picks it (the owner's model carries no activation here: every active mode).
+        target = next_visualizer_mode_id(mode, None)
+        if target != mode and {mode, target} <= set(enabled) and not mode_unmet_reason(target):
+            pairs.append((mode, target))
+    return pairs
+
+
+def _mode_click(store, saver, owner, compute, target, costs, *, prepared: bool):
+    compute.run()
+    if prepared:
+        saver._prepare_quick_visualizer_next_steps()
+        compute.run()
+    else:
+        settings_manager_module._VISUALIZER_ACTIVATION_MEMOS.pop(store._settings, None)
+    before = costs.snapshot()
+    assert saver._request_quick_visualizer_mode(target) is True
+    owner.complete()
+    spent = costs.since(before)
+    compute.run()
+    return ("mode_step_prepared" if prepared else "mode_step_cold"), spent
+
+
+@pytest.mark.parametrize("prepared", (True, False))
+def test_a_mode_click_pays_what_its_contract_allows(tmp_path, monkeypatch, qt_app, prepared):
+    pairs = _mode_pairs()
+    assert pairs, "no mode the double-click cycle reaches on this run"
+    costs = None
+    for mode, target in pairs:
+        store = _manager(tmp_path)
+        store.set("widgets.spotify_visualizer.mode", mode)
+        saver, owner, compute = _saver(store, mode)
+        if costs is None:              # the first pair warms the path before anything is counted
+            _mode_click(store, saver, owner, compute, target, cost_counters.Costs(floor=1), prepared=prepared)
+            costs = cost_counters.install(monkeypatch, _floor(store))
+            continue
+        path, spent = _mode_click(store, saver, owner, compute, target, costs, prepared=prepared)
+        _assert_contract(path, spent, (mode, target))
+
+
+def test_a_mode_click_with_one_more_whole_pass_breaks_its_contract(tmp_path, monkeypatch, qt_app,
+                                                                     one_more_whole_pass):
+    (mode, target), *_rest = _mode_pairs()
+    store = _manager(tmp_path)
+    store.set("widgets.spotify_visualizer.mode", mode)
+    saver, owner, compute = _saver(store, mode)
+    _mode_click(store, saver, owner, compute, target, cost_counters.Costs(floor=1), prepared=True)
+    costs = cost_counters.install(monkeypatch, _floor(store))
+    one_more_whole_pass()
+    for prepared in (True, False):
+        other = mode if owner.controller.mode_id == target else target     # back and forth between the pair
+        path, spent = _mode_click(store, saver, owner, compute, other, costs, prepared=prepared)
+        assert _breaks(path, spent), (path, spent)
+
+
+def _route_write(manager, key) -> None:
+    """A display move's Save: the root read without copying, the route changed, the silent write and its sync."""
+    widgets = manager.get_widgets_map_to_write()
+    section = widgets["spotify_visualizer"]
+    section[key] = _other_route_value(key, section[key])
+    manager.set_widgets_map(widgets, emit_change=False)
+    manager.save()
+
+
+@pytest.mark.parametrize("mutated", (False, True))
+def test_a_route_write_pays_what_its_contract_allows(tmp_path, monkeypatch, one_more_whole_pass, mutated):
+    manager = _manager(tmp_path)
+    _route_write(manager, KEY_LOCAL_VISUALIZER_SETTINGS[0])
+    costs = cost_counters.install(monkeypatch, _floor(manager))
+    if mutated:
+        one_more_whole_pass()
+    for key in KEY_LOCAL_VISUALIZER_SETTINGS:
+        before = costs.snapshot()
+        _route_write(manager, key)
+        spent = costs.since(before)
+        if mutated:
+            assert _breaks("route_write", spent), spent
+        else:
+            _assert_contract("route_write", spent, key)
+
+
+@pytest.mark.parametrize("kind", ("model_builds", "model_asdicts", "section_copies"))
+def test_a_route_write_with_one_more_model_asdict_or_copy_breaks_its_contract(tmp_path, monkeypatch, kind):
+    """Mutation control for the counts beside the passes: the store write builds one more settings model, takes one
+    more whole-model ``asdict`` or copies the whole section once more."""
+    import copy
+    import dataclasses
+    from core.settings.models import SpotifyVisualizerSettings
+    manager = _manager(tmp_path)
+    _route_write(manager, KEY_LOCAL_VISUALIZER_SETTINGS[0])
+    model = SpotifyVisualizerSettings.from_mapping(manager.get("widgets")["spotify_visualizer"])
+    costs = cost_counters.install(monkeypatch, _floor(manager))
+    original = JsonSettingsStore.setValue
+    extra = {"model_builds": lambda section: dataclasses.replace(model),
+             "model_asdicts": lambda section: dataclasses.asdict(model),
+             "section_copies": lambda section: copy.deepcopy(section)}[kind]
+
+    def setValue(self, key, value):
+        if key == "widgets" and isinstance(value, Mapping) and isinstance(value.get("spotify_visualizer"), Mapping):
+            extra(value["spotify_visualizer"])
+        return original(self, key, value)
+    monkeypatch.setattr(JsonSettingsStore, "setValue", setValue)
+    before = costs.snapshot()
+    _route_write(manager, KEY_LOCAL_VISUALIZER_SETTINGS[0])
+    spent = costs.since(before)
+    assert any(item.startswith(kind) for item in _over_contract("route_write", spent)), spent
+
+
+# Studio and Settings edits: the real Visualizers tab in a never-shown dialog, on a fresh default store on Custom.
+
+@pytest.fixture
+def visualizers_tab(qt_app, tmp_path):
+    from PySide6.QtWidgets import QDialog, QVBoxLayout
+    from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
+    from core.settings.visualizer_presets import get_custom_preset_index
+    from ui.tabs.visualizers_tab import VisualizersTab
+    built = []
+
+    def build(mode):
+        manager = _manager(tmp_path)
+        manager.set("widgets", {"spotify_visualizer": {
+            "enabled": True, "visualizers_enabled": True, "mode": mode,
+            "mode_activation": build_visualizer_mode_activation([mode]),
+            f"preset_{mode}": get_custom_preset_index(mode)}})
+        dialog = QDialog()
+        QVBoxLayout(dialog).addWidget(tab := VisualizersTab(manager))
+        tab._select_mode_page(mode)
+        built.append((dialog, manager))
+        return tab
+    yield build
+    for dialog, _manager_ in built:
+        dialog.deleteLater()
+    qt_app.processEvents()
+    for _dialog, manager in built:
+        manager.flush(timeout=5.)
+
+
+class _SliderEdits:
+    """Moves one of the mode's own sliders (not a view key) to a value not set before in this test, so no edit is
+    answered by an earlier edit's remembered output."""
+
+    def __init__(self, mode: str) -> None:
+        from core.settings.visualizer_mode_settings import Slider, require_mode_settings
+        from core.settings.visualizer_view_orbit import visualizer_view_keys
+        view = set(visualizer_view_keys(mode))
+        self.control = next(control for control in require_mode_settings(mode).controls
+                            if isinstance(control, Slider) and control.key not in view)
+        self.round = 0
+
+    def __call__(self, values):
+        self.round += 1
+        moved = dict(values)
+        control = self.control
+        moved[control.key] = control.admit(control.low + (control.high - control.low) * (0.1 + 0.07 * self.round),
+                                           moved[control.key])
+        assert moved[control.key] != values[control.key]
+        return moved
+
+
+def _studio_edit(store, edits):
+    values = edits(store.snapshot())
+    store.commit(values, frozenset((edits.control.key,)))
+
+
+def _settings_edit(tab, mode, store, edits):
+    from ui.tabs.media.spec_mode_builder import load_spec_mode_settings
+    previous = tab._loading
+    tab._loading = True                        # a control moved: the body's value cache holds the new value
+    try:
+        load_spec_mode_settings(tab, mode, edits(store.snapshot()))
+    finally:
+        tab._loading = previous
+    return lambda: tab._save_settings_now()     # the tab's save of the edit (what the coalesced save runs)
+
+
+@pytest.mark.parametrize("mutated", (False, True))
+def test_a_studio_or_settings_edit_pays_what_its_contract_allows(visualizers_tab, monkeypatch, one_more_whole_pass,
+                                                                   mutated):
+    from ui.studio.settings_link import VisualizerSettingsStore
+    mode = _steppable_modes()[0]
+    tab = visualizers_tab(mode)
+    store = VisualizerSettingsStore(tab, mode)
+    edits = _SliderEdits(mode)
+    _studio_edit(store, edits)
+    _settings_edit(tab, mode, store, edits)()
+    costs = cost_counters.install(monkeypatch, _floor(tab._settings))
+    if mutated:
+        one_more_whole_pass()
+    for _round in range(2):
+        before = costs.snapshot()
+        _studio_edit(store, edits)
+        studio = costs.since(before)
+        save = _settings_edit(tab, mode, store, edits)
+        before = costs.snapshot()
+        save()
+        settings = costs.since(before)
+        for path, spent in (("studio_edit", studio), ("settings_edit", settings)):
+            if mutated:
+                assert _breaks(path, spent), (path, spent)
+            else:
+                _assert_contract(path, spent)
+
+
+@pytest.mark.parametrize("mutated", (False, True))
+def test_a_studio_view_edit_pays_what_its_contract_allows(visualizers_tab, monkeypatch, one_more_whole_pass,
+                                                            mutated):
+    from core.settings.framed_camera import spec_for_mode
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    from core.settings.visualizer_preset_indices import VISUALIZER_MODE_IDS
+    from ui.studio.settings_link import VisualizerSettingsStore
+    mode = next(mode for mode in VISUALIZER_MODE_IDS if spec_for_mode(mode) is not None)
+    tab = visualizers_tab(mode)
+    store = VisualizerSettingsStore(tab, mode)
+    camera = spec_for_mode(mode)
+    key = camera.key("camera_fov")
+    control = require_mode_settings(mode).control(key)
+    low, high = camera.fov_range
+
+    def lens_edit(fraction):
+        values = dict(store.snapshot())
+        values[key] = float(control.admit(low + (high - low) * fraction, values[key]))
+        before = costs.snapshot() if costs is not None else None
+        store.commit(values, frozenset((key,)))
+        return None if before is None else costs.since(before)
+    costs = None
+    lens_edit(0.3)
+    costs = cost_counters.install(monkeypatch, _floor(tab._settings))
+    if mutated:
+        one_more_whole_pass()
+    for fraction in (0.45, 0.6):
+        spent = lens_edit(fraction)
+        if mutated:
+            assert _breaks("studio_view_edit", spent), spent
+        else:
+            _assert_contract("studio_view_edit", spent, fraction)

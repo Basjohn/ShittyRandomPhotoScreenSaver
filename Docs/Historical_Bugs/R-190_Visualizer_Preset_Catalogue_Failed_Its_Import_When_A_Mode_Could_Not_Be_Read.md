@@ -43,7 +43,9 @@ so a mode whose catalogue was empty could never be rebuilt (every file "failed" 
 - Stored presets carry the preset's identity and the catalogue's signature (`preset_references`), resolved by name
   after a catalogue change, repaired once at load, with a bridge for older profiles
   (`Docs/Architecture/Persisted_Input_Compatibility.md`, "Visualizer preset references"); the Settings mode page
-  reloads presets that changed on disk since the process loaded them.
+  reloads presets that changed on disk since the process loaded them. Update, 19 Dec 2026: that check runs on the
+  catalogue's disk owner thread, and the open page follows the reload it reports
+  (`Docs/Future_Work/Settings_Architecture_For_Growth.md`, proposal 8).
 - No guard over the preset tree: presets are deleted and renamed freely; a stored reference to a preset that no
   longer exists falls back to Preset 1 with one log line.
 - Tests: `tests/test_visualizer_preset_unreadable_folder.py`, `tests/test_visualizer_preset_references.py`

@@ -125,6 +125,69 @@ ran on the GUI thread until each was found in a stall stack. Give every file rea
 one owner off the GUI thread (the ordered writer for writes; a catalogue loaded at startup and on change for reads),
 and add a test that fails when the settings package touches the file system from the GUI thread.
 
+**Built (19 Dec).** The call sites were surveyed with every file-system entry point watched on the GUI thread. The
+paths watched: the saver's clicks, a display move's Save, Settings opening a mode page, and Settings and Studio edits.
+Where each one moved:
+
+| GUI-thread call site (before) | When | Now |
+| --- | --- | --- |
+| `get_preset_file_path` -> `is_file`, from `resolve_visualizer_activation_payload` | every cold preset or mode activation | the catalogue's record of the file it loaded, no disk check |
+| the same, from the activation memo's `_with_current_preset_path` | every mode click, prepared ones too | removed: the path is fixed while the catalogue token is |
+| `reload_presets_if_changed` -> `_folder_state` (list and stat the folder) | Settings or the Studio opening a mode | `check_presets_on_disk` on the catalogue's disk owner; the slider shows a reload when told |
+| `_presets_root` -> `Path(__file__).resolve()`, and the shared tree's `is_dir` in frozen builds | every preset folder lookup | root resolved once at import; a shared tree found stays found |
+| settings writes (`sync`) | every write | already the ordered writer's; unchanged |
+
+A page whose mode changed on disk while the process ran now opens on the catalogue loaded and follows the reload a
+moment later, its slider on the stored preset found again by identity (it opened on the new catalogue before;
+`tests/test_visualizer_preset_references.py` waits for the owner). Because a preset's path is the catalogue's record, a
+file moved or removed since the load is found by the writer: Save To Preset raises `PresetFileMissing` (a
+`FileNotFoundError`; read-only stays `PresetFileReadOnly`), and the Studio shows **Preset File Missing** with the path,
+never a traceback (`preset_file_state` tells the prompts missing from read-only).
+
+Every mode's catalogue is already read at startup: the settings load resolves every mode's preset index, about 0.7 s
+for nine modes, before any window. The canonicaliser's catalogue key (`catalogue_state`) reads only the lists already
+loaded (an unread mode answers its Custom-only seed), so a process that resolves one mode, like the engine worker's
+first configure, reads that mode alone. A reload replaces a list rather than
+re-seeding it, so no later path reads a catalogue for the first time.
+
+The settings package's disk owner is one daemon thread, `core/settings/disk_owner.py` (`DISK_OWNER`,
+"SRPSSSettingsDisk"); settings writes stay the ordered writer's. It runs, in order:
+- the catalogue's folder checks and the reloads they find. A list it replaces is a new object, so every memo keyed by
+  `catalogue_token` misses;
+- the explicit file actions behind dialogs (`run_file_action`, or `@file_action` on the function): Save To Preset
+  (`save_changes_to_preset`) and its overwrite check (`preset_file_state`), Save Preset As
+  (`write_new_preset_file`, the preset row's default name and the saved file's slot), the preset row's reload,
+  settings export, import, its chooser and preview (`sst_io`), preset export and import
+  (`visualizer_preset_transfer`).
+
+A file action asked from the GUI thread runs on the owner while the GUI thread waits in a local event loop, behind an
+invisible application-modal guard window (transparent, passing input through, one pixel). The owner tells the loop on
+completion and the dialog continues with the action's result, or its exception, so errors show as before and nothing
+is lost. From any other thread an action runs where it is asked. Qt's own modality does the holding: input to every
+other window, windows opened during the wait included, is dropped (a double-click on Save saves once; nothing is
+queued or replayed), and a blocked window's close (Alt+F4, the title bar) is refused, not deferred. A hand-made input
+filter before it (19 Dec) deferred real window-system input to after the wait and missed windows opened during it.
+Queued calls and timers run (a queued settings change applies: an action touches files, never the store). After 10 s it
+logs and shows Settings' **Still Working** notice instead of holding input silently; after the application quit it
+sleeps on the completion in short steps. No timer or animation callback may run a file action (the close-flush finding
+below). An in-app save updates the catalogue on the owner before the dialog continues: Save To Preset replaces its
+preset, Save Preset As reloads its mode, so a mode opened right after shows the saved preset, not only after a folder
+check.
+
+The startup load stays synchronous on the main thread: the store's construction, the first catalogue reads and a frozen
+build's first copy of the shared preset tree all run before any window shows. Settings' close flush stays a bounded
+wait on the ordered writer (2 s; the writer writes, the GUI thread touches no file): a local event loop there would run
+inside the close fade's animation callback, and that stopped every later animation of the process
+(`tests/test_settings_window_motion.py` caught it, 19 Dec). Log records are written by the logging handlers on the
+thread that logs them, GUI included; that is the log owner's rule, not the settings package's.
+
+The test is `tests/test_settings_no_disk_on_gui_thread.py`, with `tests/_gui_thread_disk_watch.py` (`os.access` is
+watched too, and the preset row's own module for Save Preset As). Its negative controls:
+- the former folder check and the former `is_file` lookup are both caught on the GUI thread;
+- every file action run in place on the GUI thread (no owner to hand it to) is caught;
+- a worker thread's reads are not;
+- a save whose catalogue update is removed leaves a mode reopened after it without the saved preset.
+
 ### 9. SMP gets its own root
 
 When SMP is admitted, give it its own settings root, canonical owner, slices and registry entries from the start,
@@ -136,6 +199,39 @@ never keys inside the Visualizer section. It inherits proposals 1-8 instead of r
 contract per hot path: a route write, a preset step, a mode step, a Studio edit, a Settings edit. Each names its
 allowed passes, model builds and deep copies, counted rather than timed. A new path that pays the whole section
 then fails a test instead of an operator run.
+
+**Built (19 Dec).** `CONTRACTS` in that file, counted by `tests/_settings_cost_counters.py`. The counts are:
+- whole-section normalisations, and of them the passes that rebuild and the canonicaliser's remembered answers;
+- `SpotifyVisualizerSettings` builds;
+- whole-model `asdict` copies;
+- deep or plain copies of a whole section.
+
+Each line is a ceiling at the 19 Dec count. Normalisations are the stable count: which of them the memo answers
+depends on what ran before. Every path runs once before it is counted, on fresh default stores. The click paths are
+the display manager's own `_request_quick_*` with the owner's completion; the worker's preparation is not counted.
+
+| Path | Norm. | Passes | Models | `asdict` | Copies |
+| --- | --- | --- | --- | --- | --- |
+| Route write (a display move's Save) | 0 | 0 | 0 | 0 | 0 |
+| Preset step, prepared (onto or off Custom too) | 0 | 0 | 0 | 2 | 3 |
+| Preset step, prepared, a mode's first (no Custom snapshot yet) | 1 | 0 | 0 | 2 | 3 |
+| Preset step, cold (first click, Select Preset) | 2 | 1 | 2 | 2 | 10 |
+| Preset step, cold, onto Custom | 3 | 1 | 2 | 2 | 9 |
+| Preset step, cold, off Custom | 5 | 2 | 3 | 2 | 12 |
+| Mode step, prepared | 1 | 1 | 1 | 2 | 2 |
+| Mode step, cold | 3 | 3 | 4 | 2 | 5 |
+| Studio body edit on Custom | 1 | 1 | 1 | 0 | 12 |
+| Studio lens edit (view keys only) | 0 | 0 | 0 | 0 | 2 |
+| Settings edit (the Visualizers tab's save) | 1 | 1 | 1 | 0 | 8 |
+
+Each contract has a mutation control: one more whole pass at the `widgets` store write fails it. What the counts show
+for the next steps:
+- the prepared mode step's one pass is the completion's store write of `mode`, which is not key-local (proposal 2);
+- a Custom snapshot the normaliser returned is a remembered answer when it comes back (`_CANONICAL_PAYLOADS`, two
+  per mode, apart from the sections; 19 Dec): a mode's first prepared step no longer pays a pass and a model build at
+  the click for the snapshot its preparation seeded, and the cold steps onto and off Custom pay one pass less (the
+  lines above are the lowered ones). The re-checks themselves remain, a comparison and a copy (proposal 3 or 1);
+- a Settings or Studio edit copies the whole section 8-12 times (proposal 3).
 
 ## Suggested order
 
