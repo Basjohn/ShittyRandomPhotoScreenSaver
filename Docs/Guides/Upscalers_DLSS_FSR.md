@@ -306,7 +306,7 @@ the modes and primitive
      Quality is visibly softer than native at 4K: the dust grain, small bubbles' rims and the kelp's bark fade. The
      detail lives in particles and glass that move on their own and write no depth, so the camera's motion cannot
      carry them (zero motion even keeps more dust).
-   - [ ] **P2.3 (lead): particles and glass.** The cost decided it is worth building (19 Dec, low load, the paired 4K
+   - [~] **P2.3 (lead): particles and glass.** The cost decided it is worth building (19 Dec, low load, the paired 4K
      Kelp orbit takes from input 1200, 240 frames, `native_stream_cost`, Vulkan, evidence
      `performance/upscalers/20261219_cost`): the whole frame 6.78 ms median and 9.09 p90 native against 4.14 and 5.02
      with DLSS, its evaluate 1.07 ms included (the kelp leaves 2.00 to 0.61 ms, the shells 0.84 to 0.42). DLSS's
@@ -320,9 +320,18 @@ the modes and primitive
      draw on the scene without the upscale, unjittered and never accumulated. The lift writes the card's depth from the
      scene's nearest texel at the pixel's drawn place (its unjittered place plus the frame's jitter, the core's
      `u_upscale_jitter`, which ABI 73 gives every pass of an upscaled program), so the glass and specks test against the
-     kelp with a still edge; DLSS antialiases the kelp, so `kelp_edges` is not drawn. Judged on the same takes' 3x crops
-     against native and the previous DLSS, and its cost on the same 240 frames. The NGX log level returns to warnings
-     once nothing is being diagnosed (verbose formats every evaluate).
+     kelp with a still edge; DLSS antialiases the kelp, so `kelp_edges` is not drawn. **Result (19 Dec, ABI 73; a fresh
+     take of the same orbit to input 1813, since a take's settings are computed at capture):** PSNR against native 38.16
+     dB whole and 37.04 at edges (the previous DLSS 35.24 and 32.43). At 3x and 6x the bubbles, their rims and the
+     specks are native's own (the doubled rim is gone), and the nearest kelp keeps native's own aliased edge (it draws
+     with the glass). What draws on the card takes the card's pixels (`extruded_bubble_values`: `card_pixel`,
+     `card_optical`, `card_allocation`, `uSunScreen`, the nearest kelp's frame and lens scoped `@kelp_near`), the opaque
+     scene the scaled scene's. Cost (the GPU idle, input 1200, 240 frames, Vulkan,
+     `performance/upscalers/20261219_cost/p23_*`): native 6.81 ms median and 9.20 p90, DLSS 5.38 and 7.63. The shells
+     are back to 0.78 ms at the card's size, and the rest of the rise is the 4K glass and near targets' clears outside
+     the units, which native pays too. [~] until the operator has seen it. Left: the NGX log level back to warnings at
+     the next native build (verbose formats every evaluate). The NGX log level returns to warnings once nothing is being
+     diagnosed (verbose formats every evaluate).
 
 ## Proof
 

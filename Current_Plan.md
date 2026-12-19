@@ -148,11 +148,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   inputs); P2.1 and P2.2 are landed (ABI 71: DLSS Quality in the frame, the motion pass): on the 4K Kelp orbit DLSS is
   softer than native and the camera's motion does not carry the particles and glass (Upscalers guide, P2.3: the cost
   first, by a low-load pop-up, then a bias mask). The 3D Quality page redesign is merged (box Q-page, [~] until the
-  operator sees it); proposals 1 and 4 step 1 are audited (merge after fixes: the snapshot fold's section write, the
-  guard's nested helpers, lambdas and augmented assignment, the stale-entry test; and the in-place exceptions converted
-  to copy-and-return), the fixes with the Opus helper. DLSS's cost is measured (6.78/9.09 ms native against 4.14/5.02,
-  4K Kelp orbit): P2.3's bias mask is next. The chunked suite's unfinished batches rerun; a hidden-host hang on Vulkan
-  (SideDefects) is with the Workhorse. Phase 2's migration batches; the glass run's lossless work; the full build.
+  operator sees it); proposals 1 and 4 step 1 and its audit fixes are merged (the last in-place editors are
+  copy-and-return); step 2 (the slice models) is with the Opus helper. P2.3 is built [~] (ABI 73): DLSS's current models
+  ignore a bias mask, so the specks and the glass draw on the card after DLSS, native's own at 6x; 5.38/7.63 ms against
+  native's 6.81/9.20 (4K Kelp orbit). The chunked suite's unfinished batches rerun; the hidden-host hang was the settle
+  loop's pinned clock (R-309, fixed). Phase 2's migration batches; the glass run's lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built

@@ -161,7 +161,7 @@ def test_the_core_parses_the_on_variant_with_its_scale():
                                    built["images"], unread=built["unread"])
     layout = json.loads(core.module.mode_program_layout(declared, packs))
     scales = {t["name"]: t.get("scale") for t in layout["targets"]}
-    assert scales["scene"] == [2, 3] and scales["near"] == [2, 3] and scales["upscaled"] is None
+    assert scales["scene"] == [2, 3] and scales["near"] is None and scales["upscaled"] is None   # P2.3: near on the card
 
 
 def test_the_lifts_sizes_are_the_cores_never_a_setting():
@@ -200,3 +200,27 @@ def test_the_motion_pass_reads_the_shells_pose_and_the_cores_jitter():
     assert "u_upscale_jitter" in text
     recorded = {field for field, _program, _member in state_fields()}
     assert {"shells_u_world_to_view", "shells_u_eye"} <= recorded and "shells_u_projection" not in recorded
+
+
+def test_what_draws_on_the_card_reads_the_cards_pixels_and_the_scene_its_own():
+    """P2.3: with the scene scaled, the glass, the trails and the specks (on the card after DLSS) are given exactly the
+    unscaled card's pixel values, while the opaque scene (the backdrop) keeps the scaled scene's; without the upscale
+    nothing moves."""
+    from rendering.native.extruded_bubble_shaders import member_name
+    from rendering.native.extruded_bubble_values import card_geometry, settings_values
+    from tests.test_native_eb_program_record import _snapshot
+
+    snapshot = _snapshot(extent=(1280.0, 720.0))
+    parameters = snapshot.logical.mode_state.parameters
+    plain = settings_values(parameters, card_geometry(snapshot.presentation))
+    scaled = settings_values(parameters, card_geometry(snapshot.presentation, scaled=True))
+    on_card = [member_name(p, m) for p, m in (("shells", "uFrameSize"), ("shells", "uPixel"), ("shells", "uTargetSize"),
+                                               ("shells", "uNearCoc"), ("shells", "uSunScreen"), ("trails", "uTargetSize"),
+                                               ("specks", "uPixel"))]
+    for name in on_card:
+        if name in plain:
+            assert scaled[name] == plain[name], name
+    assert any(name in plain for name in on_card)
+    backdrop = member_name("backdrop", "uFrameSize")
+    assert scaled[backdrop][0] < plain[backdrop][0] and scaled[backdrop][1] < plain[backdrop][1]
+    assert scaled["u_defocus_radius"] == plain["u_defocus_radius"] if "u_defocus_radius" in plain else True

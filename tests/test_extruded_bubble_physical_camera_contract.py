@@ -110,7 +110,7 @@ def test_all_render_pass_world_positions_use_same_physical_eye():
     # The surface hit is measured from the physical eye (the divisor is floored against a grazing ray).
     assert 'float distance_ = (SURFACE_Y - rayOrigin.y) / max(ray.y, 0.015);' in shader
     assert 'vec2 hit = rayOrigin.xz + (ray * distance_).xz;' in shader
-    assert 'near_coc, near_max = 22.0 * optical / 941.0, eb._near_spread(optical)' in values
+    assert 'near_coc, near_max = 22.0 * card_optical / 941.0, eb._near_spread(card_optical)' in values  # the glass's, on the card
     assert '"uNearCoc": near_coc' in values and '"uNearMax": near_max' in values
     # The product's lens shift is zero; the owner's one constant (a proof sets it on both routes) is all it reads.
     assert 'LENS_SHIFT: tuple[float, float] = (0.0, 0.0)' in terms

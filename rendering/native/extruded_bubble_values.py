@@ -281,14 +281,13 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     from rendering.gl_programs.extruded_bubble_scene import light_on_screen, parameter_camera
     from rendering.quick.visualizer.implementations.extruded_bubble import _floats
 
-    width, height = geometry["size"]
-    card_w, card_h = geometry.get("card_size", geometry["size"])   # a scaled scene keeps the card's aspect
+    card_w, card_h = geometry.get("card_size", geometry["size"])   # the card's: the glass reads the light on it
     view_to_world, world_to_view, eye, _tan, projection = parameter_camera(parameters, card_w / card_h,
                                                                            geometry["aperture"])
     knobs = _deep(scene["knobs"], eye)
     common = {"uViewToWorld": _floats(view_to_world), "uEye": _floats(eye), "uSunBelow": _floats(knobs["sun_below"])}
     view = {**common, "uWorldToView": _floats(world_to_view),
-            "uSunScreen": light_on_screen(knobs["sun_below"], world_to_view, projection, (width, height))}
+            "uSunScreen": light_on_screen(knobs["sun_below"], world_to_view, projection, (card_w, card_h))}
     return common, view, {**common, "uWorldToView": _floats(world_to_view)}
 
 
@@ -476,7 +475,8 @@ def card_geometry(presentation: Any, scaled: bool = False) -> dict:
 
         sw, sh = scaled_size(width, height)
         return {"size": (sw, sh), "aperture": aperture, "allocation": (_bucket(sw), _bucket(sh)),
-                "shafts": (max(1, sw // 2), max(1, sh // 2)), "card_size": (width, height)}
+                "shafts": (max(1, sw // 2), max(1, sh // 2)), "card_size": (width, height),
+                "card_allocation": (_bucket(width), _bucket(height))}
     return {"size": (width, height), "aperture": aperture,
             "allocation": (_bucket(width), _bucket(height)), "shafts": (max(1, width // 2), max(1, height // 2))}
 
@@ -506,6 +506,11 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     probe_size = eb._PROBE_SIZE[scene["detail"].name]
     probe_levels = int(math.log2(probe_size)) + 1
     pixel = 2.0 * tan[1] / height
+    # P2.3: under the whole-scene upscale the specks, the glass, the trails and the near layer draw on the card at its
+    # size, so their pixels are the card's; the opaque scene's stay the scaled scene's (without it the two are one).
+    card_pixel = 2.0 * tan[1] / card_h
+    card_optical = eb._optical_height(parameters, aperture, card_w, card_h)
+    card_allocation = geometry.get("card_allocation", geometry["allocation"])
     shift = tuple(float(v) for v in eb.LENS_SHIFT)      # the Python owner's (zero in the product)
     values ={program: _defaults(program) for program in PROGRAMS}
 
@@ -533,9 +538,10 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                    "uLightTravel": floats(knobs["scene_light"]["travel"]),
                    "uLightAxis": floats(knobs["scene_light"]["axis"]),
                    "uLightReach": floats(knobs["scene_light"]["reach"])})
-    view = {"uProjection": floats(projection), "uPixel": pixel, "uPixelSize": pixel,
-            "uFrameSize": (float(width), float(height)), "uProbeLevels": float(probe_levels), "uLensShift": shift}
-    near_coc, near_max = 22.0 * optical / 941.0, eb._near_spread(optical)
+    view = {"uProjection": floats(projection), "uPixel": card_pixel, "uPixelSize": card_pixel,
+            "uFrameSize": (float(card_w), float(card_h)), "uProbeLevels": float(probe_levels), "uLensShift": shift}
+    near_coc, near_max = 22.0 * card_optical / 941.0, eb._near_spread(card_optical)
+    scene_coc = 22.0 * optical / 941.0                   # the kelp drawn in the scene
     for program in _GLASS:
         put(program, {**view, **eb._glass(knobs, program in ("near", "near_clusters")), "uNearCoc": near_coc,
                       "uNearMax": near_max,
@@ -553,7 +559,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     for program in ("trails", "beads"):
         put(program, {"uTrails": scene["trails"]})
     put("specks", {"uRowMajor": 0, "uProjection": floats(projection),
-                   "uPixel": pixel, "uParticleLighting": 1.0, "uSpeckWarm": floats(knobs["speck_warm"]),
+                   "uPixel": card_pixel, "uParticleLighting": 1.0, "uSpeckWarm": floats(knobs["speck_warm"]),
                    "uWorldCenter": WORLD_CENTER, "uWorldHalf": WORLD_HALF, "uWorldUnit": WORLD_UNIT,
                    "uParticleSpread": spread, "uSceneEmission": scene["scene_emission"],
                    "uSpeckSource": scene["source"], "uSpeckEnd": scene["end"],
@@ -569,7 +575,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                            "uFrameSize": (float(probe_size), float(probe_size))})
     put("backdrop", {"uLensShift": shift, "uFrameSize": (float(width), float(height)),
                      "uShaftContentPx": floats(geometry["shafts"])})
-    allocation = (float(geometry["allocation"][0]), float(geometry["allocation"][1]))
+    allocation = (float(card_allocation[0]), float(card_allocation[1]))
     for program in (*_GLASS, "trails"):
         put(program, {"uTargetSize": allocation})
 
@@ -578,11 +584,15 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
         values[HABITAT] = _defaults(HABITAT)
         put(HABITAT, {**common, "uProjection": floats(projection), "uFrameSize": (float(width), float(height)),
                       "uShaftContentPx": floats(geometry["shafts"]),
-                      "uKelpLens": (float(knobs.get("focus", 4.2)), float(knobs.get("aperture", 3.0)), 0.6 * near_coc),
+                      "uKelpLens": (float(knobs.get("focus", 4.2)), float(knobs.get("aperture", 3.0)), 0.6 * scene_coc),
                       **_kelp_look(parameters, knobs)})
 
     # Each pass's own: the cube faces' views and the blur's directions (scoped; the unscoped member is no pass's).
     scoped: dict[str, Any] = {}
+    if habitat and (card_w, card_h) != (width, height):  # the nearest kelp draws with the glass, on the card (P2.3)
+        scoped[f"{member_name(HABITAT, 'uFrameSize')}@kelp_near"] = (float(card_w), float(card_h))
+        scoped[f"{member_name(HABITAT, 'uKelpLens')}@kelp_near"] = (
+            float(knobs.get("focus", 4.2)), float(knobs.get("aperture", 3.0)), 0.6 * near_coc)
     face_projection = floats(scene3d_probe_projection(0.05, 200.0))
     for face in range(6):
         rotation = floats(scene3d_probe_face_rotation(face))
