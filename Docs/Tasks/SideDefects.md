@@ -5,8 +5,10 @@
 ## Summary
 
 The temporary checklist of side defects covers an unbounded hidden-host frame wait, a Studio tooltip test that fails
-under the suite's load, a Vulkan parity compare whose hashes follow warm-up timing, two watches with no work owed (an
-unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
+under the suite's load, a Vulkan parity compare whose hashes follow warm-up timing, two Rainbow storage mismatches (a
+stored speed its slider never admits; the flat model's readers on a missing member), a test order that fails the Show On
+Hover tests, two watches with no work owed (an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall
+pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -53,3 +55,23 @@ unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) 
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
+- [ ] **A stored Rainbow speed is never admitted by its slider (found 19 Dec, settings proposals 1 and 4 step 2).** The
+      normaliser stores each mode's Rainbow pair as `bool()`/`float()` of the raw value
+      (`VisualizerModeModel.stored_rainbow`), and the active mirror the runtime reads (`rainbow_speed`) is read the same
+      way, while the model admits the member through its slider (0.01-1.0). A hand-edited or imported speed of 50 stays
+      50 in the section and the mirror; the Settings UI cannot write one. Next: store the admitted value (the slider's
+      `admit`) for the pair and the mirror, with a frozen-fixture test that an out-of-range speed is stored in range; it
+      changes stored output only for out-of-range input.
+- [ ] **The flat model's two readers disagree on a missing active Rainbow member (found 19 Dec, the same step).**
+      `SpotifyVisualizerSettings.from_mapping` reads a missing `<mode>_rainbow_*` of the active mode as the mirror's
+      default (off, 0.5); `from_settings` (`SettingsManager.get_spotify_visualizer_settings`) as the stored shared
+      mirror. A normalised store holds both, so no product path differs today. Next: step 3 deletes the flat model; the
+      composite's one reader takes the shared model's mirror, and this entry closes with it.
+- [ ] **The Show On Hover tests fail after the Fullscreen Edit file in one process (found 19 Dec, step 2's wide run).**
+      `pytest tests/test_visualizer_expansion_fullscreen_edit.py tests/test_visualizer_expansion_overlays.py`: three
+      `test_show_on_hover_*` tests raise "the overlays did not reach the expected state before the deadline" (the
+      entering reveal never retires, `test_visualizer_expansion_overlays.py:453` and `:524`); each file passes alone.
+      The same at `e9297f46f`, before step 2, so it predates it; the chunked suite meets it whenever a batch puts the
+      two files in that order (batch 8 of run `20261219_171027_34d7ee55`). Next: find the state the Fullscreen Edit file
+      leaves that holds a hover (a pointer position or hover state kept past its host's teardown), by running the
+      overlays file after each Fullscreen Edit test in turn; fix that leak, not the deadline.

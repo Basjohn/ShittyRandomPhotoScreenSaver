@@ -869,12 +869,22 @@ def visualizer_setting_slice(key: str) -> str | None:
     return None
 
 
-# The Visualizer section as the first sliced root (Settings_Architecture_For_Growth, proposal 1): shared keys plus one
-# slice per mode, the store keeping each slice's identity while nothing in it changes.
+def _visualizer_slice_model(slice_id: str):
+    """The model of one slice of the Visualizer section (``core.settings.models.visualizer``, which imports this
+    registry: imported on first use)."""
+    from core.settings.models.visualizer import visualizer_slice_model as model_of
+
+    return model_of(slice_id)
+
+
+# The Visualizer section as the first sliced root (Settings_Architecture_For_Growth, proposals 1 and 4): shared keys
+# plus one slice per mode, the store keeping each slice's identity while nothing in it changes, each slice with its
+# model (the shared model, one per mode).
 VISUALIZER_SLICED_ROOT = SlicedRoot(
     path=("widgets", "spotify_visualizer"),
     slice_ids=VISUALIZER_MODE_IDS,
     slice_of_key=visualizer_setting_slice,
+    slice_model=_visualizer_slice_model,
 )
 
 

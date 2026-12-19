@@ -301,8 +301,34 @@ def test_a_sliced_section_is_frozen_and_behaves_as_its_flat_section_elsewhere(ma
 
 # --- the mechanism is generic -----------------------------------------------------------------------------------------
 
+class _ThingShared:
+    """The shared slice's model: its keys as they are, plus the sum of the member slices it declares it reads."""
+
+    @staticmethod
+    def normalize_slice(values, members, *, scale=1):
+        return {**values, "total": scale * sum(v for members_of in (members["a"], members["b"])
+                                               for v in members_of.values())}
+
+
+class _ThingMember:
+    """A member slice's model: its numbers doubled, plus the shared total it reads."""
+
+    @staticmethod
+    def normalize_slice(values, shared):
+        return {key: 2 * value + shared["total"] for key, value in values.items()}
+
+
 _THING = SlicedRoot(path=("widgets", "thing"), slice_ids=("a", "b"),
-                    slice_of_key=lambda key: key.partition("_")[0] if key.partition("_")[0] in ("a", "b") else None)
+                    slice_of_key=lambda key: key.partition("_")[0] if key.partition("_")[0] in ("a", "b") else None,
+                    slice_model=lambda slice_id: _ThingShared if slice_id == SHARED_SLICE else _ThingMember)
+
+
+def test_a_root_that_is_not_the_visualizer_is_normalised_slice_by_slice_through_its_models():
+    """The mechanism knows no slice: the shared model normalises first (reading the members it declares, with the
+    caller's options), each member then alone against the canonical shared slice; the join, shared keys first."""
+    joined = sliced_roots.normalize_sliced_section(_THING, {"b_y": 2, "a_x": 1, "z": 0}, scale=10)
+    assert joined == {"z": 0, "total": 30, "a_x": 32, "b_y": 34}
+    assert list(joined) == ["z", "total", "a_x", "b_y"]
 
 
 def test_a_root_that_is_not_the_visualizer_is_split_and_shared_by_the_same_mechanism():

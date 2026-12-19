@@ -2,17 +2,9 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import Any, Dict, Mapping, Tuple, TYPE_CHECKING
+from typing import Any, Dict, Mapping, Tuple
 
-from core.settings.visualizer_settings_contract import (
-    PER_MODE_BASELINE_KEYS,
-    SPECIAL_PER_MODE_KEYS,
-)
-
-if TYPE_CHECKING:
-    from core.settings.models._spotify_visualizer import SpotifyVisualizerSettings
-
-
+from core.settings.visualizer_settings_contract import PER_MODE_BASELINE_KEYS
 
 # Retained only as a migration signature.  The current authored notch layout is
 # supplied explicitly by canonical defaults; this old layout must never become
@@ -149,55 +141,6 @@ def _coerce_live_visualizer_float(value: Any, default: float) -> float:
         return float(value)
     except (TypeError, ValueError):
         return float(default)
-
-
-def _build_live_visualizer_mode_kwargs(
-    read_per_mode_value,
-    default_model: "SpotifyVisualizerSettings",
-) -> Dict[str, Any]:
-    """Every mode's technical (audio analysis) values, each admitted by its spec control
-    (``visualizer_mode_settings.audio_analysis_entries``): the one admission Settings and the Studio use too."""
-    kwargs: Dict[str, Any] = {}
-    from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
-    from core.settings.visualizer_mode_settings import require_mode_settings
-
-    for mode in PER_MODE_TECHNICAL_MODES:
-        owned = get_owned_mode_setting_keys(mode, "technical")
-        spec = require_mode_settings(mode)
-        for key, _coerce in PER_MODE_BASELINE_KEYS:
-            if key not in owned:
-                continue
-            fallback = getattr(default_model, owned[key])
-            kwargs[owned[key]] = spec.control(owned[key]).admit(read_per_mode_value(mode, key, fallback), fallback)
-
-    for mode, key, output_key, _coerce in SPECIAL_PER_MODE_KEYS:
-        fallback = getattr(default_model, output_key)
-        kwargs[output_key] = require_mode_settings(mode).control(output_key).admit(
-            read_per_mode_value(mode, key, fallback), fallback)
-
-    return kwargs
-
-
-def _build_live_visualizer_mode_shared_visual_kwargs(
-    read_per_mode_value,
-    default_model: "SpotifyVisualizerSettings",
-) -> Dict[str, Any]:
-    """Every owning mode's shared bar appearance, each value admitted by its spec control
-    (``visualizer_mode_settings.shared_family_entries``), the admission Settings and the Studio use too."""
-    kwargs: Dict[str, Any] = {}
-    from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
-    from core.settings.visualizer_mode_settings import require_mode_settings
-
-    for mode in PER_MODE_TECHNICAL_MODES:
-        owned = get_owned_mode_setting_keys(mode, "shared_bar")
-        if not owned:
-            continue
-        spec = require_mode_settings(mode)
-        for suffix, key in owned.items():
-            fallback = getattr(default_model, key)
-            kwargs[key] = spec.control(key).admit(read_per_mode_value(mode, suffix, fallback), fallback)
-    return kwargs
-
 
 
 def _resolve_technical_profile_mode(mode_key: str) -> str:

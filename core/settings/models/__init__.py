@@ -38,8 +38,6 @@ from core.settings.models._visualizer_helpers import (  # noqa: F401
     PER_MODE_TECHNICAL_MODES,
     _ACTIVE_MODE_SHARED_VISUAL_KEYS,
     _ACTIVE_MODE_TECHNICAL_KEYS,
-    _build_live_visualizer_mode_kwargs,
-    _build_live_visualizer_mode_shared_visual_kwargs,
     _clamp_lane_strength,
     _coerce_live_visualizer_bool,
     _coerce_live_visualizer_float,
@@ -52,6 +50,10 @@ from core.settings.models._visualizer_helpers import (  # noqa: F401
 
 from core.settings.models._spotify_visualizer import (  # noqa: F401
     SpotifyVisualizerSettings,
+)
+
+from core.settings.models.visualizer import (  # noqa: F401
+    VisualizerSharedModel,
     normalize_expanded_display_requested,
 )
 

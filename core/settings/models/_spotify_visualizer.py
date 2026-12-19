@@ -1,132 +1,54 @@
-"""Spotify visualizer settings model and per-mode helper functions."""
+"""The flat Spotify visualizer settings model: every mode's fields in one class.
+
+Each slice's keys are read, repaired and stored by the slice's own model (``core.settings.models.visualizer``: the
+shared model and one model per mode, Settings_Architecture_For_Growth proposals 1 and 4); this class assembles them
+and adds the active mode's derived values. Readers move to the slice models in step 3, which deletes this class.
+"""
 from __future__ import annotations
 
-from copy import deepcopy
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, Callable, Dict, Mapping, Tuple, TYPE_CHECKING
 
-from core.settings.default_contract import require_canonical_default
+from copy import deepcopy
+
 from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
-from rendering.gl_programs.heightfield import normalize_heightfield
-from core.settings.bubble_gradient_semantics import (
-    CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION,
-    normalize_bubble_gradient_direction,
-)
 from core.settings.visualizer_mode_registry import (
     coerce_visualizer_mode_id,
-    get_preset_key,
     get_owned_mode_setting_keys,
-    get_setting_prefixes,
     normalize_visualizer_mode_activation,
     resolve_effective_enabled_modes,
-    VISUALIZER_MODE_IDS,
+    visualizer_setting_slice,
 )
-from core.settings.visualizer_mode_settings import read_control_value, spec_control, spec_controls
+from core.settings.visualizer_mode_settings import spec_controls
 from core.settings.visualizer_preset_indices import (
     PRESET_REFERENCES_KEY,
     normalize_preset_references,
-    stamp_preset_references,
-    get_missing_preset_fallback_index,
     resolve_all_preset_indices_from_getter,
-    resolve_all_preset_indices_from_mapping,
     resolve_preset_index_from_mapping,
 )
-from core.settings.visualizer_settings_contract import (
-    PER_MODE_BASELINE_KEYS,
-    SPECIAL_PER_MODE_KEYS,
-    resolve_visualizer_active_mode_rainbow_state,
-)
 from core.settings.models._visualizer_helpers import (
-    _normalize_spectrum_linear_notches,
-    _normalize_spectrum_lane_strengths,
     PER_MODE_TECHNICAL_MODES,
-    _ACTIVE_MODE_TECHNICAL_KEYS,
     _ACTIVE_MODE_SHARED_VISUAL_KEYS,
-    _coerce_live_visualizer_bool,
-    _coerce_live_visualizer_int,
-    _coerce_live_visualizer_float,
-    _build_live_visualizer_mode_kwargs,
-    _build_live_visualizer_mode_shared_visual_kwargs,
     _resolve_active_mode_technical_state,
     _resolve_active_mode_shared_visual_state,
+)
+from core.settings.models.visualizer import (
+    VisualizerSharedModel,
+    normalize_expanded_display_requested,
+    visualizer_mode_models,
+    visualizer_slice_model,
+)
+from core.settings.models.visualizer._mode_model import visualizer_default as _visualizer_default
+from core.settings.models.visualizer._shared import (
+    SHARED_STORE_RULES,
+    active_mode_reader,
+    preset_store_rules,
+    resolve_mapping_preset_indices,
 )
 
 if TYPE_CHECKING:
     from core.settings.settings_manager import SettingsManager
-
-
-_VISUALIZER_DEFAULT_PREFIX = "widgets.spotify_visualizer"
-
-
-class _DefaultsModelView:
-    """A defaults model's values, read-only: every mutable value read is the reader's own copy. A fallback that
-    ``admit`` hands back unchanged therefore never shares a list with the cached model (or with another build)."""
-
-    __slots__ = ("_values",)
-
-    def __init__(self, values: Mapping[str, Any]):
-        self._values = values
-
-    def __getattr__(self, name: str) -> Any:
-        try:
-            value = self._values[name]
-        except KeyError:
-            raise AttributeError(name) from None
-        return value if type(value) in (bool, int, float, str, type(None)) else deepcopy(value)
-
-
-_DEFAULTS_MODEL_VIEWS: Dict[str, _DefaultsModelView] = {}
-
-
-def _canonical_defaults_model() -> _DefaultsModelView:
-    """The defaults model ``from_mapping`` reads its fallbacks from, built once per defaults profile (canonical
-    defaults never change at runtime): building it inside every normalisation was a third of a whole-section pass on
-    the GUI thread (a preset click, 18 Dec)."""
-    from dataclasses import fields as _fields
-    from core.settings.default_contract import _resolve_profile
-
-    profile = _resolve_profile(None)
-    view = _DEFAULTS_MODEL_VIEWS.get(profile)
-    if view is None:
-        model = SpotifyVisualizerSettings()
-        view = _DefaultsModelView({item.name: getattr(model, item.name) for item in _fields(model)})
-        _DEFAULTS_MODEL_VIEWS[profile] = view
-    return view
-
-def _visualizer_default(key: str) -> Any:
-    """Return one persisted Visualizer product default from canonical authority."""
-
-    return require_canonical_default(f"{_VISUALIZER_DEFAULT_PREFIX}.{key}")
-
-
-_EXPANDED_DISPLAY_TRUE = frozenset({"1", "true", "yes", "on"})
-_EXPANDED_DISPLAY_FALSE = frozenset({"0", "false", "no", "off"})
-
-
-def normalize_expanded_display_requested(value: Any) -> bool:
-    """The persisted Expanded Visualizer intent as a strict bool (plan 01 §0.3, M1).
-
-    ``widgets.spotify_visualizer.expanded_display_requested`` is a product-level user intent: one value per settings
-    profile, never part of a mode preset or the Custom payload, and never a mirror of mode, monitor or geometry.
-    Booleans pass, the usual boolean spellings (and 0/1) are read, and anything else (a malformed import, a hand
-    edit) falls back to the canonical default rather than to ``bool(value)``, so ``"off"`` or a stray list can
-    never turn expansion on.
-    """
-
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, int) and value in (0, 1):
-        return bool(value)
-    if isinstance(value, str):
-        text = value.strip().lower()
-        if text in _EXPANDED_DISPLAY_TRUE:
-            return True
-        if text in _EXPANDED_DISPLAY_FALSE:
-            return False
-    default = _visualizer_default("expanded_display_requested")
-    if not isinstance(default, bool):
-        raise TypeError("canonical widgets.spotify_visualizer.expanded_display_requested must be a bool")
-    return default
 
 
 def _active_visualizer_default(key: str) -> Any:
@@ -152,25 +74,6 @@ def _active_visualizer_default(key: str) -> Any:
     return _visualizer_default(owned.get(key, f"spectrum_{key}"))
 
 
-
-_PER_MODE_TECHNICAL_SERIALIZERS: Dict[str, Callable[[Any], Any]] = {
-    "bar_fill_color": list,
-    "bar_border_color": list,
-    "bar_border_opacity": float,
-    "dynamic_floor": bool,
-    "manual_floor": float,
-    "dynamic_range_enabled": bool,
-    "agc_strength": float,
-    "input_gain": float,
-    "kick_lane_gain": float,
-    "transient_pulse_gain": float,
-    "transient_clamp": float,
-    "audio_block_size": int,
-    "adaptive_sensitivity": bool,
-    "sensitivity": float,
-    "bar_count": int,
-}
-
 _PER_MODE_RESOLVERS: Dict[str, Callable[[Any], Any]] = {
     "dynamic_floor": bool,
     "manual_floor": float,
@@ -189,367 +92,28 @@ _PER_MODE_RESOLVERS: Dict[str, Callable[[Any], Any]] = {
     "bar_border_opacity": float,
 }
 
-_CORE_SETTINGS_SERIALIZERS: Dict[str, Callable[[Any], Any]] = {
-    "enabled": bool,
-    "visualizers_enabled": bool,
-    "monitor": str,
-    "position": str,
-    "mode": str,
-    # Persisted per-mode capability activation. Every registered mode owns one
-    # explicit boolean, mirroring transition dormancy; the enabled-id tuple is
-    # derived only for runtime/UI consumers.
-    "mode_activation": normalize_visualizer_mode_activation,
-    # Expanded Visualizer intent: live-section state only (no mode prefix, so presets and Custom never carry it).
-    "expanded_display_requested": normalize_expanded_display_requested,
-    # Expanded Visualizer overlays (M3b): one global Visualizer setting, no mode prefix (presets never carry it).
-    "fullscreen_overlays": normalize_fullscreen_overlays,
-    # The stored preset references (identity + catalogue per mode) beside the slot indices (1C.1).
-    "preset_references": normalize_preset_references,
-    "rainbow_enabled": bool,
-    "rainbow_speed": float,
-}
-
-_TRANSIENT_MIX_SERIALIZERS: Dict[str, Callable[[Any], Any]] = {
-    "spectrum_lane_transient_mix": float,
-    "extruded_spectrum_lane_transient_mix": float,
-    "bubble_transient_mix_bass": float,
-    "bubble_transient_mix_vocal": float,
-}
-
-_SPECTRUM_SERIALIZERS: Dict[str, Callable[[Any], Any]] = {
-    "spectrum_visual_smoothing_enabled": bool,
-    "spectrum_visual_smoothing": float,
-    "spectrum_mirrored": bool,
-    "spectrum_shape_nodes": lambda value: value,
-    "spectrum_notch_positions_mirrored": lambda value: value,
-    "spectrum_notch_positions_linear": lambda value: value,
-    "spectrum_lane_strengths_mirrored": dict,
-    "spectrum_lane_strengths_linear": dict,
-}
+# Neon Lake's terrain and shaper are stored after every control (the order ``to_dict`` has always written: preset
+# files keep the key order they are written in).
+_STORED_AFTER_CONTROLS: Tuple[str, ...] = ("shockwave_grid_terrain", "shockwave_grid_terrain_shaper")
+# The modes whose own (non-spec) keys are stored before the controls, in the order ``to_dict`` has always written.
+_OWN_KEYS_ORDER: Tuple[str, ...] = ("spectrum", "bubble", "devcurve", "sphere", "extruded_spectrum", "shockwave_grid")
 
 
-_CORE_BUILD_SPECS: Dict[str, Callable[[Any], Any]] = {
-    'enabled': bool,
-    'visualizers_enabled': bool,
-    'monitor': str,
-    'position': str,
-}
-
-# The widget's outer route (admission, display, placement): each one's canonical value is its own stored value
-# coerced, read by no migration, preset or other setting. A widgets write that changes only these (a display
-# move's Save) re-normalises them alone (``normalize_visualizer_section_from_canonical``).
-KEY_LOCAL_VISUALIZER_SETTINGS: Tuple[str, ...] = tuple(_CORE_BUILD_SPECS)
-
-
-def normalize_key_local_visualizer_value(key: str, value: Any) -> Any:
-    """The canonical stored form of one key-local setting: its build coercion, then its serializer."""
-
-    return _CORE_SETTINGS_SERIALIZERS[key](_CORE_BUILD_SPECS[key](value))
-
-
-_SPECTRUM_BUILD_SPECS: Dict[str, Callable[[Any], Any]] = {
-    'spectrum_visual_smoothing_enabled': bool,
-    'spectrum_visual_smoothing': float,
-    'spectrum_mirrored': bool,
-    'spectrum_shape_nodes': list,
-    'spectrum_notch_positions_mirrored': list,
-}
-
-
-_DEVCURVE_BUILD_SPECS: Dict[str, Callable[[Any], Any]] = {
-    'devcurve_active_layer': str,
-    'devcurve_layer_bass_shape_nodes': list,
-    'devcurve_layer_vocals_shape_nodes': list,
-    'devcurve_layer_mids_shape_nodes': list,
-    'devcurve_layer_transients_shape_nodes': list,
-    'devcurve_layer_bass_enabled': bool,
-    'devcurve_layer_bass_color': list,
-    'devcurve_layer_bass_alpha': float,
-    'devcurve_layer_bass_power': float,
-    'devcurve_layer_bass_offset': float,
-    'devcurve_layer_bass_outline_color': list,
-    'devcurve_layer_bass_outline_width': float,
-    'devcurve_layer_bass_order': int,
-    'devcurve_layer_vocals_enabled': bool,
-    'devcurve_layer_vocals_color': list,
-    'devcurve_layer_vocals_alpha': float,
-    'devcurve_layer_vocals_power': float,
-    'devcurve_layer_vocals_offset': float,
-    'devcurve_layer_vocals_outline_color': list,
-    'devcurve_layer_vocals_outline_width': float,
-    'devcurve_layer_vocals_order': int,
-    'devcurve_layer_mids_enabled': bool,
-    'devcurve_layer_mids_color': list,
-    'devcurve_layer_mids_alpha': float,
-    'devcurve_layer_mids_power': float,
-    'devcurve_layer_mids_offset': float,
-    'devcurve_layer_mids_outline_color': list,
-    'devcurve_layer_mids_outline_width': float,
-    'devcurve_layer_mids_order': int,
-    'devcurve_layer_transients_enabled': bool,
-    'devcurve_layer_transients_color': list,
-    'devcurve_layer_transients_alpha': float,
-    'devcurve_layer_transients_power': float,
-    'devcurve_layer_transients_offset': float,
-    'devcurve_layer_transients_outline_color': list,
-    'devcurve_layer_transients_outline_width': float,
-    'devcurve_layer_transients_order': int,
-}
-
-_DEVCURVE_SERIALIZERS: Dict[str, Callable[[Any], Any]] = {
-    "devcurve_active_layer": str,
-    "devcurve_layer_bass_shape_nodes": list,
-    "devcurve_layer_vocals_shape_nodes": list,
-    "devcurve_layer_mids_shape_nodes": list,
-    "devcurve_layer_transients_shape_nodes": list,
-    "devcurve_layer_bass_enabled": bool,
-    "devcurve_layer_bass_color": list,
-    "devcurve_layer_bass_alpha": float,
-    "devcurve_layer_bass_power": float,
-    "devcurve_layer_bass_offset": float,
-    "devcurve_layer_bass_outline_color": lambda value: _serialize_outline_rgb(value),
-    "devcurve_layer_bass_outline_width": float,
-    "devcurve_layer_bass_order": int,
-    "devcurve_layer_vocals_enabled": bool,
-    "devcurve_layer_vocals_color": list,
-    "devcurve_layer_vocals_alpha": float,
-    "devcurve_layer_vocals_power": float,
-    "devcurve_layer_vocals_offset": float,
-    "devcurve_layer_vocals_outline_color": lambda value: _serialize_outline_rgb(value),
-    "devcurve_layer_vocals_outline_width": float,
-    "devcurve_layer_vocals_order": int,
-    "devcurve_layer_mids_enabled": bool,
-    "devcurve_layer_mids_color": list,
-    "devcurve_layer_mids_alpha": float,
-    "devcurve_layer_mids_power": float,
-    "devcurve_layer_mids_offset": float,
-    "devcurve_layer_mids_outline_color": lambda value: _serialize_outline_rgb(value),
-    "devcurve_layer_mids_outline_width": float,
-    "devcurve_layer_mids_order": int,
-    "devcurve_layer_transients_enabled": bool,
-    "devcurve_layer_transients_color": list,
-    "devcurve_layer_transients_alpha": float,
-    "devcurve_layer_transients_power": float,
-    "devcurve_layer_transients_offset": float,
-    "devcurve_layer_transients_outline_color": lambda value: _serialize_outline_rgb(value),
-    "devcurve_layer_transients_outline_width": float,
-    "devcurve_layer_transients_order": int,
-}
-
-_SPHERE_BUILD_SPECS: Dict[str, Callable[[Any], Any]] = {
-    'sphere_analysis_notch_positions': list,
-}
-_SPHERE_SERIALIZERS: Dict[str, Callable[[Any], Any]] = dict(_SPHERE_BUILD_SPECS)
-
-# These modes use Spectrum's bounded source/shaper machinery, but own their
-# authored profiles.  The mode prefixes are deliberate: the shared machinery
-# receives a resolved projection at activation, never another mode's mutable
-# current preset.
-_SPECTRUM_SOURCE_SUFFIXES: tuple[str, ...] = (
-    'mirrored',
-    'shape_nodes',
-    'notch_positions_mirrored',
-    'notch_positions_linear',
-    'lane_strengths_mirrored',
-    'lane_strengths_linear',
-    'wave_amplitude',
-    'profile_floor',
-    'drop_speed',
-    'visual_smoothing_enabled',
-    'visual_smoothing',
-    'solid_bar_hysteresis_enabled',
-)
-_SPECTRUM_SOURCE_VALUE_COERCERS: Dict[str, Callable[[Any], Any]] = {
-    'mirrored': bool,
-    'shape_nodes': list,
-    'notch_positions_mirrored': list,
-    'notch_positions_linear': list,
-    'lane_strengths_mirrored': dict,
-    'lane_strengths_linear': dict,
-    'wave_amplitude': float,
-    'profile_floor': float,
-    'drop_speed': float,
-    'visual_smoothing_enabled': bool,
-    'visual_smoothing': float,
-    'solid_bar_hysteresis_enabled': bool,
-}
-_SPECTRUM_SOURCE_MODE_SERIALIZERS: Dict[str, Callable[[Any], Any]] = {
-    f'{mode}_{suffix}': _SPECTRUM_SOURCE_VALUE_COERCERS[suffix]
-    for mode in ('extruded_spectrum', 'shockwave_grid')
-    for suffix in _SPECTRUM_SOURCE_SUFFIXES
-    if spec_control(f"{mode}_{suffix}") is None
-}
-# Spec'd modes (``core/settings/visualizer_mode_settings.py``): every control is a model field, read
-# through its control's admission (canonical default for a missing or malformed value) and serialized
-# by its type. The audio-analysis (technical) controls are among them: their per-mode fields are declared there
-# only, and ``_build_live_visualizer_mode_kwargs`` admits them through the same controls before the active-mode
-# mirror (``bar_count``, ``sensitivity``...) is resolved from them.
-_SPEC_SERIALIZERS: Dict[str, Callable[[Any], Any]] = {control.key: control.coerce for control in spec_controls()}
-
-
-def _build_spec_kwargs(read_value: Callable[[str, Any], Any]) -> Dict[str, Any]:
-    kwargs: Dict[str, Any] = {}
+@lru_cache(maxsize=1)
+def _flat_store_rules() -> Dict[str, Callable[[Any], Any]]:
+    """Every stored key's rule, from the slice that owns it, in the flat section's stored order: the shared keys, the
+    modes' own keys, every control, Neon Lake's terrain, the preset indices."""
+    rules: Dict[str, Callable[[Any], Any]] = dict(SHARED_STORE_RULES)
+    for mode_id in _OWN_KEYS_ORDER:
+        model = visualizer_slice_model(mode_id)
+        own = model.store_rules()
+        rules.update({key: own[key] for key in (*model.own_rules, *model.stamps) if key not in _STORED_AFTER_CONTROLS})
     for control in spec_controls():
-        default = _visualizer_default(control.key)
-        kwargs[control.key] = control.admit(read_control_value(control, read_value, default), default)
-    return kwargs
-
-
-_DEVCURVE_ACTIVE_LAYERS = {"bass", "vocals", "mids", "transients"}
-_DEVCURVE_OUTLINE_WIDTH_LIMITS: Dict[str, Tuple[float, float]] = {
-    "devcurve_layer_bass_outline_width": (0.001, 0.020),
-    "devcurve_layer_vocals_outline_width": (0.001, 0.020),
-    "devcurve_layer_mids_outline_width": (0.001, 0.020),
-    "devcurve_layer_transients_outline_width": (0.001, 0.020),
-}
-_DEVCURVE_OUTLINE_COLOR_ATTRS = (
-    "devcurve_layer_bass_outline_color",
-    "devcurve_layer_vocals_outline_color",
-    "devcurve_layer_mids_outline_color",
-    "devcurve_layer_transients_outline_color",
-)
-_DEVCURVE_SHAPE_NODE_ATTRS = (
-    "devcurve_layer_bass_shape_nodes",
-    "devcurve_layer_vocals_shape_nodes",
-    "devcurve_layer_mids_shape_nodes",
-    "devcurve_layer_transients_shape_nodes",
-)
-_DEVCURVE_ORDER_ATTRS = (
-    "devcurve_layer_bass_order",
-    "devcurve_layer_vocals_order",
-    "devcurve_layer_mids_order",
-    "devcurve_layer_transients_order",
-)
-
-
-def _extend_visualizer_kwargs(
-    target: Dict[str, Any],
-    *groups: Mapping[str, Any],
-) -> Dict[str, Any]:
-    """Update one kwargs payload from ordered group mappings."""
-
-    for group in groups:
-        target.update(group)
-    return target
-
-
-def _build_visualizer_model_kwargs(
-    read_value: Callable[[str, Any], Any],
-    *,
-    active_mode: str,
-    active_technical: Mapping[str, Any],
-    active_visuals: Mapping[str, Any],
-    rainbow_kwargs: Mapping[str, Any],
-    preset_kwargs: Mapping[str, Any],
-    ) -> Dict[str, Any]:
-    """Build the shared constructor payload for visualizer ingestion paths."""
-
-    def read_typed_value(key: str, fallback: Any) -> Any:
-        value = read_value(key, fallback)
-        if key == "bubble_gradient_direction":
-            return normalize_bubble_gradient_direction(value, default=fallback)
-        return value
-
-    data = _build_visualizer_core_kwargs(
-        read_value,
-        active_mode=active_mode,
-        active_technical=active_technical,
-        active_visuals=active_visuals,
-        rainbow_kwargs=rainbow_kwargs,
-    )
-    return _extend_visualizer_kwargs(
-        data,
-        _build_visualizer_spectrum_kwargs(read_value),
-        _build_visualizer_devcurve_kwargs(read_value),
-        _build_visualizer_sphere_kwargs(read_value),
-        _build_read_value_map(read_value, _SPECTRUM_SOURCE_MODE_SERIALIZERS),
-        _build_spec_kwargs(read_typed_value),
-        {"shockwave_grid_terrain": read_value("shockwave_grid_terrain", _visualizer_default("shockwave_grid_terrain"))},
-        {"shockwave_grid_terrain_shaper": read_value("shockwave_grid_terrain_shaper",
-                                                     _visualizer_default("shockwave_grid_terrain_shaper"))},
-        preset_kwargs,
-    )
-
-
-def _build_visualizer_core_kwargs(
-    read_value: Callable[[str, Any], Any],
-    *,
-    active_mode: str,
-    active_technical: Mapping[str, Any],
-    active_visuals: Mapping[str, Any],
-    rainbow_kwargs: Mapping[str, Any],
-) -> Dict[str, Any]:
-    data = _build_read_value_map(read_value, _CORE_BUILD_SPECS)
-    data["expanded_display_requested"] = normalize_expanded_display_requested(
-        read_value("expanded_display_requested", _visualizer_default("expanded_display_requested"))
-    )
-    data["fullscreen_overlays"] = normalize_fullscreen_overlays(
-        read_value("fullscreen_overlays", _visualizer_default("fullscreen_overlays"))
-    )
-    data["preset_references"] = normalize_preset_references(
-        read_value(PRESET_REFERENCES_KEY, _visualizer_default(PRESET_REFERENCES_KEY))
-    )
-    data.update(
-        {
-            "bar_count": int(active_technical["bar_count"]),
-            "adaptive_sensitivity": bool(active_technical["adaptive_sensitivity"]),
-            "sensitivity": float(active_technical["sensitivity"]),
-            "dynamic_floor": bool(active_technical["dynamic_floor"]),
-            "manual_floor": float(active_technical["manual_floor"]),
-            "dynamic_range_enabled": bool(active_technical["dynamic_range_enabled"]),
-            "agc_strength": float(active_technical["agc_strength"]),
-            "input_gain": float(active_technical["input_gain"]),
-            "kick_lane_gain": float(active_technical["kick_lane_gain"]),
-            "transient_pulse_gain": float(active_technical["transient_pulse_gain"]),
-            "transient_clamp": float(active_technical["transient_clamp"]),
-            "mode": active_mode,
-            "rainbow_enabled": rainbow_kwargs["rainbow_enabled"],
-            "rainbow_speed": rainbow_kwargs["rainbow_speed"],
-        }
-    )
-    if active_visuals:
-        data.update(
-            {
-                "bar_fill_color": active_visuals["bar_fill_color"],
-                "bar_border_color": active_visuals["bar_border_color"],
-                "bar_border_opacity": float(active_visuals["bar_border_opacity"]),
-            }
-        )
-    return data
-
-
-def _build_visualizer_spectrum_kwargs(
-    read_value: Callable[[str, Any], Any],
-) -> Dict[str, Any]:
-    data = _build_read_value_map(read_value, _SPECTRUM_BUILD_SPECS)
-    canonical_linear_notches = _visualizer_default("spectrum_notch_positions_linear")
-    data["spectrum_notch_positions_linear"] = _normalize_spectrum_linear_notches(
-        read_value("spectrum_notch_positions_linear", canonical_linear_notches),
-        canonical_linear_notches,
-    )
-    data["spectrum_lane_strengths_mirrored"] = _normalize_spectrum_lane_strengths(
-        read_value("spectrum_lane_strengths_mirrored", _visualizer_default("spectrum_lane_strengths_mirrored")),
-        _visualizer_default("spectrum_lane_strengths_mirrored"),
-    )
-    data["spectrum_lane_strengths_linear"] = _normalize_spectrum_lane_strengths(
-        read_value("spectrum_lane_strengths_linear", _visualizer_default("spectrum_lane_strengths_linear")),
-        _visualizer_default("spectrum_lane_strengths_linear"),
-    )
-    return data
-
-
-
-
-def _build_visualizer_devcurve_kwargs(
-    read_value: Callable[[str, Any], Any],
-) -> Dict[str, Any]:
-    return _build_read_value_map(read_value, _DEVCURVE_BUILD_SPECS)
-
-
-def _build_visualizer_sphere_kwargs(
-    read_value: Callable[[str, Any], Any],
-) -> Dict[str, Any]:
-    return _build_read_value_map(read_value, _SPHERE_BUILD_SPECS)
+        rules[control.key] = visualizer_slice_model(visualizer_setting_slice(control.key)).store_rules()[control.key]
+    for key in _STORED_AFTER_CONTROLS:
+        rules[key] = visualizer_slice_model(visualizer_setting_slice(key)).store_rules()[key]
+    rules.update(preset_store_rules())
+    return rules
 
 
 def _build_settings_readers(
@@ -574,183 +138,16 @@ def _build_settings_readers(
     return _get, _mode_value
 
 
-def _build_mapping_readers(
-    raw: Mapping[str, Any],
-    *,
-    prefix: str,
-    active_mode: str,
-) -> Tuple[
-    Callable[[str, Any], Any],
-    Callable[[str, Any], Any],
-    Callable[[str, str, Any], Any],
-]:
-    """Build section/dotted/mode-aware readers for mapping ingestion."""
+def _mapping_reader(raw: Mapping[str, Any], *, prefix: str) -> Callable[[str, Any], Any]:
+    """A reader of a section mapping that holds dotted (full) or plain keys."""
 
     def _get(key: str, default: Any) -> Any:
         dotted = f"{prefix}.{key}"
-        # Accept both dotted (full key) and plain key inside section mapping.
         if dotted in raw:
             return raw.get(dotted, default)
         return raw.get(key, default)
+    return _get
 
-    def _get_mode_value(base_key: str, default: Any) -> Any:
-        sentinel = object()
-        for prefix_token in get_setting_prefixes(str(active_mode)):
-            value = _get(f"{prefix_token}{base_key}", sentinel)
-            if value is not sentinel:
-                return value
-        if active_mode:
-            value = _get(f"{active_mode}_{base_key}", sentinel)
-            if value is not sentinel:
-                return value
-        return default
-
-    def _get_per_mode_value(mode: str, base_key: str, default: Any) -> Any:
-        sentinel = object()
-        seen: set[str] = set()
-        candidates = [f"{mode}_{base_key}"]
-        candidates.extend(f"{token}{base_key}" for token in get_setting_prefixes(mode))
-        for candidate in candidates:
-            if candidate in seen:
-                continue
-            seen.add(candidate)
-            value = _get(candidate, sentinel)
-            if value is not sentinel:
-                return value
-        return default
-
-    return _get, _get_mode_value, _get_per_mode_value
-
-
-def _coerce_preset_index(raw: Any, *, default: int = 0) -> int:
-    """Return a safe integer preset index from persisted mapping data."""
-
-    try:
-        return int(raw)
-    except (TypeError, ValueError):
-        return default
-
-
-def _resolve_mapping_preset_kwargs(
-    raw: Mapping[str, Any],
-    *,
-    prefix: str,
-    resolve_preset_indices: bool,
-) -> Dict[str, int]:
-    """Resolve per-mode preset indices from a persisted visualizer mapping."""
-
-    if resolve_preset_indices:
-        return resolve_all_preset_indices_from_mapping(raw, prefix=prefix)
-
-    return {
-        get_preset_key(mode_id): _coerce_preset_index(
-            raw.get(
-                get_preset_key(mode_id),
-                raw.get(
-                    f"{prefix}.{get_preset_key(mode_id)}",
-                    _visualizer_default(get_preset_key(mode_id)),
-                ),
-            )
-        )
-        for mode_id in VISUALIZER_MODE_IDS
-    }
-
-
-def _serialize_outline_rgb(color_value: Any) -> list[int]:
-    """Serialize an outline color as RGB with forced full alpha."""
-
-    return [
-        int(color_value[0]),
-        int(color_value[1]),
-        int(color_value[2]),
-        255,
-    ]
-
-
-def _serialize_prefixed_fields(
-    source: Any,
-    prefix: str,
-    field_serializers: Mapping[str, Callable[[Any], Any]],
-) -> Dict[str, Any]:
-    """Serialize a mapping of field names under the given prefix."""
-
-    return {
-        f"{prefix}.{field_name}": serializer(getattr(source, field_name))
-        for field_name, serializer in field_serializers.items()
-    }
-
-
-def _serialize_attr_map(
-    source: Any,
-    key_prefix: str,
-    attr_serializers: Mapping[str, Callable[[Any], Any]],
-) -> Dict[str, Any]:
-    """Serialize explicit attribute names under the given key prefix."""
-
-    return {
-        f"{key_prefix}.{attr_name}": serializer(getattr(source, attr_name))
-        for attr_name, serializer in attr_serializers.items()
-    }
-
-
-def _merge_serialized_sections(
-    *sections: Mapping[str, Any],
-) -> Dict[str, Any]:
-    """Merge ordered serialized sections into one persisted payload."""
-
-    data: Dict[str, Any] = {}
-    for section in sections:
-        data.update(section)
-    return data
-
-
-def _apply_canonical_list_defaults(
-    target: Any,
-    serializers: Mapping[str, Callable[[Any], Any]],
-) -> None:
-    """Repair missing list-valued model attributes from canonical defaults."""
-
-    for attr, serializer in serializers.items():
-        if serializer is list and getattr(target, attr) is None:
-            setattr(target, attr, deepcopy(_visualizer_default(attr)))
-
-
-def _build_read_value_map(
-    read_value: Callable[[str, Any], Any],
-    specs: Mapping[str, Callable[[Any], Any]],
-) -> Dict[str, Any]:
-    """Build kwargs using canonical defaults as the only missing-value authority."""
-
-    return {
-        attr_name: coercer(read_value(attr_name, _visualizer_default(attr_name)))
-        for attr_name, coercer in specs.items()
-    }
-
-
-def _clamp_attr_range(target: Any, attr: str, minimum: float, maximum: float) -> None:
-    """Clamp one float-like attribute in place."""
-
-    setattr(target, attr, max(minimum, min(maximum, float(getattr(target, attr)))))
-
-
-def _force_full_alpha_on_attrs(target: Any, attrs: Tuple[str, ...]) -> None:
-    """Normalize RGBA-style attrs so outline colors always serialize opaque alpha."""
-
-    for attr in attrs:
-        value = list(getattr(target, attr))
-        while len(value) < 4:
-            value.append(255)
-        value[3] = 255
-        setattr(target, attr, value[:4])
-
-
-def _normalize_ranked_attrs(target: Any, attrs: Tuple[str, ...]) -> None:
-    """Reassign ranked attrs to a stable 1..N ordering based on current numeric rank."""
-
-    order_pairs = [(attr_name, int(getattr(target, attr_name))) for attr_name in attrs]
-    order_pairs.sort(key=lambda item: item[1])
-    for idx, (attr_name, _raw_rank) in enumerate(order_pairs, start=1):
-        setattr(target, attr_name, idx)
 
 
 
@@ -893,96 +290,17 @@ class SpotifyVisualizerSettings:
     preset_waveform_ribbon: int = field(default_factory=lambda: _visualizer_default('preset_waveform_ribbon'))
 
     def __post_init__(self):
-        self.expanded_display_requested = normalize_expanded_display_requested(self.expanded_display_requested)
-        self.fullscreen_overlays = normalize_fullscreen_overlays(self.fullscreen_overlays)
-        self.preset_references = normalize_preset_references(self.preset_references)
-        self._apply_core_visual_defaults()
-        self._apply_devcurve_defaults()
-        self._apply_sphere_defaults()
-        self.shockwave_grid_terrain = normalize_heightfield(self.shockwave_grid_terrain)
-        from rendering.gl_programs.neon_terrain_reaction import normalize_terrain_shaper
-        self.shockwave_grid_terrain_shaper = normalize_terrain_shaper(
-            self.shockwave_grid_terrain_shaper, _visualizer_default("shockwave_grid_terrain_shaper"))
-        self._apply_spectrum_source_profile_defaults('extruded_spectrum')
-        self._apply_spectrum_source_profile_defaults('shockwave_grid')
-        for control in spec_controls():
-            default = _visualizer_default(control.key)
-            setattr(self, control.key, control.admit(getattr(self, control.key), default))
+        VisualizerSharedModel.normalize_fields(self)
+        self._apply_active_visual_defaults()
+        for model in visualizer_mode_models():
+            model.normalize_fields(self)
 
-    def _apply_list_default(self, attr: str, value: list[int]) -> None:
-        if getattr(self, attr) is None:
-            setattr(self, attr, list(value))
-
-    def _ensure_non_empty_nodes(self, attr: str) -> None:
-        value = getattr(self, attr)
-        if not isinstance(value, list) or not value:
-            setattr(self, attr, deepcopy(_visualizer_default(attr)))
-
-    def _apply_core_visual_defaults(self) -> None:
-        from core.settings.visualizer_mode_registry import mode_has_shared_bar_appearance
-
+    def _apply_active_visual_defaults(self) -> None:
+        """The active mode's derived bar colours: a missing one is the canonical default mode's."""
         if self.bar_fill_color is None:
             self.bar_fill_color = deepcopy(_active_visualizer_default("bar_fill_color"))
         if self.bar_border_color is None:
             self.bar_border_color = deepcopy(_active_visualizer_default("bar_border_color"))
-        for mode in PER_MODE_TECHNICAL_MODES:
-            if not mode_has_shared_bar_appearance(mode):
-                continue
-            fill_attr = f"{mode}_bar_fill_color"
-            border_attr = f"{mode}_bar_border_color"
-            opacity_attr = f"{mode}_bar_border_opacity"
-            if getattr(self, fill_attr) is None:
-                setattr(self, fill_attr, deepcopy(_visualizer_default(fill_attr)))
-            if getattr(self, border_attr) is None:
-                setattr(self, border_attr, deepcopy(_visualizer_default(border_attr)))
-            try:
-                mode_opacity = float(getattr(self, opacity_attr))
-            except Exception:
-                mode_opacity = float(_visualizer_default(opacity_attr))
-            setattr(self, opacity_attr, mode_opacity)
- 
-
-    def _apply_devcurve_defaults(self) -> None:
-        _apply_canonical_list_defaults(self, _DEVCURVE_SERIALIZERS)
-        self.devcurve_active_layer = (
-            str(self.devcurve_active_layer).strip().lower()
-            if str(self.devcurve_active_layer).strip().lower() in _DEVCURVE_ACTIVE_LAYERS
-            else "bass"
-        )
-        for attr_name, (minimum, maximum) in _DEVCURVE_OUTLINE_WIDTH_LIMITS.items():
-            _clamp_attr_range(self, attr_name, minimum, maximum)
-        _force_full_alpha_on_attrs(self, _DEVCURVE_OUTLINE_COLOR_ATTRS)
-        for attr in _DEVCURVE_SHAPE_NODE_ATTRS:
-            self._ensure_non_empty_nodes(attr)
-        _normalize_ranked_attrs(self, _DEVCURVE_ORDER_ATTRS)
-
-    def _apply_sphere_defaults(self) -> None:
-        from core.settings.sphere_analysis_contract import normalize_sphere_analysis_notches
-
-        self.sphere_analysis_notch_positions = normalize_sphere_analysis_notches(self.sphere_analysis_notch_positions)
-
-    def _apply_spectrum_source_profile_defaults(self, mode: str) -> None:
-        """Validate a 3D mode's independently-owned Spectrum source profile."""
-
-        prefix = f"{mode}_"
-        for suffix in ('shape_nodes', 'notch_positions_mirrored', 'notch_positions_linear'):
-            attr = f"{prefix}{suffix}"
-            value = getattr(self, attr)
-            if not isinstance(value, list) or not value:
-                setattr(self, attr, deepcopy(_visualizer_default(attr)))
-        for suffix in ('lane_strengths_mirrored', 'lane_strengths_linear'):
-            attr = f"{prefix}{suffix}"
-            defaults = _visualizer_default(attr)
-            setattr(self, attr, _normalize_spectrum_lane_strengths(getattr(self, attr), defaults))
-        setattr(self, f"{prefix}mirrored", bool(getattr(self, f"{prefix}mirrored")))
-        for suffix, low, high in (("wave_amplitude", 0.0, 1.0), ("profile_floor", 0.05, 0.30),
-                                  ("drop_speed", 0.5, 3.0)):
-            key = f"{prefix}{suffix}"
-            if spec_control(key) is None:
-                _clamp_attr_range(self, key, low, high)
-        _clamp_attr_range(self, f"{prefix}visual_smoothing", 0.0, 1.0)
-        for suffix in ('visual_smoothing_enabled', 'solid_bar_hysteresis_enabled'):
-            setattr(self, f"{prefix}{suffix}", bool(getattr(self, f"{prefix}{suffix}")))
 
     @property
     def enabled_modes(self) -> tuple[str, ...]:
@@ -991,40 +309,51 @@ class SpotifyVisualizerSettings:
         return resolve_effective_enabled_modes(self.mode_activation)
 
     @classmethod
-    def _build_constructor_kwargs_from_mode_state(
+    def _build_constructor_kwargs(
         cls,
         read_value: Callable[[str, Any], Any],
-        per_mode_value_reader: Callable[[str, str, Any], Any],
-        active_mode_value_reader: Callable[[str, Any], Any],
+        read_active_mode_value: Callable[[str, Any], Any],
         *,
         active_mode: str,
-        preset_kwargs: Mapping[str, Any],
+        preset_indices: Mapping[str, int],
+        stamp_references: bool,
+        read_mode_value: Callable[[str, str, Any], Any] | None = None,
     ) -> Dict[str, Any]:
-        """Assemble constructor kwargs from shared active-mode reader state."""
+        """Constructor kwargs: each slice's values from its own model, then the active mode's derived values.
+        ``read_mode_value(mode, suffix, default)`` reads a mode's technical, shared bar and special members (by
+        default each mode model's own member reader over ``read_value``)."""
 
-        defaults_model = _canonical_defaults_model()
-        mode_kwargs = _build_live_visualizer_mode_kwargs(per_mode_value_reader, defaults_model)
-        mode_visual_kwargs = _build_live_visualizer_mode_shared_visual_kwargs(
-            per_mode_value_reader,
-            defaults_model,
-        )
-        active_technical = _resolve_active_mode_technical_state(
-            active_mode,
-            mode_kwargs,
-        )
-        active_visuals = _resolve_active_mode_shared_visual_state(
-            active_mode,
-            mode_visual_kwargs,
-        )
-        rainbow_kwargs = resolve_visualizer_active_mode_rainbow_state(active_mode_value_reader)
-        return _build_visualizer_model_kwargs(
-            read_value,
-            active_mode=active_mode,
-            active_technical=active_technical,
-            active_visuals=active_visuals,
-            rainbow_kwargs=rainbow_kwargs,
-            preset_kwargs={**preset_kwargs, **mode_kwargs, **mode_visual_kwargs},
-        )
+        mode_values: Dict[str, Any] = {}
+        for model in visualizer_mode_models():
+            reader = None if read_mode_value is None else (
+                lambda suffix, fallback, mode=model.mode_id: read_mode_value(mode, suffix, fallback))
+            mode_values.update(model.build_values(read_value, reader))
+        kwargs = VisualizerSharedModel.build_values(
+            read_value, read_active_mode_value, mode=active_mode, preset_indices=preset_indices,
+            stamp_references=stamp_references)
+        kwargs.update(mode_values)
+        active_technical = _resolve_active_mode_technical_state(active_mode, mode_values)
+        kwargs.update({
+            "bar_count": int(active_technical["bar_count"]),
+            "adaptive_sensitivity": bool(active_technical["adaptive_sensitivity"]),
+            "sensitivity": float(active_technical["sensitivity"]),
+            "dynamic_floor": bool(active_technical["dynamic_floor"]),
+            "manual_floor": float(active_technical["manual_floor"]),
+            "dynamic_range_enabled": bool(active_technical["dynamic_range_enabled"]),
+            "agc_strength": float(active_technical["agc_strength"]),
+            "input_gain": float(active_technical["input_gain"]),
+            "kick_lane_gain": float(active_technical["kick_lane_gain"]),
+            "transient_pulse_gain": float(active_technical["transient_pulse_gain"]),
+            "transient_clamp": float(active_technical["transient_clamp"]),
+        })
+        active_visuals = _resolve_active_mode_shared_visual_state(active_mode, mode_values)
+        if active_visuals:
+            kwargs.update({
+                "bar_fill_color": active_visuals["bar_fill_color"],
+                "bar_border_color": active_visuals["bar_border_color"],
+                "bar_border_opacity": float(active_visuals["bar_border_opacity"]),
+            })
+        return kwargs
 
     @classmethod
     def from_settings(cls, settings: "SettingsManager", prefix: str = "widgets.spotify_visualizer") -> "SpotifyVisualizerSettings":
@@ -1037,22 +366,19 @@ class SpotifyVisualizerSettings:
             str(get(f"{prefix}.mode", _visualizer_default("mode")))
         )
 
-        kwargs = cls._build_constructor_kwargs_from_mode_state(
+        kwargs = cls._build_constructor_kwargs(
             _get,
-            lambda mode, key, default: _mode_value(mode, key, default),
             lambda key, default: _mode_value(
                 _active_mode,
                 key,
                 _get(key, default),
             ),
             active_mode=_active_mode,
-            preset_kwargs=_preset_kwargs,
+            preset_indices=_preset_kwargs,
+            # The indices were resolved against the current catalogue: their references follow them.
+            stamp_references=True,
+            read_mode_value=_mode_value,
         )
-        kwargs["mode_activation"] = normalize_visualizer_mode_activation(
-            get(f"{prefix}.mode_activation", _visualizer_default("mode_activation"))
-        )
-        # The indices were resolved against the current catalogue: their references follow them.
-        kwargs["preset_references"] = stamp_preset_references(_preset_kwargs)
         return cls(**kwargs)
 
     @classmethod
@@ -1085,107 +411,23 @@ class SpotifyVisualizerSettings:
                 apply_preset_to_config,
             )
 
-
             _preset_idx = resolve_preset_index_from_mapping(str(_mode), _raw, prefix=prefix)
             _raw = apply_preset_to_config(str(_mode), _preset_idx, _raw)
             _raw = apply_lender_presets_to_config(str(_mode), _raw, prefix=prefix)
-        _get, _get_mode_value, _get_per_mode_value = _build_mapping_readers(
-            _raw,
-            prefix=prefix,
-            active_mode=str(_mode),
-        )
-
-        _preset_kwargs = _resolve_mapping_preset_kwargs(
-            _raw,
-            prefix=prefix,
-            resolve_preset_indices=resolve_preset_indices,
-        )
-
-        kwargs = cls._build_constructor_kwargs_from_mode_state(
+        _get = _mapping_reader(_raw, prefix=prefix)
+        kwargs = cls._build_constructor_kwargs(
             _get,
-            lambda mode, key, default: _get_per_mode_value(mode, key, default),
-            lambda key, default: _get_mode_value(key, default),
+            active_mode_reader(_get, str(_mode)),
             active_mode=_mode,
-            preset_kwargs=_preset_kwargs,
+            preset_indices=resolve_mapping_preset_indices(
+                _raw, prefix=prefix, resolve_preset_indices=resolve_preset_indices),
+            stamp_references=resolve_preset_indices,
         )
-        kwargs["mode_activation"] = normalize_visualizer_mode_activation(
-            _get("mode_activation", _visualizer_default("mode_activation"))
-        )
-        if resolve_preset_indices:
-            # Resolved against the current catalogue (by identity where the catalogue changed): the stored
-            # references follow the indices, so the next save repairs a reference that no longer resolved.
-            kwargs["preset_references"] = stamp_preset_references(_preset_kwargs)
         return cls(**kwargs)
 
     def to_dict(self, prefix: str = "widgets.spotify_visualizer") -> Dict[str, Any]:
-        """Convert to dictionary for saving."""
-        return _merge_serialized_sections(
-            self._serialize_core_settings(prefix),
-            self._serialize_spectrum_settings(prefix),
-            self._serialize_bubble_settings(prefix),
-            self._serialize_devcurve_settings(prefix),
-            self._serialize_sphere_settings(prefix),
-            _serialize_prefixed_fields(self, prefix, _SPECTRUM_SOURCE_MODE_SERIALIZERS),
-            _serialize_prefixed_fields(self, prefix, _SPEC_SERIALIZERS),
-            {f"{prefix}.shockwave_grid_terrain": deepcopy(self.shockwave_grid_terrain)},
-            {f"{prefix}.shockwave_grid_terrain_shaper": deepcopy(self.shockwave_grid_terrain_shaper)},
-            self._serialize_preset_indices(prefix),
-            self._serialize_per_mode_technical_settings(prefix),
-            self._serialize_transient_mix_settings(prefix),
-        )
-
-    def _serialize_core_settings(self, prefix: str) -> Dict[str, Any]:
-        return _serialize_prefixed_fields(self, prefix, _CORE_SETTINGS_SERIALIZERS)
-
-    def _serialize_spectrum_settings(self, prefix: str) -> Dict[str, Any]:
-        return _serialize_prefixed_fields(self, prefix, _SPECTRUM_SERIALIZERS)
-
-    def _serialize_bubble_settings(self, prefix: str) -> Dict[str, Any]:
-        return {f"{prefix}.bubble_gradient_semantics_version": CURRENT_BUBBLE_GRADIENT_SEMANTICS_VERSION}
-
-    def _serialize_preset_indices(self, prefix: str) -> Dict[str, int]:
-        return {
-            f"{prefix}.{get_preset_key(mode_id)}": int(getattr(self, get_preset_key(mode_id)))
-            for mode_id in VISUALIZER_MODE_IDS
-        }
-
-    def _serialize_transient_mix_settings(self, prefix: str) -> Dict[str, float]:
-        return _serialize_prefixed_fields(self, prefix, _TRANSIENT_MIX_SERIALIZERS)
-
-    def _serialize_per_mode_technical_settings(self, prefix: str) -> Dict[str, Any]:
-        from core.settings.visualizer_mode_registry import mode_has_shared_bar_appearance
-
-        data: Dict[str, Any] = {}
-        for mode_name in PER_MODE_TECHNICAL_MODES:
-            serializers = {
-                suffix: serializer
-                for suffix, serializer in _PER_MODE_TECHNICAL_SERIALIZERS.items()
-                if suffix in get_owned_mode_setting_keys(mode_name, "technical")
-            }
-            if mode_has_shared_bar_appearance(mode_name):
-                serializers.update(
-                    {
-                        suffix: _PER_MODE_TECHNICAL_SERIALIZERS[suffix]
-                        for suffix in _ACTIVE_MODE_SHARED_VISUAL_KEYS
-                    }
-                )
-            data.update(
-                _serialize_attr_map(
-                    self,
-                    prefix,
-                    {
-                        f"{mode_name}_{suffix}": serializer
-                        for suffix, serializer in serializers.items()
-                    },
-                )
-            )
-        return data
-
-    def _serialize_devcurve_settings(self, prefix: str) -> Dict[str, Any]:
-        return _serialize_prefixed_fields(self, prefix, _DEVCURVE_SERIALIZERS)
-
-    def _serialize_sphere_settings(self, prefix: str) -> Dict[str, Any]:
-        return _serialize_prefixed_fields(self, prefix, _SPHERE_SERIALIZERS)
+        """Convert to dictionary for saving: every stored key through its slice's rule."""
+        return {f"{prefix}.{key}": store(getattr(self, key, None)) for key, store in _flat_store_rules().items()}
 
     @staticmethod
     def _normalize_mode_name(mode: str) -> str:
@@ -1276,4 +518,3 @@ class SpotifyVisualizerSettings:
 
     def resolve_bubble_transient_mix_vocal(self) -> float:
         return float(self.bubble_transient_mix_vocal)
-

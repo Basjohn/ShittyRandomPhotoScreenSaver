@@ -13,7 +13,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from core.settings.json_store import JsonSettingsStore
-from core.settings.models._spotify_visualizer import (
+from core.settings.models.visualizer import (
     KEY_LOCAL_VISUALIZER_SETTINGS,
     normalize_key_local_visualizer_value,
 )

@@ -11,16 +11,15 @@ import pytest
 
 
 def test_sphere_conversion_specs_are_functions_not_range_tuples():
-    from core.settings.models._spotify_visualizer import (
-        _SPEC_SERIALIZERS,
-    )
+    from core.settings.models.visualizer import SphereModel
     from core.settings.visualizer_mode_settings import Slider, require_mode_settings
 
+    store_rules = SphereModel.store_rules()
     for key in ("sphere_turn", "sphere_tilt"):
         assert isinstance(require_mode_settings("sphere").control(key), Slider)
-        assert callable(_SPEC_SERIALIZERS[key])
-        assert isinstance(_SPEC_SERIALIZERS[key]("0.42"), float)
-    assert all(callable(converter) for converter in _SPEC_SERIALIZERS.values())
+        assert callable(store_rules[key])
+        assert isinstance(store_rules[key]("0.42"), float)
+    assert all(callable(converter) for converter in store_rules.values())
 
 
 def test_canonical_startup_ingests_sphere_view_pose_and_clamps_range():
