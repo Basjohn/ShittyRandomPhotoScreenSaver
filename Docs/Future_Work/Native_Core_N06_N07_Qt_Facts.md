@@ -47,9 +47,10 @@ Source URL prefixes used below (append the file path):
 What the spike already does (`native/spike_p1/src/`): `gui_helpers.cpp::attachVulkanInstance` creates one
 `QVulkanInstance` with `QRhiVulkanInitParams::preferredInstanceExtensions()` and sets it on the window;
 `quick_offscreen.cpp::QuickOffscreenSession` drives a `QQuickRenderControl` with `initialize()`, an offscreen
-`QQuickRenderTarget::fromRhiRenderTarget`, `beginFrame/sync/render/endFrame`, on its own render thread. At the time of writing nothing created a
-`VkDevice`, a real swapchain window, a second queue or validation layers; N0.6 and N0.7 built them in the harness
-the same day (merged 12 Nov; section I and `Native_Core_P3_Decisions.md` D6/D9 record what was measured).
+`QQuickRenderTarget::fromRhiRenderTarget`, `beginFrame/sync/render/endFrame`, on its own render thread. At the time of
+writing nothing created a `VkDevice`, a real swapchain window, a second queue or validation layers; N0.6 and N0.7 built
+them in the harness the same day (merged 12 Nov; section I and `Native_Core_P3_Decisions.md` D6/D9 record what was
+measured).
 
 ---
 
@@ -311,12 +312,12 @@ reports a missing dependency as a hazard. Do not assume it is clean; make the te
 
 **D1. Does QRhi's Vulkan swapchain ask for a non-opaque `compositeAlpha`?** Yes, when told the surface has alpha,
 and with a deliberate fallback.
-- [SRC] QTDECL `src/quick/scenegraph/qsgthreadedrenderloop.cpp` (swapchain creation in the render thread):
-  "QQ is always premul alpha. Decide based on alphaBufferSize in requestedFormat()": `alphaBufferSize() > 0` adds
+- [SRC] QTDECL `src/quick/scenegraph/qsgthreadedrenderloop.cpp` (swapchain creation in the render thread): "QQ is always
+  premul alpha. Decide based on alphaBufferSize in requestedFormat()": `alphaBufferSize() > 0` adds
   `QRhiSwapChain::SurfaceHasPreMulAlpha`. So a `QQuickWindow` whose requested `QSurfaceFormat` has an alpha buffer
-  (`QSurfaceFormat::setAlphaBufferSize(8)` on the window or the default format before the window is created) takes
-  the premultiplied path. (The same logic is in QTDECL `src/quick/scenegraph/qsgrenderloop.cpp`, the basic loop; Qt Quick has no
-  non-premultiplied mode.)
+  (`QSurfaceFormat::setAlphaBufferSize(8)` on the window or the default format before the window is created) takes the
+  premultiplied path. (The same logic is in QTDECL `src/quick/scenegraph/qsgrenderloop.cpp`, the basic loop; Qt Quick
+  has no non-premultiplied mode.)
 - [SRC] QTBASE `qrhivulkan.cpp`, `QRhiVulkan::recreateSwapChain`: `compositeAlpha` starts as `INHERIT` if
   `supportedCompositeAlpha` contains it, else `OPAQUE`; with `SurfaceHasPreMulAlpha` it becomes `PRE_MULTIPLIED` if
   supported, else `POST_MULTIPLIED` if supported, else stays as above. The in-source comment is the primary
@@ -355,8 +356,8 @@ NVIDIA, AMD and Intel with Vulkan on the development machine is not a fact I can
 keyed on `requestedFormat().alphaBufferSize()` for every backend including Vulkan). The Qt Quick scenegraph
 documentation pages fetched (https://doc.qt.io/qt-6/qtquick-visualcanvas-scenegraph-renderer.html) say nothing about
 alpha with Vulkan. (Not checked here: that the window's clear colour must be transparent too; the Studio window's
-existing setup, `ui/studio/surface.py:181`, is the project's reference.) Qt 6.12 has no system-backdrop API (plan text); Mica/Acrylic stays a project-owned
-`DwmSetWindowAttribute`.
+existing setup, `ui/studio/surface.py:181`, is the project's reference.) Qt 6.12 has no system-backdrop API (plan text);
+Mica/Acrylic stays a project-owned `DwmSetWindowAttribute`.
 
 ---
 
@@ -439,9 +440,9 @@ existing setup, `ui/studio/surface.py:181`, is the project's reference.) Qt 6.12
   reports on the development machine; Qt's statement covers NVIDIA only, and only as a code comment.
 - U5. The Windows `WS_EX_NOREDIRECTIONBITMAP` path (when Qt uses it for Vulkan) and its interaction with the DWM
   backdrop call; D7 point 8's three routes decide it by trial.
-- U6. Behaviour across sleep/wake and DPI change with an imported device (the lead's Display 1 run): `VK_ERROR_DEVICE_LOST`
-  handling is Qt's (`QRhi::isDeviceLost`) but device re-creation on our side after a lost device is ours to design;
-  not researched here.
+- U6. Behaviour across sleep/wake and DPI change with an imported device (the lead's Display 1 run):
+  `VK_ERROR_DEVICE_LOST` handling is Qt's (`QRhi::isDeviceLost`) but device re-creation on our side after a lost device
+  is ours to design; not researched here.
 - U7. Line-level behaviour of the exact `v6.12.0` tag; sources read were the `6.12` branch head.
 
 ---
@@ -506,28 +507,32 @@ and `n07/20261112_n07_{jobs,rest,measure,retire}_validated/`. Sources read at th
 module's Qt), and the `6.12` head where they differ. The harness classifies these four (`run_n06.py`
 `QT_DEFECTS`, `classify_group`) and excuses them only where it says; anything else fails `validation_clean`.
 
-**A. `VUID-VkImageCreateInfo-initialLayout-12478` (PREINITIALIZED with OPTIMAL tiling): Qt's QRhi, fixed after
-6.12.0.** Every QRhi texture on Vulkan: callers `Qt6Gui.dll` (QRhi) from our `createOffscreenTarget`, from the job
-service's bodies, on both devices alike. [SRC] `v6.12.0` `QVkTexture::create`: `imageInfo.tiling =
-VK_IMAGE_TILING_OPTIMAL; imageInfo.initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED;` and `prepareCreate` tracks
-`usageState.layout = VK_IMAGE_LAYOUT_PREINITIALIZED`. The released Qt 6.12.1 tag uses `UNDEFINED` for optimal
-tiling. Retire the exception only after D11's upgrade reruns every gate with the matching PySide6 wheels. Until
-then excused by id and the Qt caller only. [Qt 6.12.1 source](https://github.com/qt/qtbase/blob/v6.12.1/src/gui/rhi/qrhivulkan.cpp). The native core does not work around it (it
-would mean creating every image raw); D9's slots already read the true initial layout from `nativeTexture()`.
+**A. `VUID-VkImageCreateInfo-initialLayout-12478` (PREINITIALIZED with OPTIMAL tiling): Qt's QRhi, fixed after 6.12.0.**
+Every QRhi texture on Vulkan: callers `Qt6Gui.dll` (QRhi) from our `createOffscreenTarget`, from the job service's
+bodies, on both devices alike. [SRC] `v6.12.0` `QVkTexture::create`: `imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+imageInfo.initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED;` and `prepareCreate` tracks
+`usageState.layout = VK_IMAGE_LAYOUT_PREINITIALIZED`. The released Qt 6.12.1 tag uses `UNDEFINED` for optimal tiling.
+Retire the exception only after D11's upgrade reruns every gate with the matching PySide6 wheels. Until then excused by
+id and the Qt caller only. [Qt 6.12.1 source](https://github.com/qt/qtbase/blob/v6.12.1/src/gui/rhi/qrhivulkan.cpp). The
+native core does not work around it (it would mean creating every image raw); D9's slots already read the true initial
+layout from `nativeTexture()`.
 
-**B. `SYNC-HAZARD-WRITE-AFTER-WRITE` at `vkCmdBeginRenderPass` (a target rendered every frame): Qt's QRhi, triggered
-by a target that does not keep its contents.** On Qt's own device and ours alike (device round, lifecycle round);
-callers `Qt6Gui.dll` (QRhiVulkan's submit) from `Qt6Quick.dll`. [SRC] `QRhiVulkan::createOffscreenRenderPass`
-(head and tag): without `PreserveColorContents` the colour attachment's `initialLayout` is `UNDEFINED` and no
-`VK_SUBPASS_EXTERNAL` dependency is added (a comment says the barriers come from resource tracking and
-`activateTextureRenderTarget`); the tracker's write-after-write barrier ends at `COLOR_ATTACHMENT_OUTPUT`, which does
-not order the render pass's own layout transition. Harness: every host target now keeps its contents (the scene
-covers it, pixel-identical); the device round keeps a pair of non-preserving hosts as evidence, where B must appear
-on both devices and only there. Route for the native core: its own texture render targets are created with
-`PreserveColorContents` and primed once (C); a target that must be cleared is cleared by the core's first draw or a
-clear pass, not by `UNDEFINED`. Qt Quick's own layers (`layer.enabled`, `ShaderEffectSource`) would show B; none
-exists in the native surfaces. Worth a Qt bug report with the one-line fix (an external dependency with
-`srcAccessMask` `COLOR_ATTACHMENT_WRITE`).
+**B. `SYNC-HAZARD-WRITE-AFTER-WRITE` at `vkCmdBeginRenderPass` (a target rendered every frame): Qt's QRhi, triggered by
+a target that does not keep its contents.** On Qt's own device and ours alike (device round, lifecycle round); callers
+`Qt6Gui.dll` (QRhiVulkan's submit) from `Qt6Quick.dll`. [SRC] `QRhiVulkan::createOffscreenRenderPass` (head and tag):
+without `PreserveColorContents` the colour attachment's `initialLayout` is `UNDEFINED` and no `VK_SUBPASS_EXTERNAL`
+dependency is added (a comment says the barriers come from resource tracking and `activateTextureRenderTarget`); the
+tracker's write-after-write barrier ends at `COLOR_ATTACHMENT_OUTPUT`, which does not order the render pass's own layout
+transition. Harness: every host target now keeps its contents (the scene covers it, pixel-identical); the device round
+keeps a pair of non-preserving hosts as evidence, where B must appear on both devices and only there. Route for the
+native core: its own texture render targets are created with `PreserveColorContents` and primed once (C); a target that
+must be cleared is cleared by the core's first draw or a clear pass, not by `UNDEFINED`. One exception since ABI 62
+(8.3): the hidden host's Qt Quick target does not preserve (Qt Quick's pass clears it, as a window's swapchain image),
+so B appeared on every hidden-host frame after the first (19 Dec, the Waveform round); the host primes it before every
+frame's Qt Quick pass (`targets.cpp` `primeColorForClear`: first scope `ALL_COMMANDS`/`MEMORY_WRITE`, second scope
+`ALL_COMMANDS`, which orders the pass's own layout transition, as the resolves' and the depth clear's primes). Qt
+Quick's own layers (`layer.enabled`, `ShaderEffectSource`) would show B; none exists in the native surfaces. Worth a Qt
+bug report with the one-line fix (an external dependency with `srcAccessMask` `COLOR_ATTACHMENT_WRITE`).
 
 **C. `SYNC-HAZARD-READ-AFTER-WRITE` at `vkCmdBeginRenderPass` with `loadOp LOAD` (the first frame of a preserving
 target): Qt's QRhi.** On both devices, once per target. [SRC] `v6.12.0` `toVkAccess(TexColorOutput)` returns
@@ -543,41 +548,41 @@ every readback of the target, in an offscreen frame of the same QRhi, the harnes
 targets is primed at creation, and a target read back or sampled is primed again before its next loading pass (or
 the readback reads a copy).
 
-**D. `SYNC-HAZARD-WRITE-AFTER-PRESENT`, `SYNC-HAZARD-WRITE-AFTER-READ` and `UNASSIGNED-non-acquired-swapchain-image-used`
-(real windows): Qt Quick's `grabWindow` on Vulkan, with Qt's QRhi.** Only in the translucent round's grab phases, on
-Qt's own device and ours alike; every show, present, backdrop and teardown phase is clean. Callers `Qt6Gui.dll`
-from `Qt6Quick.dll` on `QSGRenderThread`. [SRC] `QTDECL` `QSGRhiSupport::grabAndBlockInCurrentFrame` reads back the
-swapchain image and calls `rhi->finish()` inside the frame; `v6.12.0` `QRhiVulkan::finish` submits the swapchain
-frame's command buffer, which already rendered into the acquired image, with no wait semaphore
-(`endAndSubmitPrimaryCommandBuffer(cb, VK_NULL_HANDLE, nullptr, nullptr)`), so the acquire semaphore is never waited
-on before the image is written. Route: the product never grabs a Vulkan window (only tools and the hidden harness
-do); the core reads pixels back from its own targets, never from the swapchain. Excused only in grab phases.
+**D. `SYNC-HAZARD-WRITE-AFTER-PRESENT`, `SYNC-HAZARD-WRITE-AFTER-READ` and
+`UNASSIGNED-non-acquired-swapchain-image-used` (real windows): Qt Quick's `grabWindow` on Vulkan, with Qt's QRhi.** Only
+in the translucent round's grab phases, on Qt's own device and ours alike; every show, present, backdrop and teardown
+phase is clean. Callers `Qt6Gui.dll` from `Qt6Quick.dll` on `QSGRenderThread`. [SRC] `QTDECL`
+`QSGRhiSupport::grabAndBlockInCurrentFrame` reads back the swapchain image and calls `rhi->finish()` inside the frame;
+`v6.12.0` `QRhiVulkan::finish` submits the swapchain frame's command buffer, which already rendered into the acquired
+image, with no wait semaphore (`endAndSubmitPrimaryCommandBuffer(cb, VK_NULL_HANDLE, nullptr, nullptr)`), so the acquire
+semaphore is never waited on before the image is written. Route: the product never grabs a Vulkan window (only tools and
+the hidden harness do); the core reads pixels back from its own targets, never from the swapchain. Excused only in grab
+phases.
 
-**E. `QRhiTexture::sRGB` is ignored by QRhi's OpenGL backend for uncompressed formats: Qt 6.12.0's (N0.3 run 1,
-added 12 Nov by the N0.3 agent).** Not a validation message (OpenGL has none here) but a Qt behaviour the convention
-scenes measured: an RGBA8 texture created with the `sRGB` flag samples on OpenGL as the raw byte over 255 (max
-difference 3e-8 across all 256 values, identical to the unflagged copy), while Vulkan, D3D11 and D3D12 decode it
-(bit-identical to each other, 8 significant bits; evidence
-`.artifacts/evidence/native_core/n0_3/20261112_n03_scenes_reanalysed/`). A hidden probe through PySide6's QRhi read
-`GL_TEXTURE_INTERNAL_FORMAT` = `GL_RGBA` (0x1908) for the flagged texture and for the unflagged one. [SRC] `v6.12.0`
-`src/gui/rhi/qrhigles2.cpp`: `toGlTextureFormat(format, caps, ...)` takes no flags (RGBA8 gives `GL_RGBA8` or `GL_RGBA`),
-and the flag is read only in `toGlCompressedTextureFormat` (the BC, ETC2 and ASTC sRGB variants); `QGles2Texture::create`
-allocates uncompressed storage at once with that format. No excuse id is needed (nothing is reported); the route is
-decision F4 (`Native_Core_P3_Decisions.md`, N0.3): the one sRGB asset is plain RGBA8 decoded in its shader by the
-include's `srgbToLinear` on every backend, so nothing relies on the flag. Worth a Qt bug report (`GL_SRGB8_ALPHA8` for
-RGBA8 with the flag, as the other backends do).
+**E. `QRhiTexture::sRGB` is ignored by QRhi's OpenGL backend for uncompressed formats: Qt 6.12.0's (N0.3 run 1, added 12
+Nov by the N0.3 agent).** Not a validation message (OpenGL has none here) but a Qt behaviour the convention scenes
+measured: an RGBA8 texture created with the `sRGB` flag samples on OpenGL as the raw byte over 255 (max difference 3e-8
+across all 256 values, identical to the unflagged copy), while Vulkan, D3D11 and D3D12 decode it (bit-identical to each
+other, 8 significant bits; evidence `.artifacts/evidence/native_core/n0_3/20261112_n03_scenes_reanalysed/`). A hidden
+probe through PySide6's QRhi read `GL_TEXTURE_INTERNAL_FORMAT` = `GL_RGBA` (0x1908) for the flagged texture and for the
+unflagged one. [SRC] `v6.12.0` `src/gui/rhi/qrhigles2.cpp`: `toGlTextureFormat(format, caps, ...)` takes no flags (RGBA8
+gives `GL_RGBA8` or `GL_RGBA`), and the flag is read only in `toGlCompressedTextureFormat` (the BC, ETC2 and ASTC sRGB
+variants); `QGles2Texture::create` allocates uncompressed storage at once with that format. No excuse id is needed
+(nothing is reported); the route is decision F4 (`Native_Core_P3_Decisions.md`, N0.3): the one sRGB asset is plain RGBA8
+decoded in its shader by the include's `srgbToLinear` on every backend, so nothing relies on the flag. Worth a Qt bug
+report (`GL_SRGB8_ALPHA8` for RGBA8 with the flag, as the other backends do).
 
 **F. Qt's thread pool started from the job thread (owners round): ours, through QPainter.** (Lettered E until 12 Nov,
-when Qt's sRGB behaviour took E beside Qt's A to D.) The extra +4 handles and
-+1 thread of the retire round were `Qt6Core.dll` threads named "Thread (pooled)" (+1 Thread, +1 IoCompletion,
-Events), appearing in the step where the job thread generated a photo (service start: the edge field's photograph;
-the upload job). Reproduced in a plain process: QPainter's antialiased fills of more than 2^17 pixels into a
-non-premultiplied image (RGBA8888) start four pooled threads; aliased fills, small fills or premultiplied targets do
-not. [SRC] `v6.12` `qdrawhelper.cpp` `QT_THREAD_PARALLEL_FILLS` (`blend_color_generic` and the other generic blends
-split spans across `QGuiApplicationPrivate::qtGuiThreadPool()` from `MinParallelSolidPixels = 1 << 17`). The
-threads persist while reused (QThreadPool's default expiry is 30 s idle), so the count plateaus at the pool's peak; not a leak, but a job
-thread must use no other thread. Fix: the harness's photo generator writes pixels itself. Rule for the native core:
-no QPainter and no QImage conversion on the job thread or the render thread.
+when Qt's sRGB behaviour took E beside Qt's A to D.) The extra +4 handles and +1 thread of the retire round were
+`Qt6Core.dll` threads named "Thread (pooled)" (+1 Thread, +1 IoCompletion, Events), appearing in the step where the job
+thread generated a photo (service start: the edge field's photograph; the upload job). Reproduced in a plain process:
+QPainter's antialiased fills of more than 2^17 pixels into a non-premultiplied image (RGBA8888) start four pooled
+threads; aliased fills, small fills or premultiplied targets do not. [SRC] `v6.12` `qdrawhelper.cpp`
+`QT_THREAD_PARALLEL_FILLS` (`blend_color_generic` and the other generic blends split spans across
+`QGuiApplicationPrivate::qtGuiThreadPool()` from `MinParallelSolidPixels = 1 << 17`). The threads persist while reused
+(QThreadPool's default expiry is 30 s idle), so the count plateaus at the pool's peak; not a leak, but a job thread must
+use no other thread. Fix: the harness's photo generator writes pixels itself. Rule for the native core: no QPainter and
+no QImage conversion on the job thread or the render thread.
 
 **Conditions seen.** A third-party graphics hook, `we-graphics-hook64.dll`, is injected into the Python process and
 sits in the call chain of `vkCmdBeginRenderPass` (it shows above `Qt6Gui.dll` in finding C's stacks); it owns none
@@ -599,10 +604,10 @@ no message but A (10, 60 and 10, all QRhi texture creations).
 Measured on the product module (`native/core`, build of `14b04b15`) through `rendering.native`, Qt 6.12.0, RTX 4090,
 NVIDIA 617.42, one process per graphics API, counters after every cycle (`process_counters`: handles, USER objects,
 threads, private bytes). Round 2 of `native/core/python/host_check.py` failed three lifecycle checks, each with an
-absolute threshold and Qt-only windows as the only reference (`.artifacts/evidence/native_core/n2_2/20261113_n22_hosts/`).
-Each was attributed with a per-API control doing the same thing without the core
-(`.artifacts/evidence/native_core/n2_2/20261113_n22_lifecycle_attribution/`: `attrib.py` and one JSON per API, 24
-cycles per kind). None is the core's.
+absolute threshold and Qt-only windows as the only reference
+(`.artifacts/evidence/native_core/n2_2/20261113_n22_hosts/`). Each was attributed with a per-API control doing the same
+thing without the core (`.artifacts/evidence/native_core/n2_2/20261113_n22_lifecycle_attribution/`: `attrib.py` and one
+JSON per API, 24 cycles per kind). None is the core's.
 
 **J1. OpenGL, Qt's threaded render control keeps 2 process handles and 1 USER object per create and destroy.** Qt alone,
 with no native core in the process: a `QQuickRenderControl` prepared for a QThread, initialised there (QRhi on OpenGL
@@ -627,13 +632,14 @@ this pool's first fill: the hidden host was the first render control in that pro
 
 **J3. Vulkan, private bytes move by whole 32 and 64 MiB blocks, and NVIDIA keeps 3 handles per VkDevice.** Every kind,
 the Qt-only window included: handles +3.0 per cycle (one device per cycle, ours or Qt's; N0.6 round 5's finding), and
-private bytes alternating by about 64 MiB from one cycle to the next (Qt-only window over 24 cycles: 353, 419, 354,
-419, ...; range 92 MiB, slope -0.35; `.artifacts/evidence/native_core/n2_2/20261113_n22_vulkan_lifecycle_24/`). The core's hidden host over 144 cycles of six kinds stays inside a band (about
-1050 to 1250 MiB) and returns to its troughs (about 1080 MiB) after 130 cycles; no kind has a trend in its troughs.
-Round 2's `window_with_core` failure was 8 cycles sampled from that alternation (first-third minimum 1114.6, last
-1146.1); over 24 cycles its slope is +0.15 MiB per cycle against the control's -0.35. The resolution of process
-counters on Vulkan is therefore one 32 MiB block: a smaller per-host leak would not show there, which is why the core's
-own objects are counted exactly (the probe pass's live resources return to 0 at every release, checked in every cycle).
+private bytes alternating by about 64 MiB from one cycle to the next (Qt-only window over 24 cycles: 353, 419, 354, 419,
+...; range 92 MiB, slope -0.35; `.artifacts/evidence/native_core/n2_2/20261113_n22_vulkan_lifecycle_24/`). The core's
+hidden host over 144 cycles of six kinds stays inside a band (about 1050 to 1250 MiB) and returns to its troughs (about
+1080 MiB) after 130 cycles; no kind has a trend in its troughs. Round 2's `window_with_core` failure was 8 cycles
+sampled from that alternation (first-third minimum 1114.6, last 1146.1); over 24 cycles its slope is +0.15 MiB per cycle
+against the control's -0.35. The resolution of process counters on Vulkan is therefore one 32 MiB block: a smaller
+per-host leak would not show there, which is why the core's own objects are counted exactly (the probe pass's live
+resources return to 0 at every release, checked in every cycle).
 
 **J4. numpy's first import costs the harness about 750 MiB of private bytes and 23 threads** (12 to 759 MiB and 5 to
 28 threads in a plain interpreter; N0.7's OpenBLAS pool note). Any harness that imports numpy partway through a series

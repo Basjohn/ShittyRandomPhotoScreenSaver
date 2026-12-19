@@ -1,8 +1,8 @@
 # Native port playbook
 
 Consolidated 15 Nov 2026 from decisions D12 to D16 (`Docs/Future_Work/Native_Core_P3_Decisions.md`, "Decisions" below),
-the five checkpoint audits of 15 Nov ("Audit n"; their fixes are in the decisions' "As built" records, and the
-closed report is in git history, `git show 66e64a363:Docs/Future_Work/Checkpoint_Audits_Nov15.md`), the verified Qt 6.12 facts
+the five checkpoint audits of 15 Nov ("Audit n"; their fixes are in the decisions' "As built" records, and the closed
+report is in git history, `git show 66e64a363:Docs/Future_Work/Checkpoint_Audits_Nov15.md`), the verified Qt 6.12 facts
 (`Docs/Future_Work/Native_Core_QRhi_Research_N3.md`, "Research Qn / section n"), the "3D foundation lessons"
 (`Docs/Reference/Transitions.md`, "Lessons"), `native/core/README.md` ("How a new mode is built") and `Current_Plan.md`
 item 8b's N3.4 and N4 decisions of 15 Nov ("Plan"). It decides nothing: every rule here is cited, and the cited text
@@ -57,9 +57,10 @@ found in this kind of code: the port proves it absent, with the negative control
     graphics configuration is entered there, and a hidden host calls the product's Quick graphics configuration
     (`Docs/Guardrails/Agent_Worktree_Rules.md`, Environment; the test is the list).
 11. **Cost by absolute times**, GPU median and p90 per pass over at least 90 frames on the GPU timer, the GPU state
-    recorded (`nvidia-smi`, other processes, the display state); timing and cost run as soon as they are due (run under the
-    operator's own load; never wait for a "quiet machine"); rerun only a figure that fails and whose recorded
-    conditions show load from another run (D14 point 13; D16 "Cost"; Lessons "Measuring"; memory notes on display state).
+    recorded (`nvidia-smi`, other processes, the display state); timing and cost run as soon as they are due (run under
+    the operator's own load; never wait for a "quiet machine"); rerun only a figure that fails and whose recorded
+    conditions show load from another run (D14 point 13; D16 "Cost"; Lessons "Measuring"; memory notes on display
+    state).
 12. **Declared data, one owner per name.** Every member, count and selector is filled by name from exactly one of the
     core's conventions, the settings or a record field; unknown, unfilled and doubly owned names are refused with a
     reason (D12 point 2; D15 point 1). A record field fills a block member or a stream, never both.
@@ -240,9 +241,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 ### E8 Stream ring (D15 point 7; catalogue: [E8](../Reference/Primitives.md#e8))
 - Contract: not built; QRhi stays pending a materially measured case and lead admission. The stream-ring harness
   brackets each route with same-run resident floors, retaining raw milliseconds and the unchanged 0.05 ms admission
-  signal. The floor-median drift sensitivity distinguishes a resolved result from a repeat-required one; p10/p90
-  tails and ratios remain descriptive
-  (`mesh_buffer_check.py --rounds stream_ring`; [D15 point 7](../Future_Work/Native_Core_P3_Decisions.md#stream-ring-floor-protocol)).
+  signal. The floor-median drift sensitivity distinguishes a resolved result from a repeat-required one; p10/p90 tails
+  and ratios remain descriptive (`mesh_buffer_check.py --rounds stream_ring`; [D15 point
+  7](../Future_Work/Native_Core_P3_Decisions.md#stream-ring-floor-protocol)).
 - Traps: building a native pair beside QRhi without the lead's line (checklist 15); `QRhiBuffer` has no `createFrom`
   in 6.12 (D15 point 2).
 - Proof: both CPU and GPU median excesses must resolve below 0.05 ms against both bracketing floor medians for every
@@ -263,9 +264,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   (one clear value); bloom and HDR chains are one texture per level, our own downsample with `textureLod(..., 0)`,
   never `generateMips` (Plan N3.4; Research sections 8 and 9).
 - Traps: levels of one texture rendered and sampled in one pass (checklist 5); blendability of RGBA16F and R16F is
-  unchecked by QRhi, so the core checks `COLOR_ATTACHMENT_BLEND` at device creation; `independentBlend` is not
-  enabled by Qt on an imported device; the transparent pass needs N3.1's `primeDepthForLoad` (Plan; Research
-  section 8); post effects work only from emitted light (Lessons); masks are per draw-buffer index (`Primitives.md` E19).
+  unchecked by QRhi, so the core checks `COLOR_ATTACHMENT_BLEND` at device creation; `independentBlend` is not enabled
+  by Qt on an imported device; the transparent pass needs N3.1's `primeDepthForLoad` (Plan; Research section 8); post
+  effects work only from emitted light (Lessons); masks are per draw-buffer index (`Primitives.md` E19).
 - Proof: standard; the harness proves the inverted coverage equal to the textbook revealage form on a known stack of
   layers (Plan N3.4); bloom cost per pass on the GPU timer.
 - ABI 42 (N5.6): a pass's `"when"` (a record u32) skips a draw or a defocus step at 0 (never a bloom or an
@@ -295,18 +296,24 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   window's swapchain image is (`createColorTarget`'s `qtQuickTarget`). Trap: before 62 it was preserved, so under a
   transparent root a pixel an item left below alpha 1 summed its light frame after frame (Neon Lake's sky glow plus or
   minus the dither saturated to a white band and a binary colour fringe; alpha converged to 254 or 255). Stores and
-  stills from a transparent root before 62 hold that sum. The core's own targets stay preserved (rule B).
+  stills from a transparent root before 62 hold that sum. The core's own targets stay preserved (rule B). Trap: a
+  non-preserving target begins its pass from UNDEFINED with no external dependency (Qt's defect B), so 62's target
+  raised a WRITE_AFTER_WRITE on every hidden-host frame under synchronisation validation until the host primed it
+  before each Qt Quick pass (`primeColorForClear`, 19 Dec).
 - Extruded Bubble uses depthless near shell and cluster fragments with the original hit and discard rules. The
-  depth-backed variants still write fragment depth. The [near-layer proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_raster_near_comparison_display/report.md)
+  depth-backed variants still write fragment depth. The [near-layer
+  proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_raster_near_comparison_display/report.md)
   records the QSB interface check and byte-identical display and overscan comparisons.
-- Extruded Bubble's five traced-glass passes share the `EbGlass` block. Binding 8 is the probe sampler and
-  bindings 6 and 7 hold bead state and wakes. The [glass conversion proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_glass_comparison/report.md)
-  includes 539 recorded frames, the one-level rounding differences, CPU route admission and the binding
-  collision control. The layered probe geometry shader stays on the HLSL readiness ratchet.
+- Extruded Bubble's five traced-glass passes share the `EbGlass` block. Binding 8 is the probe sampler and bindings 6
+  and 7 hold bead state and wakes. The [glass conversion
+  proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_glass_comparison/report.md) includes 539
+  recorded frames, the one-level rounding differences, CPU route admission and the binding collision control. The
+  layered probe geometry shader stays on the HLSL readiness ratchet.
 
 <a id="pb-e21"></a>
 ### E21 Shadows (N4.h, N4.l; catalogue: [E21](../Reference/Primitives.md#e21))
-- Status: partly built: Exploding Tiles' planar shadows run native as program data (N5.2e, N4.l; `transition_route_check.py`). The fitted shadow map (N4.h) and the directional silhouette are decided, not built.
+- Status: partly built: Exploding Tiles' planar shadows run native as program data (N5.2e, N4.l;
+  `transition_route_check.py`). The fitted shadow map (N4.h) and the directional silhouette are decided, not built.
 - Contract: a depth-only `D32F` render target sampled with a `Linear` sampler and a compare op; the shader branches on
   `isClipDepthZeroToOne()` from a uniform; outside the light frustum is handled in the shader (Plan N4.h; Research
   section 13).
@@ -318,7 +325,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 
 <a id="pb-e13"></a>
 ### E13 and E14 Planar reflection and the scene probe (N4.d; catalogue: [E13](../Reference/Primitives.md#e13), [E14](../Reference/Primitives.md#e14))
-- Status: the scene probe built (N5.6 box 1, ABI 42); the planar reflection built as program data for Waveform's floor (N5.4, ABI 33: an exact, mipped RGBA16F target with its own passes, no stage of its own); wet-surface masks and the planar clipping, resize and failure-path boxes that `Primitives.md` E13 lists as open are not built.
+- Status: the scene probe built (N5.6 box 1, ABI 42); the planar reflection built as program data for Waveform's floor
+  (N5.4, ABI 33: an exact, mipped RGBA16F target with its own passes, no stage of its own); wet-surface masks and the
+  planar clipping, resize and failure-path boxes that `Primitives.md` E13 lists as open are not built.
 - Contract: a cube is six passes, one render target per face (`setLayer`); rough-receiver prefiltering is the core's
   own shader, never `generateMips`; the reflection lookup takes its uv from the main camera's clip position (Plan
   N4.d; Research section 15). As built: a cube target (`"cube": true`), a pass's `"face"`, one prefilter step
@@ -336,12 +345,15 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 - Extruded Bubble reference: the cube backdrop writes colour and uses the face dimensions for Ember Grain. The screen
   backdrop samples shafts and writes colour and emission. Both variants share the `EbFullscreen` layout. The recorded
   replay matched all 24 frames across ordinary and active-grain runs. The zero-size grain control differed on all 12 of
-  its frames. The [local proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_backdrop_grain_comparison/report.md)
+  its frames. The [local
+  proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_backdrop_grain_comparison/report.md)
   retains frame hashes, comparison media, timing samples and QSB reflection for this conversion.
 
 <a id="pb-e24"></a>
 ### E24 Heightfields (N4.e; catalogue: [E24](../Reference/Primitives.md#e24))
-- Status: partly built: the R32F float item texture, with its refusal where the device does not filter 32-bit floats linearly (ABI 48, N5.5, Neon Lake's heightfield). Vertex-stage sampling and the tile-refined basin mesh are Neon Lake's port, in progress, not built as a primitive.
+- Status: partly built: the R32F float item texture, with its refusal where the device does not filter 32-bit floats
+  linearly (ABI 48, N5.5, Neon Lake's heightfield). Vertex-stage sampling and the tile-refined basin mesh are Neon
+  Lake's port, in progress, not built as a primitive.
 - Contract: vertex-stage sampling through the binding's `VertexStage` flag with `textureLod` or `texelFetch`; the
   heightfield is R16F or R32F read with `texelFetch`, so 32-bit float filtering is never required (Plan N4.e;
   Research section 16).
@@ -351,7 +363,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 
 <a id="pb-e15"></a>
 ### E15 and E20 Volumes, fog and light shafts (N4.f, N4.k; catalogue: [E15](../Reference/Primitives.md#e15), [E20](../Reference/Primitives.md#e20))
-- Status: partly built: the fog volume (a 3D storage image written by compute and read with `sampler3D`, ABI 33 and 40, N4.f1) runs in Waveform, and Extruded Bubble's light shafts are native (N5.6). The fog march and N4.f2's reduced-resolution volumes are decided, not built.
+- Status: partly built: the fog volume (a 3D storage image written by compute and read with `sampler3D`, ABI 33 and 40,
+  N4.f1) runs in Waveform, and Extruded Bubble's light shafts are native (N5.6). The fog march and N4.f2's
+  reduced-resolution volumes are decided, not built.
 - Contract: volumes are written by compute as a 3D storage image in one pass (D16), never per-slice rendering; sampled
   with `sampler3D`, `ClampToEdge` on all axes, `RGBA16F` or `R16F` with a linear sampler (Plan N4.k; Research section
   17).
@@ -359,8 +373,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   `apiVersion`); a 3D texture cannot be multisampled; the fog's steady share must never be eroded (`Primitives.md`
   E15); the shaft source downsample reads a multisampled texture (N1.8's resolve-first set).
 - Extruded Bubble's shaft blur uses two targets with matching content and allocation sizes. Each blur tap and the
-  backdrop's final read clamp to content texel centres. The [reference proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_raster_qa/report.md)
-  includes asymmetric rows, poisoned padding, recorded display and overscan replays, timings and native shader bakes.
+  backdrop's final read clamp to content texel centres. The [reference
+  proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_raster_qa/report.md) includes asymmetric
+  rows, poisoned padding, recorded display and overscan replays, timings and native shader bakes.
 - Proof: standard plus the 3D slice-by-slice readback proved in N3.3 (D16 "3D storage images").
 
 <a id="pb-e5"></a>
@@ -380,7 +395,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 
 <a id="pb-e11"></a>
 ### E11 Compacted populations (N4.c; catalogue: [E11](../Reference/Primitives.md#e11))
-- Status: built (ABI 41, N4.c: the storage state's `draw_indirect` and `draw_indirect_multi` facts, the indirect draw, the `hide_draw_indirect` control and the cull-path fallback; `compute_pass_check.py --rounds indirect`); high potential.
+- Status: built (ABI 41, N4.c: the storage state's `draw_indirect` and `draw_indirect_multi` facts, the indirect draw,
+  the `hide_draw_indirect` control and the cull-path fallback; `compute_pass_check.py --rounds indirect`); high
+  potential.
 - Contract: a 1:1 port on QRhi's `drawIndirect` over a compute-written command; "draw the maximum, cull in the vertex
   shader" only for a backend without `QRhi::DrawIndirect`; the port queries `DrawIndirect` and `DrawIndirectMulti` at
   runtime and records the answer (Plan N4.c; D15 point 6; D16 point 2). ABI 41 (22 Nov) reads them in the storage
@@ -397,7 +414,8 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 
 <a id="pb-e12"></a>
 ### E12 Ribbons and strips (N4.b; catalogue: [E12](../Reference/Primitives.md#e12))
-- Status: built as program data in Waveform Ribbon's native port (N5.4, mode id `waveform_ribbon`, `waveform_check.py`): the body, light and strays through the topology rule, no stage of its own.
+- Status: built as program data in Waveform Ribbon's native port (N5.4, mode id `waveform_ribbon`, `waveform_check.py`):
+  the body, light and strays through the topology rule, no stage of its own.
 - Contract: triangle lists or degenerate strips, never a restart index; no wide lines; lines and points are instanced
   quads (Plan topology rule; Research section 18; D15 point 5).
 - Traps: OpenGL restarts every topology, Vulkan only strips; interpolants clamped before `exp` and history shape

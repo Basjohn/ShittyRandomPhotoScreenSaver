@@ -6,7 +6,7 @@
 
 The parked backlog, which agents are not briefed on and the lead promotes by plan box. It holds reactivity records on
 hold until the operator asks, audit lows, the Bubble conditional optimisation gate, one-line leftovers of the native
-core phases N2.2 to N5.7c, and a triage list of failing or timing-out tests to investigate on real Qt before changing
+core phases N2.4 to N5.7c, and a triage list of failing or timing-out tests to investigate on real Qt before changing
 anything.
 
 ## Index
@@ -15,8 +15,8 @@ anything.
   back…](#backlog-parked-agents-are-not-briefed-on-this-section-the-lead-promotes-an-item-back-by-plan-box)
   - [Bubble conditional optimisation gate (the N5.1 Bubble box keeps a
     pointer)](#bubble-conditional-optimisation-gate-the-n51-bubble-box-keeps-a-pointer)
-  - [Native core leftovers (N2.2 to N5.7c; item 8b keeps one verdict line
-    each)](#native-core-leftovers-n22-to-n57c-item-8b-keeps-one-verdict-line-each)
+  - [Native core leftovers (N2.4 to N5.7c; item 8b keeps one verdict line
+    each)](#native-core-leftovers-n24-to-n57c-item-8b-keeps-one-verdict-line-each)
   - [Test-failure triage (19 Nov)](#test-failure-triage-19-nov)
 
 ## Backlog (parked; agents are not briefed on this section; the lead promotes an item back by plan box)
@@ -55,12 +55,8 @@ anything.
     p95/p99, resource lifetime and dormancy); one bounded candidate at a time, then the lead accepts or reverts. The
     real-music byte-parity lock (`Native_Bubble_Diagnostics.md`, Optimisation gate) binds.
 
-### Native core leftovers (N2.2 to N5.7c; item 8b keeps one verdict line each)
+### Native core leftovers (N2.4 to N5.7c; item 8b keeps one verdict line each)
 
-- [ ] N2.2 leftovers (proved; `native/core/python/host_check.py`; lifecycle facts J1 to J4 in
-  `Native_Core_N06_N07_Qt_Facts.md`):
-  - [ ] The hidden host's Qt Quick target keeps its contents between frames (defect B). A hidden host with
-    transparent content must clear what Qt Quick does not cover; decide that when the first such host exists.
 - [ ] N2.4 leftovers (proved; `native/core/python/composite_check.py`):
   - [ ] The Glass card material on the native composite; its contract read once Glass's own native path exists.
     When the card material moves to the core, its grain takes an integer hash exact on every backend (today 2 frosted
