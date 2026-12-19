@@ -4429,7 +4429,7 @@ bool ModeProgram::packSettings(const QJsonObject &settings, QList<BlockValues> *
 bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, const ModeCard &card,
                             const QSize &surfaceTarget, QList<BlockValues> &blocks, QString *error,
                             const QList<QSize> *passTargets, const float *clipCorrection,
-                            const ModeCard *sceneCard) const
+                            const ModeCard *sceneCard, const ModeCard *scaledCard) const
 {
     const QString turned = turnedStagesRefusal(card);
     if (!turned.isEmpty()) {
