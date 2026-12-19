@@ -823,6 +823,10 @@ shifted to hide latency. Pixels are evidence, not visual or listening acceptance
 # Hidden Studio slider drag (real mouse events, no window): per-move and per-frame cost, previews applied, values-map
 # rebuilds, evaluations and analyses started during the drag and after release (nothing is saved)
 .\.venv\Scripts\python.exe tools\studio_drag_profile.py --mode waveform_ribbon [--key <property id>] [--json <new dir>\drag.json]
+# GUI-thread cost of a paused edit 6 s into a shipped clip (Human), Bubble / Sphere / Extruded Bubble, hidden; --budget 0 is the former one-evaluation route
+.\.venv\Scripts\python.exe tools\studio_paused_edit_replay.py --mode bubble|sphere|extruded_bubble [--budget 0.008] [--clip Human] --out <evidence dir>\x.json
+# The program variant an identity run records for Extruded Bubble variant b under --backend vulkan|opengl (hidden, 8 s)
+.\.venv\Scripts\python.exe tools\visualizer_replay\identity_variant_probe.py --backend vulkan|opengl [--seconds 8] --out <evidence dir>
 ```
 
 Lab tools live under `tools/labs/` (`waveform_ribbon_lab.py`, `waveform_ribbon_targets.py`,
@@ -1802,7 +1806,7 @@ docstring before running one. Anything that opens a window is operator-only (pro
   and raw targets, allowing the selector metadata to differ from the original preset activation.
   `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns recipes, the measured viewport mismatch and limits; Spectrum's
   use of the Bubble/EB sustained passage is investigative, with no physical-latency acceptance.
-- `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):
+- `tools/visualizer_replay/native_record_identity.py` (L, no draw; a run that packs blocks starts the Vulkan backend through the owner on `--module-dir` so Vulkan-only controls are drawn at their stored values, `--backend opengl` is the old route that draws them off; `--no-blocks`, `--delivery-only` and `--response-only` start nothing and need no module. Every capture records `drawn_on` (the process's API) in the store, and a compare or capture under the other API is refused (`BackendMismatch`); a store without the field is OpenGL-made, so the existing L stores compare only under `--backend opengl` until re-captured. A capture of the mode's whole material (every material key, not a count) under the other API replaces such a store only with `--replace-backend`: the old file is kept in `--out` as `*.before.json.xz` and the report and the console name `replaced_drawn_on`; without the flag it is refused, and a scoped capture into it always is. A standalone `native_stream_player --store capture` without `--drawn-on` warns that the store will read as OpenGL-made) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use
   `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set (when

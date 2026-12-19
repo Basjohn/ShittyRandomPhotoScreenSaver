@@ -605,12 +605,23 @@ def against(out: Path, api: str, baseline: dict, window: tuple[int, int] | None 
             "complete": complete, "identical": complete and not changed and len(new) > len(skipped)}
 
 
+def _checked(document: dict, args) -> dict:
+    """``rs.check`` of a stored document, also against the API the deliveries' settings were drawn under when the
+    identity run named one (``--drawn-on``)."""
+    from tools.visualizer_replay import reactivity_store as rs
+    drawn_on = getattr(args, "drawn_on", None)
+    return rs.check(document) if drawn_on is None else rs.check(document, drawn_on=drawn_on)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--deliveries", type=Path)
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--apis", nargs="+", default=["vulkan"], choices=APIS,
                         help="selected backends (default: vulkan; name opengl explicitly for cross-API diagnostics)")
+    parser.add_argument("--drawn-on", choices=("opengl", "vulkan"), default=None,
+                        help="with --store: the graphics API the deliveries' settings were drawn under; a store made "
+                             "under the other one is refused (the identity run passes it)")
     parser.add_argument("--against", type=Path, default=None)
     parser.add_argument("--switch-input", type=int, default=None,
                         help="the take's mode-switch input (the layer L report's switch_input): halves of rule (b)")
@@ -657,6 +668,10 @@ def main(argv=None) -> int:
     parser.add_argument("--frames-dir", help=argparse.SUPPRESS)
     parser.add_argument("--child-json", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.store == "capture" and args.drawn_on is None:
+        # The player draws what the deliveries hold; only the identity run knows the API their settings were drawn under.
+        print("[PLAYER] warning: --store capture without --drawn-on: the store will not record the API its settings were "
+              "drawn under and will read as OpenGL-made (the identity run passes it)", file=sys.stderr, flush=True)
     if args.deliveries is None and not args.probe_runtime:
         parser.error("--deliveries is required unless --probe-runtime is selected")
     args.scale = args.scale or ("4k" if args.store else "card")
@@ -799,7 +814,7 @@ def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None 
     if args.store == "compare":
         for api in args.apis:
             file = rs.path(mode, "P", api, args.store_dir)
-            entry = rs.check(rs.load(file))["runs"].get(args.key) if file.is_file() else None
+            entry = _checked(rs.load(file), args)["runs"].get(args.key) if file.is_file() else None
             if entry is None or entry.get("render") != render:
                 raise rs.Refused(f"{file.name}: missing run or incompatible render scale/window; explicit capture needed")
     sampled = multisampled(mode, inputs)
@@ -813,7 +828,7 @@ def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None 
         stored = None
         expect = None
         if args.store == "compare" and file.is_file():
-            stored = rs.check(rs.load(file))["runs"].get(args.key)
+            stored = _checked(rs.load(file), args)["runs"].get(args.key)
             if stored is not None and not stored.get("repeat") and not speckle:
                 # A byte-identity run stops at its first differing frame (an OpenGL floor run is judged whole).
                 expect = out / f"expect_{api}.json"
@@ -896,7 +911,7 @@ def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None 
                 if floor and not sampled:
                     result["single_sampled_not_deterministic"] = True       # a finding: reported, kept as a floor
             result["stored_bytes"] = rs.store_run(file, mode=mode, layer="P", api=api, key=args.key, entry=entry,
-                                                  reason=args.reason)
+                                                  reason=args.reason, drawn_on=getattr(args, "drawn_on", None))
             result["pass"] = True
             print(f"[PLAYER] {api}: stored {len(hashes)} frames as {args.key}"
                   + (f" ({api} repeat differences {result['floor_frames']} frames)" if "floor_frames" in result else "")

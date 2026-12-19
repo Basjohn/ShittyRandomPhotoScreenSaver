@@ -23,15 +23,6 @@ budget, and several lead reviews of the expanded Visualizer card.
       check mid-run: quiet, `20261219_visible_d1_recover`, and under `--game60` with Extruded Bubble display-wide,
       `20261219_visible_d1_eb_game60`: no frame gap over 43 ms). If it recurs, that run's frame trace and stall stacks
       name it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
-- [ ] **The reactivity stores never see a Vulkan-only control (found 19 Dec, timing the clear glass).**
-      `native_record_identity.py` (L, and the deliveries P plays) never starts the Qt Quick backend, so
-      `graphics_abilities._run_abilities` reports no Vulkan and `visualizer_drawable.drawn_settings` draws all seven
-      `Needs(VULKAN)` controls at their off values: Extruded Bubble's Kelp Habitat, Atmosphere, Murk and the others, and
-      Neon Lake's. Every stored L and P run of those modes holds them off; Extruded Bubble's variant-b sentinel asks for
-      Atmosphere 0.71 and is drawn and stored at 0. The fix starts the backend owner in the identity run
-      (`bootstrap.start_quick_backend` with the run's module, as `native_stream_cost.py` now does), but it moves every
-      stored run that sets one of them (variant b at least), so it lands with the re-baseline (Small_Changes box 4.5),
-      and the pairwise branch sets then include those controls.
 - [ ] **The OpenGL parity process built Extruded Bubble's Vulkan-only kelp compute pass (found 19 Dec, one
   `owner_render_parity --native --native-only --modes spectrum` run, hidden).** The hidden host's frame driver ended
   with "surface: compute entry 'kelp_shade_sweep': its pipeline could not be created", on OpenGL. Kelp Habitat
@@ -60,13 +51,6 @@ budget, and several lead reviews of the expanded Visualizer card.
 #### Active or paused
 
 #### Side defects (Studio stall / clip selection)
-
-- [ ] Bubble, Sphere and Extruded Bubble replay a Studio edit made while paused in one GUI-thread evaluation (no frame
-  budget): 6 s into Human it costs about 1.5 s (Bubble), 0.3 s (Sphere) or 0.2 s (Extruded Bubble), measured 7 Nov
-  without load. Decided 7 Dec: give them the frame budget (`ExactReplay`) as Waveform has. The 2 s analysis lead-in
-  replay under the 8 ms budget (about 0.7 s on Waveform, 1 s on DevCurve, "Updating...") stays as it is. Investigated 18
-  Dec (no code yet). `ui/studio/exact_replay.py:94` (`ExactReplay`) is Waveform's; route the three modes' paused-edit
-  replay through it from their Studio adapters, then re-measure the 6 s Human edit (1.5, 0.3, 0.2 s before).
 
 #### Expanded Visualizer: the lead's looks and one test
 

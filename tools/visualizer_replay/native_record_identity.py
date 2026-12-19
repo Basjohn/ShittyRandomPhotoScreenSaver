@@ -1798,11 +1798,52 @@ def _material_manifest_sha256(mode: str, item: dict, manifest: dict) -> str:
     return hashlib.sha256(canonical_json(scoped)).hexdigest()
 
 
+def covers_all_material(structured, material) -> bool:
+    """Whether ``structured`` names every run of the mode's ``material`` (by key, not by count: a duplicate cannot stand
+    for a missing run)."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    return {rs.material_key(item) for item in structured} == {rs.material_key(item) for item in material}
+
+
+def stage_store_files(files, staged: Path, out: Path, *, complete: bool, replace_backend: bool) -> dict:
+    """Copy the existing store ``files`` into ``staged`` for a capture. A store drawn under another graphics API than
+    this process's (``quick_backend_api``; one without ``drawn_on`` is OpenGL-made) is replaced only by a capture of the
+    mode's whole material and only with ``replace_backend``: it is then not copied, but kept in ``out`` as
+    ``*.before.json.xz``. Returns file name -> the API it was drawn under, for each one replaced. Otherwise it is copied
+    and a scoped capture into it is refused by ``reactivity_store.check``."""
+    import shutil
+    from rendering.quick.bootstrap import quick_backend_api
+    from tools.visualizer_replay import reactivity_store as rs
+
+    replaced = {}
+    for source in files:
+        if not source.is_file():
+            continue
+        try:
+            made = rs.load(source).get('drawn_on') or rs.OLD_DRAWN_ON
+        except Exception:                                    # unreadable: copied as it is, the capture's own checks judge it
+            made = quick_backend_api()
+        if complete and made != quick_backend_api():
+            if not replace_backend:
+                raise rs.BackendMismatch(
+                    f"{source.name} was drawn under {made}, this run draws under {quick_backend_api()}: a capture of the "
+                    f"whole material would replace it; add --replace-backend to do that (the old file is kept in --out "
+                    f"as *.before.json.xz)")
+            Path(out).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, Path(out) / source.name.replace('.json.xz', '.before.json.xz'))
+            replaced[source.name] = made
+            continue
+        shutil.copy2(source, staged / source.name)
+    return replaced
+
+
 def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                   layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
                   controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
                   reason: str | None = None, scratch: Path | None = None, full: bool = False,
-                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None) -> dict:
+                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None,
+                  replace_backend: bool = False) -> dict:
     """Compare references or publish a complete staged set with an interruption marker. ``convert`` (a capture of L
     only): each stored run is replayed once and re-stored with named digests under its own key, only when every column
     the old capture judges is identical at every input, or, where it judges none, ``proof`` (a comparison report) holds
@@ -1810,6 +1851,7 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
     stored digests and is reported (``not_converted``); the old file is kept in ``out``."""
     import shutil
     import tempfile
+    from rendering.quick.bootstrap import quick_backend_api
     from tools.visualizer_replay import reactivity_store as rs
 
     target = Path(store) if store is not None else rs.STORE
@@ -1883,10 +1925,18 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
     before = snapshot()
     with tempfile.TemporaryDirectory(prefix='.reactivity-stage-', dir=target) as temporary:
         staged = Path(temporary)
-        for source in files:
-            if source.is_file():
-                shutil.copy2(source, staged / source.name)
+        # A capture of the mode's whole material under another graphics API than the store was drawn under replaces the
+        # store (every run is re-drawn); a scoped one keeps it and is refused by ``check`` (a mixed store means nothing).
+        complete = covers_all_material(structured, frozen_material) and not kwargs.get('convert')
+        replaced = stage_store_files(files, staged, Path(out), complete=complete, replace_backend=replace_backend)
         report = _baseline_runs(mode, action, runs, store=staged, **kwargs)
+        if replaced:
+            report['replaced_drawn_on'] = replaced
+            report_file = Path(out) / 'reactivity_baselines.json'
+            if report_file.is_file():
+                report_file.write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
+            print(f"[BASELINE] replaced stores drawn under another backend (kept as *.before.json.xz in {out}): "
+                  + json.dumps(replaced), flush=True)
         if report.get('pass'):
             def refuse_staged(error):
                 report['pass'] = False
@@ -2051,9 +2101,14 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
 
     Before anything runs, ``reactivity_store.guard`` prints the runs and their estimated minutes (the measured times
     stored with the baselines) and refuses (``Refused``) a run that cannot judge, or an invocation past ten minutes
-    (or of unknown cost) without ``full``, naming the scoped command."""
+    (or of unknown cost) without ``full``, naming the scoped command.
+
+    Every capture records the graphics API its settings were drawn under (``drawn_on``, the process's
+    ``quick_backend_api``) and every compare refuses a store drawn under the other one (``reactivity_store.check``)."""
     import shutil
     import subprocess
+    from rendering.quick.bootstrap import quick_backend_api
+    drawn_on = quick_backend_api()
 
     from tools.visualizer_replay import reactivity_store as rs
     from tools.visualizer_replay import native_stream_player as pixel_player
@@ -2125,7 +2180,9 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                 for api in (apis if layer == 'P' else (None,)):
                     file = rs.path(mode, layer, api, store)
                     try:
-                        old = rs.check(rs.load(file))['runs'][key]
+                        old = rs.check(rs.load(file), drawn_on=drawn_on)['runs'][key]
+                    except rs.BackendMismatch:
+                        raise
                     except (OSError, ValueError, KeyError) as error:
                         raise rs.Refused(f'{file}: missing or stale material provenance for {key}') from error
                     prior_module = old.get('module') or {}
@@ -2181,7 +2238,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     started = time.perf_counter()
     l_file = rs.path(mode, "L", store=store)
     needs_l = 'L' in layers and any('L' in item['layers'] for item in runs)
-    stored_l = rs.check(rs.load(l_file))["runs"] if (action == "compare" or convert) and needs_l else {}
+    stored_l = rs.check(rs.load(l_file), drawn_on=drawn_on)["runs"] if (action == "compare" or convert) and needs_l else {}
     for item, timed_item in zip(runs, timed):
         take, run_key, seconds = item['recording'], item['run'], timed_item['_seconds']
         key = rs.material_key(item)
@@ -2247,7 +2304,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                                                 "module": old.get("module"),
                                                 "judged": sorted(rs.judged_columns(old, mode) or ()) or "P (--proof)"}
                 entry["L"]["stored_bytes"] = rs.store_run(l_file, mode=mode, layer="L", api=None, key=key,
-                                                          entry=stored, reason=reason)
+                                                          entry=stored, reason=reason,
+                                                          drawn_on=drawn_on)
             else:
                 if old is None:
                     entry["L"].update({"pass": False, "error": f"{l_file.name} holds no run {key!r}"})
@@ -2314,7 +2372,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
                        "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
                        "--key", key, "--module-dir", str(module_dir), "--meta", str(meta)]
-            command += ["--scale", p_scale]
+            command += ["--scale", p_scale, "--drawn-on", drawn_on]
             if window is not None:
                 command += ["--readback-start-input", str(window[0]), "--readback-end-input", str(window[1])]
             if store is not None:
@@ -2387,6 +2445,22 @@ def _control(value: str) -> tuple[str, int]:
     return kind, int(at)
 
 
+def start_identity_backend(module_dir: Path, *, start=None) -> str:
+    """Start the Vulkan backend through its owner with ``module_dir``'s native core, as the product and
+    ``native_stream_cost`` do, so ``graphics_abilities`` reports Vulkan and ``visualizer_drawable.drawn_settings``
+    draws the Vulkan-only controls at their stored values (without it they were drawn off in every run). Raises
+    ``RuntimeError`` when the process does not run Vulkan on that core. Returns the API."""
+    from rendering.native import load
+    from rendering.quick import bootstrap
+
+    core = load(Path(module_dir))
+    backend = (start or bootstrap.start_quick_backend)(load_core=lambda: core)
+    if backend.api != "vulkan" or bootstrap.native_core() is not core:
+        raise RuntimeError("the Vulkan backend did not start on the native module (use --backend opengl for the "
+                           "OpenGL route, which draws the Vulkan-only controls off)")
+    return backend.api
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mode", required=True, choices=sorted(MODES))
@@ -2405,6 +2479,10 @@ def main(argv=None) -> int:
                              "':coverage' (shockwave_grid) or ':wallpaper' (extruded_spectrum)")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--module-dir", type=Path, default=Path("release/native_module"))
+    parser.add_argument("--backend", choices=("vulkan", "opengl"), default="vulkan",
+                        help="the process's graphics API (default vulkan: the backend owner starts it with the native "
+                             "module, so the Vulkan-only controls are drawn at their stored values; opengl draws them "
+                             "at their off values)")
     parser.add_argument("--no-blocks", action="store_true", help="skip the block level (no native module needed)")
     parser.add_argument("--control", type=_control, action="append", default=[],
                         help="a negative control: ulp@<input> (the record's ulp field one ulp up from that input's "
@@ -2435,6 +2513,9 @@ def main(argv=None) -> int:
                         help="with --store capture --layers L: re-store each stored run with named digests (11.2), only "
                              "where every column the old capture judges is identical at every input; the old file is "
                              "kept in --out")
+    parser.add_argument("--replace-backend", action="store_true",
+                        help="with --store capture of the mode's whole material: replace a store drawn under another "
+                             "graphics API than this run's (the old file is kept in --out as *.before.json.xz)")
     parser.add_argument("--proof", type=Path, default=None,
                         help="with --convert: a comparison report (reactivity_baselines.json) whose passing P compare "
                              "proves a run whose old L judges no column")
@@ -2518,11 +2599,20 @@ def main(argv=None) -> int:
         pass
     from PySide6.QtWidgets import QApplication
 
-    if QApplication.instance() is None:           # the owner replay's GL process, by name (Vulkan is the default)
+    if QApplication.instance() is None:           # the run's graphics API, by name (Vulkan is the default)
         from rendering.quick.bootstrap import configure_quick_graphics
 
-        configure_quick_graphics(backend="opengl", reason="native-record-identity")
+        configure_quick_graphics(backend=args.backend, reason="native-record-identity")
     app = QApplication.instance() or QApplication(["native-record-identity"])
+    # The routes that draw nothing (no blocks, delivery-only, response-only) stay free of the native module; the process
+    # is still configured for the backend, so the settings they derive are that backend's.
+    if args.backend == "vulkan" and not (args.no_blocks or args.delivery_only or args.response_only):
+        try:
+            start_identity_backend(args.module_dir.resolve())
+        except RuntimeError as error:
+            print(f"[BACKEND] {error}", flush=True)
+            del app
+            return 2
     if args.store is not None:
         from tools.visualizer_replay import reactivity_store
 
@@ -2537,7 +2627,8 @@ def main(argv=None) -> int:
                                    apis=tuple(args.apis) if args.apis else None, controls=tuple(args.control),
                                    shader_control=args.shader_control, reason=args.reason, scratch=args.scratch,
                                    full=args.full, milestone_reason=args.milestone_reason,
-                                   convert=args.convert, proof=args.proof)
+                                   convert=args.convert, proof=args.proof,
+                                   replace_backend=args.replace_backend)
         except reactivity_store.Refused as refused:
             print(refused, flush=True)
             del app

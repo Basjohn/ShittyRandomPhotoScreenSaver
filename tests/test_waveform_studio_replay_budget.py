@@ -190,3 +190,40 @@ def test_the_studio_sets_the_budget_and_requests_frames_until_the_replay_lands(q
                                                               controller.transport.time, evaluator._extent)
     finally:
         controller.close()
+
+
+def _converging_waveform(steps=5):
+    values = canonical_section()
+    evaluator = WaveformStudioEvaluator()
+    evaluator.select("peak")
+    evaluator.evaluate(AT, values)
+    evaluator.set_frame_budget(0.0)
+    edited = _edited(values)
+    for _ in range(steps):
+        shown = evaluator.evaluate(AT, edited, revision="one")
+    assert evaluator.converging
+    return evaluator, values, shown
+
+
+def test_a_gesture_during_a_replay_never_runs_more_than_the_budget():
+    evaluator, values, _shown = _converging_waveform()
+    for _ in range(3):
+        before = evaluator.steps_run
+        evaluator.evaluate(AT, _edited(_edited(values)), exact=False, revision="drag")
+        assert evaluator.steps_run - before <= 1
+    evaluator.release()
+
+
+def test_a_second_edit_during_a_replay_never_shows_an_earlier_instant():
+    evaluator, values, shown = _converging_waveform()
+    typed = _edited(_edited(values))
+    held = evaluator._presented                                   # the logical instant on screen
+    frames = []
+    while True:
+        frames.append(evaluator.evaluate(AT, typed, revision="the edit"))
+        if not evaluator.converging:
+            break
+        assert evaluator._presented is held                       # never the half-replayed history
+    assert all(frame is frames[0] for frame in frames[:-1])       # the shown frame stays (re-presented once, new values)
+    assert frames[-1].packet.payload == _fresh(typed)
+    evaluator.release()

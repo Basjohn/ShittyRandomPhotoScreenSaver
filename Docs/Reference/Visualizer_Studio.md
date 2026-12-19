@@ -117,7 +117,7 @@ high-potential GPU primitives on the parallel track does not block NF.
 | `ui/studio/framed.py` | Shared pieces for 3D (and card-presented) adapters: production presentation resolver and uniform aperture scale, `card_framings` / `live_card_framings`, `camera_navigation` over the shared framed camera, `orbit_navigation` for a free-orbit mode (the descriptor's `view_orbit_settings` only), `QuickModeRenderer` wrapping a production Quick renderer and `ContractModeRenderer` handing it the production render-frame contract (pixel ratio from the item mapping, so a letterboxed live card presents at the true DPR). |
 | `ui/studio/engine_answers.py` | The Spectrum family's recorded engine answers (Spectrum, Extruded Spectrum, Neon Lake, DevCurve, Oscilloscope), mode-neutral (`EngineAnswerMode(mode_id, conditional_reads)`): synthetic audio (with the analysis spectrum and onsets a recording carries), the out-of-process `extract`, recorded inputs, the per-mode answer cache, `start_clip_load` and `EngineAnswerEvaluator` (the production step in process on `ExactReplay`). |
 | `ui/studio/clip_loop.py` | Seamless Studio clips: the loop period a compact clip names, `Anchor` (the transport's unrolled time -> the history an evaluator replays; a rewind re-anchors to the pass the instant is in), `Cycles` (the endless tick sequence of a looped input: later passes shifted whole periods, onset serials kept increasing), the per-family tick shifts and `primed` (an analysis worker replays the loop's last 2 s before the clip). See §3 "Studio clips". |
-| `ui/studio/exact_replay.py` | `ExactReplay`, the shared exact-history mechanism of the replaying evaluators (the engine-answer modes and Waveform): checkpoints per values signature, rewinds, the frame budget (`converging`) and the live-gesture path. An evaluator supplies only its step, its state capture and its restyle. The engine-owned / mode-owned split follows from the production source projection (`source_config_applier`). |
+| `ui/studio/exact_replay.py` | `ExactReplay`, the shared exact-history mechanism of the replaying evaluators (the engine-answer modes, Waveform, Bubble, Sphere and Extruded Bubble): checkpoints per values signature, rewinds, the frame budget (`converging`) and the live-gesture path. An evaluator supplies only its step, its state capture and its restyle. The engine-owned / mode-owned split follows from the production source projection (`source_config_applier`). |
 | `ui/studio/brush.py` | The shared heightfield brush instrument: `BrushTarget` (the record's key, `pick` and `footprint` through the mode's production camera, from `adapter.brush_target()` when `capabilities().brush`) and `StudioBrush` (tool settings, held pointer points, the stroke; flushed at frame start). Strokes are painted by `rendering/gl_programs/heightfield_brush.py`. |
 | `ui/studio/shape.py` | The shared shape instrument, mode-neutral: `ShapeInstrument` (the display model of one `SHAPE` row: stored nodes and lanes, the curve sampled by `utils.curve_nodes.interpolate_nodes`, the mode's `ShapeSpec.profile`) and `StudioShapes` (the one live gesture: press, the held pointer applied once per frame, release). See §3 "Shape instrument". |
 | `ui/studio/spectrum_shape.py` | The Spectrum family's shape by key prefix (`ShapeKeys`): admission of each stored value, the structural edits (add / remove node, lane swap), the family's `ShapeSpec` (`shape_properties`) and its preview (`profile`, the engine's own bar shaping). |
@@ -434,8 +434,9 @@ never takes the live preview's arena or history, and a replay starts the stream 
   (`StudioController._refresh_clip_analysis`); the previous inputs stay on screen until the new ones land at the same
   instant, and those keys' sliders update on release. Synthetic and held fixtures are authored lanes in every mode
   and do not react to Audio Analysis (the engine-answer modes' note above says why).
-- **Exact replay without a stall (`ui/studio/exact_replay.py`).** The engine-answer evaluators and Waveform's share
-  one mechanism, `ExactReplay`. Such an evaluator never re-configures its controller for a mode-owned edit:
+- **Exact replay without a stall (`ui/studio/exact_replay.py`).** The engine-answer evaluators (Spectrum, Extruded
+  Spectrum, Neon Lake, DevCurve, Oscilloscope), Waveform, Bubble, Sphere and Extruded Bubble share one mechanism,
+  `ExactReplay` (the last three without checkpoints, below). Such an evaluator never re-configures its controller for a mode-owned edit:
   `replay_engine.StepState` captures the production step state (controller, logical tick state, presentation state
   and the mode runtimes they hold; locks, QObjects and the engine view shared; Waveform: its frame runtime, the
   compiled configuration shared) right after configuration and at checkpoints (every 90 ticks, for the current values
@@ -460,6 +461,30 @@ never takes the live preview's arena or history, and a replay starts the stream 
   logical state, then applies the current configuration, so seeking or undoing cannot restore an older material.
   A presentation edit during convergence re-presents the held ready snapshot without replacing the advancing
   logical state; the exact replay continues under the same production controls.
+- **Bubble, Sphere and Extruded Bubble replay a paused edit under the frame budget (19 Dec).** Their evaluators are
+  `ExactReplay`s (no longer bare `PassRestart`s): an edit made while paused replays from the fixture start over several
+  evaluations within `EVALUATION_BUDGET_S` (`converging`), and the replay it lands is the same exact replay the old
+  one-evaluation route gave (equal digest). What shows meanwhile: Extruded Bubble shows the edit on the first frame
+  (the step re-published with dt = 0), then that frame stays until the replay lands; Bubble and Sphere keep the frame
+  shown (their change shows from the next tick, so there is nothing to show before the replay) and the edit appears
+  when it lands. They set `CHECKPOINTS = False` (their runtimes hold no capturable step state, so every replay starts
+  at the fixture start) and Bubble and Sphere `RESTEPS = False`. A first-ever history (a fixture just selected, nothing
+  shown) still replays in one evaluation. A gesture during a converging replay, a second edit during one (the frame
+  shown stays; the new replay starts at once) and a seek with an edit stay within the budget and never show an earlier
+  instant. While playing, the transport still waits for a converging replay (`controller.on_frame`): that wait is
+  what lets a history slower than real time catch up (letting the transport run on left the preview frozen). Bubble's `restyle` re-presents the held frame with the new render parameters and its
+  `measurements` read the frame shown, while converging. Measured 6 s into Human, paused edit, hidden, one logical
+  control (`tools/studio_paused_edit_replay.py`, evidence `.artifacts/evidence/studio/paused_edit/20261219_budget/`; the
+  "before" is the same code without a budget, one evaluation replaying everything, not a build of the old code):
+
+  | Mode | Without a budget: longest GUI block = total | 8 ms budget: longest block / total / evaluations |
+  | --- | --- | --- |
+  | Bubble | 934 ms | 17.3 ms / 968 ms / 111 |
+  | Sphere | 179 ms | 16.7 ms / 178 ms / 20 |
+  | Extruded Bubble | 144 ms | 8.6 ms / 142 ms / 19 |
+
+  The longest block of Bubble and Sphere is the first evaluation, which builds the new controller. Proof:
+  `tests/test_studio_paused_edit_budget.py` (with its mutation controls), `tests/test_waveform_studio_replay_budget.py`.
 - **An edit while playing plays on (16 Dec, `exact_replay.PassRestart`).** The exact history at a moving instant exists
   only by replaying from the pass start. Chasing it froze the preview until the loop wrapped (7 Nov), and restarting the
   pass instead still froze it for the clip's lead-in and threw the music back to the start (Waveform's Pulse Speed, 12

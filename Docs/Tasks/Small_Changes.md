@@ -214,8 +214,10 @@ The operator's items:
         system, after the defects and settings bugs with their stalls are dealt with (operator, 18 Dec).
   - [ ] Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum convert with `--convert` when the operator orders
         it (the same late, idle window); their record column is judged, so each is proven by its own replay.
+  - [x] First, the identity run starts the Vulkan backend (19 Dec, `start_identity_backend`: the owner's
+        `start_quick_backend` on the run's module, refused unless Vulkan on that core; `--backend opengl` keeps the old
+        route), so the seven Vulkan-only controls are drawn at their stored values, not off. Every stored run that sets
+        one of them (Extruded Bubble's variant b at least) moves with the re-baseline.
   - [ ] Before the P re-capture, the branch sets as pairwise covering arrays (Fast_Reactivity_Baselines 1.2): Neon Lake
         192 to 9 runs, Extruded Spectrum 24 to 7 (a greedy pairwise set) (`reactivity_settings._neon_edges` and
-  - [ ] First, the identity run starts the Vulkan backend, so the stores see the seven Vulkan-only controls
-        (SideDefects, 19 Dec: today they are drawn off in every L and P run), and the branch sets include them.
-        `_es_edges` build the full product today).
+        `_es_edges` build the full product today), and they include the Vulkan-only controls.

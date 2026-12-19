@@ -19,7 +19,7 @@ from typing import Any, Iterable, Mapping
 
 from core.settings.visualizer_mode_settings import Custom, require_mode_settings
 from ui.studio import clip_loop, framed
-from ui.studio.exact_replay import PassRestart
+from ui.studio.exact_replay import ExactReplay
 from ui.studio.registry import studio_title
 from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.replay_engine import EngineTick, fixture_engine_type, offline_controller
@@ -318,8 +318,14 @@ def resolved_settings(values: Mapping[str, Any]) -> dict:
 
 
 # ------------------------------------------------------------------------- evaluator
-class SphereStudioEvaluator(PassRestart):
-    """Own runtime controller and Sphere runtime, stepped deterministically through one fixture's ticks."""
+class SphereStudioEvaluator(ExactReplay):
+    """Own runtime controller and Sphere runtime, stepped deterministically through one fixture's ticks. The exact
+    history and the frame budget are the shared ``ui.studio.exact_replay.ExactReplay`` (no checkpoints: the runtime
+    keeps no capturable state, so a replay starts at the fixture start): an edit made while paused replays over
+    several evaluations within the Studio's frame budget, the frame shown staying on screen until it lands."""
+
+    CHECKPOINTS = False                  # the runtime holds no capturable state: a replay starts at the fixture start
+    RESTEPS = False                      # the change shows from the next tick (a step would serve the tick twice)
 
     def __init__(self) -> None:
         table, _duration = _synthetic_table()
@@ -328,10 +334,12 @@ class SphereStudioEvaluator(PassRestart):
         self._inputs: SyntheticInputs | RecordedInputs = SyntheticInputs("mid")
         self._controller = None
         self._engine = None
-        self._values_key = None
         self._environment = None
-        self._anchor = clip_loop.Anchor()
+        self._origin = 0.0
+        self._presented = None             # the frame shown (the measurements read it)
+        self._shown = None
         self.steps_run = 0
+        self.rewinds = 0
         self._reset_history()
 
     def set_environment(self, image) -> None:
@@ -352,35 +360,29 @@ class SphereStudioEvaluator(PassRestart):
     def select(self, fixture_id: str) -> StudioFixture:
         self._inputs = self._recorded[fixture_id] if fixture_id in self._recorded else SyntheticInputs(fixture_id)
         self._retire()
+        self._shown = self._presented = None
         return self.fixture
 
-    def _reset_history(self) -> None:
-        self._iterator = None
-        self._pending: EngineTick | None = None
-        self._time = -math.inf
-        self._last = None
-        self._last_tick: EngineTick | None = None
-        self._carried = False
-
     def _retire(self) -> None:
+        """A new history (lifecycle); the frame shown stays until the replay lands."""
+        self._retire_controller()
+        self._reset_history()
+
+    def _retire_controller(self) -> None:
         controller, self._controller = self._controller, None
         if controller is not None:
             from widgets.spotify_visualizer.sphere_frame_runtime import SphereFrameRuntime
             runtime = controller.peek_logical_mode_state(MODE)
             if isinstance(runtime, SphereFrameRuntime):
                 runtime.retire()
-        self._values_key = None
-        self._reset_history()
 
-    def _start(self, values: Mapping[str, Any]) -> None:
-        self._retire()
+    def _build(self, values: Mapping[str, Any]) -> None:
+        self._retire_controller()
         if self._engine is None:
             self._engine = fixture_engine_type()(32)
         self._engine.reset_ticks()
         self._controller = offline_controller(self._engine, MODE, resolved_settings(values))
         self._reflect()
-        self._iterator = iter(clip_loop.unrolled_ticks(self._inputs, self.fixture.duration))
-        self._values_key = self._key(values)
 
     @staticmethod
     def _key(values: Mapping[str, Any]):
@@ -393,7 +395,11 @@ class SphereStudioEvaluator(PassRestart):
         from ui.studio.environment import refresh_backdrop
         refresh_backdrop(self._controller.presentation_state, MODE, self._environment)
 
-    def _step(self, tick: EngineTick):
+    # replay hooks (ExactReplay) ------------------------------------------------
+    def _tick_time(self, tick: EngineTick) -> float:
+        return tick.now - self._origin
+
+    def _step(self, tick: EngineTick) -> None:
         from widgets.spotify_visualizer.logical_frame_capture import capture_visualizer_logical_frame
         controller = self._controller
         controller.playing = tick.playing
@@ -401,49 +407,46 @@ class SphereStudioEvaluator(PassRestart):
         frame = capture_visualizer_logical_frame(controller.logical_tick_state, now_ts=float(tick.now),
                                                  changed=True, mode_reveal_ready=True)
         self.steps_run += 1
+        self._last_tick = tick
         if frame is not None:
             self._last = frame
 
+    def _rewind_to_start(self, values: Mapping[str, Any], signature) -> None:
+        self._build(values)
+        self._signature = signature
+
+    def _restyle(self, values: Mapping[str, Any], signature=None) -> None:
+        from widgets.spotify_visualizer.feature_replay import configure_offline_controller
+        configure_offline_controller(self._controller, MODE, settings=resolved_settings(values))
+        self._reflect()
+        self._signature = signature
+
+    def _can_pause(self) -> bool:
+        return self._shown is not None
+
+    def _present(self, values: Mapping[str, Any]):
+        if self._last is None:
+            raise RuntimeError("Fixture produced no logical frame")
+        self._presented = self._last
+        return self._last
+
     def evaluate(self, time: float, values: Mapping[str, Any], *, exact: bool = True, revision: Any = None):
         """The logical frame ``time`` seconds into the fixture under ``values``: the production capture replayed
-        from the fixture start under these values (equal fixture, values and time give equal frames). Every
+        from the fixture start under these values (equal fixture, values and time give equal frames), within the
+        Studio's frame budget (several evaluations, ``converging``, the last frame shown staying meanwhile). Every
         Sphere control is read by the runtime or by the capture's render parameters, so a values change replays
         exactly; a live gesture (``exact=False``), and any change while playing (``PassRestart``), keeps the current
         history and shows the change from the next tick."""
         del revision
-        at = float(time)
-        anchor = self._anchor = self._anchor.sync(getattr(self._inputs, "period", 0.0))
-        # A seamless loop plays on through its wrap in the transport's unrolled time (``ui/studio/clip_loop.py``).
-        time = max(0.0, anchor.virtual(at)) if anchor.looped else max(0.0, min(at, self.fixture.duration))
+        deadline = self._deadline()
+        time = self._history_time(time)
         key = self._key(values)
-        stale = key != self._values_key
-        if self._controller is None or time < self._time or (
-                exact and (stale or self._carried) and not self._plays_on(time, self._time, stale=stale)):
-            new = self._controller is None     # new inputs (anything else has an instant to replay to: a seek, an edit)
-            self._start(values)
-            if anchor.looped:
-                time = anchor.rebase(at)       # a replay from the start of the pass the instant is in
-            if new:
-                time = self._restart_point(time)   # new inputs while playing restart the pass
-        elif stale:
-            from widgets.spotify_visualizer.feature_replay import configure_offline_controller
-            configure_offline_controller(self._controller, MODE, settings=resolved_settings(values))
-            self._reflect()
-            self._values_key = key if exact else None      # None: the next exact evaluation replays (or plays on)
-            self._carried = self._carried or exact
-        origin = getattr(self._inputs, "_origin", 0.0)
-        while True:
-            tick = self._pending if self._pending is not None else next(self._iterator, None)
-            self._pending = None
-            if tick is None or tick.now - origin > time + 1e-9:
-                self._pending = tick
-                break
-            self._step(tick)
-            self._last_tick = tick
-        self._time = time
-        if self._last is None:
-            raise RuntimeError("Fixture produced no logical frame")
-        return self._last
+        if self._controller is None:
+            self._build(values)
+            self._ticks = clip_loop.unrolled_ticks(self._inputs, self.fixture.duration)
+            self._origin = getattr(self._inputs, "_origin", 0.0)
+            self._signature = key
+        return self._replay(time, values, key, exact=exact, deadline=deadline)
 
     def timeline(self, samples: int = 240) -> list[float]:
         duration = max(1e-6, self.fixture.duration)
@@ -460,7 +463,7 @@ class SphereStudioEvaluator(PassRestart):
         return [round(v / peak, 4) for v in levels]
 
     def measurements(self) -> dict[str, dict[str, float]]:
-        frame = self._last
+        frame = self._presented
         if frame is None:
             return {"sources": {}, "targets": {}, "signals": {}}
         state = frame.mode_state

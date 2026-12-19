@@ -837,12 +837,29 @@ def load(file: Path) -> dict:
     return document
 
 
-def check(document: dict, *, side: str = "native", source_key: str | None = None) -> dict:
-    """``document`` if it is ``side``'s, made from ``source_key``; else ``StaleStore`` (never judged against)."""
+#: The graphics API a store without a ``drawn_on`` field was drawn under: every store made before the identity run
+#: started the Vulkan backend (19 Dec) came from the OpenGL route, which draws the Vulkan-only controls off.
+OLD_DRAWN_ON = "opengl"
+
+
+def check(document: dict, *, side: str = "native", source_key: str | None = None,
+          drawn_on: str | None = None) -> dict:
+    """``document`` if it is ``side``'s, made from ``source_key``; else ``StaleStore`` (never judged against).
+    ``drawn_on``: the graphics API the run that reads or writes it draws its settings under (``quick_backend_api``);
+    a store made under the other one holds other settings (Vulkan-only controls drawn off or at their value), so it is
+    refused with ``BackendMismatch``. A store without the field was made on ``OLD_DRAWN_ON``."""
     found = (document.get("side", "native"), document.get("source_key"))
     if found != (side, source_key):
         raise StaleStore(f"the store holds side {found[0]!r} from sources {found[1]!r}, "
                          f"this run is side {side!r} from sources {source_key!r}")
+    if drawn_on is not None:
+        made = document.get("drawn_on") or OLD_DRAWN_ON
+        if made != drawn_on:
+            raise BackendMismatch(
+                f"the store was drawn under {made} (settings {'with the Vulkan-only controls off' if made == 'opengl' else 'with the Vulkan-only controls at their stored values'}"
+                f"{'; every store without a drawn_on field is OpenGL-made' if not document.get('drawn_on') else ''}), "
+                f"this run draws under {drawn_on}: re-capture it under {drawn_on} (the re-baseline), or run with "
+                f"--backend {made} to compare it as it was made")
     return document
 
 
@@ -878,7 +895,8 @@ def module_identity(info: dict, module_dir: Path | None) -> dict:
 
 
 def store_run(file: Path, *, mode: str, layer: str, api: str | None, key: str, entry: dict,
-              reason: str | None = None, side: str = "native", source_key: str | None = None) -> int:
+              reason: str | None = None, side: str = "native", source_key: str | None = None,
+              drawn_on: str | None = None) -> int:
     """Put one run into ``file`` (created if missing), replacing a run of the same key; the file's size. A file holds
     one mode, layer, backend, side and source key (``check``)."""
     if side not in SIDES or (side == "python") != (source_key is not None):
@@ -888,10 +906,12 @@ def store_run(file: Path, *, mode: str, layer: str, api: str | None, key: str, e
     document = load(file) if file.is_file() else {"format": FORMAT, "mode": mode, "layer": layer, "api": api,
                                                     "side": side, "source_key": source_key,
                                                     "digest_bytes": DIGEST_BYTES, "runs": {}}
+    if drawn_on is not None and not document.get("runs") and "drawn_on" not in document:
+        document["drawn_on"] = drawn_on          # a new store's first run names the API its settings were drawn under
     if document["mode"] != mode or document["layer"] != layer or document.get("api") != api:
         raise ValueError(f"{file} holds {document['mode']} {document['layer']} {document.get('api')}, "
                          f"not {mode} {layer} {api}")
-    check(document, side=side, source_key=source_key)
+    check(document, side=side, source_key=source_key, drawn_on=drawn_on)
     entry = dict(entry, stored=time.strftime("%Y-%m-%d %H:%M:%S"))
     if reason:
         entry["reason"] = reason
@@ -1031,6 +1051,10 @@ FULL_LIMIT_S = 600.0
 
 class Refused(ValueError):
     """A stored-baseline invocation the tools will not start; its message says why and what to run instead."""
+
+
+class BackendMismatch(Refused):
+    """A store drawn under the other graphics API than this run's (``check``'s ``drawn_on``)."""
 
 
 class NoJudge(Refused):
