@@ -118,11 +118,13 @@ Evidence: `.artifacts/evidence/architecture/vulkan_tool_migration/20261219_phase
   frame once and cuts each region from it. `left_gl_errors` and its test are gone, since PyOpenGL no longer reads.
   `test_visualizer_expansion_overlays._render` no longer calls `glFinish`: the core's offscreen frame waits for the
   GPU.
-- **The parity mirror reads once per frame.** `owner_render_parity`'s `NativeSceneMirror` no longer attaches a
-  second frame driver to the hidden host's window: in a measured run (19 Dec, `20261219_parity_mirror/`, Spectrum,
-  1098 mirror frames) it recorded no frame beside the host's own (737 recorded). The host draws two frames per input
-  there (`render`, then `read`'s own), and a native surface records only when its stream, program or settings
-  changed. `tests/test_owner_render_parity_mirror_read.py` holds the one read per frame.
+- **The parity mirror reads once per frame.** `owner_render_parity`'s `NativeSceneMirror` no longer attaches a second
+  frame driver to the hidden host's window: in one measured run (19 Dec, `20261219_parity_mirror/`, Spectrum, 1098
+  mirror frames; the tool's OpenGL process, `--native-only`, no baseline compared, so it shows read counts and frame
+  recording only, not pixel parity or Vulkan behaviour) it recorded no frame beside the host's own (737 recorded), so
+  removing it cannot change pixels. Why it recorded nothing is not measured (likely: the host draws two frames per
+  input, `render` then `read`'s own, and a native surface records only when its stream, program or settings changed).
+  `tests/test_owner_render_parity_mirror_read.py` holds the one read per frame.
 - **`native_capture` remembers the kept host's window and ratio per host, not per `id`.** A host closed through
   `bootstrap.close_native_hidden_host` and a new one at a recycled id got the old window or ratio
   (`tests/test_native_capture_host_identity.py`).
@@ -174,6 +176,7 @@ in-process settings tests flip with the suite. Moved here, the tools whose subje
 
 ## Done means
 
-- No tool or test outside the OpenGL fallback's own checks builds a GL context or pins OpenGL.
+- No tool or test outside the OpenGL fallback's own checks builds a GL context or pins OpenGL (a target, not today:
+  `owner_render_parity`, `onboarding_preview_foundry` and the eight Phase 2 test files still do).
 - The two GL hosts are gone, or remain only for those named checks.
 - The chunked suite is green on Vulkan. Box 4's test review (waste, churn, durability) is recorded in Hygiene.

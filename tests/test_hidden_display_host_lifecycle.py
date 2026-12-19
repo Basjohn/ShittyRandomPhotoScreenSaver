@@ -145,8 +145,26 @@ def test_a_scene_that_fails_part_way_is_torn_down_as_a_closed_one(qt_app, native
     assert not evidence._LIVE
 
 
-def test_open_displays_close_before_the_host_at_exit(qt_app, native_core):
-    """The exit hook closes every display still open (releasing the resident) before the host is closed."""
+def test_the_exit_hooks_register_the_display_close_after_the_host_close(monkeypatch):
+    """atexit runs the later registration first: the displays' close must be registered after the host's, so it
+    runs before it (the resident released before the host closes under it). A swapped order fails here."""
+    import atexit
+
+    from rendering.quick import bootstrap
+    from tools import expanded_visualizer_evidence as evidence
+    from tools import native_transition_capture as capture
+
+    registered = []
+    monkeypatch.setattr(atexit, "register", lambda fn, *a, **k: registered.append(fn) or fn)
+    monkeypatch.setattr(evidence, "_EXIT_HOOK", [])
+    monkeypatch.setattr(capture, "_EXIT_HOOK", [])
+    evidence._close_host_at_exit()
+    assert registered == [bootstrap.close_native_hidden_host, evidence._close_live_displays]
+
+
+def test_the_display_close_at_exit_releases_every_live_display(qt_app, native_core):
+    """The exit hook's display close closes every display still open, releasing the resident (its order before
+    the host's close is the test above)."""
     from rendering.quick.visualizer import native_capture
     from tools import expanded_visualizer_evidence as evidence
 
