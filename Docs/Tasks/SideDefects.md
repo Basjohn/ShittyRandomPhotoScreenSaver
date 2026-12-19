@@ -4,7 +4,8 @@
 
 ## Summary
 
-The temporary checklist of side defects: two watches with no work owed (an unreproduced Extruded Bubble P repeat
+The temporary checklist of side defects: a Studio tooltip test that fails under the suite's load, two
+watches with no work owed (an unreproduced Extruded Bubble P repeat
 frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
@@ -13,13 +14,12 @@ frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## 3. Side defects
 
-- [ ] **The L gate refuses Oscilloscope and Bubble (found 19 Dec, settings proposal 3's reactivity gate).** Their
-      stores (`tools/baselines/reactivity/oscilloscope_L.json.xz`, `bubble_L.json.xz`) refuse every scoped compare,
-      the canonical take and the first admitted window alike: "missing or stale material provenance". So the settings
-      rework's behaviour proof covers six of nine modes (Spectrum, DevCurve, Extruded Spectrum, Neon Lake, Extruded
-      Bubble and Waveform Ribbon compared IDENTICAL on their first window; Sphere is unprotected by the operator's 1 Dec
-      decision). Next: re-admit the two stores' material provenance at the next re-baseline slot (never a re-capture
-      of values), then rerun proposal 3's two windows (evidence `settings/proposal3_l_gate`).
+- [ ] **A Studio tooltip test fails under the chunked suite's load (found 19 Dec, the suite after proposal 3).**
+      `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme` raised "the
+      long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run `20261219_144323_d244583e`) after
+      its 45 s guard and its two-second re-hover, and passes alone (8 s). Next: rerun that batch's files beside a second
+      batch; if it fails again, log each re-hover's target (its scene rect, the item under the pointer) to find what
+      takes the hover, before touching the guard.
 - [ ] **Watch, no work owed: one transient Vulkan frame in Extruded Bubble's P repeat (19 Dec, the re-baseline).** The
       capture's repeat (a fresh player process) drew input 149 differently once (`f91c9865…` against the first pass's
       `9fbadbcb…`; `20261219_capture_extruded_bubble`), so that capture was refused. Not reproduced: the same capture on

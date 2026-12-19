@@ -96,7 +96,7 @@ def check_owners():
     assert "FOV_Y_DEGREES = 45.0" in scene
     # The camera is the scene's one assembly (``parameter_camera``, N0.4), the physical camera at the
     # authored lens with the surface bound from the light type.
-    assert 'parameter_camera(parameters, width / height' in renderer
+    assert 'parameter_camera(parameters, card_w / card_h' in renderer   # the card's aspect (a scaled scene keeps it)
     assert 'fov_y_degrees=float(_p(parameters, "camera_fov")),' in scene
     assert 'surface_bound=_LIGHT_TYPES[str(_p(parameters, "light_type"))] == "surface"' in scene
     assert 'return physical_camera(' in scene

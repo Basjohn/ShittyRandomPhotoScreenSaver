@@ -93,7 +93,7 @@ def test_all_render_pass_world_positions_use_same_physical_eye():
     owner = terms + values
     scene = (ROOT / 'rendering/gl_programs/extruded_bubble_scene.py').read_text()
     # The renderer's camera is the scene's one assembly of the physical camera (N0.4: the logical side builds it too).
-    assert 'parameter_camera(parameters, width / height' in values and 'return physical_camera(' in scene
+    assert 'parameter_camera(parameters, card_w / card_h' in values and 'return physical_camera(' in scene
     assert 'camera_look_pan' not in owner
     assert 'lens_shift(' not in owner
     assert '"uEye": _floats(eye)' in terms and '"uEye": _floats(eye)' in values
