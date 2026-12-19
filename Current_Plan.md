@@ -134,15 +134,22 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   `--store capture --stored --layers L --convert` for Bubble, DevCurve, Extruded Spectrum, Oscilloscope and Spectrum
   (about 8 min of replay by the stored wall times); P `--store capture --stored --layers P --apis vulkan` for Neon Lake
   (about 20-40 min, `--full --milestone-reason`) and Waveform (about 6-12 min). Not again: Extruded Bubble, Neon Lake
-  and Waveform L (18 Dec). Sphere has no store. The named digests key on the core's inputs (record fields, settings
-  JSON, card, block members), not on stored setting names, so the settings work must leave every L compare identical:
-  they are its behaviour gate, and their frozen fixtures (stored-section format) go through its load-time migration.
-  - **Defect pass in flight (19 Dec, lead):** landed on main: the core's per-item shader cache (a preset variant change
-    20-32 -> 7-13 ms), the hidden-host barrier (Waveform's validation round gates again), the route letting a left
-    display's item go (1134 -> 162 MB). In flight: the Workhorse (Vocal-band, Waveform second-tick findings, R-175) and
-    the Opus helper (EB rim sliver, Lit Glass hot points; worktree `agent-a656108f88f75faba`, retire after). Arrange
-    measured (no lasting latency). Next: the no-Python GUI stalls (`native_stall_hunt` run), the Feeds `replace_rows` 77
-    ms, the 18 Dec 260/298 ms stalls.
+  and Waveform L (18 Dec). First step: the identity run starts the Vulkan backend (SideDefects, 19 Dec), which moves
+  Extruded Bubble's variant-b L (it asks for Atmosphere), re-captured then. Sphere has no store. The named digests key
+  on the core's inputs (record fields, settings JSON, card, block members), not on stored setting names, so the settings
+  work must leave every L compare identical: they are its behaviour gate, and their frozen fixtures (stored-section
+  format) go through its load-time migration.
+  - **Defect pass (19 Dec, lead), paused for the operator's summary.** Landed on main: the core's per-item shader cache
+    (a preset variant change 20-32 -> 7-13 ms), the hidden-host barrier (Waveform's validation round gates again), the
+    route letting a left display's item go (1134 -> 162 MB), the Waveform tick's settings epoch (26.7 -> 2.3 us), the
+    Vocal-band lane, R-175 closed (the measuring loop's, no product leak), Extruded Bubble's clear-glass rim sliver and
+    Lit Glass rim points (shader packs, no GPU regression visible), and two tool defects (`native_stream_cost` starts
+    the backend owner; `native_record_identity` refuses an ignored `--settings-file`). Open, in order: (1) the Studio
+    paused-edit replay onto `ExactReplay` (Workhorse, read by the Auditor); (2) the no-Python stalls and the 18 Dec
+    260/298 ms pair: one visible D1 run beside `gpu_present_trace.py` at a quiet time, a build download and import check
+    running for the pair; (3) the Feeds-closing Arrange save (a frozen profile copy with Feeds placed) and Feeds'
+    `replace_rows` 77 ms. Then the full build. The stores' Vulkan-only gap lands first in the re-baseline; the
+    expanded-card looks wait on the migration's Phase 1.
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
 - **Load runs:** game60 at most 10 minutes in total, started by the lead only; agents never start load (invisible
