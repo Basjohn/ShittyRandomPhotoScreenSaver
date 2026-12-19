@@ -63,29 +63,6 @@ of the expanded Visualizer card.
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
   and import-checking native modules at 17:28:04-10). Next: `tools/gpu_present_trace.py` beside a D1 run with a build
   download and import check running, to see whether that reproduces it.
-- [ ] **Waveform's validation round is not clean on Vulkan** (18 Dec, found beside Small_Changes box 2.2):
-      `native/core/python/waveform_check.py --require-validation` reports 10 unexplained errors with the ABI 66 module
-      before and after the stencil trial (`native_core/n5_4_waveform/20261218_stencil_validation*`): a WRITE_AFTER_WRITE
-      hazard on the hidden host's own Qt Quick target (a render pass's UNDEFINED transition after the previous submit's
-      store) and a layer registry lookup. Neither is the mode's content; attribute the hazard (Qt's or the host's) and
-      excuse or fix it, so the round can gate native changes again.
-  Established 19 Dec (ABI 66 module, layer 1.4.363.1): (1) the hidden host with no content and no mode has the same
-  hazard: 11 in 12 frames (every frame after the first), 10 in the round only because the layer's duplicate-message
-  limit stops at 10; colour attachment 0 only, never the depth-stencil. Not Waveform's: every hidden-host harness under
-  `--require-validation` fails the same way since ABI 62 (`host_check.py --apis vulkan --rounds hidden`: 10, evidence
-  `native_core/n2_2/20261219_hidden_validation_before`). (2) The core's: it is Qt's defect B (`vk_validation.py` B: a
-  non-preserving QRhi target begins from UNDEFINED with no external dependency), and the core opened it at ABI 62 (8.3),
-  which made the hidden host's Qt Quick target non-preserving (`targets.cpp` `createColorTarget`'s `qtQuickTarget`) so
-  Qt Quick's pass clears it, without the prime rule B asks for (ABI 59's Waveform round was clean). The core records
-  nothing into that target; it owns the frame (`HiddenHost::renderFrames`). Fix on the branch, waiting for the lead's
-  build: `primeColorForClear` (targets.cpp, an always-recorded ALL_COMMANDS barrier, as the resolves' and the depth
-  clear's primes) before every frame's `QQuickRenderControl::render`. (3) The registry lookup
-  ("windows_read_data_files_in_registry: Registry lookup failed to get layer manifest files", phase create) is a loader
-  warning, already outside the counts (`validation_summary`: the loader's warnings are not validation findings); now
-  named in the evidence as environmental (the layer is loaded by path through `VK_ADD_LAYER_PATH`, nothing registered:
-  Tooling.md 4.1). (4) After the build: `waveform_check.py --require-validation` and `host_check.py --apis vulkan
-  --rounds hidden --require-validation` clean (before: 10 and 10 unexplained errors,
-  `native_core/n5_4_waveform/20261219_wf_validation_before`), then delete this entry.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
