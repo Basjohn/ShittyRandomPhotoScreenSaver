@@ -13,6 +13,7 @@ promotes Future_Work N6.9 and Performance 8.10c (the Render Method row: `Auto / 
 
 - [Current versions (researched 19 Dec)](#current-versions-researched-19-dec)
 - [Placement](#placement)
+- [A mode taking the whole-scene upscale](#a-mode-taking-the-whole-scene-upscale)
 - [Steps](#steps)
 - [Proof](#proof)
 
@@ -109,6 +110,30 @@ the modes and primitive
   evaluate before the post passes, behind a harness stage control, off reproducing today exactly; (3) the kelp's,
   bubbles' and particles' own motion, or DLSS's bias-current-colour mask where they move apart from the camera; (4)
   proof on that take: 3x frame-by-frame sheets over orbit and beat-flash windows, loss sheets against native, cost.
+
+## A mode taking the whole-scene upscale
+
+DLSS is not Extruded Bubble's alone (operator, 19 Dec: more modes are coming, and Melt Pool is a likely taker). The
+core's upscale step is a mode program's, any mode's (`UpscaleStep`, ABI 70 on); what a mode does to take it is what
+Extruded Bubble's P1-P2.3 found:
+
+1. **Split the frame.** Only what moves with the camera goes through DLSS: the opaque scene drawn into a scaled target
+   (`ModeTarget(..., scale=SCALE)`). What moves on its own (particles, glass, anything blended or with its own motion)
+   draws after the step on the card target at its full size, as it draws without the upscale: DLSS's current models
+   ignore the bias mask (P2.3), so through DLSS it loses its grain and ghosts.
+2. **The card's depth.** If the parts after the step test depth, the step's full-screen lift writes the card's depth
+   from the scaled scene's nearest texel at the pixel's jittered place (`u_upscale_jitter`, every pass of an upscaled
+   program).
+3. **Jitter.** List every scaled program's projection and lens-shift floats in the step's `jitter` (the members' signs
+   by the rule in `jitter_members`); passes on the card get none.
+4. **Motion.** A full-screen pass reprojects the scene's depth with the pose's `prev_` members (render pixels, x right,
+   y down), as `eb_motion`.
+5. **Values.** A program on the card takes the card's pixel values, one drawn scaled the scaled scene's
+   (`extruded_bubble_values`' `card_*`); a pass of a scaled program that draws on the card is given its own by
+   `member@pass`.
+6. **Proof and placement.** A fresh take with the feature on (a take's settings are computed at capture), PSNR and
+   3x/6x crops against native, the cost on an idle GPU; the feature stays per mode (`scene3d_<mode>_upscale`) and is
+   offered only where it nets a gain at native-like quality.
 
 ## Steps
 

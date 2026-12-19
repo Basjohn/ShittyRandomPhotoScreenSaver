@@ -65,7 +65,7 @@ Batches of 4-6 tools or test files, in the inventory's order. One commit per fil
 
 1. **Replace the backend pin or host construction with Phase 1's.** Change nothing else in the file unless this guide
    says so.
-2. **Run the file and its direct importers:** `tools/run_chunked.py --chunks 8 --jobs 2 --log <paths>`, in the
+2. **Run the file and its direct importers:** `tests/run_chunked.py --chunks 8 --jobs 2 --log <paths>`, in the
    background, plus `tests/test_no_visible_test_windows.py`.
 3. **Fix a failure by understanding it, never by:**
    - forcing `QT_QPA_PLATFORM`;
