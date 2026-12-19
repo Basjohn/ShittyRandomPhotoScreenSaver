@@ -128,6 +128,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   ([Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md)): the lead moves the two GL hidden hosts and two or
   three dependents, then the Workhorse migrates the rest in batches, each batch read by the Auditor. The WSL2 check
   follows the build.
+  - **Defect pass in flight (19 Dec, lead):** landed: the core's per-item shader cache (preset variant change 20-32 ->
+    7-13 ms, built and measured); merged unbuilt until the native build passes: the Opus helper's hidden-host barrier
+    (`primeColorForClear`; then run `waveform_check.py` and `host_check.py --rounds hidden` with `--require-validation`,
+    expect 0, delete that SideDefects entry, fast-forward main, retire worktree `agent-a656108f88f75faba`). The
+    Workhorse runs Vocal-band, the Waveform second-tick findings and R-175 in its own worktree. Arrange measured (no
+    lasting latency; entry and save costs in SideDefects). Next: the no-Python GUI stalls (a few minutes hidden on D1
+    with frame trace to catch one), the 3D retention measurement (`rhi_memory`), EB's rim sliver and Lit Glass hot
+    points.
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
 - **Load runs:** game60 at most 10 minutes in total, started by the lead only; agents never start load (invisible
