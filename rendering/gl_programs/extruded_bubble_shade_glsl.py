@@ -190,14 +190,26 @@ vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, 
     // rim), and past 28 px the face's grid is fixed on the sphere (4 cells a radius), so a large shell holds about ten
     // soft points that keep their places as it breathes, never hundreds of sharp ones (operator, 18 Dec: Deep Red's
     // shells read as covered in other bubbles' dots). Shells under 28 px and beads keep the 9 px / 7 px grids.
+    // The rim's cells follow the shell's size by octaves, never by whole counts: each time a breathing shell's count
+    // stepped, every point round its rim jumped (18 Dec audit). Two octaves share the rim (``cells`` and twice as many,
+    // each keyed by its own octave, so a point keeps its place on the rim); as the shell grows through the octave each
+    // finer point is born, and each coarser one lapses, at a size of its own: points come and go one at a time.
     float around = atan(normalView.y, normalView.x) * 0.159155 + 0.5;
-    float count = max(floor(min(pixels * 0.7, 12.0 + pixels * 0.3)), 3.0);
-    float cell = around * count;
-    uint key = uint(int(floor(cell)) + 4096) ^ uint(seed * 16777215.0) * 0x9e3779b9u;   // integer hash (R-94)
-    float pick = sceneRandom(key, 211u, 3u), place = sceneRandom(key, 223u, 5u);
-    float inset = 1.5 + place * min(0.22 * pixels, 6.6 + 0.08 * pixels);
-    float along = (fract(cell) - 0.5) * 6.2832 * pixels / count;  // px along the rim from the point
-    float embers = exp(-(along * along + pow(edge - inset, 2.0)) / 1.4) * step(0.5 - 0.4 * side, pick) * (0.4 + side);
+    float count = max(min(pixels * 0.7, 12.0 + pixels * 0.3), 3.0);
+    float octave = floor(log2(count / 3.0)), cells = 3.0 * exp2(octave), grown = count / cells - 1.0;
+    float embers = 0.0;
+    for (int o = 0; o < 2; ++o) {
+        float n = cells * float(1 + o), cell = around * n;
+        uint key = uint(int(floor(cell)) + 4096) ^ uint(seed * 16777215.0) * 0x9e3779b9u
+                 ^ uint(octave + float(o)) * 0x632be5abu;                                   // integer hash (R-94)
+        float pick = sceneRandom(key, 211u, 3u), place = sceneRandom(key, 223u, 5u);
+        float born = 0.05 + 0.9 * sceneRandom(key, 239u, 5u), held = smoothstep(born - 0.05, born + 0.05, grown);
+        float inset = 1.5 + place * min(0.22 * pixels, 6.6 + 0.08 * pixels);
+        float along = (fract(cell) - 0.5) * 6.2832 * pixels / n;  // px along the rim from the point
+        embers += exp(-(along * along + pow(edge - inset, 2.0)) / 1.4) * step(0.5 - 0.4 * side, pick)
+                * (o == 0 ? 1.0 - held : held);
+    }
+    embers *= 0.4 + side;
     float facePx = max(7.0, 0.25 * pixels), faceSoft = min(facePx / 7.0, 3.0);
     vec2 face = normalView.xy * pixels / facePx;
     uint faceKey = uint(int(floor(face.x)) + 4096) * 0x8da6b343u ^ uint(int(floor(face.y)) + 4096) * 0xd8163841u
