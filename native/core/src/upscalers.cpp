@@ -105,6 +105,7 @@ struct Bridge
     SrpssNgxInstanceExtensionsFn instanceExtensions = nullptr;
     SrpssNgxDeviceExtensionsFn deviceExtensions = nullptr;
     SrpssNgxFactsFn facts = nullptr;
+    SrpssNgxRequirementsFn requirements = nullptr;
     SrpssNgxInitFn init = nullptr;
     SrpssNgxOptimalFn optimal = nullptr;
     SrpssNgxCreateFn create = nullptr;
@@ -144,6 +145,7 @@ const Bridge &bridge()
         b.instanceExtensions = reinterpret_cast<SrpssNgxInstanceExtensionsFn>(symbol("srpss_ngx_instance_extensions"));
         b.deviceExtensions = reinterpret_cast<SrpssNgxDeviceExtensionsFn>(symbol("srpss_ngx_device_extensions"));
         b.facts = reinterpret_cast<SrpssNgxFactsFn>(symbol("srpss_ngx_facts"));
+        b.requirements = reinterpret_cast<SrpssNgxRequirementsFn>(symbol("srpss_ngx_requirements"));
         b.init = reinterpret_cast<SrpssNgxInitFn>(symbol("srpss_ngx_init"));
         b.optimal = reinterpret_cast<SrpssNgxOptimalFn>(symbol("srpss_ngx_optimal"));
         b.create = reinterpret_cast<SrpssNgxCreateFn>(symbol("srpss_ngx_create"));
@@ -151,7 +153,8 @@ const Bridge &bridge()
         b.release = reinterpret_cast<SrpssNgxReleaseFn>(symbol("srpss_ngx_release"));
         b.messages = reinterpret_cast<SrpssNgxMessagesFn>(symbol("srpss_ngx_messages"));
         b.shutdown = reinterpret_cast<SrpssNgxShutdownFn>(symbol("srpss_ngx_shutdown"));
-        if (!b.instanceExtensions || !b.deviceExtensions || !b.facts || !b.init || !b.optimal || !b.create
+        if (!b.instanceExtensions || !b.deviceExtensions || !b.facts || !b.requirements || !b.init || !b.optimal
+            || !b.create
             || !b.evaluate || !b.release || !b.messages || !b.shutdown) {
             b = Bridge {};
             b.why = QStringLiteral("the NGX bridge lacks an entry point");
@@ -1075,6 +1078,52 @@ bool dlssDeviceRelease(quint64 device)
     }
 #endif
     return held;
+}
+
+QJsonObject dlssAvailability(quint64 instance, quint64 physicalDevice)
+{
+    static QMutex cacheMutex;
+    static QHash<quint64, QJsonObject> cache;             // a physical device's answer, for the process
+    QMutexLocker lock(&cacheMutex);
+    const auto known = cache.constFind(physicalDevice);
+    if (known != cache.cend())
+        return *known;
+    bool available = false;
+    QString why;
+#if defined(SRPSS_HAS_DLSS)
+    const Bridge &b = bridge();
+    if (!b.requirements) {
+        why = b.why.isEmpty() ? QStringLiteral("the NGX bridge is not loaded") : b.why;
+    } else {
+        unsigned result = 0;
+        unsigned supported = 0;
+        {
+            DlssCallScope calls(false);
+            b.requirements(reinterpret_cast<void *>(quintptr(instance)), reinterpret_cast<void *>(quintptr(physicalDevice)),
+                           WidePath { coreModuleDir() }.text, WidePath { ngxDataPath() }.text, &result, &supported);
+        }
+        // NVSDK_NGX_FeatureSupportResult: 0 supported; 1 no NGX in the driver; 2 the driver too old; 4 the adapter
+        // unsupported; 8 the OS too old; 16 not implemented.
+        if (result != 1u)
+            why = QStringLiteral("NGX could not check DLSS (%1)").arg(hexResult(result));
+        else if (supported & 4u)
+            why = QStringLiteral("this graphics card has no DLSS (it needs an NVIDIA RTX card)");
+        else if (supported & 2u)
+            why = QStringLiteral("the graphics driver is too old for DLSS");
+        else if (supported & 8u)
+            why = QStringLiteral("this Windows version is too old for DLSS");
+        else if (supported != 0u)
+            why = QStringLiteral("the graphics driver offers no DLSS (0x%1)").arg(supported, 0, 16);
+        else
+            available = true;
+    }
+#else
+    Q_UNUSED(instance)
+    why = QStringLiteral("DLSS is not built into this core");
+#endif
+    const QJsonObject answer { { QStringLiteral("available"), available }, { QStringLiteral("why"), why } };
+    cache.insert(physicalDevice, answer);
+    return answer;
 }
 
 void setUpscaleWaitReady(bool wait) { g_upscaleWaitReady.storeRelease(wait ? 1 : 0); }

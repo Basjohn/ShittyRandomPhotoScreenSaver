@@ -147,6 +147,20 @@ SRPSS_NGX_EXPORT int srpss_ngx_device_extensions(void *instance, void *physicalD
     return 1;
 }
 
+SRPSS_NGX_EXPORT int srpss_ngx_requirements(void *instance, void *physicalDevice, const wchar_t *moduleDir,
+                                            const wchar_t *dataPath, unsigned *result, unsigned *featureSupported)
+{
+    if (!result || !featureSupported)
+        return 0;
+    Discovery discovery(dataPath, moduleDir);
+    NVSDK_NGX_FeatureRequirement requirement = {};
+    *result = unsigned(NVSDK_NGX_VULKAN_GetFeatureRequirements(static_cast<VkInstance>(instance),
+                                                               static_cast<VkPhysicalDevice>(physicalDevice),
+                                                               &discovery.info, &requirement));
+    *featureSupported = unsigned(requirement.FeatureSupported);
+    return 1;
+}
+
 SRPSS_NGX_EXPORT int srpss_ngx_facts(void *instance, void *physicalDevice, void *device, void *getInstanceProcAddr,
                                      void *getDeviceProcAddr, const wchar_t *moduleDir, const wchar_t *dataPath,
                                      SrpssNgxFacts *out)

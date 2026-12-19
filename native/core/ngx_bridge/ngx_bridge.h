@@ -23,7 +23,7 @@ extern "C" {
 #  define SRPSS_NGX_EXPORT __attribute__((visibility("default")))
 #endif
 
-#define SRPSS_NGX_BRIDGE_VERSION 3
+#define SRPSS_NGX_BRIDGE_VERSION 4
 #define SRPSS_NGX_MAX_NAMES 32
 #define SRPSS_NGX_NAME_LENGTH 256
 
@@ -90,11 +90,17 @@ typedef unsigned (*SrpssNgxShutdownFn)(void *device);
 typedef int (*SrpssNgxInstanceExtensionsFn)(const wchar_t *dataPath, SrpssNgxNames *out);
 typedef int (*SrpssNgxDeviceExtensionsFn)(void *instance, void *physicalDevice, const wchar_t *dataPath,
                                           SrpssNgxNames *out);
+/* Version 4 (ABI 76): DLSS's requirements on (instance, physical device) alone, no initialisation: the NGX result and
+   NVSDK_NGX_FeatureRequirement's FeatureSupported (0: supported). Returns 1 when NGX answered. */
+typedef int (*SrpssNgxRequirementsFn)(void *instance, void *physicalDevice, const wchar_t *moduleDir,
+                                      const wchar_t *dataPath, unsigned *result, unsigned *featureSupported);
 typedef int (*SrpssNgxFactsFn)(void *instance, void *physicalDevice, void *device, void *getInstanceProcAddr,
                                void *getDeviceProcAddr, const wchar_t *moduleDir, const wchar_t *dataPath,
                                SrpssNgxFacts *out);
 
 SRPSS_NGX_EXPORT int srpss_ngx_bridge_version(void);
+SRPSS_NGX_EXPORT int srpss_ngx_requirements(void *instance, void *physicalDevice, const wchar_t *moduleDir,
+                                            const wchar_t *dataPath, unsigned *result, unsigned *featureSupported);
 /* The instance extensions NGX asks for (before the instance exists). Returns 1 when NGX answered. */
 SRPSS_NGX_EXPORT int srpss_ngx_instance_extensions(const wchar_t *dataPath, SrpssNgxNames *out);
 /* The device extensions NGX asks for on (instance, physical device), before the device exists. */

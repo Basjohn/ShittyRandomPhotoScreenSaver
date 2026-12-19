@@ -1408,6 +1408,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
             meshFacts.insert(QStringLiteral("limits"), limits);
         }
         facts.insert(QStringLiteral("mesh_shader"), meshFacts);
+        // ABI 76: DLSS's requirements on this physical device (no initialisation; the process keeps each answer).
+        facts.insert(QStringLiteral("dlss"), dlssAvailability(quint64(reinterpret_cast<quintptr>(vk)),
+                                                              quint64(reinterpret_cast<quintptr>(physDev))));
         QMutexLocker lock(&g_factsMutex);
         g_deviceFacts.insert(out->m_device, facts);
     }

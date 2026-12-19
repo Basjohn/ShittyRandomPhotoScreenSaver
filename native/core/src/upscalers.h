@@ -68,6 +68,10 @@ enum class DlssHold { Pending, Ready, Failed };
 void dlssDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                      void *getDeviceProcAddr);
 void dlssPrepare();
+// ABI 76: whether DLSS runs on (instance, physical device): NGX's requirements alone, no initialisation (a few
+// milliseconds), each physical device's answer kept for the process; {"available", "why"}. Every device's facts carry
+// it ("dlss", vulkan_context.cpp), Python's graphics ability ``dlss`` reads it.
+QJsonObject dlssAvailability(quint64 instance, quint64 physicalDevice);
 DlssHold dlssDeviceRequest(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                            void *getDeviceProcAddr, QString *why);
 DlssHold dlssDeviceState(quint64 device, QString *why = nullptr); // no request made: Pending for a device never asked

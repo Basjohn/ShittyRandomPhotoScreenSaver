@@ -369,6 +369,7 @@ QJsonObject deviceFactsJson(const VulkanDevice &device)
     facts.insert(QStringLiteral("name"), device.deviceName());
     // ABI 50 (D6 / N6.7 readiness): the device's own mesh-shader probe, so a replacement after a loss shows its reprobe.
     facts.insert(QStringLiteral("mesh_shader"), vulkanDeviceFacts(device.device()).value(QStringLiteral("mesh_shader")));
+    facts.insert(QStringLiteral("dlss"), vulkanDeviceFacts(device.device()).value(QStringLiteral("dlss"))); // ABI 76
     return facts;
 }
 
