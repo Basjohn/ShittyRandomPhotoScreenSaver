@@ -57,6 +57,28 @@ transparent frame:
 - **Waveform Ribbon's ribbons** (opaque, procedural, camera and ribbon motion known), glow at full resolution.
 - Not the Extruded Bubble glass, not particles, not 2D modes. Placement is re-judged per mode by measurement.
 
+**Placement by numbers (19 Dec, 4K, RTX 4090; per-pass `native_stream_cost.py --scale 4k`):**
+
+- **Waveform Ribbon:** the whole frame is 0.93 ms median (`20261219_waveform_cost_4k`, the sky-behind-floor take), less
+  than one DLSS evaluate. No placement pays; none is made.
+- **Extruded Bubble, Kelp Habitat off** (the 18 Dec takes): the opaque scene run is 0.74 ms (sparse take) to 2.73 ms
+  (near gate) after the defocus cull. DLSS Quality on it nets +0.59 ms at best and loses 0.52 ms on the sparse take; FSR
+  Quality nets +1.0 ms at best.
+- **Extruded Bubble, Kelp Habitat on** (code variant a through the Vulkan identity route, the near-gate take
+  re-recorded, `20261219_eb_kelp`): whole frame 9.4 ms median, **19.3 ms p90**; the opaque scene run (kelp, rock,
+  backdrop, specks) 2.64 ms, the glass run (shells, clusters, beads, trails, near kelp) 0.70 ms median but 4.95 ms p90,
+  the shafts 0.67. Upscaling the opaque run alone nets about +0.5 ms (DLSS Quality), +0.7 ms (DLSS Performance), +1.0 ms
+  (FSR Quality), +1.5 ms (FSR Performance): under a fifth of the frame, against thin kelp leaves, the classic
+  temporal-upscaler weakness. About 3.7 ms median and 9.3 ms p90 of the frame lie outside every timed unit (the units
+  sum 5.65 / 10.0 ms): attributing that, and the glass run's spikes, is lossless and larger than any upscaler placement
+  (Docs/Tasks/Performance.md, the Kelp Habitat 4K box).
+- **Decision:** no per-layer upscale ships on today's numbers: the only placement that saves several ms is Extruded
+  Bubble's whole scene before its post passes, which upscales the glass and particles (motion vectors for camera, kelp
+  and bubbles; DLSS's bias-current-colour mask and FSR's reactive mask on glass and particles; jitter in every scene
+  shader). That is the next upscaler step, taken after the lossless attribution above settles what remains to save, and
+  proven as Proof says (no ghosting at 3x frame by frame, loss sheets, cost). The integration stays: the facts, the
+  bench and the bridge serve it and the primitives to come, each placed by its own numbers.
+
 ## Steps
 
 1. Defocus at reduced resolution (Extruded Bubble), the cheap lever first: native change, one GitHub build, offscreen
@@ -158,7 +180,22 @@ transparent frame:
      470.0, no update needed). FFX's Vulkan upscaler offers FSR 3.1.6 and 2.3.4 on this GPU: FSR 4's ML upscaler runs on
      AMD RDNA 4 only, so 3.1.6 is the current FSR this machine can run. The device enables NGX's extensions
      (`VK_NVX_binary_import`, `VK_NVX_image_view_handle`, `VK_KHR_buffer_device_address`, `VK_KHR_push_descriptor`).
-     Next: the timed evaluate.
+     
+   - **Stage 2 result (19 Dec, `tools/upscaler_facts.py --benchmark`,
+     `.artifacts/evidence/performance/upscalers/20261219_bench_4k`):** each upscaler's own GPU time at 3840x2160 output
+     on the RTX 4090, synthetic inputs (colour RGBA16F, depth R32F, motion RG16F at the method's render size), median of
+     80 evaluations after 16 warm-up, one at a time on the device's job queue (`upscaler_benchmark`):
+
+     | Method | DLAA / Native AA | Quality | Balanced | Performance | Ultra Performance |
+     | --- | --- | --- | --- | --- | --- |
+     | DLSS 310.9.16 (default presets K, M, L) | 0.95 ms | 0.93 | 0.93 | 1.24 | 1.03 |
+     | FSR 3.1.6 | 0.70 ms | 0.51 | 0.48 | 0.44 | 0.39 |
+
+     Render sizes: DLSS Quality 2560x1440, Balanced 2227x1253, Performance 1920x1080, Ultra Performance 1280x720; FSR
+     Balanced 2258x1270, the others as DLSS. Feature creation: DLSS 26-76 ms, FSR 13 ms (912 ms the first context, the
+     runtime's load), once per size change. Break-even: a layer pays where its 4K cost times (1 - scale^2) exceeds the
+     evaluate, so DLSS Quality needs a layer over 1.67 ms at 4K and Performance over 1.65 ms; FSR Quality over 0.92 ms
+     and Performance over 0.59 ms.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
