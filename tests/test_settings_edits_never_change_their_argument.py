@@ -430,7 +430,7 @@ def test_every_editor_is_exercised_frozen():
     assert not stale, f"no longer in core/settings: {stale}"
 
 
-def test_each_named_parameter_exists_and_is_one_the_guard_would_otherwise_flag():
+def test_each_named_parameter_exists_and_is_written_into():
     public = _public_functions()
     for entry in NOT_A_STORED_VALUE:
         short, _, param = entry.partition(":")
@@ -438,7 +438,7 @@ def test_each_named_parameter_exists_and_is_one_the_guard_would_otherwise_flag()
         module_name, name, _func = public[short]
         summary = _SOURCES.summary(module_name, name)
         assert param in summary.params, f"{entry}: no such parameter"
-        assert param in summary.writes or param in summary.edits, f"{entry}: no longer needs naming"
+        assert param in summary.writes, f"{entry}: nothing writes into it now, so it needs no naming"
 
 
 @pytest.mark.parametrize("name", sorted(CASES))
