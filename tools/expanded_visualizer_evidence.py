@@ -210,11 +210,14 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
                 ordinary_records["after_drawn"] = item.visualizer_item.presentation
             display = tuple(runtime.display_identity.geometry)
     finally:
+        from tools.visualizer_replay.owner_worker_gate import finish_runtime_retirement
+
         if owner is not None and not owner.is_retired:
             owner.retire()
+        window = runtime.window
         runtime.close_runtime()
         factory.deleteLater()
-        app.processEvents()
+        finish_runtime_retirement(runtime, window)   # processEvents alone never delivers the window's deletion
     result = {"digests": digests, "drawn": drawn, "extents": extents, "events": events,
               "ordinary": ordinary_records, "display": display, "views": views}
     if keep_frames:

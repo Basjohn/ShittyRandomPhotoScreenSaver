@@ -151,6 +151,36 @@ def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any 
             "presentation_kwargs": _presentation_kwargs(model, mode, acceptance_presentation=acceptance_presentation)}
 
 
+#: How long a display runtime's retirement may take before its caller goes on with the window alive (logged critical).
+RETIREMENT_BOUND_S = 15.0
+
+
+def finish_runtime_retirement(runtime: Any, window: Any) -> None:
+    """After ``runtime.close_runtime()`` outside an event loop: pump until ``runtime`` reports ``retirement_completed``
+    (its window destroyed), delivering the deferred deletion of that runtime's own window only (a global
+    ``DeferredDelete`` drain deletes foreign Quick objects whose wrappers are still live, ``driver.py``). Without it the
+    window outlives its caller (R-173): at interpreter exit on Vulkan that crashed the process, and inside a test
+    process it deferred a later test's lifecycle exit (19 Dec). Bounded; the bound is logged, never silent."""
+    import logging
+
+    import shiboken6
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    done: list[int] = []
+    runtime.retirement_completed.connect(done.append)
+    deadline = time.monotonic() + RETIREMENT_BOUND_S
+    while not done and time.monotonic() < deadline:
+        QCoreApplication.processEvents()
+        if shiboken6.isValid(window):
+            QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+        if not done:
+            time.sleep(0.005)
+    QCoreApplication.processEvents()
+    if not done or shiboken6.isValid(window):
+        logging.getLogger(__name__).critical(
+            "a display runtime's window was not destroyed within %.0f s; going on with it alive", RETIREMENT_BOUND_S)
+
+
 class OwnerRig:
     """The real owner built by the host binding on an unshown runtime (``owner_production_replay``'s host).
 
@@ -333,7 +363,7 @@ class OwnerRig:
         # and the QML objects retired before the runtime queues the window's ``deleteLater``), and outside an event loop
         # nothing delivers that deletion (R-173). Left alive, the window and its hosted device on the native core are
         # still there when the interpreter exits, and on Vulkan that crashes the process (0xC0000005).
-        self._stack.callback(self._finish_retirement, runtime, runtime.window)
+        self._stack.callback(finish_runtime_retirement, runtime, runtime.window)
         self._stack.callback(factory.deleteLater)
         self._stack.callback(runtime.close_runtime)
         if self.virtual_display is not None:
@@ -445,34 +475,6 @@ class OwnerRig:
         owner = self.owner
         if owner is not None and not owner.is_retired:
             owner.retire()
-
-    #: How long the retirement may take before the exit goes on with the window alive (logged critical).
-    RETIREMENT_BOUND_S = 15.0
-
-    @classmethod
-    def _finish_retirement(cls, runtime: Any, window: Any) -> None:
-        """Pump the event loop until ``runtime`` reports ``retirement_completed`` (its window destroyed), delivering the
-        deferred deletion of this rig's own window only (a global ``DeferredDelete`` drain deletes foreign Quick objects
-        whose wrappers are still live, ``driver.py``). Bounded; the bound is logged, never silent."""
-        import logging
-
-        import shiboken6
-        from PySide6.QtCore import QCoreApplication, QEvent
-
-        done: list[int] = []
-        runtime.retirement_completed.connect(done.append)
-        deadline = time.monotonic() + cls.RETIREMENT_BOUND_S
-        while not done and time.monotonic() < deadline:
-            QCoreApplication.processEvents()
-            if shiboken6.isValid(window):
-                QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
-            if not done:
-                time.sleep(0.005)
-        QCoreApplication.processEvents()
-        if not done or shiboken6.isValid(window):
-            logging.getLogger(__name__).critical(
-                "the owner replay's display window was not destroyed within %.0f s; exiting with it alive",
-                cls.RETIREMENT_BOUND_S)
 
     def _stop_engines(self) -> None:
         for engine in self.engines:
