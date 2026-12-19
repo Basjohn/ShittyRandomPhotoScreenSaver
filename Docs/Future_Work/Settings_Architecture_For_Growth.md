@@ -59,6 +59,61 @@ Proof: per mode, the whole section's canonical form equals the shared slice plus
 alone. Use the frozen settings and the fixed-point harness of `tests/test_visualizer_canonical_outputs.py`. Migration
 is a one-time split at load.
 
+**Design (19 Dec, from the code; built with proposal 4).** The canonical section's 774 keys already partition cleanly
+by the registry's setting prefixes (`get_setting_prefixes`, no key matches two modes): 20 shared keys (`enabled`,
+`visualizers_enabled`, `monitor`, `position`, `mode`, `mode_activation`, the nine `preset_<mode>` indices,
+`preset_references`, `expanded_display_requested`, `fullscreen_overlays`, and the active-mode mirrors `rainbow_enabled`
+and `rainbow_speed`), and one slice per mode: Oscilloscope 24 keys, Extruded Spectrum 45, Sphere 52, Spectrum 60,
+DevCurve 73, Bubble 84, Extruded Bubble 116, Neon Lake 136, Waveform Ribbon 164.
+
+*The root is data.* One generic owner, `core/settings/sliced_roots.py`, holds `SlicedRoot` declarations and the
+mechanism; it imports nothing of the Visualizer. A declaration names:
+- its store path (`widgets.spotify_visualizer`);
+- its slice ids and a key-to-slice function (unmatched keys are the shared slice);
+- each slice's normaliser and model (proposal 4) and its declared reads of other slices: the shared slice's selection
+  keys (`mode`, the slice's `preset_<mode>`), a borrower's lenders (`get_profile_lender_modes`) and the active-mode
+  mirrors.
+
+The Visualizer's declaration lives beside its registry (`visualizer_mode_registry`), as the first root. The selection
+(mode, preset indices, references) stays shared: it names which slice and which preset; a slice holds what its mode
+draws. Nothing is added for any other root.
+
+*What the store holds.* The value at a sliced path is a `SlicedSection`: a `FrozenDict` of the flat keys (so every
+reader, dotted path, `isinstance(x, dict)` check and the cost counters see the section exactly as today) that also
+carries its slices (`.slices`: the shared slice and one `FrozenDict` per mode, sharing the same value objects). A write
+of the flat section is split by the declaration (a dict lookup per key) and `share_unchanged` runs per slice, so a
+slice nothing changed keeps its identity across writes; the flat view is rebuilt from the slices (774 references, tens
+of microseconds). The store makes it in `setValue`, `replace_all` and the load, the one place `share_unchanged` runs
+(`json_store` asks the root registry whether a path is sliced: the mechanism, no Visualizer name).
+
+*Disk and migration.* The disk image stays flat: presets, SST files, the frozen fixtures, the terrain owner's carved
+paths (`widgets.spotify_visualizer.shockwave_grid_terrain`) and older builds read it unchanged, and no persisted id is
+renamed. The split is the load's in-memory step after proposal 5's migrations (which keep running on the flat section;
+quarantine and the pending record are unchanged): every load splits once, no disk format changes.
+
+*Readers and writers.* Readers keep their API: `get`, dotted keys and the flat section. What changes is who uses
+slices:
+- the write path normalises only the slices whose identity changed, plus their declared dependents (a `mode` change
+  re-derives the rainbow mirrors from the new active slice);
+- the canonical memo, the prepared steps and the activation memo key on slice identities: shared, active and lenders;
+- the Custom snapshot of a mode is its slice: `_filter_settings_for_mode` and `extract_visualizer_snapshot` read
+  `.slices[mode]`;
+- the reactivity digest reads one slice.
+
+R-212's key-local derivation becomes a shared-slice write (route keys are shared keys) and is deleted with the
+whole-section memo (`_CANONICAL_OUTPUTS`, `normalize_visualizer_section_from_canonical`). `_CANONICAL_PAYLOADS` becomes
+the per-slice memo.
+
+*Frozen values carry over.* Slices and the flat view are `FrozenDict`s over the same frozen values; a hit hands out a
+new top level over them, as today.
+
+*Proof.*
+- Per mode, the whole section's canonical form equals the shared slice plus every slice normalised alone. This runs
+  on the frozen settings and the fixed-point harness of `tests/test_visualizer_canonical_outputs.py`, all nine modes.
+- A write that changes one mode's key keeps every other slice's identity.
+- The split and join are exact inverses on every frozen fixture.
+- Its control: a declaration that mis-assigns one key fails the partition test.
+
 ### 2. Writes declare what they change
 
 Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
@@ -133,6 +188,58 @@ poison test and the structural-sharing tests now assert the refusal and the shar
 Replace the flat model with one typed model per mode plus a shared one. The engine worker needs only the active mode's
 kwargs, so the activation builds one small model, and pickles and `asdict` copies shrink with it. A primitive's new
 controls add fields to one mode's model, not to a class every mode pays for.
+
+**Design (19 Dec, from the code; built with proposal 1).** `SpotifyVisualizerSettings` is one dataclass of every
+mode's fields. `from_mapping` and `to_dict` walk all of them, and `asdict(model)` is the activation's `logical_kwargs`
+(`display_manager`, `visualizer_host_binding`, `feature_replay`). Its slice keys are already declared almost whole by
+the mode specs (`visualizer_mode_settings`):
+- Oscilloscope, Extruded Bubble and Waveform Ribbon are fully declared;
+- Bubble and Sphere are fully declared but for one key each (the gradient semantics stamp; the analysis notches);
+- Spectrum, Extruded Spectrum and Neon Lake are fully declared but for their Spectrum source profile (8-11 keys), plus
+  Neon Lake's terrain and shaper;
+- DevCurve has 37 hand-written layer keys.
+
+*Models from the root's registry.* `core/settings/models/` gets one shared model (the 20 shared keys and the derived
+active-mode values: `bar_count`, the technical gains, the shared bar appearance and the rainbow, read from the active
+slice through the existing `resolve_*` rules) and one model per mode. Each mode model's fields are its slice's keys:
+the spec controls' `coerce`/`admit` plus the hand rules moved from today's `__post_init__` to the mode that owns them
+(DevCurve's layer defaults, ranks and outline clamps; Sphere's notches; the Spectrum source profile for Spectrum,
+Extruded Spectrum and Neon Lake; Neon Lake's terrain and shaper; Bubble's stamp; the per-mode technical families).
+
+The root declaration names the model of each slice (`SlicedRoot.slice_model`), so the mechanism builds and serialises
+a slice without knowing the mode. A mode model's `from_slice(slice, shared)` and `to_slice()` are the slice
+normaliser. The whole-section normaliser joins the shared model and every mode model; it runs at load, import and reset
+only.
+
+*The activation builds what it draws.* `resolve_visualizer_mode_activation` and the prepared steps build the shared
+model, the active mode's model and its lenders' models (through the lenders' own active presets, as
+`apply_lender_presets_to_config` resolves today), not nine. `logical_kwargs` becomes the composite's `kwargs()`: the
+shared values, the active mode's slice, the lender values it reads and the derived active values. The native core's
+inputs (the record, the settings JSON, the card, the blocks) are built from those same names, so the named L digests
+must not move: that is the behaviour proof. The 20 call sites of the flat model take the composite (`shared`,
+`mode(mode_id)`, `kwargs()`): the runtime, presentation, Studio, preset and replay readers. The flat class,
+`_build_constructor_kwargs_from_mode_state`, the cross-mode serialiser tables and the whole-model `asdict` copies are
+deleted, not kept beside it.
+
+*Cost contracts and controls (proposal 10, both proposals).*
+- New counters: slice passes per slice id and model builds per model kind. Whole passes stay counted.
+- After the build, no click or edit path pays a whole pass. A preset step or a mode's Settings, Studio or view edit
+  pays at most one pass of its own slice and one of the shared slice; a mode step pays the target slice.
+- Model builds are of the shared and the active (and lender) models only; `asdict` counts the small models.
+- Each lowered line keeps its controls (one more whole pass; one more copy). It also gains a third: one more pass of a
+  slice the path does not own fails it.
+
+*The reactivity gate.* Each code step runs the scoped L check (one admitted window per mode) of the modes it reaches.
+The storage split (proposal 1) and the model split (proposal 4) reach every mode, so each runs all nine. A mode's
+`--full` set runs only where a scoped window cannot answer. Today Oscilloscope and Bubble refuse every compare (stale
+store provenance, SideDefects 19 Dec) and Sphere is unprotected by decision: those three are covered by the
+canonical-output harness and their tests until the stores are re-admitted, and each commit names that coverage.
+
+*Steps, each its own commit set and gate.*
+1. The root declaration, the partition test and the `SlicedSection` in the store (identity and sharing tests).
+2. The mode models and the slice normaliser, proved equal to the whole normaliser on every frozen fixture.
+3. The write path, memos, prepared steps and activation on slices; the flat model and the whole-section memo deleted;
+   the contracts lowered with their controls.
 
 ### 5. Migrations at load only
 
