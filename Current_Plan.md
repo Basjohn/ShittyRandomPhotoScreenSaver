@@ -144,10 +144,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   4 step 1 (with proposal 3's two audit follow-ups: the guard test finds edit functions by what they take, the
   transition menu and cycle call sites tested) are with a fresh Opus helper, then 2 with 6. The store provenance fix and
   the precise-timer fix are merged. The whole-scene upscale P1 (ABI 69) is landed and corrected (the lift's sizes are
-  the core's, its sample inside the content); the Workhorse makes paired expanded 4K auto-orbit takes (Upscalers guide,
-  "Paired takes"); the lead writes P2.1 (DLSS in the frame, ABI 70: the guide's P2.1 box), then P2.2 (the motion pass)
-  and the sheets and cost. The 3D Quality page redesign (Scene3D_Quality_Architecture.md 8.1) is next for the Workhorse.
-  Phase 2's migration batches; the glass run's lossless work; the full build.
+  the core's, its sample inside the content); the paired expanded 4K auto-orbit takes are merged (pose equal at all 3635
+  inputs); P2.1 (DLSS in the frame, ABI 70) is landed and built, its first frame refused by NGX (a depth view described
+  as colour: fixed, rebuilding); then P2.2 (the motion pass) and the sheets and cost. The 3D Quality page redesign is
+  with the Workhorse (Scene3D_Quality_Architecture.md 8.1, box Q-page). Phase 2's migration batches; the glass run's
+  lossless work; the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built

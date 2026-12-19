@@ -87,7 +87,8 @@ The target architecture keeps the tier as the answer to one question:
 
 and moves independently useful quality mechanisms into a capability-aware feature layer:
 
-> **Which granular quality mechanisms does this particular mode actually support, and what has the user chosen for them?**
+> **Which granular quality mechanisms does this particular mode actually support, and what has the user chosen
+> for them?**
 
 The user should receive meaningful control where a real quality/performance trade exists. They should never see a
 catalogue of graphics-API buzzwords that do nothing for the selected mode.
@@ -566,6 +567,16 @@ the mode's tier to `Custom`. The page is rebuilt so:
 - **Proof:** 3x sheets of both tabs and of an Extruded Bubble section, wide and narrow, judged by the lead before the
   operator sees them; the settings' focused tests and the contract tests; the stored values unchanged on a copied
   profile (only labels and controls change).
+
+- [ ] **Q-page (Workhorse, isolated; the lead judges the sheets, the Auditor reads the diff).** Build the page above in
+  `ui/tabs/scene3d_tab.py` and the Visualizers sections (`builder_scaffold.py`'s quality rows become the shared card),
+  retiring `Custom` and `feature_departures` in `core/settings/scene3d_quality_features.py` (a stored `Custom` tier
+  reads as `Auto`: no migration, no stored value rewritten). Kinds in the registry: `toggle` (VRS; hidden `upscale`
+  stays hidden) and `method` (reserved for Render Method; no method feature is shown until its settings row lands).
+  Proof: the real `SettingsDialog` on a fresh tmp profile (never shown, `StyledPopup` patched, a negative control: the
+  old combobox and the tier rewrite gone), the focused 3D quality tests and the contract tests; 3x sheets of both tabs
+  and an Extruded Bubble section, wide and narrow, on the operator wallpapers with a light and a low-contrast theme, and
+  8x edge crops of the toggle and segmented controls (no seams).
 
 ## 9. Implementation order: do the god-struct avoidance first
 
