@@ -26,6 +26,10 @@ def pairwise_rows(levels, allowed=None) -> list[tuple]:
         best = max(rows, key=lambda row: len(held[row] & uncovered))
         chosen.append(best)
         uncovered -= held[best]
+    for row in list(chosen):          # a later pick can make an earlier one redundant: drop those, each row earns its place
+        rest = [other for other in chosen if other is not row]
+        if pairs_of(rest) >= held[row]:
+            chosen = rest
     return chosen
 
 

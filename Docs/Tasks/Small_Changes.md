@@ -219,7 +219,7 @@ The operator's items:
         route), so the seven Vulkan-only controls are drawn at their stored values, not off. Every stored run that sets
         one of them (Extruded Bubble's variant b at least) moves with the re-baseline.
   - [x] The branch sets as pairwise covering arrays (19 Dec, Fast_Reactivity_Baselines 1.2): Neon Lake 192 to 9 runs,
-        Extruded Spectrum 24 to 7 (`reactivity_settings.pairwise_rows`; the sentinels are generated from the edges). Neither
+        Extruded Spectrum 24 to 6 (`pairwise_sets.pairwise_rows`, which drops a row a later pick made redundant; the sentinels are generated from the edges). Neither
         mode has a Vulkan-only control (all seven are Extruded Bubble's), so the sets hold none. The old sentinel names
         that are not in the sets retire at the re-baseline (the capture publishes, then deletes the stored runs whose
         material key is no longer declared, and prints `retired N obsolete keys`); the 9 and 7 kept names are unchanged,

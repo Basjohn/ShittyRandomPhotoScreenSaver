@@ -53,7 +53,7 @@ def test_all_twenty_four_classes_stay_reachable_and_the_branch_set_is_pairwise(m
 
     every = store._es_variants()
     full = settings._es_edges(True)
-    assert len(every) == len(full) == 24 and len(RUNS) == 7
+    assert len(every) == len(full) == 24 and len(RUNS) == 6
     monkeypatch.setitem(settings.SETTING_EDGES, MODE, full)    # reachability is proved over the whole product
     assert {store._es_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in full} == set(every)
     monkeypatch.undo()

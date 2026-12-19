@@ -32,6 +32,19 @@ def test_a_dropped_row_leaves_a_pair_uncovered_which_the_checker_reports():
         assert settings.uncovered_pairs(rows[:drop] + rows[drop + 1:], every)
 
 
+def test_every_row_of_the_real_neon_and_es_sets_covers_a_pair_no_other_row_does():
+    from tools.visualizer_replay import pairwise_sets as sets
+
+    drawable = {'neon': list(product(*sets.NEON_LEVELS)),
+                'es': [row for row in product(*sets.ES_LEVELS) if sets.es_drawn(row)]}
+    for name, rows in (('neon', sets.neon_rows()), ('es', sets.es_rows())):
+        assert not sets.uncovered_pairs(rows, drawable[name])
+        for i, row in enumerate(rows):
+            others = rows[:i] + rows[i + 1:]
+            assert sets.pairs_of([row]) - sets.pairs_of(others), (name, row)   # no row is redundant
+            assert sets.uncovered_pairs(others, drawable[name])               # mutation: dropping it loses coverage
+
+
 def test_impossible_combinations_are_never_chosen_and_their_pairs_are_only_the_drawable_ones():
     levels = ((False, True), ('a', 'b'), (False, True))
     banned = lambda row: not (row[1] == 'b' and not row[2])            # noqa: E731
@@ -44,7 +57,7 @@ def test_impossible_combinations_are_never_chosen_and_their_pairs_are_only_the_d
 def test_the_declared_branch_sets_have_their_sizes_and_cover_every_switch_pair():
     neon = settings._neon_edges()
     es = settings._es_edges()
-    assert (len(neon), len(es)) == (9, 7)
+    assert (len(neon), len(es)) == (9, 6)
     assert len(settings._neon_edges(True)) == 192 and len(settings._es_edges(True)) == 24
     assert set(neon) <= set(settings._neon_edges(True)) and set(es) <= set(settings._es_edges(True))
     assert not settings.uncovered_pairs(settings.pairwise_rows(settings._NEON_LEVELS), list(product(*settings._NEON_LEVELS)))

@@ -86,7 +86,7 @@ to the existing modes (operator, 19 Dec). So the two layers do different jobs.
 - **P stays minimal and is re-captured in batches.** Per mode it is the canonical window plus a pairwise branch set
   (decided 19 Dec, the operator asking for a middle ground): every value of every branch switch, and every pair of
   values of any two switches, appears in some run. Neon Lake's full product of 192 becomes 9 runs (about 19 min to
-  about 1 min), Extruded Spectrum's 24 becomes 7. A drawing break that needs one switch or two switches together is
+  about 1 min), Extruded Spectrum's 24 becomes 6 (7 before redundant rows were dropped). A drawing break that needs one switch or two switches together is
   caught; only one that needs three or more at once can pass. The ladder it was chosen from, cheapest first: the
   canonical window alone (misses any break in a branch drawing); plus all switches on and all off (each switch drawn
   both ways, but a break visible only in a mix passes); pairwise; the full product. It is re-captured once after each
@@ -96,7 +96,7 @@ to the existing modes (operator, 19 Dec). So the two layers do different jobs.
   greedy pick, first row in product order that covers the most uncovered pairs) and `reactivity_store.uncovered_variants`
   judges it. For Neon Lake (`_neon_edges`: glow, sky, celestial body/rays, marks, lines, reflection, terrain origin: 9
   runs) and Extruded Spectrum (`_es_edges`: smooth edges, bar fill, reflection, ghost, over the 22 classes that draw
-  something: 7 runs) the contract is that every pair of values of any two switches that some drawable program variant
+  something: 6 runs) the contract is that every pair of values of any two switches that some drawable program variant
   holds is in the canonical or a sentinel run, which includes every value of every switch. It is not that every program
   variant (192 and 22) is reached. What it catches: a break that needs one switch, or two together (the whole of what a
   mix needs in practice: a pass that is skipped, bound or sorted wrongly under one setting or a pair). What it cannot
