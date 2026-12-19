@@ -169,8 +169,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
   for it is thrown away by the settings rework. (2) The full build. (3) The settings architecture in full, all ten
   proposals ([Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md), promoted 19 Dec:
-  proposal 10's cost contracts first, then 5 and 8, 3, 1 with 4, 2 and 6; 9 at SMP; 7 moot once 1-4 land; delete the
-  memos it replaces), lead with the Opus helper. The cost contracts (`CONTRACTS` in
+  proposal 10's cost contracts first, then 5 and 8, 3, 1 with 4, 2 and 6; 9 deferred with SMP (not current work); 7 moot
+  once 1-4 land; delete the memos it replaces), lead with the Opus helper. The cost contracts (`CONTRACTS` in
   `tests/test_settings_visualizer_route_write_cost.py`) gate every later step beside the L compares: a step that makes a
   path cheaper lowers its line in the same commit. So does `tests/test_settings_no_disk_on_gui_thread.py` (proposal 8:
   no settings or preset file access on the GUI thread, the dialogs' file actions included). **Box 4, the tools and suite
