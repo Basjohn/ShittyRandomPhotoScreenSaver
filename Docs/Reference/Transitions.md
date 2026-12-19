@@ -698,6 +698,11 @@ Each foundation slice adds what it learned here.
 - A lit shell in a field of embers reads as glass by what it mirrors: a crisp pale line plus a string of seeded hot
   points just inside it (one per ~9 px of circumference, more on the light side) and sparse points on the face. A
   brighter or wider Fresnel band alone read as a golden marble; filling the interior read as amber.
+- Never key a shell's seeded points to a whole count that follows its size in pixels: each step of the count moved
+  every point, so a breathing shell's rim reshuffled (Lit Glass, 18 Dec audit: 10% of a large shell's rim points kept
+  their places over a 4% change of radius). Count by octaves instead: two octaves share the rim, each cell keyed by
+  its own octave, and as the shell grows each finer point is born and each coarser one lapses at a size of its own
+  (93% kept over the same change).
 - Light added on top of OIT glass (`sceneTransparent(rgb * alpha + light, alpha)`) brightens without adding coverage:
   the weighted average returns it exactly where one layer covers the pixel.
 - Glitter is a broad glint on tiny beads: the bead glint's lobe exponent at 2-4 px is a few units, so it fills the

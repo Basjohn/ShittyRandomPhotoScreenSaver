@@ -105,11 +105,12 @@ vec4 behindAt(vec3 viewPoint, float blurPx) {
 }
 #ifdef EB_CLEAR_GLASS
 // The same, far softer, for clear glass: many points, the bright ones held back, so thin weed never prints as dots.
-vec4 behindSoft(vec3 viewPoint, float blurPx) {
+// ``fade``: px in from the frame's edge over which it is trusted (60 at least; nothing off the frame is ever trusted).
+vec4 behindSoft(vec3 viewPoint, float blurPx, float fade) {
     vec4 clip = uProjection * vec4(viewPoint, 1.0);
     if (clip.w <= 0.0) return vec4(0.0);
     vec2 px = ndcToUv(clip.xy / clip.w) * uFrameSize, inside = min(px, uFrameSize - px);
-    float trust = smoothstep(0.0, 60.0, min(inside.x, inside.y));
+    float trust = smoothstep(0.0, max(fade, 60.0), min(inside.x, inside.y));
     if (trust <= 0.0) return vec4(0.0);
     vec4 sum = vec4(0.0);
     for (int i = 0; i < 48; ++i) {
@@ -189,14 +190,26 @@ vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, 
     // rim), and past 28 px the face's grid is fixed on the sphere (4 cells a radius), so a large shell holds about ten
     // soft points that keep their places as it breathes, never hundreds of sharp ones (operator, 18 Dec: Deep Red's
     // shells read as covered in other bubbles' dots). Shells under 28 px and beads keep the 9 px / 7 px grids.
+    // The rim's cells follow the shell's size by octaves, never by whole counts: each time a breathing shell's count
+    // stepped, every point round its rim jumped (18 Dec audit). Two octaves share the rim (``cells`` and twice as many,
+    // each keyed by its own octave, so a point keeps its place on the rim); as the shell grows through the octave each
+    // finer point is born, and each coarser one lapses, at a size of its own: points come and go one at a time.
     float around = atan(normalView.y, normalView.x) * 0.159155 + 0.5;
-    float count = max(floor(min(pixels * 0.7, 12.0 + pixels * 0.3)), 3.0);
-    float cell = around * count;
-    uint key = uint(int(floor(cell)) + 4096) ^ uint(seed * 16777215.0) * 0x9e3779b9u;   // integer hash (R-94)
-    float pick = sceneRandom(key, 211u, 3u), place = sceneRandom(key, 223u, 5u);
-    float inset = 1.5 + place * min(0.22 * pixels, 6.6 + 0.08 * pixels);
-    float along = (fract(cell) - 0.5) * 6.2832 * pixels / count;  // px along the rim from the point
-    float embers = exp(-(along * along + pow(edge - inset, 2.0)) / 1.4) * step(0.5 - 0.4 * side, pick) * (0.4 + side);
+    float count = max(min(pixels * 0.7, 12.0 + pixels * 0.3), 3.0);
+    float octave = floor(log2(count / 3.0)), cells = 3.0 * exp2(octave), grown = count / cells - 1.0;
+    float embers = 0.0;
+    for (int o = 0; o < 2; ++o) {
+        float n = cells * float(1 + o), cell = around * n;
+        uint key = uint(int(floor(cell)) + 4096) ^ uint(seed * 16777215.0) * 0x9e3779b9u
+                 ^ uint(octave + float(o)) * 0x632be5abu;                                   // integer hash (R-94)
+        float pick = sceneRandom(key, 211u, 3u), place = sceneRandom(key, 223u, 5u);
+        float born = 0.05 + 0.9 * sceneRandom(key, 239u, 5u), held = smoothstep(born - 0.05, born + 0.05, grown);
+        float inset = 1.5 + place * min(0.22 * pixels, 6.6 + 0.08 * pixels);
+        float along = (fract(cell) - 0.5) * 6.2832 * pixels / n;  // px along the rim from the point
+        embers += exp(-(along * along + pow(edge - inset, 2.0)) / 1.4) * step(0.5 - 0.4 * side, pick)
+                * (o == 0 ? 1.0 - held : held);
+    }
+    embers *= 0.4 + side;
     float facePx = max(7.0, 0.25 * pixels), faceSoft = min(facePx / 7.0, 3.0);
     vec2 face = normalView.xy * pixels / facePx;
     uint faceKey = uint(int(floor(face.x)) + 4096) * 0x8da6b343u ^ uint(int(floor(face.y)) + 4096) * 0xd8163841u
@@ -389,6 +402,27 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
 // past the angle that lets light through, its skin mirrors the same surroundings in two broken lines. The opening above
 // mirrors as a ragged patch that runs into the edge, and again upside down on the far wall. What shows through has
 // crossed the water already, so only the bubble's own light takes the veil in front of it.
+// A noise read round the edge by angle (``at``: its coordinate, ``turn``: the noise units in one turn of ``angle``).
+// atan's cut, straight out left of the middle, stepped it into a hard line across the rim (Kelp Cathedral, 18 Dec): near
+// the cut it is read halfway from the same noise a turn on, so both sides of the cut meet; elsewhere it is unchanged.
+float glassAround(vec2 at, float angle, float turn, uint salt) {
+    float n = skyNoise2(at, salt), join = 0.5 * smoothstep(2.53, 3.1415927, abs(angle));
+    return join > 0.0 ? mix(n, skyNoise2(at - vec2(sign(angle) * turn, 0.0), salt), join) : n;
+}
+// The way the lens bends the view through it (``r``: the sine of the ray's angle to the normal). Where it stops letting
+// light through (r = 1 / 1.17) the bent view meets the mirrored one, but swings through a fifth of a turn in the last
+// pixel before it, and stepped from pixel to pixel: a hard edge inside the rim (Kelp Cathedral, 18 Dec). Over the last
+// few pixels it eases into the mirrored view it meets, so the turn is soft.
+vec3 glassBent(vec3 rayView, vec3 normalView, float r, float pixels) {
+    vec3 leaves;
+    vec3 bent = sceneSphereRefraction(rayView, normalView, 1.17, leaves);
+    float fold = smoothstep(0.8547 - clamp(10.0 / max(pixels, 1.0), 0.004, 0.05), 0.8547, r);
+    return fold > 0.0 ? normalize(mix(bent, reflect(rayView, normalView), fold)) : bent;
+}
+vec2 glassOnScreen(vec3 viewPoint) {
+    vec4 clip = uProjection * vec4(viewPoint, 1.0);
+    return ndcToUv(clip.xy / max(clip.w, 1e-4)) * uFrameSize;
+}
 vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, float seed) {
     float facing = clamp(dot(normalView, -rayView), 0.0, 1.0);
     float r = sqrt(max(1.0 - facing * facing, 0.0)), edge = (1.0 - r) * pixels;
@@ -401,15 +435,26 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec2 light = vec2(dot(toLight, across), dot(toLight, upward));
     vec2 side = light / max(length(light), 1e-3);
     // Through it: the frame behind, bent outward more and more toward the edge.
-    vec3 leaves;
-    vec3 bent = sceneSphereRefraction(rayView, normalView, 1.17, leaves);
+    vec3 bent = glassBent(rayView, normalView, r, pixels);
+    // Where the bent view leaves the frame it falls back to the water behind this pixel, over 60 px of the frame; but
+    // toward the rim the lens squeezes the view, and those 60 px passed in a pixel or two: a hard edge cut across the
+    // rim's top (Kelp Cathedral, 18 Dec). How far the view moves for one pixel out across the bubble lengthens that fade
+    // (inward only: nothing off the frame is trusted) to a few pixels of the bubble, so it is a gradient wherever it
+    // falls.
+    vec3 outward = r > 1e-4 ? (normalView + rayView * facing) / r : across;
+    float r1 = min(r + 1.0 / max(pixels, 1.0), 0.99995);
+    vec3 next = -rayView * sqrt(1.0 - r1 * r1) + outward * r1;
+    float sweep = length(glassOnScreen(pointView + glassBent(rayView, next, r1, pixels) * 5.0)
+                         - glassOnScreen(pointView + bent * 5.0));
     vec3 here = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
     // As soft as the bubble is wide, for the bend squeezes a wide view into it: light and colour come through, never a
     // drawn line (a ray behind it bent into a sharp meridian, and the bubble read as a glass marble).
-    vec4 behind = behindSoft(pointView + bent * 5.0, clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0));
+    vec4 behind = behindSoft(pointView + bent * 5.0, clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0),
+                             min(sweep, 40.0) * clamp(0.06 * pixels, 4.0, 16.0));
     vec3 seen = mix(here, behind.rgb, behind.a * smoothstep(3.0, 9.0, pixels));
     // Lit a little from within, darkest in the ring where the light turns away.
-    float band = exp(-pow((r - 0.885) / 0.060, 2.0)) * smoothstep(5.0, 12.0, pixels) * (0.45 + 0.75 * skyNoise2(vec2(atan(at.y, at.x) * 2.5 + 9.0, seed * 53.0), 137u));
+    float angle = atan(at.y, at.x);
+    float band = exp(-pow((r - 0.885) / 0.060, 2.0)) * smoothstep(5.0, 12.0, pixels) * (0.45 + 0.75 * glassAround(vec2(angle * 2.5 + 9.0, seed * 53.0), angle, 15.707963, 137u));
     vec3 colour = seen * (1.02 + 0.16 * (1.0 - smoothstep(0.15, 0.80, r)) * glassLight - 0.32 * band);
     float alpha = mix(0.80, 0.98, smoothstep(0.30, 0.85, r));
     // Its skin, where it mirrors: what stands beside it in the frame, the water's own light where the frame ends.
@@ -420,8 +465,8 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     float lit = 0.5 + 0.5 * dot(at / max(r, 1e-3), side), under = 1.0 - lit;
     vec3 water = mix(uSkyTint, uShaftColour, 0.75);
     // Never the same twice along it: heavy toward the light and opposite it, broken in between.
-    float way = atan(at.y, at.x) * 1.2732395, uneven = skyNoise2(vec2(way * 2.0 + 40.0, seed * 37.0), 113u);
-    float broken = smoothstep(0.46, 0.72, skyNoise2(vec2(way * 3.6 + 60.0, seed * 91.0), 127u));
+    float way = angle * 1.2732395, uneven = glassAround(vec2(way * 2.0 + 40.0, seed * 37.0), angle, 16.0, 113u);
+    float broken = smoothstep(0.46, 0.72, glassAround(vec2(way * 3.6 + 60.0, seed * 91.0), angle, 28.8, 127u));
     float line = clamp(0.015 * pixels, 0.55, 1.3) * (0.60 + 0.9 * pow(lit, 4.0) + 0.5 * pow(under, 5.0)), wider = length(vec2(line, glassSoft));
     float rim = exp(-pow((edge - wider) / wider, 2.0)) * line / wider;          // spread by the lens, its light the same
     float arc = exp(-pow((edge - (0.050 + 0.085 * uneven) * pixels) / length(vec2(max(0.016 * pixels, 0.6), glassSoft)), 2.0)) * smoothstep(9.0, 18.0, pixels)

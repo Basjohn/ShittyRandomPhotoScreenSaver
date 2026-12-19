@@ -35,28 +35,6 @@ of the expanded Visualizer card.
   mode switch with no lasting latency, in Performance's click box); the heightfield during a GC heap census (the opt-in
   `--life` diagnostic's); Ctrl+\'s grab (the release-capture key, operator 19 Dec); Settings opening at 00:34:03 (paused
   by design).
-- [ ] **Extruded Bubble: a hard-edged dark sliver on some bubbles' inner top rim (Kelp Cathedral, 18 Dec).** A short
-      dark crescent cut off by a horizontal edge, seen at 3x on orbiting Kelp stills
-      (`extruded_bubble/live_check/20261218_ebvrs_kelp_orbit/orbit_pairs_3x.png`, the 23 s pair) and on the VRS-off
-      still (`20261218_ebvrs_kelp_stills_off`, top crop): not VRS. Suspect the reflection probe (a cube face seam or the
-      probe backdrop's edge) or the reflected surface window; compare with
-      `Docs/Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png` before touching anything (strict
-      parity).
-  Investigated 18 Dec (no code yet). At 6x (`20261218_ebvrs_kelp_orbit/rim_sliver_6x.png`) a dark band in the rim's
-  reflected and refracted content ends at a hard straight line. Not the screen-edge fallback (`behindAt` fades over 60
-  px) and not per-face blurring (`native/core/shaders/cube_prefilter.frag` filters by direction across faces). Lead: a
-  probe face stored or read in the wrong row order on Vulkan (the prefilter keeps OpenGL's cube rows, read through
-  `fragPixel`), a mismatched seam where a reflection crosses a face edge. Steps: (1) the same frozen Kelp frame through
-  the EB Studio adapter on Vulkan and on OpenGL: clean on OpenGL means Vulkan's probe; (2) a probe debug view, the six
-  faces as a cross at level 0 and the blurred levels, on both APIs, to name the flipped face; (3) fix at the owner (the
-  probe capture's face rotation or the prefilter's row read), prove with `native_stream_player --against` the OpenGL
-  frame and judge against `Kelp_Cathedral_DarkerGoal.png`.
-- [ ] **Extruded Bubble Lit Glass: the rim's hot points all reshuffle each time a shell's cell count steps (18 Dec,
-  Sonnet audit of 6a75c49bf; pre-existing).** `litGlassLight` places the rim points in `floor(count)` cells round the
-  rim, and `count` follows the shell's radius in pixels, so as a shell breathes or moves in depth every rim point jumps
-  at each integer step: every 1.43 px of radius before 6a75c49bf, every 3.3 px past 30 px after it (rarer, not gone).
-  Fix: key the rim cells to something a breathing shell keeps (the shell's seed and world radius, or a count
-  quantised with hysteresis), then judge a breathing large shell at 3x before and after.
 - [ ] **Two GUI stalls the trace cannot attribute (the operator's run, 18 Dec 17:28:22-24, D1).** 260 and 298 ms, the
   GUI thread inside `app.exec()` (native) with the silence between the native draw and its swap, so a present held
   outside Python; no slow callback, no usage sample, none of the lead's runs then (the GitHub build was downloading
