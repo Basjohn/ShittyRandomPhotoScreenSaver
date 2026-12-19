@@ -60,7 +60,11 @@ transparent frame:
      (bilinear, premultiplied) onto the scene; the sprites stay full resolution. Lossy, so 3x sheets of near giants and
      rims at 4K go to the operator. First split the step's time: the gather against the sprites (one instanced quad per
      texel of the read level, `PostStages::recordDefocusOnto`), on OpenGL through `time_defocus_draws`
-     (`stage_gather_gpu_ns`, `stage_sprites_gpu_ns`) or on Vulkan by an A/B with `drawSprites` off; cut the larger.
+     (`stage_gather_gpu_ns`, `stage_sprites_gpu_ns`) or on Vulkan by an A/B with `drawSprites` off (`mode_content.cpp`'s
+     call passes `defocusRadius(index) >= 0.5f`); cut the larger. One build carries both as opt-in `stage_control`s
+     (skip the defocus sprites; the gather at half resolution into its own target, then one full-resolution composite),
+     so `native_stream_cost.py` measures baseline, no sprites and half gather from one module, and the half gather's
+     frames give the 3x sheets; the control becomes the mode's choice only once accepted.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
