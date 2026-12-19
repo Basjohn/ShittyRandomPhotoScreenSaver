@@ -1806,12 +1806,25 @@ def covers_all_material(structured, material) -> bool:
     return {rs.material_key(item) for item in structured} == {rs.material_key(item) for item in material}
 
 
-def stage_store_files(files, staged: Path, out: Path, *, complete: bool, replace_backend: bool) -> dict:
+def whole_store_files(file_layers: dict, structured, material, *, convert: bool) -> dict:
+    """Store file -> whether this capture re-draws it wholly, judged per file: an L file by a capture of every L run of
+    the mode's ``material``, a P file by one of every P run, so a P-only re-baseline replaces the P files without
+    re-taking L. A conversion re-draws nothing (it re-stores the runs it proves)."""
+    whole = {}
+    for file, (layer, _api) in file_layers.items():
+        chosen = [item for item in structured if layer in item.get('layers', ())]
+        declared = [item for item in material if layer in item.get('layers', ())]
+        whole[file] = bool(declared) and not convert and covers_all_material(chosen, declared)
+    return whole
+
+
+def stage_store_files(files, staged: Path, out: Path, *, complete: "bool | dict", replace_backend: bool) -> dict:
     """Copy the existing store ``files`` into ``staged`` for a capture. A store drawn under another graphics API than
     this process's (``quick_backend_api``; one without ``drawn_on`` is OpenGL-made) is replaced only by a capture of the
     mode's whole material and only with ``replace_backend``: it is then not copied, but kept in ``out`` as
     ``*.before.json.xz``. Returns file name -> the API it was drawn under, for each one replaced. Otherwise it is copied
-    and a scoped capture into it is refused by ``reactivity_store.check``."""
+    and a scoped capture into it is refused by ``reactivity_store.check``. ``complete`` is one answer for every file or
+    a mapping file -> whether the capture covers every run of the material that file holds (its layer's)."""
     import shutil
     from rendering.quick.bootstrap import quick_backend_api
     from tools.visualizer_replay import reactivity_store as rs
@@ -1824,7 +1837,8 @@ def stage_store_files(files, staged: Path, out: Path, *, complete: bool, replace
             made = rs.load(source).get('drawn_on') or rs.OLD_DRAWN_ON
         except Exception:                                    # unreadable: copied as it is, the capture's own checks judge it
             made = quick_backend_api()
-        if complete and made != quick_backend_api():
+        whole = complete.get(source, False) if isinstance(complete, dict) else complete
+        if whole and made != quick_backend_api():
             if not replace_backend:
                 raise rs.BackendMismatch(
                     f"{source.name} was drawn under {made}, this run draws under {quick_backend_api()}: a capture of the "
@@ -1927,7 +1941,7 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
         staged = Path(temporary)
         # A capture of the mode's whole material under another graphics API than the store was drawn under replaces the
         # store (every run is re-drawn); a scoped one keeps it and is refused by ``check`` (a mixed store means nothing).
-        complete = covers_all_material(structured, frozen_material) and not kwargs.get('convert')
+        complete = whole_store_files(file_layers, structured, frozen_material, convert=bool(kwargs.get('convert')))
         replaced = stage_store_files(files, staged, Path(out), complete=complete, replace_backend=replace_backend)
         report = _baseline_runs(mode, action, runs, store=staged, **kwargs)
         if replaced:

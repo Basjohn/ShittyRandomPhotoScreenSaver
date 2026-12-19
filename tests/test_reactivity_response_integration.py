@@ -311,3 +311,21 @@ def test_a_vulkan_identity_run_exits_cleanly(mode):
         pytest.skip("release/native_module was built from another commit than this checkout")
     assert "COMPLETE" in done.stdout, done.stdout[-600:] + done.stderr[-600:]
     assert done.returncode == 0                                      # a native crash at exit is -1073741819 / 139
+
+
+def test_whole_store_files_judges_each_file_by_its_own_layer(tmp_path, monkeypatch):
+    """A P-only capture of every P run re-draws the P files wholly and leaves the L file scoped (19 Dec: the Waveform P
+    re-baseline was refused because the L-only windows were not in a P capture); a conversion re-draws nothing."""
+    def item(name, layers):
+        return {"role": "window", "recording": "r", "window": name, "run": "", "layers": list(layers)}
+    a, b, c = item("a", "LP"), item("b", "L"), item("c", "LP")
+    material = [a, b, c]
+    l_file, p_file = tmp_path / "m_L.json.xz", tmp_path / "m_P_vulkan.json.xz"
+    layers = {l_file: ("L", None), p_file: ("P", "vulkan")}
+    assert identity.whole_store_files(layers, [a, c], material, convert=False) == {l_file: False, p_file: True}
+    assert identity.whole_store_files(layers, [a, b, c], material, convert=False) == {l_file: True, p_file: True}
+    assert identity.whole_store_files(layers, [a], material, convert=False) == {l_file: False, p_file: False}
+    assert identity.whole_store_files(layers, [a, b, c], material, convert=True) == {l_file: False, p_file: False}
+    # Mutation control: judging the P file against the whole material (the old rule) refuses the P-only capture.
+    assert not identity.covers_all_material([a, c], material)
+
