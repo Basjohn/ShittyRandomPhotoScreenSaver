@@ -58,7 +58,9 @@ transparent frame:
      and the highlight sprites. An exact gather early-out was rejected before (77 pixels differed,
      Scene3D_Resources.md). Plan: the gather into a half-resolution target, then one full-resolution composite
      (bilinear, premultiplied) onto the scene; the sprites stay full resolution. Lossy, so 3x sheets of near giants and
-     rims at 4K go to the operator.
+     rims at 4K go to the operator. First split the step's time: the gather against the sprites (one instanced quad per
+     texel of the read level, `PostStages::recordDefocusOnto`), on OpenGL through `time_defocus_draws`
+     (`stage_gather_gpu_ns`, `stage_sprites_gpu_ns`) or on Vulkan by an A/B with `drawSprites` off; cut the larger.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
