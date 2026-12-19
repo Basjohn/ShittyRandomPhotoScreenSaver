@@ -7,8 +7,7 @@
 
 #include <vulkan/vulkan.h>
 
-#include <string>
-#include <vector>
+#include <QtCore/QList>
 
 #if defined(SRPSS_HAS_DLSS)
 #include <nvsdk_ngx_vk.h>
@@ -38,30 +37,43 @@ QString hexResult(unsigned long long value)
 constexpr char kProjectId[] = "6f1d2c84-93b7-4e0a-a5c1-3e8b9d27f416";
 constexpr char kEngineVersion[] = "1.0";
 
+// A path as NGX's wide string, in a fixed buffer: the core imports nothing from msvcp140 (the import check: the
+// process's copy is shiboken6's), so no std::wstring or std::vector here.
+struct WidePath
+{
+    wchar_t text[1024] = {};
+    explicit WidePath(const QString &path = QString())
+    {
+        const QString native = QDir::toNativeSeparators(path).left(1023);
+        text[native.toWCharArray(text)] = 0;
+    }
+    bool empty() const { return text[0] == 0; }
+};
+
 // Where NGX writes its logs and cache: the user's cache folder, never the repository or the install folder.
-std::wstring ngxDataPath()
+QString ngxDataPath()
 {
     QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     if (base.isEmpty())
         base = QDir::tempPath();
     const QString path = QDir(base).filePath(QStringLiteral("srpss_ngx"));
     QDir().mkpath(path);
-    return QDir::toNativeSeparators(path).toStdWString();
+    return path;
 }
 
 struct Discovery
 {
-    std::wstring dataPath = ngxDataPath();
-    std::wstring moduleDir;
+    WidePath dataPath { ngxDataPath() };
+    WidePath moduleDir;
     const wchar_t *paths[1] = { nullptr };
     NVSDK_NGX_FeatureCommonInfo common = {};
     NVSDK_NGX_FeatureDiscoveryInfo info = {};
 
     explicit Discovery(const QString &dir = QString())
-        : moduleDir(QDir::toNativeSeparators(dir).toStdWString())
+        : moduleDir(dir)
     {
         if (!moduleDir.empty()) {           // NGX looks for nvngx_dlss there as well as beside the executable
-            paths[0] = moduleDir.c_str();
+            paths[0] = moduleDir.text;
             common.PathListInfo.Path = paths;
             common.PathListInfo.Length = 1;
         }
@@ -71,7 +83,7 @@ struct Discovery
         info.Identifier.v.ProjectDesc.ProjectId = kProjectId;
         info.Identifier.v.ProjectDesc.EngineType = NVSDK_NGX_ENGINE_TYPE_CUSTOM;
         info.Identifier.v.ProjectDesc.EngineVersion = kEngineVersion;
-        info.ApplicationDataPath = dataPath.c_str();
+        info.ApplicationDataPath = dataPath.text;
         info.FeatureInfo = &common;
     }
 };
@@ -87,7 +99,7 @@ QJsonObject dlssFacts(VkInstance instance, VkPhysicalDevice physical, VkDevice d
     facts.insert(QStringLiteral("requirements_result"), hexResult(quint32(supported)));
     facts.insert(QStringLiteral("feature_supported_bits"), double(quint32(requirement.FeatureSupported)));
     const NVSDK_NGX_Result init = NVSDK_NGX_VULKAN_Init_with_ProjectID(
-        kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, kEngineVersion, discovery.dataPath.c_str(), instance, physical,
+        kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, kEngineVersion, discovery.dataPath.text, instance, physical,
         device, gipa, gdpa, &discovery.common, NVSDK_NGX_Version_API);
     facts.insert(QStringLiteral("init_result"), hexResult(quint32(init)));
     if (NVSDK_NGX_FAILED(init)) {
@@ -142,8 +154,8 @@ QJsonObject fsrFacts(VkPhysicalDevice physical, VkDevice device, PFN_vkGetDevice
     ffxReturnCode_t result = functions.Query ? functions.Query(nullptr, &query.header) : FFX_API_RETURN_ERROR;
     QJsonArray versions;
     if (result == FFX_API_RETURN_OK && count > 0) {
-        std::vector<uint64_t> ids(count);
-        std::vector<const char *> names(count, nullptr);
+        QList<uint64_t> ids(qsizetype(count), 0);
+        QList<const char *> names(qsizetype(count), nullptr);
         query.versionIds = ids.data();
         query.versionNames = names.data();
         result = functions.Query(nullptr, &query.header);
