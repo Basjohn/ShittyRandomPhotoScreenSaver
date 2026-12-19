@@ -3,6 +3,7 @@ rule, the switch carried only while on, the on-variant program and geometry, the
 own parse of the on-variant program (ABI 69's ``scale``)."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -114,9 +115,12 @@ def test_the_applier_carries_the_upscale_only_while_on():
 def test_the_core_parses_the_on_variant_with_its_scale():
     from rendering import native
     from rendering.native.extruded_bubble_program import program
+    from rendering.native.mode import program_json
 
     core = native.load(MODULE_DIR)
     built = program((4, True, False, "upscale"))
-    layout = core.mode_program_layout(built["passes"], built["targets"])
+    declared, packs = program_json(built["passes"], built["targets"], built["streams"], built["buffers"],
+                                   built["images"], unread=built["unread"])
+    layout = json.loads(core.module.mode_program_layout(declared, packs))
     scales = {t["name"]: t.get("scale") for t in layout["targets"]}
     assert scales["scene"] == [2, 3] and scales["near"] == [2, 3] and scales["upscaled"] is None

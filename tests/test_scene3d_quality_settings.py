@@ -227,7 +227,9 @@ def test_visualizer_quality_views_share_3d_tab_keys_without_changing_art(qt_app,
     try:
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         features = getattr(get_visualizer_mode_descriptor(mode), "quality_features", ()) or ()
-        assert set(controls._combos) == {own_key, *(f"{mode}_{feature}" for feature, _ in features)}
+        from core.settings.scene3d_quality_features import QUALITY_FEATURES
+        shown = [feature for feature, _ in features if QUALITY_FEATURES[feature].shown]  # a hidden one has no row yet
+        assert set(controls._combos) == {own_key, *(f"{mode}_{feature}" for feature in shown)}
         general = page._combos["detail"]
         general.setCurrentIndex(general.findData("KAK"))
         own = controls._combos[own_key]
