@@ -1535,9 +1535,10 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         raise ValueError("expanded production-owner presentation requires delivery-only capture")
     if capture_end_input is not None and (not delivery_only or type(capture_end_input) is not int or capture_end_input < 1):
         raise ValueError("capture_end_input requires delivery-only and a positive exclusive input end")
-    if settings_file is not None and not acceptance:
-        raise ValueError("--settings-file is an acceptance run's fixture (--window/--run with --store); a plain run "
-                         "takes the code variant's settings (--variant), and would ignore it")
+    if settings_file is not None and not acceptance and deliveries is None:
+        raise ValueError("--settings-file is an acceptance run's fixture (--window/--run with --store) or a plain "
+                         "delivery run's (--deliveries); any other plain run takes the code variant's settings "
+                         "(--variant), and would ignore it")
     fixture_settings = load_settings_fixture(settings_file, mode) if settings_file is not None else None
     core = None
     if module_dir is not None:
@@ -2483,7 +2484,7 @@ def main(argv=None) -> int:
                              "only); without it the shipped Studio clip (a smoke check only)")
     parser.add_argument("--seconds", type=float, default=60.0)
     parser.add_argument("--variant", default="a", choices=("a", "b"))
-    parser.add_argument("--settings-file", type=Path, help="frozen acceptance fixture JSON")
+    parser.add_argument("--settings-file", type=Path, help="frozen fixture JSON: an acceptance run's, or a plain --deliveries run's settings")
     parser.add_argument("--start-input", type=int, help="first input to hash, inclusive (logic still starts at zero)")
     parser.add_argument("--end-input", type=int, help="last input to hash, exclusive")
     parser.add_argument("--run", default=None,
