@@ -17,6 +17,37 @@ three modes that should take the frame budget, and several lead reviews of the e
 
 ## 3. Side defects
 
+- [~] **A profile load dropped stored values the rename bridges exist to keep (found 19 Dec, settings proposal 5).**
+      `SettingsManager` merged the Visualizer defaults before the rename bridges ran (they ran in the normaliser
+      afterwards), so a stored `sphere_material`, the old Sphere response controls, the shared bar colours and, on a
+      profile at schema 13 or later, `extruded_bubble_ray_flicker` met a defaulted current key and were discarded: an
+      old profile's Chrome Sphere loaded Neutral and its Flicker 0.72 loaded 0.3 (the pre-change checkout, by
+      `control_old_vs_new.py`, evidence `settings/migrations_at_load`). Fixed on the proposal 5 branch: every migration
+      runs before the merge (`_migrate_visualizer_inputs_before_defaults`); awaiting the lead's audit.
+- [~] **Startup migration failures were logged at debug only (found 19 Dec, settings proposal 5).**
+      `SettingsManager.__init__` wrapped `_run_persisted_visualizer_schema_migrations`, the alias migration, the widget
+      capability migration, its dependency repair and `validate_and_repair` in `except Exception: logger.debug(...)`,
+      so a failed migration of user data left no trace in a normal log (a refused malformed Custom cache too). Fixed on
+      the proposal 5 branch: they log with `logger.exception`, as the visualizer load migration does; startup still
+      continues. Awaiting the lead's audit.
+- [ ] **Five spec tests are red on main since the settings epoch landed (found 19 Dec, settings proposal 5).**
+      `tests/test_visualizer_mode_settings_spec.py::test_devcurve_production_applier_writes_each_logical_control_once`,
+      `tests/test_bubble_spec_runtime.py::test_each_bubble_control_is_applied_once_per_actual_consumer`,
+      `tests/test_sphere_settings_spec.py::test_sphere_each_control_installs_once_and_freezes_only_on_logical_configuration`
+      and the three cases of
+      `tests/test_spectrum_settings_spec.py::test_spectrum_declared_input_migrations_apply_each_private_alias_once` fail
+      at 785d89be9 (run on a clean archive of it): the owner also receives `_spec_settings_epoch` twice
+      (`bump_settings_epoch` before and after every spec write, `widgets/spotify_visualizer/config_applier.py`), and the
+      test counts every attribute write. Next: the test counts control writes apart from the epoch and asserts the epoch
+      moved by two (the epoch's owner decides).
+- [~] **The preset repair tool kept retired card-growth keys a preset authored (found 19 Dec, settings proposal 5).**
+      `tools/visualizer_preset_repair.py` rewrote a preset with `spectrum_growth` kept, and
+      `tests/test_visualizer_presets.py` (`test_repair_tool_keeps_authored_values...`,
+      `test_repair_file_preserves_authored_metadata...`) pinned that with a retired key as its example of an authored
+      value. The loader drops the key (`RETIRED_CARD_GROWTH_KEYS`), so the file carried dead data. Fixed on the
+      proposal 5 branch: the tool drops what the loader drops, the tests take a current key as the authored example and
+      assert the growth keys go; awaiting the lead's audit.
+
 - [ ] **The identity run on Vulkan dies at process exit (found 19 Dec, recording the Kelp Habitat take).**
       `native_record_identity.py` prints COMPLETE, then the process ends in a native access violation (bash exit 139, no
       faulthandler output: after Python's finalisation or in native teardown), any mode (Spectrum, Extruded Bubble);

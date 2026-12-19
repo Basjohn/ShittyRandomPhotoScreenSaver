@@ -70,13 +70,13 @@ without the safe path below.
 - **Widget Opacity baseline (bridge, 21 Nov 2026).** `widgets.global.widget_opacity_adjust` is now an offset from
   `surface_opacity.WIDGET_OPACITY_BASE` (0 draws the base); it was measured from the authored density. A
   `widgets.global` without `opacity_base_version` holds an old-meaning value: before defaults merge
-  (`SettingsManager._migrate_widget_opacity_base_before_defaults`, and the SST widgets section in `sst_io.py`) the
-  value becomes stored minus the base (so its drawn look is unchanged) and the marker is written; the Style Overrides
-  save writes the marker too. Decision (lead, 21 Nov): a stored 0.0 (within float tolerance) is the old default, not
-  a choice, because a Settings save writes every value; it migrates to the new default (offset 0, drawing the base)
-  so the operator's intent, the new look for everyone at default, reaches nearly every profile. The cost: a user who
-  deliberately chose exactly 0.0 gets the clearer look. An absent value draws the base. Stored values above 1 - |base| clamp at
-  +1. *Blocked:* dropping the marker from the page save (the next load would shift the value again), or
+  (`SettingsManager._migrate_widget_opacity_base_before_defaults`, and the SST widgets section in `sst_io.py`) the value
+  becomes stored minus the base (so its drawn look is unchanged) and the marker is written; the Style Overrides save
+  writes the marker too. Decision (lead, 21 Nov): a stored 0.0 (within float tolerance) is the old default, not a
+  choice, because a Settings save writes every value; it migrates to the new default (offset 0, drawing the base) so the
+  operator's intent, the new look for everyone at default, reaches nearly every profile. The cost: a user who
+  deliberately chose exactly 0.0 gets the clearer look. An absent value draws the base. Stored values above 1 - |base|
+  clamp at +1. *Blocked:* dropping the marker from the page save (the next load would shift the value again), or
   default-merging before the bridge. Tests: `tests/test_widget_opacity_base.py`.
 - **Settings theme material tag (bridge, 8 Nov 2026).** A curated Settings theme's file name ends with its
   material tag, and the pack moved 41 pairs to Frosted, Mica or Smoked, renaming their files
@@ -95,13 +95,11 @@ without the safe path below.
   a mirror a user exported from the Theme Foundry before the fill stays Normal until re-exported. *Blocked:* a
   runtime fallback that reads the Settings theme's `backdrop.mode` to "repair" either case: that is a second
   resolver; the mirror stays the one owner.
-- **QSettings → JSON profile** (`core/settings/settings_manager.py`:
-  `_run_initial_migration` / `_migrate_from_qsettings`). Fires whenever
-  the profile has no settings file (neither the `settings_v3` set nor the older `settings_v2.json`), including after Reset.
-  *Blocked:* removing the bridge while the installer still clears the QSettings
-  tree (or vice versa); making Reset delete only the JSON; treating the
-  migration `except → clear()` as harmless. Any of these lets a retired
-  QSettings tree become authority again. The migration must **fail loud**, not
+- **QSettings → JSON profile** (`core/settings/settings_manager.py`: `_run_initial_migration` /
+  `_migrate_from_qsettings`). Fires whenever the profile has no settings file (neither the `settings_v3` set nor the
+  older `settings_v2.json`), including after Reset. *Blocked:* removing the bridge while the installer still clears the
+  QSettings tree (or vice versa); making Reset delete only the JSON; treating the migration `except → clear()` as
+  harmless. Any of these lets a retired QSettings tree become authority again. The migration must **fail loud**, not
   silently clear to defaults. Do not replace it with a second settings backend.
 - **Gmail plaintext OAuth token** (`core/gmail/gmail_bootstrap.py` reads/converts/
   deletes legacy `gmail_credentials.json`).
@@ -142,7 +140,11 @@ without the safe path below.
   `mode_activation`, v9 schema versioning, retired global/technical keys, Bubble
   gradient direction, Spectrum notch layout, Sphere finish/material keys, old
   snapshot wrappers). Current authority is the mode registry + per-mode
-  settings/preset contracts.
+  settings/preset contracts. Every one of these bridges is called, in one order, only by
+  `core/settings/visualizer_migrations.py`, where input is loaded: a stored profile at every load (before the
+  defaults merge), an SST import, a preset file and the frozen fixtures; the hot path refuses old input
+  (`LegacyVisualizerInput`) instead of migrating it (Settings_Architecture_For_Growth, proposal 5).
+  *Blocked:* calling a bridge from a normaliser, the model or a write path again.
   *Blocked:* using shipped manifests or defaults to overwrite authored preset
   files; flattening sparse/arbitrary authored preset numbering; retaining
   `enabled_modes` as a second dormancy representation. Widest cascade in the
@@ -209,8 +211,8 @@ without the safe path below.
   profile, or keeping its section "just in case".
 
 - **Retired visualizer keys** (`core/settings/visualizer_retired_modes.py`,
-  `strip_retired_visualizer_settings`, run on settings load/repair, import,
-  snapshot/preset restore and default normalization). Includes
+  `strip_retired_visualizer_settings`, run by the load migrations of `core/settings/visualizer_migrations.py`: a
+  stored profile at every load, an import, a preset file). Includes
   `spectrum_link_fill_border` (retired 2026-10-24, SC3): it was serialized but
   never read; Spectrum Fill and Border stay independent. Authored presets and
   frozen fixtures may still carry the leaf; input strips it
@@ -233,7 +235,7 @@ without the safe path below.
   and every `sine_`/`sinewave_` leaf leaves the section. A Sine Custom snapshot
   (nested `sine_wave` or flat `sine_wave.*`) is dropped from
   `visualizer_custom_presets` by `strip_retired_visualizer_custom_cache`
-  (called first in `normalize_visualizer_custom_snapshot_cache`); unknown
+  (called first in `migrate_visualizer_custom_cache`); unknown
   non-retired cache entries still fail loudly. Visualizer schema 14 re-runs the
   section and Custom-cache normalization once so the drop reaches disk. Loose
   Sine preset imports fail as an unknown mode (no silent remap); the installer
@@ -243,88 +245,89 @@ without the safe path below.
   *Blocked:* re-registering Sine (or keeping a gated stub) to read old state,
   or remapping a Sine selection to anything but the canonical default.
 
-- **Dashboard setting section:** persisted JSON, QSettings migration and SST imports promote the former `mc` section to `dashboard` at input boundaries; current `dashboard` values take precedence. The old key is removed on promotion and the JSON repair is persisted. Tests: `tests/test_dashboard_setting_migration.py`.
+- **Dashboard setting section:** persisted JSON, QSettings migration and SST imports promote the former `mc` section to
+  `dashboard` at input boundaries; current `dashboard` values take precedence. The old key is removed on promotion and
+  the JSON repair is persisted. Tests: `tests/test_dashboard_setting_migration.py`.
 
-- **Dashboard settings directory migration** (`core/settings/json_store.py`, at canonical path resolution): when `SRPSS_MC` exists and `SRPSS_Dashboard` does not, the entire directory moves without replacing a destination. If both exist, the Dashboard directory remains authoritative and both are preserved with a warning. Migration failures are logged and raised. Shared caches and credentials remain in `SRPSS`. Tests: `tests/test_dashboard_storage_migration.py`.
+- **Dashboard settings directory migration** (`core/settings/json_store.py`, at canonical path resolution): when
+  `SRPSS_MC` exists and `SRPSS_Dashboard` does not, the entire directory moves without replacing a destination. If both
+  exist, the Dashboard directory remains authoritative and both are preserved with a warning. Migration failures are
+  logged and raised. Shared caches and credentials remain in `SRPSS`. Tests:
+  `tests/test_dashboard_storage_migration.py`.
 
-- **MC Feeds snapshot adoption** (`core/feeds/mc_snapshot_bridge.py`, run once per
-  process by `FeedCacheStore` on the canonical shared root). Before the
-  2026-10-24 shared data-root rule, MC wrote Feeds snapshots/artwork to
-  `SRPSS_MC/cache/feeds`. The settings move may relocate them to `SRPSS_Dashboard/cache/feeds`; the bridge checks both paths and merge-moves them into `SRPSS/cache/feeds`
-  (missing files move; a collision keeps the newer mtime), then removes the
-  emptied MC cache folders and an empty `SRPSS_MC/steam`. The MC folder is
-  derived from the same base as the shared root, so relocated/isolated roots
-  never reach a real profile. Tests: `tests/test_feeds_mc_snapshot_bridge.py`.
-  *Horizon:* remove one release after 5.0.8, with its tests.
-  *Blocked:* copying instead of moving (two live copies), touching per-profile
-  files, or keeping per-profile Feeds caches to avoid the bridge.
+- **MC Feeds snapshot adoption** (`core/feeds/mc_snapshot_bridge.py`, run once per process by `FeedCacheStore` on the
+  canonical shared root). Before the 2026-10-24 shared data-root rule, MC wrote Feeds snapshots/artwork to
+  `SRPSS_MC/cache/feeds`. The settings move may relocate them to `SRPSS_Dashboard/cache/feeds`; the bridge checks both
+  paths and merge-moves them into `SRPSS/cache/feeds` (missing files move; a collision keeps the newer mtime), then
+  removes the emptied MC cache folders and an empty `SRPSS_MC/steam`. The MC folder is derived from the same base as the
+  shared root, so relocated/isolated roots never reach a real profile. Tests: `tests/test_feeds_mc_snapshot_bridge.py`.
+  *Horizon:* remove one release after 5.0.8, with its tests. *Blocked:* copying instead of moving (two live copies),
+  touching per-profile files, or keeping per-profile Feeds caches to avoid the bridge.
 
-- **Now Playing's retired artwork block factors** (`core/settings/fullscreen_overlays.py`,
-  `_bridge_artwork_factors`, inside the one normaliser `normalize_fullscreen_overlays`; plan 1B.7d, 2026-11-11).
+- **Now Playing's retired artwork block factors** (`core/settings/fullscreen_overlays.py`, `_bridge_artwork_factors`,
+  inside the one normaliser `normalize_fullscreen_overlays`; plan 1B.7d, 2026-11-11).
   `widgets.spotify_visualizer.fullscreen_overlays.now_playing` once carried `artwork_scale`, `artwork_width` and
   `artwork_height` (block factors written by Fullscreen Edit's 8 Nov parent handles). The artwork's size now has one
   carrier, its `artwork` child record; a stored value with those keys multiplies `artwork_scale x artwork_width` into
-  the record's `width_scale` and `artwork_scale x artwork_height` into its `height_scale` (an existing record
-  composes; the role's limits clamp; unit factors add nothing; a malformed factor reads as 1), so the artwork keeps
-  its drawn size. The keys are dropped; the persisted key itself is unchanged. Tests:
+  the record's `width_scale` and `artwork_scale x artwork_height` into its `height_scale` (an existing record composes;
+  the role's limits clamp; unit factors add nothing; a malformed factor reads as 1), so the artwork keeps its drawn
+  size. The keys are dropped; the persisted key itself is unchanged. Tests:
   `tests/test_visualizer_expansion_overlay_settings.py::test_a_value_stored_with_the_retired_artwork_factors_loads_them_into_the_artwork_record`
-  and the saved-profile load test in `tests/test_visualizer_expansion_fullscreen_edit.py` (plan 1B.7f/h); the raw
-  old file shape (never normalised by today's write path) is the fixture
+  and the saved-profile load test in `tests/test_visualizer_expansion_fullscreen_edit.py` (plan 1B.7f/h); the raw old
+  file shape (never normalised by today's write path) is the fixture
   `tests/fixtures/fullscreen_overlays_legacy_artwork_factors_profile.json`, loaded from disk by
   `test_a_raw_profile_file_with_the_retired_artwork_factors_loads_through_the_bridge` (remove it with the bridge).
-  *Horizon:* until the operator closes it (the factors exist only in profiles that used Fullscreen Edit's parent
-  handles between 8 and 11 Nov 2026).
-  *Blocked:* reading the factors in QML again (a second artwork size carrier), or renaming the persisted key.
+  *Horizon:* until the operator closes it (the factors exist only in profiles that used Fullscreen Edit's parent handles
+  between 8 and 11 Nov 2026). *Blocked:* reading the factors in QML again (a second artwork size carrier), or renaming
+  the persisted key.
 
 - **Now Playing's retired text-line parts** (`core/settings/fullscreen_overlays.py`, `_bridge_text_group`, inside
   `normalize_now_playing_children`, which the one normaliser `normalize_fullscreen_overlays` calls; plan 1C.3,
   2026-11-12). `widgets.spotify_visualizer.fullscreen_overlays.now_playing.child_geometry` once held records for the
-  `title` and `album` lines as parts of their own. They are now one text group part, `metadata` (the Media card's
-  role). A stored `title` record (offset, scale, alignment, anchor) becomes the `metadata` record when the value has
-  none (the title led the text and carried the block's flip and corner pin); an `album` record is dropped (the album
-  moves with the group); every other record and member is kept; a value without them is unchanged, so a second load
-  does nothing. Not bridged (unchanged members, compatible by construction): `text_width` now measures the block's
-  width beyond its natural artwork column, which is exactly the text box a 1B.7 value set beside a natural artwork,
-  so the block draws the same width (the artwork inside it is now reshaped by the Media artwork rule); `text_height` is now the block's height (a 1B.7 value at or above the natural
-  artwork height draws the same block; one below it, which drew nothing under 1B.7, now shrinks the block and its
-  artwork). Tests:
+  `title` and `album` lines as parts of their own. They are now one text group part, `metadata` (the Media card's role).
+  A stored `title` record (offset, scale, alignment, anchor) becomes the `metadata` record when the value has none (the
+  title led the text and carried the block's flip and corner pin); an `album` record is dropped (the album moves with
+  the group); every other record and member is kept; a value without them is unchanged, so a second load does nothing.
+  Not bridged (unchanged members, compatible by construction): `text_width` now measures the block's width beyond its
+  natural artwork column, which is exactly the text box a 1B.7 value set beside a natural artwork, so the block draws
+  the same width (the artwork inside it is now reshaped by the Media artwork rule); `text_height` is now the block's
+  height (a 1B.7 value at or above the natural artwork height draws the same block; one below it, which drew nothing
+  under 1B.7, now shrinks the block and its artwork). Tests:
   `tests/test_visualizer_expansion_overlay_settings.py::test_a_raw_profile_file_with_the_text_line_parts_loads_them_into_the_text_group`
-  with the raw old file `tests/fixtures/fullscreen_overlays_now_playing_text_lines_profile.json` (remove both with
-  the bridge), and the saved-profile load test in `tests/test_visualizer_expansion_fullscreen_edit.py`.
-  *Horizon:* until the operator closes it (the records exist only in profiles that used Fullscreen Edit's child
-  editing between 8 and 12 Nov 2026).
-  *Blocked:* re-adding `title` / `album` as roles beside the group (two owners of one line's place), or renaming the
-  persisted key or the `metadata` role.
-- **Now Playing's block base** (`core/settings/fullscreen_overlays.py`, `_bridge_base_width`, inside the one
-  normaliser; plan 1C.3, 12 Nov 2026). Since 12 Nov the Media artwork rule measures Now Playing's width share against
+  with the raw old file `tests/fixtures/fullscreen_overlays_now_playing_text_lines_profile.json` (remove both with the
+  bridge), and the saved-profile load test in `tests/test_visualizer_expansion_fullscreen_edit.py`. *Horizon:* until the
+  operator closes it (the records exist only in profiles that used Fullscreen Edit's child editing between 8 and 12 Nov
+  2026). *Blocked:* re-adding `title` / `album` as roles beside the group (two owners of one line's place), or renaming
+  the persisted key or the `metadata` role.
+- **Now Playing's block base** (`core/settings/fullscreen_overlays.py`, `_bridge_base_width`, inside the one normaliser;
+  plan 1C.3, 12 Nov 2026). Since 12 Nov the Media artwork rule measures Now Playing's width share against
   `now_playing.base_width`, the block's width stored once at its first size gesture in Fullscreen Edit (so that first
   sample moves nothing). Fullscreen Edit never writes a set block width (`text_width`) without a base. A value with a
-  set width and no base (the member missing or zero) was written before it: by 1B.7 (the text box) or by the first
-  1C.3 rule, which measured against the natural artwork, the gap and the text's minimum room. Its base is that
-  reference (`now_playing_text_room`: 2.5 ems, or the Media Controls bar's width, with the QML's pixel rounding), so
-  it draws exactly what that rule drew; a second load changes nothing. Tests: the bridge asserts in
+  set width and no base (the member missing or zero) was written before it: by 1B.7 (the text box) or by the first 1C.3
+  rule, which measured against the natural artwork, the gap and the text's minimum room. Its base is that reference
+  (`now_playing_text_room`: 2.5 ems, or the Media Controls bar's width, with the QML's pixel rounding), so it draws
+  exactly what that rule drew; a second load changes nothing. Tests: the bridge asserts in
   `tests/test_visualizer_expansion_overlay_settings.py::test_a_raw_profile_file_with_the_text_line_parts_loads_them_into_the_text_group`
   (the same raw fixture) and the drawn check in the saved-profile load test of
-  `tests/test_visualizer_expansion_fullscreen_edit.py`. *Horizon:* until the operator closes it.
-  *Blocked:* treating a set width without a base as an edited block (its artwork would step on the next touch).
-- **Visualizer preset references** (`core/settings/visualizer_preset_indices.py`, `preset_references` beside
-  the `preset_<mode>` indices; plan 1C.1, 12 Nov 2026; R-190). A stored preset is the slot index plus the preset's
-  identity (its authored name without the slot number), a signature of the catalogue it was chosen from and the
-  slot it was written with. While the catalogue is unchanged, or when a writer chose another slot since (the
-  stored index differs from the reference's slot: a selection made against the catalogue the process holds), the
-  index is the user's choice; when it changed (presets removed, renamed or
-  renumbered by an install or round of authoring), the identity decides: the same preset wherever it now sits,
-  Custom as Custom, else the mode's Preset 1. Presets are authored, mutable content: deleting or renaming one
-  needs no record anywhere and has no consequence beyond that quiet fallback (operator, 12 Nov 2026). One log line per repair, never a dialog, never a failed open; the settings load stores the
-  resolved reference once (`repair_preset_references`; a second load changes nothing). **Bridge:** a profile
-  written before 12 Nov 2026 has indices only: an index the catalogue still has keeps its slot, one past it falls
-  back to Preset 1, and the load writes the reference. Fixture:
-  `tests/fixtures/visualizer_preset_reference_old_profile.json`; tests:
-  `tests/test_visualizer_preset_references.py` (every curated mode; the real Settings dialog and Studio).
-  *Horizon:* the index-only bridge stays while shipped profiles may
-  predate references. *Blocked:* resolving by index alone after a catalogue change (a stored Custom silently
-  became a curated preset, a removed slot silently became its neighbour); and any list, record or test of the
-  shipped presets' names, counts or contents (a guard of that kind was merged and removed on 12 Nov 2026).
+  `tests/test_visualizer_expansion_fullscreen_edit.py`. *Horizon:* until the operator closes it. *Blocked:* treating a
+  set width without a base as an edited block (its artwork would step on the next touch).
+- **Visualizer preset references** (`core/settings/visualizer_preset_indices.py`, `preset_references` beside the
+  `preset_<mode>` indices; plan 1C.1, 12 Nov 2026; R-190). A stored preset is the slot index plus the preset's identity
+  (its authored name without the slot number), a signature of the catalogue it was chosen from and the slot it was
+  written with. While the catalogue is unchanged, or when a writer chose another slot since (the stored index differs
+  from the reference's slot: a selection made against the catalogue the process holds), the index is the user's choice;
+  when it changed (presets removed, renamed or renumbered by an install or round of authoring), the identity decides:
+  the same preset wherever it now sits, Custom as Custom, else the mode's Preset 1. Presets are authored, mutable
+  content: deleting or renaming one needs no record anywhere and has no consequence beyond that quiet fallback
+  (operator, 12 Nov 2026). One log line per repair, never a dialog, never a failed open; the settings load stores the
+  resolved reference once (`repair_preset_references`; a second load changes nothing). **Bridge:** a profile written
+  before 12 Nov 2026 has indices only: an index the catalogue still has keeps its slot, one past it falls back to Preset
+  1, and the load writes the reference. Fixture: `tests/fixtures/visualizer_preset_reference_old_profile.json`; tests:
+  `tests/test_visualizer_preset_references.py` (every curated mode; the real Settings dialog and Studio). *Horizon:* the
+  index-only bridge stays while shipped profiles may predate references. *Blocked:* resolving by index alone after a
+  catalogue change (a stored Custom silently became a curated preset, a removed slot silently became its neighbour); and
+  any list, record or test of the shipped presets' names, counts or contents (a guard of that kind was merged and
+  removed on 12 Nov 2026).
 
 ### Not debt — current input contracts (do not "simplify")
 
@@ -374,9 +377,9 @@ without the safe path below.
 
 ## Enforcement
 
-Each bridge owns its own input-compat test (and an old-input fixture); the seam
-descriptions above name the wider **same-commit cascade** each retirement must
-rehome/retire/re-floor. A bridge cannot be removed without updating its whole
-named cascade in that one change. Leaving the cascade "for the suite to find later" is a known source of broad-suite drift: tests can keep asserting
-a migration-era shape/owner/threshold/default after production has already superseded it, turning a local owner change
-into delayed unrelated failures. Rehome or retire the whole named cascade in the same change.
+Each bridge owns its own input-compat test (and an old-input fixture); the seam descriptions above name the wider
+**same-commit cascade** each retirement must rehome/retire/re-floor. A bridge cannot be removed without updating its
+whole named cascade in that one change. Leaving the cascade "for the suite to find later" is a known source of
+broad-suite drift: tests can keep asserting a migration-era shape/owner/threshold/default after production has already
+superseded it, turning a local owner change into delayed unrelated failures. Rehome or retire the whole named cascade in
+the same change.
