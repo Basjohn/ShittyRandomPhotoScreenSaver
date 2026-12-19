@@ -71,14 +71,17 @@ def _task_log_extra(category: str, *, sidecar_only: bool = False) -> dict[str, o
     return extra
 
 
-#: The longest period a Windows multimedia timer (Qt's precise timer there) accepts (``TIMECAPS.wPeriodMax``). Qt warns
-#: and downgrades a longer precise timer to a coarse one (the Weather refresh's 30 minutes did at every start).
-PRECISE_TIMER_MAX_MS = 1_000_000
+#: The longest recurring period that keeps Qt's precise timer. On Windows a precise timer is a multimedia timer
+#: (``timeSetEvent``), a scarce kind: measured on this Qt (6.12), the 17th live one in a process is refused with "Failed
+#: to create a precise timer ... downgrading to a coarse one", so every second- or minute-long refresh holding one
+#: starves the 20 ms ones. Qt's coarse timers hold the interval within 5 % and a Windows tick is 15.625 ms, so from
+#: 313 ms up (15.625 / 0.05) coarse is as accurate as the contract promises and takes no slot; shorter periods stay
+#: precise. (Qt itself keeps any interval under 20 ms on a multimedia timer whatever its type.)
+PRECISE_TIMER_MAX_MS = 312
 
 
 def recurring_timer_type(interval_ms: int) -> Qt.TimerType:
-    """A recurring timer's type: precise up to ``PRECISE_TIMER_MAX_MS``, coarse beyond it (what Qt's downgrade gives,
-    without the warning; at that length Qt keeps a coarse timer to whole seconds)."""
+    """A recurring timer's type: precise only up to ``PRECISE_TIMER_MAX_MS``, coarse beyond it."""
     return Qt.TimerType.PreciseTimer if int(interval_ms) <= PRECISE_TIMER_MAX_MS else Qt.TimerType.CoarseTimer
 
 
