@@ -4,7 +4,7 @@
 
 ## Summary
 
-The temporary checklist of side defects covers Extruded Bubble's glass losing its fill near the surface, an L settings
+The temporary checklist of side defects covers Extruded Bubble's surface glass and rim, an L settings
 fingerprint that omits a key three modes borrow, four watches with no work owed (an unreproduced Studio tooltip failure,
 an unreproduced rehearsal probe failure, an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall
 pair) and a lab check owed at reuse.
@@ -15,34 +15,15 @@ pair) and a lab check owed at reuse.
 
 ## 3. Side defects
 
-- [~] **Extruded Bubble's glass loses its fill partway up, the more the nearer the surface (operator, 19 Dec; native
-      too, seen for a few days).** Kelp's bubbles are right everywhere but where they meet the surface at the frame's
-      top (operator): there the upper part and the left and top of the ring show the surface's ripples sharp and
-      unbent. **The goal** is the operator's normal bubble (`.artifacts/evidence/visualizer/eb_glass_fill_20261219/
-      goal_normal_bubble_operator.png`): one crisp thin rim all round, two glints, a narrow darker ring just inside the
-      rim, the water behind seen clearly through the middle; every candidate is judged beside it, left and top included.
-      **Cause (measured 19 Dec):** `clearGlass` (`rendering/gl_programs/extruded_bubble_shade_glsl.py`) reads the frame
-      along the bent view; where that view leaves the frame (or points back at the eye) it falls back to `here`, the
-      unbent pixel. A fill-only diagnostic shows the normal bubble's narrow dark ring is the lens view compressing as
-      it swings into the mirrored one (r 0.81-0.85); on a bubble at the surface that swing leaves the frame on the left
-      and top, so the ring and the fill there become the unbent surface. A scan of a 20 s Kelp take finds the fallback
-      in 1339 of 1816 inputs. (An earlier "ruled out" was wrong: the diagnostic patched the GLSL text, but the packs
-      are prebuilt, so it never reached the GPU; `glass_patch.py` now bakes patched packs into a scratch folder.)
-      **Rejected against the goal (operator and Sonnet audit)** for views past the frame's edge were the following:
-      mirrored at the edge (rim step, dark crescent, doubled rim, crosshatch), squeezed into an edge band (hairlines,
-      light cut, blur; also moved in-frame views), the frame read along the opposite bend (the far ring shown twice),
-      the fallback softened (rims hazy, left still cut), and the probe (by design about 3 stops brighter: Probe Fill
-      lights it for reflections). **Scratch proposal only** in the evidence folder above under `optics_proposal/`
-      (`surface_1x.png`, `surface_3x.png`, `rise.webp`, `metrics.json`). The straight ray's distance to the surface gates a
-      lighting estimate for missing bent rays. Keep the part of the lens footprint inside the frame and reduce the
-      straight-through share with lost trust. Input 1055 has 82,569 red control pixels in the surface box and zero
-      in the normal box. The normal box and all of input 881 match exactly. Propose the look before landing.
-      **Next** run a native stream cost comparison and replay a different camera and light with the scratch packs.
-      Check the distance fade in motion and the cost of the extra 45 reads plus up to 48 at the boundary.
-      Preserve the 1055 normal box (770,690)-(1190,1060) and input 881 byte for byte. Compare the surface
-      (655,0)-(1180,480) at 1x and nearest 3x against goal and baseline. Reject a second rim, cut or focus change.
-      Replay scripts in `.artifacts/scratch/lead/surface_optics/`. Tools: `.artifacts/scratch/lead/glass_tools/` (main checkout; `glass_diag.py`,
-      `glass_patch.py`, `glass_scan.py`), the take and sheets under bead-base's `.artifacts/scratch/lead/glass/`.
+- [ ] **Extruded Bubble, surface glass (19 Dec).** Measure native stream cost against the previous packs
+      (45 extra reads plus up to 48 at the boundary) and check another camera and light. Keep the approved
+      fill in `.artifacts/evidence/visualizer/eb_glass_fill_20261219/optics_proposal/` as the visual reference.
+- [ ] **Rim follow-up after the fill checkpoint.** Isolate the left white line and abrupt top highlight on
+      input 1055 with baked Vulkan controls. Propose a gentler taper beside the goal and the checkpoint at
+      1x and nearest 3x. Check the rise in motion. Preserve one thin rim, both glints, a narrow inner ring
+      and the transparent centre. Require the normal box (770,690)-(1190,1060) and input 881 to match
+      exactly. Replay scripts in `.artifacts/scratch/lead/surface_optics/`, take in bead-base under
+      `.artifacts/scratch/lead/glass/kelp2/deliveries/`.
 - [ ] **Watch, no work owed: a Studio tooltip test failed once under the chunked suite's load (19 Dec, the suite after
       proposal 3).** `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`
       raised "the long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run

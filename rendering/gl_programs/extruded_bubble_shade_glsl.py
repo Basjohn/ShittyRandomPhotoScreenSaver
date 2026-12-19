@@ -436,11 +436,8 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec2 side = light / max(length(light), 1e-3);
     // Through it: the frame behind, bent outward more and more toward the edge.
     vec3 bent = glassBent(rayView, normalView, r, pixels);
-    // Where the bent view leaves the frame it falls back to the water behind this pixel, over 60 px of the frame; but
-    // toward the rim the lens squeezes the view, and those 60 px passed in a pixel or two: a hard edge cut across the
-    // rim's top (Kelp Cathedral, 18 Dec). How far the view moves for one pixel out across the bubble lengthens that fade
-    // (inward only: nothing off the frame is trusted) to a few pixels of the bubble, so it is a gradient wherever it
-    // falls.
+    // Fade in the missing light over at least 60 frame pixels. Near the rim one pixel of glass sweeps
+    // across many frame pixels, so widen the fade there to keep the transition gradual.
     vec3 outward = r > 1e-4 ? (normalView + rayView * facing) / r : across;
     float r1 = min(r + 1.0 / max(pixels, 1.0), 0.99995);
     vec3 next = -rayView * sqrt(1.0 - r1 * r1) + outward * r1;
@@ -449,14 +446,67 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec3 here = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
     // As soft as the bubble is wide, for the bend squeezes a wide view into it: light and colour come through, never a
     // drawn line (a ray behind it bent into a sharp meridian, and the bubble read as a glass marble).
-    vec4 behind = behindSoft(pointView + bent * 5.0, clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0),
-                             min(sweep, 40.0) * clamp(0.06 * pixels, 4.0, 16.0));
-    vec3 seen = mix(here, behind.rgb, behind.a * smoothstep(3.0, 9.0, pixels));
+    float blur = clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0);
+    float lens = smoothstep(3.0, 9.0, pixels);
+    vec4 behind = behindSoft(pointView + bent * 5.0, blur, min(sweep, 40.0) * clamp(0.06 * pixels, 4.0, 16.0));
+    vec3 seen = mix(here, behind.rgb, behind.a * lens);
+    // Gate on the surface seen by this pixel before the lens bends the ray.
+    float rise = (uViewToWorld * rayView).y;
+    float surfaceDistance = max(uSurfaceY - uEye.y, 0.0) / max(rise, 0.015);
+    float visible = (1.0 - smoothstep(24.0, 32.0, surfaceDistance)) * smoothstep(0.015, 0.05, rise);
+    float useWater = visible * lens;
+    if (behind.a < 1.0 && useWater > 0.0) {
+        // Estimate broad incident light at the edge, on a stable lattice independent of bubble size.
+        vec3 toView = pointView + 5.0 * bent;
+        vec2 px = glassOnScreen(toView);
+        vec2 edgePx = clamp(px, vec2(0.0), uFrameSize);
+        float past = length(px - edgePx);
+        float stepPx = uFrameSize.y / 20.0;
+        vec2 q_ = clamp(edgePx / stepPx, vec2(0.55), uFrameSize / stepPx - 0.55);
+        vec2 base_ = floor(q_ + 0.5);
+        vec3 sum_ = vec3(0.0);
+        for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+            vec2 cell = base_ + vec2(j, k);
+            vec2 delta = abs(q_ - cell);
+            vec2 wt = mix(0.75 - delta * delta, 0.5 * (1.5 - delta) * (1.5 - delta), step(vec2(0.5), delta));
+            vec4 tap_ = vec4(0.0);
+            for (int i = 0; i < 5; i++) {
+                float a_ = float(i) * 2.39996323;
+                vec2 at_ = (cell + vec2(cos(a_), sin(a_)) * sqrt((float(i) + 0.5) * 0.12)) * stepPx;
+                vec3 c_ = textureLod(uBackground, clamp(at_, vec2(0.5), uFrameSize - 0.5) / uTargetSize, 0.0).rgb;
+                tap_ += vec4(c_, 1.0) / (1.0 + 2.0 * dot(c_, vec3(0.3333)));
+            }
+            sum_ += wt.x * wt.y * tap_.rgb / tap_.w;
+        }
+        // The farther outside, the more the medium contributes. Transmission dips at the lens turn.
+        float turn_ = 1.0 - dot(rayView, bent);
+        vec3 d = uViewToWorld * (toView / max(length(toView), 1e-5));
+        vec3 ambient = mix(uDeep, uWater, smoothstep(-0.5, 0.9, d.y))
+                     + uShaftColour * uLightStrength * (0.085 + 0.053 * max(d.y, 0.0));
+        vec3 estimate = mix(sum_, ambient, 0.80 * smoothstep(0.0, 0.21 * uFrameSize.y, past))
+                      * (1.0 - 0.23 * smoothstep(0.16, 0.47, turn_) * (1.0 - smoothstep(0.855, 0.94, r)));
+        // Even when the centre leaves, part of the disc can still sample the real frame.
+        if (past < blur && turn_ < 0.30) {
+            vec3 shift = vec3(0.0);
+            for (int i = 0; i < 48; i++) {
+                float t_ = (float(i) + 0.5) / 48.0, a_ = float(i) * 2.39996323;
+                vec2 samplePx = px + vec2(cos(a_), sin(a_)) * (sqrt(t_) * blur);
+                vec2 dist = min(samplePx, uFrameSize - samplePx);
+                float valid = smoothstep(0.0, 0.20 * blur, min(dist.x, dist.y));
+                vec3 c_ = textureLod(uBackground, clamp(samplePx, vec2(0.5), uFrameSize - 0.5) / uTargetSize, 0.0).rgb;
+                shift += valid * (c_ - estimate) * (1.0 - 0.8 * t_) / (1.0 + 2.0 * dot(c_, vec3(0.3333)));
+            }
+            estimate += (1.0 - smoothstep(0.15, 0.30, turn_)) * shift / 32.0;
+        }
+        seen = mix(mix(here, estimate, useWater), behind.rgb, behind.a * lens);
+    }
     // Lit a little from within, darkest in the ring where the light turns away.
     float angle = atan(at.y, at.x);
     float band = exp(-pow((r - 0.885) / 0.060, 2.0)) * smoothstep(5.0, 12.0, pixels) * (0.45 + 0.75 * glassAround(vec2(angle * 2.5 + 9.0, seed * 53.0), angle, 15.707963, 137u));
     vec3 colour = seen * (1.02 + 0.16 * (1.0 - smoothstep(0.15, 0.80, r)) * glassLight - 0.32 * band);
     float alpha = mix(0.80, 0.98, smoothstep(0.30, 0.85, r));
+    // Exclude the sharp straight-through share only in proportion to missing transmission.
+    alpha = mix(alpha, 1.0, useWater * (1.0 - behind.a) * 0.78);
     // Its skin, where it mirrors: what stands beside it in the frame, the water's own light where the frame ends.
     vec3 mirrored = reflect(rayView, normalView);
     vec3 round_ = textureLod(uProbe, uViewToWorld * mirrored, max(uProbeLevels - 5.0, 0.0)).rgb;
