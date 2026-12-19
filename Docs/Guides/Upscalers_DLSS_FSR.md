@@ -127,6 +127,24 @@ transparent frame:
      the take draws sprites and the cull reproduces them exactly; `near_defocus` 5.32 -> 1.16 ms, whole 12.59 -> 8.86
      ms. P and L unchanged by construction; OpenGL keeps the instanced draw. The gather (~1.2 ms) is what remains of the
      step.
+2. **Measure before placing (19 Dec).** An upscaler pays where a layer's pixel-bound cost times (1 - scale^2) exceeds
+   the upscaler's own cost at the output size. After the sprite cull, Extruded Bubble's opaque `backdrop` pass (water,
+   light, Kelp: a fullscreen procedural pass) is 0.74 ms (sparse take) to 2.73 ms (near_gate take) at 4K, shafts and
+   shells about 0.6 each: half scale saves 0.55-2.05 ms, against a DLSS evaluate at 4K output that may cost about 1 ms
+   on this GPU (unmeasured). Stage 1 therefore integrates the SDKs and measures the evaluate itself: `upscaler_facts()`
+   (NGX initialised on the core's own Vulkan device: DLSS Super Resolution available, driver needs; FFX's Vulkan
+   upscaler versions) and a GPU-timed evaluate at 4K output from synthetic inputs per quality mode (DLAA, Quality,
+   Balanced, Performance; FSR's Native AA, Quality, Performance). Placement follows the numbers per mode (Extruded
+   Bubble's backdrop, Waveform's ribbons, Neon Lake's ray-marched surface), recorded here, before any motion-vector
+   work.
+   - Files (19 Dec): DLSS links `lib/Windows_x86_64/x64/nvsdk_ngx_d.lib` (dynamic CRT, as Qt) and ships
+     `lib/Windows_x86_64/rel/nvngx_dlss.dll`; Linux `lib/Linux_x86_64` (`libnvsdk_ngx.a`, `libnvidia-ngx-dlss.so.*`).
+     FSR SDK 2.4's Vulkan upscaler ships as AMD-signed binaries
+     (`Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.{dll,lib}`, `amd_fidelityfx_upscaler_vk.dll`; API headers
+     `Kits/FidelityFX/api/include` and `upscalers/include`): Windows only; Linux FSR needs the upscaler built from the
+     SDK's source (parity item). NGX's Vulkan instance and device extensions come from
+     `NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements` and `NVSDK_NGX_VULKAN_GetFeatureRequirements`, added
+     where the core creates its instance and device (`native/core/src/vulkan_context.cpp`).
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core: a render-scale target and an upscale step in the mode program (input colour, depth, motion vectors, jitter,
    reactive mask, exposure), DLSS and FSR as two backends behind one step; device extensions at the core's device
