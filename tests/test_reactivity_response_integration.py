@@ -81,3 +81,9 @@ def test_response_cli_refuses_conflicting_selectors_before_replay(monkeypatch, e
         identity.main(['--mode', 'bubble', '--recording', 'owned', '--response-only', '--out',
             str(identity.ROOT / '.artifacts/scratch/response_cli'), *extra])
     assert error.value.code == 2
+
+
+def test_a_plain_run_refuses_a_settings_fixture_it_would_ignore(tmp_path):
+    """A plain run takes the code variant's settings; a fixture there was silently dropped (19 Dec), so it refuses."""
+    with pytest.raises(ValueError, match="settings-file"):
+        identity.run("bubble", recording="take", seconds=2, settings_file=tmp_path / "fixture.json")

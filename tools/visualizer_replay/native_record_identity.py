@@ -1535,6 +1535,9 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
         raise ValueError("expanded production-owner presentation requires delivery-only capture")
     if capture_end_input is not None and (not delivery_only or type(capture_end_input) is not int or capture_end_input < 1):
         raise ValueError("capture_end_input requires delivery-only and a positive exclusive input end")
+    if settings_file is not None and not acceptance:
+        raise ValueError("--settings-file is an acceptance run's fixture (--window/--run with --store); a plain run "
+                         "takes the code variant's settings (--variant), and would ignore it")
     fixture_settings = load_settings_fixture(settings_file, mode) if settings_file is not None else None
     core = None
     if module_dir is not None:
