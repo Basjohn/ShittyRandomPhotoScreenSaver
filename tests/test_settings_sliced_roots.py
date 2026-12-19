@@ -8,6 +8,7 @@ step 1: the root declaration, the partition and the ``SlicedSection`` in the sto
   profile's stored section.
 - The store holds a ``SlicedSection`` after a load, a write and a replace; a write that changes one mode's key keeps
   every other slice (and the shared one) the very same object, an unchanged write keeps the section itself.
+- The saved files are the same bytes with slicing on and off (the disk image stays flat).
 - The mechanism is generic: a root that is not the Visualizer is sliced by the same store, and ``sliced_roots`` imports
   nothing but the frozen types.
 """
@@ -255,6 +256,28 @@ def test_a_settings_manager_edit_of_one_mode_keeps_the_other_slices(manager):
     after = _stored(manager)
     assert after[key] == value
     assert all(after.slices[other] is before.slices[other] for other in VISUALIZER_MODE_IDS if other != mode)
+
+
+def test_the_saved_files_are_the_same_bytes_with_slicing_on_and_off(tmp_path, monkeypatch):
+    """The disk image stays flat: the frozen saver profile's state, saved by a store that slices and by one that does
+    not, gives every owner file the same bytes."""
+    from core.settings import json_store
+    shutil.copytree(FROZEN_PROFILE / "SRPSS", tmp_path / "source" / "SRPSS")
+    source = JsonSettingsStore(storage_path=tmp_path / "source" / "SRPSS" / "settings_v3.json", profile="Screensaver")
+    state = {key: thaw(source.peek(key)) for key in source.allKeys()}
+
+    def saved(folder: str, sliced: bool) -> dict[str, bytes]:
+        if not sliced:
+            monkeypatch.setattr(json_store, "slice_stored", lambda key, old, new: new)
+        store = JsonSettingsStore(storage_path=tmp_path / folder / "settings_v3.json", profile="Screensaver")
+        store.replace_all(state)
+        assert store.flush(timeout=10.0)
+        assert isinstance(store.peek("widgets")["spotify_visualizer"], SlicedSection) is sliced
+        return {path.name: path.read_bytes() for path in sorted((tmp_path / folder).iterdir()) if path.is_file()}
+
+    with_slices, without = saved("sliced", True), saved("flat", False)
+    assert len(with_slices) > 1 and any("visualizer" in name for name in with_slices)    # every owner file written
+    assert with_slices == without
 
 
 # --- the frozen type --------------------------------------------------------------------------------------------------

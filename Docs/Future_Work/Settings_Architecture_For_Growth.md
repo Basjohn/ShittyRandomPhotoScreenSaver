@@ -148,6 +148,8 @@ The tests are `tests/test_settings_sliced_roots.py`:
   section and the frozen saver profile's stored section;
 - the store's identities: one mode's key written keeps every other slice and the shared one, a shared key keeps every
   mode slice, an unchanged write or replace keeps the section itself, through the store and the `SettingsManager`;
+- the disk image stays flat: the frozen saver profile's state saved with slicing on and off gives every owner file the
+  same bytes;
 - the frozen type's refusals, plain copies and pickle;
 - a root that is not the Visualizer, sliced by the same store.
 
