@@ -119,6 +119,13 @@ shows what stands behind it, softened by its own width, with an uneven rim of wh
 the opening. It dims away from the light, is veiled by distance, and takes the colour of the light it stands in. It
 softens near the eye by itself, so a clear scene has no near layer and is cheaper for it.
 
+Nothing in a clear bubble steps from one pixel to the next (18 Dec, a hard dark sliver inside the rim; the reflection
+probe was measured seam-free and the same on both APIs, so it was never the cause). Its rim's noise is read by angle
+through `glassAround`, which joins atan's cut straight out left of the middle. Its lens view eases into the mirrored
+view over the last pixels before the angle where light stops passing (`glassBent`). Where that view leaves the frame,
+its fall back to the water behind the pixel spreads over a few pixels of the bubble, however fast the lens sweeps it
+(`behindSoft`'s fade, never trusting anything off the frame).
+
 A coloured light's glint burns in that light's colour, its heart hotter the nearer the bubble is to the light
 (`glassHeat`, `glassFire`), so it turns from ember toward white heat as the bubble moves; the light stands in the glass
 a second time, deep inside and across from where it enters. A pale light keeps its white glint and its ordinary far one
