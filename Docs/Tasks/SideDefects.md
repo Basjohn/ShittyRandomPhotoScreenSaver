@@ -6,8 +6,8 @@
 
 The temporary checklist of side defects covers an unbounded hidden-host frame wait, two Rainbow storage mismatches (a
 stored speed its slider never admits; the flat model's readers on a missing member), a test order that fails the Show On
-Hover tests, three watches with no work owed (an unreproduced Studio tooltip failure, an unreproduced Extruded Bubble P
-repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
+Hover tests, four watches with no work owed (an unreproduced Studio tooltip failure, an unreproduced Extruded Bubble P
+repeat frame, an unreproduced 18 Dec stall pair, an unreproduced rehearsal probe failure) and a lab check owed at reuse.
 
 ## Index
 
@@ -30,6 +30,13 @@ repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
       `20261219_144323_d244583e`) and passes alone. Not reproduced twice beside a second chunked batch of six Studio
       files (19 Dec, both runs passed, 12-file and 2-file batches). If it recurs: log each re-hover's target (its scene
       rect, the item under the pointer) to find what takes the hover, before touching the guard.
+- [ ] **Watch, no work owed: the rehearsal window's probe failed once (19 Dec, the first run on the ABI 79 module).**
+      `tests/test_quick_backend_owner.py::test_the_rehearsal_window_renders_on_the_native_core_device_and_completes_its_start`
+      failed at `_probe`'s assertion (the probe process exited nonzero or printed no `PROBE` line) in a combined run
+      with `test_native_upscale_step.py`, `test_eb_whole_scene_upscale.py`, the Studio file and
+      `test_native_expanded_delivery.py`, minutes after the module was copied in; its output was not kept. Not
+      reproduced: the test alone ten times and its file three times (34 each) all passed. If it recurs: keep the whole
+      assertion message (the probe's stdout and stderr) and note whether the module or its pipeline cache was new.
 - [ ] **Watch, no work owed: one transient Vulkan frame in Extruded Bubble's P repeat (19 Dec, the re-baseline).** The
       capture's repeat (a fresh player process) drew input 149 differently once (`f91c9865…` against the first pass's
       `9fbadbcb…`; `20261219_capture_extruded_bubble`), so that capture was refused. Not reproduced: the same capture on
