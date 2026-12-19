@@ -4,10 +4,11 @@
 
 ## Summary
 
-The temporary checklist of side defects covers two Rainbow storage mismatches (a stored speed its slider never admits;
-the flat model's readers on a missing member), a test order that fails the Show On Hover tests, four watches with no
-work owed (an unreproduced Studio tooltip failure, an unreproduced Extruded Bubble P repeat frame, an unreproduced 18
-Dec stall pair, an unreproduced rehearsal probe failure) and a lab check owed at reuse.
+The temporary checklist of side defects covers Extruded Bubble's glass losing its fill near the surface, two Rainbow
+storage mismatches (a stored speed its slider never admits; the flat model's readers on a missing member), a test order
+that fails the Show On Hover tests, four watches with no work owed (an unreproduced Studio tooltip failure, an
+unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair, an unreproduced rehearsal probe failure)
+and a lab check owed at reuse.
 
 ## Index
 
@@ -15,6 +16,23 @@ Dec stall pair, an unreproduced rehearsal probe failure) and a lab check owed at
 
 ## 3. Side defects
 
+- [ ] **Extruded Bubble's glass loses its fill partway up, the more the nearer the surface (operator, 19 Dec; native
+      too, seen for a few days).** The operator's screenshot (`.artifacts/evidence/visualizer/eb_glass_fill_20261219/
+      operator_screenshot.png`, teal Kelp): a large bubble's lower part holds its darker lensed fill while its upper part
+      shows the water and surface ripples straight through, as if the fill stopped partway. Ruled out (19 Dec): the
+      clear glass's off-frame fallback (`clearGlass` in `rendering/gl_programs/extruded_bubble_shade_glsl.py`: where the
+      bent view leaves the frame it takes the unbent water behind the pixel); a diagnostic painting that fallback red
+      found 0 pixels over six inputs of a 20 s 4K take of Preset 2 (Kelp Cathedral Soft Focus) values (the folder's
+      `kelp_preset2_fixture.json`, `glass_diag.py`: the player in-process with the glass text patched, no build). Those
+      frames' high bubbles show an even fill (the folder's crops), so the take has not reproduced it yet: Soft Focus
+      defocuses the near layer, and the screenshot's bubbles are sharp (Preset 9, Kelp Cathedral, or the operator's own
+      values may be what shows it). Next: a take with Preset 9's values and a bubble against the surface; then the
+      suspects in order: the light shafts and surface drawn over the glass (`composite_overlay_shafts`), the clear
+      glass's mirrored "opening" patch, and the non-clear trace's frame share (`shadeBubbleRay`'s `behind.a`). Capture
+      recipe: `native_record_identity.py --mode extruded_bubble --recording anything_mixed2 --seconds 20 --delivery-only
+      --presentation expanded --display-pixels 3840 2160 --dpr 1.0 --display-style default --settings-file <fixture>
+      --preset-at 1.4 --deliveries <dir>/deliveries --out <dir>/identity`, frames by `glass_diag.py <root> <deliveries>
+      <out> <start> <end> <0|1>`.
 - [ ] **Watch, no work owed: a Studio tooltip test failed once under the chunked suite's load (19 Dec, the suite after
       proposal 3).** `tests/test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`
       raised "the long row tooltip never showed" in a GPU-exclusive batch (`batch_22.log`, run
