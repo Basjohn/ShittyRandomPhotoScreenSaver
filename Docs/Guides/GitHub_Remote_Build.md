@@ -40,11 +40,11 @@ native core and the P1 harness) have their own workflow on the same contract (se
 4. The defaults are ticked (the operator, 8 Dec 2026: both cores and the Linux Dashboard): **Screensaver + Diagnostic
    (GitHub)**, **Dashboard (GitHub)**, **Native Core Module (GitHub)**, **Linux Native Core Module (GitHub)** and
    **Linux Dashboard (GitHub runner)**. **Reddit Helper (local)** is pre-selected when its fingerprint says it is stale,
-   and the two installers are pre-selected as on the venv tab; **Linux Screensaver (GitHub runner)** is offered but
-   never ticked, and is never to be built (operator, 20 Dec). A default the pre-flight marks unavailable (the native
-   cores while local HEAD is not the pushed commit; a Linux build without `gh` or an accepted Linux native manifest) is
-   unticked and greyed, never a blocker; the headless `--run` drops it from its default with a
-   `Not selected (unavailable)` line, and an explicit `--select` of it refuses.
+   and the two installers are pre-selected as on the venv tab; There is no Linux Screensaver job: it is never built
+   (operator, 20 Dec). A default the pre-flight marks unavailable (the native cores while local HEAD is not the pushed
+   commit; a Linux build without `gh` or an accepted Linux native manifest) is unticked and greyed, never a blocker; the
+   headless `--run` drops it from its default with a `Not selected (unavailable)` line, and an explicit `--select` of it
+   refuses.
 5. **Start Selected.** Each dispatch is acknowledged by exact run visibility before the next request starts;
    queued/building products then execute in parallel on separate runners. Each row shows `Queued`, `Building`,
    `Downloading`, `Validating`, `Publishing`; the progress line shows the runner's current step, and a **GitHub run**
@@ -344,12 +344,11 @@ discovery. If dispatch was possibly accepted but its exact run remains invisible
 with `--target native_module_linux`, original commit and token. A timeout is not permission to dispatch a duplicate.
 This new target's admission does not implement the separate Linux product wrappers' broader batch/UX audit.
 
-A batch that selects `native_module_linux` with a Linux product (`linux_dashboard`; the offered `linux_screensaver` job
-is never built) builds the products against that batch's own native run: they dispatch only once the native target is
-published, so the manifest Build Runner reads names the new run. When it fails or is cancelled the products are not
-dispatched (their rows name the native result). Without the native target in the batch they dispatch at admission
-against the accepted manifest, as before. (6 and 7 Dec: products dispatched beside a fresh native build took the
-previous run's ID and the workflow refused it, as it must.)
+A batch that selects `native_module_linux` with a Linux product (`linux_dashboard`) builds the products against that
+batch's own native run: they dispatch only once the native target is published, so the manifest Build Runner reads names
+the new run. When it fails or is cancelled the products are not dispatched (their rows name the native result). Without
+the native target in the batch they dispatch at admission against the accepted manifest, as before. (6 and 7 Dec:
+products dispatched beside a fresh native build took the previous run's ID and the workflow refused it, as it must.)
 
 The workflow runs the canonical GPU-free import report, then inventories the candidate and its resolved mapped
 dependency closure with the GLIBC 2.35 floor. Before publication, the client validates the exact built commit's

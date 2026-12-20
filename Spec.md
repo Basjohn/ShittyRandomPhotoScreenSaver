@@ -144,10 +144,10 @@ file's name selects the diagnostic flavour at startup (`core/build_profile.py`: 
 read from the launched binary's long path), so there is no Diagnostic job or second compile (operator direction,
 2026-10-10). Builds compile without a console; the diagnostic flavour opens a terminal only with `--debug`, so
 installing it from Explorer or running a soak never pops one. Screensaver and Dashboard each have an installer. Build
-concurrency remains script-owned. The optional Linux jobs use the GitHub CLI and run
+concurrency remains script-owned. The Linux Dashboard job uses the GitHub CLI and runs
 `scripts/linux/build_from_windows.ps1`, which builds on a GitHub Ubuntu runner and downloads
-`release/linux/SRPSS-<version>-linux-screensaver-x86_64.tar.gz` or
-`release/linux/SRPSS-<version>-linux-dashboard-x86_64.tar.gz`. The Linux jobs compile on GitHub
+`release/linux/SRPSS-<version>-linux-dashboard-x86_64.tar.gz` (the Linux Screensaver is never built).
+The Linux job compiles on GitHub
 (`Docs/Guides/Linux_Guide.md` §7). The **GitHub Remote** tab builds Screensaver and Dashboard on GitHub-hosted Windows
 runners through the same venv workers, downloads them to staging, validates them against a manifest and the requested
 pushed commit, and only then publishes them into `release\`; its opt-in local installers package only builds validated

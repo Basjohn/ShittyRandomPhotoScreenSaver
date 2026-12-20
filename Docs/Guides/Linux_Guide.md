@@ -22,10 +22,10 @@ the existing Windows path; it must not enlarge a Wayland fullscreen buffer beyon
 ## 2. Install a built product
 
 ```bash
-tar xzf SRPSS-<version>-linux-screensaver-x86_64.tar.gz
-SRPSS-<version>-linux-screensaver-x86_64/install.sh          # per user; nothing needs root
-srpss-screensaver /c                                          # Settings (also in the app menu)
-srpss-screensaver /s                                          # the saver itself
+tar xzf SRPSS-<version>-linux-dashboard-x86_64.tar.gz
+SRPSS-<version>-linux-dashboard-x86_64/install.sh            # per user; nothing needs root
+srpss-dashboard /c                                            # Settings (also in the app menu)
+srpss-dashboard                                               # the Dashboard itself
 ```
 
 `install.sh` puts the program in `~/.local/opt/srpss`, links `~/.local/bin/srpss-screensaver`, adds two menu entries and
@@ -503,11 +503,11 @@ and dependency checks; launcher/data-path changes additionally require installed
 Run the expensive clean-baseline/format matrix when those boundaries change, not for every small product edit.
 Never treat a reused receipt as current if its bound source, stage inventory or runtime-input bytes changed.
 
-`python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-screensaver-x86_64 --profile screensaver --layout deb --output /absolute/new-stage`
-stages an existing compiled payload. Use `--profile dashboard` with its matching canonical payload directory, or
-`--layout appdir` to add `AppRun` and root desktop/icon files. The command requires the packaged native probe and ELF
-inventory (`readelf`); `--readelf /absolute/private-wrapper` selects inspection tooling without changing PATH or
-environment configuration. There is no skip-proof option and the destination must not exist.
+`python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-dashboard-x86_64 --profile dashboard --layout deb --output /absolute/new-stage`
+stages an existing compiled payload. Use the matching canonical payload directory, or `--layout appdir` to add `AppRun`
+and root desktop/icon files. The command requires the packaged native probe and ELF inventory (`readelf`);
+`--readelf /absolute/private-wrapper` selects inspection tooling without changing PATH or environment configuration.
+There is no skip-proof option and the destination must not exist.
 
 On the target Debian baseline,
 `python tools/linux_deb_dependencies.py --stage /absolute/new-stage --output /absolute/dependencies.json` audits linked
