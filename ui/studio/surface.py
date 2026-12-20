@@ -796,20 +796,20 @@ class HiddenStudioSurface(QObject):
             return
         self._retired = True
         import shiboken6
-        from PySide6.QtCore import QCoreApplication, QEvent
         from rendering.quick.visualizer.native_capture import release_hidden_host
         self.host.retire()
         root = self.host.root
         if shiboken6.isValid(root):
-            root.setParentItem(None)
+            root.setParentItem(None)            # out of the window: its nodes go at the host's next sync
             _keep_until_destroyed(root)
             root.deleteLater()
         engine = self.host.engine
         _keep_until_destroyed(engine)
         engine.deleteLater()
-        for obj in (root, engine):
-            if shiboken6.isValid(obj):
-                QCoreApplication.sendPostedEvents(obj, QEvent.Type.DeferredDelete)
+        # The root and engine go when the event loop runs, as the production window's do (``release_engine``), never
+        # forced here: an exit is a QML call into this engine (Escape, the close button), and a destruction sent from
+        # inside it freed the engine under the QML call still running, which then wrote into it (20 Dec, glibc's
+        # heap aborts on Linux; valgrind: QObjectMethod::callInternal writing to a freed QJSEnginePrivate).
         if not self.native_host.closed:
             self.native_host.frames(1)          # the native items' nodes go at the host's next sync
         release_hidden_host(self)
