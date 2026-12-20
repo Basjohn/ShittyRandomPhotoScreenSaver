@@ -35,6 +35,8 @@ MARGIN = 28
 VISUALIZER_MODES = ("spectrum", "devcurve", "oscilloscope", "bubble", "shockwave_grid", "extruded_bubble",
                     "waveform_ribbon")
 VISUALIZER_SIZE = (600, 250)
+#: The one mode this tool's OpenGL pin cannot draw (its route needs Vulkan): its failed route is a skip, any other's is real.
+API_BOUND_MODE = "extruded_bubble"
 
 
 def _clock(scene, art, *, mode: str, **overrides):
@@ -315,7 +317,7 @@ def render_visualizer_bars(art: Path) -> dict:
     """Each mode's canonical render (``mode`` -> snapshot, its bars written beside ``art``), or the reason the mode
     has none (a str). Drawn before any scene exists: a mode's own frame takes the core's one hidden host at its own
     size, which a live scene holds. Only a mode the capture seam refuses, or whose route the process's API cannot
-    draw (Extruded Bubble on this tool's OpenGL pin), is skipped; any other failure is real."""
+    draw (``API_BOUND_MODE``: Extruded Bubble on this tool's OpenGL pin), is skipped; any other failure is real."""
 
     from rendering.quick.visualizer.native_capture import NativeRouteFailed
 
@@ -328,6 +330,8 @@ def render_visualizer_bars(art: Path) -> dict:
             bars[mode] = foundry._render_spectrum_preview(art.parent / f"{mode}_bars.png", width=width, height=height,
                                                           mode=mode)
         except (foundry.PreviewCaptureRejected, NativeRouteFailed) as error:
+            if isinstance(error, NativeRouteFailed) and mode != API_BOUND_MODE:
+                raise
             bars[mode] = f"skipped: {type(error).__name__}: {error}"
             print("skip", mode, error, flush=True)
     return bars
@@ -547,7 +551,7 @@ def main(argv: list[str] | None = None) -> int:
     from rendering.quick.bootstrap import configure_quick_graphics
 
     if os.environ.get("QT_QPA_PLATFORM", "").lower() not in ("", "windows"):
-        raise SystemExit("needs the Windows QPA (hidden GL); nothing is ever shown")
+        raise SystemExit("needs the platform's own QPA (no QT_QPA_PLATFORM override); nothing is ever shown")
     if args.borderless:
         apply_borderless()
     configure_quick_graphics(backend="opengl", reason="card-surface-capture")   # its subject: a hidden GL texture

@@ -51,3 +51,32 @@ def test_a_scene_that_fails_part_way_releases_its_claim(qt_app, native_core, mon
     monkeypatch.undo()
     native_capture.reserve_hidden_host(64, 64)          # not held by the failed scene
     NativeHiddenScene(320, 180).close()
+
+
+def test_a_close_step_that_raises_still_releases_the_claim(qt_app, native_core, monkeypatch) -> None:
+    from rendering.quick.visualizer import native_capture
+    from tools.surface_material_capture import NativeHiddenScene
+
+    scene = NativeHiddenScene(320, 180)
+
+    def broken():
+        raise RuntimeError("retire failed")
+
+    monkeypatch.setattr(scene.host, "retire_all", broken)
+    with pytest.raises(RuntimeError, match="retire failed"):
+        scene.close()
+    monkeypatch.undo()
+    native_capture.reserve_hidden_host(64, 64)          # the claim did not outlive the failed close
+
+
+def test_a_resident_whose_host_was_closed_elsewhere_holds_nothing(qt_app, native_core) -> None:
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer import native_capture
+    from tools.surface_material_capture import NativeHiddenScene
+
+    scene = NativeHiddenScene(320, 180)
+    try:
+        bootstrap.close_native_hidden_host()            # the host goes under the scene (a tool's or test's choice)
+        native_capture.reserve_hidden_host(64, 64)      # its resident is gone with it: nothing is held
+    finally:
+        scene.close()

@@ -262,6 +262,17 @@ From the Auditor's read of batch 4. Each behaviour change was seen failing first
   are untouched (media changes are proposed first): its labels stay stale until the next regeneration, and the test no
   longer pins them.
 
+- **After the Auditor's read of 4b and 5 (20 Dec):**
+  - `NativeHiddenScene` releases its claim when construction fails and when any `close()` step raises (try/finally).
+    A resident whose host was closed elsewhere counts as released (`reserve_hidden_host`).
+  - `card_surface_capture` skips only `extruded_bubble` (`API_BOUND_MODE`) when a route fails; any other mode's
+    failed route raises.
+  - `owner_worker_gate` names a clip too short for its script (`ClipTooShort`) instead of `StopIteration`.
+  - The `native_core` fixtures fail where the core is expected (both lanes hold one), never skip.
+  - **Never run `onboarding_preview_foundry.py --assemble-manifest` on the shipped folder:** it rewrites the shipped
+    `manifest.json`, whose `generation` labels the generator now writes new (a media file, proposed to the operator
+    first).
+
 ### Phase 2, batch 5 (20 Dec)
 
 - **`owner_render_parity`'s worker comparison draws on Vulkan.** The recipe's premise ("it refuses Vulkan") was only

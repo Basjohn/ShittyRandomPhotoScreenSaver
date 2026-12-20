@@ -1906,7 +1906,8 @@ def main(argv=None) -> int:
                         help="with --native: the card's placements (display: the rig's own; overscan: Display 1's R-63 "
                              "window with the card's origin half a device pixel off the grid, variants a and b; named "
                              "only: odd, an odd-sided card at overscan, and turned1-3, that card turned; "
-                             "EXTRA_PLACEMENTS). Default: display and overscan; with --api vulkan, display only")
+                             "EXTRA_PLACEMENTS). Default: display and overscan; the native compare with --api vulkan "
+                             "(its default), display only")
     parser.add_argument("--against", type=Path, default=None,
                         help="with --native: an accepted native_render_parity.json; the run passes when every run's "
                              "native frames are bit-identical to it")

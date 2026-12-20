@@ -167,21 +167,23 @@ class NativeHiddenScene:
         if self._closed:
             return
         self._closed = True
-        self.host.retire_all()
-        if not self.native.closed:
-            self.native.set_content(None)
-        if shiboken6.isValid(self.root):
-            self.root.setParentItem(None)
-            self.root.deleteLater()
-        self.qml_context.deleteLater()
-        self.owner.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        self.app.processEvents()
-        if not self.native.closed:
-            self.native.frames(1)                 # the core releases what the closed items held at this sync
-        native_capture.release_hidden_host(self)
-        if self._owns_host and not self.native.closed:
-            bootstrap.close_native_hidden_host()
+        try:
+            self.host.retire_all()
+            if not self.native.closed:
+                self.native.set_content(None)
+            if shiboken6.isValid(self.root):
+                self.root.setParentItem(None)
+                self.root.deleteLater()
+            self.qml_context.deleteLater()
+            self.owner.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            self.app.processEvents()
+            if not self.native.closed:
+                self.native.frames(1)             # the core releases what the closed items held at this sync
+        finally:
+            native_capture.release_hidden_host(self)    # a step that raised never leaves the claim held for good
+            if self._owns_host and not self.native.closed:
+                bootstrap.close_native_hidden_host()
 
 
 class MaterialScene:

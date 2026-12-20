@@ -170,7 +170,10 @@ def reserve_hidden_host(width: int, height: int) -> Any:
     the kept one is smaller: a tool's choice, never the product's)."""
     from rendering.quick import bootstrap
 
+    global _resident
     _require_idle_host()
+    if _resident is not None and _resident.host.closed:
+        _resident = None                    # its host is gone: nothing is held
     if _resident is not None:
         raise RuntimeError("the hidden host holds a resident scene")
     size = bootstrap.native_hidden_host_size()
