@@ -30,6 +30,10 @@ class _SyncAffinityLane:
 
     def __init__(self) -> None:
         self._stopped = False
+        self._wake = None
+
+    def set_wake(self, wake) -> None:
+        self._wake = wake
 
     @property
     def is_stopped(self) -> bool:
@@ -50,6 +54,8 @@ class _SyncAffinityLane:
     def stop(self, *, wait=True, timeout=None) -> bool:
         del wait, timeout
         self._stopped = True
+        if self._wake is not None:
+            self._wake()
         return True
 
 

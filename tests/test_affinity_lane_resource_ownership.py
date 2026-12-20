@@ -61,3 +61,34 @@ def test_stop_drains_already_queued_native_release_and_clears_resource_observati
     finally:
         release.set()
         scheduler.shutdown(wait=True, timeout=2.0)
+
+
+def test_a_blocked_lane_is_woken_by_shutdown_and_by_its_stop():
+    """20 Dec (Linux): a lane whose work blocks on a receive held ThreadManager.shutdown for its whole timeout when its
+    owner never stopped it. A lane with a wake ends at the scheduler's shutdown and at its own stop; without one
+    (the control) the blocked work still holds the shutdown."""
+    import time
+
+    for ending in ("shutdown", "stop"):
+        scheduler = AffinityLaneScheduler()
+        lane = _lane(scheduler)
+        released = threading.Event()
+        started = threading.Event()
+        lane.set_wake(released.set)
+        assert lane.submit(lambda: (started.set(), released.wait()))
+        assert started.wait(2.0)
+        before = time.monotonic()
+        done = (scheduler.shutdown(wait=True, timeout=5.0) if ending == "shutdown"
+                else lane.stop(wait=True, timeout=5.0))
+        assert done and time.monotonic() - before < 2.0, ending
+        scheduler.shutdown(wait=True, timeout=2.0)
+
+    scheduler = AffinityLaneScheduler()
+    lane = _lane(scheduler)
+    released = threading.Event()
+    started = threading.Event()
+    assert lane.submit(lambda: (started.set(), released.wait()))
+    assert started.wait(2.0)
+    assert scheduler.shutdown(wait=True, timeout=0.3) is False      # control: nothing wakes it
+    released.set()
+    assert scheduler.shutdown(wait=True, timeout=2.0)

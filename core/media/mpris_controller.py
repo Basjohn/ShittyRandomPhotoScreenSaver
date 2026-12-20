@@ -443,6 +443,13 @@ class LinuxMprisMediaController(BaseMediaController):
             finally:
                 self._observation_active = False
 
+        def _wake() -> None:          # the lane's stop and ThreadManager's shutdown end the blocked receive
+            stop.set()
+            interrupt = getattr(self._bus, "interrupt_listen", None)
+            if callable(interrupt):
+                interrupt()
+
+        lane.set_wake(_wake)
         self._observation_lane, self._observation_stop = lane, stop
         if not lane.submit(_listen):
             self._observation_lane = self._observation_stop = None
@@ -455,11 +462,8 @@ class LinuxMprisMediaController(BaseMediaController):
         self._observation_lane = self._observation_stop = None
         if stop is not None:
             stop.set()
-            interrupt = getattr(self._bus, "interrupt_listen", None)
-            if callable(interrupt):
-                interrupt()
         if lane is not None:
-            lane.stop(wait=True, timeout=2.0)
+            lane.stop(wait=True, timeout=2.0)       # its wake interrupts the blocked receive
 
 
 _UNAVAILABLE_ANNOUNCED = False

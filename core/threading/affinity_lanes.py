@@ -36,6 +36,7 @@ class _AffinityLaneState:
     pending: int = 0
     active: int = 0
     resource_held: bool = False
+    wake: Callable[[], Any] | None = None
     metrics: dict[str, float | int] = field(
         default_factory=lambda: {
             "submitted": 0,
@@ -96,6 +97,24 @@ class AffinityLaneHandle:
         native close. This adds no task, retry, or deletion authority.
         """
         self._scheduler.set_resource_held(self._state, held)
+
+    def set_wake(self, wake: Callable[[], Any] | None) -> None:
+        """How to end this lane's work when it blocks (a receive on a socket): the lane's stop and the scheduler's
+        shutdown call it before they wait. Without it a blocked receive held ``ThreadManager.shutdown`` for its whole
+        timeout (20 Dec, Linux: the MPRIS listener when its owner never stopped it). None removes it."""
+        self._state.wake = wake
+
+
+def _wake(states) -> None:
+    """Wake each lane's blocked work, outside the scheduler's lock (a wake may take its own locks)."""
+    for state in states:
+        wake = state.wake
+        if wake is None:
+            continue
+        try:
+            wake()
+        except Exception:
+            logger.debug("[AFFINITY] waking lane %s failed", state.lane_id, exc_info=True)
 
 
 class AffinityLaneScheduler:
@@ -235,6 +254,8 @@ class AffinityLaneScheduler:
         with self._condition:
             state.stopped = True
             self._condition.notify_all()
+        _wake((state,))
+        with self._condition:
             if wait:
                 while state.pending or state.active:
                     if deadline is None:
@@ -300,6 +321,8 @@ class AffinityLaneScheduler:
                 state.stopped = True
             self._condition.notify_all()
             thread = self._thread
+            states = list(self._states.values())
+        _wake(states)
         if wait and thread is not None and thread is not threading.current_thread():
             thread.join(timeout=None if timeout is None else max(0.0, float(timeout)))
         thread_complete = thread is None or not thread.is_alive()
