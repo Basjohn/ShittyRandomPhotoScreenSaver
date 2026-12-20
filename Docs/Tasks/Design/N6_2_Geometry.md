@@ -2,10 +2,10 @@
 
 ## Summary
 
-The checklist for static geometry and materials (step 10), centred on the Kelp Cathedral habitat in Extruded Bubble. The
-habitat is built and described in [Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md); what is left here is
-closing its distance to the operator's goal picture, its cost and its proof. The retained-scene source proof covers
-uploads, resize and loss on both graphics APIs; API validation and cost remain open.
+The checklist for static geometry and materials (step 10). Its first consumer, the Kelp Cathedral habitat in Extruded
+Bubble, is **done** (18 Dec; see [Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md)). What is left is the
+retained mesh route's own proof (API validation and cost), which waits for the first consumer that sends a mesh: Kelp
+uses compute buffers, not that route.
 
 ## Index
 
@@ -18,9 +18,9 @@ uploads, resize and loss on both graphics APIs; API validation and cost remain o
 [Kelp Cathedral concept](Mockups.md#kelp-cathedral) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
 
 **Step 10.** Extruded Bubble's habitat is worked out in the core's compute entries and drawn from their buffers, so it
-uses none of the retained mesh route. The two boxes here are that route's own open proof, for the first consumer that
-sends a mesh (`core/scene_geometry.py`, `native/core/src/mesh_buffers.cpp`). Later chamber or street consumers do not
-justify building whole modes here.
+uses none of the retained mesh route. The two boxes here are that route's own open proof, held until the first consumer
+that sends a mesh (none is scheduled; not on the primitives' path) (`core/scene_geometry.py`,
+`native/core/src/mesh_buffers.cpp`). Later chamber or street consumers do not justify building whole modes here.
 
 - [ ] Rerun the static scene round with validation: `mesh_buffer_check.py --apis vulkan --rounds static_scene
   --require-validation --layer-path
@@ -54,30 +54,8 @@ Presets: Kelp Cathedral and Kelp Cathedral Soft Focus. Milestones on the branch 
 
 ## [Operator-selected primary goal · Kelp Cathedral](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png)
 
-The operator replaced the first, brighter goal with this darker one on 16 Dec (the old picture is kept as
-`Kelp_CathedralOLD.png`, no longer a target). Operator, 17 Dec: hold it strictly to the picture's fidelity in the end;
-its one flaw is that a few bubbles are missing close to us (below).
-
-- [ ] **Distance still open against the picture (fifth critical comparison, 17 Dec; 10 is the picture itself):** light
-  and rays 7, surface 6, depth 7, rock 5, leaves 5, stalks 5, undergrowth 5, far kelp 7, bubbles 7, microbubbles 5,
-  colour 7, composition 7, other sides 6. Worked on since: the opening broken into slivers, blades lit in patches,
-  knots in the stalks, lit silt over the floor, fewer stands before the eye. Open, most valuable first:
-  - rock: smooth slabs where the picture has craggy rounded boulders, every fleck of light leaning the same way, and the
-    right-hand boulder still behind leaves;
-  - leaves: broad twisted ribbons with a plain midrib, one or two of them the brightest things in the frame;
-  - microbubbles: clustered strands that wobble, with small rings among the dots;
-  - stalks: thicker, waving, with sheaths; rays: mottled, wider, reaching two thirds of the way down.
-- [ ] **In front, close to us, 2 or 3 big bubbles and 7 or 8 small ones, no more (operator, 17 Dec).** At the home view
-  this holds at most moments; count it over a minute, and thin the dozen big ones that gather in views from the side.
-- [ ] **The other older presets have had no offer yet** (Deep Water, Soft Rays, Abyss, Looking Down, Ember Drift, Indie
-      Gogo; [how](README.md#how-a-primitives-gains-reach-the-other-presets)). Accepted and merged 17 Dec ("Fantastic
-      work from the stills I've seen"): Night Water with the fixed wide light, Wavelets and Murk; Deep Red Ocean with
-      Atmosphere; both kelp presets.
-- [ ] "You are FAR too quick to think you have parity in all respects!" Judge each area at 3x beside the picture, never
-  only the whole frame, and have a second pair of eyes do it again before parity is claimed. The operator's own words
-  for each: rays "broad with some parts of it being brighter", never separate streaks, with "a depth mist of sorts";
-  leaves "worse than in the mock", "their details and colours"; bubbles must "take in the atmosphere".
-- [ ] **Hold together while orbiting (operator, 17 Dec).** Four sides are drawn and hold: one opening, one fan, one
-  surface, no rock before the eye. Left: the full turn and the tilt range in one clip, watched for pops.
-- [ ] Most of the picture is dark: check the gradients for banding on an SDR display, and that silhouettes still
-  separate from the water at card size.
+- [x] **Done (18 Dec; the operator, 20 Dec: long done).** It shipped as Kelp Cathedral
+  and Kelp Cathedral Soft Focus (Preset 2, the operator's Auto Rotate speed and saved camera), and its uplift reached
+  the older presets: Night Water, Deep Red Ocean and both kelp presets (accepted 17 Dec), presets 2 to 5 and 7 and Ember
+  Drift (18 Dec). The 17 Dec scorecard and its open sub-items were left unticked here after that, so this page named
+  Kelp as the next work on 20 Dec; the history is in git.

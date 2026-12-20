@@ -36,7 +36,7 @@ its artistic integration. Never make an earlier port or the flip depend on this 
 
 | Step 10 dependency chain | Consumer and review |
 | --- | --- |
-| [N6.2 retained geometry](N6_2_Geometry.md), [N4.h directional shadows](N4_h_Shadows.md), [N4.k shafts](N4_k_Shafts.md) | 1. Extruded Bubble (EB) · Kelp Cathedral, integrated in N6.2 |
+| [N6.2 retained geometry](N6_2_Geometry.md), [N4.h directional shadows](N4_h_Shadows.md), [N4.k shafts](N4_k_Shafts.md) | 1. Extruded Bubble (EB) · Kelp Cathedral, integrated in N6.2: **done** 18 Dec; next N4.h, then N4.k |
 | [N4.b ribbons](N4_b_Ribbons.md), [N4.f1 fog](N4_f1_Fog.md) → [N4.f2 reduced layers](N4_f2_Reduced.md) → [N6.3 smoke](N6_3_Smoke.md) | 2. Waveform Ribbon · Smoke Signals. N4.f2 also precedes Expanded Visualizer M6 |
 | [N4.e terrain](N4_e_Terrain.md), [N4.c populations](N4_c_Populations.md), [N4.d receivers](N4_d_Receivers.md) → [N6.1 dynamic surface](N6_1_Surface.md) | 3. Neon Lake · Rainfall Echo |
 | N4.b + N4.h | 4. Waveform Ribbon · Shadow Theatre, integrated in N4.h |
