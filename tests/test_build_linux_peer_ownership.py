@@ -15,23 +15,22 @@ def _shell_path(path):
     return "/" + value[0].lower() + value[2:] if os.name == "nt" else value
 
 
-@pytest.mark.parametrize("profile", tuple(linux_build.PROFILES))
 @pytest.mark.parametrize("ownership", ["installed", "unowned", "removed", "query_error", "query_timeout", "state_error", "state_missing", "different_owners", "partial_owner", "absent"])
-def test_tar_uninstall_consults_package_owner_and_preserves_peer_data(tmp_path, profile, ownership):
+def test_tar_uninstall_consults_package_owner_and_preserves_an_older_screensavers_data(tmp_path, ownership):
     bash = Path("C:/Program Files/Git/bin/bash.exe") if os.name == "nt" else Path(shutil.which("bash") or "/missing")
     if not bash.is_file():
         pytest.skip("non-WSL bash unavailable")
     home, payload, fakebin = (tmp_path / name for name in ("home", "payload", "fakebin"))
     fakebin.mkdir()
-    binary, install_id = linux_build.PROFILES[profile][1:]
+    binary, install_id = linux_build.BINARY, linux_build.INSTALL_ID
     for relative in (binary, "themes/a", "presets/visualizer_modes/a", "resources/tutuogg.ogg", "resources/jedimodeyall.mp3"):
         path = payload / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"source fixture")
-    (payload / "install.sh").write_text(linux_build.install_script(profile), encoding="utf-8", newline="\n")
+    (payload / "install.sh").write_text(linux_build.install_script(), encoding="utf-8", newline="\n")
     query_log = tmp_path / "queries"
-    peer = next(value for value in linux_build.PROFILES if value != profile)
-    peer_paths = ["/" + str(path) for path in linux_build.package_runtime_paths(peer)]
+    # An older install's Screensaver package is the one whose shared-data ownership the uninstall asks dpkg about.
+    peer_paths = ["/" + str(path) for path in linux_build.package_runtime_paths(linux_build.LEGACY_SCREENSAVER_BINARY)]
     # Package name comes from the query; its spelling is deliberately unrelated to profile/executable names.
     fixture = f'''#!/usr/bin/env bash
 printf '%s\\n' "$*" >> {shlex.quote(_shell_path(query_log))}

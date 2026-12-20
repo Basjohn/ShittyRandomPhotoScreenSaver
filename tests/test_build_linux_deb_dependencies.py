@@ -9,21 +9,20 @@ import pytest
 
 from tools import linux_deb_dependencies as deb
 from tools import linux_package_stage as packages
-from tools.linux_build import PROFILES
+from tools.linux_build import BINARY, PRODUCT
 
 
 def fixture_stage(tmp_path, monkeypatch):
-    profile = "screensaver"
-    source = tmp_path / "SRPSS-1.2.3-linux-screensaver-x86_64"
+    source = tmp_path / "SRPSS-1.2.3-linux-dashboard-x86_64"
     facts = {}
-    for relative in (PROFILES[profile][1], "install.sh", "srpss.png", "resources/tutuogg.ogg",
+    for relative in (BINARY, "install.sh", "srpss.png", "resources/tutuogg.ogg",
                      "resources/jedimodeyall.mp3", "rendering/native/_srpss_native_core.abi3.so",
                      "rendering/native/remote_build_manifest.json", "rendering/native/product_native_identity.json",
                      "third_party_notices/README.txt", "third_party_notices/SRPSS/LICENSE.txt",
                      "PySide6/libQt6Core.so.6", "numpy.libs/libopenblas.so", "libpyside6.abi3.so.6.12"):
         path = source / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        data = (b"\x7fELF" if ".so" in relative or relative == PROFILES[profile][1] else b"data:") + relative.encode()
+        data = (b"\x7fELF" if ".so" in relative or relative == BINARY else b"data:") + relative.encode()
         path.write_bytes(data)
         if data.startswith(b"\x7fELF"):
             facts[data] = {"needed": ["libQt6Core.so.6", "libc.so.6"], "soname":
@@ -34,8 +33,8 @@ def fixture_stage(tmp_path, monkeypatch):
     monkeypatch.setattr(deb, "parse_elf", lambda data: facts[data])
     monkeypatch.setattr(deb, "facts_record", lambda facts: facts)
 
-    def inventory(payload, profile, **kwargs):
-        return {"schema_version": 1, "profile": profile, "files": [
+    def inventory(payload, **kwargs):
+        return {"schema_version": 1, "profile": PRODUCT, "files": [
             {"path": path.relative_to(payload).as_posix(), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
              **facts[path.read_bytes()]} for path in sorted(payload.rglob("*"))
             if path.is_file() and path.read_bytes() in facts]}
@@ -44,7 +43,7 @@ def fixture_stage(tmp_path, monkeypatch):
         output.write_text('{"ok":true}')
         return {"product_commit": "a" * 40, "native_sha256": "b" * 64}
     stage = tmp_path / "stage"
-    packages.stage(source, profile, "deb", stage, validator=proof, inventory_reader=inventory)
+    packages.stage(source, "deb", stage, validator=proof, inventory_reader=inventory)
     return stage
 
 
@@ -59,8 +58,8 @@ class DebianOwner:
         if command[-1] == "--version":
             return SimpleNamespace(stdout="Debian dpkg-shlibdeps fixture", stderr="")
         local = Path(next(arg[2:] for arg in command if arg.startswith("-L")))
-        assert local.read_text() == "libQt6Core 6 srpss-screensaver\n"
-        assert "-xsrpss-screensaver" in command
+        assert local.read_text() == "libQt6Core 6 srpss-dashboard\n"
+        assert "-xsrpss-dashboard" in command
         assert not any("ignore-missing-info" in arg for arg in command)
         assert len([arg for arg in command if arg.startswith("-e")]) == 5
         assert any(arg.startswith("-l") and "PySide6" in arg for arg in command)
@@ -104,7 +103,7 @@ def test_untrusted_or_unresolved_stage_refuses_before_debian(tmp_path, monkeypat
     manifest_path = stage / "stage_manifest.json"
     manifest = json.loads(manifest_path.read_text())
     first = manifest["elf_inventory"]["files"][0]
-    payload = stage / "usr/lib/srpss-screensaver/payload"
+    payload = stage / "usr/lib/srpss-dashboard/payload"
     output = tmp_path / "depends.json"
     if tamper == "bytes":
         (payload / first["path"]).write_bytes(b"replaced")
@@ -194,7 +193,7 @@ def test_reported_nuitka_wheel_stale_origin_path_has_bounded_warning(tmp_path, m
              for item in manifest["elf_inventory"]["files"]}
     monkeypatch.setattr(deb, "parse_elf", lambda data: facts[hashlib.sha256(data).hexdigest()])
     manifest_path.write_text(json.dumps(manifest))
-    outside = stage / "usr/lib/srpss-screensaver/shiboken6" if context != "appeared" else tmp_path / "shiboken6"
+    outside = stage / "usr/lib/srpss-dashboard/shiboken6" if context != "appeared" else tmp_path / "shiboken6"
     if context == "existing":
         outside.mkdir()
         # The directory is already in the recorded stage, so refusal must be

@@ -121,8 +121,8 @@ def test_linux_installers_have_independent_opt_outs_with_replacement_as_default(
     import subprocess
     from tools.linux_build import install_script
 
-    for profile, executable in (("screensaver", "srpss-screensaver"), ("dashboard", "srpss-dashboard")):
-        script = install_script(profile)
+    for executable in ("srpss-dashboard",):
+        script = install_script()
         assert f'APP="{executable}"' in script
         assert 'REPLACE_THEMES=1' in script
         assert 'REPLACE_PRESETS=1' in script
@@ -137,7 +137,7 @@ def test_linux_installers_have_independent_opt_outs_with_replacement_as_default(
         assert 'cp -a -- "$HERE/presets/visualizer_modes" "$PREPARED"' in presets
         assert 'prepare_target "$DATA/SRPSS/themes"' in themes
         assert 'cp -a -- "$HERE/themes" "$PREPARED"' in themes
-        assert 'APP="__APP_BINARY__"' not in script  # Both profiles are substituted.
+        assert 'APP="__APP_BINARY__"' not in script  # The product is substituted.
         assert '[[ -f "$HERE/$APP" && -d "$HERE/themes" && -d "$HERE/presets/visualizer_modes" && -f "$HERE/resources/tutuogg.ogg" && -f "$HERE/resources/jedimodeyall.mp3" ]]' in script
         assert 'Unknown option:' in script
         assert 'cannot be combined with catalogue preservation switches' in script

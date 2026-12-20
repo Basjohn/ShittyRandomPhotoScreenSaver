@@ -63,15 +63,6 @@ def test_launcher_runs_probe_but_payload_identity_remains_authoritative(packaged
         proof.run_probe(binary, tmp_path / "report.json", launch_path=launcher)
 
 
-def test_package_launcher_requires_explicit_profile(monkeypatch, capsys):
-    from tools import linux_smoke_dist
-    monkeypatch.setattr(linux_smoke_dist.lh, "require_linux", lambda: None)
-    with pytest.raises(SystemExit) as exc:
-        linux_smoke_dist.main(["payload", "--launcher", "launcher"])
-    assert exc.value.code == 2
-    assert "--launcher requires --profile" in capsys.readouterr().err
-
-
 @pytest.mark.parametrize("change", ["source", "failed", "executable", "module", "abi", "qt_origin", "shader", "missing_core"])
 def test_refuses_degraded_or_unrelated_proof(packaged_probe, change):
     binary, report = packaged_probe
@@ -156,9 +147,9 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, ref
     monkeypatch.setattr(github_remote_build, "validate_linux_product_native", lambda *args: {})
 
     def compile_stub(*args, **kwargs):
-        dist = output / "build/screensaver/main.dist"
+        dist = output / "build/dashboard/main_dashboard.dist"
         dist.mkdir(parents=True, exist_ok=True)
-        (dist / "srpss-screensaver").touch()
+        (dist / "srpss-dashboard").touch()
 
     monkeypatch.setattr(linux_build.subprocess, "run", compile_stub)
     monkeypatch.setattr(linux_product_proof, "run_probe",

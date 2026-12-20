@@ -25,7 +25,7 @@ def test_remote_product_capability_is_checked_before_dispatch():
 def test_new_workflow_matches_dashboard_preflight_contract():
     workflow = (ROOT / ".github/workflows/linux-build.yml").read_text(encoding="utf-8")
     builder = (ROOT / "tools/linux_build.py").read_text(encoding="utf-8")
-    for marker in ('--profile "$BUILD_PROFILE"', 'srpss-linux-dashboard', 'BUILD_PROFILE: dashboard'):
+    for marker in ('srpss-linux-dashboard', 'BUILD_PROFILE: dashboard'):
         assert marker in workflow
-    for marker in ('main_dashboard.py', '--profile', 'PROFILES'):
+    for marker in ('main_dashboard.py', 'PRODUCT', 'LEGACY_SCREENSAVER_ID'):
         assert marker in builder

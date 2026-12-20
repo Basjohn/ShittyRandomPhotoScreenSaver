@@ -6,7 +6,7 @@ from tools import linux_payload_inventory as inv
 
 
 def make_payload(root):
-    binary = root / inv.PROFILES['screensaver'][1]
+    binary = root / inv.BINARY
     module = root / 'rendering/native/_srpss_native_core.abi3.so'
     module.parent.mkdir(parents=True)
     binary.write_bytes(b'\x7fELFbinary')
@@ -30,7 +30,7 @@ def test_recursive_inventory_and_unresolved_names(tmp_path, monkeypatch):
         return SimpleNamespace(stdout='[Requesting program interpreter: /lib/ld.so]\n' if args[1] == '-l' else '')
 
     (tmp_path / 'libQt.so').write_bytes(b'\x7fELFlibrary')
-    result = inv.inventory(tmp_path, 'screensaver', runner=runner, readelf='/private/readelf')
+    result = inv.inventory(tmp_path, runner=runner, readelf='/private/readelf')
     assert len(result['files']) == 4 and len(calls) == 12
     assert all(call[0] == '/private/readelf' for call in calls)
     assert result['schema_version'] == 1
@@ -42,12 +42,12 @@ def test_recursive_inventory_and_unresolved_names(tmp_path, monkeypatch):
 def test_missing_required_and_bad_elf_refuse(tmp_path, monkeypatch):
     make_payload(tmp_path)
     with pytest.raises(ValueError):
-        inv.inventory(tmp_path, 'screensaver', runner=lambda *a, **k: None)
-    (tmp_path / inv.PROFILES['screensaver'][1]).unlink()
+        inv.inventory(tmp_path, runner=lambda *a, **k: None)
+    (tmp_path / inv.BINARY).unlink()
     monkeypatch.setattr(inv, 'parse_elf', lambda data: data)
     monkeypatch.setattr(inv, 'facts_record', lambda data: {'needed': [], 'soname': None})
     with pytest.raises(ValueError, match='missing'):
-        inv.inventory(tmp_path, 'screensaver', runner=lambda *a, **k: SimpleNamespace(stdout=''))
+        inv.inventory(tmp_path, runner=lambda *a, **k: SimpleNamespace(stdout=''))
 
 
 def test_escaping_symlink_refuses(tmp_path, monkeypatch):
@@ -61,7 +61,7 @@ def test_escaping_symlink_refuses(tmp_path, monkeypatch):
     monkeypatch.setattr(inv, 'parse_elf', lambda data: data)
     monkeypatch.setattr(inv, 'facts_record', lambda data: {'needed': [], 'soname': None})
     with pytest.raises(ValueError, match='escapes'):
-        inv.inventory(payload, 'screensaver', runner=lambda *a, **k: SimpleNamespace(stdout=''))
+        inv.inventory(payload, runner=lambda *a, **k: SimpleNamespace(stdout=''))
 
 
 def test_missing_readelf_refuses(tmp_path, monkeypatch):
@@ -71,4 +71,4 @@ def test_missing_readelf_refuses(tmp_path, monkeypatch):
     def missing(*args, **kwargs):
         raise FileNotFoundError('readelf')
     with pytest.raises(FileNotFoundError):
-        inv.inventory(tmp_path, 'screensaver', runner=missing)
+        inv.inventory(tmp_path, runner=missing)
