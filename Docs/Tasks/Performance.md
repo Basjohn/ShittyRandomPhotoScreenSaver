@@ -356,9 +356,10 @@ is historical. Separate runs do not establish the cause of the difference.
     descriptors declare supported feature IDs); no ever-growing dataclass, no per-mode Settings builders.
   - [ ] **8.10b Descriptor-driven 3D Quality UI.** Per active 3D mode its Detail row plus only the controls it has
     admitted, each with its effective `Now:` reason; presentation quality, never preset or Studio values.
-  - [ ] **8.10c One Render Method path; Native/MSAA first.** `Auto / Native / NVIDIA DLSS / AMD FSR`, only admitted
-    methods, one subordinate row each (Native: Anti-aliasing Auto / Off / 2x / 4x MSAA); never Native MSAA and temporal
-    reconstruction at once; exact old Auto behaviour preserved before any default change.
+  - [ ] **8.10c One Render Method path; Native/MSAA first.** The Render Method row `Native | DLSS | FSR` is built and
+    accepted (no Auto on that row; [Upscalers guide](../Guides/Upscalers_DLSS_FSR.md) owns it). Open: Native's
+    subordinate row (Anti-aliasing Auto / Off / 2x / 4x MSAA); never Native MSAA and temporal reconstruction at once;
+    exact old Auto behaviour preserved before any default change.
     - [~] 2x is the visualizers' most (the operator, 8 Dec: "even just going to 2x MSAA maximum would be a gain if
       nothing breaks"; rule: `Docs/Future_Work/Native_Core_P3_Decisions.md` D14 point 7's amendment):
       `scene3d.SCENE_SAMPLES_MAX` 2, enforced by `scene_samples`; High's `overlay_samples` 2 (EB, Neon Lake, Sphere);

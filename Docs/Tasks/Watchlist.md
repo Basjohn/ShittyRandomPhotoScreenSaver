@@ -37,6 +37,8 @@ it, and the frozen release gate is the only box.
   - [Steam artwork 404](#steam-artwork-404)
   - [Monitor power/wake](#monitor-powerwake)
   - [Refresh contention](#refresh-contention)
+  - [Two GUI stalls the trace could not attribute (the operator's run, 18 Dec 17:28:22-24,
+    D1)](#two-gui-stalls-the-trace-could-not-attribute-the-operators-run-18-dec-172822-24-d1)
   - [15 s usage-sample hitch (unexplained, not reproduced)](#15-s-usage-sample-hitch-unexplained-not-reproduced)
   - [Cross-display Media shortcuts](#cross-display-media-shortcuts)
   - [Music recorder](#music-recorder)
@@ -91,6 +93,20 @@ it, and the frozen release gate is the only box.
   and in that batch's order.
 - `test_qtquick_visualizer_roundtrip_lifetime.py::test_visualizer_custom_transfer_retargets_same_owner_publication`:
   "deferred deletion" in batch 24 of the 13 Dec chunked run (log 20261213_232101_a7c059ac); it passes alone.
+- `test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`: "the long row tooltip
+  never showed" once in a GPU-exclusive batch under the chunked suite's load (19 Dec, run `20261219_144323_d244583e`);
+  passes alone and beside a second batch of six Studio files, twice. On a recurrence log each re-hover's target (its
+  scene rect, the item under the pointer) to find what takes the hover, before touching the guard.
+- `test_quick_backend_owner.py::test_the_rehearsal_window_renders_on_the_native_core_device_and_completes_its_start`:
+  the probe process exited nonzero or printed no `PROBE` line once (19 Dec, minutes after the ABI 79 module was copied
+  in, in a combined run with the upscale and Studio files; output not kept); the test alone ten times and its file
+  three times all passed. On a recurrence keep the whole assertion message (the probe's stdout and stderr) and note
+  whether the module or its pipeline cache was new.
+- One transient Vulkan frame in Extruded Bubble's P repeat (19 Dec, the re-baseline,
+  `20261219_capture_extruded_bubble`): a fresh player drew input 149 differently once, so that capture was refused; the
+  same capture on the same module then passed all 5455 frames, and fourteen fresh players over inputs 0-199 agreed on
+  every frame. On a recurrence keep that run's deliveries and `failing_frames` and rerun only the repeat on them before
+  changing anything.
 
 #### UI frozen after closing a Studio, recovered by itself (operator 6 Nov 21:56, Extruded Bubble, Wine Ice Acrylic)
 
@@ -220,6 +236,14 @@ it, and the frozen release gate is the only box.
 
 - Correlate FEEDS/Gmail/Reddit queue/claim/publish/retire with transition delays in a natural dual-display trace
   (fairness, no post-transition stampede, retained last-good content).
+
+#### Two GUI stalls the trace could not attribute (the operator's run, 18 Dec 17:28:22-24, D1)
+
+260 and 298 ms inside `app.exec()` while a GitHub build was downloading and import-checking native modules. Not
+reproduced with that trigger (19 Dec, visible D1 with a native build re-download and import check mid-run, quiet,
+`20261219_visible_d1_recover`; and under `--game60` with Extruded Bubble display-wide,
+`20261219_visible_d1_eb_game60`: no frame gap over 43 ms). On a recurrence that run's frame trace and stall stacks name
+it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 
 #### 15 s usage-sample hitch (unexplained, not reproduced)
 
