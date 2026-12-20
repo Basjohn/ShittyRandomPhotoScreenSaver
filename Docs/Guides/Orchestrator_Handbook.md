@@ -6,13 +6,21 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
-**Current roster (operator, 11 Dec 2026; supersedes the 6 Dec roster and every slot table, cap and provider below
-until the operator changes it):** the lead does the hardest work itself (design, owners, lifecycle, the native core)
-on main. Beside it:
-- at most one Opus 5.5 Medium agent, with a tight but detailed brief, to help the lead or run a side activity at the
-  same time;
-- Sonnet 5.5 for audits, mechanical workhorse work, research and documents: Medium wherever it suffices, High only
-  where the work needs it.
+**Current roster (operator, 19 and 20 Dec 2026; supersedes the 11 Dec roster and every slot table, cap and provider
+below until the operator changes it):** the lead builds and does the hardest work itself (design, owners, lifecycle,
+the native core) on main. Beside it, reused through SendMessage for related work rather than spawned again:
+- **the Workhorse**, Sonnet 5.5 Medium: mechanical and well-bounded fixes, merges, test runs;
+- **the Auditor**, Sonnet 5.5 High: reads diffs against the plan's invariants, never builds;
+- **the Visual Auditor**, Sonnet 5.5 High: judges pictures the lead did not judge alone. It compares blind, area by
+  area at 3x, against the goal picture and the last accepted version, with a score for each area. It is critical
+  always and **very critical while a primitive's new proof preset is made or older presets are adjusted for its
+  uplift**: anything below the mock's detail stays open, and only the operator closes it below the bar (Parity+);
+- at most one Opus 5.5 Medium agent, kept only while it proves reliable, and one-time agents only when the operator
+  names them.
+
+Primitive work runs without long pauses: the lead builds, the Visual Auditor judges, the lead fixes, round after
+round. The operator sees milestones and accepts an older preset's change from before and after WebPs; nothing waits
+on the operator between those.
 
 No orchestration beyond this unless the operator says so: no Codex (Terra, Sol, Astra), no Opus High builders or
 first passes, and Fable only on the operator's request. An audit where a missed defect loses data or where

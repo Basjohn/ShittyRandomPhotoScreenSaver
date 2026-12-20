@@ -92,9 +92,10 @@ water and fine relief were.
   that does.
 - **Light and depth first, objects second.** Better leaves and bubbles looked pasted in until they took their light,
   haze and dimness from the same water.
-- **The builder never judges alone.** At each milestone someone who did not build it compares blind, area by area at 3x,
-  against the picture and the last accepted version, with a score for each. Every claim of parity made without that was
-  wrong.
+- **The builder never judges alone.** At each milestone the Visual Auditor (Orchestrator handbook section 1), who did
+  not build it, compares blind, area by area at 3x, against the picture and the last accepted version, with a score for
+  each. Every claim of parity made without that was wrong. It is very critical on a new proof preset and on every older
+  preset adjusted for a primitive's uplift.
 - **Orbit early.** What is made for the home view (rays, surface, where bubbles come from) fell apart when turned.
 - **Count every variant's passes, buffers and targets**, not only the shipped presets'. Kelp with Atmosphere at 0 needed
   49 of 48 passes and only a test of that variant showed it.
