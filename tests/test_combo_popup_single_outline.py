@@ -75,13 +75,22 @@ def measure(combo):
 settings = SettingsManager(application="combopopupprobe", storage_base_dir=Path(sys.argv[1]) / "profile")
 settings.set("sources.folders", [str(Path(sys.argv[1]) / "images")])
 dialog = SettingsDialog(settings, AnimationManager()); dialog.resize(1280, 900); dialog.show(); pump()
-index = dialog._tab_index_for_key("scene3d")
-dialog._switch_tab(index, animate=False); pump()
-tab = dialog.content_stack.widget(index)
-tab.show_page("visualizers"); pump()
-combos = [c for c in tab.findChildren(StyledComboBox) if c.isVisibleTo(tab)]
-assert combos, "no visible 3D Visualizers selector"
-results = {"scene3d": measure(combos[0])}
+# The first Settings combo a user can open: each tab in turn, each of its section pills in turn (a page redesign
+# moves combos between tabs and sections; the 3D Quality page of 19 Dec has none, which stranded a fixed lookup).
+def first_visible_combo():
+    for index in range(dialog.content_stack.count()):
+        dialog._switch_tab(index, animate=False); pump()
+        tab = dialog.content_stack.widget(index)
+        for pill in (getattr(tab, "_section_buttons", None) or [None]):
+            if pill is not None:
+                pill.click(); pump()
+            combos = [c for c in tab.findChildren(StyledComboBox) if c.isVisible()]
+            if combos:
+                return combos[0]
+    return None
+combo = first_visible_combo()
+assert combo is not None, "no visible combo on any Settings tab or section"
+results = {"settings": measure(combo)}
 
 host = QWidget(); host.resize(420, 120); QVBoxLayout(host)
 shared_styles.bind_shared_styles(host, "COMBOBOX_STYLE")
