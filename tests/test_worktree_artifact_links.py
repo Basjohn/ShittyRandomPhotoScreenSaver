@@ -204,3 +204,15 @@ def test_fast_proof_references_and_accepted_hashes_are_protected(tmp_path, monke
         assert run.exists(), "a protected path was deleted"
         artifact_paths.prune_scratch(apply=True, now=now)                      # control: unprotected goes
         assert not run.exists()
+
+
+def test_nothing_under_artifacts_is_tracked():
+    """``.artifacts/`` is ignored and lives on the scratch drive. 20 Dec: 103 evidence files committed in November made
+    every new worktree check out a real ``.artifacts/evidence`` folder holding files, which ``artifact_paths`` then
+    refused. Evidence a doc keeps stays on the drive; the repository tracks none of it."""
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    tracked = subprocess.run(["git", "-C", str(root), "ls-files", "--", ".artifacts"], capture_output=True, text=True,
+                             check=True).stdout.split()
+    assert tracked == [], tracked[:5]
