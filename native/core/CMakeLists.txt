@@ -135,7 +135,8 @@ target_link_libraries(_srpss_native_core PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPriv
                       Qt6::QuickPrivate)
 
 # The upscalers (19 Dec; Docs/Guides/Upscalers_DLSS_FSR.md): NVIDIA DLSS (NGX, static, its runtime loaded by NGX) and
-# AMD FSR (FFX API, its loader loaded at runtime through ffx_api_loader.h, never linked), each built in only where
+# AMD FSR (FFX API, its loader loaded at runtime from the module's folder, never linked: AMD's signed DLLs on Windows,
+# libamd_fidelityfx_loader_vk.so built from AMD's source on Linux), each built in only where
 # tools/native_sdk_fetch.py placed its pinned files; absent, the core builds and reports it unavailable. Their runtime
 # libraries and licences go to <build>/upscaler_runtime, which staging places beside the module.
 set(CORE_UPSCALERS "" CACHE PATH "the SDK prefix's upscalers directory (tools/native_sdk_fetch.py)")
@@ -178,6 +179,21 @@ if(WIN32 AND CORE_UPSCALERS AND EXISTS "${_fsr}/api/include/vk/ffx_api_vk.h"
          DESTINATION "${_upscaler_runtime}")
     file(COPY "${CORE_UPSCALERS}/fsr/docs/license.md" DESTINATION "${_upscaler_runtime}/licences/fsr")
     message(STATUS "Upscalers: AMD FSR from ${_fsr}")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CORE_UPSCALERS AND EXISTS "${_fsr}/backend/vk/ffx_vk.cpp"
+       AND EXISTS "${CORE_UPSCALERS}/fsr/permutations/ffx_fsr3upscaler_accumulate_pass_permutations.h")
+    # Linux: the same FFX API, built from AMD's v2.4.0 source with the shader permutations
+    # tools/ffx_shader_permutations.py made (ffx_loader/CMakeLists.txt): libamd_fidelityfx_loader_vk.so holds the
+    # loader and the FSR 3.1 upscaler that Windows ships as two signed DLLs.
+    set(FFX_ROOT "${_fsr}")
+    set(FFX_PERMUTATIONS "${CORE_UPSCALERS}/fsr/permutations")
+    set(FFX_VULKAN_INCLUDE "${CORE_VULKAN_INCLUDE}")
+    set(FFX_OUTPUT_DIR "${_upscaler_runtime}")
+    add_subdirectory(ffx_loader)
+    add_dependencies(_srpss_native_core amd_fidelityfx_loader_vk)
+    target_include_directories(_srpss_native_core PRIVATE "${_fsr}/api/include" "${_fsr}/upscalers/include")
+    target_compile_definitions(_srpss_native_core PRIVATE SRPSS_HAS_FSR=1)
+    file(COPY "${CORE_UPSCALERS}/fsr/docs/license.md" DESTINATION "${_upscaler_runtime}/licences/fsr")
+    message(STATUS "Upscalers: AMD FSR built from ${_fsr}")
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_definitions(_srpss_native_core PRIVATE _GNU_SOURCE)

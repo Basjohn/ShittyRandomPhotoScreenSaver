@@ -13,7 +13,8 @@ the RTX 4090, `tools/upscaler_facts.py --module-dir release/dashboard/rendering/
 `third_party_notices`). The owners: `tools/build_layout.ps1` ships every DLL the module's manifest lists beside the
 core, `tools/linux_build.py` every file it lists, `frozen_build_audit.py` holds each build copy to the staged one, and
 `third_party_notices.py` names NVIDIA DLSS 310.9.16 and AMD FidelityFX FSR 3.1.6 with their licences and refuses a
-runtime without one. Linux ships DLSS's runtime too; FSR on Linux is a Linux_Plan parity box. This guide records what
+runtime without one. Linux ships DLSS's runtime too, and builds FSR from AMD's source (`libamd_fidelityfx_loader_vk.so`,
+`native/core/ffx_loader`; Linux_Plan's parity box holds its proof and what stays open). This guide records what
 "current" means, where each method goes and how it is proven. It promotes Future_Work N6.9 and Performance 8.10c (the
 Render Method row; no Auto, operator 19 Dec).
 
@@ -236,9 +237,10 @@ Extruded Bubble's P1-P2.3 found:
      ships `lib/Windows_x86_64/rel/nvngx_dlss.dll`; Linux links `lib/Linux_x86_64/libnvsdk_ngx.a` into the bridge
      (`libsrpss_ngx.so`) and ships `libnvidia-ngx-dlss.so.*`. FSR SDK 2.4's Vulkan upscaler ships as AMD-signed binaries
      (`Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`; API headers
-     `Kits/FidelityFX/api/include` and `upscalers/include`), loaded at runtime: Windows only; Linux FSR needs the
-     upscaler built from the SDK's source (parity item). The runtimes and both licences are staged beside the module
-     (`upscaler_runtime`, `licences/`). NGX's Vulkan instance and device extensions
+     `Kits/FidelityFX/api/include` and `upscalers/include`), loaded at runtime on Windows; Linux builds the same FFX API
+     and FSR 3.1 from the SDK's source into `libamd_fidelityfx_loader_vk.so` (its shader permutations made by
+     `tools/ffx_shader_permutations.py` with DXC; Linux_Plan). The runtimes and both licences are staged beside the
+     module (`upscaler_runtime`, `licences/`). NGX's Vulkan instance and device extensions
      (`NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements`, `...DeviceExtensionRequirements`) are enabled where
      offered at the core's instance and device creation (`native/core/src/vulkan_context.cpp`); absent, DLSS is only
      unavailable.
@@ -427,7 +429,7 @@ Extruded Bubble's P1-P2.3 found:
      likely FSR Quality too"; FSR for the cards without DLSS, offered beside it here (never FSR alone on this machine:
      DLSS is far superior). FFX's Vulkan upscaler is FSR 3.1.6 on this GPU (FSR 4's ML upscaler runs on RDNA 4 only).
      1. *Availability.* The probe answers `fsr` beside `dlss` per physical device (the FFX loader beside the module and
-        a Vulkan upscaler among its versions; Linux reports it not built, the parity item above): the graphics ability
+        a Vulkan upscaler among its versions; on Linux the library built from source, Steps 2): the graphics ability
         `fsr`, the hosts' device state `"fsr"`.
      2. *Initialisation off the frame.* FFX's first context costs about 0.9 s (P1: 912 ms, the runtime's load), later
         ones about 13 ms. A warm context is made and destroyed on an initialisation thread per device (FFX's upscaler
