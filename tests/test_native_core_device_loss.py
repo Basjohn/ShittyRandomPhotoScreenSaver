@@ -354,7 +354,7 @@ def test_a_failed_replacement_is_retried_and_the_lost_device_never_handed_to_qt_
     source = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
     body = _body(source, "bool recover(const QString &reason, QString *error)")
     assert pending_problems(body) == []
-    frames = _body(source, "bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error)")
+    frames = _body(source, "bool HiddenHost::renderFrames(")
     assert "s.replacementPending ||" in frames                    # a pending replacement is retried at the next frame
     # Negative controls: the pending exit removed (Qt's QRhi made on the lost device), and no retry branch.
     stays = body.replace("            listLoss();\n            *error = QStringLiteral(\"no new device", "            "
