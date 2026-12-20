@@ -1032,3 +1032,34 @@ def test_the_headless_run_drives_the_tabs_own_pipeline(monkeypatch):
     assert build_runner.run_headless(["screensaver"]) == 0
     assert printed and all(kwargs.get("flush") is True for _, kwargs in printed)
     assert build_runner.main(["--mode", "venv", "--run"]) == 2                     # local modes stay in the window
+
+
+def test_a_run_github_created_but_never_started_is_named_without_being_taken_for_the_request():
+    """20 Dec: a dispatched run stayed queued with no jobs under the workflow's bare name (its run-name, which names
+    the target and token, never filled in); the runner reported only "visibility pending" and held the other products.
+    It now names such runs of the commit, and still never treats one as the request's own run."""
+    import json
+    import subprocess
+    from tools.github_remote_build import GitHubCli
+
+    listed = [
+        {"databaseId": 11, "displayTitle": "Windows build", "status": "queued", "workflowName": "Windows build"},
+        {"databaseId": 12, "displayTitle": "SRPSS screensaver (screensaver-t)", "status": "queued",
+         "workflowName": "Windows build"},
+        {"databaseId": 13, "displayTitle": "Windows build", "status": "completed", "workflowName": "Windows build"},
+    ]
+    calls = []
+
+    def run(command, timeout):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, json.dumps(listed), "")
+
+    cli = GitHubCli(run=run)
+    assert cli.unstarted_runs("windows-build.yml", "abc") == [11]
+    assert "--commit" in calls[0] and "abc" in calls[0]
+    assert cli.recover_run("screensaver", "abc", "nomatch") is None      # a nameless run is never the request's
+
+    def failing(command, timeout):
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    assert GitHubCli(run=failing).unstarted_runs("windows-build.yml", "abc") == []

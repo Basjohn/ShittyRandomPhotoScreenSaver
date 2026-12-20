@@ -1175,6 +1175,21 @@ class GitHubCli:
                     step = str(candidate.get("name", ""))
         return RunState(str(data.get("status", "")), str(data.get("conclusion") or ""), str(data.get("url", "")), step)
 
+    def unstarted_runs(self, workflow: str, sha: str) -> list[int]:
+        """Runs GitHub created for ``sha`` but never started: still queued under the workflow's bare name, because the
+        run-name (target and token) is filled in only when GitHub processes a run. Seen on 7 and 20 Dec: such a run
+        stays queued with no jobs, and cancelling it answers "completed" while the API still says queued. A diagnosis
+        for the report only, never an identity (it names no target or token)."""
+        try:
+            listed = json.loads(self._call("run", "list", "--workflow", workflow, "--event", "workflow_dispatch",
+                                           "--commit", sha, "--limit", "50",
+                                           "--json", "databaseId,displayTitle,status,workflowName",
+                                           timeout=IDENTITY_QUERY_SECONDS) or "[]")
+        except (RemoteBuildError, ValueError, OSError, subprocess.SubprocessError):
+            return []
+        return [int(entry["databaseId"]) for entry in listed
+                if entry.get("status") == "queued" and entry.get("displayTitle") == entry.get("workflowName")]
+
     def recover_run(self, key: str, sha: str, token: str, run_id: int | None = None, *,
                     after_stop: bool = False,
                     remaining_seconds: Callable[[], float] | None = None) -> tuple[int, str] | None:
@@ -1459,7 +1474,10 @@ def run_remote_builds(
         pending.remove(key)
         logs[key].write(f"Run lookup: {attempts} exact lookups over {clock() - started:.0f} s listed no run of this "
                         "request")
-        finish(key, 1, _pending_visibility(key, commit.sha, token))
+        unstarted = cli.unstarted_runs(workflow(key), commit.sha)
+        ghost = (f"GitHub run {', '.join(map(str, unstarted))} for this commit was created but never started (queued, "
+                 "no jobs, no title): GitHub dropped it. Leave it and dispatch the build again. " if unstarted else "")
+        finish(key, 1, ghost + _pending_visibility(key, commit.sha, token))
         return False
 
     dispatched_at = datetime.now(timezone.utc) - timedelta(seconds=30)
