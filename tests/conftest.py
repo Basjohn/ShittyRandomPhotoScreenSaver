@@ -620,6 +620,13 @@ def qt_app():
     # Don't quit - causes issues with pytest
 
 
+def _the_core_is_missing(exc: Exception) -> None:
+    """Both lanes this suite runs on (Windows, and Debian under WSL2 with the GitHub-built module) hold a native core,
+    so a module that cannot load it is a broken checkout: a failure naming the reason, never a silent skip. (Provision
+    it: ``tools/worktree_prepare.py``, or the staged Linux module.)"""
+    pytest.fail(f"the native core is expected on this lane and did not load: {exc}", pytrace=False)
+
+
 @pytest.fixture(scope="module")
 def native_core():
     """For a module that draws through the native core (the Studio's hidden surface, captures): the process's core
@@ -629,8 +636,8 @@ def native_core():
 
     try:
         core = bootstrap.native_core()
-    except Exception as exc:  # noqa: BLE001 - a checkout without the built module
-        pytest.skip(f"no native core: {exc}")
+    except Exception as exc:  # noqa: BLE001 - reported, never skipped
+        _the_core_is_missing(exc)
     yield core
     bootstrap.close_native_hidden_host()
 
@@ -648,8 +655,8 @@ def native_core_loaded():
             bootstrap.native_hidden_host(64, 64)
             bootstrap.close_native_hidden_host()
         core = bootstrap.native_core()
-    except Exception as exc:  # noqa: BLE001 - a checkout without the built module
-        pytest.skip(f"no native core: {exc}")
+    except Exception as exc:  # noqa: BLE001 - reported, never skipped
+        _the_core_is_missing(exc)
     yield core
     bootstrap.close_native_hidden_host()
 
