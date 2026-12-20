@@ -72,15 +72,15 @@ place. Verify `/usr/lib/srpss-dashboard/payload/rendering/native/product_native_
 equivalent) against the intended compiled source, rather than treating the version string as build identity.
 
 The Build Runner's Linux Dashboard job brings down the Dashboard DEB as
-`release/linux/deb-debian13/srpss-dashboard_<version>_amd64.deb`; after installation run
-`srpss-dashboard` (or `/usr/bin/srpss-dashboard`). The Dashboard AppImage is
+`release/linux/deb-debian13/srpss-dashboard_<version>_amd64.deb`; after installation run `srpss-dashboard` (or
+`/usr/bin/srpss-dashboard`). The Dashboard AppImage is
 `release/linux/appimage/SRPSS-<version>-linux-dashboard-x86_64.AppImage`. Its explicitly verified WSLg launch mode is
-`./SRPSS-<version>-linux-dashboard-x86_64.AppImage --appimage-extract-and-run` after `chmod +x` if needed. (After a Build
-Runner batch that built the Linux Dashboard, the DEB, the AppImage and the Dashboard tarball are moved to
-`release/gitpack/`; the Linux Screensaver tarball stays in `release/linux/`.) The actual
-AppImage runtime temporarily extracts, runs its own application and removes that temporary tree on exit; this
-does not require FUSE. Plain FUSE mounting remains a separate acceptance item. Both launchers forward `/c` for
-Settings or `/s` for run mode and share the profile's user-owned Settings/data rather than writing the payload.
+`./SRPSS-<version>-linux-dashboard-x86_64.AppImage --appimage-extract-and-run` after `chmod +x` if needed. (After a
+Build Runner batch that built the Linux Dashboard, the DEB, the AppImage and the Dashboard tarball are moved to
+`release/gitpack/`; the Linux Screensaver tarball stays in `release/linux/`.) The actual AppImage runtime temporarily
+extracts, runs its own application and removes that temporary tree on exit; this does not require FUSE. Plain FUSE
+mounting remains a separate acceptance item. Both launchers forward `/c` for Settings or `/s` for run mode and share the
+profile's user-owned Settings/data rather than writing the payload.
 
 ## 3. Use it as a screensaver
 
@@ -176,7 +176,13 @@ exception. This observes one process-map snapshot; it does not import the candid
 frozen layout. The module workflow separately runs the canonical import check and binds its mapped-image hash to
 the inventory and staged bytes.
 
-For a built standalone payload, `python tools/linux_payload_inventory.py --payload /absolute/payload --profile screensaver --output /absolute/task/payload.json` inspects every ELF using `readelf` and the shared parser. Its bundled-provider candidates and external requirements are audit inputs, not proof of loader resolution or a publication gate; the selected profile binary and native module must exist. `--readelf /absolute/inspection-wrapper` supports private extracted tooling without changing environment variables or installing system packages. Inspection requires GNU binutils; it is a packaging-tool dependency, not an application runtime dependency.
+For a built standalone payload,
+`python tools/linux_payload_inventory.py --payload /absolute/payload --profile screensaver --output /absolute/task/payload.json`
+inspects every ELF using `readelf` and the shared parser. Its bundled-provider candidates and external requirements are
+audit inputs, not proof of loader resolution or a publication gate; the selected profile binary and native module must
+exist. `--readelf /absolute/inspection-wrapper` supports private extracted tooling without changing environment
+variables or installing system packages. Inspection requires GNU binutils; it is a packaging-tool dependency, not an
+application runtime dependency.
 
 The generated Linux `install.sh --seed-missing-data` deploys only absent shared themes, visualizer presets and
 notification sounds to the canonical XDG data tree. It installs no application files or desktop entries. Existing
@@ -209,14 +215,13 @@ The build reads its Nuitka declarations and Qt size exclusions from the Windows 
 skipped), so new Windows includes reach Linux automatically; `tests/test_build_linux_declarations.py` runs on
 Windows too and fails if any declaration stops being read. A local build takes about an hour on four cores.
 
-From Windows (no WSL, Hyper-V or Docker; needs only the GitHub CLI, `winget install GitHub.cli` then
-`gh auth login`): Build Runner's GitHub Remote tab pre-selects the Linux Dashboard and the Linux native core (the
-Linux Screensaver is optional), or use its headless command. The accepted Linux native manifest must already be staged in `release/linux/native_module`.
+From Windows (no WSL, Hyper-V or Docker; needs only the GitHub CLI, `winget install GitHub.cli` then `gh auth login`):
+Build Runner's GitHub Remote tab pre-selects the Linux Dashboard and the Linux native core, or use its headless command.
+The Linux Screensaver is not built: screensavers cannot work properly on Wayland (operator, 20 Dec 2026), so a Linux
+build is the Dashboard only. The accepted Linux native manifest must already be staged in `release/linux/native_module`.
 
 ```powershell
 .venv\Scripts\python.exe tools/build_runner.py --mode github --run --select linux_dashboard
-# Select both only when both are needed and authorized:
-.venv\Scripts\python.exe tools/build_runner.py --mode github --run --select linux_screensaver linux_dashboard
 ```
 
 The Runner delegates to `scripts/linux/build_from_windows.ps1` with the exact native run and product commit.
@@ -227,8 +232,8 @@ Each selected profile runs `.github/workflows/linux-build.yml`, which compiles o
   - assembles the AppImage with the pinned tool and runtime, unpacks it, and smoke-tests its AppRun.
 - **Debian 13 container (job `deb`):** reads the DEB's linked dependencies on its named baseline and assembles it. The
   maintainer field is the built commit's author.
-- **Clean Debian 13 container (job `deb-install`):** installs the DEB with apt, so its Depends must resolve from Debian's
-  archive alone, then runs the packaged native probe through `/usr/bin/srpss-<profile>`.
+- **Clean Debian 13 container (job `deb-install`):** installs the DEB with apt, so its Depends must resolve from
+  Debian's archive alone, then runs the packaged native probe through `/usr/bin/srpss-<profile>`.
 
 The script downloads all three only once the whole run passes, checks that they name one version, and only then moves
 them:
@@ -363,32 +368,32 @@ The Foundry's RUN tab has a **Linux** toggle (left of Refresh CLI). On, RUN laun
 `wsl.exe -d Debian --cd /mnt/<drive>/<checkout> --exec /bin/sh /mnt/<drive>/<checkout>/scripts/linux/wsl_run.sh
 /usr/bin/env GALLIUM_DRIVER=d3d12 /mnt/<drive>/<checkout>/.venv-linux/bin/python <entrypoint> <flags>
 --log-dir=/mnt/<drive>/<checkout>/logs/linux` in its own console. This is the one deliberate exception to running against the shared checkout: an operator
-RUN of the working tree, not a proof. It needs `.venv-linux` in that checkout (`scripts/linux/setup.sh` run there
-from WSL, once; `setup.sh` also regenerates the Qt resource packs) and a Linux native module beside the Windows one
-for the native route. Its windows open on the desktop through WSLg. The automatic LOGZIP zips the loose files of
-`logs/linux` into `logs/evidence_chest` as `Linux_logs<HEAD>[n].zip`, a retention series of its own.
+RUN of the working tree, not a proof. It needs `.venv-linux` in that checkout (`scripts/linux/setup.sh` run there from
+WSL, once; `setup.sh` also regenerates the Qt resource packs) and a Linux native module beside the Windows one for the
+native route. Its windows open on the desktop through WSLg. The automatic LOGZIP zips the loose files of `logs/linux`
+into `logs/evidence_chest` as `Linux_logs<HEAD>[n].zip`, a retention series of its own.
 
-WSL has no PAM login, so nothing unlocks the Debian user's login keyring, where SRPSS keeps its credential key
-(without it a Gmail or Steam save fails after a passed sign-in test). Each Linux RUN unlocks it first, as a
-desktop login would: the Foundry passes a random password (256 bits, made once per Windows user, sealed by Windows
-DPAPI at `%LOCALAPPDATA%\GODZIP Foundry\wsl_Debian_login_keyring.dpapi`, outside every checkout) in the
-environment variable `GODZIP_WSL_KEYRING`, forwarded into WSL only, never on a command line. `wsl_run.sh` pipes it
-to `scripts/linux/wsl_keyring_unlock.py`, which sends it over an encrypted Secret Service session to the daemon that
-owns `org.freedesktop.secrets` (gnome-keyring's master-password calls: no prompt; the first RUN creates the
-keyring), prints one `[GODZIP] WSL login keyring ...` line in the console and unsets the variable before SRPSS
-starts. The RUN's console closes with the run, so the same verdict (its time, the line, the helper's exit status) is
-kept in `logs/linux/godzip/godzip_wsl_run.log`, which SRPSS's fresh start does not clear and the Linux logzip takes. A refusal leaves the keyring locked and the RUN goes on without saved credentials. Other launches (a
-terminal, a WSLg Start-menu entry) find it unlocked only after a RUN in the same WSL session. If the sealed
-password no longer opens (another Windows profile), delete it and `~/.local/share/keyrings/login.keyring` in
-Debian, then RUN again; saved Linux credentials need entering again. The seal is made and read only outside a
-packaged (MSIX) app: such an app's processes, including an agent inside the Claude desktop app, write new AppData
-files to `%LOCALAPPDATA%\Packages\<family>\LocalCache` and read that copy first, though Windows reports no
-package for them. On 8 Dec such a copy made the keyring with its own password and every Foundry RUN after it was
-refused (`org.gnome.keyring.Error.Denied`); the Foundry now refuses a seal with a packaged app's copy beside it,
-naming the file, and a first seal whose write was redirected. gnome-keyring's own `--unlock` is not used:
-it talks to the control socket, which can belong to a different daemon than the D-Bus name, and a refused
-password leaves a stray daemon. Tests: `test_godzip_foundry_linux_run.py` (Windows),
-`test_godzip_wsl_keyring_unlock.py` (Linux, a private bus and keyring).
+WSL has no PAM login, so nothing unlocks the Debian user's login keyring, where SRPSS keeps its credential key (without
+it a Gmail or Steam save fails after a passed sign-in test). Each Linux RUN unlocks it first, as a desktop login would:
+the Foundry passes a random password (256 bits, made once per Windows user, sealed by Windows DPAPI at
+`%LOCALAPPDATA%\GODZIP Foundry\wsl_Debian_login_keyring.dpapi`, outside every checkout) in the environment variable
+`GODZIP_WSL_KEYRING`, forwarded into WSL only, never on a command line. `wsl_run.sh` pipes it to
+`scripts/linux/wsl_keyring_unlock.py`, which sends it over an encrypted Secret Service session to the daemon that owns
+`org.freedesktop.secrets` (gnome-keyring's master-password calls: no prompt; the first RUN creates the keyring), prints
+one `[GODZIP] WSL login keyring ...` line in the console and unsets the variable before SRPSS starts. The RUN's console
+closes with the run, so the same verdict (its time, the line, the helper's exit status) is kept in
+`logs/linux/godzip/godzip_wsl_run.log`, which SRPSS's fresh start does not clear and the Linux logzip takes. A refusal
+leaves the keyring locked and the RUN goes on without saved credentials. Other launches (a terminal, a WSLg Start-menu
+entry) find it unlocked only after a RUN in the same WSL session. If the sealed password no longer opens (another
+Windows profile), delete it and `~/.local/share/keyrings/login.keyring` in Debian, then RUN again; saved Linux
+credentials need entering again. The seal is made and read only outside a packaged (MSIX) app: such an app's processes,
+including an agent inside the Claude desktop app, write new AppData files to
+`%LOCALAPPDATA%\Packages\<family>\LocalCache` and read that copy first, though Windows reports no package for them. On 8
+Dec such a copy made the keyring with its own password and every Foundry RUN after it was refused
+(`org.gnome.keyring.Error.Denied`); the Foundry now refuses a seal with a packaged app's copy beside it, naming the
+file, and a first seal whose write was redirected. gnome-keyring's own `--unlock` is not used: it talks to the control
+socket, which can belong to a different daemon than the D-Bus name, and a refused password leaves a stray daemon. Tests:
+`test_godzip_foundry_linux_run.py` (Windows), `test_godzip_wsl_keyring_unlock.py` (Linux, a private bus and keyring).
 
 ### Isolated source and testing
 
@@ -431,16 +436,20 @@ in Debian (a few minutes once a Linux venv exists):
 ### Installed-artifact testing
 
 The existing tarball from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\release\linux` (a Dashboard tarball
-collected by a Build Runner batch is in `release\gitpack` instead) is
-readable at `/mnt/f/Programming/Apps/ShittyRandomPhotoScreenSaver/release/linux`. Copy a selected
-authorized artifact into the Linux test stage and verify its commit/profile/hash before extraction.
-Use `tools/linux_smoke_dist.py` on the extracted product (private HOME/XDG profile); the native-aware
-smoke now verifies carried native identity/Qt origins and runtime bytes, native visualizer draw/swap plus interior native background observations and a nonfailed completed transition outcome in a clean trace, detailed wallpaper and Settings liveness. It uses explicit xcb on private Xvfb, not a WSLg window. Choose `--profile` and `--backend vulkan|opengl` to run only the needed case. Cumulative background observations are smoke evidence, not exact transition pixel parity; actual frozen execution remains unproved until a product is built and this check passes.
-Do not run a destructive install/uninstall on the operator's real Debian home. DEB package-manager
-tests belong in a disposable clean runner/container or specifically approved isolated instance.
-AppImage's [FUSE fallback](https://docs.appimage.org/user-guide/troubleshooting/fuse.html) is extraction,
-which does not establish normal mount/launch; Flatpak's [sandbox permissions](https://docs.flatpak.org/en/latest/sandbox-permissions.html)
-must be verified per feature rather than assumed. These formats are planned, not existing SRPSS CLI options.
+collected by a Build Runner batch is in `release\gitpack` instead) is readable at
+`/mnt/f/Programming/Apps/ShittyRandomPhotoScreenSaver/release/linux`. Copy a selected authorized artifact into the Linux
+test stage and verify its commit/profile/hash before extraction. Use `tools/linux_smoke_dist.py` on the extracted
+product (private HOME/XDG profile); the native-aware smoke now verifies carried native identity/Qt origins and runtime
+bytes, native visualizer draw/swap plus interior native background observations and a nonfailed completed transition
+outcome in a clean trace, detailed wallpaper and Settings liveness. It uses explicit xcb on private Xvfb, not a WSLg
+window. Choose `--profile` and `--backend vulkan|opengl` to run only the needed case. Cumulative background observations
+are smoke evidence, not exact transition pixel parity; actual frozen execution remains unproved until a product is built
+and this check passes. Do not run a destructive install/uninstall on the operator's real Debian home. DEB
+package-manager tests belong in a disposable clean runner/container or specifically approved isolated instance.
+AppImage's [FUSE fallback](https://docs.appimage.org/user-guide/troubleshooting/fuse.html) is extraction, which does not
+establish normal mount/launch; Flatpak's [sandbox
+permissions](https://docs.flatpak.org/en/latest/sandbox-permissions.html) must be verified per feature rather than
+assumed. These formats are planned, not existing SRPSS CLI options.
 
 ### Release the resources when finished
 
@@ -466,7 +475,12 @@ For example, `mkdir -p /home/Basjohn/srpss-diagnostics` followed by
 Use your own absolute writable directory. A return to Settings after the ten-second failure dialog does not
 establish missing sources: inspect the first initialization/display error before the Settings handoff.
 
-Both product entrypoints accept `--native-core-probe /absolute/path/report.json --platform offscreen` as the first argument. This diagnostic uses the canonical loader, records the native module hash and loaded Qt origins, and attaches an unshown host without opening a GPU device or changing Settings. Compiled probes must load the packaged module; source checks may pass `--module-dir` explicitly. The old `native/core/python/frozen_probe.py --out ...` build entry delegates to the same implementation. A source report is not frozen-product acceptance; actual Nuitka discovery and packaged origins must pass in the built executable.
+Both product entrypoints accept `--native-core-probe /absolute/path/report.json --platform offscreen` as the first
+argument. This diagnostic uses the canonical loader, records the native module hash and loaded Qt origins, and attaches
+an unshown host without opening a GPU device or changing Settings. Compiled probes must load the packaged module; source
+checks may pass `--module-dir` explicitly. The old `native/core/python/frozen_probe.py --out ...` build entry delegates
+to the same implementation. A source report is not frozen-product acceptance; actual Nuitka discovery and packaged
+origins must pass in the built executable.
 
 ### Package staging and DEB assembly
 
@@ -480,22 +494,48 @@ and dependency checks; launcher/data-path changes additionally require installed
 Run the expensive clean-baseline/format matrix when those boundaries change, not for every small product edit.
 Never treat a reused receipt as current if its bound source, stage inventory or runtime-input bytes changed.
 
-`python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-screensaver-x86_64 --profile screensaver --layout deb --output /absolute/new-stage` stages an existing compiled payload. Use `--profile dashboard` with its matching canonical payload directory, or `--layout appdir` to add `AppRun` and root desktop/icon files. The command requires the packaged native probe and ELF inventory (`readelf`); `--readelf /absolute/private-wrapper` selects inspection tooling without changing PATH or environment configuration. There is no skip-proof option and the destination must not exist.
+`python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-screensaver-x86_64 --profile screensaver --layout deb --output /absolute/new-stage`
+stages an existing compiled payload. Use `--profile dashboard` with its matching canonical payload directory, or
+`--layout appdir` to add `AppRun` and root desktop/icon files. The command requires the packaged native probe and ELF
+inventory (`readelf`); `--readelf /absolute/private-wrapper` selects inspection tooling without changing PATH or
+environment configuration. There is no skip-proof option and the destination must not exist.
 
-On the target Debian baseline, `python tools/linux_deb_dependencies.py --stage /absolute/new-stage --output /absolute/dependencies.json` audits linked dependencies without modifying that DEB-layout stage. `--dpkg-shlibdeps /absolute/tool` selects Debian's inspection owner explicitly. The tool verifies the manifest against current bytes, supplies every retained ELF (including plugins), and attributes bundled SONAMEs to the same profile package; Debian's installed symbols/shlibs metadata supplies host package names and minimum versions. Missing libraries/metadata, unresolved private Qt and ambiguous providers refuse. Debian searches ELF RPATH before `-l`: stale ORIGIN-relative entries resolving to absent external directories are logged and recorded as warnings, without adding them to `-l`; existing external directories and unknown expansions refuse. Those conditions are checked again after analysis. Metadata alone does not prove an external load. The receipt retains diagnostics and source identity outside the runtime tree. This is a linked-dependency input to future control metadata, not a DEB build or installed runtime proof; optional feature tools, arbitrary runtime loading and device availability require their separate checks.
+On the target Debian baseline,
+`python tools/linux_deb_dependencies.py --stage /absolute/new-stage --output /absolute/dependencies.json` audits linked
+dependencies without modifying that DEB-layout stage. `--dpkg-shlibdeps /absolute/tool` selects Debian's inspection
+owner explicitly. The tool verifies the manifest against current bytes, supplies every retained ELF (including plugins),
+and attributes bundled SONAMEs to the same profile package; Debian's installed symbols/shlibs metadata supplies host
+package names and minimum versions. Missing libraries/metadata, unresolved private Qt and ambiguous providers refuse.
+Debian searches ELF RPATH before `-l`: stale ORIGIN-relative entries resolving to absent external directories are logged
+and recorded as warnings, without adding them to `-l`; existing external directories and unknown expansions refuse.
+Those conditions are checked again after analysis. Metadata alone does not prove an external load. The receipt retains
+diagnostics and source identity outside the runtime tree. This is a linked-dependency input to future control metadata,
+not a DEB build or installed runtime proof; optional feature tools, arbitrary runtime loading and device availability
+require their separate checks.
 
-Both layouts preserve the complete payload under `usr/lib/<canonical-binary>/payload`. A sibling deployment script reuses the install/seed owner; `usr/bin/<canonical-binary>` resolves its relocated location, seeds only missing shared data and forwards every argument (default `/s`). Profile-specific Settings desktop entries use `/c`. `stage_manifest.json` records source identity, basename-derived version, ELF audit inputs, and complete file-hash/link inventories; it does not claim the probe reported product version or profile. Probe reports sit outside the immutable payload. The command builds in an owned temporary directory and atomically publishes without replacing an existing destination.
+Both layouts preserve the complete payload under `usr/lib/<canonical-binary>/payload`. A sibling deployment script
+reuses the install/seed owner; `usr/bin/<canonical-binary>` resolves its relocated location, seeds only missing shared
+data and forwards every argument (default `/s`). Profile-specific Settings desktop entries use `/c`.
+`stage_manifest.json` records source identity, basename-derived version, ELF audit inputs, and complete file-hash/link
+inventories; it does not claim the probe reported product version or profile. Probe reports sit outside the immutable
+payload. The command builds in an owned temporary directory and atomically publishes without replacing an existing
+destination.
 
-These outputs are package-layout inputs, not shippable-format acceptance: the `deb` layout creates no `DEBIAN/control`, guesses no dependencies and invokes no `.deb` tool; the `appdir` layout creates no AppImage. The receipt's `runtime_entries` names the format-builder inputs; `audit_only_entries` (`proof/` and `stage_manifest.json`) must remain outside the eventual runtime package/AppDir. A format builder must select those explicit runtime roots rather than bundle the entire evidence-bearing stage. The original native identity remains in the immutable payload. Installation, loader closure and format-specific validation remain separate gates.
+These outputs are package-layout inputs, not shippable-format acceptance: the `deb` layout creates no `DEBIAN/control`,
+guesses no dependencies and invokes no `.deb` tool; the `appdir` layout creates no AppImage. The receipt's
+`runtime_entries` names the format-builder inputs; `audit_only_entries` (`proof/` and `stage_manifest.json`) must remain
+outside the eventual runtime package/AppDir. A format builder must select those explicit runtime roots rather than
+bundle the entire evidence-bearing stage. The original native identity remains in the immutable payload. Installation,
+loader closure and format-specific validation remain separate gates.
 
 On a Debian packaging host with `dpkg-dev` and `binutils`, assemble a DEB explicitly:
 `python tools/linux_deb_package.py --stage /absolute/new-stage --dependencies /absolute/dependencies.json --output /absolute/new-package.deb --maintainer 'Name <address>'`.
-The destination must be new. The builder verifies the unchanged stage and matching dependency receipt, checks
-Depends against dpkg's retained machine-readable substitutions, and packages only the declared runtime roots.
-It writes control metadata/checksums, invokes `dpkg-deb --root-owner-group` and publishes without replacing an
-existing file. It adds no maintainer scripts or second data initializer. The explicit maintainer is package
-metadata, not a guessed project contact. Tiny real-tool fixture tests do not establish SRPSS installed acceptance;
-actual product dependency closure, installation/coexistence, first launch and removal remain required.
+The destination must be new. The builder verifies the unchanged stage and matching dependency receipt, checks Depends
+against dpkg's retained machine-readable substitutions, and packages only the declared runtime roots. It writes control
+metadata/checksums, invokes `dpkg-deb --root-owner-group` and publishes without replacing an existing file. It adds no
+maintainer scripts or second data initializer. The explicit maintainer is package metadata, not a guessed project
+contact. Tiny real-tool fixture tests do not establish SRPSS installed acceptance; actual product dependency closure,
+installation/coexistence, first launch and removal remain required.
 
 The DEB control also requires `pulseaudio-utils`, the owner of the `parec` capture and `pactl` control
 sidecars. MPRIS uses the bundled Python Jeepney client; it does not require a `gdbus` executable.
@@ -504,9 +544,9 @@ names which differ from Ubuntu. A successful Debian install does not establish U
 
 For an already installed package, check its real launcher without installing a tarball:
 `python tools/linux_smoke_dist.py /usr/lib/srpss-dashboard/payload --profile dashboard --launcher /usr/bin/srpss-dashboard --backend vulkan`.
-Select Screensaver's corresponding paths and profile separately. The harness seeds an isolated HOME/XDG
-profile through the launcher, verifies the actual payload/native identity, and checks hidden `/s` drawing,
-transition completion and `/c` liveness. It does not alter the operator's profile or prove GPU performance.
+Select Screensaver's corresponding paths and profile separately. The harness seeds an isolated HOME/XDG profile through
+the launcher, verifies the actual payload/native identity, and checks hidden `/s` drawing, transition completion and
+`/c` liveness. It does not alter the operator's profile or prove GPU performance.
 
 The Linux build explicitly bundles a package-owned, licensed bzip2 provider under both the canonical
 `libbz2.so.1.0` and Qt FFmpeg's requested `libbz2.so.1` filenames. Its runtime-input receipt records source
