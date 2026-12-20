@@ -636,7 +636,9 @@ Current proven patterns are deliberately heterogeneous:
 - Media: runtime-generation shared owner with display leases, separate narrow volume/mute owners and a process-engine
   artwork provider;
 - Reddit/Reddit2: separate configured member runtime services/models using shared family policy;
-- Gmail: runtime-generation shared Gmail owner/backend with per-display lease;
+- Gmail: runtime-generation shared Gmail owner/backend with per-display lease; with no saved sign-in method it uses
+  IMAP with an app password (`core/gmail/gmail_bootstrap.py` `DEFAULT_BACKEND_MODE`; `Docs/Contracts.md`
+  owns the rule);
 - Achievement Pulse: neutral Steam runtime/preparation/cache/selection ownership. `Progress Pulse` is a presentation of
   the existing Total field: the first numeric value establishes baseline, later numeric changes emit one presentation
   edge, and the 2 s build / 3 s decay is QML animation frame demand only—no second refresh, polling, worker, thread or
@@ -1144,7 +1146,10 @@ remains presentation context, not a preset/Studio value. The admitted expansion 
 quality-feature registry so modes expose only meaningful granular rendering controls (for example MSAA, and VRS only
 after that mode proves a useful route). Mode descriptors declare feature membership; they do not duplicate feature
 semantics. Do not grow the tier object into an all-renderer-features god struct or add per-mode quality
-persistence/Settings islands. Waveform Ribbon (`waveform_ribbon`) must use `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`
+persistence/Settings islands. Render Method (Native, DLSS or FSR) is one such feature (`render_method` in
+`core/settings/scene3d_quality_features.py`): Native by default, stored explicitly, no Auto;
+`Docs/Guides/Upscalers_DLSS_FSR.md` owns its versions, placement and proof. Waveform Ribbon
+(`waveform_ribbon`) must use `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`
 for reference custody, architecture dependencies, staged work packages, current operator mock authority and A–H visual
 evidence. The concept brief supplies original intent; newer operator direction and the current visual gap checklist
 (§0B) are recorded in that lab plan, and Current_Plan owns order. Surface smoothness, optical reflection blur and source
@@ -1378,7 +1383,7 @@ PAUSED and edits apply live through their owners. Every kept exit is the gentle 
 every family instance and the Visualizer are admitted fresh from the store, and one coordinated reveal fades them in
 behind the held PAUSED dim. Only which displays are shown, a key the classifier does not name or a failed renewal take
 the logged destruction-barrier rebuild; keys read only at the start apply at the next start, and the dialog says so. L1
-to L7 are implemented, with the remaining validation owned only by `Current_Plan.md` 1B.8. This is partial
+to L7 are implemented, with no validation box open (closed 7 Dec). This is partial
 implementation, not physical or frozen-build acceptance. Only a runtime without a display generation keeps the
 stop-and-restart route; CONFIG has none. Neither the build nor the desktop decides (R-291). The current
 profile/nested-editor route table is in `Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory").
