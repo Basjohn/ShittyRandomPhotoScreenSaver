@@ -125,7 +125,7 @@ _POWER_THROTTLING_IGNORE_TIMER_RESOLUTION = 0x4
 
 
 class _PowerThrottlingState(ctypes.Structure):
-    _fields_ = [("Version", ctypes.c_ulong), ("ControlMask", ctypes.c_ulong), ("StateMask", ctypes.c_ulong)]
+    _fields_ = [("Version", ctypes.c_uint32), ("ControlMask", ctypes.c_uint32), ("StateMask", ctypes.c_uint32)]
 
 
 def _keep_timer_resolution_when_invisible() -> bool:

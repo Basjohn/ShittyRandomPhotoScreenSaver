@@ -128,10 +128,12 @@ def test_a_live_childs_python_threads_are_measured_and_named_from_the_parent():
         found = child_cpu()
         assert tree & set(found)
         names: set[str] = set()
+        # Linux keeps 15 bytes of a thread's name (TASK_COMM_LEN); Windows' description keeps it whole.
+        want = "probe-named-thread" if sys.platform == "win32" else "probe-named-thread"[:15]
         deadline = time.monotonic() + 5.0
-        while "probe-named-thread" not in names and time.monotonic() < deadline:
+        while want not in names and time.monotonic() < deadline:
             names = {name for pid in tree for name in _native_names(psutil.Process(pid)).values()}
-        assert "probe-named-thread" in names
+        assert want in names
     finally:
         for proc in psutil.Process(child.pid).children(recursive=True):
             proc.kill()

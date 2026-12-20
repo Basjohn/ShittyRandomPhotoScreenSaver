@@ -171,7 +171,7 @@ def test_production_tip_fade_is_broad_slow_and_reaches_roots_last(qt_app):
     from OpenGL import GL as gl
     target=OffscreenRenderTarget(100,8);resources=MeshResources('tip fade proof')
     try:
-        shader='#version 460 core\nin vec2 vNdc;out vec4 FragColor;uniform float uAge;\n'+STRAND_LIFE_GLSL+'''
+        shader='#version 460 core\nlayout(location=0) in vec2 vNdc;out vec4 FragColor;uniform float uAge;\n'+STRAND_LIFE_GLSL+'''
 void main(){float front=strandRemaining(uAge,vec4(5,4.4,1,0));
 float fade=strandLifeCoverage(front,vNdc.x*0.5+0.5);FragColor=vec4(fade);}
 '''

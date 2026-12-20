@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import sys
+
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 
@@ -65,7 +67,9 @@ def single_transition_problems(events) -> list[str]:
                                                            "settings raised", "settings activated")]
     if early:
         problems.append(f"Settings came forward while the Studio window was still on screen: {early}")
-    late = [name for name in names[gone:] if name in ("settings brought forward", "settings shown in front")]
+    # The forward: the native front on Windows (``presence._native_front``); Qt's raise elsewhere (bring_forward).
+    forward = ("settings brought forward" if sys.platform == "win32" else "settings raised", "settings shown in front")
+    late = [name for name in names[gone:] if name in forward]
     if len(late) != 1:
         problems.append(f"Settings brought forward {len(late)} times after the Studio window went")
     for name in ("settings opacity", "material applied"):

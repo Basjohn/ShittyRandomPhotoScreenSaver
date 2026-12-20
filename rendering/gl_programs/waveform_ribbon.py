@@ -38,7 +38,7 @@ void main() {
 # of the surface lies on that interval. A fixed march finds the first step below the surface and bisection refines it.
 # Coverage is unchanged (the same rays hit), and the depth is that of the dented point.
 FLOOR_WORLD_GLSL = FLOOR_GIVE_GLSL + """
-in vec2 vFloorNdc;
+layout(location=0) in vec2 vFloorNdc;   // the vertex stage's location (portable output): Mesa matches by location
 uniform mat4 uMvp;
 uniform mat4 uFloorInverseMvp;
 uniform vec3 uEye;
