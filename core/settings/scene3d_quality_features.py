@@ -17,8 +17,10 @@ RTX 4090; Off is one toggle away, so a recipe needs no acceptance gate.
 
 Render Method (19 Dec 2026, Docs/Guides/Upscalers_DLSS_FSR.md P3): how the 3D scene reaches the card's size. Native
 draws it whole; DLSS draws the opaque scene at two thirds and NVIDIA DLSS (Quality only: Balanced measured not worth
-it) upscales it. FSR joins as a third choice when it is built. Stored explicitly (``Native`` by default: no Auto,
-Scene3D_Quality_Architecture 8.2); the run carries the resolved choice as ``scene3d_render_method``.
+it) upscales it. FSR is the third choice (AMD FidelityFX 3.1.6, built into the core and, on Linux, from AMD's
+source). Stored explicitly (``Native`` by default; this row has no Auto, though the tier and feature rows keep
+theirs: Scene3D_Quality_Architecture 8.2, superseded); the run carries the resolved choice as
+``scene3d_render_method``.
 """
 from __future__ import annotations
 
