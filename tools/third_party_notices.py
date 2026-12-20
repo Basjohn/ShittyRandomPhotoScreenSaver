@@ -56,24 +56,37 @@ FFMPEG_FORBIDDEN = ("--enable-gpl", "--enable-nonfree")
 
 
 #: The upscaler runtimes the native core loads from ``rendering/native/`` at run time (Upscalers_DLSS_FSR.md, "Current
-#: versions"), each owner with the staged licence it ships: key, display name, version, summary, homepage, files,
-#: licence (under ``release/native_module/licences/``) and note. ``srpss_ngx.dll`` is SRPSS's bridge; it links NVIDIA's
-#: NGX SDK statically, so it ships under NVIDIA's terms.
+#: versions"), each owner with the licence it ships: key, display name, version, summary, homepage, the file names it
+#: owns on Windows and Linux (one pattern), licence (under ``licences/`` beside the runtimes, or the repository's
+#: ``release/native_module/licences/`` where Windows stages them) and note. ``srpss_ngx`` is SRPSS's bridge; it links
+#: NVIDIA's NGX SDK statically, so it ships under NVIDIA's terms. Windows ships the runtimes through Nuitka's report;
+#: Linux places them after Nuitka from the native module's manifest (``tools/linux_build.py``), so the product's own
+#: ``rendering/native`` folder is read too (``build_owners``'s ``shipped_root``).
 UPSCALER_DIR = "rendering/native"
 UPSCALER_LICENCE_DIR = "release/native_module/licences"
 UPSCALER_OWNERS = (
     ("nvidia-dlss", "NVIDIA DLSS", "310.9.16", "NVIDIA RTX SDKs LICENSE (proprietary)", "https://developer.nvidia.com/dlss",
-     ("nvngx_dlss.dll", "srpss_ngx.dll"), "dlss/LICENSE.txt",
-     "NVIDIA DLSS SDK 310.9.16. nvngx_dlss.dll is NVIDIA's DLSS runtime, shipped unmodified. srpss_ngx.dll is SRPSS's "
-     "bridge to it and links NVIDIA's NGX SDK statically. Both are loaded by the native core from its own folder and "
-     "are used under NVIDIA's RTX SDKs licence (LICENSE.txt)."),
+     re.compile(r"^(?:nvngx_dlss\.dll|srpss_ngx\.dll|libsrpss_ngx\.so|libnvidia-ngx-dlss\.so\.[0-9.]+)$"),
+     "dlss/LICENSE.txt",
+     "NVIDIA DLSS SDK 310.9.16. nvngx_dlss.dll (Windows) and libnvidia-ngx-dlss.so.310.9.16 (Linux) are NVIDIA's DLSS "
+     "runtime, shipped unmodified. srpss_ngx.dll (Windows) and libsrpss_ngx.so (Linux) are SRPSS's bridge to it and "
+     "link NVIDIA's NGX SDK statically. All are loaded by the native core from its own folder and are used under "
+     "NVIDIA's RTX SDKs licence (LICENSE.txt)."),
     ("amd-fidelityfx-fsr", "AMD FidelityFX FSR", "3.1.6", "AMD FidelityFX SDK licence (redistribution permitted, see license.md)",
      "https://gpuopen.com/fidelityfx-super-resolution-3/",
-     ("amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll"), "fsr/license.md",
-     "AMD FidelityFX SDK 2.4.0: the Vulkan loader and FSR 3.1.6 upscaler, shipped unmodified and loaded by the native "
-     "core from its own folder. Copyright (c) Advanced Micro Devices, Inc. Licence: license.md."),
+     re.compile(r"^(?:amd_fidelityfx_loader_vk\.dll|amd_fidelityfx_upscaler_vk\.dll|libamd_fidelityfx_loader_vk\.so)$"),
+     "fsr/license.md",
+     "AMD FidelityFX SDK 2.4.0 with the FSR 3.1.6 upscaler, loaded by the native core from its own folder. On Windows, "
+     "AMD's signed Vulkan loader and upscaler (amd_fidelityfx_loader_vk.dll, amd_fidelityfx_upscaler_vk.dll), shipped "
+     "unmodified. On Linux, libamd_fidelityfx_loader_vk.so, built by SRPSS from the SDK's published source (the FFX "
+     "API, the FSR 3.1.6 upscaler and its Vulkan backend; AMD's files unmodified) with its shaders compiled by "
+     "Microsoft's DXC. Copyright (c) Advanced Micro Devices, Inc. Licence: license.md."),
 )
-UPSCALER_BY_FILE = {name: row for row in UPSCALER_OWNERS for name in row[5]}
+
+
+def upscaler_owner(name: str) -> tuple | None:
+    """The ``UPSCALER_OWNERS`` row whose runtime file this name is, or None."""
+    return next((row for row in UPSCALER_OWNERS if row[5].match(name)), None)
 
 
 class NoticeError(RuntimeError):
@@ -324,7 +337,10 @@ _MSVC_CRT = re.compile(
 
 
 def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.startswith("linux"),
-                 system_owner: Callable[[str], tuple[str, str, Path]] | None = None) -> tuple[list[Owner], list[Path]]:
+                 system_owner: Callable[[str], tuple[str, str, Path]] | None = None,
+                 shipped_root: Path | None = None) -> tuple[list[Owner], list[Path]]:
+    """Every owner of what the build ships: the files the report names, plus the upscaler runtimes already in
+    ``<shipped_root>/rendering/native`` (Linux places them there after Nuitka, so its report never names them)."""
     root = read_report(report)
     reported = {_canonical(d.get("name", "")): d.get("version", "") for d in root.iter("distribution")}
     sources = shipped_sources(root, cwd)
@@ -351,9 +367,9 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
             by_distribution.setdefault(key, []).append(source)
         elif any(_within(source, site) for site in site_roots) or "site-packages" in Path(source).parts:
             unowned.append(f"{source}: no installed distribution lists it")
-        elif _norm(source) in {_norm(cwd.resolve() / UPSCALER_DIR / name) for name in UPSCALER_BY_FILE} \
-                and os.path.basename(source) in UPSCALER_BY_FILE:
-            upscalers.setdefault(UPSCALER_BY_FILE[os.path.basename(source)][0], set()).add(source)
+        elif (row := upscaler_owner(os.path.basename(source))) is not None \
+                and _norm(Path(source).parent) == _norm(cwd.resolve() / UPSCALER_DIR):
+            upscalers.setdefault(row[0], set()).add(source)
         elif _within(source, repo) or any(_within(source, prefix) for prefix in prefixes):
             continue  # SRPSS's own files, or Python's (its licence is always included)
         elif not linux and (crt := _MSVC_CRT.search(Path(source).as_posix())):
@@ -369,6 +385,11 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
             unowned.append(f"{source}: belongs to no distribution, Python or SRPSS")
     if unowned:
         raise NoticeError("shipped files without an owner:\n  " + "\n  ".join(unowned))
+    placed = shipped_root / UPSCALER_DIR if shipped_root is not None else None
+    if placed is not None and placed.is_dir():
+        for path in sorted(placed.iterdir()):
+            if path.is_file() and (row := upscaler_owner(path.name)) is not None:
+                upscalers.setdefault(row[0], set()).add(str(path))
 
     # Every Nuitka product embeds the Python runtime and links Nuitka's runtime library.
     owners = [_python_owner(), _nuitka_owner(root.get("mode") == "onefile")]
@@ -382,12 +403,13 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
     for key, name, version, summary, homepage, _names, licence, note in UPSCALER_OWNERS:
         if key not in upscalers:
             continue
-        licence_path = cwd / UPSCALER_LICENCE_DIR / licence
-        if not licence_path.is_file():
-            raise NoticeError(f"{name} ships ({', '.join(sorted(Path(s).name for s in upscalers[key]))}) without its "
-                              f"licence: {licence_path}")
-        owners.append(Owner(key, name, version, summary, homepage, [(licence_path, Path(licence).name)], note=note,
-                            shipped=upscalers[key]))
+        shipped = ", ".join(sorted({Path(s).name for s in upscalers[key]}))
+        candidates = ([placed / "licences" / licence] if placed is not None else []) + [cwd / UPSCALER_LICENCE_DIR / licence]
+        licence_path = next((path for path in candidates if path.is_file()), None)
+        if licence_path is None:
+            raise NoticeError(f"{name} ships ({shipped}) without its licence: {candidates[-1]}")
+        owners.append(Owner(key, name, version, summary, homepage, [(licence_path, Path(licence).name)],
+                            note=f"{note}\nShipped in this build: {shipped}", shipped=upscalers[key]))
     for key in sorted(distributions):
         distribution = distributions[key]
         expected = reported.get(key)
@@ -422,7 +444,7 @@ def write_notices(product_root: Path, report: Path, *, version: str | None = Non
     srpss_licence = cwd / "LICENSE"
     if not srpss_licence.is_file():
         raise NoticeError(f"SRPSS's own LICENSE was not found at {srpss_licence}")
-    owners, ffmpeg = build_owners(report, cwd=cwd, linux=linux, system_owner=system_owner)
+    owners, ffmpeg = build_owners(report, cwd=cwd, linux=linux, system_owner=system_owner, shipped_root=product_root)
 
     staging = destination.with_name(destination.name + ".partial")
     if staging.exists():
@@ -485,9 +507,8 @@ def assert_notices(product_root: Path) -> None:
     if shipped and not list(notices.glob("FFmpeg-*/NOTICE.txt")):
         raise NoticeError(f"{product_root} ships FFmpeg ({shipped[0].name}) without its notice")
     for key, name, _version, *_rest in UPSCALER_OWNERS:
-        names = UPSCALER_BY_FILE
-        runtime = [p for p in product_root.rglob("*") if p.is_file() and p.name in names
-                   and names[p.name][0] == key and p.parent.name == "native"]
+        runtime = [p for p in product_root.rglob("*") if p.is_file() and p.parent.name == "native"
+                   and (upscaler_owner(p.name) or ("",))[0] == key]
         folder = re.sub(r"[^A-Za-z0-9._+-]", "_", name)
         if runtime and not list(notices.glob(f"{folder}-*/NOTICE-SRPSS.txt")):
             raise NoticeError(f"{product_root} ships {name} ({runtime[0].name}) without its notice")

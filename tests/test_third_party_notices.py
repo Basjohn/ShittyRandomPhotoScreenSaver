@@ -333,3 +333,65 @@ def test_a_product_shipping_an_upscaler_runtime_without_its_notice_is_refused(tm
         tpn.assert_notices(product)
     (notices / "NVIDIA_DLSS-310.9.16" / "LICENSE.txt").write_text("l", encoding="utf-8")
     tpn.assert_notices(product)
+
+
+#: What a Linux product's ``rendering/native`` holds after ``tools/linux_build.py`` places the native module's payload
+#: (the upscaler runtimes and their licences, after Nuitka, so its report never names them).
+_LINUX_RUNTIMES = ("libsrpss_ngx.so", "libnvidia-ngx-dlss.so.310.9.16", "libamd_fidelityfx_loader_vk.so")
+
+
+def _linux_product(tmp_path: Path, runtimes=_LINUX_RUNTIMES) -> Path:
+    native = tmp_path / "product" / "rendering" / "native"
+    (native / "licences" / "dlss").mkdir(parents=True)
+    (native / "licences" / "fsr").mkdir(parents=True)
+    (native / "licences" / "dlss" / "LICENSE.txt").write_text("NVIDIA RTX SDKs LICENSE", encoding="utf-8")
+    (native / "licences" / "fsr" / "license.md").write_text("AMD licence", encoding="utf-8")
+    (native / "_srpss_native_core.abi3.so").write_bytes(b"core")
+    for name in runtimes:
+        (native / name).write_bytes(b"x")
+    return tmp_path / "product"
+
+
+def test_each_linux_upscaler_library_in_the_runtime_folder_gets_its_notice_and_licence(tmp_path: Path) -> None:
+    product = _linux_product(tmp_path)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "LICENSE").write_text("SRPSS licence", encoding="utf-8")
+    report = _report(tmp_path, sources=[], distributions={})
+    notices = tpn.write_notices(product, report, version="1", cwd=repo, linux=True)
+    tpn.assert_notices(product)
+    dlss = (notices / "NVIDIA_DLSS-310.9.16" / "NOTICE-SRPSS.txt").read_text(encoding="utf-8")
+    fsr = (notices / "AMD_FidelityFX_FSR-3.1.6" / "NOTICE-SRPSS.txt").read_text(encoding="utf-8")
+    # Each shipped library is named by its own owner's notice, beside the licence shipped with the runtime.
+    assert "Shipped in this build: libnvidia-ngx-dlss.so.310.9.16, libsrpss_ngx.so" in dlss
+    assert "Shipped in this build: libamd_fidelityfx_loader_vk.so" in fsr
+    assert (notices / "NVIDIA_DLSS-310.9.16" / "LICENSE.txt").read_text(encoding="utf-8") == "NVIDIA RTX SDKs LICENSE"
+    assert (notices / "AMD_FidelityFX_FSR-3.1.6" / "license.md").read_text(encoding="utf-8") == "AMD licence"
+    for name in _LINUX_RUNTIMES:
+        assert tpn.upscaler_owner(name) is not None, name
+    assert tpn.upscaler_owner("_srpss_native_core.abi3.so") is None and tpn.upscaler_owner("libvulkan.so.1") is None
+
+
+def test_a_linux_product_whose_notices_miss_an_upscaler_library_is_refused(tmp_path: Path) -> None:
+    """Copy-aside control: notices written for a product without FSR's library, then that library set beside the
+    others (as a payload change would), must fail the product check rather than ship unattributed."""
+    product = _linux_product(tmp_path, runtimes=_LINUX_RUNTIMES[:2])
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "LICENSE").write_text("SRPSS licence", encoding="utf-8")
+    notices = tpn.write_notices(product, _report(tmp_path, sources=[], distributions={}), version="1", cwd=repo,
+                                linux=True)
+    tpn.assert_notices(product)
+    assert not list(notices.glob("AMD_FidelityFX_FSR-*"))
+    (product / "rendering" / "native" / "libamd_fidelityfx_loader_vk.so").write_bytes(b"x")
+    with pytest.raises(tpn.NoticeError, match="AMD FidelityFX FSR"):
+        tpn.assert_notices(product)
+
+
+def test_a_linux_upscaler_library_without_its_licence_is_refused(tmp_path: Path) -> None:
+    product = _linux_product(tmp_path)
+    (product / "rendering" / "native" / "licences" / "fsr" / "license.md").unlink()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    with pytest.raises(tpn.NoticeError, match="AMD FidelityFX FSR ships \\(libamd_fidelityfx_loader_vk.so\\) without"):
+        tpn.build_owners(_report(tmp_path, sources=[], distributions={}), cwd=repo, linux=True, shipped_root=product)

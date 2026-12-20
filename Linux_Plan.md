@@ -153,17 +153,17 @@ manifest and the existing Windows contract; unavailable process measurements rem
     provider `ffxProviderExternal` (never valid on Linux), the provider list, miniz (no blob is compressed),
     `git_hash_branch.h` (unused), the MSVC string functions and `ui64` suffix; and the opaque context storage, sized for
     Windows' 2-byte `wchar_t`, doubled (AMD's own static assert refused the 837,824-byte private context). FSR 2.3.4
-    (Windows offers it beside 3.1.6, never selected) is not built.
+    is not built on Linux: the core never asks for it (FFX creates with its newest provider, 3.1.6) and building it
+    would add its own 40-odd permutation headers for code nothing runs; Windows keeps it only because it lives inside
+    AMD's one signed `amd_fidelityfx_upscaler_vk.dll`, which cannot be trimmed without losing the signature, so only
+    `upscaler_facts`' version list differs (Windows lists 3.1.6 and 2.3.4, Linux 3.1.6).
   - WSL2 proof (Debian, dozen on the RTX 4090, `scripts/linux/ffx_loader_smoke.sh`, no CMake in the lane): built from
     the pinned prefix in 13 s, 3.9 MB; `ffxQuery` GET_VERSIONS gives `3.1.6`; an FSR upscale context 2560x1440 to
     3840x2160 is made (all 11 compute pipelines, 1.06 s) and destroyed; Quality's render size 2560x1440. True 16-bit
     SPIR-V compiled and passed DXC's validator but dozen refused its accumulate pipeline (VK_ERROR_OUT_OF_HOST_MEMORY,
     the device's limit; the 32-bit one builds), another reason to keep AMD's 32-bit tables.
   - Open: the GitHub Linux native build (the lead), then the Linux module's `upscaler_facts` reporting FSR available and
-    the packaged probe shipping what the manifest lists. Side defect to check: the Linux product's third-party notices
-    match upscaler runtimes by their Windows file names (`tools/third_party_notices.py` `UPSCALER_OWNERS`), so
-    `libsrpss_ngx.so`, `libnvidia-ngx-dlss.so.*` and now `libamd_fidelityfx_loader_vk.so` may ship without a notice
-    row (their licences do ship under `licences/`). Guide: [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md).
+    the packaged probe shipping what the manifest lists. Guide: [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md).
 
 #### C. Prove runtime in Debian and CI, not just a successful import
 

@@ -13,7 +13,8 @@ the RTX 4090, `tools/upscaler_facts.py --module-dir release/dashboard/rendering/
 `third_party_notices`). The owners: `tools/build_layout.ps1` ships every DLL the module's manifest lists beside the
 core, `tools/linux_build.py` every file it lists, `frozen_build_audit.py` holds each build copy to the staged one, and
 `third_party_notices.py` names NVIDIA DLSS 310.9.16 and AMD FidelityFX FSR 3.1.6 with their licences and refuses a
-runtime without one. Linux ships DLSS's runtime too, and builds FSR from AMD's source (`libamd_fidelityfx_loader_vk.so`,
+runtime without one (each `.dll` or `.so` it finds in the product's `rendering/native`, the Linux ones placed after
+Nuitka included). Linux ships DLSS's runtime too, and builds FSR from AMD's source (`libamd_fidelityfx_loader_vk.so`,
 `native/core/ffx_loader`; Linux_Plan's parity box holds its proof and what stays open). This guide records what
 "current" means, where each method goes and how it is proven. It promotes Future_Work N6.9 and Performance 8.10c (the
 Render Method row; no Auto, operator 19 Dec).
