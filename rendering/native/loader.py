@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 80  # the upscale step (DLSS in the frame), its jitter and the prev_ members (19 Dec).
+EXPECTED_ABI = 81  # the frame phase stamps in C++ (20 Dec).
 HOST_KINDS = ("window", "hidden")
 
 

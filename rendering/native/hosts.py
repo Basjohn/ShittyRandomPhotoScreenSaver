@@ -162,6 +162,15 @@ class Host:
 
         return samples_from(self._module.host_gpu_samples(self._live()))
 
+    def set_phase_stamps(self, enabled: bool = True) -> None:
+        """The window's frame phases stamped in C++ from now on, or no longer (ABI 81, ``frame_phases``)."""
+        self._module.host_phase_stamps(self._live(), bool(enabled))
+
+    def phase_stamps(self) -> tuple[list[tuple[int, int, int]], int]:
+        """The phase stamps since the last call, oldest first, as (phase, cycle, ns), and how many were dropped."""
+        stamps, dropped = self._module.host_take_phase_stamps(self._live())
+        return [tuple(stamp) for stamp in stamps], int(dropped)
+
     def close(self) -> dict:
         """Detaches (a hidden host also tears down its window and device); returns what was done. Idempotent."""
         if self._closed is None:

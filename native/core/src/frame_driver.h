@@ -18,6 +18,7 @@
 
 #include "gpu_timer.h"
 #include "load_pass.h"
+#include "phase_stamps.h"
 #include "probe_pass.h"
 #include "thread_probe.h"
 
@@ -25,6 +26,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QMetaObject>
 #include <QtCore/QMutex>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 
 #include <memory>
@@ -77,6 +79,10 @@ public:
     void setGpuTimer(const GpuTimerConfig &config);
     // Any thread: the timer's results read since the last call, oldest first.
     QList<GpuTimingSample> takeGpuSamples();
+    // GUI thread (ABI 81, phase_stamps.h): the window's frame phases stamped in C++ from now on, or no longer; switched
+    // on, the stamps start empty at cycle 0. Any thread: the stamps since the last call and how many were dropped.
+    void setPhaseStamps(bool on);
+    QList<PhaseStamp> takePhaseStamps(qint64 *dropped);
 
     bool released() const { return m_released.loadAcquire() != 0; }
     bool readbackPending() const;
@@ -111,6 +117,12 @@ private:
     std::shared_ptr<WindowSurfaces> m_surfaces; // the window's composited surfaces (set once, at connectTo)
     QMetaObject::Connection m_beforeRendering;
     QMetaObject::Connection m_invalidated;
+    // ABI 81: the window (set at connectTo) and the phase stamps' connections while stamping is on; beforeRendering's
+    // stamp is taken by onBeforeRendering itself (its connection is the first on that signal).
+    QPointer<QQuickWindow> m_window;
+    QList<QMetaObject::Connection> m_phaseConnections;
+    QAtomicInteger<int> m_stampPhases { 0 };
+    PhaseStampRing m_phaseStamps;
 
     ThreadProbe m_probe;                          // every edge
     QAtomicInteger<qint64> m_edges { 0 };

@@ -164,6 +164,7 @@ def _lifecycle_report(windows, swap_timestamps_by_screen):
         )
 
 RENDER_CYCLE_EVENT_IDS = frozenset(range(48, 55))
+NATIVE_FRAME_PHASE_EVENT = 91
 RENDER_CYCLE_STAGES = (
     (48, 49, "before_frame_begin->before_synchronizing"),
     (49, 50, "before_synchronizing->after_synchronizing"),
@@ -891,6 +892,23 @@ def _gpu_figure_lines(gpu_figures: dict[tuple[int, int], list[int]]) -> list[str
     return lines
 
 
+def _print_stall_kinds(screen: int, native: list, python: dict) -> None:
+    """Small_Changes 2.2: each Python phase slot's wait for the GIL and the render thread's own gaps, from the phases
+    stamped in C++ (``rendering.native.frame_phases``), and every wait of 40 ms or more named by its kind."""
+    if not native:
+        return
+    from rendering.native.frame_phases import stall_kinds
+
+    kinds = stall_kinds(native, python)
+    for title, figures in (("gil_wait", kinds["gil_wait_ns"]), ("render_gap", kinds["render_gap_ns"])):
+        for label, values in sorted(figures.items()):
+            ms = [value / 1_000_000.0 for value in values]
+            print(f"screen={screen} {title} {label} n={len(ms)} median={statistics.median(ms):.3f} "
+                  f"p99={_pct(ms, .99):.3f} max={max(ms):.3f}")
+    for ns, kind, where, length in kinds["stalls"]:
+        print(f"screen={screen} stall kind={kind} at={where} ms={length / 1_000_000.0:.1f} t_ns={ns}")
+
+
 def _print_render_cycle_attribution(
     *,
     screen: int,
@@ -1099,6 +1117,8 @@ def main() -> int:
     )
     # QQuickWindow phase events use a render-cycle sequence, not a visualizer
     # logical revision. Keep them in a distinct identity namespace.
+    native_phase_stamps: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
+    python_phase_stamps: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
     render_cycle_events: dict[tuple[int, int, int], dict[int, list[int]]] = defaultdict(
         lambda: defaultdict(list)
     )
@@ -1126,6 +1146,12 @@ def main() -> int:
         counts[event] += 1
         first_ns = ts_ns if first_ns is None or ts_ns < first_ns else first_ns
         last_ns = ts_ns if last_ns is None or ts_ns > last_ns else last_ns
+        if event == NATIVE_FRAME_PHASE_EVENT and screen >= 0:
+            # Small_Changes 2.2: the render thread's phases stamped in C++ (revision: the native cycle; aux: the phase).
+            native_phase_stamps[int(screen)].append((int(revision), int(aux), int(ts_ns)))
+            continue
+        if event in RENDER_CYCLE_EVENT_IDS and screen >= 0:
+            python_phase_stamps[int(screen)][int(event) - 48].append(int(ts_ns))
         if event in GPU_EVENT_IDS:
             # Durations, not edges: kept apart from every revision namespace below.
             gpu_figures[(int(screen), int(logical_ns))].append(int(aux))
@@ -1573,6 +1599,7 @@ def main() -> int:
             render_cycle_events=render_cycle_events,
             by_window_revision=by_window_revision,
         )
+        _print_stall_kinds(screen, native_phase_stamps.get(screen, []), python_phase_stamps.get(screen, {}))
         _print_clip_stage_breakdown(
             screen=screen,
             by_window_revision=by_window_revision,

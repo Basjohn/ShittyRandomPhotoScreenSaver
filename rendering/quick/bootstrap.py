@@ -1029,6 +1029,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         _owner.window_hosts[host.handle] = host
         window.destroyed.connect(partial(_close_window_host, host.handle))
         _admit_gpu_pass_timing(window, host)
+        _admit_frame_phase_stamps(window, host)
         return host
     if sys.platform == "linux":
         _connect_linux_vulkan_failure(window)
@@ -1056,6 +1057,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         _owner.completion_windows.append(weakref.ref(window))
     _learn_device_abilities(host)
     _admit_gpu_pass_timing(window, host)
+    _admit_frame_phase_stamps(window, host)
     return host
 
 
@@ -1101,6 +1103,32 @@ def _admit_gpu_pass_timing(window: Any, host: Any) -> None:
 
     host.set_gpu_timer(True)
     drain = _GpuTimingDrain(window)          # lives (and goes) with the window, on the GUI thread
+    window.frameSwapped.connect(drain.drain, Qt.ConnectionType.QueuedConnection)
+
+
+def _admit_frame_phase_stamps(window: Any, host: Any) -> None:
+    """A frame trace (Small_Changes 2.2, ABI 81): the host's frame phases stamped in C++, switched on here at the
+    host's attach so they run before the scene's own Python trace slots on each signal, drained into the trace on the GUI
+    thread at each presented frame (queued). No frame trace, nothing is switched on or connected."""
+    from core.performance.frame_trace import current_frame_trace
+
+    sink = current_frame_trace()
+    if sink is None:
+        return
+    from PySide6.QtCore import QObject, Qt, Slot
+
+    from rendering.native.frame_phases import drain_to_frame_trace
+
+    screen_index = int(getattr(window, "screen_index", -1))
+
+    class _PhaseStampDrain(QObject):
+        @Slot()
+        def drain(self) -> None:
+            if not host.closed:
+                drain_to_frame_trace(sink, host, screen_index=screen_index)
+
+    host.set_phase_stamps(True)
+    drain = _PhaseStampDrain(window)         # lives (and goes) with the window, on the GUI thread
     window.frameSwapped.connect(drain.drain, Qt.ConnectionType.QueuedConnection)
 
 
