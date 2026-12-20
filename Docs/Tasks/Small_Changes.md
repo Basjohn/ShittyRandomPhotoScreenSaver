@@ -6,10 +6,9 @@
 
 The operator's small changes of 18 Dec 2026, done after the Kelp Habitat merge, the reworked presets 2–7 and the debt
 the merge left. Everything the operator listed has landed (git history and the owning guides hold it; the cut candidates
-still worth trying moved to [Performance 8.V](Performance.md#8v-vulkan-path)). Left: the render thread's frame phases
-stamped from C++ so the next stall names its kind, the Debian WSL2 check of Extruded Bubble with Kelp, the in-process
-suite onto Vulkan with a review of the tests' waste and design (box 4), and the reactivity digests' two leftovers (4.5).
-The boxes own the status.
+still worth trying moved to [Performance 8.V](Performance.md#8v-vulkan-path)). Left: the Debian WSL2 check of Extruded
+Bubble with Kelp, the in-process suite onto Vulkan with a review of the tests' waste and design (box 4), and the
+reactivity digests' two leftovers (4.5). The boxes own the status.
 
 ## Index
 
@@ -23,15 +22,6 @@ Left from the Kelp Habitat merge, done first:
   the Linux-only tests, the saver and Settings passed at head on 20 Dec ([Linux_Plan](../../Linux_Plan.md)); the hold
   (operator, 19 Dec: until the defect and stall list is solved) is over. It runs with the Linux FSR parity build
   (Linux_Plan's upscaler box), one native build for both.
-- [ ] **2.2 Stamp the render thread's frame phases from C++** (operator, 18 Dec: "seemed good except near the end I
-  started getting a few stalls?"). The stalls' cause was found (Waveform display-wide on the 4K TV at about 80 % of the
-  GPU, pushed into waits by other GPU work) and cut (the floor's VRS 2x1, the sky after the floor). What stays open: a
-  GPU or driver block and a Python thread holding the GIL look the same in a frame trace, because the render-thread
-  stamps (`scene_controller._trace_*`, direct connections to the window's frame signals) are Python slots that need the
-  GIL. Stamp those phases in C++ beside the native frame driver (a fixed ring read on the GUI thread, on the clock
-  `time.perf_counter_ns` reads), so the next stall's trace names its kind. Evidence of the 18 Dec stalls:
-  `.artifacts/evidence/display/d1_run/20261218_stall_*`,
-  `.artifacts/evidence/visualizers/waveform_ribbon/live_check/20261218_stall_game60`.
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). The recipe, locked 19 Dec:
   [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md). At the same time, examine the tests for waste, churn,
   excessive length and poor logic or design, and fix what is found or record it there. Replace brittleness with

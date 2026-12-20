@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import statistics
 import struct
+import sys
 
 MAGIC = b"SRPSSFT1"
 HEADER = struct.Struct("<8sHHI")
@@ -897,6 +898,9 @@ def _print_stall_kinds(screen: int, native: list, python: dict) -> None:
     stamped in C++ (``rendering.native.frame_phases``), and every wait of 40 ms or more named by its kind."""
     if not native:
         return
+    root = str(Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)            # run as a script: the repository's packages
     from rendering.native.frame_phases import stall_kinds
 
     kinds = stall_kinds(native, python)

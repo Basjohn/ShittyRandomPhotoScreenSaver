@@ -218,9 +218,8 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **10a — What is left of the operator's small changes (18 Dec), before the next primitive and its preset:** [the
-      render thread's frame phases stamped in C++, the Debian WSL2 check of Extruded Bubble with Kelp, the in-process
-      suite on Vulkan (box 4) and the reactivity digests' two leftovers](Docs/Tasks/Small_Changes.md); everything else
-      the operator listed has landed.
+      Debian WSL2 check of Extruded Bubble with Kelp, the in-process suite on Vulkan (box 4) and the reactivity digests'
+      two leftovers](Docs/Tasks/Small_Changes.md); everything else the operator listed has landed.
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
   Melt Pool").** Started 17 Dec with Kelp Cathedral's: N6.2, then N4.h, then N4.k, held strictly to its goal picture.
   [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
