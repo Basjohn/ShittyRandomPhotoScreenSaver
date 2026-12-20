@@ -4,9 +4,10 @@
 
 ## Summary
 
-The temporary checklist of side defects covers an L settings fingerprint that omits a key three modes borrow, four
-watches with no work owed (an unreproduced Studio tooltip failure, an unreproduced rehearsal probe failure, an
-unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
+The temporary checklist of side defects covers an L settings fingerprint that omits the keys six modes borrow, four
+hand-edit and dead-path findings from the audit of settings steps 2 and 3, four watches with no work owed (an
+unreproduced Studio tooltip failure, an unreproduced rehearsal probe failure, an unreproduced Extruded Bubble P repeat
+frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -43,11 +44,24 @@ unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) 
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
-- [ ] **The L settings fingerprint omits a key three modes borrow (found 19 Dec, settings proposals 1 and 4 step 3).**
-      Bubble, DevCurve and Neon Lake have no technical suffix of their own, so their technical cache reads Spectrum's
-      `spectrum_lane_transient_mix` (`get_borrowed_setting_keys`, the activation carries it). `mode_reads_setting_key`,
+- [ ] **Audit of settings steps 2 and 3 (20 Dec): four findings with no production caller or only on hand-edited
+      input.** The three must-fix findings are fixed (the borrowed analysis split, the view write's labels, frozen memo
+      input); these remain. (1) `SettingsManager.set_spotify_visualizer_settings` (`core/settings/settings_manager.py`
+      ~1760) would store a `for_activation` composite's partial modes and reset the unbuilt ones; no production caller:
+      refuse a partial composite or delete the method. (2) The preset overlay and the active mode's Rainbow fix-up are
+      written twice (`core/settings/models/visualizer/composite.py` ~209-214 and `visualizer_settings_snapshot.py`
+      ~99-107): one owner. (3) An activation no longer refuses legacy keys in slices it does not request
+      (`visualizer_settings_snapshot.py` ~164): confirm the load migration covers them, or refuse there. (4) Hand edits
+      only: a stray Rainbow key on a mode with no Rainbow family reaches the shared mirror unadmitted (`_shared.py`
+      ~219), and a junk-string active member can disagree with its mirror (`_mode_model.py` ~66-68, 241). Detail: the
+      Auditor's report, `.artifacts/scratch/auditor/settings_step23/REPORT.md`.
+- [ ] **The L settings fingerprint omits the keys six modes borrow (found 19 Dec, settings proposals 1 and 4 step 3;
+      widened 20 Dec).** Bubble, DevCurve and Neon Lake have no technical suffix of their own, so their technical cache
+      reads Spectrum's `spectrum_lane_transient_mix`; since the audit fix of 20 Dec, Bubble, Oscilloscope, DevCurve,
+      Extruded Bubble and Waveform Ribbon also borrow Spectrum's analysis split (`spectrum_mirrored` and both notch
+      lists) for their FFT zones (`get_borrowed_setting_keys`, the activation carries them). `mode_reads_setting_key`,
       the one owner of which keys a mode reads for `settings_sha256` (`native_record_identity`), counts only the mode's
-      slice, its lenders' and the shared keys, so a change of that Spectrum key moves those three modes' output without
+      slice, its lenders' and the shared keys, so a change of those Spectrum keys moves those modes' output without
       moving their settings fingerprint: an L compare would then report the difference as the code's. Next: admit
-      `get_borrowed_setting_keys(mode)` in `mode_reads_setting_key`; that re-keys three modes' stored provenance, so it
+      `get_borrowed_setting_keys(mode)` in `mode_reads_setting_key`; that re-keys six modes' stored provenance, so it
       lands with a deliberate readmit of those stores at a re-baseline window (the lead's call), not on its own.

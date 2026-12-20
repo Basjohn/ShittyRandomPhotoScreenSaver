@@ -225,24 +225,27 @@ mirror's default, `from_settings` the stored mirror).
 **Step 3 built (19 Dec): the write path, memos, prepared steps and activation on slices.**
 - *One memo, of slices.* `sliced_roots.SliceMemo` remembers each slice's last canonical forms (16 per slice), per preset
   catalogue (`token`). A slice that is one of them (the same objects, or the same values and types) costs a comparison,
-  not a pass. A member slice's canonical form is its own normalisation whatever the shared slice is (it holds every
-  key, so it never reads the shared mirrors; `tests/test_visualizer_slice_memo.py` proves it per mode against every
-  frozen fixture's shared slice). A member slice given in another form is answered only against the same canonical
-  shared slice. The shared slice's entry names what its model read (`read_keys`: each name `active_mode_reader` tries
-  for the active mode's Rainbow members, and its value or that it was missing) and holds only while each is the same,
-  under the same options. A canonical shared slice is also kept under the options it is a fixed point of
-  (`fixed_under`: canonical with preset indices resolved is canonical without), so a prepared step's unresolved pass
-  at the completion is answered. A catalogue that cannot be read labels nothing (`visualizer_catalogue_token`, one
-  owner).
-- *The whole-section normaliser is the join.* `normalize_visualizer_section_mapping` splits its input, takes each
-  slice from the memo or normalises it alone, and joins them in the order the section has always been written (preset
-  files keep it). A write, a preset step and an activation therefore pay the slices they changed. The whole-section
-  memo (`_CANONICAL_OUTPUTS`), the payload memo (`_CANONICAL_PAYLOADS`), R-212's key-local derivation
-  (`normalize_visualizer_section_from_canonical`), the store's normalisation pairs and the prepared step's adoption
-  are deleted. The store remembers the slices it keeps after each normalised write and view write
-  (`remember_canonical_visualizer_slices`), so the next write that holds the stored objects costs identity checks; the
-  load normalises the stored section once and remembers its slices when they are canonical. A mode payload (a preset,
-  a Custom snapshot) is the shared slice and that mode's slice.
+  not a pass. A member slice's canonical form is its own normalisation whatever the shared slice is (it holds every key,
+  so it never reads the shared mirrors; `tests/test_visualizer_slice_memo.py` proves it per mode against every frozen
+  fixture's shared slice). A member slice given in another form is answered only against the same canonical shared
+  slice. The shared slice's entry names what its model read (`read_keys`: each name `active_mode_reader` tries for the
+  active mode's Rainbow members, and its value or that it was missing) and holds only while each is the same, under the
+  same options. A canonical shared slice is also kept under the options it is a fixed point of (`fixed_under`: canonical
+  with preset indices resolved is canonical without), so a prepared step's unresolved pass at the completion is
+  answered. A catalogue that cannot be read labels nothing (`visualizer_catalogue_token`, one owner). An entry keeps the
+  slice it was given frozen, so a caller that changes its own lists in place is answered by value, never by the identity
+  of a list it mutated (audit, 20 Dec).
+- *The whole-section normaliser is the join.* `normalize_visualizer_section_mapping` splits its input, takes each slice
+  from the memo or normalises it alone, and joins them in the order the section has always been written (preset files
+  keep it). A write, a preset step and an activation therefore pay the slices they changed. The whole-section memo
+  (`_CANONICAL_OUTPUTS`), the payload memo (`_CANONICAL_PAYLOADS`), R-212's key-local derivation
+  (`normalize_visualizer_section_from_canonical`), the store's normalisation pairs and the prepared step's adoption are
+  deleted. The store remembers the slices it keeps after each normalised write (`remember_canonical_visualizer_slices`),
+  so the next write that holds the stored objects costs identity checks; a view write (an orbit save) patches admitted
+  values in and remembers the patched slices only when the memo already held the section it patched as canonical
+  (`visualizer_slices_known_canonical`), so a hand-edited or imported section stays unlabelled until a normalised write
+  repairs it (audit, 20 Dec); the load normalises the stored section once and remembers its slices when they are
+  canonical. A mode payload (a preset, a Custom snapshot) is the shared slice and that mode's slice.
 - *The activation builds what it draws.* `resolve_visualizer_mode_activation` returns the shared slice, the active
   mode's slice (and its lenders', none today) and the keys it borrows as the resolved config, and builds
   `VisualizerSettings`, the composite of the shared model and those mode models. `logical_kwargs` and the
@@ -251,8 +254,13 @@ mirror's default, `from_settings` the stored mirror).
   activation memo keys on each mode's reads (the shared slice but `mode` and its mirrors, the active slice, the
   borrowed keys), so an edit of another mode no longer drops a mode's activation.
 - *Borrowed keys.* Bubble, DevCurve and Neon Lake have no technical suffix of their own, so their technical cache reads
-  Spectrum's `spectrum_lane_transient_mix`. `get_borrowed_setting_keys` names it; the activation's section and
-  composite carry it.
+  Spectrum's `spectrum_lane_transient_mix`. A mode with neither a Spectrum shaper nor analysis notches of its own
+  (Bubble, Oscilloscope, DevCurve, Extruded Bubble, Waveform Ribbon; `mode_reads_spectrum_analysis_split`) reads
+  Spectrum's stored analysis split (`spectrum_mirrored` and both notch lists) as its FFT zone boundaries
+  (`source_config_applier`). `get_borrowed_setting_keys` names all four; the activation's section and composite carry
+  them. The split was missed at step 3 (the flat model's `asdict` had carried every mode's fields) and borrowed after
+  the audit (20 Dec, `tests/test_visualizer_activation_spectrum_split.py`); the frozen fixtures hold the canonical
+  split, which is why the L compares stayed identical.
 - *The flat class is deleted.* Every reader takes the composite: `VisualizerSettings.from_mapping` builds every mode
   for a whole section (`from_settings` reads the stored section through it), `for_activation` the activation's modes,
   `mode_model(mode_id)` reads one, and attribute reads find a field by its slice.
