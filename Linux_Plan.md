@@ -132,14 +132,17 @@ the products described in §2C. Retain exact ABI, Qt, shader and build identity 
 manifest and the existing Windows contract; unavailable process measurements remain explicit.
 
 - [ ] **Upscaler parity: FSR on Linux (found 20 Dec 2026).** The Linux core builds DLSS (the NGX bridge linking
-  `libnvsdk_ngx.a`, shipping `libnvidia-ngx-dlss.so.310.9.16`) but not FSR: `native/core/CMakeLists.txt` builds FSR
-  only under `WIN32`, from AMD's signed `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll`, so
-  Render Method's FSR reports "not built" on Linux. FSR SDK 2.4 ships the FSR 3.1 upscaler as source
+  `libnvsdk_ngx.a`, shipping `libnvidia-ngx-dlss.so.310.9.16`) but not FSR: `native/core/CMakeLists.txt` builds FSR only
+  under `WIN32`, from AMD's signed `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll`, so Render
+  Method's FSR reports "not built" on Linux. FSR SDK 2.4 ships the FSR 3.1 upscaler as source
   (`Kits/FidelityFX/upscalers/fsr3/internal/ffx_fsr3upscaler.cpp` and its shader blobs) with the Vulkan backend
-  (`backend/vk/ffx_vk.cpp`): build those into the Linux core (or a bridge like `srpss_ngx`) at the same FSR version
-  and Quality mode, with the same Render Method contract, `upscaler_facts` and licence staging. Proof: the Linux
-  module's `upscaler_facts` reports FSR available and the packaged Linux probe ships what the manifest lists. Guide:
-  [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md).
+  (`backend/vk/ffx_vk.cpp`, its Windows code already behind `_WIN32`). The signed DLLs are not needed for it; what this
+  SDK copy lacks is the generated shader permutation headers (`ffx_fsr3upscaler_*_pass_permutations.h`), compiled from
+  the shipped HLSL (`internal/shaders`) to SPIR-V with AMD's FidelityFX shader compiler or DXC (both run on Linux; the
+  lead fetches them from AMD's official FidelityFX SDK repository). Build those into the Linux core (or a bridge like
+  `srpss_ngx`) at the same FSR version and Quality mode, with the same Render Method contract, `upscaler_facts` and
+  licence staging. Proof: the Linux module's `upscaler_facts` reports FSR available and the packaged Linux probe ships
+  what the manifest lists. Guide: [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md).
 
 #### C. Prove runtime in Debian and CI, not just a successful import
 
