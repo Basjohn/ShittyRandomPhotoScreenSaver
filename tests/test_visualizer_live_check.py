@@ -1,10 +1,15 @@
 """CLI overrides must survive the same curated/Custom activation used by the live owner."""
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
 from tools.visualizer_live_check import _prepare_profile, parse_display_off
 from core.settings.visualizer_presets import resolve_visualizer_activation_payload
+
+_WINDOWS_DISPLAYS = pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="the display hold (SetThreadExecutionState) and the console display state are Windows APIs")
 
 
 def test_explicit_profile_source_reaches_copy_preparation_before_launch(tmp_path, monkeypatch):
@@ -531,6 +536,7 @@ def _displays_reporting(monkeypatch, state):
     return held
 
 
+@_WINDOWS_DISPLAYS
 def test_a_run_refuses_while_windows_reports_the_displays_off(monkeypatch, tmp_path):
     """The saver parks the Visualizer while the displays are off: the run stops before it launches anything (exit 5)."""
     held = _displays_reporting(monkeypatch, 0)
@@ -538,6 +544,7 @@ def test_a_run_refuses_while_windows_reports_the_displays_off(monkeypatch, tmp_p
     assert code == 5 and not out.exists() and held == []
 
 
+@_WINDOWS_DISPLAYS
 def test_control_a_run_with_the_displays_on_holds_them_on_and_measures(monkeypatch, tmp_path):
     from tools import visualizer_live_check as live_check
 
@@ -548,6 +555,7 @@ def test_control_a_run_with_the_displays_on_holds_them_on_and_measures(monkeypat
     assert held == [live_check.ES_CONTINUOUS | live_check.ES_DISPLAY_REQUIRED]
 
 
+@_WINDOWS_DISPLAYS
 def test_a_run_about_the_idle_pause_holds_no_display(monkeypatch):
     """A held display counts as activity, so the saver under test would never pause."""
     from tools import d1_run, visualizer_live_check as live_check
@@ -563,6 +571,7 @@ def test_a_run_about_the_idle_pause_holds_no_display(monkeypatch):
         assert not d1_run.needs_the_pc_idle(d1_run.parse_args(plain + other))
 
 
+@_WINDOWS_DISPLAYS
 def test_the_console_display_state_is_read_from_windows():
     from core.windows.display_power_notifier import CONSOLE_DISPLAY_DIMMED, read_console_display_state
 

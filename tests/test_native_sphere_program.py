@@ -24,8 +24,8 @@ from rendering.native import sphere_program as sphere
 from tests.test_native_sphere_record import _SCENES, _SHADOW, _cohorts, _passes, _snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
+BUILT = MODULE_BUILT
 
 pytestmark = pytest.mark.qt
 

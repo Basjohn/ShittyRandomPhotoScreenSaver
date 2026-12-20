@@ -64,8 +64,8 @@ def test_fault_controls_reset_when_scene_creation_raises(monkeypatch):
     assert state == {"fail_allocation": 0, "fail_build": 0, "skip_stage_release": False}
 
 
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
+BUILT = MODULE_BUILT
 
 
 @pytest.mark.skipif(not BUILT, reason="the GitHub-built native module is not installed")

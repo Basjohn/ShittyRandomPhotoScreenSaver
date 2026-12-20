@@ -24,12 +24,12 @@ from rendering.native import loader
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR, NOT_BUILT  # noqa: E402
+BUILT = MODULE_BUILT
 
 needs_module = pytest.mark.skipif(
     not BUILT,
-    reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd",
+    reason=NOT_BUILT,
 )
 
 #: The refusals the self-test makes, each named by the one fact its file or device differs in.

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
+from tests._native_module import MODULE_DIR  # noqa: E402
 
 
 @pytest.fixture(scope="module")

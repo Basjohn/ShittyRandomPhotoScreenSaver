@@ -19,8 +19,8 @@ import pytest
 from rendering.native import loader
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
+BUILT = MODULE_BUILT
 WINDOW = (1920.0, 1080.0)
 
 _MINIMAL = {"shockwave_grid_sky_enabled": False, "shockwave_grid_sun_enabled": False, "shockwave_grid_glow": 0.0,

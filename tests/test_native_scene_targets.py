@@ -29,8 +29,8 @@ from rendering.native.scene_targets import (SCENE_BUCKET, bucket_pixels, clamp_s
                                             next_allocation)
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR, NOT_BUILT  # noqa: E402
+BUILT = MODULE_BUILT
 HARNESS = ROOT / "native" / "core" / "python"
 if str(HARNESS) not in sys.path:
     sys.path.insert(0, str(HARNESS))
@@ -224,7 +224,7 @@ def test_a_nearest_attachment_declares_its_resolve():
 # ------------------------------------------------------------------------------------------------- the built module
 
 built = pytest.mark.skipif(
-    not BUILT, reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd")
+    not BUILT, reason=NOT_BUILT)
 
 
 @pytest.fixture(scope="module")

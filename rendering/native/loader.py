@@ -565,6 +565,14 @@ def checked(module: ModuleType, running_qt: str, *, hexversion: int | None = Non
     return NativeCore(module, info)
 
 
+#: The Linux image this process admitted (its pre-import ELF check and its post-import mapped-origin check passed). A
+#: later ``load`` of the same imported image is not judged again: its dependencies were bound at its import, and what
+#: the process maps since (a Vulkan driver, NGX's memory copy of the DLSS runtime) cannot change them. Judging the
+#: whole process again refused the loaded core under the suite on Vulkan (20 Dec, Debian: dozen's
+#: ``/usr/lib/wsl/lib`` mappings, NGX's ``/memfd:`` image), as Windows never re-checks a module already imported.
+_ADMITTED_LINUX_IMAGE: list[Path] = []
+
+
 def load(module_dir: Path | None = None) -> NativeCore:
     """Check, import and check again the native core; raises ``NativeCoreUnavailable`` with the one reason it cannot be
     used. The MSVC runtime rule runs on the file before the import (PySide6's Qt, and with it shiboken6's runtime
@@ -576,7 +584,9 @@ def load(module_dir: Path | None = None) -> NativeCore:
             raise NativeCoreUnavailable("the native core supports Windows or best-effort Linux x86_64")
     running_qt = _bind_pyside6_qt()
     path = _module_file(module_dir)
-    if path is not None:
+    admitted = (sys.platform == "linux" and path is not None and _ADMITTED_LINUX_IMAGE
+                and _ADMITTED_LINUX_IMAGE[0] == path.resolve() and _loaded_linux_alias(path) is not None)
+    if path is not None and not admitted:
         _check_before_import(path)
     try:
         module = _import_module(module_dir)
@@ -594,6 +604,8 @@ def load(module_dir: Path | None = None) -> NativeCore:
         from rendering.native import linux_runtime
         # Reuse the one Qt/native/CPython ABI gate. Linux's ELF and native-origin checks replace MSVC only.
         core = checked(module, running_qt, runtime_problems=lambda _path, _msc: [])
+        if admitted:
+            return core
         try:
             if not imported:
                 raise ValueError("the imported module names no own-image file")
@@ -602,5 +614,6 @@ def load(module_dir: Path | None = None) -> NativeCore:
             problems = [f"native origin inspection failed: {exc}"]
         if problems:
             raise NativeCoreUnavailable(f"{MODULE_NAME}'s Linux runtime: {problems[0]}")
+        _ADMITTED_LINUX_IMAGE[:] = [Path(imported).resolve()]
         return core
     return checked(module, running_qt)

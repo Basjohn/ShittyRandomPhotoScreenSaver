@@ -25,7 +25,8 @@ export DEBIAN_FRONTEND=noninteractive
 # shellcheck disable=SC1090
 source <(awk '/^APT_(RUNTIME|HEADLESS|BUILD)=\(/{f=1} f{print} f&&/\)$/{f=0}' "$HERE/setup.sh")
 PACKAGES="${APT_RUNTIME[*]} ${APT_HEADLESS[*]} ${APT_BUILD[*]}"
-PACKAGES="$PACKAGES vulkan-tools mesa-utils gnome-keyring dbus-user-session pipx curl ca-certificates"
+# git: the suite reads its checkout (artifact paths, worktree and build tools); a stage is a clone of a bundle.
+PACKAGES="$PACKAGES vulkan-tools mesa-utils gnome-keyring dbus-user-session pipx curl ca-certificates git"
 
 SOURCES=/etc/apt/sources.list.d/0000debian.sources
 if [[ -f $SOURCES ]] && ! grep -q "deb-src" "$SOURCES"; then

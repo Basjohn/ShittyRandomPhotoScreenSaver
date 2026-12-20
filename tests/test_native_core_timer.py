@@ -416,7 +416,7 @@ def test_the_python_face_passes_the_timer_and_the_load_through_and_refuses_what_
 
 # ------------------------------------------------------------------------------------------------- the ring (R-223)
 
-MODULE_DIR = ROOT / "release" / "native_module"
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
 
 
 def _ring_module():
@@ -424,7 +424,7 @@ def _ring_module():
 
     from rendering.native import loader
 
-    if not (os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()):
+    if not (MODULE_BUILT):
         pytest.skip("the native core is not built in this checkout")
     core = loader.load(MODULE_DIR)
     if not hasattr(core.module, "gpu_timer_ring_simulation"):

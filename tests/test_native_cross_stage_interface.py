@@ -16,9 +16,9 @@ if str(HARNESS) not in sys.path:
     sys.path.insert(0, str(HARNESS))
 from rendering.native import loader
 
-MODULE_DIR = ROOT / "release" / "native_module"
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
 pytestmark = pytest.mark.skipif(
-    os.name != "nt" or not (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file(),
+    not MODULE_BUILT,
     reason="the built native module is required for the GPU-free admission oracle",
 )
 

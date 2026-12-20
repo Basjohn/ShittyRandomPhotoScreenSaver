@@ -21,15 +21,15 @@ import pytest
 from rendering.native import loader
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR, NOT_BUILT  # noqa: E402
+BUILT = MODULE_BUILT
 # A shipped compute pack with a sampler, a writeonly rgba16f image and one block (the motion blur's tile max,
 # rendering/quick/scene3d/motion.py: uVelocity, uTiles, MotionTileMax { int uTile; }; N5.2h: one velocity sampler).
 TILE_MAX = ROOT / "rendering" / "quick" / "qml" / "shaders" / "transitions" / "scene3d_motion_tile_max.comp.qsb"
 
 needs_module = pytest.mark.skipif(
     not BUILT or loader.EXPECTED_ABI < 43,
-    reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd",
+    reason=NOT_BUILT,
 )
 
 

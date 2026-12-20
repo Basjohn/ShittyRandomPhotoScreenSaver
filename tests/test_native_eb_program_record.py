@@ -17,8 +17,8 @@ import pytest
 from rendering.native import loader
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
+BUILT = MODULE_BUILT
 WINDOW = (1920.0, 1080.0)
 #: The core's field-name rule (``mode_schema.cpp`` ``identifier``): lower case, digits and ``_``, 1 to 64 long.
 _FIELD_NAME = re.compile(r"[a-z0-9_]{1,64}")

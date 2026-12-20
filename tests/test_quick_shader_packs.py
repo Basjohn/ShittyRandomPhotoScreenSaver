@@ -24,8 +24,8 @@ from tools import regen_qrc
 
 ROOT = Path(__file__).resolve().parents[1]
 QML = ROOT / "rendering" / "quick" / "qml"
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT  # noqa: E402
+BUILT = MODULE_BUILT
 
 
 @pytest.mark.parametrize("windows", [True, False])

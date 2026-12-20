@@ -224,13 +224,26 @@ def _run(tab, record, state, *, path: str = "close button") -> tuple:
     if path == "close button":
         controller.bridge.requestCloseFrom("close button")
     elif path == "native close":
-        from PySide6.QtGui import QCloseEvent
-        import ctypes
-        hwnd = int(surface.window.winId())
+        from PySide6.QtCore import QObject
+        from PySide6.QtGui import QCloseEvent, QPlatformSurfaceEvent
+
+        class _SurfaceWatch(QObject):                         # Qt announces a platform window's end on every OS
+            destroyed_surface = False
+
+            def eventFilter(self, _obj, ev):
+                if (ev.type() == QEvent.Type.PlatformSurface
+                        and ev.surfaceEventType() == QPlatformSurfaceEvent.SurfaceEventType.SurfaceAboutToBeDestroyed):
+                    self.destroyed_surface = True
+                return False
+
+        watch = _SurfaceWatch()
+        surface.window.installEventFilter(watch)
         event = QCloseEvent()                                 # as Alt+F4 / the taskbar's Close deliver it
         QCoreApplication.sendEvent(surface.window, event)
+        surface.window.removeEventFilter(watch)
+        kept = not watch.destroyed_surface
         record.add("native close", "accepted" if event.isAccepted() else "ignored",
-                   "platform window kept" if ctypes.windll.user32.IsWindow(hwnd) else "platform window gone")
+                   "platform window kept" if kept else "platform window gone")
     else:
         controller.close_for_quit()
     _wait_until(lambda: surface._retired)

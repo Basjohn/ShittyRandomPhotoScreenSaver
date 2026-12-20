@@ -231,3 +231,22 @@ def test_own_image_accepts_canonical_abi3_name_when_frozen_suffixes_omit_it(iden
     own, info = identity
     monkeypatch.setattr(importlib.machinery, 'EXTENSION_SUFFIXES', ['.so'])
     assert not any('independently mapped native extension' in problem for problem in runtime.module_problems(info, own))
+
+
+def test_the_admitted_core_is_not_judged_again_by_what_the_process_maps_later(monkeypatch):
+    """A process admits its core once: its dependencies were bound at the import, and what the process maps afterwards
+    (dozen's ``/usr/lib/wsl/lib`` drivers, NGX's ``/memfd:`` copy of the DLSS runtime) cannot change them. Judging the
+    whole process again refused the loaded core under the suite on Vulkan (20 Dec, Debian). Another file is still
+    judged in full."""
+    from tests._native_module import BUILT, MODULE_DIR, NOT_BUILT
+
+    if not BUILT:
+        pytest.skip(NOT_BUILT)
+    first = loader.load(MODULE_DIR)
+    later = runtime.MappedLibrary(Path('/memfd:/opt/later/libnvidia-ngx-dlss.so.1'), 'later-mapping', None,
+                                  'ElfFormatError: deleted or escaped mapped path')
+    images = runtime.mapped_libraries()
+    monkeypatch.setattr(runtime, 'mapped_libraries', lambda: (*images, later))
+    assert loader.load(MODULE_DIR).path == first.path
+    with pytest.raises(loader.NativeCoreUnavailable, match='uninspectable mapped image'):
+        loader._check_before_import(first.path)                 # a file not yet admitted meets the whole rule

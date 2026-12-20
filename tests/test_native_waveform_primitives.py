@@ -31,7 +31,7 @@ SRC = ROOT / "native" / "core" / "src"
 HARNESS = ROOT / "native" / "core" / "python"
 if str(HARNESS) not in sys.path:
     sys.path.insert(0, str(HARNESS))
-MODULE_DIR = ROOT / "release" / "native_module"
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR, NOT_BUILT  # noqa: E402
 
 
 def _source(name: str) -> str:
@@ -305,13 +305,13 @@ def test_the_anisotropic_taps_are_continuous_in_the_footprint():
 
 # ------------------------------------------------------------------------------------------- the built module
 
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+BUILT = MODULE_BUILT
 
 
 @pytest.fixture(scope="module")
 def core():
     if not BUILT:
-        pytest.skip(f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd")
+        pytest.skip(NOT_BUILT)
     from rendering import native
 
     try:

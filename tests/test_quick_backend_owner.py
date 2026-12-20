@@ -21,8 +21,8 @@ from rendering.native import loader
 from rendering.quick import bootstrap
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT  # noqa: E402
+BUILT = MODULE_BUILT
 needs_module = pytest.mark.skipif(
     not BUILT, reason="the native core is not built in this checkout: no release/native_module/"
                       f"{loader.MODULE_NAME}.pyd (only GitHub builds it)")

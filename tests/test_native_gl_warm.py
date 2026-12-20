@@ -255,7 +255,7 @@ def test_the_warmers_vertex_pairing_is_the_cores_own_answer():
 
 # -- the C++ warmer itself, on the built module (a child process each: the warmer is process-wide, its stop final) ----------
 
-_MODULE_DIR = ROOT / "release" / "native_module"
+from tests._native_module import MODULE_DIR as _MODULE_DIR  # noqa: E402
 _BUILT = sys.platform == "win32" and (_MODULE_DIR / "_srpss_native_core.pyd").is_file()
 
 

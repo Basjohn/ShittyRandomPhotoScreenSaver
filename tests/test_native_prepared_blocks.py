@@ -17,14 +17,14 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
 
 
 def _load():
     from rendering import native
     from rendering.native import loader
 
-    if os.name != "nt" or not (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file():
+    if not MODULE_BUILT:
         pytest.skip("prepared packing requires the built Windows native module")
     try:
         core = native.load(MODULE_DIR)

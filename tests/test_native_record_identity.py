@@ -19,8 +19,8 @@ from rendering.native import loader
 from tools.visualizer_replay.native_record_identity import MODES
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR, NOT_BUILT  # noqa: E402
+BUILT = MODULE_BUILT
 SECONDS = 5.5
 #: A mode whose passes split across runs runs each (variant, run key).
 VARIANTS = {"shockwave_grid": (("a", None), ("b", None)), "extruded_spectrum": (("a", ":coverage"),),
@@ -28,7 +28,7 @@ VARIANTS = {"shockwave_grid": (("a", None), ("b", None)), "extruded_spectrum": (
 AT = 100
 
 needs_module = pytest.mark.skipif(
-    not BUILT, reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd")
+    not BUILT, reason=NOT_BUILT)
 
 
 def _run(mode: str, controls=(), variant: str = "a", run_key: str | None = None, expect=None):

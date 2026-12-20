@@ -40,6 +40,7 @@ def repo_python() -> Path:
     candidates = (
         ROOT / ".venv" / "Scripts" / "python.exe",
         ROOT / ".venv" / "bin" / "python",
+        ROOT / ".venv-linux" / "bin" / "python",              # Linux's own venv (scripts/linux/setup.sh)
     )
     for candidate in candidates:
         if candidate.is_file():

@@ -15,12 +15,12 @@ from rendering.native import loader, runtime_check
 from tools import native_sdk_fetch as sdk
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "release" / "native_module"
-BUILT = os.name == "nt" and (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").is_file()
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR, MODULE_FILE, NOT_BUILT  # noqa: E402
+BUILT = MODULE_BUILT
 
 pytestmark = pytest.mark.skipif(
     not BUILT,
-    reason=f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd (only "
+    reason=f"{NOT_BUILT} (only "
            "GitHub builds it: tools/build_runner.py --mode github --run --select native_module, by the lead)",
 )
 
@@ -36,7 +36,7 @@ def test_the_built_module_loads_for_this_processes_qt_and_abi(core):
     assert core.qt_version == qVersion() == sdk.pinned_qt_version()
     assert core.abi == loader.EXPECTED_ABI == core.module.ABI
     assert core.module.QT_VERSION == core.qt_version and core.module.__version__ == core.version
-    assert core.path.resolve() == (MODULE_DIR / f"{loader.MODULE_NAME}.pyd").resolve()
+    assert core.path.resolve() == MODULE_FILE.resolve()
     loaded = core.info["loaded_modules"]
     import PySide6
 
