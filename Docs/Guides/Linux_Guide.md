@@ -323,6 +323,12 @@ default WSL, Hyper-V, emulator or Windows graphics configuration. Microsoft refe
 
 ### GPU route (WSLg, provisioned 8 Dec)
 
+Provisioned by `scripts/linux/wsl_provision.sh` (as root:
+`wsl.exe -d Debian -u root -- bash /mnt/f/<checkout>/scripts/linux/wsl_provision.sh`; idempotent): the apt packages
+(setup.sh's lists, the GPU check tools, gnome-keyring, pipx), dozen from Debian's own mesa source and the profile switch
+below. Re-run after a restore (20 Dec 2026: a Windows reinstall left a fresh Debian) or a Debian mesa upgrade; then, as
+the Debian user, `pipx install uv` and `scripts/linux/setup.sh` in the checkout.
+
 WSLg exposes the GPU as `/dev/dxg` (the Windows driver's user-mode libraries in `/usr/lib/wsl/lib`), never as a
 DRI render node, so Xwayland reports no DRI3 device and Mesa's loader falls back to its software path, whose
 default Gallium driver is llvmpipe; Vulkan has only lavapipe because Debian's `mesa-vulkan-drivers` (trixie 25.0.7
