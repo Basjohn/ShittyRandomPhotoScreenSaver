@@ -95,16 +95,18 @@ def test_a_transition_fragment_changed_without_a_bake_is_stale(monkeypatch):
     sources = regen_qrc.transition_fragment_sources()
     transition_id = sorted(sources)[0]
     targets = regen_qrc.quick_shader_targets()
+    # Only this transition is baked here: every other pack's currency is test_every_quick_shader_pack_is_current...
+    name = f"{transition_id}.frag"
+    monkeypatch.setattr(regen_qrc, "transition_shader_sources", lambda: {name: sources[transition_id]})
     current = regen_qrc._transition_shader_status(qsb, targets, subprocess.run, bake=False)
-    assert all(status.current for status in current)
+    assert [status.current for status in current] == [True]
     text = sources[transition_id]
     start = text.index("void main()")
     literal = re.search(r"\b\d+\.\d+\b", text[start:])
     changed = text[:start + literal.start()] + f"{float(literal.group(0)) + 0.25:.4f}" + text[start + literal.end():]
-    monkeypatch.setattr(regen_qrc, "transition_fragment_sources", lambda: {**sources, transition_id: changed})
-    stale = {status.pack.name: status.current
-             for status in regen_qrc._transition_shader_status(qsb, targets, subprocess.run, bake=False)}
-    assert stale.pop(f"{transition_id}.frag.qsb") is False and all(stale.values())
+    monkeypatch.setattr(regen_qrc, "transition_shader_sources", lambda: {name: changed})
+    stale = regen_qrc._transition_shader_status(qsb, targets, subprocess.run, bake=False)
+    assert [(status.pack.name, status.current) for status in stale] == [(f"{name}.qsb", False)]
 
 
 def test_a_source_changed_without_a_bake_is_stale_until_baked(tmp_path):

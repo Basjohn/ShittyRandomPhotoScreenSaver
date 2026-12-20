@@ -327,7 +327,7 @@ def _flipped(key: str, value):
     return int(target) if isinstance(value, int) else target
 
 
-def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app):
+def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app, decode_each_clip_once):
     """Every key the Studio treats as DevCurve-owned (instant, no re-analysis) leaves every engine answer of the
     production replay unchanged: all of them changed at once give the same answers, and none changes the key."""
     clip = shipped_clip().description
@@ -346,7 +346,7 @@ def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app):
     assert _answers(extract(clip, edited, seconds=1.0)) == baseline
 
 
-def test_engine_owned_edits_change_the_engine_answers_negative_control(qt_app):
+def test_engine_owned_edits_change_the_engine_answers_negative_control(qt_app, decode_each_clip_once):
     """The other direction: an engine-owned edit (the technical analysis) changes the answers and the key, which is
     what sends it to the worker; the two sets partition the mode's stored keys. (DevCurve's layers read the pre-AGC
     control lanes the clip carries, so most analysis values leave them as they are: the bar count and the noise floor

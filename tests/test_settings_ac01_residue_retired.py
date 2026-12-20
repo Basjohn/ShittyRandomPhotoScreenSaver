@@ -15,6 +15,7 @@ import importlib.util
 import inspect
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -37,9 +38,9 @@ def test_every_symbol_of_the_visualizer_settings_mixin_module_is_reachable():
     names = {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
     names |= {target.id for node in ast.walk(tree) if isinstance(node, ast.Assign)
               for target in node.targets if isinstance(target, ast.Name)}
-    sources = _production_sources()
-    unreachable = sorted(name for name in names if not name.startswith("__")
-                         and sum(len(re.findall(rf"\b{re.escape(name)}\b", text)) for text in sources) <= 1)
+    # One tokenising pass over production: a \b-bounded identifier match is exactly an equal \w+ token.
+    uses = Counter(token for text in _production_sources() for token in re.findall(r"\w+", text))
+    unreachable = sorted(name for name in names if not name.startswith("__") and uses[name] <= 1)
     assert not unreachable, f"defined but never referenced by production code: {unreachable}"
 
 

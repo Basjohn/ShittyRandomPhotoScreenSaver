@@ -111,6 +111,32 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
       replay budget undo 2.7, commit 2.3, gesture release 2.2, second edit 2.1, control hints admission 1.7, owner
       render parity long-clip switch 1.9, fullscreen edit spectrum 1.8, devcurve held input 1.6/1.5/1.5, stall sampler
       1.3/1.3/1.1, bubble plateau 1.2, route write cost 1.1/1.0, and the media card 1.0.
+    - Measured from the first suite-wide table (20 Dec, `20261220_084131_01938a2b`: wall 4,813 s, timed phases 7,835 s),
+      cut and what still proves it (seconds, before to after, one file at a time on this machine):
+      `test_native_sdk_fetch.py::test_cli_forwards_explicit_target` 40 to 0.1 (the CLI test left `fetch_upscalers`
+      unfaked, a real download: it now fakes it and asserts the target reaches both fetches; the pin selection is
+      `test_ffx_shader_permutations.py`); `test_test_suite_durability.py` scan 34 to 12
+      (`tools/test_durability_audit.py` walks each AST node once per file, same findings; its detection tests are
+      untouched); `test_settings_ac01_residue_retired.py` reachability 36 to 0.8 (one tokenising pass over production
+      instead of a regex pass per symbol per file; the same count, the same threshold); `test_quick_shader_packs.py`
+      transition-stale 35 to 0.4 (bakes only the edited transition's pack; every pack's currency stays
+      `test_every_quick_shader_pack_is_current_and_holds_every_target`); the Studio engine-answer sweeps of Neon Lake 98
+      to 23 (143 in the table), and Spectrum, Devcurve, Extruded Spectrum, Oscilloscope and the Spectrum replay-budget
+      edit loop together about 400 to 205 for their files (the `decode_each_clip_once` fixture: `engine_answers.extract`
+      decoded the whole clip on every call, about 80 % of a 1 s replay; the replay, every key and every assertion are
+      unchanged, the frozen frames are shared).
+    - Not cut, and why: `test_studio_drag_io_churn` (about 60 s a mode: 426 drives of real frames and release commits;
+      fewer moves would trim only the moves, a per-Nth-move write is the thing it catches),
+      `test_studio_audio_analysis_response` (the Studio's own convergence pumps, each mode's own proof),
+      `test_quick_backend_owner` (real subprocess starts of the Quick backend, the fallback is the subject),
+      `test_visualizer_owner_render_parity`, the reactivity hash/digest/L-compare tests, `test_waveform_beads` and
+      `test_native_record_identity` (not reviewed yet; the next outliers).
+    - Top 20 files after the cuts, from the table with the saved seconds taken off (an estimate until the next wide
+      gate): render parity 509, waveform beads 269, native record identity 228, studio change while playing 201,
+      quick backend owner 194, drag io churn 185, audio analysis response 179, brush reach 164, audio analysis controls
+      144, studio clip loop 130, owner engine worker liveness 130, quick exit routes 103, transition direction labels
+      99, waveform fixed response 97, engine live off steady 94, quick shader packs 46, owner engine worker 79, pause
+      session renewal 78, owner production path 71, reactivity store 69.
     - Three batches at a time (proposal; the default stays two). The 20 Dec batches add up to 10,362 s: 6,824 s on 20
       ordinary batches and 3,538 s on 12 GPU-exclusive ones (longest single batch 667 s). Two slots over 10,362 s is
       5,181 s, against a wall of 5,260 s, so the packing is already within 2 % and only more slots shorten it. Three

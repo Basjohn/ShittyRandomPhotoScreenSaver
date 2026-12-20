@@ -305,9 +305,13 @@ def test_cli_forwards_explicit_target(tmp_path, monkeypatch, capsys):
     def fake(prefix, **kwargs):
         seen.update(kwargs)
         return sdk.SdkLayout(str(prefix), 'qt', 'vulkan', QT, False)
+    upscalers = {}
     monkeypatch.setattr(sdk, 'fetch_sdk', fake)
+    # The upscaler fetch is a real download when left unfaked; the CLI only has to forward the target to it.
+    monkeypatch.setattr(sdk, 'fetch_upscalers', lambda prefix, **kwargs: upscalers.update(kwargs) or 0)
     assert sdk.main(['--prefix', str(tmp_path), '--target', sdk.LINUX_TARGET]) == 0
     assert seen['target'] == sdk.LINUX_TARGET
+    assert upscalers['target'] == sdk.LINUX_TARGET
 
 
 @pytest.mark.parametrize('bad_stamp', ['not json', '[]'])
