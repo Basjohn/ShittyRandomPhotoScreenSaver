@@ -1,4 +1,5 @@
-"""Build the SRPSS Linux screensaver or Dashboard product: Nuitka standalone folder, installer and tarball.
+"""Build the SRPSS Linux Dashboard product (the Linux Screensaver is never built, operator 20 Dec): Nuitka
+standalone folder, installer and tarball.
 
 Linux only. Entry point: ``scripts/linux/build.sh`` (or this file directly with the
 ``.venv-linux`` interpreter). From Windows: ``scripts/linux/build_from_windows.ps1``.
@@ -12,14 +13,13 @@ added for Windows therefore reaches Linux automatically; ``tests/test_build_linu
 
 Linux differences, all deliberate:
 
-* standalone folder (``srpss-screensaver`` for Screensaver, ``srpss-dashboard`` for Dashboard), not onefile;
+* standalone folder (``srpss-dashboard``), not onefile;
 * no Windows-only payload (WinRT, PyAudioWPatch, ``.scr``, Reddit secure-desktop helper);
 * the curated trees the Windows installer places in ``%ProgramData%\\SRPSS`` are installed by
   the bundled ``install.sh`` into ``~/.local/share/SRPSS`` (``core/platform_paths.py``),
   with the same whole-tree replacement for presets and themes.
 
-Output (default ``release/linux``): ``SRPSS-<version>-linux-screensaver-x86_64`` for the default screensaver,
-or ``SRPSS-<version>-linux-dashboard-x86_64`` with ``--profile dashboard``, each with a matching ``.tar.gz``.
+Output (default ``release/linux``): ``SRPSS-<version>-linux-dashboard-x86_64`` with a matching ``.tar.gz``.
 glibc compatibility follows the build machine: a binary built on glibc 2.39 needs >= 2.39.
 """
 from __future__ import annotations
@@ -835,8 +835,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=REPO / "release" / "linux")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--dry-run", action="store_true", help="print the Nuitka command only")
-    parser.add_argument("--profile", choices=tuple(PROFILES), default="screensaver",
-                        help="screensaver (default) or interactive Dashboard")
+    parser.add_argument("--profile", choices=("dashboard",), default="dashboard",
+                        help="the Dashboard, the only Linux product (the Linux Screensaver is never built)")
     parser.add_argument("--native-artifact", type=Path, help="downloaded exact native run artifact")
     parser.add_argument("--native-run-id", default="", help="explicit GitHub native workflow run ID")
     parser.add_argument("--native-run-attempt", default="", help="verified GitHub native run attempt")

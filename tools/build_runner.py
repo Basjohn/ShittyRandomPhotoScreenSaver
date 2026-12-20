@@ -886,17 +886,6 @@ def jobs_for_mode(mode: ModeName, repo_root: Path = REPO_ROOT) -> tuple[Job, ...
             installers_dir,
             installers_dir / "Setup_SRPSS_Dashboard_Win-x64.exe",
         ),
-        # Optional: builds on a GitHub Ubuntu runner through the GitHub CLI (no WSL,
-        # Hyper-V or Docker) and downloads the tarball (Docs/Guides/Linux_Guide.md §7).
-        Job(
-            "linux_screensaver",
-            "Linux Screensaver (GitHub runner)",
-            "powershell",
-            scripts_dir / "linux" / "build_from_windows.ps1",
-            release_dir / "linux",
-            release_dir / "linux" / f"SRPSS-{APP_VERSION}-linux-screensaver-x86_64.tar.gz",
-            default_selected=False,
-        ),
     )
 
 
@@ -904,9 +893,9 @@ def _github_jobs(repo_root: Path) -> tuple[Job, ...]:
     """GitHub Remote: the two Nuitka products build on GitHub (the venv workers, same outputs); the Reddit Helper
     and the installers stay local and are the venv mode's own jobs, unchanged: an installer compiles whatever
     ``release/`` holds, exactly as on the venv tab (operator, 8 Nov: "It's supposed to be local, github has no say"),
-    after this run's GitHub products are published when they are selected. The optional Linux screensaver and the
-    GitHub-only Linux Dashboard (a default) each use the same ``scripts/linux/build_from_windows.ps1`` with a separate
-    profile, artifact and GitHub run, on the pre-flight's pinned commit (``_job_arguments``).
+    after this run's GitHub products are published when they are selected. The GitHub-only Linux Dashboard (a default;
+    the Linux Screensaver is never built) uses ``scripts/linux/build_from_windows.ps1`` with its own profile,
+    artifact and GitHub run, on the pre-flight's pinned commit (``_job_arguments``).
 
     The native modules compile on GitHub through their one workflow (``native-module.yml``, Current_Plan.md item 8b)
     and are validated and published into ``release/<key>`` like a product: ``native_module`` is the product's native
@@ -935,7 +924,6 @@ def _github_jobs(repo_root: Path) -> tuple[Job, ...]:
         replace(by_key["reddit_helper"], name="Reddit Helper (local)"),
         replace(by_key["screensaver_installer"], name="Screensaver Installer (local)"),
         replace(by_key["dashboard_installer"], name="Dashboard Installer (local)"),
-        by_key["linux_screensaver"],
         Job(
             "linux_dashboard",
             "Linux Dashboard (GitHub runner)",
@@ -962,7 +950,7 @@ def _linux_native_run_id(repo_root: Path) -> str:
 def _job_arguments(job: Job, preflight: PreflightResult) -> list[str]:
     """Worker arguments a job takes from the pre-flight: the Linux build on GitHub Remote builds the pinned commit."""
     commit = preflight.remote_commit
-    if job.key in {"linux_screensaver", "linux_dashboard"}:
+    if job.key in {"linux_dashboard"}:
         arguments = ["-Profile", "dashboard"] if job.key == "linux_dashboard" else []
         native_id = _linux_native_run_id(REPO_ROOT)
         arguments += ["-NativeRunId", native_id]
@@ -1120,7 +1108,7 @@ def _github_preflight(result: PreflightResult, jobs: Sequence[Job], repo_root: P
     from tools import github_remote_build as remote
 
     # The Linux build is a GitHub run too (its worker follows it): the same CLI, sign-in, policy and commit apply.
-    remote_jobs = {job.key for job in jobs if job.kind == "github" or job.key in {"linux_screensaver", "linux_dashboard"}}
+    remote_jobs = {job.key for job in jobs if job.kind == "github" or job.key in {"linux_dashboard"}}
     native_keys = {job.key for job in jobs if job.key in remote.MODULE_TARGETS}
     if shutil.which("gh") is None:
         result.errors.append("GitHub Remote: GitHub CLI (gh) not found; winget install GitHub.cli, then gh auth login")
@@ -1300,7 +1288,7 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
     if mode == "github":
         _github_preflight(result, jobs, repo_root)
 
-    linux_jobs = {job.key for job in jobs if job.key in {"linux_screensaver", "linux_dashboard"}}
+    linux_jobs = {job.key for job in jobs if job.key in {"linux_dashboard"}}
     if linux_jobs:
         try:
             _linux_native_run_id(repo_root)
@@ -1683,7 +1671,7 @@ def _clear_previous_product_output(
     runner-side guard also prevents a stale artifact from satisfying the footer.
     """
 
-    if job.key in {"linux_screensaver", "linux_dashboard"}:
+    if job.key in {"linux_dashboard"}:
         # Linux products share this directory with accepted native inputs and peer outputs.
         # The remote worker publishes just this profile's archive; it does not own the parent.
         job.expected_artifact.unlink(missing_ok=True)
@@ -1887,7 +1875,7 @@ def run_job(
             log_handle.write(footer.encode("utf-8", errors="replace"))
         if aborted:
             detail = "Aborted by operator"
-            if job.key in {"linux_screensaver", "linux_dashboard"}:
+            if job.key in {"linux_dashboard"}:
                 cleanup = _stop_linux_github_run(log_path)
                 if cleanup:
                     detail += f"; {cleanup}"
@@ -3566,13 +3554,13 @@ class BuildRunnerApp:
             def start_linux_products() -> None:
                 nonlocal linux_started
                 if (linux_started or process_owner.cancellation_requested or not any(
-                        key in selected and key in by_key for key in ("linux_screensaver", "linux_dashboard"))):
+                        key in selected and key in by_key for key in ("linux_dashboard",))):
                     return
                 linux_started = True
 
                 def coordinate() -> None:
                     blocked = ""
-                    for linux_key in ("linux_screensaver", "linux_dashboard"):
+                    for linux_key in ("linux_dashboard",):
                         if linux_key not in selected or linux_key not in by_key:
                             continue
                         job = by_key[linux_key]
@@ -3584,7 +3572,7 @@ class BuildRunnerApp:
                             self._events.put(("job_done", job.key, result))
                             continue
                         owner = process_owner.dependent()
-                        admission = LinuxDispatchAdmission(commit.sha, "dashboard" if linux_key == "linux_dashboard" else "screensaver")
+                        admission = LinuxDispatchAdmission(commit.sha, "dashboard")
 
                         def run_linux(job: Job = job, owner: BuildProcessOwner = owner,
                                       admission: LinuxDispatchAdmission = admission) -> None:
@@ -3653,7 +3641,7 @@ class BuildRunnerApp:
                 else:
                     reason = next((result.detail for result in remote_results.values() if not result.ok),
                                   "preceding GitHub request has no verified run acknowledgement")
-                for key in ("linux_screensaver", "linux_dashboard"):
+                for key in ("linux_dashboard",):
                     if key not in selected or key not in by_key:
                         continue
                     aborted = process_owner.cancellation_requested
@@ -4051,7 +4039,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         nargs="+",
         metavar="JOB",
         help="with --run: job keys (screensaver dashboard reddit_helper screensaver_installer dashboard_installer "
-             "linux_screensaver linux_dashboard native_module)",
+             "linux_dashboard native_module)",
     )
     parser.add_argument(
         "--iscc",

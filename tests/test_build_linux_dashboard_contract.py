@@ -40,15 +40,11 @@ def test_linux_dashboard_appears_only_as_a_github_remote_job(tmp_path: Path, mon
     assert "linux_dashboard" not in {job.key for mode in ("normal", "venv")
                               for job in build_runner.jobs_for_mode(mode, tmp_path)}
     jobs = {job.key: job for job in build_runner.jobs_for_mode("github", tmp_path)}
-    assert jobs["linux_screensaver"].expected_artifact.name.endswith("-linux-screensaver-x86_64.tar.gz")
+    assert "linux_screensaver" not in jobs          # the Linux Screensaver is never built (operator, 20 Dec)
     assert jobs["linux_dashboard"].expected_artifact.name.endswith("-linux-dashboard-x86_64.tar.gz")
-    assert jobs["linux_screensaver"].expected_artifact != jobs["linux_dashboard"].expected_artifact
-    assert jobs["linux_dashboard"].script == jobs["linux_screensaver"].script
-    assert jobs["linux_dashboard"].default_selected and not jobs["linux_screensaver"].default_selected
+    assert jobs["linux_dashboard"].default_selected
     commit = SimpleNamespace(branch="main", sha="a" * 40)
     pinned = build_runner.PreflightResult(remote_commit=commit)
-    assert build_runner._job_arguments(jobs["linux_screensaver"], pinned) == [
-        *native, "-Branch", "main", "-Commit", "a" * 40]
     assert build_runner._job_arguments(jobs["linux_dashboard"], pinned) == [
         "-Profile", "dashboard", *native, "-Branch", "main", "-Commit", "a" * 40,
     ]
@@ -93,16 +89,15 @@ def test_workflow_and_dispatch_have_distinct_linux_artifact_authorities() -> Non
     workflow = (ROOT / ".github/workflows/linux-build.yml").read_text(encoding="utf-8")
     dispatcher = (ROOT / "scripts/linux/build_from_windows.ps1").read_text(encoding="utf-8")
     assert "--profile \"$BUILD_PROFILE\"" in workflow
-    assert "refs/tags/linux-build/dashboard-" in workflow
-    assert "srpss-linux-dashboard" in workflow and "srpss-linux-screensaver" in workflow
+    assert "srpss-linux-dashboard" in workflow and "screensaver" not in workflow.lower()
     assert "SRPSS-*-linux-dashboard-x86_64.tar.gz" in workflow
-    assert "SRPSS-*-linux-screensaver-x86_64.tar.gz" in workflow
+    assert "profile: dashboard" not in workflow and "default: dashboard" in workflow
     # The dispatcher passes the profile as a workflow input with a run token, finds its run by that token, and
     # reads the workflow from the exact remote commit it dispatches (the tag route is gone).
-    assert "ValidateSet('screensaver', 'dashboard')" in dispatcher
+    assert "ValidateSet('dashboard')" in dispatcher and "'screensaver'" not in dispatcher
     assert "'-f', \"profile=$Profile\"" in dispatcher and "'-f', \"token=$token\"" in dispatcher
     assert "'--json', 'databaseId,displayTitle'" in dispatcher and "displayTitle -like \"*$token*\"" in dispatcher
-    assert "'srpss-linux-dashboard'" in dispatcher and "'srpss-linux-screensaver'" in dispatcher
+    assert "'srpss-linux-dashboard'" in dispatcher
     assert "\"$($remoteSha):.github/workflows/linux-build.yml\"" in dispatcher
 
 
@@ -163,8 +158,7 @@ def test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_toget
         "Probe the installed launcher")
     assert install.index("./${packages[0]}") < install.index("python3")   # nothing provisioned before the DEB
     assert "run_probe(" in install and "launch_path=Path(f\"/usr/bin/{binary}\")" in install
-    for name in ("srpss-linux-dashboard-appimage", "srpss-linux-screensaver-appimage",
-                 "srpss-linux-dashboard-deb", "srpss-linux-screensaver-deb"):
+    for name in ("srpss-linux-dashboard-appimage", "srpss-linux-dashboard-deb"):
         assert f"'{name}'" in workflow
     # The dispatcher refuses a pinned workflow without the packages, and checks all three before moving any.
     assert "$sourceWorkflow.Contains(\"'$artifact-deb'\")" in dispatcher
