@@ -7,8 +7,8 @@
 The operator's small changes of 18 Dec 2026, done after the Kelp Habitat merge, the reworked presets 2–7 and the debt
 the merge left. Everything the operator listed has landed (git history and the owning guides hold it; the cut candidates
 still worth trying moved to [Performance 8.V](Performance.md#8v-vulkan-path)). Left: the Debian WSL2 check of Extruded
-Bubble with Kelp, the in-process suite onto Vulkan with a review of the tests' waste and design (box 4), and the
-reactivity digests' two leftovers (4.5). The boxes own the status.
+Bubble with Kelp and the in-process suite onto Vulkan with a review of the tests' waste and design (box 4). The boxes
+own the status.
 
 ## Index
 
@@ -44,23 +44,3 @@ Left from the Kelp Habitat merge, done first:
         `bench_stability`, the `labs/*` GL probes and the unhosted `qtquick_*_smoke` widget smokes (move them to the
         hidden host only if Vulkan coverage is wanted). Order: the two hosts first (one shared Vulkan evidence host),
         then their dependents, then the pins.
-- [ ] **4.5 Reactivity captures name what they digest** (operator, 18 Dec: "update the hashes by running only the new
-  and missing content and adding that ... with the names ... for easier future reference"). Built 18 Dec in
-  `tools/visualizer_replay/native_record_identity.py` (`NativeDigests`; `--store capture --convert [--proof]`; tests
-  `tests/test_reactivity_named_digests.py`). A capture digests and keeps the names of:
-  - the record's fields (its header aside);
-  - settings and card keys, with sizes and each variant part by position;
-  - each block's members.
-
-  A compare digests over exactly the stored names, so a later feature moves nothing and only its own admitted sentinel
-  judges it. Stored and verified by a plain compare on every column:
-  - Extruded Bubble: all 13 L entries converted from the 8 Dec capture, each with its geometry identical at every
-    input (the variant-b sentinel's stale provenance refreshed with it);
-  - Neon Lake: 195 entries captured fresh;
-  - Waveform: 5 entries captured fresh.
-
-  The re-baseline of 19 Dec made every store named and drawn on Vulkan (Fast_Reactivity_Baselines 11.2; old files
-  and the proof in `.artifacts/evidence/visualizers/<mode>/reactivity_rebaseline/20261219_*`). Left:
-  - [ ] A run that sets a feature newer than its capture to anything but off is refused before replay (11.2). Today the
-        newer names are only reported (`left_out`).
-  - [ ] `--proof` binds the P report's module and runtime identity to the replay's.

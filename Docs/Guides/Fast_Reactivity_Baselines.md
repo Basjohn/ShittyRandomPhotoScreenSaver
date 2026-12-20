@@ -76,7 +76,7 @@ to the existing modes (operator, 19 Dec). So the two layers do different jobs.
 
 - **L is the behaviour guard, and it grows by adding.** The named digests judge over their own names, so a new feature
   adds its own admitted sentinel, captured with its names, and nothing older is re-run. The refusal of a run that sets
-  a newer feature to anything but off (Small_Changes box 4.5) keeps that safe, and lands before the next primitive.
+  a newer feature to anything but off (11.2) keeps that safe.
 - **P is only a small identity gate.** A backported uplift moves P by design, so P judges no look and protects little
   across feature work. Its value is proving that pixel-preserving work stays pixel-identical: optimisations, refactors,
   the settings rework. There it is exact, covers every frame of its window, runs unattended in minutes, and sees a
@@ -625,6 +625,7 @@ Its header records enough to prove that the comparison itself is valid before sp
 - discrete branch/variant identity where applicable;
 - native module ABI, source commit and pyd SHA-256;
 - the names each run's settings, card and blocks digests cover, and its variant parts (11.2);
+- the Visualizer keys each run drew from (`settings_keys`, 11.2);
 - Vulkan driver, GPU and Qt version for P;
 - measured wall time per component so future runs can estimate themselves before starting.
 
@@ -702,9 +703,9 @@ added after it is not in it, so the check leaves that feature out instead of cal
 with the feature off. The check then says "changed" for a run whose reactivity is the captured one, and stops answering
 the question it exists for.
 
-**Built 18 Dec** (`native_record_identity.py`: a capture names what it digests; `--store capture --convert` converts a
-capture stored before names; [Small_Changes box 4.5](../Tasks/Small_Changes.md)). Not built yet: the refusal of a run
-that sets a newer feature to anything but off (the newer names are reported, `left_out`).
+**Built 18 Dec** (`tools/visualizer_replay/native_record_identity.py`, `NativeDigests`: a capture names what it digests;
+`--store capture --convert` converts a capture stored before names); the refusal of a newer feature that is not off and
+the proof's binding to the replay **built 20 Dec**. Tests: `tests/test_reactivity_named_digests.py`.
 
 - **A capture names what it digested.** Beside its digests, each stored run records the settings keys, each block's
   members, the card keys and the number of program variant parts it covered. The settings, card and blocks columns are
@@ -716,7 +717,15 @@ that sets a newer feature to anything but off (the newer names are reported, `le
 - **The run holds newer features off.** A setting the capture does not name takes its off value: the `off` of its
   `Needs`, else its canonical default. A run that sets a newer feature to anything else is refused before replay,
   because the capture cannot judge what that feature does. The geometry column, the drift's arena writes, carries no
-  names and is compared whole.
+  names and is compared whole. The digested names are the core's (uniforms, card keys), not settings, so the refusal
+  works on the Visualizer keys: each captured run records the keys it drew from (`settings_keys`: its fixture over the
+  canonical defaults, a key the fixture predates at its default, only the keys the mode reads; `run_settings`). A key a
+  run draws that its capture's list lacks is newer. Runs captured before the field read the record of 20 Dec 2026
+  (`tools/baselines/reactivity/settings_keys_20261220.json`, the keys every mode read then, the stores having been
+  captured on 19 Dec; never rewritten, a re-captured run records its own). A compare, a conversion and the provenance
+  re-admission's replay check every selected run before any replay (`refuse_newer_features`). The refusal names the
+  material key, each feature with its value and off value, and the capture's date. A newer feature at off replays, its
+  names left out (`left_out`).
 - **A newer feature gets its own proof by admission.** Its sentinel or window is admitted (2.3 and 4) and captured with
   its names. The older captures are never re-taken to include it; that would be a re-baseline, and a new feature is not
   a ground for one (9.2).
@@ -732,11 +741,16 @@ that sets a newer feature to anything but off (the newer names are reported, `le
   each run converts (`--store capture --stored --layers L --convert`, with `--backend opengl` for a store drawn under
   OpenGL): it is replayed once and re-stored named only where every column the old capture judges is identical at every
   input, or, where it judges none, `--proof` names a passing P compare of the same material; a run that cannot convert
-  keeps its stored digests and is reported. The old file is kept beside its evidence. A store drawn under another
+  keeps its stored digests and is reported. The proof is bound to the replay: its report's P compare must have run on
+  the conversion's own module (ABI, commit, pyd SHA-256), runtime identity (backend, device and driver, Qt, module ABI)
+  and OS, as its `module_context` and `runtime_context` record them (the conversion probes its runtime for this). A
+  proof from another, or one recording neither, is refused before the replay, naming each differing field with both
+  values (`proof_identity_problem`). The old file is kept beside its evidence. A store drawn under another
   graphics API than the run's is replaced only by a capture of every run of that file's layer (`--replace-backend`; the
   old file kept as `*.before.json.xz`), judged per file, so a P-only re-baseline replaces the P files. 19 Dec 2026
   (operator's standing order): every format-1 capture converted (33 of 33), then every store captured on Vulkan and
-  proven against the OpenGL-made one (Small_Changes 4.5).
+  proven against the OpenGL-made one (the old files and the proof in
+  `.artifacts/evidence/visualizers/<mode>/reactivity_rebaseline/20261219_*`).
 
 ---
 

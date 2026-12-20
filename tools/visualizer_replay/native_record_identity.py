@@ -2172,6 +2172,145 @@ def _without_settings(provenance) -> dict:
     return {key: value for key, value in (provenance or {}).items() if key != 'settings_sha256'}
 
 
+# ------------------------------------------------------------------- features newer than a capture (11.2)
+
+#: The Visualizer keys each store's runs drew from before captures recorded their own (``settings_keys``): written
+#: once, 20 Dec 2026, from the keys every mode read at that head (all stores were captured 19 Dec). Never rewritten;
+#: a run re-captured records its own and stops reading it.
+LEGACY_SETTINGS_KEYS = ROOT / 'tools/baselines/reactivity/settings_keys_20261220.json'
+_UNSET = object()
+
+
+def run_settings(mode: str, configuration) -> dict:
+    """The Visualizer values a run of ``configuration`` draws: its acceptance settings over the canonical defaults (a key
+    the fixture predates takes its default, as the run's settings model does), only the keys the mode reads."""
+    from core.settings.defaults import get_default_setting
+    from core.settings.visualizer_mode_registry import filter_mode_read_settings
+
+    section = get_default_setting('widgets.spotify_visualizer')
+    return filter_mode_read_settings(mode, {**section, **configuration.visualizer})
+
+
+def run_settings_keys(mode: str, run_key: str) -> list[str]:
+    """What a capture of the run ``run_key`` records as ``settings_keys``: every Visualizer key it draws from."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    fixture = rs.fixture(mode)
+    configuration = acceptance_configuration(mode, run_key, load_settings_fixture(fixture, mode) if fixture else None)
+    return sorted(run_settings(mode, configuration))
+
+
+def setting_off(key: str) -> Any:
+    """A setting's off value (11.2): the ``off`` of its control's ``Needs``, else its canonical default (``_UNSET``:
+    it has none)."""
+    from core.settings.defaults import get_default_setting
+    from core.settings.visualizer_mode_settings import spec_control
+
+    needs = getattr(spec_control(key), 'needs', None)
+    if needs is not None:
+        return needs.off
+    return get_default_setting(f'widgets.spotify_visualizer.{key}', missing=_UNSET)
+
+
+def _same_setting(key: str, value: Any, other: Any) -> bool:
+    """Whether two values of ``key`` are one setting: equal as its control admits them, else as plain data."""
+    from core.settings.visualizer_mode_settings import spec_control
+
+    control = spec_control(key)
+    admit = getattr(control, 'admit', None)
+    if admit is not None:
+        try:
+            return admit(value, other) == admit(other, other)
+        except (TypeError, ValueError):
+            pass
+    return _jsonable(value) == _jsonable(other)
+
+
+def newer_features(values: dict, captured) -> list[tuple[str, Any, Any]]:
+    """``(key, value, off)`` of each setting of ``values`` (a run's, ``run_settings``) that ``captured`` (the keys its
+    capture drew from) does not hold and that is not at its off value (``setting_off``): what the capture cannot judge."""
+    known = set(captured)
+    found = []
+    for key in sorted(set(values) - known):
+        off = setting_off(key)
+        if off is _UNSET or not _same_setting(key, values[key], off):
+            found.append((key, values[key], 'no canonical default' if off is _UNSET else off))
+    return found
+
+
+def captured_settings_keys(mode: str, stored: dict) -> list[str]:
+    """The Visualizer keys a stored run's capture drew from: its own ``settings_keys``, else the record of 20 Dec 2026
+    (``LEGACY_SETTINGS_KEYS``) for the captures made before runs recorded them."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    keys = stored.get('settings_keys')
+    if keys is not None:
+        return list(keys)
+    try:
+        keys = json.loads(LEGACY_SETTINGS_KEYS.read_text(encoding='utf-8'))['modes'][mode]
+    except (OSError, ValueError, KeyError) as error:
+        raise rs.Refused(f'{mode}: the stored run records no settings keys and {LEGACY_SETTINGS_KEYS.name} holds none '
+                         f'for the mode ({error}); the newer features of a run cannot be named') from error
+    return list(keys)
+
+
+def refuse_newer_features(mode: str, runs, stored: dict) -> None:
+    """Refuse (``Refused``), before any replay, every run of ``runs`` that sets a feature newer than its capture
+    (``stored``: material key -> its stored run) to anything but off, naming the feature, its value and the capture's
+    date (Fast_Reactivity_Baselines.md 11.2). A newer feature at off is left to the replay (its names ``left_out``)."""
+    from tools.visualizer_replay import reactivity_store as rs
+
+    fixture = rs.fixture(mode)
+    fixture_settings = load_settings_fixture(fixture, mode) if fixture is not None else None
+    problems = []
+    for item in runs:
+        key = rs.material_key(item)
+        entry = stored.get(key)
+        if entry is None:
+            continue
+        values = run_settings(mode, acceptance_configuration(
+            mode, item['run'], None if fixture_settings is None else dict(fixture_settings)))
+        for name, value, off in newer_features(values, captured_settings_keys(mode, entry)):
+            problems.append(f'{key}: {name} = {json.dumps(_jsonable(value))} (off: {json.dumps(_jsonable(off))}) is '
+                            f'newer than its capture of {entry.get("stored", "an unknown date")}')
+    if problems:
+        raise rs.Refused('a run sets a feature newer than its capture to anything but off; the capture cannot judge it '
+                         '(Fast_Reactivity_Baselines.md 11.2: hold it off, or admit its own sentinel): '
+                         + '; '.join(problems))
+
+
+# ---------------------------------------------------------------------------- the conversion proof's identity
+
+def proof_identity_problem(proof: Path, mode: str, module: dict, runtime: dict | None,
+                           os_context: str | None) -> str | None:
+    """Why ``proof`` (a comparison report, ``--proof``) cannot prove this conversion's replay (None: it can): its P
+    compare must have run on this replay's module (ABI, commit, SHA-256), runtime identity (backend, device and driver,
+    Qt, module ABI) and OS, as its ``module_context`` and ``runtime_context`` record them."""
+    try:
+        report = json.loads(Path(proof).read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        return f'--proof {proof}: unreadable ({error})'
+    if report.get('mode') != mode or report.get('action') != 'compare':
+        return f'--proof {proof}: not a compare of {mode}'
+    recorded_module = (report.get('module_context') or {}).get('current')
+    recorded_runtime = (report.get('runtime_context') or {}).get('current') or {}
+    if not isinstance(recorded_module, dict) or not isinstance(recorded_runtime.get('runtime_identity'), dict):
+        return f'--proof {proof}: records no module or runtime identity of its P compare'
+
+    def differing(prefix: str, then, now) -> list[str]:
+        if isinstance(then, dict) and isinstance(now, dict):
+            return [name for k in sorted(set(then) | set(now))
+                    for name in differing(f'{prefix}.{k}', then.get(k), now.get(k))]
+        return [] if then == now else [f'{prefix} {json.dumps(then)} (this replay: {json.dumps(now)})']
+
+    found = (differing('module', recorded_module, module)
+             + differing('runtime', recorded_runtime['runtime_identity'], runtime)
+             + differing('os', recorded_runtime.get('os'), os_context))
+    if found:
+        return (f'--proof {proof}: its P compare ran on another module or runtime than this replay: ' + '; '.join(found))
+    return None
+
+
 def readmit_provenance(mode: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
                        layers: tuple[str, ...] = ('L',), apis: tuple[str, ...] | None = None,
                        scratch: Path | None = None, full: bool = False, milestone_reason: str | None = None) -> dict:
@@ -2352,10 +2491,11 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     identities = material_identities(mode, runs, manifest)
     prior_p_runtime = []
     prior_modules = []
+    captured = {}                       # material key -> the stored run a replay of it is judged against (11.2)
     if action == 'compare':
         for item in runs:
             key = rs.material_key(item)
-            for layer in set(layers) & set(item['layers']):
+            for layer in sorted(set(layers) & set(item['layers'])):          # L first: its run names the capture
                 for api in (apis if layer == 'P' else (None,)):
                     file = rs.path(mode, layer, api, store)
                     try:
@@ -2370,6 +2510,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                             or type(prior_module.get('abi')) is not int or prior_module['abi'] < 0):
                         raise rs.Refused(f'{file}: missing or stale material provenance for {key}')
                     prior_modules.append({'store': str(file), 'material_key': key, 'module': prior_module})
+                    captured.setdefault(key, old)
                     if layer == 'P' and rs.vacuous(old):
                         raise rs.NoJudge(f'{file}: stored floor cannot judge {key}')
                     if layer == 'P':
@@ -2380,6 +2521,13 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                         if old.get('render') != pixel_player.render_definition(p_scale, window, p_header):
                             raise rs.Refused(f'{file}: incompatible render scale/window for {key}')
                         prior_p_runtime.append((file, key, old.get('runtime_identity'), old.get('os_context')))
+    l_file = rs.path(mode, "L", store=store)
+    needs_l = 'L' in layers and any('L' in item['layers'] for item in runs)
+    stored_l = rs.check(rs.load(l_file), drawn_on=drawn_on)["runs"] if (action == "compare" or convert) and needs_l else {}
+    if convert:
+        captured = stored_l
+    if action == 'compare' or convert:
+        refuse_newer_features(mode, runs, captured)
     timed = []
     for item in runs:
         spec = entries[item['recording']]
@@ -2391,10 +2539,20 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
         timed.append({**item, '_seconds': seconds})
     plan = rs.guard(mode, action, timed, layers, apis, store=store, full=full, milestone_reason=milestone_reason)
     needs_p = 'P' in layers and any('P' in item['layers'] for item in runs)
-    runtime = _probe_runtime(module_dir, Path(out) / 'runtime_preflight', module['abi']) if needs_p else None
+    # A conversion's --proof is bound to this replay's module and runtime, so its runtime is probed too.
+    runtime = (_probe_runtime(module_dir, Path(out) / 'runtime_preflight', module['abi'])
+               if needs_p or proof is not None else None)
     for file, key, previous, _ in prior_p_runtime:
         if not _reference_runtime_compatible(previous, runtime):
             raise rs.Refused(f'{file}: missing or changed selected-device runtime identity for {key}')
+    os_context = None
+    if needs_p or proof is not None:
+        import platform
+        os_context = platform.platform()
+    if proof is not None:
+        problem = proof_identity_problem(proof, mode, module, runtime, os_context)
+        if problem is not None:
+            raise rs.Refused(problem)
     print(rs.describe(plan), flush=True)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -2405,10 +2563,6 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                     "controls": [list(c) for c in controls], "shader_control": shader_control, "runs": {}}
     if action == 'compare':
         report['module_context'] = {'current': module, 'references': prior_modules}
-    os_context = None
-    if needs_p:
-        import platform
-        os_context = platform.platform()
     if action == 'compare' and needs_p:
         report['runtime_context'] = {
             'current': {'runtime_identity': runtime, 'os': os_context},
@@ -2416,9 +2570,6 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                            for file, key, previous, os_name in prior_p_runtime],
         }
     started = time.perf_counter()
-    l_file = rs.path(mode, "L", store=store)
-    needs_l = 'L' in layers and any('L' in item['layers'] for item in runs)
-    stored_l = rs.check(rs.load(l_file), drawn_on=drawn_on)["runs"] if (action == "compare" or convert) and needs_l else {}
     for item, timed_item in zip(runs, timed):
         take, run_key, seconds = item['recording'], item['run'], timed_item['_seconds']
         key = rs.material_key(item)
@@ -2477,7 +2628,8 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
                           "wall_s": entry["L"]["wall_s"],                # the measured time later plans estimate by
                           "clip_frames": result["clip_frames"],
                           "module": rs.module_identity(result["module"] or {}, module_dir),
-                          "provenance": identities[key], "response_view": view}
+                          "provenance": identities[key], "response_view": view,
+                          "settings_keys": run_settings_keys(mode, run_key)}     # what a later run is newer than (11.2)
                 if convert:
                     old = stored_l[key]
                     stored["converted_from"] = {"stored": old.get("stored"), "reason": old.get("reason"),
@@ -2548,7 +2700,9 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             meta.write_text(json.dumps({"seconds": seconds, "delivery_wall_s": delivery_wall_s,
                                        "module": module,
                                        "provenance": identities[key], "runtime_identity": runtime,
-                                       "os_context": os_context}), encoding="utf-8")
+                                       "os_context": os_context,
+                                       **({"settings_keys": run_settings_keys(mode, run_key)}
+                                          if action == "capture" else {})}), encoding="utf-8")
             command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
                        "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
                        "--key", key, "--module-dir", str(module_dir), "--meta", str(meta)]
@@ -2710,7 +2864,8 @@ def main(argv=None) -> int:
                              "graphics API than this run's (the old file is kept in --out as *.before.json.xz)")
     parser.add_argument("--proof", type=Path, default=None,
                         help="with --convert: a comparison report (reactivity_baselines.json) whose passing P compare "
-                             "proves a run whose old L judges no column")
+                             "proves a run whose old L judges no column; it must have run on this replay's module, "
+                             "runtime and OS, else it is refused by name before the replay (11.2)")
     parser.add_argument("--stored", action="store_true",
                         help="with --store: all declared material for the requested layers; refuses unselected windows")
     parser.add_argument("--window", help="manifest window name for a scoped acceptance run")

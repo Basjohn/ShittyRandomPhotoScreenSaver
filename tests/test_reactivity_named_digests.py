@@ -179,3 +179,131 @@ def test_a_conversion_judging_nothing_needs_a_passing_p_compare(tmp_path):
     assert "no passing P compare" in _conversion_problem("waveform_ribbon", "k", old, replay, proof)
     proof.write_text(json.dumps({"mode": "spectrum", "action": "compare", "runs": {"k": {"P": {"pass": True}}}}))
     assert "no passing P compare" in _conversion_problem("waveform_ribbon", "k", old, replay, proof)
+
+
+# ---------------------------------------------------------------- features newer than a capture (11.2, box 4.5)
+
+def _frozen_run(mode="extruded_bubble", run=""):
+    """A declared material run of ``mode`` and the settings it draws: the frozen fixture over the canonical defaults."""
+    from tools import recording_corpus as corpus
+    from tools.visualizer_replay import native_record_identity as nri
+
+    item = next(i for i in rs.material(mode, corpus.load_manifest()) if i["run"] == run)
+    configuration = nri.acceptance_configuration(mode, run, nri.load_settings_fixture(rs.fixture(mode), mode))
+    return item, nri.run_settings(mode, configuration)
+
+
+def _at_off(key, values):
+    from tools.visualizer_replay import native_record_identity as nri
+
+    off = nri.setting_off(key)
+    return off is not nri._UNSET and nri._same_setting(key, values[key], off)
+
+
+def test_a_newer_feature_at_off_replays_and_one_set_otherwise_is_refused_by_name():
+    from tools.visualizer_replay import native_record_identity as nri
+
+    item, values = _frozen_run()
+    at_off = next(k for k in sorted(values) if _at_off(k, values))
+    set_on = next(k for k in sorted(values) if not _at_off(k, values))
+    stored = "2026-12-19 10:00:00"
+    key = rs.material_key(item)
+
+    def judged(missing):
+        return {key: {"stored": stored, "settings_keys": sorted(set(values) - {missing})}}
+
+    nri.refuse_newer_features("extruded_bubble", [item], judged(at_off))           # off: replayed, its names left out
+    with pytest.raises(rs.Refused) as refused:
+        nri.refuse_newer_features("extruded_bubble", [item], judged(set_on))
+    message = str(refused.value)
+    assert set_on in message and json.dumps(nri._jsonable(values[set_on])) in message and stored in message
+    assert at_off not in message
+
+
+def test_a_feature_needing_an_ability_is_judged_against_its_needs_off():
+    from core.settings.visualizer_mode_settings import Toggle, require_mode_settings
+    from tools.visualizer_replay import native_record_identity as nri
+
+    _item, values = _frozen_run()
+    control = next(c for c in require_mode_settings("extruded_bubble").needing_controls
+                   if isinstance(c, Toggle) and c.key in values)
+    captured = set(values) - {control.key}
+    off = control.needs.off
+    assert nri.newer_features({**values, control.key: off}, captured) == []
+    assert nri.newer_features({**values, control.key: not off}, captured) == [(control.key, not off, off)]
+
+
+def test_a_sentinel_edge_newer_than_its_capture_is_refused():
+    from tools.visualizer_replay import native_record_identity as nri
+    from tools.visualizer_replay.reactivity_settings import SETTING_EDGES
+
+    run, edge = next(iter(SETTING_EDGES["extruded_bubble"].items()))
+    item, values = _frozen_run(run=run)
+    newer = next(iter(edge))
+    assert not _at_off(newer, values)                    # the sentinel's own switch is on: what it exists to judge
+    stored = {rs.material_key(item): {"stored": "2026-12-19 10:00:00", "settings_keys": sorted(set(values) - {newer})}}
+    with pytest.raises(rs.Refused, match=newer):
+        nri.refuse_newer_features("extruded_bubble", [item], stored)
+
+
+def test_every_stored_run_holds_no_newer_feature():
+    """The stores captured before runs recorded their keys read the 20 Dec record: none of their runs is refused."""
+    from tools import recording_corpus as corpus
+    from tools.visualizer_replay import native_record_identity as nri
+
+    modes = json.loads(nri.LEGACY_SETTINGS_KEYS.read_text(encoding="utf-8"))["modes"]
+    manifest = corpus.load_manifest()
+    for file in sorted(rs.STORE.glob("*_L.json.xz")):
+        document = rs.load(file)
+        mode = document["mode"]
+        assert mode in modes, file.name
+        items = [item for item in rs.material(mode, manifest) if rs.material_key(item) in document["runs"]]
+        assert items, file.name
+        nri.refuse_newer_features(mode, items, document["runs"])
+
+
+# ------------------------------------------------------------------ --proof bound to the replay's identity
+
+_MODULE = {"abi": 80, "commit": "c" * 40, "sha256": "a" * 64}
+_RUNTIME = {"backend": "vulkan", "module_abi": 80, "qt_runtime": "6.12.1",
+            "device": {"device_name": "GPU", "vendor_id": 1, "device_id": 2, "driver_version": 3, "api_version": 4,
+                       "pipeline_cache_uuid": "0" * 32}}
+_OS = "Windows-11"
+
+
+def _proof(tmp_path, *, module=_MODULE, runtime=_RUNTIME, os_name=_OS, mode="waveform_ribbon"):
+    proof = tmp_path / "reactivity_baselines.json"
+    proof.write_text(json.dumps({"mode": mode, "action": "compare", "module_context": {"current": module},
+                                 "runtime_context": {"current": {"runtime_identity": runtime, "os": os_name}},
+                                 "runs": {"k": {"P": {"pass": True}}}}))
+    return proof
+
+
+def test_a_proof_from_the_replays_module_and_runtime_passes(tmp_path):
+    from tools.visualizer_replay.native_record_identity import proof_identity_problem
+
+    assert proof_identity_problem(_proof(tmp_path), "waveform_ribbon", _MODULE, _RUNTIME, _OS) is None
+
+
+@pytest.mark.parametrize("named,proof_kwargs", [
+    ("module.sha256", dict(module={**_MODULE, "sha256": "b" * 64})),
+    ("module.abi", dict(module={**_MODULE, "abi": 79})),
+    ("runtime.qt_runtime", dict(runtime={**_RUNTIME, "qt_runtime": "6.12.2"})),
+    ("runtime.device.driver_version", dict(runtime={**_RUNTIME, "device": {**_RUNTIME["device"], "driver_version": 9}})),
+    ("os", dict(os_name="Windows-10")),
+])
+def test_a_proof_from_another_module_or_runtime_is_refused_by_name(tmp_path, named, proof_kwargs):
+    from tools.visualizer_replay.native_record_identity import proof_identity_problem
+
+    problem = proof_identity_problem(_proof(tmp_path, **proof_kwargs), "waveform_ribbon", _MODULE, _RUNTIME, _OS)
+    assert problem is not None and f"{named} " in problem
+
+
+def test_a_proof_recording_no_identity_or_of_another_mode_is_refused(tmp_path):
+    from tools.visualizer_replay.native_record_identity import proof_identity_problem
+
+    bare = tmp_path / "bare.json"
+    bare.write_text(json.dumps({"mode": "waveform_ribbon", "action": "compare", "runs": {}}))
+    assert "no module or runtime identity" in proof_identity_problem(bare, "waveform_ribbon", _MODULE, _RUNTIME, _OS)
+    assert "not a compare" in proof_identity_problem(_proof(tmp_path, mode="spectrum"), "waveform_ribbon", _MODULE,
+                                                     _RUNTIME, _OS)

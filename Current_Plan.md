@@ -176,7 +176,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   closed; (e) Linux FSR built from AMD's source and proven in the Debian lane (`01e3dc17d`), its Linux native module
   building on GitHub. The box 4 full suite (5260 s) found two reds, both fixed: a load-sensitive replay deadline
   (`615535b56`) and Bubble's one-draw plateau guard (`beced3b0c`). Left before the primitives: box 4's wall-time review
-  (Workhorse), Small_Changes 4.5's two leftovers (Opus helper), the WSL2 Extruded Bubble Kelp check on the new Linux
+  (Workhorse), the WSL2 Extruded Bubble Kelp check on the new Linux
   module (lead), then the handoff and the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
@@ -193,9 +193,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   there touches the hosts and it closes the expanded-card looks; Phase 2's first batch is the settings-related tools and
   tests (the operator's suggestion), done before the settings rework starts so its gates run on the product backend; the
   other batches run beside the rework, each read by the Auditor. The WSL2 check follows the build. **Re-baselines:**
-  done 19 Dec (Small_Changes 4.5: every store named and drawn on Vulkan). The named L compares key on the core's inputs,
-  not on stored setting names, so the settings work leaves every one identical: they are its behaviour gate, and their
-  frozen fixtures go through its load-time migration. **Defects:** the open ones are in
+  done 19 Dec (Fast_Reactivity_Baselines 11.2: every store named and drawn on Vulkan). The named L compares key on the
+  core's inputs, not on stored setting names, so the settings work leaves every one identical: they are its behaviour
+  gate, and their frozen fixtures go through its load-time migration. **Defects:** the open ones are in
   [SideDefects](Docs/Tasks/SideDefects.md). The chunked full suite of 19 Dec ~10:40 (after the merges) found 25 reds
   whose focused runs had skipped the repo-wide contract tests (policy, owners, artifact paths, plan index, warm units):
   fixed on main, two load-sensitive ones with the Workhorse. Every agent's focused run now includes those contract
@@ -218,8 +218,8 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **10a — What is left of the operator's small changes (18 Dec), before the next primitive and its preset:** [the
-      Debian WSL2 check of Extruded Bubble with Kelp, the in-process suite on Vulkan (box 4) and the reactivity digests'
-      two leftovers](Docs/Tasks/Small_Changes.md); everything else the operator listed has landed.
+      Debian WSL2 check of Extruded Bubble with Kelp and the in-process suite on Vulkan (box
+      4)](Docs/Tasks/Small_Changes.md); everything else the operator listed has landed.
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
   Melt Pool").** Started 17 Dec with Kelp Cathedral's: N6.2, then N4.h, then N4.k, held strictly to its goal picture.
   [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
