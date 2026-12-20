@@ -1043,3 +1043,61 @@ def test_visibility_pending_says_a_nameless_queued_run_may_still_start():
     assert "bare workflow name" in text and "Do not dispatch a duplicate" in text
     assert "recover --target dashboard --commit " + "a" * 40 + " --token 20261220_205606_174695" in text
     assert "30 minutes" in text
+
+
+def test_the_run_github_returns_at_dispatch_is_followed_without_waiting_for_its_title(tmp_path, monkeypatch):
+    """20 Dec: GitHub held accepted runs nameless in its queue for 5 to 10 minutes; the title lookup gave up after
+    2 minutes and green builds went unfetched. The run id GitHub returns at dispatch is followed at once, its title
+    never looked up, and the next product is dispatched without an admission wait."""
+    artifacts = _artifacts(tmp_path)
+
+    class ReturningCli(FakeCli):
+        verified = []
+
+        def dispatch(self, key, branch, sha, token):
+            super().dispatch(key, branch, sha, token)
+            return self.ids[f"{key}-{token}"]
+
+        def dispatched_run(self, key, sha, token, run_id):
+            self.verified.append((key, run_id))
+            return run_id, f"https://github.invalid/runs/{run_id}"
+
+    cli = ReturningCli(artifacts, {"screensaver": [RUNNING, SUCCESS], "dashboard": [RUNNING, SUCCESS]}, appear=False)
+    results, events, release = _orchestrate(tmp_path, monkeypatch, cli, ["screensaver", "dashboard"],
+                                            appear_seconds=0.0)
+    assert all(result.ok for result in results.values())
+    assert cli.verified == [("screensaver", 100), ("dashboard", 101)]
+    assert not getattr(cli, "lookups", [])                       # no title lookup: the title may not exist yet
+    assert (release / "dashboard" / "SRPSS_Dashboard.exe").read_bytes() == b"dashboard-new"
+
+
+def test_a_returned_run_is_verified_by_workflow_event_and_commit_and_its_unfilled_title_accepted():
+    import json
+    import subprocess
+    from tools.github_remote_build import GitHubCli, RemoteBuildError
+
+    sha, token = "a" * 40, "20261220_215226_481604"
+    run = {"id": 7, "path": ".github/workflows/windows-build.yml", "event": "workflow_dispatch", "head_sha": sha,
+           "name": "Windows build", "display_title": "Windows build", "html_url": "https://github.invalid/runs/7"}
+    answers = {}
+
+    def gh(command, timeout):
+        if command[1:3] == ["workflow", "run"]:
+            return subprocess.CompletedProcess(command, 0, "https://github.com/o/r/actions/runs/7\n", "")
+        return subprocess.CompletedProcess(command, 0, json.dumps(answers["run"]), "")
+
+    cli = GitHubCli(run=gh)
+    assert cli.dispatch("dashboard", "main", sha, token) == 7
+    answers["run"] = run
+    assert cli.dispatched_run("dashboard", sha, token, 7) == (7, "https://github.invalid/runs/7")
+    answers["run"] = dict(run, display_title=f"SRPSS dashboard (dashboard-{token})")
+    assert cli.dispatched_run("dashboard", sha, token, 7)[0] == 7
+    for field, value in (("path", ".github/workflows/other.yml"), ("event", "push"), ("head_sha", "e" * 40),
+                         ("display_title", "SRPSS dashboard (dashboard-another)")):
+        # The API's name follows a filled-in title, so a wrong token's run shows it in both fields (20 Dec: comparing
+        # the title with name accepted any title); only the workflow's declared name means "not processed yet".
+        answers["run"] = dict(run, **{field: value}, **({"name": value} if field == "display_title" else {}))
+        with pytest.raises(RemoteBuildError, match=field):
+            cli.dispatched_run("dashboard", sha, token, 7)
+    assert GitHubCli(run=lambda c, t: subprocess.CompletedProcess(c, 0, "", "")).dispatch(
+        "dashboard", "main", sha, token) is None                 # no run returned: found by its title as before

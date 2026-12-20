@@ -73,6 +73,18 @@ python tools/github_remote_build.py run --target screensaver --target dashboard
 
 Ctrl+C cancels the runs on GitHub. Installers are compiled from the Build Runner tab.
 
+### The run GitHub returns at dispatch (20 Dec 2026)
+
+GitHub's dispatch API returns the run it created (February 2026; `gh` 2.87+ asks for it and prints the run's URL).
+Both runners (`tools/github_remote_build.py` and `scripts/linux/build_from_windows.ps1`) follow that run at once: its
+workflow path, dispatch event and commit are checked (a later commit on the branch that descends from the requested one
+is the same request, since the workflow checks out `inputs.commit` and the manifest records it), and a title GitHub
+has not filled in yet (the workflow's declared `name:`) is accepted. The title lookup below runs only when GitHub
+returns no run. Why: on 20 Dec GitHub held accepted runs in its queue for 5 to 10 minutes, listed only by the bare
+workflow name, so the 2-minute title lookup gave up on green builds three times. The API's `name` field follows a
+filled-in title, so it never stands for "not processed yet". A run stuck before GitHub's queue (no jobs, "has not been
+queued yet") can be neither cancelled nor deleted through the API; it uses no runner time.
+
 ### Recovering a dispatch whose run appeared late
 
 A successful dispatch can remain invisible beyond the client's discovery deadline. The pending message and

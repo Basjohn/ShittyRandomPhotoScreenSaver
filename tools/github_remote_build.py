@@ -868,13 +868,29 @@ def _later_main_head(root: Path, sha: str, head: object) -> bool:
         return False
 
 
+def _workflow_name(root: Path, workflow: str) -> str | None:
+    """The workflow's declared ``name:``: the title GitHub shows for a run it has not processed yet (the API's
+    ``name`` field follows the run-name once it is filled in, so it cannot stand for this)."""
+    try:
+        text = (root / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    match = re.search(r"(?m)^name:\s*(.+?)\s*$", text)
+    return match.group(1).strip("'\"") if match else None
+
+
 def _validate_run_identity(data: dict, target: RemoteTarget, sha: str, token: str, run_id: int,
-                           root: Path = REPO_ROOT) -> None:
+                           root: Path = REPO_ROOT, *, unprocessed_title: bool = False) -> None:
+    """``unprocessed_title``: the run id came from this request's own dispatch response, so a title GitHub has not
+    filled in yet (the bare workflow name, while the run waits in GitHub's queue) is accepted; the downloaded manifest
+    still proves the commit and token."""
     title = f"SRPSS native {target.source} ({target.key}-{token})" if target.module else f"SRPSS {target.key} ({target.key}-{token})"
     expected = {"id": run_id, "path": f".github/workflows/{target.workflow}", "event": "workflow_dispatch",
                 "head_sha": sha, "display_title": title}
     mismatched = [field for field, value in expected.items() if data.get(field) != value
-                  and not (field == "head_sha" and _later_main_head(root, sha, data.get(field)))]
+                  and not (field == "head_sha" and _later_main_head(root, sha, data.get(field)))
+                  and not (field == "display_title" and unprocessed_title
+                           and data.get(field) == _workflow_name(root, target.workflow) is not None)]
     if mismatched:
         raise RemoteBuildError(f"Recovery run {run_id} identity mismatch: {', '.join(mismatched)}")
 
@@ -1158,10 +1174,23 @@ class GitHubCli:
                 return str(run.get("url", ""))
         return None
 
-    def dispatch(self, target_key: str, branch: str, sha: str, token: str) -> None:
+    def dispatch(self, target_key: str, branch: str, sha: str, token: str) -> int | None:
+        """Dispatch, and return the run GitHub created when it says (``gh`` 2.87+ asks for the run's details and
+        prints its URL; February 2026 API). Without it the run is found by its exact title, which GitHub fills in
+        only once it processes the run: on 20 Dec that took 5 to 10 minutes, past every discovery window."""
         target = ALL_TARGETS[target_key]
         fields = [argument for value in target.dispatch_inputs(sha, token) for argument in ("-f", value)]
-        self._call("workflow", "run", target.workflow, "--ref", branch, *fields)
+        output = self._call("workflow", "run", target.workflow, "--ref", branch, *fields)
+        match = re.search(r"/actions/runs/([1-9][0-9]*)\b", output or "")
+        return int(match.group(1)) if match else None
+
+    def dispatched_run(self, key: str, sha: str, token: str, run_id: int) -> tuple[int, str]:
+        """Verify the run this request's own dispatch returned: its workflow, event and commit (a title GitHub has not
+        filled in yet is accepted, see ``_validate_run_identity``)."""
+        data = json.loads(self._call("api", f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}",
+                                     timeout=IDENTITY_QUERY_SECONDS) or "{}")
+        _validate_run_identity(data, ALL_TARGETS[key], sha, token, run_id, unprocessed_title=True)
+        return run_id, str(data.get("html_url", ""))
 
     def find_run(self, request_id: str, *, after_stop: bool = False,
                  workflow: str = WORKFLOW_FILE, timeout: float | None = None) -> tuple[int, str] | None:
@@ -1553,15 +1582,27 @@ def run_remote_builds(
                 "workflow": f".github/workflows/{workflow(key)}", "event": "workflow_dispatch"}, sort_keys=True))
         dispatch_interrupted = False
         try:
-            cli.dispatch(key, commit.branch, commit.sha, token)
+            returned = cli.dispatch(key, commit.branch, commit.sha, token)
             logs[key].write(f"Dispatched {workflow(key)} on {commit.branch} for {commit.sha} ({version})")
             pending.append(key)
+            if returned:
+                try:
+                    runs[key] = cli.dispatched_run(key, commit.sha, token, returned)
+                except (RemoteBuildError, RemoteCancelled, ValueError, TypeError, KeyError, AttributeError) as exc:
+                    logs[key].write(f"GitHub returned run {returned} at dispatch, but it was refused: {exc}; "
+                                    "finding the run by its title instead")
+                else:
+                    logs[key].write(f"Verified GitHub run {returned}, returned at dispatch: {runs[key][1]}")
+                    emit("link", key, runs[key][1])
+                    emit("status", key, "Queued")
         except (RemoteBuildError, RemoteCancelled) as exc:
             # No CLI error proves a predispatch rejection: GitHub may have accepted
             # the request before its response failed. Discover it; never redispatch.
             logs[key].write(f"Dispatch outcome uncertain: {exc}")
             pending.append(key)
             dispatch_interrupted = isinstance(exc, RemoteCancelled)
+        if key in runs:
+            continue
         if linux:
             if not discover_linux(key, interrupted=dispatch_interrupted):
                 admission_blocked = ("Not dispatched: the preceding Linux native request has no verified unique run. "

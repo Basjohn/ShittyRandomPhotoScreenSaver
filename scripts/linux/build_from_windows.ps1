@@ -169,10 +169,37 @@ try {
     $dispatchArgs = @('workflow', 'run', $Workflow, '--ref', $Branch, '-f', "native_run_id=$NativeRunId",
                       '-f', "commit=$remoteSha", '-f', "token=$token", '-f', "profile=$Profile")
     Write-Host "[LINUX-BUILD] Dispatching $Workflow on $Branch at $remoteSha (run token $token)"
-    Invoke-Checked gh $dispatchArgs | Out-Null
+    $dispatched = Invoke-Checked gh $dispatchArgs
 
-    Write-Host '[LINUX-BUILD] Waiting for the run to appear...'
+    # gh 2.87+ asks GitHub for the created run and prints its URL (February 2026 API). Use it: the title the lookup
+    # below matches is filled in only once GitHub processes the run, which took 5 to 10 minutes on 20 Dec (past the
+    # discovery budget, so a green build went unfetched). The returned run is checked against this request.
     $runId = $null
+    if ("$dispatched" -match '/actions/runs/([1-9][0-9]*)\b') {
+        $returned = $Matches[1]
+        $run = Invoke-Checked gh @('api', "repos/{owner}/{repo}/actions/runs/$returned") -TimeoutSeconds 20 | ConvertFrom-Json
+        $sameCommit = $run.head_sha -eq $remoteSha
+        if (-not $sameCommit -and $run.head_sha -match '^[0-9a-f]{40}$') {
+            # A dispatch on a branch runs at its head when GitHub processes it; the workflow still builds inputs.commit.
+            try {
+                Invoke-Checked git @('merge-base', '--is-ancestor', $remoteSha, $run.head_sha) -TimeoutSeconds 20 | Out-Null
+                $sameCommit = $true
+            } catch { $sameCommit = $false }
+        }
+        # A run GitHub has not processed yet shows the workflow's declared name (the API's name field follows the
+        # run-name once filled in, so it cannot stand for this).
+        $declared = (Select-String -LiteralPath (Join-Path $Root ".github/workflows/$Workflow") -Pattern '^name:\s*(.+?)\s*$' |
+            Select-Object -First 1).Matches.Groups[1].Value
+        if ($run.path -eq ".github/workflows/$Workflow" -and $run.event -eq 'workflow_dispatch' -and $sameCommit -and
+                ($run.display_title -like "*$token*" -or ($declared -and $run.display_title -eq $declared))) {
+            $runId = $run.id
+            Write-Host "[LINUX-BUILD] GitHub returned run $runId at dispatch"
+        } else {
+            Write-Host "[LINUX-BUILD] GitHub returned run $returned, which does not match this request; finding the run by its title"
+        }
+    }
+
+    if (-not $runId) { Write-Host '[LINUX-BUILD] Waiting for the run to appear...' }
     $discovery = [System.Diagnostics.Stopwatch]::StartNew()
     while (-not $runId -and $discovery.Elapsed.TotalSeconds -lt 120) {
         $remaining = 120 - $discovery.Elapsed.TotalSeconds
