@@ -1,7 +1,7 @@
 # Settings architecture for growth (proposals, 19 Dec 2026)
 
-[Return to Future Work](../../Future_Work.md) · Deferred: nothing here is admitted until the operator or
-`Current_Plan.md` promotes it.
+[Return to Future Work](../../Future_Work.md) · Admitted 19 Dec (`Current_Plan.md`); built: 1-6, 8 and 10; open: 7
+(moot) and 9 (deferred with SMP).
 
 ## Summary
 

@@ -44,7 +44,7 @@ implementation order Q0 to Q5, tests and non-goals. The plan owns the live seque
   - [8.1 The page as it ships next (operator, 19 Dec; supersedes the per-row `Auto` /
     `Now:`…](#81-the-page-as-it-ships-next-operator-19-dec-supersedes-the-per-row-auto--now-sketch-above)
   - [8.2 No Auto anywhere (operator, 19 Dec: "'Auto' really shouldn't exist anywhere, it's
-    a…](#82-no-auto-anywhere-operator-19-dec-auto-really-shouldnt-exist-anywhere-its-a-fake-setting-not-built)
+    a…](#82-no-auto-anywhere-operator-19-dec-auto-really-shouldnt-exist-anywhere-its-a-fake-setting-superseded-19-dec-late-auto-stays-on-the-tier-and-feature-rows-the-render-method-row-has-none)
 - [9. Implementation order: do the god-struct avoidance
   first](#9-implementation-order-do-the-god-struct-avoidance-first)
   - [Q0 — inventory and freeze current behaviour](#q0--inventory-and-freeze-current-behaviour)
@@ -64,7 +64,7 @@ implementation order Q0 to Q5, tests and non-goals. The plan owns the live seque
 ## Scope and status
 
 **Status:** admitted design / implementation work, operator 4 Dec 2026.  
-**Live sequencing:** `Current_Plan.md` 8.10.  
+**Live sequencing:** `Docs/Tasks/Performance.md` 8.10.  
 **Vulkan/VRS measurement contract:** `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6.  
 **Global performance/fidelity guardrail:** `Docs/Guardrails/Performance_Optimization_Contract.md`.
 
@@ -282,7 +282,7 @@ scene3d:
 The exact physical JSON shape may be adjusted once against the current Settings persistence/migration contract, but
 the ownership above is binding (18 Dec 2026, the first feature: flat `scene3d.<mode>_<feature>` keys beside the
 `<mode>_detail` tiers, so the section's leaves, live-apply class and repair stay one shape; built in
-`core/settings/scene3d_quality_features.py` with VRS for Waveform Ribbon, Small_Changes box 2.2):
+`core/settings/scene3d_quality_features.py` with VRS for Waveform Ribbon, Performance 8.V):
 
 - one canonical scene3d store;
 - stable feature IDs;
@@ -358,7 +358,7 @@ Until mode-specific measurements justify another policy:
 | KAK | On |
 
 A mode may override this only as part of that mode's VRS admission evidence. **Operator, 18 Dec 2026** (Waveform's
-floor, Small_Changes box 2.2): "Default will be on though, even on high unless I say otherwise." and "You won't need
+floor, Performance 8.V): "Default will be on though, even on high unless I say otherwise." and "You won't need
 my approval for acceptance since it's a toggle, if I dislike it we can rework it and I can just turn it off in 3D
 Quality no? After it has landed I would measure with and without it and then look for other cut areas and consider FSR
 & DLSS but only if you cannot find pixel identical cuts after VRS is in." So Auto resolves On at every tier, and a
@@ -408,8 +408,8 @@ configuration.
 
 ### 6.1 Native MSAA is the first implementation
 
-`Current_Plan.md` 8.10 already admits investigation of the current 4x cost and 2x/user-adjustable alternatives.
-Build **Native + Anti-aliasing** first, before any reconstruction provider:
+`Docs/Tasks/Performance.md` 8.10 already admits investigation of the current 4x cost and 2x/user-adjustable
+alternatives. Build **Native + Anti-aliasing** first, before any reconstruction provider:
 
 `Anti-aliasing: Auto / Off / 2x MSAA / 4x MSAA`
 
@@ -583,7 +583,7 @@ the mode's tier to `Custom`. The page is rebuilt so:
   the Visualizers sections); registry kinds `toggle` / `method` (reserved), `Custom` and `feature_departures` retired.
   Sheets: `tools/scene3d_quality_sheet.py` (evidence `settings/scene3d_quality`).
 
-### 8.2 No Auto anywhere (operator, 19 Dec: "'Auto' really shouldn't exist anywhere, it's a fake setting") (not built)
+### 8.2 No Auto anywhere (operator, 19 Dec: "'Auto' really shouldn't exist anywhere, it's a fake setting") (superseded 19 Dec late: Auto stays on the tier and feature rows, the Render Method row has none)
 
 This supersedes 8.1 and 2.1 where they keep `Auto` (the per-mode "Same as All", the feature `Auto`, a transition's
 "Auto follows the tier") and 5.2's Auto policy. Every stored 3D quality value is what draws; nothing stored means
