@@ -95,9 +95,12 @@ def test_unavailable_rows_retain_layout_tooltips_and_block_qml_and_bridge_edits(
             _settle(root)
         # Real window events on a never-shown surface: the disabled item cannot take focus or clicks.
         point = row.mapToScene(QPointF(row.width() * .7, row.height() * .5))
-        for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+        # A release reports the buttons still held after it: none. One that reported the left button held left the
+        # mouse device pressed for every later window in the process (20 Dec: the next module's clicks never landed).
+        for kind, held in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton),
+                           (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
             QCoreApplication.sendEvent(root.window(), QMouseEvent(kind, point, point, Qt.MouseButton.LeftButton,
-                Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+                held, Qt.KeyboardModifier.NoModifier))
         instrument.forceActiveFocus()
         assert not instrument.hasActiveFocus()
         QCoreApplication.sendEvent(root.window(), QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Right,

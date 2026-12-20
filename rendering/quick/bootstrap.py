@@ -504,6 +504,7 @@ class _BackendOwner:
         self.record: Path | None = None          # this process's Vulkan start record while it is pending
         self.core: Any = None                    # rendering.native.NativeCore, once loaded
         self.window_hosts: dict[int, Any] = {}   # host handle -> rendering.native.WindowHost
+        self.window_host_handles: dict[int, int] = {}   # the hosted QQuickWindow's C++ address -> its host handle
         self.completion: Any = None              # the QObject receiving the first presented frame
         self.completion_windows: list[weakref.ReferenceType[Any]] = []
         self.hidden_host: Any = None
@@ -969,7 +970,38 @@ def _complete_start(how: str) -> None:
     _forget_start_record(how)
 
 
-def _close_window_host(handle: int) -> None:
+def _window_address(window: Any) -> int | None:
+    """The live C++ window's address, or None (a deleted window, or a stand-in that is not a Qt object)."""
+    import shiboken6
+
+    try:
+        return int(shiboken6.getCppPointer(window)[0]) if shiboken6.isValid(window) else None
+    except TypeError:
+        return None
+
+
+def _hosted(window: Any, host: Any) -> Any:
+    """Record ``host`` as ``window``'s one host (closed and forgotten when the window is destroyed)."""
+    from functools import partial
+
+    address = _window_address(window)
+    _owner.window_hosts[host.handle] = host
+    if address is not None:
+        _owner.window_host_handles[address] = host.handle
+    window.destroyed.connect(partial(_close_window_host, host.handle, address))
+    return host
+
+
+def _existing_window_host(window: Any) -> Any:
+    """The open host of a window hosted before, or None: a window is hosted once, whoever asks again."""
+    address = _window_address(window)
+    host = None if address is None else _owner.window_hosts.get(_owner.window_host_handles.get(address, -1))
+    return host if host is not None and not getattr(host, "closed", False) else None
+
+
+def _close_window_host(handle: int, address: int | None = None) -> None:
+    if address is not None and _owner.window_host_handles.get(address) == handle:
+        del _owner.window_host_handles[address]
     host = _owner.window_hosts.pop(handle, None)
     if host is not None and _owner.upscalers_host is host:   # the pending answers are read from another live host
         _owner.upscalers_host = next(iter(_owner.window_hosts.values()), None)
@@ -1007,7 +1039,11 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
     remembered (the next start runs OpenGL) and raised. On OpenGL a failure leaves that window alone on the degraded
     display (None, ``window_hosted`` False, logged once per window as an error naming ``degraded``: what that window
     shows instead), the core loaded for every other window; a process without a core returns None. Linux refuses
-    any unhosted window on its selected API and requests application shutdown."""
+    any unhosted window on its selected API and requests application shutdown. A window already hosted keeps its one
+    host, which is returned (a second frame driver on the same window would record its layer twice)."""
+    existing = _existing_window_host(window)
+    if existing is not None:
+        return existing
     core = _owner.core
     if _owner.backend.api != "vulkan":
         if core is None or window in _owner.unhosted_windows:
@@ -1024,10 +1060,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
             _logger().error("[QUICK_BACKEND] Degraded display on one window: the window could not be hosted on the "
                             "native core (%s); %s", exc, degraded)
             return None
-        from functools import partial
-
-        _owner.window_hosts[host.handle] = host
-        window.destroyed.connect(partial(_close_window_host, host.handle))
+        _hosted(window, host)
         _admit_gpu_pass_timing(window, host)
         _admit_frame_phase_stamps(window, host)
         return host
@@ -1046,11 +1079,9 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         _record_failed_start(reason)
         _logger().critical("[QUICK_BACKEND] %s; the next start runs on OpenGL", reason)
         raise RuntimeError(reason) from exc
-    from functools import partial
     from PySide6.QtCore import Qt
 
-    _owner.window_hosts[host.handle] = host
-    window.destroyed.connect(partial(_close_window_host, host.handle))
+    _hosted(window, host)
     if _owner.record is not None:
         receiver = _completion_receiver()
         window.frameSwapped.connect(receiver.frame_presented, Qt.ConnectionType.QueuedConnection)

@@ -20,6 +20,15 @@ _LAYER_COUNTS = ("items", "surfaces", "surface_resources", "mode_sources", "mode
 
 
 @pytest.fixture
+def live_before(qt_app):
+    """The core's live counts before the test's scene exists: what earlier tests' displays still hold in the process
+    (each hosted window keeps its own layer until it is deleted) is not this scene's to free."""
+    from rendering.quick import bootstrap
+
+    return bootstrap.native_core().composite_live()
+
+
+@pytest.fixture
 def material_scene(qt_app):
     from tools.surface_material_capture import MaterialScene
 
@@ -28,7 +37,8 @@ def material_scene(qt_app):
     return MaterialScene(640, 360)
 
 
-def test_a_display_retiring_with_a_material_active_frees_everything_in_order(material_scene, qt_app) -> None:
+def test_a_display_retiring_with_a_material_active_frees_everything_in_order(live_before, material_scene,
+                                                                          qt_app) -> None:
     import shiboken6
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QColor
@@ -69,7 +79,8 @@ def test_a_display_retiring_with_a_material_active_frees_everything_in_order(mat
     # destroyed signal above and the core's counts below are its proof.
     assert not [name for name, obj in watched.items() if name != "backdrop" and shiboken6.isValid(obj)]
     live = core.composite_live()
-    held = {key: live.get(key) for key in _BACKDROP_COUNTS + _LAYER_COUNTS if live.get(key)}
+    held = {key: live.get(key, 0) - live_before.get(key, 0) for key in _BACKDROP_COUNTS + _LAYER_COUNTS
+            if live.get(key, 0) > live_before.get(key, 0)}
     assert not held, f"the core frees the backdrop and the layer at the sync after close(): {held}"
     del watched, hidden, scene
     gc.collect()

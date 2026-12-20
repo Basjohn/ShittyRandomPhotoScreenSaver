@@ -23,6 +23,7 @@ an audit reads every batch. Lifecycle code always gets the lead's review.
   - [Phase 2, batch 4 (20 Dec)](#phase-2-batch-4-20-dec)
   - [Phase 2, batch 4b (20 Dec)](#phase-2-batch-4b-20-dec)
   - [Phase 2, batch 5 (20 Dec)](#phase-2-batch-5-20-dec)
+  - [The in-process suite on Vulkan (20 Dec)](#the-in-process-suite-on-vulkan-20-dec)
 - [Rules every change keeps](#rules-every-change-keeps)
 - [Done means](#done-means)
 
@@ -298,8 +299,38 @@ From the audit of batch 4. Each behaviour change was seen failing first under a 
   `native_transition_capture`, `owner_render_parity`, `_native_snapshot_capture`, `card_surface_capture`) found no
   top-level function or class without a reference; the GL hosts that were left (the foundry's, `left_gl_errors`, the
   PyOpenGL readbacks) went in Phase 1 and batch 4. The remaining `QOpenGLContext` / `backend="opengl"` users are the
-  "GL by contract" list, `card_surface_capture` and `conventions_identity` (named above), the suite's own OpenGL
-  process (`tests/conftest.py`) and the Python GL renderers' tests (their subject).
+  "GL by contract" list, `card_surface_capture` and `conventions_identity` (named above) and the Python GL renderers'
+  tests (their subject, on GL contexts of their own). The suite itself runs on Vulkan since 20 Dec (below).
+
+### The in-process suite on Vulkan (20 Dec)
+
+- **`tests/conftest.py` names no backend.** At `pytest_configure` it configures the product default (or the run's
+  `--graphics-backend`, the product's switch), makes the `QApplication` and calls `start_quick_backend()`: the core
+  starts once a process, on every platform (Linux's own core-loading fixture went with it; the Linux lane on Vulkan is
+  not yet run).
+- **A test's own Qt Quick window is hosted on the core** by `tests/_invisible_windows.keep_off_screen` through
+  `bootstrap.host_quick_window`, which now hosts a window once (a product window that hosted itself keeps its host).
+  Unhosted, a shown window hung the process in `processEvents` on Vulkan.
+- **About 56 hosted windows a process** (one Vulkan device each; the 57th `vkCreateDevice` failed with -3, destroyed
+  windows free theirs): `conftest.py` collects retired windows between tests once more than eight are hosted, and
+  deletes every Quick window at the session's end (left to finalisation, each such process exited with 0xC0000005).
+- **The OpenGL fallback's files** are declared in `tests/opengl_process.py` and `tests/run_chunked.py` runs them in
+  OpenGL processes of their own. None are declared: each check whose subject is the fallback already starts its own
+  OpenGL child or GL context (the "GL by contract" list above).
+- **The six `qtquick_*_smoke.py`** (and Media, Achievement Pulse) moved to `NativeHiddenScene` in batches 2 and 4.
+- **Stale tests rewritten, not product code:** the core-less display's contracts take `core_less_display`; the
+  OpenGL-made stores' compares and the backend-availability control state their run (`run_on("opengl")`); the
+  retirement bar counts only its own scene's objects; the live-pixel harness waits for the wallpaper's drawn fade.
+- **Slices run (`--chunks 8 --jobs 2`):** the 334 Qt Quick, native and GL files (with the eight standing guards) went
+  from 63 failures, four batches crashing at exit and one batch timing out (a hang) to two of 4,990: the finding below
+  and `test_studio_chrome.py::test_chrome_paints_once_and_idles` (one evaluation more than its settle under the
+  parallel load, green alone and in the two runs before). The 138 files that read the backend's abilities went from one
+  failure to none. The rest of the suite is the lead's wide gate.
+- **Finding, open:** on Vulkan the first Extruded Spectrum mirror frame after a non-mirror one draws a different
+  reflection (23,767 pixels, up to 193 levels; the next renders of the same frame agree exactly, OpenGL agrees within
+  one level):
+  `test_extruded_spectrum_studio.py::test_the_production_renderer_fills_the_viewport_and_draws_the_production_frame_identically`
+  stays red ([SideDefects](../Tasks/SideDefects.md)).
 
 ## Rules every change keeps
 
@@ -318,7 +349,10 @@ From the audit of batch 4. Each behaviour change was seen failing first under a 
   list above, plus `tools/card_surface_capture.py` (pinned to OpenGL on purpose; the native core's hidden host on
   OpenGL, so its Extruded Bubble card is skipped there) and `tools/conventions_identity.py`.
 - The two GL hosts are gone, or remain only for those named checks.
-- The chunked suite is green on Vulkan. Box 4's test review (waste, churn, durability) is recorded in Hygiene.
+- The chunked suite runs on Vulkan (done 20 Dec: `conftest.py` names no backend, the core starts once a process, the
+  fallback's own files are declared for OpenGL processes of their own, none today). Green on Vulkan is the lead's
+  wide gate, with the Extruded Spectrum mirror finding open. Box 4's test review (waste, churn, durability) is
+  recorded in Hygiene.
 - **The suite's wall time is part of that review (operator, 19 Dec):** 89 minutes on 19 Dec (1,473 files, 32 batches,
   two at a time, about one batch in four GPU-exclusive). Measure per test first (each batch's pytest `--durations`,
   aggregated by `tests/run_chunked.py`), then cut what proves nothing extra: whole-clip replays where a short window

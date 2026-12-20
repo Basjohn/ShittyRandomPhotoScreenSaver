@@ -310,13 +310,20 @@ invoke completion re-entrantly from inside ``submit_*``. For shared FEEDS/NEWS o
 admission, serialized remote work and family settlement are tested without sleeps/polling or impossible nested
 callbacks.
 
-Vulkan is the product's default backend and OpenGL only its fallback; tools and harnesses that name none get Vulkan.
-The in-process suite still runs on OpenGL (`conftest.py` asks for it): on Vulkan every window must be hosted on the
-native core, which a test process does not start, and Qt fixes the backend once a process. Moving it is
-`Docs/Tasks/Hygiene.md`'s box. So a test whose subject depends on what the run can draw (Vulkan-only controls,
-presets, effects) states the run it assumes with `conftest.py`'s `run_on(api, missing)` or `vulkan_run` (the primary
-run, every ability), never with its own patch of the abilities; the backend owner's answer is restored after each
-test.
+Vulkan is the product's default backend and OpenGL only its fallback; tools and harnesses that name none get Vulkan,
+and so does the in-process suite (20 Dec). `conftest.py` names no backend: at `pytest_configure` it selects the
+product default (or the run's `--graphics-backend`, the product's own switch), makes the one `QApplication` and starts
+the native core through the backend owner (`start_quick_backend`), once a process; the report header names the
+backend. On Vulkan every window renders on the core's device, so a test's own Qt Quick window is hosted by
+`tests/_invisible_windows.keep_off_screen` through the owner (which hosts a window once), and a process holds about 56
+hosted windows at a time (one device each): `conftest.py` collects retired ones between tests and deletes every Quick
+window before the interpreter exits (left to finalisation, every such process exited with an access violation). The
+files whose subject is the OpenGL fallback are declared in `tests/opengl_process.py` (none today: those checks start
+their own OpenGL child process or GL context) and `tests/run_chunked.py` gives them OpenGL processes of their own;
+`conftest.py` fails a declared file anywhere else. A test whose subject depends on what the run can draw (Vulkan-only
+controls, presets, effects) states the run it assumes with `conftest.py`'s `run_on(api, missing)` or `vulkan_run` (the
+primary run, every ability), never with its own patch of the abilities; a contract written for the degraded display
+(no core) takes `core_less_display`. The backend owner's answer is restored after each test.
 
 The maintained blocking bar is:
 
@@ -577,9 +584,11 @@ python tests/run_chunked.py --profile destination --chunks 4 --timeout-seconds 9
 python tests/run_chunked.py --chunks 32 --jobs 3 --log
 ```
 
-Three batches run at a time (20 Dec: 3,164 s wall, every batch green, against 4,813 s at two; GPU-exclusive
-batches still run one at a time, so that lane sets the floor). Every batch passes pytest `--durations`, and the
-run folder's `durations.json` ranks every file and test: cut from it, never from a guess
+Three batches run at a time (20 Dec: 3,164 s wall, every batch green, against 4,813 s at two; GPU-exclusive batches
+still run one at a time, so that lane sets the floor). Every batch runs on the product default, Vulkan, except the
+OpenGL fallback's own files (`tests/opengl_process.py`), which get GPU-lane batches of their own started with
+`--graphics-backend=opengl`; `--isolated` and `--profile` pass the same switch per file. Every batch passes pytest
+`--durations`, and the run folder's `durations.json` ranks every file and test: cut from it, never from a guess
 ([Vulkan_Tool_Migration](Guides/Vulkan_Tool_Migration.md) "Done means" holds what a cut may not remove).
 
 The normal full-suite gate runs **all** `tests/**/test_*.py` files admitted by the
@@ -2929,4 +2938,7 @@ in a 4,407-test run, and a 4,529-test one-process run showed twelve more of this
 same pairing turns three `tests/test_visualizer_direct_gestures.py` tests red (Alt-wheel / Alt-drag gestures never
 begin). (7) The combined 33-file scene/display run fails four tests that pass alone (Achievement Pulse config, Gmail
 actions, Media projection, baseline theme material): active Widget Theme state. Every other copy of this defect in the
-plan is this box.
+plan is this box. Fixed at its owner (20 Dec): five Studio click helpers sent a release that still reported the left
+button held, which left the mouse device pressed for every later window, on either API
+(`test_studio_unavailable_controls.py` turned `test_qtquick_child_lock_scene.py` and `test_qtquick_widget_glow.py` red
+after it); case (2) may be the same and is unconfirmed.

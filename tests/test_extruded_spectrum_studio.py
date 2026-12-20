@@ -854,8 +854,10 @@ def test_the_production_renderer_fills_the_viewport_and_draws_the_production_fra
     for variant in ("normal", "plain", "mirror"):
         assert images[f"{variant}/live"][..., :3].std() > 2.0
         # Exact, or within one level at 8x multisampling (tests/_extruded_spectrum_repeatability.py).
+        difference = np.abs(images[f"{variant}/live"].astype(np.int16) - images[f"{variant}/studio"].astype(np.int16))
         assert same_render(images[f"{variant}/live"], images[f"{variant}/studio"],
-                           frames[f"{variant}/live"].mode_state.parameters), variant
+                           frames[f"{variant}/live"].mode_state.parameters), (
+            f"{variant}: {int((difference.max(axis=-1) > 0).sum())} pixels differ, by up to {int(difference.max())}")
     # The variants render differently (negative control on the pairs): view and colouring; the reflection.
     assert np.abs(images["normal/live"] - images["plain/live"]).max() > 20
     assert np.abs(images["normal/live"] - images["mirror/live"]).max() > 20

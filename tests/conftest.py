@@ -51,25 +51,38 @@ if sys.platform.startswith("linux"):
         pytest.exit(f"refusing to run Linux tests on the visible desktop: {_visible_desktop}; run them through "
                     "tools/linux_pytest.py (a private Xvfb display)", returncode=4)
 
-# Production-shaped Qt tests must establish the Quick graphics contract before the first QApplication exists, or Qt's
-# Windows default (D3D11) would exercise a renderer production never runs. Vulkan is the product's default and OpenGL
-# only its fallback, but the in-process suite still runs on OpenGL: on Vulkan every window must be hosted on the native
-# core, which a test process does not start, and the GL transition tests need a GL process (Qt fixes the backend once a
-# process). Moving it is `Docs/Tasks/Hygiene.md`'s box "Run the in-process suite on Vulkan". A test whose subject
-# depends on what the run can draw states it (``run_on``, ``vulkan_run``); tools and harnesses default to Vulkan.
-from rendering.quick.bootstrap import configure_quick_graphics
-
-configure_quick_graphics(backend="opengl", reason="pytest-conftest")
-
 from PySide6.QtWidgets import QApplication
 
-# The process's one Qt application is a QApplication, created here, before any test can create another kind. Qt
-# allows one application per process and never replaces it: a test that ran first and made its own QGuiApplication
-# (``QGuiApplication.instance() or QGuiApplication(...)``, a common shape for GL-only tests and the tools they drive)
-# left every later QWidget without a QApplication, and Qt's fatal "Cannot create a QWidget without QApplication"
-# killed the process with no traceback (exit 127 in Git Bash, 0xC0000409 natively; 1D.13, 14 Nov). A QApplication is
-# a QGuiApplication, so those tests run unchanged on this one.
-_PROCESS_QT_APPLICATION = QApplication.instance() or QApplication(sys.argv[:1])
+from core.diagnostics.experiment_flags import GRAPHICS_BACKEND_FLAG, GRAPHICS_BACKENDS
+from tests.opengl_process import OPENGL_PROCESS_FILES, opengl_process_file
+
+_PROCESS_QT_APPLICATION = None
+
+
+def _start_the_process_qt(backend: str | None) -> None:
+    """The process's Qt, as the product starts it: the Quick graphics contract before the first application (or Qt's
+    Windows default, D3D11, would exercise a renderer production never runs), the process's one QApplication, then
+    the backend owner's start (``start_quick_backend``: on Vulkan the native core and its instance, so every window is
+    hosted on the core's device; on OpenGL the core loaded for the background family).
+
+    ``backend`` is the run's ``--graphics-backend`` (the product's own diagnostic switch); unset, the product default
+    decides: Vulkan. ``tests/run_chunked.py`` passes ``--graphics-backend=opengl`` only to the OpenGL fallback's own
+    files (``tests/opengl_process.py``), each batch of them in its own process (Qt fixes the backend once a process).
+    A test whose subject depends on what the run can draw states it (``run_on``, ``vulkan_run``).
+
+    The one application is a QApplication, made before any test can make another kind. Qt allows one application per
+    process and never replaces it: a test that ran first and made its own QGuiApplication (``QGuiApplication.instance()
+    or QGuiApplication(...)``, a common shape for GL-only tests and the tools they drive) left every later QWidget
+    without a QApplication, and Qt's fatal "Cannot create a QWidget without QApplication" killed the process with no
+    traceback (exit 127 in Git Bash, 0xC0000409 natively; 1D.13, 14 Nov). A QApplication is a QGuiApplication, so those
+    tests run unchanged on this one."""
+    global _PROCESS_QT_APPLICATION
+    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
+
+    if QApplication.instance() is None:
+        configure_quick_graphics(backend=backend, reason="pytest-conftest")
+    _PROCESS_QT_APPLICATION = QApplication.instance() or QApplication(sys.argv[:1])
+    start_quick_backend()
 
 
 # ---------------------------------------------------------------------------
@@ -105,6 +118,10 @@ def pytest_addoption(parser):
     parser.addoption("--display-disruptive", action="store_true", default=False,
                      help="Also run tests that put real display windows on the operator's monitors "
                           "(QuickDisplayWindow.show_on_screen). Only when directly relevant.")
+    parser.addoption(GRAPHICS_BACKEND_FLAG, default=None, choices=GRAPHICS_BACKENDS,
+                     help="This process's Qt Quick backend (the product's own switch). Unset, the product default "
+                          "decides (Vulkan); tests/run_chunked.py passes =opengl to the OpenGL fallback's own files "
+                          "(tests/opengl_process.py).")
 
 
 # ---------------------------------------------------------------------------
@@ -299,6 +316,18 @@ def run_on(monkeypatch):
 def vulkan_run(run_on):
     """The product's primary run: Vulkan, with every device ability."""
     run_on("vulkan")
+
+
+@pytest.fixture
+def core_less_display(monkeypatch):
+    """The run the degraded display belongs to: OpenGL with no native core (only the OpenGL fallback has a display
+    without the core; Vulkan hosts every window on the core's device). For a contract written for a display whose item
+    has no route until the test gives it one. The windows it makes are never shown, so nothing draws on the process's
+    own backend; the owner's answer is put back after the test."""
+    from rendering.quick import bootstrap
+
+    monkeypatch.setattr(bootstrap._owner, "backend", bootstrap.QuickBackend("opengl", "opengl"))
+    monkeypatch.setattr(bootstrap._owner, "core", None)
 
 
 _DECODED_CLIPS: dict = {}
@@ -521,6 +550,34 @@ def _forget_idle_generation_cancellations():
         forget()
 
 
+#: Hosted windows a process may keep between tests before the retired ones are collected. On Vulkan each hosted window
+#: has its own device of the core's (D6), and a process gets about 56 (20 Dec, RTX 4090: ``vkCreateDevice`` answered
+#: VK_ERROR_INITIALIZATION_FAILED at the 57th live window; destroyed windows free theirs, 120 in a row).
+_HOSTED_WINDOWS_KEPT = 8
+
+
+@pytest.fixture(autouse=True)
+def _retired_hosted_windows_go_between_tests():
+    """A test's retired Qt Quick windows go before the next test, as the product's event loop deletes them. pytest runs
+    no event loop, so a retired display's window waited for its deferred deletion or the collector, and a module that
+    builds a runtime per case ran the process out of Vulkan devices (``test_qtquick_custom_layout_owner``'s
+    huge-world cases). Free while few windows are hosted (one count)."""
+    yield
+    # A test may hold a stand-in module under the owner's name (``test_runtime_destruction_native_work``).
+    owner = getattr(sys.modules.get("rendering.quick.bootstrap"), "_owner", None)
+    hosts = getattr(owner, "window_hosts", None)
+    if not isinstance(hosts, dict) or len(hosts) <= _HOSTED_WINDOWS_KEPT:
+        return
+    import gc
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    if len(hosts) > _HOSTED_WINDOWS_KEPT:
+        gc.collect()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 @pytest.fixture(autouse=True)
 def _forget_runtime_pointer_suppression():
     """The pointer guard (``suppress_runtime_pointer_input``) is process-wide on purpose: in the product it spans a
@@ -611,30 +668,6 @@ def _no_studio_worker_outlives_its_module():
         pytest.fail(f"Studio clip workers outlived their test module: {lines}", pytrace=False)
 
 
-if sys.platform.startswith("linux"):
-    _LINUX_PROCESS_CORE: list = []
-
-    @pytest.fixture(autouse=True)
-    def _linux_process_native_core():
-        """Linux hosts every Quick display window on the native core and refuses one without it (no degraded display;
-        production loads the core before its first window, ``start_quick_backend``). A Linux test process loads the
-        core once, as production does, and every test's backend owner that has none (a fresh or reset one) gets it,
-        so a test's display window is hosted. A stage without the built module loads nothing and keeps the refusal.
-        A test that withholds the core itself (``bootstrap._owner.core`` patched to None) runs after this."""
-        from rendering.quick import bootstrap
-
-        owner = bootstrap._owner
-        if owner.core is None and not owner.started:
-            if not _LINUX_PROCESS_CORE:
-                try:
-                    _LINUX_PROCESS_CORE.append(bootstrap._load_native_core())
-                except Exception:  # noqa: BLE001 - a stage without the built module
-                    _LINUX_PROCESS_CORE.append(None)
-            if _LINUX_PROCESS_CORE[0] is not None:
-                owner.core = _LINUX_PROCESS_CORE[0]
-        yield
-
-
 @pytest.fixture(scope='session')
 def qt_app():
     """The process's QApplication (created at conftest import)."""
@@ -655,8 +688,8 @@ def _the_core_is_missing(exc: Exception) -> None:
 @pytest.fixture(scope="module")
 def native_core():
     """For a module that draws through the native core (the Studio's hidden surface, captures): the process's core
-    (None until the first hidden host loads it). The hidden host is closed when the module ends: with no event loop
-    its render thread would hold the interpreter's exit."""
+    (loaded at the process's start, ``_start_the_process_qt``). The hidden host is closed when the module ends: with
+    no event loop its render thread would hold the interpreter's exit."""
     from rendering.quick import bootstrap
 
     try:
@@ -670,9 +703,8 @@ def native_core():
 @pytest.fixture(scope="module")
 def native_core_loaded():
     """For a module that opens a Studio on a real window (``StudioWindowSurface``) without first drawing through a
-    hidden host: the process's core is loaded, as the first hidden host loads it (a run of the module alone would
-    otherwise find none and the window would be the degraded display). The probe host is closed at once; the core stays
-    with the process."""
+    hidden host: the process's core is loaded (the process's start loads it; a probe host stands in only for a process
+    that started without one). The probe host is closed at once; the core stays with the process."""
     from rendering.quick import bootstrap
 
     try:
@@ -737,6 +769,30 @@ _RUNNING = {"config": None, "nodeid": ""}
 
 def pytest_configure(config):
     _RUNNING["config"] = config
+    _start_the_process_qt(config.getoption(GRAPHICS_BACKEND_FLAG))
+
+
+def pytest_report_header(config):
+    from rendering.quick import bootstrap
+
+    backend = bootstrap.active_quick_backend()
+    fell_back = f" (fell back: {backend.reason})" if backend.fell_back else ""
+    return [f"Qt Quick backend: {backend.qt_graphics_api}{fell_back}; native core "
+            f"{'loaded' if bootstrap.native_core() is not None else 'not loaded: ' + bootstrap.degraded_reason()}"]
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _the_opengl_fallbacks_files_run_in_an_opengl_process(request):
+    """A file declared in ``tests/opengl_process.py`` (its subject is the OpenGL fallback) runs only in an OpenGL
+    process; anywhere else it fails at once, naming the switch, instead of drawing on the wrong backend."""
+    path = getattr(request.module, "__file__", None)
+    if path and opengl_process_file(Path(path)):
+        from rendering.quick import bootstrap
+
+        if bootstrap.quick_backend_api() != "opengl":
+            pytest.fail(f"{Path(path).name} is the OpenGL fallback's own file (tests/opengl_process.py): run it with "
+                        f"{GRAPHICS_BACKEND_FLAG}=opengl, as tests/run_chunked.py does", pytrace=False)
+    yield
 
 
 @pytest.fixture(autouse=True)
@@ -863,6 +919,33 @@ def temp_image(tmp_path):
     return image_path
 
 
+def _retire_the_sessions_quick_windows() -> None:
+    """The Qt Quick windows the session's tests left are deleted before the interpreter's exit, as the product's quit
+    leaves none (R-209): the deferred deletions are delivered, then every window still alive goes, each closing its
+    native host on its ``destroyed`` edge. Left to the interpreter's finalisation, every Vulkan process that had shown
+    a hosted window exited with an access violation after its summary (20 Dec: exit 139 / 0xC0000005, green runs)."""
+    import gc
+
+    import shiboken6
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtQuick import QQuickWindow
+
+    from rendering.native import hosts
+    from rendering.quick import bootstrap
+
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    # The hidden hosts first: each owns its own window, which goes with its close.
+    bootstrap.close_native_hidden_host()
+    hosts._close_open_hidden_hosts()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    for window in QGuiApplication.topLevelWindows():
+        if isinstance(window, QQuickWindow) and shiboken6.isValid(window):
+            shiboken6.delete(window)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def pytest_sessionfinish(session, exitstatus):
     """Every run, focused ones included, fails on a QML import the frozen build would refuse. The release build
     rejects it anyway; this catches it on the commit that adds it (QtQml.Models slipped through a focused run)."""
@@ -872,6 +955,7 @@ def pytest_sessionfinish(session, exitstatus):
     bootstrap = sys.modules.get("rendering.quick.bootstrap")
     if bootstrap is not None:
         try:
+            _retire_the_sessions_quick_windows()
             bootstrap.close_native_hidden_host()
         except Exception:  # noqa: BLE001 - a teardown that cannot close it must not hide the run's result
             pass

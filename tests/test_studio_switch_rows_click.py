@@ -41,10 +41,12 @@ def _scroll_into_view(row):
 
 
 def _press(surface, scene_point):
-    for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+    # A release holds no button: one reporting the left button held left the mouse device pressed for every
+    # later window in the process (20 Dec).
+    for kind, held in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton),
+                       (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
         QCoreApplication.sendEvent(surface.window, QMouseEvent(
-            kind, scene_point, scene_point, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
-            Qt.KeyboardModifier.NoModifier))
+            kind, scene_point, scene_point, Qt.MouseButton.LeftButton, held, Qt.KeyboardModifier.NoModifier))
     QCoreApplication.processEvents()
     surface.pump()
 

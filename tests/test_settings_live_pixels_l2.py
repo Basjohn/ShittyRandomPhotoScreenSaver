@@ -85,8 +85,20 @@ class _Display:
         self.render(2)
         core = bootstrap.native_core()
         assert core is None or core.wait_jobs_idle(20000), "the wallpaper upload did not finish"
-        # The background layer fades in over wall time (a harness's wait, never the product's): read until three
-        # frames in a row are the same picture.
+        # The background layer fades in with its first drawn photo over its fade, on the wall clock (a harness's wait,
+        # never the product's). Equal frames before it has drawn are no rest: the fade had not begun (20 Dec: the
+        # frame went on brightening through every gate once the process's core hosted the unit from its start).
+        from rendering.quick.render import native_background
+
+        layer = self.unit.runtime._scene.background_item.native_layer
+        deadline = time.monotonic() + 15.0
+        while layer is not None and not layer.photo_drawn():
+            assert time.monotonic() < deadline, "the background layer never drew the wallpaper"
+            self.render(1)
+        faded = time.monotonic() + native_background._fade_ms() / 1000.0
+        while time.monotonic() < faded:
+            self.render(1)
+        # Then read until three frames in a row are the same picture.
         deadline, same, last = time.monotonic() + 15.0, 0, self.grab()
         while same < 3:
             assert time.monotonic() < deadline, "the composed frame never came to rest"

@@ -340,14 +340,9 @@ class _CaptureEngine:
 
 
 @pytest.fixture(autouse=True)
-def _no_native_core_runs_here(monkeypatch):
+def _a_core_less_display(core_less_display):
     """These contracts are written for a display with no native core (the item has no route until a test gives it
-    one). A module before this one in the process may have loaded the core (the first hidden host loads it and it stays
-    with the process), after which every display unit attaches a real route and the contracts read another display. The
-    owner's core is withheld for the test and restored after."""
-    from rendering.quick import bootstrap
-
-    monkeypatch.setattr(bootstrap._owner, "core", None)
+    one): the OpenGL fallback's degraded display (``core_less_display``), whatever the process's backend."""
 
 
 #: The display runtime's contracts read a core-less display (no route on the item): Windows' degraded display. Linux

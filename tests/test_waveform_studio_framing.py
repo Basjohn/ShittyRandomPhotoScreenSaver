@@ -234,9 +234,12 @@ def _click(surface, item):
     from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
     from PySide6.QtGui import QMouseEvent
     centre = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
-    for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+    # A release holds no button: one reporting the left button held left the mouse device pressed for every
+    # later window in the process (20 Dec).
+    for kind, held in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton),
+                       (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
         QCoreApplication.sendEvent(surface.window, QMouseEvent(kind, centre, centre, Qt.MouseButton.LeftButton,
-                                                               Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+                                                               held, Qt.KeyboardModifier.NoModifier))
     QCoreApplication.processEvents()
     surface.pump()
 
