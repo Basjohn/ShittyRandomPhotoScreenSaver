@@ -497,7 +497,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         technical_setting_suffixes=('bar_count','audio_block_size','input_gain'),
         rainbow_controls=False,shared_bar_appearance=False,
         raw_musical_signals=True,
-        # VRS (Small_Changes box 2.2): the floor's ripples run along the rows, so it shades two pixels wide.
+        # VRS (Native_Core_Vulkan_Performance_Research 6.2): the floor's ripples run along the rows, so it shades two pixels wide.
         quality_features=(('vrs', 'the floor shaded two pixels wide; ribbons, beads and sparks at full rate'),),
         view_orbit_settings=('waveform_ribbon_turn','waveform_ribbon_tilt'),
         view_orbit_steps=(2./180.,2./90.),view_orbit_inertia=True,view_orbit_turn_wraps=False,

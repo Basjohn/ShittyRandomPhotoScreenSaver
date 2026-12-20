@@ -1107,7 +1107,7 @@ def _admit_gpu_pass_timing(window: Any, host: Any) -> None:
 
 
 def _admit_frame_phase_stamps(window: Any, host: Any) -> None:
-    """A frame trace (Small_Changes 2.2, ABI 81): the host's frame phases stamped in C++, switched on here at the
+    """A frame trace (Native_Parity_And_Timing_Proof, a stall's kind, ABI 81): the host's frame phases stamped in C++, switched on here at the
     host's attach so they run before the scene's own Python trace slots on each signal, drained into the trace on the GUI
     thread at each presented frame (queued). No frame trace, nothing is switched on or connected."""
     from core.performance.frame_trace import current_frame_trace

@@ -52,7 +52,7 @@ options](Docs/Future_Work/Minimize_Options.md) hold the parked Minimize glyph un
   diagnostics and outstanding perceived-latency acceptance.
 
 - **Test suite:** [Test Suite Guide](Docs/TestSuite.md) owns commands and gates
-  (focused files per slice; batched runs `tests/run_chunked.py --chunks 32 --jobs 2 --log`; `--isolated` only to find a
+  (focused files per slice; batched runs `tests/run_chunked.py --chunks 32 --jobs 3 --log`; `--isolated` only to find a
   hang or a contaminating file, never the whole suite: it takes hours).
 
 ```text

@@ -300,7 +300,7 @@ from godzip_foundry_theme import (  # noqa: E402
 )
 
 APP_TITLE = "SRPSS GODZIP Foundry"
-CHUNKED_SUITE_COMMAND = r".\.venv\Scripts\python.exe tests\run_chunked.py --chunks 32 --jobs 2 --log"
+CHUNKED_SUITE_COMMAND = r".\.venv\Scripts\python.exe tests\run_chunked.py --chunks 32 --jobs 3 --log"
 ISOLATED_SUITE_COMMAND = r".\.venv\Scripts\python.exe tests\run_chunked.py --isolated --jobs 2 --timeout-seconds 300"
 SHADER_REGEN_COMMAND = (
     r"& .\.venv\Scripts\python.exe tools\regen_qrc.py --shaders; "
@@ -3948,7 +3948,7 @@ class CommandTab(QWidget):
         self.script_input.setObjectName("cmdScriptInput")
         self.script_input.setPlaceholderText(
             "PS F:\\repo> python -m pytest tests\\test_custom_child_geometry.py -q; "
-            "if ($LASTEXITCODE -eq 0) { python tests\\run_chunked.py --chunks 32 --jobs 2 --log }"
+            "if ($LASTEXITCODE -eq 0) { python tests\\run_chunked.py --chunks 32 --jobs 3 --log }"
         )
         self.script_input.setFixedHeight(116)    # operator, 8 Dec: the CLI area slightly taller
         body.addWidget(self.script_input)

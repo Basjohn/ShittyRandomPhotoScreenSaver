@@ -1,4 +1,4 @@
-"""Small_Changes 2.2: the render thread's frame phases stamped in C++ (ABI 81, ``rendering.native.frame_phases``), so a
+"""Native_Parity_And_Timing_Proof, a stall's kind: the render thread's frame phases stamped in C++ (ABI 81, ``rendering.native.frame_phases``), so a
 frame trace names a stall's kind: a Python slot that waited for the GIL, or the render thread's own wait.
 
 The naming is behaviour over synthetic stamps (no exact figures). The live test draws frames on a hidden host and

@@ -574,8 +574,13 @@ python tests/run_chunked.py --profile destination --chunks 4 --timeout-seconds 9
 ### 3.2 Whole suite, balanced batches (default / Foundry Run Chunked Suite)
 
 ```powershell
-python tests/run_chunked.py --chunks 32 --jobs 2 --log
+python tests/run_chunked.py --chunks 32 --jobs 3 --log
 ```
+
+Three batches run at a time (20 Dec: 3,164 s wall, every batch green, against 4,813 s at two; GPU-exclusive
+batches still run one at a time, so that lane sets the floor). Every batch passes pytest `--durations`, and the
+run folder's `durations.json` ranks every file and test: cut from it, never from a guess
+([Vulkan_Tool_Migration](Guides/Vulkan_Tool_Migration.md) "Done means" holds what a cut may not remove).
 
 The normal full-suite gate runs **all** `tests/**/test_*.py` files admitted by the
 current platform; the initial pytest collection preflight must pass first. It

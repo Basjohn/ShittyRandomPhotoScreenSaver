@@ -417,7 +417,7 @@ def waveform_stages(snapshot: Any, size: tuple[int, int] | None = None) -> tuple
             floor_prepass_size(size, recipe.floor) is not None)
 
 
-#: The floor's coarse shading rate where VRS is on (Small_Changes box 2.2; rules: Native_Core_Vulkan_Performance_Research
+#: The floor's coarse shading rate where VRS is on (Native_Core_Vulkan_Performance_Research 6.2; rules: Native_Core_Vulkan_Performance_Research
 #: 6.2): its detail runs along the rows, so every row is shaded and pairs of columns share a shade.
 WAVEFORM_FLOOR_SHADING_RATE = "2x1"
 
@@ -428,7 +428,7 @@ def waveform_variant(snapshot: Any) -> tuple:
     off (its count 0: ``waveform_settings_values``, the record's counts), so a Setting turning a stage on or off builds
     nothing: the core's unread list holds at most 16 record fields, and a program leaving a stage out would leave its
     members' fields unread. And whether its floor shades at a coarse rate (``scene3d_vrs``, the 3D Quality toggle
-    resolved at the activation: Small_Changes box 2.2), a new program at that Settings edge."""
+    resolved at the activation: Native_Core_Vulkan_Performance_Research 6.2), a new program at that Settings edge."""
     from rendering.quick.visualizer.implementation_values import parameter
 
     return (tuple(float(c) for c in snapshot.logical.mode_state.scene.environment.backdrop),

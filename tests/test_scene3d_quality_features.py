@@ -1,7 +1,7 @@
 """The 3D quality features (core/settings/scene3d_quality_features.py; Scene3D_Quality_Architecture 3.2-3.5, 5).
 
 A feature owns its kind and default, a mode's descriptor its membership, the canonical ``scene3d`` section its
-value (``<mode>_<feature>``). VRS first (Small_Changes box 2.2): On at every tier (operator, 18 Dec), the 3D Quality
+value (``<mode>_<feature>``). VRS first (Native_Core_Vulkan_Performance_Research 6.2): On at every tier (operator, 18 Dec), the 3D Quality
 page and the mode's own page draw one switch of the same key, a choice never changes the tier (Q-page: ``Custom`` and
 ``feature_departures`` are retired), and the activation hands the mode its resolved value (``scene3d_vrs``).
 """

@@ -1,4 +1,4 @@
-"""Waveform's floor VRS (Docs/Tasks/Small_Changes.md box 2.2; rules: Native_Core_Vulkan_Performance_Research.md 6.2).
+"""Waveform's floor VRS (Native_Core_Vulkan_Performance_Research.md 6.2).
 
 The 3D Quality toggle ``scene3d.waveform_ribbon_vrs`` (Auto: On at every tier) resolves at the activation into the
 frame's ``scene3d_vrs``; Waveform's program variant carries it and the floor pass asks the native core for its coarse

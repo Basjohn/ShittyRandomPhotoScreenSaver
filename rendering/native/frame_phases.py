@@ -1,4 +1,4 @@
-"""The render thread's frame phases stamped in C++ (ABI 81; ``native/core/src/phase_stamps.h``; Small_Changes 2.2).
+"""The render thread's frame phases stamped in C++ (ABI 81; ``native/core/src/phase_stamps.h``; Native_Parity_And_Timing_Proof, a stall's kind).
 
 A frame trace's Python slots on Qt Quick's frame signals (``scene_controller._trace_*``) need the GIL, so a GPU or driver
 block and a Python thread holding the GIL looked the same in a trace. With a frame trace on, each hosted window's frame

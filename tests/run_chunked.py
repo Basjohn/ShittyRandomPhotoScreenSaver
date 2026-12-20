@@ -35,7 +35,7 @@ Examples::
     python tests/run_chunked.py --isolated --changed          # files the working-tree change can affect
     python tests/run_chunked.py --isolated --changed --base main~2
     python tests/run_chunked.py --profile destination --chunks 4 --log
-    python tests/run_chunked.py --chunks 32 --jobs 2 --log
+    python tests/run_chunked.py --chunks 32 --jobs 3 --log
     python tests/run_chunked.py --chunks 8 tests/test_widgets_tab_current.py
 """
 from __future__ import annotations

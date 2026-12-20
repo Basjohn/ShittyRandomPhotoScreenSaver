@@ -173,7 +173,7 @@ class FrameTraceEvent(IntEnum):
     # Distinct from END (which also retires failed/cut runs): revision = 1 only
     # for a nonfailed run whose clock completed, otherwise 0; auxiliary = run id.
     NATIVE_TRANSITION_OUTCOME = 90
-    # ABI 81 (Small_Changes 2.2): a render-thread frame phase stamped in C++ before any Python slot on its signal ran
+    # ABI 81 (Native_Parity_And_Timing_Proof, a stall's kind): a render-thread frame phase stamped in C++ before any Python slot on its signal ran
     # (``rendering.native.frame_phases``): revision = the native frame cycle, auxiliary = the phase (``PHASES``).
     NATIVE_FRAME_PHASE = 91
 

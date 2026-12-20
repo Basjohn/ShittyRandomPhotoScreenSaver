@@ -545,7 +545,7 @@ class ModePass:
     face: int | None = None
     #: ABI 42 (N5.6): a record u32 scalar; at a record where it is 0 the pass draws nothing (Python's ``if count:``).
     when: str | None = None
-    #: ABI 66 (Small_Changes box 2.2): a coarse fragment shading rate for this pass's draws (one of SHADING_RATES), applied
+    #: ABI 66 (Native_Core_Vulkan_Performance_Research 6.2): a coarse fragment shading rate for this pass's draws (one of SHADING_RATES), applied
     #: only where the device supports it at the pass target's sample count (Vulkan's per-draw VRS); every other draw is
     #: 1x1. None: 1x1.
     shading_rate: str | None = None

@@ -3262,7 +3262,7 @@ class DisplayManager(QObject):
         section = None if self.settings_manager is None else read_scene3d_section(self.settings_manager.get)
         gpu = last_validated_gpu()
         _prepare_upscalers(section)
-        # And each 3D quality feature the mode admits, resolved (``scene3d_vrs``: Small_Changes box 2.2).
+        # And each 3D quality feature the mode admits, resolved (``scene3d_vrs``: Native_Core_Vulkan_Performance_Research 6.2).
         return {**model.kwargs(), "scene3d_detail": resolve_visualizer_tier(section, str(mode_id), gpu=gpu),
                 **resolved_quality_features(section, str(mode_id))}
 

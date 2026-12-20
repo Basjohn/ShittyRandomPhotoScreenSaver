@@ -1,4 +1,4 @@
-"""Layer L digests by name (Fast_Reactivity_Baselines.md 11.2; Small_Changes box 4.5, operator 18 Dec).
+"""Layer L digests by name (Fast_Reactivity_Baselines.md 11.2, operator 18 Dec).
 
 A capture digests each column by name and keeps the names; a compare digests over exactly those, so a setting, card key,
 block member or record field added after the capture moves nothing, while one the capture holds and the run lacks still

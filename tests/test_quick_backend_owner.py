@@ -343,7 +343,7 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
         qt_app.processEvents()
         timing = [call for call in calls if call[0] != "stamps"]
         assert timing == ([("timer", True), ("drain", True, ("sample",))] if admitted else [])
-        # Small_Changes 2.2: a frame trace switches the C++ phase stamps on whether or not the GPU timer is admitted.
+        # Native_Parity_And_Timing_Proof, a stall's kind: a frame trace switches the C++ phase stamps on whether or not the GPU timer is admitted.
         assert [call for call in calls if call[0] == "stamps"] == [("stamps", True)]
         # Step 8.0: Qt's whole frame is timed too (its QRhi created with EnableTimestamps), only when admitted.
         assert window.graphicsConfiguration().timestampsEnabled() is admitted
