@@ -203,14 +203,23 @@ def test_every_catalogued_transition_uses_complete_production_request_resolution
         assert not spec.selected_from_random
 
 
-def test_showcases_pick_random_scene_pairs_and_seeds() -> None:
+def test_showcases_pick_random_dark_and_bright_scene_pairs_and_seeds() -> None:
     import random
-    from tools.release_media import SCENE_PAIRS, pick_showcase, transition_size
+    from PIL import Image
+    from tools.release_media import pick_showcase, scene_pairs, transition_size
+    from tools.usu_scenes import CONTRAST, mean_luma
 
+    # Two dark and two bright scenes, plus a middling one near both bright scenes.
+    scenes = [Image.new("RGB", (32, 18), (grey,) * 3) for grey in (20, 30, 120, 200, 210)]
+    lumas = [mean_luma(scene) for scene in scenes]
+    pairs = scene_pairs(scenes)
+    assert all(abs(lumas[a] - lumas[b]) >= CONTRAST for a, b in pairs)       # never two dark or two bright scenes
+    assert {(0, 1), (1, 0), (3, 4), (4, 3)}.isdisjoint(pairs)
+    assert all((b, a) in pairs for a, b in pairs)                             # both orders
     rng = random.Random(5)
-    picks = [pick_showcase(rng) for _ in range(60)]
-    assert all(pair in SCENE_PAIRS and pair[0] != pair[1] for pair, _seed in picks)
-    assert len({pair for pair, _seed in picks}) > len(SCENE_PAIRS) // 2   # the scenes are used in many orders
+    picks = [pick_showcase(rng, scenes) for _ in range(60)]
+    assert all(pair in pairs for pair, _seed in picks)
+    assert len({pair for pair, _seed in picks}) > len(pairs) // 2             # the scenes cycle through many pairs
     assert len({seed for _pair, seed in picks}) == len(picks)
     width, height = transition_size()
     assert width == 480 and height % 2 == 0 and abs(width / height - 16 / 9) < 0.02

@@ -47,8 +47,9 @@ _SHADOW_KEEP: Final = 30
 # Rendered at 2x device pixels so Settings on high-DPI displays shows every
 # preview at one source pixel per physical pixel (never upscaled).
 _PREVIEW_DPR: Final = 2.0
-# Everything is lossless PNG (Qt's built-in codec).  Transition strips are
-# flat-colour artwork, which PNG compresses well and lossy codecs smear.
+# Widget, Visualizer and Borderless previews are lossless PNG.  Transition strips are photographs
+# (the Usu scenes, 20 Dec): lossless they came to 42 MB, so they are JPEG at quality 95 with full
+# colour resolution (4:4:4; WebP's halved colour smeared edges by up to 41/255, this by 13).
 _ASSET_BUDGET_BYTES: Final = 32 * 1024 * 1024
 _SCENE_SIZE: Final = (1400, 1000)
 _WIDGET_ORIGIN: Final = (60.0, 60.0)
@@ -378,6 +379,30 @@ def same_picture(old, new) -> bool:
     if difference.ndim == 3:
         difference = difference.max(axis=-1)
     return int((difference > PIXEL_DRIFT_TOLERANCE).sum()) <= PIXEL_DRIFT_SHARE * difference.size
+
+
+#: The transition strips' JPEG (see the note on the asset budget above).
+STRIP_JPEG = {"quality": 95, "subsampling": 0, "optimize": True}
+
+
+def save_jpeg_stable(image, destination: Path) -> bool:
+    """Save ``image`` as a strip JPEG unless ``destination`` already holds the same picture once both are encoded
+    (``same_picture``). Returns whether the file was written."""
+    from PIL import Image
+
+    encoded = io.BytesIO()
+    image.convert("RGB").save(encoded, "JPEG", **STRIP_JPEG)
+    if destination.is_file():
+        try:
+            with Image.open(destination) as existing, Image.open(io.BytesIO(encoded.getvalue())) as fresh:
+                existing.load()
+                fresh.load()
+                if same_picture(existing, fresh):
+                    return False
+        except OSError:
+            pass
+    destination.write_bytes(encoded.getvalue())
+    return True
 
 
 def save_png_stable(image, destination: Path) -> bool:
@@ -1218,7 +1243,7 @@ def _build_rendered_visualizer_previews(art: Path, output: Path, *,
 # stills identical in size, theme and wallpaper so only the border differs. ``borderless_off.png`` and
 # ``borderless_on.png`` are listed in the manifest under ``borderless`` by state.
 BORDERLESS_STATES: Final = (("off", False), ("on", True))
-GENERATED_PATTERNS: Final = ("widget_*.png", "transition_*.png", "visualizer_*.png", "borderless_*.png")
+GENERATED_PATTERNS: Final = ("widget_*.png", "transition_*.jpg", "visualizer_*.png", "borderless_*.png")
 _BORDERLESS_MARGIN: Final = 22
 
 
@@ -1567,19 +1592,39 @@ def _render_spectrum_preview(path: Path, *, width: int, height: int, mode: str =
 # One strip per transition: three frames side by side, no gaps or labels.
 # Settings paints the gaps and the progress labels itself so text stays crisp.
 TRANSITION_FRAME_SIZE: Final = (800, 450)
-_TRANSITION_ARTWORK: Final = (
-    # (approved operator artwork, vertical crop centre for 16:9)
-    (Path("D:/Artwork/Projects/GonnaBeAHero/GonnadsBIIIGYProdBlue.jpg"), 0.15),
-    (Path("D:/Artwork/Projects/Hunguponyou/Finals/MassiveDS.jpg"), 0.45),
-)
 
 
-def _build_transition_previews(output: Path) -> list[dict[str, object]]:
+def next_transition_scenes(source: Path = DEFAULT_OUTPUT) -> tuple[Path, Path]:
+    """The (bright, dark) Usu scene pair the next transition strips use: the contrasting pair after the one recorded in
+    ``preview_runs.json`` (``transition_scenes``), so each regeneration cycles through the scenes (operator, 20 Dec)."""
+    from tools import usu_scenes
+
+    paths = usu_scenes.scene_paths()
+    if len(paths) < 2:
+        raise RuntimeError(f"the Usu scenes are missing (never substituted): {usu_scenes.SCENES_DIR}")
+    runs_path = Path(source) / PREVIEW_RUNS_FILE
+    previous = None
+    if runs_path.is_file():
+        previous = json.loads(runs_path.read_text(encoding="utf-8")).get("transition_scenes")
+    first, second = usu_scenes.next_pair([path.name for path in paths], [usu_scenes.mean_luma(path) for path in paths],
+                                         previous)
+    return paths[first], paths[second]
+
+
+def record_transition_scenes(scenes: tuple[Path, Path], source: Path = DEFAULT_OUTPUT) -> None:
+    """Record the pair the committed strips were drawn from, for ``next_transition_scenes``."""
+    runs_path = Path(source) / PREVIEW_RUNS_FILE
+    runs = json.loads(runs_path.read_text(encoding="utf-8")) if runs_path.is_file() else {}
+    runs["transition_scenes"] = [Path(scene).name for scene in scenes]
+    runs_path.write_text(json.dumps(runs, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def _build_transition_previews(output: Path, scenes: tuple[Path, Path]) -> list[dict[str, object]]:
     from PIL import Image
     from rendering.quick.transitions.implementation_registry import iter_quick_transition_implementations
     from tools.native_transition_capture import NativeTransitionCapture
 
-    source_path, destination_path = _prepare_transition_artwork(output)
+    source_path, destination_path = _prepare_transition_artwork(output, scenes)
     source, destination = Image.open(source_path), Image.open(destination_path)
     frame_width, frame_height = TRANSITION_FRAME_SIZE
     rows: list[dict[str, object]] = []
@@ -1592,8 +1637,8 @@ def _build_transition_previews(output: Path) -> list[dict[str, object]]:
             strip = Image.new("RGB", (frame_width * len(frames), frame_height))
             for index, frame in enumerate(frames):
                 strip.paste(frame.convert("RGB"), (index * frame_width, 0))
-            name = f"transition_{implementation.transition_id}.png"
-            save_png_stable(strip, output / name)
+            name = f"transition_{implementation.transition_id}.jpg"
+            save_jpeg_stable(strip, output / name)
             rows.append({"transition_id": implementation.transition_id, "path": name,
                          "size": list(strip.size), "progress": list(samples)})
         finally:
@@ -1601,16 +1646,15 @@ def _build_transition_previews(output: Path) -> list[dict[str, object]]:
     return rows
 
 
-def _prepare_transition_artwork(output: Path) -> tuple[Path, Path]:
-    """Bundle the approved operator artworks as fixed preview inputs."""
+def _prepare_transition_artwork(output: Path, scenes: tuple[Path, Path]) -> tuple[Path, Path]:
+    """The two Usu scenes, cropped (centred, never stretched) to the strip's frames, as fixed preview inputs."""
     from PIL import Image, ImageOps
     targets = (output / "transition_source.png", output / "transition_destination.png")
-    for (source, centre), target in zip(_TRANSITION_ARTWORK, targets, strict=True):
-        if not source.is_file():
-            raise RuntimeError(f"approved transition artwork is missing: {source}")
+    for source, target in zip(scenes, targets, strict=True):
+        if not Path(source).is_file():
+            raise RuntimeError(f"the Usu scene is missing (never substituted): {source}")
         with Image.open(source) as original:
-            fitted = ImageOps.fit(original.convert("RGB"), TRANSITION_FRAME_SIZE,
-                                  Image.Resampling.LANCZOS, centering=(0.5, centre))
+            fitted = ImageOps.fit(original.convert("RGB"), TRANSITION_FRAME_SIZE, Image.Resampling.LANCZOS)
             save_png_stable(fitted, target)
     return targets
 
@@ -1656,6 +1700,7 @@ def _run_foundry_worker(
     worker: str,
     output: Path,
     audit_log: Path,
+    scenes: tuple[Path, Path] | None = None,
 ) -> None:
     if worker not in {"widgets", "transitions"}:
         raise ValueError(f"unknown foundry worker: {worker}")
@@ -1669,6 +1714,7 @@ def _run_foundry_worker(
             str(output),
             "--audit-log",
             str(audit_log),
+            *(["--transition-scenes", *(str(scene) for scene in scenes)] if scenes else []),
         ],
         cwd=ROOT,
         env=_worker_environment(),
@@ -1709,14 +1755,14 @@ def _manifest_payload(output: Path) -> dict[str, object]:
             })
     transitions = []
     for item in iter_quick_transition_implementations():
-        name = f"transition_{item.transition_id}.png"
+        name = f"transition_{item.transition_id}.jpg"
         path = output / name
         if not path.is_file():
             raise RuntimeError(f"onboarding preview is missing {name}")
         samples = list(_TRANSITION_SAMPLES.get(item.transition_id, _DEFAULT_TRANSITION_SAMPLES))
         with Image.open(path) as image:
-            if image.format != "PNG" or image.size != (TRANSITION_FRAME_SIZE[0] * len(samples), TRANSITION_FRAME_SIZE[1]):
-                raise RuntimeError(f"onboarding transition strip is not a valid PNG strip: {name}")
+            if image.format != "JPEG" or image.size != (TRANSITION_FRAME_SIZE[0] * len(samples), TRANSITION_FRAME_SIZE[1]):
+                raise RuntimeError(f"onboarding transition strip is not a valid JPEG strip: {name}")
             transitions.append({
                 "transition_id": item.transition_id,
                 "path": name,
@@ -1751,8 +1797,8 @@ def _manifest_payload(output: Path) -> dict[str, object]:
     if total > _ASSET_BUDGET_BYTES:
         raise RuntimeError(f"onboarding preview assets exceed {_ASSET_BUDGET_BYTES // (1024 * 1024)} MB ({total} bytes)")
     return {
-        "format": "png",
-        "version": 2,
+        "format": "png+jpeg",
+        "version": 3,
         "widgets": widgets,
         "transitions": transitions,
         "visualizer_modes": visualizer_modes,
@@ -1789,7 +1835,8 @@ def build(output: Path) -> dict[str, object]:
         staging.mkdir()
         audit_log = Path(temporary) / "guard_attempts.jsonl"
         _run_foundry_worker("widgets", staging, audit_log)
-        _run_foundry_worker("transitions", staging, audit_log)
+        scenes = next_transition_scenes()
+        _run_foundry_worker("transitions", staging, audit_log, scenes)
         _apply_operator_sheet(staging)
         manifest = _write_manifest(staging)
         _raise_if_guard_attempts(audit_log)
@@ -1802,6 +1849,8 @@ def build(output: Path) -> dict[str, object]:
                 stale.unlink()
         for name in staged_names:
             shutil.copy2(staging / name, output / name)
+        if output == DEFAULT_OUTPUT.resolve():
+            record_transition_scenes(scenes)
     return manifest
 
 
@@ -1835,7 +1884,11 @@ def assemble_manifest(output: Path) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--transitions-worker", action="store_true")
+    parser.add_argument("--transitions-worker", action="store_true",
+                        help="render only the transition strips (the next Usu scene pair, recorded when OUTPUT is the "
+                             "committed source); then --assemble-manifest")
+    parser.add_argument("--transition-scenes", nargs=2, type=Path, metavar=("BRIGHT", "DARK"),
+                        help=argparse.SUPPRESS)
     parser.add_argument("--widgets-worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--widgets-only", action="store_true")
     parser.add_argument("--family", action="append", help="limit --widgets-only to these families")
@@ -1894,7 +1947,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.transitions_worker:
             output = args.output.resolve()
             output.mkdir(parents=True, exist_ok=True)
-            _build_transition_previews(output)
+            scenes = tuple(args.transition_scenes) if args.transition_scenes else next_transition_scenes()
+            _build_transition_previews(output, scenes)
+            if not args.transition_scenes and output == DEFAULT_OUTPUT.resolve():
+                record_transition_scenes(scenes)
         elif args.widgets_worker or args.widgets_only:
             from rendering.quick.bootstrap import configure_quick_graphics
             configure_quick_graphics(reason="onboarding-preview-foundry")

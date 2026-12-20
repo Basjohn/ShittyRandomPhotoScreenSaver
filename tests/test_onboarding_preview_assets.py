@@ -18,7 +18,7 @@ ASSETS = ROOT / "ui" / "assets" / "onboarding" / "source"
 
 def test_onboarding_preview_manifest_covers_visible_catalogues() -> None:
     manifest = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["format"] == "png"
+    assert manifest["format"] == "png+jpeg"
     assert {row["family_id"] for row in manifest["widgets"]} == {
         family.family_id for family in get_widget_family_catalog()
     }
@@ -41,7 +41,7 @@ def test_onboarding_preview_assets_match_declared_formats_and_dimensions() -> No
     from PIL import Image
 
     manifest = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))
-    for rows, expected in ((manifest["widgets"], "PNG"), (manifest["transitions"], "PNG"),
+    for rows, expected in ((manifest["widgets"], "PNG"), (manifest["transitions"], "JPEG"),
                            (manifest["visualizer_modes"], "PNG")):
         for row in rows:
             path = ASSETS / row["path"]
@@ -62,8 +62,8 @@ def test_onboarding_preview_assets_match_declared_formats_and_dimensions() -> No
     total = sum(path.stat().st_size for path in generated)
     assert total <= 32 * 1024 * 1024
     assert manifest["total_bytes"] == total
-    # Lossless only: no stale lossy files are left to ship.
-    assert not list(ASSETS.glob("*.jpg"))
+    # Lossless everywhere but the photographic transition strips: no other lossy file is left to ship.
+    assert {path.name for path in ASSETS.glob("*.jp*g")} == {row["path"] for row in manifest["transitions"]}
 
 
 def test_default_foundry_dispatches_isolated_qpa_workers(monkeypatch, tmp_path) -> None:
@@ -71,8 +71,11 @@ def test_default_foundry_dispatches_isolated_qpa_workers(monkeypatch, tmp_path) 
 
     calls = []
 
-    def worker(kind, output, audit_log):
-        calls.append((kind, output, audit_log))
+    def worker(kind, output, audit_log, scenes=None):
+        calls.append((kind, output, audit_log, scenes))
+
+    pair = (tmp_path / "UsuScene4.png", tmp_path / "UsuScene5.png")
+    monkeypatch.setattr(onboarding_preview_foundry, "next_transition_scenes", lambda *args: pair)
 
     def manifest(output):
         payload = {"format": "png", "widgets": [], "transitions": []}
@@ -86,6 +89,7 @@ def test_default_foundry_dispatches_isolated_qpa_workers(monkeypatch, tmp_path) 
     assert [call[0] for call in calls] == ["widgets", "transitions"]
     assert calls[0][1] == calls[1][1]
     assert calls[0][2] == calls[1][2]
+    assert calls[0][3] is None and calls[1][3] == pair            # the strips draw the next Usu scene pair
     assert result["format"] == "png"
     assert (tmp_path / "published" / "manifest.json").is_file()
 

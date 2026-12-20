@@ -21,6 +21,8 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools import usu_scenes  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 HOST_MAX_BYTES = 2 * 1024 ** 3 - 1
 HOST_MAX_ASSETS = 1000
@@ -30,10 +32,11 @@ WEBP_METHOD = 4
 WEBP_KEYFRAME_SPACING = 150
 MANIFEST = "release_media.json"
 
-# Operator transition showcase directive: every transition WebP is composed from the four
-# operator-owned Usu scenes (Windows-local, never bundled), 480 px wide ("480p" means the width:
-# 854x480 was far too large), smooth. Its own ignored folder; never a normal GODZIP payload.
-USU_SCENES = tuple(ROOT / "assets" / "usu" / "scenes" / f"UsuScene{index}.png" for index in range(1, 5))
+# Operator transition showcase directive: every transition WebP is composed from the operator-owned
+# Usu scenes (``tools.usu_scenes``: Windows-local, never bundled; a dark and a bright one, 20 Dec), 480 px
+# wide ("480p" means the width: 854x480 was far too large), smooth. Its own ignored folder; never a
+# normal GODZIP payload.
+USU_SCENES = usu_scenes.scene_paths()
 TRANSITION_OUTPUT = ROOT / "assets" / "webp" / "trans"
 VISUALIZER_OUTPUT = ROOT / "assets" / "webp" / "viz"
 TRANSITION_WIDTH = 480
@@ -47,19 +50,22 @@ TRANSITION_QUALITY_STEPS = (92, 90, 88, 85, 82, 80)   # only under an explicit -
 TRANSITION_CAPTURE_SCALE = 2           # captured at twice the published size, then downsampled
 TRANSITION_MID_HOLD_MS = 700           # the new picture rests before the run back starts
 TRANSITION_LOOP_HOLD_MS = 350          # each loop end rests on the first picture (both ends meet)
-# Every ordered pair of distinct scenes. Each generation picks a pair and the run there's seed
-# at random (operator direction); the manifest records the pick, which does not stale an entry.
+# Each generation picks a dark-and-bright scene pair (either order) and the run there's seed at
+# random (operator direction); the manifest records the pick, which does not stale an entry.
 SHOWCASE_BLOCK_SPIN_EDGE_GLASS = ("Off", "Reflection")
 # Release catalogue policy, separate from runtime transition availability.
 SHOWCASE_TRANSITION_EXCLUSIONS = frozenset({
     ("warp_dissolve", "default"), ("particle", "default"), ("blinds", "flat"),
 })
-SCENE_PAIRS = tuple((a, b) for a in range(4) for b in range(4) if a != b)
+def scene_pairs(scenes) -> tuple[tuple[int, int], ...]:
+    """Every dark-and-bright pair of the loaded scenes (``usu_scenes.contrasting_pairs``), in both orders."""
+    pairs = usu_scenes.contrasting_pairs([usu_scenes.mean_luma(scene) for scene in scenes])
+    return pairs + tuple((second, first) for first, second in pairs)
 
 
-def pick_showcase(rng: random.Random) -> tuple[tuple[int, int], int]:
-    """A random (first, second) scene pair and a random seed for the run there."""
-    return rng.choice(SCENE_PAIRS), rng.randrange(1, 2 ** 31)
+def pick_showcase(rng: random.Random, scenes) -> tuple[tuple[int, int], int]:
+    """A random dark-and-bright (first, second) scene pair and a random seed for the run there."""
+    return rng.choice(scene_pairs(scenes)), rng.randrange(1, 2 ** 31)
 
 
 def transition_size(aspect: float = 16 / 9) -> tuple[int, int]:
@@ -68,14 +74,14 @@ def transition_size(aspect: float = 16 / 9) -> tuple[int, int]:
 
 
 def load_scenes(paths=None) -> tuple:
-    """The four scenes, read once. Missing originals fail loudly: never a substitute.
+    """The scenes, read once. Missing originals fail loudly: never a substitute.
 
     ``paths`` defaults to ``USU_SCENES`` read at call time, so the module attribute stays the one owner."""
     from PIL import Image
 
     if paths is None:
         paths = USU_SCENES
-    missing = [str(path) for path in paths if not Path(path).is_file()]
+    missing = [str(path) for path in paths if not Path(path).is_file()] or ([] if paths else [str(usu_scenes.SCENES_DIR)])
     if missing:
         raise FileNotFoundError(f"operator Usu scene originals are missing (never substituted): {missing}")
     scenes = []
@@ -653,7 +659,7 @@ def main(argv=None) -> int:
                 width, height = transition_size()
                 capture_size = (width * TRANSITION_CAPTURE_SCALE, height * TRANSITION_CAPTURE_SCALE)
                 max_bytes = args.max_bytes or HOST_MAX_BYTES
-                pair, seed = pick_showcase(random.SystemRandom())
+                pair, seed = pick_showcase(random.SystemRandom(), scenes)
                 options = {"capture_size": list(capture_size), "width": width, "fps": TRANSITION_FPS,
                            "quality": list(TRANSITION_QUALITY_STEPS), "encoding": "parity-1",
                            "max_bytes": max_bytes, "duration_ms": duration_ms,

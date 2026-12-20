@@ -285,7 +285,8 @@ def test_transition_strip_is_ninety_percent_wide_and_undistorted(qapp) -> None:
     try:
         strip.set_transition("crossfade")
         row = _transition_manifest()["crossfade"]
-        assert row["path"].endswith(".png") and len(row["progress"]) == 3
+        assert row["path"].endswith(".jpg") and len(row["progress"]) == 3
+        assert not strip._source.isNull() and strip._source.width() == row["size"][0]  # Qt decodes the JPEG strip
         count, frame_width, frame_height = strip._layout(1000)
         assert count == 3
         assert frame_width * 3 + strip.GAP * 2 == 900  # 90% of the width

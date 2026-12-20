@@ -235,13 +235,18 @@ imported or run by onboarding.
 - Widget previews render at 2x device pixels (the sheet is a 2x screenshot and is cut at native size). Settings
   shows them at no more than one source pixel per physical pixel (`ImagePanel(..., upscale=False)`), so small cards
   stay sharp at their true size instead of being stretched.
-- Transition strips sample 25%, 50% and 75% of the resolved effect (Block Spins samples off its edge-on midpoint)
-  from the operator artworks `GonnadsBIIIGYProdBlue.jpg` -> `MassiveDS.jpg`, as three unlabelled 800x450 frames
-  side by side. `TransitionStrip` paints the gaps and the percentage labels as live text, 90% of the page width.
-- Captures wait for decoded logos, avatars and artwork and for artwork fades; a readiness failure is a capture
-  failure, not permission to ship a blank placeholder. Lossless PNG only (never JPEG), 32 MiB budget (raised from
-  24 MiB on 2026-10-10: each transition strip adds about 1 MB and the planned T5-T10 transitions must fit); a rebuild
-  removes generated files the new set no longer contains.
+- Transition strips sample 25%, 50% and 75% of the resolved effect (Block Spins samples off its edge-on midpoint) from a
+  bright to a dark Usu scene (`assets/usu/scenes`, `tools/usu_scenes.py`; operator, 20 Dec), as three unlabelled 800x450
+  frames side by side. Each regeneration takes the next dark-and-bright pair after the one recorded in
+  `preview_runs.json` (`transition_scenes`), so the strips cycle through the scenes; the 20 Dec strips are
+  `UsuScene4.png` -> `UsuScene5.png`. Rendering only the strips: `--transitions-worker`, then `--assemble-manifest`,
+  then `tools/regen_qrc.py`. `TransitionStrip` paints the gaps and the percentage labels as live text, 90% of the page
+  width.
+- Captures wait for decoded logos, avatars and artwork and for artwork fades; a readiness failure is a capture failure,
+  not permission to ship a blank placeholder. Lossless PNG, except the transition strips: photographs, JPEG at quality
+  95 with full colour resolution (`STRIP_JPEG`; lossless they came to 42 MB, and WebP's halved colour smeared edges). 32
+  MiB budget (raised from 24 MiB on 2026-10-10: each transition strip adds about 1 MB and the planned T5-T10 transitions
+  must fit); a rebuild removes generated files the new set no longer contains.
 
 **Stills audit, 2026-10-31.** Consumers: `widget_<family>.png` (Widgets page), `visualizer_<mode>.png` (every
 registered mode is offered; none missing or orphaned), the manifest's 28 transition strips plus
