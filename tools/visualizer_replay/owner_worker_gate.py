@@ -70,9 +70,17 @@ def modes() -> tuple[str, ...]:
     return tuple(d.mode_id for d in iter_all_visualizer_mode_descriptors())
 
 
+class ClipTooShort(ValueError):
+    """A script mark falls past the end of the clip: the clip cannot carry the script."""
+
+
 def _after(frames, seconds: float) -> int:
     start = frames[0].timestamp_us
-    return next(i for i, frame in enumerate(frames) if frame.timestamp_us - start >= seconds * 1e6)
+    for i, frame in enumerate(frames):
+        if frame.timestamp_us - start >= seconds * 1e6:
+            return i
+    raise ClipTooShort(f"the clip ends at {(frames[-1].timestamp_us - start) / 1e6:.2f} s, before the script's mark at "
+                       f"{seconds:.2f} s: use a longer clip (the default 5.5 s carries every script)")
 
 
 def identity_script(clip_frames, mode: str, switch_at_s: float = 4.2) -> list[tuple[str, Any]]:

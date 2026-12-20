@@ -385,3 +385,14 @@ def test_native_paired_policy_state_and_actual_draw(qt_app, supervisor, no_devic
     assert any(row["warm"]["drawn_bind"] == row["warm"]["binds"] > 0 for row in draws)
     print("[NATIVE_POLICY] " + json.dumps({"worker": worker, "paired": paired, "states": states,
                                            "first_draw": draws[0], "last": report["trace"][-1]}))
+
+
+def test_a_clip_too_short_for_the_script_is_refused_by_name_not_with_stop_iteration():
+    import pytest
+
+    import tools.expanded_visualizer_evidence as evidence
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    short = evidence.shipped_clip(3.0).frames          # past the pause, short of the park
+    with pytest.raises(gate.ClipTooShort, match="longer clip"):
+        gate.identity_script(short, "bubble")
