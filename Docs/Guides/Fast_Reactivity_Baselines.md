@@ -599,7 +599,12 @@ modes' defaults) refused Oscilloscope's and Bubble's stores. A change of identit
 definition's identity is rewritten without a replay; one differing in the settings identity alone is replayed and must
 be IDENTICAL; any other difference or digest refuses the whole store and nothing is written. It publishes through the
 capture's staged transaction and interruption marker. 19 Dec 2026: Bubble's and Oscilloscope's stores already held the
-new definition's identity; every other mode's 16 stores were rewritten without a replay.
+new definition's identity; every other mode's 16 stores were rewritten without a replay. 20 Dec 2026: the identity also
+hashes the keys of another slice a mode's activation borrows (`get_borrowed_setting_keys`: Spectrum's transient mix and
+analysis split); `legacy` is now the 19 Dec definition without them, so DevCurve's, Neon Lake's and Waveform Ribbon's
+stores (whose fixtures hold those keys) were rewritten without a replay and every other store was already current. **An
+identity change is never a re-baseline:** it goes through this re-admission, and new material or named digests are added
+to a store without re-capturing what it holds; only a change of what a stored run captured needs a capture.
 
 On a successful staged capture, each published layer/backend retires keys outside that mode's current declared
 material for the layer. A scoped capture preserves other currently declared entries; failed captures and comparisons

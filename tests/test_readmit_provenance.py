@@ -7,7 +7,7 @@ from tools import recording_corpus as corpus
 from tools.visualizer_replay import native_record_identity as identity
 from tools.visualizer_replay import reactivity_store as rs
 
-MODE = 'oscilloscope'
+MODE = 'devcurve'                 # its fixture holds the Spectrum keys its activation borrows
 
 
 def _configuration():
@@ -17,13 +17,19 @@ def _configuration():
 def test_settings_identity_ignores_other_modes_keys_and_keeps_its_own():
     base = _configuration()
     other = type(base)({**base.visualizer, 'shockwave_grid_added_key': 1, 'extruded_spectrum_added_key': 1}, base.presentation)
-    own = type(base)({**base.visualizer, 'osc_added_key': 1}, base.presentation)
+    own = type(base)({**base.visualizer, f'{MODE}_added_key': 1}, base.presentation)
     shared = type(base)({**base.visualizer, 'a_shared_widget_key': 1}, base.presentation)
     assert identity.settings_sha256(MODE, other) == identity.settings_sha256(MODE, base)
     assert identity.settings_sha256(MODE, own) != identity.settings_sha256(MODE, base)
     assert identity.settings_sha256(MODE, shared) != identity.settings_sha256(MODE, base)
-    # The earlier definition hashed every key, so another mode's key moved it.
-    assert identity.settings_sha256(MODE, other, legacy=True) != identity.settings_sha256(MODE, base, legacy=True)
+    # A key of Spectrum's that the mode's activation borrows moves the identity; the earlier definition (19-20 Dec)
+    # left it out, so it did not.
+    from core.settings.visualizer_mode_registry import get_borrowed_setting_keys
+    key = get_borrowed_setting_keys(MODE)[0]
+    lent = type(base)({**base.visualizer, key: ['moved', base.visualizer.get(key)]}, base.presentation)
+    assert identity.settings_sha256(MODE, lent) != identity.settings_sha256(MODE, base)
+    assert identity.settings_sha256(MODE, lent, legacy=True) == identity.settings_sha256(MODE, base, legacy=True)
+    assert identity.settings_sha256(MODE, other, legacy=True) == identity.settings_sha256(MODE, base, legacy=True)
 
 
 def _store(tmp_path, monkeypatch, provenances):

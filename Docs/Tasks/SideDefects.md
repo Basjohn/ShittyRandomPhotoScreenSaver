@@ -4,10 +4,9 @@
 
 ## Summary
 
-The temporary checklist of side defects covers an L settings fingerprint that omits the keys six modes borrow, four
-hand-edit and dead-path findings from the audit of settings steps 2 and 3, four watches with no work owed (an
-unreproduced Studio tooltip failure, an unreproduced rehearsal probe failure, an unreproduced Extruded Bubble P repeat
-frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
+The temporary checklist of side defects covers four hand-edit and dead-path findings from the audit of settings steps 2
+and 3, four watches with no work owed (an unreproduced Studio tooltip failure, an unreproduced rehearsal probe failure,
+an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
 
 ## Index
 
@@ -55,13 +54,3 @@ frame, an unreproduced 18 Dec stall pair) and a lab check owed at reuse.
       only: a stray Rainbow key on a mode with no Rainbow family reaches the shared mirror unadmitted (`_shared.py`
       ~219), and a junk-string active member can disagree with its mirror (`_mode_model.py` ~66-68, 241). Detail: the
       Auditor's report, `.artifacts/scratch/auditor/settings_step23/REPORT.md`.
-- [ ] **The L settings fingerprint omits the keys six modes borrow (found 19 Dec, settings proposals 1 and 4 step 3;
-      widened 20 Dec).** Bubble, DevCurve and Neon Lake have no technical suffix of their own, so their technical cache
-      reads Spectrum's `spectrum_lane_transient_mix`; since the audit fix of 20 Dec, Bubble, Oscilloscope, DevCurve,
-      Extruded Bubble and Waveform Ribbon also borrow Spectrum's analysis split (`spectrum_mirrored` and both notch
-      lists) for their FFT zones (`get_borrowed_setting_keys`, the activation carries them). `mode_reads_setting_key`,
-      the one owner of which keys a mode reads for `settings_sha256` (`native_record_identity`), counts only the mode's
-      slice, its lenders' and the shared keys, so a change of those Spectrum keys moves those modes' output without
-      moving their settings fingerprint: an L compare would then report the difference as the code's. Next: admit
-      `get_borrowed_setting_keys(mode)` in `mode_reads_setting_key`; that re-keys six modes' stored provenance, so it
-      lands with a deliberate readmit of those stores at a re-baseline window (the lead's call), not on its own.

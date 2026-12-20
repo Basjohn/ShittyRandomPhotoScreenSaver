@@ -923,20 +923,22 @@ VISUALIZER_SLICED_ROOT = SlicedRoot(
 )
 
 
-def mode_reads_setting_key(mode_id: str, key: str) -> bool:
+def mode_reads_setting_key(mode_id: str, key: str, *, borrowed: bool = True) -> bool:
     """Whether ``mode_id`` can read the persisted Visualizer ``key``: a shared key (``visualizer_setting_slice``) is
-    read by all; a mode's key only by that mode and the lenders it borrows from (``get_profile_lender_modes``). The one
-    owner of "which keys does a mode read" for a settings fingerprint."""
+    read by all; a mode's key only by that mode, the lenders it borrows from (``get_profile_lender_modes``) and, with
+    ``borrowed``, the keys of another slice its activation borrows (``get_borrowed_setting_keys``). The one owner of
+    "which keys does a mode read" for a settings fingerprint (``borrowed=False``: the definition the reactivity stores
+    held until 20 Dec 2026, which a provenance re-admission recognises)."""
 
     owner = visualizer_setting_slice(key)
     reading = {get_visualizer_mode_descriptor(mode_id).mode_id, *get_profile_lender_modes(mode_id)}
-    return owner is None or owner in reading
+    return owner is None or owner in reading or (borrowed and key in get_borrowed_setting_keys(mode_id))
 
 
-def filter_mode_read_settings(mode_id: str, settings: Mapping) -> dict:
-    """``settings`` without the keys that belong to modes ``mode_id`` does not read."""
+def filter_mode_read_settings(mode_id: str, settings: Mapping, *, borrowed: bool = True) -> dict:
+    """``settings`` without the keys that belong to modes ``mode_id`` does not read (``mode_reads_setting_key``)."""
 
-    return {key: value for key, value in settings.items() if mode_reads_setting_key(mode_id, key)}
+    return {key: value for key, value in settings.items() if mode_reads_setting_key(mode_id, key, borrowed=borrowed)}
 
 
 def get_visualizer_presentation_policy(

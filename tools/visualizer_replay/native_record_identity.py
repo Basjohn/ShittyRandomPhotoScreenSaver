@@ -2138,13 +2138,13 @@ def _conversion_problem(mode: str, key: str, old: dict | None, digests: dict, pr
 def settings_sha256(mode: str, configuration, *, legacy: bool = False) -> str:
     """The settings identity of an acceptance configuration: its presentation and the Visualizer keys the mode reads (its
     own, its lenders' and the shared ones, ``visualizer_mode_registry.filter_mode_read_settings``), so another mode's
-    key (a default added for it, or one a fixture predates) never moves it. ``legacy``: the earlier definition over
-    every key, which a store captured before 19 Dec 2026 holds."""
+    key (a default added for it, or one a fixture predates) never moves it, and the keys of another slice its activation
+    borrows (Spectrum's transient mix and analysis split). ``legacy``: the earlier definition, without the borrowed
+    keys, which every store held from 19 to 20 Dec 2026 (a provenance re-admission rewrites it without a replay)."""
     from core.settings.visualizer_mode_registry import filter_mode_read_settings
 
     values = configuration.provenance()
-    if not legacy:
-        values = {**values, 'visualizer': filter_mode_read_settings(mode, values['visualizer'])}
+    values = {**values, 'visualizer': filter_mode_read_settings(mode, values['visualizer'], borrowed=not legacy)}
     return hashlib.sha256(json.dumps(_jsonable(values), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
