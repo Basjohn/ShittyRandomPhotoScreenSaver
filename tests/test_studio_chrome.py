@@ -15,6 +15,7 @@ hidden ``HiddenStudioSurface``.
 """
 from __future__ import annotations
 
+import sys
 import pytest
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
@@ -597,7 +598,12 @@ def test_a_translucent_panel_composites_its_fill_once(studio):
     frame.setProperty("surfaceTopColor", QColor(0,0,0,0))
     surface.pump(2)
     background = surface.grab()[y, x].astype(float)
-    assert painted_pixel[3] > background[3] + 10
+    if sys.platform == "win32":
+        assert painted_pixel[3] > background[3] + 10          # the window is see-through: the fill adds coverage
+    else:
+        # Off Windows the material is composed over an opaque underlay (tests/test_settings_material_underlay_
+        # non_windows.py): the window is never see-through, so the fill shows as a colour change instead.
+        assert background[3] == 255 and np.max(np.abs(painted_pixel[:3] - background[:3])) > 10
     alpha = fill.alphaF()
     expected = np.array([fill.redF()*255*alpha, fill.greenF()*255*alpha,
                          fill.blueF()*255*alpha, 255*alpha]) + background*(1-alpha)

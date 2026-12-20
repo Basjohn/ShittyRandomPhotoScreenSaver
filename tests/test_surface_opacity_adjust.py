@@ -1,4 +1,5 @@
 """Surface overrides preserve authoring data and travel through real style seams."""
+import sys
 from dataclasses import dataclass, replace
 
 import pytest
@@ -173,12 +174,15 @@ def test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscree
         button.setIcon(QIcon())
         off = pixels()
         changed = np.max(np.abs(on[:, :, :3].astype(int)-off[:, :, :3]), axis=2)
-        cores = changed >= .90 * changed.max()
+        # Only fully covered glyph pixels carry the ink colour: an antialiased edge pixel is a blend with the
+        # surface, and how many reach 90 % coverage depends on the platform's font rasteriser.
+        state = theme.mode_state_ink("checked")
+        saturated = np.max(np.abs(on[:, :, :3].astype(int)-np.array(state.as_tuple()[:3])), axis=2) <= 1
+        cores = saturated & (changed > 0)
         assert cores.sum() > 20
         worst = min(contrast_ratio(Rgba(*map(int, rgb)), Rgba(*map(int, background)))
                     for rgb, background in zip(on[cores, :3], off[cores, :3]))
         assert worst >= 4.5
-        state = theme.mode_state_ink("checked")
         assert contrast_ratio(state, theme.color("control.mode.checked_surface")) >= 4.5
         # The actual geometric lock strokes use that same state-derived colour.
         icon = _theme_link_icon(True).pixmap(32, 32).toImage().convertToFormat(QImage.Format.Format_RGBA8888)
@@ -272,8 +276,12 @@ def test_shared_native_request_and_qt_window_fill_apply_material_tint_exactly_on
         assert color.getRgb() == window.as_tuple()
     calls = []
     monkeypatch.setattr("core.windows.dwm_blur.apply_backdrop", lambda hwnd, *request: calls.append(request) or request[0] != "off")
-    apply_native_backdrop(SimpleNamespace(winId=lambda: 42), SimpleNamespace(theme=theme))
-    assert calls == [expected_request]
+    applied = apply_native_backdrop(SimpleNamespace(winId=lambda: 42), SimpleNamespace(theme=theme))
+    if sys.platform == "win32":
+        assert calls == [expected_request]
+    else:
+        # The DWM request is Windows-only: off Windows nothing is asked of the compositor and it reports so.
+        assert calls == [] and applied is False
 
 
 def test_native_theme_projection_calibrates_density_and_invalidates_with_override():

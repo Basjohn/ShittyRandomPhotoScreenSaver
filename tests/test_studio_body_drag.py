@@ -9,11 +9,26 @@ from types import SimpleNamespace
 import pytest
 
 from tests.test_neon_lake_studio import (  # noqa: F401  (fixtures)
-    LightAdapter, MODE, PREFIX, _no_open_studio, _open_live, dialog_tab, no_gl_checks, settings_manager, spec,
+    LightAdapter, MODE, PREFIX, _no_open_studio, _surfaces, dialog_tab, no_gl_checks, settings_manager, spec,
 )
 from ui.studio.shockwave_grid_adapter import BODY, BODY_AXES, BODY_SIZE, body_handles, canonical, owned_keys, place_body
 
 GEOMETRY = ((900.0, 560.0), (900.0, 560.0), ())
+
+
+def _open_live(tab, adapter):
+    """Open the Studio on a hidden surface and pump until its viewport has drawn a frame. The wait is bounded by time,
+    not by a frame count: how many pumps the first frame needs depends on the graphics backend's start-up."""
+    import time
+    from ui.studio.settings_link import open_mode_studio
+    surfaces = []
+    controller = open_mode_studio(tab, MODE, adapter=adapter, surface_factory=_surfaces(surfaces))
+    surface = surfaces[0]
+    deadline = time.monotonic() + 60.0
+    while controller.bridge.viewportStatus == "preparing" and time.monotonic() < deadline:
+        surface.pump()
+    assert controller.bridge.viewportStatus == "live", controller.bridge.viewportError
+    return controller, surface
 
 
 def _scene(time=0.0, **changes):

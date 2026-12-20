@@ -621,9 +621,11 @@ def test_the_engine_routes_the_loss_the_change_and_the_ready_edge_to_auto_pause(
     assert calls == ["tv", "changed", "changed", "settled", "changed"]
     from PySide6.QtGui import QGuiApplication
 
-    from rendering.custom_layout_contract import get_screen_signature
+    from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
 
-    assert ScreensaverEngine._screen_key_present(get_screen_signature(QGuiApplication.primaryScreen()))
+    # A serial-less screen's signature carries its geometry, which the presence key leaves out.
+    assert ScreensaverEngine._screen_key_present(
+        screen_presence_key(get_screen_signature(QGuiApplication.primaryScreen())))
     assert not ScreensaverEngine._screen_key_present("serial:no-such-display")
 
 

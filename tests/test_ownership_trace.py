@@ -277,6 +277,9 @@ def test_diagnostic_timeout_fail_closes_before_tracing_all_survivors(
         lambda code: events.append(("exit", code)),
     )
 
+    # The exit waits for every live Quick display window of the process (release_quick_windows_then); a window an
+    # earlier test left to its deferred deletion would hold it past this callback. This test owns only the ordering.
+    monkeypatch.setattr(runtime_destruction, "_live_quick_display_windows", lambda: [])
     barrier._on_timeout()
 
     owner_records = [

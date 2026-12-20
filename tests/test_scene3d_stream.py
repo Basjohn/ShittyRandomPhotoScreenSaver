@@ -296,7 +296,11 @@ def test_release_returns_to_zero_retries_failed_deletion_and_rebuilds(context, m
     ring = StreamRing("release probe", slots=2, slot_bytes=1024, hold_bytes=512)
     assert ring.warm() is False and ring.warm() is True
     first = ring._buffer
-    for _ in range(4):  # leave a pending fence behind
+    # Leave a pending fence behind: a slot is fenced when its hold no longer fits, which takes more or fewer binds by
+    # the driver's uniform-buffer offset alignment (each bind advances by it), so bind until the first slot is full.
+    for _ in range(ring.slot_bytes):
+        if any(fence is not None for fence in ring._fences):
+            break
         with ring.bound(gl.GL_UNIFORM_BUFFER, 7, bytes(16)):
             pass
     assert any(fence is not None for fence in ring._fences)

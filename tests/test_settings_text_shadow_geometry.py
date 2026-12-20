@@ -17,7 +17,10 @@ def _colored_bounds(image, channel):
             color = image.pixelColor(x, y)
             selected = color.red() if channel == "red" else color.green()
             other = color.green() if channel == "red" else color.red()
-            if selected > 100 and selected > other + 50:
+            # pixelColor() is not premultiplied: a barely covered antialiased edge of the translucent shadow overlay
+            # still reads as full red, so the shadow only counts where it is at least half opaque (the opaque label
+            # surface already blends such edges toward its background).
+            if color.alpha() >= 128 and selected > 100 and selected > other + 50:
                 points.append((x, y))
     assert points
     return min(x for x, _ in points), min(y for _, y in points)

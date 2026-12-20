@@ -7,6 +7,7 @@ none is read, listed or pinned here.
 """
 from __future__ import annotations
 
+import sys
 import time
 from types import SimpleNamespace
 
@@ -177,7 +178,17 @@ def test_a_refused_window_is_logged_as_what_it_shows_instead(monkeypatch):
     monkeypatch.setattr(bootstrap._owner, "core", Refusing())
     monkeypatch.setattr(bootstrap._owner, "backend", SimpleNamespace(api="opengl"))
     monkeypatch.setattr(bootstrap._owner, "unhosted_windows", set())
-    monkeypatch.setattr(bootstrap, "_logger", lambda: SimpleNamespace(error=lambda m, *a: errors.append(m % a)))
+    monkeypatch.setattr(bootstrap, "_logger", lambda: SimpleNamespace(
+        error=lambda m, *a: errors.append(m % a), critical=lambda m, *a: errors.append(m % a)))
+    if sys.platform == "linux":
+        # Linux refuses a window the core cannot host (and asks the application to quit) instead of degrading, so
+        # there is no "what it shows instead" wording to log: the refusal names the cause.
+        quits = []
+        monkeypatch.setattr("engine.runtime_destruction.request_application_quit", quits.append)
+        with pytest.raises(RuntimeError, match="could not be hosted"):
+            bootstrap.host_quick_window(object(), degraded="the X Studio does not open")
+        assert quits == ["quick_backend_start_failed"] and "refused" in errors[0]
+        return
     assert bootstrap.host_quick_window(object(), degraded="the X Studio does not open") is None
     assert bootstrap.host_quick_window(object()) is None                       # control: a display window's wording
     assert "X Studio does not open" in errors[0] and "photos" not in errors[0]

@@ -125,7 +125,8 @@ def test_a_tool_reads_the_operators_settings_through_a_scratch_copy_and_never_ch
     real.set(SECTION, {**dict(real.get(SECTION) or {}), "mode": "shockwave_grid"})
     assert real.flush(timeout=5.0)
     real_files = {p.name: p.read_bytes() for p in (appdata / "SRPSS").iterdir()}
-    monkeypatch.setenv("APPDATA", str(appdata))
+    # The platform's roaming root (``%APPDATA%`` on Windows, ``$XDG_CONFIG_HOME`` on Linux) is the seam the tool reads.
+    monkeypatch.setattr("core.platform_paths.user_roaming_root", lambda: appdata)
     with copied_settings_manager("callers_slice4b_probe") as copy:
         assert copy.get(SECTION)["mode"] == "shockwave_grid"
         copy.set(SECTION, {**copy.get(SECTION), "mode": "bubble"})              # what a tool's manager may do

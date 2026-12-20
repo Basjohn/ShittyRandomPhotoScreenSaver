@@ -211,10 +211,13 @@ def test_a_latched_button_reads_clearly_inset(manager):
     button.resize(110, 32)
 
     def luma(point):
-        c = button.grab().toImage().pixelColor(*point)
+        # ``point`` is logical; the grab is in device pixels (the platform's scale decides how many per logical one).
+        image = button.grab().toImage()
+        scale = image.devicePixelRatio()
+        c = image.pixelColor(round(point[0] * scale), round(point[1] * scale))
         return 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
 
-    fill_point, shadow_point = (8, 16), (10, 6)  # beside the label; just inside the top-left rim
+    fill_point, shadow_point = (8, 16), (10, 3)  # beside the label; inside the 2.5 px band under the top rim
     resting = luma(fill_point)
     button.setChecked(True)
     assert luma(fill_point) <= resting * 0.7  # the earlier pressed-token fill was 0.78 of resting

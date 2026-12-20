@@ -93,7 +93,13 @@ def test_two_live_saves_and_cancel_preserve_scale_and_identity(qt_app, family, t
         assert owner.start()
         item = owner.session.items()[0]
         rect = item.current_global_rect
-        target = QRect(rect.x(), rect.y(), round(rect.width() * .4), round(rect.height() * .4))
+        # A resize keeps the card's own aspect: an envelope off that aspect by a rounded pixel is, by design,
+        # trimmed to the visible card on the next admission, so the target follows the preferred content aspect
+        # (the font metrics of the platform decide that aspect, hence the card's size).
+        preferred_width = float(identity.property("preferredContentWidth"))
+        preferred_height = float(identity.property("preferredContentHeight"))
+        target_height = round(rect.height() * .4)
+        target = QRect(rect.x(), rect.y(), round(preferred_width * target_height / preferred_height), target_height)
         item.set_geometry(target, size_payload={}, resize_scale=.4)
         owner.session.notify_item_changed(item)
         assert owner.save()
