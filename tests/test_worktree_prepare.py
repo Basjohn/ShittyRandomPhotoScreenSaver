@@ -147,6 +147,8 @@ def test_a_main_checkout_without_a_module_is_reported_not_raised(built):
     assert "no native module" in wp.link_native_module(tree, main)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the scratch-drive layout of agent worktrees is this "
+                    "Windows machine's (artifact_paths.link_worktree_artifacts links nothing elsewhere)")
 def test_prepare_links_the_artifact_folders_before_anything_writes_there(clone, tmp_path, monkeypatch):
     """20 Dec: a test that wrote evidence by a hand-built path made a real ``.artifacts/evidence`` mid-suite, and every
     ``artifact_paths`` use after it refused the worktree. Preparing a worktree makes the three junctions first."""

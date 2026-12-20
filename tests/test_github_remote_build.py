@@ -679,6 +679,11 @@ def test_the_linux_build_runs_on_the_pinned_commit_while_github_builds(monkeypat
 
 def test_missing_or_malformed_native_manifest_marks_only_linux_jobs_unavailable(tmp_path, monkeypatch):
     monkeypatch.setattr(build_runner.shutil, "which", lambda name: "fake-gh" if name == "gh" else None)
+    # The CLI's answers too: the preflight would otherwise ask the real gh (GitHub itself on Windows; absent in a
+    # Linux stage, where it raised FileNotFoundError, 20 Dec).
+    monkeypatch.setattr(remote.GitHubCli, "signed_in", lambda self: True)
+    monkeypatch.setattr(remote.GitHubCli, "workflow_registered", lambda self, *_workflow: True)
+    monkeypatch.setattr(remote.GitHubCli, "actions_policy_problem", lambda self: None)
     manifest = tmp_path / "release/linux/native_module/remote_build_manifest.json"
     manifest.parent.mkdir(parents=True)
     for content in (None, "{}", '{"github_run_id":"bad"}'):
