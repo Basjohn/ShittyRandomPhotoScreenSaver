@@ -322,35 +322,29 @@ Use selected profile/API cases with explicit capability limits and separately at
   66 tests), custom combo popups showed Fusion scroller strips, raw threads in sidecar readers, and
   Windows-only test assumptions (Steam storage, Task Scheduler harness, ClipCursor, Ctrl+Y redo, QFontInfo
   weight reporting).
-- [ ] Remaining Linux failures, all also failing on `main` under Linux, none a known product defect:
-  - software GL (llvmpipe) pixel bounds / missing GL functions (~30 tests: Waveform floor and infinite floor,
-    Scene3D reflection/target/trails/stream/compute, Neon Lake, native image lifetime, burn, shockwave):
-    judge on a real GPU, never loosen;
-  - container environment: proxy variables and no IPv6 (`test_network_*`, `test_feed_dns_stall`), PID 1 does
-    not reap zombies (`test_worker_parent_death`; its 12 Dec rewrite for R-284 counts a zombie as ended, so rerun it
-    there before keeping it on this list);
-  - a failed real-window test followed by another real window can segfault under llvmpipe
-    (`test_visualizer_plain_orbit.py`; reproduces on `main`).
-  At an admitted milestone, rerun the balanced two-worker suite (`tools/linux_pytest.py --chunked --jobs 2`)
-  and compare with the same baseline; `--isolated` is opt-in diagnosis, not a routine gate.
-- [ ] Linux defects from the 7 Dec Debian 13 run (7 Dec figures, superseded by the 20 Dec health check; full suite:
-  17279 passed, 379 failed, 792 skipped, 28 errors; about 150 failures are the stage's missing git, the rest software
-  GL, no Secret Service and Windows-only metrics):
-  - Transition capture reads one frame late: `NativeTransitionCapture.render()` returns the previous frame (a page
-    curl at progress 0.4 matched the source on the first read, the curl on the second). Likely about 80 transition
-    pixel failures (page curl, volumetric dissolve, jigsaw, burn, blinds, crumble, disintegrate, tile departure). In
-    the native hidden host's read-back: needs a native build. Likely the defect Windows fixed on 7 Dec (`9aad9594f`:
-    a rebuilt effect draws nothing while its pipelines warm and keeps the old picture, which the capture returned; it
-    now waits on the core's own `warm_pending` and draw count). Rerun these tests on a tree with that commit before
-    any native Linux work.
-  - Studio exit heap corruption: Escape or close aborts in `free` inside a QImage/QRasterPaintEngine destructor
-    during Qt Quick's deferred delete, reproducible alone (`test_oscilloscope_studio.py`, line 663; the Neon Lake and
-    Spectrum Studio tests too).
-  - MPRIS shutdown hang: `ThreadManager.shutdown` waited 60 s+ in `test_settings_live_family_presence_l3a` on the
-    MPRIS listener lane, its worker still blocked in `listen_for_changes` on the real session D-Bus.
-  - Untriaged: group 13's Waveform floor and ribbon tests, widget-border, `surface_opacity_adjust`,
-    `style_overrides_borderless`, the Studio composition and glyph tests, `text_shadow_geometry`, `scene3d`
-    target/stream/compute.
+- [ ] Remaining Linux failures (the suite on Vulkan in Debian, 20 Dec; everything else from the 7 Dec list is fixed):
+  - Neon Lake's extended basin (`test_neon_terrain_extent`, a full-size basin past 65 cells): the shore tracer's
+    compute passes on the grown grid flip 5 of 4225 water/land flags near the shoreline on Mesa d3d12 (float order);
+    the base grid matches Windows exactly. Judge on a native Linux GPU; never loosen.
+  - Batch-only reds that pass alone and with their own file (`test_native_record_identity` Shockwave Grid, the Studio
+    composition/glyph round trips): cross-file state in a shared process, Hygiene's state-leak box.
+  - Container environment, not seen in the 20 Dec failures but unverified since: proxy variables and no IPv6
+    (`test_network_*`, `test_feed_dns_stall`), PID 1 not reaping zombies (`test_worker_parent_death`).
+  At an admitted milestone run only the files that failed (`tools/linux_pytest.py --chunked ... <files>`), never the
+  whole suite by default; `--isolated` is opt-in diagnosis.
+- Suite on Vulkan in Debian, 20 Dec (stage: a clone of a bundle, the GitHub Linux module ABI 81 in
+  `release/linux/native_module` only): the first run's 28 red batches were mostly the stage (no git, a second module
+  copy). Fixed that day, each green on both platforms:
+  - the core admitted once per process (a later load was judged against dozen's `/usr/lib/wsl/lib` and NGX's memfd);
+    tests load the bootstrap's module (`tests/_native_module.py`);
+  - the Studio exit heap corruption (7 Dec): `HiddenStudioSurface.retire` forced its QML engine's destruction inside
+    the exit's own QML call, a use-after-free (valgrind on lavapipe); glibc aborted, Windows absorbed it;
+  - the MPRIS shutdown hang (7 Dec): affinity lanes take a wake the stop and shutdown call;
+  - stage interfaces matched by location (floor and tip-fade probes), the Moon phase exact at symmetric phases, a
+    still read only once warm (`render_views`), private bytes and handles off Windows (live check);
+  - Windows-assuming tests made platform-correct (Studio forward, start fallback vs Linux refusal, PE/ELF, thread
+    names, power-throttling struct width, Settings/Studio pixel and geometry checks); `linux_pytest` picks a free
+    display.
 - Health check at head, 20 Dec (`ab4c720de`, the GitHub Linux module of the full build of 20 Dec with the DLSS runtime;
   Linux_Guide §10), after a Windows reinstall left a fresh Debian, re-provisioned by `scripts/linux/wsl_provision.sh`
   (dozen and d3d12 on the RTX 4090 again) and `setup.sh`: the Linux-only tests 123 pass (fewer than 18 Dec because seven
