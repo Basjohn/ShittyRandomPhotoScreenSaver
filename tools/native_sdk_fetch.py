@@ -540,6 +540,9 @@ _UPSCALERS_FSR_API = (
                  "53f07c113a9ba493f297656e4481b6539aed0afc9f3cc8da682aa477d270c46c", 13637),
     UpscalerFile("fsr/Kits/FidelityFX/api/include/vk/ffx_api_vk.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/vk/ffx_api_vk.h",
                  "09ac1855bc4c2f711243d6982909385072ca3f8d30db44d1a82ee5bd637832ad", 12253),
+    # ffxFunctions, the one FFX entry-point table the core fills (GetProcAddress on Windows, dlsym on Linux).
+    UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api_loader.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api_loader.h",
+                 "18d1901dbbc881e8131b91c65ad44bb3b4a1de6c31435d5b75236f16727ba80e", 2977),
     UpscalerFile("fsr/Kits/FidelityFX/upscalers/include/ffx_upscale.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/upscalers/include/ffx_upscale.h",
                  "13091e7fe5fd9c82b1fb7c044b9f08f664d9653f599d2ea500738709236fca4d", 19576),
     UpscalerFile("fsr/docs/license.md", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/docs/license.md",
@@ -550,8 +553,6 @@ _UPSCALERS_WINDOWS = (
                  "7b9a5239c1145af5f645ab472aa066f9ea79db36ac819562312aae69d65f3765", 3782490),
     UpscalerFile("dlss/lib/Windows_x86_64/rel/nvngx_dlss.dll", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/nvngx_dlss.dll",
                  "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e", 58956912),
-    UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api_loader.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api_loader.h",
-                 "18d1901dbbc881e8131b91c65ad44bb3b4a1de6c31435d5b75236f16727ba80e", 2977),
     UpscalerFile("fsr/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.lib", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.lib",
                  "7f0b0186c7c207779bee56f44ee6a7881b9c6ebb32038a95e8b960ccce9b3689", 2846),
     UpscalerFile("fsr/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll",
