@@ -126,7 +126,7 @@ def _holds(values: Mapping[str, Any], known: Mapping[str, Any]) -> bool:
 class _Entry:
     token: Any
     options: tuple
-    given: Mapping[str, Any]            # the slice as it was given
+    given: Mapping[str, Any]            # the slice as it was given, frozen
     canonical: FrozenDict               # its canonical form
     reads: tuple                        # the shared slice's: ((member id, key, the value it read or _MISSING), ...)
     shared: Any                         # a member slice's: the canonical shared slice it was normalised against
@@ -209,7 +209,9 @@ class SliceMemo:
         canonical = _frozen(_slice_pass(self._root, SHARED_SLICE, values, members, **options))
         reads = _reads(self._root, values, members)
         if reads is not None and (token_now is None or token_now() == token):
-            self._keep_shared(_Entry(token, key, values, canonical, reads, None), options)
+            # The given slice is kept frozen: a caller that later changes its own objects in place is answered by
+            # value, never by the stale identity of a list it mutated.
+            self._keep_shared(_Entry(token, key, _frozen(values), canonical, reads, None), options)
         return canonical
 
     def _keep_shared(self, entry: _Entry, options: Mapping[str, Any]) -> None:
@@ -228,7 +230,7 @@ class SliceMemo:
                 return entry.canonical
         canonical = _frozen(_slice_pass(self._root, slice_id, values, shared))
         if token_now is None or token_now() == token:
-            self._keep(slice_id, _Entry(token, (), values, canonical, (), shared))
+            self._keep(slice_id, _Entry(token, (), _frozen(values), canonical, (), shared))
         return canonical
 
     def _candidates(self, slice_id: str, token: Any, options: tuple) -> list[_Entry]:

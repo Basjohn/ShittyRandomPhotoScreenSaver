@@ -108,6 +108,45 @@ def test_remembered_slices_cost_identity_checks(passes):
     assert not passes and all(again[slice_id] is slices[slice_id] for slice_id in slices)
 
 
+class _ListShared:
+    """A shared slice whose ``levels`` list is clamped item by item (``read_keys``: none of the members)."""
+
+    @staticmethod
+    def normalize_slice(values, members):
+        return {**values, "levels": [max(0, min(10, item)) for item in values.get("levels", ())]}
+
+    @staticmethod
+    def read_keys(values):
+        return ()
+
+
+class _ListMember:
+    """A member slice whose ``<prefix>_list`` is clamped item by item."""
+
+    @staticmethod
+    def normalize_slice(values, shared):
+        return {key: [max(0, min(10, item)) for item in value] for key, value in values.items()}
+
+
+_LIST_TOY = SlicedRoot(path=("widgets", "toy"), slice_ids=("a",),
+                       slice_of_key=lambda key: "a" if key.startswith("a_") else None,
+                       slice_model=lambda slice_id: _ListShared if slice_id == SHARED_SLICE else _ListMember)
+
+
+def test_a_given_slice_changed_in_place_is_normalised_again():
+    """Audit of steps 2 and 3 (20 Dec): an entry keeps the slice it was given frozen, so a caller that changes its own
+    list in place and asks again is answered for the values it holds now, not by the identity of the old list."""
+    memo = SliceMemo(_LIST_TOY)
+    given = {"levels": [1, 20], "a_list": [2, 30]}              # TEST INPUT: both need a repair
+    first = memo.slices(given)
+    assert list(first[SHARED_SLICE]["levels"]) == [1, 10] and list(first["a"]["a_list"]) == [2, 10]
+    given["levels"][1] = -3                                      # the caller changes its own lists in place
+    given["a_list"][1] = -4
+    again = memo.slices(given)
+    assert list(again[SHARED_SLICE]["levels"]) == [1, 0]
+    assert list(again["a"]["a_list"]) == [2, 0]
+
+
 def test_only_the_slices_asked_for_are_given():
     assert set(SliceMemo(_TOY).slices(_SECTION, only=("b",))) == {SHARED_SLICE, "b"}
 
@@ -167,3 +206,37 @@ def test_a_canonical_mode_slice_is_its_own_normalisation_against_any_shared_slic
             values = canonical[own][mode]
             assert same_stored_value(model.normalize_slice(values, canonical[other][SHARED_SLICE]), values), (
                 own, other)
+
+
+def _rainbow_modes():
+    from core.settings.visualizer_mode_registry import mode_owns_setting_family
+    fixtures = Path(__file__).parent / "fixtures" / "visualizer_frozen_settings"
+    return tuple(mode for mode in VISUALIZER_MODE_IDS if is_mode_active(mode)
+                 and mode_owns_setting_family(mode, "rainbow") and (fixtures / f"{mode}.json").is_file())
+
+
+def test_some_frozen_mode_owns_a_rainbow_member():
+    assert _rainbow_modes()
+
+
+@pytest.mark.parametrize("mode", _rainbow_modes())
+def test_the_real_shared_slice_follows_an_edit_of_the_active_rainbow_member(mode):
+    """Audit of steps 2 and 3 (20 Dec): the real shared model's ``read_keys`` names what its normalisation reads, so an
+    edit of the active mode's own Rainbow member reaches the shared mirror through the memo, as it does with nothing
+    remembered. The member values are written by the test; the expectation is the uncached normaliser's."""
+    from core.settings.models.visualizer import VisualizerSharedModel
+    from core.settings.visualizer_settings_snapshot import (
+        forget_canonical_visualizer_sections,
+        normalize_visualizer_section_mapping,
+    )
+
+    section = {**frozen_visualizer_settings(mode), "mode": mode}
+    forget_canonical_visualizer_sections()
+    first = normalize_visualizer_section_mapping(dict(section), apply_preset_overlay=False)
+    member = next(name for _, name in VisualizerSharedModel.read_keys(first) if name in first)
+    edited = {**thaw(first), member: not bool(first[member])}        # TEST INPUT: the member flipped
+    remembered = normalize_visualizer_section_mapping(dict(edited), apply_preset_overlay=False)
+    forget_canonical_visualizer_sections()
+    fresh = normalize_visualizer_section_mapping(dict(edited), apply_preset_overlay=False)
+    assert same_stored_value(dict(remembered), dict(fresh))
+    assert remembered["rainbow_enabled"] != first["rainbow_enabled"]
