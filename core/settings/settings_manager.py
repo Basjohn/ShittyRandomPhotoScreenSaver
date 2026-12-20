@@ -51,6 +51,7 @@ from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_
 from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_section_mapping,
     remember_canonical_visualizer_slices,
+    visualizer_slices_known_canonical,
 )
 from core.settings.stored_values import freeze, same_stored_value, thaw
 from core.settings.visualizer_mode_activation import (
@@ -1567,10 +1568,14 @@ class SettingsManager(QObject):
             if not changed:
                 return thaw(stored)
             old = {key: section.get(key) for key in changed}           # stored values: frozen, shared
+            # The view's values are admitted by their controls, so the patched section is canonical when the section
+            # it patches was: only then are its slices labelled canonical. A stored section that is not (a hand
+            # edit, an import) stays unlabelled, so the next normalised write still repairs it.
+            was_canonical = visualizer_slices_known_canonical(getattr(section, "slices", None) or {})
             patched = {**section, **changed}
             self._settings.setValue('widgets', {**widgets, 'spotify_visualizer': patched})
-            # The view's values are admitted by their controls, canonical as stored: the patched slices are kept.
-            self._remember_stored_visualizer_slices_locked()
+            if was_canonical:
+                self._remember_stored_visualizer_slices_locked()
             self._invalidate_cache_for_key_locked('widgets.spotify_visualizer')
             self._settings.sync()
 

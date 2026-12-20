@@ -194,6 +194,25 @@ class SliceMemo:
             if values is not None:
                 self._keep(slice_id, _Entry(token, (), values, _frozen(values), (), None))
 
+    def knows_canonical(self, slices: Mapping[str, Mapping[str, Any]], *, token: Any = None, **options: Any) -> bool:
+        """Whether every one of ``slices`` is a canonical form this memo keeps under ``token`` (the shared slice under
+        ``options``, with each member value its model read the same). False for anything the memo does not hold,
+        evicted entries included: a caller then labels nothing and the next pass pays."""
+        shared = slices.get(SHARED_SLICE)
+        if shared is None:
+            return False
+        if not any(_holds(shared, entry.canonical)
+                   and all(_same_read(slices.get(member, _EMPTY).get(key, _MISSING), value)
+                           for member, key, value in entry.reads)
+                   for entry in self._candidates(SHARED_SLICE, token, _options_key(options))):
+            return False
+        for slice_id in self._root.slice_ids:
+            values = slices.get(slice_id)
+            if values is None or not any(_holds(values, entry.canonical)
+                                         for entry in self._candidates(slice_id, token, ())):
+                return False
+        return True
+
     def clear(self) -> None:
         with self._lock:
             self._entries.clear()

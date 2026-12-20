@@ -71,6 +71,15 @@ def visualizer_catalogue_token() -> Any:
         return _UnreadCatalogue()
 
 
+def visualizer_slices_known_canonical(slices: Mapping[str, Mapping[str, Any]]) -> bool:
+    """Whether the memo holds every one of ``slices`` as canonical under the current catalogue (with preset indices
+    resolved): what a patch of admitted values needs before it may label the patched section canonical."""
+    token = visualizer_catalogue_token()
+    if isinstance(token, _UnreadCatalogue):
+        return False
+    return visualizer_slice_memo().knows_canonical(slices, token=token, resolve_preset_indices=True)
+
+
 def remember_canonical_visualizer_slices(slices: Mapping[str, Mapping[str, Any]]) -> None:
     """Remember ``slices``, the slices of a section a store keeps after a normalised write (canonical with preset
     indices resolved, so without too), so the next pass over the very same objects costs identity checks."""
@@ -209,6 +218,7 @@ __all__ = [
     "normalize_visualizer_mode_payload",
     "normalize_visualizer_section_mapping",
     "remember_canonical_visualizer_slices",
+    "visualizer_slices_known_canonical",
     "same_canonical_section",
     "visualizer_catalogue_token",
     "visualizer_slice_memo",
