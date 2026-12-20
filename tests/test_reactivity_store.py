@@ -746,7 +746,8 @@ def test_reference_runtime_allows_driver_and_qt_patch_changes():
         assert not _reference_runtime_compatible(old, {**old, **changed})
 
 
-def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
+def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch, run_on):
+    run_on('opengl')       # the store below records no drawn_on: OpenGL-made, so this run is OpenGL's
     import hashlib
     from types import SimpleNamespace
     from tools import recording_corpus as corpus
@@ -796,7 +797,8 @@ def test_p_runtime_mismatch_is_refused_before_l_replay(tmp_path, monkeypatch):
     assert calls == ['corpus']
 
 
-def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_path, monkeypatch):
+def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_path, monkeypatch, run_on):
+    run_on('opengl')       # the stores it reads record no drawn_on: OpenGL-made, so this run is OpenGL's
     from types import SimpleNamespace
     import subprocess
     import rendering.native as native
