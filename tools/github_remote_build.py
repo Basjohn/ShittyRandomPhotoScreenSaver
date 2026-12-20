@@ -1176,10 +1176,10 @@ class GitHubCli:
         return RunState(str(data.get("status", "")), str(data.get("conclusion") or ""), str(data.get("url", "")), step)
 
     def unstarted_runs(self, workflow: str, sha: str) -> list[int]:
-        """Runs GitHub created for ``sha`` but never started: still queued under the workflow's bare name, because the
-        run-name (target and token) is filled in only when GitHub processes a run. Seen on 7 and 20 Dec: such a run
-        stays queued with no jobs, and cancelling it answers "completed" while the API still says queued. A diagnosis
-        for the report only, never an identity (it names no target or token)."""
+        """Runs GitHub created for ``sha`` but has not started: still queued under the workflow's bare name, because
+        the run-name (target and token) is filled in only when GitHub processes a run. On 20 Dec two such runs started
+        5 to 10 minutes late (a re-dispatch duplicated one); on 7 Dec two never started. A diagnosis for the report
+        only, never an identity (it names no target or token)."""
         try:
             listed = json.loads(self._call("run", "list", "--workflow", workflow, "--event", "workflow_dispatch",
                                            "--commit", sha, "--limit", "50",
@@ -1475,8 +1475,10 @@ def run_remote_builds(
         logs[key].write(f"Run lookup: {attempts} exact lookups over {clock() - started:.0f} s listed no run of this "
                         "request")
         unstarted = cli.unstarted_runs(workflow(key), commit.sha)
-        ghost = (f"GitHub run {', '.join(map(str, unstarted))} for this commit was created but never started (queued, "
-                 "no jobs, no title): GitHub dropped it. Leave it and dispatch the build again. " if unstarted else "")
+        ghost = (f"GitHub has not started run {', '.join(map(str, unstarted))} for this commit yet (queued, no jobs, no "
+                 "title): GitHub's queue is slow, and such runs have started 5 to 10 minutes late. Recover it once it "
+                 "shows its title; dispatch again only if it is still nameless after about 30 minutes. "
+                 if unstarted else "")
         finish(key, 1, ghost + _pending_visibility(key, commit.sha, token))
         return False
 

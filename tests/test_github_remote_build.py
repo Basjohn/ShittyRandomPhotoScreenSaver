@@ -1034,10 +1034,10 @@ def test_the_headless_run_drives_the_tabs_own_pipeline(monkeypatch):
     assert build_runner.main(["--mode", "venv", "--run"]) == 2                     # local modes stay in the window
 
 
-def test_a_run_github_created_but_never_started_is_named_without_being_taken_for_the_request():
-    """20 Dec: a dispatched run stayed queued with no jobs under the workflow's bare name (its run-name, which names
-    the target and token, never filled in); the runner reported only "visibility pending" and held the other products.
-    It now names such runs of the commit, and still never treats one as the request's own run."""
+def test_a_run_github_has_not_started_is_named_without_being_taken_for_the_request():
+    """20 Dec: a dispatched run sat queued with no jobs under the workflow's bare name for 5 to 10 minutes (its
+    run-name, which names the target and token, not yet filled in); the runner reported only "visibility pending". It
+    now names such runs of the commit, and still never treats one as the request's own run."""
     import json
     import subprocess
     from tools.github_remote_build import GitHubCli
