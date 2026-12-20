@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._studio_live import pump_until_live
+
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_settings import Choice, Colour, Custom, Slider, Toggle, require_mode_settings
 from ui.studio import spectrum_adapter
@@ -677,10 +679,7 @@ def _open_live(tab, adapter):
     surfaces = []
     controller = open_mode_studio(tab, MODE, adapter=adapter, surface_factory=_surfaces(surfaces))
     surface = surfaces[0]
-    for _ in range(400):
-        surface.pump()
-        if controller.bridge.viewportStatus != "preparing":
-            break
+    pump_until_live(controller, surface)
     assert controller.bridge.viewportStatus == "live", controller.bridge.viewportError
     return controller, surface
 

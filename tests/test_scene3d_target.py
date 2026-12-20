@@ -650,6 +650,15 @@ void main() { sceneTransparent(uColour.rgb * uColour.a, uColour.a, uViewDepth); 
 """
 
 
+# The same layer for a target with bloom: ``transparent_writes()`` enables the emission output (location 2, added), and
+# a fragment that leaves an enabled output unwritten leaves it undefined (a driver may hand back zeros or NaN). Every
+# production pass writes it; this one emits nothing.
+_TRANSPARENT_EMITTING_FRAGMENT = _TRANSPARENT_FRAGMENT.replace(
+    "void main() { sceneTransparent(", "layout(location = 2) out vec4 SceneEmission;\n"
+    "void main() { SceneEmission = vec4(0.0); sceneTransparent(")
+assert "SceneEmission" in _TRANSPARENT_EMITTING_FRAGMENT
+
+
 def _transparent(program, rect, depth, colour, view_depth):
     gl.glUseProgram(program)
     gl.glUniform1f(gl.glGetUniformLocation(program, "uViewDepth"), view_depth)
@@ -816,7 +825,7 @@ def test_bright_transparent_layers_at_the_near_plane_stay_finite_and_order_indep
     from rendering.quick.render.gl_resources import compile_program
     resources, target = MeshResources("target test"), SceneTarget("target test")
     flat = compile_program(_RECT_VERTEX, _FLAT_FRAGMENT, label="flat")
-    glass = compile_program(_RECT_VERTEX, _TRANSPARENT_FRAGMENT, label="glass")
+    glass = compile_program(_RECT_VERTEX, _TRANSPARENT_EMITTING_FRAGMENT, label="glass")
     card = _card_frame(capture, 0, 0, WIDTH, HEIGHT)
     layers = [((-0.9 + 0.05 * i, -0.9, 0.9, 0.9), 0.0, (6.0, 5.0, 4.0, 0.9), 0.001 * (i + 1)) for i in range(8)]
 
