@@ -7,16 +7,22 @@ it is time". Runs after the side-defect list and the full build, beside the sett
 ## Summary
 
 Tools and tests that still render through the OpenGL hidden hosts move to the native core's Vulkan hidden host. The work
-comes in two phases, and the split between them is fixed. The lead (or the one Opus 5.5 Medium helper) moves the two
-shared GL hosts and two or three dependents, writing down any change to this recipe. The Workhorse (Sonnet 5.5 Medium)
-then migrates the rest in batches, from this recipe alone, and the Auditor (Sonnet 5.5 High) reads every batch.
-Lifecycle code always gets the lead's review.
+comes in two phases, and the split between them is fixed. The first phase moves the two shared GL hosts and two or three
+dependents, writing down any change to this recipe. The second migrates the rest in batches, from this recipe alone, and
+an audit reads every batch. Lifecycle code always gets the lead's review.
 
 ## Index
 
 - [Inventory](#inventory)
-- [Phase 1: the pattern (lead or Opus)](#phase-1-the-pattern-lead-or-opus)
-- [Phase 2: the batches (Workhorse)](#phase-2-the-batches-workhorse)
+- [Phase 1: the pattern](#phase-1-the-pattern)
+- [Phase 2: the batches](#phase-2-the-batches)
+  - [What Phase 1 changed (19 Dec)](#what-phase-1-changed-19-dec)
+  - [Phase 2, batch 1: the settings tools (19 Dec)](#phase-2-batch-1-the-settings-tools-19-dec)
+  - [Phase 2, batch 2 (19 Dec)](#phase-2-batch-2-19-dec)
+  - [Phase 2, batch 3 (19 Dec)](#phase-2-batch-3-19-dec)
+  - [Phase 2, batch 4 (20 Dec)](#phase-2-batch-4-20-dec)
+  - [Phase 2, batch 4b (20 Dec)](#phase-2-batch-4b-20-dec)
+  - [Phase 2, batch 5 (20 Dec)](#phase-2-batch-5-20-dec)
 - [Rules every change keeps](#rules-every-change-keeps)
 - [Done means](#done-means)
 
@@ -37,7 +43,7 @@ The owner of the list is Small Changes box 4, "Tools still on OpenGL (survey, 18
   scheduling does not emit (19 Dec: 0.7 submissions a second traced for a 90 Hz saver; presents also sit under the
   Present keyword `0x8000000`, outside its `0xFFFF` mask). PresentMon covers Vulkan presents meanwhile.
 
-## Phase 1: the pattern (lead or Opus)
+## Phase 1: the pattern
 
 1. **Read the Vulkan route before writing anything.**
    - `rendering/native/hosts.py::HiddenHost` is the native core's hidden host. No window is ever shown.
@@ -59,9 +65,9 @@ The owner of the list is Small Changes box 4, "Tools still on OpenGL (survey, 18
 5. **Record what changed** in this guide, under Phase 2's steps (a step that needed more than its pins). Then Phase 2
    starts.
 
-## Phase 2: the batches (Workhorse)
+## Phase 2: the batches
 
-Batches of 4-6 tools or test files, in the inventory's order. One commit per file, on the Workhorse's own branch.
+Batches of 4-6 tools or test files, in the inventory's order. One commit per file, on the batch's own branch.
 
 1. **Replace the backend pin or host construction with Phase 1's.** Change nothing else in the file unless this guide
    says so.
@@ -74,8 +80,8 @@ Batches of 4-6 tools or test files, in the inventory's order. One commit per fil
    - a new environment flag;
    - a retry loop.
    If a failure is the product's, file it in SideDefects and stop that file.
-4. **Report per file:** what changed, the tests and their counts, and anything the recipe did not cover. The Auditor
-   reads each batch's diff (read only). The lead reviews any file that touches lifecycle, threads or the core.
+4. **Report per file:** what changed, the tests and their counts, and anything the recipe did not cover. An audit reads
+   each batch's diff (read only). The lead reviews any file that touches lifecycle, threads or the core.
 
 ### What Phase 1 changed (19 Dec)
 
@@ -130,7 +136,7 @@ Evidence: `.artifacts/evidence/architecture/vulkan_tool_migration/20261219_phase
   (`tests/test_native_capture_host_identity.py`).
 - **A display left open at exit closes before the host** (`_close_live_displays`, registered after the host's own
   exit hook, so it runs first). A scene that fails part way is torn down as `close` tears one down.
-- **Left for Phase 2's batches (named by the Auditor, 19 Dec; done in batch 4):** eight test files still skipped off the
+- **Left for Phase 2's batches (named by the audit, 19 Dec; done in batch 4):** eight test files still skipped off the
   Windows QPA ("needs the Windows QPA GL") and describe a `QQuickRenderControl` host: `test_overlay_controls`,
   `test_qtquick_child_lock_scene`, `test_visualizer_control_hint_once_per_mode` and
   `test_visualizer_expansion_{covered_presentation, fullscreen_edit, two_display_edit, widget_cover, overlays}`. Each
@@ -246,7 +252,7 @@ Evidence: `.artifacts/handover/REPORT.md` (the worktree's) and the smokes' evide
 
 ### Phase 2, batch 4b (20 Dec)
 
-From the Auditor's read of batch 4. Each behaviour change was seen failing first under a copy-aside control.
+From the audit of batch 4. Each behaviour change was seen failing first under a copy-aside control.
 
 - **`NativeHiddenScene` is the kept host's resident while it lives** (`native_capture.claim_hidden_host`, now with
   `timestamps` for `--cost`; released in `close()`). A capture that would remake the host under it
@@ -262,7 +268,7 @@ From the Auditor's read of batch 4. Each behaviour change was seen failing first
   are untouched (media changes are proposed first): its labels stay stale until the next regeneration, and the test no
   longer pins them.
 
-- **After the Auditor's read of 4b and 5 (20 Dec):**
+- **After the audit of 4b and 5 (20 Dec):**
   - `NativeHiddenScene` releases its claim when construction fails and when any `close()` step raises (try/finally).
     A resident whose host was closed elsewhere counts as released (`reserve_hidden_host`).
   - `card_surface_capture` skips only `extruded_bubble` (`API_BOUND_MODE`) when a route fails; any other mode's

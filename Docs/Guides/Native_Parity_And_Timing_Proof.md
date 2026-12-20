@@ -331,7 +331,7 @@ warm-up length before dispatch.
 
 `Fast_Reactivity_Baselines.md` is the single owner of the current reactivity baseline method: native Vulkan,
 tiered fixed material, immutable recording identities, frozen acceptance fixtures, warm input-index windows and
-per-mode proof budgets. Its section 17 records implementation status; `Current_Plan.md` 8.11 owns execution.
+per-mode proof budgets. Its section 17 records implementation status; the task documents (`Docs/Tasks/Performance.md`) own execution.
 The former four-take/alternate-offer/OpenGL routine set was tied to recordings lost on 30 Nov and is stale. Its
 commands, timings and sizes are historical evidence, not instructions for the replacement corpus.
 
