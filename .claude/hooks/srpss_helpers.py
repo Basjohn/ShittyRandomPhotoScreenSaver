@@ -192,6 +192,8 @@ CORE_RULES = (
     "tests/test_doc_wrap.py tests/test_no_visible_test_windows.py.",
     "No QT_QPA_PLATFORM and no environment flags for product configuration; tests judge behaviour, not exact values; "
     "never loosen an assertion to pass.",
+    "Shell: call Python by its absolute path (F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe, "
+    "or your worktree's); write any multi-line script with the Write tool and run the file, never a heredoc.",
     "Product defects: report file:line, the mechanism and a proposed fix; the lead fixes product code unless the brief "
     "hands you the fix. Never degrade Windows behaviour. Scratch under D:/Temp/Scratch/SRPSS/scratch, deleted before "
     "you finish.",
