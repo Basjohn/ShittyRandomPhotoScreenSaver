@@ -24,10 +24,14 @@ Rectangle {
     color: "#000000"
 }
 """
-#: Frames given at most for a run's fields to commit (its effect waits for them, as in the product).
-FIELD_FRAMES = 600
-#: Frames given at most for a rebuilt effect's pipelines to warm and the core to draw the progress asked.
-WARM_FRAMES = 120
+#: Seconds given at most for a run's fields to commit (its effect waits for them, as in the product).
+FIELD_SECONDS = 30.0
+#: Seconds given at most for a rebuilt effect's pipelines to warm and the core to draw the progress asked. Time, not a
+#: frame count: hidden frames are fast and the pipelines prime on the core's job thread, so under a loaded machine 120
+#: frames passed before the first draw and the capture read the kept old picture (20 Dec, the suite on Vulkan).
+WARM_SECONDS = 30.0
+#: Milliseconds the core's jobs are given between two waiting frames.
+_JOB_WAIT_MS = 50
 
 
 def ensure_application():
@@ -203,9 +207,9 @@ class NativeTransitionCapture:
         self.layer.transition(run)
         self._frames(1)
         self._settle()
-        for _ in range(FIELD_FRAMES):                   # a fragment run's fields commit before its effect starts
-            if not self.layer._fields_pending:
-                break
+        deadline = time.monotonic() + FIELD_SECONDS     # a fragment run's fields commit before its effect starts
+        while self.layer._fields_pending and time.monotonic() < deadline:
+            self.core.wait_jobs_idle(_JOB_WAIT_MS)
             self._frames(1)
         if self.layer._fields_pending:
             raise RuntimeError(f"{run.request.transition_id}: the run's fields did not commit")
@@ -216,6 +220,15 @@ class NativeTransitionCapture:
     def _draws(self) -> int:
         status = self.layer._mode.composite.content_status() if self.layer._mode is not None else None
         return 0 if status is None else int(status.draws)
+
+    def _uploads_pending(self) -> int:
+        """The mode's texture upload jobs in flight (its state's ``texture_jobs.pending``): a JSON read, so only while
+        a progress waits."""
+        mode = self.layer._mode
+        state = mode.composite.state() if mode is not None else {}
+        content = state.get("mode") if isinstance(state.get("mode"), dict) else {}
+        jobs = content.get("texture_jobs") if isinstance(content.get("texture_jobs"), dict) else {}
+        return int(jobs.get("pending", 0))
 
     def render(self, run, progress: float):
         """The product's frame of ``run`` at ``progress``: (an RGBA image, milliseconds to draw and read it)."""
@@ -237,11 +250,26 @@ class NativeTransitionCapture:
         self._frames(1)
         # A progress that changes the effect's content (a run's first frame past its start) rebuilds it, and the core
         # draws nothing while the rebuild's pipelines warm (the old picture stays: ``ContentStatus.warm_pending``), so
-        # the frame is read only once the core has drawn this progress.
-        for _ in range(WARM_FRAMES):
+        # the frame is read once the core has drawn this progress, or once nothing warms or uploads for two frames in a
+        # row (a progress that draws what the target holds records nothing: the start drew it); a frame kept while the
+        # pipelines warm, however long that takes under load, is never read as this progress's.
+        deadline = time.monotonic() + WARM_SECONDS
+        quiet = 0
+        while True:
             status = self.layer._mode.composite.content_status() if self.layer._mode is not None else None
             if status is None or (status.warm_pending == 0 and status.draws > drawn_before):
                 break
+            quiet = quiet + 1 if status.warm_pending == 0 and self._uploads_pending() == 0 else 0
+            if quiet >= 2:
+                break
+            if time.monotonic() > deadline:
+                mode = (self.layer._mode.composite.state() or {}).get("mode") or {}
+                facts = {name: mode.get(name) for name in ("still_kept", "waiting_kept", "warming_kept", "draws",
+                                                           "accepted", "texture_jobs", "reason")}
+                raise RuntimeError(f"{run.request.transition_id}: the core did not draw progress {progress} within "
+                                   f"{WARM_SECONDS:.0f} s (draws {status.draws}, before {drawn_before}, warm pending "
+                                   f"{status.warm_pending}, refused {status.refused_run}; {facts})")
+            self.core.wait_jobs_idle(_JOB_WAIT_MS)
             self.layer.tick()
             self._frames(1)
         QCoreApplication.processEvents()

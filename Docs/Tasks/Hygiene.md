@@ -90,6 +90,13 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   Studio's Vulkan-only failures are fixed ([Release_Media](../Reference/Release_Media.md)). Left: the lead's wide gate
   on Vulkan.
 
+- [ ] **The runner's GPU lane by what a file does, not its name (20 Dec).** `tests/run_chunked.py`'s `_gpu_exclusive`
+  picks the one-at-a-time lane by words in the file name: 151 of its 259 files call no drawing API, and 95 files that
+  draw (872 s, `test_transition_direction_labels.py` among them) run in the parallel lane. A source scan misses indirect
+  drawing (`test_visualizer_owner_render_parity.py`, 473 s). Observe it instead: the process records a file that hosted
+  a window, opened a hidden host or made a GL context, and the runner learns the lane from the last run as it learns
+  durations, the name rule only for a file never run. Done when the lane follows the observation and a test holds a
+  drawing file named otherwise to it.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14 and AC-16 (same checklist).
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it

@@ -510,6 +510,18 @@ def test_chrome_paints_once_and_idles(studio):
     items =[i for i in _named(surface.host.root, "panelFrame") + _named(surface.host.root, "viewportFrameSurface")
              + _named(surface.host.root, "viewportFrameBorder") + _named(surface.host.root, "studioWindowEdge")]
     assert items and all(isinstance(i, (StudioFrame, StudioWindowEdge)) for i in items)
+    # Settled means quiet, not a frame count: under a loaded machine the opening's last evaluation landed after nine
+    # pumps (20 Dec). Wait for three pumps in a row that change nothing (bounded), then judge the idle.
+    quiet, seen = 0, None
+    for _ in range(200):
+        surface.frame_requests = 0
+        surface.pump()
+        now = ([i.paints for i in items], controller.evaluations, surface.frame_requests)
+        quiet = quiet + 1 if now == seen and not now[2] else 0
+        seen = now
+        if quiet >= 3:
+            break
+    assert quiet >= 3, "the Studio never went quiet"
     painted = [i.paints for i in items]
     evaluations = controller.evaluations
     surface.frame_requests = 0

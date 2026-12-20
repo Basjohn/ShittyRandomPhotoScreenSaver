@@ -63,6 +63,13 @@ def test_full_capture_uses_loaded_clip_length_not_just_drawn_rows(tmp_path):
         identity._validate_expanded_capture(tmp_path, 'oscilloscope', presentation, result, 3)
 
 
+def _run_api() -> str:
+    """The graphics API this run draws under (``quick_backend_api``), the one a store the seam seeds names."""
+    from rendering.quick import bootstrap
+
+    return bootstrap.quick_backend_api()
+
+
 def _seam(monkeypatch, tmp_path, layers):
     import rendering.native as native
     from tools import recording_corpus as corpus
@@ -143,7 +150,8 @@ def test_changed_accepted_provenance_refuses_before_budget_or_replay(tmp_path, m
     else:
         previous['settings_sha256'] = 'older-settings'
     file = rs.path(mode, 'L', store=tmp_path / 'store')
-    rs.store_run(file, mode=mode, layer='L', api=None, key=rs.material_key(item),
+    # The seeded store was drawn on this run's API, so the refusal is provenance's, not the backend's.
+    rs.store_run(file, mode=mode, layer='L', api=None, key=rs.material_key(item), drawn_on=_run_api(),
                  entry={'inputs': 2, 'columns': {'record': rs.ZERO * 2}, 'provenance': previous,
                         'module': {'abi': 57, 'sha256': 'old-module'}})
     saved = file.read_bytes()
@@ -176,7 +184,7 @@ def test_unrelated_manifest_admission_preserves_run_preflight(tmp_path, monkeypa
         'settings_sha256': identity.settings_sha256(mode, identity.acceptance_configuration(mode, '', None)),
         'material': dict(item)}
     file = rs.path(mode, 'L', store=tmp_path / 'store')
-    rs.store_run(file, mode=mode, layer='L', api=None, key=rs.material_key(item), entry={
+    rs.store_run(file, mode=mode, layer='L', api=None, key=rs.material_key(item), drawn_on=_run_api(), entry={
         'inputs': 2, 'columns': {'record': rs.ZERO * 2}, 'provenance': previous,
         'module': {'abi': 57, 'sha256': 'old-module'}})
     windows = manifest['recordings']['test_owned']['windows']
