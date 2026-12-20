@@ -154,10 +154,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   notes](Docs/Future_Work/Settings_Architecture_For_Growth.md#1-a-slice-per-mode)), four smaller ones are in
   SideDefects; the chunked full suite on main is running. The full build of 20 Dec is in: Windows Screensaver, Dashboard
   and installers, the Linux Dashboard (after the packager learned to ship every file the native manifest lists) and P5
-  proven (the upscalers guide). Next, in order: the Linux Screensaver build and the WSL2 check; proposals 2 with 6;
-  Phase 2's migration batches. The 3D Quality page is accepted as built, Auto included (operator, 19 Dec late: "We can
-  leave Auto with the current visual design improvements"); its cards no longer flash windows at a Settings open
-  (R-310). O starts or stops a 3D visualizer's auto-rotate (operator, 19 Dec).
+  proven (the upscalers guide). Next, in order: the WSL2 check (the Linux Screensaver is never built: screensavers
+  cannot work properly on Wayland, operator 20 Dec); proposals 2 with 6; Phase 2's migration batches. The 3D Quality
+  page is accepted as built, Auto included (operator, 19 Dec late: "We can leave Auto with the current visual design
+  improvements"); its cards no longer flash windows at a Settings open (R-310). O starts or stops a 3D visualizer's
+  auto-rotate (operator, 19 Dec).
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
