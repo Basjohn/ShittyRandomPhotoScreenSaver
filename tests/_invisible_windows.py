@@ -41,16 +41,35 @@ _TK_TRANSPARENT = 0.0
 
 
 def keep_off_screen(window):
-    """Make a QWindow/top-level QWidget invisible and click-through; returns it."""
+    """Make a QWindow/top-level QWidget invisible and click-through; returns it.
+
+    A Qt Quick window a test made itself is also hosted on the native core before its show, as the product hosts every
+    window it shows (``bootstrap.host_quick_window``): on Vulkan, the suite's default, a window renders only on the
+    core's device. A product window that hosted itself (a display window, the Studio's) is left as it is."""
     if isinstance(window, QWindow):
         window.setOpacity(0.0)
         window.setFlag(Qt.WindowType.WindowTransparentForInput, True)
         window.setFlag(Qt.WindowType.Tool, True)
+        _host_on_the_native_core(window)
     else:
         window.setWindowOpacity(0.0)
         window.setWindowFlag(Qt.WindowType.WindowTransparentForInput, True)
         window.setWindowFlag(Qt.WindowType.Tool, True)
     return window
+
+
+def _host_on_the_native_core(window) -> None:
+    """On Vulkan, a not yet shown Qt Quick window goes to the native core through the product's owner, which hosts a
+    window once (a product window that hosted itself keeps its host). On OpenGL a test's own window renders on Qt's
+    own context, as before."""
+    from PySide6.QtQuick import QQuickWindow
+
+    if not isinstance(window, QQuickWindow) or window.isVisible():
+        return
+    from rendering.quick import bootstrap
+
+    if bootstrap.active_quick_backend().api == "vulkan":
+        bootstrap.host_quick_window(window)
 
 
 def keep_on_own_screen(window):
