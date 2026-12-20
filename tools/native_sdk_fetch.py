@@ -531,23 +531,27 @@ _UPSCALERS_COMMON = (
     UpscalerFile("dlss/LICENSE.txt", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/LICENSE.txt",
                  "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0", 26620),
 )
-_UPSCALERS_WINDOWS = (
-    UpscalerFile("dlss/lib/Windows_x86_64/x64/nvsdk_ngx_s.lib", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/x64/nvsdk_ngx_s.lib",
-                 "7b9a5239c1145af5f645ab472aa066f9ea79db36ac819562312aae69d65f3765", 3782490),
-    UpscalerFile("dlss/lib/Windows_x86_64/rel/nvngx_dlss.dll", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/nvngx_dlss.dll",
-                 "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e", 58956912),
+#: FSR's API headers and licence: the core compiles against them on both targets (Windows loads AMD's signed loader,
+#: Linux the library built from the SDK's source below).
+_UPSCALERS_FSR_API = (
     UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api.h",
                  "4d9dcf243ef5efbf03340a02f16b51a22053243a22e8a9a0b3ce91c26982b4bf", 10848),
     UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api_types.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api_types.h",
                  "53f07c113a9ba493f297656e4481b6539aed0afc9f3cc8da682aa477d270c46c", 13637),
-    UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api_loader.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api_loader.h",
-                 "18d1901dbbc881e8131b91c65ad44bb3b4a1de6c31435d5b75236f16727ba80e", 2977),
     UpscalerFile("fsr/Kits/FidelityFX/api/include/vk/ffx_api_vk.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/vk/ffx_api_vk.h",
                  "09ac1855bc4c2f711243d6982909385072ca3f8d30db44d1a82ee5bd637832ad", 12253),
     UpscalerFile("fsr/Kits/FidelityFX/upscalers/include/ffx_upscale.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/upscalers/include/ffx_upscale.h",
                  "13091e7fe5fd9c82b1fb7c044b9f08f664d9653f599d2ea500738709236fca4d", 19576),
     UpscalerFile("fsr/docs/license.md", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/docs/license.md",
                  "410f9c138e766e846acf2dc93db768198def0293a017d7e3296815b451688dbe", 65681),
+)
+_UPSCALERS_WINDOWS = (
+    UpscalerFile("dlss/lib/Windows_x86_64/x64/nvsdk_ngx_s.lib", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/x64/nvsdk_ngx_s.lib",
+                 "7b9a5239c1145af5f645ab472aa066f9ea79db36ac819562312aae69d65f3765", 3782490),
+    UpscalerFile("dlss/lib/Windows_x86_64/rel/nvngx_dlss.dll", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Windows_x86_64/rel/nvngx_dlss.dll",
+                 "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e", 58956912),
+    UpscalerFile("fsr/Kits/FidelityFX/api/include/ffx_api_loader.h", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/api/include/ffx_api_loader.h",
+                 "18d1901dbbc881e8131b91c65ad44bb3b4a1de6c31435d5b75236f16727ba80e", 2977),
     UpscalerFile("fsr/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.lib", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.lib",
                  "7f0b0186c7c207779bee56f44ee6a7881b9c6ebb32038a95e8b960ccce9b3689", 2846),
     UpscalerFile("fsr/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll",
@@ -555,30 +559,111 @@ _UPSCALERS_WINDOWS = (
     UpscalerFile("fsr/Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_vk.dll", "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_vk.dll",
                  "4a7e895af6e0b615d40a84d59eb8c2b1054ad91cdd0c739567940270d51bdab7", 36135696),
 )
+_FSR_RAW = "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX"
+
+
+def _fsr(path: str, sha256: str, size: int) -> UpscalerFile:
+    """One file of the FSR SDK v2.4.0 tree, kept at its path under ``fsr/Kits/FidelityFX`` (its sources include
+    each other by relative path)."""
+    return UpscalerFile(f"fsr/Kits/FidelityFX/{path}", f"{_FSR_RAW}/{path}", sha256, size)
+
+
 _UPSCALERS_LINUX = (
     UpscalerFile("dlss/lib/Linux_x86_64/libnvsdk_ngx.a", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Linux_x86_64/libnvsdk_ngx.a",
                  "d3c50bb0d9624fc35e502a8e929b8fc1e2b505017ebdb84c0d5b627e11a235df", 89002),
     UpscalerFile("dlss/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.16", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.16",
                  "30982c937afed85c96b8d313323de9a650a2eec6de1bb0f714b21750f4ce98f6", 59481944),
+    # FSR 3.1 from source (Linux_Plan, "Upscaler parity: FSR on Linux"): the FFX API, the FSR 3 upscaler and
+    # provider and the Vulkan backend that native/core/ffx_loader builds into libamd_fidelityfx_loader_vk.so, and
+    # the HLSL tools/ffx_shader_permutations.py compiles into its shader permutation headers.
+    _fsr("api/include/ffx_api.hpp", "af441486342abfeb189c5672f3216a28446b582ad314ec4e754b81e20bb8a840", 5980),
+    _fsr("api/internal/ffx_api.cpp", "b60eea40a0b620f6e441cfb46d987f1ec389e744de495b412d4e2ed874efe6c4", 8208),
+    _fsr("api/internal/ffx_api_helper.h", "0c33dbeb579cdd45ff843fe54b9591a0b4b7938d4702ebaf2c106cb86989014f", 3907),
+    _fsr("api/internal/ffx_assert.cpp", "7f5555001f5c83446b83ecb2002bab93a7490ac909f72bf7023b660234854d26", 2655),
+    _fsr("api/internal/ffx_assert.h", "6da2b0dce28ef6c9433d7cf74d12ba60ba70d20d2424f796f0074089e24f72ed", 5299),
+    _fsr("api/internal/ffx_backends.h", "fc2c6d7a545c2cade6195e3c0da1facd3d2c8104372cbc71c1f790130f19c4b8", 2075),
+    _fsr("api/internal/ffx_blob_compression.h", "02b1f8044d324a3cb721c75c410bc75c005d155cce32bce4d036be91db791e48", 2272),
+    _fsr("api/internal/ffx_blob_decompress.h", "261ad81115fe5afeaee80b302c303a21fdbab55c9cb66d4f02c0adfabc7faf16", 3183),
+    _fsr("api/internal/ffx_error.h", "2afbd90bf097c2438bb7cf7ccf87eee8f9a85d8479b3c6fa6cdfd2ba67089aaa", 4260),
+    _fsr("api/internal/ffx_interface.h", "e82360ae6983e8a834adf2f89e7c76889955f26ac04e44e714b5c12eea96374c", 28835),
+    _fsr("api/internal/ffx_internal_types.h", "1920d919da2aa62114dffee3e2010e31503cd0219917d7a1f29b502543dfb55a", 51292),
+    _fsr("api/internal/ffx_message.cpp", "01a529ace5c1f4b399aafeda75ec604413d541588649a4e7ceef09447d992854", 2747),
+    _fsr("api/internal/ffx_message.h", "1febaa648b19e41a580b7cf767ea5da40e0c86ac60b7c6ed8b1f70a8bc238b4b", 3354),
+    _fsr("api/internal/ffx_object_management.cpp", "8185e6d15daecadf2d50e179acdfdbc1e4322d036d2ed82e5f7602fc19940e18", 2155),
+    _fsr("api/internal/ffx_object_management.h", "62424c85f937b290a0a434d57d22f50783cd5fe399bb96f46b20e987efcc4567", 1769),
+    _fsr("api/internal/ffx_provider.h", "6e5b48c432540b8a388b0060bc4c0cc74895284b417ffbfd5e815ac15f04668e", 11229),
+    _fsr("api/internal/ffx_query_fallback.cpp", "86ccaa6713d17d11a767c012ff53c13992999892bf2f75ec76b9b761d2c5508e", 11656),
+    _fsr("api/internal/ffx_util.h", "8670a8cb1ccbcaa9b006e4bff3297b18fb9c05a323438b40b871eadb1994f898", 7355),
+    _fsr("api/internal/gpu/ffx_common_types.h", "30b4f299e48eddaa64d9ad56c259fc13688fa5bc5735475c84d9ae10fd94907c", 16164),
+    _fsr("api/internal/gpu/ffx_core.h", "db3268fc71b7663ca4b51504998602dde9e91262385efbf81acdc9a790133a4d", 2522),
+    _fsr("api/internal/gpu/ffx_core_cpu.h", "f22644d3942e7ae05c9986d93e8c1527effb9741e4f6e4766d15a6be40cee96f", 15402),
+    _fsr("api/internal/gpu/ffx_core_gpu_common.h", "2df061c94b04bb4dedb6931a9e8241c1aa94eae826c506a75851a7f72ea4f4e8", 87727),
+    _fsr("api/internal/gpu/ffx_core_gpu_common_half.h", "1f7368a8cd327c87c6b8031cf8c2aa32a6c46bb39d8fadf151212dcfd5d61900", 98319),
+    _fsr("api/internal/gpu/ffx_core_hlsl.h", "c14a6bcb12f40284412b54c584bc86d424e5231fc579211008bcda547c3d5d05", 61821),
+    _fsr("api/internal/gpu/ffx_core_portability.h", "217281792d09b88ad122055a6361a9303ccbce22238172fa6b30df7978d38968", 1682),
+    _fsr("framegeneration/fsr3/include/gpu/frameinterpolation/ffx_frameinterpolation_resources.h", "f36b388fc733363fff0e0007d16ac69a9ee16eb3eb4357d9e68261208a0e2156", 6643),
+    _fsr("backend/vk/ffx_backends_vk.cpp", "13f5fc6f826ef9fa9ecfaa711e8e85d061c598314b6cb956fbd904ae466f1764", 7500),
+    _fsr("backend/vk/ffx_vk.cpp", "d38f595d5a4ed97bb2dbdba7c280d0c22856696abae98c72e38c3d0b1af32897", 219441),
+    _fsr("backend/vk/ffx_vk.h", "4cf129d999ba80845e11091d6b3f3f909554d3cc3c1279e4b37c39ed384143f4", 20835),
+    _fsr("upscalers/fsr3/include/ffx_fsr3upscaler.h", "8976d4741471790561d2d7ce73906ccff58076b92c2a4b93ae7ec6859b08334b", 39982),
+    _fsr("upscalers/fsr3/include/ffx_provider_fsr3upscale.h", "05def3a4e55afea9e015ef334172984ada31be0d9100aa2d1d721ac8fa6e9f7b", 2038),
+    _fsr("upscalers/fsr3/include/gpu/fsr1/ffx_fsr1.h", "328ee880b26f400f7d8e59ffcdf55b83ae71d6de759e72f106a3c8cfc0d4cc8e", 67011),
+    _fsr("upscalers/fsr3/include/gpu/fsr2/ffx_fsr2_resources.h", "7f3889688ed223311230d76f5644ce1bc8e7d9e0528c861c8292856e39725aae", 7863),
+    _fsr("upscalers/fsr3/include/gpu/fsr3/ffx_fsr3_resources.h", "a4ba8c087b5afd97691e2f276102a6c6667c377962de78c9f4a02286e04830b1", 2996),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_accumulate.h", "d3d47fbf9c83bddbeb6f0d0f05f648b739a7edfaee287ea38fb18bf53ed478a3", 8766),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_callbacks_hlsl.h", "61bf134d78b72ab81a7e39ce9481d73027f91941137bb6d69e4354830b476901", 29538),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_common.h", "b4ee5b5dbf10df0e81d704cfff92507231fb3e3b93f06b9bfa8490f316e7bb66", 13353),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_debug_view.h", "ba26bd4a2edb46853b7206a32f744fe0f28529264cf0fb7dbabfcb5242f8fd3e", 5729),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_luma_instability.h", "ea921c3af883fa5ef20d214749b269d793668ea916d97a749dd86c3320ad1d46", 5322),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_luma_pyramid.h", "3f3362c5115688ad5a868c497c4ce45d0e0019cac51dac277e2f918dac76c242", 6188),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_prepare_inputs.h", "12e14745f8da1df56546873726c6f5ea10e26a944ebaff982fa10f18084280bb", 5840),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_prepare_reactivity.h", "1346c7dd03c39430bcac4e482fb4a33b3e45af76ecfb214cd61b833b036c59ee", 12463),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_rcas.h", "7942c22fdaafaaf7648c20877104160e76d3fa2ab810a7f763e906bf7e3c36ba", 3800),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_reproject.h", "2d6f878fd59444d767ff02214256ed93e8fd3a5b4b423bd1a90c9821b757b327", 3266),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_resources.h", "4190a25578ed28f56a83b1ed3c1cbd239cf73b622ff4819b8e8fc89e3eade433", 7638),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_sample.h", "4446848fedae924d28235839c5d2884c3daaa9f02d34f64912a96b670d285f03", 28000),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_shading_change.h", "09097c77256ce5a0a43c286eb3d6e2a5568be7905d9b7374058135df18c2210e", 2708),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_shading_change_pyramid.h", "69c7d21737ff16affe10fe27053b762debe535f304a451832dc20beadfe56301", 9467),
+    _fsr("upscalers/fsr3/include/gpu/fsr3upscaler/ffx_fsr3upscaler_upsample.h", "ccff9b22f7051b864d46d1d11a8efd0a0b8dd96d0cb2b94515e61df579deaf60", 28487),
+    _fsr("upscalers/fsr3/include/gpu/spd/ffx_spd.h", "4d3b02d58b215f7d0d3fcdc4cabfa8f2cd03a8efdde12f770c2142b1ccc81033", 42614),
+    _fsr("upscalers/fsr3/internal/ffx_fsr3upscaler.cpp", "f41aaf692b54a3e7e3c88affac628d31c7ce73c498601b7c29415ffc074b4e82", 97458),
+    _fsr("upscalers/fsr3/internal/ffx_fsr3upscaler_private.h", "95c82afcba485afc56753b5bb8630b60662707190ac8c952979acac9a280fefa", 6390),
+    _fsr("upscalers/fsr3/internal/ffx_fsr3upscaler_shaderblobs.cpp", "428fba6812d7ba4ae7240c8d84250040604548f0272b3f77de7226f219c468ee", 19383),
+    _fsr("upscalers/fsr3/internal/ffx_fsr3upscaler_shaderblobs.h", "403a2d855ada4df51f1890235731971a457032010054df3b081a932143736788", 1740),
+    _fsr("upscalers/fsr3/internal/ffx_provider_fsr3upscale.cpp", "64cac00304621fadf6e1071f7b54682347cbd90ef6a58e4f1b3af4c8e544fe2a", 20420),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_accumulate_pass.hlsl", "a9970dd929cda29a15acf1546a999db2ad2c49d8bf5a58a93797db09cbaf4fb1", 5109),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_autogen_reactive_pass.hlsl", "aca5c8f4ea09bd799a907319b4f8b57db254f085a48a3968e83d0e3f548bf199", 3807),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_debug_view_pass.hlsl", "caced71013be1806fb595b619bc7221a07cc057e395d9a866beeba744c8d57ac", 2746),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_luma_instability_pass.hlsl", "5f2d50ea07bc46d9d27adc508ab013c6dc5137d4be67626ffaf4ef2593f5698a", 2976),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_luma_pyramid_pass.hlsl", "3d5be83c9d7ec601af52708788a8fc991c529a2e29fe4e340dc4b840a7154bc4", 3072),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_prepare_inputs_pass.hlsl", "5312aed3cb16d0d639b33b9d36476d253e58342df2d7d2030ba5690a982f40d6", 2946),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_prepare_reactivity_pass.hlsl", "27b2f4ee4aca425d4e7b60925e80a4aae7057781044d08db4cacae3d183565d3", 3302),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_rcas_pass.hlsl", "699fb6c19ceb57ebdffaedb2c50d9b1a6d4e9990ddd383056e70346aa484079d", 2795),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_shading_change_pass.hlsl", "30ae2b27d3a3fc520510be169e50a1a5ec937b505ee0a169fa82293e81c0e0eb", 2490),
+    _fsr("upscalers/fsr3/internal/shaders/ffx_fsr3upscaler_shading_change_pyramid_pass.hlsl", "76b0e8fb9b9ead2516db1efb4239116c2ca0973c1c589d86f25a5adc6f8c17e4", 3169),
+    _fsr("upscalers/include/ffx_upscale.hpp", "52066379fd629080ed5c9a2821627cd7a3b972e6592565c7f3fa54a95404bac0", 4580),
 )
 
 
 def upscaler_files(target: str = WINDOWS_TARGET) -> tuple[UpscalerFile, ...]:
-    """The pinned files for a target: DLSS's headers and licence everywhere; its import library and runtime on
-    Windows (the static-runtime NGX library for the NGX bridge; and FSR's headers, licence, loader and Vulkan upscaler, AMD-signed binaries, Windows only); its static
-    library and runtime on Linux (FSR on Linux needs its upscaler built from the SDK's source: a parity item)."""
-    return _UPSCALERS_COMMON + (_UPSCALERS_WINDOWS if target == WINDOWS_TARGET else _UPSCALERS_LINUX)
+    """The pinned files for a target: DLSS's headers and licence and FSR's API headers and licence everywhere; on
+    Windows NGX's static-runtime library and DLSS's runtime (the NGX bridge) and AMD's signed FFX loader and Vulkan
+    upscaler; on Linux NGX's static library and DLSS's runtime, and FSR 3.1's source (the FFX API, the upscaler and the
+    Vulkan backend) and HLSL, which the build compiles into ``libamd_fidelityfx_loader_vk.so``."""
+    return _UPSCALERS_COMMON + _UPSCALERS_FSR_API + (_UPSCALERS_WINDOWS if target == WINDOWS_TARGET else _UPSCALERS_LINUX)
 
 
 def fetch_upscalers(prefix: Path, *, target: str = WINDOWS_TARGET, transport: Transport | None = None,
-                    log: Log = print) -> int:
+                    log: Log = print, select: Callable[[UpscalerFile], bool] | None = None) -> int:
     """Each pinned file already present with its size and sha256 is kept; any other is downloaded beside its
     destination and replaces it only once verified. Fail closed: one mismatch raises and leaves the old file.
+    ``select`` limits the pins to those it accepts (tools/ffx_shader_permutations.py takes FSR's alone).
     Returns how many files were fetched."""
     transport = transport or urllib_transport
     root = Path(prefix).resolve() / UPSCALERS_DIR
+    items = [item for item in upscaler_files(target) if select is None or select(item)]
     fetched = 0
-    for item in upscaler_files(target):
+    for item in items:
         destination = root / PurePosixPath(item.destination)
         if destination.is_file() and destination.stat().st_size == item.size and sha256_of(destination) == item.sha256:
             continue
@@ -593,7 +678,7 @@ def fetch_upscalers(prefix: Path, *, target: str = WINDOWS_TARGET, transport: Tr
                                 f"bytes, sha256 {item.sha256}")
         os.replace(partial, destination)
         fetched += 1
-    log(f"[NATIVE-SDK] upscalers: {fetched} fetched, {len(upscaler_files(target)) - fetched} kept in {root}")
+    log(f"[NATIVE-SDK] upscalers: {fetched} fetched, {len(items) - fetched} kept in {root}")
     return fetched
 
 

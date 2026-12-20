@@ -94,12 +94,19 @@ jobs:
             ${{ runner.temp }}/native_sdk_linux/vulkan_headers
             ${{ runner.temp }}/native_sdk_linux/upscalers
             ${{ runner.temp }}/native_sdk_linux/native_sdk.json
-          key: native-sdk-linux-x86_64-qt${{ steps.pins.outputs.qt }}-${{ hashFiles('tools/native_sdk_fetch.py') }}
+          key: native-sdk-linux-x86_64-qt${{ steps.pins.outputs.qt }}-${{ hashFiles('tools/native_sdk_fetch.py', 'tools/ffx_shader_permutations.py') }}
       - name: Verify or fetch Linux SDK
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/native_sdk_linux/venv/bin/python" -I tools/native_sdk_fetch.py --target linux-x86_64 --prefix "$RUNNER_TEMP/native_sdk_linux" \
             2>&1 | tee "logs/native_module_linux_sdk_${RUN_TOKEN}.log"
+      # FSR on Linux (Linux_Plan, "Upscaler parity: FSR on Linux"): FSR 3.1's shader permutation headers, compiled
+      # from the pinned SDK's HLSL with Microsoft's pinned DXC into the SDK's upscalers folder (kept by the cache).
+      - name: Generate FSR shader permutations
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/native_sdk_linux/venv/bin/python" -I tools/ffx_shader_permutations.py --sdk-prefix "$RUNNER_TEMP/native_sdk_linux" \
+            2>&1 | tee "logs/native_module_linux_ffx_permutations_${RUN_TOKEN}.log"
       - name: Record runner tools
         run: |
           set -euo pipefail
@@ -109,12 +116,13 @@ jobs:
             getconf GNU_LIBC_VERSION; dpkg-query -W libc6 libstdc++6; } 2>&1 | tee "logs/native_module_linux_tools_${RUN_TOKEN}.log"
       # Native configure runs proved Qt6Gui WrapOpenGL and GuiPrivate XKB require these development files.
       # libgl-dev supplies GL headers and depends on libglx-dev; libopengl-dev supplies libOpenGL.so.
+      # libvulkan-dev: the Vulkan loader the FFX library (native/core/ffx_loader) links, as libvulkan.so.1.
       - name: Install QtGui development prerequisites
         run: |
           set -euo pipefail
           { sudo apt-get update
-            sudo apt-get install -y --no-install-recommends libgl-dev libopengl-dev libxkbcommon-dev libegl1
-            dpkg-query -W libgl-dev libglx-dev libopengl-dev libxkbcommon-dev libegl1
+            sudo apt-get install -y --no-install-recommends libgl-dev libopengl-dev libxkbcommon-dev libegl1 libvulkan-dev
+            dpkg-query -W libgl-dev libglx-dev libopengl-dev libxkbcommon-dev libegl1 libvulkan-dev
           } 2>&1 | tee "logs/native_module_linux_prerequisites_${RUN_TOKEN}.log"
       - name: Check Qt runtime and shader tool dependencies
         run: |

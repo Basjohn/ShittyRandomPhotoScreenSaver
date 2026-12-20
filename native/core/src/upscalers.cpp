@@ -35,14 +35,24 @@
 #endif
 
 #if defined(SRPSS_HAS_FSR)
+#if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
 #include <ffx_api.h>
 #include <ffx_api_loader.h>
+#else
+// ffx_api.h marks its declarations __declspec(dllexport); the core only calls through ffxFunctions' pointers.
+#include <dlfcn.h>
+#define __declspec(x)
+#include <ffx_api.h>
+#endif
 #include <vk/ffx_api_vk.h>
 #include <ffx_upscale.h>
+#if !defined(_WIN32)
+#undef __declspec
+#endif
 #endif
 
 namespace srpss_core {
@@ -96,6 +106,55 @@ QString coreModuleDir()
     Dl_info info = {};
     return dladdr(reinterpret_cast<void *>(&coreModuleDir), &info) && info.dli_fname
         ? QFileInfo(QString::fromLocal8Bit(info.dli_fname)).absolutePath() : QString();
+#endif
+}
+#endif
+
+#if defined(SRPSS_HAS_FSR)
+// FFX's loader beside the module: AMD's signed DLL on Windows, on Linux the library built from AMD's source
+// (native/core/ffx_loader), holding the loader and the FSR 3.1 upscaler. The library handle (null when absent; *why
+// says so) and its five entry points.
+#if defined(_WIN32)
+constexpr const char kFfxLoaderName[] = "amd_fidelityfx_loader_vk.dll";
+#else
+constexpr const char kFfxLoaderName[] = "libamd_fidelityfx_loader_vk.so";
+#endif
+
+void *openFfxLoader(const QString &dir, ffxFunctions *functions, QString *why)
+{
+    *functions = {};
+    const QString path = QDir(dir).filePath(QString::fromLatin1(kFfxLoaderName));
+#if defined(_WIN32)
+    HMODULE library = LoadLibraryW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()));
+    if (library)
+        ffxLoadFunctions(functions, library);
+    else if (why)
+        *why = QStringLiteral("%1 is not beside the module").arg(QLatin1String(kFfxLoaderName));
+#else
+    void *library = dlopen(path.toLocal8Bit().constData(), RTLD_NOW | RTLD_LOCAL);
+    if (library) {
+        functions->CreateContext = reinterpret_cast<PfnFfxCreateContext>(dlsym(library, "ffxCreateContext"));
+        functions->DestroyContext = reinterpret_cast<PfnFfxDestroyContext>(dlsym(library, "ffxDestroyContext"));
+        functions->Configure = reinterpret_cast<PfnFfxConfigure>(dlsym(library, "ffxConfigure"));
+        functions->Query = reinterpret_cast<PfnFfxQuery>(dlsym(library, "ffxQuery"));
+        functions->Dispatch = reinterpret_cast<PfnFfxDispatch>(dlsym(library, "ffxDispatch"));
+    } else if (why) {
+        const char *error = dlerror();
+        *why = QStringLiteral("%1 is not beside the module (%2)")
+                   .arg(QLatin1String(kFfxLoaderName), QString::fromLocal8Bit(error ? error : "dlopen failed"));
+    }
+#endif
+    return reinterpret_cast<void *>(library);
+}
+
+void closeFfxLoader(void *library)
+{
+    if (!library)
+        return;
+#if defined(_WIN32)
+    FreeLibrary(static_cast<HMODULE>(library));
+#else
+    dlclose(library);
 #endif
 }
 #endif
@@ -211,15 +270,14 @@ QJsonObject dlssFacts(void *instance, void *physical, void *device, void *gipa, 
 QJsonObject fsrFacts(VkPhysicalDevice physical, VkDevice device, PFN_vkGetDeviceProcAddr gdpa, const QString &moduleDir)
 {
     QJsonObject facts { { QStringLiteral("built_in"), true }, { QStringLiteral("sdk"), QStringLiteral("2.4.0") } };
-    const QString loaderPath = QDir(moduleDir).filePath(QStringLiteral("amd_fidelityfx_loader_vk.dll"));
-    HMODULE loader = LoadLibraryW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(loaderPath).utf16()));
+    ffxFunctions functions = {};
+    QString why;
+    void *loader = openFfxLoader(moduleDir, &functions, &why);
     if (!loader) {
         facts.insert(QStringLiteral("available"), false);
-        facts.insert(QStringLiteral("why"), QStringLiteral("amd_fidelityfx_loader_vk.dll is not beside the module"));
+        facts.insert(QStringLiteral("why"), why);
         return facts;
     }
-    ffxFunctions functions = {};
-    ffxLoadFunctions(&functions, loader);
     VkDeviceContext context = { device, physical, gdpa };
     ffxQueryDescGetVersions query = {};
     query.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
@@ -244,7 +302,7 @@ QJsonObject fsrFacts(VkPhysicalDevice physical, VkDevice device, PFN_vkGetDevice
     facts.insert(QStringLiteral("available"), result == FFX_API_RETURN_OK && !versions.isEmpty());
     if (versions.isEmpty())
         facts.insert(QStringLiteral("why"), QStringLiteral("the FFX loader offers no Vulkan upscaler"));
-    FreeLibrary(loader);
+    closeFfxLoader(loader);
     return facts;
 }
 #endif
@@ -903,7 +961,7 @@ QAtomicInteger<qint64> g_upscaleEvaluated { 0 };
 // P4: FFX's loader, loaded once from the module's folder and kept for the process (its contexts live in it).
 struct Ffx
 {
-    HMODULE loader = nullptr;
+    void *loader = nullptr;
     ffxFunctions f = {};
     QString why;
 };
@@ -911,12 +969,9 @@ const Ffx &ffx()
 {
     static const Ffx loaded = [] {
         Ffx x;
-        const QString path = QDir(coreModuleDir()).filePath(QStringLiteral("amd_fidelityfx_loader_vk.dll"));
-        x.loader = LoadLibraryW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()));
-        if (x.loader)
-            ffxLoadFunctions(&x.f, x.loader);
-        if (!x.loader || !x.f.CreateContext || !x.f.Dispatch || !x.f.DestroyContext || !x.f.Query)
-            x.why = QStringLiteral("amd_fidelityfx_loader_vk.dll is not beside the module");
+        x.loader = openFfxLoader(coreModuleDir(), &x.f, &x.why);
+        if (x.loader && (!x.f.CreateContext || !x.f.Dispatch || !x.f.DestroyContext || !x.f.Query))
+            x.why = QStringLiteral("%1 lacks an FFX entry point").arg(QLatin1String(kFfxLoaderName));
         return x;
     }();
     return loaded;
@@ -1609,11 +1664,9 @@ QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 
 #endif
 #if defined(SRPSS_HAS_FSR)
     {
-        const QString loaderPath = QDir(coreModuleDir()).filePath(QStringLiteral("amd_fidelityfx_loader_vk.dll"));
-        HMODULE loader = LoadLibraryW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(loaderPath).utf16()));
+        ffxFunctions functions = {};
+        void *loader = openFfxLoader(coreModuleDir(), &functions, nullptr);
         if (loader) {
-            ffxFunctions functions = {};
-            ffxLoadFunctions(&functions, loader);
             const struct
             {
                 uint32_t quality;
@@ -1626,7 +1679,7 @@ QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 
             for (const auto &mode : modes)
                 runs.append(fsrRun(bench, functions, vkPhysical, vkDevice, gdpa, mode.quality,
                                    QString::fromLatin1(mode.name), ow, oh, frames, warmup));
-            FreeLibrary(loader);
+            closeFfxLoader(loader);
         } else {
             runs.append(QJsonObject { { QStringLiteral("method"), QStringLiteral("fsr") },
                                       { QStringLiteral("error"), QStringLiteral("no FFX loader beside the module") } });
