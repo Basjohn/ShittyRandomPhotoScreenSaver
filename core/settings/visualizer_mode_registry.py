@@ -719,16 +719,39 @@ def get_profile_lender_modes(mode_id: str) -> tuple[str, ...]:
     return tuple(lenders)
 
 
-def get_borrowed_setting_keys(mode_id: str) -> tuple[str, ...]:
-    """The stored keys of another mode's slice that ``mode_id``'s activation reads without borrowing that mode's
-    profile: the Spectrum transient lane's mix, which the one shared BeatEngine carries for a mode with no technical
-    suffixes of its own (``widgets.spotify_visualizer.technical_config``). The stored value, not one resolved through
-    Spectrum's preset (Spectrum is no lender)."""
+SPECTRUM_ANALYSIS_SPLIT_KEYS: tuple[str, ...] = (
+    "spectrum_mirrored",
+    "spectrum_notch_positions_mirrored",
+    "spectrum_notch_positions_linear",
+)
+
+
+def mode_reads_spectrum_analysis_split(mode_id: str) -> bool:
+    """Whether ``mode_id``'s FFT analysis zones are Spectrum's stored split (``SPECTRUM_ANALYSIS_SPLIT_KEYS``): a mode
+    with neither a Spectrum shaper of its own nor its own analysis notches (Sphere's). The one owner of that rule for
+    the activation's borrowed keys and ``widgets.spotify_visualizer.source_config_applier``."""
 
     descriptor = get_visualizer_mode_descriptor(mode_id)
-    if descriptor.mode_id in ("spectrum", "extruded_spectrum") or descriptor.technical_setting_suffixes is not None:
-        return ()
-    return ("spectrum_lane_transient_mix",)
+    owns_spectrum_shaper = descriptor.mode_id == "spectrum" or bool(descriptor.spectrum_shape_controls)
+    return not owns_spectrum_shaper and not descriptor.analysis_notch_setting
+
+
+def get_borrowed_setting_keys(mode_id: str) -> tuple[str, ...]:
+    """The stored keys of another mode's slice that ``mode_id``'s activation reads without borrowing that mode's
+    profile. The stored values, not ones resolved through Spectrum's preset (Spectrum is no lender):
+    - the Spectrum transient lane's mix, which the one shared BeatEngine carries for a mode with no technical suffixes
+      of its own (``widgets.spotify_visualizer.technical_config``);
+    - Spectrum's analysis split (``mode_reads_spectrum_analysis_split``), the FFT zone boundaries of a mode that has
+      none of its own (``widgets.spotify_visualizer.source_config_applier``)."""
+
+    descriptor = get_visualizer_mode_descriptor(mode_id)
+    keys: list[str] = []
+    if not (descriptor.mode_id in ("spectrum", "extruded_spectrum")
+            or descriptor.technical_setting_suffixes is not None):
+        keys.append("spectrum_lane_transient_mix")
+    if mode_reads_spectrum_analysis_split(descriptor.mode_id):
+        keys.extend(SPECTRUM_ANALYSIS_SPLIT_KEYS)
+    return tuple(keys)
 
 
 _MODE_SETTING_FAMILY_SUFFIXES: dict[str, tuple[str, ...]] = {

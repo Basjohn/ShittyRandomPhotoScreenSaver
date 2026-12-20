@@ -98,6 +98,8 @@ def resolve_mode_source_config(mode_id: str, kwargs: Mapping[str, Any]) -> dict[
         raise TypeError("visualizer source config must be a mapping")
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 
+    from core.settings.visualizer_mode_registry import mode_reads_spectrum_analysis_split
+
     descriptor = get_visualizer_mode_descriptor(str(mode_id).strip().lower())
     kwargs={**kwargs,'_source_raw_musical_signals':descriptor.raw_musical_signals}
     owns_spectrum_shaper = (
@@ -107,14 +109,15 @@ def resolve_mode_source_config(mode_id: str, kwargs: Mapping[str, Any]) -> dict[
     if not owns_spectrum_shaper:
         # Every unshaped mode uses the shared FFT/zone/transient path only.
         # Never project nodes, weights or Spectrum visual controls into it.
-        # Preserve the existing analysis split when callers supplied Spectrum
-        # source boundaries (historically also consumed by Bubble/Sine/etc.).
-        # Sphere has its own authored frequency-zone boundary authority.
+        # A mode without its own analysis notches reads Spectrum's stored
+        # analysis split, which its activation borrows
+        # (``get_borrowed_setting_keys``). Sphere has its own authored
+        # frequency-zone boundary authority.
         resolved = {
             key: value for key, value in kwargs.items()
             if key not in SPECTRUM_SOURCE_CONFIG_KEYS
         }
-        if descriptor.analysis_notch_setting:
+        if not mode_reads_spectrum_analysis_split(descriptor.mode_id):
             from core.settings.sphere_analysis_contract import normalize_sphere_analysis_notches
             analysis_notches = normalize_sphere_analysis_notches(
                 kwargs.get(
