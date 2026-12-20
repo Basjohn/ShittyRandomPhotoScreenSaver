@@ -61,14 +61,9 @@ class NativeHiddenScene:
     """
 
     def __init__(self, width: int, height: int, *, dpr: float = 1.0, timestamps: bool = False) -> None:
-        from PySide6.QtCore import QObject
-        from PySide6.QtQuick import QQuickItem
-
         from rendering.quick import bootstrap
-        from rendering.quick.scene_controller import QuickSceneFactory
         from rendering.quick.visualizer import native_capture
-        from rendering.quick.widgets.host import OrdinaryWidgetPresentationHost
-        from tools.native_transition_capture import _close_host_at_exit, ensure_application
+        from tools.native_transition_capture import ensure_application
 
         self.app = ensure_application()
         self.dpr = float(dpr)
@@ -80,8 +75,25 @@ class NativeHiddenScene:
         # host under it (``reserve_hidden_host``: a mode's own frame at its own size) is refused, not silently run.
         self.native = native_capture.claim_hidden_host(self, self.width, self.height, dpr=self.dpr,
                                                        timestamps=timestamps)
-        _close_host_at_exit()
+        self._closed = True                       # until built: a scene that fails part way is not closed twice
         self._owns_host = bool(timestamps)        # a timed host goes with the scene (the next untimed one is made again)
+        try:
+            self._build(width, height)
+        except BaseException:
+            native_capture.release_hidden_host(self)     # the claim never outlives a scene that did not come up
+            if self._owns_host and not self.native.closed:
+                bootstrap.close_native_hidden_host()
+            raise
+
+    def _build(self, width: int, height: int) -> None:
+        from PySide6.QtCore import QObject
+        from PySide6.QtQuick import QQuickItem
+
+        from rendering.quick.scene_controller import QuickSceneFactory
+        from rendering.quick.widgets.host import OrdinaryWidgetPresentationHost
+        from tools.native_transition_capture import _close_host_at_exit
+
+        _close_host_at_exit()
         self.owner = QObject()
         self.factory = QuickSceneFactory(self.owner)
         self.qml_context, self.root = self.factory.create_display_root(

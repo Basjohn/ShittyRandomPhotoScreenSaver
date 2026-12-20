@@ -35,3 +35,19 @@ def test_a_second_scene_waits_for_the_first(qt_app, native_core) -> None:
     finally:
         first.close()
     NativeHiddenScene(320, 180).close()
+
+
+def test_a_scene_that_fails_part_way_releases_its_claim(qt_app, native_core, monkeypatch) -> None:
+    from rendering.quick.scene_controller import QuickSceneFactory
+    from rendering.quick.visualizer import native_capture
+    from tools.surface_material_capture import NativeHiddenScene
+
+    def refuse(self, **kwargs):
+        raise RuntimeError("the scene did not come up")
+
+    monkeypatch.setattr(QuickSceneFactory, "create_display_root", refuse)
+    with pytest.raises(RuntimeError, match="did not come up"):
+        NativeHiddenScene(320, 180)
+    monkeypatch.undo()
+    native_capture.reserve_hidden_host(64, 64)          # not held by the failed scene
+    NativeHiddenScene(320, 180).close()
