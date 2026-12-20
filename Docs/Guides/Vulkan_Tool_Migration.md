@@ -244,6 +244,24 @@ Evidence: `.artifacts/handover/REPORT.md` (the worktree's) and the smokes' evide
 - The shipped `manifest.json`'s `generation` labels ("hidden Windows-QPA QQuickRenderControl worker") are shipped
   assets and stay until the next onboarding media change; they no longer describe the host.
 
+### Phase 2, batch 4b (20 Dec)
+
+From the Auditor's read of batch 4. Each behaviour change was seen failing first under a copy-aside control.
+
+- **`NativeHiddenScene` is the kept host's resident while it lives** (`native_capture.claim_hidden_host`, now with
+  `timestamps` for `--cost`; released in `close()`). A capture that would remake the host under it
+  (`reserve_hidden_host`) is refused with "holds a resident scene" at the request, not a closed-host error at the
+  scene's next frame. A second scene waits for the first. `tests/test_native_hidden_scene_resident.py`.
+- **`card_surface_capture`** draws each mode's frame before its scene exists (`render_visualizer_bars`). Its report
+  skips only a mode the capture seam refuses (`PreviewCaptureRejected`) or whose route the process's API cannot draw
+  (`NativeRouteFailed`, new in `native_capture`: Extruded Bubble on its OpenGL pin, which the old bare `except` also
+  reported as "skipped"); any other failure raises. `tests/test_card_surface_capture_bars.py`.
+- **The foundry's bars are run-scoped** (the module-level `_CARD_SNAPSHOTS` is gone; the build passes the card's
+  snapshot to its one builder). The generator's `GENERATION_LABELS` describe the native host and the transitions
+  worker is `--transitions-worker` / `"transitions"` (was `--gl-worker` / `"gl"`). The shipped `manifest.json` and PNGs
+  are untouched (media changes are proposed first): its labels stay stale until the next regeneration, and the test no
+  longer pins them.
+
 ## Rules every change keeps
 
 - **No visible window, ever.** The never-shown host only; never `d1_run` (the lead's) and never Display 0.
@@ -257,7 +275,9 @@ Evidence: `.artifacts/handover/REPORT.md` (the worktree's) and the smokes' evide
 ## Done means
 
 - No tool or test outside the OpenGL fallback's own checks builds a GL context or pins OpenGL (a target, not today:
-  `owner_render_parity`'s worker comparison still does).
+  `owner_render_parity`'s worker comparison still does). The named exceptions stay GL by contract: the "GL by contract"
+  list above, plus `tools/card_surface_capture.py` (pinned to OpenGL on purpose; the native core's hidden host on
+  OpenGL, so its Extruded Bubble card is skipped there) and `tools/conventions_identity.py`.
 - The two GL hosts are gone, or remain only for those named checks.
 - The chunked suite is green on Vulkan. Box 4's test review (waste, churn, durability) is recorded in Hygiene.
 - **The suite's wall time is part of that review (operator, 19 Dec):** 89 minutes on 19 Dec (1,473 files, 32

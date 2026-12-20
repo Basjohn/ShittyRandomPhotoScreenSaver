@@ -66,6 +66,7 @@ class NativeHiddenScene:
 
         from rendering.quick import bootstrap
         from rendering.quick.scene_controller import QuickSceneFactory
+        from rendering.quick.visualizer import native_capture
         from rendering.quick.widgets.host import OrdinaryWidgetPresentationHost
         from tools.native_transition_capture import _close_host_at_exit, ensure_application
 
@@ -75,11 +76,10 @@ class NativeHiddenScene:
         self.width, self.height = round(width * self.dpr), round(height * self.dpr)
         # The owner's one host (facts J1), timed for --cost; another size or timing than the kept one's: a tool's
         # choice, so the kept host is closed and made again (the product never does). The owner closes it at exit.
-        try:
-            self.native = bootstrap.native_hidden_host(self.width, self.height, dpr=self.dpr, timestamps=timestamps)
-        except ValueError:
-            bootstrap.close_native_hidden_host()
-            self.native = bootstrap.native_hidden_host(self.width, self.height, dpr=self.dpr, timestamps=timestamps)
+        # The scene is the host's resident while it lives (``claim_hidden_host``), so a capture that would close the
+        # host under it (``reserve_hidden_host``: a mode's own frame at its own size) is refused, not silently run.
+        self.native = native_capture.claim_hidden_host(self, self.width, self.height, dpr=self.dpr,
+                                                       timestamps=timestamps)
         _close_host_at_exit()
         self._owns_host = bool(timestamps)        # a timed host goes with the scene (the next untimed one is made again)
         self.owner = QObject()
@@ -150,6 +150,7 @@ class NativeHiddenScene:
         import shiboken6
 
         from rendering.quick import bootstrap
+        from rendering.quick.visualizer import native_capture
 
         if self._closed:
             return
@@ -166,8 +167,9 @@ class NativeHiddenScene:
         self.app.processEvents()
         if not self.native.closed:
             self.native.frames(1)                 # the core releases what the closed items held at this sync
-            if self._owns_host:
-                bootstrap.close_native_hidden_host()
+        native_capture.release_hidden_host(self)
+        if self._owns_host and not self.native.closed:
+            bootstrap.close_native_hidden_host()
 
 
 class MaterialScene:

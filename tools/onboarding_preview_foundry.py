@@ -870,16 +870,19 @@ def _preview_system_audio_osd(scene: "NativeHiddenScene", art: Path):
     return presentation
 
 
-def _preview_visualizers(scene: "NativeHiddenScene", art: Path):
-    """The real Visualizer card shell with canonical Spectrum bars composited inside."""
+def _preview_visualizers(scene: "NativeHiddenScene", art: Path, *, snapshot):
+    """The real Visualizer card shell with canonical Spectrum bars composited inside (``snapshot``: the run's
+    bars render, made before the scene took the core's host)."""
 
-    return _preview_visualizer_card(scene, art, "spectrum", snapshot=_CARD_SNAPSHOTS.pop("spectrum"))
+    return _preview_visualizer_card(scene, art, "spectrum", snapshot=snapshot)
 
 
 _CARD_BARS_SIZE: Final = (600, 250)
-# The card's bars are the native core's frame, drawn in its one hidden host before the scene takes that host
-# (the scene's size differs, so a bars render made while the scene is live closes the host under it).
-_CARD_SNAPSHOTS: dict[str, Any] = {}
+# What the manifest says made the assets: both workers draw in the native core's hidden host.
+GENERATION_LABELS: Final = {
+    "widgets": "native core hidden host, widget scene worker",
+    "transitions": "native core hidden host, transition worker",
+}
 
 
 def _preview_visualizer_card(scene: "NativeHiddenScene", art: Path, mode: str, *, snapshot, size=_CARD_BARS_SIZE):
@@ -1305,7 +1308,7 @@ def _build_widget_previews(output: Path, scratch: Path, *,
     # scene below then takes at the scene's.
     if not families or "visualizers" in families:
         width, height = _CARD_BARS_SIZE
-        _CARD_SNAPSHOTS["spectrum"] = _render_spectrum_preview(
+        card_snapshot = _render_spectrum_preview(
             art.parent / "card_spectrum_bars.png", width=width, height=height, mode="spectrum")
         _build_rendered_visualizer_previews(art, output, photo=photo, modes=visualizer_modes)
     scene = NativeHiddenScene(*_SCENE_SIZE, dpr=_PREVIEW_DPR)
@@ -1314,7 +1317,7 @@ def _build_widget_previews(output: Path, scratch: Path, *,
         for family_id, builder in _WIDGET_PREVIEWS.items():
             if families and family_id not in families:
                 continue
-            built = builder(scene, art)
+            built = builder(scene, art, **({"snapshot": card_snapshot} if family_id == "visualizers" else {}))
             if hasattr(built, "item"):
                 image = _capture_item(scene, built.item)
                 built.retire()
@@ -1328,6 +1331,10 @@ def _build_widget_previews(output: Path, scratch: Path, *,
     finally:
         scene.close()
     return rows
+
+
+class PreviewCaptureRejected(RuntimeError):
+    """A mode's fixture frame was refused by the production capture seam (the mode has no preview frame)."""
 
 
 def _build_spectrum_preview_snapshot(*, width: int, height: int, mode: str = "spectrum", settings=None):
@@ -1506,7 +1513,7 @@ def _build_spectrum_preview_snapshot(*, width: int, height: int, mode: str = "sp
         mode_reveal_ready=True,
     )
     if first is None:
-        raise RuntimeError("canonical Spectrum preview capture rejected its first fixture frame")
+        raise PreviewCaptureRejected("canonical Spectrum preview capture rejected its first fixture frame")
     state._has_pushed_first_frame = True
     state._display_bars = list(current_bars)
     if advance is not None:
@@ -1520,7 +1527,7 @@ def _build_spectrum_preview_snapshot(*, width: int, height: int, mode: str = "sp
         mode_reveal_ready=True,
     )
     if logical is None:
-        raise RuntimeError("canonical Spectrum preview capture rejected its settled fixture frame")
+        raise PreviewCaptureRejected("canonical Spectrum preview capture rejected its settled fixture frame")
     return compose_visualizer_render_snapshot(
         logical,
         presentation,
@@ -1650,9 +1657,9 @@ def _run_foundry_worker(
     output: Path,
     audit_log: Path,
 ) -> None:
-    if worker not in {"widgets", "gl"}:
+    if worker not in {"widgets", "transitions"}:
         raise ValueError(f"unknown foundry worker: {worker}")
-    option = "--widgets-worker" if worker == "widgets" else "--gl-worker"
+    option = "--widgets-worker" if worker == "widgets" else "--transitions-worker"
     completed = subprocess.run(
         [
             sys.executable,
@@ -1750,10 +1757,7 @@ def _manifest_payload(output: Path) -> dict[str, object]:
         "transitions": transitions,
         "visualizer_modes": visualizer_modes,
         "borderless": borderless,
-        "generation": {
-            "widgets": "hidden Windows-QPA QQuickRenderControl worker",
-            "gl": "hidden Windows-QPA QOffscreenSurface worker",
-        },
+        "generation": dict(GENERATION_LABELS),
         "total_bytes": total,
     }
 
@@ -1785,7 +1789,7 @@ def build(output: Path) -> dict[str, object]:
         staging.mkdir()
         audit_log = Path(temporary) / "guard_attempts.jsonl"
         _run_foundry_worker("widgets", staging, audit_log)
-        _run_foundry_worker("gl", staging, audit_log)
+        _run_foundry_worker("transitions", staging, audit_log)
         _apply_operator_sheet(staging)
         manifest = _write_manifest(staging)
         _raise_if_guard_attempts(audit_log)
@@ -1831,7 +1835,7 @@ def assemble_manifest(output: Path) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--gl-worker", action="store_true")
+    parser.add_argument("--transitions-worker", action="store_true")
     parser.add_argument("--widgets-worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--widgets-only", action="store_true")
     parser.add_argument("--family", action="append", help="limit --widgets-only to these families")
@@ -1866,7 +1870,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(assemble_manifest(args.output.resolve()), indent=2))
         return 0
     if not any((
-        args.gl_worker,
+        args.transitions_worker,
         args.widgets_worker,
         args.widgets_only,
         args.guard_probe,
@@ -1887,7 +1891,7 @@ def main(argv: list[str] | None = None) -> int:
                 load_credentials()
             except RuntimeError:
                 pass
-        elif args.gl_worker:
+        elif args.transitions_worker:
             output = args.output.resolve()
             output.mkdir(parents=True, exist_ok=True)
             _build_transition_previews(output)

@@ -29,10 +29,12 @@ def test_onboarding_preview_manifest_covers_visible_catalogues() -> None:
     assert {row["mode_id"] for row in manifest["visualizer_modes"]} == {
         mode.mode_id for mode in iter_visualizer_mode_descriptors()
     }
-    assert manifest["generation"] == {
-        "widgets": "hidden Windows-QPA QQuickRenderControl worker",
-        "gl": "hidden Windows-QPA QOffscreenSurface worker",
-    }
+    # The shipped file keeps the labels of the run that made it until the next media regeneration; the generator's
+    # own labels are what a run writes today.
+    from tools.onboarding_preview_foundry import GENERATION_LABELS
+    assert set(GENERATION_LABELS) == {"widgets", "transitions"}
+    assert all("native core" in label for label in GENERATION_LABELS.values())
+    assert set(manifest["generation"]) in ({"widgets", "gl"}, set(GENERATION_LABELS))
 
 
 def test_onboarding_preview_assets_match_declared_formats_and_dimensions() -> None:
@@ -81,7 +83,7 @@ def test_default_foundry_dispatches_isolated_qpa_workers(monkeypatch, tmp_path) 
     monkeypatch.setattr(onboarding_preview_foundry, "_write_manifest", manifest)
     result = onboarding_preview_foundry.build(tmp_path / "published")
 
-    assert [call[0] for call in calls] == ["widgets", "gl"]
+    assert [call[0] for call in calls] == ["widgets", "transitions"]
     assert calls[0][1] == calls[1][1]
     assert calls[0][2] == calls[1][2]
     assert result["format"] == "png"
@@ -96,16 +98,19 @@ def test_workers_start_on_the_platform_qpa_and_the_products_default_api(monkeypa
     from tools import onboarding_preview_foundry
 
     environments = []
+    options = []
 
-    def run(*_args, **kwargs):
+    def run(command, **kwargs):
+        options.append(command[2])
         environments.append(kwargs["env"])
         return SimpleNamespace(returncode=0, stderr="")
 
     monkeypatch.setattr(onboarding_preview_foundry.subprocess, "run", run)
     audit = tmp_path / "audit.jsonl"
     onboarding_preview_foundry._run_foundry_worker("widgets", tmp_path, audit)
-    onboarding_preview_foundry._run_foundry_worker("gl", tmp_path, audit)
+    onboarding_preview_foundry._run_foundry_worker("transitions", tmp_path, audit)
 
+    assert options == ["--widgets-worker", "--transitions-worker"]
     for environment in environments:
         assert "QT_QPA_PLATFORM" not in environment
         assert "QSG_RHI_BACKEND" not in environment
@@ -307,6 +312,7 @@ def test_the_widget_previews_draw_on_the_native_hidden_host_with_no_gl_host_of_t
     from tools import onboarding_preview_foundry as foundry
 
     assert not hasattr(foundry, "_HiddenQuickScene") and not hasattr(foundry, "open_hidden_gl_application")
+    assert not hasattr(foundry, "_CARD_SNAPSHOTS")                  # a run's bars belong to the run
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     rows = foundry._build_widget_previews(
