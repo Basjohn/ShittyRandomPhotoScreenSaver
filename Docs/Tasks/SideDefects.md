@@ -55,6 +55,3 @@ an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pai
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
-- [ ] **Old-account folders in the main checkout (20 Dec, after the reinstall).** `.artifacts/test-temp/*` and
-      `.artifacts/tmp/*` (about 30 folders, test temp from November) are real folders on F: that the new account cannot
-      read. Owner: the lead's next cleanup: take ownership elevated, check nothing cites them, delete.
