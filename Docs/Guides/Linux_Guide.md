@@ -28,7 +28,7 @@ srpss-dashboard /c                                            # Settings (also i
 srpss-dashboard                                               # the Dashboard itself
 ```
 
-`install.sh` puts the program in `~/.local/opt/srpss`, links `~/.local/bin/srpss-screensaver`, adds two menu entries and
+`install.sh` puts the program in `~/.local/opt/srpss-dashboard`, links `~/.local/bin/srpss-dashboard`, adds two menu entries and
 replaces the curated presets, themes and sounds in `~/.local/share/SRPSS` (the counterpart of the Windows
 installer's ProgramData step). `install.sh --uninstall` removes all of that and keeps your settings.
 
@@ -54,8 +54,8 @@ DEB package has passed installation or format acceptance. Settings and shared-da
 existing owners; no extra data registry is introduced.
 
 Release builds write no log by default. For the existing writable tarball installation, to enable the main log,
-create `srpss-screensaver.logging.cfg` containing `1` next to the installed `srpss-screensaver` binary;
-logs then go to `~/.local/opt/srpss/logs`.
+create `srpss-dashboard.logging.cfg` containing `1` next to the installed `srpss-dashboard` binary;
+logs then go to `~/.local/opt/srpss-dashboard/logs`.
 
 The admitted packaging work is in `Linux_Plan.md` §2 D. DEB, AppImage and Flatpak are **not claimed shipped**
 by this guide. DEB should install via `sudo apt install ./<package>.deb` (APT resolves declared system
@@ -68,8 +68,7 @@ paths rather than sidecar writes next to the binary.
 
 For an intentionally rebuilt DEB with the same package version, use
 `sudo apt install --reinstall ./<package>.deb`; an ordinary install can leave the already installed version in
-place. Verify `/usr/lib/srpss-dashboard/payload/rendering/native/product_native_identity.json` (or the Screensaver
-equivalent) against the intended compiled source, rather than treating the version string as build identity.
+place. Verify `/usr/lib/srpss-dashboard/payload/rendering/native/product_native_identity.json` against the intended compiled source, rather than treating the version string as build identity.
 
 The Build Runner's Linux Dashboard job brings down the Dashboard DEB as
 `release/linux/deb-debian13/srpss-dashboard_<version>_amd64.deb`; after installation run `srpss-dashboard` (or
@@ -82,19 +81,15 @@ extracts, runs its own application and removes that temporary tree on exit; this
 mounting remains a separate acceptance item. Both launchers forward `/c` for Settings or `/s` for run mode and share the
 profile's user-owned Settings/data rather than writing the payload.
 
-## 3. Use it as a screensaver
+## 3. There is no Linux screensaver
 
-Linux has no common screensaver API, so an idle daemon starts the saver after a timeout, and SRPSS exits on
-mouse or keyboard input as on Windows:
-
-| Session | Add to the session's autostart |
-| --- | --- |
-| X11 (most desktops, i3, Openbox) | `xset s 600` and `xss-lock -- srpss-screensaver /s &` |
-| Wayland: sway, niri, river | `swayidle -w timeout 600 'srpss-screensaver /s'` |
-| Wayland: Hyprland | a `hypridle` listener with `on-timeout = srpss-screensaver /s` |
-
-GNOME and KDE lock screens are separate and keep working. `/p` (preview inside the Windows screensaver
-dialog) does not exist on Linux.
+Linux ships the Dashboard only. Wayland has no screensaver protocol, so the Screensaver is never built for Linux and
+there is nothing to wire into an idle daemon (`xss-lock`, `swayidle`, `hypridle`); GNOME and KDE lock screens are
+separate and keep working. An older release did ship one: if an old install is still on disk, remove it by running
+that release's `install.sh --uninstall`, or by hand: `rm -rf ~/.local/opt/srpss`,
+`rm -f ~/.local/bin/srpss-screensaver ~/.local/share/applications/srpss-screensaver*.desktop`, and delete any idle
+daemon line that starts `srpss-screensaver /s`. Installing or uninstalling the Dashboard never touches it and keeps the
+shared curated data in `~/.local/share/SRPSS` while it exists.
 
 ## 4. Where things live
 
@@ -180,9 +175,9 @@ frozen layout. The module workflow separately runs the canonical import check an
 the inventory and staged bytes.
 
 For a built standalone payload,
-`python tools/linux_payload_inventory.py --payload /absolute/payload --profile screensaver --output /absolute/task/payload.json`
+`python tools/linux_payload_inventory.py --payload /absolute/payload --output /absolute/task/payload.json`
 inspects every ELF using `readelf` and the shared parser. Its bundled-provider candidates and external requirements are
-audit inputs, not proof of loader resolution or a publication gate; the selected profile binary and native module must
+audit inputs, not proof of loader resolution or a publication gate; the Dashboard binary and native module must
 exist. `--readelf /absolute/inspection-wrapper` supports private extracted tooling without changing environment
 variables or installing system packages. Inspection requires GNU binutils; it is a packaging-tool dependency, not an
 application runtime dependency.
@@ -201,18 +196,18 @@ native/frozen products):
 
 ```bash
 scripts/linux/setup.sh --system-deps --build
-scripts/linux/build.sh --profile dashboard \
+scripts/linux/build.sh \
   --native-artifact /absolute/exact-native-run-artifact \
   --native-run-id NATIVE_RUN_ID --native-run-attempt RUN_ATTEMPT \
   --native-run-receipt /absolute/native-run-identity.json \
   --product-commit FULL_PRODUCT_COMMIT
-.venv-linux/bin/python tools/linux_smoke_dist.py /absolute/dashboard-payload --profile dashboard --backend vulkan
+.venv-linux/bin/python tools/linux_smoke_dist.py /absolute/dashboard-payload --backend vulkan
 ```
 
-Select `screensaver` instead for that product. Supply the original downloaded native artifact (including its
+Supply the original downloaded native artifact (including its
 manifest), exact GitHub API run receipt, run ID/attempt and full product commit; the workflow owns acquiring these
-inputs. `scripts/linux/build.sh --profile dashboard --dry-run` prints declarations without compiling or requiring
-native acquisition. Smoke only the affected profile/backend; do not run every combination routinely.
+inputs. `scripts/linux/build.sh --dry-run` prints declarations without compiling or requiring
+native acquisition. Smoke only the affected backend; do not run every combination routinely.
 
 The build reads its Nuitka declarations and Qt size exclusions from the Windows build scripts (comments
 skipped), so new Windows includes reach Linux automatically; `tests/test_build_linux_declarations.py` runs on
@@ -249,8 +244,8 @@ smoke covers the same bytes as the tarball and the unpacked AppImage. Both Linux
 Windows jobs;
 the remote build path requires no local Linux compiler or running WSL. WSL is a separate testing lane (§10).
 Dashboard installs to `~/.local/opt/srpss-dashboard` and links `~/.local/bin/srpss-dashboard`; recognized legacy
-`srpss-mc` migration follows §2. Screensaver retains its `~/.local/opt/srpss` installation identity.
-Both profiles share curated presets/themes but keep separate settings (`SRPSS` versus `SRPSS_Dashboard`).
+`srpss-mc` migration follows §2. An older Screensaver install (§3) keeps its `~/.local/opt/srpss` identity and shares the
+curated presets/themes, but keeps separate settings (`SRPSS` versus `SRPSS_Dashboard`).
 The branch must be pushed. Dispatch requires the exact accepted Linux native run ID; Build Runner reads it from
 the locally accepted native manifest. The workflow verifies the original run and compiled-input compatibility
 before packaging. The frozen loading and installed-product checks remain separate validation gates.
@@ -451,7 +446,7 @@ test stage and verify its commit/profile/hash before extraction. Use `tools/linu
 product (private HOME/XDG profile); the native-aware smoke now verifies carried native identity/Qt origins and runtime
 bytes, native visualizer draw/swap plus interior native background observations and a nonfailed completed transition
 outcome in a clean trace, detailed wallpaper and Settings liveness. It uses explicit xcb on private Xvfb, not a WSLg
-window. Choose `--profile` and `--backend vulkan|opengl` to run only the needed case. Cumulative background observations
+window. Choose `--backend vulkan|opengl` to run only the needed case. Cumulative background observations
 are smoke evidence, not exact transition pixel parity; actual frozen execution remains unproved until a product is built
 and this check passes. Do not run a destructive install/uninstall on the operator's real Debian home. DEB
 package-manager tests belong in a disposable clean runner/container or specifically approved isolated instance.
@@ -503,7 +498,7 @@ and dependency checks; launcher/data-path changes additionally require installed
 Run the expensive clean-baseline/format matrix when those boundaries change, not for every small product edit.
 Never treat a reused receipt as current if its bound source, stage inventory or runtime-input bytes changed.
 
-`python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-dashboard-x86_64 --profile dashboard --layout deb --output /absolute/new-stage`
+`python tools/linux_package_stage.py --payload /absolute/SRPSS-<version>-linux-dashboard-x86_64 --layout deb --output /absolute/new-stage`
 stages an existing compiled payload. Use the matching canonical payload directory, or `--layout appdir` to add `AppRun`
 and root desktop/icon files. The command requires the packaged native probe and ELF inventory (`readelf`);
 `--readelf /absolute/private-wrapper` selects inspection tooling without changing PATH or environment configuration.
@@ -552,8 +547,8 @@ Build dependency receipts on the intended distribution baseline: Debian metadata
 names which differ from Ubuntu. A successful Debian install does not establish Ubuntu compatibility.
 
 For an already installed package, check its real launcher without installing a tarball:
-`python tools/linux_smoke_dist.py /usr/lib/srpss-dashboard/payload --profile dashboard --launcher /usr/bin/srpss-dashboard --backend vulkan`.
-Select Screensaver's corresponding paths and profile separately. The harness seeds an isolated HOME/XDG profile through
+`python tools/linux_smoke_dist.py /usr/lib/srpss-dashboard/payload --launcher /usr/bin/srpss-dashboard --backend vulkan`.
+The harness seeds an isolated HOME/XDG profile through
 the launcher, verifies the actual payload/native identity, and checks hidden `/s` drawing, transition completion and
 `/c` liveness. It does not alter the operator's profile or prove GPU performance.
 
@@ -590,18 +585,18 @@ Where FUSE launch is unavailable, verify extraction explicitly:
 python tools/linux_appimage_extract.py --image /absolute/SRPSS-dashboard-x86_64.AppImage \
   --stage /absolute/appdir-stage --receipt /absolute/dashboard-image.json --output /absolute/new-extracted
 python tools/linux_smoke_dist.py /absolute/new-extracted/usr/lib/srpss-dashboard/payload \
-  --profile dashboard --launcher /absolute/new-extracted/AppRun --backend vulkan
+  --launcher /absolute/new-extracted/AppRun --backend vulkan
 ```
 
 The extraction verifier binds the image to its assembly receipt and exact stage. It permits only the upstream
 runtime's recorded directory-mode conversion to 0700 and the generated relative `.DirIcon`; file hashes, file
 modes, other links and runtime entries remain exact. Its sibling audit receipt stays outside the runtime tree.
-Select Screensaver's corresponding profile and paths separately. The existing hidden smoke owns first launch,
+The existing hidden smoke owns first launch,
 native identity, `/s` drawing/transition and `/c`; do not add another initializer or rerun every visualizer.
 Extraction is not a normal FUSE mount/launch proof. Test executable launch and relocation on a FUSE-capable host
 when available, retaining that evidence separately. Never silently turn a normal launch failure into a pass.
 
 AppImage still needs a compatible host ABI and graphics loader/ICD, desktop libraries from the payload inventory,
 and `parec`/`pactl` (`pulseaudio-utils` on Debian) for capture/control. The format does not bundle libc or drivers,
-create an audio/session bus, install desktop entries automatically, or make the Screensaver an idle service.
+create an audio/session bus, install desktop entries automatically, or make the Dashboard an idle service.
 Keep any idle/desktop integration user-controlled and use a stable user-managed image path where needed.
