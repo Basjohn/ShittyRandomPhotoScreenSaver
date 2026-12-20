@@ -39,7 +39,7 @@ def _converge(evaluator, at, values, limit=5000):
             return frames
 
 
-def test_every_spectrum_owned_edit_rewinds_without_reconfiguring_and_replays_exactly(qt_app):
+def test_every_spectrum_owned_edit_rewinds_without_reconfiguring_and_replays_exactly(qt_app, decode_each_clip_once):
     """Pristine rewind + restyle equals the production replay under the edited values, key by key."""
     clip = shipped_clip()
     values = canonical_section()

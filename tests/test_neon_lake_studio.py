@@ -323,7 +323,7 @@ def _answers(data):
     return [(s["now_ts"], s["answers"]) for s in data["steps"]]
 
 
-def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app):
+def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app, decode_each_clip_once):
     """Every key the Studio treats as mode-owned (instant, no re-analysis), Terrain Reaction's switch and amounts
     included, leaves every engine answer of the production replay unchanged; the 3D Detail tier neither."""
     clip = shipped_clip().description
@@ -352,7 +352,7 @@ def test_reaction_reads_are_recorded_even_while_it_is_off_negative_control(qt_ap
         assert not any(name in s["answers"] for s in lacking["steps"]), name
 
 
-def test_engine_owned_edits_change_the_engine_answers_negative_control(qt_app):
+def test_engine_owned_edits_change_the_engine_answers_negative_control(qt_app, decode_each_clip_once):
     """The other direction: an engine-owned edit (shape, lanes, Response sliders, analysis) changes the answers and
     the key, which is what sends it to the worker; the two sets partition the mode's stored keys."""
     clip = shipped_clip().description

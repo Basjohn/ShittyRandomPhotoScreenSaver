@@ -301,6 +301,31 @@ def vulkan_run(run_on):
     run_on("vulkan")
 
 
+_DECODED_CLIPS: dict = {}
+
+
+@pytest.fixture
+def decode_each_clip_once(monkeypatch):
+    """A Studio replay test that replays the same shipped clip many times decodes it once per process.
+
+    ``engine_answers.extract`` decodes its whole clip on every call (about 0.8 s, most of a 1 s replay); the frames are
+    immutable and the replay filters a copy, so the answers are identical. Keyed on the file's size and mtime."""
+    from ui.studio import engine_answers
+    real = engine_answers.load_source
+
+    def load(source):
+        text = str(source)
+        if text.startswith(engine_answers.SYNTHETIC_PREFIX):
+            return real(source)
+        stat = Path(text).stat()
+        key = (text, stat.st_size, stat.st_mtime_ns)
+        if key not in _DECODED_CLIPS:
+            _DECODED_CLIPS[key] = real(source)
+        return _DECODED_CLIPS[key]
+
+    monkeypatch.setattr(engine_answers, "load_source", load)
+
+
 @pytest.fixture(autouse=True)
 def _no_unpatched_modal_popup():
     _POPUP_GUARD["shown"].clear()

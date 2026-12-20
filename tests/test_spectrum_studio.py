@@ -256,7 +256,7 @@ def _answers(data):
     return [(s["now_ts"], s["answers"]) for s in data["steps"]]
 
 
-def test_spectrum_owned_edits_leave_the_engine_answers_unchanged(qt_app):
+def test_spectrum_owned_edits_leave_the_engine_answers_unchanged(qt_app, decode_each_clip_once):
     """Every key the Studio treats as Spectrum-owned (instant, no re-analysis) leaves every engine answer of the
     production replay unchanged, so no Spectrum-owned edit can need the worker."""
     clip = shipped_clip().description
@@ -271,7 +271,7 @@ def test_spectrum_owned_edits_leave_the_engine_answers_unchanged(qt_app):
         assert _answers(extract(clip, edited, seconds=1.0)) == baseline, key
 
 
-def test_engine_owned_edits_change_the_engine_answers_negative_control(qt_app):
+def test_engine_owned_edits_change_the_engine_answers_negative_control(qt_app, decode_each_clip_once):
     """The other direction: an engine-owned edit (shape, lanes, Audio sliders, analysis) changes the answers and
     the key, which is what sends it to the worker."""
     clip = shipped_clip().description
