@@ -5,6 +5,7 @@ that both Linux products publish different artifacts and that their installed se
 """
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -236,7 +237,10 @@ def _native_artifact(root: Path) -> Path:
     (payload / "shaders").mkdir(parents=True)
     (payload / "_srpss_native_core.abi3.so").write_bytes(b"native core stand-in")
     (payload / "shaders" / "scene.spv").write_bytes(b"shader stand-in")
-    (root / "remote_build_manifest.json").write_text('{"github_run_id": "4242"}', encoding="utf-8")
+    # Packaging ships what the manifest lists (tools/linux_build.py stage_native_payload), so the stand-in lists both.
+    files = {f"release/linux/native_module/{name}": {} for name in ("_srpss_native_core.abi3.so", "shaders/scene.spv")}
+    (root / "remote_build_manifest.json").write_text(json.dumps({"github_run_id": "4242", "files": files}),
+                                                     encoding="utf-8")
     return root
 
 
