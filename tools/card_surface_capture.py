@@ -2,9 +2,8 @@
 
 The card-surface acceptance pass (Docs/Architecture/Card_Surface_Materials.md 3.3, 3.4): each
 widget family and each carded Visualizer mode is placed alone on a real wallpaper in the hidden
-production ``DisplayScene`` (``tools/surface_material_capture.MaterialScene``: ``QQuickRenderControl``
-into a hidden GL texture, Windows QPA, no window is shown or mapped) and captured on Normal and
-the given materials. Each capture is the card cropped with its shadow margin, a lossless PNG.
+production ``DisplayScene`` (``tools/surface_material_capture.MaterialScene``: the native core's hidden host,
+pinned to OpenGL here, no window is shown or mapped) and captured on Normal and the given materials. Each capture is the card cropped with its shadow margin, a lossless PNG.
 
     python tools/card_surface_capture.py --label before [--materials normal glass acrylic]
     python tools/card_surface_capture.py --sheet BEFORE_DIR AFTER_DIR --label sheets
@@ -36,6 +35,8 @@ MARGIN = 28
 VISUALIZER_MODES = ("spectrum", "devcurve", "oscilloscope", "bubble", "shockwave_grid", "extruded_bubble",
                     "waveform_ribbon")
 VISUALIZER_SIZE = (600, 250)
+#: The one mode this tool's OpenGL pin cannot draw (its route needs Vulkan): its failed route is a skip, any other's is real.
+API_BOUND_MODE = "extruded_bubble"
 
 
 def _clock(scene, art, *, mode: str, **overrides):
@@ -312,15 +313,40 @@ def capture_widgets(material_scene, art: Path, materials, output: Path, only=Non
     return report
 
 
-def capture_visualizers(material_scene, art: Path, materials, output: Path, *, fill_variants: bool) -> dict:
-    """The real Visualizer card shell in the scene, each mode's canonical render composited inside
-    (the mode's pixels sit above the card fill, so the composite is what the display shows)."""
+def render_visualizer_bars(art: Path) -> dict:
+    """Each mode's canonical render (``mode`` -> snapshot, its bars written beside ``art``), or the reason the mode
+    has none (a str). Drawn before any scene exists: a mode's own frame takes the core's one hidden host at its own
+    size, which a live scene holds. Only a mode the capture seam refuses, or whose route the process's API cannot
+    draw (``API_BOUND_MODE``: Extruded Bubble on this tool's OpenGL pin), is skipped; any other failure is real."""
+
+    from rendering.quick.visualizer.native_capture import NativeRouteFailed
+
+    from tools import onboarding_preview_foundry as foundry
+
+    width, height = VISUALIZER_SIZE
+    bars = {}
+    for mode in VISUALIZER_MODES:
+        try:
+            bars[mode] = foundry._render_spectrum_preview(art.parent / f"{mode}_bars.png", width=width, height=height,
+                                                          mode=mode)
+        except (foundry.PreviewCaptureRejected, NativeRouteFailed) as error:
+            if isinstance(error, NativeRouteFailed) and mode != API_BOUND_MODE:
+                raise
+            bars[mode] = f"skipped: {type(error).__name__}: {error}"
+            print("skip", mode, error, flush=True)
+    return bars
+
+
+def capture_visualizers(material_scene, art: Path, materials, output: Path, *, fill_variants: bool,
+                        snapshots: dict) -> dict:
+    """The real Visualizer card shell in the scene, each mode's canonical render (``snapshots``, from
+    ``render_visualizer_bars``) composited inside (the mode's pixels sit above the card fill, so the composite is what
+    the display shows)."""
 
     from PIL import Image
     from PySide6.QtCore import QRectF
     from PySide6.QtGui import QColor
     from PySide6.QtQuick import QQuickItem
-    from tools import onboarding_preview_foundry as foundry
     from widgets.spotify_visualizer.presentation_geometry import VisualizerShellPolicy
 
     scene = material_scene.scene
@@ -328,11 +354,9 @@ def capture_visualizers(material_scene, art: Path, materials, output: Path, *, f
     width, height = VISUALIZER_SIZE
     for mode in VISUALIZER_MODES:
         bars_path = art.parent / f"{mode}_bars.png"
-        try:
-            snapshot = foundry._render_spectrum_preview(bars_path, width=width, height=height, mode=mode)
-        except Exception as error:
-            report[mode] = f"skipped: {type(error).__name__}: {error}"
-            print("skip", mode, error, flush=True)
+        snapshot = snapshots[mode]
+        if isinstance(snapshot, str):
+            report[mode] = snapshot
             continue
         presentation = snapshot.presentation
         style = presentation.shell_style
@@ -527,7 +551,7 @@ def main(argv: list[str] | None = None) -> int:
     from rendering.quick.bootstrap import configure_quick_graphics
 
     if os.environ.get("QT_QPA_PLATFORM", "").lower() not in ("", "windows"):
-        raise SystemExit("needs the Windows QPA (hidden GL); nothing is ever shown")
+        raise SystemExit("needs the platform's own QPA (no QT_QPA_PLATFORM override); nothing is ever shown")
     if args.borderless:
         apply_borderless()
     configure_quick_graphics(backend="opengl", reason="card-surface-capture")   # its subject: a hidden GL texture
@@ -539,6 +563,8 @@ def main(argv: list[str] | None = None) -> int:
     with artifact_paths.scratch("card_surface_capture") as scratch:
         art = foundry._gradient_art(scratch / "media_art.png", (480, 480), ("#27336e", "#e7678a"), 1)
         smc.activate_theme(args.theme)
+        only = set(args.only or ())
+        bars = render_visualizer_bars(art) if not args.media_controls and (not only or "visualizer" in only) else {}
         material_scene = smc.MaterialScene(*smc.SCENE)
         report = {"theme": args.theme, "wallpaper": args.wallpaper.name, "materials": args.materials}
         try:
@@ -557,13 +583,12 @@ def main(argv: list[str] | None = None) -> int:
                         material_scene.close()
                 (output / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
                 return 0
-            only = set(args.only or ())
             widgets_only = only - {"visualizer"}
             if not only or widgets_only:
                 report["widgets"] = capture_widgets(material_scene, art, args.materials, output, widgets_only)
             if not only or "visualizer" in only:
                 report["visualizers"] = capture_visualizers(material_scene, art, args.visualizer_materials, output,
-                                                            fill_variants=args.fill_variants)
+                                                            fill_variants=args.fill_variants, snapshots=bars)
         finally:
             material_scene.close()
     (output / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

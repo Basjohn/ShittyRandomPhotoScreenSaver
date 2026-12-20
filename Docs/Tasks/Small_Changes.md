@@ -31,8 +31,8 @@ Left from the Kelp Habitat merge, done first:
         (`rendering/native/hosts.py::HiddenHost`, the core's readback as in `native/core/python/host_check.py` and
         `tools/visualizer_replay/native_stream_player.py`): the two GL hidden hosts everything else leans on,
         `tools/expanded_visualizer_evidence.py` (`HiddenDisplayHost`: moved 19 Dec, Phase 1, onto the native core's kept
-        host; its tool pin flipped) and `tools/onboarding_preview_foundry.py` (its own `_HiddenQuickScene` GL host, pin,
-        pops `QSG_RHI_BACKEND`); their dependents `now_playing_edit_sheet.py`, `expanded_display_styles_evidence.py`,
+        host; its tool pin flipped) and `tools/onboarding_preview_foundry.py` (its own `_HiddenQuickScene` GL host:
+        moved 20 Dec, batch 4); their dependents `now_playing_edit_sheet.py`, `expanded_display_styles_evidence.py`,
         `card_surface_capture.py`, `qtquick_achievement_pulse_smoke.py`, `neon_lake_capture.py` (check whether its
         snapshot builder needs the GL host), `native_schema_check.py` and
         `visualizer_replay/{coverage_windows, engine_main_cost, engine_read_audit, live_engine_cost, live_engine_gate}.py`;

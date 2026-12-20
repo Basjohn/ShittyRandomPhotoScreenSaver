@@ -51,7 +51,7 @@ class NativeHiddenScene:
     """The production ``DisplayScene`` in the process's hidden host of the native core (N5.2h: the wallpaper and the
     surface backdrop are the core's on both APIs, so a scene without it has neither).
 
-    The face of the foundry's ``_HiddenQuickScene`` (``root``, ``find``, ``host``, ``qml_context``, ``owner``,
+    The scene face the foundry's previews and the smoke tools use (``root``, ``find``, ``host``, ``qml_context``, ``owner``,
     ``factory``, ``window``, ``dpr``, ``render``, ``settle``, ``read``, ``close``), drawn the way
     ``tools.native_transition_capture.NativeTransitionCapture`` draws: the scene root is the content of
     ``bootstrap.native_hidden_host`` (the core's render control on its own render thread; never shown), kept at one
@@ -61,13 +61,9 @@ class NativeHiddenScene:
     """
 
     def __init__(self, width: int, height: int, *, dpr: float = 1.0, timestamps: bool = False) -> None:
-        from PySide6.QtCore import QObject
-        from PySide6.QtQuick import QQuickItem
-
         from rendering.quick import bootstrap
-        from rendering.quick.scene_controller import QuickSceneFactory
-        from rendering.quick.widgets.host import OrdinaryWidgetPresentationHost
-        from tools.native_transition_capture import _close_host_at_exit, ensure_application
+        from rendering.quick.visualizer import native_capture
+        from tools.native_transition_capture import ensure_application
 
         self.app = ensure_application()
         self.dpr = float(dpr)
@@ -75,13 +71,29 @@ class NativeHiddenScene:
         self.width, self.height = round(width * self.dpr), round(height * self.dpr)
         # The owner's one host (facts J1), timed for --cost; another size or timing than the kept one's: a tool's
         # choice, so the kept host is closed and made again (the product never does). The owner closes it at exit.
-        try:
-            self.native = bootstrap.native_hidden_host(self.width, self.height, dpr=self.dpr, timestamps=timestamps)
-        except ValueError:
-            bootstrap.close_native_hidden_host()
-            self.native = bootstrap.native_hidden_host(self.width, self.height, dpr=self.dpr, timestamps=timestamps)
-        _close_host_at_exit()
+        # The scene is the host's resident while it lives (``claim_hidden_host``), so a capture that would close the
+        # host under it (``reserve_hidden_host``: a mode's own frame at its own size) is refused, not silently run.
+        self.native = native_capture.claim_hidden_host(self, self.width, self.height, dpr=self.dpr,
+                                                       timestamps=timestamps)
+        self._closed = True                       # until built: a scene that fails part way is not closed twice
         self._owns_host = bool(timestamps)        # a timed host goes with the scene (the next untimed one is made again)
+        try:
+            self._build(width, height)
+        except BaseException:
+            native_capture.release_hidden_host(self)     # the claim never outlives a scene that did not come up
+            if self._owns_host and not self.native.closed:
+                bootstrap.close_native_hidden_host()
+            raise
+
+    def _build(self, width: int, height: int) -> None:
+        from PySide6.QtCore import QObject
+        from PySide6.QtQuick import QQuickItem
+
+        from rendering.quick.scene_controller import QuickSceneFactory
+        from rendering.quick.widgets.host import OrdinaryWidgetPresentationHost
+        from tools.native_transition_capture import _close_host_at_exit
+
+        _close_host_at_exit()
         self.owner = QObject()
         self.factory = QuickSceneFactory(self.owner)
         self.qml_context, self.root = self.factory.create_display_root(
@@ -150,23 +162,27 @@ class NativeHiddenScene:
         import shiboken6
 
         from rendering.quick import bootstrap
+        from rendering.quick.visualizer import native_capture
 
         if self._closed:
             return
         self._closed = True
-        self.host.retire_all()
-        if not self.native.closed:
-            self.native.set_content(None)
-        if shiboken6.isValid(self.root):
-            self.root.setParentItem(None)
-            self.root.deleteLater()
-        self.qml_context.deleteLater()
-        self.owner.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        self.app.processEvents()
-        if not self.native.closed:
-            self.native.frames(1)                 # the core releases what the closed items held at this sync
-            if self._owns_host:
+        try:
+            self.host.retire_all()
+            if not self.native.closed:
+                self.native.set_content(None)
+            if shiboken6.isValid(self.root):
+                self.root.setParentItem(None)
+                self.root.deleteLater()
+            self.qml_context.deleteLater()
+            self.owner.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            self.app.processEvents()
+            if not self.native.closed:
+                self.native.frames(1)             # the core releases what the closed items held at this sync
+        finally:
+            native_capture.release_hidden_host(self)    # a step that raised never leaves the claim held for good
+            if self._owns_host and not self.native.closed:
                 bootstrap.close_native_hidden_host()
 
 
@@ -946,8 +962,9 @@ def main(argv: list[str] | None = None) -> int:
 
     from tools import onboarding_preview_foundry as foundry
 
-    app = foundry.open_hidden_gl_application("surface-material-capture")
-    del app
+    from tools.native_transition_capture import ensure_application
+
+    ensure_application()
 
     args.output.mkdir(parents=True, exist_ok=True)
     # The preview builders write their fixture images (avatars, stories) beside the art: keep them

@@ -1,4 +1,5 @@
-"""``owner_render_parity --native --native-only --api vulkan``: what the Vulkan run refuses, how the native-only compare
+"""``owner_render_parity --api vulkan``: the worker comparison is drawn on Vulkan too (the process's default API, the
+core's hidden host); what the native compare on Vulkan refuses, how the native-only compare
 reads a baseline's hashes, and how the Vulkan host's frame wait ends (a draw, warm-up, rejection or retirement)."""
 from __future__ import annotations
 
@@ -32,9 +33,13 @@ def test_opengl_is_never_refused_here() -> None:
                                        placements=["display", "odd"])) is None
 
 
-@pytest.mark.parametrize("over", [{"native": False, "native_only": False},
-                                  {"placements": ["display", "overscan"]}])
-def test_vulkan_refuses_what_it_does_not_draw(over) -> None:
+def test_the_worker_comparison_is_not_refused_on_vulkan() -> None:
+    assert parity.vulkan_refusal(_args(native=False, native_only=False, placements=["display", "overscan"])) is None
+
+
+@pytest.mark.parametrize("over", [{"placements": ["display", "overscan"]}, {"native_only": False,
+                                                                           "placements": ["odd"]}])
+def test_vulkan_refuses_what_the_native_compare_does_not_draw(over) -> None:
     assert parity.vulkan_refusal(_args(**over)) is not None
 
 

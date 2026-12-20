@@ -12,7 +12,7 @@ The bars run the display manager's real Edit entry, Save, Cancel, Settings and c
 stand-in host, as ``test_visualizer_expansion_fullscreen_edit`` does), the real takeover coordinator, the real
 ``QuickCustomLayoutOwner`` with its one session, and a real ``SettingsManager`` in ``tmp_path``. The other display is
 a real Quick display unit with a real clock family (an unshown runtime, never shown); the expanded display is the
-production scene in the hidden ``QQuickRenderControl`` host with the display-wide card drawn. Two logical screens
+production scene in the native core's hidden host (``HiddenDisplayHost``) with the display-wide card drawn. Two logical screens
 side by side give the two displays their identities. Every value a test writes is test-owned.
 """
 from __future__ import annotations
@@ -29,9 +29,7 @@ WIDTH, HEIGHT = 1280, 720
 
 
 @pytest.fixture
-def display(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def display(qt_app, native_core):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
     host = HiddenDisplayHost(WIDTH, HEIGHT, dpr=1.0)

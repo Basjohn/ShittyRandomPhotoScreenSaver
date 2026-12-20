@@ -4,8 +4,8 @@ Operator, 8 Nov: the preset's name in Title Case fading in and out gently when i
 fading in and out very gently when the track changes; the artwork with the themed border, the text white with a
 customizable font; any corner, Always Show, Media Controls and a Card as options.
 
-These bars run the production ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` and ``QuickSceneController`` in a
-hidden ``QQuickRenderControl`` host (``tools/expanded_visualizer_evidence.HiddenDisplayHost``; no window is shown):
+These bars run the production ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` and ``QuickSceneController`` in the
+native core's hidden host (``tools/expanded_visualizer_evidence.HiddenDisplayHost``; no window is shown):
 
 * dormant: nothing of the overlays exists (no item, no Media subscription) unless the display-wide card is drawn,
   and undrawing removes it all again;
@@ -96,9 +96,7 @@ class _Media(QObject):
 
 
 @pytest.fixture
-def display(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def display(qt_app, native_core):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
     host = HiddenDisplayHost(WIDTH, HEIGHT, dpr=1.0)

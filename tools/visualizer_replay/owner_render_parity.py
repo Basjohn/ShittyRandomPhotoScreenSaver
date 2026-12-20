@@ -18,8 +18,9 @@ compares what those frames *draw*, at settings no shipped default has:
   through the owner's crossfade) with the presentation inputs the capture reads laid over it: a reflected photograph
   from the start for the reflecting modes and a held-key orbit for the 3D modes.
 - **Rendered pixels** (``SceneMirror``): the production ``DisplayScene.qml``, ``QuickSceneController``,
-  ``VisualizerRenderItem`` and mode render node drawn through ``QQuickRenderControl`` into a hidden GL texture
-  (``expanded_visualizer_evidence.HiddenDisplayHost``: the window is never shown or mapped). The owner's own unshown
+  ``VisualizerRenderItem`` and mode render node drawn in the native core's hidden host (``expanded_visualizer_evidence.
+  HiddenDisplayHost``, on the process's API: Vulkan by default, ``--api opengl`` for the fallback; the window is never
+  shown or mapped). The owner's own unshown
   scene forwards the calls that decide what is drawn (the render source it binds, each presentation record it
   commits, each present request, a retained-frame drop) to that scene, which is therefore the single consumer of
   the owner's real render bridge. Every input's presentation is drawn and read back, on both paths, in the same order (a render node's GPU
@@ -58,7 +59,7 @@ each frame's hash written as it is drawn; with ``--against``, every frame whose 
 composite's tolerance, went with the Python renderer (one renderer); its tolerance (``composite_tolerance``,
 ``rule_a_frame``, ``RULE_A_*``) stays the shared judge of two drawn frames.
 
-Offscreen GL on this machine's GPU: not physical acceptance (no real window, display timing, device or load).
+Hidden host on this machine's GPU: not physical acceptance (no real window, display timing, device or load).
 """
 from __future__ import annotations
 
@@ -1832,8 +1833,10 @@ def run(out: Path, *, modes=None, variants=("a", "b"), samplings=SAMPLINGS, seco
     chosen = list(modes or gate.modes())
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
+    from rendering.quick.bootstrap import active_quick_backend
+
     report: dict = {"modes": chosen, "variants": list(variants), "samplings": list(samplings), "seconds": seconds,
-                    "display": list(DISPLAY), "results": {}}
+                    "display": list(DISPLAY), "graphics_api": active_quick_backend().qt_graphics_api, "results": {}}
     supervisor = ProcessSupervisor()
     supervisor.register_worker_factory(WorkerType.VISUALIZER, visualizer_worker_main)
     started = time.perf_counter()
@@ -1871,10 +1874,8 @@ def vulkan_refusal(args) -> str | None:
     stands at the display placement."""
     if args.api != "vulkan":
         return None
-    if not (args.native or args.native_only):
-        return "--api vulkan: only the native compare is drawn on Vulkan (--native [--against native_render_parity.json])"
-    if any(name != "display" for name in args.placements):
-        return "--api vulkan draws the card at the display placement only (--placements display)"
+    if (args.native or args.native_only) and any(name != "display" for name in args.placements):
+        return "--api vulkan draws the native compare's card at the display placement only (--placements display)"
     return None
 
 
@@ -1905,7 +1906,8 @@ def main(argv=None) -> int:
                         help="with --native: the card's placements (display: the rig's own; overscan: Display 1's R-63 "
                              "window with the card's origin half a device pixel off the grid, variants a and b; named "
                              "only: odd, an odd-sided card at overscan, and turned1-3, that card turned; "
-                             "EXTRA_PLACEMENTS). Default: display and overscan; with --api vulkan, display only")
+                             "EXTRA_PLACEMENTS). Default: display and overscan; the native compare with --api vulkan "
+                             "(its default), display only")
     parser.add_argument("--against", type=Path, default=None,
                         help="with --native: an accepted native_render_parity.json; the run passes when every run's "
                              "native frames are bit-identical to it")
@@ -1927,7 +1929,8 @@ def main(argv=None) -> int:
                         help="with --native: the module's harness control of this name held on for the run "
                              "(stage_control; card_triangle: the full triangle instead of the card's quad, ABI 32)")
     parser.add_argument("--api", choices=("opengl", "vulkan"),
-                        help="with --native: the graphics API the native frames are drawn on. vulkan (default): the native-only "
+                        help="the graphics API the frames are drawn on (default vulkan). The worker comparison draws "
+                             "in the process's own host on it. With --native: vulkan (default): the native-only "
                              "compare (--native --native-only [--against]) through the production native route in the "
                              "module's own hidden host, as the product draws it (its samples); no Python reference, "
                              "display placement only")
@@ -1937,7 +1940,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.api is None:
         # Only the native compare has an API choice. The worker comparison uses the GL owner scene.
-        args.api = "vulkan" if args.native or args.native_only else "opengl"
+        args.api = "vulkan"
     if args.placements is None:
         args.placements = ["display"] if args.api == "vulkan" else list(PLACEMENTS)
     refused = vulkan_refusal(args)
@@ -1953,8 +1956,12 @@ def main(argv=None) -> int:
         pass
     from rendering.quick.bootstrap import configure_quick_graphics
 
-    configure_quick_graphics(backend="opengl", reason="owner-render-parity")  # the owner replay's GL process
-    if args.api == "vulkan":
+    native_compare = bool(args.native or args.native_only)
+    if native_compare or args.api == "opengl":
+        configure_quick_graphics(backend="opengl", reason="owner-render-parity")  # the native compare's process
+    else:
+        configure_quick_graphics(reason="owner-render-parity")        # the worker comparison: the product's default API
+    if native_compare and args.api == "vulkan":
         # Qt Quick's API is the process's: the module's hidden host renders on Vulkan (its own device), while the
         # owner's unshown scene is never rendered and the bootstrap's backend stays the OpenGL one the owner replay
         # builds its scene on (nothing there draws a native route).
@@ -1964,6 +1971,10 @@ def main(argv=None) -> int:
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["owner-render-parity"])
+    if not native_compare and args.api != "opengl":
+        from rendering.quick.bootstrap import start_quick_backend
+
+        start_quick_backend()
     if args.lens_shift is not None:
         from rendering.quick.visualizer.implementations import extruded_bubble as eb_owner
 

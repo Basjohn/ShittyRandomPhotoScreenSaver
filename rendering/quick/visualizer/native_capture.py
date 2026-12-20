@@ -146,9 +146,10 @@ def _close_host() -> None:
     bootstrap.close_native_hidden_host()
 
 
-def claim_hidden_host(owner: Any, width: int, height: int, *, dpr: float = 1.0) -> Any:
+def claim_hidden_host(owner: Any, width: int, height: int, *, dpr: float = 1.0, timestamps: bool = False) -> Any:
     """The hidden host for ``owner``'s resident scene (an offscreen Studio shell): made at this size (closed and made
-    again when the kept one has another; a tool's choice, never the product's) and never resized while it is claimed."""
+    again when the kept one has another; a tool's choice, never the product's) and never resized while it is claimed.
+    ``timestamps``: a tool's ``--cost`` host, whose QRhi times whole frames."""
     global _resident
     from rendering.quick import bootstrap
 
@@ -156,10 +157,10 @@ def claim_hidden_host(owner: Any, width: int, height: int, *, dpr: float = 1.0) 
     if _resident is not None and _resident.owner is not owner:
         raise RuntimeError("the hidden host already holds another resident scene")
     try:
-        host = bootstrap.native_hidden_host(int(width), int(height), dpr=float(dpr))
+        host = bootstrap.native_hidden_host(int(width), int(height), dpr=float(dpr), timestamps=timestamps)
     except ValueError:
         _close_host()
-        host = bootstrap.native_hidden_host(int(width), int(height), dpr=float(dpr))
+        host = bootstrap.native_hidden_host(int(width), int(height), dpr=float(dpr), timestamps=timestamps)
     _resident = _Resident(owner, host, float(dpr))
     return host
 
@@ -169,7 +170,10 @@ def reserve_hidden_host(width: int, height: int) -> Any:
     the kept one is smaller: a tool's choice, never the product's)."""
     from rendering.quick import bootstrap
 
+    global _resident
     _require_idle_host()
+    if _resident is not None and _resident.host.closed:
+        _resident = None                    # its host is gone: nothing is held
     if _resident is not None:
         raise RuntimeError("the hidden host holds a resident scene")
     size = bootstrap.native_hidden_host_size()
@@ -239,6 +243,10 @@ def hidden_window(host: Any) -> Any:
     # wrapper is invalidated (never the window) when that item goes.
     _windows[id(host)] = (window, probe, weakref.ref(host))
     return window
+
+
+class NativeRouteFailed(RuntimeError):
+    """The core's route for a mode failed while a capture drew it (a mode the process's API cannot draw, for one)."""
 
 
 class _HostBusy(RuntimeError):
@@ -567,7 +575,7 @@ class NativeFrameCapture:
                 route.sync(bridge=self._frames, identity=identity, presentation=snapshot.presentation,
                            authority=authority)
             if route.failed:
-                raise RuntimeError(f"the native route failed drawing {identity.mode_id}")
+                raise NativeRouteFailed(f"the native route failed drawing {identity.mode_id}")
             frames += 1
             if frames > CAPTURE_FRAMES:
                 raise RuntimeError(f"{identity.mode_id}: the native record did not draw within {CAPTURE_FRAMES} "

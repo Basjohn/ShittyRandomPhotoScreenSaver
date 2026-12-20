@@ -1,9 +1,8 @@
-"""Render retained Media controls/progress/volume/mute on the hidden Windows-QPA GL host.
+"""Render retained Media controls/progress/volume/mute on the native core's hidden host.
 
-The production ``DisplayScene`` is drawn by ``QQuickRenderControl`` into a hidden GL texture
-(``tools/onboarding_preview_foundry._HiddenQuickScene``, the same host
-``tools/surface_material_capture.py`` uses); no window is shown. Offscreen QPA is not used: it draws
-blank artwork. Run it with the default Windows QPA.
+The production ``DisplayScene`` is drawn by the core's render control on its render thread
+(``tools/surface_material_capture.NativeHiddenScene``, the host ``tools/surface_material_capture.py`` uses) on the
+process's graphics API (Vulkan by default); no window is shown. Offscreen QPA is not used: it draws blank artwork.
 """
 
 from __future__ import annotations
@@ -238,9 +237,14 @@ def run(output_dir: Path) -> dict[str, object]:
     )
     from widgets.media_runtime import MediaRuntimeSnapshot, PreparedMediaArtwork
 
-    foundry.open_hidden_gl_application("qtquick-media-smoke")
+    from rendering.quick.bootstrap import start_quick_backend
+    from tools.native_transition_capture import ensure_application
+    from tools.surface_material_capture import NativeHiddenScene
+
+    ensure_application()
+    backend = start_quick_backend()
     scene_size = (1180, 880)
-    scene = foundry._HiddenQuickScene(*scene_size, dpr=1.0)
+    scene = NativeHiddenScene(*scene_size, dpr=1.0)
     owner = scene.owner
     factory = scene.factory
     host = scene.host
@@ -373,8 +377,8 @@ def run(output_dir: Path) -> dict[str, object]:
     finally:
         scene.close()
     payload = {
-        "graphics_api": "OpenGL",
-        "render_loop": "hidden QQuickRenderControl",
+        "graphics_api": backend.qt_graphics_api,
+        "render_loop": "threaded",
         "device_pixel_ratio": scene.dpr,
         "cases": manifest,
     }

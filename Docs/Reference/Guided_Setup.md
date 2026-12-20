@@ -204,9 +204,11 @@ the same helper as About. Arrange never starts a screensaver runtime or data pro
 `python tools/onboarding_preview_foundry.py` authors the bundled `ui/assets/onboarding/source` PNGs. It is never
 imported or run by onboarding.
 
-- Widgets render through the production retained presenters with fictional local fixtures, each card enabled, via
-  `QQuickRenderControl` into a hidden GL texture (operator-approved Windows-QPA `QOffscreenSurface`; no window is
-  ever shown). The offscreen QPA has no GL and silently drops logos, shadows and effect layers, so it is not used.
+- Widgets render through the production retained presenters with fictional local fixtures, each card enabled, in the
+  native core's hidden host (`tools/surface_material_capture.NativeHiddenScene`, on the process's API: Vulkan by
+  default; no window is ever shown), read back on the core's render thread. The Visualizer bars are the core's own
+  frames from the same host, drawn before the scene takes it. The manifest's `generation` labels name the two workers
+  (`widgets`, `transitions`).
 - When the operator's unshipped screenshot sheet `tools/onboarding_sources/MEGASHEET.png` is present,
   `tools/onboarding_sheet_previews.py` replaces every widget preview except Clocks with cut-outs of the real cards
   (card rectangles are data in that tool; re-measure them if the sheet is replaced).
