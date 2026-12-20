@@ -43,14 +43,15 @@ an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pai
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
-- [ ] **Audit of settings steps 2 and 3 (20 Dec): four findings with no production caller or only on hand-edited
-      input.** The three must-fix findings are fixed (the borrowed analysis split, the view write's labels, frozen memo
-      input); these remain. (1) `SettingsManager.set_spotify_visualizer_settings` (`core/settings/settings_manager.py`
-      ~1760) would store a `for_activation` composite's partial modes and reset the unbuilt ones; no production caller:
-      refuse a partial composite or delete the method. (2) The preset overlay and the active mode's Rainbow fix-up are
-      written twice (`core/settings/models/visualizer/composite.py` ~209-214 and `visualizer_settings_snapshot.py`
-      ~99-107): one owner. (3) An activation no longer refuses legacy keys in slices it does not request
-      (`visualizer_settings_snapshot.py` ~164): confirm the load migration covers them, or refuse there. (4) Hand edits
-      only: a stray Rainbow key on a mode with no Rainbow family reaches the shared mirror unadmitted (`_shared.py`
-      ~219), and a junk-string active member can disagree with its mirror (`_mode_model.py` ~66-68, 241). Detail: the
-      Auditor's report, `.artifacts/scratch/auditor/settings_step23/REPORT.md`.
+- [ ] **The `native_core` test fixture skips when the core is not built (`tests/conftest.py` ~624-637; the Auditor, 20
+      Dec).** Since box 4 batch 4 eight more files take it, so on a checkout without the module they pass as skipped
+      instead of failing. Owner: box 4's test review (Vulkan_Tool_Migration "Done means"): fail where the core is
+      expected, skip only where a lane is documented to lack it.
+- [ ] **`test_visualizer_hover_glyph_collision::test_the_lane_lifts_and_drops_by_easing_not_by_jumping` is a timing
+      flake (20 Dec, failed once alone in three).** It waits 30 frames against a wall-clock easing. Owner: box 4's test
+      review (fixed frame counts against wall clocks).
+- [ ] **Onboarding media disagree with their generator (20 Dec, box 4 batch 4).** The committed source PNGs are smaller
+      than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
+      `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
+      generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
+      first.

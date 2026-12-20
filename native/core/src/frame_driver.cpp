@@ -40,6 +40,7 @@ void FrameDriver::connectTo(QQuickWindow *window)
     // host's own render thread for a render control; no Python is involved. The lambdas own the driver, so it lives as
     // long as it is connected; the window as context removes them when the window is destroyed.
     const std::shared_ptr<FrameDriver> self = shared_from_this();
+    m_window = window;
     m_beforeRendering = QObject::connect(window, &QQuickWindow::beforeRendering, window,
                                          [self]() { self->onBeforeRendering(); }, Qt::DirectConnection);
     m_invalidated = QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window,
@@ -90,6 +91,41 @@ void FrameDriver::setGpuTimer(const GpuTimerConfig &config)
 QList<GpuTimingSample> FrameDriver::takeGpuSamples()
 {
     return m_samples->take();
+}
+
+void FrameDriver::setPhaseStamps(bool on)
+{
+    if (on == !m_phaseConnections.isEmpty() || (on && (!m_window || m_disconnected.loadAcquire())))
+        return;
+    if (!on) {
+        m_stampPhases.storeRelease(0);
+        for (const QMetaObject::Connection &c : std::as_const(m_phaseConnections))
+            QObject::disconnect(c);
+        m_phaseConnections.clear();
+        return;
+    }
+    m_phaseStamps.reset();
+    QQuickWindow *window = m_window.data();
+    // The ring is shared with the lambdas through the driver they own (as the frame edge's connection does).
+    const std::shared_ptr<FrameDriver> self = shared_from_this();
+    const auto stampOn = [&](auto signal, FramePhase phase) {
+        m_phaseConnections.append(QObject::connect(window, signal, window,
+                                                   [self, phase]() { self->m_phaseStamps.stamp(phase); },
+                                                   Qt::DirectConnection));
+    };
+    stampOn(&QQuickWindow::beforeFrameBegin, FramePhase::BeforeFrameBegin);
+    stampOn(&QQuickWindow::beforeSynchronizing, FramePhase::BeforeSynchronizing);
+    stampOn(&QQuickWindow::afterSynchronizing, FramePhase::AfterSynchronizing);
+    stampOn(&QQuickWindow::beforeRenderPassRecording, FramePhase::BeforeRenderPassRecording);
+    stampOn(&QQuickWindow::afterRenderPassRecording, FramePhase::AfterRenderPassRecording);
+    stampOn(&QQuickWindow::afterRendering, FramePhase::AfterRendering);
+    stampOn(&QQuickWindow::frameSwapped, FramePhase::FrameSwapped);
+    m_stampPhases.storeRelease(1);
+}
+
+QList<PhaseStamp> FrameDriver::takePhaseStamps(qint64 *dropped)
+{
+    return m_phaseStamps.take(dropped);
 }
 
 int FrameDriver::timerBegin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass, int part)
@@ -149,6 +185,9 @@ void FrameDriver::disconnectEdges()
     if (m_disconnected.testAndSetOrdered(0, 1)) {
         QObject::disconnect(m_beforeRendering);
         QObject::disconnect(m_invalidated);
+        m_stampPhases.storeRelease(0);
+        for (const QMetaObject::Connection &c : std::as_const(m_phaseConnections))
+            QObject::disconnect(c);
         if (m_surfaces)
             m_surfaces->driverDetached();
     }
@@ -295,6 +334,8 @@ void FrameDriver::applyProbeChange(QRhi *rhi, bool outsideFrame)
 
 void FrameDriver::onBeforeRendering()
 {
+    if (m_stampPhases.loadRelaxed())
+        m_phaseStamps.stamp(FramePhase::BeforeRendering);
     m_probe.hit();
     const qint64 edge = m_edges.fetchAndAddRelaxed(1) + 1;
     if (m_released.loadAcquire())

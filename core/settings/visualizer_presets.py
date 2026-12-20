@@ -1282,6 +1282,18 @@ def select_visualizer_preset(
     return VisualizerPresetSelection(selected, new_entry, restored)
 
 
+def overlay_selected_presets(raw: Mapping[str, Any]) -> Dict[str, Any]:
+    """A plain section with its active mode's selected preset, and its lenders' presets, laid over the stored values:
+    the one owner of the overlay a whole-section read applies (``VisualizerSettings.from_mapping``,
+    ``canonical_visualizer_slices``)."""
+    from core.settings.models.visualizer import visualizer_default
+    from core.settings.visualizer_mode_registry import coerce_visualizer_mode_id
+
+    mode = coerce_visualizer_mode_id(raw.get("mode", visualizer_default("mode")))
+    config = apply_preset_to_config(mode, resolve_preset_index_from_mapping(mode, raw), dict(raw))
+    return apply_lender_presets_to_config(mode, config)
+
+
 def apply_lender_presets_to_config(
     mode: str,
     config: Dict[str, Any],

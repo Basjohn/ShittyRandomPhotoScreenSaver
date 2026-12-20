@@ -60,6 +60,10 @@ public:
     // the last call (the attached driver's, else the one detached last).
     bool setGpuTimer(const GpuTimerConfig &config, QString *error);
     QList<GpuTimingSample> takeGpuSamples();
+    // ABI 81 (phase_stamps.h): the attached driver's frame phase stamps switched on or off; the stamps since the last
+    // call (the attached driver's, else the one detached last) and how many were dropped.
+    bool setPhaseStamps(bool on, QString *error);
+    QList<PhaseStamp> takePhaseStamps(qint64 *dropped);
 
     virtual QJsonObject stateJson() const;
 

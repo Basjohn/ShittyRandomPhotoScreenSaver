@@ -807,6 +807,52 @@ PyObject *host_gpu_samples(PyObject *, PyObject *args)
     return list;
 }
 
+PyObject *host_phase_stamps(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    int on = 0;
+    if (!PyArg_ParseTuple(args, "Lp", &handle, &on))
+        return nullptr;
+    srpss_core::Host *host = hostOf(handle);
+    if (!host)
+        return nullptr;
+    QString error;
+    if (!host->setPhaseStamps(on != 0, &error))
+        return runtimeError(error);
+    Py_RETURN_NONE;
+}
+
+PyObject *host_take_phase_stamps(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    if (!PyArg_ParseTuple(args, "L", &handle))
+        return nullptr;
+    srpss_core::Host *host = hostOf(handle);
+    if (!host)
+        return nullptr;
+    qint64 dropped = 0;
+    const QList<srpss_core::PhaseStamp> stamps = host->takePhaseStamps(&dropped);
+    PyObject *list = PyList_New(Py_ssize_t(stamps.size()));
+    if (!list)
+        return nullptr;
+    for (qsizetype i = 0; i < stamps.size(); ++i) {
+        const srpss_core::PhaseStamp &s = stamps.at(i);
+        PyObject *row = Py_BuildValue("(iLL)", s.phase, (long long)s.cycle, (long long)s.ns);
+        if (!row) {
+            Py_DECREF(list);
+            return nullptr;
+        }
+        PyList_SetItem(list, Py_ssize_t(i), row); // steals the reference
+    }
+    PyObject *result = Py_BuildValue("(NL)", list, (long long)dropped);
+    return result;
+}
+
+PyObject *monotonic_ns(PyObject *, PyObject *)
+{
+    return PyLong_FromLongLong(srpss_core::monotonicNs());
+}
+
 PyObject *gpu_timer_live(PyObject *, PyObject *)
 {
     return pyJson(srpss_core::GpuTimer::liveJson());
@@ -3819,6 +3865,13 @@ PyMethodDef methods[] = {
     { "host_gpu_timer", host_gpu_timer, METH_VARARGS,
       "(handle, config_json) -> None: the GPU timer on or off from the next frame (enabled; keep_when_off and "
       "wait_for_results are negative controls)." },
+    { "host_phase_stamps", host_phase_stamps, METH_VARARGS,
+      "(handle, on): ABI 81, the window's frame phases stamped in C++ on the render thread from now on (or no longer)." },
+    { "host_take_phase_stamps", host_take_phase_stamps, METH_VARARGS,
+      "(handle) -> ([(phase, cycle, ns), ...], dropped): the phase stamps since the last call, oldest first (phase: "
+      "phase_stamps.h FramePhase; ns: monotonic_ns's clock)." },
+    { "monotonic_ns", monotonic_ns, METH_NOARGS,
+      "() -> int: the clock the phase stamps use, the one time.perf_counter_ns reads." },
     { "host_gpu_samples", host_gpu_samples, METH_VARARGS,
       "(handle) -> list of (kind, frame, read_at, nanoseconds, pass, part): the timer's results read since the last "
       "call (pass, part: a ScenePass figure's unit, N5.2h; -1, 0 otherwise)." },

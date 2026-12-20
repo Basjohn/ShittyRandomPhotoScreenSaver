@@ -387,12 +387,18 @@ ambiguous joins refuse revision metrics. The fast guide section 12 owns this ide
   - `preflip_pack.py`, `visualizer_live_check.py`, `frame_trace_report.py`, `frame_trace_cadence.py`,
     `cadence_parity.py`;
   - the per-mode response tools and the Bubble diagnostics;
-  - native Visualizer cadence in `visualizer_live_check.py` uses actual native content draws and their Qt swaps.
-    `--frame-trace` observes the draw counter around Qt's native frame driver. It pairs only a draw and swap in the
-    same display, generation and render cycle. The summary counts both, uses correlated swaps for FPS and
-    within-window gaps, and reserves logical publication-to-swap age for evidence that carries logical revisions.
-    A requested Visualizer measurement over a nonempty steady window fails if no correlated swaps occurred.
-    The failed report still writes its summary and keeps its trace.
+  - native Visualizer cadence in `visualizer_live_check.py` uses actual native content draws and their Qt swaps. **A
+    stall's kind (ABI 81, 20 Dec):** with a frame trace on, each hosted window's frame driver also stamps Qt Quick's
+    eight frame phases in C++ on the render thread before any Python slot on the signal runs
+    (`rendering.native.frame_phases`, `NATIVE_FRAME_PHASE`), and `tools/frame_trace_report.py` prints each Python slot's
+    wait after its stamp (`gil_wait`), the render thread's own gaps between stamps (`render_gap`), and every wait of 40
+    ms or more by kind (`stall kind=gil` or `kind=render_thread`). First run (hidden D1, Spectrum, 20 s,
+    `display/d1_run/20261220_stamps`): no stall; the trace's own `beforeRendering` slot waits 0.23 ms median for the GIL
+    (7.9 ms at most), a cost of tracing itself. `--frame-trace` observes the draw counter around Qt's native frame
+    driver. It pairs only a draw and swap in the same display, generation and render cycle. The summary counts both,
+    uses correlated swaps for FPS and within-window gaps, and reserves logical publication-to-swap age for evidence that
+    carries logical revisions. A requested Visualizer measurement over a nonempty steady window fails if no correlated
+    swaps occurred. The failed report still writes its summary and keeps its trace.
 - **Method proof** (Bubble, 21 Nov): the coverage windows caught input 22, the offer fade frame 337 and the one-level
   shift, every window frame hash-identical to the continuous run's, but missed the one-ulp shader change (`ulp_ring`
   flips 3 frames per full take, none in a window). A one-ulp change flips only pixels on a rounding boundary, and no

@@ -2658,7 +2658,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         """The hidden activation commit on the engine worker: ``VIS_SET_MODE`` sent (applied at once in the session:
         the owner's ``commit_logical_activation`` there), the target kept hidden; the reply's committed identity binds
         the target and configures its presentation (``_on_worker_committed``). A same-mode preset or settings change is
-        a whole re-activation of the session (interim: slice 5.4 applies a resolved settings delta instead)."""
+        a whole re-activation of the session, by P2 5.4's decision (it resets the engine's smoothing and floor, so a
+        logical delta that kept them would change reactivity; only presentation state travels as a delta)."""
         from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
 
         controller = self._controller

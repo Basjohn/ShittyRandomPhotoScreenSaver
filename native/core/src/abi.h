@@ -461,4 +461,6 @@
 // 80 (SideDefects, the frames(n) deadline): host_frames and host_read take deadline_s (default 60 s a frame); a frame
 //    past it wedges the hidden host (RuntimeError naming the frame and its render-thread step; later calls refuse but
 //    close and host_state, whose "wedged" names it; close leaks the render thread, window, render control and device).
-#define SRPSS_NATIVE_CORE_ABI 80
+// 81 (Small_Changes 2.2): host_phase_stamps, host_take_phase_stamps and monotonic_ns: the window's frame phases stamped
+//    in C++ on the render thread (phase_stamps.h), on the clock time.perf_counter_ns reads.
+#define SRPSS_NATIVE_CORE_ABI 81

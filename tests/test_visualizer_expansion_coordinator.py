@@ -882,7 +882,8 @@ _MANAGER_METHODS = ("_expanded_display", "_visualizer_section", "_visualizer_set
                     "_quick_custom_layout_session_active", "_expanded_display_ready",
                     "_expanded_display_blocks_layout",
                     # M3b: the coordinator's creation publishes the full-display overlays' inputs to the scene.
-                    "_publish_expanded_overlays", "_active_preset_name_inputs", "_publish_expanded_overlay_media",
+                    "_publish_expanded_overlays", "_overlay_inputs", "_active_preset_name_inputs",
+                    "_publish_expanded_overlay_media",
                     # 1D.2: with them, the stored display style reaches the owner.
                     "refresh_expanded_display_style",
                     # Plan 1B.12: the glyph publication asks which sides have a display; a side press resolves

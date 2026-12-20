@@ -14,6 +14,7 @@ from core.settings.models.visualizer._mode_model import VISUALIZER_PREFIX, admit
 from core.settings.visualizer_mode_registry import (
     VISUALIZER_MODE_IDS,
     coerce_visualizer_mode_id,
+    get_owned_mode_setting_keys,
     get_preset_key,
     get_setting_prefixes,
     normalize_visualizer_mode_activation,
@@ -135,6 +136,17 @@ def resolve_mapping_preset_indices(
     }
 
 
+def rainbow_mirrors(mode: str, read_active_mode_value: Callable[[str, Any], Any]) -> Dict[str, Any]:
+    """The shared Rainbow mirrors. A mode that owns a Rainbow family mirrors its own members, read raw and admitted by
+    its controls exactly as the members are stored (``admit_rainbow``), so a member and its mirror always agree. A
+    mode that owns none has the mirrors' defaults: a stray member key in its slice is never read, and its activation
+    never reads the shared mirrors (``tests/test_visualizer_mode_activation_memo.py``)."""
+    if not get_owned_mode_setting_keys(mode, "rainbow"):
+        return resolve_visualizer_active_mode_rainbow_state(lambda _key, default: default)
+    return admit_rainbow(mode, {"rainbow_enabled": read_active_mode_value("rainbow_enabled", False),
+                                "rainbow_speed": read_active_mode_value("rainbow_speed", 0.5)})
+
+
 def active_mode_reader(read_value: Callable[[str, Any], Any], active_mode: str) -> Callable[[str, Any], Any]:
     """A reader of the active mode's own member ``<prefix><key>`` (each of its setting prefixes, then
     ``<mode>_<key>``), the caller's default when it holds none: how the shared mirrors are read."""
@@ -216,7 +228,7 @@ class VisualizerSharedModel:
             read_value(PRESET_REFERENCES_KEY, visualizer_default(PRESET_REFERENCES_KEY)))
         values["mode"] = mode
         # The mirrors are the active mode's own members as its controls admit them (the runtime reads the mirrors).
-        values.update(admit_rainbow(mode, resolve_visualizer_active_mode_rainbow_state(read_active_mode_value)))
+        values.update(rainbow_mirrors(mode, read_active_mode_value))
         values.update(preset_indices)
         values["mode_activation"] = normalize_visualizer_mode_activation(
             read_value("mode_activation", visualizer_default("mode_activation")))

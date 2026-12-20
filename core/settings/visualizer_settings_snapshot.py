@@ -88,10 +88,10 @@ def remember_canonical_visualizer_slices(slices: Mapping[str, Mapping[str, Any]]
         visualizer_slice_memo().remember(slices, token=token, resolve_preset_indices=True)
 
 
-def _plain_section(data: Mapping[str, Any], prefix: str) -> Mapping[str, Any]:
-    from core.settings.models.visualizer.composite import _plain_keys
+def plain_section_keys(data: Mapping[str, Any], prefix: str) -> Mapping[str, Any]:
+    from core.settings.models.visualizer.composite import plain_section_keys as plain
 
-    return _plain_keys(data, prefix)
+    return plain(data, prefix)
 
 
 def canonical_visualizer_slices(
@@ -105,15 +105,11 @@ def canonical_visualizer_slices(
     """``data``'s canonical slices by id, the shared one first (``only``: the mode slices wanted, all by default), each
     remembered or normalised alone. With ``apply_preset_overlay`` the selected preset's values (and its lenders')
     override the stored ones first."""
-    raw = _plain_section(data, prefix)
+    raw = plain_section_keys(data, prefix)
     if apply_preset_overlay:
-        from core.settings.models.visualizer import visualizer_default
-        from core.settings.visualizer_preset_indices import resolve_preset_index_from_mapping
-        from core.settings.visualizer_presets import apply_lender_presets_to_config, apply_preset_to_config
+        from core.settings.visualizer_presets import overlay_selected_presets
 
-        mode = coerce_visualizer_mode_id(raw.get("mode", visualizer_default("mode")))
-        raw = apply_preset_to_config(mode, resolve_preset_index_from_mapping(mode, raw), dict(raw))
-        raw = apply_lender_presets_to_config(mode, raw)
+        raw = overlay_selected_presets(raw)
     token = visualizer_catalogue_token()
     return visualizer_slice_memo().slices(raw, token=token, token_now=visualizer_catalogue_token, only=only,
                                           resolve_preset_indices=bool(resolve_preset_indices))
@@ -163,7 +159,11 @@ def activation_visualizer_section(
     (its ``mode`` as ``data`` holds it), the mode's slice and its lenders' (``activation_modes``), and the keys of
     another slice it borrows (``get_borrowed_setting_keys``). ``borrowed_as_given``: ``data`` is such a part already
     (an activation's overlaid config), whose borrowed keys are canonical and are kept as they are (a preset overlays
-    only its own mode's keys), instead of normalising their slice from them alone."""
+    only its own mode's keys), instead of normalising their slice from them alone.
+
+    Slices it does not read are not inspected, so legacy input in one is not refused here: the stored section holds
+    none, since a load migrates or quarantines it (``tests/test_visualizer_migrations_at_load.py``) and every write
+    normalises the slices it changes, refusing legacy input per slice (the audit of 20 Dec, settled)."""
     from core.settings.models.visualizer import activation_modes
 
     mode_id = coerce_visualizer_mode_id(mode)

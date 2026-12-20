@@ -384,8 +384,8 @@ def test_the_park_clears_the_reader_after_the_park_reply_never_before(qt_app, pc
 
 @pytest.mark.qt
 def test_a_preset_change_on_the_worker_reactivates_the_session_with_the_binding_inputs(qt_app, pcm):
-    # Settings (interim, slice 5.4 replaces it with a delta at a tick boundary): a same-mode preset change is the
-    # owner's preset activation committed in the session (VIS_SET_MODE for the current mode, with the owner's own
+    # A same-mode preset change is the owner's preset activation committed in the session (P2 5.4's decision: the
+    # engine's smoothing and floor reset, so no logical delta replaces it) (VIS_SET_MODE for the current mode, with the owner's own
     # resolved inputs), which rebinds the render identity to the committed activation.
     from core.process.types import MessageType
     from widgets.spotify_visualizer import engine_worker_link

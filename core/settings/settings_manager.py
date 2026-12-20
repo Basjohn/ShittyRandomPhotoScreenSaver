@@ -1767,7 +1767,15 @@ class SettingsManager(QObject):
 
         Build the complete section first, then normalize and persist it through
         one widgets-root transaction while preserving every sibling widget.
+        ``model`` holds every mode (``get_spotify_visualizer_settings``): a composite built for one activation
+        (``VisualizerSettings.for_activation``) is refused, since storing it would reset every mode it lacks.
         """
+        from core.settings.models.visualizer import VISUALIZER_MODE_IDS
+
+        missing = [mode_id for mode_id in VISUALIZER_MODE_IDS if mode_id not in model.modes]
+        if missing:
+            raise ValueError("set_spotify_visualizer_settings needs every mode's settings; this composite lacks "
+                             + ", ".join(missing))
         prefix = "widgets.spotify_visualizer."
         visualizer_section = {
             key[len(prefix):]: value

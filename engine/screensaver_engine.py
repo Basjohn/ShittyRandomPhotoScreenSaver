@@ -2609,14 +2609,10 @@ class ScreensaverEngine(QObject):
             if setting_key == getattr(self, "_own_sources_write", None):
                 return  # the collection folder this engine just registered itself
             self._on_sources_changed()
-        elif setting_key == 'visualizer_custom_presets':
-            # The next Visualizer click's prepared steps were resolved from the old Custom presets.
-            written = getattr(self.display_manager, "visualizer_settings_written", None)
-            if callable(written) and getattr(self, "_settings_session", None) is None:
-                written()
         elif setting_key in ('widgets', 'widgets.spotify_visualizer') or setting_key.startswith(
                 'widgets.spotify_visualizer.fullscreen_overlays'):
-            # Publish through the same owner/config route as a kept Settings close or a fresh takeover.
+            # Publish through the same owner/config route as a kept Settings close or a fresh takeover, only when the
+            # write changed what the overlays read (the section's shared slice; settings proposal 2 step 3).
             if getattr(self, "_settings_session", None) is not None:
                 # An open Settings session parks the Visualizer: a style fade started now would run on a parked owner
                 # whose transition clock is stopped. The session's close presents the stored overlays itself (L2-b/L2-c:
@@ -2625,10 +2621,7 @@ class ScreensaverEngine(QObject):
             manager = self.display_manager
             publish = getattr(manager, "apply_live_expanded_overlays", None)
             if callable(publish):
-                publish()
-            written = getattr(manager, "visualizer_settings_written", None)
-            if callable(written):
-                written()                      # the next click's prepared steps read the old section
+                publish(unless_unchanged=True)
     
     def _on_monitors_changed(self, new_count: int) -> None:
         """Handle monitor configuration change."""

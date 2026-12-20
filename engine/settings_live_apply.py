@@ -42,8 +42,9 @@ from typing import Any
 
 from core.logging.logger import get_logger
 from core.settings.session_changes import ABSENT, INERT_LEAVES, NEXT_START_KEYS, UNREADABLE
+from core.settings.sliced_roots import keys_of_changed_slices
 from core.settings.stored_values import same_stored_value
-from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
+from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, visualizer_setting_slice
 from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
@@ -56,7 +57,7 @@ CHROME = "chrome"                      # menu and Visualizer frame material, the
 CARD_FRAME = "card_frame"              # border width and the borderless latch: every family card AND the Visualizer card
 SHADOW = "shadow"                      # the menu shadow, then every bound family's card (and the Visualizer card's shadow)
 FAMILY = "family"                      # one family instance's own appearance leaves
-VISUALIZER_LOOK = "visualizer_look"    # one same-mode activation of the current mode from the stored section
+VISUALIZER_LOOK = "visualizer_look"    # the current mode's look: parked per edit, carried by the exit's renewal
 VISUALIZER_MODE = "visualizer_mode"    # L3-d: the running mode moves to the stored one (the ordinary mode request)
 VISUALIZER_STORE_READ = "visualizer_store_read"   # L3-d: read from the store when used; nothing to present
 VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``_publish_expanded_overlays``)
@@ -278,22 +279,23 @@ class LiveApplyPlan:
         return None if self.groups & (RESTYLES_FAMILIES - {FAMILY}) else self.family_ids
 
 
-def _visualizer_look_leaf(name: str) -> bool:
-    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+#: Each mode's preset index leaf, ``preset_<mode>``: a look leaf of that mode although its slice is the shared one.
+_PRESET_LEAF_MODES: dict[str, str] = {f"preset_{mode_id}": mode_id for mode_id in VISUALIZER_MODE_IDS}
 
-    for descriptor in iter_all_visualizer_mode_descriptors():
-        if name == f"preset_{descriptor.mode_id}" or any(name.startswith(prefix) for prefix in descriptor.setting_prefixes):
-            return True
-    return False
+
+def _look_leaf_mode(name: str) -> str | None:
+    """The mode a Visualizer look leaf belongs to: the slice owner's answer (``visualizer_setting_slice``, the one owner
+    of which mode holds a key), or the mode of a ``preset_<mode>`` leaf; None for any other leaf."""
+    return visualizer_setting_slice(name) or _PRESET_LEAF_MODES.get(name)
+
+
+def _visualizer_look_leaf(name: str) -> bool:
+    return _look_leaf_mode(name) is not None
 
 
 def visualizer_leaf_belongs_to_mode(leaf: str, mode_id: str) -> bool:
-    """Whether a Visualizer look leaf is one of ``mode_id``'s (its descriptor's prefixes, or its ``preset_<mode>``)."""
-    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
-
-    return any(descriptor.mode_id == mode_id
-               and (leaf == f"preset_{mode_id}" or any(leaf.startswith(prefix) for prefix in descriptor.setting_prefixes))
-               for descriptor in iter_all_visualizer_mode_descriptors())
+    """Whether a Visualizer look leaf is one of ``mode_id``'s (its slice, or its ``preset_<mode>``)."""
+    return _look_leaf_mode(leaf) == mode_id
 
 
 def _instances_reached_by(section: str) -> set[str]:
@@ -318,11 +320,16 @@ def _group_of_leaf(key: str, leaf: str) -> str | None:
 
 
 def _changed_leaves(key: str, start: Any, current: Any) -> list[str] | None:
-    """Leaf names whose stored value differs (``ABSENT`` for a missing leaf); None when the values are not two maps."""
+    """Leaf names whose stored value differs (``ABSENT`` for a missing leaf); None when the values are not two maps.
+    Two stored sections of a sliced root are compared only over the slices whose object differs
+    (``keys_of_changed_slices``): a slice the store kept holds the same objects, so none of its leaves moved."""
     if not (isinstance(start, Mapping) and isinstance(current, Mapping)):
         return None
     inert = INERT_LEAVES.get(key, frozenset())
-    names = (set(start) | set(current)) - inert
+    names = keys_of_changed_slices(start, current)
+    if names is None:
+        names = set(start) | set(current)
+    names -= inert
     return sorted(str(name) for name in names
                   if not same_stored_value(start.get(name, ABSENT), current.get(name, ABSENT)))
 

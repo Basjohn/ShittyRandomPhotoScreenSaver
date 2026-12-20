@@ -13,7 +13,7 @@ an error, never a default.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import fields, replace
+from dataclasses import fields
 from functools import lru_cache
 from typing import Any, Callable, Dict, Iterable, Mapping, Tuple
 
@@ -204,14 +204,12 @@ class VisualizerSettings:
         from core.settings.visualizer_migrations import refuse_legacy_visualizer_input
 
         refuse_legacy_visualizer_input(data, prefix=prefix, where="VisualizerSettings.from_mapping")
-        raw = _plain_keys(data, prefix)
+        raw = plain_section_keys(data, prefix)
         mode = coerce_visualizer_mode_id(raw.get("mode", visualizer_default("mode")))
         if apply_preset_overlay:
-            from core.settings.visualizer_presets import apply_lender_presets_to_config, apply_preset_to_config
-            from core.settings.visualizer_preset_indices import resolve_preset_index_from_mapping
+            from core.settings.visualizer_presets import overlay_selected_presets
 
-            raw = apply_preset_to_config(mode, resolve_preset_index_from_mapping(mode, raw), dict(raw))
-            raw = apply_lender_presets_to_config(mode, raw)
+            raw = overlay_selected_presets(raw)
         get = raw.get
         wanted = VISUALIZER_MODE_IDS if modes is None else {mode, *(coerce_visualizer_mode_id(m) for m in modes)}
         built = {mode_id: visualizer_slice_model(mode_id).from_values(get)
@@ -225,11 +223,8 @@ class VisualizerSettings:
             stamp_references=resolve_preset_indices,
         ))
         # The active mode's Rainbow pair as the normaliser stores it: a missing member is the shared model's mirror.
-        active = built[mode]
-        pair = type(active).stored_rainbow(get, {"mode": mode, "rainbow_enabled": shared.rainbow_enabled,
-                                                 "rainbow_speed": shared.rainbow_speed})
-        if any(getattr(active, key) != value for key, value in pair.items()):
-            built[mode] = replace(active, **pair)
+        built[mode] = built[mode].with_stored_rainbow(get, {"mode": mode, "rainbow_enabled": shared.rainbow_enabled,
+                                                            "rainbow_speed": shared.rainbow_speed})
         borrowed = {}
         for key in get_borrowed_setting_keys(mode):
             owner = visualizer_setting_slice(key)
@@ -410,7 +405,7 @@ class VisualizerSettings:
         return float(self.mode_model("bubble").bubble_transient_mix_vocal)
 
 
-def _plain_keys(data: Mapping[str, Any], prefix: str) -> Mapping[str, Any]:
+def plain_section_keys(data: Mapping[str, Any], prefix: str) -> Mapping[str, Any]:
     """``data`` with its dotted keys (``<prefix>.<key>``) as plain ones; a dotted key wins over its plain twin."""
     dotted = f"{prefix}."
     if not any(isinstance(key, str) and key.startswith(dotted) for key in data):
