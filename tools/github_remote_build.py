@@ -853,11 +853,28 @@ LINUX_NATIVE_INPUTS = (
 )
 
 
-def _validate_run_identity(data: dict, target: RemoteTarget, sha: str, token: str, run_id: int) -> None:
+def _later_main_head(root: Path, sha: str, head: object) -> bool:
+    """A dispatch on ``main`` runs at main's head when GitHub processes it, so a push landing between the dispatch and
+    that moment gives the run a later head than the requested commit (20 Dec: a Linux native run's head was the next
+    commit and the runner refused a good build). The workflow still builds exactly the requested commit (it checks out
+    ``inputs.commit``, and the manifest checked at download records it), so a head that descends from the requested
+    commit is the same request. Anything else, or a head this checkout cannot place, is not."""
+    if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head) or head == sha:
+        return False
+    try:
+        return subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", sha, head],
+                              capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _validate_run_identity(data: dict, target: RemoteTarget, sha: str, token: str, run_id: int,
+                           root: Path = REPO_ROOT) -> None:
     title = f"SRPSS native {target.source} ({target.key}-{token})" if target.module else f"SRPSS {target.key} ({target.key}-{token})"
     expected = {"id": run_id, "path": f".github/workflows/{target.workflow}", "event": "workflow_dispatch",
                 "head_sha": sha, "display_title": title}
-    mismatched = [field for field, value in expected.items() if data.get(field) != value]
+    mismatched = [field for field, value in expected.items() if data.get(field) != value
+                  and not (field == "head_sha" and _later_main_head(root, sha, data.get(field)))]
     if mismatched:
         raise RemoteBuildError(f"Recovery run {run_id} identity mismatch: {', '.join(mismatched)}")
 
@@ -885,7 +902,7 @@ def validate_linux_product_native(root: Path, artifact: Path, product_commit: st
     if manifest.get("github_run_id") != str(run_id):
         raise RemoteBuildError("native artifact run ID does not match requested run")
     run = _read_report(run_receipt)
-    _validate_run_identity(run, ALL_TARGETS["native_module_linux"], native_commit, token, int(run_id))
+    _validate_run_identity(run, ALL_TARGETS["native_module_linux"], native_commit, token, int(run_id), root)
     if (run.get("status") != "completed" or run.get("conclusion") != "success"
             or type(run.get("run_attempt")) is not int or str(run["run_attempt"]) != str(run_attempt)):
         raise RemoteBuildError("native workflow run is not the verified successful attempt")
@@ -1175,21 +1192,6 @@ class GitHubCli:
                     step = str(candidate.get("name", ""))
         return RunState(str(data.get("status", "")), str(data.get("conclusion") or ""), str(data.get("url", "")), step)
 
-    def unstarted_runs(self, workflow: str, sha: str) -> list[int]:
-        """Runs GitHub created for ``sha`` but has not started: still queued under the workflow's bare name, because
-        the run-name (target and token) is filled in only when GitHub processes a run. On 20 Dec two such runs started
-        5 to 10 minutes late (a re-dispatch duplicated one); on 7 Dec two never started. A diagnosis for the report
-        only, never an identity (it names no target or token)."""
-        try:
-            listed = json.loads(self._call("run", "list", "--workflow", workflow, "--event", "workflow_dispatch",
-                                           "--commit", sha, "--limit", "50",
-                                           "--json", "databaseId,displayTitle,status,workflowName",
-                                           timeout=IDENTITY_QUERY_SECONDS) or "[]")
-        except (RemoteBuildError, ValueError, OSError, subprocess.SubprocessError):
-            return []
-        return [int(entry["databaseId"]) for entry in listed
-                if entry.get("status") == "queued" and entry.get("displayTitle") == entry.get("workflowName")]
-
     def recover_run(self, key: str, sha: str, token: str, run_id: int | None = None, *,
                     after_stop: bool = False,
                     remaining_seconds: Callable[[], float] | None = None) -> tuple[int, str] | None:
@@ -1474,12 +1476,7 @@ def run_remote_builds(
         pending.remove(key)
         logs[key].write(f"Run lookup: {attempts} exact lookups over {clock() - started:.0f} s listed no run of this "
                         "request")
-        unstarted = cli.unstarted_runs(workflow(key), commit.sha)
-        ghost = (f"GitHub has not started run {', '.join(map(str, unstarted))} for this commit yet (queued, no jobs, no "
-                 "title): GitHub's queue is slow, and such runs have started 5 to 10 minutes late. Recover it once it "
-                 "shows its title; dispatch again only if it is still nameless after about 30 minutes. "
-                 if unstarted else "")
-        finish(key, 1, ghost + _pending_visibility(key, commit.sha, token))
+        finish(key, 1, _pending_visibility(key, commit.sha, token))
         return False
 
     dispatched_at = datetime.now(timezone.utc) - timedelta(seconds=30)
@@ -1650,9 +1647,13 @@ def run_remote_builds(
 
 
 def _pending_visibility(key: str, sha: str, token: str) -> str:
-    return ("Run visibility pending: not yet discoverable; this does not prove dispatch failed. Do not dispatch "
-            "a duplicate. Retry recovery later: python tools/github_remote_build.py recover "
-            f"--target {key} --commit {sha} --token {token}")
+    # 20 Dec: GitHub held two accepted runs queued, with no jobs and the bare workflow name as their title (the run-name
+    # fills in only when GitHub processes a run), for 5 to 10 minutes; re-dispatching one duplicated its build.
+    return ("Run visibility pending: not yet discoverable; this does not prove dispatch failed. GitHub's queue can "
+            "hold an accepted run for 5 to 10 minutes, listed only as the bare workflow name with no jobs. Do not "
+            "dispatch a duplicate. Retry recovery later: python tools/github_remote_build.py recover "
+            f"--target {key} --commit {sha} --token {token}; dispatch again only if no run of this commit has started "
+            "after about 30 minutes")
 
 
 def _status_text(state: RunState) -> str:

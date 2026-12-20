@@ -138,3 +138,28 @@ def test_recovery_cli_preserves_original_identity_without_new_preflight_or_token
     monkeypatch.setattr(remote, "run_remote_builds", run)
     assert remote.main(["recover", "--target", "screensaver", "--commit", sha, "--token", TOKEN, "--run-id", "142"]) == 0
     assert calls == [(("screensaver",), sha, TOKEN, True, 142)]
+
+
+def test_a_run_whose_head_moved_on_to_a_later_main_commit_is_still_the_request(tmp_path):
+    """20 Dec: a push landed between a dispatch and GitHub processing it, so the run's head was the next commit while
+    the workflow built (and its manifest recorded) the requested one; the runner refused a good build. A head that
+    descends from the requested commit is the same request; an unrelated head is still refused."""
+    from tools.github_remote_build import ALL_TARGETS, RemoteBuildError, _validate_run_identity
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    for name in ("requested", "later"):
+        (repo / f"{name}.txt").write_text(name)
+        _git(repo, "add", f"{name}.txt")
+        _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", name)
+    requested = _git(repo, "rev-parse", "HEAD~1")
+    later = _git(repo, "rev-parse", "HEAD")
+    target = ALL_TARGETS["native_module_linux"]
+    run = dict(id=7, path=f".github/workflows/{target.workflow}", event="workflow_dispatch", head_sha=later,
+               display_title=f"SRPSS native {target.source} (native_module_linux-{TOKEN})")
+    _validate_run_identity(run, target, requested, TOKEN, 7, repo)
+    with pytest.raises(RemoteBuildError, match="head_sha"):
+        _validate_run_identity(dict(run, head_sha=requested), target, later, TOKEN, 7, repo)   # an older head
+    with pytest.raises(RemoteBuildError, match="head_sha"):
+        _validate_run_identity(dict(run, head_sha="e" * 40), target, requested, TOKEN, 7, repo)
