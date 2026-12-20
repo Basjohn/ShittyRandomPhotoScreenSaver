@@ -102,10 +102,17 @@ jobs:
             2>&1 | tee "logs/native_module_linux_sdk_${RUN_TOKEN}.log"
       # FSR on Linux (Linux_Plan, "Upscaler parity: FSR on Linux"): FSR 3.1's shader permutation headers, compiled
       # from the pinned SDK's HLSL with Microsoft's pinned DXC into the SDK's upscalers folder (kept by the cache).
+      # DXC's official Linux release needs glibc 2.38 and this job's glibc (2.35) is the module's floor, so the
+      # generator (standard library only) runs in Python's official Debian 13 image, pinned by digest. Its output is
+      # SPIR-V, the same wherever it is compiled; nothing it runs is linked into the module.
       - name: Generate FSR shader permutations
+        env:
+          FFX_GENERATOR_IMAGE: python:3.14-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/native_sdk_linux/venv/bin/python" -I tools/ffx_shader_permutations.py --sdk-prefix "$RUNNER_TEMP/native_sdk_linux" \
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -v "$RUNNER_TEMP:$RUNNER_TEMP" -w "$GITHUB_WORKSPACE" \
+            "$FFX_GENERATOR_IMAGE" python -I tools/ffx_shader_permutations.py --sdk-prefix "$RUNNER_TEMP/native_sdk_linux" \
             2>&1 | tee "logs/native_module_linux_ffx_permutations_${RUN_TOKEN}.log"
       - name: Record runner tools
         run: |
