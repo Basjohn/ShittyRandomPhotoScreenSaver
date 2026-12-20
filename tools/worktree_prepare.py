@@ -121,7 +121,11 @@ def link_recordings(root: Path, main: Path) -> str:
         entry = admitted.get(source.name)
         name = folder / source.name
         if entry is not None:
-            state = corpus.check_file(source, entry)
+            try:
+                state = corpus.check_file(source, entry)
+            except OSError as exc:      # 20 Dec: a reinstall left the recordings' permissions on the old account
+                stops.append(f"{source.stem} unreadable ({exc.__class__.__name__}: fix its permissions)")
+                continue
             if state != "ok":
                 stops.append(f"{source.stem} {state}")
                 continue
@@ -198,8 +202,21 @@ def prepare(root: Path, python: str) -> list[str]:
     if not is_linked_worktree(root):
         return [f"{root}: the main checkout, nothing to prepare"]
     main = main_checkout(root)
-    return [f"{root.name}: {link_recordings(root, main)}", f"{root.name}: {link_native_module(root, main)}",
-            f"{root.name}: {build_packs(root, python)}"]
+    return [f"{root.name}: {link_artifacts(root)}", f"{root.name}: {link_recordings(root, main)}",
+            f"{root.name}: {link_native_module(root, main)}", f"{root.name}: {build_packs(root, python)}"]
+
+
+def link_artifacts(root: Path) -> str:
+    """Junction the worktree's ``.artifacts/{webp,evidence,scratch}`` to the scratch drive now, before anything writes
+    there (20 Dec: a test that wrote evidence by a hand-built path made a real ``evidence`` folder mid-suite, and every
+    ``artifact_paths`` use after it refused the worktree). The owner is ``artifact_paths.link_worktree_artifacts``."""
+    from tools import artifact_paths
+
+    try:
+        made = artifact_paths.link_worktree_artifacts(root)
+    except artifact_paths.ArtifactPathError as exc:
+        return f"artifact folders NOT linked: {exc}"
+    return f"artifact folders linked to the scratch drive ({len(made)} new)" if made else "artifact folders linked"
 
 
 def linked_worktrees(root: Path) -> list[Path]:

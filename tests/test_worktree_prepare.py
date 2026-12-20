@@ -145,3 +145,43 @@ def test_a_main_checkout_without_a_module_is_reported_not_raised(built):
     main, tree = built
     shutil.rmtree(main / "release")
     assert "no native module" in wp.link_native_module(tree, main)
+
+
+def test_prepare_links_the_artifact_folders_before_anything_writes_there(clone, tmp_path, monkeypatch):
+    """20 Dec: a test that wrote evidence by a hand-built path made a real ``.artifacts/evidence`` mid-suite, and every
+    ``artifact_paths`` use after it refused the worktree. Preparing a worktree makes the three junctions first."""
+    from tools import artifact_paths
+
+    main, tree = clone
+    drive = tmp_path / "drive"
+    drive.mkdir()                                     # the scratch drive exists (absent, nothing is linked)
+    monkeypatch.setattr(artifact_paths, "SCRATCH_DRIVE_ROOT", drive)
+    order = []
+    monkeypatch.setattr(wp, "link_recordings", lambda root, main: order.append("recordings") or "ok")
+    monkeypatch.setattr(wp, "link_native_module", lambda root, main: order.append("native") or "ok")
+    monkeypatch.setattr(wp, "build_packs", lambda root, python: order.append("packs") or "ok")
+    real_link = wp.link_artifacts
+    monkeypatch.setattr(wp, "link_artifacts", lambda root: order.append("artifacts") or real_link(root))
+    wp.prepare(tree, sys.executable)
+    assert order[0] == "artifacts"
+    for name in ("webp", "evidence", "scratch"):
+        assert artifact_paths.junction_target(tree / ".artifacts" / name) is not None, name
+    (tree / ".artifacts" / "evidence" / "hand_built").mkdir(parents=True)     # a write by a hand-built path ...
+    assert (drive / "worktrees" / tree.name / "evidence" / "hand_built").is_dir()   # ... lands on the drive
+    assert wp.link_artifacts(tree) == "artifact folders linked"              # again: nothing new, no refusal
+
+
+def test_an_unreadable_recording_is_a_reported_hard_stop_not_a_crash(clone, monkeypatch):
+    """20 Dec: after a reinstall the recordings' permissions named the old account; preparing raised PermissionError."""
+    from tools import recording_corpus as corpus
+
+    main, tree = clone
+    monkeypatch.setattr(wp, "_admitted", lambda main: {"clip.jsonl": {"bytes": 3, "sha256": "x"}})
+    monkeypatch.setattr(wp, "_master", lambda main: None)
+
+    def denied(path, entry):
+        raise PermissionError(13, "Access is denied", str(path))
+    monkeypatch.setattr(corpus, "check_file", denied)
+    message = wp.link_recordings(tree, main)
+    assert "HARD STOP" in message and "clip unreadable" in message
+    assert not (tree / wp.RECORDINGS / "clip.jsonl").exists()
