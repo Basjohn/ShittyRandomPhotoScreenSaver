@@ -28,6 +28,8 @@ moved out of the plan. Landed items move to their owners and leave this file.
   - [Release catalogue/showcase work — explicit request only](#release-catalogueshowcase-work--explicit-request-only)
   - [EB vectorised logical simulation (deferred by the operator,
     2026-10-31)](#eb-vectorised-logical-simulation-deferred-by-the-operator-2026-10-31)
+  - [EB glass at the surface: the surround approach (parked 19 Dec
+    2026)](#eb-glass-at-the-surface-the-surround-approach-parked-19-dec-2026)
   - [Orthographic camera projection — removed 5 Nov 2026 (operator), not
     deferred](#orthographic-camera-projection--removed-5-nov-2026-operator-not-deferred)
 - [Moved from the plan, 5 Dec 2026](#moved-from-the-plan-5-dec-2026)
@@ -225,6 +227,25 @@ operator's ~40 ms). A NumPy structure-of-arrays rewrite is estimated at a
 it needs behavioural proof that reactivity, population, fusion and pop rates are unchanged on recorded music, plus
 `tools/visualizer_live_check.py --load game60` evidence. The operator chose not to risk it now; reopen only on an
 explicit request.
+
+### EB glass at the surface: the surround approach (parked 19 Dec 2026)
+
+The operator accepted Codex's shader-only fill "for now" (19 Dec). If the glass's fill near the surface is reopened,
+the measured alternative is a surround: a source for the bent views that leave the frame. The measurement worktree's
+findings, kept on the local branch `park/eb-glass-surround` (`51e176a8d`, tools and report only, no product change):
+- On input 1055 the surface bubble's untrusted views leave through the top edge (upper half) and the left edge (left
+  side), with a fade band between; none points toward the eye. The normal bubble's upper-left crescent falls back the
+  same way, so the exit edge alone does not separate the two.
+- A world-aligned cube surround (six face passes plus `PrefilterStep`) can reuse `eb_probe_backdrop.frag` with scoped
+  `uProbeMode` 0 and the face rotations: no new program key, no record change, and it covers views toward the eye. A
+  camera-oriented 2D surround needs its own program key mapped to the backdrop's state like `SAME_STATE`; today
+  `settings_values` skips every `SAME_STATE` program when the variant is clear, which would have to become near-layer
+  only.
+- Bit-identity: keep `seen = mix(here, behind.rgb, behind.a * lit)` and branch only where `behind.a < 1`; the small
+  bubble share (`1 - lit`) stays `here`. Any bent-view fallback source changes the normal bubble's crescent, so a gate
+  must be zero on even water; a detail gate sits close to speck-level detail and is fragile.
+- Unmeasured risks: the probe's shafts are analytic where the frame's are marched; the surround has no kelp or specks;
+  coarse texels weaken `behindSoft`'s bright-hold weighting over the ripple band.
 
 ### Orthographic camera projection — removed 5 Nov 2026 (operator), not deferred
 
