@@ -119,14 +119,14 @@ jobs:
       - name: Build
         env:
           NATIVE_RUN_ID: ${{ inputs.native_run_id }}
-        run: .venv-linux/bin/python tools/linux_build.py --jobs 4 --output release/linux --profile "$BUILD_PROFILE" --native-artifact build/linux-native-artifact --native-run-id "$NATIVE_RUN_ID" --native-run-attempt "${{ steps.native_run.outputs.attempt }}" --native-run-receipt build/native-run-identity.json --product-commit "$(git rev-parse HEAD)"
+        run: .venv-linux/bin/python tools/linux_build.py --jobs 4 --output release/linux --native-artifact build/linux-native-artifact --native-run-id "$NATIVE_RUN_ID" --native-run-attempt "${{ steps.native_run.outputs.attempt }}" --native-run-receipt build/native-run-identity.json --product-commit "$(git rev-parse HEAD)"
 
       - name: Smoke test (Xvfb, Settings + saver)
         run: |
           sudo apt-get install -y -q xvfb mesa-utils libgl1-mesa-dri mesa-vulkan-drivers
           products=(release/linux/SRPSS-*-linux-dashboard-x86_64)
           [[ ${#products[@]} == 1 && -d "${products[0]}" ]] || { echo "Expected one $BUILD_PROFILE product"; exit 1; }
-          .venv-linux/bin/python tools/linux_smoke_dist.py "${products[0]}" --profile "$BUILD_PROFILE" --backend vulkan
+          .venv-linux/bin/python tools/linux_smoke_dist.py "${products[0]}" --backend vulkan
 
       # The DEB and AppImage are made from the payload the smoke test just passed (Docs/Guides/Linux_Guide.md,
       # "Package staging and DEB assembly"); each tool verifies the stage's bytes against its manifest.
@@ -136,7 +136,7 @@ jobs:
           [[ ${#products[@]} == 1 && -d "${products[0]}" ]] || { echo "Expected one $BUILD_PROFILE product"; exit 1; }
           mkdir -p build/packages
           for layout in deb appdir; do
-            .venv-linux/bin/python tools/linux_package_stage.py --payload "${products[0]}" --profile "$BUILD_PROFILE" \
+            .venv-linux/bin/python tools/linux_package_stage.py --payload "${products[0]}" \
               --layout "$layout" --output "$PWD/build/packages/$layout-stage"
           done
 
@@ -157,7 +157,7 @@ jobs:
           .venv-linux/bin/python tools/linux_appimage_extract.py --image "$image" --stage build/packages/appdir-stage \
             --receipt build/packages/appimage-receipt.json --output "$PWD/build/packages/appimage-extracted"
           .venv-linux/bin/python tools/linux_smoke_dist.py "build/packages/appimage-extracted/usr/lib/srpss-$BUILD_PROFILE/payload" \
-            --profile "$BUILD_PROFILE" --launcher build/packages/appimage-extracted/AppRun --backend vulkan --display :96
+            --launcher build/packages/appimage-extracted/AppRun --backend vulkan --display :96
 
       - name: Pack the DEB stage for the Debian 13 job
         run: tar -C build/packages -cf build/packages/deb-stage.tar deb-stage

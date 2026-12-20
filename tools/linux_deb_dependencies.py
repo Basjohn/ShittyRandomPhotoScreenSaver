@@ -20,7 +20,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from rendering.native.elf_check import parse_elf
-from tools.linux_build import PROFILES, package_runtime_paths
+from tools.linux_build import BINARY, PRODUCT, package_runtime_paths
 from tools.linux_native_inventory import facts_record
 from tools.linux_package_stage import file_inventory
 
@@ -30,14 +30,14 @@ def _verified_stage(stage: Path) -> tuple[dict, bytes, Path, list[dict]]:
     manifest = json.loads(manifest_bytes)
     profile = manifest.get("profile")
     if (manifest.get("kind") != "linux_package_stage" or manifest.get("schema_version") != 1
-            or manifest.get("layout") != "deb" or profile not in PROFILES
-            or manifest.get("binary") != PROFILES[profile][1]):
+            or manifest.get("layout") != "deb" or profile != PRODUCT
+            or manifest.get("binary") != BINARY):
         raise ValueError("expected a canonical DEB-layout stage manifest")
     actual = file_inventory(stage)
     actual.pop("stage_manifest.json")
     if actual != manifest.get("stage_inventory"):
         raise ValueError("stage bytes/links differ from stage manifest")
-    payload = (stage / package_runtime_paths(profile)[2]).parent
+    payload = (stage / package_runtime_paths()[2]).parent
     if file_inventory(payload) != manifest.get("payload_inventory"):
         raise ValueError("staged payload differs from validated source inventory")
     recorded = manifest.get("elf_inventory", {})
@@ -47,8 +47,8 @@ def _verified_stage(stage: Path) -> tuple[dict, bytes, Path, list[dict]]:
     by_path = {item["path"]: item for item in files}
     if len(by_path) != len(files) or not files:
         raise ValueError("empty or duplicate ELF inventory")
-    if any(name not in by_path for name in (PROFILES[profile][1], "rendering/native/_srpss_native_core.abi3.so")):
-        raise ValueError("required profile executable or native module missing from ELF inventory")
+    if any(name not in by_path for name in (BINARY, "rendering/native/_srpss_native_core.abi3.so")):
+        raise ValueError("required product executable or native module missing from ELF inventory")
     found = set()
 
     def paths(directory, ancestors=frozenset()):
@@ -183,7 +183,7 @@ def dependencies(stage: Path, output: Path, *, dpkg_shlibdeps: str = "dpkg-shlib
     if output.is_relative_to(stage):
         raise ValueError("dependency receipt must be outside the immutable stage")
     manifest, manifest_bytes, payload, files = _verified_stage(stage)
-    package = PROFILES[manifest["profile"]][1]
+    package = BINARY
     local_shlibs, directories, providers, warnings = _private_inputs(payload, files, package)
     for warning in warnings:
         print(f"[LINUX-DEB] WARNING {warning['path']} {warning['field']}={warning['value']}: {warning['reason']}",

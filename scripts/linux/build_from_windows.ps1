@@ -153,14 +153,12 @@ try {
     $sourceBuilder = Invoke-Checked git @('show', "$($remoteSha):tools/linux_build.py")
     $hasProductWorkflow = (
         $sourceWorkflow.Contains('native_run_id:') -and
-        $sourceWorkflow.Contains('--profile "$BUILD_PROFILE"') -and
+        $sourceWorkflow.Contains('BUILD_PROFILE: dashboard') -and
         $sourceWorkflow.Contains($artifact) -and $sourceWorkflow.Contains($pattern) -and
         $sourceWorkflow.Contains("'$artifact-deb'") -and $sourceWorkflow.Contains("'$artifact-appimage'"))
     $hasProductBuilder = (
         $sourceBuilder.Contains($entrypoint) -and
-        $sourceBuilder.Contains("srpss-$Profile") -and
-        $sourceBuilder.Contains('--profile') -and
-        $sourceBuilder.Contains('PROFILES'))
+        $sourceBuilder.Contains("srpss-$Profile") -and $sourceBuilder.Contains('PRODUCT'))
     if (-not $hasProductWorkflow -or -not $hasProductBuilder) {
         throw "[LINUX-BUILD] Product '$Profile' unavailable at pushed commit $remoteSha (branch $Branch). Push the updated Linux workflow and builder, then rerun against that commit. No workflow was started."
     }

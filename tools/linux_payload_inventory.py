@@ -14,15 +14,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from rendering.native.elf_check import parse_elf
-from tools.linux_build import PROFILES
+from tools.linux_build import BINARY, PRODUCT
 from tools.linux_native_inventory import facts_record
 
 
-def inventory(payload: Path, profile: str, *, runner=subprocess.run, readelf: str = 'readelf') -> dict:
+def inventory(payload: Path, *, runner=subprocess.run, readelf: str = 'readelf') -> dict:
     root = payload.resolve(strict=True)
-    if not root.is_dir() or profile not in PROFILES:
-        raise ValueError("invalid payload directory or profile")
-    binary = PROFILES[profile][1]
+    if not root.is_dir():
+        raise ValueError("invalid payload directory")
+    binary = BINARY
     required = (binary, 'rendering/native/_srpss_native_core.abi3.so')
     records = []
 
@@ -61,13 +61,13 @@ def inventory(payload: Path, profile: str, *, runner=subprocess.run, readelf: st
     walk(root, frozenset())
     by_path = {entry['path']: entry for entry in records}
     if any(name not in by_path for name in required):
-        raise ValueError('selected profile binary or native module missing or not ELF')
+        raise ValueError('product binary or native module missing or not ELF')
     candidates = {}
     for entry in records:
         for name in {Path(entry['path']).name, entry['soname']} - {None}:
             candidates.setdefault(name, []).append(entry['path'])
     needed = sorted({name for entry in records for name in entry['needed']})
-    return {'schema_version': 1, 'payload_name': root.name, 'profile': profile,
+    return {'schema_version': 1, 'payload_name': root.name, 'profile': PRODUCT,
             'files': records, 'bundled_candidates': dict(sorted(candidates.items())),
             'external_soname_requirements': [name for name in needed if name not in candidates],
             'feature_capabilities': ['pactl and parec with PulseAudio or PipeWire', 'D-Bus session for MPRIS',
@@ -79,12 +79,11 @@ def inventory(payload: Path, profile: str, *, runner=subprocess.run, readelf: st
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--payload', required=True, type=Path)
-    parser.add_argument('--profile', required=True, choices=PROFILES)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--readelf', default='readelf', help='Explicit readelf executable or private inspection wrapper')
     args = parser.parse_args()
     try:
-        result = inventory(args.payload, args.profile, readelf=args.readelf)
+        result = inventory(args.payload, readelf=args.readelf)
         args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, f'payload inventory failed: {exc}\n')

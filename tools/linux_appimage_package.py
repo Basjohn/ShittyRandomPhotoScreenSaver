@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.linux_build import PROFILES, package_runtime_paths
+from tools.linux_build import BINARY, PRODUCT, package_runtime_paths
 from tools.linux_package_stage import file_inventory
 from rendering.native.elf_check import parse_elf
 
@@ -41,10 +41,10 @@ def _verified_stage(stage: Path) -> tuple[dict, bytes]:
     manifest = json.loads(raw)
     profile = manifest.get("profile")
     if (manifest.get("kind") != "linux_package_stage" or manifest.get("schema_version") != 1
-            or manifest.get("layout") != "appdir" or profile not in PROFILES
-            or manifest.get("binary") != PROFILES[profile][1]):
+            or manifest.get("layout") != "appdir" or profile != PRODUCT
+            or manifest.get("binary") != BINARY):
         raise ValueError("expected canonical AppDir stage")
-    binary = PROFILES[profile][1]
+    binary = BINARY
     if (manifest.get("runtime_entries") != ["usr", "AppRun", f"{binary}.desktop", f"{binary}.png"]
             or manifest.get("audit_only_entries") != ["proof", "stage_manifest.json"]):
         raise ValueError("unexpected AppDir stage entries")
@@ -52,7 +52,7 @@ def _verified_stage(stage: Path) -> tuple[dict, bytes]:
     inventory.pop("stage_manifest.json")
     if inventory != manifest.get("stage_inventory"):
         raise ValueError("stage bytes or links differ from manifest")
-    payload = (stage / package_runtime_paths(profile)[2]).parent
+    payload = (stage / package_runtime_paths()[2]).parent
     if file_inventory(payload) != manifest.get("payload_inventory"):
         raise ValueError("payload differs from stage manifest")
     for relative in manifest["payload_inventory"]:

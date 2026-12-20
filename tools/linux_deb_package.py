@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.linux_build import PROFILES
+from tools.linux_build import BINARY, PRODUCT
 from tools.linux_deb_dependencies import _verified_stage, parse_depends
 from tools.linux_package_stage import file_inventory
 
@@ -36,9 +36,8 @@ def package(stage: Path, receipt_path: Path, output: Path, *, maintainer: str,
         raise ValueError("maintainer must be a nonempty single line")
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     manifest, manifest_bytes, _payload, files = _verified_stage(stage)
-    profile = manifest["profile"]
-    expected = {"kind": "linux_deb_linked_dependencies", "schema_version": 1, "profile": profile,
-                "package": PROFILES[profile][1], "version": manifest["version"],
+    expected = {"kind": "linux_deb_linked_dependencies", "schema_version": 1, "profile": PRODUCT,
+                "package": BINARY, "version": manifest["version"],
                 "source_identity": manifest["source_identity"],
                 "stage_manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                 "elf_files": [{"path": item["path"], "sha256": item["sha256"]} for item in files]}
@@ -71,7 +70,7 @@ def package(stage: Path, receipt_path: Path, output: Path, *, maintainer: str,
         (control / "control").write_text(
             f"Package: {expected['package']}\nVersion: {manifest['version']}\nArchitecture: amd64\n"
             f"Maintainer: {maintainer.strip()}\nInstalled-Size: {size}\nDepends: {runtime_depends}\n"
-            f"Description: SRPSS {profile}\n", encoding="utf-8", newline="\n")
+            f"Description: SRPSS {PRODUCT}\n", encoding="utf-8", newline="\n")
         checksums = []
         for path in sorted((root / "usr").rglob("*")):
             if path.is_file() and not path.is_symlink():
