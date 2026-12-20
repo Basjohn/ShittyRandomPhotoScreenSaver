@@ -149,7 +149,7 @@ CHECKS = [
     (lambda t: re.search(r"studio_harness|d1_run|live_check|run the saver|saver run|main_dashboard", t),
      lambda t: "hidden" in t,
      "Saver runs: hidden routes only (`--hidden`), no visible window, never D0; console children with "
-     "CREATE_NO_WINDOW (srpss-probes-and-saver-measurement; the operator lost focus to a run, 12 Dec).",
+     "CREATE_NO_WINDOW (srpss-verification-and-saver-runs; the operator lost focus to a run, 12 Dec).",
      True),
     (lambda t: re.search(r"run_chunked|suite|build_runner|studio_harness|d1_run|capture|soak", t),
      lambda t: "background" in t,
