@@ -168,7 +168,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   GL hosts deleted and the suite's wall-time review); (d) box 10a; (e) Linux FSR parity (Linux_Plan B), after (c) or
   when a lane is idle; then box 10's primitives. The 3D Quality page is accepted as built, Auto included (operator, 19
   Dec late: "We can leave Auto with the current visual design improvements"); its cards no longer flash windows at a
-  Settings open (R-310). O starts or stops a 3D visualizer's auto-rotate (operator, 19 Dec).
+  Settings open (R-310). O starts or stops a 3D visualizer's auto-rotate (operator, 19 Dec). **Resume (20 Dec ~05:30;
+  operator: work every remaining step and defect in the best order, stop only when the next task is a new primitive,
+  then leave a detailed handoff):** the full build of `f9f1a8fe8` is in (every job green). (c) proposal 6's remainder
+  (its guard test, three tidies, three side defects the map found: Extruded Bubble's renderer fallbacks, two dead
+  contract functions, a test leaving profiles in `tests_tmp_appdata`) is with the Opus helper on its own branch, for the
+  lead to review and merge. Box 4's Phase 2 (batch 4b and 5) is with the Workhorse, the Auditor to read it. 10a: the C++
+  frame-phase stamps are built (ABI 81, `5b2520129`), their module building on GitHub; then their live test and a frame
+  trace check. (e) Linux FSR: SDK 2.4 ships no Vulkan shader compiler, so the route is our own generator (DXC to SPIR-V
+  with samplers at binding 320, reflection, AMD's header format; Linux_Plan's box), proven on Linux in the Debian lane.
+  Then the WSL2 Extruded Bubble Kelp check, Small_Changes 4.5's two leftovers, the handoff.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
