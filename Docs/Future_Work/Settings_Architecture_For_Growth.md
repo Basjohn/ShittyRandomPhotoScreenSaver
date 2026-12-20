@@ -1,7 +1,8 @@
 # Settings architecture for growth (proposals, 19 Dec 2026)
 
-[Return to Future Work](../../Future_Work.md) · Admitted 19 Dec (`Current_Plan.md`); built: 1-6, 8 and 10; open: 7
-(moot) and 9 (deferred with SMP).
+[Return to Future Work](../../Future_Work.md) · Admitted 19 Dec (`Current_Plan.md`); built: 1-6, 8 and 10; open: 9
+(deferred with SMP). Proposal 7 was withdrawn 20 Dec: 1-4 made the preset steps' preparation small, and it runs once the
+window settles after an apply, never beside one (cold preset switch 24 to 8 ms).
 
 ## Summary
 
@@ -23,8 +24,6 @@ preset or mode click pays for what it changes"; R-308).
   - [4. One model per mode](#4-one-model-per-mode)
   - [5. Migrations at load only](#5-migrations-at-load-only)
   - [6. One control registry generates everything](#6-one-control-registry-generates-everything)
-  - [7. No Python worker threads for CPU work in the GUI
-    process](#7-no-python-worker-threads-for-cpu-work-in-the-gui-process)
   - [8. No disk on the GUI thread](#8-no-disk-on-the-gui-thread)
   - [9. SMP gets its own root](#9-smp-gets-its-own-root)
   - [10. Cost contracts as tests](#10-cost-contracts-as-tests)
@@ -717,17 +716,6 @@ deleted, with the tests that only kept them alive (the retired shared technical 
 `strip_legacy_global_technical_keys` owns). `tests/test_s_hotkey_workflow.py` writes its profile under `tmp_path`;
 it had left one under `tests_tmp_appdata/` on every run.
 
-### 7. No Python worker threads for CPU work in the GUI process
-
-Measured 19 Dec: the preset steps' preparation job (~50 ms of pure Python on a COMPUTE thread) ran beside the apply's
-GUI work in every click. The GUI thread waited at each GIL reacquisition, about 5 ms each time a CPU-bound thread runs,
-which is the convoy effect. That was R-104's lesson for feeds as well. The settle wait reduces the overlap but not the
-convoy.
-
-CPU-heavy settings work belongs in a process: the engine worker already holds each mode's logical state, and could
-resolve a mode's activation from the stored slice it is sent. Otherwise make the work small enough (1-5) not to need a
-thread.
-
 ### 8. No disk on the GUI thread
 
 Settings `sync()`, preset file checks (`get_preset_file_path` → `is_file`), shader pack reads and folder resolution all
@@ -882,8 +870,6 @@ more composite build, `kwargs()` copy or section copy) stay. The worker's prepar
 4. **Then 1 with 4:** the structural change, proved slice by slice.
 5. **Then 2 and 6.**
 6. **Proposal 9** waits for SMP's admission.
-7. **Proposal 7** becomes moot once 1-4 make the work small. If it is still needed then, it moves the resolution into
-   the engine worker.
 
 ## The reactivity stores as the gate (19 Dec)
 

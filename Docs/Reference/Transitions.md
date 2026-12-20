@@ -1,12 +1,23 @@
 # Transition effects
 
-All effects use the canonical transition catalog, Settings activation and Random-pool controls, an immutable request/run, and the existing inline Quick render host. They share the current monotonic run; none adds a clock or changes Visualizer cadence. Activate an effect in **Transitions -> SETUP**, then select it and configure its options. Activation and Random-pool membership are separate controls.
+All effects use the canonical transition catalog, Settings activation and Random-pool controls, an immutable
+request/run, and the existing inline Quick render host. They share the current monotonic run; none adds a clock or
+changes Visualizer cadence. Activate an effect in **Transitions -> SETUP**, then select it and configure its options.
+Activation and Random-pool membership are separate controls.
 
-`rendering/transition_registry.py` is the catalog authority. Tables and named sections in this reference describe effects/options with specific contracts; they are not a second exhaustive membership list and must not encode a fixed transition count. Registry-derived Settings/tests/tools discover the current set.
+`rendering/transition_registry.py` is the catalog authority. Tables and named sections in this reference describe
+effects/options with specific contracts; they are not a second exhaustive membership list and must not encode a fixed
+transition count. Registry-derived Settings/tests/tools discover the current set.
 
 ## Expanded effects
 
-The expansion capabilities remain **deactivated by default** unless explicitly activated, except where accepted: Glass Shatter and Melt Drip are activated and in the Random pool by default (Melt at 8500 ms). Tendril Reveal was rejected and has been fully retired; it has no registry descriptor, Settings surface, renderer or shader, and stale persisted Tendril state is removed by canonical transition normalization. Melt is accepted in its current reworked form: the photograph itself melts from a chosen origin under gravity, without the rejected detached droplet bodies or ray-marched pseudo-volume. All landed transitions are operator-accepted (2026-10-12); the reference appearance checks apply only to new work or a concrete regression. Existing activated effects and settings retain their values.
+The expansion capabilities remain **deactivated by default** unless explicitly activated, except where accepted: Glass
+Shatter and Melt Drip are activated and in the Random pool by default (Melt at 8500 ms). Tendril Reveal was rejected and
+has been fully retired; it has no registry descriptor, Settings surface, renderer or shader, and stale persisted Tendril
+state is removed by canonical transition normalization. Melt is accepted in its current reworked form: the photograph
+itself melts from a chosen origin under gravity, without the rejected detached droplet bodies or ray-marched
+pseudo-volume. All landed transitions are operator-accepted (2026-10-12); the reference appearance checks apply only to
+new work or a concrete regression. Existing activated effects and settings retain their values.
 
 | Effect | Appearance | Controls |
 | --- | --- | --- |
@@ -29,11 +40,33 @@ The expansion capabilities remain **deactivated by default** unless explicitly a
 | Depth Card Cascade | The old picture separates into a few large cards that lift off one after another in a wave across the picture, tilting as they rise and sliding past the viewer and out of the frame, faster and faster, so later cards sweep over the ones still flat; the new picture lies beneath, under the cards' soft shadows. Each card's face catches the light as it tilts, with a thin bright rim. Deactivated by default. | Direction (Left to Right, Right to Left, Top to Bottom, Bottom to Top, Random), Cards 4-14, Gloss 0-1, Shadows, Anti-aliasing, duration |
 | Capillary Bloom | The new picture spreads through the old like dye through wet paper: from a few drops started one after another it races along the paper's fibres in fingered, grain-stretched fronts, joins and blooms out to fill the gaps; ahead of a front the paper darkens, wet, the front gathers a darker pigment line, and the dye first shows the new picture stained into the paper before clearing to it. Deactivated by default. | Sources 1-6, Fibres 0-1 (round blooms up to fingering along the grain), duration |
 
-**Slide -> Motion Style -> Perspective Push** is an option in the existing Slide identity. It uses an aspect-correct view-ray/tilted-plane intersection for the outgoing image, with shallow translation/tilt/depth and the existing sealed coverage partition. Linear, Elastic, Wobble and Flex keep their existing authored math. Perspective Push does not add a scene, mesh owner, transition ID or clock.
+**Slide -> Motion Style -> Perspective Push** is an option in the existing Slide identity. It uses an aspect-correct
+view-ray/tilted-plane intersection for the outgoing image, with shallow translation/tilt/depth and the existing sealed
+coverage partition. Linear, Elastic, Wobble and Flex keep their existing authored math. Perspective Push does not add a
+scene, mesh owner, transition ID or clock.
 
-**Burn -> Flames and Ember Veins** (`transitions.burn.flames`, `transitions.burn.ember_veins`; both off by default, so the accepted look is pixel-identical). Flames are tongues of fire rising up the screen from the burning edge, whichever way it travels: from a horizontal or diagonal edge they rise above it (into the burned picture for Top to Bottom, over the old one for Bottom to Top); along a vertical edge they stand as a wall of fire on both sides. Their shape is value-noise scrolling up the screen on the run's own clock, cut off by height above the edge (0.07-0.16 of the picture's height with Glow Intensity), coloured from the ember colour through the glow colour to white-hot, and they fade with the burn. Ember Veins are thin glowing ridged-noise cracks through the fresh char, in a mix of the ember and glow colours, cooling as the char ages; they draw only inside the char. Cost at 2560x1440 (RTX 4090): Flames +0.012 ms GPU per frame, Ember Veins +0.002 ms.
+**Burn -> Flames and Ember Veins** (`transitions.burn.flames`, `transitions.burn.ember_veins`; both off by default, so
+the accepted look is pixel-identical). Flames are tongues of fire rising up the screen from the burning edge, whichever
+way it travels: from a horizontal or diagonal edge they rise above it (into the burned picture for Top to Bottom, over
+the old one for Bottom to Top); along a vertical edge they stand as a wall of fire on both sides. Their shape is
+value-noise scrolling up the screen on the run's own clock, cut off by height above the edge (0.07-0.16 of the picture's
+height with Glow Intensity), coloured from the ember colour through the glow colour to white-hot, and they fade with the
+burn. Ember Veins are thin glowing ridged-noise cracks through the fresh char, in a mix of the ember and glow colours,
+cooling as the char ages; they draw only inside the char. Cost at 2560x1440 (RTX 4090): Flames +0.012 ms GPU per frame,
+Ember Veins +0.002 ms.
 
-**Blinds -> Style -> 3D Slats** (`transitions.blinds.style`: Flat, 3D Slats; Flat by default and pixel-identical to the authored bands) turns each stripe into a solid slat: the old picture on its front, the new one on its back and a thin laminated edge. Slats (6-48, default 16) turn over about their long axis one after another, from the top (lying slats, direction Vertical) or the left (upright slats, Horizontal: the same stripe orientation as the flat style); each turns for half the run, eased. The axis runs through the middle of the slat's thickness, so a front rests exactly on the photograph and a turned slat's back rests exactly there too. Through the gap a turning slat opens, the new picture shows, darkened by the slat. While turning, slats are lit by the shared physically based material and reflect the new picture (Slat Gloss 0-1); the light is blended in by each slat's lift (4e(1-e) of its eased turn), so slats at rest and both ends are the photographs exactly. Slats turn only about horizontal or vertical axes: with 3D Slats, Diagonal and Random pick one of the two per run. Anti-aliasing follows the shared Advanced bucket. Measured at 2560x1440 (RTX 4090): High (4x) 0.58 ms CPU submit and 0.073 ms GPU per frame (median); Balanced 0.43 ms and 0.033 ms. The Flat style never loads the slats shader module or allocates scene resources.
+**Blinds -> Style -> 3D Slats** (`transitions.blinds.style`: Flat, 3D Slats; Flat by default and pixel-identical to the
+authored bands) turns each stripe into a solid slat: the old picture on its front, the new one on its back and a thin
+laminated edge. Slats (6-48, default 16) turn over about their long axis one after another, from the top (lying slats,
+direction Vertical) or the left (upright slats, Horizontal: the same stripe orientation as the flat style); each turns
+for half the run, eased. The axis runs through the middle of the slat's thickness, so a front rests exactly on the
+photograph and a turned slat's back rests exactly there too. Through the gap a turning slat opens, the new picture
+shows, darkened by the slat. While turning, slats are lit by the shared physically based material and reflect the new
+picture (Slat Gloss 0-1); the light is blended in by each slat's lift (4e(1-e) of its eased turn), so slats at rest and
+both ends are the photographs exactly. Slats turn only about horizontal or vertical axes: with 3D Slats, Diagonal and
+Random pick one of the two per run. Anti-aliasing follows the shared Advanced bucket. Measured at 2560x1440 (RTX 4090):
+High (4x) 0.58 ms CPU submit and 0.073 ms GPU per frame (median); Balanced 0.43 ms and 0.033 ms. The Flat style never
+loads the slats shader module or allocates scene resources.
 
 ## Implementation contracts
 
@@ -43,105 +76,505 @@ Detailed shared resource ownership, DSA/immutable allocation, multi-bind and GL 
 ### Transition dormancy and transition-count invariance
 
 The canonical family-wide rule is `Docs/Guardrails/Performance_Optimization_Contract.md` P5, **Effect dormancy and count
-invariance**. A transition being registered, activated, eligible for Random, or carrying persisted Settings does not admit its
-implementation to runtime work.
+invariance**. A transition being registered, activated, eligible for Random, or carrying persisted Settings does not
+admit its implementation to runtime work.
 
-During a transition, only the selected run may own effect-specific simulation/evaluation, render passes, per-run buffers,
-targets, histories, prepared geometry or other consumer resources. The one transition explicitly reserved as the next run may
-also perform the existing bounded gradual warm-up described under **Preparing runs (S11)**. That reservation is the sole
-look-ahead exception: it is a known next run with resolved parameters/seed, not speculative work for the registry.
+During a transition, only the selected run may own effect-specific simulation/evaluation, render passes, per-run
+buffers, targets, histories, prepared geometry or other consumer resources. The one transition explicitly reserved as
+the next run may also perform the existing bounded gradual warm-up described under **Preparing runs (S11)**. That
+reservation is the sole look-ahead exception: it is a known next run with resolved parameters/seed, not speculative work
+for the registry.
 
 All other transitions remain dormant. They do not instantiate renderers merely to be checked, compile or warm programs,
 allocate scene targets/buffers, advance state, preprocess source/destination images, dispatch compute, or retain per-run
-resources because they are registered or activated. Random selection may inspect cheap registry/configuration metadata without
-constructing candidate implementations.
+resources because they are registered or activated. Random selection may inspect cheap registry/configuration metadata
+without constructing candidate implementations.
 
-Common transition hot paths must be independent of transition count. Do not add one unconditional per-frame, per-image-change,
-or per-run `dispatch_*()`, `update_*()`, warm/check or equivalent call per registered transition and depend on inactive
-implementations to return. Resolve the selected implementation at run admission, resolve the single reserved-next
-implementation at reservation, and invoke only those admitted owners.
+Common transition hot paths must be independent of transition count. Do not add one unconditional per-frame,
+per-image-change, or per-run `dispatch_*()`, `update_*()`, warm/check or equivalent call per registered transition and
+depend on inactive implementations to return. Resolve the selected implementation at run admission, resolve the single
+reserved-next implementation at reservation, and invoke only those admitted owners.
 
-If the reserved next run is replaced before presentation, preparation no longer owned by the replacement must retire through
-the existing legal owner. Shared context-local programs/meshes may remain warm only where they are genuinely shared
-infrastructure under `Scene3D_Resources.md`; transition-specific per-run resources do not become a cache merely because future
-reuse is possible.
+If the reserved next run is replaced before presentation, preparation no longer owned by the replacement must retire
+through the existing legal owner. Shared context-local programs/meshes may remain warm only where they are genuinely
+shared infrastructure under `Scene3D_Resources.md`; transition-specific per-run resources do not become a cache merely
+because future reuse is possible.
 
-Registry-scaled tests must prove that adding transitions does not increase recurring work for an unrelated running transition,
-that non-selected implementations are not constructed/advanced/warmed, and that repeated run/reservation replacement returns
-transition-specific resources to the expected parked floor.
+Registry-scaled tests must prove that adding transitions does not increase recurring work for an unrelated running
+transition, that non-selected implementations are not constructed/advanced/warmed, and that repeated run/reservation
+replacement returns transition-specific resources to the expected parked floor.
 
-- Direction and seed resolve before request admission. Renderers consume explicit immutable parameters; no per-frame Settings access or random choices. Random reserves its next session-memory choice on the preceding idle edge, with the selected implementation and CPU run geometry prepared ahead of the next batch. Secondary displays' GL warm-up is spaced by 600 ms through the existing ThreadManager and a generation/seed fence. Only the same selected implementation and parameters are warmed, never the entire registry.
-- Ordinary multi-display transitions start 1,200 ms apart, while first-image/gentle-start publications retain their original 200 ms stagger. Secondary transition requests extend their duration by their own start offset without altering the shared resolved batch spec, the Random choice, or single-display authored durations. The same delay applies to Previous. Deferred owners remain runtime-generation fenced. This is an explicit change of the older 200 ms ordinary start stagger, not yet physical performance acceptance.
-- Random rotation is session memory. The engine picks the transition (plus a Slide/Wipe direction, with anti-repeat) and hands `RandomTransitionSelection` to `DisplayManager`, which resolves one batch spec from it; Previous reuses the current pick. Rotation never writes Settings and never overwrites the authored Slide/Wipe `direction`; a persisted `random_choice` from older builds is ignored. Random mode always randomizes the Slide/Wipe direction, whatever direction is authored; outside Random mode a direction set to `Random` is randomized per batch.
-- Glass and Crumble share deterministic closed fracture prisms. Glass uses screen-space transmission/refraction and analytic offscreen departure without a shrink retirement; Crumble first draws growing recessed cracks along those same polygon borders while the image stays still, then releases thick chunks and small irregular seam debris. Debris uses an asymmetric solid seed shape plus deterministic per-instance XYZ deformation and size variation, avoiding a repeated box/diamond stamp. Rough stone sides and release weighting remain. Glass keeps the jittered-grid fracture; Crumble's own seeded layout (`crumble_cells`) changes every run: each seed picks an impact point (small shards near it, large slabs away from it), stress clusters or an organic warp, and crack complexity (0.5–2.0) sets how far the layout departs from the grid over its whole range. Cells stay convex Voronoi cells of the wall (gap-free; minimum site spacing prevents slivers), so the crack stage still draws on real shared borders. Debris is seeded per run too: a fine/mixed/chunky grain and a hot spot that concentrates chips along nearby cracks; the debris amount drives both chip count and chip size. Crumble accepts 4–128 pieces, depth 0.2–1.5 and thickness/debris 0–1; its float seed remains intact across its deterministic geometry and debris.
-- Crumble chunk motion is analytic in `CRUMBLE_VERTEX`, but each chunk's release time, sideways drift and tumble axis are drawn once per run on the CPU (`rendering/quick/transitions/crumble_dynamics.py`, seeded) and carried as vertex attributes, so the path is known exactly on the CPU and identical on every GPU; debris breaks off exactly at its parent's release. **Slabs Collide** (`transitions.crumble.collisions`, off by default) simulates the collapse once per run on COMPUTE and bakes it into a per-run motion table (64 keyframes × chunks of offset xyz and extra tumble, RGBA32F, ≤128 KiB) that the shader interpolates and adds to the analytic path; with the option off the table is all zeros. Overlapping slabs (discs that sweep a growing volume as they tumble) exchange mass-weighted impulses (restitution 0.30) and are pushed apart, so a fast slab falling onto a slower one drives it down instead of passing through it; a standing slab struck by a falling one is knocked loose (released at that moment, its debris with it). Offsets that would hold a chunk in view are faded out over the last 15 keyframes. The chunk program reads the table on texture unit 1, which it does not otherwise use and which the transition host restores. Measured: deep overlaps (penetration past a quarter of the contact distance) fall from ~2,100 samples to 0 at 45 pieces and to 1–7% at 96; the bake costs ~18 ms at 45 pieces and ~57 ms at 128 on COMPUTE; the vectorised chunk build is ~6 ms at 45 and ~22 ms at 128 without collisions (was ~10/~44). Guards: `tests/test_qtquick_crumble_collisions.py`.
-- Exploding Tiles uses one immutable closed beveled-cube mesh and `gl_InstanceID`; every tile's state is analytic in the vertex shader (`rendering/gl_programs/exploding_tiles_program.py`, with CPU mirrors for its timeline, blast light, epicentre and flight curve). Its speed is the blast's own push, raised only as far as `sceneDepartureTravel` requires for the tile to be clear of the frame by its exit time and still clear at 98%, where it settles in front of the photograph (so perspective only pushes it out). The rumble runs at a real-time rate from the run's duration (`uSeconds`), so it keeps its speed at any duration; it starts 40% of the way from a tile's cracking to its release. The rejected first rumble (8-15 Hz from the moment of cracking) shook the far wall for ~1.4 s at 8000 ms and was jarring. The body tint is the source's most used colour, sampled once per run (64 x 36 points, ~1 ms at 4K). Accretion uses one immutable micro-quad mesh, a viewport-derived grid capped at 60,000 instances, and a bounded flight interval so early tiles land before later ones start. Neither uploads evolving instance arrays.
-- Melt is an analytic gravity melt rather than a ray-marched pseudo-volume or fluid simulation: a seeded melt-time field (spread from the origin, roughened by value noise on an exact integer lattice hash) decides when each point melts; melted content samples the source from higher up with a sag that grows with the square of its age, soft drip columns sag further, and the film thins to the destination by 0.94 of the run. Depth drives film relief, fold darkening, refraction and the cast shadow; Gloss drives highlights and a wet sheen, never the silhouette; Detail drives drip count and boundary irregularity. Points not yet melted sample the source at original coordinates. It has no detached sphere/capsule bodies or independent clock.
-- Glass/Crumble per-run fracture geometry is pure CPU work in `rendering/quick/transitions/run_geometry.py` (the one reference builder). `DisplayManager` starts it on COMPUTE when the batch spec resolves, keyed on each display's render size (`transition_logical_size()`, the R-63 window — R-95); the renderer uploads the prepared bytes, waits up to 0.25 s for a preparation still in flight, or builds the identical bytes itself. Only immutable CPU bytes are shared (bounded LRU keyed by every builder input); GL buffers stay per render context.
-- **3D Block Spins Edge Glass** (`transitions.blockspin.edge_glass`: Off, Reflection, Refraction, Both; Off by default and pixel-identical to the plain look). The slab's side faces become polished glass showing the next image: refraction samples it directly; reflection reads it as a photo environment by the reflected ray (see Photo reflections). The edge is rounded: across the slab's thickness the glass normal rolls from the front face's normal to the back face's, so the edge holds a compressed miniature of the picture. (Flat, the thin face sampled a single column and read as a vertical smear.) Reflection sweeps the image across the edge as the slab turns. Refraction bends it through the glass with slight dispersion. Fresnel weighs the two, so the rounded borders read as mirror and the middle as glass. The sheen band and gloss outline keep the flat normal and are drawn over the glass unchanged. Measured at 2560x1440 (RTX 4090): every mode is within 0.001 ms of Off, with or without 4x. `resolve_block_spins_parameters` is the one resolver, used by production and the capture harness; the choices live in `rendering/gl_programs/blockspin_options.py`.
-- `rendering/quick/scene3d/resources.py` owns only the small shared context-local program/VAO/VBO primitives, image underlay and viewport-scoped depth clear (shared with Visualizer modes that opt in; see `Docs/Reference/Visualizer_Reference.md` §16). It is imported by admitted implementations. No always-resident 3D engine or dependency on Sphere exists.
-- **Shared 3D scene library.** `rendering/gl_programs/scene3d.py` is the import-safe GLSL library plus CPU mirrors: integer hash, rigid rotation, the pinhole camera with a real near plane (`sceneProject`), impulse flight, the departure solver, key-light shading with highlights and Fresnel rim, point lights, ember colour, planar soft shadows of any rigid piece (`ScenePiece`, `scenePieceShadow`, drawn MIN-blended by `rendering/quick/scene3d/shadows.py`), camera-facing streaks, particle flight (`sceneParticleAt` / `sceneParticleStreak`, drawn by the shared additive pass in `rendering/quick/scene3d/particles.py`) and the bendable grid surface (an effect writes `vec3 sceneDisplace(vec2 uv)`; `scene3d_grid_vertex_source` gives it normals and projection, `rendering/quick/scene3d/grid.py` draws the tier's grid; no consumer yet). `rendering/quick/scene3d/` adds MIN/additive blend scopes (`passes.py`) and `SceneTarget` (`target.py`), a multisampled colour+depth target for the item's pixel rect, reused while the rect fits a 64 px bucket, resolved and composited through the item quad (Quick's scissor and item bounds apply as for a direct draw); its `scope` restores Quick's framebuffers, viewport and scissor even when the scene raises. Exploding Tiles is the first consumer.
-- **Advanced bucket.** Each 3D transition page keeps its optional quality and look choices (Anti-aliasing, Bloom with Bloom Strength, Motion Blur, Motion Trails, Edge Glass) in one shared collapsible **Advanced** bucket, closed by default. The controls that shape the effect itself stay on the page. New optional settings go into that bucket.
-- **Per-transition quality over one tier.** Each 3D transition's page has its own quality choices: Anti-aliasing (Auto, Off, 2x, 4x, 8x) and Motion Blur (Auto, Off, On) on Exploding Tiles, Glass Shatter, Crumble, Directional Pixel Accretion and 3D Block Spins, and Bloom (Auto, Off, On) plus Bloom Strength on Exploding Tiles. Auto follows the 3D Transitions tier (3D Quality tab); any other value is authoritative for that transition. `resolve_scene_quality` in `parameter_resolution.py` is the one place the two combine, so the request carries effective values (`samples`, `bloom`, `motion_blur`) plus the tier (`detail`) for tier-only features (shadows, spark budget); renderers never consult the tier for anything a transition can set.
-- **Bloom** (`rendering/quick/scene3d/post.py`): only emitted light glows. While a scene renders into a bloom target, its alpha is the brightness of the light each pixel emits (opaque passes write theirs; additive sparks add theirs); a bright pass scales each pixel to that brightness, then four half-float levels blur and add back. Photographs write 0, so a bright sky never glows and endpoints stay exact; Exploding Tiles marks sparks, hot cracks, embers and the flash (not the fireball's wash, which is light on the picture). Measured at 2560x1440 on an RTX 4090 (GPU median per frame, Exploding Tiles): direct 0.036 ms, 4x 0.071 ms, 4x with bloom 0.129 ms, bloom without anti-aliasing 0.102 ms.
-- **Motion blur** (`rendering/quick/scene3d/motion.py`): moving pieces blur along their own screen motion over a fixed real-time shutter (`SCENE3D_SHUTTER_SECONDS`, 1/60 s: the whole frame interval at 60 Hz), so a piece blurs by how fast it moves on screen whatever the run's duration. Motion Blur is Off by default on every transition, and the first 180-degree shutter (1/120 s, blur capped at 1/30 of the height) read too weak on High, so the shutter doubled and the cap rose to 1/20 of the height. With motion blur the scene target has a second attachment (RG16F) that is write-protected while the scene draws. The passes that move write into it inside `SceneTarget.velocity_writes()`, and their vertex shaders evaluate every point analytically at t and t - shutter (`sceneVelocity`). Exploding Tiles' slabs do this through `tileAtTime`; the photograph, shadows and sparks (already streaks) write none. Other Motion-Blur-capable transition renderers draw motion variants of their own shaders made by `scene3d_motion_vertex` / `scene3d_motion_fragment`: the vertex `main` becomes a function of the run's time input (`uProgress`; Block Spins' `uAngle`) and runs at t - shutter and at t, and the fragment also writes the motion. Glass shards, Crumble chunks and chips, Accretion tiles and Block Spins' slab write motion; photographs and the void write none. With Motion Blur Off each draws exactly its own program. The original acceptance cohort rendered 105 frames across the then-covered Motion Blur consumers and every tier, pixel-identical to its pre-feature output. The reconstruction follows McGuire et al. 2012 without depth (moving pieces are in front of the still photograph). It runs a compute tile max (K = 1/40 of the height; the longest blur is 2K; S15, `Docs/Reference/Scene3D_Resources.md`), then a 16-tap gather along the motion of the pixel's 3x3 tile neighbourhood with a quarter-tap integer-hash jitter. Where nothing nearby moves the pixel is returned unchanged, so still frames and endpoints are exact, and so is everything with Motion Blur Off (pixel-identical to before it existed). Measured at 2560x1440 on an RTX 4090 (4x), before S15 replaced the fragment tile and neighbour maxima with one compute dispatch: Exploding Tiles +0.08 ms GPU (resolve 0.029, tile max 0.019, neighbour max 0.003, gather 0.031); a moving surface that fills the screen costs the most, 3D Block Spins' gather 0.087 ms (about +0.15 ms in all). CPU submit rises ~0.25-0.3 ms (about 70 more GL calls); ~105 MB more VRAM per display at 4x while a run lasts (motion attachment 60, its resolve 15, resolved colour 15, blurred scene 15); since N1.7 the resolve is RGBA16F (30; QRhi has no RG16F) while the multisampled motion attachment stays RG16F for D5.3's formats service.
-- **Photo reflections** (`rendering/quick/scene3d/environment.py`, `sceneEnvironment` / `sceneReflectionUv` / `sceneEnvironmentLight`): once per run the destination photograph is box-filtered into a 512 px, renderer-owned, mipmapped copy (4K photo: ~0.07 ms GPU, ~0.2 ms CPU). The lent presentation textures are only sampled, never given mip levels. Glossy surfaces read the copy blurred by roughness, taken as a mirror ball: the reflected ray's direction, not the surface's place on screen, picks the point. Used where it improves on the prior look. 3D Block Spins' Edge Glass reflection reads it, fixing early diagonal spins, which reflected only the photo's top border and looked dark and flat. Glass Shatter's Fresnel reflection carries the new photo's colours instead of a constant blue-white; sheen zero still removes all reflection. Released Exploding Tiles reflect the new photo on their photo faces (glossier) and stone sides (rough); the wall is exact until each tile's release. The copies are dropped at the host's `park()`.
-- **Motion Trails** (`rendering/quick/scene3d/trails.py`; Off/On, Off by default, offered only on 3D Block Spins, Exploding Tiles, Glass Shatter, Crumble and Directional Pixel Accretion). These are faint, fading, light outlines of where pieces just were. Each effect draws its pieces three more times, 0.045 s of real time apart (`scene3d_trail_ghosts`), as flat silhouettes. The ghost variant is `scene3d_ghost_fragment` of its motion-writing shaders, so a ghost also knows where its piece is now: a piece that moved less than the trail line reaches draws no ghost. The silhouettes are MAX-blended with the newest brightest. An edge filter turns them into soft lines (about 1/540 of the height), laid over the photograph before the pieces draw, so a piece covers its own trail. A still or slow piece never trails or wears a halo (a nearly still run is pixel-identical with trails On), and a dense field of moving tiles still trails. The trails need the scene target. The ghost pass binds each program variant and its invariant uniforms once, then varies only ghost time-dependent fields and fade. Crumble groups chunks and debris by variant; depth-free MAX blending preserves the result. Exploding Tiles rebinds a patched copy of its ghost block per ghost through its stream ring (`Docs/Reference/Scene3D_Resources.md`), independent of generic buffer bindings. Five representative before/after captures are pixel-identical. The original 2560x1440 (4x) measurement was +0.05-0.3 ms GPU and +0.5-1.0 ms CPU per frame. A bounded 960x540 CPU-submit comparison (six warm submissions, 24 samples, fixed progress, trails On) measured total medians before/after of 1.841/1.413 ms for Block Spins, 2.489/2.465 for Tiles, 1.850/1.444 for Glass, 2.184/1.801 for Crumble and 1.850/1.788 for Accretion. These small driver-sensitive samples establish reduced setup work, not a universal timing gain; Tiles' p90 rose from 3.033 to 3.804 ms in that run.
-- **Scene target resolve:** the target's colour is a texture that the composite reads directly, averaging the samples itself. With bloom, one shader pass resolves the allocation first. A single-sample target (bloom without anti-aliasing) draws exactly like a direct draw. See the lessons below.
-- **3D Detail** is the tier every Auto choice follows, set on the **3D Quality tab** (Settings -> 3D Quality, pills General / 3D Transitions / 3D Visualizers; `ui/tabs/scene3d_tab.py`). One resolver, `core/settings/scene3d_quality.py`, combines the `scene3d` section's levels: the General tier (`Auto` by GPU class: discrete High, integrated Balanced, software Performance), each family's (`General` follows it) and, for 3D Visualizers, each mode's (`Auto` follows the family); each level stores only its own choice. A transition request carries its resolved tier (`resolve_quick_transition_spec`), never a stored Transitions leaf: the old `transitions.detail_3d` is retired by an input bridge (`Docs/Architecture/Persisted_Input_Compatibility.md`). **High** renders into a 4x multisampled `SceneTarget` with soft shadows and every spark; **Balanced** draws straight into Quick's target with shadows and 60% of the sparks; **Performance** skips the shadow pass and keeps 30%; **KAK** keeps 15% and nothing optional. The tier also sets the bendable grid's density (192 / 128 / 64 / 48 cells along the longer side). A malformed stored level follows the level above. Measured at 2560x1440 on an RTX 4090 (Exploding Tiles, warm, GPU median per frame with a per-frame flush): 0.129 / 0.099 / 0.014 ms for High / Balanced / Performance. The High target is ~120 MB of VRAM per display at that size, plus ~25 MB with bloom. High and Balanced admit post effects (Auto Bloom on); Performance does not.
-- **Camera.** Effects project through `sceneProjectAt` (their authored resting distance) or `sceneProjectCamera` (offset, tilt, zoom). A camera that moves must draw the photograph through it (`MeshResources.draw_camera_plane`) with the zoom from `scene3d_camera_overscan`, so no frame edge is ever exposed (R-63); shake comes from `scene3d_camera_shake` at real-time rates.
-- **Page Curl** (`rendering/gl_programs/page_curl_program.py`) is the first consumer of the bendable grid. Each strip of the page along the peel direction winds behind the moving line into an Archimedean roll: at the largest Curl Size the free edge is innermost at radius 0.05 of the picture's height with 0.01 more radius per radian, so the roll grows with what has peeled (about 0.2 for a whole diagonal) and a corner peel makes a conical roll. Curl Size scales the inner radius by k and the pitch by k squared (k 0.1-1; lower values deliberately produce tighter/thinner rolls), so a wound roll (radius about sqrt(2 pitch length)) shrinks in step with k: the thinnest is a tight roll about a tenth as thick. The roll is a uniform (`uRoll`), so sizes share one program. `sceneDisplace` solves the spiral for arc length exactly (four Newton steps), so the sheet never stretches, and tilts the roll so the sheet leaves the page level, with no crease; once a strip has peeled completely its roll rolls on. The line moves at an even pace with soft quarter-run ramps (no rush through the middle; the authored result is a gradual substantial laminate roll, not a single shallow fold) until the largest roll is 1.6 radii past the far side; the shade under the roll (strongest at its foot, falling off over 1.2 roll radii) fades out from half a roll past the far side, so the run ends on the new picture exactly. The flat page is the photograph exactly (the grid at rest). The lifted sheet is a vivid print gently shaded by its turn (never greyed by diffuse lighting) under a clear coat (shared material's specular and photo-environment reflection), with its cut edge catching the light; the back is chosen per pixel by which way its normal faces the camera. Grid density follows the 3D Detail tier; the tier's grid is built by the gradual warm-up. Measured at 2560x1440 (RTX 4090), median (p90): High (4x) 0.64 (0.71) ms CPU submit and 0.076 (0.091) ms GPU per frame; Balanced 0.48 ms and 0.028 ms; Performance 0.48 ms and 0.022 ms.
-- **Cube Turn** (`rendering/gl_programs/cube_turn_program.py`) draws the shared unit box (`SCENE3D_BOX_VERTICES`, also Blinds' slat) as deep as the picture is wide (left/right) or tall (up/down), so its side has the new picture's shape. It turns a quarter about its centre (eased) while the camera's zoom dips by 0.22 x sin(pi e) and returns, so at rest the front, and once turned the side, lie exactly on the photograph. The side shows the new picture where it rests after the turn. Faces are lit by the shared material, blended by sin(2 angle). The backdrop is the renderer-owned copy of the new picture at mip 5, at 35%. Measured at 2560x1440 (RTX 4090): High (4x) 0.55 ms CPU submit and 0.056 ms GPU per frame (median); Balanced 0.39 ms and 0.025 ms.
-- **Beam** (`rendering/gl_programs/beam_program.py`) is a 2D effect with no scene target: one full-picture pass and, with Sparks on, one instanced draw. The beam crosses at a steady pace over the first part of the run (72% at the quickest cure, 31% at the slowest), from a full glow reach before the picture to one past it (reach 0.07-0.16 of the picture's height with Glow), so it enters and leaves with nothing to fade. Its core (0.0035 high, white), band (3.2 cores, its colour), halo and the light it casts on the picture are all windowed to exactly nothing at the reach, so both pictures are exact beyond it. Brightness gains linearly from 0.9 to 1.15 over the sweep and never varies otherwise (no flicker). Behind it the new picture is scorched (Scorch: darker and warmer, with a hot rim in the beam's colour over the first 4% of the run after it passes) and cures over 0.22-0.55 of the run (Cure Time; the range is intentionally long enough to remain visible) times a value-noise factor of 0.8-1.25, so it dries unevenly; the sweep ends early enough (`beam_sweep_end`) that the longest cure of the last point crossed ends before the run does. Sparks are 900 instanced streaks computed from their instance number and the run's seed, with no buffers: born on the cutting line inside the picture, thrown forward and across, falling under gravity, white fading to the beam's colour, each living 0.22-0.55 s, capped so the last is gone before the run ends even on a one-second run. Measured at 2560x1440 (RTX 4090), median: 0.41 ms CPU submit and 0.020 ms GPU per frame with Sparks, 0.31 ms and 0.019 ms without. Warm-up compiles the two programs; nothing is allocated per run.
-- **VHS Distortion** (`rendering/gl_programs/vhs_program.py`) is a 2D effect with no scene target: one full-picture pass over both photographs. The old picture, a blanking bar 0.12 of the height and the new picture form one strip that rolls by `vhs_roll` (a trapezoid-speed roll over 0.10-0.84 with an uneven slip and a 4.5% overshoot when hold catches); `vhs_envelope` (0 at both ends, full from 0.2 to 0.8, gone by 0.97) scales every distortion, and before the roll or after it with the envelope at zero the renderer draws the photograph itself. The distortions come from the shared **analog-signal library** (`rendering/gl_programs/analog_signal.py`: lattice hash, 1D value noise, per-line jitter, tearing bands, sway, `signalBleed` for sharp ringing luma with delayed, smeared chroma and red/blue misregistration, scanlines, snow, dropouts), pure functions of position, signal time (30 fields a second) and the run's seed, each neutral at zero strength; Chromatic Shear or a CRT look can reuse it. Tracking scales jitter, sway, tears, flagging and head switching; Colour Bleed the chroma terms; Noise snow, dropouts, scanlines, flicker, interference and the vignette, so all three at zero leave a clean roll. Up to eight texture reads a pixel. Measured at 2560x1440 (RTX 4090), median: 0.064 ms GPU and 0.23 ms CPU submit per frame. Warm-up compiles one program; nothing is allocated per run.
-- **Edge Bloom Reveal** (`rendering/gl_programs/edge_bloom_program.py`) is one full-picture pass over both photographs and two **edge fields** (`rendering/quick/scene3d/edge_field.py`, a shared primitive): per photograph and run, compute stages at 768 px on the longer side make a box-filtered luma copy, blur it twice (5x5 binomial), keep Sobel ridges only (non-maximum suppression across the gradient, as Canny does) above a Detail-chosen window, seed each ridge texel at its sub-texel ridge position (a parabola through the magnitudes across the ridge) and jump-flood those 32-bit positions (N/2 ... 1, plus 1) to a field of distance to the nearest contour and its strength, sampled with linear filtering. Lines are drawn from the distance (1.8 field texels wide, a white core), so they stay smooth; the fill time is the distance over 0.6 picture heights per run plus a seeded low-frequency bloom order (up to 0.4 of the run), never a per-contour value, so the front never breaks into the flood's cells. Glow colours come from the shared photo-colour helpers (`rendering/gl_programs/photo_colour.py`: `photo_accent_colour`, the most used vivid colour weighted by chroma times brightness, made luminous by `photo_glow_colour`; `photo_dominant_colour` is Exploding Tiles' body colour, moved there and vectorised: identical results, 1.06 -> 0.12 ms). Warm-up compiles the pass and five compute programs and allocates both fields; the first frame builds them (2560x1440, RTX 4090: 1.1 ms CPU, 0.63 ms GPU; 1.8 ms CPU with picture colours); park drops them. Steady frames: 0.063 ms GPU, 0.26 ms CPU submit.
-- **Retired 2026-10-10 (operator):** Diffuse, Block Puzzle Flip (succeeded by Jigsaw Piece Flip), Ink Bloom, Relief Rise and Accordion Fold. Startup strips them from stored profiles (`core/settings/transition_retired.py`; a retired current type becomes Crossfade). Their proven 3D pieces are shared primitives, each proved by its own tests: **folded sheets** (`rendering/gl_programs/sheet_fold.py`: pleats that keep their width while folding, the folded stack turning over and unfolding from the far edge, `crease_grid` putting a vertex row on every crease, two-sided print and flat-face normals), **photo surfaces** (`rendering/gl_programs/photo_surface.py`: a height field from a photo copy's blurred luminance, contact occlusion for any height field, a frosted backdrop) and **vortex flow** (`rendering/gl_programs/vortex_flow.py`: three seeded vortices that keep area, with an exact inverse). Block Puzzle Flip and Diffuse were flat 2D shaders with nothing to keep.
-- **Liquid Lens** (`rendering/gl_programs/liquid_lens_program.py`) is one full-picture pass (no scene target, nothing allocated per run). Its motion is planned on the CPU once per run (`lens_plan`: the middle, then seeded pitstops scored for a hop of about 0.45 picture heights away from earlier stops, each keeping the lens inside the picture at the size it grows to; radii grow geometrically from 0.085 to 0.23 picture heights; the schedule gives each pitstop's growth weight 1 and each hop 1.35 up to 0.72) and evaluated per frame (`lens_state`: smootherstep hops, a damped-spring growth `1 - e^(-5u) cos(10u)(1 - u)`, a stretch along the travel up to 12%, a twist of the view up to 0.85 rad at the centre falling as `(1 - u^2)^2` to the rim, ripple strength surging by 1 on each arrival and decaying over 0.8 s above a calm 0.3, then the flood over 0.72-0.87 to a radius past the farthest corner at the narrowest wobble while the dome thins as the cube of its growth; the water flattens over 0.86-0.97), reaching the shader as a dozen uniforms. The lens is a plano-convex **spherical cap** half as thick as its radius (`lensCap`, cancellation-free) plus a film meniscus; the view is drawn in toward the centre in proportion to the dome and bent by the shared refraction helpers; the rings outside displace the old picture radially (0.011 picture heights) with a 0.042 wavelength travelling out at 0.11 per second over a 0.13 reach, shading each slope and lighting each crest. Lighting: Fresnel room reflection, a window-shaped reflection, a sharp glint, a dark edge where the surface turns away, a gathered-light glow on the far side, the film's caustic once it floods, and a soft shadow offset away from the light. The bend fades over the picture's outer 8% and folds back at the edges, so no clamped sample smears. Steady frames (2560x1440, RTX 4090, `Docs/Reference/Benchmarks.md`): 5.1 Crossfade frames of GPU (about 0.09 ms at the reference baseline's clocks) and 0.10-0.26 ms thread CPU, down from 30.8 for the gliding lens with droplets (their loop ran for every pixel).
-- **Membrane Turnover** (`rendering/gl_programs/membrane_program.py`) draws the new picture, then the old one on the bendable grid with depth and alpha blending. Each grid point's phase follows its rank along the sweep (a front 0.55 of the sweep wide, eased, the whole run compressed into 0.92); its cross-section turns by `pi * phase` through the new shared **sheet twist** (`sheetTwist` in `rendering/gl_programs/sheet_fold.py`: rigid per cross-section, the axis rising by the half-width times `sin(angle)` so the sheet stays in front of the picture and lands back up), plus a 0.05 billow and an axis wandering by 0.08, both scaled by `sin(pi * phase)`; a seeded spin picks which edge comes forward. The front is the photograph exactly until it moves, then the shared material with photo-environment reflections and a Fresnel sheen (`fresnelSchlick`); the back (`sheetShowsBack`, preserved from Accordion Fold) is the print dimmed and softened at 0.72 opacity fading to nothing between phases 0.6 and 1, so from 0.92 the frame is the new picture exactly (drawn as an image). Per run: the photo copy and the scene target, dropped at park. Steady frames (2560x1440, RTX 4090, overhead baseline 2026-10-11): 0.084 ms GPU, 0.42 ms CPU submit.
-- **Surface Tension Merge** (`rendering/gl_programs/surface_tension_program.py`) is one full-picture pass; its pools (position stratified over a grid of cells, full radius 0.32-0.55 scaled by `sqrt(10 / pools)`, birth 0-0.45, drift up to 0.07) are drawn on the CPU per run from the seed and passed as uniforms, nothing allocated. Their kernels sum in the new shared **meniscus field** (`rendering/gl_programs/meniscus_field.py`: Wyvill `poolKernel`, `meniscusDistance` from the field and its central-difference gradient, the `meniscusProfile` groove and its `meniscusSlope`), threshold 0.3; a flood term rising over 0.62-0.88 passes it everywhere. The groove (0.024 wide, 0.014 deep) bends both pictures through the shared refraction helpers; highlights only where the surface actually tilts, a dark contact line two pixels wide, all fading over 0.84-0.92, from which the frame is the new picture exactly. Steady frames (2560x1440, RTX 4090, overhead baseline 2026-10-11): 0.18 ms GPU, 0.28 ms CPU submit.
-- **Chromatic Shear** (`rendering/gl_programs/chromatic_shear_program.py`) is one full-picture pass, nothing allocated. Slices across the axis each shift by a seeded offset plus a slow sine (0.16 picture heights at full Spread), easing into their neighbour over a pixel and a half at each seam; every slice is drawn as the seven layers of the new shared **spectral** helper (`rendering/gl_programs/spectral.py`: `spectralWeight`, normalised so the layers add to exactly one per channel, and `spectralPosition`), fanned 0.045 across, each turning from old to new over 0.06 either side of a moment between 0.44 (red) and 0.56 (violet). The separation envelope is `sin(pi t)^1.4`; samples beyond the picture mirror back in. Steady frames (2560x1440, RTX 4090, overhead baseline 2026-10-11): 0.041 ms GPU, 0.23 ms CPU submit.
-- **Depth Card Cascade** (`rendering/gl_programs/depth_cascade_program.py`) draws the new picture, the cards' shadows (blended, before depth) and the cards (depth-tested, opaque) from one per-run instanced mesh: a unit quad plus eight floats per card (rectangle, start, slide heading, turn sign, slide distance), built on the first frame from the run's seed and dropped at park. Cards come from the new shared **depth cards** primitive (`rendering/gl_programs/depth_cards.py`: `card_partition`, a seeded guillotine tiling; `cardPose`, a rigid Rodrigues turn about an in-plane axis plus lift and slide; `cardShadow`, the shadow point under a directional light). Starts follow the card's rank along the sweep over 0.5 of the run (plus 0.05 jitter); each flight takes 0.4: lift `0.9 smoothstep(0, 0.6, f) + 0.3 f`, slide `distance f^2.2` along the sweep turned up to 0.6 rad, turn up to 0.7 rad about the axis across the slide. `cascade_exit` gives each card the distance that clears the frame past the edge it heads for by its half-diagonal plus 0.12, so every card is gone by 0.95 (then the new picture is drawn as an image). Shadows soften and fade with height and are gone by 85% of their card's flight. Steady frames (2560x1440, RTX 4090, overhead baseline 2026-10-11): 0.057 ms GPU, 0.44 ms CPU submit.
-- **Capillary Bloom** (`rendering/gl_programs/capillary_bloom_program.py`) is one full-picture pass over a per-run **propagation field** (`rendering/quick/scene3d/propagation_field.py`, a new shared primitive): compute stages at 256 px on the longer side seed each texel's cost and a straight-line upper bound, relax the geodesic arrival in place over a 16-neighbour stencil (192 passes) and reduce its extent into a 1x1 texture read with `texelFetch` (no readback); the warm-up builds it 48 passes per step from the run's seed, so the first frame builds nothing, and park drops it. The cost is the new shared **capillary field** (`rendering/gl_programs/capillary_field.py`: integer-hash `fibreNoise`, ridged grain-stretched `fibreChannels`, and `capillaryCost`, 2.0 on bare paper down to 0.25 on a full channel as a cube). The reach is `extent * (t / 0.8)^0.8`, so the last point is dyed at 0.8 whatever the layout; the front's distance comes from screen-space derivatives of how far behind it a pixel lies; the wet edge reuses `meniscusSlope` and the refraction helpers; all fades over 0.86-0.94, then the new picture is drawn as an image. Field memory: about 0.3 MB while a run is active. Steady frames (2560x1440, RTX 4090, overhead baseline 2026-10-11): 0.038 ms GPU, 0.26 ms CPU submit (the field is built during warm-up).
-- **Disintegrate** (`rendering/gl_programs/disintegrate_program.py`) is the first `CompactedPopulation` consumer (`Docs/Reference/Scene3D_Resources.md`). Grains are a device-pixel grid capped at 600,000 (larger grains past that). The release time per grain is the front's rank along the wind, roughened by smooth value noise on the exact integer lattice hash, plus jitter; every grain is gone by 0.97 of the run, so frames from 0.97 on, and before the first release at 0.03, are the photographs exactly through the full population path. The intact picture is one pass that shows the old picture before each grain's release and the new one after; live grains are evaluated once each in compute and drawn with one indirect draw, blended over each other in id order (deterministic). Per-frame values travel in one streamed uniform block shared by the intact pass and both population passes. The population (~20 bytes per grain, about 8 MB at 2560x1440) is per run and released at `park()`. Measured cost and the comparison with per-vertex evaluation: `Docs/Reference/Scene3D_Resources.md`.
-- **Volumetric Dissolve** (`rendering/gl_programs/volumetric_dissolve_program.py`) is the second `CompactedPopulation` consumer. A seeded release front (rank along the sweep, or radius for Center Out, roughened by value noise on the exact integer lattice hash) releases each cell between 0.04 and 0.55; a released particle flies in 3D through the shared camera (drift along the sweep, swirl, lift, depth toward the viewer up to 1.55 units, 8% of particles up to 2.6), so it grows by perspective and defocuses: its quad spreads by `1 + defocus + 4 defocus^2` and its light spreads with it (alpha divided by the area gain). At release a particle is its square cell exactly (no seam); it rounds into a disc over the first 12% of its flight. 2% are petals (4.5x, a leaf outline, tumbling, keeping more of the picture's colour); 25% glint (soft flashes added as light). Particle colour lifts toward the mist's light and adds an emissive term on top of the premultiplied colour, so it brightens without adding coverage. The population state is one `vec4` (pixel centre, size, alpha); the draw recomputes defocus, spin, petal and glint from the particle id through the same streamed frame block. The backdrop pass is analytic: the old picture before release; after it the new picture resolving from its renderer-owned mipmapped copy (lod 1-5 by haze) to sharp over 0.38, under three value-noise mist layers that zoom toward the viewer at different rates and rise (parallax depth), screen-blended as light from the old picture's blurred copy lifted toward white, plus a thin glow where the front has just passed (hidden under the leaving particles). Both photo copies are per run; the source copy sits on texture unit 3, which the renderer hands back. Everything has finished by 0.93, so both ends are exact. The particle grid is capped at 400,000 (larger particles past that). Measured at 2560x1440 (RTX 4090, 120 frames, while another GPU capture ran, so an upper bound), median (p90): High (4x) 0.37 (0.40) ms CPU submit and 0.144 (0.205) ms GPU per frame; Balanced 0.30 ms and 0.121 ms.
-- **Jigsaw Piece Flip** (`rendering/gl_programs/jigsaw_program.py`, layout `rendering/quick/transitions/piece_layout.py`). The shared piece-layout generator cuts a grid of near-square pieces (at most 160) with Draradech's three-Bezier tab per interior edge (flattened adaptively to 1 px at 1080 lines; the first uniform 4/8/4 sampling showed corners straying about 6 px on large knobs at 2160), seeded and widened with independent neck width, head width and height, position along the edge, lean and tilt (the first draft's 3.5% jitter made every knob look the same), each edge stored once so both neighbours hold the very same points; edge ends are pinned to one grid-corner expression, so pieces meeting at a corner hold bit-identical corners. A piece whose outline or bevel would cross itself (two large knobs meeting near a corner) has its edges re-seeded at half the variety, up to four times, then nominal knobs (always simple). Each piece is ear-clipped incrementally (non-convex knobs; per-edge-configuration templates were measured and rejected: the jitter folded 35-45% of them), inset by a 0.004-unit bevel ring whose attribute is the distance from the cut (small loops the inset forms where a neck curves tighter than the ring are cut at their crossing), and extruded into a card. The vertices carry item UV, so the cards cover the picture exactly at the item's real aspect. The order planner ranks pieces by distance from the start corner (or a seeded random piece) plus a seeded jitter that breaks diagonal ties into a ragged front, or shuffles them, and gives each the axis across its travel. The layout is per-run CPU geometry in `run_geometry` (`jigsaw` builder): COMPUTE prepares it when the batch resolves (about 0.08 s for 48 pieces, 0.26 s for 150, pure Python; smooth curves cost no more than the old faceted ones because the incremental ear clip is about 4x faster), warm-up uploads the prepared bytes and the render thread builds only as the fallback. The order is a resolved parameter (the run has no direction) so warm-up can key it. One flat pass draws every front face at rest (old picture, board while airborne, new picture once landed) with cut lines sized to the picture (a dark line 0.0032 of the height across both pieces, a light lip each side, never under about 1.2 px, antialiased by `fwidth` of the bevel distance) kept off the picture border; the first draft's fixed 1.8 px line vanished on busy art and at 480 px wide; tiers with shadows multiply a soft piece shadow (the shared `scenePieceShadow`, strength 0.6: 0.42 vanished on dark art) onto it; the flight pass draws only airborne cards, lit by the shared material blended in by `sin(pi e)`. A half turn mirrors a card and jigsaw pieces are chiral, so while a card is nearly edge-on (turn 0.38-0.62) its outline morphs into its own mirror image and the half turn lands it exactly on its place. Each piece's cut line fades in whole over 7% of the run, starting in rank order across the first 10% (a wave from the flip start that stays ahead of the flips), and fades over 3% after its piece lands; flips run from 12% (the nearest outlines show first) to 97%, each lasting `3.5 / pieces` of that span (clamped 7-30%). Per-piece data (centre, rank, axis) is one `vec4` uniform array. Ends draw the photographs exactly; the pieces are dropped at `park()`. Measured at 2560x1440 (RTX 4090, 120 frames, per-frame flush), median (p90): 48 pieces High (4x) 0.48 (0.59) ms CPU submit and 0.065 (0.069) ms GPU per frame, Balanced 0.38 ms and 0.022 ms; 150 pieces High 0.57 (0.86) ms and 0.084 (0.088) ms, Balanced 0.36 ms and 0.029 ms.
-- **Materials (S17).** `SceneMaterial` (albedo, perceptual roughness, metalness, dielectric specular, emissive) and `SceneLight` (directional, point or spot with a smooth range window and cone) feed one GGX/Cook-Torrance BRDF with Smith-Schlick visibility and Schlick Fresnel (`sceneBrdfLight`, `sceneMaterialLit` for the key light plus ambient and emission, `sceneMaterialLight` per local light). Photo-environment light uses the split-sum approximation with Karis' analytic environment BRDF (`sceneMaterialEnvironment`), so no BRDF lookup texture is allocated. Every function has a CPU mirror checked on the GPU; a rough white dielectric lit head-on reflects between 80% and 100% of the incoming light. Blinds 3D Slats is the first consumer; `sceneShade` stays for the existing effects.
-- **Per-frame CPU.** Shared per-frame values travel in one std140 uniform block (`rendering/quick/scene3d/uniforms.py`, layout from `Scene3DBlockLayout`), written into a persistently mapped, fenced stream ring (`stream.py`); the fence and 3D helpers read GL state through `rendering/quick/gl_query.py` (raw getters, ~5x cheaper than PyOpenGL's checked ones). Exploding Tiles: warm CPU submit ~0.9 ms per frame.
-- **Per-run memory.** The native core owns every transition's targets and programs (N5.2h): the Python render host and each Python class's GL draw are deleted, and the classes stay as value owners (`block_values`, `scene_values`, `native_scene`, their shader texts baked by `tools/regen_qrc.py`).
-- The mesh effects draw the destination (departure effects) or source (accretion) beneath the pieces. Exact full-image endpoint draws are supplemented by near-endpoint continuity tests so endpoint branches cannot hide pops.
-- The native core restores GL state on exceptions (the Python Quick host that did it is deleted, N5.2h). Depth clearing intersects the active scissor and viewport, then restores scissor state.
-- New Settings pages follow the same lazy build, hydrate, save and retirement owner. Canonical defaults and generated snapshots remain under the existing Settings authority.
-- Crumble's weighting menu names the actual release order: Top, Bottom, Random Weighted, Random Choice and Age Weighted. Former Bias Old Image/Bias New Image values both resolved to Top; reopening and saving replaces those misleading labels. The unused mosaic request field has been removed.
+- Direction and seed resolve before request admission. Renderers consume explicit immutable parameters; no per-frame
+  Settings access or random choices. Random reserves its next session-memory choice on the preceding idle edge, with the
+  selected implementation and CPU run geometry prepared ahead of the next batch. Secondary displays' GL warm-up is
+  spaced by 600 ms through the existing ThreadManager and a generation/seed fence. Only the same selected implementation
+  and parameters are warmed, never the entire registry.
+- Ordinary multi-display transitions start 1,200 ms apart, while first-image/gentle-start publications retain their
+  original 200 ms stagger. Secondary transition requests extend their duration by their own start offset without
+  altering the shared resolved batch spec, the Random choice, or single-display authored durations. The same delay
+  applies to Previous. Deferred owners remain runtime-generation fenced. This is an explicit change of the older 200 ms
+  ordinary start stagger, not yet physical performance acceptance.
+- Random rotation is session memory. The engine picks the transition (plus a Slide/Wipe direction, with anti-repeat) and
+  hands `RandomTransitionSelection` to `DisplayManager`, which resolves one batch spec from it; Previous reuses the
+  current pick. Rotation never writes Settings and never overwrites the authored Slide/Wipe `direction`; a persisted
+  `random_choice` from older builds is ignored. Random mode always randomizes the Slide/Wipe direction, whatever
+  direction is authored; outside Random mode a direction set to `Random` is randomized per batch.
+- Glass and Crumble share deterministic closed fracture prisms. Glass uses screen-space transmission/refraction and
+  analytic offscreen departure without a shrink retirement; Crumble first draws growing recessed cracks along those same
+  polygon borders while the image stays still, then releases thick chunks and small irregular seam debris. Debris uses
+  an asymmetric solid seed shape plus deterministic per-instance XYZ deformation and size variation, avoiding a repeated
+  box/diamond stamp. Rough stone sides and release weighting remain. Glass keeps the jittered-grid fracture; Crumble's
+  own seeded layout (`crumble_cells`) changes every run: each seed picks an impact point (small shards near it, large
+  slabs away from it), stress clusters or an organic warp, and crack complexity (0.5–2.0) sets how far the layout
+  departs from the grid over its whole range. Cells stay convex Voronoi cells of the wall (gap-free; minimum site
+  spacing prevents slivers), so the crack stage still draws on real shared borders. Debris is seeded per run too: a
+  fine/mixed/chunky grain and a hot spot that concentrates chips along nearby cracks; the debris amount drives both chip
+  count and chip size. Crumble accepts 4–128 pieces, depth 0.2–1.5 and thickness/debris 0–1; its float seed remains
+  intact across its deterministic geometry and debris.
+- Crumble chunk motion is analytic in `CRUMBLE_VERTEX`, but each chunk's release time, sideways drift and tumble axis
+  are drawn once per run on the CPU (`rendering/quick/transitions/crumble_dynamics.py`, seeded) and carried as vertex
+  attributes, so the path is known exactly on the CPU and identical on every GPU; debris breaks off exactly at its
+  parent's release. **Slabs Collide** (`transitions.crumble.collisions`, off by default) simulates the collapse once per
+  run on COMPUTE and bakes it into a per-run motion table (64 keyframes × chunks of offset xyz and extra tumble,
+  RGBA32F, ≤128 KiB) that the shader interpolates and adds to the analytic path; with the option off the table is all
+  zeros. Overlapping slabs (discs that sweep a growing volume as they tumble) exchange mass-weighted impulses
+  (restitution 0.30) and are pushed apart, so a fast slab falling onto a slower one drives it down instead of passing
+  through it; a standing slab struck by a falling one is knocked loose (released at that moment, its debris with it).
+  Offsets that would hold a chunk in view are faded out over the last 15 keyframes. The chunk program reads the table on
+  texture unit 1, which it does not otherwise use and which the transition host restores. Measured: deep overlaps
+  (penetration past a quarter of the contact distance) fall from ~2,100 samples to 0 at 45 pieces and to 1–7% at 96; the
+  bake costs ~18 ms at 45 pieces and ~57 ms at 128 on COMPUTE; the vectorised chunk build is ~6 ms at 45 and ~22 ms at
+  128 without collisions (was ~10/~44). Guards: `tests/test_qtquick_crumble_collisions.py`.
+- Exploding Tiles uses one immutable closed beveled-cube mesh and `gl_InstanceID`; every tile's state is analytic in the
+  vertex shader (`rendering/gl_programs/exploding_tiles_program.py`, with CPU mirrors for its timeline, blast light,
+  epicentre and flight curve). Its speed is the blast's own push, raised only as far as `sceneDepartureTravel` requires
+  for the tile to be clear of the frame by its exit time and still clear at 98%, where it settles in front of the
+  photograph (so perspective only pushes it out). The rumble runs at a real-time rate from the run's duration
+  (`uSeconds`), so it keeps its speed at any duration; it starts 40% of the way from a tile's cracking to its release.
+  The rejected first rumble (8-15 Hz from the moment of cracking) shook the far wall for ~1.4 s at 8000 ms and was
+  jarring. The body tint is the source's most used colour, sampled once per run (64 x 36 points, ~1 ms at 4K). Accretion
+  uses one immutable micro-quad mesh, a viewport-derived grid capped at 60,000 instances, and a bounded flight interval
+  so early tiles land before later ones start. Neither uploads evolving instance arrays.
+- Melt is an analytic gravity melt rather than a ray-marched pseudo-volume or fluid simulation: a seeded melt-time field
+  (spread from the origin, roughened by value noise on an exact integer lattice hash) decides when each point melts;
+  melted content samples the source from higher up with a sag that grows with the square of its age, soft drip columns
+  sag further, and the film thins to the destination by 0.94 of the run. Depth drives film relief, fold darkening,
+  refraction and the cast shadow; Gloss drives highlights and a wet sheen, never the silhouette; Detail drives drip
+  count and boundary irregularity. Points not yet melted sample the source at original coordinates. It has no detached
+  sphere/capsule bodies or independent clock.
+- Glass/Crumble per-run fracture geometry is pure CPU work in `rendering/quick/transitions/run_geometry.py` (the one
+  reference builder). `DisplayManager` starts it on COMPUTE when the batch spec resolves, keyed on each display's render
+  size (`transition_logical_size()`, the R-63 window — R-95); the renderer uploads the prepared bytes, waits up to 0.25
+  s for a preparation still in flight, or builds the identical bytes itself. Only immutable CPU bytes are shared
+  (bounded LRU keyed by every builder input); GL buffers stay per render context.
+- **3D Block Spins Edge Glass** (`transitions.blockspin.edge_glass`: Off, Reflection, Refraction, Both; Off by default
+  and pixel-identical to the plain look). The slab's side faces become polished glass showing the next image: refraction
+  samples it directly; reflection reads it as a photo environment by the reflected ray (see Photo reflections). The edge
+  is rounded: across the slab's thickness the glass normal rolls from the front face's normal to the back face's, so the
+  edge holds a compressed miniature of the picture. (Flat, the thin face sampled a single column and read as a vertical
+  smear.) Reflection sweeps the image across the edge as the slab turns. Refraction bends it through the glass with
+  slight dispersion. Fresnel weighs the two, so the rounded borders read as mirror and the middle as glass. The sheen
+  band and gloss outline keep the flat normal and are drawn over the glass unchanged. Measured at 2560x1440 (RTX 4090):
+  every mode is within 0.001 ms of Off, with or without 4x. `resolve_block_spins_parameters` is the one resolver, used
+  by production and the capture harness; the choices live in `rendering/gl_programs/blockspin_options.py`.
+- `rendering/quick/scene3d/resources.py` owns only the small shared context-local program/VAO/VBO primitives, image
+  underlay and viewport-scoped depth clear (shared with Visualizer modes that opt in; see
+  `Docs/Reference/Visualizer_Reference.md` §16). It is imported by admitted implementations. No always-resident 3D
+  engine or dependency on Sphere exists.
+- **Shared 3D scene library.** `rendering/gl_programs/scene3d.py` is the import-safe GLSL library plus CPU mirrors:
+  integer hash, rigid rotation, the pinhole camera with a real near plane (`sceneProject`), impulse flight, the
+  departure solver, key-light shading with highlights and Fresnel rim, point lights, ember colour, planar soft shadows
+  of any rigid piece (`ScenePiece`, `scenePieceShadow`, drawn MIN-blended by `rendering/quick/scene3d/shadows.py`),
+  camera-facing streaks, particle flight (`sceneParticleAt` / `sceneParticleStreak`, drawn by the shared additive pass
+  in `rendering/quick/scene3d/particles.py`) and the bendable grid surface (an effect writes
+  `vec3 sceneDisplace(vec2 uv)`; `scene3d_grid_vertex_source` gives it normals and projection,
+  `rendering/quick/scene3d/grid.py` draws the tier's grid; no consumer yet). `rendering/quick/scene3d/` adds
+  MIN/additive blend scopes (`passes.py`) and `SceneTarget` (`target.py`), a multisampled colour+depth target for the
+  item's pixel rect, reused while the rect fits a 64 px bucket, resolved and composited through the item quad (Quick's
+  scissor and item bounds apply as for a direct draw); its `scope` restores Quick's framebuffers, viewport and scissor
+  even when the scene raises. Exploding Tiles is the first consumer.
+- **Advanced bucket.** Each 3D transition page keeps its optional quality and look choices (Anti-aliasing, Bloom with
+  Bloom Strength, Motion Blur, Motion Trails, Edge Glass) in one shared collapsible **Advanced** bucket, closed by
+  default. The controls that shape the effect itself stay on the page. New optional settings go into that bucket.
+- **Per-transition quality over one tier.** Each 3D transition's page has its own quality choices: Anti-aliasing (Auto,
+  Off, 2x, 4x, 8x) and Motion Blur (Auto, Off, On) on Exploding Tiles, Glass Shatter, Crumble, Directional Pixel
+  Accretion and 3D Block Spins, and Bloom (Auto, Off, On) plus Bloom Strength on Exploding Tiles. Auto follows the 3D
+  Transitions tier (3D Quality tab); any other value is authoritative for that transition. `resolve_scene_quality` in
+  `parameter_resolution.py` is the one place the two combine, so the request carries effective values (`samples`,
+  `bloom`, `motion_blur`) plus the tier (`detail`) for tier-only features (shadows, spark budget); renderers never
+  consult the tier for anything a transition can set.
+- **Bloom** (`rendering/quick/scene3d/post.py`): only emitted light glows. While a scene renders into a bloom target,
+  its alpha is the brightness of the light each pixel emits (opaque passes write theirs; additive sparks add theirs); a
+  bright pass scales each pixel to that brightness, then four half-float levels blur and add back. Photographs write 0,
+  so a bright sky never glows and endpoints stay exact; Exploding Tiles marks sparks, hot cracks, embers and the flash
+  (not the fireball's wash, which is light on the picture). Measured at 2560x1440 on an RTX 4090 (GPU median per frame,
+  Exploding Tiles): direct 0.036 ms, 4x 0.071 ms, 4x with bloom 0.129 ms, bloom without anti-aliasing 0.102 ms.
+- **Motion blur** (`rendering/quick/scene3d/motion.py`): moving pieces blur along their own screen motion over a fixed
+  real-time shutter (`SCENE3D_SHUTTER_SECONDS`, 1/60 s: the whole frame interval at 60 Hz), so a piece blurs by how fast
+  it moves on screen whatever the run's duration. Motion Blur is Off by default on every transition, and the first
+  180-degree shutter (1/120 s, blur capped at 1/30 of the height) read too weak on High, so the shutter doubled and the
+  cap rose to 1/20 of the height. With motion blur the scene target has a second attachment (RG16F) that is
+  write-protected while the scene draws. The passes that move write into it inside `SceneTarget.velocity_writes()`, and
+  their vertex shaders evaluate every point analytically at t and t - shutter (`sceneVelocity`). Exploding Tiles' slabs
+  do this through `tileAtTime`; the photograph, shadows and sparks (already streaks) write none. Other
+  Motion-Blur-capable transition renderers draw motion variants of their own shaders made by `scene3d_motion_vertex` /
+  `scene3d_motion_fragment`: the vertex `main` becomes a function of the run's time input (`uProgress`; Block Spins'
+  `uAngle`) and runs at t - shutter and at t, and the fragment also writes the motion. Glass shards, Crumble chunks and
+  chips, Accretion tiles and Block Spins' slab write motion; photographs and the void write none. With Motion Blur Off
+  each draws exactly its own program. The original acceptance cohort rendered 105 frames across the then-covered Motion
+  Blur consumers and every tier, pixel-identical to its pre-feature output. The reconstruction follows McGuire et al.
+  2012 without depth (moving pieces are in front of the still photograph). It runs a compute tile max (K = 1/40 of the
+  height; the longest blur is 2K; S15, `Docs/Reference/Scene3D_Resources.md`), then a 16-tap gather along the motion of
+  the pixel's 3x3 tile neighbourhood with a quarter-tap integer-hash jitter. Where nothing nearby moves the pixel is
+  returned unchanged, so still frames and endpoints are exact, and so is everything with Motion Blur Off
+  (pixel-identical to before it existed). Measured at 2560x1440 on an RTX 4090 (4x), before S15 replaced the fragment
+  tile and neighbour maxima with one compute dispatch: Exploding Tiles +0.08 ms GPU (resolve 0.029, tile max 0.019,
+  neighbour max 0.003, gather 0.031); a moving surface that fills the screen costs the most, 3D Block Spins' gather
+  0.087 ms (about +0.15 ms in all). CPU submit rises ~0.25-0.3 ms (about 70 more GL calls); ~105 MB more VRAM per
+  display at 4x while a run lasts (motion attachment 60, its resolve 15, resolved colour 15, blurred scene 15); since
+  N1.7 the resolve is RGBA16F (30; QRhi has no RG16F) while the multisampled motion attachment stays RG16F for D5.3's
+  formats service.
+- **Photo reflections** (`rendering/quick/scene3d/environment.py`, `sceneEnvironment` / `sceneReflectionUv` /
+  `sceneEnvironmentLight`): once per run the destination photograph is box-filtered into a 512 px, renderer-owned,
+  mipmapped copy (4K photo: ~0.07 ms GPU, ~0.2 ms CPU). The lent presentation textures are only sampled, never given mip
+  levels. Glossy surfaces read the copy blurred by roughness, taken as a mirror ball: the reflected ray's direction, not
+  the surface's place on screen, picks the point. Used where it improves on the prior look. 3D Block Spins' Edge Glass
+  reflection reads it, fixing early diagonal spins, which reflected only the photo's top border and looked dark and
+  flat. Glass Shatter's Fresnel reflection carries the new photo's colours instead of a constant blue-white; sheen zero
+  still removes all reflection. Released Exploding Tiles reflect the new photo on their photo faces (glossier) and stone
+  sides (rough); the wall is exact until each tile's release. The copies are dropped at the host's `park()`.
+- **Motion Trails** (`rendering/quick/scene3d/trails.py`; Off/On, Off by default, offered only on 3D Block Spins,
+  Exploding Tiles, Glass Shatter, Crumble and Directional Pixel Accretion). These are faint, fading, light outlines of
+  where pieces just were. Each effect draws its pieces three more times, 0.045 s of real time apart
+  (`scene3d_trail_ghosts`), as flat silhouettes. The ghost variant is `scene3d_ghost_fragment` of its motion-writing
+  shaders, so a ghost also knows where its piece is now: a piece that moved less than the trail line reaches draws no
+  ghost. The silhouettes are MAX-blended with the newest brightest. An edge filter turns them into soft lines (about
+  1/540 of the height), laid over the photograph before the pieces draw, so a piece covers its own trail. A still or
+  slow piece never trails or wears a halo (a nearly still run is pixel-identical with trails On), and a dense field of
+  moving tiles still trails. The trails need the scene target. The ghost pass binds each program variant and its
+  invariant uniforms once, then varies only ghost time-dependent fields and fade. Crumble groups chunks and debris by
+  variant; depth-free MAX blending preserves the result. Exploding Tiles rebinds a patched copy of its ghost block per
+  ghost through its stream ring (`Docs/Reference/Scene3D_Resources.md`), independent of generic buffer bindings. Five
+  representative before/after captures are pixel-identical. The original 2560x1440 (4x) measurement was +0.05-0.3 ms GPU
+  and +0.5-1.0 ms CPU per frame. A bounded 960x540 CPU-submit comparison (six warm submissions, 24 samples, fixed
+  progress, trails On) measured total medians before/after of 1.841/1.413 ms for Block Spins, 2.489/2.465 for Tiles,
+  1.850/1.444 for Glass, 2.184/1.801 for Crumble and 1.850/1.788 for Accretion. These small driver-sensitive samples
+  establish reduced setup work, not a universal timing gain; Tiles' p90 rose from 3.033 to 3.804 ms in that run.
+- **Scene target resolve:** the target's colour is a texture that the composite reads directly, averaging the samples
+  itself. With bloom, one shader pass resolves the allocation first. A single-sample target (bloom without
+  anti-aliasing) draws exactly like a direct draw. See the lessons below.
+- **3D Detail** is the tier every Auto choice follows, set on the **3D Quality tab** (Settings -> 3D Quality, pills
+  General / 3D Transitions / 3D Visualizers; `ui/tabs/scene3d_tab.py`). One resolver,
+  `core/settings/scene3d_quality.py`, combines the `scene3d` section's levels: the General tier (`Auto` by GPU class:
+  discrete High, integrated Balanced, software Performance), each family's (`General` follows it) and, for 3D
+  Visualizers, each mode's (`Auto` follows the family); each level stores only its own choice. A transition request
+  carries its resolved tier (`resolve_quick_transition_spec`), never a stored Transitions leaf: the old
+  `transitions.detail_3d` is retired by an input bridge (`Docs/Architecture/Persisted_Input_Compatibility.md`). **High**
+  renders into a 4x multisampled `SceneTarget` with soft shadows and every spark; **Balanced** draws straight into
+  Quick's target with shadows and 60% of the sparks; **Performance** skips the shadow pass and keeps 30%; **KAK** keeps
+  15% and nothing optional. The tier also sets the bendable grid's density (192 / 128 / 64 / 48 cells along the longer
+  side). A malformed stored level follows the level above. Measured at 2560x1440 on an RTX 4090 (Exploding Tiles, warm,
+  GPU median per frame with a per-frame flush): 0.129 / 0.099 / 0.014 ms for High / Balanced / Performance. The High
+  target is ~120 MB of VRAM per display at that size, plus ~25 MB with bloom. High and Balanced admit post effects (Auto
+  Bloom on); Performance does not.
+- **Camera.** Effects project through `sceneProjectAt` (their authored resting distance) or `sceneProjectCamera`
+  (offset, tilt, zoom). A camera that moves must draw the photograph through it (`MeshResources.draw_camera_plane`) with
+  the zoom from `scene3d_camera_overscan`, so no frame edge is ever exposed (R-63); shake comes from
+  `scene3d_camera_shake` at real-time rates.
+- **Page Curl** (`rendering/gl_programs/page_curl_program.py`) is the first consumer of the bendable grid. Each strip of
+  the page along the peel direction winds behind the moving line into an Archimedean roll: at the largest Curl Size the
+  free edge is innermost at radius 0.05 of the picture's height with 0.01 more radius per radian, so the roll grows with
+  what has peeled (about 0.2 for a whole diagonal) and a corner peel makes a conical roll. Curl Size scales the inner
+  radius by k and the pitch by k squared (k 0.1-1; lower values deliberately produce tighter/thinner rolls), so a wound
+  roll (radius about sqrt(2 pitch length)) shrinks in step with k: the thinnest is a tight roll about a tenth as thick.
+  The roll is a uniform (`uRoll`), so sizes share one program. `sceneDisplace` solves the spiral for arc length exactly
+  (four Newton steps), so the sheet never stretches, and tilts the roll so the sheet leaves the page level, with no
+  crease; once a strip has peeled completely its roll rolls on. The line moves at an even pace with soft quarter-run
+  ramps (no rush through the middle; the authored result is a gradual substantial laminate roll, not a single shallow
+  fold) until the largest roll is 1.6 radii past the far side; the shade under the roll (strongest at its foot, falling
+  off over 1.2 roll radii) fades out from half a roll past the far side, so the run ends on the new picture exactly. The
+  flat page is the photograph exactly (the grid at rest). The lifted sheet is a vivid print gently shaded by its turn
+  (never greyed by diffuse lighting) under a clear coat (shared material's specular and photo-environment reflection),
+  with its cut edge catching the light; the back is chosen per pixel by which way its normal faces the camera. Grid
+  density follows the 3D Detail tier; the tier's grid is built by the gradual warm-up. Measured at 2560x1440 (RTX 4090),
+  median (p90): High (4x) 0.64 (0.71) ms CPU submit and 0.076 (0.091) ms GPU per frame; Balanced 0.48 ms and 0.028 ms;
+  Performance 0.48 ms and 0.022 ms.
+- **Cube Turn** (`rendering/gl_programs/cube_turn_program.py`) draws the shared unit box (`SCENE3D_BOX_VERTICES`, also
+  Blinds' slat) as deep as the picture is wide (left/right) or tall (up/down), so its side has the new picture's shape.
+  It turns a quarter about its centre (eased) while the camera's zoom dips by 0.22 x sin(pi e) and returns, so at rest
+  the front, and once turned the side, lie exactly on the photograph. The side shows the new picture where it rests
+  after the turn. Faces are lit by the shared material, blended by sin(2 angle). The backdrop is the renderer-owned copy
+  of the new picture at mip 5, at 35%. Measured at 2560x1440 (RTX 4090): High (4x) 0.55 ms CPU submit and 0.056 ms GPU
+  per frame (median); Balanced 0.39 ms and 0.025 ms.
+- **Beam** (`rendering/gl_programs/beam_program.py`) is a 2D effect with no scene target: one full-picture pass and,
+  with Sparks on, one instanced draw. The beam crosses at a steady pace over the first part of the run (72% at the
+  quickest cure, 31% at the slowest), from a full glow reach before the picture to one past it (reach 0.07-0.16 of the
+  picture's height with Glow), so it enters and leaves with nothing to fade. Its core (0.0035 high, white), band (3.2
+  cores, its colour), halo and the light it casts on the picture are all windowed to exactly nothing at the reach, so
+  both pictures are exact beyond it. Brightness gains linearly from 0.9 to 1.15 over the sweep and never varies
+  otherwise (no flicker). Behind it the new picture is scorched (Scorch: darker and warmer, with a hot rim in the beam's
+  colour over the first 4% of the run after it passes) and cures over 0.22-0.55 of the run (Cure Time; the range is
+  intentionally long enough to remain visible) times a value-noise factor of 0.8-1.25, so it dries unevenly; the sweep
+  ends early enough (`beam_sweep_end`) that the longest cure of the last point crossed ends before the run does. Sparks
+  are 900 instanced streaks computed from their instance number and the run's seed, with no buffers: born on the cutting
+  line inside the picture, thrown forward and across, falling under gravity, white fading to the beam's colour, each
+  living 0.22-0.55 s, capped so the last is gone before the run ends even on a one-second run. Measured at 2560x1440
+  (RTX 4090), median: 0.41 ms CPU submit and 0.020 ms GPU per frame with Sparks, 0.31 ms and 0.019 ms without. Warm-up
+  compiles the two programs; nothing is allocated per run.
+- **VHS Distortion** (`rendering/gl_programs/vhs_program.py`) is a 2D effect with no scene target: one full-picture pass
+  over both photographs. The old picture, a blanking bar 0.12 of the height and the new picture form one strip that
+  rolls by `vhs_roll` (a trapezoid-speed roll over 0.10-0.84 with an uneven slip and a 4.5% overshoot when hold
+  catches); `vhs_envelope` (0 at both ends, full from 0.2 to 0.8, gone by 0.97) scales every distortion, and before the
+  roll or after it with the envelope at zero the renderer draws the photograph itself. The distortions come from the
+  shared **analog-signal library** (`rendering/gl_programs/analog_signal.py`: lattice hash, 1D value noise, per-line
+  jitter, tearing bands, sway, `signalBleed` for sharp ringing luma with delayed, smeared chroma and red/blue
+  misregistration, scanlines, snow, dropouts), pure functions of position, signal time (30 fields a second) and the
+  run's seed, each neutral at zero strength; Chromatic Shear or a CRT look can reuse it. Tracking scales jitter, sway,
+  tears, flagging and head switching; Colour Bleed the chroma terms; Noise snow, dropouts, scanlines, flicker,
+  interference and the vignette, so all three at zero leave a clean roll. Up to eight texture reads a pixel. Measured at
+  2560x1440 (RTX 4090), median: 0.064 ms GPU and 0.23 ms CPU submit per frame. Warm-up compiles one program; nothing is
+  allocated per run.
+- **Edge Bloom Reveal** (`rendering/gl_programs/edge_bloom_program.py`) is one full-picture pass over both photographs
+  and two **edge fields** (`rendering/quick/scene3d/edge_field.py`, a shared primitive): per photograph and run, compute
+  stages at 768 px on the longer side make a box-filtered luma copy, blur it twice (5x5 binomial), keep Sobel ridges
+  only (non-maximum suppression across the gradient, as Canny does) above a Detail-chosen window, seed each ridge texel
+  at its sub-texel ridge position (a parabola through the magnitudes across the ridge) and jump-flood those 32-bit
+  positions (N/2 ... 1, plus 1) to a field of distance to the nearest contour and its strength, sampled with linear
+  filtering. Lines are drawn from the distance (1.8 field texels wide, a white core), so they stay smooth; the fill time
+  is the distance over 0.6 picture heights per run plus a seeded low-frequency bloom order (up to 0.4 of the run), never
+  a per-contour value, so the front never breaks into the flood's cells. Glow colours come from the shared photo-colour
+  helpers (`rendering/gl_programs/photo_colour.py`: `photo_accent_colour`, the most used vivid colour weighted by chroma
+  times brightness, made luminous by `photo_glow_colour`; `photo_dominant_colour` is Exploding Tiles' body colour, moved
+  there and vectorised: identical results, 1.06 -> 0.12 ms). Warm-up compiles the pass and five compute programs and
+  allocates both fields; the first frame builds them (2560x1440, RTX 4090: 1.1 ms CPU, 0.63 ms GPU; 1.8 ms CPU with
+  picture colours); park drops them. Steady frames: 0.063 ms GPU, 0.26 ms CPU submit.
+- **Retired 2026-10-10 (operator):** Diffuse, Block Puzzle Flip (succeeded by Jigsaw Piece Flip), Ink Bloom, Relief Rise
+  and Accordion Fold. Startup strips them from stored profiles (`core/settings/transition_retired.py`; a retired current
+  type becomes Crossfade). Their proven 3D pieces are shared primitives, each proved by its own tests: **folded sheets**
+  (`rendering/gl_programs/sheet_fold.py`: pleats that keep their width while folding, the folded stack turning over and
+  unfolding from the far edge, `crease_grid` putting a vertex row on every crease, two-sided print and flat-face
+  normals), **photo surfaces** (`rendering/gl_programs/photo_surface.py`: a height field from a photo copy's blurred
+  luminance, contact occlusion for any height field, a frosted backdrop) and **vortex flow**
+  (`rendering/gl_programs/vortex_flow.py`: three seeded vortices that keep area, with an exact inverse). Block Puzzle
+  Flip and Diffuse were flat 2D shaders with nothing to keep.
+- **Liquid Lens** (`rendering/gl_programs/liquid_lens_program.py`) is one full-picture pass (no scene target, nothing
+  allocated per run). Its motion is planned on the CPU once per run (`lens_plan`: the middle, then seeded pitstops
+  scored for a hop of about 0.45 picture heights away from earlier stops, each keeping the lens inside the picture at
+  the size it grows to; radii grow geometrically from 0.085 to 0.23 picture heights; the schedule gives each pitstop's
+  growth weight 1 and each hop 1.35 up to 0.72) and evaluated per frame (`lens_state`: smootherstep hops, a
+  damped-spring growth `1 - e^(-5u) cos(10u)(1 - u)`, a stretch along the travel up to 12%, a twist of the view up to
+  0.85 rad at the centre falling as `(1 - u^2)^2` to the rim, ripple strength surging by 1 on each arrival and decaying
+  over 0.8 s above a calm 0.3, then the flood over 0.72-0.87 to a radius past the farthest corner at the narrowest
+  wobble while the dome thins as the cube of its growth; the water flattens over 0.86-0.97), reaching the shader as a
+  dozen uniforms. The lens is a plano-convex **spherical cap** half as thick as its radius (`lensCap`,
+  cancellation-free) plus a film meniscus; the view is drawn in toward the centre in proportion to the dome and bent by
+  the shared refraction helpers; the rings outside displace the old picture radially (0.011 picture heights) with a
+  0.042 wavelength travelling out at 0.11 per second over a 0.13 reach, shading each slope and lighting each crest.
+  Lighting: Fresnel room reflection, a window-shaped reflection, a sharp glint, a dark edge where the surface turns
+  away, a gathered-light glow on the far side, the film's caustic once it floods, and a soft shadow offset away from the
+  light. The bend fades over the picture's outer 8% and folds back at the edges, so no clamped sample smears. Steady
+  frames (2560x1440, RTX 4090, `Docs/Reference/Benchmarks.md`): 5.1 Crossfade frames of GPU (about 0.09 ms at the
+  reference baseline's clocks) and 0.10-0.26 ms thread CPU, down from 30.8 for the gliding lens with droplets (their
+  loop ran for every pixel).
+- **Membrane Turnover** (`rendering/gl_programs/membrane_program.py`) draws the new picture, then the old one on the
+  bendable grid with depth and alpha blending. Each grid point's phase follows its rank along the sweep (a front 0.55 of
+  the sweep wide, eased, the whole run compressed into 0.92); its cross-section turns by `pi * phase` through the new
+  shared **sheet twist** (`sheetTwist` in `rendering/gl_programs/sheet_fold.py`: rigid per cross-section, the axis
+  rising by the half-width times `sin(angle)` so the sheet stays in front of the picture and lands back up), plus a 0.05
+  billow and an axis wandering by 0.08, both scaled by `sin(pi * phase)`; a seeded spin picks which edge comes forward.
+  The front is the photograph exactly until it moves, then the shared material with photo-environment reflections and a
+  Fresnel sheen (`fresnelSchlick`); the back (`sheetShowsBack`, preserved from Accordion Fold) is the print dimmed and
+  softened at 0.72 opacity fading to nothing between phases 0.6 and 1, so from 0.92 the frame is the new picture exactly
+  (drawn as an image). Per run: the photo copy and the scene target, dropped at park. Steady frames (2560x1440, RTX
+  4090, overhead baseline 2026-10-11): 0.084 ms GPU, 0.42 ms CPU submit.
+- **Surface Tension Merge** (`rendering/gl_programs/surface_tension_program.py`) is one full-picture pass; its pools
+  (position stratified over a grid of cells, full radius 0.32-0.55 scaled by `sqrt(10 / pools)`, birth 0-0.45, drift up
+  to 0.07) are drawn on the CPU per run from the seed and passed as uniforms, nothing allocated. Their kernels sum in
+  the new shared **meniscus field** (`rendering/gl_programs/meniscus_field.py`: Wyvill `poolKernel`, `meniscusDistance`
+  from the field and its central-difference gradient, the `meniscusProfile` groove and its `meniscusSlope`), threshold
+  0.3; a flood term rising over 0.62-0.88 passes it everywhere. The groove (0.024 wide, 0.014 deep) bends both pictures
+  through the shared refraction helpers; highlights only where the surface actually tilts, a dark contact line two
+  pixels wide, all fading over 0.84-0.92, from which the frame is the new picture exactly. Steady frames (2560x1440, RTX
+  4090, overhead baseline 2026-10-11): 0.18 ms GPU, 0.28 ms CPU submit.
+- **Chromatic Shear** (`rendering/gl_programs/chromatic_shear_program.py`) is one full-picture pass, nothing allocated.
+  Slices across the axis each shift by a seeded offset plus a slow sine (0.16 picture heights at full Spread), easing
+  into their neighbour over a pixel and a half at each seam; every slice is drawn as the seven layers of the new shared
+  **spectral** helper (`rendering/gl_programs/spectral.py`: `spectralWeight`, normalised so the layers add to exactly
+  one per channel, and `spectralPosition`), fanned 0.045 across, each turning from old to new over 0.06 either side of a
+  moment between 0.44 (red) and 0.56 (violet). The separation envelope is `sin(pi t)^1.4`; samples beyond the picture
+  mirror back in. Steady frames (2560x1440, RTX 4090, overhead baseline 2026-10-11): 0.041 ms GPU, 0.23 ms CPU submit.
+- **Depth Card Cascade** (`rendering/gl_programs/depth_cascade_program.py`) draws the new picture, the cards' shadows
+  (blended, before depth) and the cards (depth-tested, opaque) from one per-run instanced mesh: a unit quad plus eight
+  floats per card (rectangle, start, slide heading, turn sign, slide distance), built on the first frame from the run's
+  seed and dropped at park. Cards come from the new shared **depth cards** primitive
+  (`rendering/gl_programs/depth_cards.py`: `card_partition`, a seeded guillotine tiling; `cardPose`, a rigid Rodrigues
+  turn about an in-plane axis plus lift and slide; `cardShadow`, the shadow point under a directional light). Starts
+  follow the card's rank along the sweep over 0.5 of the run (plus 0.05 jitter); each flight takes 0.4: lift
+  `0.9 smoothstep(0, 0.6, f) + 0.3 f`, slide `distance f^2.2` along the sweep turned up to 0.6 rad, turn up to 0.7 rad
+  about the axis across the slide. `cascade_exit` gives each card the distance that clears the frame past the edge it
+  heads for by its half-diagonal plus 0.12, so every card is gone by 0.95 (then the new picture is drawn as an image).
+  Shadows soften and fade with height and are gone by 85% of their card's flight. Steady frames (2560x1440, RTX 4090,
+  overhead baseline 2026-10-11): 0.057 ms GPU, 0.44 ms CPU submit.
+- **Capillary Bloom** (`rendering/gl_programs/capillary_bloom_program.py`) is one full-picture pass over a per-run
+  **propagation field** (`rendering/quick/scene3d/propagation_field.py`, a new shared primitive): compute stages at 256
+  px on the longer side seed each texel's cost and a straight-line upper bound, relax the geodesic arrival in place over
+  a 16-neighbour stencil (192 passes) and reduce its extent into a 1x1 texture read with `texelFetch` (no readback); the
+  warm-up builds it 48 passes per step from the run's seed, so the first frame builds nothing, and park drops it. The
+  cost is the new shared **capillary field** (`rendering/gl_programs/capillary_field.py`: integer-hash `fibreNoise`,
+  ridged grain-stretched `fibreChannels`, and `capillaryCost`, 2.0 on bare paper down to 0.25 on a full channel as a
+  cube). The reach is `extent * (t / 0.8)^0.8`, so the last point is dyed at 0.8 whatever the layout; the front's
+  distance comes from screen-space derivatives of how far behind it a pixel lies; the wet edge reuses `meniscusSlope`
+  and the refraction helpers; all fades over 0.86-0.94, then the new picture is drawn as an image. Field memory: about
+  0.3 MB while a run is active. Steady frames (2560x1440, RTX 4090, overhead baseline 2026-10-11): 0.038 ms GPU, 0.26 ms
+  CPU submit (the field is built during warm-up).
+- **Disintegrate** (`rendering/gl_programs/disintegrate_program.py`) is the first `CompactedPopulation` consumer
+  (`Docs/Reference/Scene3D_Resources.md`). Grains are a device-pixel grid capped at 600,000 (larger grains past that).
+  The release time per grain is the front's rank along the wind, roughened by smooth value noise on the exact integer
+  lattice hash, plus jitter; every grain is gone by 0.97 of the run, so frames from 0.97 on, and before the first
+  release at 0.03, are the photographs exactly through the full population path. The intact picture is one pass that
+  shows the old picture before each grain's release and the new one after; live grains are evaluated once each in
+  compute and drawn with one indirect draw, blended over each other in id order (deterministic). Per-frame values travel
+  in one streamed uniform block shared by the intact pass and both population passes. The population (~20 bytes per
+  grain, about 8 MB at 2560x1440) is per run and released at `park()`. Measured cost and the comparison with per-vertex
+  evaluation: `Docs/Reference/Scene3D_Resources.md`.
+- **Volumetric Dissolve** (`rendering/gl_programs/volumetric_dissolve_program.py`) is the second `CompactedPopulation`
+  consumer. A seeded release front (rank along the sweep, or radius for Center Out, roughened by value noise on the
+  exact integer lattice hash) releases each cell between 0.04 and 0.55; a released particle flies in 3D through the
+  shared camera (drift along the sweep, swirl, lift, depth toward the viewer up to 1.55 units, 8% of particles up to
+  2.6), so it grows by perspective and defocuses: its quad spreads by `1 + defocus + 4 defocus^2` and its light spreads
+  with it (alpha divided by the area gain). At release a particle is its square cell exactly (no seam); it rounds into a
+  disc over the first 12% of its flight. 2% are petals (4.5x, a leaf outline, tumbling, keeping more of the picture's
+  colour); 25% glint (soft flashes added as light). Particle colour lifts toward the mist's light and adds an emissive
+  term on top of the premultiplied colour, so it brightens without adding coverage. The population state is one `vec4`
+  (pixel centre, size, alpha); the draw recomputes defocus, spin, petal and glint from the particle id through the same
+  streamed frame block. The backdrop pass is analytic: the old picture before release; after it the new picture
+  resolving from its renderer-owned mipmapped copy (lod 1-5 by haze) to sharp over 0.38, under three value-noise mist
+  layers that zoom toward the viewer at different rates and rise (parallax depth), screen-blended as light from the old
+  picture's blurred copy lifted toward white, plus a thin glow where the front has just passed (hidden under the leaving
+  particles). Both photo copies are per run; the source copy sits on texture unit 3, which the renderer hands back.
+  Everything has finished by 0.93, so both ends are exact. The particle grid is capped at 400,000 (larger particles past
+  that). Measured at 2560x1440 (RTX 4090, 120 frames, while another GPU capture ran, so an upper bound), median (p90):
+  High (4x) 0.37 (0.40) ms CPU submit and 0.144 (0.205) ms GPU per frame; Balanced 0.30 ms and 0.121 ms.
+- **Jigsaw Piece Flip** (`rendering/gl_programs/jigsaw_program.py`, layout
+  `rendering/quick/transitions/piece_layout.py`). The shared piece-layout generator cuts a grid of near-square pieces
+  (at most 160) with Draradech's three-Bezier tab per interior edge (flattened adaptively to 1 px at 1080 lines; the
+  first uniform 4/8/4 sampling showed corners straying about 6 px on large knobs at 2160), seeded and widened with
+  independent neck width, head width and height, position along the edge, lean and tilt (the first draft's 3.5% jitter
+  made every knob look the same), each edge stored once so both neighbours hold the very same points; edge ends are
+  pinned to one grid-corner expression, so pieces meeting at a corner hold bit-identical corners. A piece whose outline
+  or bevel would cross itself (two large knobs meeting near a corner) has its edges re-seeded at half the variety, up to
+  four times, then nominal knobs (always simple). Each piece is ear-clipped incrementally (non-convex knobs;
+  per-edge-configuration templates were measured and rejected: the jitter folded 35-45% of them), inset by a 0.004-unit
+  bevel ring whose attribute is the distance from the cut (small loops the inset forms where a neck curves tighter than
+  the ring are cut at their crossing), and extruded into a card. The vertices carry item UV, so the cards cover the
+  picture exactly at the item's real aspect. The order planner ranks pieces by distance from the start corner (or a
+  seeded random piece) plus a seeded jitter that breaks diagonal ties into a ragged front, or shuffles them, and gives
+  each the axis across its travel. The layout is per-run CPU geometry in `run_geometry` (`jigsaw` builder): COMPUTE
+  prepares it when the batch resolves (about 0.08 s for 48 pieces, 0.26 s for 150, pure Python; smooth curves cost no
+  more than the old faceted ones because the incremental ear clip is about 4x faster), warm-up uploads the prepared
+  bytes and the render thread builds only as the fallback. The order is a resolved parameter (the run has no direction)
+  so warm-up can key it. One flat pass draws every front face at rest (old picture, board while airborne, new picture
+  once landed) with cut lines sized to the picture (a dark line 0.0032 of the height across both pieces, a light lip
+  each side, never under about 1.2 px, antialiased by `fwidth` of the bevel distance) kept off the picture border; the
+  first draft's fixed 1.8 px line vanished on busy art and at 480 px wide; tiers with shadows multiply a soft piece
+  shadow (the shared `scenePieceShadow`, strength 0.6: 0.42 vanished on dark art) onto it; the flight pass draws only
+  airborne cards, lit by the shared material blended in by `sin(pi e)`. A half turn mirrors a card and jigsaw pieces are
+  chiral, so while a card is nearly edge-on (turn 0.38-0.62) its outline morphs into its own mirror image and the half
+  turn lands it exactly on its place. Each piece's cut line fades in whole over 7% of the run, starting in rank order
+  across the first 10% (a wave from the flip start that stays ahead of the flips), and fades over 3% after its piece
+  lands; flips run from 12% (the nearest outlines show first) to 97%, each lasting `3.5 / pieces` of that span (clamped
+  7-30%). Per-piece data (centre, rank, axis) is one `vec4` uniform array. Ends draw the photographs exactly; the pieces
+  are dropped at `park()`. Measured at 2560x1440 (RTX 4090, 120 frames, per-frame flush), median (p90): 48 pieces High
+  (4x) 0.48 (0.59) ms CPU submit and 0.065 (0.069) ms GPU per frame, Balanced 0.38 ms and 0.022 ms; 150 pieces High 0.57
+  (0.86) ms and 0.084 (0.088) ms, Balanced 0.36 ms and 0.029 ms.
+- **Materials (S17).** `SceneMaterial` (albedo, perceptual roughness, metalness, dielectric specular, emissive) and
+  `SceneLight` (directional, point or spot with a smooth range window and cone) feed one GGX/Cook-Torrance BRDF with
+  Smith-Schlick visibility and Schlick Fresnel (`sceneBrdfLight`, `sceneMaterialLit` for the key light plus ambient and
+  emission, `sceneMaterialLight` per local light). Photo-environment light uses the split-sum approximation with Karis'
+  analytic environment BRDF (`sceneMaterialEnvironment`), so no BRDF lookup texture is allocated. Every function has a
+  CPU mirror checked on the GPU; a rough white dielectric lit head-on reflects between 80% and 100% of the incoming
+  light. Blinds 3D Slats is the first consumer; `sceneShade` stays for the existing effects.
+- **Per-frame CPU.** Shared per-frame values travel in one std140 uniform block (`rendering/quick/scene3d/uniforms.py`,
+  layout from `Scene3DBlockLayout`), written into a persistently mapped, fenced stream ring (`stream.py`); the fence and
+  3D helpers read GL state through `rendering/quick/gl_query.py` (raw getters, ~5x cheaper than PyOpenGL's checked
+  ones). Exploding Tiles: warm CPU submit ~0.9 ms per frame.
+- **Per-run memory.** The native core owns every transition's targets and programs (N5.2h): the Python render host and
+  each Python class's GL draw are deleted, and the classes stay as value owners (`block_values`, `scene_values`,
+  `native_scene`, their shader texts baked by `tools/regen_qrc.py`).
+- The mesh effects draw the destination (departure effects) or source (accretion) beneath the pieces. Exact full-image
+  endpoint draws are supplemented by near-endpoint continuity tests so endpoint branches cannot hide pops.
+- The native core restores GL state on exceptions (the Python Quick host that did it is deleted, N5.2h). Depth clearing
+  intersects the active scissor and viewport, then restores scissor state.
+- New Settings pages follow the same lazy build, hydrate, save and retirement owner. Canonical defaults and generated
+  snapshots remain under the existing Settings authority.
+- Crumble's weighting menu names the actual release order: Top, Bottom, Random Weighted, Random Choice and Age Weighted.
+  Former Bias Old Image/Bias New Image values both resolved to Top; reopening and saving replaces those misleading
+  labels. The unused mosaic request field has been removed.
 
 ## Verification and remaining acceptance
 
-`tests/test_qtquick_future_transition_gl.py` renders through the real driver and production host to check exact/near endpoints, repeatability, parameter and direction sensitivity, and resource retirement. Dormancy/count-invariance coverage must also derive from the canonical transition registry: unselected implementations stay unconstructed/unadvanced/unwarmed, only the current run plus one explicitly reserved next run may own transition-specific runtime preparation, and adding a registered transition must not add recurring dispatch work to an unrelated run. Focused `crumble_volume`, `melt_surface`, `organic_surfaces`, `transition_material_settings` and `tile_departure` tests cover bounded topology, material controls and continuous departure; registry/request/Settings/run/fence suites cover integration.
+`tests/test_qtquick_future_transition_gl.py` renders through the real driver and production host to check exact/near
+endpoints, repeatability, parameter and direction sensitivity, and resource retirement. Dormancy/count-invariance
+coverage must also derive from the canonical transition registry: unselected implementations stay
+unconstructed/unadvanced/unwarmed, only the current run plus one explicitly reserved next run may own
+transition-specific runtime preparation, and adding a registered transition must not add recurring dispatch work to an
+unrelated run. Focused `crumble_volume`, `melt_surface`, `organic_surfaces`, `transition_material_settings` and
+`tile_departure` tests cover bounded topology, material controls and continuous departure;
+registry/request/Settings/run/fence suites cover integration.
 
-`tools/transition_contact_sheet.py` produces textured progression frames, optional supplied-image contact sheets, and a 60-frame/two-second WebP with `--animate`. It accepts `--source` and `--destination` photos, and `NativeTransitionCapture.run(..., duration_ms=)` (`tools/native_transition_capture.py`: the native background layer in the process's hidden host, no window) renders real-time motion (Exploding Tiles' rumble) at an authored duration instead of the 1000 ms default. See `Docs/Reference/Harness_Index.md` for commands. Diagnostic timing includes context/driver effects and is not a claim of performance neutrality.
+`tools/transition_contact_sheet.py` produces textured progression frames, optional supplied-image contact sheets, and a
+60-frame/two-second WebP with `--animate`. It accepts `--source` and `--destination` photos, and
+`NativeTransitionCapture.run(..., duration_ms=)` (`tools/native_transition_capture.py`: the native background layer in
+the process's hidden host, no window) renders real-time motion (Exploding Tiles' rumble) at an authored duration instead
+of the 1000 ms default. See `Docs/Reference/Harness_Index.md` for commands. Diagnostic timing includes context/driver
+effects and is not a claim of performance neutrality.
 
-The open perceptual/freshness work is tracked only in the Physical acceptance checklist below; automated pixel/scene evidence cannot close those items.
+The open perceptual/freshness work is tracked only in the Physical acceptance checklist below; automated pixel/scene
+evidence cannot close those items.
 
 ## Owners and invariants
 
-- `rendering/transition_registry.py` owns identities/activation participation; `core/settings/default_settings.py` owns values, with existing Settings UI/model/schema integration.
-- `rendering/quick/transitions/parameter_resolution.py` resolves settings, direction and seeds once before immutable `TransitionRequest` admission. `state.py` owns monotonic progress/exactly-once completion; effects never create clocks or CPU simulation loops.
-- `implementation_registry.py` lazily resolves each transition's value owner (`block_values` / `scene_values`); the native core draws it and owns the GPU lifetime (the Python render host and its GL-state fence were deleted at N5.2h). The one display scene remains the sole presentation surface.
-- `rendering/quick/transitions/implementations/block_spins.py` and `rendering/gl_programs/blockspin_program.py` prove the authored mesh/depth contract inside Quick. Voxel Sphere is an independent consumer to inspect for small identical resource seams, not a transition foundation or base class.
-- Existing transition tests and `tools/qtquick_render_node_smoke.py` provide production host, endpoint and lifecycle seams (the deleted Python node's real-GL pixel wrappers went with it in N5.2h; transition pixels are the core's, `tools/native_transition_capture.py`). The render-node smoke calls `show_on_screen()` (a real window): it is an operator-run tool, never an agent probe or test; agents use the offscreen hosts in the transition tests and `tools/overhead_baseline.py` (doc sweep 6 Nov).
+- `rendering/transition_registry.py` owns identities/activation participation; `core/settings/default_settings.py` owns
+  values, with existing Settings UI/model/schema integration.
+- `rendering/quick/transitions/parameter_resolution.py` resolves settings, direction and seeds once before immutable
+  `TransitionRequest` admission. `state.py` owns monotonic progress/exactly-once completion; effects never create clocks
+  or CPU simulation loops.
+- `implementation_registry.py` lazily resolves each transition's value owner (`block_values` / `scene_values`); the
+  native core draws it and owns the GPU lifetime (the Python render host and its GL-state fence were deleted at N5.2h).
+  The one display scene remains the sole presentation surface.
+- `rendering/quick/transitions/implementations/block_spins.py` and `rendering/gl_programs/blockspin_program.py` prove
+  the authored mesh/depth contract inside Quick. Voxel Sphere is an independent consumer to inspect for small identical
+  resource seams, not a transition foundation or base class.
+- Existing transition tests and `tools/qtquick_render_node_smoke.py` provide production host, endpoint and lifecycle
+  seams (the deleted Python node's real-GL pixel wrappers went with it in N5.2h; transition pixels are the core's,
+  `tools/native_transition_capture.py`). The render-node smoke calls `show_on_screen()` (a real window): it is an
+  operator-run tool, never an agent probe or test; agents use the offscreen hosts in the transition tests and
+  `tools/overhead_baseline.py` (doc sweep 6 Nov).
 
 ## Resource rules
 
-Feature-local: fracture topology and metadata, tile motion/material shaders, growth formulas, per-run seeds, image mapping. Shared primitives may include a small context-local mesh/program holder and fullscreen image underlay; a planned primitive may land, proved by its own tests, before any effect uses it (`Spec.md`, 3D substrate). They must stay lazy, own no clock, preserve failed-cleanup handles and support partial-allocation cleanup. Do not build a scene engine, generic physics, material hierarchy or always-live 3D subsystem. Instancing derived from `gl_InstanceID` needs no per-frame instance upload.
+Feature-local: fracture topology and metadata, tile motion/material shaders, growth formulas, per-run seeds, image
+mapping. Shared primitives may include a small context-local mesh/program holder and fullscreen image underlay; a
+planned primitive may land, proved by its own tests, before any effect uses it (`Spec.md`, 3D substrate). They must stay
+lazy, own no clock, preserve failed-cleanup handles and support partial-allocation cleanup. Do not build a scene engine,
+generic physics, material hierarchy or always-live 3D subsystem. Instancing derived from `gl_InstanceID` needs no
+per-frame instance upload.
 
-Depth clears must stay within the transition viewport and restore scissor state; the existing host restores depth/cull/program/VAO/buffer/texture state on success and failure. Resources retire on disable/context retirement using the existing legal owner. Per-run buffers may be reused only while their geometry key matches.
+Depth clears must stay within the transition viewport and restore scissor state; the existing host restores
+depth/cull/program/VAO/buffer/texture state on success and failure. Resources retire on disable/context retirement using
+the existing legal owner. Per-run buffers may be reused only while their geometry key matches.
 
 ## Negative controls (binding)
 
-- Melt: Center In's melt time is a smooth minimum of the four edge distances, never the hard nearest-edge
-  `min` (it creased along the diagonals, so the last patch melted as straight-sided wedges meeting in the middle;
-  operator report 2026-10-10). No detached sphere/capsule/bulb bodies, no ray-marched pseudo-volume, no narrow wet-band front (rejected), and no seams that cut the photograph into slabs (R-94: exact integer lattice hash).
-- Glass/Tiles: no premature in-viewport shrink or fade as a departure substitute; every piece leaves the frame. Exploding Tiles' sparks burn out (they are not departing pieces) and a tile's shadow fades as its tile leaves the view.
-- Exploding Tiles: no ease-in launch (the rejected "falling tiles": pieces started from rest and accelerated), no crack glow across the whole wall, no brown/wood sides.
+- Melt: Center In's melt time is a smooth minimum of the four edge distances, never the hard nearest-edge `min` (it
+  creased along the diagonals, so the last patch melted as straight-sided wedges meeting in the middle; operator report
+  2026-10-10). No detached sphere/capsule/bulb bodies, no ray-marched pseudo-volume, no narrow wet-band front
+  (rejected), and no seams that cut the photograph into slabs (R-94: exact integer lattice hash).
+- Glass/Tiles: no premature in-viewport shrink or fade as a departure substitute; every piece leaves the frame.
+  Exploding Tiles' sparks burn out (they are not departing pieces) and a tile's shadow fades as its tile leaves the
+  view.
+- Exploding Tiles: no ease-in launch (the rejected "falling tiles": pieces started from rest and accelerated), no crack
+  glow across the whole wall, no brown/wood sides.
 - Organic effects: no generic feathered mask under a new identity; Tendril Reveal stays retired.
 - No clocks, evolving CPU fluid simulations, parallel surfaces or fallback effects; per-run options are solved once
   (Glass collisions/re-shatter, Crumble Slabs Collide) and evaluated analytically on the GPU.
@@ -224,8 +657,8 @@ Each foundation slice adds what it learned here.
 **A scene that stands in something (Kelp Habitat, 17 Dec)**
 - Light with a place in the world holds from every side; light drawn in screen space or along the view never does. Work
   the rays, the surface and what they light out from that one place.
-- The eye reads a volume of light by its unevenness: the same rays looked like cartoon streaks until cloudier and clearer
-  water, fixed in the world at several depths, multiplied all of them.
+- The eye reads a volume of light by its unevenness: the same rays looked like cartoon streaks until cloudier and
+  clearer water, fixed in the world at several depths, multiplied all of them.
 - Everything in the scene goes through one veil function, glass included. What is veiled differently looks pasted on.
 - Small bright points carry wetness and detail; light spread over a face reads as plastic.
 - A branch added to shared shader text, even one never taken, changes the compiler's rounding by a step in scenes that
@@ -248,7 +681,8 @@ Each foundation slice adds what it learned here.
   single instanced draws and per-level post chains gain nothing; a per-run result the GPU must re-bind every frame can
   cost more CPU than the CPU work it replaces.
 - A workgroup per tile with an invocation per row reproduces a separable column-then-row reduction exactly (first
-  strictly longest at each step) and beat the two fragment passes, without the per-fragment tile loop that starved the GPU.
+  strictly longest at each step) and beat the two fragment passes, without the per-fragment tile loop that starved the
+  GPU.
 - Differences of tens of microseconds between separate processes are GPU clock state: alternate old and new code frame
   by frame in one process (load the old module beside the new one) before believing either direction.
 - The writer issues the barrier its reader needs, straight after the dispatch. NVIDIA hid a missing barrier completely,
@@ -262,16 +696,15 @@ Each foundation slice adds what it learned here.
   span/carry moved a chain's knot step one tick early. Keep the inputs of those decisions in fp64, plus ever-growing
   phase and travel arguments (reduce mod 2π in fp64 before `sin`).
 - No shader uses a 64-bit float (Vulkan's `shaderFloat64` is optional; EB drift, D4, 2026-11-12). Make each float64
-  decision once on the logical side with the reference's own code and publish its result (EB's knot `moved`,
-  shift and phase offset per chain per step; phase arguments reduced mod 2π), and rebuild an ever-growing
-  per-member quotient on the GPU from float pairs (an exact two-product from Veltkamp halves, `precise`; not
-  `fma`: qsb's HLSL turns it into `mad`, which may round twice; check every target's baked source, not only
-  SPIR-V). A float32 input to a discrete
-  decision is a decision on another tick: a float32 seed (3e-8 off) would recycle a mote on another tick at
-  roughly 1.5e-4 of its wraps (estimated, at a typical 2e-4 of a span per tick), so the seed and the phase offset are pairs too, and the wrap compares the pair-exact fraction.
-  Prove it first in a NumPy float32 model in the shader's operation order against the float64 reference at
-  hours of travel (`tests/test_extruded_bubble_drift_precision.py`): at eight hours the old `double` shader with
-  float32 spans recycled 31,524 motes on other ticks in 240 ticks; the pairs none.
+  decision once on the logical side with the reference's own code and publish its result (EB's knot `moved`, shift and
+  phase offset per chain per step; phase arguments reduced mod 2π), and rebuild an ever-growing per-member quotient on
+  the GPU from float pairs (an exact two-product from Veltkamp halves, `precise`; not `fma`: qsb's HLSL turns it into
+  `mad`, which may round twice; check every target's baked source, not only SPIR-V). A float32 input to a discrete
+  decision is a decision on another tick: a float32 seed (3e-8 off) would recycle a mote on another tick at roughly
+  1.5e-4 of its wraps (estimated, at a typical 2e-4 of a span per tick), so the seed and the phase offset are pairs too,
+  and the wrap compares the pair-exact fraction. Prove it first in a NumPy float32 model in the shader's operation order
+  against the float64 reference at hours of travel (`tests/test_extruded_bubble_drift_precision.py`): at eight hours the
+  old `double` shader with float32 spans recycled 31,524 motes on other ticks in 240 ticks; the pairs none.
 - Offline captures that sample sparse frames must hand the renderer every step in between
   (`tools/visualizer_replay/driver.py`). Otherwise stateful GPU work restarts, and pixel comparisons fail by hundreds of
   levels.
@@ -363,32 +796,52 @@ Each foundation slice adds what it learned here.
 - A defocused sprite spreads its light: divide its alpha by its area gain, or near particles become solid blots.
 
 **Liquid (Liquid Lens)**
-- A swelling lens with a smoothstep radius covers the picture by half way and then shows nothing for the rest of the run; an accelerating spread (`t^1.6`) keeps its edge crossing the picture until about 0.82.
-- A lens that grows straight to cover the picture spends most of the run as a huge, nearly flat sheet and stops reading as a lens; one that glides across in a single sweep moves too fast, and droplets read as comic (operator, 2026-10-11). A small lens hopping between pitstops, growing at each with a liquid settle, a twist and ripples, and flooding only from the chosen stop, reads as a lens of water.
-- What makes a lens read as solid glass is its lighting, not its refraction: a window-shaped reflection plus a sharp glint, a Fresnel room reflection, a dark edge where the surface turns away, the gathered light on its far side and an offset shadow. A vortex stir under it reads as marbling and, while it spreads, smears the picture's edges: dropped.
-- Any screen-space bend near the picture's own edge samples beyond it, and clamped samples smear into streaks: fade the displacement out over the outer few per cent.
+- A swelling lens with a smoothstep radius covers the picture by half way and then shows nothing for the rest of the
+  run; an accelerating spread (`t^1.6`) keeps its edge crossing the picture until about 0.82.
+- A lens that grows straight to cover the picture spends most of the run as a huge, nearly flat sheet and stops reading
+  as a lens; one that glides across in a single sweep moves too fast, and droplets read as comic (operator, 2026-10-11).
+  A small lens hopping between pitstops, growing at each with a liquid settle, a twist and ripples, and flooding only
+  from the chosen stop, reads as a lens of water.
+- What makes a lens read as solid glass is its lighting, not its refraction: a window-shaped reflection plus a sharp
+  glint, a Fresnel room reflection, a dark edge where the surface turns away, the gathered light on its far side and an
+  offset shadow. A vortex stir under it reads as marbling and, while it spreads, smears the picture's edges: dropped.
+- Any screen-space bend near the picture's own edge samples beyond it, and clamped samples smear into streaks: fade the
+  displacement out over the outer few per cent.
 
-- Ripples drawn on a busy photograph vanish at a 0.005 picture-height displacement and 9% shading; about twice the displacement plus a lit crest on each ring is what makes them read.
+- Ripples drawn on a busy photograph vanish at a 0.005 picture-height displacement and 9% shading; about twice the
+  displacement plus a lit crest on each ring is what makes them read.
 
 **Sheets (Membrane Turnover)**
-- A twist about an axis on the picture plane sends half the sheet behind it; raise the axis by the half-width times `sin(angle)` and the turning sheet stays in front and lands back on the plane at a half turn.
-- Fading the turned back to nothing while it lands, rather than flying it away, leaves the new picture without a hard wipe edge: the twist itself is the reveal.
+- A twist about an axis on the picture plane sends half the sheet behind it; raise the axis by the half-width times
+  `sin(angle)` and the turning sheet stays in front and lands back on the plane at a half turn.
+- Fading the turned back to nothing while it lands, rather than flying it away, leaves the new picture without a hard
+  wipe edge: the twist itself is the reveal.
 
 **Highlights on flat surfaces (Surface Tension Merge)**
-- A key light's half vector sits about 19 degrees off straight up, so `pow(dot(n, halfway), 70)` is still about 0.02 on a perfectly flat surface: +3 levels over the whole picture. Gate highlights on the surface's tilt so flat regions stay each photograph exactly (the test that compares untouched regions caught it).
+- A key light's half vector sits about 19 degrees off straight up, so `pow(dot(n, halfway), 70)` is still about 0.02 on
+  a perfectly flat surface: +3 levels over the whole picture. Gate highlights on the surface's tilt so flat regions stay
+  each photograph exactly (the test that compares untouched regions caught it).
 
 **Spectra (Chromatic Shear)**
-- A wide spectral fan (0.07) ghosts the picture seven times into a muddy rainbow blur, and layers turning across a long window (0.36-0.64) tint the whole frame green and purple; a fan of 0.045 reads as a prism fringe and a 0.44-0.56 switch as a brief rainbow passage.
-- Splitting into layers whose weights sum to exactly one keeps both ends exact without special cases: zero offset rebuilds the photograph.
+- A wide spectral fan (0.07) ghosts the picture seven times into a muddy rainbow blur, and layers turning across a long
+  window (0.36-0.64) tint the whole frame green and purple; a fan of 0.045 reads as a prism fringe and a 0.44-0.56
+  switch as a brief rainbow passage.
+- Splitting into layers whose weights sum to exactly one keeps both ends exact without special cases: zero offset
+  rebuilds the photograph.
 
 **Cards (Depth Card Cascade)**
-- One generous slide distance for every card clears them all by half way; give each card the distance to its own exit edge and the cascade fills the run.
-- A shadow falls aside of a high card (down and right of it here), so it can stay in frame after its card has left: fade shadows out over the end of their card's flight.
+- One generous slide distance for every card clears them all by half way; give each card the distance to its own exit
+  edge and the cascade fills the run.
+- A shadow falls aside of a high card (down and right of it here), so it can stay in frame after its card has left: fade
+  shadows out over the end of their card's flight.
 
 **Propagation (Capillary Bloom)**
-- A cost read only at the point (or averaged along the straight line) cannot make tendrils: an isolated cheap point lights up as a speckle ahead of the front. Fingering needs the true cheapest way, a geodesic arrival map.
-- Even geodesically, short sparse channels and a 3x cost contrast leave fronts round; long grain-stretched channels and a cubic cost curve (about 6x) make them finger.
-- Time a spread by the field's own extent (a GPU reduction read in the shader), not a CPU worst case: worst cases are so conservative the picture fills by half way.
+- A cost read only at the point (or averaged along the straight line) cannot make tendrils: an isolated cheap point
+  lights up as a speckle ahead of the front. Fingering needs the true cheapest way, a geodesic arrival map.
+- Even geodesically, short sparse channels and a 3x cost contrast leave fronts round; long grain-stretched channels and
+  a cubic cost curve (about 6x) make them finger.
+- Time a spread by the field's own extent (a GPU reduction read in the shader), not a CPU worst case: worst cases are so
+  conservative the picture fills by half way.
 
 **Contours (Edge Bloom Reveal)**
 - Raw Sobel on a photograph is texture, not structure: lines read as sparkle and the fill shattered. Blur first and
@@ -424,9 +877,9 @@ Each foundation slice adds what it learned here.
   ranges until nothing can go wrong.
 - Keep resting pieces in a flat pass with no depth and draw only airborne ones with depth: a card that dips below
   the plane never fights the resting picture, and the flat pass is the photograph exactly.
-- Judge the look from the showcase WebP (`tools/release_media.py`, Usu scenes, 480 px wide) before calling a transition
-  done: it showed the first Jigsaw's cut lines invisible on busy art, its intro too short and its shadows too faint,
-  none of which the synthetic test fixtures revealed.
+- Judge the look from one showcase WebP (`tools/release_media.py`, a dark and a bright Usu scene, 480 px wide) before
+  calling a transition done: it showed the first Jigsaw's cut lines invisible on busy art, its intro too short and its
+  shadows too faint, none of which the synthetic test fixtures revealed.
 - Edit scripts on Windows must write bytes (or `newline="\n"`): text-mode writes turn every line CRLF.
 
 **Preparing runs (S11)**
@@ -435,17 +888,16 @@ Each foundation slice adds what it learned here.
   `warm_run_resources`; a new program, variant or per-run texture goes there too, or `test_transition_warmup.py`
   fails. Allocate with the same method the run's first use calls (`SceneTarget.warm`, the chains' `warm`), so the
   two cannot drift.
-- No program is too small to warm: the one-program 2D transitions (Ripple, Wipe, Slide, Melt / Drip, Crossfade,
-  Warp Dissolve, flat Blinds, Particle, Burn) used to compile on first use, which cost 3-18 ms on that first frame
-  at 1440p even with the driver's shader cache warm (2026-10-11); each now compiles in its one warm step. Ripple, Wipe,
-  Slide, Crossfade, Warp Dissolve, Particle and Burn now share one renderer (`rendering/quick/transitions/fullscreen_pass.py`:
+- No program is too small to warm: the one-program 2D transitions (Ripple, Wipe, Slide, Melt / Drip, Crossfade, Warp
+  Dissolve, flat Blinds, Particle, Burn) used to compile on first use, which cost 3-18 ms on that first frame at 1440p
+  even with the driver's shader cache warm (2026-10-11); each now compiles in its one warm step. Ripple, Wipe, Slide,
+  Crossfade, Warp Dissolve, Particle and Burn now share one renderer (`rendering/quick/transitions/fullscreen_pass.py`:
   per-instance program, warm-up compile, required uniforms checked, parameters validated before any GL state), so the
-  lifecycle is written once; their GL calls per frame are unchanged. Geometry
-  COMPUTE prepared uploads in a warm step too (Jigsaw, Crumble), keyed by geometry alone so the run reuses it.
-- `test_transition_lifecycle_contract.py` holds every showcase transition to this with the GL object ledger
-  (`tools/gl_object_ledger.py`): warmed frames create no GL object, park keeps the same objects whatever the run,
-  release deletes everything, and rounds of every transition retain no Python objects. A new transition joins it
-  through the release-media catalogue.
+  lifecycle is written once; their GL calls per frame are unchanged. Geometry COMPUTE prepared uploads in a warm step
+  too (Jigsaw, Crumble), keyed by geometry alone so the run reuses it.
+- The GL object ledger's lifecycle test (`test_transition_lifecycle_contract.py`) went with the Python GL transitions
+  (`90aea5034`, N5.2h): the native core owns a transition's resources now, and `tests/test_transition_warmup.py` holds
+  its warm-up. `tools/gl_object_ledger.py` stays a general harness tool (`Docs/Reference/Harness_Index.md`).
 - Only the next transition's textures are held, from its warm-up until `park()` after its run: never keep
   textures for transitions that are not next (they add up as transitions are added).
 - Prepare while the displays are idle, never at the image change: that resolves its transition ~14 ms before the
@@ -637,10 +1089,10 @@ Each foundation slice adds what it learned here.
   through its production host from a real recording, and compare with the lab at the same size before tuning anything.
 
 **Framed physical camera (shared standard, 2026-10-24)**
-- Framed 3D modes share one physical camera (`core/settings/framed_camera.py`): a mode declares a
-  `FramedCameraSpec` (pivot, orbit distance, pitch/yaw mapping, FOV range, eye box, optional floor/ceiling hooks)
-  on its descriptor's `framed_camera`; flight, Camera Position admission, reset and input gating follow the
-  declaration and never test a mode id. Extruded Bubble was its first spec (numerically unchanged), Neon Lake the second.
+- Framed 3D modes share one physical camera (`core/settings/framed_camera.py`): a mode declares a `FramedCameraSpec`
+  (pivot, orbit distance, pitch/yaw mapping, FOV range, eye box, optional floor/ceiling hooks) on its descriptor's
+  `framed_camera`; flight, Camera Position admission, reset and input gating follow the declaration and never test a
+  mode id. Extruded Bubble was its first spec (numerically unchanged), Neon Lake the second.
 - Bound the eye, never the sliders: a near-flat horizon is a pose, entering the land is an eye position. Derive the
   floor from the shader's own height function (Neon: heightfield cell maximum x Terrain Height x detail, the music's
   actual Terrain Reaction lift, the lake's ripple crest, the edge-to-rolling continuation). A constant "tallest peak"
@@ -802,8 +1254,8 @@ Each foundation slice adds what it learned here.
 - A resolve attachment that nothing reads still races its own last store at the next pass's UNDEFINED transition
   (SYNC-HAZARD-WRITE-AFTER-WRITE on Vulkan): make resolves only for what is read.
 - Multisampled depth through QRhi's depth resolve did not work in build round 1 on either backend (OpenGL: the resolved
-  D32F read 0; Vulkan: values strided or garbage), and QRhi discards the multisampled depth itself once a depth resolve is
-  set, so a scene split by a capture cannot keep testing against its multisampled depth. The lead's answer (D14 point
+  D32F read 0; Vulkan: values strided or garbage), and QRhi discards the multisampled depth itself once a depth resolve
+  is set, so a scene split by a capture cannot keep testing against its multisampled depth. The lead's answer (D14 point
   10): the core's own nearest resolve, a pass reading every sample; never set a depth resolve texture. A depth written
   through `gl_FragDepth` is per fragment, so a scene drawn by fullscreen passes with `discard` has no partial coverage
   at all: prove a per-sample rule with partial coverage made on purpose (`gl_SampleMask`).
@@ -838,8 +1290,8 @@ Each foundation slice adds what it learned here.
   sixteen offsets equal sixteen passes bit for bit.
 - `qsb` refuses the draw-parameter built-ins for HLSL 5.0: a `gl_DrawID` pack is SPIR-V and GLSL only, beside a plain
   pack that works everywhere.
-- Time the render thread with the core's own counter, not the GUI's frame wall time: a whole frame from Python moved
-  by 0.1 ms between runs (Vulkan, a busy GPU) while the record itself is 0.01 to 0.04 ms. QRhi's OpenGL "fast path" for a
+- Time the render thread with the core's own counter, not the GUI's frame wall time: a whole frame from Python moved by
+  0.1 ms between runs (Vulkan, a busy GPU) while the record itself is 0.01 to 0.04 ms. QRhi's OpenGL "fast path" for a
   `Dynamic` vertex buffer is itself a buffer update call (about 0.02 ms a record whatever the size), so on OpenGL the
   instance route can cost more CPU than the storage route: measure a floor (the record with the data resident plus one
   copy into mapped memory), never one route against another.
@@ -888,21 +1340,25 @@ Each foundation slice adds what it learned here.
 
 ## Operator-triggered appearance review (reference checklist)
 
-Automated image differences are not aesthetic acceptance. Previously implemented work is operator-accepted; use the following reference checks **only if** a newly observed regression or new transition tranche requires targeted appearance review:
+Automated image differences are not aesthetic acceptance. Previously implemented work is operator-accepted; use the
+following reference checks **only if** a newly observed regression or new transition tranche requires targeted
+appearance review:
 
 - [ ] appearance and timing with actual photos at authored durations, including optics/depth controls;
 - [ ] Glass Shards Collide / Shards Break Again, and Crumble Slabs Collide (default and low Collapse Depth), judged in
   motion;
 - [ ] Crumble crack complexity at its default and debris;
-- [ ] Motion Trails (Off by default) on every transition descriptor/request surface that offers it: strength and length on real
-  photos;
+- [ ] Motion Trails (Off by default) on every transition descriptor/request surface that offers it: strength and length
+  on real photos;
 - [ ] Photo reflections: Block Spins Edge Glass in both halves of diagonal spins; Glass Shatter's and
   Exploding Tiles' reflections on real photos (deliberately subtle: tell apart from before at full size);
-- [ ] Motion Blur (Off by default) on every shared-3D transition that exposes it: strength of the 360-degree shutter at its
-  default duration and at short durations, blur edges on real photos, High and Balanced;
+- [ ] Motion Blur (Off by default) on every shared-3D transition that exposes it: strength of the 360-degree shutter at
+  its default duration and at short durations, blur edges on real photos, High and Balanced;
 - [ ] 3D Block Spins Edge Glass: Reflection, Refraction and Both on real photos in every direction, next
   to Off (the sheen and gloss must read the same);
-- [ ] Exploding Tiles: build-up, rumble and detonation timing, burst and drift pacing (debris clears by ~65-80%), side colour, sparks, shadows and flash strength on several photos and directions; 3D Detail High vs Balanced vs Performance on both displays, including cost with active Visualizers;
+- [ ] Exploding Tiles: build-up, rumble and detonation timing, burst and drift pacing (debris clears by ~65-80%), side
+      colour, sparks, shadows and flash strength on several photos and directions; 3D Detail High vs Balanced vs
+      Performance on both displays, including cost with active Visualizers;
 - [ ] both displays with active music and representative heavy load: Visualizer freshness, frame-spacing tails and
   transition first use;
 - [ ] Direction labels: Glass Shatter, Exploding Tiles, Pixel Accretion, Slide and 3D Block
@@ -918,9 +1374,9 @@ Automated image differences are not aesthetic acceptance. Previously implemented
   backdrop's dimness, Gloss;
 - [ ] Disintegrate on real photos in several wind directions at 6500 ms: grain size, wind strength, swirl, the noisy
   front and fade; High vs Balanced on both displays, and GPU cost with active Visualizers;
-- [ ] Page Curl (laminate roll) on real photos from every origin at 5000 ms and longer: roll size and
-  growth across Curl Size (the thinnest roll on Performance's coarser grid especially), pace, the print's colour on the roll, the clear coat and Gloss, the shade under the roll, High vs Balanced
-  vs Performance smoothness of the roll on both displays;
+- [ ] Page Curl (laminate roll) on real photos from every origin at 5000 ms and longer: roll size and growth across Curl
+  Size (the thinnest roll on Performance's coarser grid especially), pace, the print's colour on the roll, the clear
+  coat and Gloss, the shade under the roll, High vs Balanced vs Performance smoothness of the roll on both displays;
 - [ ] Blinds 3D Slats on real photos in both orientations at its default 4000 ms and longer: the wave's pace, slat
   lighting and Slat Gloss, the shade through the gaps, 6 vs 48 slats, High vs Balanced;
 - [ ] the installed/frozen build: activation and Settings round-trip, repeated switch/interrupt/retire.

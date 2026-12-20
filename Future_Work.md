@@ -25,7 +25,7 @@ moved out of the plan. Landed items move to their owners and leave this file.
 - [5. Boundary](#5-boundary)
   - [Shared widget glyph reveal / developer captures: R38 follow-up (not
     closed)](#shared-widget-glyph-reveal--developer-captures-r38-follow-up-not-closed)
-  - [Release catalogue/showcase work — explicit request only](#release-catalogueshowcase-work--explicit-request-only)
+  - [No animation catalogue](#no-animation-catalogue)
   - [EB vectorised logical simulation (deferred by the operator,
     2026-10-31)](#eb-vectorised-logical-simulation-deferred-by-the-operator-2026-10-31)
   - [EB glass at the surface: the surround approach (parked 19 Dec
@@ -100,14 +100,16 @@ combining (no physics engine, no extra animation clock):
   layers/root motion/eye tracks; deterministic secondary-motion springs. Usu static silhouette approval remains a
   separate hard gate.
 - **S24:** opt-in felt/sheen/bounded fuzz shells and emitted tips; preserve existing shaders and measure tier costs.
-- **S25:** the shared shadows of `Docs/Tasks/Design/README.md` (S3D-6). **S27 → S26:** prove world-view projection distinct from
-  the photo-plane camera, then seeded sphere/crater/stars and logical travel. Bordered consumers use the shared framed
-  camera input/persistence; unframed world travel may differ in projection, never duplicate framed-camera authority.
+- **S25:** the shared shadows of `Docs/Tasks/Design/README.md` (S3D-6). **S27 → S26:** prove world-view projection
+  distinct from the photo-plane camera, then seeded sphere/crater/stars and logical travel. Bordered consumers use the
+  shared framed camera input/persistence; unframed world travel may differ in projection, never duplicate framed-camera
+  authority.
 
 ## 4. Deferred maintenance / product work
 
-- Settings architecture for growth (operator, 19 Dec; admitted and built apart from proposal 7, moot, and proposal 9,
-  SMP's own root, deferred with SMP): [Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md).
+- Settings architecture for growth (operator, 19 Dec; admitted and built apart from proposal 9, SMP's own root, deferred
+  with SMP; proposal 7 withdrawn 20 Dec):
+  [Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md).
 
 - Live Settings independent-family projection while an unrelated unsupported key is held: current blocking protects
   whole-snapshot consistency. Reopen only for demonstrated usability/cost, with dependency isolation proved first;
@@ -199,17 +201,17 @@ source control, not kept here as a museum list.
 
 ### Shared widget glyph reveal / developer captures: R38 follow-up (not closed)
 
-The physical action-handoff watch item lives in `Docs/Tasks/Watchlist.md` (R38). The global Edit-only glyph handoff (existing
-session first, then existing command) remains required across all families; no new edit model or repaint/polling
-service. Diagnostic `\` capture is source/diagnostic only and requires native evidence of custom GL pixels before
-treating it as an accepted substitute for Snipping Tool. The UI presentation transition is not acceptance.
+The physical action-handoff watch item lives in `Docs/Tasks/Watchlist.md` (R38). The global Edit-only glyph handoff
+(existing session first, then existing command) remains required across all families; no new edit model or
+repaint/polling service. Diagnostic `\` capture is source/diagnostic only and requires native evidence of custom GL
+pixels before treating it as an accepted substitute for Snipping Tool. The UI presentation transition is not acceptance.
 
-### Release catalogue/showcase work — explicit request only
+### No animation catalogue
 
-Deferred by the operator on 28 October: animated catalogue reconciliation, visualizer showcases and catalogue
-loop/metadata proof (formerly RM1–RM3), plus the Blinds Flat publication endpoint investigation (SC2). Do not maintain
-or regenerate these automatically after graphics changes. Reopen only on an explicit request. Guided-setup stills are
-maintained per `Docs/Reference/Guided_Setup.md` (audited 2026-10-31).
+The README's animations were a one-off (operator, 20 Dec 2026): no animated catalogue of transitions or Visualizer
+modes is kept, maintained, regenerated or reconciled, before a release or after graphics change, and nothing here is
+deferred work. `tools/release_media.py` makes one showcase only when one is asked for (a primitive's or a transition's
+look). Guided Setup's still previews are maintained per `Docs/Reference/Guided_Setup.md`.
 
 ### EB vectorised logical simulation (deferred by the operator, 2026-10-31)
 

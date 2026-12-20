@@ -1,6 +1,10 @@
 # Release / README animated media
 
-`tools/release_media.py` owns release-only animated WebP generation. Output never enters product QRCs, persisted
+The README's animations were a one-off (operator, 20 Dec 2026): there is no animation catalogue to keep, maintain or
+regenerate, before a release or after graphics change. `tools/release_media.py` makes one showcase when one is asked
+for (a primitive's or a transition's look); the rest of this page is how it draws one.
+
+`tools/release_media.py` owns animated WebP generation. Output never enters product QRCs, persisted
 Settings, the normal GODZIP, or runtime asset trees. Use a dedicated ignored `logs/<directory>` or an external release
 directory.
 
@@ -37,9 +41,10 @@ catalogue. Canonical appearance is captured for every identity; Blinds' authored
 options are additionally enumerated from their canonical option owners. This does not claim exhaustive surface-control
 combinations or physical appearance approval.
 
-**Transition showcase contract:** the implemented tool loads the genuine four Windows-local originals
-`assets/usu/scenes/UsuScene1.png` through `UsuScene4.png`. Missing originals fail loudly; fixtures are never substituted
-for published artwork. Each regeneration picks and records a scene pair and seeds, crops to 16:9 without stretching,
+**Transition showcase contract:** the tool loads every Windows-local original `assets/usu/scenes/UsuScene<N>.png`
+(`tools/usu_scenes.py`). Missing originals fail loudly; fixtures are never substituted for published artwork. Each
+regeneration picks and records a dark-and-bright scene pair (mean luma at least `usu_scenes.CONTRAST` apart, either
+order) and seeds, so successive showcases cycle through the scenes, crops to 16:9 without stretching,
 and captures A→B, a 700 ms rest, then B→A with a changed direction/order. Both loop ends hold A for 350 ms.
 Capture at twice publication size; publish at **480×270, 24 fps, authored speed**, quality 92, encoder method 4 with
 keyframes every 150 frames. About 10 MB is comfortable, not a cap; do not squeeze a good showcase to meet that number.
@@ -47,10 +52,9 @@ An explicit `--max-bytes` request admits the tool's bounded quality reduction an
 Scene pairs/seeds remain stable in the manifest for unchanged entries; random choice does not itself stale a capture.
 
 Transition outputs default to ignored `assets/webp/trans/` and Visualizer outputs to `assets/webp/viz/`, both excluded
-from normal Godzips. As of the operator's 28 October instruction, generation and catalogue maintenance happen only
-on explicit request, including after new or changed graphics. Guided-setup still images remain maintained separately.
-The accepted catalogue exclusions remain Warp Dissolve, Particle and Blinds Flat until changed.
-Catalogue evidence does not reopen general product visual acceptance.
+from normal Godzips. Generation happens only on explicit request, never after new or changed graphics. Guided Setup's
+still images are maintained separately. The tool's list leaves out Warp Dissolve, Particle and Blinds Flat
+(`SHOWCASE_TRANSITION_EXCLUSIONS`).
 These transition publication rules do not change Visualizer capture/encoding rules below.
 
 Visualizer identities come from the active canonical mode registry and each mode's actual curated preset catalogue;
@@ -102,6 +106,4 @@ stale/corrupt output admission, recorded-clip restrictions and Extruded Spectrum
 path, endpoint-hold duration, discarding media when source changes, and camera parity (every framed preset that authors
 a starting view resolves the same eye, offset and lens through the showcase as through the product's activation, Home
 pose and default card; negative controls drop the starting view and enlarge the card's world extent). A bounded local
-offscreen sample proves artifact generation on the current GPU; full selected release catalogue and visual review remain
-separate gates. In particular, promotion/authoring work can change the active modes/presets after an earlier sample, so
-regenerate stale entries before release review.
+offscreen sample proves artifact generation on the current GPU; there is no release gate on these files.
