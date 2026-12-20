@@ -109,11 +109,12 @@ ceremony.
 
 ### 1b. Standing helpers (operator, 11 Dec 2026)
 
-Two helpers stand outside the roster cap on one condition: idle, they cost nothing. Neither runs unless a hook names
-it, and a hook spends no model tokens: it is a local script that adds one line to the lead's context. Each trigger
-costs one helper turn. If the lead measures either as wasteful or untrustworthy, both are dropped (operator's rule)
-and this section records why. **The doc keeper is switched off (operator, 13 Dec: no delegation beyond the Haiku
-helper; kept ready to turn back on, see its entry below).** The Haiku plan reminder and the rules check stay.
+Two helpers stand outside the roster cap on one condition: idle, they cost nothing. Neither runs unless a hook names it,
+and a hook spends no model tokens: it is a local script that adds one line to the lead's context. Each trigger costs one
+helper turn. If the lead measures either as wasteful or untrustworthy, both are dropped (operator's rule) and this
+section records why. **The doc keeper is switched off (operator, 13 Dec: no delegation beyond the Haiku helper; kept
+ready to turn back on, see its entry below).** The Haiku helpers went on 20 Dec (operator: "minimal and helpful"): the
+rules check and the compaction line now spend no model tokens and deny nothing.
 
 - **Wiring (durable since 12 Dec).** The script is versioned in this repo: `.claude/hooks/srpss_helpers.py`. Its hooks
   block is `.claude/hooks/hooks.settings.json`; merge its `"hooks"` into this repo's `.claude/settings.local.json`
@@ -142,38 +143,30 @@ helper; kept ready to turn back on, see its entry below).** The Haiku plan remin
   Searches for a code name alone are 3.4% of tool output, so even a free, perfect language server would save 1 to 3%.
   Claude Code's own LSP tool wants a file and a position first (a turn more) and by default reports type errors after
   each edit. Look again only if the cost of a turn changes.
-- **Rules digest (12 Dec).** `srpss_digest.md` and `srpss_plan_toc.md` sit beside the script and are generated, never
-  edited by hand.
-  - The digest lists each memory file with its description and the bold labels of its rules (about 10 KB).
-  - The outline holds the plan's headings with line numbers (about 4 KB).
-  - Both rebuild at each compaction, and whenever a memory file or the plan is newer than they are.
-  - A reader opens only the memory files that bear on its text. The trial (12 Dec) cost about 52k Haiku tokens and
-    13 s, against roughly 120k for the resumed reminder, which reread the plan and its own transcript. On a brief
-    shaped like that day's slips, it named six omitted rules: D0, test paths, no GPU attribution during a suite, no
-    soaks, the probe display flag, junctions.
-- **Rules check (12 Dec, the operator: "remind you of relevant memories/rules you are leaving out").** The PreToolUse
-  `check` catches known slips by pattern, with no model.
-  - On an Agent work brief, a costly omission is denied, with the fix in the reason. The costly omissions are a test
-    run without named paths, `--isolated` outside a hang hunt, and a saver run without `--hidden`.
-  - Every other slip gets a one-line reminder: on a SendMessage, a Bash or PowerShell command, or a brief. The slips
-    are no background for a long run, a polling loop, a forced `QT_QPA_PLATFORM`, presets in tests, cadence and
-    reactivity.
-  - Every Agent work brief is also denied once until a fresh Haiku has checked it against the digest (Explore, model
-    haiku, a prompt starting `[rules-checker]`, at most 6 lines back). The lead folds in what it names and resends
-    with `[rules-checked]`.
-  - Lookup types (Explore, web-fetch, claude-code-guide) skip that check. `[rules-ok]` overrides everything, as the
-    lead's deliberate call.
+- **Plan outline.** `srpss_plan_toc.md` sits beside the script, generated, never edited by hand: the plan's headings
+  with line numbers, rebuilt at each compaction. (`srpss_digest.md`, the memory digest the Haiku check read, is still
+  built by `digest` but nothing reads it.)
+- **Rules check (12 Dec, the operator: "remind you of relevant memories/rules you are leaving out"; rebuilt 20 Dec).**
+  The PreToolUse `check` uses no model and denies nothing.
+  - An Agent work brief gets the standing rules appended (`CORE_RULES` for every brief, then each `TOPIC_RULES` line
+    whose words the brief uses: presets, cadence, reactivity, saver runs, windows, pictures, proof presets and uplift,
+    Extruded Bubble, docs, media, worktrees, Linux, `--isolated`), through the hook's `updatedInput`. The helper reads
+    them; the lead neither resends nor waits. A rule that every helper should meet goes into those tables, short.
+  - A Bash or PowerShell command or a SendMessage gets a one-line reminder of a slip it commits: a polling loop, a
+    saver run without `--hidden`, a whole-suite run, `--isolated`, a forced `QT_QPA_PLATFORM`, a doc edit that does
+    not normalise CRLF.
+  - Lookup types (Explore, web-fetch, claude-code-guide) get nothing appended. `[rules-ok]` skips the hook.
+  - Why: the Haiku check (12 to 20 Dec) cost 50 to 70k tokens and a denied resend per brief, and named rules from
+    stale memory as often as missing ones.
 - **When the keeper fires (lead's call, 11 Dec: a push is the moment main changes, but one sync per push over-fires
   under commit-and-push-every-time).** The unsynced range on `origin/main` counts commits that are not `Docs sync` and
   touch something besides the three kept docs (the lead's own upkeep of them cannot leave them stale). A push fires the
   keeper when that range deletes or renames a tracked file (dangling pointers, the commonest staleness) or holds six
   counted commits; a smaller range waits, and the next compaction line flushes it, because the lead rereads the docs
   then. A range with nothing counted is marked synced without a word.
-- **Plan reminder (fresh each time since 12 Dec).** After each compaction the hook's line gives the prompt for a fresh
-  Haiku, Explore type, never resumed. A resumed one rereads its whole transcript, and the old one spent about 120k
-  tokens a call. It reads the digest, the plan outline and the memory files that bear on the task in hand, greps the
-  plan for the task's terms, and replies in at most 12 lines: the rules and the plan boxes and sections, with line
-  numbers. Its answer is a pointer: the lead still rereads the sections it names.
+- **After compaction (20 Dec).** The `compact` line tells the lead to reread only what the task in hand needs: the
+  plan's order entry and its box (the outline gives line numbers), `handoff.md` if present, and the memory files whose
+  index lines bear on it. No helper agent.
 - **Doc keeper: off since 13 Dec (operator).** Its switch lives in the script's state (`enabled`, default off), so
   neither a push nor a compaction line names it, and its push hook is unwired. To turn it back on: merge the
   `"hooks"` of `.claude/hooks/doc_keeper.hooks.settings.json` into `.claude/settings.local.json`, then run

@@ -1,11 +1,11 @@
 """SRPSS standing-helper hooks (operator, 11 Dec 2026; lean rules checks 12 Dec). Zero model tokens.
 
 Modes:
-  compact  SessionStart(matcher "compact"): rebuilds the rules digest and the plan index, then one line telling
-           the lead to spawn a FRESH Haiku reminder that reads them (never a resumed one: its transcript grew).
-  check    PreToolUse(Agent|SendMessage|Bash|PowerShell): known slips caught by pattern, no model. A work brief
-           (Agent) that omits a costly rule is denied with the fix; the rest get a short reminder. A work brief also
-           needs a fresh Haiku rules check of the digest first (marker [rules-checked]); [rules-ok] overrides.
+  compact  SessionStart(matcher "compact"): rebuilds the plan outline, then one line telling the lead what to reread.
+  check    PreToolUse(Agent|SendMessage|Bash|PowerShell): no model, no denial (operator, 20 Dec: "minimal and
+           helpful"; the Haiku check cost 50-70k tokens and a resend per brief). A work brief (Agent) gets the standing
+           rules that bear on it appended (``BRIEF_RULES``); a command or a message gets a one-line reminder of a slip
+           it commits. [rules-ok] skips it.
   digest   rebuild srpss_digest.md (the memory files' rules) and srpss_plan_toc.md (the plan's outline).
   push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
            enabled and the command was a git push from the main checkout and the unsynced range on origin/main
@@ -180,6 +180,54 @@ def _runs_saver(command):
     return False
 
 
+STANDING_HEADER = "Standing rules (appended by the lead's hook; they bind unless the brief above says otherwise):"
+#: Every work brief (operator rules that every helper meets). Keep it short: each line is read on every turn the
+#: helper takes.
+CORE_RULES = (
+    "No commits, git stash, checkout or reset unless the brief says so; a negative control copies the file aside, "
+    "breaks it, runs, copies it back and checks with cmp.",
+    "Run only named test files (`.venv/Scripts/python.exe -m pytest <files> -q -p no:cacheprovider`), never the whole "
+    "suite; long runs in the background, then wait for the completion notice; no polling loops. With test changes add "
+    "tests/unit/test_policy_compliance.py tests/test_lifecycle_hygiene_guards.py tests/test_plan_index.py "
+    "tests/test_doc_wrap.py tests/test_no_visible_test_windows.py.",
+    "No QT_QPA_PLATFORM and no environment flags for product configuration; tests judge behaviour, not exact values; "
+    "never loosen an assertion to pass.",
+    "Product defects: report file:line, the mechanism and a proposed fix; the lead fixes product code unless the brief "
+    "hands you the fix. Never degrade Windows behaviour. Scratch under D:/Temp/Scratch/SRPSS/scratch, deleted before "
+    "you finish.",
+)
+#: (words in the brief, the rule it then gets). Patterns match the lower-cased brief.
+TOPIC_RULES = (
+    (r"\bpreset", "Presets are mutable authored content: never test, list or build around their names or contents."),
+    (r"vsync|pacer|refresh rate|90 ?hz|swap ?interval|\bcadence\b",
+     "Cadence, vsync, pacer and presentation are off limits; never a cause or a candidate."),
+    (r"reactiv|\bagc\b", "Never change or touch reactivity."),
+    (r"studio_harness|d1_run|live_check|saver run|run the saver|main_dashboard",
+     "Saver and Dashboard runs: hidden routes only (`--hidden`), never D0, console children with CREATE_NO_WINDOW."),
+    (r"\bshow\(|showpopup|window", "A test that shows a window goes through tests/_invisible_windows; nothing visible."),
+    (r"render|pixel|picture|mock|contact sheet|screenshot|visual|\blook\b",
+     "Judge pictures yourself on 3x nearest-neighbour sheets, area by area against the goal picture and the last "
+     "accepted version; mocks are the bar; never claim a match the crops do not show."),
+    (r"proof preset|uplift",
+     "Be very critical: a new proof preset or an older preset's uplift stays open below the mock's detail; only the "
+     "operator closes it below the bar."),
+    (r"extruded bubble|\beb\b", "Judge Extruded Bubble on Night Water or Kelp, never the outdated frozen EB."),
+    (r"\.md\b|\bdocs?\b",
+     "Doc edits: normalise CRLF first, match anchors word by word, run tools/doc_wrap.py --fix on the .md you touched."),
+    (r"webp|showcase|animat|transition media",
+     "No animated media unless the operator asks; transition media uses a dark and a bright Usu scene "
+     "(tools/usu_scenes.py)."),
+    (r"worktree", "Never remove a worktree that holds a junction."),
+    (r"\bwsl|linux|debian", "WSL2 runs only on the operator's yes; rerun only the files that failed."),
+    (r"--isolated", "`--isolated` only to find a hang, never with a wide set."),
+)
+
+
+def brief_rules(text):
+    """The standing rules for a brief: the core, then each topic rule whose words the brief uses."""
+    return list(CORE_RULES) + [rule for pattern, rule in TOPIC_RULES if re.search(pattern, text)]
+
+
 CRLF_NOTE = ("Doc edit: normalise \\r\\n to \\n first; match each anchor word by word with \\s+ between words "
              "(doc_wrap reflows lines); check every anchor before writing anything; doc_wrap only the .md you touched.")
 
@@ -190,7 +238,7 @@ def _anchored_doc_edit(command):
         return False
     if not re.search(r"\.index\(|\.count\(|\.replace\(", command):
         return False
-    return "\\r\\n" not in command or "\\s+" not in command
+    return "\\r\\n" not in command
 
 
 LOOKUP_NOTE = ("Looking for a code name? `python tools/code_lookup.py NAME [NAME ...]` gives each one's source, what it "
@@ -269,19 +317,17 @@ def mode_check(payload):
         if notes:
             emit("PreToolUse", "Rules check: " + " ".join(notes))
         return
-    deny, notes = [], []
-    for applies, satisfied, message, denies in CHECKS:
-        if applies(text) and not satisfied(text):
-            (deny if denies and tool == "Agent" else notes).append(message)
-    work = tool == "Agent" and inp.get("subagent_type") not in LOOKUP_TYPES and "[rules-checked]" not in text
-    if work:
-        digest_fresh()
-        deny.append("Rules check first (handbook 1b): " + checker_prompt("The lead is about to send the brief that "
-                    "follows.") + " followed by the brief. Fold in what it names, add [rules-checked], send again.")
-    if deny:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                                 "permissionDecisionReason": " ".join(deny + notes)}}))
-    elif notes:
+    if tool == "Agent":
+        if inp.get("subagent_type") in LOOKUP_TYPES or STANDING_HEADER in raw:
+            return
+        rules = brief_rules(text)
+        amended = dict(inp)
+        amended["prompt"] = raw.rstrip() + "\n\n" + STANDING_HEADER + "\n" + "\n".join(f"- {r}" for r in rules)
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
+                                                 "updatedInput": amended}}))
+        return
+    notes = [message for applies, satisfied, message, _denies in CHECKS if applies(text) and not satisfied(text)]
+    if notes:
         emit("PreToolUse", "Rules check: " + " ".join(notes))
 
 
@@ -324,11 +370,9 @@ def record_cmd(role):
 
 def mode_compact(state):
     build_digest()
-    text = (f"Plan reminder (lead session only; a subagent ignores this): before other work, "
-            + checker_prompt(f"Also read {FWD(PLAN_TOC)} and grep {FWD(PLAN)} for the task's terms. The task in "
-                             f"hand: <one line>. Also name, with line numbers, the plan boxes and sections that "
-                             f"bear on it.").replace("at most 6 lines", "at most 12 lines")
-            + f" Reread what it names yourself ({HANDBOOK}).")
+    text = (f"After compaction (lead session only; a subagent ignores this): reread only the sections the task in hand "
+            f"needs: the plan's order entry and its box ({FWD(PLAN_TOC)} has the outline with line numbers), "
+            f"handoff.md if present, and the memory files whose index lines bear on it. No helper agent.")
     if not keeper_enabled(state):  # keeper off: no flush, and the synced sha is left alone until `enable`
         save(state)
         emit("SessionStart", text)
