@@ -91,8 +91,7 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   fallback into OpenGL processes. Done when the suite runs on Vulkan with the fallback's files in their own processes,
   and `conftest.py` names no backend. The same move covers the tools still on OpenGL by name since Vulkan became the
   default (18 Dec), where the subject is not OpenGL itself: the six `tools/qtquick_*_smoke.py` (they show a QQuickWindow
-  the core does not host), `tools/native_transition_capture.py`, `tools/visualizer_replay/owner_worker_gate.py` and
-  `owner_production_replay.py`.
+  the core does not host).
   - [ ] **The suite's wall-time review (20 Dec; the last "Done means" part of
         [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md)).**
     - Measured: the 20 Dec full suite's batch logs carry no per-test times (only batch elapsed: 73 s to 667 s against

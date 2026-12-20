@@ -20,17 +20,14 @@ from tools import build_runner, linux_build
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_linux_nuitka_profiles_share_declarations_but_not_entrypoint(tmp_path: Path) -> None:
-    standard = linux_build.nuitka_arguments(tmp_path / "standard", 2)
-    dashboard = linux_build.nuitka_arguments(tmp_path / "dashboard", 2, "dashboard")
-    assert standard[-1] == "main.py" and dashboard[-1] == "main_dashboard.py"
-    assert "--output-filename=srpss-screensaver" in standard
+def test_linux_nuitka_builds_the_dashboard_entrypoint(tmp_path: Path) -> None:
+    dashboard = linux_build.nuitka_arguments(tmp_path / "dashboard", 2)
+    assert dashboard[-1] == "main_dashboard.py"
     assert "--output-filename=srpss-dashboard" in dashboard
-    assert any(arg == "--include-data-dir=presets=presets" for arg in standard)
-    per_output = ("--output-dir=", "--output-filename=", "--report=")
+    assert any(arg == "--include-data-dir=presets=presets" for arg in dashboard)
     assert f"--report={tmp_path / 'dashboard' / 'nuitka-report.xml'}" in dashboard
-    assert {arg for arg in standard if not arg.startswith(per_output) and arg != "main.py"} == {arg for arg in dashboard if not arg.startswith(per_output) and arg != "main_dashboard.py"}
-    assert all("-linux" not in arg for arg in standard if arg.startswith("--output-filename="))
+    assert all("-linux" not in arg for arg in dashboard if arg.startswith("--output-filename="))
+    assert not hasattr(linux_build, "PROFILES")  # the Dashboard is the one Linux product
 
 
 def test_linux_dashboard_appears_only_as_a_github_remote_job(tmp_path: Path, monkeypatch) -> None:
@@ -40,15 +37,11 @@ def test_linux_dashboard_appears_only_as_a_github_remote_job(tmp_path: Path, mon
     assert "linux_dashboard" not in {job.key for mode in ("normal", "venv")
                               for job in build_runner.jobs_for_mode(mode, tmp_path)}
     jobs = {job.key: job for job in build_runner.jobs_for_mode("github", tmp_path)}
-    assert jobs["linux_screensaver"].expected_artifact.name.endswith("-linux-screensaver-x86_64.tar.gz")
+    assert "linux_screensaver" not in jobs          # the Linux Screensaver is never built (operator, 20 Dec)
     assert jobs["linux_dashboard"].expected_artifact.name.endswith("-linux-dashboard-x86_64.tar.gz")
-    assert jobs["linux_screensaver"].expected_artifact != jobs["linux_dashboard"].expected_artifact
-    assert jobs["linux_dashboard"].script == jobs["linux_screensaver"].script
-    assert jobs["linux_dashboard"].default_selected and not jobs["linux_screensaver"].default_selected
+    assert jobs["linux_dashboard"].default_selected
     commit = SimpleNamespace(branch="main", sha="a" * 40)
     pinned = build_runner.PreflightResult(remote_commit=commit)
-    assert build_runner._job_arguments(jobs["linux_screensaver"], pinned) == [
-        *native, "-Branch", "main", "-Commit", "a" * 40]
     assert build_runner._job_arguments(jobs["linux_dashboard"], pinned) == [
         "-Profile", "dashboard", *native, "-Branch", "main", "-Commit", "a" * 40,
     ]
@@ -74,10 +67,9 @@ def test_dashboard_frozen_executable_resolves_its_own_settings_profile(monkeypat
             setattr(main, "__file__", original_file)
 
 
-def test_both_linux_install_scripts_have_separate_executables_desktop_entries_and_uninstalls() -> None:
-    standard = linux_build.install_script()
-    dashboard = linux_build.install_script("dashboard")
-    for binary, script in (("srpss-screensaver", standard), ("srpss-dashboard", dashboard)):
+def test_the_linux_install_script_has_its_executable_desktop_entries_and_uninstall() -> None:
+    dashboard = linux_build.install_script()
+    for binary, script in (("srpss-dashboard", dashboard),):
         assert f'APP="{binary}"' in script
         assert 'PREFIX="$HOME/.local/opt/$INSTALL_ID"' in script
         # The launcher link is staged transactionally beside its target (rolled back on failure).
@@ -86,23 +78,22 @@ def test_both_linux_install_scripts_have_separate_executables_desktop_entries_an
         assert '"$APP-settings:$APP_LABEL Settings:/c"' in script
         assert '$APPS/$id.desktop' in script
         assert "__APP_" not in script and "__RUN_MODE__" not in script
-    assert "SRPSS Screensaver" in standard and "SRPSS Dashboard" in dashboard
+    assert "SRPSS Dashboard" in dashboard
 
 
 def test_workflow_and_dispatch_have_distinct_linux_artifact_authorities() -> None:
     workflow = (ROOT / ".github/workflows/linux-build.yml").read_text(encoding="utf-8")
     dispatcher = (ROOT / "scripts/linux/build_from_windows.ps1").read_text(encoding="utf-8")
-    assert "--profile \"$BUILD_PROFILE\"" in workflow
-    assert "refs/tags/linux-build/dashboard-" in workflow
-    assert "srpss-linux-dashboard" in workflow and "srpss-linux-screensaver" in workflow
+    assert "--profile" not in workflow  # the Python tools build the one product
+    assert "srpss-linux-dashboard" in workflow and "screensaver" not in workflow.lower()
     assert "SRPSS-*-linux-dashboard-x86_64.tar.gz" in workflow
-    assert "SRPSS-*-linux-screensaver-x86_64.tar.gz" in workflow
+    assert "profile: dashboard" not in workflow and "default: dashboard" in workflow
     # The dispatcher passes the profile as a workflow input with a run token, finds its run by that token, and
     # reads the workflow from the exact remote commit it dispatches (the tag route is gone).
-    assert "ValidateSet('screensaver', 'dashboard')" in dispatcher
+    assert "ValidateSet('dashboard')" in dispatcher and "'screensaver'" not in dispatcher
     assert "'-f', \"profile=$Profile\"" in dispatcher and "'-f', \"token=$token\"" in dispatcher
     assert "'--json', 'databaseId,displayTitle'" in dispatcher and "displayTitle -like \"*$token*\"" in dispatcher
-    assert "'srpss-linux-dashboard'" in dispatcher and "'srpss-linux-screensaver'" in dispatcher
+    assert "'srpss-linux-dashboard'" in dispatcher
     assert "\"$($remoteSha):.github/workflows/linux-build.yml\"" in dispatcher
 
 
@@ -163,8 +154,7 @@ def test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_toget
         "Probe the installed launcher")
     assert install.index("./${packages[0]}") < install.index("python3")   # nothing provisioned before the DEB
     assert "run_probe(" in install and "launch_path=Path(f\"/usr/bin/{binary}\")" in install
-    for name in ("srpss-linux-dashboard-appimage", "srpss-linux-screensaver-appimage",
-                 "srpss-linux-dashboard-deb", "srpss-linux-screensaver-deb"):
+    for name in ("srpss-linux-dashboard-appimage", "srpss-linux-dashboard-deb"):
         assert f"'{name}'" in workflow
     # The dispatcher refuses a pinned workflow without the packages, and checks all three before moving any.
     assert "$sourceWorkflow.Contains(\"'$artifact-deb'\")" in dispatcher
@@ -179,13 +169,12 @@ def test_generated_installers_are_valid_bash_when_available(tmp_path: Path) -> N
     bash = shutil.which("bash")
     if not bash:
         pytest.skip("bash unavailable (syntax validated in Ubuntu workflow)")
-    for profile in linux_build.PROFILES:
-        path = tmp_path / f"{profile}.sh"
-        path.write_text(linux_build.install_script(profile), encoding="utf-8")
-        assert subprocess.run([bash, "-n", str(path)], check=False).returncode == 0
+    path = tmp_path / "dashboard.sh"
+    path.write_text(linux_build.install_script(), encoding="utf-8")
+    assert subprocess.run([bash, "-n", str(path)], check=False).returncode == 0
 
 
-def test_installing_and_uninstalling_dashboard_preserves_existing_screensaver(tmp_path: Path, monkeypatch) -> None:
+def test_installing_and_uninstalling_dashboard_preserves_an_older_screensaver_install(tmp_path: Path, monkeypatch) -> None:
     """Actual shell install contract, with tiny test-owned stand-ins rather than a 480 MB Nuitka distribution."""
     bash = shutil.which("bash")
     if not bash or sys.platform == "win32":
@@ -195,14 +184,14 @@ def test_installing_and_uninstalling_dashboard_preserves_existing_screensaver(tm
     data = home / ".local/share"
     env = {**__import__("os").environ, "HOME": str(home), "XDG_DATA_HOME": str(data)}
 
-    def product(profile: str) -> Path:
-        name = linux_build.PROFILES[profile][1]
+    def product() -> Path:
+        name = linux_build.BINARY
         folder = tmp_path / f"product-{name}"
         folder.mkdir()
         for rel, payload in {
             name: b"stub executable",
             "srpss.png": b"icon",
-            "presets/visualizer_modes/bubble/preset_1.json": profile.encode(),
+            "presets/visualizer_modes/bubble/preset_1.json": b"dashboard",
             "themes/theme.srtheme": b"test theme",
             "resources/tutuogg.ogg": b"sound",
             "resources/jedimodeyall.mp3": b"sound",
@@ -210,13 +199,19 @@ def test_installing_and_uninstalling_dashboard_preserves_existing_screensaver(tm
             file = folder / rel
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(payload)
-        (folder / "install.sh").write_text(linux_build.install_script(profile))
+        (folder / "install.sh").write_text(linux_build.install_script())
         return folder
 
-    screensaver = product("screensaver")
-    dashboard = product("dashboard")
-    for folder in (screensaver, dashboard):
-        subprocess.run([bash, str(folder / "install.sh")], cwd=folder, env=env, check=True, capture_output=True)
+    dashboard = product()
+    # What an older release left behind: a Screensaver install with its launcher and desktop entry.
+    older = home / ".local/opt/srpss"
+    older.mkdir(parents=True)
+    (older / "srpss-screensaver").write_bytes(b"older screensaver")
+    (home / ".local/bin").mkdir(parents=True)
+    (home / ".local/bin/srpss-screensaver").symlink_to(older / "srpss-screensaver")
+    (data / "applications").mkdir(parents=True)
+    (data / "applications/srpss-screensaver.desktop").write_text("[Desktop Entry]\n")
+    subprocess.run([bash, str(dashboard / "install.sh")], cwd=dashboard, env=env, check=True, capture_output=True)
     assert (home / ".local/opt/srpss/srpss-screensaver").exists()
     assert (home / ".local/opt/srpss-dashboard/srpss-dashboard").exists()
     assert (home / ".local/bin/srpss-screensaver").is_symlink()
@@ -228,7 +223,7 @@ def test_installing_and_uninstalling_dashboard_preserves_existing_screensaver(tm
     subprocess.run([bash, str(dashboard / "install.sh"), "--uninstall"], cwd=dashboard, env=env, check=True, capture_output=True)
     assert not (home / ".local/opt/srpss-dashboard").exists()
     assert (home / ".local/opt/srpss/srpss-screensaver").exists()
-    assert shared.is_file(), "uninstalling Dashboard must not wipe the other installed profile's preset tree"
+    assert shared.is_file(), "uninstalling Dashboard must not wipe an older Screensaver install's preset tree"
 
 
 def _native_artifact(root: Path) -> Path:
@@ -249,11 +244,11 @@ def test_linux_build_refuses_a_product_without_an_explicit_native_artifact(tmp_p
     ran = []
     monkeypatch.setattr(linux_build.subprocess, "run", lambda *args, **kwargs: ran.append(args))
     with pytest.raises(SystemExit, match="Explicit validated native artifact is required"):
-        linux_build.build(tmp_path, 2, False, "screensaver")
+        linux_build.build(tmp_path, 2, False)
     assert ran == [] and not list(tmp_path.glob("SRPSS-*"))
 
 
-def test_linux_build_publishes_separate_profile_tarballs_without_interference(tmp_path: Path, monkeypatch) -> None:
+def test_linux_build_publishes_the_dashboard_tarball(tmp_path: Path, monkeypatch) -> None:
     """Exercise the real build folder/native placement/publish/tar logic with deterministic stand-ins for Nuitka,
     the native run's validation, the BZip runtime and the packaged probe (each has its own tests). The validated
     native core and its identity are in the payload before the payload check and the probe, and the archive is
@@ -273,8 +268,8 @@ def test_linux_build_publishes_separate_profile_tarballs_without_interference(tm
         (folder / binary).write_bytes(f"built:{source}".encode())
         return SimpleNamespace(returncode=0)
 
-    def fake_extras(folder: Path, profile: str):
-        (folder / "install.sh").write_text(linux_build.install_script(profile), encoding="utf-8")
+    def fake_extras(folder: Path):
+        (folder / "install.sh").write_text(linux_build.install_script(), encoding="utf-8")
 
     artifact = _native_artifact(tmp_path / "native_artifact")
     receipt = tmp_path / "native-run-identity.json"
@@ -302,10 +297,10 @@ def test_linux_build_publishes_separate_profile_tarballs_without_interference(tm
         (dist / "third_party_notices").mkdir()
         (dist / "third_party_notices" / "README.txt").write_text("notices", encoding="utf-8")
 
-    def fake_payload_contract(dist: Path, profile: str, proof: Path) -> None:
+    def fake_payload_contract(dist: Path, proof: Path) -> None:
         placed(dist)
         assert (dist / "third_party_notices" / "README.txt").is_file()
-        checked.append(profile)
+        checked.append(linux_build.PRODUCT)
 
     def fake_probe(binary: Path, report: Path) -> dict:
         placed(binary.parent)
@@ -320,20 +315,14 @@ def test_linux_build_publishes_separate_profile_tarballs_without_interference(tm
     monkeypatch.setattr(github_remote_build, "validate_linux_product_native", fake_validate)
     monkeypatch.setattr(linux_product_proof, "run_probe", fake_probe)
     monkeypatch.setattr(artifact_paths, "evidence_dir", lambda *parts: tmp_path / "evidence" / "_".join(parts))
-    outputs = {}
-    for profile, binary, suffix in (("screensaver", "srpss-screensaver", "-screensaver"), ("dashboard", "srpss-dashboard", "-dashboard")):
-        product = linux_build.build(tmp_path, 2, False, profile, native_artifact=artifact, native_run_id="4242",
-                                    native_run_attempt="1", native_run_receipt=receipt, product_commit=commit)
-        assert product.name == f"SRPSS-{linux_build._app_version()}-linux{suffix}-x86_64"
-        assert (product / binary).read_bytes() == f"built:{linux_build.PROFILES[profile][0]}".encode()
-        archive = product.with_name(product.name + ".tar.gz")
-        assert archive.is_file() and archive.stat().st_size > 0
-        outputs[profile] = product
-    assert validated == [(linux_build.REPO, artifact, commit, "4242", "1", receipt)] * 2
-    assert checked == ["screensaver", "dashboard"] and probed == ["srpss-screensaver", "srpss-dashboard"]
-    assert outputs["screensaver"] != outputs["dashboard"]
-    assert (outputs["screensaver"] / "srpss-screensaver").is_file()
-    assert (outputs["dashboard"] / "srpss-dashboard").is_file()
+    product = linux_build.build(tmp_path, 2, False, native_artifact=artifact, native_run_id="4242",
+                                native_run_attempt="1", native_run_receipt=receipt, product_commit=commit)
+    assert product.name == f"SRPSS-{linux_build._app_version()}-linux-dashboard-x86_64"
+    assert (product / "srpss-dashboard").read_bytes() == f"built:{linux_build.ENTRYPOINT}".encode()
+    archive = product.with_name(product.name + ".tar.gz")
+    assert archive.is_file() and archive.stat().st_size > 0
+    assert validated == [(linux_build.REPO, artifact, commit, "4242", "1", receipt)]
+    assert checked == ["dashboard"] and probed == ["srpss-dashboard"]
 
 
 def test_dashboard_smoke_seeds_an_available_xvfb_display(monkeypatch, tmp_path: Path) -> None:
@@ -418,13 +407,13 @@ def test_smoke_gl_capability_probes_isolated_display(monkeypatch) -> None:
     assert linux_smoke_dist._xvfb_gl46_available({"DISPLAY": ":95"})[0]
     assert args
 
-@pytest.mark.parametrize("binary", ["srpss-screensaver", "srpss-dashboard"])
-def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path, binary: str) -> None:
-    """End-to-end harness contract with tiny subprocess/Xvfb stand-ins for both products."""
+def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path) -> None:
+    """End-to-end harness contract with tiny subprocess/Xvfb stand-ins for the Dashboard."""
+    binary = linux_build.BINARY
     from PIL import Image, ImageDraw
     from tools import linux_smoke_dist as smoke
 
-    product_name = f"SRPSS-5.1.3-linux{'-dashboard' if binary == 'srpss-dashboard' else '-screensaver'}-x86_64"
+    product_name = "SRPSS-5.1.3-linux-dashboard-x86_64"
     product = tmp_path / product_name
     product.mkdir()
     (product / binary).write_bytes(b"frozen product stand-in")
@@ -456,7 +445,7 @@ def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path, bi
     def install(argv, **kwargs):
         assert argv[0] == str(product / "install.sh")
         home = Path(kwargs["env"]["HOME"])
-        install_id = next(values[2] for values in linux_build.PROFILES.values() if values[1] == binary)
+        install_id = linux_build.INSTALL_ID
         installed = home / ".local" / "opt" / install_id / binary
         installed.parent.mkdir(parents=True, exist_ok=True)
         installed.write_bytes(b"installed binary")
@@ -474,7 +463,7 @@ def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path, bi
                 draw.rectangle((x, 0, x + 8, 179), fill=(x % 170 + 50, 110, 220))
         picture.save(target)
 
-    install_id = next(values[2] for values in linux_build.PROFILES.values() if values[1] == binary)
+    install_id = linux_build.INSTALL_ID
     installed = tmp_path / "work" / "home" / ".local" / "opt" / install_id / binary
     probes, traces = [], []
 
@@ -507,7 +496,7 @@ def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path, bi
     monkeypatch.setattr(smoke.artifact_paths, "run_label", lambda *args: "test")
 
     assert smoke.main([str(product)]) == 0
-    assert profiles == ["Dashboard" if binary == "srpss-dashboard" else "Screensaver"]
+    assert profiles == ["Dashboard"]
     assert probes == [out / "native_probe.json"]
     assert len(screenshots) >= 2
     saver = next(proc for proc in processes if "/s" in proc.argv)

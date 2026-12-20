@@ -1,4 +1,5 @@
-"""Build the SRPSS Linux screensaver or Dashboard product: Nuitka standalone folder, installer and tarball.
+"""Build the SRPSS Linux Dashboard product (the Linux Screensaver is never built, operator 20 Dec): Nuitka
+standalone folder, installer and tarball.
 
 Linux only. Entry point: ``scripts/linux/build.sh`` (or this file directly with the
 ``.venv-linux`` interpreter). From Windows: ``scripts/linux/build_from_windows.ps1``.
@@ -12,14 +13,13 @@ added for Windows therefore reaches Linux automatically; ``tests/test_build_linu
 
 Linux differences, all deliberate:
 
-* standalone folder (``srpss-screensaver`` for Screensaver, ``srpss-dashboard`` for Dashboard), not onefile;
+* standalone folder (``srpss-dashboard``), not onefile;
 * no Windows-only payload (WinRT, PyAudioWPatch, ``.scr``, Reddit secure-desktop helper);
 * the curated trees the Windows installer places in ``%ProgramData%\\SRPSS`` are installed by
   the bundled ``install.sh`` into ``~/.local/share/SRPSS`` (``core/platform_paths.py``),
   with the same whole-tree replacement for presets and themes.
 
-Output (default ``release/linux``): ``SRPSS-<version>-linux-screensaver-x86_64`` for the default screensaver,
-or ``SRPSS-<version>-linux-dashboard-x86_64`` with ``--profile dashboard``, each with a matching ``.tar.gz``.
+Output (default ``release/linux``): ``SRPSS-<version>-linux-dashboard-x86_64`` with a matching ``.tar.gz``.
 glibc compatibility follows the build machine: a binary built on glibc 2.39 needs >= 2.39.
 """
 from __future__ import annotations
@@ -44,10 +44,16 @@ if str(REPO) not in sys.path:
 WINDOWS_BUILD_SCRIPT = REPO / "scripts" / "venv" / "build_nuitka.ps1"
 WINDOWS_LAYOUT_SCRIPT = REPO / "tools" / "build_layout.ps1"
 # The third field is the established install-directory name used for in-place upgrades.
-PROFILES = {
-    "screensaver": ("main.py", "srpss-screensaver", "srpss"),
-    "dashboard": ("main_dashboard.py", "srpss-dashboard", "srpss-dashboard"),
-}
+# The Dashboard is the one Linux product (the Linux Screensaver is never built, operator 20 Dec). Receipts and manifests still
+# carry ``"profile": PRODUCT`` as the product's name.
+PRODUCT = "dashboard"
+ENTRYPOINT = "main_dashboard.py"
+BINARY = "srpss-dashboard"
+INSTALL_ID = "srpss-dashboard"
+# What an older Screensaver install left behind: the install and uninstall steps keep its shared data and its launchers
+# consistent when the Dashboard is installed or removed beside it.
+LEGACY_SCREENSAVER_ID = "srpss"
+LEGACY_SCREENSAVER_BINARY = "srpss-screensaver"
 
 
 # Windows-only payload or options that have no Linux meaning.
@@ -194,7 +200,7 @@ def assert_qml_import_contract(repo: Path = REPO, script: Path = WINDOWS_LAYOUT_
         raise ValueError(f"shared QML packaging contract no longer used: {sorted(allowed - seen)}")
 
 
-def assert_payload_contract(dist: Path, profile: str, proof: Path) -> None:
+def assert_payload_contract(dist: Path, proof: Path) -> None:
     """Refuse shared forbidden debris and unresolved private Qt before probe/archive."""
     text = _strip_ps1_comments(WINDOWS_LAYOUT_SCRIPT.read_text(encoding="utf-8"))
     tokens = _ps1_quoted(_ps1_array(text, "$forbiddenTokens = @("))
@@ -205,7 +211,7 @@ def assert_payload_contract(dist: Path, profile: str, proof: Path) -> None:
         if any(token in relative for token in tokens):
             raise ValueError(f"Unused frozen payload survived packaging: {relative}")
     from tools.linux_payload_inventory import inventory
-    receipt = inventory(dist, profile)
+    receipt = inventory(dist)
     proof.parent.mkdir(parents=True, exist_ok=True)
     proof.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     missing = [name for name in receipt["external_soname_requirements"] if name.startswith("libQt6")]
@@ -226,9 +232,9 @@ def write_product_notices(dist: Path, output_dir: Path, version: str) -> Path:
     return notices
 
 
-def nuitka_arguments(output_dir: Path, jobs: int, profile: str = "screensaver") -> list[str]:
+def nuitka_arguments(output_dir: Path, jobs: int) -> list[str]:
     assert_qml_import_contract()
-    entrypoint, binary, _install_id = PROFILES[profile]
+    entrypoint, binary = ENTRYPOINT, BINARY
     return [
         "-m", "nuitka",
         "--standalone",
@@ -270,7 +276,8 @@ DATA="${DATA%"${DATA##*[![:space:]]}"}"
 APP="__APP_BINARY__"
 APP_LABEL="__APP_LABEL__"
 INSTALL_ID="__INSTALL_ID__"
-PEER_ID="__PEER_ID__"
+# An older release also shipped a Screensaver (never built any more); its install, if still present, shares this data.
+LEGACY_SCREENSAVER_ID="__LEGACY_SCREENSAVER_ID__"
 PREFIX="$HOME/.local/opt/$INSTALL_ID"
 LEGACY_DASHBOARD="$HOME/.local/opt/srpss-mc"
 BIN="$HOME/.local/bin"
@@ -307,7 +314,7 @@ if (( SEED_ONLY )); then
     echo '[INSTALL] Incomplete release payload; cannot seed data' >&2; exit 2;
   }
 fi
-# One stable lock serializes both profiles and regular installation/removal.
+# One stable lock serializes this installer, an older Screensaver install's and regular installation/removal.
 if [[ -L "$DATA/SRPSS" || ( -e "$DATA/SRPSS" && ! -d "$DATA/SRPSS" ) ]]; then
   echo "[INSTALL] Invalid shared data root: $DATA/SRPSS" >&2
   exit 2
@@ -443,7 +450,8 @@ if [[ "$APP" == "srpss-dashboard" ]]; then
 fi
 if (( UNINSTALL )); then
   KEEP_SHARED=0
-  if [[ -d "$HOME/.local/opt/$PEER_ID" || ( "$APP" == "srpss-screensaver" && -d "$LEGACY_DASHBOARD" ) ]]; then
+  # An older Screensaver install (or package) still needs the shared themes, presets and sounds: keep them.
+  if [[ -d "$HOME/.local/opt/$LEGACY_SCREENSAVER_ID" ]]; then
     KEEP_SHARED=1
   elif system_peer_needs_shared_data; then
     KEEP_SHARED=1
@@ -578,38 +586,33 @@ if [[ "$APP" == "srpss-dashboard" && -d "$LEGACY_DASHBOARD" ]]; then
   fi
 fi
 echo "[INSTALL] Installed $APP to $PREFIX; run '$APP /c' for Settings or '$APP /s' for the main window."
-if [[ "$APP" == "srpss-screensaver" ]]; then
-  echo '[INSTALL] Screensaver idle launch: configure xss-lock (X11) or an idle manager (Wayland).'
-fi
 """
 
 
-def package_runtime_paths(profile: str) -> tuple[PurePosixPath, PurePosixPath, PurePosixPath]:
-    """Canonical root-relative launcher, deployment owner and compiled executable for system stages."""
-    binary = PROFILES[profile][1]
+def package_runtime_paths(binary: str = BINARY) -> tuple[PurePosixPath, PurePosixPath, PurePosixPath]:
+    """Canonical root-relative launcher, deployment owner and compiled executable for system stages (an older
+    Screensaver package's, for the shared-data ownership check, when ``binary`` names it)."""
     library = PurePosixPath("usr/lib") / binary
     return PurePosixPath("usr/bin") / binary, library / "deploy.sh", library / "payload" / binary
 
 
-def install_script(profile: str = "screensaver", payload_relative: str = ".") -> str:
+def install_script(payload_relative: str = ".") -> str:
     if payload_relative not in (".", "payload"):
         raise ValueError("payload_relative must be canonical internal . or payload")
-    _entrypoint, binary, install_id = PROFILES[profile]
-    peer = "screensaver" if profile == "dashboard" else "dashboard"
-    peer_id = PROFILES[peer][2]
-    label = f"SRPSS {profile.title()}"
+    label = "SRPSS Dashboard"
     return (INSTALL_SH.replace("__PAYLOAD_RELATIVE__", payload_relative)
-            .replace("__APP_BINARY__", binary)
+            .replace("__APP_BINARY__", BINARY)
             .replace("__APP_LABEL__", label)
-            .replace("__INSTALL_ID__", install_id)
-            .replace("__PEER_ID__", peer_id)
-            .replace("__PEER_SYSTEM_FILES__", " ".join(f'"/{path}"' for path in package_runtime_paths(peer))))
+            .replace("__INSTALL_ID__", INSTALL_ID)
+            .replace("__LEGACY_SCREENSAVER_ID__", LEGACY_SCREENSAVER_ID)
+            .replace("__PEER_SYSTEM_FILES__",
+                     " ".join(f'"/{path}"' for path in package_runtime_paths(LEGACY_SCREENSAVER_BINARY))))
 
 
-def _write_payload_extras(dist: Path, profile: str = "screensaver") -> None:
+def _write_payload_extras(dist: Path) -> None:
     from PIL import Image
 
-    (dist / "install.sh").write_text(install_script(profile), encoding="utf-8")
+    (dist / "install.sh").write_text(install_script(), encoding="utf-8")
     (dist / "install.sh").chmod(0o755)
     with Image.open(REPO / "SRPSS.ico") as icon:
         icon.save(dist / "srpss.png")
@@ -781,14 +784,14 @@ def stage_native_payload(native_artifact: Path, native_dest: Path) -> list[Path]
     return placed
 
 
-def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", *,
+def build(output: Path, jobs: int, dry_run: bool, *,
           native_artifact: Path | None = None, native_run_id: str = "", native_run_attempt: str = "", native_run_receipt: Path | None = None,
           product_commit: str = "") -> Path:
-    _entrypoint, binary, _install_id = PROFILES[profile]
+    binary = BINARY
     version = _app_version()
-    build_dir = output / "build" / profile
-    dist = output / f"SRPSS-{version}-linux-{profile}-x86_64"
-    args = nuitka_arguments(build_dir, jobs, profile)
+    build_dir = output / "build" / PRODUCT
+    dist = output / f"SRPSS-{version}-linux-{PRODUCT}-x86_64"
+    args = nuitka_arguments(build_dir, jobs)
     print("[LINUX-BUILD] " + " ".join([sys.executable, *args]), flush=True)
     if dry_run:
         return dist
@@ -811,15 +814,15 @@ def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", 
     stage_native_payload(native_artifact, native_dest)
     shutil.copy2(native_artifact / "remote_build_manifest.json", native_dest)
     (native_dest / "product_native_identity.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
-    _write_payload_extras(dist, profile)
+    _write_payload_extras(dist)
     bundle_bzip_runtime(dist)
     write_product_notices(dist, build_dir, version)
     # Test this executable's actual Nuitka import/origin layout before publishing
     # any format. The unshown probe does not open a GPU or alter a user profile.
     from tools.linux_product_proof import run_probe
     from tools import artifact_paths
-    proof = artifact_paths.evidence_dir("build", "linux_product_native", artifact_paths.run_label(profile))
-    assert_payload_contract(dist, profile, proof / "payload_inventory.json")
+    proof = artifact_paths.evidence_dir("build", "linux_product_native", artifact_paths.run_label(PRODUCT))
+    assert_payload_contract(dist, proof / "payload_inventory.json")
     run_probe(dist / binary, proof / "native.json")
     archive = dist.with_name(dist.name + ".tar.gz")
     with tarfile.open(archive, "w:gz") as tar:
@@ -835,15 +838,14 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=REPO / "release" / "linux")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--dry-run", action="store_true", help="print the Nuitka command only")
-    parser.add_argument("--profile", choices=tuple(PROFILES), default="screensaver",
-                        help="screensaver (default) or interactive Dashboard")
+    
     parser.add_argument("--native-artifact", type=Path, help="downloaded exact native run artifact")
     parser.add_argument("--native-run-id", default="", help="explicit GitHub native workflow run ID")
     parser.add_argument("--native-run-attempt", default="", help="verified GitHub native run attempt")
     parser.add_argument("--native-run-receipt", type=Path, help="GitHub API run identity receipt")
     parser.add_argument("--product-commit", default="", help="full product source commit")
     args = parser.parse_args()
-    build(args.output.resolve(), args.jobs, args.dry_run, args.profile, native_artifact=args.native_artifact,
+    build(args.output.resolve(), args.jobs, args.dry_run, native_artifact=args.native_artifact,
           native_run_id=args.native_run_id, native_run_attempt=args.native_run_attempt,
           native_run_receipt=args.native_run_receipt, product_commit=args.product_commit)
     return 0

@@ -23,11 +23,11 @@ before dispatch.
 work, its risk and whether an independent audit is required. Which model takes it is decided at dispatch from this
 section.
 
-- **The lead** orchestrates, audits, reviews and plans. It owns `Current_Plan.md`, this handbook and the agent
-  rules, merges every branch, pushes, and is the visual judge (renders it can make itself are never handed to the
-  operator). Use the strongest reasoning model actually available and treat `Current_Plan.md`'s current roster as
-  the session authority; historical model assignments below are examples, not permission to trust a degraded model
-  with unbounded architectural interpretation.
+- **The lead** orchestrates, audits, reviews and plans. It owns `Current_Plan.md`, this handbook and the agent rules,
+  merges every branch, pushes, and is the visual judge (renders it can make itself are never handed to the operator).
+  Use the strongest reasoning model actually available and treat the roster above as the session authority; historical
+  model assignments below are examples, not permission to trust a degraded model with unbounded architectural
+  interpretation.
 - **Fable 5.2 High** is used only on the operator's request, as a one-off audit at a major architectural milestone (for
   example a native core stage closing, a backend switch). The lead asks for it by spawning one agent with
   `model: "fable"`, a fixed question and a brief that names the few documents it may edit (the decision documents and

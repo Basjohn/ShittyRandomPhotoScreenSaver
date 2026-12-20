@@ -168,9 +168,9 @@ def test_payload_private_qt_must_be_bundled_and_receipt_is_retained(tmp_path, mo
     proof = tmp_path / 'proof/inventory.json'
     if any(name.startswith('libQt6') for name in missing):
         with pytest.raises(ValueError, match='unresolved private Qt'):
-            linux_build.assert_payload_contract(dist, 'screensaver', proof)
+            linux_build.assert_payload_contract(dist, proof)
     else:
-        linux_build.assert_payload_contract(dist, 'screensaver', proof)
+        linux_build.assert_payload_contract(dist, proof)
     assert proof.is_file()
 
 
@@ -185,18 +185,17 @@ def test_shared_forbidden_payload_paths_are_refused_on_linux(tmp_path, relative)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.touch()
     with pytest.raises(ValueError, match='Unused frozen payload'):
-        linux_build.assert_payload_contract(tmp_path, 'screensaver', tmp_path / 'proof.json')
+        linux_build.assert_payload_contract(tmp_path, tmp_path / 'proof.json')
 
 
-@pytest.mark.parametrize("profile", tuple(linux_build.PROFILES))
-def test_linux_frozen_smoke_opens_the_installed_product(profile, tmp_path, monkeypatch):
+def test_linux_frozen_smoke_opens_the_installed_product(tmp_path, monkeypatch):
     from tools import linux_smoke_dist
 
     class ReachedDisplayProbe(Exception):
         pass
 
-    _, binary, install_id = linux_build.PROFILES[profile]
-    product = tmp_path / f"SRPSS-test-linux-{profile}-x86_64"
+    binary, install_id = linux_build.BINARY, linux_build.INSTALL_ID
+    product = tmp_path / f"SRPSS-test-linux-{linux_build.PRODUCT}-x86_64"
     product.mkdir()
     (product / binary).touch()
     install_script = product / "install.sh"
@@ -232,9 +231,9 @@ def _workflow_steps():
     return ["      - " + block for block in workflow.split("      - ")[1:]]
 
 
-@pytest.mark.parametrize("profile", tuple(linux_build.PROFILES))
 @pytest.mark.parametrize("compiled", [False, True])
-def test_failed_compiled_payload_quarantine_is_selected_profile_and_never_accepted(tmp_path, monkeypatch, profile, compiled):
+def test_failed_compiled_payload_quarantine_is_the_product_and_never_accepted(tmp_path, monkeypatch, compiled):
+    profile = linux_build.PRODUCT
     import json
     import subprocess
     import sys
@@ -243,8 +242,8 @@ def test_failed_compiled_payload_quarantine_is_selected_profile_and_never_accept
     identify = next(step for step in steps if "linux-product-quarantine.json" in step and "run: |" in step)
     assert "        if: failure()\n" in identify
     inline = identify.split("<<'PY'\n", 1)[1].rsplit("\n          PY", 1)[0]
-    peer = next(value for value in linux_build.PROFILES if value != profile)
-    peer_payload = tmp_path / f"release/linux/SRPSS-fixture-linux-{peer}-x86_64"
+    # A stray sibling payload (an older Screensaver's) is never swept into the quarantine.
+    peer_payload = tmp_path / "release/linux/SRPSS-fixture-linux-screensaver-x86_64"
     peer_payload.mkdir(parents=True)
     (peer_payload / "peer").write_bytes(b"peer retained")
     selected = tmp_path / f"release/linux/SRPSS-fixture-linux-{profile}-x86_64"

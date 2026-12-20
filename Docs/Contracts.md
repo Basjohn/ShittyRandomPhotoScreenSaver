@@ -495,7 +495,7 @@ card style; not provider, persistence, SettingsManager, network or cadence. Fami
 | Weather | manager-owned `WeatherRuntimeService` | stable Weather model/QML |
 | Media | runtime-generation shared Media + display lease; separate shared volume/mute | one Media model/QML + process-engine artwork provider |
 | Reddit/Reddit2 | independent configured `RedditRuntimeService` per member | separate stable models, one family QML |
-| Gmail | runtime-generation shared Gmail + `GmailBackend.instance()` + display lease | retained model/QML |
+| Gmail | runtime-generation shared Gmail + `GmailBackend.instance()` + display lease; with no saved sign-in method Gmail signs in by IMAP with an app password (`core/gmail/gmail_bootstrap.py` `DEFAULT_BACKEND_MODE`, the one owner of the default; operator, 20 Dec: OAuth does not work) | retained model/QML |
 | Achievement Pulse | neutral Steam runtime/preparation/cache/selection owners | retained model/QML |
 | Abandonment Issues | neutral Steam runtime/data/cache/rotation owners | retained model/QML |
 | Friend Pulse | runtime-generation shared FriendList/PlayerSummaries/cache/avatar owner + display leases | retained Grid/Rows model/QML |

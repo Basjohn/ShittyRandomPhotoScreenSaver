@@ -59,7 +59,7 @@ The runs are named by the tool's own flags:
 | Shader, resource or render edit inside one mode | P: the smallest challenge window or branch sentinel; canonical P is deferred | Canonical run, scoped | Every edit of the pass; canonical P at the end of the pass unless the change is broad |
 | A known challenge regression (for example `samesea`) | The layer that owns it (4.2) | Canonical run, scoped to that window | Every edit that can reach it |
 | Render thread, uploads, synchronisation, threads, scheduling | T (live process); no L or P | Live cadence proof | When the change touches them |
-| One mode's pass ends (its plan boxes pass, `Current_Plan.md` 8.8) | L and P: all admitted material, its canonical P take, challenge windows and sentinels | `--stored --layers L P`, with `--full` over 10 minutes | Once per mode pass, before the merge that closes it, on the module that merges; never after each build |
+| One mode's pass ends (its plan boxes pass, `Docs/Tasks/Performance.md` 8.8) | L and P: all admitted material, its canonical P take, challenge windows and sentinels | `--stored --layers L P`, with `--full` over 10 minutes | Once per mode pass, before the merge that closes it, on the module that merges; never after each build |
 | Milestone: a Vulkan, Qt, driver or shader-compiler change; a native ABI or core packet change that reaches every mode; a shared DSP or reactivity owner with verified broad reach | L and P, every protected mode, one command per mode | `--stored --layers L P`, `--full`, and `--milestone-reason` over 15 minutes | Once per milestone, never after every agent or build |
 | A mode-local change | Never all modes | The scoped rows above | Always |
 | A change that can touch the OpenGL fallback | The fallback API, explicitly | Scoped, `--apis opengl` | Only then; Vulkan is the routine backend |
@@ -504,7 +504,7 @@ pixel is opaque.
 4. A decision that rested on a stream-player still of a pixel below alpha 255 before 62 is re-taken from 62 stills.
    Example: the 8 Dec 2x-against-4x MSAA figures for Neon Lake and Extruded Spectrum.
 
-`Current_Plan.md` (8.3's side-defect follow-up) holds each mode's expectation and status.
+`Docs/Tasks/Performance.md` (8.3) holds each mode's expectation and status.
 
 ### 9.2 Re-baselining: its two grounds, who decides, what is recorded (the one owner of this rule)
 
@@ -548,7 +548,7 @@ we'll rebaseline much later after the github build at the earliest." So a Wavefo
 not chased or re-captured until the operator rules the re-baseline on the second ground; no other mode moves.
 
 **Waveform references draw at full rate (18 Dec 2026).** The 3D Quality toggle `scene3d.waveform_ribbon_vrs` (Auto:
-On) shades Waveform's floor at a coarse rate on Vulkan where the device supports it (Small_Changes box 2.2). A coarse
+On) shades Waveform's floor at a coarse rate on Vulkan where the device supports it (Performance 8.V). A coarse
 rate is lossy and the device's, so the references and every replay draw the toggle's other program, VRS off
 (`reactivity_store._waveform_variants`; a delivery recorded before the toggle reads as full rate). The frame's
 parameters gained `scene3d_vrs`; whether Waveform's L covers them is checked at its rebaseline, already due above.

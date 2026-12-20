@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.linux_build import PROFILES, install_script, package_runtime_paths
+from tools.linux_build import BINARY, PRODUCT, install_script, package_runtime_paths
 from tools.linux_payload_inventory import inventory
 from tools.linux_product_proof import run_probe
 
@@ -74,8 +74,8 @@ exec "$HERE/../lib/{binary}/payload/{binary}" "$@"
 '''
 
 
-def _desktop(profile: str, binary: str, *, settings: bool = False) -> str:
-    label = f"SRPSS {profile.title()}" + (" Settings" if settings else "")
+def _desktop(binary: str, *, settings: bool = False) -> str:
+    label = "SRPSS Dashboard" + (" Settings" if settings else "")
     return (f"[Desktop Entry]\nType=Application\nName={label}\n"
             f"Exec={binary} {'/c' if settings else '/s'}\nIcon={binary}\n"
             "Categories=Graphics;Settings;\nTerminal=false\n")
@@ -106,10 +106,10 @@ def _publish(source: Path, destination: Path) -> None:
         raise OSError(error, os.strerror(error), str(destination))
 
 
-def stage(payload: Path, profile: str, layout: str, output: Path, *,
+def stage(payload: Path, layout: str, output: Path, *,
           readelf: str = "readelf", validator=run_probe, inventory_reader=inventory) -> dict:
-    if profile not in PROFILES or layout not in ("deb", "appdir"):
-        raise ValueError("invalid profile or stage layout")
+    if layout not in ("deb", "appdir"):
+        raise ValueError("invalid stage layout")
     payload = payload.resolve(strict=True)
     output = output.absolute()
     if output.exists() or output.is_symlink():
@@ -117,11 +117,11 @@ def stage(payload: Path, profile: str, layout: str, output: Path, *,
     output = output.resolve()
     if not payload.is_dir() or output.is_relative_to(payload):
         raise ValueError("stage output must be outside the source payload")
-    _entrypoint, binary, _install_id = PROFILES[profile]
-    launcher_path, deployment_path, executable_path = package_runtime_paths(profile)
-    name = re.fullmatch(rf"SRPSS-([0-9][0-9A-Za-z.+_-]*)-linux-{profile}-x86_64", payload.name)
+    binary = BINARY
+    launcher_path, deployment_path, executable_path = package_runtime_paths()
+    name = re.fullmatch(rf"SRPSS-([0-9][0-9A-Za-z.+_-]*)-linux-{PRODUCT}-x86_64", payload.name)
     if name is None:
-        raise ValueError("payload must retain its canonical version/profile directory name")
+        raise ValueError("payload must retain its canonical version/product directory name")
     for relative in (binary, "install.sh", "srpss.png", "resources/tutuogg.ogg", "resources/jedimodeyall.mp3",
                      "rendering/native/_srpss_native_core.abi3.so", "rendering/native/remote_build_manifest.json",
                      "rendering/native/product_native_identity.json", "third_party_notices/README.txt",
@@ -130,12 +130,12 @@ def stage(payload: Path, profile: str, layout: str, output: Path, *,
         if not path.is_file() or path.stat().st_size == 0:
             raise ValueError(f"required payload file missing/empty: {relative}")
     if (payload / binary).is_symlink():
-        raise ValueError("canonical profile binary must be a regular file")
+        raise ValueError("canonical product binary must be a regular file")
     for relative in ("themes", "presets/visualizer_modes"):
         if not (payload / relative).is_dir():
             raise ValueError(f"required payload directory missing: {relative}")
     before = file_inventory(payload)
-    elf = inventory_reader(payload, profile, readelf=readelf)
+    elf = inventory_reader(payload, readelf=readelf)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{output.name}.stage-", dir=output.parent) as temporary:
         work = Path(temporary).resolve()
@@ -151,12 +151,12 @@ def stage(payload: Path, profile: str, layout: str, output: Path, *,
         shutil.copytree(payload, destination, symlinks=True)
         if before != file_inventory(payload) or before != file_inventory(destination):
             raise ValueError("source payload changed during validation/copy or copied bytes differ")
-        _write(staged / deployment_path, install_script(profile, payload_relative="payload"), executable=True)
+        _write(staged / deployment_path, install_script(payload_relative="payload"), executable=True)
         _write(staged / launcher_path, _launcher(binary), executable=True)
         applications = staged / "usr" / "share" / "applications"
         for settings in (False, True):
             _write(applications / f"{binary}{'-settings' if settings else ''}.desktop",
-                   _desktop(profile, binary, settings=settings))
+                   _desktop(binary, settings=settings))
         if layout == "deb":
             # Debian's copyright file points at the payload's notices, which the AppImage and tarball carry too.
             _write(staged / "usr" / "share" / "doc" / binary / "copyright", _deb_copyright(
@@ -175,7 +175,7 @@ exec "$(dirname -- "$SELF")/usr/bin/{binary}" "$@"
             shutil.copy2(icon, staged / f"{binary}.png")
         runtime_entries = ["usr"] + (["AppRun", f"{binary}.desktop", f"{binary}.png"] if layout == "appdir" else [])
         receipt = {"schema_version": 1, "kind": "linux_package_stage", "layout": layout,
-                   "stage_only": True, "format_acceptance": False, "profile": profile, "binary": binary,
+                   "stage_only": True, "format_acceptance": False, "profile": PRODUCT, "binary": binary,
                    "version": name.group(1), "version_source": "canonical_payload_directory_name",
                    "source_payload": str(payload), "source_payload_name": payload.name,
                    "source_identity": identity, "elf_inventory": elf, "payload_inventory": before,
@@ -189,13 +189,12 @@ exec "$(dirname -- "$SELF")/usr/bin/{binary}" "$@"
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--payload", required=True, type=Path)
-    parser.add_argument("--profile", required=True, choices=tuple(PROFILES))
     parser.add_argument("--layout", required=True, choices=("deb", "appdir"))
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--readelf", default="readelf", help="Explicit readelf executable or private inspection wrapper")
     args = parser.parse_args(argv)
     try:
-        stage(args.payload, args.profile, args.layout, args.output, readelf=args.readelf)
+        stage(args.payload, args.layout, args.output, readelf=args.readelf)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"Linux package staging failed: {exc}\n")
     print(f"[LINUX-STAGE] Stage only: {args.output}; not a DEB/AppImage acceptance", flush=True)

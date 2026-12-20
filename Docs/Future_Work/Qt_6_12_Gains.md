@@ -120,7 +120,7 @@ Missing required QML properties now error; `QSoundEffect.sourceChanged` always e
 **Later performance promotion (4 Dec 2026):** Variable Rate Shading was only inventoried above when this Qt-upgrade
 research was written. It is now an admitted *investigation* for the native Vulkan path, with its actual order,
 suitability/DO-NOT-TRY matrix and proof packet owned by
-`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 and `Current_Plan.md` 8.9. Do not duplicate or
+`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 and `Docs/Tasks/Performance.md` 8.9. Do not duplicate or
 reinterpret that policy here.
 
 1. Indirect draws: `QRhiCommandBuffer::drawIndirect`/`drawIndexedIndirect` gated by `QRhi::DrawIndirect`, multi-draw gated by `DrawIndirectMulti`, `gl_DrawID` via `ShaderDrawParameters`. Plan item: 8b N-steps (native QRhi core, Vulkan front face). Design the draw-submission layer with a CPU-emulated fallback, because D3D11 and old GL report no native multi-draw. Sources S3, S4.

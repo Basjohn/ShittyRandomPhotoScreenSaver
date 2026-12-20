@@ -1,5 +1,5 @@
 > Operator-supplied concept brief, copied verbatim from `references/waveform_ribbon_concept_package.zip` (local, git-ignored) on 2026-10-25 so the plan can
-> link it. The mock image(s) (Waveform_Ribbon_Concept.png, Waveform_Ribbon_Alternate_Annotated_Mock.png) stay in that package. Sequencing lives in `Current_Plan.md` §7.
+> link it. The mock image(s) (Waveform_Ribbon_Concept.png, Waveform_Ribbon_Alternate_Annotated_Mock.png) stay in that package. Sequencing lives in `Docs/Tasks/Waveform.md`.
 
 Detailed decomposition, inspected reference inventory, shared-prerequisite ownership and staged visual evidence gates:
 [Waveform Ribbon Lab Plan](../Reference/Waveform_Ribbon_Lab_Plan.md). Use it when the mode is admitted; it does not
@@ -53,13 +53,15 @@ the mode now runs on the native core, and the live work is in the Waveform check
 ## Included image
 - `Waveform_Ribbon_Concept.png`
 
-This package intentionally includes the **single approved Waveform Ribbon concept image** (the standalone annotated concept board), not the mixed multi-mode board and not the failed Terrain / Skyline / Tunnel mock.
+This package intentionally includes the **single approved Waveform Ribbon concept image** (the standalone annotated
+concept board), not the mixed multi-mode board and not the failed Terrain / Skyline / Tunnel mock.
 
 ---
 
 ## 1. Concept summary
 
-**Waveform Ribbon** is a 3D audio visualizer built from one or more flowing translucent ribbon strips that travel through space as a continuous representation of live music.
+**Waveform Ribbon** is a 3D audio visualizer built from one or more flowing translucent ribbon strips that travel
+through space as a continuous representation of live music.
 
 The visual target is:
 - elegant and readable at low react;
@@ -354,6 +356,8 @@ Avoid exploding the mode into too many settings early.
 
 This concept is **realistically achievable in OpenGL 4.6**.
 
-The key enabling work is not a whole new engine, but a **good shared ribbon-capable dynamic geometry path**, stable translucent rendering, and disciplined audio mapping.
+The key enabling work is not a whole new engine, but a **good shared ribbon-capable dynamic geometry path**, stable
+translucent rendering, and disciplined audio mapping.
 
-If the implementation preserves scene stability, ribbon continuity, bounded cost, and clear band-driven reactivity, it should be a strong SRPSS visualizer candidate.
+If the implementation preserves scene stability, ribbon continuity, bounded cost, and clear band-driven reactivity, it
+should be a strong SRPSS visualizer candidate.

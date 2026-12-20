@@ -28,9 +28,7 @@ overlay repaint machinery. These ideas were tested or rejected for architecture/
 The prohibition on a Python-driven Vulkan/D3D port remains: rendering belongs to the compiled native core. Keep
 diagnostic deep traces opt-in and outside normal frame work.
 
-**Vulkan lossy-optimisation policy (operator override 1 Dec; VRS/quality-UX refinement 4 Dec 2026):** the
-earlier DLSS/FSR prohibition is withdrawn now that the native Vulkan core is in use, but temporal reconstruction is
-not the initial lossy route. First remove avoidable exact work and allocation/resource churn. Then, where a measured
+**Vulkan lossy-optimisation policy (operator override 1 Dec; VRS/quality-UX refinement 4 Dec 2026):** the earlier DLSS/FSR prohibition is withdrawn now that the native Vulkan core is in use, and Render Method (Native | DLSS | FSR) is accepted for Extruded Bubble's whole scene ([Upscalers guide](../Guides/Upscalers_DLSS_FSR.md) owns placement and proof); temporal reconstruction was not the initial lossy route. First remove avoidable exact work and allocation/resource churn. Then, where a measured
 4K pass is fragment-shader-heavy and spatially smooth, test **Variable Rate Shading before temporal reconstruction
 or blanket render scaling**, following `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6. VRS is
 still a lossy fidelity change: sharp lines, dots, particles, silhouettes, UI/text and other high-frequency content
@@ -39,8 +37,7 @@ remain 1x1 unless new evidence and operator review explicitly reopen them.
 For one scene input, **Native/MSAA and DLSS/FSR reconstruction are mutually exclusive render methods**, not additive
 quality switches. Do not feed a conventional resolved MSAA scene into DLSS/FSR merely because both features are
 available. VRS may coexist with a render method only after that exact combination is separately admitted for the
-mode. No two lossy mechanisms are stacked by Auto without combination proof. User-facing ownership and conflict
-resolution live in `Docs/Future_Work/Scene3D_Quality_Architecture.md`.
+mode. No two lossy mechanisms are stacked by a default without combination proof. Placement and proof live in the [Upscalers guide](../Guides/Upscalers_DLSS_FSR.md); the user-facing design in `Docs/Future_Work/Scene3D_Quality_Architecture.md`.
 
 **Frame Generation is out of scope** for the current quality architecture: do not propose it for continuously reactive
 Visualizers or cheap short-lived transitions without a newly measured problem and explicit operator reopening.

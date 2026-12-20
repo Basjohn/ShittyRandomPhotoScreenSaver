@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import linux_headless as lh  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools import artifact_paths, evidence_media  # noqa: E402
-from tools.linux_build import PROFILES  # noqa: E402
+from tools.linux_build import BINARY, INSTALL_ID, PRODUCT  # noqa: E402
 from tools.linux_product_proof import run_probe  # noqa: E402
 
 # Dedicated Xvfb with one virtual display. Enough time for first-use Qt/QML
@@ -127,17 +127,12 @@ def main(argv: list[str]) -> int:
     lh.require_linux()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("product", type=Path)
-    parser.add_argument("--profile", choices=tuple(PROFILES))
     parser.add_argument("--launcher", type=Path, help="installed package launcher; product is its payload directory")
     parser.add_argument("--backend", choices=("vulkan", "opengl"), default="vulkan")
     parser.add_argument("--display", default=":95")
     args = parser.parse_args(argv)
-    if args.launcher is not None and args.profile is None:
-        parser.error("--launcher requires --profile")
     product = args.product.resolve()
-    profile_name = args.profile or ("dashboard" if "-linux-dashboard-" in product.name else "screensaver")
-    _, binary, install_id = PROFILES[profile_name]
-    app_profile = profile_name.title()
+    binary, install_id, app_profile = BINARY, INSTALL_ID, PRODUCT.title()
     if not (product / binary).is_file() or not (product / "install.sh").is_file():
         return _fail(f"{product} lacks expected {binary} or install.sh")
 
@@ -225,7 +220,7 @@ def main(argv: list[str]) -> int:
         except (OSError, ValueError, SystemExit) as exc:
             return _fail(f"native drawing acceptance failed: {exc}", log, stdout=stdout)
         (out / "native_acceptance.json").write_text(json.dumps(
-            {"profile": profile_name, "requested_backend": args.backend, "identity": identity, **drawn}, indent=2), encoding="utf-8")
+            {"profile": PRODUCT, "requested_backend": args.backend, "identity": identity, **drawn}, indent=2), encoding="utf-8")
         print(f"[SMOKE] /s rendered: {'; '.join(diagnostics)}; Xvfb GL: {gl_fact.splitlines()[0]}")
 
         settings = subprocess.Popen([str(launch), "/c", lh.log_dir_arg(logs), "-platform", "xcb"],

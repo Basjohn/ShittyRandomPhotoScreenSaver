@@ -40,12 +40,12 @@ physical-desktop evidence and feature-specific validation only.
 Durable rules: [`Docs/Guardrails/Linux_Compatibility.md`](Docs/Guardrails/Linux_Compatibility.md); how-to:
 [`Docs/Guides/Linux_Guide.md`](Docs/Guides/Linux_Guide.md).
 
-**Operator, 1 Dec:** Debian WSL2 is installed on the Windows development machine and is available for agent-led
-Linux testing. A real Linux desktop is still not available. Use WSL for what it can prove; do not make physical
-Linux hardware, manual operator tests or unlimited extra work a prerequisite for continuing the Current Plan.
-The admitted work includes conventional dependency-aware DEB and portable AppImage packaging for both current
-profiles from their existing frozen payloads, retaining the tarball, plus bounded Flatpak assessment/implementation
-where justified. No publication, new product, unrelated Linux backlog or SMP implementation is admitted by this.
+**Operator, 1 Dec:** Debian WSL2 is installed on the Windows development machine and is available for agent-led Linux
+testing. A real Linux desktop is still not available. Use WSL for what it can prove; do not make physical Linux
+hardware, manual operator tests or unlimited extra work a prerequisite for continuing the Current Plan. The admitted
+work includes conventional dependency-aware DEB and portable AppImage packaging for the Dashboard (the only Linux
+product) from its existing frozen payload, retaining the tarball, plus bounded Flatpak assessment/implementation where
+justified. No publication, new product, unrelated Linux backlog or SMP implementation is admitted by this.
 
 **Operator, 2 Dec:** once the application is built, agents may install and uninstall it in Debian WSL for
 application testing without further permission. Use test-owned installation/profile data and preserve unrelated
@@ -55,6 +55,9 @@ provisioning, release publication or a change to the existing product-build/visi
 **Operator, 3 Dec:** both Linux frozen product builds are authorized, including their packaged native probes and
 invisible Debian smoke. Keep exact run/source receipts and check the long-running builds sparingly while doing
 independent packaging work. Other product-build/visible/load holds remain.
+
+**Operator, 20 Dec:** the Linux Screensaver is never built (screensavers cannot work properly on Wayland); the Dashboard
+is the only Linux product. Every "both profiles" result below is 4 Dec evidence.
 
 **Closeout, 4 Dec:** both current Linux products have been built, installed and exercised successfully in Debian
 WSL2 through the packaged native route with software Vulkan. DEB and AppImage assembly/hidden execution are proved.
@@ -81,7 +84,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | Import graph | all app modules import (only a deliberately Windows-only utility refuses) |
 | Settings (`/c`), Guided Setup, themes | renders; Glass/Acrylic use the opaque theme material underlay |
 | Saver (`/s`): sources, transitions, widgets, visualizer | Historical GL route was checked; this does not validate the current native renderer on Linux |
-| Current native core | GitHub Linux module admitted; Debian import, transport, hidden Vulkan drawing and loss/retry pass. Both frozen products pass hidden installed Vulkan smoke (§2). |
+| Current native core | GitHub Linux module admitted; Debian import, transport, hidden Vulkan drawing and loss/retry pass. The Dashboard passes hidden installed Vulkan smoke (§2). |
 | Monitor hotplug (RandR add/remove) | generations reveal (churn harness) |
 | Media widget (now playing + transport + seek + artwork) | MPRIS controller (jeepney) |
 | Visualizer audio | default-sink monitor via `parec` sidecar |
@@ -90,7 +93,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | Held-left orbit | Qt mouse grab (no cursor confinement) |
 | Credentials | Secret Service AES-GCM port, proven against gnome-keyring 48 in Debian 13; packaged dependency validation remains in §2 |
 | `/p` preview, `.scr`, Reddit secure-desktop helper, Inno installer | Windows-only by nature |
-| Product build | Both final 5.1.5 native-capable products built; tar and actual installed DEB hidden smoke pass in Debian WSL2 |
+| Product build | The Dashboard (the only Linux product) built; tarball, DEB and AppImage proven; the 20 Dec full build shipped it ([Linux guide](Docs/Guides/Linux_Guide.md)) |
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
 | Distribution | Tarball retained; DEBs pass Debian install/coexist/remove; AppImages assembled and hidden extracted-launch checks pass; FUSE/release integration and bounded Flatpak assessment remain; no release publication |
 
@@ -108,12 +111,9 @@ or restore Linux as a global gate. Existing live/visible/load and publication pe
 
 #### A. Establish isolated Debian WSL2 verification and Windows continuity
 
-- [ ] Reuse `scripts/linux/setup.sh` and `tools/linux_pytest.py`/`linux_headless.py`; identify missing distro
-  packages and obtain operator approval for privileged provisioning rather than silently changing the machine.
-  Lead coordinates private Xvfb displays/IPC and a bounded single Debian testing lane initially; agents do not
-  start competing GUI/GPU/build/load jobs. Close test children, archive receipts, and terminate **only Debian**
-  once no operator/other agent is using it. A usage cut-off leaves the next lead an actionable journal and
-  cleanup instruction. No global WSL shutdown, no `.wslconfig`, VM resource tuning, Hyper-V or emulator changes.
+Debian WSL2 is provisioned (`scripts/linux/wsl_provision.sh`, 20 Dec) and the operator lets the lead run its tests (18
+Dec). The close-Debian-only-when-idle rule and the "no `.wslconfig`, VM tuning or global WSL shutdown" limits are in
+[Linux guide section 10](Docs/Guides/Linux_Guide.md#release-the-resources-when-finished).
 
 #### B. Port the existing native module; shared renderer, separate platform mechanisms
 
@@ -333,8 +333,9 @@ Use selected profile/API cases with explicit capability limits and separately at
     (`test_visualizer_plain_orbit.py`; reproduces on `main`).
   At an admitted milestone, rerun the balanced two-worker suite (`tools/linux_pytest.py --chunked --jobs 2`)
   and compare with the same baseline; `--isolated` is opt-in diagnosis, not a routine gate.
-- [ ] Linux defects from the 7 Dec Debian 13 run (full suite: 17279 passed, 379 failed, 792 skipped, 28 errors; about
-  150 failures are the stage's missing git, the rest software GL, no Secret Service and Windows-only metrics):
+- [ ] Linux defects from the 7 Dec Debian 13 run (7 Dec figures, superseded by the 20 Dec health check; full suite:
+  17279 passed, 379 failed, 792 skipped, 28 errors; about 150 failures are the stage's missing git, the rest software
+  GL, no Secret Service and Windows-only metrics):
   - Transition capture reads one frame late: `NativeTransitionCapture.render()` returns the previous frame (a page
     curl at progress 0.4 matched the source on the first read, the curl on the second). Likely about 80 transition
     pixel failures (page curl, volumetric dissolve, jigsaw, burn, blinds, crumble, disintegrate, tile departure). In
@@ -382,15 +383,6 @@ runtime and frozen-product checks. WSLg evidence does not establish physical des
 
 - [x] `tools/linux_build.py` / `scripts/linux/build.sh` product + `install.sh`; local build and
       `tools/linux_smoke_dist.py` pass.
-- [~] `.github/workflows/linux-build.yml`: screensaver and Dashboard selectable (`profile` input or
-      `linux-build/dashboard-*` tag); neither profile's updated workflow has yet received a GitHub acceptance run.
-- [~] **Dashboard Linux build:** `tools/linux_build.py --profile dashboard` compiles `main_dashboard.py` as
-  `srpss-dashboard`; per-profile tarball, desktop entry, installed settings isolation and shared curated-data
-  ownership. Source-contract tests passed; operator's 5.1.4 WSL2 install exposed the absent Linux native core.
-  Updated GitHub payload identity and installed native `/s` and `/c` smoke are owned by §2 C/D; do not infer
-  native acceptance from the old standalone smoke.
-- [~] `scripts/linux/build_from_windows.ps1` (parses; guards verified). Verify the exact dispatch/retrieval receipt
-  when an authorized updated Linux product run occurs; the existence of the 5.1.4 archive alone is not that receipt.
 - [x] Idle activation documented (guide §3); exit-on-input verified on Linux.
 
 ### Phase 6: keep up with the default branch

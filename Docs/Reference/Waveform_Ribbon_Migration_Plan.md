@@ -49,7 +49,7 @@ This supersedes the R1/R2 elastic body (standing bends and the retired axial str
 twitch). Owner: `core/waveform_ribbon_dynamics.py` (`WaveformDynamics`, `PulseControls`, the named module
 constants); all state integrates on the sole logical clock and the projection only samples it. Decision record: the
 "Decisions of the 5 Nov audit" block below (moved from the Waveform Studio and Reactivity Audit, deleted 11 Dec; in
-git history). Visual/musical acceptance stays in `Current_Plan.md` §7.1.
+git history). Visual/musical acceptance stays in `Docs/Tasks/Waveform.md` 7.1.
 
 **Decisions of the 5 Nov audit** (moved here, wording kept):
 1. **Axial roll stays, but musical vertical response becomes roll-invariant.** Supersedes the 2 November projection
@@ -156,7 +156,7 @@ git history). Visual/musical acceptance stays in `Current_Plan.md` §7.1.
   the body's attack floor is per stage (`GLOBAL_ATTACK`). Breathing is a faster release in soft passages
   (`BREATHING_REACH`), a function of the current passage only. The raw musical-signal path takes a fixed pre-FFT gain
   (`bar_computation.RAW_SIGNAL_INPUT_GAIN`) instead of the block peak normaliser. Lead audit and evidence: `MEMORYLESS`
-  in `core/waveform_ribbon_dynamics.py`, guide §2A/§13D, `Current_Plan.md` §1 item 2. **Kick Accent** (0..1, .7 in every
+  in `core/waveform_ribbon_dynamics.py`, guide §2A/§13D, `Docs/Tasks/Waveform.md`. **Kick Accent** (0..1, .7 in every
   preset but Preset 4, which ships 0): when the bend drive has little headroom, or (7 Nov night, operator: "You can also
   twist, particle flair, strand and rotate when capped") a kick cannot launch its own pulse (Pulse Count full, or the
   newest too close) and the newest pulse sits above the knee of its strength, the share of a kick the ribbon cannot show
@@ -177,7 +177,7 @@ git history). Visual/musical acceptance stays in `Current_Plan.md` §7.1.
   stages), so it swells and lets go within its phrases instead of holding. Loud passages keep Decay and targets.
   Since 7 Nov it is a function of the current passage only: the former widening about a phrase-scale mean and the
   adaptive gain's memory hold are retired with the adaptive response. Swell-and-release breathing on the 2D Bubble
-  method is open work (`Current_Plan.md` §1 item 2).
+  method is open work (`Docs/Tasks/Waveform.md`).
 - **Anchored history ends** (5 Nov, side-angle tail stagger). The packet header carries the history ring's admission
   phase (`extra.w`); the drawn history ends `ANCHOR_INSET` knots inside each end at anchors fixed in the scene, and the
   C2 continuation starts from the spline's own jet there (`core/ribbon_continuation.py` mirror, ribbon/atmosphere
@@ -897,7 +897,7 @@ frame/context, while the lab supplies explicit diagnostic time/camera. Plain sce
 `core/waveform_ribbon_scene.py`, appearance values in `core/ribbon_style.py`. No production owner imports the lab.
 Retirement stays context-owned, attempts independent cleanup and retains failed handles for retry.
 
-The single live visual rejection/acceptance checklist is `Current_Plan.md` §7.1. Four-card migration, Preset 3,
+The single live visual rejection/acceptance checklist is `Docs/Tasks/Waveform.md` 7.1. Four-card migration, Preset 3,
 the unified replacement atmosphere and grounded long-lens camera are candidates under validation. Legacy fog layers
 are removed. Their existence or focused checks do not close the operator's visual, motion, UX or loaded-cost gates.
 

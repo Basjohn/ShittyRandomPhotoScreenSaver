@@ -2,7 +2,7 @@
 
 Current owner reference for the reusable in-process authoring Studio (`ui/studio/`). It records what is true in
 source now; open acceptance work (mock parity, hardware window checks, further adapters) lives only in
-`Current_Plan.md` §7.1 and §9. The viewport decision is recorded below ("Studio viewport decision"); the operator's
+`Docs/Tasks/Waveform.md` 7.1. The viewport decision is recorded below ("Studio viewport decision"); the operator's
 interface concept was `Docs/Audits/SRPSS_Waveform_Studio_Design_Pack_2026-11-03.zip` (not in the repository today).
 
 ### Studio viewport decision (5 Nov 2026, moved here from the Waveform Studio and Reactivity Audit, deleted 11 Dec)

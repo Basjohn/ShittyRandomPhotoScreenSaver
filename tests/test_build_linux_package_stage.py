@@ -11,9 +11,9 @@ import pytest
 from tools import linux_build, linux_package_stage as packages
 
 
-def payload_fixture(tmp_path, profile):
-    root = tmp_path / f"SRPSS-1.2.3-linux-{profile}-x86_64"
-    for relative in (linux_build.PROFILES[profile][1], "install.sh", "srpss.png", "resources/tutuogg.ogg",
+def payload_fixture(tmp_path):
+    root = tmp_path / f"SRPSS-1.2.3-linux-{linux_build.PRODUCT}-x86_64"
+    for relative in (linux_build.BINARY, "install.sh", "srpss.png", "resources/tutuogg.ogg",
                      "resources/jedimodeyall.mp3", "rendering/native/_srpss_native_core.abi3.so",
                      "rendering/native/remote_build_manifest.json", "rendering/native/product_native_identity.json",
                      "third_party_notices/README.txt", "third_party_notices/SRPSS/LICENSE.txt"):
@@ -32,18 +32,17 @@ def validate(binary, report):
     return {"product_commit": "c" * 40, "native_commit": "d" * 40}
 
 
-def inventory(root, profile, *, readelf="readelf"):
-    return {"schema_version": 1, "profile": profile, "files": []}
+def inventory(root, *, readelf="readelf"):
+    return {"schema_version": 1, "profile": linux_build.PRODUCT, "files": []}
 
 
-@pytest.mark.parametrize("profile", tuple(linux_build.PROFILES))
 @pytest.mark.parametrize("layout", ["deb", "appdir"])
-def test_stage_graph_preserves_payload_and_hashes_wrappers(tmp_path, profile, layout):
-    payload = payload_fixture(tmp_path, profile)
+def test_stage_graph_preserves_payload_and_hashes_wrappers(tmp_path, layout):
+    payload = payload_fixture(tmp_path)
     before = packages.file_inventory(payload)
     output = tmp_path / "stage"
-    receipt = packages.stage(payload, profile, layout, output, validator=validate, inventory_reader=inventory)
-    binary = linux_build.PROFILES[profile][1]
+    receipt = packages.stage(payload, layout, output, validator=validate, inventory_reader=inventory)
+    binary = linux_build.BINARY
     copied = output / "usr/lib" / binary / "payload"
     assert packages.file_inventory(payload) == before == packages.file_inventory(copied)
     assert receipt["payload_inventory"] == before and receipt["version"] == "1.2.3"
@@ -54,7 +53,7 @@ def test_stage_graph_preserves_payload_and_hashes_wrappers(tmp_path, profile, la
     assert "proof" not in receipt["runtime_entries"]
     assert not (output / "DEBIAN").exists()
     deploy = copied.parent / "deploy.sh"
-    assert deploy.read_text(encoding="utf-8") == linux_build.install_script(profile, payload_relative="payload")
+    assert deploy.read_text(encoding="utf-8") == linux_build.install_script(payload_relative="payload")
     assert (copied / "install.sh").read_bytes() == (payload / "install.sh").read_bytes()
     for relative, record in receipt["stage_inventory"].items():
         if record["type"] == "file":
@@ -70,11 +69,11 @@ def test_stage_graph_preserves_payload_and_hashes_wrappers(tmp_path, profile, la
     assert json.loads((output / "stage_manifest.json").read_text()) == receipt
 
 
-@pytest.mark.parametrize("failure", ["existing", "inside", "assets", "probe", "mutation", "profile", "identity"])
+@pytest.mark.parametrize("failure", ["existing", "inside", "assets", "probe", "mutation", "layout", "identity"])
 def test_refusals_leave_no_stage_or_source_edits(tmp_path, failure):
-    payload = payload_fixture(tmp_path, "screensaver")
+    payload = payload_fixture(tmp_path)
     output = tmp_path / "stage"
-    profile = "screensaver"
+    layout = "deb"
     validator = validate
     if failure == "existing":
         output.mkdir()
@@ -83,8 +82,8 @@ def test_refusals_leave_no_stage_or_source_edits(tmp_path, failure):
         output = payload / "stage"
     elif failure == "assets":
         (payload / "srpss.png").unlink()
-    elif failure == "profile":
-        profile = "other"
+    elif failure == "layout":
+        layout = "other"
     elif failure == "identity":
         renamed = tmp_path / "renamed"
         payload.rename(renamed)
@@ -98,7 +97,7 @@ def test_refusals_leave_no_stage_or_source_edits(tmp_path, failure):
             return validate(binary, report)
     before = packages.file_inventory(payload)
     with pytest.raises((ValueError, FileExistsError)):
-        packages.stage(payload, profile, "deb", output, validator=validator, inventory_reader=inventory)
+        packages.stage(payload, layout, output, validator=validator, inventory_reader=inventory)
     if failure != "mutation":
         assert packages.file_inventory(payload) == before
     assert not output.exists() or (failure == "existing" and (output / "operator").read_bytes() == b"keep")
@@ -106,33 +105,33 @@ def test_refusals_leave_no_stage_or_source_edits(tmp_path, failure):
 
 
 def test_relative_links_preserved_but_escaping_links_refused(tmp_path):
-    payload = payload_fixture(tmp_path, "screensaver")
+    payload = payload_fixture(tmp_path)
     link = payload / "resources/alias"
     try:
         link.symlink_to("tutuogg.ogg")
     except OSError:
         pytest.skip("symlink creation unavailable")
     output = tmp_path / "stage"
-    packages.stage(payload, "screensaver", "deb", output, validator=validate, inventory_reader=inventory)
-    copied = output / "usr/lib/srpss-screensaver/payload/resources/alias"
+    packages.stage(payload, "deb", output, validator=validate, inventory_reader=inventory)
+    copied = output / "usr/lib/srpss-dashboard/payload/resources/alias"
     assert copied.is_symlink() and os.readlink(copied) == "tutuogg.ogg"
     link.unlink()
     outside = tmp_path / "outside"
     outside.write_text("keep")
     link.symlink_to(outside)
     with pytest.raises(ValueError, match="escaping"):
-        packages.stage(payload, "screensaver", "deb", tmp_path / "bad", validator=validate, inventory_reader=inventory)
+        packages.stage(payload, "deb", tmp_path / "bad", validator=validate, inventory_reader=inventory)
     assert not (tmp_path / "bad").exists() and outside.read_text() == "keep"
 
 
 def test_template_accepts_only_canonical_relative_layouts():
     for value in ("../outside", "payload;touch something", "/tmp", ""):
         with pytest.raises(ValueError):
-            linux_build.install_script("screensaver", payload_relative=value)
+            linux_build.install_script(payload_relative=value)
 
 
 def test_escaping_link_rejected_before_probe_even_without_link_privileges(tmp_path, monkeypatch):
-    payload = payload_fixture(tmp_path, "screensaver")
+    payload = payload_fixture(tmp_path)
     alias = payload / "resources/alias"
     alias.write_bytes(b"link fixture")
     original = Path.is_symlink
@@ -141,21 +140,20 @@ def test_escaping_link_rejected_before_probe_even_without_link_privileges(tmp_pa
     def forbidden(*_args):
         pytest.fail("escaping input must be refused before probe or ELF inspection")
     with pytest.raises(ValueError, match="escaping"):
-        packages.stage(payload, "screensaver", "deb", tmp_path / "stage", validator=forbidden, inventory_reader=forbidden)
+        packages.stage(payload, "deb", tmp_path / "stage", validator=forbidden, inventory_reader=forbidden)
 
 
-@pytest.mark.parametrize("profile", tuple(linux_build.PROFILES))
-def test_relocated_appdir_launcher_seeds_then_preserves_all_arguments(tmp_path, profile):
+def test_relocated_appdir_launcher_seeds_then_preserves_all_arguments(tmp_path):
     # Git Bash is an explicit local shell fixture, never WSL. Deployment-owner behavior has separate tests.
     bash = Path("C:/Program Files/Git/bin/bash.exe") if os.name == "nt" else Path(shutil.which("bash") or "/missing")
     if not bash.is_file():
         pytest.skip("non-WSL bash fixture unavailable")
-    payload = payload_fixture(tmp_path, profile)
+    payload = payload_fixture(tmp_path)
     stage = tmp_path / "initial"
-    packages.stage(payload, profile, "appdir", stage, validator=validate, inventory_reader=inventory)
+    packages.stage(payload, "appdir", stage, validator=validate, inventory_reader=inventory)
     relocated = tmp_path / "relocated with spaces"
     stage.rename(relocated)
-    binary = linux_build.PROFILES[profile][1]
+    binary = linux_build.BINARY
     lib = relocated / "usr/lib" / binary
     # Real deployment template seeds an isolated fixture home; only flock is a local shell fixture.
     home = tmp_path / "fixture-home"
@@ -182,24 +180,24 @@ def test_relocated_appdir_launcher_seeds_then_preserves_all_arguments(tmp_path, 
 
 
 def test_atomic_publish_refuses_destination_created_after_validation(tmp_path):
-    payload = payload_fixture(tmp_path, "screensaver")
+    payload = payload_fixture(tmp_path)
     output = tmp_path / "stage"
     def validator(binary, report):
         result = validate(binary, report)
         output.mkdir()
         return result
     with pytest.raises(OSError):
-        packages.stage(payload, "screensaver", "deb", output, validator=validator, inventory_reader=inventory)
+        packages.stage(payload, "deb", output, validator=validator, inventory_reader=inventory)
     assert output.is_dir() and list(output.iterdir()) == []
     assert not list(tmp_path.glob(".stage.stage-*"))
 
 
 def test_private_readelf_is_forwarded_without_environment_configuration(tmp_path):
-    payload = payload_fixture(tmp_path, "screensaver")
+    payload = payload_fixture(tmp_path)
     observed = []
-    def inspect(root, profile, *, readelf):
+    def inspect(root, *, readelf):
         observed.append(readelf)
-        return inventory(root, profile, readelf=readelf)
-    packages.stage(payload, "screensaver", "deb", tmp_path / "stage", readelf="private/readelf-wrapper",
+        return inventory(root, readelf=readelf)
+    packages.stage(payload, "deb", tmp_path / "stage", readelf="private/readelf-wrapper",
                    validator=validate, inventory_reader=inspect)
     assert observed == ["private/readelf-wrapper"]

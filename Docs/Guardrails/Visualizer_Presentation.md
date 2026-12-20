@@ -632,8 +632,8 @@ straight RGBA and spares Qt a full per-upload straight→premultiplied conversio
 blocking at 4K). Never route non-opaque pixels into the wallpaper path, never relabel straight alpha as premultiplied,
 and do not blanket-convert inside the generic `capture_qimage` boundary. The native branch wraps the `PresentationImage`
 bytes without a deep copy and the node keeps that `PresentationImage` for as long as its texture exists: Qt reads the
-bytes on the render thread after `updatePaintNode` returns (`tests/test_qtquick_native_image_lifetime.py`). Never drop
-that ownership or reintroduce a per-change deep copy.
+bytes on the render thread after `updatePaintNode` returns (the node's presentation image:
+`tests/test_native_background_layer.py`). Never drop that ownership or reintroduce a per-change deep copy.
 
 ### Presentation texture ownership (PR-04 native handoff)
 

@@ -161,9 +161,9 @@ lifecycle gate on the merge passed 210; the one failure was a source-text test l
 
 Every finding was re-read against the source; none was refuted. Changes of weight:
 
-- **A-05 downgraded from medium to low severity.** Cost is real but about 0.2 ms per Visualizer frame of
-  GIL-held Python; the measured live bottleneck is the Waveform logical tick at 8.5 ms (`Current_Plan.md` §4). Kept
-  as a mechanical, pixel-identical win and merged with the per-frame waveform/ribbon getters and the bench gap.
+- **A-05 downgraded from medium to low severity.** Cost is real but about 0.2 ms per Visualizer frame of GIL-held
+  Python; the measured live bottleneck is the Waveform logical tick at 8.5 ms (`Docs/Tasks/Performance.md` 8.0). Kept as
+  a mechanical, pixel-identical win and merged with the per-frame waveform/ribbon getters and the bench gap.
 - **A-07 and A-08 merged** (one SSOT item, same files, same bar). A-08's trigger is still unobserved in production;
   the item is kept because the SMP PCM source will add a second engine input and the fail-open path would then bind
   the wrong engine silently.

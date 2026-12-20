@@ -550,15 +550,14 @@ def test_a_branch_that_moved_since_pre_flight_is_never_built(tmp_path, monkeypat
 def test_the_github_tab_offers_the_remote_products_and_local_steps(tmp_path):
     github = {job.key: job for job in build_runner.jobs_for_mode("github", tmp_path)}
     venv = {job.key: job for job in build_runner.jobs_for_mode("venv", tmp_path)}
-    # The remote products and local steps, then the optional Linux jobs: the other tabs' own Linux job, and Linux
-    # Dashboard, which only this tab offers (its own contract: tests/test_build_linux_dashboard_contract.py); last the
+    # The remote products and local steps, then Linux Dashboard, which only this tab offers (its own contract: tests/test_build_linux_dashboard_contract.py); last the
     # optional native modules, the product's core and the P1 harness (their own contract:
     # tests/test_native_module_build.py).
     assert list(github) == ["screensaver", "dashboard", "reddit_helper", "screensaver_installer", "dashboard_installer",
-                            "linux_screensaver", "linux_dashboard", *remote.MODULE_TARGETS]
-    assert github["linux_screensaver"] == venv["linux_screensaver"] and not github["linux_screensaver"].default_selected     # the other tabs' own job
+                            "linux_dashboard", *remote.MODULE_TARGETS]
+    assert "linux_screensaver" not in github and "linux_screensaver" not in venv            # never built (operator, 20 Dec)
     assert "linux_dashboard" not in venv and github["linux_dashboard"].default_selected        # a default (8 Dec)
-    assert github["linux_dashboard"].kind == github["linux_screensaver"].kind and github["linux_dashboard"].script == github["linux_screensaver"].script
+    assert github["linux_dashboard"].kind == "powershell" and github["linux_dashboard"].script.name == "build_from_windows.ps1"
     for key in ("screensaver", "dashboard"):
         assert github[key].kind == "github" and github[key].script == tmp_path / remote.WORKFLOW_PATH
         assert github[key].artifacts == venv[key].artifacts and github[key].output_dir == venv[key].output_dir
@@ -573,7 +572,7 @@ def test_the_github_tab_offers_the_remote_products_and_local_steps(tmp_path):
     assert build_runner.normalize_mode("GitHub") == "github" and build_runner.normalize_mode("x") == "normal"
     assert build_runner.parse_args(["--mode", "github"]).mode == "github"
     # The other tabs are untouched.
-    assert [job.kind for job in venv.values()] == ["powershell", "powershell", "powershell", "inno", "inno", "powershell"]
+    assert [job.kind for job in venv.values()] == ["powershell", "powershell", "powershell", "inno", "inno"]
 
 
 def test_the_github_tab_shares_the_venv_helper_record(tmp_path):
@@ -664,14 +663,16 @@ def test_the_linux_build_runs_on_the_pinned_commit_while_github_builds(monkeypat
     manifest = tmp_path / "release/linux/native_module/remote_build_manifest.json"
     manifest.parent.mkdir(parents=True)
     manifest.write_text('{"github_run_id":"123"}')
-    assert build_runner._job_arguments(by_key["linux_screensaver"], preflight) == ["-NativeRunId", "123", "-Branch", "main", "-Commit", "c" * 40]
-    assert build_runner._job_arguments(by_key["linux_screensaver"], build_runner.PreflightResult()) == ["-NativeRunId", "123"]
+    assert build_runner._job_arguments(by_key["linux_dashboard"], preflight) == [
+        "-Profile", "dashboard", "-NativeRunId", "123", "-Branch", "main", "-Commit", "c" * 40]
+    assert build_runner._job_arguments(by_key["linux_dashboard"], build_runner.PreflightResult()) == [
+        "-Profile", "dashboard", "-NativeRunId", "123"]
     manifest.unlink()
     with pytest.raises(ValueError, match="manifest"):
-        build_runner._job_arguments(by_key["linux_screensaver"], preflight)
+        build_runner._job_arguments(by_key["linux_dashboard"], preflight)
     manifest.write_text('{"github_run_id":"invalid"}')
     with pytest.raises(ValueError, match="run ID"):
-        build_runner._job_arguments(by_key["linux_screensaver"], preflight)
+        build_runner._job_arguments(by_key["linux_dashboard"], preflight)
     assert build_runner._job_arguments(by_key["reddit_helper"], preflight) == []
 
 
@@ -685,11 +686,11 @@ def test_missing_or_malformed_native_manifest_marks_only_linux_jobs_unavailable(
             manifest.unlink(missing_ok=True)
         else:
             manifest.write_text(content)
-        result = build_runner.run_preflight("normal", tmp_path)
-        assert "linux_screensaver" in result.unavailable_jobs
+        result = build_runner.run_preflight("github", tmp_path)
+        assert "linux_dashboard" in result.unavailable_jobs
         assert any("native run" in warning for warning in result.warnings)
     manifest.write_text('{"github_run_id":"123"}')
-    result = build_runner.run_preflight("normal", tmp_path)
+    result = build_runner.run_preflight("github", tmp_path)
     assert not any("native run" in warning for warning in result.warnings)
 
 
@@ -736,11 +737,11 @@ def test_the_linux_build_runs_beside_the_windows_runs_and_never_holds_their_retr
 
     def run_job(job, _preflight, *, process_owner, on_output=None):
         owners[job.key] = process_owner
-        if job.key == "linux_screensaver":
-            note(("linux_screensaver", "running"))
+        if job.key == "linux_dashboard":
+            note(("linux_dashboard", "running"))
             linux_running.set()
             # Following its run: it ends after the Windows side is wholly done (bounded for the negative control).
-            note(("linux_screensaver", "done" if installer_compiled.wait(5.0) else "held the Windows side"))
+            note(("linux_dashboard", "done" if installer_compiled.wait(5.0) else "held the Windows side"))
         elif job.key == "reddit_helper":
             note(("local", job.key, "Linux already running" if linux_running.wait(5.0) else "Linux not started"))
         else:
@@ -751,24 +752,24 @@ def test_the_linux_build_runs_beside_the_windows_runs_and_never_holds_their_retr
     _local_pipeline_fakes(monkeypatch, run_remote, run_job)
     app = SimpleNamespace(_events=queue.Queue())
     build_runner.BuildRunnerApp._github_pipeline_worker(
-        app, jobs, {"screensaver", "dashboard", "reddit_helper", "dashboard_installer", "linux_screensaver"}, preflight,
+        app, jobs, {"screensaver", "dashboard", "reddit_helper", "dashboard_installer", "linux_dashboard"}, preflight,
         pipeline_owner)
-    assert order.index(("linux_screensaver", "running")) < order.index(("local", "reddit_helper", "Linux already running"))
-    assert [entry for entry in order if entry != ("linux_screensaver", "running")] == [
+    assert order.index(("linux_dashboard", "running")) < order.index(("local", "reddit_helper", "Linux already running"))
+    assert [entry for entry in order if entry != ("linux_dashboard", "running")] == [
         ("dispatch", ("screensaver", "dashboard")), ("local", "reddit_helper", "Linux already running"),
-        ("published", ("screensaver", "dashboard")), ("local", "dashboard_installer"), ("linux_screensaver", "done")]
-    assert owners["reddit_helper"] is pipeline_owner and owners["linux_screensaver"] is not pipeline_owner
+        ("published", ("screensaver", "dashboard")), ("local", "dashboard_installer"), ("linux_dashboard", "done")]
+    assert owners["reddit_helper"] is pipeline_owner and owners["linux_dashboard"] is not pipeline_owner
     events = _drain(app)
-    assert ("job_done", "linux_screensaver") in [event[:2] for event in events]
+    assert ("job_done", "linux_dashboard") in [event[:2] for event in events]
     assert events[-1][0] == "pipeline_done" and events[-1][1] is True                # after the Linux job's done
 
     # Linux alone (no Windows product selected): it still runs, and the pipeline waits for it.
     order.clear()
     installer_compiled.set()
     app = SimpleNamespace(_events=queue.Queue())
-    build_runner.BuildRunnerApp._github_pipeline_worker(app, jobs, {"linux_screensaver"}, preflight,
+    build_runner.BuildRunnerApp._github_pipeline_worker(app, jobs, {"linux_dashboard"}, preflight,
                                                         build_runner.BuildProcessOwner())
-    assert order == [("linux_screensaver", "running"), ("linux_screensaver", "done")]
+    assert order == [("linux_dashboard", "running"), ("linux_dashboard", "done")]
     assert _drain(app)[-1][:2] == ("pipeline_done", True)
 
 
@@ -830,26 +831,26 @@ def test_a_stop_ends_the_linux_build_and_the_windows_runs_and_compiles_no_instal
         return results
 
     def run_job(job, _preflight, *, process_owner, on_output=None):
-        if job.key != "linux_screensaver":
+        if job.key != "linux_dashboard":
             note(("local", job.key))
             return build_runner.JobResult(0, "Completed", Path("log"), job.output_dir)
         process = process_owner.start(["pwsh", "build_from_windows.ps1"])
         linux_running.set()
         process.wait()
         aborted = process_owner.retire(process)
-        note(("linux_screensaver", "ended by the stop" if aborted else "ran on"))
+        note(("linux_dashboard", "ended by the stop" if aborted else "ran on"))
         return build_runner.JobResult(130 if aborted else 0, "Aborted" if aborted else "Completed", Path("log"),
                                       job.output_dir, aborted=aborted)
 
     _local_pipeline_fakes(monkeypatch, run_remote, run_job)
     app = SimpleNamespace(_events=queue.Queue())
     build_runner.BuildRunnerApp._github_pipeline_worker(
-        app, jobs, {"screensaver", "reddit_helper", "screensaver_installer", "linux_screensaver"}, preflight, owner)
+        app, jobs, {"screensaver", "reddit_helper", "screensaver_installer", "linux_dashboard"}, preflight, owner)
     assert sorted(order) == sorted([("dispatch", ("screensaver",)), ("windows runs cancelled on GitHub", ("screensaver",)),
-                                    ("local", "reddit_helper"), ("linux_screensaver", "ended by the stop")])
+                                    ("local", "reddit_helper"), ("linux_dashboard", "ended by the stop")])
     events = _drain(app)
     assert ("job_cancelled", "screensaver_installer") in events
-    linux_done = [index for index, event in enumerate(events) if event[:2] == ("job_done", "linux_screensaver")]
+    linux_done = [index for index, event in enumerate(events) if event[:2] == ("job_done", "linux_dashboard")]
     assert linux_done and events[linux_done[0]][2].aborted
     assert events[-1][0] == "pipeline_done" and events[-1][3] is True and linux_done[0] < len(events) - 1
 

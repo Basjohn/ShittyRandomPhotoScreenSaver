@@ -86,7 +86,7 @@ use the N6.7 mesh-shader route without a forced OpenGL twin. N6.7 itself is prov
 Melt Pool is the preferred first production/artistic consumer; optional Kelp Cathedral in accepted Extruded Bubble may
 consume the same service later or opportunistically earlier if independently scheduled, but it is not the mesh-shader
 foundation or a prerequisite for Melt. Other mode concepts were dropped on 2026-10-25; the architecture they called for
-is the shared step in `Current_Plan.md` §6.
+is the shared step in `Docs/Tasks/Design/README.md`.
 
 ### Usu Moonscape: character/world foundations (deferred until §7.4)
 
@@ -100,17 +100,14 @@ combining (no physics engine, no extra animation clock):
   layers/root motion/eye tracks; deterministic secondary-motion springs. Usu static silhouette approval remains a
   separate hard gate.
 - **S24:** opt-in felt/sheen/bounded fuzz shells and emitted tips; preserve existing shaders and measure tier costs.
-- **S25:** the shared shadows of `Current_Plan.md` §6 (S3D-6). **S27 → S26:** prove world-view projection distinct from
+- **S25:** the shared shadows of `Docs/Tasks/Design/README.md` (S3D-6). **S27 → S26:** prove world-view projection distinct from
   the photo-plane camera, then seeded sphere/crater/stars and logical travel. Bordered consumers use the shared framed
   camera input/persistence; unframed world travel may differ in projection, never duplicate framed-camera authority.
 
 ## 4. Deferred maintenance / product work
 
-- Settings architecture for growth (operator, 19 Dec: "take note of any architectural suggestions you have for our
-  settings system to prevent further issues as we add more items"): per-mode slices, writes that declare what they
-  change, immutable stored values, one model per mode, migrations at load only, one control registry, no CPU work
-  on GUI-process threads, no disk on the GUI thread, SMP's own root, cost contracts as tests:
-  [Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md).
+- Settings architecture for growth (operator, 19 Dec; admitted and built apart from proposal 7, moot, and proposal 9,
+  SMP's own root, deferred with SMP): [Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md).
 
 - Live Settings independent-family projection while an unrelated unsupported key is held: current blocking protects
   whole-snapshot consistency. Reopen only for demonstrated usability/cost, with dependency isolation proved first;
@@ -202,7 +199,7 @@ source control, not kept here as a museum list.
 
 ### Shared widget glyph reveal / developer captures: R38 follow-up (not closed)
 
-The physical action-handoff watch item lives in `Current_Plan.md` §5 (R38). The global Edit-only glyph handoff (existing
+The physical action-handoff watch item lives in `Docs/Tasks/Watchlist.md` (R38). The global Edit-only glyph handoff (existing
 session first, then existing command) remains required across all families; no new edit model or repaint/polling
 service. Diagnostic `\` capture is source/diagnostic only and requires native evidence of custom GL pixels before
 treating it as an accepted substitute for Snipping Tool. The UI presentation transition is not acceptance.
@@ -275,16 +272,9 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   round the user's photos).
 - N6.5 The opt-in deformable sheet: low potential until a consumer.
 - N6.6 Lightning, procedural bolt geometry and its light: low potential until a consumer (one effect).
-- N6.9 Render scale and temporal resolve (operator, 7 Dec: "put it off as a future primitive that a new mode can adopt
-  or an existing one can make use of if needed later"; asked as DLSS/DLAA or FSR in place of Neon Lake's MSAA). A
-  heavy mode draws below its card's resolution, and a temporal pass reconstructs it at full size (or anti-aliases at
-  1.0x). FSR 3.1 first (MIT, compute shaders on any vendor's GPU and on Linux, a native-AA mode); DLSS/DLAA at most an
-  optional NVIDIA backend on the same inputs (RTX-only, NVIDIA's runtime, device extensions at the core's device
-  creation). Most of the work is the inputs: motion vectors for music-driven geometry and the camera, depth, projection
-  jitter, and a reactive mask for glow, shafts and reflections (the ghosting risk on fast audio changes). Not an MSAA
-  swap: at 1.0x it saves little (MSAA's cost is traffic and resolve, not shading); the gain is the lower render scale,
-  which is lossy (stills to the operator), and FSR 1 (spatial only) needs anti-aliased input. Neon Lake's 8.3 exact
-  cuts come first.
+- N6.9 Render scale and temporal resolve landed as the Render Method (DLSS and FSR, accepted 19 Dec: [Upscalers
+  guide](Docs/Guides/Upscalers_DLSS_FSR.md)). Still deferred: a per-layer upscale (measured not worth shipping) and a
+  render scale for the other modes.
 - Studio shape instrument extras (operator's call): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
 - `tools/flicker_test.py`'s Widgets-tab `setup_ui_only_*` modes patch `widgets_tab_media.build_visualizers_ui`, which no

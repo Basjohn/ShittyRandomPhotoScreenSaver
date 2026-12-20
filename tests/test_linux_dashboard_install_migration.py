@@ -17,15 +17,15 @@ def install(tmp_path):
     home.mkdir()
     data = home / '.local/share'
     env = {**os.environ, 'HOME': str(home), 'XDG_DATA_HOME': str(data)}
-    def payload(profile):
-        folder = tmp_path / f'payload-{profile}'
+    def payload():
+        folder = tmp_path / 'payload-dashboard'
         folder.mkdir()
-        for name in (linux_build.PROFILES[profile][1], 'themes/a', 'presets/visualizer_modes/a',
+        for name in (linux_build.BINARY, 'themes/a', 'presets/visualizer_modes/a',
                      'resources/tutuogg.ogg', 'resources/jedimodeyall.mp3'):
             p = folder / name
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text('test')
-        (folder / 'install.sh').write_text(linux_build.install_script(profile))
+        (folder / 'install.sh').write_text(linux_build.install_script())
         return folder
     def run(folder, *args):
         return subprocess.run([bash, str(folder / 'install.sh'), *args], cwd=folder, env=env,
@@ -47,12 +47,12 @@ def _legacy(home):
 
 def test_seed_initializes_once_without_installing_and_preserves_existing(install):
     home, data, payload, run = install
-    saver, dash = payload('screensaver'), payload('dashboard')
+    dash = payload()
     shared = data / 'SRPSS'
     themes = shared / 'themes'
     themes.mkdir(parents=True)
     (themes / 'authored').write_text('keep')
-    first = run(saver, '--seed-missing-data')
+    first = run(dash, '--seed-missing-data')
     assert first.returncode == 0, first.stderr
     assert (themes / 'authored').read_text() == 'keep' and not (themes / 'a').exists()
     assert (shared / 'presets/visualizer_modes/a').read_text() == 'test'
@@ -67,7 +67,7 @@ def test_seed_initializes_once_without_installing_and_preserves_existing(install
 
 def test_seed_refuses_incomplete_payload_and_wrong_type_without_overwrite(install):
     _, data, payload, run = install
-    source = payload('screensaver')
+    source = payload()
     (source / 'resources/tutuogg.ogg').unlink()
     assert run(source, '--seed-missing-data').returncode != 0
     assert not (data / 'SRPSS').exists()
@@ -82,7 +82,7 @@ def test_seed_refuses_incomplete_payload_and_wrong_type_without_overwrite(instal
 
 def test_seed_ignores_relative_xdg_data_home(install):
     home, data, payload, run = install
-    source = payload('screensaver')
+    source = payload()
     run.env['XDG_DATA_HOME'] = 'relative-data'
     result = run(source, '--seed-missing-data')
     assert result.returncode == 0, result.stderr
@@ -92,7 +92,7 @@ def test_seed_ignores_relative_xdg_data_home(install):
 
 def test_seed_reports_lock_acquisition_failure(install, tmp_path):
     _, data, payload, run = install
-    source = payload('screensaver')
+    source = payload()
     fakebin = tmp_path / 'flock-bin'
     fakebin.mkdir()
     flock = fakebin / 'flock'
@@ -106,7 +106,7 @@ def test_seed_reports_lock_acquisition_failure(install, tmp_path):
 
 def test_seed_refuses_symlink_lock_without_modifying_target(install, tmp_path):
     _, data, payload, run = install
-    source = payload('screensaver')
+    source = payload()
     shared = data / 'SRPSS'
     shared.mkdir(parents=True)
     authored = tmp_path / 'authored'
@@ -119,7 +119,7 @@ def test_seed_refuses_symlink_lock_without_modifying_target(install, tmp_path):
 
 def test_seed_refuses_symlink_shared_root(install, tmp_path):
     _, data, payload, run = install
-    source = payload('screensaver')
+    source = payload()
     target = tmp_path / 'authored-data'
     target.mkdir()
     (target / 'keep').write_text('preserve')
@@ -133,7 +133,7 @@ def test_seed_refuses_symlink_shared_root(install, tmp_path):
 
 def test_seed_copy_failure_leaves_no_partial_catalogues(install, tmp_path):
     _, data, payload, run = install
-    source = payload('screensaver')
+    source = payload()
     fakebin = tmp_path / 'seed-bin'
     fakebin.mkdir()
     cp = fakebin / 'cp'
@@ -149,7 +149,7 @@ def test_seed_copy_failure_leaves_no_partial_catalogues(install, tmp_path):
 
 def test_seed_publication_failure_rolls_back_new_data(install, tmp_path):
     _, data, payload, run = install
-    source = payload('screensaver')
+    source = payload()
     fakebin = tmp_path / 'mv-bin'
     fakebin.mkdir()
     mv = fakebin / 'mv'
@@ -166,9 +166,9 @@ def test_seed_publication_failure_rolls_back_new_data(install, tmp_path):
     assert not list(shared.glob('.srpss-seed.*'))
 
 
-def test_seed_concurrent_profiles_serialize(install):
+def test_seed_concurrent_runs_serialize(install):
     _, data, payload, run = install
-    folders = [payload('screensaver'), payload('dashboard')]
+    folders = [payload()] * 2
     children = [subprocess.Popen([shutil.which('bash'), str(folder / 'install.sh'), '--seed-missing-data'],
                                  cwd=folder, env=run.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 for folder in folders]
@@ -184,7 +184,7 @@ def test_seed_concurrent_profiles_serialize(install):
 def test_old_install_migrates_from_its_own_directory_without_touching_settings(install):
     home, data, payload, run = install
     old = _legacy(home)
-    source = payload('dashboard')
+    source = payload()
     shutil.copytree(source, old, dirs_exist_ok=True)
     user = data / 'SRPSS_Dashboard/settings_v2.json'
     cache = data / 'SRPSS/cache/value'
@@ -202,7 +202,7 @@ def test_old_install_migrates_from_its_own_directory_without_touching_settings(i
 def test_conflict_and_incomplete_refuse_without_mutation(install):
     home, _, payload, run = install
     old = _legacy(home)
-    source = payload('dashboard')
+    source = payload()
     new = home / '.local/opt/srpss-dashboard'
     new.mkdir()
     (new / 'marker').write_text('new')
@@ -216,15 +216,17 @@ def test_conflict_and_incomplete_refuse_without_mutation(install):
     assert not new.exists() and (old / 'srpss-dashboard').read_text() == 'old'
 
 
-def test_legacy_uninstall_and_screensaver_peer_preservation(install):
+def test_legacy_uninstall_and_older_screensaver_preservation(install):
     home, data, payload, run = install
     old = _legacy(home)
-    saver, dash = payload('screensaver'), payload('dashboard')
-    assert run(saver).returncode == 0
+    dash = payload()
+    # An older release's Screensaver install is still on disk: it needs the shared catalogues.
+    older = home / '.local/opt/srpss'
+    older.mkdir(parents=True)
+    (older / 'srpss-screensaver').write_text('older')
     shared = data / 'SRPSS/themes/a'
-    assert shared.exists()
-    assert run(saver, '--uninstall').returncode == 0
-    assert shared.exists() and old.exists()
+    shared.parent.mkdir(parents=True)
+    shared.write_text('shared')
     legacy_bin = home / '.local/bin/srpss-mc'
     legacy_bin.parent.mkdir(parents=True, exist_ok=True)
     legacy_bin.write_text('legacy')
@@ -236,11 +238,12 @@ def test_legacy_uninstall_and_screensaver_peer_preservation(install):
     assert run(dash, '--uninstall').returncode == 0
     assert not old.exists()
     assert not any(p.exists() for p in (legacy_bin, legacy_desktop, legacy_settings))
+    assert shared.exists() and (older / 'srpss-screensaver').exists()
 
 
 def test_unrecognised_or_symlink_legacy_refuses(install):
     home, _, payload, run = install
-    source = payload('dashboard')
+    source = payload()
     old = home / '.local/opt/srpss-mc'
     old.mkdir(parents=True)
     assert run(source).returncode != 0
@@ -250,21 +253,9 @@ def test_unrecognised_or_symlink_legacy_refuses(install):
     assert result.returncode != 0 and old.is_symlink()
 
 
-@pytest.mark.parametrize('order', [('screensaver', 'dashboard'), ('dashboard', 'screensaver')])
-def test_both_profile_install_orders_and_uninstall_peer(install, order):
-    home, data, payload, run = install
-    folders = {key: payload(key) for key in order}
-    for key in order:
-        assert run(folders[key]).returncode == 0
-    assert run(folders[order[0]], '--uninstall').returncode == 0
-    remaining = linux_build.PROFILES[order[1]]
-    assert (home / '.local/opt' / remaining[2] / remaining[1]).is_file()
-    assert (data / 'SRPSS/themes/a').is_file()
-
-
 def test_unrecognised_canonical_is_never_deleted(install):
     home, _, payload, run = install
-    source = payload('dashboard')
+    source = payload()
     target = home / '.local/opt/srpss-dashboard'
     target.mkdir(parents=True)
     (target / 'srpss-dashboard').write_text('unrelated')
@@ -276,7 +267,7 @@ def test_unrecognised_canonical_is_never_deleted(install):
 
 def test_installed_source_alias_and_symlinked_home_refuse_self_deletion(install, tmp_path):
     home, _, payload, run = install
-    source = payload('dashboard')
+    source = payload()
     assert run(source).returncode == 0
     target = home / '.local/opt/srpss-dashboard'
     alias = tmp_path / 'alias'
@@ -295,7 +286,7 @@ def test_installed_source_alias_and_symlinked_home_refuse_self_deletion(install,
 
 def test_symlink_canonical_is_refused(install):
     home, _, payload, run = install
-    source = payload('dashboard')
+    source = payload()
     target = home / '.local/opt/srpss-dashboard'
     target.parent.mkdir(parents=True)
     target.symlink_to(source, target_is_directory=True)
@@ -306,7 +297,7 @@ def test_symlink_canonical_is_refused(install):
 def test_failed_copy_retains_legacy_and_removes_partial_target(install, tmp_path, monkeypatch):
     home, _, payload, run = install
     old = _legacy(home)
-    source = payload('dashboard')
+    source = payload()
     fakebin = tmp_path / 'fakebin'
     fakebin.mkdir()
     cp = fakebin / 'cp'
@@ -320,13 +311,12 @@ def test_failed_copy_retains_legacy_and_removes_partial_target(install, tmp_path
     assert not (home / '.local/opt/srpss-dashboard').exists()
 
 
-@pytest.mark.parametrize('profile', ['screensaver', 'dashboard'])
 @pytest.mark.parametrize('failure', ['catalogue', 'publish'])
-def test_upgrade_failure_restores_prior_profile_and_shared_data(install, tmp_path, profile, failure):
+def test_upgrade_failure_restores_prior_install_and_shared_data(install, tmp_path, failure):
     home, data, payload, run = install
-    source = payload(profile)
+    source = payload()
     assert run(source).returncode == 0
-    binary, install_id = linux_build.PROFILES[profile][1:]
+    binary, install_id = linux_build.BINARY, linux_build.INSTALL_ID
     target = home / '.local/opt' / install_id
     (target / binary).write_text('old binary')
     (data / 'SRPSS/themes/a').write_text('old theme')
@@ -355,21 +345,19 @@ def test_upgrade_failure_restores_prior_profile_and_shared_data(install, tmp_pat
     assert not list(home.rglob('.srpss-install.*'))
 
 
-@pytest.mark.parametrize('profile', ['screensaver', 'dashboard'])
-def test_successful_upgrade_removes_transaction_stages(install, profile):
+def test_successful_upgrade_removes_transaction_stages(install):
     home, _, payload, run = install
-    source = payload(profile)
+    source = payload()
     assert run(source).returncode == 0
     assert run(source).returncode == 0
     assert not list(home.rglob('.srpss-install.*'))
 
 
-@pytest.mark.parametrize('profile', ['screensaver', 'dashboard'])
-def test_rollback_remove_failure_retains_backup_and_restores_earlier_targets(install, tmp_path, profile):
+def test_rollback_remove_failure_retains_backup_and_restores_earlier_targets(install, tmp_path):
     home, data, payload, run = install
-    source = payload(profile)
+    source = payload()
     assert run(source).returncode == 0
-    binary, install_id = linux_build.PROFILES[profile][1:]
+    binary, install_id = linux_build.BINARY, linux_build.INSTALL_ID
     target = home / '.local/opt' / install_id
     (target / binary).write_text('old binary')
     (data / 'SRPSS/presets/visualizer_modes/a').write_text('old preset')

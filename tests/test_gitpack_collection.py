@@ -56,10 +56,10 @@ def test_the_full_set_moves_flat_into_gitpack(tmp_path):
     assert not (release / "linux" / DASHBOARD_LINUX[0]).exists()
 
 
-def test_the_linux_screensaver_is_never_collected(tmp_path):
+def test_a_stray_linux_screensaver_tarball_is_never_collected(tmp_path):
     release = tmp_path / "release"
     _tree(release)
-    remote.collect_gitpack(release, (*FULL, "linux_screensaver"), VERSION, batch_ok=True)
+    remote.collect_gitpack(release, FULL, VERSION, batch_ok=True)
     assert SCREENSAVER_LINUX not in _gitpack(release)
     assert (release / "linux" / SCREENSAVER_LINUX).read_bytes() == b"screensaver tarball"
     assert not any("screensaver" in kind.job and "linux" in kind.job for kind in remote.GITPACK_KINDS)

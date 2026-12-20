@@ -49,14 +49,13 @@ def test_job_modes_share_canonical_installers_but_select_distinct_workers(tmp_pa
     assert not {"diagnostic", "diagnostic_installer"} & {job.key for job in normal}
     for jobs in (normal, venv):
         assert jobs[0].companion_artifacts == (tmp_path / "release" / "diagnostic" / "SRPSS_Screensaver_Diagnostic.scr",)
-        assert all(job.default_selected for job in jobs if job.key != "linux_screensaver")
+        assert all(job.default_selected for job in jobs)
     assert [job.output_dir for job in normal] == [
         tmp_path / "release" / "screensaver",
         tmp_path / "release" / "dashboard",
         tmp_path / "release" / "reddit_helper",
         tmp_path / "release" / "installers",
         tmp_path / "release" / "installers",
-        tmp_path / "release" / "linux",
     ]
 
 
@@ -67,25 +66,27 @@ def test_job_groups_retain_every_original_job_and_separate_optional_linux(mode, 
     flattened = [job for _label, members in groups for job in members]
     assert len(flattened) == len(jobs)
     assert {id(job) for job in flattened} == {id(job) for job in jobs}
+    if mode != "github":
+        assert "Linux builds on GitHub" not in dict(groups)      # the Linux Dashboard is the github tab's own job
+        return
     linux = dict(groups)["Linux builds on GitHub"]
     assert all(job.key.startswith("linux_") or job.key.endswith("_linux") for job in linux)
     if any(job.key == "native_module_linux" for job in linux):
         assert linux[0].key == "native_module_linux"
 
 
-def test_linux_job_is_optional_runs_the_github_runner_script_and_needs_gh(tmp_path, monkeypatch):
+def test_linux_dashboard_job_runs_the_github_runner_script_and_needs_gh(tmp_path, monkeypatch):
     for mode in ("normal", "venv"):
-        linux = next(job for job in build_runner.jobs_for_mode(mode, tmp_path) if job.key == "linux_screensaver")
-        assert linux.default_selected is False and linux.kind == "powershell"
-        assert linux.script == tmp_path / "scripts" / "linux" / "build_from_windows.ps1"
-        assert linux.expected_artifact.name == f"SRPSS-{build_runner.APP_VERSION}-linux-screensaver-x86_64.tar.gz"
+        assert "linux_screensaver" not in {job.key for job in build_runner.jobs_for_mode(mode, tmp_path)}   # never built
+    linux = next(job for job in build_runner.jobs_for_mode("github", tmp_path) if job.key == "linux_dashboard")
+    assert linux.default_selected is True and linux.kind == "powershell"
+    assert linux.script == tmp_path / "scripts" / "linux" / "build_from_windows.ps1"
+    assert linux.expected_artifact.name == f"SRPSS-{build_runner.APP_VERSION}-linux-dashboard-x86_64.tar.gz"
     real_which = build_runner.shutil.which
     monkeypatch.setattr(build_runner.shutil, "which", lambda name: None if name == "gh" else real_which(name))
-    result = build_runner.run_preflight("normal")
-    assert "linux_screensaver" in result.unavailable_jobs
-    assert any("GitHub CLI" in warning for warning in result.warnings)
-    # An optional job never makes the default selection fail preflight.
-    assert not any(error.startswith("Linux") for error in result.errors)
+    result = build_runner.run_preflight("github")
+    assert "linux_dashboard" in result.unavailable_jobs
+    assert any("GitHub CLI" in text for text in (*result.warnings, *result.errors))
 
 
 def test_preferences_round_trip_and_corrupt_fallback(tmp_path):
@@ -283,8 +284,8 @@ def test_smoke_payload_uses_only_tools_runner_owner():
     payload = build_runner.smoke_payload("venv")
 
     assert payload["mode"] == "venv"
-    assert len(payload["jobs"]) == 6
-    assert all(job["default_selected"] for job in payload["jobs"] if job["key"] != "linux_screensaver")
+    assert len(payload["jobs"]) == 5
+    assert all(job["default_selected"] for job in payload["jobs"])
     assert Path(payload["jobs"][3]["script"]) == build_runner.REPO_ROOT / "scripts" / "SRPSS_Screensaver_Installer.iss"
     assert not (build_runner.REPO_ROOT / "scripts" / "build_runner.py").exists()
     assert not (build_runner.REPO_ROOT / "scripts" / "venv" / "build_runner_venv.py").exists()
@@ -511,11 +512,11 @@ def test_helper_state_record_is_bounded_metadata(tmp_path):
     assert state.stat().st_size < 4096
 
 
-@pytest.mark.parametrize("key", ["linux_screensaver", "linux_dashboard"])
-def test_linux_cleanup_preserves_native_inputs_and_peer_products(tmp_path, key):
+def test_linux_cleanup_preserves_native_inputs_and_peer_products(tmp_path):
     jobs = {job.key: job for job in build_runner.jobs_for_mode("github", tmp_path)}
-    job = jobs[key]
-    peer = jobs["linux_dashboard" if key == "linux_screensaver" else "linux_screensaver"]
+    job = jobs["linux_dashboard"]
+    peer = SimpleNamespace(expected_artifact=job.output_dir / "SRPSS-0-linux-peer-x86_64.tar.gz")
+    job.output_dir.mkdir(parents=True, exist_ok=True)
     manifest = job.output_dir / "native_module" / "remote_build_manifest.json"
     manifest.parent.mkdir(parents=True)
     native_identity = b'{"github_run_id": "46872168542"}'

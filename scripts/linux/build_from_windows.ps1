@@ -7,8 +7,8 @@
     this script triggers it for a pushed branch, follows it, and downloads the
     resulting profile-specific tarball into -OutDir, its DEB into -OutDir\deb-debian13 and its AppImage into
     -OutDir\appimage. The three arrive together or not at all; their receipts go to
-    .artifacts\evidence\build\linux_packages. -Profile dashboard builds main_dashboard.py; the
-    default -Profile screensaver builds main.py.
+    .artifacts\evidence\build\linux_packages. -Profile dashboard (the default and the only profile: the Linux Screensaver is never built, operator 20 Dec) builds
+    main_dashboard.py; any other profile is refused by name.
 
     Requirements: the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`)
     and the branch pushed to GitHub. Nothing is built or virtualised locally.
@@ -24,7 +24,7 @@ param(
     [string]$OutDir = '',
     [string]$Commit = '',
     [Parameter(Mandatory = $true)][ValidatePattern('^[1-9][0-9]*$')][string]$NativeRunId,
-    [ValidateSet('screensaver', 'dashboard')][string]$Profile = 'screensaver'
+    [ValidateSet('dashboard')][string]$Profile = 'dashboard'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -141,26 +141,24 @@ try {
 
     # GitHub Actions builds the pushed commit, not the locally edited files driving this launcher.
     # Verify the pinned workflow and builder before dispatching.
-    $artifact = if ($Profile -eq 'dashboard') { 'srpss-linux-dashboard' } else { 'srpss-linux-screensaver' }
-    $pattern = if ($Profile -eq 'dashboard') { 'SRPSS-*-linux-dashboard-x86_64.tar.gz' } else { 'SRPSS-*-linux-screensaver-x86_64.tar.gz' }
+    $artifact = 'srpss-linux-dashboard'
+    $pattern = 'SRPSS-*-linux-dashboard-x86_64.tar.gz'
     # The DEB and AppImage of the same run: artifact, file pattern and the -OutDir subfolder each lands in.
     $packages = @(
         @{ Artifact = "$artifact-deb"; Pattern = "srpss-$($Profile)_*_amd64.deb"; Folder = 'deb-debian13' },
         @{ Artifact = "$artifact-appimage"; Pattern = "SRPSS-*-linux-$Profile-x86_64.AppImage"; Folder = 'appimage' }
     )
-    $entrypoint = if ($Profile -eq 'dashboard') { 'main_dashboard.py' } else { 'main.py' }
+    $entrypoint = 'main_dashboard.py'
     $sourceWorkflow = Invoke-Checked git @('show', "$($remoteSha):.github/workflows/linux-build.yml")
     $sourceBuilder = Invoke-Checked git @('show', "$($remoteSha):tools/linux_build.py")
     $hasProductWorkflow = (
         $sourceWorkflow.Contains('native_run_id:') -and
-        $sourceWorkflow.Contains('--profile "$BUILD_PROFILE"') -and
+        $sourceWorkflow.Contains('BUILD_PROFILE: dashboard') -and
         $sourceWorkflow.Contains($artifact) -and $sourceWorkflow.Contains($pattern) -and
         $sourceWorkflow.Contains("'$artifact-deb'") -and $sourceWorkflow.Contains("'$artifact-appimage'"))
     $hasProductBuilder = (
         $sourceBuilder.Contains($entrypoint) -and
-        $sourceBuilder.Contains("srpss-$Profile") -and
-        $sourceBuilder.Contains('--profile') -and
-        $sourceBuilder.Contains('PROFILES'))
+        $sourceBuilder.Contains("srpss-$Profile") -and $sourceBuilder.Contains('PRODUCT'))
     if (-not $hasProductWorkflow -or -not $hasProductBuilder) {
         throw "[LINUX-BUILD] Product '$Profile' unavailable at pushed commit $remoteSha (branch $Branch). Push the updated Linux workflow and builder, then rerun against that commit. No workflow was started."
     }

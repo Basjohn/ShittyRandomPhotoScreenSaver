@@ -14,7 +14,7 @@
 # tarball, the AppImage (assembled, unpacked and smoked here) and the DEB, whose dependencies are read on Debian 13
 # (job `deb`) and installed from Debian's own archive on a clean Debian 13 (job `deb-install`). Nothing compiles twice.
 name: Linux build
-run-name: Linux ${{ (inputs.profile == 'dashboard' || startsWith(github.ref, 'refs/tags/linux-build/dashboard-')) && 'Dashboard' || 'Screensaver' }} ${{ inputs.token || github.ref_name }}
+run-name: Linux Dashboard ${{ inputs.token || github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -37,9 +37,8 @@ on:
         description: Linux product to build
         type: choice
         required: true
-        default: screensaver
+        default: dashboard
         options:
-          - screensaver
           - dashboard
 
 permissions:
@@ -51,7 +50,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BUILD_PROFILE: ${{ (inputs.profile == 'dashboard' || startsWith(github.ref, 'refs/tags/linux-build/dashboard-')) && 'dashboard' || 'screensaver' }}
+  BUILD_PROFILE: dashboard
 
 jobs:
   build:
@@ -120,18 +119,14 @@ jobs:
       - name: Build
         env:
           NATIVE_RUN_ID: ${{ inputs.native_run_id }}
-        run: .venv-linux/bin/python tools/linux_build.py --jobs 4 --output release/linux --profile "$BUILD_PROFILE" --native-artifact build/linux-native-artifact --native-run-id "$NATIVE_RUN_ID" --native-run-attempt "${{ steps.native_run.outputs.attempt }}" --native-run-receipt build/native-run-identity.json --product-commit "$(git rev-parse HEAD)"
+        run: .venv-linux/bin/python tools/linux_build.py --jobs 4 --output release/linux --native-artifact build/linux-native-artifact --native-run-id "$NATIVE_RUN_ID" --native-run-attempt "${{ steps.native_run.outputs.attempt }}" --native-run-receipt build/native-run-identity.json --product-commit "$(git rev-parse HEAD)"
 
       - name: Smoke test (Xvfb, Settings + saver)
         run: |
           sudo apt-get install -y -q xvfb mesa-utils libgl1-mesa-dri mesa-vulkan-drivers
-          if [[ "$BUILD_PROFILE" == "dashboard" ]]; then
-            products=(release/linux/SRPSS-*-linux-dashboard-x86_64)
-          else
-            products=(release/linux/SRPSS-*-linux-screensaver-x86_64)
-          fi
+          products=(release/linux/SRPSS-*-linux-dashboard-x86_64)
           [[ ${#products[@]} == 1 && -d "${products[0]}" ]] || { echo "Expected one $BUILD_PROFILE product"; exit 1; }
-          .venv-linux/bin/python tools/linux_smoke_dist.py "${products[0]}" --profile "$BUILD_PROFILE" --backend vulkan
+          .venv-linux/bin/python tools/linux_smoke_dist.py "${products[0]}" --backend vulkan
 
       # The DEB and AppImage are made from the payload the smoke test just passed (Docs/Guides/Linux_Guide.md,
       # "Package staging and DEB assembly"); each tool verifies the stage's bytes against its manifest.
@@ -141,7 +136,7 @@ jobs:
           [[ ${#products[@]} == 1 && -d "${products[0]}" ]] || { echo "Expected one $BUILD_PROFILE product"; exit 1; }
           mkdir -p build/packages
           for layout in deb appdir; do
-            .venv-linux/bin/python tools/linux_package_stage.py --payload "${products[0]}" --profile "$BUILD_PROFILE" \
+            .venv-linux/bin/python tools/linux_package_stage.py --payload "${products[0]}" \
               --layout "$layout" --output "$PWD/build/packages/$layout-stage"
           done
 
@@ -162,7 +157,7 @@ jobs:
           .venv-linux/bin/python tools/linux_appimage_extract.py --image "$image" --stage build/packages/appdir-stage \
             --receipt build/packages/appimage-receipt.json --output "$PWD/build/packages/appimage-extracted"
           .venv-linux/bin/python tools/linux_smoke_dist.py "build/packages/appimage-extracted/usr/lib/srpss-$BUILD_PROFILE/payload" \
-            --profile "$BUILD_PROFILE" --launcher build/packages/appimage-extracted/AppRun --backend vulkan --display :96
+            --launcher build/packages/appimage-extracted/AppRun --backend vulkan --display :96
 
       - name: Pack the DEB stage for the Debian 13 job
         run: tar -C build/packages -cf build/packages/deb-stage.tar deb-stage
@@ -230,14 +225,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.BUILD_PROFILE == 'dashboard' && 'srpss-linux-dashboard' || 'srpss-linux-screensaver' }}
-          path: ${{ env.BUILD_PROFILE == 'dashboard' && 'release/linux/SRPSS-*-linux-dashboard-x86_64.tar.gz' || 'release/linux/SRPSS-*-linux-screensaver-x86_64.tar.gz' }}
+          name: srpss-linux-dashboard
+          path: release/linux/SRPSS-*-linux-dashboard-x86_64.tar.gz
           if-no-files-found: error
           retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.BUILD_PROFILE == 'dashboard' && 'srpss-linux-dashboard-appimage' || 'srpss-linux-screensaver-appimage' }}
+          name: 'srpss-linux-dashboard-appimage'
           path: |
             build/packages/SRPSS-*-linux-${{ env.BUILD_PROFILE }}-x86_64.AppImage
             build/packages/appimage-receipt.json
@@ -313,7 +308,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.BUILD_PROFILE == 'dashboard' && 'srpss-linux-dashboard-deb' || 'srpss-linux-screensaver-deb' }}
+          name: 'srpss-linux-dashboard-deb'
           path: |
             build/packages/srpss-*_amd64.deb
             build/packages/deb-dependencies.json
@@ -335,7 +330,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ env.BUILD_PROFILE == 'dashboard' && 'srpss-linux-dashboard-deb' || 'srpss-linux-screensaver-deb' }}
+          name: 'srpss-linux-dashboard-deb'
           path: package
 
       - name: Install the DEB on a clean Debian 13

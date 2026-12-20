@@ -58,12 +58,12 @@ def test_run_job_tees_output_and_observes_it_before_process_completion(tmp_path)
 def test_linux_product_admission_preserves_parallel_completion_and_closes_uncertainty(monkeypatch, tmp_path, outcome):
     jobs = runner.jobs_for_mode("github", tmp_path)
     owner = runner.BuildProcessOwner()
-    first_started, second_started = threading.Event(), threading.Event()
+    first_started = threading.Event()
     order = []
     monkeypatch.setattr(runner, "helper_build_status", lambda *_a: SimpleNamespace(needs_rebuild=False, fingerprint="f"))
     def build(job, _preflight, *, process_owner, on_output=None):
         order.append(("start", job.key))
-        if job.key == "linux_screensaver":
+        if job.key == "linux_dashboard":
             first_started.set()
             if outcome == "crash_before_dispatch":
                 raise RuntimeError("fixture crash before request")
@@ -72,17 +72,12 @@ def test_linux_product_admission_preserves_parallel_completion_and_closes_uncert
                 raise RuntimeError("fixture crash with uncertain acceptance")
             if outcome == "ack":
                 on_output("[LINUX-BUILD] Following run 123\n")
-                assert second_started.wait(2), "next admission must not wait for the first build's completion"
             elif outcome == "script_refusal":
                 return runner.JobResult(1, "Script lookup exhausted", tmp_path / "log", job.output_dir)
             elif outcome == "cancel":
                 owner.cancel()
                 return runner.JobResult(130, "Aborted", tmp_path / "log", job.output_dir, aborted=True)
             order.append(("done", job.key))
-        else:
-            second_started.set()
-            on_output(_dispatch("dashboard"))
-            on_output("[LINUX-BUILD] Following run 124\n")
         return runner.JobResult(0, "Completed", tmp_path / "log", job.output_dir)
     def remote_builds(_root, _cli, keys, _commit, _token, *, on_admitted, **_kwargs):
         order.append(("remote acknowledged",))
@@ -93,17 +88,15 @@ def test_linux_product_admission_preserves_parallel_completion_and_closes_uncert
     monkeypatch.setattr(runner, "run_job", build)
     monkeypatch.setattr(remote, "run_remote_builds", remote_builds)
     host = SimpleNamespace(_events=queue.Queue())
-    runner.BuildRunnerApp._github_pipeline_worker(host, jobs, {"screensaver", "linux_screensaver", "linux_dashboard"},
+    runner.BuildRunnerApp._github_pipeline_worker(host, jobs, {"screensaver", "linux_dashboard"},
         runner.PreflightResult(remote_commit=remote.PushedCommit("main", SHA, "fixture", SHA)), owner)
     assert order[0] == ("remote acknowledged",)
-    assert second_started.is_set() == (outcome in {"ack", "crash_before_dispatch"})
     if outcome == "ack":
-        assert order.index(("start", "linux_dashboard")) < order.index(("done", "linux_screensaver"))
+        assert ("done", "linux_dashboard") in order
     done = list(host._events.queue)
     assert done[-1][0] == "pipeline_done"
-    if outcome in {"script_refusal", "crash_after_dispatch"}:
-        skipped = next(event[2] for event in done if event[:2] == ("job_done", "linux_dashboard"))
-        assert skipped.returncode == 1 and "no verified run acknowledgement" in skipped.detail
+    result = next(event[2] for event in done if event[:2] == ("job_done", "linux_dashboard"))
+    assert (result.returncode == 0) == (outcome == "ack")
 
 
 def test_shared_admission_uncertainty_finishes_unstarted_linux_rows(monkeypatch, tmp_path):
@@ -116,17 +109,17 @@ def test_shared_admission_uncertainty_finishes_unstarted_linux_rows(monkeypatch,
     monkeypatch.setattr(runner, "run_job", lambda *_a, **_k: pytest.fail("uncertain admission must not start a subprocess"))
     host = SimpleNamespace(_events=queue.Queue())
     runner.BuildRunnerApp._github_pipeline_worker(host, runner.jobs_for_mode("github", tmp_path),
-        {"screensaver", "linux_screensaver", "linux_dashboard"},
+        {"screensaver", "linux_dashboard"},
         runner.PreflightResult(remote_commit=remote.PushedCommit("main", SHA, "fixture", SHA)), owner)
     done = list(host._events.queue)
-    for key in ("linux_screensaver", "linux_dashboard"):
+    for key in ("linux_dashboard",):
         result = next(event[2] for event in done if event[:2] == ("job_done", key))
         assert result.returncode == 1 and "Not dispatched: visibility pending; recover exact request" == result.detail
     assert done[-1][0] == "pipeline_done" and done[-1][1] is False
 
 
 def test_delayed_receipt_is_not_refused_by_a_second_coordinator_deadline(monkeypatch, tmp_path):
-    release_receipt, second_started = threading.Event(), threading.Event()
+    release_receipt = threading.Event()
     waits = []
     original = runner.LinuxDispatchAdmission
     class Admission(original):
@@ -145,23 +138,18 @@ def test_delayed_receipt_is_not_refused_by_a_second_coordinator_deadline(monkeyp
     monkeypatch.setattr(runner, "LinuxDispatchAdmission", Admission)
     monkeypatch.setattr(runner, "helper_build_status", lambda *_a: SimpleNamespace(needs_rebuild=False, fingerprint="f"))
     def build(job, _preflight, *, process_owner, on_output):
-        if job.key == "linux_screensaver":
+        if job.key == "linux_dashboard":
             assert release_receipt.wait(2)
-            on_output(_dispatch())
-            on_output("[LINUX-BUILD] Following run 123")
-            assert second_started.wait(2), "the first build must not finish to admit the next"
-        else:
-            second_started.set()
             on_output(_dispatch("dashboard"))
             on_output("[LINUX-BUILD] Following run 124")
         return runner.JobResult(0, "Completed", tmp_path / "log", job.output_dir)
     monkeypatch.setattr(runner, "run_job", build)
     host = SimpleNamespace(_events=queue.Queue())
     runner.BuildRunnerApp._github_pipeline_worker(host, runner.jobs_for_mode("github", tmp_path),
-        {"linux_screensaver", "linux_dashboard"},
+        {"linux_dashboard"},
         runner.PreflightResult(remote_commit=remote.PushedCommit("main", SHA, "fixture", SHA)), runner.BuildProcessOwner())
     assert waits and all(timeout is None for timeout in waits)
-    assert second_started.is_set() and list(host._events.queue)[-1][1] is True
+    assert list(host._events.queue)[-1][1] is True
 
 
 def test_real_child_receipt_is_observed_and_flushed_before_child_exit(tmp_path):

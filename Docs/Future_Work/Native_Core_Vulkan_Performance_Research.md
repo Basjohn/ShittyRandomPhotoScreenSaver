@@ -35,7 +35,7 @@ the pacer or the 90 Hz cadence. Claims resting on one source are marked unverifi
 ## Scope and status
 
 Scope: why a fullscreen 4K saver costs 10-25 % GPU, what the present path does, and which cost-per-frame levers are known.
-Grounding: Current_Plan.md 8.0 ("The present", line 167), `rendering/quick/` window and bootstrap, `native/core/src`.
+Grounding: Docs/Tasks/Performance.md 8.0 ("The present", line 167), `rendering/quick/` window and bootstrap, `native/core/src`.
 Nothing was run, opened or built for this document. Web findings are quoted from search summaries and fetched pages; where a
 claim rests on one forum post or on memory of Qt's source, it is marked UNVERIFIED and must be proven on the 4090 before
 anyone relies on it.
@@ -231,7 +231,7 @@ Primary current sources:
 
 VRS is a **shading-density optimisation, not a new renderer and not a quality tier by itself**.
 
-**Operator, 18 Dec 2026 (Waveform's 4K floor, Small_Changes box 2.2):** "Then it is a good idea either way. We can use
+**Operator, 18 Dec 2026 (Waveform's 4K floor, Performance 8.V):** "Then it is a good idea either way. We can use
 it to absorb costs here and other places when needed and remove contention when we find it as well." VRS is a standing
 tool for absorbing fragment cost where this matrix allows it; it never replaces removing a contention or cost at its
 source. The rules below still govern each use. **Its setting (operator, 18 Dec 2026):** "Important that VRS is a

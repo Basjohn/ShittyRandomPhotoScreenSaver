@@ -18,14 +18,14 @@ def test_remote_product_capability_is_checked_before_dispatch():
     assert "unavailable at pushed commit" in source and "No workflow was started" in source
     assert "$sourceWorkflow.Contains('native_run_id:')" in source            # the pinned workflow takes a native run
     assert "\"native_run_id=$NativeRunId\"" in source and "\"commit=$remoteSha\"" in source
-    assert "$Profile -eq 'dashboard'" in source
+    assert "ValidateSet('dashboard')" in source and "-eq 'dashboard'" not in source
     assert "@('push'" not in source and "'tag'" not in source                 # dispatch only: no tag or branch push
 
 
 def test_new_workflow_matches_dashboard_preflight_contract():
     workflow = (ROOT / ".github/workflows/linux-build.yml").read_text(encoding="utf-8")
     builder = (ROOT / "tools/linux_build.py").read_text(encoding="utf-8")
-    for marker in ('refs/tags/linux-build/dashboard-', '--profile "$BUILD_PROFILE"', 'srpss-linux-dashboard'):
+    for marker in ('srpss-linux-dashboard', 'BUILD_PROFILE: dashboard'):
         assert marker in workflow
-    for marker in ('main_dashboard.py', '--profile', 'PROFILES'):
+    for marker in ('main_dashboard.py', 'PRODUCT', 'LEGACY_SCREENSAVER_ID'):
         assert marker in builder

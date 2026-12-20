@@ -120,7 +120,7 @@ and admissions are historical evidence, not instructions to restore a rejected l
 - [ ] Capture synchronized recorded PCM, silent/fixed-body negatives and quiet/ordinary/hot passages, then measure
   actual configuration, CPU/GPU whole-frame cost and resource retirement. Preset 2 with strands remains over budget.
 - The rejected builder is replaced by the Waveform Studio (`Docs/Reference/Visualizer_Studio.md`); its acceptance
-  is tracked only in `Current_Plan.md` §7.1. Control plumbing does not establish usability.
+  is tracked only in `Docs/Tasks/Waveform.md` 7.1. Control plumbing does not establish usability.
 
 ### Camera contract for all following slices
 
@@ -515,7 +515,7 @@ stale-event controls. Operator listening/visual review closes F/H; automated cor
 
 ### WR-08 — Production port and settings, only after lab admission
 
-**Entry:** relevant feature's lab target and shared primitive gates accepted; Current_Plan §7 admits product work.
+**Entry:** relevant feature's lab target and shared primitive gates accepted; `Docs/Tasks/Waveform.md` admits product work.
 
 - [ ] Add the mode through canonical descriptor/implementation wiring with the correct framed scene capability and
   lazy imports. Resolve only the active logical hook/frame runtime; no unconditional per-mode work in common ticks.
@@ -856,7 +856,7 @@ the other's gate.
 - **Defocus accepted from one dot:** mixed-size bright elements and long depth-varying strips can expose coverage/energy
   failures invisible in one isolated point card. Preserve point, mixed-CoC and moving-strip controls.
 
-Exact source already provides the shared framed camera; Current_Plan §6 owns new primitives. Reuse the current
+Exact source already provides the shared framed camera; `Docs/Tasks/Design/README.md` owns new primitives. Reuse the current
 camera and resource contracts rather than rebuilding them or reopening already-landed substrate.
 
 ## 10. Concrete next start and unresolved decisions
