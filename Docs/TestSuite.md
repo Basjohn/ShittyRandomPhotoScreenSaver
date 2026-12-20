@@ -189,13 +189,13 @@ aesthetic rejection does not redefine the mode's behavioral regression contract.
 
 The shared Scene3D substrate requires real GL/reference-pixel tests for attachments/depth, the framed camera,
 order-independent overlapping translucency, and any actually demanded optics. Shared fitted shadow maps remain
-consumer-driven rather than an Extruded Bubble release prerequisite; their current work owner is `Current_Plan.md` §6.
-Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card resize/aspect/DPR and
-dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing. A passing offline
-shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must consume **these**
-primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests run after a
-change; operator physical acceptance remains a distinct check. Do not introduce environment-variable mutation or runtime
-Settings exposure into test setup.
+consumer-driven rather than an Extruded Bubble release prerequisite; their current work owner is
+`Docs/Tasks/Design/README.md`. Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card
+resize/aspect/DPR and dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing.
+A passing offline shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must
+consume **these** primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests
+run after a change; operator physical acceptance remains a distinct check. Do not introduce environment-variable
+mutation or runtime Settings exposure into test setup.
 
 
 **Extruded Bubble recovery gates (standalone and native).**
@@ -1184,10 +1184,10 @@ structure, never authored values:
   unread; the pre-pass reads the reflection with its own mips; a frame publishes only for its drawn card's view
   and an unready ribbon is held; the scene composites in the core's rows; the glass sits under the ribbons and
   its glow over them; the sky follows the floor in the same run at the far plane under `less_equal`, its
-  emission unwritten and its mirror untouched (Small_Changes box 2.2: early depth keeps it off the floor); a
+  emission unwritten and its mirror untouched (Performance 8.V: early depth keeps it off the floor); a
   stage off draws nothing through its counts; the floor maps are prepared once on the pool, reused, released
   with their last consumer and never kept for a dropped request; shader packs are read from disk once.
-- `tests/test_native_vrs_floor.py` — Waveform's floor VRS (Small_Changes box 2.2): a pass declares a shading rate only
+- `tests/test_native_vrs_floor.py` — Waveform's floor VRS (Performance 8.V): a pass declares a shading rate only
   when it asks for one; only the floor asks, at `WAVEFORM_FLOOR_SHADING_RATE`, and only while the frame's resolved
   `scene3d_vrs` is on (off, the program differs by that key alone); the variant carries the toggle; the core admits
   Python's rates, flags both pass builders and returns to 1x1 after the pass. The device's half is the A/B on a built
@@ -1219,7 +1219,7 @@ structure, never authored values:
   never jumps and leaving the Waveform resets both;
 - `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
 
-These establish mechanisms only; musical feel and visual acceptance stay in `Current_Plan.md` §7.1.
+These establish mechanisms only; musical feel and visual acceptance stay in `Docs/Tasks/Waveform.md` 7.1.
 
 **Visualizer Studio** (`ui/studio/`; contract in `Docs/Reference/Visualizer_Studio.md`). Nothing shows a window: the
 shell renders through `HiddenStudioSurface` and Settings dialogs are never shown.

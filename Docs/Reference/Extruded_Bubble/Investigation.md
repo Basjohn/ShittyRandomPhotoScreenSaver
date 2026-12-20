@@ -136,7 +136,7 @@ R37 source candidate details and acceptance implications:
 Settings, accepted 2D Bubble or lifecycle policy changed. No agents delegated. Evidence is retained locally at
 `.artifacts/evidence/visualizers/extruded_bubble/20261020/forensics/`; these ignored artifacts are not bundled into source control. Reproduction tooling
 is in `tools/visualizer_replay/{extruded_bubble_forensics,bubble_reference_capture,extruded_bubble_log_inventory}.py`.
-Current work and acceptance remain in `Current_Plan.md` §4B. This report supersedes the earlier *unknown first
+Current work and acceptance remain in `Docs/Tasks/Performance.md` 8.4. This report supersedes the earlier *unknown first
 response-loss stage* for the measured offline cases only; it does not erase the operator's failed live retests.
 
 ### 6.1 Correct target: collapsed idle, strong musical excursions
@@ -311,7 +311,7 @@ fused near DoF, wake/chain continuity and the strong Settings-owner retaining ed
 
 This is source and native offscreen evidence, **not complete EB acceptance**. The operator subsequently reports
 that most idle motions improved tremendously, but attached beads scale strangely and stream/emission/surface
-water can appear stopped. The live follow-up order and exact requirements remain in `Current_Plan.md` §4B.
+water can appear stopped. The live follow-up order and exact requirements remain in `Docs/Tasks/Performance.md` 8.4.
 
 ### 7.1 Owning-boundary changes
 
@@ -1118,7 +1118,7 @@ and the 11.6 GB evidence archive are not re-created, overwritten or declared del
 
 **Latest operator requirement:** EB orbiting left/right visibly stretches spheres into unwanted oblongs.
 The camera must look honest and natural; eliminating visible orbit distortion is the **highest visual priority
-immediately after restoring musical response**. All rejected items remain live in `Current_Plan.md` §4B;
+immediately after restoring musical response**. All rejected items remain live in `Docs/Tasks/Performance.md` 8.4;
 no operator/agent pixel acceptance or source-level production repair is claimed by this section.
 
 ### 21.1 Intentional projection choices versus an actual postprocess lens warp
@@ -1942,7 +1942,7 @@ current authored presets/Custom must not be overwritten.
 
 **Primary detailed plan with fixed falsifiers:**
 `Lighting_Authority_Repair.md`; sole live task ownership remains the G00–G33
-items in `Current_Plan.md` §4B and the corresponding runbook. All previously
+items in `Docs/Tasks/Performance.md` 8.4 and the corresponding runbook. All previously
 failed/partial tasks and their evidence remain unaccepted.
 
 **Local native measurement receipts (22 October):** `Evidence/2026-10-22_world_authority_p1_verified`

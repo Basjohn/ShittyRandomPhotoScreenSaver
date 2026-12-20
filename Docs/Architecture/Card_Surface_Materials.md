@@ -198,7 +198,7 @@ block):
   density are calibrated independently of textless children: Glass/Frosted volume keeps its accepted recipe,
   Acrylic/Mica/Smoked volume removes 20% density.
 
-**Dark ink: bounded surface and corrected ink (12 Nov 2026, `Current_Plan.md` 1B.8 M1; supersedes the white panel
+**Dark ink: bounded surface and corrected ink (12 Nov 2026, `Docs/Tasks/Materials.md` 1B.8 M1; supersedes the white panel
 of light themes and closes 1.7a's density question).** Operator: light themes were "practically opaque even when
 their settings gui variant shows the material correctly". Cause: the solver asked the panel to carry faint ink (the
 card text at 55 % unless a family passes its own) at 4.8:1, which dark ink cannot reach on any surface (black at 55 %
@@ -328,7 +328,7 @@ reads as haze around the glyphs, and the plate now carries the contrast. Hard (d
 the inset. The border's own clarity against the face is the ring's job (1B.8 M3, 3.2.1). The outer card shadow (the
 shared shadow lane, R-74) is unchanged.
 
-**No inset on any theme (12 Nov 2026, `Current_Plan.md` 1B.8 M2).** The shader's legibility layer is the whole face
+**No inset on any theme (12 Nov 2026, `Docs/Tasks/Materials.md` 1B.8 M2).** The shader's legibility layer is the whole face
 (no `plateInset`, no 2 px soft step, one rounded box fewer per fragment). Glass's edge highlight (and Frosted's and
 Smoked's faint one) is added after the legibility layer, so the panel no longer flattens it at the real border; the
 diagonal sheen and the refraction stay in the face, unchanged. A child control (negative border width) keeps its
@@ -483,7 +483,7 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   are authored content: tests check structure and that each of these unlinked material themes' own text roles reads
   at 4.5:1 on its own surface, never its values. The linked mirrors are not held to that authoring bar (their
   colours are their Settings theme's projection); 18 of the 98 material mirrors sit under it, mostly
-  `widget.accent` on `widget.panel` (`Current_Plan.md` §4).
+  `widget.accent` on `widget.panel` (`Docs/Tasks/Materials.md`).
 - **Baseline.** `Widgets -> General -> Style Overrides -> Surface Material` sets the baseline beside Card Border
   Width; its first option, **Theme** (the new default), follows the active Widget Theme's material and is Normal when
   the theme names none (`resolve_global_surface_material` / `theme_surface_material` in

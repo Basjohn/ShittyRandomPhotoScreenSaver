@@ -793,7 +793,7 @@ never arbitrary logged code or complete user widget payloads.
 ### Waveform Ribbon and Studio tools
 
 Sidecars only; production never imports them. Recorded PCM is reanalysed through the production worker and never
-shifted to hide latency. Pixels are evidence, not visual or listening acceptance (`Current_Plan.md` §7.1).
+shifted to hide latency. Pixels are evidence, not visual or listening acceptance (`Docs/Tasks/Waveform.md` 7.1).
 
 ```powershell
 # Realised body motion against a same-clip paused control (no renderer)
