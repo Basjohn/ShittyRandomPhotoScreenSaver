@@ -288,6 +288,7 @@ def test_the_upscaler_runtimes_get_their_owners_with_version_and_staged_licence(
     assert {Path(s).name for s in fsr.shipped} == {"amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll"}
     assert "statically" in dlss.note and "2.4.0" in fsr.note
     notices = tpn.write_notices(tmp_path / "product", report, version="1", cwd=repo, linux=False)
+    # DOCUMENT-CONTENT INVARIANT: the staged vendor licence is shipped verbatim in the generated notices.
     assert (notices / "NVIDIA_DLSS-310.9.16" / "LICENSE.txt").read_text(encoding="utf-8") == "NVIDIA RTX SDKs LICENSE"
     assert (notices / "AMD_FidelityFX_FSR-3.1.6" / "license.md").read_text(encoding="utf-8") == "AMD licence"
     readme = (notices / "README.txt").read_text(encoding="utf-8")
