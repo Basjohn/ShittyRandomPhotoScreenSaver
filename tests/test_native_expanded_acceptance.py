@@ -76,8 +76,14 @@ def _seam(monkeypatch, tmp_path, layers):
     monkeypatch.setattr(rs, 'uncovered_variants', lambda *args: [])
     monkeypatch.setattr(rs, 'fixture', lambda _mode: None)
     from tools.visualizer_replay.reactivity_settings import AcceptanceConfiguration, AcceptancePresentation
-    monkeypatch.setattr(identity, 'acceptance_configuration', lambda *args: AcceptanceConfiguration(
-        {'test': 'settings'}, AcceptancePresentation(mode, 'High')))
+    configuration = AcceptanceConfiguration({'test': 'settings'}, AcceptancePresentation(mode, 'High'))
+    monkeypatch.setattr(identity, 'acceptance_configuration', lambda *args: configuration)
+    # The seam's stored runs record no settings keys: they read a record naming the seam's own (11.2), so a compare
+    # here is judged by the newer-feature check as a stored run of today's keys is.
+    record = tmp_path / 'settings_keys.json'
+    record.write_text(json.dumps({'modes': {mode: sorted(identity.run_settings(mode, configuration))}}),
+                      encoding='utf-8')
+    monkeypatch.setattr(identity, 'LEGACY_SETTINGS_KEYS', record)
     monkeypatch.setattr(native, 'load', lambda *_: SimpleNamespace(info={'abi': 57}))
     monkeypatch.setattr(rs, 'module_identity', lambda *_: {'abi': 57, 'sha256': 'module', 'commit': 'commit'})
     manifest = {'format': corpus.FORMAT, 'recordings': {'test_owned': {
