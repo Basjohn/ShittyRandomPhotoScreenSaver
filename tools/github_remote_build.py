@@ -1382,7 +1382,9 @@ def run_remote_builds(
     def discover_linux(key: str, *, interrupted: bool = False) -> bool:
         """Bounded exact lookup for one accepted/possibly accepted request, never a redispatch."""
         deadline = visibility_deadline
+        started, attempts = clock(), 0
         while not interrupted and not cancelled() and clock() < deadline:
+            attempts += 1
             for existing in pending:
                 if existing not in runs and ALL_TARGETS[existing].platform != "linux-x86_64":
                     lookup_existing(existing)
@@ -1396,6 +1398,8 @@ def run_remote_builds(
                 break
             except (RemoteBuildError, ValueError, TypeError, KeyError, AttributeError) as exc:
                 pending.remove(key)
+                logs[key].write(f"Run lookup: attempt {attempts} after {clock() - started:.0f} s of "
+                                f"{deadline - started:.0f} s left at dispatch")
                 finish(key, 1, f"Linux run identity refused: {exc}. " + _pending_visibility(key, commit.sha, token))
                 return False
             if found is not None:
@@ -1426,6 +1430,8 @@ def run_remote_builds(
                        _pending_visibility(key, commit.sha, token), aborted=True)
             return False
         pending.remove(key)
+        logs[key].write(f"Run lookup: {attempts} exact lookups over {clock() - started:.0f} s listed no run of this "
+                        "request")
         finish(key, 1, _pending_visibility(key, commit.sha, token))
         return False
 
