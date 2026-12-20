@@ -42,6 +42,7 @@ from core.settings.visualizer_mode_registry import (
     get_preset_key,
     get_setting_prefixes,
     get_visualizer_view_pose_keys,
+    visualizer_setting_slice,
 )
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
@@ -67,9 +68,11 @@ GLOBAL_ALLOWED_KEYS = {"mode"}
 # ``monitor``) belong to the live spotify_visualizer section and must survive a
 # preset/Custom round-trip unchanged.
 # rainbow_enabled / rainbow_speed are now per-mode keys (e.g. spectrum_rainbow_enabled)
-# and match MODE_KEY_PREFIXES automatically. Kept out of GLOBAL_ALLOWED_KEYS so presets
-# only carry each mode's own rainbow state.
+# and are in their mode's slice (``visualizer_setting_slice``). Kept out of GLOBAL_ALLOWED_KEYS
+# so presets only carry each mode's own rainbow state.
 
+# Each mode's setting prefixes, for the preset-file and migration readers; which mode's slice a
+# key is in is ``visualizer_setting_slice``'s alone (``_is_key_for_mode``).
 MODE_KEY_PREFIXES: Dict[str, List[str]] = {
     mode_id: list(get_setting_prefixes(mode_id))
     for mode_id in VISUALIZER_MODE_IDS
@@ -92,14 +95,11 @@ def preset_artwork_keys(mode: str) -> tuple[str, ...]:
     return tuple(control.key for control in spec.controls if control.key not in pose)
 
 
-def _is_key_for_mode(key: str, prefixes: list[str]) -> bool:
-    if not prefixes:
-        return False
-    candidate = key
-    dotted_prefix = "widgets.spotify_visualizer."
-    if candidate.startswith(dotted_prefix):
-        candidate = candidate[len(dotted_prefix):]
-    return any(candidate.startswith(prefix) for prefix in prefixes)
+def _is_key_for_mode(key: str, mode: str) -> bool:
+    """Whether ``key`` (bare or dotted) is in ``mode``'s slice: the one owner, ``visualizer_setting_slice``, asked (a
+    shared key is no mode's)."""
+    owner = visualizer_setting_slice(key.removeprefix("widgets.spotify_visualizer."))
+    return owner is not None and owner == mode
 
 
 def _is_global_visualizer_key(key: str) -> bool:
@@ -120,7 +120,6 @@ def _filter_snapshot_payload_ownership(
     without retaining a layout compatibility path.
     """
 
-    prefixes = MODE_KEY_PREFIXES.get(mode_key, [])
     excluded_view_keys = frozenset(get_visualizer_view_pose_keys(mode_key))
     filtered: Dict[str, Any] = {}
     for key, value in payload.items():
@@ -129,13 +128,12 @@ def _filter_snapshot_payload_ownership(
             continue
         if key == "mode":
             filtered[key] = mode_key
-        elif _is_key_for_mode(key, prefixes):
+        elif _is_key_for_mode(key, mode_key):
             filtered[key] = deepcopy(value)
     return filtered
 
 
 def extract_visualizer_snapshot(mode_key: str, spotify_vis_config: Mapping[str, Any]) -> Dict[str, Any]:
-    prefixes = MODE_KEY_PREFIXES.get(mode_key, [])
     snapshot: Dict[str, Any] = {}
     for key, value in spotify_vis_config.items():
         if key == VISUALIZER_CUSTOM_STORAGE_KEY:
@@ -144,7 +142,7 @@ def extract_visualizer_snapshot(mode_key: str, spotify_vis_config: Mapping[str, 
             continue
         if key in get_visualizer_view_pose_keys(mode_key):
             continue
-        if _is_key_for_mode(key, prefixes) or _is_global_visualizer_key(key):
+        if _is_key_for_mode(key, mode_key) or _is_global_visualizer_key(key):
             snapshot[key] = deepcopy(value)
     return snapshot
 
@@ -317,10 +315,9 @@ def restore_visualizer_snapshot(
     from core.settings.visualizer_migrations import refuse_legacy_visualizer_input
     refuse_legacy_visualizer_input(payload, where="restore_visualizer_snapshot")
     payload = _filter_snapshot_payload_ownership(mode_key, payload)
-    prefixes = MODE_KEY_PREFIXES.get(mode_key, [])
     view_keys = frozenset(get_visualizer_view_pose_keys(mode_key))
     restored = {key: value for key, value in spotify_vis_config.items()
-                if key in payload or key in view_keys or not _is_key_for_mode(key, prefixes)}
+                if key in payload or key in view_keys or not _is_key_for_mode(key, mode_key)}
     changed = len(restored) != len(spotify_vis_config)
     for key, value in payload.items():
         if key in view_keys:
@@ -693,7 +690,6 @@ def _parse_preset_payload(
 
 
 def _filter_settings_for_mode(mode: str, sv_settings: Mapping[str, Any]) -> Dict[str, Any]:
-    prefixes = MODE_KEY_PREFIXES.get(mode, [])
     filtered: Dict[str, Any] = {}
 
     for key, value in sv_settings.items():
@@ -702,7 +698,7 @@ def _filter_settings_for_mode(mode: str, sv_settings: Mapping[str, Any]) -> Dict
             continue
         if key in get_visualizer_view_pose_keys(mode):
             continue
-        if any(key.startswith(prefix) for prefix in prefixes):
+        if visualizer_setting_slice(key) == mode:      # bare keys only: a dotted one is no mode's
             filtered[key] = value
         elif key in GLOBAL_ALLOWED_KEYS:
             filtered[key] = value
@@ -1190,7 +1186,6 @@ def apply_preset_to_config(mode: str, index: int, config: Dict[str, Any]) -> Dic
 
     # Use the same CLEAR-then-APPLY pattern as restore_visualizer_snapshot()
     # to ensure mode-specific keys are fully replaced, not merged
-    prefixes = MODE_KEY_PREFIXES.get(mode, [])
     cleaned = dict(config)
 
     # Framed translation is saved by the live-view owner too. Ordinary hydration must not replace a
@@ -1203,7 +1198,7 @@ def apply_preset_to_config(mode: str, index: int, config: Dict[str, Any]) -> Dic
     for key in list(cleaned.keys()):
         if key in view_keys or key in preset_settings:
             continue
-        if _is_key_for_mode(key, prefixes):
+        if _is_key_for_mode(key, mode):
             cleaned.pop(key, None)
     
     # Then: APPLY preset settings

@@ -122,16 +122,6 @@ class TestGlobalTransientClamp:
         assert worker._transient_mid == 0.1
         assert worker._transient_high == 0.05
 
-    def test_legacy_global_clamp_migration_baseline_is_1_5(self):
-        """Pin the retired global clamp only at its migration-contract owner."""
-        from core.settings.visualizer_settings_contract import resolve_visualizer_baselines
-
-        # EXACT-VALUE INVARIANT: 1.5 is the legacy global technical migration
-        # baseline, not a mutable current per-mode product default. Update this
-        # assertion only if the compatibility/migration contract intentionally changes.
-        baselines = resolve_visualizer_baselines(lambda _key, default: default)
-        assert baselines["transient_clamp"] == 1.5
-
     def test_kick_lane_reads_clamped_value(self):
         """Kick express lane should consume the already-clamped transient bass."""
         worker = _StubWorker()

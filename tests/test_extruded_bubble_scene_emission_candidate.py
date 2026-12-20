@@ -4,6 +4,8 @@ from __future__ import annotations
 from math import sqrt
 import random
 
+import pytest
+
 from tools.visualizer_replay.eb_simulation_support import simulation_module
 simulation_module()
 from core.settings.default_contract import require_canonical_default
@@ -33,20 +35,21 @@ def _start(controls, seed=53):
     return sim
 
 
-def test_emission_geometry_accepts_explicit_modes_and_legacy_missing_field():
+def test_emission_geometry_takes_each_explicit_mode_and_a_missing_field_fails_loudly():
     spec = require_mode_settings('extruded_bubble')
     choice = spec.control('extruded_bubble_emission_geometry')
     assert choice.choices == ('BEAM', 'SCENE')
     # Never assert the mutable authored canonical selection or any preset choice.
     params = {entry.key: require_canonical_default('widgets.spotify_visualizer.' + entry.key)
               for entry in spec.entries if entry.key.startswith('extruded_bubble_')}
+    for geometry in choice.choices:
+        params['extruded_bubble_emission_geometry'] = geometry
+        assert controls_from_parameters(params).emission_geometry == geometry
+    # An old saved object without the field is filled by the model's read (its canonical default) before any frame
+    # is installed: the runtime keeps no fallback of its own, so a frame missing it is a defect and fails.
     params.pop('extruded_bubble_emission_geometry')
-    # Old saved objects with no new field are admitted by the runtime's legacy
-    # fallback, regardless of what the user currently authors in Settings.
-    assert controls_from_parameters(params).emission_geometry == ExtrudedBubbleControls().emission_geometry
-    assert 'extruded_bubble_emission_geometry' not in params
-    params['extruded_bubble_emission_geometry'] = 'SCENE'
-    assert controls_from_parameters(params).emission_geometry == 'SCENE'
+    with pytest.raises(KeyError, match='extruded_bubble_emission_geometry'):
+        controls_from_parameters(params)
 
 
 def test_beam_retains_no_mature_interior_on_activation_while_scene_is_preaged():

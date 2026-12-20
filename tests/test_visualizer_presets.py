@@ -1651,3 +1651,24 @@ def test_malformed_curated_preset_is_skipped_without_crashing_reload(monkeypatch
     assert presets, "Reload should succeed even with malformed curated payloads"
     # Custom slot should still exist and remain last.
     assert presets[-1].is_custom is True
+
+
+def test_a_mode_snapshot_holds_exactly_its_slice_and_restoring_one_leaves_every_other_slice():
+    """The preset key filter asks the one owner of "which mode owns a key" (``visualizer_setting_slice``): a mode's
+    snapshot of the canonical section is its slice (view pose aside) plus ``mode``, and restoring an empty one clears
+    that slice alone (canonical defaults only: no preset is read)."""
+    from core.settings.default_contract import require_canonical_default
+    from core.settings.visualizer_mode_registry import (
+        VISUALIZER_MODE_IDS,
+        get_visualizer_view_pose_keys,
+        visualizer_setting_slice,
+    )
+
+    section = require_canonical_default("widgets.spotify_visualizer")
+    for mode in VISUALIZER_MODE_IDS:
+        owned = {key for key in section if visualizer_setting_slice(key) == mode
+                 and key not in set(get_visualizer_view_pose_keys(mode))}
+        assert owned
+        assert set(vp.extract_visualizer_snapshot(mode, section)) == owned | {"mode"}
+        restored = vp.restore_visualizer_snapshot(mode, section, {"mode": mode})
+        assert set(restored) == set(section) - owned

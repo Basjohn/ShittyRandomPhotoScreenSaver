@@ -44,7 +44,9 @@ def passage_intensity_from_body_bands(body_bands: tuple[float, float, float]) ->
 
 
 def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
-    """The simulation's controls from the mode's Settings values (``extruded_bubble_*``, as the spec admits them)."""
+    """The simulation's controls from the mode's Settings values (``extruded_bubble_*``, as the spec admits them).
+    Every value is read without a fallback: an installed frame carries every key, and the defaults are the canonical
+    authority's alone, so a missing key fails here rather than drawing with a value no setting holds."""
     def pair(key, scale=1.0):
         low, high = parameters[key]
         return float(low) * scale, float(high) * scale
@@ -56,15 +58,15 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
     return ExtrudedBubbleControls(
         large_count=pair("extruded_bubble_large_bubbles"),
         mid_count=pair("extruded_bubble_mid_bubbles"),
-        large_size=float(parameters.get("extruded_bubble_large_size", 1.0)),
-        small_size=float(parameters.get("extruded_bubble_small_size", 1.0)),
+        large_size=float(parameters["extruded_bubble_large_size"]),
+        small_size=float(parameters["extruded_bubble_small_size"]),
         size_variety=float(parameters["extruded_bubble_size_variety"]),
         doublets=float(parameters["extruded_bubble_doublets"]),
         wake_trails=float(parameters["extruded_bubble_wake_trails"]),
         columns=float(parameters["extruded_bubble_columns"]),
-        stream_lanes=float(parameters.get("extruded_bubble_stream_lanes", 0.0)),
+        stream_lanes=float(parameters["extruded_bubble_stream_lanes"]),
         bubble_spread=float(parameters["extruded_bubble_bubble_spread"]),
-        emission_geometry=str(parameters.get("extruded_bubble_emission_geometry", "BEAM")),
+        emission_geometry=str(parameters["extruded_bubble_emission_geometry"]),
         surface_scene=str(parameters["extruded_bubble_light_type"]) == "Sunlit Surface",
         stream_direction=stream_angles,
         stream_path=stream_path,
@@ -89,8 +91,8 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         small_pulse=pair("extruded_bubble_small_pulse"),
         sustained=float(parameters["extruded_bubble_sustained"]),
         smoothing=float(parameters["extruded_bubble_smoothing"]),
-        extra_calm=float(parameters.get("extruded_bubble_extra_calm", 0.0)),
-        decay=float(parameters.get("extruded_bubble_decay", 0.0)),
+        extra_calm=float(parameters["extruded_bubble_extra_calm"]),
+        decay=float(parameters["extruded_bubble_decay"]),
         collision=tuple(float(v) for v in parameters["extruded_bubble_collision"]),
         collision_scope=_SCOPES[str(parameters["extruded_bubble_collision_scope"])],
     )
@@ -112,11 +114,6 @@ class _ReadRecorder:
         value = self._values[key]
         self.reads.append((key, value))
         return value
-
-    def get(self, key, default=None):
-        value = self._values.get(key, _ABSENT)
-        self.reads.append((key, value))
-        return default if value is _ABSENT else value
 
 
 def onset_weight(onset) -> float:
@@ -142,8 +139,9 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
 
         The Settings values reach every capture as a fresh mapping, but they change only with an edit (or a live
         orbit, which no control reads), so the same controls are kept while every value the last resolution read
-        is strictly the same (``strictly_equal_render_value``); a key it read now missing, or now present, counts
-        as a change. A pure function of what it read, so the result is always what resolving afresh returns.
+        is strictly the same (``strictly_equal_render_value``); a key it read now missing counts as a change (and
+        resolving afresh then fails on it). A pure function of what it read, so the result is always what resolving
+        afresh returns.
         """
         cached = self._controls
         if cached is not None:
@@ -151,10 +149,7 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
             get = parameters.get
             for key, value in reads:
                 now = get(key, _ABSENT)
-                if now is _ABSENT or value is _ABSENT:
-                    if now is not value:
-                        break
-                elif not strictly_equal_render_value(now, value):
+                if now is _ABSENT or not strictly_equal_render_value(now, value):
                     break
             else:
                 return controls

@@ -395,8 +395,8 @@ def render_parameters(values: Mapping[str, Any]) -> dict[str, object]:
     config_applier._apply_spec_controls(host, {c.key: values[c.key] for c in spec.presentation_controls()},
                                         logical=False)
     host._scene3d_detail = scene3d_tier(values)
-    host._scene3d_vrs = bool(values.get("scene3d_vrs", False))   # the store's resolved toggle (settings_link)
-    host._scene3d_render_method = str(values.get("scene3d_render_method", "Native"))   # the whole-scene upscale, resolved alike
+    # The store's resolved quality features (settings_link), each off when the values hold none.
+    config_applier.install_scene3d_quality_features(host, values, missing_off=True)
     return config_applier.extruded_bubble_parameters(host, 0.0)
 
 

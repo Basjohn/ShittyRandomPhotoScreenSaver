@@ -243,13 +243,25 @@ def apply_presentation_vis_mode_kwargs(host: Any, kwargs: Dict[str, Any]) -> Non
         from rendering.gl_programs.scene3d import scene3d_detail
 
         host._scene3d_detail = scene3d_detail(kwargs['scene3d_detail']).name   # resolved upstream
-    if 'scene3d_vrs' in kwargs:
-        host._scene3d_vrs = bool(kwargs['scene3d_vrs'])   # the 3D Quality VRS toggle, resolved upstream
-    if 'scene3d_render_method' in kwargs:
-        host._scene3d_render_method = str(kwargs['scene3d_render_method'])   # Native or DLSS, resolved upstream
+    install_scene3d_quality_features(host, kwargs)   # the 3D Quality features, resolved upstream
 
     # --- Spec'd modes' renderer-only controls (core/settings/visualizer_mode_settings.py) ---
     _apply_spec_controls(host, kwargs, logical=False)
+
+
+def install_scene3d_quality_features(host, values, *, missing_off: bool = False) -> None:
+    """Each 3D quality feature's host attribute ``_scene3d_<feature>`` from the resolved ``scene3d_<feature>`` in
+    ``values`` (``QualityFeature.host_value``: a toggle a bool, a method its choice). A feature ``values`` lacks keeps
+    its attribute, or with ``missing_off`` is off (``QualityFeature.off``). Only the attributes: what each mode's frame
+    parameters carry of them is the mode's own rule (``extruded_bubble_parameters``, Waveform's capture)."""
+    from core.settings.scene3d_quality_features import QUALITY_FEATURES
+
+    for feature_id, feature in QUALITY_FEATURES.items():
+        key = f"scene3d_{feature_id}"
+        if key in values:
+            setattr(host, f"_{key}", feature.host_value(values[key]))
+        elif missing_off:
+            setattr(host, f"_{key}", feature.off)
 
 
 _SETTINGS_EPOCH = "_spec_settings_epoch"

@@ -15,25 +15,22 @@ from typing import Any, Dict
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_owned_mode_setting_keys
 
-# Retired shared/global technical defaults are compatibility signatures only.
-# They describe the old global-settings shape for migration helpers; they are
-# deliberately NOT current product defaults and must never feed live runtime.
-_LEGACY_GLOBAL_MIGRATION_BASELINES: dict[str, Any] = {
-    "bar_count": 32,
-    "adaptive_sensitivity": True,
-    "sensitivity": 1.0,
-    "dynamic_floor": True,
-    "manual_floor": 0.12,
-    "dynamic_range_enabled": False,
-    "agc_strength": 0.5,
-    "input_gain": 1.0,
-    "kick_lane_gain": 1.0,
-    "transient_pulse_gain": 1.0,
-    "transient_clamp": 1.5,
-    "audio_block_size": 0,
-}
-
-LEGACY_GLOBAL_TECHNICAL_KEYS: tuple[str, ...] = tuple(_LEGACY_GLOBAL_MIGRATION_BASELINES.keys())
+# The retired shared/global technical keys: a load migration strips them (``strip_legacy_global_technical_keys``) and
+# the hot path refuses them. Their old values are never read: technical state is mode-owned only.
+LEGACY_GLOBAL_TECHNICAL_KEYS: tuple[str, ...] = (
+    "bar_count",
+    "adaptive_sensitivity",
+    "sensitivity",
+    "dynamic_floor",
+    "manual_floor",
+    "dynamic_range_enabled",
+    "agc_strength",
+    "input_gain",
+    "kick_lane_gain",
+    "transient_pulse_gain",
+    "transient_clamp",
+    "audio_block_size",
+)
 LEGACY_GLOBAL_SHARED_VISUAL_KEYS: tuple[str, ...] = (
     "bar_fill_color",
     "bar_border_color",
@@ -344,15 +341,6 @@ def _coerce_bool(value: Any) -> bool:
     return bool(value)
 
 
-def _coerce_int(value: Any, fallback: int) -> int:
-    try:
-        if isinstance(value, bool):
-            return int(value)
-        return int(value)
-    except (TypeError, ValueError):
-        return int(fallback)
-
-
 def _coerce_float(value: Any, fallback: float) -> float:
     try:
         return float(value)
@@ -409,77 +397,6 @@ def resolve_spectrum_unique_colors(
         return _coerce_bool(global_legacy)
 
     return bool(fallback)
-
-
-def resolve_visualizer_baselines(read_value: Callable[[str, Any], Any]) -> dict[str, Any]:
-    """Resolve legacy shared technical values for visualizer migration only."""
-    return {
-        "bar_count": _coerce_int(read_value("bar_count", _LEGACY_GLOBAL_MIGRATION_BASELINES["bar_count"]), _LEGACY_GLOBAL_MIGRATION_BASELINES["bar_count"]),
-        "adaptive_sensitivity": _coerce_bool(
-            read_value("adaptive_sensitivity", _LEGACY_GLOBAL_MIGRATION_BASELINES["adaptive_sensitivity"])
-        ),
-        "sensitivity": _coerce_float(read_value("sensitivity", _LEGACY_GLOBAL_MIGRATION_BASELINES["sensitivity"]), _LEGACY_GLOBAL_MIGRATION_BASELINES["sensitivity"]),
-        "dynamic_floor": _coerce_bool(read_value("dynamic_floor", _LEGACY_GLOBAL_MIGRATION_BASELINES["dynamic_floor"])),
-        "manual_floor": _coerce_float(read_value("manual_floor", _LEGACY_GLOBAL_MIGRATION_BASELINES["manual_floor"]), _LEGACY_GLOBAL_MIGRATION_BASELINES["manual_floor"]),
-        "dynamic_range_enabled": _coerce_bool(
-            read_value("dynamic_range_enabled", _LEGACY_GLOBAL_MIGRATION_BASELINES["dynamic_range_enabled"])
-        ),
-        "agc_strength": _coerce_float(read_value("agc_strength", _LEGACY_GLOBAL_MIGRATION_BASELINES["agc_strength"]), _LEGACY_GLOBAL_MIGRATION_BASELINES["agc_strength"]),
-        "input_gain": _coerce_float(read_value("input_gain", _LEGACY_GLOBAL_MIGRATION_BASELINES["input_gain"]), _LEGACY_GLOBAL_MIGRATION_BASELINES["input_gain"]),
-        "kick_lane_gain": _coerce_float(read_value("kick_lane_gain", _LEGACY_GLOBAL_MIGRATION_BASELINES["kick_lane_gain"]), _LEGACY_GLOBAL_MIGRATION_BASELINES["kick_lane_gain"]),
-        "transient_pulse_gain": _coerce_float(
-            read_value("transient_pulse_gain", _LEGACY_GLOBAL_MIGRATION_BASELINES["transient_pulse_gain"]),
-            _LEGACY_GLOBAL_MIGRATION_BASELINES["transient_pulse_gain"],
-        ),
-        "transient_clamp": _coerce_float(
-            read_value("transient_clamp", _LEGACY_GLOBAL_MIGRATION_BASELINES["transient_clamp"]),
-            _LEGACY_GLOBAL_MIGRATION_BASELINES["transient_clamp"],
-        ),
-        "audio_block_size": _coerce_int(
-            read_value("audio_block_size", _LEGACY_GLOBAL_MIGRATION_BASELINES["audio_block_size"]),
-            _LEGACY_GLOBAL_MIGRATION_BASELINES["audio_block_size"],
-        ),
-    }
-
-
-def build_visualizer_mode_kwargs(
-    read_per_mode_value: Callable[[str, str, Any], Any],
-    baselines: Mapping[str, Any],
-) -> Dict[str, Any]:
-    """Build per-mode technical kwargs, using legacy shared values only as sparse migration fallback."""
-    kwargs: Dict[str, Any] = {}
-    for mode in VISUALIZER_MODE_IDS:
-        for key, coerce in PER_MODE_BASELINE_KEYS:
-            if key not in get_owned_mode_setting_keys(mode, "technical"):
-                continue
-            fallback = baselines.get(key, _LEGACY_GLOBAL_MIGRATION_BASELINES.get(key))
-            raw = read_per_mode_value(mode, key, fallback)
-            if coerce is bool:
-                kwargs[f"{mode}_{key}"] = _coerce_bool(raw)
-            elif coerce is int:
-                kwargs[f"{mode}_{key}"] = _coerce_int(raw, int(fallback))
-            elif coerce is float:
-                kwargs[f"{mode}_{key}"] = _coerce_float(raw, float(fallback))
-            else:
-                kwargs[f"{mode}_{key}"] = coerce(raw)
-
-    for mode, key, output_key, coerce in SPECIAL_PER_MODE_KEYS:
-        # Special per-mode controls never existed as retired shared/global keys.
-        # Their missing-value authority is therefore the current canonical
-        # product default, not a compatibility literal in this contract module.
-        fallback = require_canonical_default(
-            f"widgets.spotify_visualizer.{output_key}"
-        )
-        raw = read_per_mode_value(mode, key, fallback)
-        if coerce is bool:
-            kwargs[output_key] = _coerce_bool(raw)
-        elif coerce is int:
-            kwargs[output_key] = _coerce_int(raw, int(fallback))
-        elif coerce is float:
-            kwargs[output_key] = _coerce_float(raw, float(fallback))
-        else:
-            kwargs[output_key] = coerce(raw)
-    return kwargs
 
 
 def strip_legacy_global_technical_keys(
