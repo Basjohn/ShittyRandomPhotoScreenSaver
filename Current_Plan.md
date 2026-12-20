@@ -162,22 +162,22 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   agree with their members); (b) done 20 Dec (proposal 2, [its
   section](Docs/Future_Work/Settings_Architecture_For_Growth.md#2-writes-declare-what-they-change): the prepared steps
   follow every write of their inputs, the Settings exit compares only the changed slices, the overlays publish only when
-  their inputs changed; step 4 measured and not worth building); (c) proposal 6, one control registry, after 2 since its
-  declarations carry 2's dependencies; alongside (b)-(c), Box 4's Phase 2 remainder by the Workhorse with the Auditor
-  reading each batch (`owner_render_parity`'s worker scene, `onboarding_preview_foundry`, the eight test files, then the
-  GL hosts deleted and the suite's wall-time review); (d) box 10a; (e) Linux FSR parity (Linux_Plan B), after (c) or
-  when a lane is idle; then box 10's primitives. The 3D Quality page is accepted as built, Auto included (operator, 19
-  Dec late: "We can leave Auto with the current visual design improvements"); its cards no longer flash windows at a
-  Settings open (R-310). O starts or stops a 3D visualizer's auto-rotate (operator, 19 Dec). **Resume (20 Dec ~05:30;
-  operator: work every remaining step and defect in the best order, stop only when the next task is a new primitive,
-  then leave a detailed handoff):** the full build of `f9f1a8fe8` is in (every job green). (c) proposal 6's remainder
-  (its guard test, three tidies, three side defects the map found: Extruded Bubble's renderer fallbacks, two dead
-  contract functions, a test leaving profiles in `tests_tmp_appdata`) is with the Opus helper on its own branch, for the
-  lead to review and merge. Box 4's Phase 2 (batch 4b and 5) is with the Workhorse, the Auditor to read it. 10a: the C++
-  frame-phase stamps are built (ABI 81, `5b2520129`), their module building on GitHub; then their live test and a frame
-  trace check. (e) Linux FSR: SDK 2.4 ships no Vulkan shader compiler, so the route is our own generator (DXC to SPIR-V
-  with samplers at binding 320, reflection, AMD's header format; Linux_Plan's box), proven on Linux in the Debian lane.
-  Then the WSL2 Extruded Bubble Kelp check, Small_Changes 4.5's two leftovers, the handoff.
+  their inputs changed; step 4 measured and not worth building); (c) done 20 Dec (proposal 6, one control registry);
+  after 2 since its declarations carry 2's dependencies; alongside (b)-(c), Box 4's Phase 2 remainder by the Workhorse
+  with the Auditor reading each batch (`owner_render_parity`'s worker scene, `onboarding_preview_foundry`, the eight
+  test files, then the GL hosts deleted and the suite's wall-time review); (d) box 10a; (e) Linux FSR parity (Linux_Plan
+  B), after (c) or when a lane is idle; then box 10's primitives. The 3D Quality page is accepted as built, Auto
+  included (operator, 19 Dec late: "We can leave Auto with the current visual design improvements"); its cards no longer
+  flash windows at a Settings open (R-310). O starts or stops a 3D visualizer's auto-rotate (operator, 19 Dec). **Resume
+  (20 Dec ~09:00; operator: work every remaining step and defect in the best order, stop only when the next task is a
+  new primitive, then leave a detailed handoff and start a full build):** (c) done (proposal 6's remainder merged,
+  `8f4047c36`); box 4's Phase 2 batches 4b and 5 merged with the Auditor's round and the four leftovers (`44f422ad8`;
+  the native compare's own Vulkan host stays, since moving it means a re-baseline); (d) 10a's stamps proven live and
+  closed; (e) Linux FSR built from AMD's source and proven in the Debian lane (`01e3dc17d`), its Linux native module
+  building on GitHub. The box 4 full suite (5260 s) found two reds, both fixed: a load-sensitive replay deadline
+  (`615535b56`) and Bubble's one-draw plateau guard (`beced3b0c`). Left before the primitives: box 4's wall-time review
+  (Workhorse), Small_Changes 4.5's two leftovers (Opus helper), the WSL2 Extruded Bubble Kelp check on the new Linux
+  module (lead), then the handoff and the full build.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
