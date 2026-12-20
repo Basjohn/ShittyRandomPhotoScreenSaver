@@ -83,15 +83,14 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   context-menu pairing) are listed in `Docs/TestSuite.md`, "State that leaks between tests in one process". Find the
   earlier tests that leave process state, give each test its own root and fix it at that owner. Every other copy of this
   defect in the plan is this box.
-- [ ] **Run the in-process suite on Vulkan, the default** (18 Dec; operator: "The default back end is Vulkan!!! OGL is
-  fallback only.") `tests/conftest.py` asks for OpenGL, so in-process Qt Quick tests exercise the fallback. Naming no
-  backend there turned 514 tests in the 243 Qt Quick and native files red: on Vulkan every window needs the native core,
-  which no test process starts (`start_quick_backend` after the application), and the GL transition tests need a GL
-  process. Start the core once a worker, then let `tests/run_chunked.py` group the files whose subject is the OpenGL
-  fallback into OpenGL processes. Done when the suite runs on Vulkan with the fallback's files in their own processes,
-  and `conftest.py` names no backend. The same move covers the tools still on OpenGL by name since Vulkan became the
-  default (18 Dec), where the subject is not OpenGL itself: the six `tools/qtquick_*_smoke.py` (they show a QQuickWindow
-  the core does not host).
+- [~] **Run the in-process suite on Vulkan, the default** (18 Dec; operator: "The default back end is Vulkan!!! OGL is
+  fallback only.") Landed on its branch, 20 Dec: `conftest.py` names no backend and starts the core once a process
+  (`start_quick_backend` after the `QApplication`); the fallback's own files are declared in `tests/opengl_process.py`
+  (none today) for OpenGL processes of their own in `tests/run_chunked.py`; the six `tools/qtquick_*_smoke.py` were
+  already on `NativeHiddenScene` (batches 2 and 4). What changed and the slices' counts:
+  [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md#the-in-process-suite-on-vulkan-20-dec). Left: the lead's
+  wide gate on Vulkan; the Extruded Spectrum mirror finding ([SideDefects](SideDefects.md)); the Linux lane on Vulkan
+  (its core-loading fixture went, the lane is not yet run there).
   - [ ] The Visualizer Capture Studio (`tools/visualizer_capture_studio.py`, which runs `tools/release_media.py`) fails
         on captures that need Vulkan (operator, 18 Dec: "seems to fail on Vulkan only captures and I think that's
         because of it expect OGL"). First suspects: its renderers run OpenGL, and `expanded_visualizer_evidence.py` and

@@ -124,8 +124,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   Vulkan have landed (git history; [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md),
   [Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md),
   [Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md) hold what they decided). Left, in order: the in-process
-  suite onto Vulkan (Small_Changes box 4: `tests/conftest.py` still pins OpenGL; the wall-time review is done, three
-  batches at a time), then box 10's primitives. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The
+  suite onto Vulkan (Small_Changes box 4: `conftest.py` names no backend on its branch, 20 Dec; left, the lead's wide
+  gate on Vulkan and the Extruded Spectrum mirror finding; the wall-time review is done, three batches at a time), then
+  box 10's primitives. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The
   operator leaves the order to the lead (19 Dec). The settings cost contracts (`CONTRACTS` in
   `tests/test_settings_visualizer_route_write_cost.py`) gate every settings step: a step that makes a path cheaper
   lowers its line in the same commit.

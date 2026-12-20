@@ -15,6 +15,10 @@ from pathlib import Path
 
 #: File names under ``tests/``, each with the reason its subject is the OpenGL fallback.
 OPENGL_PROCESS_FILES: dict[str, str] = {
+    # None today (20 Dec): every check whose subject is the fallback runs in a child process it starts on OpenGL
+    # (``test_native_hidden_host_owns_no_window``, ``test_qtquick_bootstrap``'s window probes, ``native_gl_warm_child``)
+    # or on a GL context of its own (the GLSL compile checks, the Python GL renderers' tests), so it runs in any
+    # process. The Python render nodes the earlier OpenGL processes served went with N5.2h.
 }
 
 

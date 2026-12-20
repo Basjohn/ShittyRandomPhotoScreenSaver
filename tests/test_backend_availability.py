@@ -102,7 +102,7 @@ def test_an_unported_mode_starts_the_next_enabled_ported_one_and_never_a_disable
     assert modes.resolve_backend_mode(requested, disabled) is None
 
 
-def test_the_cycle_never_reaches_a_mode_without_a_renderer(monkeypatch):
+def test_the_cycle_never_reaches_a_mode_without_a_renderer(monkeypatch, run_on):
     from rendering.quick import bootstrap
     from rendering.quick.visualizer.double_click_admission import (
         next_visualizer_mode_id,
@@ -112,6 +112,7 @@ def test_the_cycle_never_reaches_a_mode_without_a_renderer(monkeypatch):
     enabled = _enabled()
     first, last = enabled[0], enabled[-1]
     _ported_modes(monkeypatch, {first, last})
+    run_on("opengl")                       # the control's run: every mode has a renderer on OpenGL
     on_opengl = visualizer_mode_cycle_order(first, None)
     assert len(on_opengl) == len(modes.iter_visualizer_mode_descriptors()) - 1               # control: every mode
     monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: "vulkan")
