@@ -167,8 +167,13 @@ vec3 basinMoonLightDirection(vec3 eye) {
     vec3 right=cross(vec3(0.0,1.0,0.0),towardViewer);
     if (dot(right,right)<1e-5) right=cross(vec3(0.0,0.0,1.0),towardViewer);
     right=normalize(right);
-    float angle=clamp(uMoonPhase,0.0,1.0)*6.28318530718;
-    return normalize(right*sin(angle)-towardViewer*cos(angle));
+    float phase=clamp(uMoonPhase,0.0,1.0);
+    // sin(2*pi*phase) from the reduced argument nearest its zero, so the new, half and full phases light the Moon
+    // exactly symmetrically: sin(pi) is not 0 in float32, and a driver's sin near pi left a lopsided half Moon
+    // (20 Dec, Mesa d3d12: rims 3e-6 apart).
+    float side=phase<0.25 ? sin(6.28318530718*phase)
+             : (phase>0.75 ? sin(6.28318530718*(phase-1.0)) : sin(3.14159265359*(1.0-2.0*phase)));
+    return normalize(right*side-towardViewer*cos(6.28318530718*phase));
 }
 // The lit face leaves its bloom room, so it keeps its own colour.
 const float MOON_FACE = 0.95;

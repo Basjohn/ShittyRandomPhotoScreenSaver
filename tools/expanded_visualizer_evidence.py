@@ -601,6 +601,7 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
                         Image.fromarray(host.read(), "RGBA").convert("RGB").save(
                             sequence_out / f"frame_{(index - sequence[0]) // stride:04d}.png")
                 if sequence is None:
+                    _drawn_once_warm(scene, host)
                     rgba = host.read()
                     presentation = scene.visualizer_item.presentation
                     lit = float((rgba[..., :3].max(axis=2) > 24).mean())
@@ -618,6 +619,30 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
     finally:
         host.close()
     return results
+
+
+#: How long a still waits for the core to finish the mode's pipelines and draw (a cold start on a slow driver).
+WARM_SECONDS = 30.0
+
+
+def _drawn_once_warm(scene: Any, host: Any) -> None:
+    """Render the held frame until the core has drawn it with no pipeline still warming: the core draws nothing while
+    a mode's pipelines warm, and a still read before that is the empty card (20 Dec: Extruded Bubble's on Linux, whose
+    driver took about 1 s for its pipelines, against 48 ms on Windows)."""
+    import time
+
+    item = scene.visualizer_item
+    route = None if item is None else item.native_route
+    deadline = time.monotonic() + WARM_SECONDS
+    while True:
+        composite = None if route is None else route.trace_composite
+        status = None if composite is None else composite.content_status()
+        if status is None or (status.warm_pending == 0 and status.draws > 0):
+            return
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"the core did not draw the mode within {WARM_SECONDS:.0f} s (draws {status.draws}, "
+                               f"warm pending {status.warm_pending})")
+        host.render()
 
 
 # ------------------------------------------------------------------------------------------------------- CLI
