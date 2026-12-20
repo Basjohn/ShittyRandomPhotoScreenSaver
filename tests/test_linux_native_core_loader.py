@@ -11,10 +11,25 @@ import pytest
 from rendering.native import linux_runtime as runtime, loader
 
 
+def _inspectable_maps() -> tuple:
+    """This process's mappings without the ones that cannot be inspected: the suite's own process runs a graphics
+    backend whose WSL drivers report foreign inodes (20 Dec). Those refusals are proved in a Qt-only child
+    (``test_linux_native_dependency_origins``); these tests prove the own-image and closure rules."""
+    return tuple(image for image in _REAL_MAPS() if not image.error)
+
+
+_REAL_MAPS = runtime.mapped_libraries
+
+
+@pytest.fixture
+def inspectable_maps(monkeypatch):
+    monkeypatch.setattr(runtime, 'mapped_libraries', _inspectable_maps)
+
+
 @pytest.fixture
 def identity(tmp_path, monkeypatch):
     expected = runtime.bound_pyside_origins()
-    images = runtime.mapped_libraries()
+    images = _inspectable_maps()
     paths = {}
     for name in (*expected, 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6', 'libvulkan.so.1'):
         matches = [image for image in images if image.facts is not None and image.facts.soname == name]
@@ -91,7 +106,7 @@ def test_bad_file_is_refused_before_any_candidate_import(tmp_path, monkeypatch):
         loader.load(tmp_path)
 
 
-def test_missing_dependency_is_refused_before_candidate_execution(tmp_path, monkeypatch):
+def test_missing_dependency_is_refused_before_candidate_execution(tmp_path, monkeypatch, inspectable_maps):
     from tests.test_native_core_elf_check import _image
     path = tmp_path / f'{loader.MODULE_NAME}.abi3.so'
     path.write_bytes(_image().replace(b'libc.so.6', b'lost.so.6'))

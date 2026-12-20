@@ -1,16 +1,22 @@
 """Actual Linux mapped-file identity controls; no native candidate is imported."""
 import os
 
-from rendering.native.elf_check import read_elf
-from rendering.native.linux_runtime import bound_pyside_origins, dependency_problems, mapped_libraries
+from rendering.native.linux_runtime import bound_pyside_origins, mapped_libraries
+
+
+def _child(check: str) -> None:
+    """The whole-process check in a child that maps Qt and nothing graphic (``linux_mapped_identity_child.py``)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    child = Path(__file__).with_name('linux_mapped_identity_child.py')
+    done = subprocess.run([sys.executable, str(child), check], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0 and done.stdout.strip() == 'OK', done.stdout + done.stderr
 
 
 def test_bound_qt_dependency_closure_and_origins():
-    expected = bound_pyside_origins()
-    loaded = mapped_libraries()
-    candidate = read_elf(expected['libQt6Quick.so.6'])
-    assert dependency_problems(candidate, loaded, expected) == []
-    assert all(any(image.facts and image.facts.soname == name for image in loaded) for name in expected)
+    _child('closure')
 
 
 def test_deleted_changed_and_escaped_map_paths_refuse(tmp_path):
@@ -26,30 +32,8 @@ def test_deleted_changed_and_escaped_map_paths_refuse(tmp_path):
         assert len(observed) == 1 and observed[0].facts is None and observed[0].error
 
 
-def test_live_posix_semaphore_and_deleted_data_mapping_do_not_poison_qt_origins(tmp_path):
-    import mmap
-    import multiprocessing
-    from pathlib import Path
-
-    expected = bound_pyside_origins()
-    # fork context creates the normal immediately-unlinked POSIX semaphore on Linux;
-    # no child is spawned and this fixture owns the semaphore's entire lifetime.
-    semaphore = multiprocessing.get_context('fork').Semaphore(1)
-    data = tmp_path / 'shared-data'
-    data.write_bytes(b'fixture data'.ljust(mmap.PAGESIZE, b'\0'))
-    with data.open('r+b') as handle, mmap.mmap(handle.fileno(), 0) as mapping:
-        data.unlink()
-        lines = Path('/proc/self/maps').read_text().splitlines()
-        assert any('/dev/shm/sem.' in line and '(deleted)' in line and 'x' not in line.split()[1]
-                   for line in lines), 'fixture must exercise an actual unlinked POSIX semaphore mapping'
-        assert any(str(data) + ' (deleted)' in line for line in lines)
-        assert mapping[:7] == b'fixture'
-        assert semaphore.acquire(timeout=1)
-        semaphore.release()
-        loaded = mapped_libraries()
-        icu_data = [image for image in loaded if image.facts and (image.facts.soname or '').startswith('libicudata.so')]
-        assert icu_data, 'the actual Qt dependency closure must retain its data-only ICU ELF provider'
-        assert dependency_problems(read_elf(expected['libQt6Quick.so.6']), loaded, expected) == []
+def test_live_posix_semaphore_and_deleted_data_mapping_do_not_poison_qt_origins():
+    _child('semaphore')
 
 
 def test_executable_jit_memfd_is_judged_by_its_mapped_bytes(tmp_path):

@@ -604,8 +604,8 @@ def load(module_dir: Path | None = None) -> NativeCore:
         from rendering.native import linux_runtime
         # Reuse the one Qt/native/CPython ABI gate. Linux's ELF and native-origin checks replace MSVC only.
         core = checked(module, running_qt, runtime_problems=lambda _path, _msc: [])
-        if admitted:
-            return core
+        if imported and _ADMITTED_LINUX_IMAGE and _ADMITTED_LINUX_IMAGE[0] == Path(imported).resolve():
+            return core                 # the image this process admitted (an explicit folder imports nothing again)
         try:
             if not imported:
                 raise ValueError("the imported module names no own-image file")
@@ -614,6 +614,7 @@ def load(module_dir: Path | None = None) -> NativeCore:
             problems = [f"native origin inspection failed: {exc}"]
         if problems:
             raise NativeCoreUnavailable(f"{MODULE_NAME}'s Linux runtime: {problems[0]}")
-        _ADMITTED_LINUX_IMAGE[:] = [Path(imported).resolve()]
+        if not _ADMITTED_LINUX_IMAGE:   # a process holds one image of the module: the first one admitted
+            _ADMITTED_LINUX_IMAGE.append(Path(imported).resolve())
         return core
     return checked(module, running_qt)

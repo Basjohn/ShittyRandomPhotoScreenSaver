@@ -38,12 +38,20 @@ def test_the_built_module_loads_for_this_processes_qt_and_abi(core):
     assert core.module.QT_VERSION == core.qt_version and core.module.__version__ == core.version
     assert core.path.resolve() == MODULE_FILE.resolve()
     loaded = core.info["loaded_modules"]
+    if sys.platform == "linux":                                   # the Qt the bound PySide6 maps, by SONAME
+        from rendering.native.linux_runtime import bound_pyside_origins
+
+        for soname, origin in bound_pyside_origins().items():
+            assert Path(loaded[soname]).resolve() == origin.resolve(), soname
+        return
     import PySide6
 
     for dll in ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Qml.dll", "Qt6Quick.dll"):
         assert Path(loaded[dll]).resolve().parent == Path(PySide6.__file__).resolve().parent, dll
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the MSVC runtime rule reads a PE image; Linux's ELF rule is "
+                                                    "tests/test_linux_native_core_loader.py")
 def test_the_built_module_imports_no_stl_dll_and_a_runtime_new_enough(core):
     imports = runtime_check.read_imports(core.path)
     assert not [dll for dll in imports if dll.startswith(runtime_check.STL_PREFIX)]
