@@ -157,7 +157,9 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
             live._drop_quick_visualizer_preparation()
             _takeover_owner_retired(live)
         else:
-            # The first click of a run is prepared too, once the first activation has settled.
+            # The first click of a run is prepared too, once the first activation has settled; from now every write of
+            # its inputs prepares again.
+            live._watch_prepared_step_inputs()
             live._prepare_quick_visualizer_next_steps()
 
     def _record_unit(unit: Any) -> None:
@@ -351,6 +353,49 @@ SETTINGS_EXIT_FADE_OUT_MS = 800
 # every click of the 19 Dec hidden run. Counting swaps waits out slow frames by itself (~0.5 s at 90 Hz).
 _NEXT_CLICK_SETTLE_FRAMES = 45
 
+#: The stored inputs a prepared preset step is resolved from (``core.settings.visualizer_prepared_steps``): the Visualizer
+#: section and the Custom cache, as the store names their changes (a structured root's changed child, or below it).
+_PREPARED_STEP_INPUTS = ("widgets.spotify_visualizer", "visualizer_custom_presets")
+
+
+def _touches_prepared_step_inputs(keys) -> bool:
+    """Whether a store change named by ``keys`` replaced a prepared step's inputs (a reload, or a whole ``widgets`` root
+    that was no mapping, replaced everything)."""
+    from core.settings.session_changes import STORE_RELOADED
+
+    for key in keys:
+        if key in (STORE_RELOADED, "widgets"):
+            return True
+        for prefix in _PREPARED_STEP_INPUTS:
+            if key == prefix or key.startswith(prefix + "."):
+                return True
+    return False
+
+
+class _PreparedStepInputsWatch(QObject):
+    """Settings proposal 2's first listener: every write that replaces a prepared step's inputs asks for the steps
+    again, whatever wrote them (a Settings save, an orbit save, a route save that publishes no notice, a reset).
+
+    ``observe`` is the store's change observer: it runs under the store's lock on the writing thread, so it only posts;
+    ``posted`` is queued to the GUI thread, where the display manager prepares again once its window settles."""
+
+    posted = Signal()
+
+    def __init__(self, manager: Any) -> None:
+        super().__init__()
+        self._manager = weakref.ref(manager)
+        self.posted.connect(self._run, Qt.ConnectionType.QueuedConnection)
+
+    def observe(self, keys, _previous) -> None:
+        if _touches_prepared_step_inputs(keys):
+            self.posted.emit()
+
+    def _run(self) -> None:
+        manager = self._manager()
+        if manager is not None:
+            manager.visualizer_settings_written()
+
+
 class _PresentedFrameCountdown(QObject):
     """Calls ``fired`` once a window has presented ``count`` frames: one queued connection to its ``frameSwapped``
     while counting, dropped at zero or when disarmed or re-armed. An event count, never a timer or a poll; ``fired``
@@ -501,6 +546,11 @@ class DisplayManager(QObject):
     _pause_state = PauseState()
     # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
     _settings_session_lowered = False
+    # The store observer of a prepared step's inputs while a Visualizer is admitted (``_watch_prepared_step_inputs``).
+    _prepared_step_inputs_watch: tuple[Any, Any] | None = None
+    # The stored Visualizer section's shared slice the overlays were last published from (``_publish_expanded_overlays``;
+    # settings proposal 2 step 3): every input they publish lives there.
+    _published_overlay_inputs: Any = None
     # The displays whose ordinary widgets a Settings-exit renewal hid (weak references), revealed after the unpark.
     # The Settings exit's coordinated reveal (``_start_settings_exit_reveal``): pending from the renewal's gate close until
     # it starts after the unpark; callbacks run once it ends or is cancelled (the session's re-freeze).
@@ -2130,11 +2180,30 @@ class DisplayManager(QObject):
 
         self._refresh_all_quick_context_menus()
 
-    def apply_live_expanded_overlays(self) -> None:
+    def apply_live_expanded_overlays(self, *, unless_unchanged: bool = False) -> None:
         """Publish the stored ``fullscreen_overlays`` to the scene (every option, the active preset's name, the media
-        model), which includes the display style refresh: the one route a fresh bind's takeover creation also uses."""
+        model), which includes the display style refresh: the one route a fresh bind's takeover creation also uses.
 
+        ``unless_unchanged`` (the engine's settings route, settings proposal 2 step 3): nothing when the stored section's
+        shared slice is the very object the last publish read, so a write that changed only a mode's own slice (an orbit
+        save, a look edit) publishes nothing. The store keeps a slice's identity while nothing in it changes."""
+
+        if unless_unchanged:
+            inputs = self._overlay_inputs()
+            if inputs is not None and inputs is self._published_overlay_inputs:
+                return
         self._publish_expanded_overlays()
+
+    def _overlay_inputs(self) -> Any:
+        """The stored Visualizer section's shared slice, which holds every input the overlays publish (their options,
+        the mode, its preset index, the preset references); None when the store cannot say."""
+
+        from core.settings.sliced_roots import SHARED_SLICE
+
+        peek = getattr(self.settings_manager, "peek_store_key", None)
+        section = peek("widgets.spotify_visualizer") if callable(peek) else None
+        slices = getattr(section, "slices", None)
+        return slices.get(SHARED_SLICE) if isinstance(slices, Mapping) else None
 
     def has_visualizer_card(self) -> bool:
         """Whether a Visualizer owner is admitted."""
@@ -2508,28 +2577,38 @@ class DisplayManager(QObject):
             self._submit_quick_visualizer_next_steps()     # no window that presents: prepare now
 
     def _drop_quick_visualizer_preparation(self) -> None:
-        """The admission ended: a countdown still running never starts a job."""
+        """The admission ended: a countdown still running never starts a job, and writes no longer prepare."""
 
         countdown = self._quick_visualizer_settle_edge
         if countdown is not None:
             countdown.disarm()
+        watch, self._prepared_step_inputs_watch = self._prepared_step_inputs_watch, None
+        if watch is not None and callable(watch[1]):
+            watch[1]()
+
+    def _watch_prepared_step_inputs(self) -> None:
+        """Observe the store for writes of a prepared step's inputs (``_PreparedStepInputsWatch``), once per admission."""
+
+        store = self.settings_manager
+        if self._prepared_step_inputs_watch is not None or store is None:
+            return
+        observe = getattr(store, "observe_store_changes", None)
+        if not callable(observe):
+            return
+        watch = _PreparedStepInputsWatch(self)
+        self._prepared_step_inputs_watch = (watch, observe(watch.observe))
 
     def visualizer_settings_written(self) -> None:
-        """The Visualizer section or its Custom presets were written (the engine's settings route): every prepared
-        step was resolved from the old ones, so prepare again once the window settles."""
+        """The Visualizer section or its Custom presets were written (``_PreparedStepInputsWatch``, on the GUI thread):
+        every prepared step was resolved from the old ones, so prepare again once the window settles. Not while
+        Settings is open: the Visualizer is parked and its exit admits a new one, which prepares at its admission."""
 
         if self._quick_visualizer_owner is None or self._retired:
             return
-        from core.threading.manager import ThreadManager
-
-        manager_ref = weakref.ref(self)
-
-        def _written() -> None:
-            manager = manager_ref()
-            if manager is not None and manager._quick_visualizer_owner is not None:
-                manager._prepare_quick_visualizer_next_steps()
-
-        ThreadManager.run_on_ui_thread(_written)       # a write may come from any thread; the count is the GUI's
+        pause = getattr(self, "_pause_state", None)
+        if pause is not None and PAUSE_SETTINGS_SESSION in pause.reasons:
+            return
+        self._prepare_quick_visualizer_next_steps()
 
     def _submit_quick_visualizer_next_steps(self) -> None:
         """The preparation job itself: one at a time; asked again while one runs, one more follows it."""
@@ -5446,12 +5525,13 @@ class DisplayManager(QObject):
             resolve_expanded_overlay_config,
         )
 
+        self._published_overlay_inputs = self._overlay_inputs()
         scene = unit.runtime.scene_controller
         self.refresh_expanded_display_style()
         configure = getattr(scene, "set_visualizer_expanded_overlay_config", None)
         if callable(configure):
-            # Only the key the options are resolved from: this runs on every widgets write (the engine's settings
-            # route), where a copy of the whole section cost ~5-14 ms of GUI time per preset click.
+            # Only the key the options are resolved from: the engine's settings route runs this on a write that changed
+            # the section's shared slice, where a copy of the whole section cost ~5-14 ms of GUI time per preset click.
             configure(resolve_expanded_overlay_config(
                 {"fullscreen_overlays": self._visualizer_setting("fullscreen_overlays")}))
         announce = getattr(scene, "announce_visualizer_preset", None)

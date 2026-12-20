@@ -43,6 +43,7 @@ __all__ = [
     "slice_members",
     "slice_stored",
     "sliced_roots",
+    "keys_of_changed_slices",
     "split_section",
 ]
 
@@ -305,6 +306,25 @@ def split_section(root: SlicedRoot, flat: Mapping[str, Any], previous: Any = Non
         else:
             slices[slice_id] = FrozenDict(items)
     return SlicedSection.of(flat, FrozenDict(slices))
+
+
+def keys_of_changed_slices(old: Any, new: Any) -> set[str] | None:
+    """The keys a compare of two stored sections of one sliced root needs to look at: those of every slice whose object
+    differs between them (both sides' keys of it). A slice the store kept is the same object, so nothing in it changed
+    and none of its keys is named. None when either side is not a ``SlicedSection`` or their slice ids differ: the
+    caller compares every key."""
+    if not (isinstance(old, SlicedSection) and isinstance(new, SlicedSection)):
+        return None
+    before, after = old.slices, new.slices
+    if before.keys() != after.keys():
+        return None
+    keys: set[str] = set()
+    for slice_id, values in after.items():
+        previous = before[slice_id]
+        if values is not previous:
+            keys.update(values)
+            keys.update(previous)
+    return keys
 
 
 def slice_stored(key: str, old: Any, new: Any) -> Any:

@@ -381,3 +381,77 @@ def QCoreApplication_process():
     from PySide6.QtCore import QCoreApplication
 
     QCoreApplication.processEvents()
+
+
+def _orbit_saver(tmp_path):
+    """A steppable mode with a camera, its saver admitted (watching its inputs) and its steps prepared."""
+    from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
+
+    mode = next(mode for mode in _steppable_modes() if get_visualizer_view_pose_keys(mode))
+    store = _manager(tmp_path, mode)
+    manager, owner, compute = _saver(store, mode)
+    manager._quick_visualizer_unit = None                             # no window: a request prepares at once
+    manager._watch_prepared_step_inputs()
+    manager._prepare_quick_visualizer_next_steps()
+    assert compute.submitted == ["visualizer_next_click"]
+    return mode, store, manager, owner, compute
+
+
+def _orbit_save(store, mode):
+    """What an orbit save stores (``DisplayManager._write_quick_visualizer_view``): the mode's pose, turned a little."""
+    from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
+
+    section = store.get("widgets.spotify_visualizer")
+    pose = {key: section[key] for key in get_visualizer_view_pose_keys(mode)}
+    turn = next(key for key in pose if key.endswith("_turn"))
+    pose[turn] = float(pose[turn]) + 7.0
+    store.write_visualizer_view(mode, pose)
+
+
+def test_an_orbit_save_prepares_again_so_the_next_click_resolves_nothing(tmp_path, monkeypatch, qt_app):
+    """Settings proposal 2, step 1 (20 Dec): a view write replaces the section a step was prepared from, and before the
+    store watch nothing prepared again (its notice is a dotted leaf the engine's route never matched), so the next
+    click resolved on the GUI thread (~8 ms against ~3, at a 90 Hz frame of 11 ms)."""
+    mode, store, manager, owner, compute = _orbit_saver(tmp_path)
+    _orbit_save(store, mode)
+    QCoreApplication_process()                                         # the watch's post is queued to the GUI thread
+    assert compute.submitted == ["visualizer_next_click", "visualizer_next_click"]
+    from core.settings import visualizer_runtime_preset_cycle as cycle_module
+
+    def no_resolve(*_args, **_kwargs):
+        raise AssertionError("the click resolved its step on the GUI thread")
+    monkeypatch.setattr(cycle_module, "resolve_next_visualizer_runtime_preset", no_resolve)
+    monkeypatch.setattr(activation_module, "resolve_visualizer_mode_activation", no_resolve)
+    assert manager._request_quick_visualizer_preset_change(1) is True and owner.requests
+
+
+def test_a_silent_route_write_or_a_custom_presets_write_prepares_again(tmp_path, qt_app):
+    mode, store, manager, _owner, compute = _orbit_saver(tmp_path)
+    widgets = dict(store.get_widgets_map())
+    section = dict(widgets["spotify_visualizer"])
+    section["monitor"] = "2" if section.get("monitor") != "2" else "1"
+    widgets["spotify_visualizer"] = section
+    store.set_widgets_map(widgets, emit_change=False)                  # a route save publishes no notice
+    QCoreApplication_process()
+    assert compute.submitted.count("visualizer_next_click") == 2
+    store.set(VISUALIZER_CUSTOM_STORAGE_KEY, {**dict(store.get(VISUALIZER_CUSTOM_STORAGE_KEY, {})), mode: {}})
+    QCoreApplication_process()
+    assert compute.submitted.count("visualizer_next_click") == 3
+
+
+def test_another_widgets_write_settings_open_or_an_ended_admission_never_prepare(tmp_path, qt_app):
+    from engine.pause_owner import PAUSE_SETTINGS_SESSION
+
+    mode, store, manager, _owner, compute = _orbit_saver(tmp_path)
+    store.set("widgets.clock.enabled", not store.get("widgets.clock.enabled", True))
+    QCoreApplication_process()
+    assert compute.submitted == ["visualizer_next_click"]             # not the Visualizer's inputs
+    manager._pause_state = SimpleNamespace(reasons={PAUSE_SETTINGS_SESSION})
+    _orbit_save(store, mode)
+    QCoreApplication_process()
+    assert compute.submitted == ["visualizer_next_click"]             # parked: the exit's new owner prepares
+    manager._pause_state = SimpleNamespace(reasons=set())
+    manager._drop_quick_visualizer_preparation()                       # the admission ends: the watch goes
+    _orbit_save(store, mode)
+    QCoreApplication_process()
+    assert compute.submitted == ["visualizer_next_click"] and manager._prepared_step_inputs_watch is None

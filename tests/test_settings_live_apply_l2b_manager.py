@@ -276,3 +276,53 @@ def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(tw
     assert heard                                                              # and the style refresh ran with it
     manager._quick_visualizer_owner = None
     manager._quick_visualizer_unit = None
+
+
+def test_the_routes_overlay_publish_runs_only_when_the_shared_slice_changed(two_displays, settings_manager):
+    """Settings proposal 2 step 3: ``apply_live_expanded_overlays(unless_unchanged=True)`` (the engine's settings route)
+    publishes nothing after a write that changed only a mode's own slice, and publishes after a write to what the
+    overlays read; without ``unless_unchanged`` (the Settings close, a takeover) it always publishes. Values are moved
+    from whatever they hold."""
+    from core.settings.stored_values import SlicedSection
+
+    manager = two_displays
+    manager._quick_visualizer_owner = SimpleNamespace(
+        is_retired=False, controller=SimpleNamespace(mode_id=_two_modes()[0]),
+        set_expanded_display_style=lambda _style: True)
+    manager._quick_visualizer_unit = manager.displays[0]
+    published: list = []
+    real = manager._publish_expanded_overlays
+    manager._publish_expanded_overlays = lambda: published.append(1) or real()
+    try:
+        manager.apply_live_expanded_overlays()
+        assert published == [1]
+
+        section = settings_manager.peek_store_key("widgets.spotify_visualizer")
+        assert isinstance(section, SlicedSection)
+        mode_key, value = next((key, value) for values in section.slices.values() if values is not section.slices["shared"]
+                               for key, value in values.items() if type(value) is bool)
+        settings_manager.set(f"widgets.spotify_visualizer.{mode_key}", not value)
+        manager.apply_live_expanded_overlays(unless_unchanged=True)
+        assert published == [1], "a mode slice write published the overlays"
+
+        manager.apply_live_expanded_overlays()
+        assert published == [1, 1], "the unconditional publish was skipped"
+
+        size = settings_manager.get("widgets.spotify_visualizer.fullscreen_overlays.font_size")
+        settings_manager.set("widgets.spotify_visualizer.fullscreen_overlays.font_size", int(size) + 2)
+        manager.apply_live_expanded_overlays(unless_unchanged=True)
+        assert published == [1, 1, 1], "an overlay write did not publish"
+    finally:
+        manager._quick_visualizer_owner = None
+        manager._quick_visualizer_unit = None
+
+
+def test_every_input_the_overlays_publish_is_in_the_shared_slice():
+    """The skip above holds only while the overlays read nothing from a mode's slice: their options, the mode, each
+    mode's preset index and the preset references are all shared keys."""
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, visualizer_setting_slice
+    from widgets.spotify_visualizer.expanded_overlays import active_preset_display_name_keys
+
+    for mode_id in VISUALIZER_MODE_IDS:
+        for key in ("fullscreen_overlays", *active_preset_display_name_keys(mode_id)):
+            assert visualizer_setting_slice(key) is None, (mode_id, key)

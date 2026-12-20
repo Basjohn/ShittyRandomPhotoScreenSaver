@@ -206,13 +206,14 @@ def test_the_display_managers_route_hands_the_stored_style_to_the_owner(tmp_path
 def test_a_settings_change_reaches_the_display_manager_through_the_engines_route():
     """The engine's ``settings.changed`` route (the bridge of ``SettingsManager.settings_changed``) publishes the
     expanded overlays (``apply_live_expanded_overlays``, aa407b412) for a write of the Visualizer section or the record,
-    and for nothing else; never while a Settings session is open (its close presents them)."""
+    and for nothing else; never while a Settings session is open (its close presents them). It asks for the publish
+    only when the overlays' inputs changed (``unless_unchanged``, settings proposal 2 step 3)."""
     from types import SimpleNamespace
 
     from engine.screensaver_engine import ScreensaverEngine
 
     calls = []
-    manager = SimpleNamespace(apply_live_expanded_overlays=lambda: calls.append(1))
+    manager = SimpleNamespace(apply_live_expanded_overlays=lambda *, unless_unchanged: calls.append(unless_unchanged))
     for session, key, expected in ((None, "widgets.spotify_visualizer.fullscreen_overlays", 1),
                                    (None, "widgets.spotify_visualizer", 1), (None, "widgets", 1),
                                    (None, "widgets.clock.enabled", 0), (None, "accessibility.dimming.enabled", 0),
@@ -221,6 +222,7 @@ def test_a_settings_change_reaches_the_display_manager_through_the_engines_route
         engine = SimpleNamespace(display_manager=manager, _settings_session=session)
         ScreensaverEngine._on_settings_changed(engine, SimpleNamespace(data={"key": key, "value": None}))
         assert len(calls) == expected, (key, session)
+        assert all(calls), "the route asked for an unconditional publish"
 
 
 
