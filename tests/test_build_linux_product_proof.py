@@ -141,7 +141,9 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, ref
     payload = artifact / "release/linux/native_module"
     (payload / "shaders").mkdir(parents=True)
     (payload / "_srpss_native_core.abi3.so").write_bytes(b"module")
-    (artifact / "remote_build_manifest.json").write_text("{}")
+    # The manifest lists the module, as every admitted one does (the packager ships what it lists).
+    (artifact / "remote_build_manifest.json").write_text(
+        '{"files": {"release/linux/native_module/_srpss_native_core.abi3.so": {"bytes": 6, "sha256": "x"}}}')
     monkeypatch.setattr(linux_build, "_app_version", lambda: "0.0.0")
     monkeypatch.setattr(linux_build, "nuitka_arguments", lambda *args: ["fake-compile"])
     monkeypatch.setattr(linux_build, "_write_payload_extras", lambda *args: None)

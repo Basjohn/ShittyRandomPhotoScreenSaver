@@ -754,6 +754,33 @@ def bundle_bzip_runtime(dist: Path, *, runner=subprocess.run,
     return receipt
 
 
+NATIVE_PAYLOAD_PREFIX = "release/linux/native_module/"
+
+
+def stage_native_payload(native_artifact: Path, native_dest: Path) -> list[Path]:
+    """Copy every file the native module's manifest lists under its payload folder into the dist's ``rendering/native``:
+    the extension module, its shader packs and the upscaler runtimes and licences the core loads from its own folder
+    (``Docs/Guides/Upscalers_DLSS_FSR.md``). The manifest is the one list, the same one ``linux_product_proof`` checks
+    byte for byte, so a runtime the module gains ships without a change here. A listed file that is missing refuses."""
+    manifest = json.loads((native_artifact / "remote_build_manifest.json").read_text(encoding="utf-8"))
+    placed = []
+    for name in sorted(manifest.get("files", {})):
+        if not name.startswith(NATIVE_PAYLOAD_PREFIX):
+            continue  # Build logs are provenance, not shipped runtime files.
+        relative = Path(name.removeprefix(NATIVE_PAYLOAD_PREFIX))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise SystemExit(f"[LINUX-BUILD] Unsafe native payload manifest path: {name}")
+        source = native_artifact / name
+        if not source.is_file():
+            raise SystemExit(f"[LINUX-BUILD] The native manifest lists {name} but the artifact lacks it")
+        destination = native_dest / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        placed.append(Path(shutil.copy2(source, destination)))
+    if not any(path.name == "_srpss_native_core.abi3.so" for path in placed):
+        raise SystemExit("[LINUX-BUILD] The native manifest does not list the extension module")
+    return placed
+
+
 def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", *,
           native_artifact: Path | None = None, native_run_id: str = "", native_run_attempt: str = "", native_run_receipt: Path | None = None,
           product_commit: str = "") -> Path:
@@ -781,9 +808,7 @@ def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", 
     produced.rename(dist)
     native_dest = dist / "rendering" / "native"
     native_dest.mkdir(parents=True, exist_ok=True)
-    payload = native_artifact / "release" / "linux" / "native_module"
-    shutil.copy2(payload / "_srpss_native_core.abi3.so", native_dest)
-    shutil.copytree(payload / "shaders", native_dest / "shaders", dirs_exist_ok=True)
+    stage_native_payload(native_artifact, native_dest)
     shutil.copy2(native_artifact / "remote_build_manifest.json", native_dest)
     (native_dest / "product_native_identity.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
     _write_payload_extras(dist, profile)
