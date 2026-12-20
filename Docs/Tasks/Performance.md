@@ -252,6 +252,18 @@ is historical. Separate runs do not establish the cause of the difference.
   reference load did not form, so that take is a CPU-starvation case, not game60. The generator must report a load that
   did not form as a failure (and stop), never as `ready`.
 
+- [ ] **Pixel-identical cut candidates from the 18 Dec survey** (operator, 18 Dec: "document any other potential cuts
+  you eyeball as you work"; per pass at display-wide 4K, D1 hidden, `live_check/20261218_*`). Waveform: the scene's
+  reload around the transparency run (its own render pass borrows the scene's emission and depth), the Vulkan clear
+  draw at the scene's first run (a whole 4K 2x draw where a pass clear would do), the floor pre-pass (0.9 ms), the
+  floor's fog volume read twice. Neon Lake: the basin surface, about a third of the scene run (shader work; the sky
+  behind the basin measured not worth its marking, `shockwave_grid/live_check/20261218_neon_abl_*`). Extruded Bubble:
+  the shafts' light-grid march (fewer steps where the grid is empty). Landed from the same survey: Waveform's sky after
+  its floor (-8.3 %), the VRS toggles (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp rock 2x1),
+  Extruded Bubble's defocus sprite cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and dropped: a
+  stencil mark for the transparency resolve (identical, no saving), Extruded Bubble's near-layer gate (identical, never
+  closed live), the defocus gather's tile skip or scissor (at most 1.3 ms once the sprites were culled).
+
 ## 8.0 Shared per-frame work
 
 - [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even

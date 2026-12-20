@@ -184,6 +184,24 @@ bool Host::setGpuTimer(const GpuTimerConfig &config, QString *error)
     return true;
 }
 
+bool Host::setPhaseStamps(bool on, QString *error)
+{
+    if (!m_driver) {
+        *error = QStringLiteral("the host is not attached");
+        return false;
+    }
+    m_driver->setPhaseStamps(on);
+    return true;
+}
+
+QList<PhaseStamp> Host::takePhaseStamps(qint64 *dropped)
+{
+    *dropped = 0;
+    if (m_driver)
+        return m_driver->takePhaseStamps(dropped);
+    return m_lastDriver ? m_lastDriver->takePhaseStamps(dropped) : QList<PhaseStamp>();
+}
+
 QList<GpuTimingSample> Host::takeGpuSamples()
 {
     if (m_driver)

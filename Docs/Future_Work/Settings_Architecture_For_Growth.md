@@ -338,20 +338,28 @@ What remains is the delivery: **the store names the slices and keys a revision c
 what reaches them.** Identity gives the delta for free: the store keeps every unchanged slice the same object
 (`share_unchanged`, `split_section`), so the changed slices are the ones whose object differs, and the changed keys are
 `changed_keys` over those slices. It rides beside `ChangeSet.keys` (which the disk writer, the session journal and the
-observers read), never in it. Steps, each with its gate:
+observers read), never in it. **Built 20 Dec (steps 1-3; step 4 measured, not built):**
 
-1. The store computes the delta where `slice_stored` runs and carries it on `ChangeSet`; it reaches listeners once per
-   revision, after the set. First consumer: the prepared preset steps are prepared again when the shared slice or the
-   running mode's slice changed (a view write, an orbit save, dropped them, and the next preset click resolved cold,
-   about 8 against 3 ms). Gate: a cost contract line for the prepared step after an orbit save, with its control; the
-   change-set, sliced-root, no-disk and prepared-step tests. No activation input moves, so no L check.
-2. The Settings exit's classifier compares only the changed slices and asks `visualizer_setting_slice` which mode owns
-   a key (today it scans prefixes, a second owner). Same plans, same renewal. Gate: the Settings exit tests with
-   unchanged classification, and a counted compare.
-3. The engine's settings route reacts only to what reaches it: the overlay publish and the re-prepare on a delta that
-   names them, not on every widget's write. Gate: the overlay and prepared-step tests.
-4. Only if measured worth it: a smaller `VIS_SET_MODE` payload for a preset step (the session still runs the whole
-   activation). Gate: the payload measured first, then the worker gate, the parity tests and a scoped L check.
+1. **The prepared steps follow their inputs.** A store observer, held by the display manager while a Visualizer is
+   admitted (`_PreparedStepInputsWatch`), posts one re-preparation after any write to the Visualizer section or the
+   Custom cache, on every path (a Settings save, an orbit save, a silent route write, a reset), skipped while Settings
+   is open (the exit's new owner prepares its own). The store's exact change keys are the delta it needs. The engine
+   route's two calls, which fired on every widget's write and missed orbit saves, are gone. Guards:
+   `tests/test_visualizer_prepared_steps.py` (an orbit save, then a click that resolves nothing on the GUI thread),
+   with a control.
+2. **The Settings exit compares only the changed slices.** `sliced_roots.keys_of_changed_slices` names the keys of the
+   slices whose object differs between two stored sections; `settings_live_apply._changed_leaves` compares only
+   those, and which mode a leaf belongs to is `visualizer_setting_slice`'s answer (plus `preset_<mode>`), not a second
+   prefix scan. Same classification. Guards: `tests/test_settings_exit_compare_slices.py` (a counted compare, the
+   agreement with the prefixes, the same plan as over every leaf), with a control.
+3. **The engine's settings route publishes the overlays only when their inputs changed.** Every input the overlays
+   publish (their options, the mode, its preset index, the references) is in the shared slice, so
+   `apply_live_expanded_overlays(unless_unchanged=True)` skips a write that kept that slice's object (an orbit save, a
+   look edit). The close and a takeover still publish unconditionally. Guards: `test_settings_live_apply_l2b_manager.py`
+   (the skip, with a control, and the shared-slice membership) and `test_expanded_display_style_switch.py`.
+4. **Not built: the payload is small.** `VIS_SET_MODE`'s payload pickles in under 0.25 ms for every mode but Neon Lake
+   (its terrain: 354 KiB, 0.78 ms), measured 20 Dec over each mode's first preset. A smaller payload would save
+   less than a millisecond on one mode's click and change the worker's activation input, so it is not worth it.
 
 Not without the operator's word: an in-place logical, source or technical delta; a preset step without its
 activation; Settings edits live while Settings is open, or a delta in place of the exit's renewal.
@@ -677,6 +685,18 @@ come:
 
 A new primitive then adds declarations instead of hand-wiring six places, and a test can check that every stored key
 has exactly one declaration.
+
+**Checked against the code 20 Dec (the Opus helper's map, lead-read):** mostly built. A per-mode control is two
+declarations: its value in `default_settings.py` and its control in `visualizer_mode_settings.py`'s spec, from which the
+model's fields and admission, the normaliser, the Settings and Studio rows, the appliers, Custom and preset membership
+and the `Needs` gating are generated. Its renderer sites (the uniform mapping and the shader) are the renderer's own and
+no registry generates them. A 3D quality feature has two hand sites (its host attribute in `config_applier.py` and
+`extruded_bubble_adapter.py`). One claim above was wrong: the reactivity digest's names are the renderer's uniform
+names and block layouts, not settings declarations; generating them from a registry would move every digest, so they
+stay with the renderer. What remains: the guard test (every stored Visualizer key has exactly one declaration, every
+Custom row key one of its model's own rules, every `scene3d` key one tier or feature key; canonical defaults only), the
+feature host attributes installed in one loop, `TECHNICAL_STORED_TYPES` derived from `PER_MODE_BASELINE_KEYS`, and the
+preset key filter asking `visualizer_setting_slice`. No stored key is renamed and nothing the core receives changes.
 
 ### 7. No Python worker threads for CPU work in the GUI process
 

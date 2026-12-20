@@ -88,6 +88,7 @@ set(_sources
     src/module.cpp
     src/host_adapter.cpp
     src/frame_driver.cpp
+    src/phase_stamps.cpp
     src/probe_pass.cpp
     src/load_pass.cpp
     src/gpu_timer.cpp

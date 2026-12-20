@@ -142,7 +142,18 @@ manifest and the existing Windows contract; unavailable process measurements rem
   lead fetches them from AMD's official FidelityFX SDK repository). Build those into the Linux core (or a bridge like
   `srpss_ngx`) at the same FSR version and Quality mode, with the same Render Method contract, `upscaler_facts` and
   licence staging. Proof: the Linux module's `upscaler_facts` reports FSR available and the packaged Linux probe ships
-  what the manifest lists. Guide: [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md).
+  what the manifest lists. Guide: [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md). **Read 20 Dec (the SDK's
+  v2.4.0 tree):** the source is all there: the FFX API (`api/internal/ffx_api.cpp`), the FSR 3.1 provider
+  (`upscalers/fsr3/internal/ffx_provider_fsr3upscale.cpp`), the upscaler and the Vulkan backend
+  (`backend/vk/ffx_vk.cpp`, `ffx_backends_vk.cpp`); no CMake and no shader compiler. `ffx_fsr3upscaler_shaderblobs.cpp`
+  includes 40 permutation headers (ten passes, each plain, `wave64`, `16bit` and `wave64_16bit`). AMD's FidelityFX
+  shader compiler that makes them (`FidelityFX_SC.exe` with its `dxcompiler.dll` and `glslangValidator.exe`, Windows)
+  ships in the same official repository at v1.1.4 (`sdk/tools/binary_store`), with the FSR 3 upscaler's arguments
+  (`sdk/include/FidelityFX/gpu/fsr3upscaler/CMakeCompileFSR3UpscalerShaders.txt`: six 0/1 options, 64 permutations a
+  pass; the Vulkan ones in `sdk/src/backends/vk/CMakeShadersFSR3Upscaler.txt`). Plan: a Windows job in the Linux
+  module's workflow fetches that compiler pinned by hash and generates the headers from v2.4.0's HLSL; the Linux job
+  builds the API, provider, upscaler and backend into one `libamd_fidelityfx_loader_vk.so` (the loader name the core
+  already asks for, `upscalers.cpp`), which staging places beside the module with FSR's licence.
 
 #### C. Prove runtime in Debian and CI, not just a successful import
 
