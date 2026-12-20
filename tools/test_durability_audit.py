@@ -61,6 +61,20 @@ _PRESET_INFRASTRUCTURE_FILES = frozenset(
 _PRESET_FILENAME_RE = re.compile(r"^preset_\d+[^/\\]*\.json$", re.IGNORECASE)
 _EXACT_MARKERS = ("DURABILITY: exact", "EXACT-VALUE INVARIANT")
 
+# ast.walk of the same function node runs a dozen times per test function (and nested functions repeat it for
+# every enclosing one); the descendants of a node never change, so each node's walk is made once per file.
+# The entry keeps the node itself alive so a recycled id() can never answer for another node.
+_WALK_CACHE: dict[int, tuple[ast.AST, list[ast.AST]]] = {}
+
+
+def _walk(node: ast.AST) -> list[ast.AST]:
+    entry = _WALK_CACHE.get(id(node))
+    if entry is None or entry[0] is not node:
+        entry = (node, list(ast.walk(node)))
+        _WALK_CACHE[id(node)] = entry
+    return entry[1]
+
+
 _DOC_CONTENT_MARKERS = ("DOCUMENT-CONTENT INVARIANT",)
 
 # Unlike semantic geometry or test-owned fixtures, today's QML visual recipe
@@ -83,7 +97,7 @@ _MUTABLE_RECIPE_PROPERTIES = frozenset({
 def _literal_fixture_names(function: ast.AST) -> set[str]:
     """Names assigned literal test-owned strings, not live source reads."""
     found: set[str] = set()
-    for node in ast.walk(function):
+    for node in _walk(function):
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
         if not isinstance(node.value, (ast.Constant, ast.JoinedStr)):
@@ -98,7 +112,7 @@ def _literal_fixture_names(function: ast.AST) -> set[str]:
 def _assert_has_unowned_recipe_pin(
     node: ast.Assert, function: ast.AST, fixture_names: set[str]
 ) -> bool:
-    for compare in ast.walk(node.test):
+    for compare in _walk(node.test):
         if not isinstance(compare, ast.Compare) or len(compare.ops) != 1:
             continue
         lhs, rhs = compare.left, compare.comparators[0]
@@ -131,7 +145,7 @@ def _assert_has_unowned_recipe_pin(
             and call.args and isinstance(call.args[0], ast.Constant)
             and call.args[0].value == lhs.args[0].value
             and call.lineno < node.lineno
-            for call in ast.walk(function)
+            for call in _walk(function)
         )
         if not independently_authored:
             return True
@@ -175,7 +189,7 @@ def _is_markdown_read(node: ast.AST) -> bool:
         return False
     constants = {
         child.value
-        for child in ast.walk(func.value)
+        for child in _walk(func.value)
         if isinstance(child, ast.Constant) and isinstance(child.value, str)
     }
     return any(value.lower().endswith(".md") for value in constants)
@@ -183,7 +197,7 @@ def _is_markdown_read(node: ast.AST) -> bool:
 
 def _markdown_text_names(node: ast.AST) -> set[str]:
     names: set[str] = set()
-    for child in ast.walk(node):
+    for child in _walk(node):
         if not isinstance(child, (ast.Assign, ast.AnnAssign)):
             continue
         value = child.value
@@ -197,10 +211,10 @@ def _markdown_text_names(node: ast.AST) -> set[str]:
 
 
 def _assert_reads_markdown_prose(assert_node: ast.Assert, markdown_names: set[str]) -> bool:
-    if any(_is_markdown_read(child) for child in ast.walk(assert_node.test)):
+    if any(_is_markdown_read(child) for child in _walk(assert_node.test)):
         return True
     referenced = {
-        child.id for child in ast.walk(assert_node.test) if isinstance(child, ast.Name)
+        child.id for child in _walk(assert_node.test) if isinstance(child, ast.Name)
     }
     return bool(referenced.intersection(markdown_names))
 
@@ -256,7 +270,7 @@ def _literal_mapping_string_keys(node: ast.AST) -> tuple[str, ...]:
 def _function_string_constants(node: ast.AST) -> set[str]:
     return {
         child.value
-        for child in ast.walk(node)
+        for child in _walk(node)
         if isinstance(child, ast.Constant) and isinstance(child.value, str)
     }
 
@@ -275,7 +289,7 @@ def _is_named_curated_theme_oracle(node: ast.AST) -> bool:
     )
     return named and 'themes' in values and any(
         isinstance(n, ast.Name) and n.id in {'ROOT', '__file__'}
-        for n in ast.walk(node)
+        for n in _walk(node)
     )
 
 
@@ -284,11 +298,11 @@ def _has_art_value_assert(node: ast.AST) -> bool:
     # only assertions about the hand-authored contents (colour, shadow, etc.)
     # are forbidden from using a shipped theme as oracle.
     artistic_fields = {'colors', 'shadows', 'gradients', 'backdrop'}
-    for item in ast.walk(node):
+    for item in _walk(node):
         if isinstance(item, ast.Assert):
             if any(
                 isinstance(sub, ast.Constant) and sub.value in artistic_fields
-                for sub in ast.walk(item.test)
+                for sub in _walk(item.test)
             ):
                 return True
     return False
@@ -300,7 +314,7 @@ def _uses_repo_authored_preset_path(node: ast.AST) -> bool:
     has_named_preset = any(_PRESET_FILENAME_RE.match(value) for value in constants)
     has_repo_anchor = any(
         isinstance(child, ast.Name) and child.id in {"ROOT", "__file__"}
-        for child in ast.walk(node)
+        for child in _walk(node)
     )
     return has_catalogue and has_named_preset and has_repo_anchor
 
@@ -310,7 +324,7 @@ def _uses_repo_authored_preset_path(node: ast.AST) -> bool:
 def _canonical_default_names(node: ast.AST) -> set[str]:
     assignments: list[tuple[list[ast.AST], ast.AST]] = []
     names: set[str] = set()
-    for child in ast.walk(node):
+    for child in _walk(node):
         if not isinstance(child, (ast.Assign, ast.AnnAssign)):
             continue
         value = child.value
@@ -348,7 +362,7 @@ _AUTHORED_DEFAULT_SOURCE_PIN = re.compile(
 def _default_source_text_names(function: ast.AST) -> set[str]:
     """Recognize tests reading shipped editable defaults as text/JSON."""
     names: set[str] = set()
-    for node in ast.walk(function):
+    for node in _walk(function):
         if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
             continue
         value = node.value
@@ -363,7 +377,7 @@ def _default_source_text_names(function: ast.AST) -> set[str]:
             and isinstance(value.func, ast.Attribute)
             and value.func.attr == "dumps"
             and any(isinstance(child, ast.Call) and isinstance(child.func, ast.Name)
-                    and child.func.id == "build_defaults_snapshot" for child in ast.walk(value))
+                    and child.func.id == "build_defaults_snapshot" for child in _walk(value))
         )
         if is_canonical_source or is_canonical_json:
             for target in target_nodes:
@@ -375,7 +389,7 @@ def _default_source_text_names(function: ast.AST) -> set[str]:
 def _assert_copies_shipped_default_text(assertion: ast.Assert, names: set[str]) -> bool:
     if not names:
         return False
-    for compare in ast.walk(assertion.test):
+    for compare in _walk(assertion.test):
         if not isinstance(compare, ast.Compare) or not any(
             isinstance(op, ast.In) for op in compare.ops
         ):
@@ -383,11 +397,11 @@ def _assert_copies_shipped_default_text(assertion: ast.Assert, names: set[str]) 
         # Bound to an actual shipped source or serialized canonical tree, not
         # a test-owned settings object coincidentally named "defaults".
         if not any(isinstance(child, ast.Name) and child.id in names
-                   for child in ast.walk(compare)):
+                   for child in _walk(compare)):
             continue
         if any(isinstance(child, ast.Constant) and isinstance(child.value, str)
                and _AUTHORED_DEFAULT_SOURCE_PIN.search(child.value)
-               for child in ast.walk(compare)):
+               for child in _walk(compare)):
             return True
     return False
 
@@ -418,13 +432,13 @@ def _source_parsing_canonical_helpers(tree: ast.AST) -> set[str]:
     authorities; their body must actually point to the canonical source file.
     """
     found: set[str] = set()
-    for node in ast.walk(tree):
+    for node in _walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         constants = _function_string_constants(node)
         has_canonical_name = any(
             isinstance(child, ast.Name) and child.id == "DEFAULT_SETTINGS"
-            for child in ast.walk(node)
+            for child in _walk(node)
         ) or "DEFAULT_SETTINGS" in constants
         if "core/settings/default_settings.py" in constants and has_canonical_name:
             found.add(node.name)
@@ -438,11 +452,11 @@ def _canonical_source_snapshot_names(node: ast.AST) -> set[str]:
         return set()
     if "DEFAULT_SETTINGS" not in constants and not any(
         isinstance(child, ast.Name) and child.id == "DEFAULT_SETTINGS"
-        for child in ast.walk(node)
+        for child in _walk(node)
     ):
         return set()
     names: set[str] = set()
-    for assignment in ast.walk(node):
+    for assignment in _walk(node):
         if not isinstance(assignment, (ast.Assign, ast.AnnAssign)):
             continue
         value = assignment.value
@@ -460,7 +474,7 @@ def _canonical_snapshot_names(node: ast.AST, local_getters: set[str] | None = No
     names: set[str] = set()
     local_getters = local_getters or set()
     assignments: list[tuple[list[ast.AST], ast.AST]] = []
-    for child in ast.walk(node):
+    for child in _walk(node):
         if not isinstance(child, (ast.Assign, ast.AnnAssign)):
             continue
         value = child.value
@@ -537,7 +551,7 @@ def _canonical_monitor_catalog_findings(function: ast.AST, path: Path) -> list[F
                         if container and container[0] == "mapping":
                             authored.add(container[1])
             elif isinstance(statement, ast.Assert):
-                for comparison in ast.walk(statement.test):
+                for comparison in _walk(statement.test):
                     if not (isinstance(comparison, ast.Compare) and len(comparison.ops) == 1
                             and isinstance(comparison.ops[0], ast.In)):
                         continue
@@ -580,14 +594,14 @@ def _registry_derived_names(node: ast.AST) -> set[str]:
         "iter_quick_transition_implementations",
         "get_transition_setting_names",
     }
-    for child in ast.walk(node):
+    for child in _walk(node):
         if not isinstance(child, (ast.Assign, ast.AnnAssign)):
             continue
         value = child.value
         if value is None:
             continue
         refs = {
-            ref.id for ref in ast.walk(value)
+            ref.id for ref in _walk(value)
             if isinstance(ref, ast.Name)
         }
         if not refs.intersection(authority_names):
@@ -621,9 +635,10 @@ def audit_test_file(path: Path) -> list[Finding]:
     source = path.read_text(encoding="utf-8")
     lines = source.splitlines()
     tree = ast.parse(source, filename=str(path))
+    _WALK_CACHE.clear()
     findings: list[Finding] = []
 
-    for node in ast.walk(tree):
+    for node in _walk(tree):
         if isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], (ast.Eq, ast.NotEq, ast.Is, ast.IsNot)):
             sides = [node.left, *node.comparators]
             if any(_is_require_canonical_default(side) for side in sides) and any(_is_literal(side) for side in sides):
@@ -637,7 +652,7 @@ def audit_test_file(path: Path) -> list[Finding]:
                         )
                     )
 
-    for node in ast.walk(tree):
+    for node in _walk(tree):
         literal_modes: tuple[str, ...] = ()
         if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
             literal_modes = _literal_strings(node)
@@ -674,7 +689,7 @@ def audit_test_file(path: Path) -> list[Finding]:
     local_canonical_getters = (
         _source_parsing_canonical_helpers(tree) if parses_shipped_defaults else set()
     )
-    for node in ast.walk(tree):
+    for node in _walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         canonical_default_names = _canonical_default_names(node)
@@ -684,7 +699,7 @@ def audit_test_file(path: Path) -> list[Finding]:
         findings.extend(_canonical_monitor_catalog_findings(node, path))
         markdown_names = _markdown_text_names(node)
         literal_fixture_names = _literal_fixture_names(node)
-        for assertion in ast.walk(node):
+        for assertion in _walk(node):
             if (isinstance(assertion, ast.Assert)
                     and _assert_has_unowned_recipe_pin(assertion, node, literal_fixture_names)):
                 findings.append(Finding(
@@ -695,7 +710,7 @@ def audit_test_file(path: Path) -> list[Finding]:
             _default_source_text_names(node)
             if parses_shipped_defaults or "build_defaults_snapshot" in source else set()
         )
-        for child in ast.walk(node):
+        for child in _walk(node):
             if not isinstance(child, ast.Assert):
                 continue
             if _assert_copies_shipped_default_text(child, shipped_default_source_names):
@@ -717,7 +732,7 @@ def audit_test_file(path: Path) -> list[Finding]:
                     )
                 )
 
-        for child in ast.walk(node):
+        for child in _walk(node):
             if not (
                 isinstance(child, ast.Compare)
                 and len(child.ops) == 1
@@ -741,10 +756,10 @@ def audit_test_file(path: Path) -> list[Finding]:
 
         # A branch that *interprets* an authored value is not an oracle.
         # Only asserted equality with a copied literal freezes that value.
-        for assertion in ast.walk(node):
+        for assertion in _walk(node):
             if not isinstance(assertion, ast.Assert):
                 continue
-            for child in ast.walk(assertion.test):
+            for child in _walk(assertion.test):
                 if not (
                     isinstance(child, ast.Compare)
                     and len(child.ops) == 1
@@ -780,7 +795,7 @@ def audit_test_file(path: Path) -> list[Finding]:
                 )
             )
         derived_names = _registry_derived_names(node)
-        for child in ast.walk(node):
+        for child in _walk(node):
             if (
                 isinstance(child, ast.Compare)
                 and len(child.ops) == 1
