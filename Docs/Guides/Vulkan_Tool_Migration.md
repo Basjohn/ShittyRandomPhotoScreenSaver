@@ -262,6 +262,28 @@ From the Auditor's read of batch 4. Each behaviour change was seen failing first
   are untouched (media changes are proposed first): its labels stay stale until the next regeneration, and the test no
   longer pins them.
 
+### Phase 2, batch 5 (20 Dec)
+
+- **`owner_render_parity`'s worker comparison draws on Vulkan.** The recipe's premise ("it refuses Vulkan") was only
+  the tool: its scene is `HiddenDisplayHost`, the native core's host on the process's API since Phase 1, so
+  the comparison needed a Vulkan process and nothing else. `--api` now defaults to Vulkan for it too (the native
+  compare's default is unchanged); the process is configured with the product default and starts the backend, and
+  `--api opengl` keeps the fallback. Control: the old tool refuses `--api vulkan` for it. All nine modes, variant a,
+  `single` sampling, on each API: identical paths (0 frames, 0 pixels, 0 levels) and identical logical digests, the
+  worker path on the worker, the repeat control and the Slider control as before; the report names the API
+  (`graphics_api`). `tests/test_owner_render_parity_vulkan.py` pins that the worker comparison is not refused.
+  Not run: `product` sampling and variant b (judged by the same gate, different settings only).
+- **Left, with the measured reason:** the native compare's own Vulkan host (`VulkanNativeSceneMirror`, `_VulkanHost`:
+  a process on OpenGL with the module's own host). Its accepted baseline hashes (`native_render_parity.json`) were
+  drawn by that host, so moving it onto the process's host is a re-baseline, which is the last resort.
+- **The deletion pass found nothing to delete.** A scan of the tool modules batch 4 and 5 touched
+  (`expanded_visualizer_evidence`, `surface_material_capture`, `onboarding_preview_foundry`,
+  `native_transition_capture`, `owner_render_parity`, `_native_snapshot_capture`, `card_surface_capture`) found no
+  top-level function or class without a reference; the GL hosts that were left (the foundry's, `left_gl_errors`, the
+  PyOpenGL readbacks) went in Phase 1 and batch 4. The remaining `QOpenGLContext` / `backend="opengl"` users are the
+  "GL by contract" list, `card_surface_capture` and `conventions_identity` (named above), the suite's own OpenGL
+  process (`tests/conftest.py`) and the Python GL renderers' tests (their subject).
+
 ## Rules every change keeps
 
 - **No visible window, ever.** The never-shown host only; never `d1_run` (the lead's) and never Display 0.
@@ -275,7 +297,7 @@ From the Auditor's read of batch 4. Each behaviour change was seen failing first
 ## Done means
 
 - No tool or test outside the OpenGL fallback's own checks builds a GL context or pins OpenGL (a target, not today:
-  `owner_render_parity`'s worker comparison still does). The named exceptions stay GL by contract: the "GL by contract"
+    the named exceptions below). The named exceptions stay GL by contract: the "GL by contract"
   list above, plus `tools/card_surface_capture.py` (pinned to OpenGL on purpose; the native core's hidden host on
   OpenGL, so its Extruded Bubble card is skipped there) and `tools/conventions_identity.py`.
 - The two GL hosts are gone, or remain only for those named checks.
