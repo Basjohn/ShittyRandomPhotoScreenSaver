@@ -29,30 +29,20 @@ from core.settings.visualizer_mode_registry import (
     visualizer_setting_slice,
 )
 from core.settings.visualizer_mode_settings import read_control_value, require_mode_settings
-from core.settings.visualizer_settings_contract import SPECIAL_PER_MODE_KEYS
+from core.settings.visualizer_settings_contract import PER_MODE_BASELINE_KEYS, SPECIAL_PER_MODE_KEYS
 
 VISUALIZER_PREFIX = "widgets.spotify_visualizer"
 
 ReadValue = Callable[[str, Any], Any]
 ReadModeValue = Callable[[str, Any], Any]
 
-# The stored type of each technical (audio analysis) and shared bar appearance member, whichever mode owns it.
+# The stored type of each technical (audio analysis) and shared bar appearance member, whichever mode owns it: the
+# technical members' types are the contract's (``PER_MODE_BASELINE_KEYS``), declared there once.
 TECHNICAL_STORED_TYPES: Dict[str, Callable[[Any], Any]] = {
     "bar_fill_color": list,
     "bar_border_color": list,
     "bar_border_opacity": float,
-    "dynamic_floor": bool,
-    "manual_floor": float,
-    "dynamic_range_enabled": bool,
-    "agc_strength": float,
-    "input_gain": float,
-    "kick_lane_gain": float,
-    "transient_pulse_gain": float,
-    "transient_clamp": float,
-    "audio_block_size": int,
-    "adaptive_sensitivity": bool,
-    "sensitivity": float,
-    "bar_count": int,
+    **dict(PER_MODE_BASELINE_KEYS),
 }
 
 _MISSING = object()

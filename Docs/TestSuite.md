@@ -1198,6 +1198,11 @@ structure, never authored values:
   Settings dialog a feature switch shows its own value and never changes or relabels the tier (no Custom text anywhere),
   an old store's `Custom` and `Auto` read back unchanged (also after the dialog closes), a mode section reuses its card
   through reselection with one handler call per change, and a deleted card leaves nothing connected.
+- `tests/test_settings_one_declaration.py` — every stored key has exactly one declaration
+  (Settings_Architecture_For_Growth proposal 6), from the canonical defaults only: each Visualizer key by one spec
+  control, model own rule or stamp, or shared field, in its own slice; each Custom row key one of its model's own rules;
+  each technical and shared bar member stored as its canonical default's type; each `scene3d` key one tier or one
+  admitted feature key.
 - `tests/test_scene3d_quality_widgets.py` — the shared painted controls of the 3D Quality cards: the switch and the
   segmented choice report only the user's change (never a reload), a disabled option is skipped with its reason, the
   recommended marker, the row's own tooltip where an option has none, and weights taken from the theme typography owner.

@@ -129,15 +129,16 @@ def test_s_hotkey_opens_settings_without_crash(engine_with_settings, qt_app, qtb
     assert all(display not in old_displays for display in engine.display_manager.displays)
 
 
-def test_display_initialized_flag_lifecycle(qt_app, visualizer_in_process):   # no process supervisor: in process
+def test_display_initialized_flag_lifecycle(qt_app, visualizer_in_process, tmp_path):   # no process supervisor: in process
     """
     Test _display_initialized flag through lifecycle.
-    
+
     This verifies the flag exists and changes correctly.
     """
     settings = SettingsManager(
         organization="Test",
-        application=f"DisplayFlagTest_{uuid.uuid4().hex}"
+        application=f"DisplayFlagTest_{uuid.uuid4().hex}",
+        storage_base_dir=tmp_path / "settings",      # the run's own folder: no profile left behind
     )
     
     engine = ScreensaverEngine()

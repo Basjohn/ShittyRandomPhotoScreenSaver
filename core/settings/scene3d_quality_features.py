@@ -56,6 +56,16 @@ class QualityFeature:
         if any(choice not in self.choices[1:] for choice, _ability in self.choice_needs):
             raise ValueError(f"method feature {self.feature_id!r}: a choice with needs is one of its later choices")
 
+    @property
+    def off(self) -> Any:
+        """The feature's value while no activation has passed one: a toggle off, a method at its first choice (a frame
+        drawn without it, as the reference and replay harnesses draw, is at full rate and size)."""
+        return self.choices[0] if self.kind == "method" else False
+
+    def host_value(self, value: Any) -> Any:
+        """A resolved value as the renderer's host holds it: a toggle as a bool, a method's choice as a str."""
+        return str(value) if self.kind == "method" else bool(value)
+
 
 VRS = QualityFeature(
     "vrs", "Variable Rate Shading", "VRS",

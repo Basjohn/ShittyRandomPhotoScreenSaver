@@ -345,8 +345,11 @@ def test_controls_are_resolved_again_only_when_a_value_they_read_changes():
         runtime.controls_for(_parameters(extruded_bubble_stream_direction=(-0.0, 0.0)))
         assert len(calls) == count + 1                    # a signed zero is a change
         missing = _parameters()
-        missing.pop("extruded_bubble_large_size")         # read with a default: absence is a change too
-        assert runtime.controls_for(missing) == original(missing)
+        missing.pop("extruded_bubble_large_size")         # absence is a change, and no fallback draws it: it fails
+        with pytest.raises(KeyError, match="extruded_bubble_large_size"):
+            runtime.controls_for(missing)
+        with pytest.raises(KeyError, match="extruded_bubble_large_size"):
+            original(missing)
 
 
 # -- wake packing -----------------------------------------------------------------------------------------------------
