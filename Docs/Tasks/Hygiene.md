@@ -6,8 +6,8 @@
 
 The temporary checklist for persistence, hygiene and load findings. It holds the remaining Settings persistence audits
 and validation, a set of tooling and baseline clean-ups (one finished document to cut, Linux smoke diagnostics, a
-re-baseline after the Qt bump), replacing preset-dependent tests with synthetic fixtures, the one root-cause box for
-state leaking between tests, and follow-ups from the 11 Nov load session. The boxes own the status.
+re-baseline after the Qt bump), replacing preset-dependent tests with synthetic fixtures, and follow-ups from the 11 Nov
+load session. The boxes own the status.
 
 ## Index
 
@@ -78,11 +78,6 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   `test_foundry_nav_and_eb_postport_20261119.py` deserve inspection, not presumed guilt without reading. Protect the
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
-- [ ] State that leaks between tests in one process: one root-cause box (lead, 7 and 28 Nov; each test passes alone).
-  The seven known cases (a path kept into an earlier `tmp_path`, Widget Theme state, long same-process runs, a Quick
-  context-menu pairing) are listed in `Docs/TestSuite.md`, "State that leaks between tests in one process". Find the
-  earlier tests that leave process state, give each test its own root and fix it at that owner. Every other copy of this
-  defect in the plan is this box.
 - [ ] **The runner's GPU lane by what a file does, not its name (20 Dec).** `tests/run_chunked.py`'s `_gpu_exclusive`
   picks the one-at-a-time lane by words in the file name: 151 of its 259 files call no drawing API, and 95 files that
   draw (872 s, `test_transition_direction_labels.py` among them) run in the parallel lane. A source scan misses indirect

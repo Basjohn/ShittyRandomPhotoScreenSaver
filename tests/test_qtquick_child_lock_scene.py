@@ -94,10 +94,13 @@ def test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometr
         # revealed chrome; actual hover and pointer delivery have native gates.
         assert frame.property('parentGlyphControlsOpacity') == 0.
         frame.setProperty('parentGlyphControlsOpacity', 1.)
-        from PySide6.QtCore import QEventLoop, QTimer
-        loop = QEventLoop()
-        QTimer.singleShot(1300, loop.quit)
-        loop.exec()
+        # The chrome's Behavior fade (up to 1.2 s) settles on the animation clock, which a loaded process advances late
+        # (a fixed 1.3 s wait read a fade still at 0 in a long same-process run): wait for the state, bounded.
+        import time
+        deadline = time.monotonic() + 15.0
+        while frame.property('parentGlyphControlsOpacity') < 0.99 and time.monotonic() < deadline:
+            qt_app.processEvents()
+            time.sleep(0.01)
         reset = one("customLayoutRestoreSize-clock")
         lock = one("customLayoutChildEditLock-clock")
         close = one("customLayoutClose-clock")

@@ -577,6 +577,24 @@ def _retired_hosted_windows_go_between_tests():
 
 
 @pytest.fixture(autouse=True)
+def _retire_settings_stores_under_the_pytest_temp_root(tmp_path_factory):
+    """One live store per resolved path is the product's contract (two managers on one file share it). A test's
+    ``tmp_path`` goes with the test, and under ``tmp_path_retention_policy = failed`` pytest hands the very same path to
+    the next test of that name, so a store still alive from the earlier test (held by a manager in a cycle) answered
+    the later test's ``get_json_settings_store`` with the earlier test's snapshot (``shockwave_grid`` read the
+    ``extruded_spectrum`` case's 0.7). A store whose file lies under the temp root ends with its test."""
+    yield
+    module = sys.modules.get("core.settings.json_store")
+    registry = getattr(module, "_STORE_REGISTRY", None)
+    if registry is None:
+        return
+    root = os.path.normcase(str(Path(tmp_path_factory.getbasetemp()).resolve()))
+    with module._STORE_REGISTRY_LOCK:
+        for key in [key for key in registry.keys() if key.startswith(root)]:
+            registry.pop(key, None)
+
+
+@pytest.fixture(autouse=True)
 def _forget_runtime_pointer_suppression():
     """The pointer guard (``suppress_runtime_pointer_input``) is process-wide on purpose: in the product it spans a
     runtime replacement, so the NEXT runtime ignores the click burst that closed Edit or chose a menu action. Tests

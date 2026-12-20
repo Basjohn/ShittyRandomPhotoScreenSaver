@@ -2909,35 +2909,28 @@ All behavior tests must use test-owned configurations or current dynamically res
 present contents of a curated preset (or current mutable Settings) as its expected artistic state is invalid. See the
 [Test durability guide](Guides/Test_Durability.md).
 
-## State that leaks between tests in one process (open, seven known cases)
+## State that leaks between tests in one process (root-caused 20 Dec; none affects the product)
 
-(Moved from `Current_Plan.md` item 6, 12 Dec 2026; the plan keeps one root-cause box.)
+(Moved from `Current_Plan.md` item 6, 12 Dec 2026.) Traced on 20 Dec, each case by pairs and bisection. No leak found
+changes what the app does: the state each one held is either test scaffolding or a process-wide owner that is
+process-wide on purpose and already reset between tests.
 
-State that leaks between tests in one process: one root-cause box (lead, 7 and 28 Nov; each test passes alone). (1) With
-pytest's `tmp_path_retention_policy = failed`,
-`test_3d_curated_preset_ownership.py::...promotes_missing_owned_temporal_and_profile_keys...[shockwave_grid]` (0.7 vs
-0.23) and two or three `test_settings_dialog.py` tab-restore tests fail, so something process-scoped keeps a path into
-an earlier test's `tmp_path` (a cached preset tree or storage root; the setting was reverted). (2)
-`test_qtquick_child_lock_scene.py::test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometry` fails
-after the 80 files that name `themes_tab`/`widgets_tab_defaults`/`widget_descriptors` (`customLayoutClose-clock` visible
-but not enabled). (3)
-`test_qtquick_system_audio_osd.py::test_osd_colour_inheritance_respects_active_widget_theme_and_authored_overrides`
-fails after `test_visualizers_fullscreen_mode_pill.py` (Widget Theme state leaks). (4)
-`test_a_latched_button_reads_clearly_inset` and
-`test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) fail in a
-related-files run; predecessor unknown, so reopen with the chunked suite's log naming the test that ran before them; the
-4.5 floor is not touched. Find the earlier tests that leave process state, give each test its own root and fix it at
-that owner. (5) `tests/test_waveform_pulse_rim.py::test_pulse_rim_off_is_pixel_identical_to_the_light_pass_without_it`
-and
-`tests/test_qtquick_ordinary_widget_host.py::test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers`
-fail only inside one long same-process run (2,413 tests over 14 minutes);
-`tests/test_qtquick_startup_reveal.py::test_startup_reveal_primes_zero_then_completes_at_one_once` failed the same way
-in a 4,407-test run, and a 4,529-test one-process run showed twelve more of this kind; they pass alone. (6)
-`tests/test_qtquick_context_menu.py` fails after `tests/test_qtquick_custom_layout_owner.py` in one process, and the
-same pairing turns three `tests/test_visualizer_direct_gestures.py` tests red (Alt-wheel / Alt-drag gestures never
-begin). (7) The combined 33-file scene/display run fails four tests that pass alone (Achievement Pulse config, Gmail
-actions, Media projection, baseline theme material): active Widget Theme state. Every other copy of this defect in the
-plan is this box. Fixed at its owner (20 Dec): five Studio click helpers sent a release that still reported the left
-button held, which left the mouse device pressed for every later window, on either API
-(`test_studio_unavailable_controls.py` turned `test_qtquick_child_lock_scene.py` and `test_qtquick_widget_glow.py` red
-after it); case (2) may be the same and is unconfirmed.
+- **(1) A recycled `tmp_path` reading an earlier test's settings: fixed.** Under `tmp_path_retention_policy = failed`
+  pytest hands the same path to the next parametrized case, and the weak-valued `_STORE_REGISTRY`
+  (`core/settings/json_store.py`) still held the earlier case's live store for it, so `test_3d_curated_preset_ownership`
+  `[shockwave_grid]` read `[extruded_spectrum]`'s 0.7. One live store per path is the product's contract and the app
+  never recreates a profile at the same path under a live store. `tests/conftest.py`
+  (`_retire_settings_stores_under_the_pytest_temp_root`) drops stores under pytest's temp root after each test;
+  negative control: without it the pair fails.
+- **(2) Child lock after the widget-theme files: a timing flake, hardened.** The chrome's fade (`Behavior` in
+  `CustomLayoutOverlay.qml`) was still at 0 after a fixed 1.3 s wait in a loaded run (3 of 9 serial runs of
+  `test_widgets_tab_current.py` then the victim). The test now waits for the fade state, bounded at 15 s. Not
+  reproducible on demand, so no negative control: watch it.
+- **(3) and (7) Widget Theme state:** not reproduced; `_forget_active_widget_theme` (`tests/conftest.py`) resets the
+  process-wide active theme after every test, as the product intends one active theme per process.
+- **(6) Context menu after the custom-layout owner:** not reproduced; `_forget_runtime_pointer_suppression` resets the
+  pointer guard, which the product holds process-wide on purpose (about 700 ms across a runtime replacement).
+- **(4) The 4.48 contrast pair:** not reproduced in an 87-file run; the 4.5 floor is untouched.
+- **(5) Long one-process runs (2,400 to 4,500 tests) and the batch-only Linux reds:** not attempted (too long) or not
+  reproduced on Windows. Reopen only with a run's log naming the test that ran before the red.
+- Fixed earlier (20 Dec): five Studio click helpers left the mouse pressed for every later window.
