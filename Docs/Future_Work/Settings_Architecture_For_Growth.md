@@ -686,17 +686,36 @@ come:
 A new primitive then adds declarations instead of hand-wiring six places, and a test can check that every stored key
 has exactly one declaration.
 
-**Checked against the code 20 Dec (the Opus helper's map, lead-read):** mostly built. A per-mode control is two
-declarations: its value in `default_settings.py` and its control in `visualizer_mode_settings.py`'s spec, from which the
-model's fields and admission, the normaliser, the Settings and Studio rows, the appliers, Custom and preset membership
-and the `Needs` gating are generated. Its renderer sites (the uniform mapping and the shader) are the renderer's own and
-no registry generates them. A 3D quality feature has two hand sites (its host attribute in `config_applier.py` and
-`extruded_bubble_adapter.py`). One claim above was wrong: the reactivity digest's names are the renderer's uniform
-names and block layouts, not settings declarations; generating them from a registry would move every digest, so they
-stay with the renderer. What remains: the guard test (every stored Visualizer key has exactly one declaration, every
-Custom row key one of its model's own rules, every `scene3d` key one tier or feature key; canonical defaults only), the
-feature host attributes installed in one loop, `TECHNICAL_STORED_TYPES` derived from `PER_MODE_BASELINE_KEYS`, and the
-preset key filter asking `visualizer_setting_slice`. No stored key is renamed and nothing the core receives changes.
+**Built 20 Dec (checked against the code first, the Opus helper's map, lead-read).** Most of it already existed: a
+per-mode control is two declarations, its value in `default_settings.py` and its control in
+`visualizer_mode_settings.py`'s spec, from which the model's fields and admission, the normaliser, the Settings and
+Studio rows, the appliers, Custom and preset membership and the `Needs` gating are generated. Its renderer sites (the
+uniform mapping and the shader) are the renderer's own, and no registry generates them. One claim above was wrong: the
+reactivity digest's names are the renderer's uniform names and block layouts, not settings declarations. Generating them
+from a registry would move every digest, so they stay with the renderer. The remainder is built, one owner per rule,
+with no stored key renamed and nothing the core receives changed:
+
+- `tests/test_settings_one_declaration.py`, from the canonical defaults only (never presets, never the operator's
+  Custom). Every `widgets.spotify_visualizer` key is declared once, by a spec control, a model's own rule or stamp, or
+  the shared model, in the key's own slice. Every Custom row key is one of its model's own rules. The technical and
+  shared bar members are stored as their canonical defaults' types. Every `scene3d` key is one tier or one admitted
+  feature key.
+- `TECHNICAL_STORED_TYPES` (`models/visualizer/_mode_model.py`) derives the technical members' types from the
+  contract's `PER_MODE_BASELINE_KEYS`. The types are the same.
+- A 3D quality feature's host attribute is installed by one loop over the registry
+  (`config_applier.install_scene3d_quality_features`, which the Extruded Bubble Studio adapter calls too). Its off value
+  and host form are the feature's own (`QualityFeature.off`, `host_value`). Each mode's carry rule into its frame
+  parameters is unchanged (Extruded Bubble's only while on, Waveform's always), because those rules shape what the
+  reactivity digests read.
+- The preset key filter (`visualizer_presets._is_key_for_mode`) asks `visualizer_setting_slice`, the one owner of
+  "which mode owns a key", instead of scanning prefixes itself.
+
+Side defects fixed alongside: the Extruded Bubble frame runtime read six keys with fallbacks of its own (decay 0.0
+against the canonical 0.4); it now reads them as installed frames carry them, so a missing key fails loudly. The
+contract's `build_visualizer_mode_kwargs` and `resolve_visualizer_baselines` had no caller outside tests and are
+deleted, with the tests that only kept them alive (the retired shared technical keys are stripped at load, which
+`strip_legacy_global_technical_keys` owns). `tests/test_s_hotkey_workflow.py` writes its profile under `tmp_path`;
+it had left one under `tests_tmp_appdata/` on every run.
 
 ### 7. No Python worker threads for CPU work in the GUI process
 
