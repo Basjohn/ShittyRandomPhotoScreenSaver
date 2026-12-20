@@ -352,7 +352,6 @@ def _run_profile(
                     target,
                     "--tb=short",
                     "-q",
-                    *_backend_args([target.split("::", 1)[0]]),
                 ]
                 if verbose:
                     cmd.append("-v")
@@ -463,8 +462,7 @@ def _write_windows_timeout_dump(process: subprocess.Popen, path: Path) -> str:
 
 def _run_isolated_file(target: Path, *, timeout_seconds: float | None, extra: list[str],
                        log_dir: Path) -> tuple[Path, int, float, str]:
-    cmd = [sys.executable, "-u", "-m", "pytest", str(target), "--tb=short", "-q", "-p", "no:cacheprovider",
-           *_backend_args([target]), *extra]
+    cmd = [sys.executable, "-u", "-m", "pytest", str(target), "--tb=short", "-q", "-p", "no:cacheprovider", *extra]
     log_path = log_dir / f"{target.stem}.log"
     dump_path = log_dir / f"{target.stem}.dmp"
     t0 = time.monotonic()
@@ -577,38 +575,12 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
 
 
 
-#: The product's switch an OpenGL fallback file's process starts with (``tests/opengl_process.py``); every other
-#: process names no backend, so the product default (Vulkan) decides.
-OPENGL_PROCESS_ARGS = ("--graphics-backend=opengl",)
-
-
-def _opengl_process_file(path: Path | str) -> bool:
-    """Whether ``path`` is one of the OpenGL fallback's own files (``tests/opengl_process.py``, the declared list)."""
-    root = str(TESTS_DIR.parent)
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    from tests.opengl_process import opengl_process_file
-
-    return opengl_process_file(path)
-
-
-def _backend_args(paths) -> list[str]:
-    """The backend switch for one process's files: OpenGL for the fallback's own files, none (Vulkan) otherwise. A
-    process holds one kind only."""
-    kinds = {_opengl_process_file(path) for path in paths}
-    if len(kinds) > 1:
-        raise ValueError("one pytest process cannot hold both the OpenGL fallback's files (tests/opengl_process.py) "
-                         "and the others: Qt fixes the backend once a process")
-    return list(OPENGL_PROCESS_ARGS) if kinds == {True} else []
-
-
 @dataclass(frozen=True)
 class BalancedBatch:
     number: int
     files: tuple[Path, ...]
     estimated_seconds: float
     gpu_exclusive: bool
-    opengl: bool = False
 
 
 def _gpu_exclusive(path: Path) -> bool:
@@ -641,42 +613,9 @@ def _make_balanced_batches(files: list[Path], count: int,
                            durations: dict[str, float]) -> list[BalancedBatch]:
     """Longest-processing-time-first across whole files, not mutable test nodes.
 
-    The OpenGL fallback's own files (``tests/opengl_process.py``) get batches of their own, each an OpenGL process in
-    the GPU lane; the rest run on the product default. Of those, the GPU/Qt-heavy lane and ordinary lane are each
-    balanced independently. Ordinary batches can overlap GPU batches; two GPU batches never overlap.
+    The GPU/Qt-heavy lane and ordinary lane are each balanced independently.
+    Ordinary batches can overlap GPU batches; two GPU batches never overlap.
     """
-    opengl = [f for f in files if _opengl_process_file(f)]
-    others = [f for f in files if not _opengl_process_file(f)]
-    if not opengl:
-        return _make_lane_batches(files, count, durations)
-    if not others:
-        return _make_opengl_batches(opengl, count, durations)
-    total = sum(_duration_estimate(f, durations) for f in files)
-    share = sum(_duration_estimate(f, durations) for f in opengl) / total if total else 0.0
-    opengl_count = max(1, min(len(opengl), max(1, int(count) - 1), round(int(count) * share)))
-    batches = (_make_lane_batches(others, max(1, int(count) - opengl_count), durations)
-               + _make_opengl_batches(opengl, opengl_count, durations))
-    batches.sort(key=lambda b: (-b.estimated_seconds, not b.gpu_exclusive))
-    return [BalancedBatch(i, b.files, b.estimated_seconds, b.gpu_exclusive, b.opengl)
-            for i, b in enumerate(batches, 1)]
-
-
-def _make_opengl_batches(files: list[Path], count: int, durations: dict[str, float]) -> list[BalancedBatch]:
-    """The OpenGL fallback's files, longest first into ``count`` GPU-lane batches, each one OpenGL process."""
-    count = max(1, min(int(count), len(files)))
-    groups: list[list[Path]] = [[] for _ in range(count)]
-    weights = [0.0] * count
-    for candidate in sorted(files, key=lambda f: (-_duration_estimate(f, durations), str(f))):
-        index = min(range(count), key=lambda i: (weights[i], len(groups[i]), i))
-        groups[index].append(candidate)
-        weights[index] += _duration_estimate(candidate, durations)
-    return [BalancedBatch(i, tuple(group), round(weight, 2), True, True)
-            for i, (group, weight) in enumerate(zip(groups, weights), 1) if group]
-
-
-def _make_lane_batches(files: list[Path], count: int,
-                       durations: dict[str, float]) -> list[BalancedBatch]:
-    """The product-default files: the GPU/Qt-heavy lane and the ordinary lane, each balanced independently."""
     count = max(1, min(int(count), len(files)))
     gpu = [f for f in files if _gpu_exclusive(f)]
     ordinary = [f for f in files if not _gpu_exclusive(f)]
@@ -769,15 +708,14 @@ def _run_balanced_batch(batch: BalancedBatch, *, run_dir: Path,
     cmd = [sys.executable, "-u", "-m", "pytest", *(str(p) for p in batch.files),
            "--tb=short", "-q", "-vv", "-p", "no:cacheprovider",
            "--durations=0", f"--durations-min={_DURATIONS_MIN_SECONDS}",
-           "-o", "faulthandler_timeout=60", *(OPENGL_PROCESS_ARGS if batch.opengl else ()), *extra]
+           "-o", "faulthandler_timeout=60", *extra]
     # -vv gives the precise last test name on a stall. Logs are run-local and
     # continuously flushed, so no global 'pytest_chunk_N.log' overwrites.
     t0 = time.monotonic()
     timed_out = False
     with logfile.open("wb") as log:
         log.write((f"BATCH {batch.number}: {len(batch.files)} files; "
-                   f"estimated {batch.estimated_seconds:.1f}s; GPU-exclusive={batch.gpu_exclusive}; "
-                   f"backend={'OpenGL (the fallback files)' if batch.opengl else 'product default'}\n"
+                   f"estimated {batch.estimated_seconds:.1f}s; GPU-exclusive={batch.gpu_exclusive}\n"
                    f"FILES: {', '.join(p.name for p in batch.files)}\n\n").encode("utf-8"))
         log.flush()
         process = subprocess.Popen(cmd, cwd=str(TESTS_DIR.parent), stdout=log,
@@ -827,7 +765,7 @@ def _run_balanced(targets: list[str], *, chunks: int, jobs: int, extra: list[str
     run_dir.mkdir(parents=True, exist_ok=False)
     plan = {"mode": "balanced", "jobs": jobs, "requested_batches": chunks,
             "selected_files": len(files), "batches": [
-        {"number": b.number, "gpu_exclusive": b.gpu_exclusive, "opengl": b.opengl,
+        {"number": b.number, "gpu_exclusive": b.gpu_exclusive,
          "estimated_seconds": b.estimated_seconds,
          "files": [str(f.relative_to(root)).replace("\\", "/") for f in b.files]}
         for b in batches]}

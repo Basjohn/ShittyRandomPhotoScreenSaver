@@ -54,7 +54,6 @@ if sys.platform.startswith("linux"):
 from PySide6.QtWidgets import QApplication
 
 from core.diagnostics.experiment_flags import GRAPHICS_BACKEND_FLAG, GRAPHICS_BACKENDS
-from tests.opengl_process import OPENGL_PROCESS_FILES, opengl_process_file
 
 _PROCESS_QT_APPLICATION = None
 
@@ -66,9 +65,8 @@ def _start_the_process_qt(backend: str | None) -> None:
     hosted on the core's device; on OpenGL the core loaded for the background family).
 
     ``backend`` is the run's ``--graphics-backend`` (the product's own diagnostic switch); unset, the product default
-    decides: Vulkan. ``tests/run_chunked.py`` passes ``--graphics-backend=opengl`` only to the OpenGL fallback's own
-    files (``tests/opengl_process.py``), each batch of them in its own process (Qt fixes the backend once a process).
-    A test whose subject depends on what the run can draw states it (``run_on``, ``vulkan_run``).
+    decides: Vulkan. No file needs an OpenGL process: each check whose subject is the fallback starts its own OpenGL
+    child process or GL context (Qt fixes the backend once a process). A test whose subject depends on what the run can draw states it (``run_on``, ``vulkan_run``).
 
     The one application is a QApplication, made before any test can make another kind. Qt allows one application per
     process and never replaces it: a test that ran first and made its own QGuiApplication (``QGuiApplication.instance()
@@ -120,8 +118,7 @@ def pytest_addoption(parser):
                           "(QuickDisplayWindow.show_on_screen). Only when directly relevant.")
     parser.addoption(GRAPHICS_BACKEND_FLAG, default=None, choices=GRAPHICS_BACKENDS,
                      help="This process's Qt Quick backend (the product's own switch). Unset, the product default "
-                          "decides (Vulkan); tests/run_chunked.py passes =opengl to the OpenGL fallback's own files "
-                          "(tests/opengl_process.py).")
+                          "decides (Vulkan).")
 
 
 # ---------------------------------------------------------------------------
@@ -779,20 +776,6 @@ def pytest_report_header(config):
     fell_back = f" (fell back: {backend.reason})" if backend.fell_back else ""
     return [f"Qt Quick backend: {backend.qt_graphics_api}{fell_back}; native core "
             f"{'loaded' if bootstrap.native_core() is not None else 'not loaded: ' + bootstrap.degraded_reason()}"]
-
-
-@pytest.fixture(autouse=True, scope="module")
-def _the_opengl_fallbacks_files_run_in_an_opengl_process(request):
-    """A file declared in ``tests/opengl_process.py`` (its subject is the OpenGL fallback) runs only in an OpenGL
-    process; anywhere else it fails at once, naming the switch, instead of drawing on the wrong backend."""
-    path = getattr(request.module, "__file__", None)
-    if path and opengl_process_file(Path(path)):
-        from rendering.quick import bootstrap
-
-        if bootstrap.quick_backend_api() != "opengl":
-            pytest.fail(f"{Path(path).name} is the OpenGL fallback's own file (tests/opengl_process.py): run it with "
-                        f"{GRAPHICS_BACKEND_FLAG}=opengl, as tests/run_chunked.py does", pytrace=False)
-    yield
 
 
 @pytest.fixture(autouse=True)

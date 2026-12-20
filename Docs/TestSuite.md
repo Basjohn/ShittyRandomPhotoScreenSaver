@@ -317,10 +317,7 @@ the native core through the backend owner (`start_quick_backend`), once a proces
 backend. On Vulkan every window renders on the core's device, so a test's own Qt Quick window is hosted by
 `tests/_invisible_windows.keep_off_screen` through the owner (which hosts a window once), and a process holds about 56
 hosted windows at a time (one device each): `conftest.py` collects retired ones between tests and deletes every Quick
-window before the interpreter exits (left to finalisation, every such process exited with an access violation). The
-files whose subject is the OpenGL fallback are declared in `tests/opengl_process.py` (none today: those checks start
-their own OpenGL child process or GL context) and `tests/run_chunked.py` gives them OpenGL processes of their own;
-`conftest.py` fails a declared file anywhere else. A test whose subject depends on what the run can draw (Vulkan-only
+window before the interpreter exits (left to finalisation, every such process exited with an access violation). No file needs an OpenGL process: the checks whose subject is the OpenGL fallback start their own OpenGL child process or GL context; `--graphics-backend=opengl` (the product's switch) runs a deliberate OpenGL process. A test whose subject depends on what the run can draw (Vulkan-only
 controls, presets, effects) states the run it assumes with `conftest.py`'s `run_on(api, missing)` or `vulkan_run` (the
 primary run, every ability), never with its own patch of the abilities; a contract written for the degraded display
 (no core) takes `core_less_display`. The backend owner's answer is restored after each test.
@@ -585,9 +582,7 @@ python tests/run_chunked.py --chunks 32 --jobs 3 --log
 ```
 
 Three batches run at a time (20 Dec: 3,164 s wall, every batch green, against 4,813 s at two; GPU-exclusive batches
-still run one at a time, so that lane sets the floor). Every batch runs on the product default, Vulkan, except the
-OpenGL fallback's own files (`tests/opengl_process.py`), which get GPU-lane batches of their own started with
-`--graphics-backend=opengl`; `--isolated` and `--profile` pass the same switch per file. Every batch passes pytest
+still run one at a time, so that lane sets the floor). Every batch runs on the product default, Vulkan. Every batch passes pytest
 `--durations`, and the run folder's `durations.json` ranks every file and test: cut from it, never from a guess
 ([Vulkan_Tool_Migration](Guides/Vulkan_Tool_Migration.md) "Done means" holds what a cut may not remove).
 
