@@ -44,6 +44,7 @@ import argparse
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -673,6 +674,32 @@ def _kill_test_tree(process: subprocess.Popen) -> None:
         process.wait()
 
 
+_DURATIONS_MIN_SECONDS = 0.5
+_DURATION_LINE = re.compile(r"^\s*(\d+(?:\.\d+)?)s\s+(setup|call|teardown)\s+(\S+)")
+
+
+def _aggregate_durations(run_dir: Path) -> dict:
+    """Per-file and per-test wall time from the batches' ``--durations`` sections.
+
+    Only phases of at least ``_DURATIONS_MIN_SECONDS`` are listed by pytest, so the
+    per-file sums are a lower bound that covers every slow test completely.
+    """
+    per_test: dict[str, float] = {}
+    for log in sorted(run_dir.glob("batch_*.log")):
+        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            match = _DURATION_LINE.match(line)
+            if match:
+                node = match.group(3).replace("\\", "/")
+                per_test[node] = per_test.get(node, 0.0) + float(match.group(1))
+    per_file: dict[str, float] = {}
+    for node, seconds in per_test.items():
+        name = node.split("::", 1)[0]
+        per_file[name] = per_file.get(name, 0.0) + seconds
+    ranked = lambda table: {k: round(v, 2) for k, v in sorted(table.items(), key=lambda kv: -kv[1])}
+    return {"min_phase_seconds": _DURATIONS_MIN_SECONDS,
+            "per_file": ranked(per_file), "per_test": ranked(per_test)}
+
+
 def _run_balanced_batch(batch: BalancedBatch, *, run_dir: Path,
                         timeout_seconds: float | None, extra: list[str],
                         verbose: bool) -> tuple[BalancedBatch, int, float, bool]:
@@ -680,6 +707,7 @@ def _run_balanced_batch(batch: BalancedBatch, *, run_dir: Path,
     dumpfile = run_dir / f"batch_{batch.number:02d}.dmp"
     cmd = [sys.executable, "-u", "-m", "pytest", *(str(p) for p in batch.files),
            "--tb=short", "-q", "-vv", "-p", "no:cacheprovider",
+           "--durations=0", f"--durations-min={_DURATIONS_MIN_SECONDS}",
            "-o", "faulthandler_timeout=60", *extra]
     # -vv gives the precise last test name on a stall. Logs are run-local and
     # continuously flushed, so no global 'pytest_chunk_N.log' overwrites.
@@ -790,8 +818,15 @@ def _run_balanced(targets: list[str], *, chunks: int, jobs: int, extra: list[str
                "results": [{"batch": b.number, "exit_code": rc, "elapsed": elapsed,
                             "timeout": timed_out, "log": f"batch_{b.number:02d}.log"}
                            for b, rc, elapsed, timed_out in sorted(results, key=lambda item: item[0].number)]}
+    durations = _aggregate_durations(run_dir)
+    (run_dir / "durations.json").write_text(json.dumps(durations, indent=1), encoding="utf-8")
+    summary["durations"] = "durations.json"
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     failed = [item for item in results if item[1] != 0]
+    print("  Slowest files (summed phases >= "
+          f"{_DURATIONS_MIN_SECONDS}s, durations.json has every file and test):", flush=True)
+    for name, seconds in list(durations["per_file"].items())[:10]:
+        print(f"    {seconds:8.1f}s  {name}", flush=True)
     print(f"\nBALANCED CHUNK SUMMARY: {len(results)} batches; "
           f"{len(results) - len(failed)} passed, {len(failed)} failed/timeouts; "
           f"wall {summary['wall_seconds']:.1f}s", flush=True)

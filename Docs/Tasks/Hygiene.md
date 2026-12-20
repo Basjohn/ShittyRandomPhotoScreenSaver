@@ -93,6 +93,31 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   default (18 Dec), where the subject is not OpenGL itself: the six `tools/qtquick_*_smoke.py` (they show a QQuickWindow
   the core does not host), `tools/native_transition_capture.py`, `tools/visualizer_replay/owner_worker_gate.py` and
   `owner_production_replay.py`.
+  - [ ] **The suite's wall-time review (20 Dec; the last "Done means" part of
+        [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md)).**
+    - Measured: the 20 Dec full suite's batch logs carry no per-test times (only batch elapsed: 73 s to 667 s against
+      estimates of about 355 s, wall 5,260 s). `tests/run_chunked.py` now passes `--durations=0 --durations-min=0.5` to
+      every batch and writes `durations.json` (every file and test, ranked) into the run folder, printing the ten
+      slowest files; `tests/test_run_chunked_durations.py` guards it. The native module of this worktree does not match
+      the main checkout's, so only a focused run of 37 candidate files (the slowest-looking by sleep and test count)
+      could be timed here: 122 s, and every native-core test in it failed fast, so no wall time of them was seen.
+      **The suite-wide table arrives with the lead's next wide gate (`durations.json`); the cuts below are what the
+      measured files allowed, nothing more.**
+    - Cut: four fixed `qWait(850)` in `tests/test_visualizer_control_hints.py` became the file's bounded `_shown` wait
+      (the hint's reveal, up to 4 s): about 2.7 s per run and no longer a load flake. The same assertions follow; the
+      negative waits (the hint staying hidden for 600 ms and 3 s) stay fixed, as only elapsed time proves them.
+    - Not cut: test_visualizer_replay's three devcurve scenarios (each a different input shape), the reactivity and
+      replay clips, and `test_thread_manager.py`'s sleeps (about 5 s in all, each the wait of its own behaviour).
+    - Slowest tests seen in the focused run, after (seconds): control hints menu/ctrl 7.7, hover expiry 6.5, Studio
+      replay budget undo 2.7, commit 2.3, gesture release 2.2, second edit 2.1, control hints admission 1.7, owner
+      render parity long-clip switch 1.9, fullscreen edit spectrum 1.8, devcurve held input 1.6/1.5/1.5, stall sampler
+      1.3/1.3/1.1, bubble plateau 1.2, route write cost 1.1/1.0, and the media card 1.0.
+    - Three batches at a time (proposal; the default stays two). The 20 Dec batches add up to 10,362 s: 6,824 s on 20
+      ordinary batches and 3,538 s on 12 GPU-exclusive ones (longest single batch 667 s). Two slots over 10,362 s is
+      5,181 s, against a wall of 5,260 s, so the packing is already within 2 % and only more slots shorten it. Three
+      slots give 3,454 s, but the GPU lane runs one at a time and needs 3,538 s alone: the wall would land near 3,600 s
+      (about 28 minutes, 32 % shorter) if each batch kept its speed. The machine has 24 logical processors; per-batch
+      speed under three processes is not measured, so this is an upper bound on the gain. The lead's wide gate decides.
   - [ ] The Visualizer Capture Studio (`tools/visualizer_capture_studio.py`, which runs `tools/release_media.py`) fails
         on captures that need Vulkan (operator, 18 Dec: "seems to fail on Vulkan only captures and I think that's
         because of it expect OGL"). First suspects: its renderers run OpenGL, and `expanded_visualizer_evidence.py` and

@@ -213,7 +213,7 @@ def test_native_hint_admission_suppresses_edit_menu_borderless_other_mode_and_to
     window, root = hint_scene
     hint = root.findChild(QQuickItem, "visualizerControlHint")
     _move(window, QPoint(200,150))
-    QTest.qWait(850)
+    assert _shown(hint)
     assert hint.isVisible()
     # A real content MouseArea still receives clicks through the artwork.
     content = root.findChild(QQuickItem, "visualizerContentHost")
@@ -236,7 +236,7 @@ def test_native_hint_admission_suppresses_edit_menu_borderless_other_mode_and_to
     # Hints are independently switchable; turning off action glyphs does not
     # disable the hint's nonblocking hover observation.
     root.setProperty("alwaysShowGlyphs", False)
-    QTest.qWait(850)
+    assert _shown(hint)
     assert hint.isVisible()
 
 
@@ -364,7 +364,7 @@ def test_native_disabled_hidden_and_retired_hint_observer_is_dormant_and_rearms(
         _move(window, QPoint(680,460))
         QTest.qWait(40)
         _move(window, QPoint(200,150))
-        QTest.qWait(850)
+        assert _shown(hint)
         assert root.property("controlHintVisitStarted") is True
         assert hint.opacity() > .85
         observer = window.contentItem().findChild(QObject, "visualizerControlHintWindowHover")
@@ -389,6 +389,6 @@ def test_native_disabled_hidden_and_retired_hint_observer_is_dormant_and_rearms(
         assert loader.property("active") is True
         assert root.property("controlHintVisitStarted") is False
         _move(window, QPoint(220,160))
-        QTest.qWait(850)
+        assert _shown(hint)
         assert root.property("controlHintVisitStarted") is True
         assert hint.opacity() > .85
