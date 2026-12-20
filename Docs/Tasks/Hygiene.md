@@ -84,20 +84,11 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   earlier tests that leave process state, give each test its own root and fix it at that owner. Every other copy of this
   defect in the plan is this box.
 - [~] **Run the in-process suite on Vulkan, the default** (18 Dec; operator: "The default back end is Vulkan!!! OGL is
-  fallback only.") Landed on its branch, 20 Dec: `conftest.py` names no backend and starts the core once a process
-  (`start_quick_backend` after the `QApplication`); the fallback's own files are declared in `tests/opengl_process.py`
-  (none today) for OpenGL processes of their own in `tests/run_chunked.py`; the six `tools/qtquick_*_smoke.py` were
-  already on `NativeHiddenScene` (batches 2 and 4). What changed and the slices' counts:
-  [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md#the-in-process-suite-on-vulkan-20-dec). Left: the lead's
-  wide gate on Vulkan; the Extruded Spectrum mirror finding ([SideDefects](SideDefects.md)); the Linux lane on Vulkan
-  (its core-loading fixture went, the lane is not yet run there).
-  - [ ] The Visualizer Capture Studio (`tools/visualizer_capture_studio.py`, which runs `tools/release_media.py`) fails
-        on captures that need Vulkan (operator, 18 Dec: "seems to fail on Vulkan only captures and I think that's
-        because of it expect OGL"). First suspects: its renderers run OpenGL, and `expanded_visualizer_evidence.py` and
-        `onboarding_preview_foundry.py` are pinned to it by name since 18 Dec, where Vulkan-only features
-        (`Needs(VULKAN, off=...)`) turn off. Reproduce with a Vulkan-only look, capture on Vulkan, test the behaviour.
-  - [ ] Later, at lower priority (operator, 18 Dec: "very nice ... when appropriate"): an orbit option in the Capture
-        Studio's GUI for the modes that have one (the camera's own orbit settings).
+  fallback only.") Landed 20 Dec: `conftest.py` names no backend and starts the core once a process
+  (`start_quick_backend` after the `QApplication`); no file needs an OpenGL process. What changed:
+  [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md#the-in-process-suite-on-vulkan-20-dec). The Capture
+  Studio's Vulkan-only failures are fixed ([Release_Media](../Reference/Release_Media.md)). Left: the lead's wide gate
+  on Vulkan.
 
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14 and AC-16 (same checklist).

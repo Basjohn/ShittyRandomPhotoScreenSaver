@@ -436,9 +436,11 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
                                           rgba=fixture_images(width, height)[0].convert("RGBA").resize(size).tobytes())
             # Room for 3D overflow around the card; the crop removes the rest.
             item_width, item_height = presentation.outer_rect[2:]
-            # The card's item lies at the stage's top-left inset (the old GL matrix's offset), at the capture's size.
+            # The card's item lies at the stage's top-left inset (the old GL matrix's offset), at the capture's size, on
+            # whole pixels: the native route maps the item's target to the window's pixels exactly and refuses a half
+            # pixel (20 Dec: 480 wide, 270 high, put the item at y 40.5 and Extruded Bubble's capture failed).
             inset = (1.0 - VISUALIZER_STAGE_FRACTION) / 2.0
-            item_rect = (inset * width, inset * height, item_width, item_height)
+            item_rect = (float(round(inset * width)), float(round(inset * height)), item_width, item_height)
             for ordinal, index in enumerate(indices):
                 snapshot = result["snapshots"].get(index)
                 if snapshot is None:

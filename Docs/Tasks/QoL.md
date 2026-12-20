@@ -123,6 +123,8 @@ Guided Setup follow-ups and a theme catalogue release question.
   folder under the operator's Documents. Feed it through the product wallpaper fit/crop path where practical, keep an
   explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
   is absent, never a silent black. It is evidence presentation, not a pixel golden.
+- [ ] **An orbit option in the Visualizer Capture Studio (operator, 18 Dec: "very nice ... when appropriate"; lower
+  priority):** for the modes that have one, the camera's own orbit settings in the Capture Studio's GUI.
 
 - [ ] A shipped preset more moves a stored Custom choice (side defect, 17 Dec): `preset_<mode>` holds an index and
   Custom is the one after the last preset, so whoever was on Custom starts on the added preset after the update. Their

@@ -1,7 +1,8 @@
 # Release / README animated media
 
-`tools/release_media.py` owns release-only animated WebP generation. Output never enters product QRCs, persisted Settings,
-the normal GODZIP, or runtime asset trees. Use a dedicated ignored `logs/<directory>` or an external release directory.
+`tools/release_media.py` owns release-only animated WebP generation. Output never enters product QRCs, persisted
+Settings, the normal GODZIP, or runtime asset trees. Use a dedicated ignored `logs/<directory>` or an external release
+directory.
 
 ```powershell
 python tools/release_media.py --list
@@ -9,11 +10,12 @@ python tools/release_media.py --kind transition --id jigsaw      # -> assets/web
 python tools/release_media.py --kind visualizer --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --start-seconds 5 --output-dir logs/release_media
 ```
 
-Filter deliberately with `--kind`, `--id` and `--variant` using values returned by `--list`. `--duration-seconds` overrides
-the capture interval (maximum 30 seconds); absent that override, transitions use their canonical authored duration and
-Visualizer motion uses four seconds. Transitions add a 100 ms before/after endpoint hold, recorded separately from motion
-duration and included in the manifest's total animation duration. No window, microphone/loopback device, product run, environment override, timer or realtime
-cadence starts. The existing deterministic replay clock owns recorded-feature timing.
+Filter deliberately with `--kind`, `--id` and `--variant` using values returned by `--list`. `--duration-seconds`
+overrides the capture interval (maximum 30 seconds); absent that override, transitions use their canonical authored
+duration and Visualizer motion uses four seconds. Transitions add a 100 ms before/after endpoint hold, recorded
+separately from motion duration and included in the manifest's total animation duration. No window, microphone/loopback
+device, product run, environment override, timer or realtime cadence starts. The existing deterministic replay clock
+owns recorded-feature timing.
 
 The default native Visualizer capture route enables the core's existing diagnostic preparation policy after
 binding generic content. A single offered snapshot can then complete pipeline/resource preparation without
@@ -28,10 +30,10 @@ Select a passage after history priming with `--start-seconds`; an unready or mis
 immediately with its index and reason. The tool never silently skips selected frames or bypasses native readiness.
 
 Transition identities come from `rendering.transition_registry`; unavailable identities are excluded. Frames go through
-`tools.native_transition_capture.NativeTransitionCapture` (the native core's frame, as the product draws it) and production request parameter resolution.
-The same authored seed and deterministic fixture images are reused; lossless endpoint captures must exactly match those
-photographs. There is currently no separate curated transition
-preset catalogue. Canonical appearance is captured for every identity; Blinds' authored styles and Block Spins' edge-glass
+`tools.native_transition_capture.NativeTransitionCapture` (the native core's frame, as the product draws it) and
+production request parameter resolution. The same authored seed and deterministic fixture images are reused; lossless
+endpoint captures must exactly match those photographs. There is currently no separate curated transition preset
+catalogue. Canonical appearance is captured for every identity; Blinds' authored styles and Block Spins' edge-glass
 options are additionally enumerated from their canonical option owners. This does not claim exhaustive surface-control
 combinations or physical appearance approval.
 
@@ -54,44 +56,52 @@ These transition publication rules do not change Visualizer capture/encoding rul
 Visualizer identities come from the active canonical mode registry and each mode's actual curated preset catalogue;
 Custom is excluded. The filename-derived variant survives sparse authored slots. The tool accepts only non-archived,
 schema-2 operator recordings under `logs/visualizer_recordings`; synthetic fixtures and archived takes are rejected.
-Select an active passage with populated recorded features (and recorded PCM history for modes that consume it);
-a schema number alone does not establish a representative musical signal.
-It replays the passage's pre-roll through the existing `ReplayBeatEngine`, production logical ticks, immutable capture,
-mailbox and `QuickVisualizerPresentationSync`, then draws published snapshots through the native route
-(`NativeFrameCapture`, the process's hidden host).
-The authored preset stays intact. The capture pins Scene3D High quality, draws on a plain dark grey
-(`VISUALIZER_BACKGROUND`, operator 2026-10-17; no photograph behind the card), supplies the fixture photograph to
-reflection-capable modes, and places the canonical card (`showcase_presentation`: the canonical card height at the
-capture's aspect, uniformly scaled) in a centered stage with room for 3D overflow. A framed 3D mode's lens is authored
-against the canonical card height, so enlarging the card's world extent instead of scaling the card would reveal more
-scene than the preset's starting view frames; the replay's own activation applies that starting view as the product does.
-The frames are then cropped to the union over the run of every pixel the mode drew (`content_box`, a 1% margin, even
-dimensions), so no showcase carries empty space around its content and nothing a frame drew is cut.
-This is a production-renderer showcase, not a full-desktop or mixed-refresh acceptance test.
+Select an active passage with populated recorded features (and recorded PCM history for modes that consume it); a schema
+number alone does not establish a representative musical signal. It replays the passage's pre-roll through the existing
+`ReplayBeatEngine`, production logical ticks, immutable capture, mailbox and `QuickVisualizerPresentationSync`, then
+draws published snapshots through the native route (`NativeFrameCapture`, the process's hidden host). The authored
+preset stays intact. The capture pins Scene3D High quality, draws on a plain dark grey (`VISUALIZER_BACKGROUND`,
+operator 2026-10-17; no photograph behind the card), supplies the fixture photograph to reflection-capable modes, and
+places the canonical card (`showcase_presentation`: the canonical card height at the capture's aspect, uniformly scaled)
+in a centered stage with room for 3D overflow. A framed 3D mode's lens is authored against the canonical card height, so
+enlarging the card's world extent instead of scaling the card would reveal more scene than the preset's starting view
+frames; the replay's own activation applies that starting view as the product does. The frames are then cropped to the
+union over the run of every pixel the mode drew (`content_box`, a 1% margin, even dimensions), so no showcase carries
+empty space around its content and nothing a frame drew is cut. This is a production-renderer showcase, not a
+full-desktop or mixed-refresh acceptance test. The capture runs on the product default, Vulkan, so the Vulkan-only modes
+and features capture as the product draws them. Three rules keep the native route's frame exact (20 Dec, the Capture
+Studio's Vulkan-only failures): the stage's item lies on whole pixels at any capture width (the route refuses a half
+pixel); a sparse capture hands Extruded Bubble at most the renderer's drift window (`STEP_HISTORY`,
+`tools/visualizer_replay/driver.py`), so a first snapshot seconds into the clip restarts drift as the product's renderer
+does after a long gap; and a frame is read only once its texture uploads committed (`DrawWatch(settled=True)`).
+`tests/test_capture_studio_vulkan_gpu.py` captures Extruded Bubble through the Capture Studio's own path.
 
-Capture defaults to lossless 1280×720 PNG frames at 30 fps. WebPs start at 960×540, quality 92, loop forever, and carry no
-EXIF/ICC/XMP metadata. The explicit encoding policy reduces fps and dimensions while retaining quality; each attempted
-combination is recorded. A still image or an asset that exceeds the configured budget fails loudly without substituting
-a renderer or lowering image quality. Temporary lossless frames are removed after encoding. Default budget is 10 MiB;
-`--max-bytes` can choose a smaller review budget. GitHub currently allows at most 1000 assets per release, each under
-2 GiB. The tool enforces the per-file ceiling and manifest asset count; publishing and admission alongside existing release
-assets remain separate operations.
-[GitHub release limits](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
+Capture defaults to lossless 1280×720 PNG frames at 30 fps. WebPs start at 960×540, quality 92, loop forever, and carry
+no EXIF/ICC/XMP metadata. The explicit encoding policy reduces fps and dimensions while retaining quality; each
+attempted combination is recorded. A still image or an asset that exceeds the configured budget fails loudly without
+substituting a renderer or lowering image quality. Temporary lossless frames are removed after encoding. Default budget
+is 10 MiB; `--max-bytes` can choose a smaller review budget. GitHub currently allows at most 1000 assets per release,
+each under 2 GiB. The tool enforces the per-file ceiling and manifest asset count; publishing and admission alongside
+existing release assets remain separate operations. [GitHub release
+limits](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
-`release_media.json` maps `kind/identity/variant` to filename, curated source file, clip/hash/start, duration, dimensions,
-fps, encoding attempts, asset hash and pre-capture Git revision/status/source-tree digest. The source digest includes JSON
-settings/presets. Regeneration occurs only when capture inputs/source bytes differ or the output is missing/corrupt;
-a commit alone does not stale unchanged source bytes. A source change conservatively stales the catalogue rather than
-guessing dependency ownership. Source hashes are checked before each case and after capture/encoding; changes against
-the catalogue's initial source or during capture fail loudly and discard the new artifact. Recorded input bytes are checked
-again before publication too. Rerun at a stable checkpoint; there is no mixed-source fallback. Existing files without manifest ownership are refused. Successful entries are persisted
-after each case; failures are printed and saved to `release_media_failures.json`, and the command exits nonzero.
+`release_media.json` maps `kind/identity/variant` to filename, curated source file, clip/hash/start, duration,
+dimensions, fps, encoding attempts, asset hash and pre-capture Git revision/status/source-tree digest. The source digest
+includes JSON settings/presets. Regeneration occurs only when capture inputs/source bytes differ or the output is
+missing/corrupt; a commit alone does not stale unchanged source bytes. A source change conservatively stales the
+catalogue rather than guessing dependency ownership. Source hashes are checked before each case and after
+capture/encoding; changes against the catalogue's initial source or during capture fail loudly and discard the new
+artifact. Recorded input bytes are checked again before publication too. Rerun at a stable checkpoint; there is no
+mixed-source fallback. Existing files without manifest ownership are refused. Successful entries are persisted after
+each case; failures are printed and saved to `release_media_failures.json`, and the command exits nonzero.
 
-Focused regression authority is `tests/test_release_media.py` and `tests/test_release_media_transition_loop.py`
-(scene pairs stable and varied, 480 px wide at the composition's aspect, missing scenes refused, the loop's frame count, exact ends and rest): canonical enumeration, real WebP loop/duration/metadata,
-quality-preserving size reduction, stale/corrupt output admission, recorded-clip restrictions and Extruded Spectrum's
-registered production replay/snapshot path, endpoint-hold duration, discarding media when source changes, and camera parity (every framed preset that authors a
-starting view resolves the same eye, offset and lens through the showcase as through the product's activation, Home
-pose and default card; negative controls drop the starting view and enlarge the card's world extent). A bounded local offscreen sample proves artifact generation on the current
-GPU; full selected release catalogue and visual review remain separate gates. In particular, promotion/authoring work can
-change the active modes/presets after an earlier sample, so regenerate stale entries before release review.
+Focused regression authority is `tests/test_release_media.py` and `tests/test_release_media_transition_loop.py` (scene
+pairs stable and varied, 480 px wide at the composition's aspect, missing scenes refused, the loop's frame count, exact
+ends and rest): canonical enumeration, real WebP loop/duration/metadata, quality-preserving size reduction,
+stale/corrupt output admission, recorded-clip restrictions and Extruded Spectrum's registered production replay/snapshot
+path, endpoint-hold duration, discarding media when source changes, and camera parity (every framed preset that authors
+a starting view resolves the same eye, offset and lens through the showcase as through the product's activation, Home
+pose and default card; negative controls drop the starting view and enlarge the card's world extent). A bounded local
+offscreen sample proves artifact generation on the current GPU; full selected release catalogue and visual review remain
+separate gates. In particular, promotion/authoring work can change the active modes/presets after an earlier sample, so
+regenerate stale entries before release review.

@@ -6,6 +6,7 @@ mode runtimes, mailbox and presentation synchronization remain authoritative.
 """
 from __future__ import annotations
 
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 import json
@@ -116,7 +117,7 @@ def load_clips(directory: Path = FIXTURES) -> dict[str, FeatureClip]:
 _configure = configure_offline_controller
 
 
-def _record_drift_step(logical, history: list[tuple[bytes, bytes]]) -> None:
+def _record_drift_step(logical, history) -> None:
     """Keep each Extruded Bubble drift step once (the newest record of the published history, with its chains'
     knot decisions)."""
     steps = getattr(logical.mode_state, "drift_steps", b"")
@@ -127,9 +128,20 @@ def _record_drift_step(logical, history: list[tuple[bytes, bytes]]) -> None:
             history.append(newest)
 
 
-def _with_drift_history(snapshot, history: list[tuple[bytes, bytes]]):
+def _drift_history() -> deque[tuple[bytes, bytes]]:
+    """A sparse capture's drift steps since its last returned snapshot: the renderer's window (``STEP_HISTORY``)."""
+    from widgets.spotify_visualizer.extruded_bubble_drift_log import STEP_HISTORY
+
+    return deque(maxlen=STEP_HISTORY)
+
+
+def _with_drift_history(snapshot, history):
     """A sparse capture skips presentations, so its renderer never saw the steps in between: hand it every step
-    since the previous returned snapshot (the live runtime presents each revision and needs no such help)."""
+    since the previous returned snapshot (the live runtime presents each revision and needs no such help), at most the
+    window the renderer keeps (``STEP_HISTORY``). A longer gap restarts drift from the window's first step, as the
+    product's renderer restarts it after a render gap past the window: a capture's first snapshot seconds into its clip
+    handed the whole run's steps (910 at 10 s) and the native record refused them (20 Dec, the Capture Studio). The
+    history (``_drift_history``) keeps only that window."""
     state = snapshot.logical.mode_state
     if not getattr(state, "drift_families", ()) or not history:
         return snapshot
@@ -172,7 +184,8 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
         display = (1920.0, 1080.0) if extent is None else (max(1920.0, extent[0]), max(1080.0, extent[1]))
         snapshots = {}
         wanted = frozenset(snapshots_at)
-        drift_history: list[tuple[bytes, bytes]] = []   # EB drift steps (and knots) since the last returned snapshot
+        # EB drift steps (and knots) since the last returned snapshot, at most the renderer's window
+        drift_history = _drift_history()
         def presentation():
             return resolve_visualizer_presentation(
                 policy=get_visualizer_presentation_policy(controller.mode_id),
@@ -237,7 +250,7 @@ def replay_clip(clip: FeatureClip, mode: str, *, present_every: int = 1, preset:
                     presentation_trace.append(index)
                     if index in wanted:
                         snapshots[index] = _with_drift_history(controller.render_bridge.peek(), drift_history)
-                        drift_history = []
+                        drift_history = _drift_history()
         finally:
             controller.close_render_admission()
             # Offline replay owns this engine. Retire only its queued QObject

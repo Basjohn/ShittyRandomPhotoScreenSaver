@@ -66,7 +66,8 @@ def _start_the_process_qt(backend: str | None) -> None:
 
     ``backend`` is the run's ``--graphics-backend`` (the product's own diagnostic switch); unset, the product default
     decides: Vulkan. No file needs an OpenGL process: each check whose subject is the fallback starts its own OpenGL
-    child process or GL context (Qt fixes the backend once a process). A test whose subject depends on what the run can draw states it (``run_on``, ``vulkan_run``).
+    child process or GL context (Qt fixes the backend once a process). A test whose subject depends on what the run
+    can draw states it (``run_on``, ``vulkan_run``).
 
     The one application is a QApplication, made before any test can make another kind. Qt allows one application per
     process and never replaces it: a test that ran first and made its own QGuiApplication (``QGuiApplication.instance()
