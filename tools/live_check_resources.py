@@ -261,12 +261,25 @@ def _process_row(process) -> dict | None:
             memory = process.memory_info()
             cmd = process.cmdline()
             return {"pid": process.pid, "ppid": process.ppid(), "created": process.create_time(),
-                    "handles": process.num_handles(), "threads": process.num_threads(),
+                    "handles": open_handles(process), "threads": process.num_threads(),
                     "rss_mb": round(memory.rss / 2**20, 1),
-                    "private_mb": round(getattr(memory, "private", 0) / 2**20, 1),
+                    "private_mb": private_mb(process),
                     "runner": "--runner" in cmd, "worker": "--multiprocessing-fork" in cmd}
     except psutil.Error:
         return None
+
+
+def private_mb(process) -> float:
+    """A process's private bytes in MB: Windows' ``PrivateUsage`` (psutil ``private``), elsewhere its unique set
+    (``uss``, the pages only it maps). The ``private`` field exists only on Windows: Linux read 0 (20 Dec)."""
+    if sys.platform == "win32":
+        return round(getattr(process.memory_info(), "private", 0) / 2**20, 1)
+    return round(process.memory_full_info().uss / 2**20, 1)
+
+
+def open_handles(process) -> int:
+    """Kernel handles on Windows; open file descriptors elsewhere (psutil has ``num_handles`` only on Windows)."""
+    return process.num_handles() if sys.platform == "win32" else process.num_fds()
 
 
 def classify_tree(rows: list[dict]) -> list[dict]:

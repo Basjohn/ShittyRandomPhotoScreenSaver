@@ -71,8 +71,10 @@ def process_memory() -> dict:
     allocated (live) bytes and the committed free space it keeps (``heap_block_census.default_heap_summary``)."""
     import psutil
 
-    info = psutil.Process().memory_info()
-    result = {"rss_mb": round(info.rss / 2**20, 1), "private_mb": round(getattr(info, "private", 0) / 2**20, 1)}
+    from tools.live_check_resources import private_mb
+
+    process = psutil.Process()
+    result = {"rss_mb": round(process.memory_info().rss / 2**20, 1), "private_mb": private_mb(process)}
     from tools.heap_block_census import default_heap_summary
 
     heap = default_heap_summary()
