@@ -43,13 +43,6 @@ an unreproduced Extruded Bubble P repeat frame, an unreproduced 18 Dec stall pai
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
-- [ ] **The `native_core` test fixture skips when the core is not built (`tests/conftest.py` ~624-637; the Auditor, 20
-      Dec).** Since box 4 batch 4 eight more files take it, so on a checkout without the module they pass as skipped
-      instead of failing. Owner: box 4's test review (Vulkan_Tool_Migration "Done means"): fail where the core is
-      expected, skip only where a lane is documented to lack it.
-- [ ] **`test_visualizer_hover_glyph_collision::test_the_lane_lifts_and_drops_by_easing_not_by_jumping` is a timing
-      flake (20 Dec, failed once alone in three).** It waits 30 frames against a wall-clock easing. Owner: box 4's test
-      review (fixed frame counts against wall clocks).
 - [ ] **Onboarding media disagree with their generator (20 Dec, box 4 batch 4).** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`

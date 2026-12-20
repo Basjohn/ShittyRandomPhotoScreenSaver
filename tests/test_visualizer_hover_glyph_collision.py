@@ -89,12 +89,12 @@ def test_the_lane_lifts_and_drops_by_easing_not_by_jumping(display):
         start = _rect(item, display).top()
         chrome.setProperty("avoidLeft", 0.0)                        # the row now reaches the lane's end of the card
         chrome.setProperty("avoidTop", float(chrome.property("height")) * 0.5)   # and rises over the arrows' height
-        _run(display, 30)
-        mid = _rect(item, display).top()
-        _run(display, 500)
-        end = _rect(item, display).top()
+        trail = [start]
+        _run(display, 700, sample=lambda: trail.append(_rect(item, display).top()))   # the ease (180 ms) and beyond
+        end = trail[-1]
         assert end != start, name                                   # it did move
-        assert min(start, end) < mid < max(start, end), (name, start, mid, end)
+        # Every frame the ease was seen in, not a fixed one: some frame sits strictly between the two places.
+        assert any(min(start, end) < top < max(start, end) for top in trail), (name, start, end)
         chrome.setProperty("avoidLeft", 1e6)                         # give the place back: it drops, eased as well
         chrome.setProperty("avoidTop", 1e9)
         _run(display, 600)
