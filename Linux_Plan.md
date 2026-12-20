@@ -363,6 +363,12 @@ Use selected profile/API cases with explicit capability limits and separately at
   - Untriaged: group 13's Waveform floor and ribbon tests, widget-border, `surface_opacity_adjust`,
     `style_overrides_borderless`, the Studio composition and glyph tests, `text_shadow_geometry`, `scene3d`
     target/stream/compute.
+- Health check at head, 20 Dec (`ab4c720de`, the GitHub Linux module of the full build of 20 Dec with the DLSS runtime;
+  Linux_Guide §10), after a Windows reinstall left a fresh Debian, re-provisioned by `scripts/linux/wsl_provision.sh`
+  (dozen and d3d12 on the RTX 4090 again) and `setup.sh`: the Linux-only tests 123 pass (fewer than 18 Dec because seven
+  platform-free files left the `test_linux_` prefix for the Windows suite, `5fdd20552`). The saver ran 25 s on Xvfb
+  (burn and shatter transitions, clock and visualizer widgets) and Settings 15 s with the 3D Quality page, drawn, with
+  no log finding (`~/SRPSS-testing/health-20261220/ab4c720de`, runs `_035013`, `_035048`).
 - Health check at head, 18 Dec (`071d0e3af`, the GitHub Linux module ABI 66 of `ad19ab2a`; Linux_Guide §10): the
   Linux-only tests 181 pass, 3 fail, all stale tests (filed in SideDefects, 18 Dec): two Linux Dashboard build-contract
   fakes (the job is now default-selected; the gitpack fan-out's shape moved) and the graphics-error receiver test's host
