@@ -111,8 +111,8 @@ Other lead runs:
   (`tests/test_tooling_inventory.py`); `tests/test_artifact_paths_contract.py` lists several of these tools.
 - [ ] Consolidate the hidden display hosts onto the native core's kept host: `expanded_visualizer_evidence.
   HiddenDisplayHost` is on it since 19 Dec (14 test files and 3 tools import it; `share` is gone), and
-  `surface_material_capture.NativeHiddenScene` and `native_transition_capture` already were; left:
-  `onboarding_preview_foundry._HiddenQuickScene` (2 smokes), whose face `NativeHiddenScene` already has.
+  `surface_material_capture.NativeHiddenScene` and `native_transition_capture` already were; the
+  foundry's own host and its 2 smokes moved in batch 4 (20 Dec).
 - [ ] Merge the five shader bakers (`eb_`, `es_`, `neon_`, `sphere_native_shaders.py`, `waveform_shader_files.py`)
   into one `--mode X --check/--write` tool (Waveform writes files, not packs: its own branch).
 - [ ] Fold the per-mode music-response scripts (Extruded Bubble, Waveform, Neon Lake) into one, and the eight

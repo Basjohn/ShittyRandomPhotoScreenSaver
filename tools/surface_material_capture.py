@@ -51,7 +51,7 @@ class NativeHiddenScene:
     """The production ``DisplayScene`` in the process's hidden host of the native core (N5.2h: the wallpaper and the
     surface backdrop are the core's on both APIs, so a scene without it has neither).
 
-    The face of the foundry's ``_HiddenQuickScene`` (``root``, ``find``, ``host``, ``qml_context``, ``owner``,
+    The scene face the foundry's previews and the smoke tools use (``root``, ``find``, ``host``, ``qml_context``, ``owner``,
     ``factory``, ``window``, ``dpr``, ``render``, ``settle``, ``read``, ``close``), drawn the way
     ``tools.native_transition_capture.NativeTransitionCapture`` draws: the scene root is the content of
     ``bootstrap.native_hidden_host`` (the core's render control on its own render thread; never shown), kept at one
@@ -946,8 +946,9 @@ def main(argv: list[str] | None = None) -> int:
 
     from tools import onboarding_preview_foundry as foundry
 
-    app = foundry.open_hidden_gl_application("surface-material-capture")
-    del app
+    from tools.native_transition_capture import ensure_application
+
+    ensure_application()
 
     args.output.mkdir(parents=True, exist_ok=True)
     # The preview builders write their fixture images (avatars, stories) beside the art: keep them

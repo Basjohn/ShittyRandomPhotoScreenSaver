@@ -4,7 +4,7 @@ The session's one set of modes whose hint has played lives in Python (the engine
 generation and from there to every display's scene controller); the lazy QML root, which is rebuilt, only reads a
 bool from it at mode and admission edges and reports the edge where the hint begins to play. The production
 ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` and ``QuickSceneController`` run in the hidden
-``QQuickRenderControl`` host (never shown); synthetic mouse moves exercise Qt Quick's own hover delivery. Mode ids
+native core's hidden host (``HiddenDisplayHost``, never shown); synthetic mouse moves exercise Qt Quick's own hover delivery. Mode ids
 are test-owned 3D modes; nothing pins a timing, a preset or UI wording.
 """
 from __future__ import annotations
@@ -19,9 +19,7 @@ FIRST, SECOND = "extruded_bubble", "shockwave_grid"
 
 
 @pytest.fixture
-def display(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def display(qt_app, native_core):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
     host = HiddenDisplayHost(WIDTH, HEIGHT, dpr=1.0)

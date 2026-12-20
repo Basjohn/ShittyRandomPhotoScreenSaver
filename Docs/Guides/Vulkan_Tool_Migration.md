@@ -27,8 +27,8 @@ The owner of the list is Small Changes box 4, "Tools still on OpenGL (survey, 18
 
 - **The two shared GL hosts:**
   - `tools/expanded_visualizer_evidence.py::HiddenDisplayHost`: moved in Phase 1 (the native core's hidden host);
-  - `tools/onboarding_preview_foundry.py`: its own `_HiddenQuickScene` (QOpenGLContext), pinned, and its worker pops
-    `QSG_RHI_BACKEND`.
+  - `tools/onboarding_preview_foundry.py`: moved in batch 4 (`NativeHiddenScene`); its worker still pops
+    `QSG_RHI_BACKEND`, now so the worker starts the product's default API.
 - **Their dependents:** the evidence and capture tools box 4 names, and the `visualizer_replay` tools.
 - **Tools that pin `backend="opengl"`.**
 - **Defaults to flip:** `owner_render_parity.py --api` and `bubble_particle_brightness_probe.py --backend`.
@@ -130,15 +130,15 @@ Evidence: `.artifacts/evidence/architecture/vulkan_tool_migration/20261219_phase
   (`tests/test_native_capture_host_identity.py`).
 - **A display left open at exit closes before the host** (`_close_live_displays`, registered after the host's own
   exit hook, so it runs first). A scene that fails part way is torn down as `close` tears one down.
-- **Left for Phase 2's batches (named by the Auditor, 19 Dec):** eight test files still skip off the Windows QPA
-  ("needs the Windows QPA GL") and describe a `QQuickRenderControl` host: `test_overlay_controls`,
+- **Left for Phase 2's batches (named by the Auditor, 19 Dec; done in batch 4):** eight test files still skipped off the
+  Windows QPA ("needs the Windows QPA GL") and describe a `QQuickRenderControl` host: `test_overlay_controls`,
   `test_qtquick_child_lock_scene`, `test_visualizer_control_hint_once_per_mode` and
   `test_visualizer_expansion_{covered_presentation, fullscreen_edit, two_display_edit, widget_cover, overlays}`. Each
   takes the `native_core` fixture instead and its docstring names the native core's hidden host.
 - **Untested claim, open in `Future_Work.md`:** `test_visualizer_expansion_overlays._render` relies on the core's
   offscreen frame waiting for the GPU.
-- **`tools/onboarding_preview_foundry.py` has its own GL host, not this one.** Replace it with
-  `tools/surface_material_capture.NativeHiddenScene` (the same face, already native) in its batch.
+- **`tools/onboarding_preview_foundry.py` had its own GL host, not this one.** Replaced in batch 4 (below) by
+  `tools/surface_material_capture.NativeHiddenScene` (the same face, already native).
 - **GL by contract (stays):** `tests/test_native_hidden_host_owns_no_window.py` (the OpenGL fallback surface's
   render-thread check), `tests/test_bubble_shader_compile.py`, `tests/test_conventions_include.py`,
   `tests/test_scene3d_glsl_mirrors.py`, `tests/test_qtquick_blinds_transition.py` (GLSL compiled on a GL context),
@@ -214,6 +214,36 @@ Evidence for both batches: `.artifacts/evidence/architecture/vulkan_tool_migrati
   renderer from the actual capture and keep the empty load block. Use scratch for the one-frame check. No timing
   baseline was taken.
 
+### Phase 2, batch 4 (20 Dec)
+
+Evidence: `.artifacts/handover/REPORT.md` (the worktree's) and the smokes' evidence folders.
+
+- **The eight test files** (`test_overlay_controls`, `test_qtquick_child_lock_scene`,
+  `test_visualizer_control_hint_once_per_mode`, `test_visualizer_expansion_{covered_presentation, fullscreen_edit,
+  two_display_edit, widget_cover, overlays}`) take the `native_core` fixture instead of the Windows QPA skip, and each
+  docstring names the native core's hidden host. Control per file: the fixture raising before it yields makes the
+  file's tests fail (error) where they ran, never skip.
+- **`onboarding_preview_foundry`'s own host is gone** (`_HiddenQuickScene`, `open_hidden_gl_application`, the pin and
+  the PyOpenGL readback). `_build_widget_previews` builds `NativeHiddenScene` at 2x and the widgets worker no longer
+  pins OpenGL. Two things the recipe did not cover:
+  - The scene and a mode's own frame (`_render_spectrum_preview`, `_native_snapshot_capture`) share the core's one
+    kept host at different sizes, so a bars render with the scene live closed the host under it ("the hidden host 1 is
+    closed"). The foundry now renders the card's bars and the rendered visualizer previews (which never used the
+    scene; its parameter is gone) first, then takes the host for the scene. The card's bars keep their own file
+    (`card_<mode>_bars.png`): the rendered previews write `<mode>_bars.png` at another size.
+  - `qtquick_media_smoke` and `qtquick_achievement_pulse_smoke` (missed by batch 2) and `surface_material_capture`'s
+    entry used the foundry's host or `open_hidden_gl_application` and moved to `NativeHiddenScene` with
+    `ensure_application()` / `start_quick_backend()`. Their manifests report the started API (Vulkan) and
+    `render_loop: threaded`; `surface_material_capture` now starts on Vulkan, as its scene already could.
+- **Measured, old GL foundry against the new one** (the old file copied aside from `HEAD`, same families): clocks,
+  weather, media, gmail, system audio OSD, reddit, steam, the spectrum card and `visualizer_spectrum`: same size,
+  at most 5 levels apart. `borderless_on`: 580 pixels (0.06 %) differ by more than
+  8, up to 118, scattered along the card's edge and corners (looked at: same picture). The two smokes: five cases
+  each, same sizes, at most 8 levels apart (22 on one Achievement Pulse case; under 0.01 % of its pixels above 8).
+  `surface_material_capture --smoke` ran clean on Vulkan.
+- The shipped `manifest.json`'s `generation` labels ("hidden Windows-QPA QQuickRenderControl worker") are shipped
+  assets and stay until the next onboarding media change; they no longer describe the host.
+
 ## Rules every change keeps
 
 - **No visible window, ever.** The never-shown host only; never `d1_run` (the lead's) and never Display 0.
@@ -227,7 +257,7 @@ Evidence for both batches: `.artifacts/evidence/architecture/vulkan_tool_migrati
 ## Done means
 
 - No tool or test outside the OpenGL fallback's own checks builds a GL context or pins OpenGL (a target, not today:
-  `owner_render_parity`, `onboarding_preview_foundry` and the eight Phase 2 test files still do).
+  `owner_render_parity`'s worker comparison still does).
 - The two GL hosts are gone, or remain only for those named checks.
 - The chunked suite is green on Vulkan. Box 4's test review (waste, churn, durability) is recorded in Hygiene.
 - **The suite's wall time is part of that review (operator, 19 Dec):** 89 minutes on 19 Dec (1,473 files, 32

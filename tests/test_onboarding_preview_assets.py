@@ -88,8 +88,9 @@ def test_default_foundry_dispatches_isolated_qpa_workers(monkeypatch, tmp_path) 
     assert (tmp_path / "published" / "manifest.json").is_file()
 
 
-def test_workers_use_hidden_windows_gl_never_offscreen_qpa(monkeypatch, tmp_path) -> None:
-    """Offscreen QPA has no GL, so it would silently drop logos and card shadows."""
+def test_workers_start_on_the_platform_qpa_and_the_products_default_api(monkeypatch, tmp_path) -> None:
+    """A caller's leftover QPA or RHI pin never reaches a worker: it draws on the native core's hidden host on the
+    product's default API (the offscreen QPA drew blank artwork and dropped logos and card shadows)."""
 
     from types import SimpleNamespace
     from tools import onboarding_preview_foundry
@@ -296,3 +297,25 @@ def test_foundry_photo_backdrop_is_the_photo_under_the_card_surface(tmp_path) ->
     surface = DEFAULT_DARK_WIDGET_THEME.color("card.background").as_tuple()
     expected = round(250 + (surface[0] - 250) * surface[3] / 255)
     assert abs(red - expected) <= 1
+
+
+def test_the_widget_previews_draw_on_the_native_hidden_host_with_no_gl_host_of_their_own(native_core, tmp_path) -> None:
+    """The scene is the native core's hidden scene. The visualizer bars come from the same kept host at their own
+    size, so they are drawn before the scene takes it (a scene made first finds its host closed)."""
+
+    from PIL import Image
+    from tools import onboarding_preview_foundry as foundry
+
+    assert not hasattr(foundry, "_HiddenQuickScene") and not hasattr(foundry, "open_hidden_gl_application")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    rows = foundry._build_widget_previews(
+        tmp_path, scratch, families=["system_audio_osd", "visualizers"], visualizer_modes=("spectrum",))
+    assert [row["family_id"] for row in rows] == ["system_audio_osd", "visualizers"]
+    for row in rows:
+        with Image.open(tmp_path / row["path"]) as image:
+            rgba = image.convert("RGBA")
+        alpha = rgba.getchannel("A")
+        assert alpha.getpixel((0, 0)) == 0, row["family_id"]        # transparent around the card
+        assert alpha.getextrema()[1] > 0, row["family_id"]          # and something drawn
+

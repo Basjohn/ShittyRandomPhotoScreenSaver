@@ -2,11 +2,9 @@
 
 Every widget preview is the family's production retained presenter, built from
 the canonical defaults with its card enabled and fed deterministic fixture
-state.  The scene renders through ``QQuickRenderControl`` into a hidden OpenGL
-texture (Windows QPA, ``QOffscreenSurface``, operator-approved 2026-09-26): no
-``QQuickWindow`` is ever shown, and nothing reaches the desktop.  The Qt
-offscreen QPA cannot create OpenGL contexts, so it would silently drop every
-effect layer (header logos, card shadows); it is therefore not used here.
+state.  The scene is ``tools.surface_material_capture.NativeHiddenScene``: the production DisplayScene in the
+native core's hidden host (the process's graphics API, Vulkan by default), read back on the core's render thread.
+No ``QQuickWindow`` is ever shown, and nothing reaches the desktop.
 Transitions are the native core's frames, as the product draws them, read back
 from the process's hidden host (``NativeTransitionCapture``).
 
@@ -31,8 +29,11 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Callable, Final
+from typing import TYPE_CHECKING, Any, Callable, Final
 
+
+if TYPE_CHECKING:
+    from tools.surface_material_capture import NativeHiddenScene
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT: Final = ROOT / "ui" / "assets" / "onboarding" / "source"
@@ -215,190 +216,19 @@ def _install_authoring_guards(audit_log: Path) -> None:
         if module is not None:
             _patch_guarded_credential_apis(module, fullname, audit_log)
 
-def _hidden_gl_environment() -> dict[str, str]:
-    """Return a clean Windows-QPA environment for hidden offscreen GL."""
+def _worker_environment() -> dict[str, str]:
+    """The environment a worker starts with: the platform's own QPA and the product's default graphics API (a
+    leftover ``QT_QPA_PLATFORM`` or ``QSG_RHI_BACKEND`` of the caller would pin either)."""
 
     environment = dict(os.environ)
     environment.pop("QT_QPA_PLATFORM", None)
     environment.pop("QSG_RHI_BACKEND", None)
-    environment.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
+    if os.name == "nt":
+        environment.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
     return environment
 
 
-# --------------------------------------------------------------------------- #
-# Hidden Quick scene                                                          #
-# --------------------------------------------------------------------------- #
-
-
-class _HiddenQuickScene:
-    """The production DisplayScene rendered into a hidden GL texture.
-
-    ``QQuickRenderControl`` owns the render loop, so the ``QQuickWindow`` is a
-    scene container that is never shown or mapped.  Rendering happens only when
-    :meth:`render` is called.
-    """
-
-    def __init__(self, width: int, height: int, *, dpr: float = _PREVIEW_DPR) -> None:
-        from OpenGL import GL as gl
-        from PySide6.QtCore import QObject, QSize
-        from PySide6.QtGui import QGuiApplication, QOffscreenSurface, QOpenGLContext
-        from PySide6.QtQuick import (QQuickGraphicsDevice, QQuickItem, QQuickRenderControl,
-            QQuickRenderTarget, QQuickWindow)
-        from rendering.quick.scene_controller import QuickSceneFactory
-        from rendering.quick.widgets.host import OrdinaryWidgetPresentationHost
-
-        self.app = QGuiApplication.instance()
-        if self.app is None or self.app.platformName().strip().lower() != "windows":
-            raise RuntimeError("preview capture requires the hidden Windows-QPA GL worker")
-        self._gl = gl
-        self.dpr = float(dpr)
-        # Logical scene size; the texture holds dpr x as many device pixels.
-        self.width, self.height = round(width * self.dpr), round(height * self.dpr)
-        self.context = QOpenGLContext()
-        if not self.context.create():
-            raise RuntimeError("hidden preview GL context is unavailable")
-        self.surface = QOffscreenSurface()
-        self.surface.setFormat(self.context.format())
-        self.surface.create()
-        self.control = QQuickRenderControl()
-        # The render control's RHI keeps a raw pointer to this imported context and makes it
-        # current again in its destructor, so the context (and its offscreen surface) must
-        # outlive the control on every path: Qt children of the control, never independent
-        # Python owners (R-172; here R-173: freed first when the scene object was dropped,
-        # the control's later deletion corrupted the heap for the next test).
-        self.context.setParent(self.control)
-        self.surface.setParent(self.control)
-        self.window = QQuickWindow(self.control)
-        self.window.resize(width, height)
-        self.window.setColor("transparent")
-        self.window.setGraphicsDevice(QQuickGraphicsDevice.fromOpenGLContext(self.context))
-        if not self.control.initialize():
-            raise RuntimeError("hidden preview render control did not initialize")
-        self._make_current()
-        self.texture = int(gl.glGenTextures(1))
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.texture)
-        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA8, self.width, self.height, 0,
-                        gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, None)
-        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR)
-        target = QQuickRenderTarget.fromOpenGLTexture(self.texture, QSize(self.width, self.height))
-        target.setDevicePixelRatio(self.dpr)
-        self.window.setRenderTarget(target)
-
-        self.owner = QObject()
-        self.factory = QuickSceneFactory(self.owner)
-        self.qml_context, self.root = self.factory.create_display_root(
-            owner=self.owner, screen_index=0, runtime_generation=1)
-        self.root.setParent(self.window.contentItem())
-        self.root.setParentItem(self.window.contentItem())
-        self.root.setWidth(width)
-        self.root.setHeight(height)
-
-        def item(name: str) -> QQuickItem:
-            found = self.root.findChild(QQuickItem, name)
-            if found is None:
-                raise RuntimeError(f"preview scene is missing {name}")
-            return found
-
-        self.find = item
-        self.host = OrdinaryWidgetPresentationHost(
-            host_item=item("ordinaryWidgetHost"), shadow_host_item=item("ordinaryWidgetShadowLane"),
-            foreground_host_item=item("systemAudioOSDForegroundHost"),
-            foreground_shadow_host_item=item("systemAudioOSDShadowHost"), context=self.qml_context,
-            create_overlay_item=self.factory.create_overlay_widget,
-            create_shadow_item=self.factory.create_overlay_card_shadow,
-            create_family_item=self.factory.create_ordinary_widget_family,
-        )
-
-    def _make_current(self) -> None:
-        if not self.context.makeCurrent(self.surface):
-            raise RuntimeError("hidden preview GL context could not be made current")
-
-    def render(self) -> None:
-        self.app.processEvents()
-        self.control.polishItems()
-        self.control.beginFrame()
-        self.control.sync()
-        self.control.render()
-        self.control.endFrame()
-
-    def settle(self, *, minimum_ms: int, until: Callable[[], bool], timeout_ms: int = 8000) -> None:
-        """Render until ``until`` holds and the minimum settle time has passed."""
-
-        from PySide6.QtCore import QElapsedTimer
-
-        elapsed = QElapsedTimer()
-        elapsed.start()
-        while True:
-            self.render()
-            if elapsed.elapsed() >= minimum_ms and until():
-                return
-            if elapsed.elapsed() > timeout_ms:
-                raise RuntimeError("preview scene did not settle before its deadline")
-
-    def read(self):
-        """Return the rendered frame as a straight-alpha top-down PIL image."""
-
-        import numpy
-        from PIL import Image
-
-        gl = self._gl
-        self._make_current()
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.texture)
-        data = gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-        pixels = numpy.frombuffer(bytes(data), dtype=numpy.uint8).reshape(self.height, self.width, 4)
-        return _straight_alpha(numpy.flipud(pixels))
-
-    def close(self) -> None:
-        """Tear the scene down completely before returning, in production's order: the
-        scene graph first (render nodes release their GL with the context current), then the
-        QML objects, the window, and the render control (which takes its GL context and
-        offscreen surface, its Qt children).
-
-        ``deleteLater`` alone is not enough here: outside a running event loop
-        ``processEvents`` does not deliver deferred deletions, so every object used to
-        outlive this call and die later in whatever order Python dropped them, the context
-        first (R-173).
-        """
-        from PySide6.QtCore import QCoreApplication, QEvent
-
-        self._make_current()
-        self.control.invalidate()      # sceneGraphInvalidated: nodes release GL here
-        self.host.retire_all()
-        self.root.setParentItem(None)
-        self.root.deleteLater()
-        self.qml_context.deleteLater()
-        self.app.processEvents()
-        self._make_current()
-        self._gl.glDeleteTextures([self.texture])
-        self.window.deleteLater()
-        self.control.deleteLater()
-        self.owner.deleteLater()
-        # Deferred deletions run in posting order: root, context, window, control (with the
-        # GL context and surface), owner.
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        self.app.processEvents()
-
-
-def open_hidden_gl_application(reason: str):
-    """The hidden Windows-QPA GL application every hidden-scene capture tool starts from.
-
-    Applies the product's Quick graphics configuration, refuses any non-Windows QPA (offscreen
-    QPA draws blank artwork and materials) and returns the ``QGuiApplication`` that
-    :class:`_HiddenQuickScene` requires. Nothing is ever shown.
-    """
-
-    import os
-
-    from PySide6.QtGui import QGuiApplication
-    from rendering.quick.bootstrap import configure_quick_graphics
-
-    if os.environ.get("QT_QPA_PLATFORM", "").lower() not in ("", "windows"):
-        raise SystemExit("needs the Windows QPA (hidden GL); nothing is ever shown")
-    configure_quick_graphics(backend="opengl", reason=reason)          # hidden GL renders, nothing shown
-    return QGuiApplication.instance() or QGuiApplication([reason])
-
-
-def crop_item(scene: "_HiddenQuickScene", frame, item):
+def crop_item(scene: "NativeHiddenScene", frame, item):
     """``item``'s exact scene rectangle cut from a ``scene.read()`` frame (device pixels)."""
 
     from PySide6.QtCore import QRectF
@@ -478,7 +308,7 @@ def _unsettled_images(item) -> list[str]:
     return unsettled
 
 
-def _capture_item(scene: _HiddenQuickScene, item, *, minimum_ms: int = 1100):
+def _capture_item(scene: "NativeHiddenScene", item, *, minimum_ms: int = 1100):
     """Render until settled, then crop the item and its card shadow."""
 
     from PySide6.QtCore import QRectF
@@ -511,7 +341,7 @@ def _trim_to_card(region, *, dpr: float = _PREVIEW_DPR):
                         min(region.width, bounds[2] + pad), min(region.height, bounds[3] + pad)))
 
 
-def _place_preferred(scene: _HiddenQuickScene, presentation, *, scale: float = 1.0) -> None:
+def _place_preferred(scene: "NativeHiddenScene", presentation, *, scale: float = 1.0) -> None:
     """Size a presentation to its declared preferred content size, as runtime does."""
 
     from rendering.quick.widgets.host import OverlayWidgetGeometry
@@ -743,7 +573,7 @@ def _activate(presentation) -> None:
     presentation.activate(object())
 
 
-def _preview_clocks(scene: _HiddenQuickScene, art: Path):
+def _preview_clocks(scene: "NativeHiddenScene", art: Path):
     """Clock 1 (analog, the default) beside Clock 2 (digital)."""
 
     from datetime import datetime
@@ -779,7 +609,7 @@ def _preview_clocks(scene: _HiddenQuickScene, art: Path):
     return combined
 
 
-def _preview_weather(scene: _HiddenQuickScene, art: Path):
+def _preview_weather(scene: "NativeHiddenScene", art: Path):
     from rendering.quick.widgets.weather import (RetainedWeatherPresentation, WeatherPresentationConfig,
         WeatherPresentationModel, WeatherPresentationStyle)
     from rendering.quick.widgets.host import OverlayWidgetGeometry
@@ -802,7 +632,7 @@ def _preview_weather(scene: _HiddenQuickScene, art: Path):
     return presentation
 
 
-def _preview_media(scene: _HiddenQuickScene, art: Path, *, borderless: bool | None = None):
+def _preview_media(scene: "NativeHiddenScene", art: Path, *, borderless: bool | None = None):
     """The Media card. ``borderless`` None is the family preview; True/False renders the card the way the
     family binder draws it with Widget Themes' Borderless latch set or clear (``widgets.global.borderless``)."""
     from PySide6.QtGui import QImage
@@ -856,7 +686,7 @@ def _preview_media(scene: _HiddenQuickScene, art: Path, *, borderless: bool | No
     return presentation
 
 
-def _preview_reddit(scene: _HiddenQuickScene, art: Path):
+def _preview_reddit(scene: "NativeHiddenScene", art: Path):
     from core.reddit_preparation import RedditPost
     from rendering.quick.widgets.host import OverlayWidgetGeometry
     from rendering.quick.widgets.reddit import (RedditPresentationConfig, RedditPresentationModel,
@@ -881,7 +711,7 @@ def _preview_reddit(scene: _HiddenQuickScene, art: Path):
     return presentation
 
 
-def _preview_gmail(scene: _HiddenQuickScene, art: Path):
+def _preview_gmail(scene: "NativeHiddenScene", art: Path):
     from datetime import datetime, timezone
     from core.gmail.gmail_client import EmailMetadata
     from rendering.quick.widgets.gmail import (GmailPresentationConfig, GmailPresentationModel,
@@ -927,7 +757,7 @@ _FRIENDS: Final = (
 )
 
 
-def _preview_steam(scene: _HiddenQuickScene, art: Path):
+def _preview_steam(scene: "NativeHiddenScene", art: Path):
     from core.steam.friend_pulse import FriendPulseEntry, FriendPulseSnapshot, project_friend_pulse
     from core.steam.models import SteamResultStatus
     from rendering.quick.widgets.friend_pulse import (FriendPulsePresentationConfig,
@@ -954,7 +784,7 @@ def _preview_steam(scene: _HiddenQuickScene, art: Path):
     return presentation
 
 
-def _preview_system_stats(scene: _HiddenQuickScene, art: Path):
+def _preview_system_stats(scene: "NativeHiddenScene", art: Path):
     from types import SimpleNamespace
     from core.system_stats.source import CpuRamSample
     from rendering.quick.widgets.host import OverlayWidgetGeometry
@@ -975,7 +805,7 @@ def _preview_system_stats(scene: _HiddenQuickScene, art: Path):
     return presentation
 
 
-def _preview_feeds(scene: _HiddenQuickScene, art: Path):
+def _preview_feeds(scene: "NativeHiddenScene", art: Path):
     from core.feeds.models import FeedDocument, FeedHealth, FeedItem, FeedRefreshResult, FeedSnapshot
     from rendering.quick.widgets.feeds import (FeedPresentationConfig, FeedPresentationModel,
         FeedPresentationStyle, RetainedFeedPresentation)
@@ -1011,7 +841,7 @@ def _preview_feeds(scene: _HiddenQuickScene, art: Path):
     return presentation
 
 
-def _preview_system_audio_osd(scene: _HiddenQuickScene, art: Path):
+def _preview_system_audio_osd(scene: "NativeHiddenScene", art: Path):
     from types import SimpleNamespace
     from rendering.quick.widgets.host import OverlayWidgetGeometry
     from rendering.quick.widgets.system_audio_osd import (RetainedSystemAudioOSDPresentation,
@@ -1040,14 +870,21 @@ def _preview_system_audio_osd(scene: _HiddenQuickScene, art: Path):
     return presentation
 
 
-def _preview_visualizers(scene: _HiddenQuickScene, art: Path):
+def _preview_visualizers(scene: "NativeHiddenScene", art: Path):
     """The real Visualizer card shell with canonical Spectrum bars composited inside."""
 
-    return _preview_visualizer_card(scene, art, "spectrum")
+    return _preview_visualizer_card(scene, art, "spectrum", snapshot=_CARD_SNAPSHOTS.pop("spectrum"))
 
 
-def _preview_visualizer_card(scene: _HiddenQuickScene, art: Path, mode: str, *, size=(600, 250)):
-    """The real Visualizer card shell with one mode's canonical render composited inside."""
+_CARD_BARS_SIZE: Final = (600, 250)
+# The card's bars are the native core's frame, drawn in its one hidden host before the scene takes that host
+# (the scene's size differs, so a bars render made while the scene is live closes the host under it).
+_CARD_SNAPSHOTS: dict[str, Any] = {}
+
+
+def _preview_visualizer_card(scene: "NativeHiddenScene", art: Path, mode: str, *, snapshot, size=_CARD_BARS_SIZE):
+    """The real Visualizer card shell with one mode's canonical render (``snapshot``, its bars already written to
+    ``art``'s folder by ``_render_spectrum_preview``) composited inside."""
 
     from PIL import Image
     from PySide6.QtCore import QRectF
@@ -1055,8 +892,7 @@ def _preview_visualizer_card(scene: _HiddenQuickScene, art: Path, mode: str, *, 
     from widgets.spotify_visualizer.presentation_geometry import VisualizerShellPolicy
 
     width, height = size
-    bars_path = art.parent / f"{mode}_bars.png"
-    snapshot = _render_spectrum_preview(bars_path, width=width, height=height, mode=mode)
+    bars_path = art.parent / f"card_{mode}_bars.png"
     presentation = snapshot.presentation
     style = presentation.shell_style
     loader = scene.find("visualizerPresentationLoader")
@@ -1326,7 +1162,7 @@ def default_rendered_modes() -> tuple[str, ...]:
     return _RENDERED_VISUALIZER_PREVIEWS + recorded
 
 
-def _build_rendered_visualizer_previews(scene: "_HiddenQuickScene", art: Path, output: Path, *,
+def _build_rendered_visualizer_previews(art: Path, output: Path, *,
                                         modes: tuple[str, ...] | None = None,
                                         photo: Path | None = None) -> None:
     from PIL import Image
@@ -1397,7 +1233,7 @@ def _read_preview_runs_file(source: Path = DEFAULT_OUTPUT) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
-def _capture_card_region(scene: "_HiddenQuickScene", item, *, margin: int):
+def _capture_card_region(scene: "NativeHiddenScene", item, *, margin: int):
     """The card's exact rectangle plus ``margin`` logical pixels, untrimmed, so two cards of one size align."""
 
     from PySide6.QtCore import QRectF
@@ -1413,7 +1249,7 @@ def _capture_card_region(scene: "_HiddenQuickScene", item, *, margin: int):
     return frame.crop((left, top, round(rect.right() * k) + pad, round(rect.bottom() * k) + pad))
 
 
-def _build_borderless_previews(scene: "_HiddenQuickScene", art: Path, output: Path, *,
+def _build_borderless_previews(scene: "NativeHiddenScene", art: Path, output: Path, *,
                                photo: Path | None = None) -> list[dict[str, object]]:
     from PIL import Image, ImageOps
 
@@ -1458,10 +1294,21 @@ def _build_widget_previews(output: Path, scratch: Path, *,
                            photo: Path | None = None) -> list[dict[str, object]]:
     from PySide6.QtGui import QGuiApplication
 
+    from rendering.quick.bootstrap import start_quick_backend
+    from tools.surface_material_capture import NativeHiddenScene
+
     app = QGuiApplication.instance() or QGuiApplication(["onboarding-preview-foundry"])
     del app
     art = _gradient_art(scratch / "media_artwork.png", (480, 480), ("#27336e", "#e7678a"), 1)
-    scene = _HiddenQuickScene(*_SCENE_SIZE)
+    start_quick_backend()
+    # Every render of a mode's own frame comes first: it takes the core's one hidden host at its own size, which the
+    # scene below then takes at the scene's.
+    if not families or "visualizers" in families:
+        width, height = _CARD_BARS_SIZE
+        _CARD_SNAPSHOTS["spectrum"] = _render_spectrum_preview(
+            art.parent / "card_spectrum_bars.png", width=width, height=height, mode="spectrum")
+        _build_rendered_visualizer_previews(art, output, photo=photo, modes=visualizer_modes)
+    scene = NativeHiddenScene(*_SCENE_SIZE, dpr=_PREVIEW_DPR)
     rows: list[dict[str, object]] = []
     try:
         for family_id, builder in _WIDGET_PREVIEWS.items():
@@ -1476,8 +1323,6 @@ def _build_widget_previews(output: Path, scratch: Path, *,
             name = f"widget_{family_id}.png"
             width, height = _frame_preview(image, output / name)
             rows.append({"family_id": family_id, "path": name, "size": [width, height]})
-        if not families or "visualizers" in families:
-            _build_rendered_visualizer_previews(scene, art, output, photo=photo, modes=visualizer_modes)
         if not families or "borderless" in families:
             _build_borderless_previews(scene, art, output, photo=photo)
     finally:
@@ -1819,7 +1664,7 @@ def _run_foundry_worker(
             str(audit_log),
         ],
         cwd=ROOT,
-        env=_hidden_gl_environment(),
+        env=_worker_environment(),
         text=True,
         capture_output=True,
         check=False,
@@ -2048,7 +1893,7 @@ def main(argv: list[str] | None = None) -> int:
             _build_transition_previews(output)
         elif args.widgets_worker or args.widgets_only:
             from rendering.quick.bootstrap import configure_quick_graphics
-            configure_quick_graphics(backend="opengl", reason="onboarding-preview-foundry")
+            configure_quick_graphics(reason="onboarding-preview-foundry")
             output = args.output.resolve()
             output.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix="srpss-onboarding-preview-") as temporary:

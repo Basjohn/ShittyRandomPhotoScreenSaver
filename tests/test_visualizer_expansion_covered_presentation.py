@@ -11,8 +11,8 @@ feeds the Visualizer and Expanded Now Playing):
 * the display's refresh-edge clock (the Gmail / Reddit / Feeds / Games You Follow refresh glyph cross-fade, a
   Python-driven 240 ms animation per BUSY edge): an edge under the cover settles at once.
 
-The production ``DisplayScene.qml`` and ``QuickSceneController`` render into a hidden GL texture through
-``QQuickRenderControl`` (``tools/expanded_visualizer_evidence.HiddenDisplayHost``); no window is ever shown. The
+The production ``DisplayScene.qml`` and ``QuickSceneController`` render in the native core's hidden
+host (``tools/expanded_visualizer_evidence.HiddenDisplayHost``); no window is ever shown. The
 cover is driven through the scene controller's one setter (the takeover coordinator's edge). All inputs are
 test-owned; the global ticker's timer is a test stand-in (nothing is scheduled on the real ThreadManager).
 """
@@ -34,9 +34,7 @@ ZONE = timezone(timedelta(hours=2))
 
 
 @pytest.fixture
-def display(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def display(qt_app, native_core):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
     host = HiddenDisplayHost(WIDTH, HEIGHT, dpr=1.0)

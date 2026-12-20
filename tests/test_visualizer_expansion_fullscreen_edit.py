@@ -5,7 +5,7 @@ size/position/placement of the toast and preset text elements and artwork instea
 scene. Like we can most geometry normally."
 
 The bars run the production ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` / ``CustomLayoutOverlay.qml`` and
-``QuickSceneController`` in the hidden ``QQuickRenderControl`` host (no window is shown), the real
+``QuickSceneController`` in the native core's hidden host (``HiddenDisplayHost``; no window is shown), the real
 ``QuickCustomLayoutOwner`` (its one session, its overlay model and gestures) and a real ``SettingsManager`` in
 ``tmp_path``:
 
@@ -56,9 +56,7 @@ BLOCK = "fullscreen_overlay.now_playing"
 
 
 @pytest.fixture
-def display(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def display(qt_app, native_core):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
     host = HiddenDisplayHost(WIDTH, HEIGHT, dpr=1.0)

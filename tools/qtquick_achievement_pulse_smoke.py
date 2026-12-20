@@ -1,9 +1,8 @@
-"""Render retained Achievement Pulse states on the hidden Windows-QPA GL host.
+"""Render retained Achievement Pulse states on the native core's hidden host.
 
-The production ``DisplayScene`` is drawn by ``QQuickRenderControl`` into a hidden GL texture
-(``tools/onboarding_preview_foundry._HiddenQuickScene``, the same host
-``tools/surface_material_capture.py`` uses); no window is shown. Offscreen QPA is not used: it draws
-blank artwork. Run it with the default Windows QPA.
+The production ``DisplayScene`` is drawn by the core's render control on its render thread
+(``tools/surface_material_capture.NativeHiddenScene``, the host ``tools/surface_material_capture.py`` uses) on the
+process's graphics API (Vulkan by default); no window is shown. Offscreen QPA is not used: it draws blank artwork.
 """
 
 from __future__ import annotations
@@ -164,7 +163,12 @@ def run(output_dir: Path) -> dict[str, object]:
         with_unavailable_state,
     )
 
-    app = foundry.open_hidden_gl_application("qtquick-achievement-pulse-smoke")
+    from rendering.quick.bootstrap import start_quick_backend
+    from tools.native_transition_capture import ensure_application
+    from tools.surface_material_capture import NativeHiddenScene
+
+    app = ensure_application()
+    backend = start_quick_backend()
     output_dir.mkdir(parents=True, exist_ok=True)
     portrait_path = output_dir / "synthetic_portrait.png"
     wide_path = output_dir / "synthetic_wide.png"
@@ -185,7 +189,7 @@ def run(output_dir: Path) -> dict[str, object]:
         portrait=False,
     )
 
-    scene = foundry._HiddenQuickScene(1540, 1180, dpr=1.0)
+    scene = NativeHiddenScene(1540, 1180, dpr=1.0)
     owner = scene.owner
     host = scene.host
 
@@ -309,8 +313,8 @@ def run(output_dir: Path) -> dict[str, object]:
         scene.close()
 
     payload = {
-        "graphics_api": "OpenGL",
-        "render_loop": "hidden QQuickRenderControl",
+        "graphics_api": backend.qt_graphics_api,
+        "render_loop": "threaded",
         "device_pixel_ratio": scene.dpr,
         "cases": manifest,
     }

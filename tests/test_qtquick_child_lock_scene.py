@@ -4,8 +4,8 @@ No production timer/service/Settings dependency; the existing session owns geome
 This supplements the nine-family scene tests, not a claim of human visual acceptance.
 
 The exposure gates at the end run real Clock and Media families (and a Reddit card for the column rails) in the production
-``DisplayScene.qml`` + ``QuickSceneController`` inside the hidden ``QQuickRenderControl``
-host (polished and rendered, never shown), with real pointer events through its window.
+``DisplayScene.qml`` + ``QuickSceneController`` inside the native core's hidden
+host (``HiddenDisplayHost``; polished and rendered, never shown), with real pointer events through its window.
 """
 from __future__ import annotations
 
@@ -179,9 +179,7 @@ RECTS = {"clock": QRect(60, 60, 420, 260), "media": QRect(560, 360, 650, 300)}  
 
 
 @pytest.fixture
-def display(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def display(qt_app, native_core):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
     host = HiddenDisplayHost(WIDTH, HEIGHT, dpr=1.0)

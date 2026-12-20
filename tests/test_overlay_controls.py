@@ -4,7 +4,8 @@ Settings session's pause holds and during Edit, each click on its existing route
 by no product (``Docs/Future_Work/Minimize_Options.md``); its kept code (the engine's hide to the tray under the
 ``minimized`` reason, the tray's double click and Restore) keeps its tests until the operator chooses an option.
 
-Driven on the real manager (its displays never shown); the clicks go through the scene's own lane text, lifted from
+Driven on the real manager (its displays never shown; the one test that needs a drawn scene uses the native core's
+hidden host, ``HiddenDisplayHost``); the clicks go through the scene's own lane text, lifted from
 ``DisplayScene.qml`` into a small window shown through keep_off_screen (never on screen)."""
 from __future__ import annotations
 
@@ -520,9 +521,7 @@ def test_a_card_admitted_while_paused_is_born_with_its_hover_edit_glyphs_held(fr
 
 
 @pytest.fixture
-def hidden_display(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def hidden_display(qt_app, native_core):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
     from tests.test_visualizer_glyph_row import HEIGHT, WIDTH
 

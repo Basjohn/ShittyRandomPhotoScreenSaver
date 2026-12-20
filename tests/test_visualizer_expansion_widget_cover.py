@@ -13,8 +13,8 @@ underneath as you can see a double border on the topleft from another widget"):
   the QObject tree the same size;
 * input stops at the cover edge, and a root created while covered joins covered.
 
-The production ``DisplayScene.qml`` and ``QuickSceneController`` render into a hidden GL texture through
-``QQuickRenderControl`` (``tools/expanded_visualizer_evidence.HiddenDisplayHost``); no window is ever shown.
+The production ``DisplayScene.qml`` and ``QuickSceneController`` render in the native core's hidden
+host (``tools/expanded_visualizer_evidence.HiddenDisplayHost``); no window is ever shown.
 All inputs are test-owned.
 """
 from __future__ import annotations
@@ -36,9 +36,7 @@ CHROME = {"border_width": 4.0, "corner_radius": 8.0, "content_inset": 0.0,
 
 
 @pytest.fixture
-def display(qt_app):
-    if qt_app.platformName().strip().lower() != "windows":
-        pytest.skip("the hidden production scene needs the Windows QPA GL")
+def display(qt_app, native_core):
     from tools.expanded_visualizer_evidence import HiddenDisplayHost
 
     host = HiddenDisplayHost(WIDTH, HEIGHT, dpr=1.0)
