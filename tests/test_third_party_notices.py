@@ -365,6 +365,7 @@ def test_each_linux_upscaler_library_in_the_runtime_folder_gets_its_notice_and_l
     # Each shipped library is named by its own owner's notice, beside the licence shipped with the runtime.
     assert "Shipped in this build: libnvidia-ngx-dlss.so.310.9.16, libsrpss_ngx.so" in dlss
     assert "Shipped in this build: libamd_fidelityfx_loader_vk.so" in fsr
+    # DOCUMENT-CONTENT INVARIANT: each staged vendor licence is shipped verbatim beside its generated notice.
     assert (notices / "NVIDIA_DLSS-310.9.16" / "LICENSE.txt").read_text(encoding="utf-8") == "NVIDIA RTX SDKs LICENSE"
     assert (notices / "AMD_FidelityFX_FSR-3.1.6" / "license.md").read_text(encoding="utf-8") == "AMD licence"
     for name in _LINUX_RUNTIMES:

@@ -76,7 +76,10 @@ def test_the_python_phase_records_line_up_with_the_native_phases():
 def test_the_core_stamps_a_hidden_hosts_frames_on_perf_counters_clock(native_core):
     from rendering.quick import bootstrap
 
-    host = bootstrap.native_hidden_host(64, 32)
+    # The process keeps one hidden host at the size it was made (an earlier test may have made it): take it as it is.
+    kept = bootstrap.native_hidden_host_size()
+    host = (bootstrap.native_hidden_host(kept[0], kept[1], dpr=kept[2], timestamps=len(kept) > 3) if kept
+            else bootstrap.native_hidden_host(64, 32))
     module = bootstrap.native_core().module
     assert abs(module.monotonic_ns() - time.perf_counter_ns()) < 50 * _MS
     host.set_phase_stamps(True)
