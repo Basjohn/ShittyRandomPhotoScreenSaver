@@ -17,7 +17,7 @@ its own slice's: a rule given to the wrong mode fails where the model is built.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass, field, make_dataclass
+from dataclasses import dataclass, field, make_dataclass, replace
 from types import MappingProxyType
 from typing import Any, Callable, ClassVar, Dict, Mapping, Tuple
 
@@ -278,9 +278,15 @@ class VisualizerModeModel:
     @classmethod
     def normalize_slice(cls, values: Mapping[str, Any], shared: Mapping[str, Any]) -> Dict[str, Any]:
         """The canonical form of the mode's slice ``values`` given the canonical shared slice ``shared``."""
-        stored = cls.from_slice(values, shared).to_slice()
-        stored.update(cls.stored_rainbow(values.get, shared))
-        return stored
+        return cls.from_slice(values, shared).with_stored_rainbow(values.get, shared).to_slice()
+
+    def with_stored_rainbow(self, lookup: Callable[[str], Any], shared: Mapping[str, Any]):
+        """This model with its Rainbow pair as the store keeps it (``stored_rainbow``): the one place the pair is
+        applied, for a slice's normaliser and a whole section's composite alike."""
+        pair = type(self).stored_rainbow(lookup, shared)
+        if any(getattr(self, key) != value for key, value in pair.items()):
+            return replace(self, **pair)
+        return self
 
     # --- internals ----------------------------------------------------------------------------------------
     @classmethod

@@ -371,3 +371,18 @@ def test_a_settings_double_without_the_key_falls_back_to_the_engine_snapshot():
     assert display._expanded_display_requested() is _flipped()
     display._widgets_config_snapshot = {}
     assert display._expanded_display_requested() is models.normalize_expanded_display_requested(False)
+
+
+def test_a_composite_built_for_one_activation_is_refused_whole_section_write(tmp_path):
+    """Audit of settings steps 2-3 (20 Dec): storing a ``for_activation`` composite would reset every mode it lacks."""
+    from core.settings.models.visualizer import VisualizerSettings
+
+    manager = _manager(tmp_path)
+    whole = manager.get_spotify_visualizer_settings()
+    before = manager.get("widgets.spotify_visualizer", None)
+    partial = VisualizerSettings.for_activation(before)
+    assert set(partial.modes) < set(whole.modes)
+    with pytest.raises(ValueError, match="lacks"):
+        manager.set_spotify_visualizer_settings(partial)
+    assert manager.get("widgets.spotify_visualizer", None) == before
+    manager.set_spotify_visualizer_settings(whole)                    # every mode: accepted

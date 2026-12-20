@@ -157,16 +157,17 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   folder). The full build of 20 Dec is in: Windows Screensaver, Dashboard and installers, the Linux Dashboard (after the
   packager learned to ship every file the native manifest lists) and P5 proven (the upscalers guide). The WSL2 check
   passed after re-provisioning (`scripts/linux/wsl_provision.sh`; the Linux Screensaver is never built: screensavers
-  cannot work properly on Wayland, operator 20 Dec). **Next, in order (20 Dec):** (a) the Auditor's four smaller
-  settings findings (SideDefects), first because proposal 2 builds on the same owners; (b) proposal 2, writes declare
-  their keys and listeners get the delta (lead with the Opus helper), gated by the cost contracts and L compares,
-  identities readmitted by provenance, never re-baselined; (c) proposal 6, one control registry, after 2 since its
-  declarations carry 2's dependencies; alongside (b)-(c), Box 4's Phase 2 remainder by the Workhorse with the Auditor
-  reading each batch (`owner_render_parity`'s worker scene, `onboarding_preview_foundry`, the eight test files, then the
-  GL hosts deleted and the suite's wall-time review); (d) box 10a; (e) Linux FSR parity (Linux_Plan B), after (c) or
-  when a lane is idle; then box 10's primitives. The 3D Quality page is accepted as built, Auto included (operator, 19
-  Dec late: "We can leave Auto with the current visual design improvements"); its cards no longer flash windows at a
-  Settings open (R-310). O starts or stops a 3D visualizer's auto-rotate (operator, 19 Dec).
+  cannot work properly on Wayland, operator 20 Dec). **Next, in order (20 Dec):** (a) done 20 Dec (the audit's four
+  findings: a partial composite refused, one owner each for the preset overlay and the stored Rainbow pair, the mirrors
+  agree with their members); (b) proposal 2, writes declare their keys and listeners get the delta (lead with the Opus
+  helper), gated by the cost contracts and L compares, identities readmitted by provenance, never re-baselined; (c)
+  proposal 6, one control registry, after 2 since its declarations carry 2's dependencies; alongside (b)-(c), Box 4's
+  Phase 2 remainder by the Workhorse with the Auditor reading each batch (`owner_render_parity`'s worker scene,
+  `onboarding_preview_foundry`, the eight test files, then the GL hosts deleted and the suite's wall-time review); (d)
+  box 10a; (e) Linux FSR parity (Linux_Plan B), after (c) or when a lane is idle; then box 10's primitives. The 3D
+  Quality page is accepted as built, Auto included (operator, 19 Dec late: "We can leave Auto with the current visual
+  design improvements"); its cards no longer flash windows at a Settings open (R-310). O starts or stops a 3D
+  visualizer's auto-rotate (operator, 19 Dec).
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built
