@@ -18,6 +18,7 @@ from PySide6.QtCore import QObject, Signal
 from shiboken6 import Shiboken
 
 from core.gmail.gmail_bootstrap import (
+    DEFAULT_BACKEND_MODE,
     PreparedGmailBootstrap,
     PreparedOAuthClientConfig,
     prepare_gmail_backend_bootstrap,
@@ -66,7 +67,7 @@ class GmailBackend(QObject):
         self._imap_creds_path: Optional[Path] = None
         self._config_path: Optional[Path] = None
 
-        self._mode: GmailBackendMode = GmailBackendMode.OAUTH
+        self._mode: GmailBackendMode = GmailBackendMode(DEFAULT_BACKEND_MODE)
         self._imap_email: Optional[str] = None
         self._imap_password: Optional[str] = None
         self._imap_client: Optional[GmailImapClient] = None

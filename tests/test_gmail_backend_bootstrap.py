@@ -516,3 +516,27 @@ def test_bootstrap_queued_on_a_retired_manager_is_queued_again(qt_app, tmp_path,
     task.callback(SimpleNamespace(success=True, result=task.func(*task.args, **task.kwargs), error=None))
     assert backend.is_initialized is True
     assert results == [True, True]
+
+
+def test_with_no_saved_method_gmail_signs_in_by_imap(tmp_path):
+    """Operator, 20 Dec 2026: the default is IMAP with an app password ("OAuth does not work"). A missing, unreadable
+    or unknown saved method falls back to that one default, and the backend starts on it."""
+    from core.gmail import gmail_bootstrap
+    from core.gmail.gmail_backend import GmailBackendMode
+
+    assert gmail_bootstrap.DEFAULT_BACKEND_MODE == GmailBackendMode.IMAP.value
+    missing = tmp_path / "gmail_backend.json"
+    assert gmail_bootstrap._load_backend_mode(missing) == gmail_bootstrap.DEFAULT_BACKEND_MODE
+    missing.write_text("not json", encoding="utf-8")
+    assert gmail_bootstrap._load_backend_mode(missing) == gmail_bootstrap.DEFAULT_BACKEND_MODE
+    missing.write_text('{"mode": "pigeon"}', encoding="utf-8")
+    assert gmail_bootstrap._load_backend_mode(missing) == gmail_bootstrap.DEFAULT_BACKEND_MODE
+    missing.write_text('{"mode": "oauth"}', encoding="utf-8")                # a saved choice is kept
+    assert gmail_bootstrap._load_backend_mode(missing) == "oauth"
+
+
+def test_a_fresh_backend_reports_the_default_method(qt_app):
+    from core.gmail.gmail_backend import GmailBackend, GmailBackendMode
+    from core.gmail.gmail_bootstrap import DEFAULT_BACKEND_MODE
+
+    assert GmailBackend().mode == GmailBackendMode(DEFAULT_BACKEND_MODE)

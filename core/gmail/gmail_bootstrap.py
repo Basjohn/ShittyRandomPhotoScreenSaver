@@ -135,21 +135,26 @@ def prepare_oauth_client_config(
         return PreparedOAuthClientConfig(None, None)
 
 
+# Gmail's sign-in method when none is saved: IMAP with an app password (operator, 20 Dec 2026: OAuth does not work).
+# The one owner of that default; the backend and the widget runtime read it from here.
+DEFAULT_BACKEND_MODE = "imap"
+
+
 def _load_backend_mode(path: Path) -> str:
     try:
         payload = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return "oauth"
+        return DEFAULT_BACKEND_MODE
     except OSError as exc:
         logger.warning("[GMAIL_BACKEND] Failed to read config: %s", exc)
-        return "oauth"
+        return DEFAULT_BACKEND_MODE
     try:
         data = json.loads(payload)
-        mode = str(data.get("mode", "oauth"))
-        return mode if mode in {"oauth", "imap"} else "oauth"
+        mode = str(data.get("mode", DEFAULT_BACKEND_MODE))
+        return mode if mode in {"oauth", "imap"} else DEFAULT_BACKEND_MODE
     except Exception as exc:
         logger.warning("[GMAIL_BACKEND] Failed to parse config: %s", exc)
-        return "oauth"
+        return DEFAULT_BACKEND_MODE
 
 
 def _load_imap_credentials(path: Path) -> tuple[Optional[str], Optional[str]]:

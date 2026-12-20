@@ -26,6 +26,7 @@ import weakref
 from typing import Any, Mapping
 
 from core.gmail.gmail_backend import GmailBackend, GmailBackendMode
+from core.gmail.gmail_bootstrap import DEFAULT_BACKEND_MODE
 from core.gmail.gmail_client import EmailMetadata, GmailFetchCancelled
 from core.gmail.gmail_preparation import (
     PreparedGmailStartup,
@@ -299,7 +300,7 @@ class _SharedGmailRuntimeOwner:
 
     @property
     def backend_mode(self) -> GmailBackendMode | Any:
-        return getattr(self._backend, "mode", GmailBackendMode.OAUTH)
+        return getattr(self._backend, "mode", GmailBackendMode(DEFAULT_BACKEND_MODE))
 
     def is_running(self) -> bool:
         return self._running and not self._retired
@@ -1296,7 +1297,7 @@ class GmailRuntimeService:
     @property
     def backend_mode(self) -> GmailBackendMode | Any:
         owner = self._owner
-        return owner.backend_mode if owner is not None else GmailBackendMode.OAUTH
+        return owner.backend_mode if owner is not None else GmailBackendMode(DEFAULT_BACKEND_MODE)
 
     def is_imap_backend(self) -> bool:
         mode = self.backend_mode
