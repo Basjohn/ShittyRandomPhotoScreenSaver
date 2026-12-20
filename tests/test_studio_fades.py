@@ -10,6 +10,7 @@ and activation recorded instead of made (nothing is ever on screen), and the DWM
 from __future__ import annotations
 
 import logging
+import sys
 import time
 
 import pytest
@@ -19,6 +20,7 @@ from tests.test_studio_content_ready_reveal import (  # noqa: F401 (fixtures)
     FIRST, SECOND, StandInSurface, _live_lines, _turn, settings_side,
 )
 from tests.test_studio_exit_every_mode import light_adapter
+from tests.test_studio_exit_single_transition import FORWARD
 from tests.test_studio_exit_single_transition import (  # noqa: F401 (fixtures)
     MODE, ExitRecord, _record_settings, no_gl_checks, popups, recorded, settings_dialog, single_transition_problems,
 )
@@ -275,8 +277,8 @@ _TODAY_OPEN = [("cloak",), ("studio window show",), ("material applied",), ("unc
                ("studio window activated",), ("settings hidden",), ("exit",),
                ("settings shown", "beneath the Studio window"), ("settings re-exposed",), ("settings painted",),
                ("studio host retired",)]
-_TODAY_FORWARD = [("studio window gone",), ("settings brought forward",), ("settings raised",),
-                  ("settings activated",), ("settings painted",)]
+_TODAY_FORWARD = [("studio window gone",), *([("settings brought forward",)] if sys.platform == "win32" else []),
+                  ("settings raised",), ("settings activated",), ("settings painted",)]   # the native front: Windows
 TODAY = {"close button": _TODAY_OPEN + _TODAY_FORWARD,
          "native close": _TODAY_OPEN + [("native close", "accepted", "platform window gone")] + _TODAY_FORWARD}
 
@@ -363,7 +365,7 @@ def test_with_fade_on_the_attribute_comes_before_the_show_and_the_fade_ends_opaq
     # The exit: Settings back beneath, the window faded out and gone, then Settings brought forward (once).
     assert single_transition_problems(_exit_events(record.events)) == [], record.events
     gone = names.index("studio window gone")
-    assert "settings brought forward" in names[gone:]
+    assert FORWARD in names[gone:]
     assert surface.exit_opacity == pytest.approx(0.0)       # it faded out before its retirement
 
 

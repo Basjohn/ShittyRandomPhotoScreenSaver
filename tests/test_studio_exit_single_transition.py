@@ -45,6 +45,11 @@ class ExitRecord:
             self.events.append(tuple(event))
 
 
+#: Settings brought forward once the Studio window is gone: the native front on Windows (``presence._native_front``),
+#: Qt's raise elsewhere (``WindowPresence.bring_forward``).
+FORWARD = "settings brought forward" if sys.platform == "win32" else "settings raised"
+
+
 def single_transition_problems(events) -> list[str]:
     """What keeps an exit from being one clean transition (empty: it is one).
 
@@ -67,9 +72,7 @@ def single_transition_problems(events) -> list[str]:
                                                            "settings raised", "settings activated")]
     if early:
         problems.append(f"Settings came forward while the Studio window was still on screen: {early}")
-    # The forward: the native front on Windows (``presence._native_front``); Qt's raise elsewhere (bring_forward).
-    forward = ("settings brought forward" if sys.platform == "win32" else "settings raised", "settings shown in front")
-    late = [name for name in names[gone:] if name in forward]
+    late = [name for name in names[gone:] if name in (FORWARD, "settings shown in front")]
     if len(late) != 1:
         problems.append(f"Settings brought forward {len(late)} times after the Studio window went")
     for name in ("settings opacity", "material applied"):
@@ -281,7 +284,7 @@ def test_a_studio_window_that_fails_to_retire_never_leaves_settings_behind_it(se
         controller.presence.watch.disarm()
     names = [event[0] for event in record.events]
     assert "surface" in controller.close_failures and not controller.presence.concealed
-    assert names.index("settings shown") < names.index("settings brought forward")
-    assert names.count("settings brought forward") == 1
+    assert names.index("settings shown") < names.index(FORWARD)
+    assert names.count(FORWARD) == 1
     surface.window.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

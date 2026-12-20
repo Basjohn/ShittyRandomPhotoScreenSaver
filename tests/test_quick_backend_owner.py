@@ -21,11 +21,14 @@ from rendering.native import loader
 from rendering.quick import bootstrap
 
 ROOT = Path(__file__).resolve().parents[1]
-from tests._native_module import BUILT as MODULE_BUILT  # noqa: E402
+from tests._native_module import BUILT as MODULE_BUILT, NOT_BUILT  # noqa: E402
 BUILT = MODULE_BUILT
-needs_module = pytest.mark.skipif(
-    not BUILT, reason="the native core is not built in this checkout: no release/native_module/"
-                      f"{loader.MODULE_NAME}.pyd (only GitHub builds it)")
+needs_module = pytest.mark.skipif(not BUILT, reason=f"{NOT_BUILT} (only GitHub builds it)")
+#: Windows' recovery: a failed or unfinished Vulkan start falls back to OpenGL and is remembered by a start record.
+#: Linux refuses a failed selected API instead, with no record and no fallback (``start_quick_backend``,
+#: ``_choose_quick_backend``); ``test_a_module_that_cannot_load_refuses_the_linux_start`` holds that.
+windows_fallback = pytest.mark.skipif(sys.platform != "win32", reason="Linux refuses a failed selected API: no "
+                                      "OpenGL fallback and no start record (rendering/quick/bootstrap.py)")
 
 
 @pytest.fixture(autouse=True)
@@ -502,7 +505,9 @@ _CONFIGURE_VULKAN = ('configured = bootstrap.configure_quick_graphics(reason="n2
 def test_the_rehearsal_window_renders_on_the_native_core_device_and_completes_its_start(tmp_path):
     report = _probe(_window_script(_CONFIGURE_VULKAN), tmp_path, step="driver_edge")
     assert report["configured_api"] == "Vulkan" and report["backend"] == ["vulkan", "vulkan", ""]
-    assert [record["state"] for record in report["records_after_start"]] == ["pending"]
+    # A pending start record on Windows until the first frame; Linux keeps none (it never falls back).
+    assert [record["state"] for record in report["records_after_start"]] == (["pending"] if sys.platform == "win32"
+                                                                             else [])
     assert report["api"] == "Vulkan"
     host = report["host"]
     assert host["graphics_api"] == "vulkan" and host["attached"] and host["device_alive"]
@@ -576,6 +581,7 @@ def test_the_default_path_without_a_module_runs_the_degraded_display(tmp_path):
 
 
 @needs_module
+@windows_fallback
 def test_a_module_that_cannot_load_falls_back_to_opengl_before_any_window(tmp_path):
     empty = tmp_path / "no_module"
     empty.mkdir()
@@ -594,6 +600,22 @@ def test_a_module_that_cannot_load_falls_back_to_opengl_before_any_window(tmp_pa
     nxt = _probe(_PRELUDE + _CONFIGURE_VULKAN + 'emit({"api": configured.graphics_api, '
                  '"reason": bootstrap.active_quick_backend().reason, "records": records()})\n', tmp_path)
     assert nxt["api"] == "OpenGL" and "not built" in nxt["reason"] and nxt["records"] == []
+
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux's own start contract; Windows falls back instead")
+def test_a_module_that_cannot_load_refuses_the_linux_start(tmp_path):
+    """Linux refuses a failed selected API: the start raises with the reason, asks the application to quit, and makes
+    no window; it keeps no start record, so the next start tries the same API again."""
+    empty = tmp_path / "no_module"
+    empty.mkdir()
+    start = '{"load_core": lambda: __import__("rendering.native", fromlist=["load"]).load(Path(sys.argv[1]) / "no_module")}'
+    completed = subprocess.run([sys.executable, "-c", _window_script(_CONFIGURE_VULKAN, start), str(tmp_path), ""],
+                               cwd=ROOT, env=_probe_env(), text=True, capture_output=True, check=False, timeout=90.0)
+    output = completed.stdout + completed.stderr
+    assert completed.returncode != 0 and "Linux vulkan start refused" in output and "not built" in output, output
+    assert not [line for line in completed.stdout.splitlines() if line.startswith("PROBE ")]   # no window was made
+    assert not list(tmp_path.rglob(f"{bootstrap.START_RECORD_PREFIX}*"))                 # no start record kept
 
 
 _FORCED_DEVICE_FAILURE = r'''{"load_core": lambda: NoInstance(__import__("rendering.native", fromlist=["load"]).load(
@@ -615,6 +637,7 @@ class NoInstance:
 
 
 @needs_module
+@windows_fallback
 def test_a_forced_device_failure_quits_before_any_frame_and_the_next_start_runs_opengl(tmp_path):
     # start_kwargs is assigned before NoInstance is defined; its lambda runs only inside start_quick_backend.
     script = _PRELUDE + _CONFIGURE_VULKAN + "\nstart_kwargs = " + _FORCED_DEVICE_FAILURE + _WINDOW
@@ -655,6 +678,7 @@ class RefusedInstance:
 
 
 @needs_module
+@windows_fallback
 def test_a_vulkan_start_whose_instance_fails_runs_native_opengl_with_the_core_it_loaded(tmp_path):
     # bootstrap.start_quick_backend: the module loaded but its Vulkan instance did not; the process falls back to
     # OpenGL before any window and keeps the core (native OpenGL, never the degraded display).
@@ -672,6 +696,7 @@ def test_a_vulkan_start_whose_instance_fails_runs_native_opengl_with_the_core_it
 
 
 @needs_module
+@windows_fallback
 def test_a_start_that_dies_before_its_first_frame_sends_the_next_start_to_opengl(tmp_path):
     # As a driver crashing at device creation leaves it: the process ends with its start pending.
     died = subprocess.run([sys.executable, "-c", _PRELUDE + _CONFIGURE_VULKAN + "os._exit(3)\n", str(tmp_path), ""],
