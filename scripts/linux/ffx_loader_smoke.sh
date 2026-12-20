@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build libamd_fidelityfx_loader_vk.so without CMake (the Debian WSL2 lane has none) from the same source list
 # native/core/ffx_loader/CMakeLists.txt compiles, then run its smoke on this machine's Vulkan device: dlopen as the core
-# does, ffxQuery GET_VERSIONS, an FSR upscale context made and destroyed (Linux_Plan, "Upscaler parity: FSR on Linux").
+# does, ffxQuery GET_VERSIONS, an FSR upscale context made and destroyed (Upscalers_DLSS_FSR.md, "Linux: FSR built from AMD's source").
 #   scripts/linux/ffx_loader_smoke.sh --prefix <SDK prefix> --out <build folder> [--jobs N]
 # The prefix holds upscalers/fsr (tools/native_sdk_fetch.py's Linux FSR pins) and upscalers/fsr/permutations
 # (tools/ffx_shader_permutations.py). Vulkan headers and loader: the system's (libvulkan-dev).

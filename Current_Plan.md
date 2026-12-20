@@ -173,11 +173,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   new primitive, then leave a detailed handoff and start a full build):** (c) done (proposal 6's remainder merged,
   `8f4047c36`); box 4's Phase 2 batches 4b and 5 merged with the Auditor's round and the four leftovers (`44f422ad8`;
   the native compare's own Vulkan host stays, since moving it means a re-baseline); (d) 10a's stamps proven live and
-  closed; (e) Linux FSR built from AMD's source and proven in the Debian lane (`01e3dc17d`), its Linux native module
-  building on GitHub. The box 4 full suite (5260 s) found two reds, both fixed: a load-sensitive replay deadline
-  (`615535b56`) and Bubble's one-draw plateau guard (`beced3b0c`). Left before the primitives: box 4's wall-time review
-  (Workhorse), the WSL2 Extruded Bubble Kelp check on the new Linux
-  module (lead), then the handoff and the full build.
+  closed; (e) Linux FSR built from AMD's source and proven in the Debian lane (`01e3dc17d`), proven in CI and the lane
+  (ABI 81: FSR available on dozen; Extruded Bubble with Kelp drawn hidden on Vulkan; the Upscalers guide's Linux
+  section). Small_Changes 4.5's leftovers merged (`1b6ea4385`; the Oscilloscope L compare identical after). The box 4
+  full suite found two reds, both fixed (`615535b56`, `beced3b0c`). Left before the primitives: box 4's wall-time review
+  (`run_chunked` now records per-test durations: the next full suite gives the table to cut from), then the handoff, the
+  full build and the doc sweep.
 - **Order decided 19 Dec (operator: "I leave the decisions and order to you"; roster: Workhorse Sonnet 5.5 Medium,
   Auditor Sonnet 5.5 High, at most one Opus 5.5 Medium while reliable).** (1) Clear the side-defect and stall list
   ([SideDefects](Docs/Tasks/SideDefects.md), Performance's click box): none of it is settings-shaped, so nothing built

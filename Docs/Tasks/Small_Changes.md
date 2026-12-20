@@ -6,9 +6,8 @@
 
 The operator's small changes of 18 Dec 2026, done after the Kelp Habitat merge, the reworked presets 2–7 and the debt
 the merge left. Everything the operator listed has landed (git history and the owning guides hold it; the cut candidates
-still worth trying moved to [Performance 8.V](Performance.md#8v-vulkan-path)). Left: the Debian WSL2 check of Extruded
-Bubble with Kelp and the in-process suite onto Vulkan with a review of the tests' waste and design (box 4). The boxes
-own the status.
+still worth trying moved to [Performance 8.V](Performance.md#8v-vulkan-path)). Left: the in-process suite onto Vulkan
+with a review of the tests' waste and design (box 4). The boxes own the status.
 
 ## Index
 
@@ -16,12 +15,6 @@ own the status.
 
 ## Boxes
 
-Left from the Kelp Habitat merge, done first:
-
-- [ ] The Debian WSL2 check of Extruded Bubble with Kelp drawing hidden on Vulkan (probe the displays first). Import,
-  the Linux-only tests, the saver and Settings passed at head on 20 Dec ([Linux_Plan](../../Linux_Plan.md)); the hold
-  (operator, 19 Dec: until the defect and stall list is solved) is over. It runs with the Linux FSR parity build
-  (Linux_Plan's upscaler box), one native build for both.
 - [ ] **4. Run the in-process suite on Vulkan, the default**: [Hygiene's box](Hygiene.md). The recipe, locked 19 Dec:
   [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md). At the same time, examine the tests for waste, churn,
   excessive length and poor logic or design, and fix what is found or record it there. Replace brittleness with

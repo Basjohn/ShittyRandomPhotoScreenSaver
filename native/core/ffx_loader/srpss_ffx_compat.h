@@ -1,4 +1,4 @@
-// The Linux build of AMD's FFX API and FSR 3.1 upscaler (Linux_Plan, "Upscaler parity: FSR on Linux";
+// The Linux build of AMD's FFX API and FSR 3.1 upscaler (Upscalers_DLSS_FSR.md, "Linux: FSR built from AMD's source";
 // Docs/Guides/Upscalers_DLSS_FSR.md), force-included into every source of libamd_fidelityfx_loader_vk.so so AMD's
 // pinned v2.4.0 sources compile unmodified with GCC:
 // 1. the MSVC runtime's bounds-checked string functions and macros the sources call (wcscpy_s, _countof, ...);

@@ -1,6 +1,6 @@
 # libamd_fidelityfx_loader_vk.so: AMD's FFX API with the FSR 3.1 upscaler and its Vulkan backend, built on Linux from
 # the pinned FidelityFX SDK v2.4.0 source (tools/native_sdk_fetch.py) and the shader permutation headers
-# tools/ffx_shader_permutations.py generates (Linux_Plan, "Upscaler parity: FSR on Linux"). Windows loads AMD's signed
+# tools/ffx_shader_permutations.py generates (Upscalers_DLSS_FSR.md, "Linux: FSR built from AMD's source"). Windows loads AMD's signed
 # amd_fidelityfx_loader_vk.dll instead. Added by ../CMakeLists.txt with FFX_ROOT (the SDK's Kits/FidelityFX),
 # FFX_PERMUTATIONS, FFX_VULKAN_INCLUDE and FFX_OUTPUT_DIR; the core loads it with dlopen from its own folder
 # (src/upscalers.cpp), so its name is the core's contract: libamd_fidelityfx_loader_vk.so.

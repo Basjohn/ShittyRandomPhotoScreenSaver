@@ -131,40 +131,6 @@ Frozen Linux module discovery, origin validation and per-profile native integrat
 the products described in §2C. Retain exact ABI, Qt, shader and build identity checks, the original native
 manifest and the existing Windows contract; unavailable process measurements remain explicit.
 
-- [ ] **Upscaler parity: FSR on Linux (found 20 Dec 2026; built 20 Dec, open: the GitHub Linux build and its
-  `upscaler_facts`).** Windows loads AMD's signed `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll`;
-  Linux now builds the same FFX API from AMD's FidelityFX SDK v2.4.0 source into one `libamd_fidelityfx_loader_vk.so`
-  (the loader and the FSR 3.1.6 upscaler), staged beside the module with FSR's licence, and the core loads it with
-  `dlopen` from its own folder (`native/core/src/upscalers.cpp`, the same FFX calls as Windows; Windows unchanged).
-  - Built: `tools/native_sdk_fetch.py` pins the 66 SDK source and HLSL files the library and the generator read (Linux
-    only; FSR's four API headers and licence are now shared by both targets). `tools/ffx_shader_permutations.py` fetches
-    Microsoft's DXC v1.10.2611 (pinned, Linux tarball or Windows zip), compiles the ten passes' 64 option values in
-    AMD's arguments (1280 compiles, about 30 s), keeps identical SPIR-V once, reflects each module's resources in Python
-    and writes the 40 headers `ffx_fsr3upscaler_shaderblobs.cpp` includes (160 distinct modules, about 30 MB of header)
-    into the SDK prefix. `native/core/ffx_loader` builds the library (C++20, hidden visibility, the five FFX entry
-    points its only exports, static libstdc++, needs only libvulkan, libm and libc); its CMake is added on Linux where
-    the sources and headers are, which defines `SRPSS_HAS_FSR`. The Linux workflow runs the generator after the SDK
-    fetch (its cache key covers it) and installs `libvulkan-dev`.
-  - Matches AMD's own Vulkan blobs, read from the signed DLL (its FFXZ blobs inflate with zlib): SPIR-V 1.3, no 16-bit
-    type in any FSR 3 module (its `16bit` tables hold 32-bit code, so ours do too), SRVs from binding 0, UAVs from 128,
-    constant buffers from 256, samplers from 320; for one permutation of each pass the resource names, kinds, bindings
-    and storage-image formats equal an AMD module's (`.artifacts/evidence/performance/upscalers/20261220_linux_fsr/`).
-  - What the published source omits, supplied without editing AMD's files (`native/core/ffx_loader`): the driver-side
-    provider `ffxProviderExternal` (never valid on Linux), the provider list, miniz (no blob is compressed),
-    `git_hash_branch.h` (unused), the MSVC string functions and `ui64` suffix; and the opaque context storage, sized for
-    Windows' 2-byte `wchar_t`, doubled (AMD's own static assert refused the 837,824-byte private context). FSR 2.3.4
-    is not built on Linux: the core never asks for it (FFX creates with its newest provider, 3.1.6) and building it
-    would add its own 40-odd permutation headers for code nothing runs; Windows keeps it only because it lives inside
-    AMD's one signed `amd_fidelityfx_upscaler_vk.dll`, which cannot be trimmed without losing the signature, so only
-    `upscaler_facts`' version list differs (Windows lists 3.1.6 and 2.3.4, Linux 3.1.6).
-  - WSL2 proof (Debian, dozen on the RTX 4090, `scripts/linux/ffx_loader_smoke.sh`, no CMake in the lane): built from
-    the pinned prefix in 13 s, 3.9 MB; `ffxQuery` GET_VERSIONS gives `3.1.6`; an FSR upscale context 2560x1440 to
-    3840x2160 is made (all 11 compute pipelines, 1.06 s) and destroyed; Quality's render size 2560x1440. True 16-bit
-    SPIR-V compiled and passed DXC's validator but dozen refused its accumulate pipeline (VK_ERROR_OUT_OF_HOST_MEMORY,
-    the device's limit; the 32-bit one builds), another reason to keep AMD's 32-bit tables.
-  - Open: the GitHub Linux native build (the lead), then the Linux module's `upscaler_facts` reporting FSR available and
-    the packaged probe shipping what the manifest lists. Guide: [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md).
-
 #### C. Prove runtime in Debian and CI, not just a successful import
 
 The mapped-header correction and real suspended/killed-worker recovery controls passed; detailed evidence is in

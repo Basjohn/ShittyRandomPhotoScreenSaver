@@ -1,4 +1,4 @@
-"""FSR on Linux (Linux_Plan, "Upscaler parity: FSR on Linux"): the permutation generator's reflection and header
+"""FSR on Linux (Upscalers_DLSS_FSR.md, "Linux: FSR built from AMD's source"): the permutation generator's reflection and header
 writer, and the build's contract that the Linux core builds and loads ``libamd_fidelityfx_loader_vk.so``.
 
 The tiny shader (``tests/fixtures/ffx_tiny``) is real DXC SPIR-V at FSR's register shifts, compiled once at

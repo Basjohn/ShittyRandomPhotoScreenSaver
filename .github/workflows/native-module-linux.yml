@@ -100,7 +100,7 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/native_sdk_linux/venv/bin/python" -I tools/native_sdk_fetch.py --target linux-x86_64 --prefix "$RUNNER_TEMP/native_sdk_linux" \
             2>&1 | tee "logs/native_module_linux_sdk_${RUN_TOKEN}.log"
-      # FSR on Linux (Linux_Plan, "Upscaler parity: FSR on Linux"): FSR 3.1's shader permutation headers, compiled
+      # FSR on Linux (Upscalers_DLSS_FSR.md, "Linux: FSR built from AMD's source"): FSR 3.1's shader permutation headers, compiled
       # from the pinned SDK's HLSL with Microsoft's pinned DXC into the SDK's upscalers folder (kept by the cache).
       # DXC's official Linux release needs glibc 2.38 and this job's glibc (2.35) is the module's floor, so the
       # generator (standard library only) runs in Python's official Debian 13 image, pinned by digest. Its output is

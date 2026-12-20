@@ -574,7 +574,7 @@ _UPSCALERS_LINUX = (
                  "d3c50bb0d9624fc35e502a8e929b8fc1e2b505017ebdb84c0d5b627e11a235df", 89002),
     UpscalerFile("dlss/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.16", "https://raw.githubusercontent.com/NVIDIA/DLSS/v310.9.16/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.16",
                  "30982c937afed85c96b8d313323de9a650a2eec6de1bb0f714b21750f4ce98f6", 59481944),
-    # FSR 3.1 from source (Linux_Plan, "Upscaler parity: FSR on Linux"): the FFX API, the FSR 3 upscaler and
+    # FSR 3.1 from source (Upscalers_DLSS_FSR.md, "Linux: FSR built from AMD's source"): the FFX API, the FSR 3 upscaler and
     # provider and the Vulkan backend that native/core/ffx_loader builds into libamd_fidelityfx_loader_vk.so, and
     # the HLSL tools/ffx_shader_permutations.py compiles into its shader permutation headers.
     _fsr("api/include/ffx_api.hpp", "af441486342abfeb189c5672f3216a28446b582ad314ec4e754b81e20bb8a840", 5980),

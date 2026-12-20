@@ -1,5 +1,5 @@
-"""Generate AMD FSR 3.1's shader permutation headers for the Linux FFX library (Linux_Plan, "Upscaler parity: FSR on
-Linux"; Docs/Guides/Upscalers_DLSS_FSR.md).
+"""Generate AMD FSR 3.1's shader permutation headers for the Linux FFX library (Docs/Guides/Upscalers_DLSS_FSR.md,
+"Linux: FSR built from AMD's source").
 
 AMD FidelityFX SDK v2.4.0 ships the FSR 3.1 upscaler and its Vulkan backend as source, but not the 40 headers
 ``ffx_fsr3upscaler_shaderblobs.cpp`` includes (ten passes, each plain, ``wave64``, ``16bit`` and ``wave64_16bit``), nor

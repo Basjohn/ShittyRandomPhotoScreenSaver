@@ -15,7 +15,7 @@ core, `tools/linux_build.py` every file it lists, `frozen_build_audit.py` holds 
 `third_party_notices.py` names NVIDIA DLSS 310.9.16 and AMD FidelityFX FSR 3.1.6 with their licences and refuses a
 runtime without one (each `.dll` or `.so` it finds in the product's `rendering/native`, the Linux ones placed after
 Nuitka included). Linux ships DLSS's runtime too, and builds FSR from AMD's source (`libamd_fidelityfx_loader_vk.so`,
-`native/core/ffx_loader`; Linux_Plan's parity box holds its proof and what stays open). This guide records what
+`native/core/ffx_loader`; its section below holds its build and proof). This guide records what
 "current" means, where each method goes and how it is proven. It promotes Future_Work N6.9 and Performance 8.10c (the
 Render Method row; no Auto, operator 19 Dec).
 
@@ -25,6 +25,7 @@ Render Method row; no Auto, operator 19 Dec).
 - [Placement](#placement)
 - [A mode taking the whole-scene upscale](#a-mode-taking-the-whole-scene-upscale)
 - [Steps](#steps)
+- [Linux: FSR built from AMD's source](#linux-fsr-built-from-amds-source)
 - [Proof](#proof)
 
 ## Current versions (researched 19 Dec)
@@ -465,6 +466,51 @@ Extruded Bubble's P1-P2.3 found:
      frames, none lifted, first frame 169 ms then about 48 (DLSS 211 then about 60: `times_prepared_fsr79.json`, the
      first frame each run's pipelines). The row's text no longer ranks DLSS above FSR, the measurements not bearing it
      here.
+
+## Linux: FSR built from AMD's source
+
+Windows loads AMD's signed `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll`; Linux builds the same
+FFX API from AMD's FidelityFX SDK v2.4.0 source into one `libamd_fidelityfx_loader_vk.so` (the loader and the FSR 3.1.6
+upscaler), staged beside the module with FSR's licence, and the core loads it with `dlopen` from its own folder
+(`native/core/src/upscalers.cpp`, the same FFX calls as Windows).
+
+`upscaler_facts`).** Windows loads AMD's signed `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll`;
+Linux now builds the same FFX API from AMD's FidelityFX SDK v2.4.0 source into one `libamd_fidelityfx_loader_vk.so`
+(the loader and the FSR 3.1.6 upscaler), staged beside the module with FSR's licence, and the core loads it with
+`dlopen` from its own folder (`native/core/src/upscalers.cpp`, the same FFX calls as Windows; Windows unchanged).
+- Built: `tools/native_sdk_fetch.py` pins the 66 SDK source and HLSL files the library and the generator read (Linux
+  only; FSR's four API headers and licence are now shared by both targets). `tools/ffx_shader_permutations.py` fetches
+  Microsoft's DXC v1.10.2611 (pinned, Linux tarball or Windows zip), compiles the ten passes' 64 option values in
+  AMD's arguments (1280 compiles, about 30 s), keeps identical SPIR-V once, reflects each module's resources in Python
+  and writes the 40 headers `ffx_fsr3upscaler_shaderblobs.cpp` includes (160 distinct modules, about 30 MB of header)
+  into the SDK prefix. `native/core/ffx_loader` builds the library (C++20, hidden visibility, the five FFX entry
+  points its only exports, static libstdc++, needs only libvulkan, libm and libc); its CMake is added on Linux where
+  the sources and headers are, which defines `SRPSS_HAS_FSR`. The Linux workflow runs the generator after the SDK
+  fetch (its cache key covers it) and installs `libvulkan-dev`.
+- Matches AMD's own Vulkan blobs, read from the signed DLL (its FFXZ blobs inflate with zlib): SPIR-V 1.3, no 16-bit
+  type in any FSR 3 module (its `16bit` tables hold 32-bit code, so ours do too), SRVs from binding 0, UAVs from 128,
+  constant buffers from 256, samplers from 320; for one permutation of each pass the resource names, kinds, bindings
+  and storage-image formats equal an AMD module's (`.artifacts/evidence/performance/upscalers/20261220_linux_fsr/`).
+- What the published source omits, supplied without editing AMD's files (`native/core/ffx_loader`): the driver-side
+  provider `ffxProviderExternal` (never valid on Linux), the provider list, miniz (no blob is compressed),
+  `git_hash_branch.h` (unused), the MSVC string functions and `ui64` suffix; and the opaque context storage, sized for
+  Windows' 2-byte `wchar_t`, doubled (AMD's own static assert refused the 837,824-byte private context). FSR 2.3.4
+  is not built on Linux: the core never asks for it (FFX creates with its newest provider, 3.1.6) and building it
+  would add its own 40-odd permutation headers for code nothing runs; Windows keeps it only because it lives inside
+  AMD's one signed `amd_fidelityfx_upscaler_vk.dll`, which cannot be trimmed without losing the signature, so only
+  `upscaler_facts`' version list differs (Windows lists 3.1.6 and 2.3.4, Linux 3.1.6).
+- WSL2 proof (Debian, dozen on the RTX 4090, `scripts/linux/ffx_loader_smoke.sh`, no CMake in the lane): built from
+  the pinned prefix in 13 s, 3.9 MB; `ffxQuery` GET_VERSIONS gives `3.1.6`; an FSR upscale context 2560x1440 to
+  3840x2160 is made (all 11 compute pipelines, 1.06 s) and destroyed; Quality's render size 2560x1440. True 16-bit
+  SPIR-V compiled and passed DXC's validator but dozen refused its accumulate pipeline (VK_ERROR_OUT_OF_HOST_MEMORY,
+  the device's limit; the 32-bit one builds), another reason to keep AMD's 32-bit tables.
+- CI and lane proof (20 Dec, the GitHub Linux module of `1b6ea4385`, ABI 81): DXC's Linux release needs glibc 2.38,
+  so the workflow runs the generator in Python's official Debian 13 image pinned by digest (the 22.04 job's glibc
+  2.35 stays the module's floor; SPIR-V is the same wherever it is compiled), and the core includes AMD's
+  `ffx_api_loader.h` for `ffxFunctions` on both platforms. In Debian on dozen (RTX 4090) `upscaler_facts` reports
+  FSR built in and available (3.1.6, SDK 2.4.0, ABI 81), and Extruded Bubble with Kelp draws hidden on Vulkan with
+  no native fault: 359 frames each with Kelp on and off over `human_heavy1`, every drawn frame different
+  (`.artifacts/evidence/native_core/linux_kelp/`).
 
 ## Proof
 
