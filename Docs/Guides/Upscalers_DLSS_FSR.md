@@ -15,9 +15,10 @@ core, `tools/linux_build.py` every file it lists, `frozen_build_audit.py` holds 
 `third_party_notices.py` names NVIDIA DLSS 310.9.16 and AMD FidelityFX FSR 3.1.6 with their licences and refuses a
 runtime without one (each `.dll` or `.so` it finds in the product's `rendering/native`, the Linux ones placed after
 Nuitka included). Linux ships DLSS's runtime too, and builds FSR from AMD's source (`libamd_fidelityfx_loader_vk.so`,
-`native/core/ffx_loader`; its section below holds its build and proof). This guide records what
-"current" means, where each method goes and how it is proven. It promotes Future_Work N6.9 and Performance 8.10c (the
-Render Method row; no Auto, operator 19 Dec).
+`native/core/ffx_loader`; its section below holds its build and proof). This guide records what "current" means, where
+each method goes and how it is proven. It landed Future_Work N6.9 and Performance 8.10c's DLSS and FSR half. The Render
+Method row has no Auto; the 3D Quality tier and feature rows keep theirs (operator, 19 Dec late: "We can leave Auto with
+the current visual design improvements").
 
 ## Index
 
@@ -371,7 +372,7 @@ Extruded Bubble's P1-P2.3 found:
      scene the scaled scene's. Cost (the GPU idle, input 1200, 240 frames, Vulkan,
      `performance/upscalers/20261219_cost/p23_*`): native 6.81 ms median and 9.20 p90, DLSS 5.38 and 7.63. The shells
      are back to 0.78 ms at the card's size, and the rest of the rise is the 4K glass and near targets' clears outside
-     the units, which native pays too. [~] until the operator has seen it. The NGX log level is back to errors and
+     the units, which native pays too. The NGX log level is back to errors and
      warnings (`NVSDK_NGX_LOGGING_LEVEL_ON`; verbose formatted every evaluate).
       - [x] **P3 (lead): availability, no stall, the Render Method row** (built, its proof below met; accepted by the
             operator, 19 Dec). Measured 19 Dec (this RTX 4090, the chunked
@@ -398,14 +399,14 @@ Extruded Bubble's P1-P2.3 found:
         set `upscale_wait_ready`, so their frames stay DLSS's from the first. Python calls it
         (`bootstrap.prepare_upscalers`, once a process) at the first activation with any mode's Render Method on DLSS,
         or the first after an edit turns it on (`display_manager._prepare_upscalers`).
-     3. *The row* (built `[~]`, ABI 77, until the operator sees the sheets). The 3D Quality card's per-mode Render
-        Method (Native, DLSS; FSR when built: a third choice) replaces the hidden toggle (`render_method`, a `method`
-        feature stored explicitly, `Native` by default; the run carries `scene3d_render_method`). Availability is the
-        graphics ability `dlss`: NGX's requirements on the device's GPU, asked on the core's probe thread from the
-        device's start (the first answer takes about 1.6 s, NGX loading itself; on the GUI thread it would have delayed
-        every start), `pending` until it answers, and not NVIDIA unavailable at once; where the run lacks it the DLSS
-        choice shows disabled with the reason and draws Native (sheets, 3x over the operator's wallpapers in a light and
-        a low-contrast theme: `settings/scene3d_quality/20261219_render_method_dlss` and `_no_dlss`, by
+     3. *The row* (built, ABI 77, accepted). The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built:
+        a third choice) replaces the hidden toggle (`render_method`, a `method` feature stored explicitly, `Native` by
+        default; the run carries `scene3d_render_method`). Availability is the graphics ability `dlss`: NGX's
+        requirements on the device's GPU, asked on the core's probe thread from the device's start (the first answer
+        takes about 1.6 s, NGX loading itself; on the GUI thread it would have delayed every start), `pending` until it
+        answers, and not NVIDIA unavailable at once; where the run lacks it the DLSS choice shows disabled with the
+        reason and draws Native (sheets, 3x over the operator's wallpapers in a light and a low-contrast theme:
+        `settings/scene3d_quality/20261219_render_method_dlss` and `_no_dlss`, by
         `tools/scene3d_quality_sheet.py --run-abilities`). Prepared at launch: on ABI 77 the probe loaded NGX ahead of
         the initialisation under the same lock (Ready 3.4 s from the device's start), so a switch 3 s in on the 4K Kelp
         orbit take lifted its first frame, against 24 unprepared; ABI 78 has the probe answer after the initialisation:
@@ -414,15 +415,15 @@ Extruded Bubble's P1-P2.3 found:
         the unprepared control's median 92.6 ms against 37.8). Evidence `20261219_p3/times_prepared78.json`. First
         planned: and only with DLSS on its quality below it on the same card: Quality, and Balanced only if it earns its
         place, measured first on the same 4K Kelp orbit takes against Quality and native (PSNR, 3x crops, cost;
-        operator, 19 Dec: "neatly structured with the toggle, not the mess we've come from"). No `Auto` anywhere (the
-        Scene3D_Quality_Architecture 8.2): a mode offers it where its program has the variant, DLSS greyed with the
-        ability's reason where the run lacks it. Balanced measured not worth it on Extruded Bubble (19 Dec, the 4K Kelp
-        orbit takes, inputs 1780-1811; cost from input 1200, 240 frames, back to back): PSNR against native 39.45 dB
-        whole and 36.49 at edges against Quality's 38.02 and 36.73, the same to the eye; the frame's median 5.37 ms
-        against Quality's 5.35 and 5.39 (the kelp leaves 0.60 to 0.48 ms, the units 0.14 ms in all: DLSS's evaluate, the
-        shells and the post work are the card's size either way). So Extruded Bubble's row is Native / DLSS, DLSS at
-        Quality, no quality choice; the step's `quality` stays for a mode whose scaled scene is heavy (the recipe's step
-        7). Evidence `performance/upscalers/20261219_cost/p3_*`, the take
+        operator, 19 Dec: "neatly structured with the toggle, not the mess we've come from"). No `Auto` on the Render
+        Method row (Scene3D_Quality_Architecture 8.2, superseded for the other rows): a mode offers it where its program
+        has the variant, DLSS greyed with the ability's reason where the run lacks it. Balanced measured not worth it on
+        Extruded Bubble (19 Dec, the 4K Kelp orbit takes, inputs 1780-1811; cost from input 1200, 240 frames, back to
+        back): PSNR against native 39.45 dB whole and 36.49 at edges against Quality's 38.02 and 36.73, the same to the
+        eye; the frame's median 5.37 ms against Quality's 5.35 and 5.39 (the kelp leaves 0.60 to 0.48 ms, the units 0.14
+        ms in all: DLSS's evaluate, the shells and the post work are the card's size either way). So Extruded Bubble's
+        row is Native / DLSS, DLSS at Quality, no quality choice; the step's `quality` stays for a mode whose scaled
+        scene is heavy (the recipe's step 7). Evidence `performance/upscalers/20261219_cost/p3_*`, the take
         `20261219_takes/extruded_bubble_orbit_4k_balanced`.
      Proof: the stall gone (the first upscaled frames' times beside native's), the fallback's frames until ready, the
      ability on this machine and its refusal under a control that hides DLSS, the row on the 3x Settings sheets.
@@ -474,10 +475,6 @@ FFX API from AMD's FidelityFX SDK v2.4.0 source into one `libamd_fidelityfx_load
 upscaler), staged beside the module with FSR's licence, and the core loads it with `dlopen` from its own folder
 (`native/core/src/upscalers.cpp`, the same FFX calls as Windows).
 
-`upscaler_facts`).** Windows loads AMD's signed `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll`;
-Linux now builds the same FFX API from AMD's FidelityFX SDK v2.4.0 source into one `libamd_fidelityfx_loader_vk.so`
-(the loader and the FSR 3.1.6 upscaler), staged beside the module with FSR's licence, and the core loads it with
-`dlopen` from its own folder (`native/core/src/upscalers.cpp`, the same FFX calls as Windows; Windows unchanged).
 - Built: `tools/native_sdk_fetch.py` pins the 66 SDK source and HLSL files the library and the generator read (Linux
   only; FSR's four API headers and licence are now shared by both targets). `tools/ffx_shader_permutations.py` fetches
   Microsoft's DXC v1.10.2611 (pinned, Linux tarball or Windows zip), compiles the ten passes' 64 option values in
@@ -515,5 +512,4 @@ Linux now builds the same FFX API from AMD's FidelityFX SDK v2.4.0 source into o
 ## Proof
 
 Off is identical to today (the stores). On: no ghosting (a beat-flash and fast-camera window at 3x, frame by frame),
-minimal loss (3x sheets against native over the operator's wallpapers), GPU time at 4K (`gpu_frame`, per pass), and the
-same visible `--game60` run as `20261219_visible_d1_eb_game60` once displays are back.
+minimal loss (3x sheets against native over the operator's wallpapers), GPU time at 4K (`gpu_frame`, per pass).

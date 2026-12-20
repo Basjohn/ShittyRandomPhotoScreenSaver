@@ -22,11 +22,12 @@ native core and the P1 harness) have their own workflow on the same contract (se
    `Basjohn/ShittyRandomPhotoScreenSaver` (dispatching a workflow requires it). Check with `gh auth status`.
 3. The workflow file must be on the default branch (`main`); GitHub only offers manual runs of workflows it lists
    there. It is committed on `main`, so this is already true.
-4. The repository must allow GitHub's own actions (`checkout`, `setup-python`, `cache`, `upload-artifact`):
-   Settings → Actions → General → Actions permissions → "Allow Basjohn, and select non-Basjohn, actions and reusable
-   workflows" with **Allow actions created by GitHub** ticked. With "local actions only" every run ends at once in
+4. The repository must allow GitHub's own actions (`checkout`, `setup-python`, `cache`, `upload-artifact`): Settings →
+   Actions → General → Actions permissions → "Allow Basjohn, and select non-Basjohn, actions and reusable workflows"
+   with **Allow actions created by GitHub** ticked. With "local actions only" every run ends at once in
    `startup_failure` (the first attempt, 8 Nov 2026); pre-flight now names this setting before dispatching, and a run
-   GitHub refuses to start is logged with its link as an unattributed diagnostic unless it is bound to the exact request. Only exact-token run discovery acknowledges a dispatch. The Linux workflow needs the same setting.
+   GitHub refuses to start is logged with its link as an unattributed diagnostic unless it is bound to the exact
+   request. Only exact-token run discovery acknowledges a dispatch. The Linux workflow needs the same setting.
 
 ## Running a remote build
 
@@ -36,32 +37,33 @@ native core and the P1 harness) have their own workflow on the same contract (se
 3. Read the pre-flight line. It names exactly what GitHub will build: `GitHub builds origin/main @ 1a2b3c4d: <subject>`.
    It warns when your local HEAD is not that commit (unpushed commits) or when you have uncommitted changes, which
    are not part of the remote build.
-4. The defaults are ticked (the operator, 8 Dec 2026: both cores and the Linux Dashboard): **Screensaver +
-   Diagnostic (GitHub)**, **Dashboard (GitHub)**, **Native Core Module (GitHub)**, **Linux Native Core Module
-   (GitHub)** and **Linux Dashboard (GitHub runner)**. **Reddit Helper (local)** is pre-selected when its
-   fingerprint says it is stale, and the two installers are pre-selected as on the venv tab; **Linux Screensaver
-   (GitHub runner)** stays optional. A default the pre-flight marks unavailable (the native cores while local HEAD
-   is not the pushed commit; a Linux build without `gh` or an accepted Linux native manifest) is unticked and
-   greyed, never a blocker; the headless `--run` drops it from its default with a `Not selected (unavailable)`
-   line, and an explicit `--select` of it refuses.
-5. **Start Selected.** Each dispatch is acknowledged by exact run visibility before the next request starts; queued/building products then execute in parallel on separate runners. Each
-   row shows `Queued`, `Building`, `Downloading`, `Validating`, `Publishing`; the progress line shows the runner's
-   current step, and a **GitHub run** link opens the run in your browser. Each selected Linux profile also starts
-   a separate Ubuntu run on the same pinned commit and downloads its separately named tarball into `release\linux`
-   (`Docs/Guides/Linux_Guide.md` §7). Their local monitoring runs independently from the Windows pipeline. While
-   GitHub builds, the Reddit
-   Helper (if selected) builds locally.
-6. When a Windows run succeeds its artifact is downloaded, validated and published; then the selected installers
-   compile locally. None of this waits for the Linux run: it has its own process owner on its own thread, so a
-   Windows product is published (or its failure reported) as soon as its run ends. The pipeline reports done once all
-   selected Linux builds have ended too. A typical run takes about as long as a local build (the runner has 4 cores); your
-   machine stays idle.
+4. The defaults are ticked (the operator, 8 Dec 2026: both cores and the Linux Dashboard): **Screensaver + Diagnostic
+   (GitHub)**, **Dashboard (GitHub)**, **Native Core Module (GitHub)**, **Linux Native Core Module (GitHub)** and
+   **Linux Dashboard (GitHub runner)**. **Reddit Helper (local)** is pre-selected when its fingerprint says it is stale,
+   and the two installers are pre-selected as on the venv tab; **Linux Screensaver (GitHub runner)** is offered but
+   never ticked, and is never to be built (operator, 20 Dec). A default the pre-flight marks unavailable (the native
+   cores while local HEAD is not the pushed commit; a Linux build without `gh` or an accepted Linux native manifest) is
+   unticked and greyed, never a blocker; the headless `--run` drops it from its default with a
+   `Not selected (unavailable)` line, and an explicit `--select` of it refuses.
+5. **Start Selected.** Each dispatch is acknowledged by exact run visibility before the next request starts;
+   queued/building products then execute in parallel on separate runners. Each row shows `Queued`, `Building`,
+   `Downloading`, `Validating`, `Publishing`; the progress line shows the runner's current step, and a **GitHub run**
+   link opens the run in your browser. Each selected Linux profile also starts a separate Ubuntu run on the same pinned
+   commit and downloads its separately named tarball into `release\linux` (`Docs/Guides/Linux_Guide.md` §7). Their local
+   monitoring runs independently from the Windows pipeline. While GitHub builds, the Reddit Helper (if selected) builds
+   locally.
+6. When a Windows run succeeds its artifact is downloaded, validated and published; then the selected installers compile
+   locally. None of this waits for the Linux run: it has its own process owner on its own thread, so a Windows product
+   is published (or its failure reported) as soon as its run ends. The pipeline reports done once all selected Linux
+   builds have ended too. A typical run takes about as long as a local build (the runner has 4 cores); your machine
+   stays idle.
 
-**Emergency Stop** (or closing the window, after a confirmation that defaults to keeping the build) cancels the real GitHub runs (`gh run cancel`, both Linux profiles included),
-not just the local monitoring, and stops any local step. The Linux job's process owner follows the pipeline's, so one
-stop ends both. A Linux job stopped before it began following its run still cancels it: the run is found by the run
-token its log names (or, for a temporary `linux-build/*` tag, by the tag, which is also deleted). Already published
-products stay published; an interrupted download keeps the previous payload.
+**Emergency Stop** (or closing the window, after a confirmation that defaults to keeping the build) cancels the real
+GitHub runs (`gh run cancel`, both Linux profiles included), not just the local monitoring, and stops any local step.
+The Linux job's process owner follows the pipeline's, so one stop ends both. A Linux job stopped before it began
+following its run still cancels it: the run is found by the run token its log names (or, for a temporary `linux-build/*`
+tag, by the tag, which is also deleted). Already published products stay published; an interrupted download keeps the
+previous payload.
 
 Headless (for scripts, or the lead when the operator asks for a build):
 
@@ -74,8 +76,8 @@ Ctrl+C cancels the runs on GitHub. Installers are compiled from the Build Runner
 ### Recovering a dispatch whose run appeared late
 
 A successful dispatch can remain invisible beyond the client's discovery deadline. The pending message and
-`build_evidence/build_runner_<target>_<token>.log` retain the exact commit and token; an invisible run is not evidence that
-dispatch failed. **Recover that identity before any retry; do not dispatch a duplicate.**
+`build_evidence/build_runner_<target>_<token>.log` retain the exact commit and token; an invisible run is not evidence
+that dispatch failed. **Recover that identity before any retry; do not dispatch a duplicate.**
 
 ```
 python tools/github_remote_build.py recover --target native_module --commit <full-original-sha> --token <original-token>
@@ -107,20 +109,20 @@ still belongs to Build Runner.
   requested product, commit, version (read from that commit's `versioning.py`) and run token. Every payload and
   report file must match its recorded size and SHA-256; no unlisted file may be present; the diagnostic copy must
   be the same binary as `SRPSS_Screensaver.scr`; the primary binary's Windows product version must equal the version.
-- **The native core it carries** (N2.1). Each product run first runs the native workflow for the same commit and
-  token (the job `native`; a core that does not compile or fails its import check fails the product run). The build
-  job validates that artifact against its checkout and places it in `release\native_module` with its own manifest
+- **The native core it carries** (N2.1). Each product run first runs the native workflow for the same commit and token
+  (the job `native`; a core that does not compile or fails its import check fails the product run). The build job
+  validates that artifact against its checkout and places it in `release\native_module` with its own manifest
   (`tools/github_remote_build.py place-native`) before the compile, the worker embeds it, and
   `tools/windows_product_native_probe.py` launches the produced executables (the Screensaver and its Diagnostic
   companion, or the Dashboard) with the staging tree and the build-tree copy hidden, requiring each to load the core
-  from its own payload (`build_evidence\native_core_frozen_probe_<product>_<token>.json`, one required report per product so
-  the products' reports cannot overwrite each other). Locally the download is refused unless the carried core's
-  manifest names this commit, version, token, source, the commit's pinned Qt and shader sources, lists exactly the
-  files the product publishes in `release\native_module`, and the report says every executable loaded the core from
+  from its own payload (`build_evidence\native_core_frozen_probe_<product>_<token>.json`, one required report per
+  product so the products' reports cannot overwrite each other). Locally the download is refused unless the carried
+  core's manifest names this commit, version, token, source, the commit's pinned Qt and shader sources, lists exactly
+  the files the product publishes in `release\native_module`, and the report says every executable loaded the core from
   its own runtime root with the staging tree out of sight. Each product job carries its own compile of the core in its
   artifact and manifest, and that copy is never published locally: `release\native_module` is written only by the
-  `native_module` target (the Native Core Module job), so it cannot disagree with the product beside it by last
-  writer (each distributable carries its own bytes; a local build reads `release\native_module` as the core to embed).
+  `native_module` target (the Native Core Module job), so it cannot disagree with the product beside it by last writer
+  (each distributable carries its own bytes; a local build reads `release\native_module` as the core to embed).
 - **Publishing.** Only then are `release\screensaver` + `release\diagnostic` (Screensaver) or `release\dashboard`
   swapped in. If a swap fails (for example a running `.scr` locks the folder,
   or a Python process holds the native core) the previous payload is restored. A failed run, download or validation
@@ -150,13 +152,14 @@ evidence ZIP (in `build_evidence\`) bundles them.
 
 ## Installers (local)
 
-The stock `windows-2025` runner [software inventory](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md)
-was checked on 3 Dec 2026: it lists Inno Setup **6.7.1**, below the scripts' **6.7.2** minimum.
-Keep compilation local until the hosted compiler meets that minimum; do not weaken the `.iss` guard or assume
-the runner has the latest upstream release. A future migration must validate the compiler before the expensive
-product build, carry installer hashes/provenance through the remote manifest, and compile only after the
-matching payload/native probe and Screensaver helper are available. Reuse the existing workers and admission
-owner; do not create another dispatcher or an unpinned automatic compiler upgrade.
+The stock `windows-2025` runner [software
+inventory](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md) was checked on 3 Dec
+2026: it lists Inno Setup **6.7.1**, below the scripts' **6.7.2** minimum. Keep compilation local until the hosted
+compiler meets that minimum; do not weaken the `.iss` guard or assume the runner has the latest upstream release. A
+future migration must validate the compiler before the expensive product build, carry installer hashes/provenance
+through the remote manifest, and compile only after the matching payload/native probe and Screensaver helper are
+available. Reuse the existing workers and admission owner; do not create another dispatcher or an unpinned automatic
+compiler upgrade.
 
 The installers are local jobs, exactly the venv tab's own: the same Inno Setup path (`ISCC.exe` from the Inno Setup 7
 then 6 install folders, else PATH; `--iscc <path>` on `tools/build_runner.py` is the only override, no environment
@@ -170,10 +173,10 @@ retrieval leaves in place. The Screensaver installer packages `release\reddit_he
 
 **Input guard.** Before ISCC runs, the installer's input (`release\screensaver\SRPSS_Screensaver.scr`,
 `release\dashboard\SRPSS_Dashboard.exe`) is hashed and compared with `published_artifact.sha256` in the newest
-`build_evidence\build_evidence_<product>_<token>.zip` (written when that build was validated and published). A missing or failed
-evidence record, or any difference in the bytes, refuses the compile and leaves the previous installer in place. The
-evidence identifies the product's primary executable only; the rest of the Dashboard folder and the Reddit Helper are
-not hashed by it.
+`build_evidence\build_evidence_<product>_<token>.zip` (written when that build was validated and published). A missing
+or failed evidence record, or any difference in the bytes, refuses the compile and leaves the previous installer in
+place. The evidence identifies the product's primary executable only; the rest of the Dashboard folder and the Reddit
+Helper are not hashed by it.
 
 ## Build output: `release\gitpack`
 
@@ -341,31 +344,34 @@ discovery. If dispatch was possibly accepted but its exact run remains invisible
 with `--target native_module_linux`, original commit and token. A timeout is not permission to dispatch a duplicate.
 This new target's admission does not implement the separate Linux product wrappers' broader batch/UX audit.
 
-A batch that selects `native_module_linux` with a Linux product (`linux_screensaver`, `linux_dashboard`) builds the
-products against that batch's own native run: they dispatch only once the native target is published, so the
-manifest Build Runner reads names the new run. When it fails or is cancelled the products are not dispatched (their
-rows name the native result). Without the native target in the batch they dispatch at admission against the accepted
-manifest, as before. (6 and 7 Dec: products dispatched beside a fresh native build took the previous run's ID and the
-workflow refused it, as it must.)
+A batch that selects `native_module_linux` with a Linux product (`linux_dashboard`; the offered `linux_screensaver` job
+is never built) builds the products against that batch's own native run: they dispatch only once the native target is
+published, so the manifest Build Runner reads names the new run. When it fails or is cancelled the products are not
+dispatched (their rows name the native result). Without the native target in the batch they dispatch at admission
+against the accepted manifest, as before. (6 and 7 Dec: products dispatched beside a fresh native build took the
+previous run's ID and the workflow refused it, as it must.)
 
 The workflow runs the canonical GPU-free import report, then inventories the candidate and its resolved mapped
 dependency closure with the GLIBC 2.35 floor. Before publication, the client validates the exact built commit's
-Qt/PySide/native ABI/stable ABI contracts, compiler/runtime metadata, verified Actions run/attempt and report hashes.
-It reparses the downloaded ELF on Windows and requires the imported mapped-image hash, inventory and staged bytes
-to agree, with no RPATH/RUNPATH and complete dependency/version/floor facts. The system libc/loader private-version
-exception requires the explicit Ubuntu package-byte provenance described in [Linux guide](Linux_Guide.md#native-sdk-download).
+Qt/PySide/native ABI/stable ABI contracts, compiler/runtime metadata, verified Actions run/attempt and report hashes. It
+reparses the downloaded ELF on Windows and requires the imported mapped-image hash, inventory and staged bytes to agree,
+with no RPATH/RUNPATH and complete dependency/version/floor facts. The system libc/loader private-version exception
+requires the explicit Ubuntu package-byte provenance described in [Linux guide](Linux_Guide.md#native-sdk-download).
 
-The payload lands only in `release/linux/native_module/` (`_srpss_native_core.abi3.so`, shaders and manifest).
-Replacement/rollback affects that directory alone, including partial-copy failures; Windows modules and other Linux
-products remain independent. Reports are `build_evidence/native_module_linux_{build,import,elf}_<token>.*`; failure logs and
-CMake configure files remain in the run's `srpss-native_module_linux-failure-logs` artifact.
+The payload lands only in `release/linux/native_module/` (`_srpss_native_core.abi3.so`, shaders, manifest and
+`libamd_fidelityfx_loader_vk.so`, FSR built from AMD's source: the workflow generates its SPIR-V in a pinned Debian 13
+image; the [Upscalers guide](Upscalers_DLSS_FSR.md#linux-fsr-built-from-amds-source) owns it). Replacement/rollback
+affects that directory alone, including partial-copy failures; Windows modules and other Linux products remain
+independent. Reports are `build_evidence/native_module_linux_{build,import,elf}_<token>.*`; failure logs and CMake
+configure files remain in the run's `srpss-native_module_linux-failure-logs` artifact.
 
 Compilation and GPU-free import establish the source/venv linked baseline. They do not establish native drawing,
 Linux desktop behavior, frozen product support or package installation; `Linux_Plan.md` §2 owns those gates.
 
 ## Limitations
 
-- GitHub builds pushed commits only. Uncommitted work needs a commit and push first (the operator's local build covers it; the lead never builds locally).
+- GitHub builds pushed commits only. Uncommitted work needs a commit and push first (the operator's local build covers
+  it; the lead never builds locally).
 - The runner's toolchain is GitHub's `windows-2025` image (Visual Studio 2022 MSVC) with Python 3.14 from
   `actions/setup-python`, not this machine's Build Tools; the requirement pins and Nuitka version are identical.
 - The Linux Dashboard and Screensaver frozen products now carry the native module and have passed packaged native
@@ -375,17 +381,30 @@ Linux desktop behavior, frozen product support or package installation; `Linux_P
 - The repository is public: its Actions minutes on standard runners are free, and run logs and artifacts are
   visible to signed-in GitHub users until they expire (3 days; failure logs 7).
 - Each run reinstalls `requirements.txt` into a fresh `.venv`; Nuitka's compile cache is kept between runs.
-- No installer is compiled on GitHub; the lead's installers are the Build Runner's Inno step over the downloaded payloads, and the operator may compile them locally too. The Linux job is the other tabs' own (`Docs/Guides/Linux_Guide.md` §7); here it
-  builds the pre-flight's commit, and its tarball is downloaded as is (no manifest validation like the Windows
-  products; the runner's smoke test is its gate). Only this tab's Linux dispatch sends the workflow's `commit` and
-  `token` inputs (`-Commit`): GitHub refuses inputs a branch's `linux-build.yml` does not declare (HTTP 422), so the
-  other tabs keep the plain dispatch and find their run by commit and start time, and an older branch still builds
-  there. On this tab a branch whose `linux-build.yml` predates the inputs fails its Linux dispatch (one cut before
-  8 Nov has no Windows workflow either).
+- No installer is compiled on GitHub; the lead's installers are the Build Runner's Inno step over the downloaded
+  payloads, and the operator may compile them locally too. The Linux job is the other tabs' own
+  (`Docs/Guides/Linux_Guide.md` §7); here it builds the pre-flight's commit, and its tarball is downloaded as is (no
+  manifest validation like the Windows products; the runner's smoke test is its gate). Only this tab's Linux dispatch
+  sends the workflow's `commit` and `token` inputs (`-Commit`): GitHub refuses inputs a branch's `linux-build.yml` does
+  not declare (HTTP 422), so the other tabs keep the plain dispatch and find their run by commit and start time, and an
+  older branch still builds there. On this tab a branch whose `linux-build.yml` predates the inputs fails its Linux
+  dispatch (one cut before 8 Nov has no Windows workflow either).
 - Physical acceptance (installing and running the products) is still the operator's.
 
 ### Admission, layout and uncertain requests
 
-Build Foundry groups Windows GitHub builds, local workers, local installers and optional Linux jobs, retaining their existing defaults. Its short-work-area sizing includes the native frame so footer actions remain reachable.
+Build Foundry groups Windows GitHub builds, local workers, local installers and optional Linux jobs, retaining their
+existing defaults. Its short-work-area sizing includes the native frame so footer actions remain reachable.
 
-The shared remote owner acknowledges each request before sending the next; it does not wait for build completion. Linux product subprocesses begin after common admission and admit the next profile only after their pinned SHA/profile/token/run-ID receipt. The shared remote owner retains its visibility budget. Linux product scripts bound individual prechecks/dispatch calls, drain both output streams concurrently and terminate the owned process tree on timeout. Their discovery deadline includes CLI time; artifact download has a separate longer bound, while the build watch remains cancellable. The scripts own lookup and failure; their coordinator waits for receipt or worker completion, including cancellation, without a second deadline from process startup. Once acknowledged, the product wrapper checks long-build status once per minute (`gh run watch --interval 60`); this does not delay admission. A CLI/network error can follow server acceptance: it retains the possibly accepted request for exact-token discovery, then blocks later admissions on unresolved uncertainty and prints recovery identity. An unbound startup failure cannot acknowledge or assign a run to the request. Cancellation still discovers/cancels accepted work; independent results are retained. Modeled fake-transport regressions establish client admission behavior, not GitHub's underlying service cause.
+The shared remote owner acknowledges each request before sending the next; it does not wait for build completion. Linux
+product subprocesses begin after common admission and admit the next profile only after their pinned
+SHA/profile/token/run-ID receipt. The shared remote owner retains its visibility budget. Linux product scripts bound
+individual prechecks/dispatch calls, drain both output streams concurrently and terminate the owned process tree on
+timeout. Their discovery deadline includes CLI time; artifact download has a separate longer bound, while the build
+watch remains cancellable. The scripts own lookup and failure; their coordinator waits for receipt or worker completion,
+including cancellation, without a second deadline from process startup. Once acknowledged, the product wrapper checks
+long-build status once per minute (`gh run watch --interval 60`); this does not delay admission. A CLI/network error can
+follow server acceptance: it retains the possibly accepted request for exact-token discovery, then blocks later
+admissions on unresolved uncertainty and prints recovery identity. An unbound startup failure cannot acknowledge or
+assign a run to the request. Cancellation still discovers/cancels accepted work; independent results are retained.
+Modeled fake-transport regressions establish client admission behavior, not GitHub's underlying service cause.

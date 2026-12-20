@@ -77,7 +77,7 @@ The Build Runner's Linux Dashboard job brings down the Dashboard DEB as
 `release/linux/appimage/SRPSS-<version>-linux-dashboard-x86_64.AppImage`. Its explicitly verified WSLg launch mode is
 `./SRPSS-<version>-linux-dashboard-x86_64.AppImage --appimage-extract-and-run` after `chmod +x` if needed. (After a
 Build Runner batch that built the Linux Dashboard, the DEB, the AppImage and the Dashboard tarball are moved to
-`release/gitpack/`; the Linux Screensaver tarball stays in `release/linux/`.) The actual AppImage runtime temporarily
+`release/gitpack/`.) The actual AppImage runtime temporarily
 extracts, runs its own application and removes that temporary tree on exit; this does not require FUSE. Plain FUSE
 mounting remains a separate acceptance item. Both launchers forward `/c` for Settings or `/s` for run mode and share the
 profile's user-owned Settings/data rather than writing the payload.
@@ -150,7 +150,10 @@ python3.14 -m venv /absolute/task/tool-venv
 /absolute/task/tool-venv/bin/python tools/native_sdk_fetch.py --target linux-x86_64 --prefix /absolute/task/sdk-linux
 ```
 
-This downloads and verifies the pinned Qt archives and Vulkan headers, checks the public/private CMake and
+On Linux it also pins AMD's FidelityFX SDK v2.4.0 source: `tools/ffx_shader_permutations.py` generates FSR's SPIR-V
+headers from it and `native/core/ffx_loader` builds `libamd_fidelityfx_loader_vk.so`, which the Linux module ships
+beside `_srpss_native_core.abi3.so` (the [Upscalers guide](Upscalers_DLSS_FSR.md#linux-fsr-built-from-amds-source)
+owns it). This downloads and verifies the pinned Qt archives and Vulkan headers, checks the public/private CMake and
 header layout plus Qt Core ELF identity, and reuses a valid matching cache. A prefix stamped for another target
 is refused before mutation. Omitted `--target` retains the Windows SDK behavior; keep the platform prefixes
 separate. This is SDK preparation only; authorized native compilation uses the separate GitHub module job
@@ -424,9 +427,9 @@ performance/pacing. Use only test-owned audio/DBus sessions where feasible.
 
 ### Health check at head (lead)
 
-The Linux-only tests never run on Windows. At a major boundary whose work could reach Linux the lead asks the
-operator whether they may run through WSL2 (guardrail §7 says which boundaries); on a yes it checks the head commit
-in Debian (a few minutes once a Linux venv exists):
+The Linux-only tests never run on Windows. At a major boundary whose work could reach Linux the lead checks the head
+commit (guardrail §7 says which boundaries; no question since the operator's 18 Dec grant) in Debian (a few minutes once
+a Linux venv exists):
 
 1. Export the commit on Windows: `git archive --format=tar -o .artifacts/scratch/linux_health/head.tar HEAD`.
 2. In Debian, extract it into `~/SRPSS-testing/health-<date>/<sha>`, copy the accepted GitHub-built
