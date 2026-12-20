@@ -558,6 +558,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
     try:
         with contextlib.ExitStack() as stack:
             stack.enter_context(pinned_authored_clock(lambda: clock[0]))
+            stack.enter_context(replay_hang_deadline())
             if worker:
                 stack.enter_context(engine_worker_link.recorded_capture_for_testing(
                     cadence="input", order="production", seed=REPLAY_SEED))
@@ -673,6 +674,25 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
             finally:
                 extruded_bubble_drift_log._REVISIONS = saved_revisions
     return report
+
+
+REPLAY_HANG_DEADLINE_MS = 120_000
+
+
+@contextlib.contextmanager
+def replay_hang_deadline(ms: int = REPLAY_HANG_DEADLINE_MS):
+    """The owner's activation deadlines as a hang guard only, for one logical replay. The replay runs on a logical
+    clock while the deadlines run on the wall clock (6 s): a loaded machine (a parallel test batch, a slow judge) held
+    the frame loop past 6 s and fired one, so the run stopped being the logical run although nothing hung (20 Dec,
+    Extruded Spectrum beside another batch; alone it passes). A real hang still fires at ``ms`` and still raises
+    ``TransitionDeadlineFired``. Read at arming, so every deadline armed inside the block takes it."""
+    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+    saved = owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS
+    owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS = max(int(ms), saved)
+    try:
+        yield
+    finally:
+        owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS = saved
 
 
 class TransitionDeadlineFired(RuntimeError):
