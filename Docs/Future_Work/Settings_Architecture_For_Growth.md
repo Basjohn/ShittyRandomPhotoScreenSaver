@@ -323,15 +323,38 @@ The proof:
 
 ### 2. Writes declare what they change
 
-Every write already runs in a change set (`core/settings/change_set.py`). Make the change set carry the keys written.
-Give each key's normaliser its dependencies, so canonicalising a write means normalising the dependency closure of the
-changed keys. R-212's key-local derivation (`normalize_visualizer_section_from_canonical`) was the special case with an
-empty closure; proposal 4's step 3 replaced it with the slice memo (a route write pays the shared slice).
+**Rewritten 20 Dec against the code (the lead, from the Opus helper's map).** Two of the first text's claims no longer
+held:
 
-Listeners get the same delta, so a runtime re-applies only what changed. Today a same-mode preset or settings change is
-a whole re-activation of the engine session; `_activate_pending_mode_on_worker` already names a resolved settings delta
-as the next slice.
+- **The normalisation half is done.** Proposal 1's step 3 normalises only the slices a write changed (the slice memo).
+  A key-level dependency closure would save part of one shared-slice pass (about 0.4 ms), so it is not built.
+- **A same-mode preset or settings change stays a whole activation, by decision.** P2's 5.4
+  ([Native_Core_P2_Engine_Design](Native_Core_P2_Engine_Design.md)) records that a preset change stops the runtime and
+  resets the engine's smoothing and floor, in process and on the worker alike; a logical delta that kept that state
+  would change reactivity. Only presentation state travels as a delta (`VIS_SET_VIEW`). A Settings change is not an
+  activation at all: the Visualizer is parked while Settings is open and its exit renews it (operator, 6 Dec).
 
+What remains is the delivery: **the store names the slices and keys a revision changed, and listeners act only on
+what reaches them.** Identity gives the delta for free: the store keeps every unchanged slice the same object
+(`share_unchanged`, `split_section`), so the changed slices are the ones whose object differs, and the changed keys are
+`changed_keys` over those slices. It rides beside `ChangeSet.keys` (which the disk writer, the session journal and the
+observers read), never in it. Steps, each with its gate:
+
+1. The store computes the delta where `slice_stored` runs and carries it on `ChangeSet`; it reaches listeners once per
+   revision, after the set. First consumer: the prepared preset steps are prepared again when the shared slice or the
+   running mode's slice changed (a view write, an orbit save, dropped them, and the next preset click resolved cold,
+   about 8 against 3 ms). Gate: a cost contract line for the prepared step after an orbit save, with its control; the
+   change-set, sliced-root, no-disk and prepared-step tests. No activation input moves, so no L check.
+2. The Settings exit's classifier compares only the changed slices and asks `visualizer_setting_slice` which mode owns
+   a key (today it scans prefixes, a second owner). Same plans, same renewal. Gate: the Settings exit tests with
+   unchanged classification, and a counted compare.
+3. The engine's settings route reacts only to what reaches it: the overlay publish and the re-prepare on a delta that
+   names them, not on every widget's write. Gate: the overlay and prepared-step tests.
+4. Only if measured worth it: a smaller `VIS_SET_MODE` payload for a preset step (the session still runs the whole
+   activation). Gate: the payload measured first, then the worker gate, the parity tests and a scoped L check.
+
+Not without the operator's word: an in-place logical, source or technical delta; a preset step without its
+activation; Settings edits live while Settings is open, or a delta in place of the exit's renewal.
 ### 3. Immutable stored values
 
 Store settings as frozen structures: mapping proxies over tuples and frozen dataclasses. Two things follow:

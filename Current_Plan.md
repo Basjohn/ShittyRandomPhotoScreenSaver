@@ -159,10 +159,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   passed after re-provisioning (`scripts/linux/wsl_provision.sh`; the Linux Screensaver is never built: screensavers
   cannot work properly on Wayland, operator 20 Dec). **Next, in order (20 Dec):** (a) done 20 Dec (the audit's four
   findings: a partial composite refused, one owner each for the preset overlay and the stored Rainbow pair, the mirrors
-  agree with their members); (b) proposal 2, writes declare their keys and listeners get the delta (lead with the Opus
-  helper), gated by the cost contracts and L compares, identities readmitted by provenance, never re-baselined; (c)
-  proposal 6, one control registry, after 2 since its declarations carry 2's dependencies; alongside (b)-(c), Box 4's
-  Phase 2 remainder by the Workhorse with the Auditor reading each batch (`owner_render_parity`'s worker scene,
+  agree with their members); (b) proposal 2 as rewritten 20 Dec against the code ([its
+  section](Docs/Future_Work/Settings_Architecture_For_Growth.md#2-writes-declare-what-they-change): the store's slice
+  delta and its listeners, steps 1-3, step 4 only if measured; the runtime half is a non-goal by P2 5.4's decision),
+  lead; (c) proposal 6, one control registry, after 2 since its declarations carry 2's dependencies; alongside (b)-(c),
+  Box 4's Phase 2 remainder by the Workhorse with the Auditor reading each batch (`owner_render_parity`'s worker scene,
   `onboarding_preview_foundry`, the eight test files, then the GL hosts deleted and the suite's wall-time review); (d)
   box 10a; (e) Linux FSR parity (Linux_Plan B), after (c) or when a lane is idle; then box 10's primitives. The 3D
   Quality page is accepted as built, Auto included (operator, 19 Dec late: "We can leave Auto with the current visual
