@@ -83,13 +83,6 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
   context-menu pairing) are listed in `Docs/TestSuite.md`, "State that leaks between tests in one process". Find the
   earlier tests that leave process state, give each test its own root and fix it at that owner. Every other copy of this
   defect in the plan is this box.
-- [~] **Run the in-process suite on Vulkan, the default** (18 Dec; operator: "The default back end is Vulkan!!! OGL is
-  fallback only.") Landed 20 Dec: `conftest.py` names no backend and starts the core once a process
-  (`start_quick_backend` after the `QApplication`); no file needs an OpenGL process. What changed:
-  [Vulkan_Tool_Migration](../Guides/Vulkan_Tool_Migration.md#the-in-process-suite-on-vulkan-20-dec). The Capture
-  Studio's Vulkan-only failures are fixed ([Release_Media](../Reference/Release_Media.md)). Left: the lead's wide gate
-  on Vulkan.
-
 - [ ] **The runner's GPU lane by what a file does, not its name (20 Dec).** `tests/run_chunked.py`'s `_gpu_exclusive`
   picks the one-at-a-time lane by words in the file name: 151 of its 259 files call no drawing API, and 95 files that
   draw (872 s, `test_transition_direction_labels.py` among them) run in the parallel lane. A source scan misses indirect

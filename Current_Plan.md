@@ -123,13 +123,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Where it stands (20 Dec):** the Render Method's DLSS and FSR, the settings architecture and the tools' move onto
   Vulkan have landed (git history; [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md),
   [Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md),
-  [Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md) hold what they decided). Left, in order: the in-process
-  suite onto Vulkan (Small_Changes box 4: `conftest.py` names no backend on its branch, 20 Dec; left, the lead's wide
-  gate on Vulkan and the Extruded Spectrum mirror finding; the wall-time review is done, three batches at a time), then
-  box 10's primitives. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The
-  operator leaves the order to the lead (19 Dec). The settings cost contracts (`CONTRACTS` in
-  `tests/test_settings_visualizer_route_write_cost.py`) gate every settings step: a step that makes a path cheaper
-  lowers its line in the same commit.
+  [Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md) hold what they decided). The in-process suite runs on
+  Vulkan too (20 Dec, green at three batches at a time). Left: box 10's primitives. Open defects are in
+  [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). The settings cost
+  contracts (`CONTRACTS` in `tests/test_settings_visualizer_route_write_cost.py`) gate every settings step: a step that
+  makes a path cheaper lowers its line in the same commit.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
@@ -148,9 +146,7 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
-- [ ] **Small_Changes box 4 — the in-process suite on Vulkan (`conftest.py` names no backend; the fallback's files in
-      their own OpenGL processes), before the next primitive and its preset
-      ([Small_Changes](Docs/Tasks/Small_Changes.md)).** Everything else the operator listed has landed.
+
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
   Melt Pool").** Started 17 Dec with Kelp Cathedral's: N6.2, then N4.h, then N4.k, held strictly to its goal picture.
   [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual

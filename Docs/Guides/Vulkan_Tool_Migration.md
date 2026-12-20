@@ -1,6 +1,6 @@
 # Vulkan tool and test migration (recipe, locked 19 Dec 2026)
 
-[Return to Small Changes box 4](../Tasks/Small_Changes.md) · Operator, 19 Dec: "lock down that tool/test recipe for when
+[Return to the live plan](../../Current_Plan.md) · Operator, 19 Dec: "lock down that tool/test recipe for when
 it is time". Runs after the side-defect list and the full build, beside the settings architecture work
 (`Current_Plan.md`, "Order decided 19 Dec").
 
@@ -323,9 +323,12 @@ From the audit of batch 4. Each behaviour change was seen failing first under a 
   retirement bar counts only its own scene's objects; the live-pixel harness waits for the wallpaper's drawn fade.
 - **Slices run (`--chunks 8 --jobs 2`):** the 334 Qt Quick, native and GL files (with the eight standing guards) went
   from 63 failures, four batches crashing at exit and one batch timing out (a hang) to two of 4,990: the finding below
-  and `test_studio_chrome.py::test_chrome_paints_once_and_idles` (one evaluation more than its settle under the
-  parallel load, green alone and in the two runs before). The 138 files that read the backend's abilities went from one
-  failure to none. The rest of the suite is the lead's wide gate.
+  and `test_studio_chrome.py::test_chrome_paints_once_and_idles` (one evaluation more than its settle under the parallel
+  load, green alone and in the two runs before). The 138 files that read the backend's abilities went from one failure
+  to none. The wide gate then ran the whole suite on Vulkan: 27 of 32 batches green; the five red batches were a
+  transition capture that read a frame kept while pipelines warmed under load, and an acceptance seam's stores without
+  the run's API. Both fixed, those batches' 188 files green under the same load
+  (`logs/pytest_chunked/20261220_160607_0d2a9462`).
 - **A capture waits for its textures (fixed 20 Dec).** On Vulkan the first Extruded Spectrum Mirror snapshot after a
   non-mirror one drew another reflection (23,767 pixels, up to 193 levels): the frame's wallpapers upload on the core's
   job queue while the record draws with the front it holds (the 1x1 placeholder), and the capture was read at that first
@@ -352,7 +355,7 @@ From the audit of batch 4. Each behaviour change was seen failing first under a 
   OpenGL, so its Extruded Bubble card is skipped there) and `tools/conventions_identity.py`.
 - The two GL hosts are gone, or remain only for those named checks.
 - The chunked suite runs on Vulkan (done 20 Dec: `conftest.py` names no backend, the core starts once a process, no file
-  needs an OpenGL process). Green on Vulkan is the lead's wide gate. Box 4's test review (waste, churn, durability) is
+  needs an OpenGL process). Green on Vulkan (20 Dec). Box 4's test review (waste, churn, durability) is
   recorded in Hygiene.
 - **The suite's wall time is part of that review (operator, 19 Dec):** 89 minutes on 19 Dec (1,473 files, 32 batches,
   two at a time, about one batch in four GPU-exclusive). Measure per test first (each batch's pytest `--durations`,
