@@ -33,9 +33,15 @@ class Cancelled(AssetError):
     pass
 
 
+#: The quality candidate that encodes lossless WebP.
+LOSSLESS = "lossless"
+
+
 @dataclass(frozen=True)
 class Settings:
-    scale_percent: int = 90
+    # Full size first: any other scale resamples every pixel (LANCZOS) and softens text and edges; it was 90, so every
+    # output was resampled even when the full-size file fit (20 Dec, "blurred even at 98 quality").
+    scale_percent: int = 100
     min_scale_percent: int = 60
     scale_step_percent: int = 5
     preferred_quality: int = 96
@@ -43,6 +49,9 @@ class Settings:
     max_bytes: int = 10_000_000   # GitHub decimal MB
     replace_existing_border: bool = True
     prefer_quality_over_pixels: bool = True
+    # Lossless WebP first at each scale, when it fits the cap: lossy WebP keeps colour at half resolution (4:2:0) at
+    # any quality, which fringes thin coloured edges and text.
+    try_lossless: bool = True
     strict_visual_check: bool = True
     make_zip: bool = True
     # If set, preserve this format only for single still inputs. Animation => WebP.
@@ -665,11 +674,16 @@ def process_asset(source_path: str | Path, destination: str | Path,
                 candidates = [cfg.preferred_quality]
             else:
                 candidates = _iter_qualities(cfg.preferred_quality, cfg.minimum_quality)
+            if cfg.try_lossless:
+                candidates = [LOSSLESS, *candidates]
             most_recent_encoded_size = None
             for quality in candidates:
                 check_cancel()
                 notify(f"  Encoding quality {quality}, scale {scale}%...")
-                args = {"format":"WEBP", "quality":quality, "method":3, "exact":True}
+                if quality == LOSSLESS:      # quality is the lossless effort here, not fidelity
+                    args = {"format":"WEBP", "lossless":True, "quality":80, "method":4, "exact":True}
+                else:
+                    args = {"format":"WEBP", "quality":quality, "method":3, "exact":True}
                 if source.icc_profile:
                     args["icc_profile"] = source.icc_profile
                 if animated:

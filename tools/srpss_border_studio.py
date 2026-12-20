@@ -287,7 +287,7 @@ class MainWindow(QMainWindow):
         grid.setVerticalSpacing(9)
         grid.setHorizontalSpacing(12)
 
-        self.scale_start = self._spin(10, 100, 90, "%")
+        self.scale_start = self._spin(10, 100, 100, "%")
         self.scale_min = self._spin(10, 100, 50, "%")
         self.scale_step = self._spin(1, 25, 5, "%")
         self.quality_pref = self._spin(50, 100, 96, "")
@@ -313,12 +313,15 @@ class MainWindow(QMainWindow):
         self.border_detect.setChecked(True)
         self.visual_check = QCheckBox("Verify decoded sample-frame quality")
         self.visual_check.setChecked(True)
+        self.try_lossless = QCheckBox("Try lossless WebP first (exact pixels when it fits the size cap)")
+        self.try_lossless.setChecked(True)
         self.still_format = QComboBox()
         self.still_format.addItems(["PNG (lossless)", "WebP (high quality)"])
         self._add_setting_field(grid, "Still image output", self.still_format, 3, 0)
         grid.addWidget(self.prefer_quality, 4, 0, 1, 2)
         grid.addWidget(self.border_detect, 5, 0, 1, 2)
         grid.addWidget(self.visual_check, 6, 0, 1, 2)
+        grid.addWidget(self.try_lossless, 7, 0, 1, 2)
 
         info = QLabel(
             "Existing animation frames and timing are never modified. "
@@ -326,7 +329,7 @@ class MainWindow(QMainWindow):
         )
         info.setWordWrap(True)
         info.setObjectName("muted")
-        grid.addWidget(info, 7, 0, 1, 2)
+        grid.addWidget(info, 8, 0, 1, 2)
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
         right_layout.addWidget(settings_group)
@@ -579,6 +582,7 @@ class MainWindow(QMainWindow):
             replace_existing_border=self.border_detect.isChecked(),
             prefer_quality_over_pixels=self.prefer_quality.isChecked(),
             strict_visual_check=self.visual_check.isChecked(),
+            try_lossless=self.try_lossless.isChecked(),
             make_zip=self.make_zip.isChecked(),
             still_format="PNG" if self.still_format.currentIndex() == 0 else "WEBP",
         )

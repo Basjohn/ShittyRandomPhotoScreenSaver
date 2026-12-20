@@ -424,7 +424,7 @@ window is operator-only (probes never show visible windows).
 | `tools/visualizer_capture_core.py`, `tools/visualizer_capture_studio.py` | Operator GUI (`PY tools/visualizer_capture_studio.py`) over `release_media.py`; the core orchestrates it. Output `assets/temp`. | OP (GUI) | `assets/temp` | `test_artifact_paths_contract.py` |
 | `tools/convert_svg_to_png.py` | SVG to transparent PNG with Qt. `SOURCE_DIR [--output DIR] [--size 64] [--keep-svg]`. Writes product icon assets. | ANY | `--output` (product assets) | |
 | `tools/convert_weather_svgs.py`, `tools/download_weather_icons.py` | One-off weather-icon convert/fetch helpers (no flags). `download_weather_icons` uses the network. See Candidates. | OP | weather icon assets | |
-| `tools/srpss_border_studio.py`, `tools/srpss_border_core.py` | Border Studio: drag-and-drop GUI that converts images to frame-preserving animated WebP borders. `PY tools/srpss_border_studio.py [FILE ...]`; the core is the converter. | OP | beside the inputs / chosen folder | `test_artifact_paths_contract.py` |
+| `tools/srpss_border_studio.py`, `tools/srpss_border_core.py` | Border Studio: drag-and-drop GUI that converts images to frame-preserving animated WebP borders. `PY tools/srpss_border_studio.py [FILE ...]`; the core is the converter. Full size first, lossless WebP first at each size when it fits the cap, then lossy, shrinking last (20 Dec: a 90 % start resampled every output). | OP | beside the inputs / chosen folder | `test_artifact_paths_contract.py`, `test_border_studio_sharpness.py` |
 
 ## 9. Themes, settings and foundries
 
