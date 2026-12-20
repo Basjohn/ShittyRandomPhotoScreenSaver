@@ -58,7 +58,9 @@ def test_late_visibility_reuses_original_run_and_appends_log(tmp_path, monkeypat
     pending = recover(tmp_path, monkeypatch, cli, release)["screensaver"]
     assert not pending.ok and "visibility pending" in pending.detail.lower()
     assert f"--commit {sha} --token {TOKEN}" in pending.detail
-    assert len(cli.lookups) == 1 and not cli.downloads
+    # One lookup: the commit's list, then the workflow's own (the exact title), never the identity or a download.
+    assert [args[:2] for args in cli.lookups] == [("run", "list")] * 2 and not cli.downloads
+    assert "--commit" in cli.lookups[0] and "--commit" not in cli.lookups[1]
     cli.visible = True
     completed = recover(tmp_path, monkeypatch, cli, release)["screensaver"]
     assert completed.ok and cli.downloads == ["screensaver"]

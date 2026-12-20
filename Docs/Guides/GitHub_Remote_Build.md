@@ -83,11 +83,11 @@ that dispatch failed. **Recover that identity before any retry; do not dispatch 
 python tools/github_remote_build.py recover --target native_module --commit <full-original-sha> --token <original-token>
 ```
 
-Recovery performs one bounded lookup and never dispatches. If still invisible, it reports **visibility pending**,
-returns nonzero and prints the same recovery command for a later attempt. `--run-id <id>` may name a known run;
-both discovery routes verify the exact workflow path, dispatch event, full head SHA and canonical target/source/token
-title before following it. Ambiguous matches or identity mismatches are refused. The original dispatch log is
-preserved and recovery attempts append to it.
+Recovery performs one bounded lookup (the commit's list, then the workflow's own) and never dispatches. If still
+invisible, it reports **visibility pending**, returns nonzero and prints the same recovery command for a later attempt.
+`--run-id <id>` may name a known run; both discovery routes verify the exact workflow path, dispatch event, full head
+SHA and canonical target/source/token title before following it. Ambiguous matches or identity mismatches are refused.
+The original dispatch log is preserved and recovery attempts append to it.
 
 Once identified, recovery uses the existing terminal monitor, artifact download, manifest validation and publication
 owner. The requested full commit and token still bind artifact acceptance; neither today's branch tip nor a new token
@@ -336,13 +336,17 @@ Its source and SDK tool venvs, SDK cache and CMake tree are Linux-specific. `nat
 explicit build/venv/SDK paths and disables build RPATH. No display, audio, Vulkan ICD or local WSL installation is
 needed for this job. Missing runner prerequisites fail with retained logs rather than search-path overrides.
 
-In a mixed remote batch, existing Windows targets dispatch first in their original relative order, then the Linux
-native target. Builds execute concurrently. Linux normal discovery and cancellation verify the exact workflow,
-event, commit and canonical title/token through the same identity owner as recovery. Mixed discovery uses one
-bounded visibility phase, including remaining-time CLI calls; it does not add a second Linux timeout to Windows
-discovery. If dispatch was possibly accepted but its exact run remains invisible, use the logged recovery command
-with `--target native_module_linux`, original commit and token. A timeout is not permission to dispatch a duplicate.
-This new target's admission does not implement the separate Linux product wrappers' broader batch/UX audit.
+In a mixed remote batch, existing Windows targets dispatch first in their original relative order, then the Linux native
+target. Builds execute concurrently. Linux normal discovery and cancellation verify the exact workflow, event, commit
+and canonical title/token through the same identity owner as recovery. The Windows requests share one bounded visibility
+phase; the Linux request, dispatched last, has a whole window from its own dispatch (20 Dec: with only what the Windows
+requests left of the shared one, 87 s of 120, an accepted green Linux build went unfetched). Its lookup lists the
+commit's runs, then the workflow's own when that lists none (the exact title is unique; the identity check still
+requires the commit). Each identity query takes at most `IDENTITY_QUERY_SECONDS` of the window, and a query that times
+out is asked again within it, never reported as a refused identity. If dispatch was possibly accepted but its exact run
+remains invisible, use the logged recovery command with `--target native_module_linux`, original commit and token. A
+timeout is not permission to dispatch a duplicate. This new target's admission does not implement the separate Linux
+product wrappers' broader batch/UX audit.
 
 A batch that selects `native_module_linux` with a Linux product (`linux_dashboard`) builds the products against that
 batch's own native run: they dispatch only once the native target is published, so the manifest Build Runner reads names

@@ -80,6 +80,9 @@ MANIFEST_NAME = "remote_build_manifest.json"
 MANIFEST_SCHEMA = 1
 POLL_SECONDS = 15.0
 RUN_APPEAR_SECONDS = 120.0
+#: The most one identity query may take of its window, so a query that hangs times out and the lookup asks again
+#: within the window (a query given the whole rest of it could only fail the request).
+IDENTITY_QUERY_SECONDS = 20.0
 FAILED_LOG_LINES = 200
 STAGING_DIR = Path("build") / "github_remote"
 # The worker's reports in the manifest and the artifact: checkout-relative ``logs/<report>`` keys (the workflow
@@ -237,6 +240,11 @@ class RemoteBuildError(RuntimeError):
 
 class RemoteCancelled(RuntimeError):
     """The operator cancelled while a GitHub CLI call was running."""
+
+
+class RemoteQueryTimeout(RemoteBuildError):
+    """A GitHub CLI query ran out of its time: nothing is known from it, so a lookup tries again within its window
+    (20 Dec: a Linux lookup's timed-out query ended an accepted, green build as "identity refused")."""
 
 
 def _no_window() -> dict:
@@ -1068,7 +1076,12 @@ class GitHubCli:
         self._cancel_runner = cancel_runner
 
     def _call(self, *args: str, timeout: float | None = 120.0) -> str:
-        completed = self._run(["gh", *args], timeout)
+        try:
+            completed = self._run(["gh", *args], timeout)
+        except subprocess.TimeoutExpired as exc:
+            raise RemoteQueryTimeout(f"gh {' '.join(args[:2])} timed out after {timeout}s") from exc
+        if completed.returncode == 124:      # the build runner's process owner: its timeout (``timed out after``)
+            raise RemoteQueryTimeout(f"gh {' '.join(args[:2])} timed out after {timeout}s")
         if completed.returncode:
             detail = (completed.stderr or completed.stdout or "").strip().splitlines()
             raise RemoteBuildError(f"gh {' '.join(args[:2])} failed: {detail[-1] if detail else completed.returncode}")
@@ -1173,7 +1186,7 @@ class GitHubCli:
                 remaining = remaining_seconds()
                 if remaining <= 0:
                     raise RemoteBuildError("Run visibility budget exhausted before identity query")
-                return self._call(*args, timeout=remaining)
+                return self._call(*args, timeout=min(remaining, IDENTITY_QUERY_SECONDS))
         if after_stop:
             def call(*args: str) -> str:
                 try:
@@ -1190,6 +1203,14 @@ class GitHubCli:
                                           "workflow_dispatch", "--commit", sha, "--limit", "100",
                                           "--json", "databaseId,displayTitle") or "[]")
             matches = [entry for entry in listed if entry.get("displayTitle") == title]
+            if not matches:
+                # The commit-filtered list may show a new run later than the workflow's own list: an accepted Linux
+                # build stayed unlisted for 87 s while the Windows lookups (no commit filter) saw theirs in 8 s (20 Dec).
+                # The exact title (target and token) is unique, and the identity check below still requires the commit.
+                listed = json.loads(call("run", "list", "--workflow", target.workflow, "--event",
+                                              "workflow_dispatch", "--limit", "100",
+                                              "--json", "databaseId,displayTitle") or "[]")
+                matches = [entry for entry in listed if entry.get("displayTitle") == title]
             if not matches:
                 return None
             if len(matches) != 1:
@@ -1357,8 +1378,9 @@ def run_remote_builds(
     runs: dict[str, tuple[int, str]] = {}
     pending: list[str] = []
     admission_blocked = ""
-    # Mixed batches share the existing visibility phase rather than stacking
-    # Linux discovery and a second full Windows visibility timeout.
+    # The Windows requests of a batch share this window; a Linux request gets a whole one from its own dispatch
+    # (``discover_linux``): dispatched last, it once had only what the earlier requests left of the shared window (87 s
+    # of 120, 20 Dec) and its accepted, green build went unfetched.
     visibility_deadline = clock() + appear_seconds if not recover else None
 
     def lookup_existing(key: str) -> None:
@@ -1380,9 +1402,11 @@ def run_remote_builds(
             emit("status", key, "Queued")
 
     def discover_linux(key: str, *, interrupted: bool = False) -> bool:
-        """Bounded exact lookup for one accepted/possibly accepted request, never a redispatch."""
-        deadline = visibility_deadline
+        """Bounded exact lookup for one accepted/possibly accepted request, never a redispatch, within a whole window
+        from its own dispatch. A query that times out tells nothing, so the lookup tries again until the window ends."""
         started, attempts = clock(), 0
+        deadline = started + appear_seconds if visibility_deadline is None else max(visibility_deadline,
+                                                                                    started + appear_seconds)
         while not interrupted and not cancelled() and clock() < deadline:
             attempts += 1
             for existing in pending:
@@ -1396,6 +1420,9 @@ def run_remote_builds(
             except RemoteCancelled:
                 interrupted = True
                 break
+            except RemoteQueryTimeout as exc:
+                logs[key].write(f"Run lookup {attempts}: {exc}; trying again within the window")
+                continue
             except (RemoteBuildError, ValueError, TypeError, KeyError, AttributeError) as exc:
                 pending.remove(key)
                 logs[key].write(f"Run lookup: attempt {attempts} after {clock() - started:.0f} s of "

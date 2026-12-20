@@ -44,8 +44,8 @@ class Service:
             seconds = (self.startup_seconds if '--json' in args and
                        args[args.index('--json') + 1].startswith('conclusion,') else self.query_seconds)
             self.now += min(seconds, timeout)
-            if seconds > timeout:
-                return subprocess.CompletedProcess(args, 1, '', 'fake timeout')
+            if seconds > timeout:     # the build runner's process owner reports a timeout as 124
+                return subprocess.CompletedProcess(args, 124, '', f'timed out after {timeout}s')
         if args[1:3] == ['workflow', 'run']:
             key = next(key for key, target in remote.ALL_TARGETS.items() if target.workflow == args[3])
             if args[3] == remote.WORKFLOW_FILE:
@@ -63,9 +63,11 @@ class Service:
             if after_stop and self.stop_query_error:
                 return subprocess.CompletedProcess(args, 1, '', 'fake lookup unavailable')
             workflow = args[args.index('--workflow') + 1]
-            # Linux never uses the older startup-failure query/substring finder.
+            # Linux never uses the older startup-failure query/substring finder: its list is the commit's, then (when
+            # that lists no run of the request) the workflow's own, matched by the exact title either way.
             if workflow == remote.ALL_TARGETS[LINUX].workflow:
-                assert '--commit' in args and args[args.index('--commit') + 1] == SHA
+                assert '--commit' not in args or args[args.index('--commit') + 1] == SHA
+                assert args[args.index('--json') + 1] == 'databaseId,displayTitle'
             entries = []
             for key, identifier in self.ids.items():
                 target = remote.ALL_TARGETS[key]
@@ -249,15 +251,34 @@ def test_stop_query_failure_retains_uncertainty_without_guessing_a_run(tmp_path,
     assert 'identity query failed' in results[LINUX].log_path.read_text()
 
 
-def test_mixed_batch_has_one_visibility_budget_including_dispatch_time(tmp_path, monkeypatch):
+def test_a_linux_request_has_a_whole_visibility_window_from_its_own_dispatch(tmp_path, monkeypatch):
+    """Dispatched after the batch's Windows requests, the Linux request once had only what they left of one shared
+    window (87 s of 120, 20 Dec) and its accepted, green build went unfetched: its window starts at its own dispatch."""
     service = Service(delay=999)
     service.dispatch_seconds = 0.5
     results, retrieved, _ = run(tmp_path, monkeypatch, service, keys=(LINUX, 'screensaver'), appear=3)
-    assert service.now == 3 and results['screensaver'].ok and not results[LINUX].ok
+    assert results['screensaver'].ok and not results[LINUX].ok
     assert [key for _, key, _ in retrieved] == ['screensaver']
-    # Windows is acknowledged after its own dispatch, before the Linux request.
+    sent = next(when for when, key in service.dispatched if key == LINUX)
+    assert sent > 0 and service.now == sent + service.dispatch_seconds + 3       # its own window, not the batch's rest
+    # Windows is acknowledged after its own dispatch, within the batch's window, before the Linux request.
     assert service.query_timeouts[0] <= 2.5
-    assert max(service.query_timeouts[1:]) <= 2
+    assert max(service.query_timeouts[1:]) <= 3
+
+
+def test_a_timed_out_linux_lookup_tries_again_within_its_window(tmp_path, monkeypatch):
+    """A query that runs out of time tells nothing: the lookup asks again, never reports the identity refused (20 Dec:
+    a 0.42 s query ended an accepted build that way)."""
+    class SlowOnce(Service):
+        def call(self, args, timeout, *, after_stop=False):
+            listed = sum(1 for *_, made in self.calls if list(made)[1:3] == ['run', 'list'])
+            self.query_seconds = 999 if list(args)[1:3] == ['run', 'list'] and not listed else 0   # the first hangs
+            return super().call(args, timeout, after_stop=after_stop)
+    service = SlowOnce()
+    results, retrieved, _ = run(tmp_path, monkeypatch, service, appear=30)
+    assert results[LINUX].ok and [key for _, key, _ in retrieved] == [LINUX] and len(service.dispatched) == 1
+    log = results[LINUX].log_path.read_text()
+    assert 'timed out' in log and 'trying again' in log and 'identity refused' not in log
 
 
 def test_list_and_full_identity_queries_share_remaining_budget(tmp_path, monkeypatch):
