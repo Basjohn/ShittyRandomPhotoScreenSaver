@@ -310,17 +310,20 @@ invoke completion re-entrantly from inside ``submit_*``. For shared FEEDS/NEWS o
 admission, serialized remote work and family settlement are tested without sleeps/polling or impossible nested
 callbacks.
 
-Vulkan is the product's default backend and OpenGL only its fallback; tools and harnesses that name none get Vulkan,
-and so does the in-process suite (20 Dec). `conftest.py` names no backend: at `pytest_configure` it selects the
-product default (or the run's `--graphics-backend`, the product's own switch), makes the one `QApplication` and starts
-the native core through the backend owner (`start_quick_backend`), once a process; the report header names the
-backend. On Vulkan every window renders on the core's device, so a test's own Qt Quick window is hosted by
+Vulkan is the product's default backend and OpenGL only its fallback; tools and harnesses that name none get Vulkan, and
+so does the in-process suite (20 Dec). `conftest.py` names no backend: at `pytest_configure` it selects the product
+default (or the run's `--graphics-backend`, the product's own switch), makes the one `QApplication` and starts the
+native core through the backend owner (`start_quick_backend`), once a process; the report header names the backend. On
+Vulkan every window renders on the core's device, so a test's own Qt Quick window is hosted by
 `tests/_invisible_windows.keep_off_screen` through the owner (which hosts a window once), and a process holds about 56
 hosted windows at a time (one device each): `conftest.py` collects retired ones between tests and deletes every Quick
-window before the interpreter exits (left to finalisation, every such process exited with an access violation). No file needs an OpenGL process: the checks whose subject is the OpenGL fallback start their own OpenGL child process or GL context; `--graphics-backend=opengl` (the product's switch) runs a deliberate OpenGL process. A test whose subject depends on what the run can draw (Vulkan-only
-controls, presets, effects) states the run it assumes with `conftest.py`'s `run_on(api, missing)` or `vulkan_run` (the
-primary run, every ability), never with its own patch of the abilities; a contract written for the degraded display
-(no core) takes `core_less_display`. The backend owner's answer is restored after each test.
+window before the interpreter exits (left to finalisation, every such process exited with an access violation). No file
+needs an OpenGL process: the checks whose subject is the OpenGL fallback start their own OpenGL child process or GL
+context; `--graphics-backend=opengl` (the product's switch) runs a deliberate OpenGL process. A test whose subject
+depends on what the run can draw (Vulkan-only controls, presets, effects) states the run it assumes with `conftest.py`'s
+`run_on(api, missing)` or `vulkan_run` (the primary run, every ability), never with its own patch of the abilities; a
+contract written for the degraded display (no core) takes `core_less_display`. The backend owner's answer is restored
+after each test.
 
 The maintained blocking bar is:
 
@@ -582,9 +585,9 @@ python tests/run_chunked.py --chunks 32 --jobs 3 --log
 ```
 
 Three batches run at a time (20 Dec: 3,164 s wall, every batch green, against 4,813 s at two; GPU-exclusive batches
-still run one at a time, so that lane sets the floor). Every batch runs on the product default, Vulkan. Every batch passes pytest
-`--durations`, and the run folder's `durations.json` ranks every file and test: cut from it, never from a guess
-([Vulkan_Tool_Migration](Guides/Vulkan_Tool_Migration.md) "Done means" holds what a cut may not remove).
+still run one at a time, so that lane sets the floor). Every batch runs on the product default, Vulkan. Every batch
+passes pytest `--durations`, and the run folder's `durations.json` ranks every file and test: cut from it, never from a
+guess ([Vulkan_Tool_Migration](Guides/Vulkan_Tool_Migration.md) "Done means" holds what a cut may not remove).
 
 The normal full-suite gate runs **all** `tests/**/test_*.py` files admitted by the
 current platform; the initial pytest collection preflight must pass first. It

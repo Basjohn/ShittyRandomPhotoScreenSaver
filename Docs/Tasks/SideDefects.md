@@ -4,8 +4,7 @@
 
 ## Summary
 
-The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and Extruded
-Spectrum's first mirror frame on Vulkan. The watches with
+The temporary checklist of side defects: a lab check owed at reuse and the onboarding media mismatch. The watches with
 no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall
 pair) are in the [Watchlist](Watchlist.md).
 
@@ -23,9 +22,3 @@ pair) are in the [Watchlist](Watchlist.md).
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
-- [ ] **Extruded Spectrum's first mirror frame on Vulkan draws another reflection (20 Dec, the suite on Vulkan).** In
-      the Studio's snapshot path, the first Mirror frame after a non-mirror one differs from every later render of the
-      same frame in 23,767 of 153,600 pixels, by up to 193 levels; the later renders agree exactly, and OpenGL agrees
-      within one level. Likely a reflection target read before its first write after the variant changes (not traced).
-      Red until fixed:
-      `tests/test_extruded_spectrum_studio.py::test_the_production_renderer_fills_the_viewport_and_draws_the_production_frame_identically`.

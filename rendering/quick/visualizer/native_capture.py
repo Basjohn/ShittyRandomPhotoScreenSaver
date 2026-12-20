@@ -313,14 +313,22 @@ def _set_host_ratio(host: Any, ratio: float, base: float) -> None:
 
 # ------------------------------------------------------------------------------------------- the drawn record
 
-def _source_counts(composite: Any) -> tuple[int, int]:
-    """(frames accepted, frames the admission rule rejected) of the composite's stream source: its state report, a
-    JSON read (milliseconds for a mode with large facts), so read at a capture's edges, never per frame."""
+def _source_facts(composite: Any) -> tuple[int, int, int]:
+    """(frames accepted, frames the admission rule rejected, texture upload jobs in flight) of the composite's stream
+    source: its state report, a JSON read (milliseconds for a mode with large facts), so read at a capture's edges,
+    never per frame."""
     state = composite.state()
     source = state.get("mode") if isinstance(state.get("mode"), dict) else state.get("spectrum")
     if not isinstance(source, dict):
-        return 0, 0
-    return int(source.get("accepted", 0)), int(source.get("admission_rejected", 0))
+        return 0, 0, 0
+    jobs = source.get("texture_jobs")
+    pending = int(jobs.get("pending", 0)) if isinstance(jobs, dict) else 0
+    return int(source.get("accepted", 0)), int(source.get("admission_rejected", 0)), pending
+
+
+def _source_counts(composite: Any) -> tuple[int, int]:
+    """(frames accepted, frames the admission rule rejected) of the composite's stream source (``_source_facts``)."""
+    return _source_facts(composite)[:2]
 
 
 class DrawWatch:
@@ -329,12 +337,19 @@ class DrawWatch:
     older frame when the surface is dirtied (a card, settings or texture) before the new frame is accepted, or when
     the admission rule rejected it. So a draw counts only when it rose over a frame at whose end the source had
     accepted a frame since the arm (a frame's record follows its sync, where the accept happens). Observed once per
-    frame by its owner."""
+    frame by its owner.
 
-    def __init__(self) -> None:
+    ``settled`` (a capture's watch): the draw counts only once the content has no texture upload job in flight. On
+    Vulkan a texture the frame sends (Mirror Faces' wallpapers) uploads on the core's job queue while the record draws
+    with the front it holds (the 1x1 placeholder before a first wallpaper), so a capture read at the first draw showed
+    another reflection than every later draw of the same frame (20 Dec); the record after the commit draws it whole. A
+    live view (the Studio's viewport) shows the product's frames as they come and does not wait."""
+
+    def __init__(self, *, settled: bool = False) -> None:
         self._composite: Any = None
         self._draws = self._accepted = self._rejected = 0
         self.armed = False
+        self.settled = bool(settled)
 
     def arm(self, route: Any) -> None:
         """Before the publish: the composite's counts as they are (zero for a composite not made yet)."""
@@ -358,8 +373,11 @@ class DrawWatch:
         status = composite.content_status()
         if status is None or int(status.draws) <= self._draws:
             return False
-        accepted, rejected = _source_counts(composite)
+        accepted, rejected, pending = _source_facts(composite)
         if accepted > self._accepted:
+            if self.settled and pending > 0:
+                self._draws = int(status.draws)          # drawn over a texture still uploading: wait for its commit
+                return False
             self.armed = False
             return True
         self._draws = int(status.draws)                  # a retained older record drew: wait for the new one
@@ -418,7 +436,7 @@ class NativeFrameCapture:
         self._content: Any = None
         self._route: Any = None
         self._frames = _Frames()
-        self._watch = DrawWatch()
+        self._watch = DrawWatch(settled=True)
         self._pending_begin: tuple | None = None
         self._pending_steps = 0
         self._job: tuple | None = None

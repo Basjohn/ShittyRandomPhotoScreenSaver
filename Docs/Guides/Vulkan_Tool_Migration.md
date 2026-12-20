@@ -314,7 +314,9 @@ From the audit of batch 4. Each behaviour change was seen failing first under a 
 - **About 56 hosted windows a process** (one Vulkan device each; the 57th `vkCreateDevice` failed with -3, destroyed
   windows free theirs): `conftest.py` collects retired windows between tests once more than eight are hosted, and
   deletes every Quick window at the session's end (left to finalisation, each such process exited with 0xC0000005).
-- **No file needs an OpenGL process:** each check whose subject is the fallback already starts its own OpenGL child or GL context (the "GL by contract" list above), so the suite has no OpenGL batches. `--graphics-backend=opengl`, the product's switch, still runs a deliberate OpenGL process.
+- **No file needs an OpenGL process:** each check whose subject is the fallback already starts its own OpenGL child or
+  GL context (the "GL by contract" list above), so the suite has no OpenGL batches. `--graphics-backend=opengl`, the
+  product's switch, still runs a deliberate OpenGL process.
 - **The six `qtquick_*_smoke.py`** (and Media, Achievement Pulse) moved to `NativeHiddenScene` in batches 2 and 4.
 - **Stale tests rewritten, not product code:** the core-less display's contracts take `core_less_display`; the
   OpenGL-made stores' compares and the backend-availability control state their run (`run_on("opengl")`); the
@@ -324,11 +326,13 @@ From the audit of batch 4. Each behaviour change was seen failing first under a 
   and `test_studio_chrome.py::test_chrome_paints_once_and_idles` (one evaluation more than its settle under the
   parallel load, green alone and in the two runs before). The 138 files that read the backend's abilities went from one
   failure to none. The rest of the suite is the lead's wide gate.
-- **Finding, open:** on Vulkan the first Extruded Spectrum mirror frame after a non-mirror one draws a different
-  reflection (23,767 pixels, up to 193 levels; the next renders of the same frame agree exactly, OpenGL agrees within
-  one level):
-  `test_extruded_spectrum_studio.py::test_the_production_renderer_fills_the_viewport_and_draws_the_production_frame_identically`
-  stays red ([SideDefects](../Tasks/SideDefects.md)).
+- **A capture waits for its textures (fixed 20 Dec).** On Vulkan the first Extruded Spectrum Mirror snapshot after a
+  non-mirror one drew another reflection (23,767 pixels, up to 193 levels): the frame's wallpapers upload on the core's
+  job queue while the record draws with the front it holds (the 1x1 placeholder), and the capture was read at that first
+  draw. A capture's `DrawWatch(settled=True)` (`rendering/quick/visualizer/native_capture.py`) now counts a draw only
+  once the content has no upload job in flight; a live view does not wait.
+  `tests/test_capture_waits_for_texture_jobs.py` holds the rule, and `test_extruded_spectrum_studio.py`'s
+  production-renderer test is the end-to-end check.
 
 ## Rules every change keeps
 
@@ -347,8 +351,8 @@ From the audit of batch 4. Each behaviour change was seen failing first under a 
   list above, plus `tools/card_surface_capture.py` (pinned to OpenGL on purpose; the native core's hidden host on
   OpenGL, so its Extruded Bubble card is skipped there) and `tools/conventions_identity.py`.
 - The two GL hosts are gone, or remain only for those named checks.
-- The chunked suite runs on Vulkan (done 20 Dec: `conftest.py` names no backend, the core starts once a process, no file needs an OpenGL process). Green on Vulkan is the lead's
-  wide gate, with the Extruded Spectrum mirror finding open. Box 4's test review (waste, churn, durability) is
+- The chunked suite runs on Vulkan (done 20 Dec: `conftest.py` names no backend, the core starts once a process, no file
+  needs an OpenGL process). Green on Vulkan is the lead's wide gate. Box 4's test review (waste, churn, durability) is
   recorded in Hygiene.
 - **The suite's wall time is part of that review (operator, 19 Dec):** 89 minutes on 19 Dec (1,473 files, 32 batches,
   two at a time, about one batch in four GPU-exclusive). Measure per test first (each batch's pytest `--durations`,
