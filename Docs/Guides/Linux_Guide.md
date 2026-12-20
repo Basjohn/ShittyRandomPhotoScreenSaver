@@ -28,8 +28,8 @@ srpss-dashboard /c                                            # Settings (also i
 srpss-dashboard                                               # the Dashboard itself
 ```
 
-`install.sh` puts the program in `~/.local/opt/srpss-dashboard`, links `~/.local/bin/srpss-dashboard`, adds two menu entries and
-replaces the curated presets, themes and sounds in `~/.local/share/SRPSS` (the counterpart of the Windows
+`install.sh` puts the program in `~/.local/opt/srpss-dashboard`, links `~/.local/bin/srpss-dashboard`, adds two menu
+entries and replaces the curated presets, themes and sounds in `~/.local/share/SRPSS` (the counterpart of the Windows
 installer's ProgramData step). `install.sh --uninstall` removes all of that and keeps your settings.
 
 The Dashboard build's installer uses `~/.local/opt/srpss-dashboard`, the executable/CLI name `srpss-dashboard`
@@ -66,9 +66,10 @@ with exact artifact names, actual install/upgrade/removal commands, any supporte
 rules and prerequisites when those stages land. Immutable package locations require user-owned log/state
 paths rather than sidecar writes next to the binary.
 
-For an intentionally rebuilt DEB with the same package version, use
-`sudo apt install --reinstall ./<package>.deb`; an ordinary install can leave the already installed version in
-place. Verify `/usr/lib/srpss-dashboard/payload/rendering/native/product_native_identity.json` against the intended compiled source, rather than treating the version string as build identity.
+For an intentionally rebuilt DEB with the same package version, use `sudo apt install --reinstall ./<package>.deb`; an
+ordinary install can leave the already installed version in place. Verify
+`/usr/lib/srpss-dashboard/payload/rendering/native/product_native_identity.json` against the intended compiled source,
+rather than treating the version string as build identity.
 
 The Build Runner's Linux Dashboard job brings down the Dashboard DEB as
 `release/linux/deb-debian13/srpss-dashboard_<version>_amd64.deb`; after installation run `srpss-dashboard` (or
@@ -239,16 +240,15 @@ them:
 - `srpss-<profile>_<version>_amd64.deb` into `release\linux\deb-debian13`;
 - `SRPSS-<version>-linux-<profile>-x86_64.AppImage` into `release\linux\appimage`.
 
-Their receipts go to `.artifacts/evidence/build/linux_packages/`. The installed DEB gets the probe only; the drawn
-smoke covers the same bytes as the tarball and the unpacked AppImage. Both Linux builds can run concurrently with
-Windows jobs;
-the remote build path requires no local Linux compiler or running WSL. WSL is a separate testing lane (§10).
+Their receipts go to `.artifacts/evidence/build/linux_packages/`. The installed DEB gets the probe only; the drawn smoke
+covers the same bytes as the tarball and the unpacked AppImage. Both Linux builds can run concurrently with Windows
+jobs; the remote build path requires no local Linux compiler or running WSL. WSL is a separate testing lane (§10).
 Dashboard installs to `~/.local/opt/srpss-dashboard` and links `~/.local/bin/srpss-dashboard`; recognized legacy
-`srpss-mc` migration follows §2. An older Screensaver install (§3) keeps its `~/.local/opt/srpss` identity and shares the
-curated presets/themes, but keeps separate settings (`SRPSS` versus `SRPSS_Dashboard`).
-The branch must be pushed. Dispatch requires the exact accepted Linux native run ID; Build Runner reads it from
-the locally accepted native manifest. The workflow verifies the original run and compiled-input compatibility
-before packaging. The frozen loading and installed-product checks remain separate validation gates.
+`srpss-mc` migration follows §2. An older Screensaver install (§3) keeps its `~/.local/opt/srpss` identity and shares
+the curated presets/themes, but keeps separate settings (`SRPSS` versus `SRPSS_Dashboard`). The branch must be pushed.
+Dispatch requires the exact accepted Linux native run ID; Build Runner reads it from the locally accepted native
+manifest. The workflow verifies the original run and compiled-input compatibility before packaging. The frozen loading
+and installed-product checks remain separate validation gates.
 
 ## 8. Develop and test on Linux
 
@@ -426,10 +426,13 @@ The Linux-only tests never run on Windows. At a major boundary whose work could 
 commit (guardrail §7 says which boundaries; no question since the operator's 18 Dec grant) in Debian (a few minutes once
 a Linux venv exists):
 
-1. Export the commit on Windows: `git archive --format=tar -o .artifacts/scratch/linux_health/head.tar HEAD`.
+1. Export the commit on Windows: `git archive --format=tar -o .artifacts/scratch/linux_health/head.tar HEAD`. For the
+   whole suite, export a bundle instead (`git bundle create <scratch>/head.bundle HEAD`) and clone it in Debian: the
+   suite reads its checkout (artifact paths, worktree and build tools need `.git`; provisioning installs git).
 2. In Debian, extract it into `~/SRPSS-testing/health-<date>/<sha>`, copy the accepted GitHub-built
-   `release/linux/native_module` into the stage, and run `tools/regen_qrc.py` there (the Qt resource packs are
-   generated, not tracked; without them `ui` refuses to import).
+   `release/linux/native_module` into the stage's `release/linux/native_module` only (a second copy elsewhere is a
+   second image the process refuses; tests load what the bootstrap loads), and run `tools/regen_qrc.py` there (the Qt
+   resource packs are generated, not tracked; without them `ui` refuses to import).
 3. With a Linux venv on the pinned `requirements.txt` (an earlier stage's `.venv-linux` serves; install a pin it lacks
    into it), run `tools/linux_pytest.py -q tests/test_platform_paths.py tests/test_linux_*.py`, then
    `tools/linux_run_headless.py --seconds 25 --shots 8,15,24` and `tools/linux_run_headless.py --mode /c --seconds 15
@@ -548,9 +551,9 @@ names which differ from Ubuntu. A successful Debian install does not establish U
 
 For an already installed package, check its real launcher without installing a tarball:
 `python tools/linux_smoke_dist.py /usr/lib/srpss-dashboard/payload --launcher /usr/bin/srpss-dashboard --backend vulkan`.
-The harness seeds an isolated HOME/XDG profile through
-the launcher, verifies the actual payload/native identity, and checks hidden `/s` drawing, transition completion and
-`/c` liveness. It does not alter the operator's profile or prove GPU performance.
+The harness seeds an isolated HOME/XDG profile through the launcher, verifies the actual payload/native identity, and
+checks hidden `/s` drawing, transition completion and `/c` liveness. It does not alter the operator's profile or prove
+GPU performance.
 
 The Linux build explicitly bundles a package-owned, licensed bzip2 provider under both the canonical
 `libbz2.so.1.0` and Qt FFmpeg's requested `libbz2.so.1` filenames. Its runtime-input receipt records source
