@@ -47,6 +47,13 @@
 #include <dlfcn.h>
 #define __declspec(x)
 #include <ffx_api.h>
+// AMD's loader header holds ffxFunctions, the one table both platforms fill. Off Windows its loader function is
+// empty (its GetProcAddress body is Windows-only) and it names an unknown pragma: both warnings stay inside it.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunknown-pragmas"
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#include <ffx_api_loader.h>
+#pragma GCC diagnostic pop
 #endif
 #include <vk/ffx_api_vk.h>
 #include <ffx_upscale.h>
