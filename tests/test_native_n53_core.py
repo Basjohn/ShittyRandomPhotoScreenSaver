@@ -462,7 +462,7 @@ def _clear_prime_problems(cpp: str, targets: str) -> list[str]:
     if "if (!always && native.layout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)" not in targets:
         problems.append("the barrier is skipped when the depth is already in its attachment layout")
     begin = _block(cpp, "const bool depthClears = ", "else\n")
-    call = "if (depthClears && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))"
+    call = "if ((depthClears || depthBegun) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))"
     if call not in begin:
         problems.append("the run on the depth-clearing target is not primed")
     elif begin.index(call) > begin.index("cb->beginPass(t.depthClearTarget.get()"):
@@ -479,7 +479,7 @@ def test_the_depth_clearing_run_is_primed_against_defect_b():
     assert _clear_prime_problems(cpp, targets.replace(
         "true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,", "true, VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,"))
     assert _clear_prime_problems(cpp.replace("primeDepthForClear(rhi, cb, t.depthTexture())", "false"), targets)
-    call = ("            if (depthClears && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))\n"
+    call = ("            if ((depthClears || depthBegun) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))\n"
             "                countDepthPrime();\n")
     assert call in cpp
     moved = cpp.replace(call, "").replace(

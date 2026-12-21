@@ -503,12 +503,13 @@ occluder input are not (N4.k). Port rules and proof: [playbook](../Guides/Native
 directional silhouette of the Extruded Spectrum. Consumers: Exploding Tiles (planar), Extruded Spectrum (directional);
 Sphere has its own projected-shadow pass in its program and renderer. Tests: `test_extruded_shadow_reach.py`,
 `test_qtquick_extruded_spectrum.py`. Native: **N4.l** (silhouette shadows as one shared primitive, distinct from N4.h)
-and **N4.h** (a real fitted shadow map, **high potential: built without a consumer**, "not a revival of the rejected
-Extruded cast shadows, and no mode turns it on without its own review"; N4.h's box). Notes: the E8-era Extruded cast
+and **N4.h** (a light's fitted view, for solid casters a depth map and for see-through ones a light map; Vulkan only;
+[as built](../Tasks/Design/N4_h_Shadows.md#what-is-built)). It is not a revival of the rejected Extruded cast shadows,
+and no mode turns it on without its own review. Notes: the E8-era Extruded cast
 shadow receiver is rejected and stays disabled (R-119 to R-128:
-`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`; `Scene3D_Resources.md:12-14`); G2 "none" in the
-capability inventory, no fitted depth-map foundation exists (N4.h's box). Native status: partly built: Exploding Tiles'
-planar shadows as program data (N5.2e); N4.h's shadow map and the directional silhouette not built. Port rules and
+`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`; `Scene3D_Resources.md:12-14`). Native status:
+partly built: Exploding Tiles' planar shadows as program data (N5.2e); N4.h's light view and maps (ABI 83), proved in
+their harness and used by no mode yet; the directional silhouette not built. Port rules and
 proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e21).
 
 <a id="e22"></a>

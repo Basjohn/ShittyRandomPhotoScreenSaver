@@ -1294,6 +1294,14 @@ python native/core/python/post_stage_check.py --module-dir release/native_module
 # mesh's shared corners once). Half a minute, both APIs side by side.
 python native/core/python/spared_work_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis vulkan opengl] [--rounds tiles runs capture levels resolves weld] [--label spared_work]
+# Shadow maps (N4.h, ABI 83; Vulkan, and OpenGL's refusals): compare (the four comparisons a texel), runs (a depth-only
+# target cleared a frame and kept between two runs), persistent, bias, refusals (each by its reason), solid (a depth map
+# against rays cast at the same shapes: no speckle, no light at a contact, still as the bounds breathe) and through (a
+# light map under see-through sheets). Pictures beside the summary. Half a minute.
+python native/core/python/shadow_map_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
+    [--apis vulkan opengl] [--rounds compare runs persistent bias refusals solid through refused] [--label shadow_maps]
+# Both take their run (a child an API, side by side, the verdict) from round_harness.py: a new harness of named rounds
+# writes its shaders and rounds alone.
 ```
 
 Tests: `tests/test_native_core_jobs.py` (the built module, GPU-free: the job service's latch, cancellation while

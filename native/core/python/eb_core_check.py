@@ -74,7 +74,8 @@ CARD = (64, 64)
 FILL = [0.25, 0.5, 0.75, 1.0]
 EXTRA = [0.5, 0.25, 0.0, 0.0]
 CODES = {"skip": 210, "skip_plain": 211, "defocus": 212, "defocus_plain": 213, "geometry": 214,
-         "geometry_none": 215, "geometry_hold": 216, "persistent": 217, "persistent_plain": 218}
+         "geometry_none": 215, "geometry_hold": 216, "persistent": 217, "persistent_plain": 218,
+         "persistent_depth": 219}
 
 FILL_FRAG = """#version 440
 layout(std140, binding = 18) uniform Fill { vec4 u_fill; };

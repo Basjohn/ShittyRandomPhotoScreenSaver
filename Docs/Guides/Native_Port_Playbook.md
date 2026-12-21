@@ -313,15 +313,17 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 <a id="pb-e21"></a>
 ### E21 Shadows (N4.h, N4.l; catalogue: [E21](../Reference/Primitives.md#e21))
 - Status: partly built: Exploding Tiles' planar shadows run native as program data (N5.2e, N4.l;
-  `transition_route_check.py`). The fitted shadow map (N4.h) and the directional silhouette are decided, not built.
-- Contract: a depth-only `D32F` render target sampled with a `Linear` sampler and a compare op; the shader branches on
-  `isClipDepthZeroToOne()` from a uniform; outside the light frustum is handled in the shader (Plan N4.h; Research
-  section 13).
-- Traps: depth bias is baked per pipeline and its unit is implementation-defined, so tune and measure it per backend,
-  never one number; GL stores compare state on the texture, so keep a shadow map on one sampler; no clamp-to-border;
-  the rejected Extruded cast shadows stay rejected (`Primitives.md` E21; R-125 to R-128).
-- Proof: standard; a one-texel compare-direction test on both backends before any shader depends on it (Research
-  section 13); no mode turns it on without its own review (Plan N4.h).
+  `transition_route_check.py`). The fitted light's view and its two maps are built (N4.h, ABI 83, Vulkan only) and wait
+  for their first mode; the directional silhouette is decided, not built.
+- Contract: solid casters draw into a depth-only target (`ModeTarget` without colour) read by a comparing `PassSampler`
+  (`less_equal` is lit); see-through casters into a mipped RGBA16F light map (`light_view_glsl.LIGHT_THROUGH_BLEND`).
+  Both are laid by `light_fit.fit_light`, and read by `LIGHT_DEPTH_GLSL` or `LIGHT_THROUGH_GLSL`. As built:
+  [the sheet](../Tasks/Design/N4_h_Shadows.md#what-is-built).
+- Traps: lay a map that is read through its levels by whole blocks (`light_block`), or its soft edges creep; compare
+  each tap at the receiver's own depth there (`lightSlope`) and no pipeline bias is needed, which is baked per pipeline
+  and counts the depth format's own steps; no clamp-to-border, so the shader fades the map out at its edge; the rejected
+  Extruded cast shadows stay rejected (`Primitives.md` E21; R-125 to R-128).
+- Proof: `shadow_map_check.py` for the pieces; no mode turns it on without its own review (Plan N4.h).
 
 <a id="pb-e13"></a>
 ### E13 and E14 Planar reflection and the scene probe (N4.d; catalogue: [E13](../Reference/Primitives.md#e13), [E14](../Reference/Primitives.md#e14))

@@ -181,7 +181,7 @@ def test_a_face_pass_and_the_prefilter_are_checked_at_the_parse():
     assert 'QStringLiteral("face"), // N3.4; ABI 42' in cpp
     assert "a pass into a cube target declares its \\\"face\\\" (0 to 5)" in cpp
     assert "each of its six faces is drawn by a pass, then one prefilter step" in cpp
-    assert "a transparency, mipped or cube target has no capture" in cpp
+    assert "a transparency, mipped, cube or depth-only target has no capture" in cpp
     assert "type == QShaderDescription::SamplerCube ? kCubeSamplerDimensions" in cpp
     assert "|| prefilter                      // ABI 42" in _source("mode_content.h")
 
