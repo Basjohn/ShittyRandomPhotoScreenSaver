@@ -284,13 +284,30 @@ def raised_pose(axes,eye,degrees):
             tuple(float(v) for v in pivot+turned(np.asarray(eye,float)-pivot)))
 
 
-def shifted_eye(axes,eye,share,tangent):
-    """The eye slid along the pose's up so that what stands at the pivot rises by ``share`` of the frame's height
-    (``tangent``: the frame's half height a unit away). 0 returns the eye itself."""
+def _shift_up(axes):
+    """The up Frame Shift moves along: the camera's own to FRONT_YAW either side; further round it stays with the scene.
+    The view then turns about the middle of the ribbons and what they throw on the floor before them, not about the
+    ribbons alone, which left the picture's lower half empty from behind (21 Dec)."""
+    up,back=axes[3:6],axes[6:9]
+    yaw=math.atan2(back[0],back[2])
+    past=(abs(yaw)-FRONT_YAW)/(math.pi-FRONT_YAW)
+    if past<=0.:
+        return up
+    # On from FRONT_YAW as the camera itself turns there, then back to the front's own by the time it is behind.
+    rest,width=1.-past,math.pi-FRONT_YAW
+    held=rest*rest*(1.+2.*past)*FRONT_YAW+past*rest*rest*width+.5*past*past*rest*width
+    turn=math.copysign(held,yaw)-yaw
+    c,s=math.cos(turn),math.sin(turn)
+    return up[0]*c+up[2]*s,up[1],up[2]*c-up[0]*s
+
+
+def shifted_eye(axes,eye,share,tangent,up=None):
+    """The eye slid along the pose's up (or ``up``) so that what stands at the pivot rises by ``share`` of the frame's
+    height (``tangent``: the frame's half height a unit away). 0 returns the eye itself."""
     share=min(max(float(share),-SHIFT_MOST),SHIFT_MOST)
     if not share:
         return eye
-    up,back=axes[3:6],axes[6:9]
+    up,back=up or axes[3:6],axes[6:9]
     distance=sum((e-p)*b for e,p,b in zip(eye,SPEC.pivot,back))
     move=-2.*share*tangent*distance
     if move*up[1]<0.:
@@ -310,12 +327,13 @@ def closer_view(axes,eye,tangents,depth):
     return tuple(float(e+move*b) for e,b in zip(eye,back)),(tangents[0]/share,tangents[1]/share)
 
 
-def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.):
+def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.,heard=False):
     """``zoom`` scales the visible extent (Auto-Zoom); ``truck`` (Auto-Zoom's Follow Pulse) moves the eye and its
     look-at point together along world x by that many world units, so the framed window slides along the scene axis
     by exactly that much (any camera turn); the pose, the lens and the world never change. The truck is first
     bounded (``bounded_truck``, the dynamics' own bound, from the authored camera): everything the zoomed frame
-    shows of the content's volume stays inside the authored frame.
+    shows of the content's volume stays inside the authored frame. ``heard`` (``heard_view``'s): Frame Shift as from
+    the front, wherever the camera stands.
 
     Perspective is the only projection (Orthographic retired 5 Nov 2026); ``lens`` is the tangent pair."""
     fov=float(parameters['waveform_ribbon_camera_fov'])
@@ -323,7 +341,12 @@ def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.):
     axes,eye=raised_pose(axes,eye,parameters[RAISE_KEY])
     tangents=fc.viewport_tangents(fov,aspect,aperture_scale,SPEC.fov_range)
     shift=min(max(float(parameters[SHIFT_KEY]),SHIFT_RANGE[0]),SHIFT_RANGE[1])
-    eye=shifted_eye(axes,eye,shift-float(parameters[PAN_KEY]),tangents[1])
+    pan=float(parameters[PAN_KEY]);held=axes[3:6] if heard or not shift else _shift_up(axes)
+    if held==axes[3:6]:
+        eye=shifted_eye(axes,eye,shift-pan,tangents[1])
+    else:
+        panned=min(max(shift-pan,-SHIFT_MOST),SHIFT_MOST)-shift
+        eye=shifted_eye(axes,shifted_eye(axes,eye,shift,tangents[1],held),panned,tangents[1])
     eye,tangents=closer_view(axes,eye,tangents,parameters[DEPTH_KEY])
     right,up,back=(np.asarray(axes[i:i+3]) for i in (0,3,6))
     view=np.identity(4);view[0,:3],view[1,:3],view[2,:3]=right,up,back
@@ -345,7 +368,7 @@ def heard_view(parameters:Mapping,aspect:float,aperture_scale:float=1.):
     """(view, projection) the music's reaction is sized from: ``physical_view``'s own from the front; further round, the
     same camera held at FRONT_YAW on its side, and from the back the front's mirror. So the reaction is the same from
     every side, and what the frame shows of the ribbons, which has no end when looking along them, stays bounded."""
-    view,projection,eye,_=physical_view(parameters,aspect,aperture_scale)
+    view,projection,eye,_=physical_view(parameters,aspect,aperture_scale,heard=True)
     yaw=math.atan2(eye[0]-SPEC.pivot[0],eye[2]-SPEC.pivot[2])
     if abs(yaw)>FRONT_YAW:
         turn=yaw-math.copysign(min(folded_yaw(yaw),FRONT_YAW),yaw)

@@ -2475,7 +2475,7 @@ def _waveform_ribbon() -> ModeSettings:
                                    'while the middle of the waveform keeps its size. Turn the view for the strongest '
                                    'depth. 0 is the long, flat lens.'),
                     Slider(prefix+'camera_shift','Frame Shift:',*SHIFT_RANGE,bucket='camera',
-                           tooltip='Moves the waveform up (right) or down (left) in the frame. The camera stays above '
+                           tooltip='Moves the waveform up (right) or down (left) in the frame, as seen from the front. The camera stays above '
                                    'the floor, so the low view moves only a little; Look Down gives it room.'),
                     Toggle(prefix+'auto_rotate','','Auto Orbit',bucket='camera'),
                     Choice(prefix+'dynamic_zoom','Auto-Zoom:',AUTO_ZOOM_MODES,bucket='camera',

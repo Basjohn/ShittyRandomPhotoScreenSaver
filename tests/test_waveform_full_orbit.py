@@ -138,3 +138,39 @@ def test_the_studio_drags_past_the_back():
 def test_stored_turns_keep_their_unit():
     eye = fc.grounded_orbit_eye(SPEC, 80., 1.)
     assert math.degrees(math.atan2(eye[0], eye[2])) == pytest.approx(35.) == math.degrees(FRONT_YAW)
+
+
+def _shifted(degrees, **values):
+    return {**turned(degrees, **values), RAISE_KEY: 60., SPEC.key('camera_shift'): .2}
+
+
+def _moved(parameters):
+    """How far Frame Shift moves what stands at the pivot (clip space: 2 is the frame's height)."""
+    def seen(values):
+        view, projection, _eye, _lens = physical_view(values, 1.5)
+        clip = projection @ view @ np.array((*SPEC.pivot, 1.))
+        return clip[:2] / clip[3]
+    return seen(parameters) - seen({**parameters, SPEC.key('camera_shift'): 0., SPEC.key('scene_pan_y'): 0.})
+
+
+def test_a_shifted_frame_turns_about_the_scene_not_about_the_ribbons():
+    """Frame Shift leaves room before the ribbons for what they throw on the floor. Looking down from behind, that is
+    above them: they stand below the middle there, and the way round has no jump in it (21 Dec)."""
+    front, behind = _moved(_shifted(0.))[1], _moved(_shifted(180.))[1]
+    assert front == pytest.approx(.4, abs=1e-6) and -.4 < behind < -.1
+    path = np.array([_moved(_shifted(float(degrees))) for degrees in range(-180, 181)])
+    assert np.abs(np.diff(path, axis=0)).max() < .012
+    assert path[0] == pytest.approx(path[-1], abs=1e-6)
+    for degrees in (-35., -11.5, 35.):                          # today's range: straight up the picture, as it was
+        assert _moved(_shifted(degrees)) == pytest.approx((0., .4), abs=1e-6)
+
+
+def test_a_vertical_pan_still_follows_the_picture_behind_a_shifted_frame():
+    still, moved = (_moved(_shifted(180., scene_pan_y=pan)) for pan in (0., .1))
+    assert still - moved == pytest.approx((0., .2), abs=5e-3)
+
+
+def test_a_shifted_frame_is_heard_the_same_from_every_side():
+    spans = [visible_span(_shifted(degrees), 1.5) for degrees in (35., 60., 90., 145.)]
+    for span in spans[1:]:
+        assert span == pytest.approx(spans[0], rel=1e-6)

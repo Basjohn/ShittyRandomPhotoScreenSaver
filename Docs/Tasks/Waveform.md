@@ -206,12 +206,19 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
     along the ribbons to stay under the drawn ones, ran off: a dark slab on the floor from 87 to 93 degrees, which a
     still at exactly 90 did not show. The projection now eases into the true perspective between 35 and 65 degrees
     (`axial_share`). Preset 7 was a white ball end-on; the shorter fade shows its ribbons again.
+    - **Frame Shift stays with the scene** past 35 degrees: the view turns about the ribbons and what they throw on the
+    floor before them together. Turning about the ribbons alone left Shadow Theatre's lower half empty from behind, the
+    one thing a blind audit rejected (21 Dec; it took the two glowing presets as they are, front, end-on and back
+    alike).
   - [ ] Judge it moving with the music: Auto Orbit at 180, a held key and a drag.
   - [ ] The key light stays where it is in the world, so from behind a shadow falls away from the camera. Judge whether
     that reads, or whether the light may follow the camera as an option.
 - [ ] **Where the Studio's controls sit and how they are shown** (operator, 21 Dec: "do a UX pass for where each control
   is placed and how it is shown some are poorly arranged/placed"): every Waveform page, its groups, order, conditions
   and units. The operator allows changes to the presets where one would help.
+- [ ] **More sections in the Studios' top bar** (operator, 21 Dec, with a picture of Waveform's four tabs in a mostly
+  empty bar: "Plenty of room for more control sections in the bar as well, applies to all studios but this one the most
+  it seems"). After the pass above, Waveform first, then each other Studio.
 - [ ] Stable eye height above the floor, approach/retreat and orbit, waveform always in view and no
   escape into ugly areas.
 - [ ] Admit a genuinely near-flat tilt with visible floor.
