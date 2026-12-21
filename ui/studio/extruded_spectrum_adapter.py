@@ -30,10 +30,8 @@ from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode
-from ui.studio.schema import (
-    ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
-    spec_properties,
-)
+from ui.studio.pages import Layout, Page, Panel
+from ui.studio.schema import ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema
 from ui.studio.spectrum_shape import ShapeKeys
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
@@ -43,26 +41,29 @@ EXTRUDED_SPECTRUM = EngineAnswerMode(MODE)
 SHAPE = ShapeKeys(PREFIX)
 BAR_COLOUR_GROUP = "Bar Colours"
 VIEW_GROUP = "View"
-# A bucketless registry control is edited in Settings by the Custom row of this name (Rainbow writes the colouring).
-_CUSTOM_OWNER = {PREFIX + "colouring": "rainbow"}
-
-_BUCKET_WORKSPACE = {"appearance": "look", "shape": "shape", "response": "shape", "effects": "effects"}
-_WORKSPACES = (
-    ("look", "Colour", "palette", "The bars' fill and border colours, the rainbow surface and its hue drift."),
-    ("shape", "Shape & Response", "wave", "Bar depth, the authored silhouette and its frequency lanes, how hard the "
-                                          "music drives them, and the audio analysis feeding the bars."),
-    ("effects", "3D & Ghosts", "sparkle", "Finish, mirror faces, floor reflection, overflow, the falling peak "
-                                          "ghosts (Rainbow Ghost) and the preview view."),
-)
-_GROUP_PANEL = {
-    "appearance": ("gradient", "Rainbow surface and hue drift"), "shape": ("bars", "Depth and silhouette"),
-    "response": ("bolt", "Reactivity, falloff and smoothing"), "effects": ("sparkle", "Finish, reflection, ghosts"),
-}
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "bar_fill_color", "bar_border_color", "bar_border_opacity", "colouring", "hue_drift", "depth", "mirrored",
-    "wave_amplitude", "profile_floor", "drop_speed", "visual_smoothing_enabled", "visual_smoothing",
-    "solid_bar_hysteresis_enabled", "gloss", "face_mirror", "reflection", "smooth_edges", "allow_overflow",
-    "ghosting_enabled", "rainbow_ghost", "ghost_alpha", "ghost_decay"))}
+LAYOUT = Layout(PREFIX, (
+    Page("look", "Colour", "palette",
+         "The bars' fill and border colours, the rainbow surface and its hue drift, and the falling peak ghosts.", (
+        Panel(BAR_COLOUR_GROUP, "colour", "Fill, border and border opacity", (
+            "bar_fill_color", "bar_border_color", "bar_border_opacity")),
+        Panel("Rainbow", "gradient", "Rainbow surface and hue drift", ("colouring", "hue_drift")),
+        Panel("Ghosts", "sparkle", "Falling peak trails", (
+            "ghosting_enabled", "ghost_alpha", "ghost_decay", "rainbow_ghost")))),
+    Page("shape", "Shape & Response", "wave",
+         "Bar depth, the authored silhouette and its frequency lanes, how hard the music drives them, and the audio "
+         "analysis feeding the bars.", (
+        Panel("Shape", "bars", "Depth and silhouette", ("depth", "mirrored")),
+        Panel("Response", "bolt", "Reactivity, falloff and smoothing", (
+            "wave_amplitude", "profile_floor", "drop_speed", "visual_smoothing_enabled", "visual_smoothing",
+            "solid_bar_hysteresis_enabled")),
+        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the bars"))),
+    Page("effects", "3D & Shadow", "cube",
+         "The bars' finish, mirror faces and floor reflection, the shadow they cast and the preview view.", (
+        Panel("Finish", "material", "Gloss, mirror and reflection", (
+            "gloss", "face_mirror", "reflection", "smooth_edges", "allow_overflow")),
+        Panel("Cast Shadow", "floor", "Reach and strength", ("shadow_enabled", "shadow_reach", "shadow_strength")),
+        Panel(VIEW_GROUP, "view", "What dragging the preview sets"))),
+), fallback="effects")
 _ROW_ICONS = {"bar_fill_color": "colour", "bar_border_color": "colour", "colouring": "gradient", "depth": "height",
               "mirrored": "wave", "wave_amplitude": "bolt", "drop_speed": "height", "gloss": "material",
               "face_mirror": "material", "reflection": "floor", "ghosting_enabled": "sparkle",
@@ -103,32 +104,20 @@ def structure_edit(action_id: str, values: Mapping[str, Any]):
 
 # ---------------------------------------------------------------------------------- schema
 def build_schema() -> StudioSchema:
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     spec = require_mode_settings(MODE)
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
     customs = {entry.name: entry for entry in spec.entries if isinstance(entry, Custom) and entry.bucket}
-    view_keys = tuple(get_visualizer_mode_descriptor(MODE).view_orbit_settings)
-    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="effects", priority=_PRIORITY,
-                            icons=_ROW_ICONS, own=view_keys, owners=_CUSTOM_OWNER)
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
+    view = framed.view_rows(framed.orbit_navigation(MODE), "effects", VIEW_GROUP)
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS, own={row.id for row in view})
+    props.extend(view)
 
     def add(key_id: str, path: tuple, label: str, workspace: str, group: str, instrument: str, **extra) -> None:
         root = path[0]
-        extra.setdefault("priority", _PRIORITY.get(root, 100))
+        extra.setdefault("priority", LAYOUT.priority.get(root, 100))
         extra.setdefault("icon", _ROW_ICONS.get(root[len(PREFIX):], "") if len(path) == 1 else "")
         props.append(StudioProperty(id=key_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
 
-    # The live view pose (turn / tilt): a preview view, saved only through the store's camera policy.
-    for key in view_keys:
-        control = spec.control(key)
-        add(key, (key,), "View " + key[len(PREFIX):].title(), "effects", VIEW_GROUP, SCALAR, minimum=control.low,
-            maximum=control.high, decimals=3, view_pose=True,
-            tooltip="Preview view. Drag the viewport to orbit. The live orbit is a view, not artwork: it is saved "
-                    "only when the preset's camera choice includes the view.")
-
     # The smoothing row (Custom): Spectrum's own one-pole on the resolved bars and the solid-bar stabilization.
-    response = titles["response"]
     smoothing = customs["smoothing"]
     for suffix, label, instrument, tooltip in _SMOOTHING:
         key = PREFIX + suffix
@@ -136,49 +125,25 @@ def build_schema() -> StudioSchema:
             raise KeyError(f"{key} is no longer a smoothing row key")
         extra = (dict(minimum=0.0, maximum=1.0, decimals=2, when=((PREFIX + "visual_smoothing_enabled", (True,)),))
                  if instrument == SCALAR else {})
-        add(key, (key,), label, "shape", response, instrument, tooltip=tooltip, **extra)
+        add(key, (key,), label, *LAYOUT.places[key], instrument, tooltip=tooltip, **extra)
 
     # The shared bar colours (Settings shows them on the mode's page; stored per mode).
     shared = _family_keys("shared_bar")
     for suffix, label in (("bar_fill_color", "Bar Fill Colour"), ("bar_border_color", "Bar Border Colour")):
         key = shared[suffix]
-        add(key, (key,), label, "look", BAR_COLOUR_GROUP, COLOUR)
-        add(f"{key}.3", (key, 3), f"{label} Opacity", "look", BAR_COLOUR_GROUP, **ALPHA_ROW, icon="",
-            priority=_PRIORITY.get(key, 100))
+        add(key, (key,), label, *LAYOUT.places[key], COLOUR)
+        add(f"{key}.3", (key, 3), f"{label} Opacity", *LAYOUT.places[key], **ALPHA_ROW, icon="",
+            priority=LAYOUT.priority[key])
     border = shared["bar_border_opacity"]
     opacity = spec.control(border)                      # ranges from the spec's shared-family entries
-    add(border, (border,), "Border Opacity", "look", BAR_COLOUR_GROUP, SCALAR, minimum=opacity.low,
+    add(border, (border,), "Border Opacity", *LAYOUT.places[border], SCALAR, minimum=opacity.low,
         maximum=opacity.high, decimals=2, tooltip="Opacity of the bar edge lines.")
 
     # The shape (Custom): the layout switch and the shape instrument (curve nodes, frequency lanes and strengths).
-    shape = titles["shape"]
-    shape_spec = spectrum_shape.shape_properties(SHAPE, add, "shape", shape)
-    place_groups(placed, props)
+    shape_spec = spectrum_shape.shape_properties(SHAPE, add, *LAYOUT.places[SHAPE.mirrored])
 
-    technical = technical_properties(MODE, workspace="shape")
+    technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))
     props.extend(prop for prop, _defn in technical.values())
-    placed["shape"].append(TECHNICAL_GROUP)
-
-    bucket_of = {title: key for key, title in titles.items()}
-    order = {key: rank for rank, key in enumerate(("appearance", "shape", "response", "effects"))}
-    workspaces = []
-    for workspace_id, title, icon, help_text in _WORKSPACES:
-        groups = placed[workspace_id]
-        if not groups:
-            continue
-        groups = sorted(groups, key=lambda g: (g != BAR_COLOUR_GROUP, g == VIEW_GROUP, g == TECHNICAL_GROUP,
-                                               order.get(bucket_of.get(g, ""), len(order))))
-        columns = []
-        for group in groups:
-            if group == BAR_COLOUR_GROUP:
-                glyph, subtitle = "colour", "Fill, border and border opacity"
-            elif group == VIEW_GROUP:
-                glyph, subtitle = "view", "The preview orbit"
-            else:
-                glyph, subtitle = _GROUP_PANEL.get(bucket_of.get(group, ""), ("bars", "Live analysis feeding the bars"))
-            columns.append(WorkspaceColumn(group, (group,), glyph, subtitle))
-        workspaces.append(Workspace(workspace_id, title, tuple(groups), open_groups=tuple(groups), icon=icon,
-                                    help=help_text, columns=tuple(columns)))
 
     controls = {control.key: control for control in spec.controls}     # the shared bar family included
     switches = {PREFIX + suffix for suffix, _l, instrument, _t in _SMOOTHING if instrument == SWITCH}
@@ -197,12 +162,10 @@ def build_schema() -> StudioSchema:
             return bool(candidate)
         raise KeyError(f"{key} is not an Extruded Spectrum Studio value")
 
-    group_icons = {titles[key]: glyph for key, (glyph, _sub) in _GROUP_PANEL.items() if key in titles}
-    group_icons.update({TECHNICAL_GROUP: "bars", BAR_COLOUR_GROUP: "colour", VIEW_GROUP: "view"})
-    return StudioSchema(MODE, studio_title(MODE), tuple(workspaces), tuple(props), admit,
-                        group_traces=((titles["response"], ("Level", "Peak")), (titles["effects"], ("Ghost",)),
-                                      (titles["shape"], ("Level",))),
-                        group_icons=tuple(group_icons.items()), object_noun="Bar", shapes=(shape_spec,))
+    return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
+                        group_traces=(("Response", ("Level", "Peak")), ("Ghosts", ("Ghost",)), ("Shape", ("Level",))),
+                        group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Bar", shapes=(shape_spec,))
+
 
 
 # ------------------------------------------------------------------------------- evaluator

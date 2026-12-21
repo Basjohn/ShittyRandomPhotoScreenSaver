@@ -42,9 +42,9 @@ from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator
 from ui.studio.shockwave_grid_recorded_inputs import NEON_LAKE
+from ui.studio.pages import Group, Layout, Page, Panel
 from ui.studio.schema import (
-    SCALAR, SHAPE_BANDS, SWITCH, ShapeLayout, ShapeSpec, StudioAction, StudioProperty, StudioSchema, Workspace,
-    WorkspaceColumn, place_groups, spec_properties,
+    SCALAR, SHAPE_BANDS, SWITCH, ShapeLayout, ShapeSpec, StudioAction, StudioProperty, StudioSchema,
 )
 from ui.studio.schema import SHAPE as SHAPE_INSTRUMENT       # ``SHAPE`` here names the Frequency Response keys
 from ui.studio.spectrum_shape import ShapeKeys
@@ -62,31 +62,79 @@ BODY_AXES = tuple(PREFIX + "sun_" + axis for axis in "xyz")
 BODY_SIZE = PREFIX + "sun_size"
 _AXES = ("X", "Y", "Z")
 
-# Workspace of each canonical bucket (group titles are the registry's bucket titles).
-_BUCKET_WORKSPACE = {"terrain": "land", "render": "land", "waves": "water", "glow": "water", "sky": "sky",
-                     "celestial": "sky", "reaction": "music", "response": "music", "camera": "camera"}
-_WORKSPACES = (
-    ("land", "Land", "height", "The authored terrain's height, detail and fill, and how its surface is drawn: "
-                               "vertices or glass, density, depth and the horizon line."),
-    ("water", "Water & Glow", "drop", "The lake's colours, waves, flow and reflection, and the glow on the "
-                                      "surface, ridges, water lines and shore."),
-    ("sky", "Sky & Light", "sun", "The sky, clouds, nebula and beat stars, and the Sun or Moon with its halo and "
-                                  "light rays."),
-    ("music", "Reaction", "bolt", "How the music reshapes the land (Terrain Reaction and its shaper), and the "
-                                  "frequency response and audio analysis feeding the waves."),
-    ("camera", "Camera", "camera", "The framed camera's lens, auto rotate and position, and the preview view."),
-)
-_BUCKET_PANEL = {
-    "terrain": ("height", "Height, detail and fill"), "render": ("material", "Vertices, glass and lines"),
-    "waves": ("drop", "Colour, waves and reflection"), "glow": ("sparkle", "Surface, ridge and shore glow"),
-    "sky": ("cloud", "Sky, clouds, nebula and stars"), "celestial": ("sun", "Sun or Moon, halo and rays"),
-    "reaction": ("height", "Pulses, peaks and swell"), "response": ("bars", "Shape, reactivity and smoothing"),
-    "camera": ("camera", "Lens, auto rotate, position"),
-}
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "terrain_height", "terrain_detail", "terrain_fill_color", "wire_display", "water_color", "line_color",
-    "crest_color", "wave_height", "wave_speed", "terrain_reaction_enabled", "terrain_reaction_strength",
-    "sky_enabled", "sky_color", "sun_enabled", "sun_mode", "glow", "wave_amplitude", "camera_fov"))}
+TERRAIN_GROUP, REACTION_GROUP, SHAPER_GROUP, RESPONSE_GROUP = ("Terrain", "Terrain Reaction", "Reaction Shaper",
+                                                               "Frequency Response")
+LAYOUT = Layout(PREFIX, (
+    Page("land", "Land", "height",
+         "The authored terrain's height, detail and fill, and how its surface is drawn: vertices or glass, density, "
+         "depth and the horizon line.", (
+        Panel(TERRAIN_GROUP, "height", "Height, detail and fill", (
+            "terrain_height", "terrain_detail", "terrain_fill_color")),
+        Panel("Surface", "material", "Vertices or glass", (
+            "wire_display", "glass_tint", "glass_strength", "glass_roughness", "vertex_color", "vertex_accent_color",
+            "vertex_outline_color")),
+        Panel("Detail & Lines", "grid", "Density, contours and horizon", (
+            "density", "depth_scale", "contour_lines", "floor", "horizon_thickness")))),
+    Page("water", "Water", "drop",
+         "The lake's colours, waves, flow and reflection, and the glow on the surface, ridges, water lines and "
+         "shore.", (
+        Panel("Water Colour", "colour", "Water, ripples and crests", ("water_color", "line_color", "crest_color")),
+        Panel("Waves", "wave", "Height, speed and flow", (
+            "wave_height", "wave_speed", "water_reaction", "scroll", "idle", "water_detail", "water_lines")),
+        Panel("Reflections", "floor", "Mirror, shine and light path", (
+            "water_reflection", "water_shine", "water_glint")),
+        Panel("Glow", "sparkle", "Surface, ridge and shore glow", (
+            "glow", "horizon", "water_line_glow", "water_line_glow_color", "shore_glow", "shore_glow_color")))),
+    Page("sky", "Sky", "cloud",
+         "The sky's colours, its clouds and nebula, and the stars and their beat.", (
+        Panel("Sky", "gradient", "Colour, strength and horizon", (
+            "sky_enabled", "sky_color", "sky_strength", "horizon_color")),
+        Panel("Clouds", "cloud", "Colour, cover and drift", (
+            "cloud_color", "volumetric_clouds", "cloud_coverage", "cloud_opacity", "cloud_softness", "cloud_scale",
+            "cloud_drift")),
+        Panel("Stars", "sparkle", "Colour, size and beat", (
+            "star_color", "starscape_beat", "star_glow_strength", "star_glow_reactivity", "star_glow_color",
+            "star_size")),
+        Panel("Nebula", "palette", "Colours, detail and drift", (
+            "nebula_enabled", "nebula_intensity", "nebula_color_a", "nebula_color_b", "nebula_scale",
+            "nebula_filaments", "nebula_dust", "nebula_position", "nebula_drift")))),
+    Page("celestial", "Sun & Moon", "sun",
+         "The Sun or Moon: how it looks, where it stands and whether it orbits, its halo and its light rays.", (
+        Panel("Body", "sun", "Sun or Moon", (
+            "sun_enabled", "sun_mode", "sun_color", "moon_color", "moon_style", "moon_phase",
+            "celestial_rim_vertices")),
+        Panel("Place", "move", "Size, position and orbit", (
+            "sun_size", "sun_x", "sun_y", "sun_z", "sun_orbit_enabled", "sun_orbit_speed")),
+        Panel("Halo & Rays", "sparkle", "Glow and shafts of light", groups=(
+            Group("Halo", ("celestial_glow_enabled", "celestial_glow_strength", "celestial_glow_reactivity"),
+                  "sparkle"),
+            Group("Light Rays", ("sun_rays_enabled", "sun_rays_strength", "sun_rays_color", "sun_rays_length",
+                                 "sun_rays_spread"), "sun"))))),
+    Page("music", "Reaction", "bolt",
+         "How the music reshapes the land: its pulses, the spires it grows, the light that traces the vertices, and "
+         "the shaper that says how much each height moves.", (
+        Panel(REACTION_GROUP, "bolt", "Pulses, peaks and swell", (
+            "terrain_reaction_enabled", "terrain_reaction_strength", "terrain_pulses", "terrain_peaks", "terrain_swell",
+            "terrain_indents", "terrain_motion_speed", "terrain_growth_attack", "terrain_growth_release")),
+        Panel("Growth", "height", "Spires and their glow", (
+            "terrain_growth", "terrain_growth_shape", "terrain_growth_density", "terrain_growth_region",
+            "terrain_spire_glow", "terrain_spire_glow_color")),
+        Panel("Vertex Trace", "strand", "Light along the vertices", (
+            "vertex_trace", "vertex_trace_color", "vertex_trace_start", "vertex_trace_length")),
+        Panel(SHAPER_GROUP, "wave", "How much each height moves"))),
+    Page("response", "Response", "bars",
+         "Which frequencies the waves and the land answer, how strongly, and the audio analysis feeding them.", (
+        Panel(RESPONSE_GROUP, "bars", "The curve and its lanes"),
+        Panel("Reactivity", "bolt", "Strength, falloff and smoothing", (
+            "wave_amplitude", "profile_floor", "drop_speed", "visual_smoothing_enabled", "visual_smoothing",
+            "solid_bar_hysteresis_enabled")),
+        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the waves"))),
+    Page("camera", "Camera", "camera",
+         "The framed camera's lens and position, the view you drag in the preview, and its own rotation.", (
+        Panel("Camera", "camera", "Lens and place", ("camera_fov", "camera_position")),
+        Panel(VIEW_GROUP, "view", "What dragging the preview sets"),
+        Panel("Auto Rotate", "loop", "On its own", ("auto_rotate", "auto_rotate_speed", "auto_rotate_after")))),
+), fallback="land")
 _ROW_ICONS = {"terrain_height": "height", "terrain_fill_color": "colour", "water_color": "drop",
               "wave_height": "wave", "scroll": "flow", "water_reflection": "floor", "wire_display": "material",
               "terrain_reaction_enabled": "bolt", "sky_enabled": "cloud", "volumetric_clouds": "cloud",
@@ -275,44 +323,30 @@ def _camera_position_rows(control, _label: str, common: dict) -> list[StudioProp
 # ---------------------------------------------------------------------------------- schema
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
     customs = {entry.name: entry for entry in spec.entries if isinstance(entry, Custom) and entry.bucket}
-    navigation = framed.camera_navigation(MODE, PREFIX)
-    view_axes = (navigation.orbit_h, navigation.orbit_v, navigation.dolly, navigation.pan_x, navigation.pan_y)
-    view_keys = {axis.key for axis in view_axes}
-    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="land", priority=_PRIORITY,
-                            icons=_ROW_ICONS, own=view_keys, expand={SceneCameraPosition: _camera_position_rows})
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
+    view = framed.view_rows(framed.camera_navigation(MODE, PREFIX), "camera", VIEW_GROUP)
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS, own={row.id for row in view},
+                        expand={SceneCameraPosition: _camera_position_rows})
+    props.extend(view)
 
     def add(key_id: str, path: tuple, label: str, workspace: str, group: str, instrument: str, **extra) -> None:
         root = path[0]
-        extra.setdefault("priority", _PRIORITY.get(root, 100))
+        extra.setdefault("priority", LAYOUT.priority.get(root, 100))
         extra.setdefault("icon", _ROW_ICONS.get(root[len(PREFIX):], "") if len(path) == 1 else "")
         props.append(StudioProperty(id=key_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
 
-    # The live view (the framed camera's orbit, dolly and pan): a preview pose, saved only by the camera policy.
-    for axis, label in zip(view_axes, ("Orbit Turn", "Orbit Tilt", "Zoom", "Pan X", "Pan Y")):
-        add(axis.key, (axis.key,), label, "camera", VIEW_GROUP, SCALAR, minimum=axis.bounds[0],
-            maximum=axis.bounds[1], decimals=3, view_pose=True,
-            tooltip="Preview view. Drag the viewport to orbit. The view is saved only when the preset's camera "
-                    "choice includes it.")
-
     # Terrain (Custom: painted with the viewport's brush instrument, ``brush_target``). The record is carried by the
     # session (undo, save, Save To <Preset>) through this schema-only marker; its whole-record edits are the group's
     # actions.
-    terrain_group = titles[customs["terrain"].bucket]
-    add(f"{TERRAIN}.size", (TERRAIN, "size"), "Terrain Grid", _BUCKET_WORKSPACE[customs["terrain"].bucket],
-        terrain_group, SCALAR, minimum=2.0, maximum=float(_max_grid()), decimals=0, integer=True,
+    add(f"{TERRAIN}.size", (TERRAIN, "size"), "Terrain Grid", LAYOUT.workspace_of(TERRAIN_GROUP), TERRAIN_GROUP, SCALAR,
+        minimum=2.0, maximum=float(_max_grid()), decimals=0, integer=True,
         instrument_only=True, tooltip="The authored heightfield (painted with the viewport's terrain brush).")
 
     # Terrain Reaction's shaper (Custom).
-    reaction = titles[customs["terrain_shaper"].bucket]
-    shaper_spec = _shaper_properties(add, _BUCKET_WORKSPACE[customs["terrain_shaper"].bucket], reaction)
+    shaper_spec = _shaper_properties(add, LAYOUT.workspace_of(SHAPER_GROUP), SHAPER_GROUP)
 
     # Frequency Response (Custom): the smoothing rows and the Spectrum family's shape instrument.
-    response = titles[customs["shape"].bucket]
-    response_workspace = _BUCKET_WORKSPACE[customs["shape"].bucket]
     smoothing = customs["smoothing"]
     for suffix, label, instrument, tooltip in _SMOOTHING:
         key = PREFIX + suffix
@@ -320,34 +354,11 @@ def build_schema() -> StudioSchema:
             raise KeyError(f"{key} is no longer a smoothing row key")
         extra = (dict(minimum=0.0, maximum=1.0, decimals=2, when=((PREFIX + "visual_smoothing_enabled", (True,)),))
                  if instrument == SCALAR else {})
-        add(key, (key,), label, response_workspace, response, instrument, tooltip=tooltip, **extra)
-    response_spec = spectrum_shape.shape_properties(SHAPE, add, response_workspace, response,
+        add(key, (key,), label, *LAYOUT.places[key], instrument, tooltip=tooltip, **extra)
+    response_spec = spectrum_shape.shape_properties(SHAPE, add, LAYOUT.workspace_of(RESPONSE_GROUP), RESPONSE_GROUP,
                                                     label="Response Shape")
-    place_groups(placed, props)
-
-    technical = technical_properties(MODE, workspace=response_workspace)
+    technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))
     props.extend(prop for prop, _defn in technical.values())
-    placed[response_workspace].append(TECHNICAL_GROUP)
-
-    bucket_of = {title: key for key, title in titles.items()}
-    order = {key: rank for rank, key in enumerate(bucket.key for bucket in spec.buckets)}   # Settings' order
-    workspaces = []
-    for workspace_id, title, icon, help_text in _WORKSPACES:
-        groups = placed[workspace_id]
-        if not groups:
-            continue
-        groups = sorted(groups, key=lambda g: (g == VIEW_GROUP, g == TECHNICAL_GROUP,
-                                               order.get(bucket_of.get(g, ""), len(order))))
-        columns = []
-        for group in groups:
-            if group == VIEW_GROUP:
-                glyph, subtitle = "view", "The preview orbit, zoom and pan"
-            else:
-                glyph, subtitle = _BUCKET_PANEL.get(bucket_of.get(group, ""), ("bars", "Live analysis feeding the "
-                                                                                       "waves"))
-            columns.append(WorkspaceColumn(group, (group,), glyph, subtitle))
-        workspaces.append(Workspace(workspace_id, title, tuple(groups), open_groups=tuple(groups), icon=icon,
-                                    help=help_text, columns=tuple(columns)))
 
     controls = {control.key: control for control in spec.controls}
     switches = {PREFIX + suffix for suffix, _l, instrument, _t in _SMOOTHING if instrument == SWITCH}
@@ -370,18 +381,16 @@ def build_schema() -> StudioSchema:
             return bool(candidate)
         raise KeyError(f"{key} is not a Neon Lake Studio value")
 
-    group_icons = {titles[key]: glyph for key, (glyph, _sub) in _BUCKET_PANEL.items() if key in titles}
-    group_icons.update({TECHNICAL_GROUP: "bars", VIEW_GROUP: "view"})
     terrain_actions = (StudioAction(TERRAIN_EXTEND, "Extend Toward Horizon", "expand",
                                     "Grow the authored grid back and to the sides by whole cells; the basin's cells "
                                     "are kept exactly and the new ones follow the land's continuation."),
                        StudioAction(TERRAIN_RESET, "Reset Terrain", "reset",
                                     "Replace the painted terrain with the canonical basin (one undoable edit)."))
-    return StudioSchema(MODE, studio_title(MODE), tuple(workspaces), tuple(props), admit,
-                        group_traces=((titles["waves"], ("Waves",)), (reaction, ("Land", "Level")),
-                                      (response, ("Level", "Peak"))),
-                        group_icons=tuple(group_icons.items()), object_noun="Layer",
-                        group_actions=((terrain_group, terrain_actions),),
+    return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
+                        group_traces=(("Waves", ("Waves",)), (REACTION_GROUP, ("Land", "Level")),
+                                      ("Reactivity", ("Level", "Peak"))),
+                        group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Layer",
+                        group_actions=((TERRAIN_GROUP, terrain_actions),),
                         shapes=(shaper_spec, response_spec))
 
 
@@ -656,7 +665,7 @@ class NeonLakeStudioAdapter(StudioModeAdapter):
 
     def capabilities(self) -> StudioCapabilities:
         return StudioCapabilities(
-            viewport=True, camera=True, handles=True, objects=False, brush=True, handle_workspace="sky",
+            viewport=True, camera=True, handles=True, objects=False, brush=True, handle_workspace="celestial",
             handle_help=("Sun / Moon (Sky & Light)", "Drag the Sun or Moon itself to place it; its position sliders "
                                                      "follow"))
 

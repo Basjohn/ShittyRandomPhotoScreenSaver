@@ -28,7 +28,8 @@ from widgets.spotify_visualizer.bubble_viewport_profile import BUBBLE_CARD_CAPAC
 from ui.studio.exact_replay import ExactReplay
 from ui.studio.registry import studio_title
 from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
-from ui.studio.schema import StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties
+from ui.studio.pages import Group, Layout, Page, Panel
+from ui.studio.schema import StudioSchema
 from ui.studio.technical import (RAINBOW_GROUP, TECHNICAL_GROUP, admit_rainbow, admit_technical, rainbow_properties,
                                  technical_properties)
 
@@ -39,36 +40,57 @@ PREROLL = 3.0                 # inputs before t = 0 so the population has spawne
 DURATION = 10.0
 SEED = 1729                   # the production replay's mode-generator seed (``feature_replay.REPLAY_SEED``)
 
-# Workspace of each canonical bucket (presentation only; group titles are the registry's bucket titles).
-_BUCKET_WORKSPACE = {
-    "population": "bubbles", "bounce": "bubbles",
-    "motion": "motion", "layout": "motion",
-    "reactivity": "reactivity",
-    "appearance": "look", "ghost": "look", "particles": "look",
-}
-_BUCKET_PANEL = {
-    "population": ("dots", "Counts and sizes"), "bounce": ("grid", "Meeting and popping"),
-    "motion": ("flow", "Stream and drift"), "layout": ("view", "Where they live"),
-    "reactivity": ("bolt", "Pulse and smoothing"), "appearance": ("palette", "Glass, light and colour"),
-    "ghost": ("sparkle", "Afterimages"), "particles": ("dots", "Microbubbles and particles"),
-}
-_WORKSPACES = (
-    ("bubbles", "Bubbles", "dots", "How many bubbles there are, how big they grow and what happens when they meet."),
-    ("motion", "Motion", "flow", "The stream that carries the bubbles, their drift, swirl and tails."),
-    ("reactivity", "Reactivity", "bolt", "How the music pulses the bubbles, and the audio analysis feeding them."),
-    ("look", "Appearance", "palette", "The bubbles' glass, light and colours, their ghosts and the particles."),
-)
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "big_count", "small_count", "big_size_max", "small_size_max", "stream_direction", "stream_constant_speed",
-    "drift_direction", "drift_amount", "big_bass_pulse", "small_freq_pulse", "gradient_direction",
-    "gradient_light", "gradient_dark", "outline_color"))}
+LAYOUT = Layout(PREFIX, (
+    Page("bubbles", "Bubbles", "dots",
+         "How many bubbles there are, how big they grow and what happens when they meet.", (
+        Panel("Population", "dots", "Counts and sizes", (
+            "big_count", "small_count", "big_size_max", "small_size_max", "surface_reach", "big_size_clamp",
+            "big_contraction_bias")),
+        Panel("Borders", "ribbons", "Outline widths and highlight size", (
+            "big_border_width", "small_border_width", "border_scaling", "big_specular_max_size")),
+        Panel("Bounce", "grid", "Meeting and popping", (
+            "bounce_big_pct", "bounce_small_pct", "bounce_big_speed", "bounce_small_speed", "bounce_same_only",
+            "collision_pop_mode")))),
+    Page("motion", "Motion", "flow",
+         "The stream that carries the bubbles, their drift, swirl and tails.", (
+        Panel("Stream", "flow", "Direction and speed", (
+            "stream_direction", "stream_constant_speed", "stream_speed_cap", "stream_reactivity")),
+        Panel("Drift", "wave", "Sway, swirl and rotation", (
+            "drift_direction", "drift_amount", "drift_speed", "drift_frequency", "group_drift", "rotation_amount")),
+        Panel("Tails", "strand", "Tails and afterimages", groups=(
+            Group("Tails", ("trail_strength", "tail_opacity"), "strand"),
+            Group("Ghost", ("ghosting_enabled", "ghost_alpha", "ghost_decay"), "sparkle"))))),
+    Page("particles", "Particles", "sparkle",
+         "The microbubbles and particles between the bubbles, and their glow.", (
+        Panel("Microbubbles", "dots", "Tiny bubbles in the stream", (
+            "microbubble_stream", "microbubble_drift", "microbubble_density", "microbubble_size",
+            "microbubble_direction_mode", "microbubble_columnarity")),
+        Panel("Particles", "dots", "Specks around the bubbles", (
+            "particle_stream", "particle_drift", "particle_density", "particle_size", "particle_direction_mode",
+            "particle_color")),
+        Panel("Particle Glow", "sun", "Light on the music", (
+            "particle_glow", "particle_glow_intensity", "particle_glow_brightness", "particle_glow_spread",
+            "particle_glow_reactivity", "particle_glow_release_ms")))),
+    Page("look", "Colour", "palette",
+         "The bubbles' gradient, outline and highlight, and the rainbow.", (
+        Panel("Gradient", "gradient", "The glass from light to dark", (
+            "gradient_direction", "gradient_light", "gradient_dark", "gradient_endpoints")),
+        Panel("Outline & Highlight", "palette", "Edge, highlight and pop", (
+            "outline_color", "specular_direction", "specular_color", "pop_color")),
+        Panel(RAINBOW_GROUP, "gradient", "Hue drift across the bubbles"))),
+    Page("reactivity", "Reactivity", "bolt",
+         "How the music pulses the bubbles, and the audio analysis feeding them.", (
+        Panel("Reactivity", "bolt", "Pulse and smoothing", (
+            "big_bass_pulse", "small_freq_pulse", "big_visual_smoothing", "small_visual_smoothing", "extra_calm",
+            "decay")),
+        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding Bubble"))),
+), fallback="look")
 _ROW_ICONS = {"big_count": "dots", "small_count": "dots", "big_size_max": "height", "small_size_max": "height",
               "stream_direction": "flow", "drift_direction": "wave", "drift_amount": "wave",
               "big_bass_pulse": "bolt", "small_freq_pulse": "bolt", "gradient_direction": "gradient",
               "outline_color": "colour", "trail_strength": "strand", "rotation_amount": "roll"}
 _AXES = ("X", "Y")
 DRIFT = PREFIX + "drift_direction"
-SWIRL_ROW = "swirl"                   # Settings' Swirl row (Custom) writes the bucketless drift direction
 STREAM = PREFIX + "stream_direction"
 GRADIENT_DIRECTION, GRADIENT_ENDPOINTS, GRADIENT_CUSTOM = PREFIX + "gradient_direction", PREFIX + "gradient_endpoints", "custom"
 # Settings' Particles rule: a population's size, density, direction and colour show while any of its toggles is on
@@ -103,32 +125,11 @@ def _follow(key: str, value: Any, values: Mapping[str, Any]) -> dict:
 
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="look", priority=_PRIORITY,
-                            icons=_ROW_ICONS, owners={DRIFT: SWIRL_ROW}, conditions=_extra_conditions(spec))
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    place_groups(placed, props)
-    rainbow = rainbow_properties(MODE, workspace="look", subject="the bubbles' colours")
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS, conditions=_extra_conditions(spec))
+    rainbow = rainbow_properties(MODE, workspace=LAYOUT.workspace_of(RAINBOW_GROUP), subject="the bubbles' colours")
     props.extend(rainbow.values())
-    if rainbow:
-        placed["look"].append(RAINBOW_GROUP)
-    technical = technical_properties(MODE, workspace="reactivity")
+    technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))
     props.extend(prop for prop, _defn in technical.values())
-    placed["reactivity"].append(TECHNICAL_GROUP)
-    bucket_of = {title: key for key, title in titles.items()}
-    order = {key: rank for rank, key in enumerate(_BUCKET_WORKSPACE)}
-    workspaces = []
-    for workspace_id, title, icon, help_text in _WORKSPACES:
-        groups = sorted(placed[workspace_id], key=lambda g: order.get(bucket_of.get(g, ""), len(order)))
-        if not groups:
-            continue
-        columns = []
-        for group in groups:
-            glyph, subtitle = (("gradient", "Hue drift across the bubbles") if group == RAINBOW_GROUP else
-                               _BUCKET_PANEL.get(bucket_of.get(group, ""), ("bars", "Live analysis feeding Bubble")))
-            columns.append(WorkspaceColumn(group, (group,), glyph, subtitle))
-        workspaces.append(Workspace(workspace_id, title, tuple(groups), open_groups=tuple(groups), icon=icon,
-                                    help=help_text, columns=tuple(columns)))
     controls = {control.key: control for control in spec.controls}
 
     def admit(key: str, candidate: Any, previous: Any) -> Any:
@@ -138,14 +139,12 @@ def build_schema() -> StudioSchema:
             return admit_rainbow(rainbow, key, candidate, previous)
         return controls[key].admit(candidate, previous)
 
-    group_icons = {titles[key]: glyph for key, (glyph, _sub) in _BUCKET_PANEL.items() if key in titles}
-    group_icons[TECHNICAL_GROUP] = "bars"
-    group_icons[RAINBOW_GROUP] = "gradient"
-    return StudioSchema(MODE, studio_title(MODE), tuple(workspaces), tuple(props), admit,
-                        group_traces=((titles.get("reactivity", ""), ("Bass", "Mid / High", "Hero Pulse")),
-                                      (titles.get("population", ""), ("Bubbles", "Hero Size")),
-                                      (titles.get("motion", ""), ("Stream", "Drift"))),
-                        group_icons=tuple(group_icons.items()), object_noun="Bubble", follow=_follow)
+    return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
+                        group_traces=(("Reactivity", ("Bass", "Mid / High", "Hero Pulse")),
+                                      ("Population", ("Bubbles", "Hero Size")),
+                                      ("Stream", ("Stream", "Drift"))),
+                        group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Bubble", follow=_follow)
+
 
 
 # --------------------------------------------------------------------------- inputs

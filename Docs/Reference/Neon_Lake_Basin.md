@@ -717,7 +717,7 @@ belong in source control / Historical Bugs, not in this live behavior reference.
 The authored heightfield is painted on the Studio's live preview with the shared brush instrument (`ui/studio/brush.py`;
 `Docs/Reference/Visualizer_Studio.md` §3). Settings' own terrain editor (its Top map, the Angled / 3/4 view with the
 draggable Sun / Moon, `ui/tabs/media/terrain_editor.py` and `terrain_angled_view.py`) was retired with it. The Sun /
-Moon is dragged itself on the preview in the Studio's Sky & Light workspace (`ui/studio/shockwave_grid_adapter.py`,
+Moon is dragged itself on the preview in the Studio's Sun & Moon workspace (`ui/studio/shockwave_grid_adapter.py`,
 `body_handles` / `place_body`): the camera's ray through the pointer is its new direction from the fixed reference
 viewpoint, and Position X / Y / Z follow in one edit. Its distance, which only sets how large it looks, is kept; where a
 slider's range ends first, the nearest distance inside it is taken and Size keeps the body as large as it was, and gets

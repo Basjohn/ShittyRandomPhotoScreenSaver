@@ -423,6 +423,22 @@ def condition_hidden(schema: StudioSchema, values) -> dict[str, bool]:
     return hidden
 
 
+def group_waiting(schema: StudioSchema, values, hidden: Mapping[str, bool]) -> dict[str, str]:
+    """``"<workspace>/<group>"`` -> what it waits for, for every group whose rows are all hidden: its panel or header
+    stands empty and says why."""
+    shown, waiting, labels = set(), {}, None
+    for prop in schema.properties:
+        place = f"{prop.workspace}/{prop.group}"
+        if not hidden.get(prop.id):
+            shown.add(place)
+            continue
+        failed = next((term for term in (*prop.when, *prop.when_any) if _term_holds(values, *term) is False), None)
+        if failed is not None and place not in waiting:
+            labels = labels or {row.id: row for row in schema.properties}
+            waiting[place] = _waits_for(labels.get(failed[0]), *failed)
+    return {place: text for place, text in waiting.items() if place not in shown}
+
+
 def condition_waiting(schema: StudioSchema, values) -> dict[str, str]:
     """Property id -> what it waits for, for every property greyed out on ``values`` (its ``enabled_when``)."""
     labels = None

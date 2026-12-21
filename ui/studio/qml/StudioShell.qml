@@ -2197,6 +2197,8 @@ Rectangle {
             for (var i in ids) if (studio.conditionHidden[ids[i]] === true) return true
             return false
         }
+        // None of its rows shows: the line that says what it waits for, in their place.
+        readonly property string waitsFor: studio.groupWaiting[studio.workspace + "/" + (groupData.group || "")] || ""
         spacing: 6
         Rectangle {
             objectName: "groupHeader"
@@ -2232,10 +2234,11 @@ Rectangle {
             Keys.onSpacePressed: group.open = !group.open
             FocusRing { visible: parent.activeFocus }
         }
-        // The switch of a feature with a card or a life bar stands above them: first whether, then what.
+        // The switch of a feature with a trace, a card or a life bar stands above them: first whether, then what.
         readonly property var leadRow: {
             var rows = groupData.rows || []
-            var pictured = (groupData.card || ({})).kind !== undefined || (groupData.lifecycle || ({})).total !== undefined
+            var pictured = (groupData.traces || []).length > 0 || (groupData.card || ({})).kind !== undefined
+                           || (groupData.lifecycle || ({})).total !== undefined
             return pictured && rows.length > 0 && rows[0].instrument === "switch" ? rows[0] : null
         }
         Column {
@@ -2246,8 +2249,14 @@ Rectangle {
                 delegate: InspectorRow { width: parent.width; rowData: modelData }
             }
         }
+        Text {
+            objectName: "groupWaiting"
+            visible: group.open && group.waitsFor !== ""
+            width: parent.width; wrapMode: Text.WordWrap
+            text: group.waitsFor; color: shell.cDim; font.pixelSize: shell.fontBase - 1
+        }
         SignalTrace {
-            visible: group.open && (group.groupData.traces || []).length > 0
+            visible: group.open && group.waitsFor === "" && (group.groupData.traces || []).length > 0
             width: parent.width
             channels: group.groupData.traces || []
         }
@@ -2280,7 +2289,7 @@ Rectangle {
             }
         }
         Flow {              // structural edits of the group's list values (e.g. Add Node)
-            visible: group.open && (group.groupData.actions || []).length > 0
+            visible: group.open && group.waitsFor === "" && (group.groupData.actions || []).length > 0
             width: parent.width
             spacing: 6
             Repeater {

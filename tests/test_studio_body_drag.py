@@ -109,8 +109,8 @@ def test_dragging_the_body_in_the_studio_is_one_saved_edit(qt_app, dialog_tab, n
         bridge.commitValue(PREFIX + "sun_enabled", 0, True)
         bridge.setWorkspace("land")
         surface.pump(3)
-        assert not _named(surface, "sceneHandle"), "the handle belongs to Sky & Light"
-        bridge.setWorkspace("sky")
+        assert not _named(surface, "sceneHandle"), "the handle belongs to Sun & Moon"
+        bridge.setWorkspace("celestial")
         surface.pump(3)
         before = {key: controller.session.values[key] for key in BODY_AXES}
         view = controller.evaluation_values()[PREFIX + "turn"]

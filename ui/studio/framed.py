@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 
 from ui.studio.adapter import NavAxis, StudioFraming, StudioNavigation
+from ui.studio.schema import SCALAR, StudioProperty
 
 
 def presentation(mode_id: str, logical_size, extent, style, *, dpr: float = 1.0, content_rotation_quarters: int = 0):
@@ -83,13 +84,12 @@ def camera_position_axes(mode_id: str) -> tuple[tuple[int, float, float], ...]:
 
 def camera_navigation(mode_id: str, prefix: str) -> StudioNavigation:
     """Orbit = turn/tilt; wheel = the lens field of view (a saved Camera setting); Shift+wheel = the framed
-    camera's dolly (scene_scale); pan = scene pan. Bounds are the registry's; turn and tilt read in degrees. Orbit is saved only with the
-    preset's camera policy; Save Camera saves the whole view."""
+    camera's dolly (scene_scale); pan = scene pan. Bounds are the registry's; turn and tilt read in degrees. Orbit is
+    saved only with the preset's camera policy; Save Camera saves the whole view."""
     from core.settings.framed_camera import spec_for_mode
     from core.settings.visualizer_mode_settings import require_mode_settings
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     spec = require_mode_settings(mode_id)
-
     camera = spec_for_mode(mode_id)
 
     def axis(field, label, units="", wraps=False, shown_scale=1.0):
@@ -114,13 +114,30 @@ def orbit_navigation(mode_id: str) -> StudioNavigation:
     turn, tilt = descriptor.view_orbit_settings
     spec = require_mode_settings(mode_id)
 
-    def axis(key, label, wraps=False):
+    turn_degrees, tilt_degrees = descriptor.view_orbit_degrees
+
+    def axis(key, label, degrees, wraps=False):
         control = spec.control(key)
-        return NavAxis(control.key, (float(control.low), float(control.high)), label, wraps=wraps)
-    orbit_h, orbit_v = axis(turn, "Turn", descriptor.view_orbit_turn_wraps), axis(tilt, "Tilt")
+        return NavAxis(control.key, (float(control.low), float(control.high)), label, "°", wraps, degrees)
+    orbit_h = axis(turn, "Turn", turn_degrees, descriptor.view_orbit_turn_wraps)
+    orbit_v = axis(tilt, "Tilt", tilt_degrees)
     return StudioNavigation(orbit_h=orbit_h, orbit_v=orbit_v,
                             saved_with_camera_policy=frozenset({orbit_h.key, orbit_v.key}))
 
 
+def view_rows(navigation: StudioNavigation, workspace: str, group: str) -> list[StudioProperty]:
+    """The live view as rows: what dragging the preview sets (turn and tilt in degrees; zoom and pan where the camera
+    has them). A preview view, never a body control: ``view_pose`` rows save only through the camera policy."""
+    named = ((navigation.orbit_h, "Orbit Turn"), (navigation.orbit_v, "Orbit Tilt"), (navigation.dolly, "Zoom"),
+             (navigation.pan_x, "Pan X"), (navigation.pan_y, "Pan Y"))
+    return [StudioProperty(id=axis.key, path=(axis.key,), label=label, workspace=workspace, group=group,
+                           instrument=SCALAR, minimum=axis.bounds[0], maximum=axis.bounds[1], view_pose=True,
+                           decimals=1 if axis.units == "°" else 3, units="°" if axis.units == "°" else "",
+                           shown_scale=axis.shown_scale, priority=rank,
+                           tooltip="Preview view. Drag the viewport to orbit. It is a view, not artwork: Save Camera "
+                                   "keeps it, and a preset only when its camera checkbox includes the view.")
+            for rank, (axis, label) in enumerate(named) if axis is not None]
+
+
 __all__ = ["camera_navigation", "camera_position_axes", "card_framings", "live_card_framings", "orbit_navigation",
-           "presentation"]
+           "presentation", "view_rows"]

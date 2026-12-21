@@ -187,13 +187,6 @@ def test_every_neon_lake_control_is_reachable_in_the_studio():
     assert _uncovered(schema.properties) == set()
     groups = {(w.id, g) for w in schema.workspaces for g in w.groups}
     assert all((p.workspace, p.group) in groups for p in schema.properties)
-    # Groups are Settings' bucket titles, every bucket has exactly one home, in Settings' order within a workspace.
-    titles = [bucket.title for bucket in spec().buckets]
-    shown = [g for w in schema.workspaces for g in w.groups if g in titles]
-    assert sorted(shown) == sorted(titles)
-    for workspace in schema.workspaces:
-        buckets = [g for g in workspace.groups if g in titles]
-        assert sorted(buckets, key=titles.index) == buckets, workspace.id
 
 
 def test_coverage_check_detects_a_missing_control_negative_control():

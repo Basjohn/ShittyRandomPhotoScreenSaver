@@ -227,9 +227,12 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
   preset and Shadow Theatre on the recorded clips, by the method of `Docs/Guides` and the reactivity notes; nothing at
   its ceiling for long, wide swings between quiet and loud, and travel, roll and swell visibly quicker and slower
   through a song.
-- [ ] **More sections in the Studios' top bar** (operator, 21 Dec, with a picture of Waveform's four tabs in a mostly
+- [~] **More sections in the Studios' top bar** (operator, 21 Dec, with a picture of Waveform's four tabs in a mostly
   empty bar: "Plenty of room for more control sections in the bar as well, applies to all studios but this one the most
-  it seems"). After the pass above, Waveform first, then each other Studio.
+  it seems"). Built 21 Dec (candidate, the operator has not seen it): one page table for all nine Studios
+  (`ui/studio/pages.py`; five adapters built their tabs from the buckets by copies of one loop); Neon Lake 7 pages (5;
+  its Sky was one list of 33 rows), Extruded Bubble 7 (5), Bubble 5 (4), Sphere 4 (3), Spline Curve 4 (3); Spectrum,
+  Extruded Spectrum and Oscilloscope keep their count with fuller panels.
 - [ ] Stable eye height above the floor, approach/retreat and orbit, waveform always in view and no
   escape into ugly areas.
 - [ ] Admit a genuinely near-flat tilt with visible floor.

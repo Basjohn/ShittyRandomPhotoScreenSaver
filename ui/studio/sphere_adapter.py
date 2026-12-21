@@ -23,9 +23,8 @@ from ui.studio.exact_replay import ExactReplay
 from ui.studio.registry import studio_title
 from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.replay_engine import EngineTick, fixture_engine_type, offline_controller
-from ui.studio.schema import (
-    SCALAR, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties,
-)
+from ui.studio.pages import Group, Layout, Page, Panel
+from ui.studio.schema import SCALAR, StudioProperty, StudioSchema
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
 MODE = "sphere"
@@ -36,25 +35,39 @@ DURATION = 10.0
 NOTCH_KEY = "sphere_analysis_notch_positions"
 VIEW_GROUP = "View"
 
-_BUCKET_WORKSPACE = {
-    "appearance": "look", "effects": "look",
-    "reaction": "reaction", "particle_flow": "reaction", "analysis": "reaction",
-    "rotation": "motion",
-}
-_BUCKET_PANEL = {
-    "appearance": ("palette", "Finish, colour and light"), "effects": ("sparkle", "Shadow, depth and tracer"),
-    "reaction": ("bolt", "Fragments and size"), "particle_flow": ("dots", "Incoming particles"),
-    "analysis": ("bars", "Frequency zones"), "rotation": ("roll", "Spin and velocity"),
-}
-_WORKSPACES = (
-    ("look", "Appearance", "palette", "The voxels' finish, colours and light, and the shadow, depth and tracer."),
-    ("reaction", "Reactivity", "bolt", "How the music fragments, sizes and feeds the sphere, and which frequencies "
-                                       "drive what."),
-    ("motion", "Motion", "roll", "The sphere's spin and how fast the music turns it, and the saved view."),
-)
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "finish", "fill_color", "edge_color", "edge_weight", "fragment_strength", "size_response", "particle_amount",
-    "spin_direction", "base_rotation_speed", "rotation_speed"))}
+LAYOUT = Layout(PREFIX, (
+    Page("look", "Appearance", "palette",
+         "The voxels' finish, their fill and edge colours and the rainbow.", (
+        Panel("Finish", "material", "Gloss, mirror and size", (
+            "finish", "gloss", "specular", "mirror", "voxel_size_variation")),
+        Panel("Colours", "colour", "Fill and edge", ("fill_color", "edge_color", "edge_weight")),
+        Panel("Rainbow", "gradient", "Hue drift across the voxels", (
+            "taste_the_rainbow_enabled", "taste_the_rainbow_surfaces", "taste_the_rainbow_edges",
+            "taste_the_rainbow_speed", "taste_the_rainbow_extent")))),
+    Page("light", "Light & Shadow", "sun",
+         "Where the light comes from, how depth is shaded, the drop shadow and the light tracer.", (
+        Panel("Light", "sun", "Direction and shading", (
+            "light_direction", "depth_shading_enabled", "depth_shading_strength", "cel_shading")),
+        Panel("Drop Shadow", "floor", "Reach and softness", (
+            "shadow_enabled", "shadow_opacity", "shadow_softness", "shadow_distance", "shadow_size")),
+        Panel("Tracer & Scene", "sparkle", "Light tracer, perspective and overflow", groups=(
+            Group("Light Tracer", ("light_tracer_enabled", "tracer_color"), "sparkle"),
+            Group("Scene", ("perspective_strength", "allow_overflow"), "cube"))))),
+    Page("reaction", "Reactivity", "bolt",
+         "How the music fragments, sizes and feeds the sphere, and which frequencies drive what.", (
+        Panel("Reactivity", "bolt", "Fragments and size", (
+            "fragment_strength", "size_response", "vocal_response", "particle_distance", "fragment_energy_floor",
+            "fragment_interpolation_enabled")),
+        Panel("Particle Flow", "dots", "Incoming particles", (
+            "fade_incoming_blocks", "particle_amount", "incoming_density_response_enabled",
+            "incoming_transient_velocity_enabled", "particle_outtake_enabled", "particle_energy_floor")),
+        Panel("Audio Analysis", "bars", "Zones and live analysis", groups=(
+            Group("Frequency Zones", (), "bars"), Group(TECHNICAL_GROUP, (), "bars"))))),
+    Page("motion", "Motion", "roll",
+         "The sphere's spin and how fast the music turns it, and the saved view.", (
+        Panel("Rotation", "roll", "Spin and velocity", ("spin_direction", "base_rotation_speed", "rotation_speed")),
+        Panel(VIEW_GROUP, "view", "What dragging the preview sets"))),
+), fallback="look")
 _ROW_ICONS = {"finish": "material", "fill_color": "colour", "edge_color": "colour", "fragment_strength": "bolt",
               "size_response": "height", "particle_amount": "dots", "spin_direction": "roll",
               "base_rotation_speed": "roll", "light_direction": "sun", "shadow_enabled": "floor"}
@@ -116,58 +129,26 @@ def require_canonical_notches():
 
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    view_keys = get_visualizer_mode_descriptor(MODE).view_orbit_settings
-    # The live view pose, as in every Studio: a preview view, saved only through the store's camera policy (Save
-    # Camera). A plain committed row was read back by the canonical save, which leaves view keys to the camera owner,
-    # and snapped back.
-    view = {key: {"label": "View " + key[len(PREFIX):].title(), "view_pose": True,
-                  "tooltip": "Preview view. Drag the viewport to orbit. The live orbit is a view, not artwork: Save "
-                             "Camera keeps it."} for key in view_keys}
-    props = spec_properties(
-        spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="look", priority=_PRIORITY, icons=_ROW_ICONS,
-        places={key: ("motion", VIEW_GROUP) for key in view_keys},       # the saved view the live orbit writes
+    view = framed.view_rows(framed.orbit_navigation(MODE), "motion", VIEW_GROUP)
+    props = LAYOUT.rows(
+        spec, icons=_ROW_ICONS, own={row.id for row in view},
         conditions={PREFIX + "tracer_color": {"when": ((PREFIX + "light_tracer_enabled", (True,)),)}},
-        overrides={PREFIX + "finish": {"label": "Finish Preset"}, **view})
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    place_groups(placed, props)
-
-    def place(workspace, group):
-        if group not in placed[workspace]:
-            placed[workspace].append(group)
+        overrides={PREFIX + "finish": {"label": "Finish Preset"}})
+    props.extend(view)
 
     # Frequency zones (Settings' Custom analysis row): the two interior boundaries of the shared analysis bands.
     analysis = next((e for e in spec.entries if isinstance(e, Custom) and NOTCH_KEY in e.keys), None)
     if analysis is not None:
-        group = titles.get(analysis.bucket, analysis.bucket)
-        workspace = _BUCKET_WORKSPACE.get(analysis.bucket, "reaction")
-        place(workspace, group)
+        group = "Frequency Zones"
+        workspace = LAYOUT.workspace_of(group)
         for index, label in ((1, "Bass / Mid"), (2, "Mid / Treble")):
             props.append(StudioProperty(
                 id=f"{NOTCH_KEY}.{index}", path=(NOTCH_KEY, index, 0), label=label, workspace=workspace,
                 group=group, instrument=SCALAR, minimum=0.0, maximum=1.0, decimals=3, priority=index,
                 tooltip="Boundary within the shared logarithmic analysis bands. This changes Sphere's frequency "
                         "routing only; a boundary stops at the other one."))
-    technical = technical_properties(MODE, workspace="reaction")
+    technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))
     props.extend(prop for prop, _defn in technical.values())
-    placed["reaction"].append(TECHNICAL_GROUP)
-    bucket_of = {title: key for key, title in titles.items()}
-    order = {key: rank for rank, key in enumerate(_BUCKET_WORKSPACE)}
-    workspaces = []
-    for workspace_id, title, icon, help_text in _WORKSPACES:
-        groups = sorted(placed[workspace_id], key=lambda g: order.get(bucket_of.get(g, ""), len(order)))
-        if not groups:
-            continue
-        columns = []
-        for group in groups:
-            if group == VIEW_GROUP:
-                glyph, subtitle = "view", "The saved orbit"
-            else:
-                glyph, subtitle = _BUCKET_PANEL.get(bucket_of.get(group, ""), ("bars", "Live analysis feeding Sphere"))
-            columns.append(WorkspaceColumn(group, (group,), glyph, subtitle))
-        workspaces.append(Workspace(workspace_id, title, tuple(groups), open_groups=tuple(groups), icon=icon,
-                                    help=help_text, columns=tuple(columns)))
     controls = {control.key: control for control in spec.controls}
 
     def admit(key: str, candidate: Any, previous: Any) -> Any:
@@ -177,13 +158,11 @@ def build_schema() -> StudioSchema:
             return _admit_notches(candidate, previous)
         return controls[key].admit(candidate, previous)
 
-    group_icons = {titles[key]: glyph for key, (glyph, _sub) in _BUCKET_PANEL.items() if key in titles}
-    group_icons.update({TECHNICAL_GROUP: "bars", VIEW_GROUP: "view"})
-    return StudioSchema(MODE, studio_title(MODE), tuple(workspaces), tuple(props), admit,
-                        group_traces=((titles.get("reaction", ""), ("Size", "Fragments", "Tracer")),
-                                      (titles.get("rotation", ""), ("Spin",)),
-                                      (titles.get("particle_flow", ""), ("Particles",))),
-                        group_icons=tuple(group_icons.items()), object_noun="Sphere", follow=_follow)
+    return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
+                        group_traces=(("Reactivity", ("Size", "Fragments", "Tracer")), ("Rotation", ("Spin",)),
+                                      ("Particle Flow", ("Particles",))),
+                        group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Sphere", follow=_follow)
+
 
 
 # --------------------------------------------------------------------------- inputs

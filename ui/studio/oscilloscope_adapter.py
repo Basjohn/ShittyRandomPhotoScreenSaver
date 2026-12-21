@@ -29,28 +29,29 @@ from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, loudness_level
 from ui.studio.oscilloscope_recorded_inputs import OSCILLOSCOPE
-from ui.studio.schema import StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties
+from ui.studio.pages import Layout, Page, Panel
+from ui.studio.schema import StudioSchema
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
 MODE = "oscilloscope"
 PREFIX = "osc_"
 
-# Workspace of each canonical bucket (group titles are the registry's bucket titles).
-_BUCKET_WORKSPACE = {"display": "trace", "beam": "beam", "screen": "beam", "reaction": "reaction"}
-_WORKSPACES = (
-    ("trace", "Trace", "wave", "How the audio is drawn: the triggered trace, the ring or the X/Y phase figure, its "
-                               "time span, detail and gain."),
-    ("beam", "Beam & Screen", "sparkle", "The beam's colours, width, glow and afterglow, and the scale behind it."),
-    ("reaction", "Reaction", "bolt", "How the beam answers the music (spectral colour, hit flare, loudness glow) "
-                                     "and the audio analysis feeding it."),
-)
-_BUCKET_PANEL = {
-    "display": ("wave", "Display, span, detail and gain"), "beam": ("sparkle", "Colour, width, glow, afterglow"),
-    "reaction": ("bolt", "Colour, flare and loudness glow"), "screen": ("grid", "The graticule behind the beam"),
-}
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "display", "span", "detail", "gain", "delay", "beam_color", "beam_glow_color", "beam_width", "glow", "afterglow",
-    "analog", "spectral", "flare", "pulse", "graticule", "graticule_color"))}
+LAYOUT = Layout(PREFIX, (
+    Page("trace", "Trace", "wave",
+         "How the audio is drawn: the triggered trace, the ring or the X/Y phase figure, its time span, detail and "
+         "gain, and the scale behind it.", (
+        Panel("Display", "wave", "Display, span, detail and gain", (
+            "display", "span", "detail", "gain", "delay", "calm")),
+        Panel("Screen", "grid", "The graticule behind the beam", ("graticule", "graticule_color")))),
+    Page("beam", "Beam", "sparkle",
+         "The beam's colours, width, glow and afterglow.", (
+        Panel("Beam Colour", "colour", "Beam, glow and spectrum", ("beam_color", "beam_glow_color", "spectral")),
+        Panel("Beam", "sparkle", "Width, glow and afterglow", ("beam_width", "glow", "afterglow", "analog")))),
+    Page("reaction", "Reaction", "bolt",
+         "How the beam answers the music (hit flare, loudness glow) and the audio analysis feeding it.", (
+        Panel("Reaction", "bolt", "Flare and loudness glow", ("flare", "pulse")),
+        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the beam"))),
+), fallback="beam")
 _ROW_ICONS = {"display": "wave", "span": "flow", "gain": "height", "beam_color": "colour",
               "beam_glow_color": "colour", "glow": "sparkle", "afterglow": "sparkle", "flare": "bolt",
               "pulse": "sun", "spectral": "gradient", "graticule": "grid", "graticule_color": "colour"}
@@ -74,31 +75,9 @@ def engine_key(values: Mapping[str, Any]) -> str:
 # ---------------------------------------------------------------------------------- schema
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="beam", priority=_PRIORITY,
-                            icons=_ROW_ICONS)
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    place_groups(placed, props)
-
-    technical = technical_properties(MODE, workspace="reaction")
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS)
+    technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))
     props.extend(prop for prop, _defn in technical.values())
-    placed["reaction"].append(TECHNICAL_GROUP)
-
-    bucket_of = {title: key for key, title in titles.items()}
-    order = {key: rank for rank, key in enumerate(bucket.key for bucket in spec.buckets)}     # Settings' order
-    workspaces = []
-    for workspace_id, title, icon, help_text in _WORKSPACES:
-        groups = placed[workspace_id]
-        if not groups:
-            continue
-        groups = sorted(groups, key=lambda g: (g == TECHNICAL_GROUP, order.get(bucket_of.get(g, ""), len(order))))
-        columns = []
-        for group in groups:
-            glyph, subtitle = _BUCKET_PANEL.get(bucket_of.get(group, ""), ("bars", "Live analysis feeding the beam"))
-            columns.append(WorkspaceColumn(group, (group,), glyph, subtitle))
-        workspaces.append(Workspace(workspace_id, title, tuple(groups), open_groups=tuple(groups), icon=icon,
-                                    help=help_text, columns=tuple(columns)))
-
     controls = {control.key: control for control in spec.controls}
 
     def admit(key: str, candidate: Any, previous: Any) -> Any:
@@ -108,12 +87,11 @@ def build_schema() -> StudioSchema:
             return controls[key].admit(candidate, previous)
         raise KeyError(f"{key} is not an Oscilloscope Studio value")
 
-    group_icons = {titles[key]: glyph for key, (glyph, _sub) in _BUCKET_PANEL.items() if key in titles}
-    group_icons[TECHNICAL_GROUP] = "bars"
-    return StudioSchema(MODE, studio_title(MODE), tuple(workspaces), tuple(props), admit,
-                        group_traces=((titles["display"], ("Level",)), (titles["beam"], ("Afterglow", "Ghosts")),
-                                      (titles["reaction"], ("Flare", "Drive", "Tone"))),
-                        group_icons=tuple(group_icons.items()), object_noun="Trace")
+    return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
+                        group_traces=(("Display", ("Level",)), ("Beam", ("Afterglow", "Ghosts")),
+                                      ("Reaction", ("Flare", "Drive", "Tone"))),
+                        group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Trace")
+
 
 
 # ---------------------------------------------------------------------------- instruments

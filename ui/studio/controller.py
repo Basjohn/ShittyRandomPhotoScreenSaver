@@ -636,11 +636,12 @@ class StudioBridge(QObject):
     def _refresh_conditions(self, values: Mapping[str, Any], shown: Mapping[str, Any]) -> None:
         # A property whose value the current values do not hold (an absent optional element, such as a curve node
         # slot the profile does not use) is not shown.
-        from ui.studio.schema import condition_hidden, condition_waiting
+        from ui.studio.schema import condition_hidden, condition_waiting, group_waiting
         hidden = {prop.id: True for prop in self._schema.properties if prop.id not in shown}
         hidden.update(condition_hidden(self._schema, values))
         self._condition_hidden = hidden
         self._condition_waiting = condition_waiting(self._schema, values)
+        self._group_waiting = group_waiting(self._schema, values, hidden)
 
     def _update_live_values(self, keys: frozenset[str]) -> None:
         """A live gesture changed ``keys``: re-show only the properties stored under them (each notifies on its
@@ -674,6 +675,12 @@ class StudioBridge(QObject):
 
     # Property id -> why its row is greyed out (its tooltip's first line).
     conditionWaiting = Property("QVariantMap", _waiting_by_condition, notify=valuesChanged)
+
+    def _waiting_groups(self) -> dict:
+        return getattr(self, "_group_waiting", {})
+
+    # "<workspace>/<group>" -> why none of the group's rows shows (the line in its place).
+    groupWaiting = Property("QVariantMap", _waiting_groups, notify=valuesChanged)
 
     def _preset_state(self, values) -> dict:
         """group -> id of the preset the current values equal (none when edited away from all)."""

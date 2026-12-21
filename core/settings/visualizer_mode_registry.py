@@ -148,6 +148,8 @@ class VisualizerModeDescriptor:
     # event's (turn, tilt) step in setting units. Empty: the keys keep their ordinary meaning (any key exits).
     view_orbit_settings: tuple[str, ...] = ()
     view_orbit_steps: tuple[float, ...] = ()
+    # Degrees one unit of (turn, tilt) stands for in a freeform mode, for readouts; a framed camera's spec says its own.
+    view_orbit_degrees: tuple[float, ...] = ()
     # Framed camera (FC) policy, declared per mode (the camera code never branches on a mode id):
     # ``view_orbit_turn_wraps`` False clamps turn to its range (a landscape has no back to swing to);
     # ``view_orbit_inertia`` lets a released drag coast to a stop on the logical clock;
@@ -334,6 +336,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         backdrop_setting="sphere_mirror",
         view_orbit_settings=("sphere_turn", "sphere_tilt"),
         view_orbit_steps=(2.0 / 180.0, 2.0 / 90.0),
+        view_orbit_degrees=(180.0, 90.0),
         # Freeform (AC-11): coasts after a drag and wraps round the ball; Reset Camera returns to its home view.
         view_orbit_inertia=True,
         view_orbit_turn_wraps=True,
@@ -376,6 +379,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         renderer_overflow_setting="extruded_spectrum_allow_overflow",
         view_orbit_settings=("extruded_spectrum_turn", "extruded_spectrum_tilt"),
         view_orbit_steps=(2.0 / 180.0, 2.0 / 90.0),          # 2 degrees each way per key event
+        view_orbit_degrees=(180.0, 90.0),
         # Freeform (AC-11): its own orbit policy, declared unchanged (no inertia; turn wraps); Reset Camera
         # returns to its home view.
         view_orbit_inertia=False,

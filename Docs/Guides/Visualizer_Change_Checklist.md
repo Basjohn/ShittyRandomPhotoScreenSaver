@@ -50,9 +50,10 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
       is a suffix in the contract plus a candidate in that helper, filled into every curated preset (`--repair-all`).
       In-range values must admit byte-identically across the change (`tests/test_audio_analysis_spec_fold.py`).
 - [ ] A mode with a registered Studio adapter (`ui/studio/registry.py`) exposes every new or renamed control in its
-      adapter schema; the adapter's registry-derived coverage test fails otherwise. The Studio previews through the
-      production logical owner and renderer, so a runtime change also re-runs that adapter's parity test
-      (`Docs/Reference/Visualizer_Studio.md`).
+      adapter schema; the adapter's registry-derived coverage test fails otherwise. Give it its place in the adapter's
+      page table (`LAYOUT`, `ui/studio/pages.py`): beside what it acts with, under its feature's switch. The Studio
+      previews through the production logical owner and renderer, so a runtime change also re-runs that adapter's parity
+      test (`Docs/Reference/Visualizer_Studio.md`).
 - [ ] **Absolute preset-test ban (operator, 23 Nov):** NEVER load, read, pin, hash, inspect, count or assert anything
       about **any actual shipped/operator-authored preset** in automated tests, including its schema, file presence,
       slot number, names, exact JSON, round-trip, persistence, response pixels or values. This extends to newly authored

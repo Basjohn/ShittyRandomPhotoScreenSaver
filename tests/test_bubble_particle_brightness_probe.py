@@ -58,7 +58,7 @@ def test_brightness_is_editable_through_the_settings_cache_and_studio_schema():
     control = require_mode_settings("bubble").control(key)
     schema = build_schema()
     prop = next(prop for prop in schema.properties if prop.path == (key,))
-    assert prop.instrument == SCALAR and prop.enabled and prop.workspace == "look"
+    assert prop.instrument == SCALAR and prop.enabled and prop.workspace == "particles"
     assert prop.when == (("bubble_particle_glow", (True,)),)
     assert (prop.minimum, prop.maximum) == (control.low, control.high)
     tab = SimpleNamespace(_bubble_lazy_values={}, _widget_default=lambda section, name: defaults[name])

@@ -28,10 +28,8 @@ from ui.studio import clip_loop, framed
 from ui.studio.exact_replay import ExactReplay
 from ui.studio.registry import studio_title
 from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
-from ui.studio.schema import (
-    RANGE, SCALAR, CardSpec, SceneObject, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
-    settings_label, spec_properties,
-)
+from ui.studio.pages import Group, Layout, Page, Panel
+from ui.studio.schema import RANGE, SCALAR, CardSpec, SceneObject, StudioProperty, StudioSchema, settings_label
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
 MODE = "extruded_bubble"
@@ -40,46 +38,68 @@ STEP = 1.0 / 60.0            # synthetic logical step (s), the production captur
 PREROLL = 4.0                # held first input before t = 0 so the stream has filled the volume
 DURATION = 10.0
 
-# Workspace of each canonical bucket (presentation only; group titles are the registry's bucket titles).
-_BUCKET_WORKSPACE = {
-    "light": "scene", "rays": "scene",
-    "bubbles": "bubbles", "motion": "bubbles",
-    "reaction": "reactivity", "drift": "reactivity", "collision": "reactivity",
-    "water": "look", "glass": "look", "particles": "look",
-    "lens": "camera", "camera": "camera",
-}
-# Dashboard panel subtitles and icons per bucket (short Studio words; the registry helpers stay tooltips).
-_BUCKET_PANEL = {
-    "light": ("sun", "Type, colour, strength"), "rays": ("sparkle", "Shafts through the water"),
-    "bubbles": ("dots", "Counts and sizes"), "motion": ("flow", "Stream, speed and drift"),
-    "reaction": ("bolt", "Breathing and pulse"), "drift": ("wave", "Each population's drift"),
-    "collision": ("grid", "Fuse, pop, bounce"), "water": ("drop", "Colour and haze"),
-    "glass": ("material", "Bubble glass"), "particles": ("dots", "Specks and dust"),
-    "lens": ("lens", "Focus and exposure"), "camera": ("camera", "Lens and auto rotate"),
-}
-PATH_GROUP = "{object} Path"
-_WORKSPACES = (
-    ("scene", "Scene", "sun",
-     "Place the light, its rays and the bubble stream in the 3D volume (drag a path's Source / End handles), "
-     "then set the light's type, colour and strength."),
-    ("bubbles", "Bubbles", "dots", "How many bubbles there are, quiet to loud, their sizes and the stream that "
-                                   "carries them: its speed, the particles' and microbubbles' and the drift."),
-    ("reactivity", "Reactivity", "bolt", "How the music moves the bubbles: breathing, pulse, drift and what "
-                                         "happens when they meet."),
-    ("look", "Water & Glass", "drop", "The water's colours and haze, the bubbles' glass and the particles."),
-    ("camera", "Camera & Lens", "camera", "Focus, exposure, the framed camera and its view."),
-)
-# Headline controls lead their group (the first decisions an author makes); everything else keeps registry order.
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "light_type", "light_strength", "light_colour", "rays_enabled", "rays", "large_bubbles", "mid_bubbles",
-    "stream_speed", "particle_reactivity", "microbubble_reactivity", "drift", "drift_direction", "breathing",
-    "small_pulse", "collision", "water_colour", "haze", "clarity", "particles", "focus", "exposure", "camera_fov"))}
+PATH_GROUP, VIEW_GROUP, RAYS_GROUP = "{object} Path", "View", "Light Rays"
+LAYOUT = Layout(PREFIX, (
+    Page("scene", "Scene", "sun",
+         "Place the light, its rays and the bubble stream in the 3D volume (drag a path's Source / End handles), "
+         "then set the light's type, colour and strength.", (
+        Panel("Path", "move", "Selected path: Source and End", groups=(Group(PATH_GROUP, (), "move"),)),
+        Panel("Light", "sun", "Type, colour, strength", (
+            "light_type", "light_strength", "light_colour", "light_tint", "light_fixed", "light_width",
+            "lighting_coverage")),
+        Panel(RAYS_GROUP, "sparkle", "Shafts through the water", (
+            "rays_enabled", "rays", "ray_softness", "beam_width", "ray_reach", "ray_modulation", "ray_shimmer")))),
+    Page("bubbles", "Bubbles", "dots",
+         "How many bubbles there are, quiet to loud, their sizes, and the bead chains and wakes between them.", (
+        Panel("Bubbles", "dots", "Counts and sizes", (
+            "large_bubbles", "mid_bubbles", "large_size", "small_size", "size_variety", "doublets", "bubble_spread")),
+        Panel("Beads & Wakes", "strand", "Chains and trails", (
+            "bead_chains", "bead_size", "bead_scatter", "wake_trails", "wake_tint")),
+        Panel("Collision", "grid", "Fuse, pop, bounce", ("collision", "collision_scope")))),
+    Page("stream", "Stream", "flow",
+         "The stream that carries the bubbles: its speed, the particles' and microbubbles', its lanes, and how each "
+         "population drifts.", (
+        Panel("Motion", "flow", "Speed and drift", (
+            "stream_speed", "particle_reactivity", "microbubble_reactivity", "drift", "drift_direction")),
+        Panel("Lanes", "ribbons", "Where the stream runs", (
+            "emission_geometry", "stream_lanes", "lane_count", "stream_wander", "columns")),
+        Panel("Population Drift", "wave", "Each population's drift", (
+            "drift_large", "drift_small", "drift_fused", "drift_chains", "drift_snow", "drift_specks", "sway")))),
+    Page("reactivity", "Reactivity", "bolt",
+         "How the music moves the bubbles: breathing, pulse and calm, and the audio analysis feeding them.", (
+        Panel("Reaction", "bolt", "Breathing and pulse", (
+            "breathing", "small_pulse", "sustained", "smoothing", "extra_calm", "decay", "idle")),
+        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the bubbles"))),
+    Page("look", "Water & Glass", "drop",
+         "The water's colours, surface and haze, the grain in it and the bubbles' glass.", (
+        Panel("Water", "drop", "Colour, surface and haze", (
+            "water_colour", "depth_colour", "haze", "murk", "floor", "veils", "surface_style", "surface_brightness")),
+        Panel("Grain", "sparkle", "Dust and embers", ("dust", "ember_grain", "ember_band")),
+        Panel("Glass", "material", "Bubble glass", (
+            "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass")))),
+    Page("life", "Particles & Kelp", "strand",
+         "The specks drifting in the water, and the kelp habitat: its growth, how it sways and the rocks it stands "
+         "on.", (
+        Panel("Particles", "dots", "Specks and their glow", (
+            "particles", "particle_spread", "particle_size", "particle_colour", "particle_warmth", "particle_glow",
+            "particle_glow_reactivity", "particle_bands", "band_contrast", "band_gather")),
+        Panel("Kelp Habitat", "strand", "Density, height and colour", (
+            "kelp", "kelp_density", "kelp_height", "kelp_leaf_size", "kelp_colour", "kelp_glow", "kelp_near",
+            "kelp_layout")),
+        Panel("Current & Rocks", "wave", "How it sways and stands", (
+            "kelp_current", "kelp_bend", "kelp_flutter", "kelp_slopes", "kelp_boulders")))),
+    Page("camera", "Camera & Lens", "camera",
+         "Focus, exposure, the framed camera, its view and its own rotation.", (
+        Panel("Lens", "lens", "Focus and exposure", ("focus", "aperture", "exposure")),
+        Panel("Camera", "camera", "Lens and place", ("camera_fov", "camera_position")),
+        Panel(VIEW_GROUP, "view", "What dragging the preview sets"),
+        Panel("Auto Rotate", "loop", "On its own", ("auto_rotate", "auto_rotate_speed", "auto_rotate_after")))),
+), fallback="look")
 _ROW_ICONS = {"light_type": "sun", "light_strength": "sun", "light_colour": "colour", "rays_enabled": "sparkle",
               "large_bubbles": "dots", "mid_bubbles": "dots", "stream_speed": "flow", "drift": "wave",
               "particle_reactivity": "dots", "microbubble_reactivity": "drop",
               "breathing": "height", "haze": "cloud", "water_colour": "drop", "clarity": "material",
               "camera_fov": "lens", "exposure": "sun", "focus": "lens"}
-_GROUP_ICONS = {PATH_GROUP: "move", "View": "view"}
 _AXES = ("X", "Y", "Z")
 
 
@@ -170,67 +190,25 @@ def _triangle_rows(control, label: str, common: dict) -> list[StudioProperty]:
 
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    camera_nav = framed.camera_navigation(MODE, PREFIX)
-    view_axes = (camera_nav.orbit_h, camera_nav.orbit_v, camera_nav.dolly, camera_nav.pan_x, camera_nav.pan_y)
-    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="look", priority=_PRIORITY,
-                            icons=_ROW_ICONS, own={axis.key for axis in view_axes},
-                            expand={ScenePath: _path_rows, SceneCameraPosition: _camera_position_rows,
-                                    Triangle: _triangle_rows})
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    place_groups(placed, props)
-    placed["scene"] = [group for group in placed["scene"] if group != PATH_GROUP]      # inserted first below
-    # Live view pose (not body controls): previewed while navigating; the framed camera's navigation keys.
-    for axis, label in zip(view_axes, ("Orbit Turn", "Orbit Tilt", "Zoom", "Pan X", "Pan Y")):
-        props.append(StudioProperty(id=axis.key, path=(axis.key,), label=label, workspace="camera", group="View",
-                                    instrument=SCALAR, minimum=axis.bounds[0], maximum=axis.bounds[1], decimals=3,
-                                    view_pose=True,
-                                    tooltip="Preview view. Drag the viewport to orbit. Orbit is saved only when the "
-                                            "preset's camera checkbox includes the view."))
+    view = framed.view_rows(framed.camera_navigation(MODE, PREFIX), "camera", VIEW_GROUP)
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS, own={row.id for row in view},
+                        expand={ScenePath: _path_rows, SceneCameraPosition: _camera_position_rows,
+                                Triangle: _triangle_rows})
+    props.extend(view)
     # Settings' per-mode Technical group (the live audio analysis feeding EB's body bands and onsets).
-    technical = technical_properties(MODE, workspace="reactivity")
+    technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))
     props.extend(prop for prop, _defn in technical.values())
-    bucket_of = {title: key for key, title in titles.items()}
-    order = {key: rank for rank, key in enumerate(_BUCKET_WORKSPACE)}       # headline buckets first
-    for groups in placed.values():
-        groups.sort(key=lambda title: order.get(bucket_of.get(title, ""), len(order)))
-    placed["camera"].append("View")
-    if technical:
-        placed["reactivity"].append(TECHNICAL_GROUP)
-    placed["scene"].insert(0, PATH_GROUP)
-    workspaces = []
-    for workspace_id, title, icon, help_text in _WORKSPACES:
-        groups = tuple(placed[workspace_id])
-        if not groups:
-            continue
-        columns = []
-        for group in groups:
-            if group == PATH_GROUP:
-                columns.append(WorkspaceColumn("Path", (group,), "move", "Selected path: Source and End"))
-            elif group == "View":
-                columns[-1] = dataclasses.replace(columns[-1], groups=columns[-1].groups + (group,))
-            elif group == TECHNICAL_GROUP:
-                columns.append(WorkspaceColumn(group, (group,), "bars", "Live analysis feeding the bubbles"))
-            else:
-                glyph, subtitle = _BUCKET_PANEL.get(bucket_of.get(group, ""), ("", ""))
-                columns.append(WorkspaceColumn(group, (group,), glyph, subtitle))
-        workspaces.append(Workspace(workspace_id, title, groups, open_groups=groups, icon=icon, help=help_text,
-                                    columns=tuple(columns)))
     controls = {control.key: control for control in spec.controls}
-    group_icons = {**{titles[key]: glyph for key, (glyph, _sub) in _BUCKET_PANEL.items() if key in titles},
-                   **_GROUP_ICONS, TECHNICAL_GROUP: "bars"}
     rays = PREFIX + "rays"
     cards = ()
-    if rays in controls and controls[rays].bucket in titles:
+    if rays in controls:
         modulation = PREFIX + "ray_modulation"
         roles = (("strength", rays),) + ((("modulation", modulation),) if modulation in controls else ())
-        cards = (CardSpec(titles[controls[rays].bucket], "render", roles, "Ray strength", rendered=True),)
-    return StudioSchema(MODE, studio_title(MODE), tuple(workspaces), tuple(props), _admit(controls, technical),
-                        group_traces=((titles.get("reaction", ""), ("Passage", "Level", "Sustain")),
-                                      (titles.get("rays", ""), ("Rays",)),
-                                      (titles.get("bubbles", ""), ("Bubbles", "Passage")),
-                                      (titles.get("particles", ""), ("Emission",))),
-                        group_icons=tuple(group_icons.items()), object_noun="Path", cards=cards)
+        cards = (CardSpec(RAYS_GROUP, "render", roles, "Ray strength", rendered=True),)
+    return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), _admit(controls, technical),
+                        group_traces=(("Reaction", ("Passage", "Level", "Sustain")), (RAYS_GROUP, ("Rays",)),
+                                      ("Bubbles", ("Bubbles", "Passage")), ("Particles", ("Emission",))),
+                        group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Path", cards=cards)
 
 
 # --------------------------------------------------------------------------- inputs

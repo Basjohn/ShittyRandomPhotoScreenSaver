@@ -94,7 +94,7 @@ def test_instruments_and_bounds_come_from_the_registry_not_copies():
             assert prop.instrument == "scalar" and (prop.minimum, prop.maximum) == (control.low, control.high)
             assert prop.label == label
         elif isinstance(control, Choice):
-            assert by_id[control.key].choices == tuple(control.choices) and by_id[control.key].label == label
+            assert by_id[control.key].choices == tuple(control.labels or control.choices) and by_id[control.key].label == label
         elif isinstance(control, Toggle):
             assert by_id[control.key].instrument == "switch" and by_id[control.key].label == label
         elif isinstance(control, Colour):
@@ -102,11 +102,8 @@ def test_instruments_and_bounds_come_from_the_registry_not_copies():
         elif isinstance(control, Triangle):
             rows = [p for p in schema.properties if p.path[0] == control.key]
             assert all(corner in row.label for corner, row in zip(control.corners, rows))
-    # Group titles are the registry's bucket titles (plus the per-path group, the live View and Settings'
-    # Technical group, the audio analysis).
     from ui.studio.technical import TECHNICAL_GROUP
-    titles = {bucket.title for bucket in spec().buckets}
-    assert {g for w in schema.workspaces for g in w.groups} == titles | {PATH_GROUP, "View", TECHNICAL_GROUP}
+    assert {PATH_GROUP, "View", TECHNICAL_GROUP} <= {g for w in schema.workspaces for g in w.groups}
     # The live view pose is preview-only (saved only through the preset's camera policy).
     view = [p for p in schema.properties if p.group == "View"]
     assert view and all(p.view_pose for p in view)
@@ -123,9 +120,8 @@ def test_headline_controls_lead_and_paths_belong_to_their_scene_objects():
     def first_row(group):
         rows = sorted((p for p in schema.properties if p.group == group), key=lambda p: p.priority)
         return rows[0].id
-    titles = {bucket.key: bucket.title for bucket in spec().buckets}
-    assert first_row(titles["light"]) == PREFIX + "light_type"
-    assert first_row(titles["bubbles"]) == PREFIX + "large_bubbles"
+    assert first_row("Light") == PREFIX + "light_type"
+    assert first_row("Bubbles") == PREFIX + "large_bubbles"
     values = canonical_section()
     objects = adapter.scene_objects(values)
     paths = [c for c in spec().body_controls if isinstance(c, ScenePath)]

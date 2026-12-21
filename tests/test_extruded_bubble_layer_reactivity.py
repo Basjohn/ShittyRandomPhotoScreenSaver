@@ -313,8 +313,8 @@ def test_overlapping_handles_are_both_reachable_and_the_fields_follow(eb_studio,
     moved = 0 if direction < 0 else 1
     dragged = float(slider.property("dragValue"))
     assert int(slider.property("active")) == moved
-    assert fields[moved].property("display") == f"{dragged:.2f}"         # the field follows the handle at once
-    assert fields[1 - moved].property("display") == f"{(low, high)[1 - moved]:.2f}"
+    assert fields[moved].property("display") == f"{dragged:.2f}x"        # the field follows the handle at once
+    assert fields[1 - moved].property("display") == f"{(low, high)[1 - moved]:.2f}x"
     mouse.release(target)
     surface.pump(3)
     after = [float(v) for v in store.values[key]]
@@ -322,7 +322,7 @@ def test_overlapping_handles_are_both_reachable_and_the_fields_follow(eb_studio,
     assert after[1 - moved] == pytest.approx((low, high)[1 - moved])  # the other end stayed
     assert (after[moved] - (low, high)[moved]) * direction > 0.1        # the picked end went the drag's way
     fields = _fields(surface, key)
-    assert [fields[i].property("display") for i in (0, 1)] == [f"{v:.2f}" for v in after]
+    assert [fields[i].property("display") for i in (0, 1)] == [f"{v:.2f}x" for v in after]
 
 
 def test_a_press_on_a_handle_shows_its_end_on_the_card_without_an_edit(eb_studio):

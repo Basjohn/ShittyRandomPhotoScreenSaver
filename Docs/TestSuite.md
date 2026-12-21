@@ -1233,6 +1233,9 @@ structure, never authored values:
   centre, both hold while the camera is operated (turning it mid-hold never steps the truck), switching options
   never jumps and leaving the Waveform resets both;
 - `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
+- `tests/test_waveform_cloth_mirror.py` — the reflective floor's picture of the cloth: drawn only for cloth on a floor
+  that reflects (its passes, sizes and the floor's own share), and at true pixels a picture, not a glow (cloth darker
+  than the floor darkens it), on the floor alone, softer with Streak Length.
 
 These establish mechanisms only; musical feel and visual acceptance stay in `Docs/Tasks/Waveform.md` 7.1.
 
@@ -1243,6 +1246,9 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_waveform_studio_evaluator.py` — same inputs and times give byte-identical packets to the production path;
 - `tests/test_waveform_studio_lifecycle.py` — Studio ↔ Settings on a real VisualizersTab: conceal after first frame,
   canonical save, reveal of the same window on every exit path;
+- `tests/test_studio_pages.py` — every registered Studio's page table: it names real controls only, every row has a
+  panel, no group is one long list, an unnamed control still appears after its bucket, a key in two places is refused,
+  and a group whose rows are all hidden says what it waits for;
 - `tests/test_studio_spec_translator.py` — the one spec-to-Studio translator (`ui/studio/schema.spec_properties`):
   every registered Studio's spec-control rows follow its rules (tooltip, decimals, choice values, Opacity rows; no
   available control missing), and on synthetic specs an ownerless control or an unbuilt type raises, an unmapped

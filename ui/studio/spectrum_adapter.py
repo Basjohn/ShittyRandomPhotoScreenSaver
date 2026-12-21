@@ -33,10 +33,8 @@ from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapt
 from ui.studio.engine_answers import (  # noqa: F401  (re-exported: Spectrum's evaluator inputs)
     EngineAnswerEvaluator, EngineAnswerMode, RecordedInputs, RestInputs, ServedTick, source_of, synthetic_fixtures,
 )
-from ui.studio.schema import (
-    ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
-    spec_properties,
-)
+from ui.studio.pages import Layout, Page, Panel
+from ui.studio.schema import ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema
 from ui.studio.spectrum_shape import (  # noqa: F401  (re-exported: Spectrum's structural action ids)
     ADD_NODE, LANE_NEXT, LANE_PREVIOUS, REMOVE_NODE, ShapeKeys, added_node,
 )
@@ -54,31 +52,36 @@ LANES = SHAPE.lanes
 RAINBOW_GROUP = "Rainbow"
 BAR_COLOUR_GROUP = "Bar Colours"
 
-_BUCKET_WORKSPACE = {"render": "bars", "appearance": "colour", "ghost": "colour", "shape": "shape", "audio": "shape",
-                     "finish": "finish", "pattern": "finish"}
-_WORKSPACES = (
-    ("bars", "Bars", "bars", "How the bars are drawn: segments or solid bars, their colours, corners and smoothing."),
-    ("colour", "Colour & Ghosts", "palette", "Rim glow, the rainbow and the falling peak ghosts (Rainbow Ghost "
-                                             "or their own colour and gradient)."),
-    ("finish", "Pattern & Finish", "material", "Optional extras on the bars: a second-colour pattern, a fill "
-                                               "gradient, gloss and peak caps."),
-    ("shape", "Shape & Response", "wave", "The authored silhouette, its frequency lanes and how hard the music "
-                                          "drives them, and the audio analysis feeding the bars."),
-)
-_GROUP_PANEL = {
-    "render": ("bars", "Bars, corners and smoothing"), "appearance": ("sparkle", "Rim glow"),
-    "ghost": ("sparkle", "Falling peak trails"), "shape": ("wave", "Silhouette and frequency lanes"),
-    "audio": ("bolt", "Reactivity and falloff"), "finish": ("material", "Fill gradient, gloss and peak caps"),
-    "pattern": ("grid", "A second colour over the fill"),
-}
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "render_mode", "bar_fill_color", "bar_border_color", "bar_border_opacity", "border_radius",
-    "bar_gap", "visual_smoothing_enabled", "visual_smoothing", "rainbow_enabled", "rainbow_speed", "unique_colors",
-    "rainbow_fill", "rainbow_border", "ghosting_enabled", "rainbow_ghost", "ghost_alpha", "ghost_decay",
-    "ghost_color_source", "ghost_color", "ghost_color.3", "ghost_gradient", "ghost_tip_color", "ghost_tip_color.3",
-    "pattern", "pattern_anchor", "pattern_color", "pattern_color.3", "pattern_scale", "pattern_strength", "fill_gradient",
-    "fill_tip_color", "fill_tip_color.3", "gloss", "peak_caps", "peak_cap_color", "peak_cap_color.3",
-    "peak_cap_thickness", "glow_enabled", "glow_color", "glow_intensity", "glow_placement", "glow_sharpness", "mirrored", "wave_amplitude", "profile_floor", "drop_speed"))}
+LAYOUT = Layout(PREFIX, (
+    Page("bars", "Bars", "bars",
+         "How the bars are drawn: segments or solid bars, their corners, gap and smoothing.", (
+        Panel("Render", "bars", "Bars, corners and smoothing", (
+            "render_mode", "border_radius", "bar_gap", "visual_smoothing_enabled", "visual_smoothing", "extra_calm")),
+        Panel("Peak Caps", "height", "A cap that rides each bar", (
+            "peak_caps", "peak_cap_color", "peak_cap_thickness")))),
+    Page("colour", "Colour", "palette",
+         "The bars' fill and border colours, the fill's gradient and gloss, and the rainbow.", (
+        Panel(BAR_COLOUR_GROUP, "colour", "Fill, border and border opacity", (
+            "bar_fill_color", "bar_border_color", "bar_border_opacity")),
+        Panel("Finish", "material", "Fill gradient and gloss", ("gloss", "fill_gradient", "fill_tip_color")),
+        Panel(RAINBOW_GROUP, "gradient", "Hue drift across the bars", (
+            "rainbow_enabled", "rainbow_speed", "unique_colors", "rainbow_fill", "rainbow_border")))),
+    Page("finish", "Pattern & Glow", "material",
+         "Optional extras on the bars: a second-colour pattern, a rim glow and the falling peak ghosts.", (
+        Panel("Pattern", "grid", "A second colour over the fill", (
+            "pattern", "pattern_color", "pattern_scale", "pattern_strength", "pattern_anchor")),
+        Panel("Rim Glow", "sun", "Light around the bars", (
+            "glow_enabled", "glow_color", "glow_intensity", "glow_placement", "glow_sharpness")),
+        Panel("Ghost", "sparkle", "Falling peak trails", (
+            "ghosting_enabled", "ghost_alpha", "ghost_decay", "rainbow_ghost", "ghost_color_source", "ghost_color",
+            "ghost_gradient", "ghost_tip_color")))),
+    Page("shape", "Shape & Response", "wave",
+         "The authored silhouette, its frequency lanes and how hard the music drives them, and the audio analysis "
+         "feeding the bars.", (
+        Panel("Shape", "wave", "Silhouette and frequency lanes", ("mirrored",)),
+        Panel("Audio", "bolt", "Reactivity and falloff", ("wave_amplitude", "profile_floor", "drop_speed")),
+        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding Spectrum"))),
+), fallback="colour")
 _ROW_ICONS = {"render_mode": "bars", "bar_fill_color": "colour", "bar_border_color": "colour",
               "glow_color": "colour", "rainbow_ghost": "sparkle", "ghosting_enabled": "sparkle",
               "rainbow_enabled": "gradient", "wave_amplitude": "bolt", "drop_speed": "height", "mirrored": "wave",
@@ -121,78 +124,50 @@ def structure_edit(action_id: str, values: Mapping[str, Any]):
 # ---------------------------------------------------------------------------------- schema
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
     render_mode = spec.control(PREFIX + "render_mode")
-    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="colour", priority=_PRIORITY,
-                            icons=_ROW_ICONS, overrides={render_mode.key: {
-                                "choices": tuple(_RENDER_LABELS[choice] for choice in render_mode.choices)}})
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS, overrides={render_mode.key: {
+        "choices": tuple(_RENDER_LABELS[choice] for choice in render_mode.choices)}})
 
     def add(key_id: str, path: tuple, label: str, workspace: str, group: str, instrument: str, **extra) -> None:
         root = path[0]
-        extra.setdefault("priority", _PRIORITY.get(root, 100))
+        extra.setdefault("priority", LAYOUT.priority.get(root, 100))
         extra.setdefault("icon", _ROW_ICONS.get(root[len(PREFIX):], "") if len(path) == 1 else "")
         props.append(StudioProperty(id=key_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
 
     # The visual smoothing row (Custom): Spectrum-owned shared adaptive display filter.
-    render = titles["render"]
     smoothing_on = PREFIX + "visual_smoothing_enabled"
-    add(smoothing_on, (smoothing_on,), "Visual Smoothing", "bars", render, SWITCH,
+    add(smoothing_on, (smoothing_on,), "Visual Smoothing", *LAYOUT.places[smoothing_on], SWITCH,
         tooltip="Ease the drawn bars toward the engine's bars (Spectrum's own presentation smoothing).")
-    add(PREFIX + "visual_smoothing", (PREFIX + "visual_smoothing",), "Smoothing Strength", "bars", render, SCALAR,
-        minimum=0.0, maximum=1.0, decimals=2, when=((smoothing_on, (True,)),),
-        tooltip="Higher = calmer bars; lower = the engine's bars more directly.")
+    add(PREFIX + "visual_smoothing", (PREFIX + "visual_smoothing",), "Smoothing Strength",
+        *LAYOUT.places[PREFIX + "visual_smoothing"], SCALAR, minimum=0.0, maximum=1.0, decimals=2,
+        when=((smoothing_on, (True,)),), tooltip="Higher = calmer bars; lower = the engine's bars more directly.")
 
     # The shared bar colours and the rainbow (Settings shows them on Spectrum's page; stored per mode).
     shared = _family_keys("shared_bar")
     for suffix, label in (("bar_fill_color", "Bar Fill Colour"), ("bar_border_color", "Bar Border Colour")):
         key = shared[suffix]
-        add(key, (key,), label, "bars", BAR_COLOUR_GROUP, COLOUR)
-        add(f"{key}.3", (key, 3), f"{label} Opacity", "bars", BAR_COLOUR_GROUP, **ALPHA_ROW, icon="",
-            priority=_PRIORITY.get(key, 100))
+        add(key, (key,), label, *LAYOUT.places[key], COLOUR)
+        add(f"{key}.3", (key, 3), f"{label} Opacity", *LAYOUT.places[key], **ALPHA_ROW, icon="",
+            priority=LAYOUT.priority[key])
     border = shared["bar_border_opacity"]
     opacity = spec.control(border)                      # ranges from the spec's shared-family entries
-    add(border, (border,), "Border Opacity", "bars", BAR_COLOUR_GROUP, SCALAR, minimum=opacity.low,
+    add(border, (border,), "Border Opacity", *LAYOUT.places[border], SCALAR, minimum=opacity.low,
         maximum=opacity.high, decimals=2, tooltip=opacity.tooltip)
     rainbow = _family_keys("rainbow")
     speed = spec.control(rainbow["rainbow_speed"])
-    add(rainbow["rainbow_enabled"], (rainbow["rainbow_enabled"],), "Taste the Rainbow", "colour", RAINBOW_GROUP,
-        SWITCH, tooltip="Slowly shift the hue of the bars through the spectrum. Saved per visualizer mode.")
-    add(rainbow["rainbow_speed"], (rainbow["rainbow_speed"],), "Rainbow Speed", "colour", RAINBOW_GROUP, SCALAR,
-        minimum=speed.low, maximum=speed.high, decimals=2, when=((rainbow["rainbow_enabled"], (True,)),),
-        tooltip=speed.tooltip)
+    add(rainbow["rainbow_enabled"], (rainbow["rainbow_enabled"],), "Taste the Rainbow",
+        *LAYOUT.places[rainbow["rainbow_enabled"]], SWITCH,
+        tooltip="Slowly shift the hue of the bars through the spectrum. Saved per visualizer mode.")
+    add(rainbow["rainbow_speed"], (rainbow["rainbow_speed"],), "Rainbow Speed",
+        *LAYOUT.places[rainbow["rainbow_speed"]], SCALAR, minimum=speed.low, maximum=speed.high, decimals=2,
+        when=((rainbow["rainbow_enabled"], (True,)),), tooltip=speed.tooltip)
 
     # The shape (Custom): the layout switch and the shape instrument (curve nodes, frequency lanes and strengths).
-    shape = titles["shape"]
-    shape_spec = spectrum_shape.shape_properties(SHAPE, add, "shape", shape)
-    place_groups(placed, props)
+    shape_spec = spectrum_shape.shape_properties(SHAPE, add, *LAYOUT.places[MIRRORED])
 
-    technical = technical_properties(MODE, workspace="shape")
+    technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))
     props.extend(prop for prop, _defn in technical.values())
-    placed["shape"].append(TECHNICAL_GROUP)
-
-    bucket_of = {title: key for key, title in titles.items()}
-    order = {key: rank for rank, key in enumerate(("render", "appearance", "ghost", "pattern", "finish", "shape",
-                                                   "audio"))}
-    workspaces = []
-    for workspace_id, title, icon, help_text in _WORKSPACES:
-        groups = placed[workspace_id]
-        if not groups:
-            continue
-        groups = sorted(groups, key=lambda g: (order.get(bucket_of.get(g, ""), len(order)),
-                                               g == TECHNICAL_GROUP))
-        columns = []
-        for group in groups:
-            if group == BAR_COLOUR_GROUP:
-                glyph, subtitle = "colour", "Fill, border and border opacity"
-            elif group == RAINBOW_GROUP:
-                glyph, subtitle = "gradient", "Hue drift across the bars"
-            else:
-                glyph, subtitle = _GROUP_PANEL.get(bucket_of.get(group, ""), ("bars", "Live analysis feeding Spectrum"))
-            columns.append(WorkspaceColumn(group, (group,), glyph, subtitle))
-        workspaces.append(Workspace(workspace_id, title, tuple(groups), open_groups=tuple(groups), icon=icon,
-                                    help=help_text, columns=tuple(columns)))
 
     controls = {control.key: control for control in spec.controls}     # the shared families included
 
@@ -210,12 +185,10 @@ def build_schema() -> StudioSchema:
             return bool(candidate)
         raise KeyError(f"{key} is not a Spectrum Studio value")
 
-    group_icons = {titles[key]: glyph for key, (glyph, _sub) in _GROUP_PANEL.items() if key in titles}
-    group_icons.update({TECHNICAL_GROUP: "bars", BAR_COLOUR_GROUP: "colour", RAINBOW_GROUP: "gradient"})
-    return StudioSchema(MODE, studio_title(MODE), tuple(workspaces), tuple(props), admit,
-                        group_traces=((titles["audio"], ("Level", "Peak")), (titles["ghost"], ("Ghost",)),
-                                      (titles["render"], ("Level",))),
-                        group_icons=tuple(group_icons.items()), object_noun="Bar", shapes=(shape_spec,))
+    return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
+                        group_traces=(("Audio", ("Level", "Peak")), ("Ghost", ("Ghost",)), ("Render", ("Level",))),
+                        group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Bar", shapes=(shape_spec,))
+
 
 
 # ------------------------------------------------------------------------------- evaluator

@@ -317,10 +317,9 @@ def test_every_placed_control_exists_and_a_switch_opens_its_group():
     """The layout table names registry controls only; a feature's switch is its group's first row and the rows that
     need it hide without it; no page is one long list (operator, 21 Dec: poorly arranged and placed controls)."""
     from core.settings.visualizer_mode_settings import Toggle, require_mode_settings
-    from ui.studio.waveform_adapter import _LAYOUT, PREFIX
+    from ui.studio.waveform_adapter import LAYOUT, PREFIX
     spec, schema = require_mode_settings("waveform_ribbon"), WaveformStudioAdapter().schema()
-    placed = [PREFIX + key for keys in _LAYOUT.values() for key in keys]
-    assert len(placed) == len(set(placed)) and set(placed) <= {control.key for control in spec.body_controls}
+    assert set(LAYOUT.places) <= {control.key for control in spec.body_controls}
     rows = {}
     for prop in sorted(schema.properties, key=lambda p: p.priority):
         if not prop.instrument_only and prop.object_scope in ("", "ribbon0"):

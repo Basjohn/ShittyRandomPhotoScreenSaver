@@ -29,7 +29,7 @@ from core.settings.visualizer_mode_settings import Choice, Colour, Custom, Slide
 from ui.studio import engine_answers
 from ui.studio.devcurve_adapter import (
     ACTIVE_LAYER, ADD_NODE, REMOVE_NODE, DevCurveStudioAdapter, DevCurveStudioEvaluator, build_schema, engine_key,
-    engine_values, follow, layer_key, layer_label, layers, node_limits, owned_keys,
+    contour_group, engine_values, follow, layer_key, layer_label, layers, node_limits, owned_keys,
 )
 from ui.studio.devcurve_recorded_inputs import extract, frame_digest, to_inputs
 from ui.studio.engine_answers import source_of
@@ -216,15 +216,12 @@ def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
         elif isinstance(control, Colour):
             assert prop.instrument == "colour", control.key
         assert prop.when == control_condition(control), control.key
-    # Workspaces follow Settings' buckets: every bucket's controls share one workspace and group.
-    titles = {bucket.key: bucket.title for bucket in spec().buckets}
-    for control in spec().body_controls:
-        assert schema.find(control.key).group == titles[control.bucket]
-    # One group per layer (the shaper's own layer names), each with its live reactivity trace.
+    # One group per layer (the shaper's own layer names), each with its live reactivity trace, and one per contour.
     traces = dict(schema.group_traces)
     for name in layers():
         group = layer_label(name)
-        assert {p.group for p in schema.properties if p.path[0].startswith(f"{PREFIX}layer_{name}_")} == {group}
+        assert {p.group for p in schema.properties if p.path[0].startswith(f"{PREFIX}layer_{name}_")} \
+            == {group, contour_group(name)}
         assert len(traces[group]) == 3 and all(group in channel for channel in traces[group])
 
 

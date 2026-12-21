@@ -42,9 +42,9 @@ from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode, loudness_level
+from ui.studio.pages import Group, Layout, Page, Panel
 from ui.studio.schema import (
-    ALPHA_ROW, CHOICE, COLOUR, COUNT, SCALAR, SWITCH, StudioAction, StudioProperty, StudioSchema, Workspace,
-    WorkspaceColumn, place_groups, spec_properties,
+    ALPHA_ROW, COLOUR, COUNT, SCALAR, SWITCH, StudioAction, StudioProperty, StudioSchema,
 )
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
@@ -56,25 +56,6 @@ RAINBOW_GROUP = "Rainbow"
 ADD_NODE = "devcurve.add_node."            # + layer
 REMOVE_NODE = "devcurve.remove_node."      # + layer + "." + node index
 
-_BUCKET_WORKSPACE = {"shaper": "shaper", "core": "core", "foreground_fx": "finish", "ghost": "finish"}
-_WORKSPACES = (
-    ("shaper", "Layers", "wave", "The four curve layers: each one's shape, power, place in the stack and colours, "
-                                 "and how its body and accents react to the music."),
-    ("core", "Motion & Swell", "bolt", "Global motion power, idle wobble, smoothness and the travelling swell, and "
-                                       "the audio analysis feeding every layer."),
-    ("finish", "Foreground & Ghost", "sparkle", "The foreground layer's shadow and specular highlight, the trail "
-                                                "and the rainbow."),
-)
-_GROUP_PANEL = {
-    "core": ("bolt", "Power, idle motion and swell"),
-    "foreground_fx": ("sparkle", "Shadow and specular"), "ghost": ("sparkle", "Motion trail"),
-}
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "motion_power", "swell_strength", "swell_speed", "smoothness", "base_level", "idle_motion", "idle_speed",
-    "foreground_shadow_enabled", "foreground_shadow_alpha", "foreground_shadow_darken", "foreground_shadow_offset",
-    "foreground_specular_enabled", "foreground_specular_alpha", "foreground_specular_width",
-    "foreground_specular_offset", "foreground_specular_crest_bias", "ghosting_enabled", "ghost_alpha",
-    "ghost_decay"))}
 _ROW_ICONS = {"motion_power": "bolt", "swell_strength": "wave", "swell_speed": "flow", "smoothness": "wave",
               "base_level": "height", "idle_motion": "wave", "idle_speed": "flow",
               "foreground_shadow_enabled": "floor", "foreground_specular_enabled": "sun",
@@ -91,6 +72,32 @@ TRACE_LAYERS = ("Body", "Accent", "Swell")
 # DevCurve's layers in their stored order, their titles and the row tooltips (formerly Settings' Shaper).
 _LAYER_ORDER = ("bass", "vocals", "mids", "transients")
 _LAYER_LABEL = {"bass": "Bass", "vocals": "Vocals", "mids": "Mids", "transients": "Transients"}
+LAYOUT = Layout(PREFIX, (
+    Page("shaper", "Layers", "wave",
+         "The four curve layers: each one's power, place in the stack and colours.", tuple(
+        Panel(_LAYER_LABEL[name], "wave", "Power, stack and colours") for name in _LAYER_ORDER)),
+    Page("contour", "Contours", "ribbons",
+         "Each layer's resting contour, node by node.", tuple(
+        Panel(f"{_LAYER_LABEL[name]} Contour", "wave", "The resting shape") for name in _LAYER_ORDER)),
+    Page("core", "Motion & Swell", "bolt",
+         "Global motion power, idle wobble, smoothness and the travelling swell, and the audio analysis feeding "
+         "every layer.", (
+        Panel("Motion", "bolt", "Power, calm and idle motion", (
+            "motion_power", "smoothness", "base_level", "idle_motion", "idle_speed")),
+        Panel("Swell", "wave", "The travelling swell", ("swell_strength", "swell_speed")),
+        Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding every layer"))),
+    Page("finish", "Foreground & Ghost", "sparkle",
+         "The foreground layer's shadow and specular highlight, the trail and the rainbow.", (
+        Panel("Shadow", "floor", "Under the foreground layer", (
+            "foreground_shadow_enabled", "foreground_shadow_alpha", "foreground_shadow_darken",
+            "foreground_shadow_offset")),
+        Panel("Specular", "sun", "The foreground layer's highlight", (
+            "foreground_specular_enabled", "foreground_specular_alpha", "foreground_specular_width",
+            "foreground_specular_offset", "foreground_specular_crest_bias")),
+        Panel("Trail & Rainbow", "sparkle", "Motion trail and hue drift", groups=(
+            Group("Ghost", ("ghosting_enabled", "ghost_alpha", "ghost_decay"), "sparkle"),
+            Group(RAINBOW_GROUP, (), "gradient"))))),
+), fallback="finish")
 _LAYER_TIPS = {
     "enabled": "Enable/disable this layer's rendering and audio response.",
     "alpha": "Fill opacity for this layer only.",
@@ -272,8 +279,13 @@ def structure_edit(action_id: str, values: Mapping[str, Any]):
 
 
 # ------------------------------------------------------------------------------------ schema
+def contour_group(name: str) -> str:
+    """The group holding a layer's contour nodes."""
+    return f"{layer_label(name)} Contour"
+
+
 def _layer_properties(name: str, add: Callable[..., None]) -> None:
-    """One layer's rows (Settings' Custom layer row and its shape-editor nodes) in that layer's own group."""
+    """One layer's rows: its own group on Layers, and its contour nodes on Contours."""
     group = layer_label(name)
     tips = _LAYER_TIPS
     for suffix, (label, priority, icon) in _LAYER_ROWS.items():
@@ -299,23 +311,17 @@ def _layer_properties(name: str, add: Callable[..., None]) -> None:
         for axis, word in ((0, "Position"), (1, "Height")):
             remove = (StudioAction(f"{REMOVE_NODE}{name}.{index}", f"Remove Node {index + 1}", "minus",
                                    "Remove this node (the shape keeps at least two)."),) if axis == 0 else ()
-            add(f"{key}.{index}.{axis}", (key, index, axis), f"Node {index + 1} {word}", "shaper", group, SCALAR,
-                minimum=0.0, maximum=1.0, decimals=3, priority=200 + 2 * index + axis, actions=remove,
+            add(f"{key}.{index}.{axis}", (key, index, axis), f"Node {index + 1} {word}", "contour",
+                contour_group(name), SCALAR, minimum=0.0, maximum=1.0, decimals=3, priority=200 + 2 * index + axis, actions=remove,
                 tooltip="A control node of this layer's resting contour (across the card, then its height). A node "
                         "stops at its neighbours; Add Node adds one in the widest gap.")
 
 
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="finish", priority=_PRIORITY,
-                            icons=_ROW_ICONS)
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    place_groups(placed, props)
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS)
 
     def add(prop_id, path, label, workspace, group, instrument, **extra):
-        if group not in placed[workspace]:
-            placed[workspace].append(group)
         props.append(StudioProperty(id=prop_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
 
@@ -334,30 +340,8 @@ def build_schema() -> StudioSchema:
             minimum=speed.low, maximum=speed.high, decimals=2, when=((rainbow["rainbow_enabled"], (True,)),),
             tooltip="How fast the hue cycles through the spectrum.")
 
-    technical = technical_properties(MODE, workspace="core")
+    technical = technical_properties(MODE, workspace=LAYOUT.workspace_of(TECHNICAL_GROUP))
     props.extend(prop for prop, _defn in technical.values())
-    placed["core"].append(TECHNICAL_GROUP)
-
-    bucket_of = {title: key for key, title in titles.items()}
-    workspaces = []
-    for workspace_id, title, icon, help_text in _WORKSPACES:
-        groups = tuple(placed[workspace_id])
-        if not groups:
-            continue
-        if workspace_id == "shaper":
-            columns = tuple(WorkspaceColumn(g, (g,), "wave", "Shape, power, stack and colours") for g in groups)
-        else:
-            columns = []
-            for group in groups:
-                if group == RAINBOW_GROUP:
-                    glyph, subtitle = "gradient", "Hue drift across the curves"
-                else:
-                    glyph, subtitle = _GROUP_PANEL.get(bucket_of.get(group, ""),
-                                                       ("bars", "Live analysis feeding every layer"))
-                columns.append(WorkspaceColumn(group, (group,), glyph, subtitle))
-            columns = tuple(columns)
-        workspaces.append(Workspace(workspace_id, title, groups, open_groups=groups, icon=icon, help=help_text,
-                                    columns=columns))
 
     controls = {control.key: control for control in spec.controls}
     layer_suffix = {layer_key(n, s): s for n in names for s in (*_LAYER_ROWS, "shape_nodes")}
@@ -374,18 +358,15 @@ def build_schema() -> StudioSchema:
             return text if text in names else str(previous)
         raise KeyError(f"{key} is not a DevCurve Studio value")
 
-    group_icons = {titles[key]: glyph for key, (glyph, _sub) in _GROUP_PANEL.items() if key in titles}
-    group_icons.update({TECHNICAL_GROUP: "bars", RAINBOW_GROUP: "gradient"})
-    group_icons.update({layer_label(n): "wave" for n in names})
     traces = [(layer_label(n), tuple(f"{layer_label(n)} {part}" for part in TRACE_LAYERS)) for n in names]
-    traces += [(titles.get("core", "Core"), ("Passage", "Reaction", "Swell")),
+    traces += [("Motion", ("Passage", "Reaction", "Swell")),
                (TECHNICAL_GROUP, ("Bass Share", "Mid Share", "Loudness"))]
-    add_node = tuple((layer_label(n), (StudioAction(f"{ADD_NODE}{n}", "Add Node", "plus",
+    add_node = tuple((contour_group(n), (StudioAction(f"{ADD_NODE}{n}", "Add Node", "plus",
                                                     f"Add a node to the {layer_label(n)} contour in its widest gap "
                                                     f"(at most {node_limits()[1]})."),))
                      for n in names)
-    return StudioSchema(MODE, studio_title(MODE), tuple(workspaces), tuple(props), admit,
-                        group_traces=tuple(traces), group_icons=tuple(group_icons.items()), object_noun="Layer",
+    return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
+                        group_traces=tuple(traces), group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Layer",
                         follow=follow, group_actions=add_node)
 
 

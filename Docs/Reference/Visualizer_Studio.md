@@ -106,6 +106,7 @@ high-potential GPU primitives on the parallel track does not block NF.
 | `ui/studio/adapter.py` | The adapter contract: `StudioModeAdapter`, `StudioEvaluator` protocol, `StudioCapabilities`, `StudioFixture` (kinds `REFERENCE`, `SYNTHETIC`, `RECORDED`), `StudioFraming` + `fill_extent`, `StudioNavigation` / `NavAxis`, `StudioPreview`. |
 | `ui/studio/technical.py` | A mode's technical (audio-analysis) controls as Studio properties with Settings' own keys, ranges, choices, labels and coercion; adapters call it instead of copying them. |
 | `ui/studio/schema.py` | Typed, mode-supplied property schema: instruments (`SCALAR`, `COUNT`, `SWITCH`, `CHOICE`, `RANGE`, `COLOUR`, `GRADIENT`, `SHAPE` with its `ShapeSpec`), workspaces/columns, scene objects, response tuner, starting-point presets, lifecycle timelines and rendered cards. `admit` is the mode's canonical validator; the framework stores no defaults. Also the one spec-to-Studio translator, `spec_properties` (§3 "Spec controls"), with its rule helpers (`control_condition`: a registry control's `when` as Studio terms; `control_available`, `control_label`, `control_tooltip`, `slider_decimals`, `choice_entries`, `control_bucket`) and `place_groups`. |
+| `ui/studio/pages.py` | The one table a mode writes for its tabs, panels, groups and row order (`Page`, `Panel`, `Group`, read by `Layout`). |
 | `ui/studio/session.py` | `StudioEditSession`: hydrate from the canonical store, preview vs committed values, one commit per gesture, undo/redo/dirty. The store answers each commit with its canonical post-save snapshot. No Qt, no mode knowledge. |
 | `ui/studio/controller.py` | `StudioController` (single active instance, open → present → retire lifecycle) and `StudioBridge`, the only object QML sees. Bridge slots are plain methods (no `result=`), per the QML signal → result-slot crash rule. The bridge's `values` is a `StudioValueMap` (`QQmlPropertyMap`): each property id notifies on its own, so a changed value re-evaluates only the bindings that read it. |
 | `ui/studio/native_viewport.py` | `NativeStudioViewport`, the Studio's one viewport: each Studio frame is wrapped as the render snapshot the saver's scene hands its route and drawn by the native core through a `StudioVisualizerRoute` (the saver's `NativeVisualizerRoute`; every Studio frame is shown as one instant, a first frame before the framebuffer is shown at once, a reflecting mode's wallpaper is introduced settled). Under the viewport it paints `SCENE_BACKING`, the opaque backing snapshots also use, so nothing the chrome paints under the slot composites into a mode's transparent background or translucent edges. Snapshots (tiles, rendered cards, Copy Frame) are drawn by a second route in the process's hidden native host (`NativeFrameCapture`), at most one per frame and only on request. The viewport needs a window the core hosts; a degraded display opens no Studio. |
@@ -227,42 +228,46 @@ Bubble's free microbubble, marine snow and particle drift) needs one in every pr
 never takes the live preview's arena or history, and a replay starts the stream over.
 
 - **Spec controls: one translator (12 Dec).** Every adapter's `build_schema` turns the mode's Settings body controls
-  (`ModeSettings.body_controls`) into rows through `ui/studio/schema.spec_properties`; no adapter loops over them.
-  The adapter passes only its bucket map (bucket -> workspace, the group being the bucket's title, or -> (workspace,
-  group)), its fallback workspace, priorities, icons and what is its own: `own` (rows it builds itself: the view
-  pose, visual editors, Waveform's camera position), `owners` (the Custom row editing a bucketless control when its
-  name differs; by default the row of its name, colour/color alike), `places` (a key's (workspace, group)),
-  `conditions` (Settings' hand-written `when` / `when_any` terms, added to the registry's), `overrides` (fields of a
-  control's whole-value row: Sphere's Finish Preset label and view-pose rows, Spectrum's Render Mode words,
+  (`ModeSettings.body_controls`) into rows through `ui/studio/schema.spec_properties`; no adapter loops over them. The
+  adapter calls it through its page table (`pages.Layout.rows`: places, order and the fallback page, below) and passes
+  its icons and what is its own: `own` (rows it builds itself: the view pose, visual editors, Waveform's camera
+  position), `owners` (the Custom row editing a bucketless control when its name differs; by default the row of its
+  name, colour/color alike), `conditions` (Settings' hand-written `when` / `when_any` terms, added to the registry's),
+  `overrides` (fields of a control's whole-value row: Sphere's Finish Preset label, Spectrum's Render Mode words,
   Waveform's choice notes and its Count instrument) and `expand` (the rows of a control type the mode owns: Extruded
   Bubble's paths, camera position and blend triangle, Neon Lake's camera position). Then come its extra rows (Custom
   records, inspectors, the technical analysis, shared families). The rules, one for every Studio:
-  - *Nothing vanishes.* A control with no Settings owner (no bucket, no Custom row, not placed, not the mode's own)
-    or of a type no row builds raises when the schema is built. A bucket the map does not name lands in the fallback
-    workspace under its own title. A control whose availability flag is off remains in its usual position,
-    dimmed and disabled with the spec's availability reason as its tooltip. `StudioProperty.enabled` carries this
-    state through the bridge; all instruments share the same row treatment. Disabled instruments cannot take
-    pointer, wheel, keyboard, exact-entry or reset edits; the session also rejects their paths for direct and
-    compound edits, including dependent changes. Existing visibility conditions and other disabled states still
-    apply. A disabled row's hover remains available to explain the reason without offering an edit.
+  - *Nothing vanishes.* A control with no Settings owner (no bucket, no Custom row, not placed, not the mode's own) or
+    of a type no row builds raises when the schema is built. A control the page table does not name lands after the last
+    named control of its Settings bucket, or on the fallback page under the bucket's title when the table names none of
+    them. A control whose availability flag is off remains in its usual position, dimmed and disabled with the spec's
+    availability reason as its tooltip. `StudioProperty.enabled` carries this state through the bridge; all instruments
+    share the same row treatment. Disabled instruments cannot take pointer, wheel, keyboard, exact-entry or reset edits;
+    the session also rejects their paths for direct and compound edits, including dependent changes. Existing visibility
+    conditions and other disabled states still apply. A disabled row's hover remains available to explain the reason
+    without offering an edit.
   - *Label*: Settings' row label (colon dropped), else a checkbox's own words, else the key's words in Title Case.
     A label longer than the 118 px label column wraps onto a second line there (the row grows to it) and is
     never elided while two lines hold it (12 Dec: Microbubble Reactivity was cut).
-    - *Page, group and order (21 Dec, operator: "do a UX pass for where each control is placed and how it is shown").* A
-    page is a tab with up to four panels that show most of their rows without scrolling; more pages rather than longer
-    lists (the bar holds eight at full width and narrows its tabs, without their icons under 132 px, when the window
-    cannot). A group opens with its switch or first decision, then what is tuned most, then the fine points. A
-    feature's rows show while its switch is on (`when` in the registry); with it off its card and life bar go too, and
-    the switch stands above both. What an adapter cannot say with the registry's buckets it lists once, control by
-    control (`waveform_adapter._LAYOUT`); a new registry key still lands at the end of its bucket's group.
+  - *Page, group and order (21 Dec, operator: "do a UX pass for where each control is placed and how it is shown",
+    "Plenty of room for more control sections in the bar as well, applies to all studios").* A mode writes one table,
+    `LAYOUT` in its adapter: pages (tabs), each with up to four panels, each a titled list of controls or a stack of
+    such groups; tabs, panels, icons and row order all come from it. A panel shows most of its rows without scrolling;
+    more pages rather than longer lists (the bar holds eight at full width and narrows its tabs, without their icons
+    under 132 px, when the window cannot). A group opens with its switch or first decision, then what is tuned most,
+    then the fine points. A feature's rows show while its switch is on (`when` in the registry); with it off its trace,
+    card and life bar go too, and the switch stands above them. A group none of whose rows shows says what it waits for
+    ("Works while Kelp Habitat is on.", `schema.group_waiting`). The live view's rows are the same in every 3D mode
+    (`framed.view_rows`: Orbit Turn and Tilt in degrees, then Zoom and Pan where the camera has them). Every Studio
+    keeps every control in the move: `tests/test_studio_pages.py`.
   - *Tooltip*: the control's own; a checkbox without one shows its own words unless they already are the label.
   - *Slider and range*: Settings' decimals in stored units, plus the places a display multiplier shifts (sizes shown
     x1000), at least two for a percent (stored 0..1), none for an integer; a percent shows no suffix. A value box shows
     its row's unit (`5°`, `3.00 s`) where the longest value and the unit fit it (`StudioShell.unitFor`, 21 Dec); a typed
-    value may carry it or not. A framed camera's turn and tilt read in degrees there and in the preview's readout
-    (`NavAxis.shown_scale`, the camera's own spans). Range is a `RANGE`, Gradient four `SCALAR` endpoints, a colour with
-    alpha an Opacity row right after its swatch: stored 0..255, shown and typed 0.00..1.00 like every other opacity
-    (`schema.ALPHA_ROW`, `StudioProperty.shown_scale`).
+    value may carry it or not. The view's turn and tilt read in degrees there and in the preview's readout
+    (`NavAxis.shown_scale`: a framed camera's own spans, a freeform mode's `view_orbit_degrees`). Range is a `RANGE`,
+    Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row right after its swatch: stored 0..255, shown
+    and typed 0.00..1.00 like every other opacity (`schema.ALPHA_ROW`, `StudioProperty.shown_scale`).
   - *Range (12 Dec).* Every `RANGE` in every Studio is one two-handle range slider, Settings' `RangeSlider` UX: the left
     handle is the quiet endpoint, the right the loud one, and neither passes the other (Settings' `Range` admits `low <=
     high`, so the Studio can no longer preview a crossed pair that saving would sort). Wherever the two handles' hit
@@ -410,14 +415,14 @@ never takes the live preview's arena or history, and a replay starts the stream 
   `logical_tick` runs, the mode's hook included, between `consume_engine_bars` and the capture. Engine-owned are the
   technical (audio analysis) values, each re-analysed from the clip's PCM (production lanes, above), so every offered
   one moves DevCurve's frame here as live (`Docs/Reference/Visualizer_Reference.md` → Audio Analysis controls per mode);
-  the split is proven both ways (`tests/test_devcurve_studio.py`). Its schema follows DevCurve's Settings buckets:
-  Layers (Settings' Shaper: one group per layer with its Custom-row values, the shape-editor nodes, Add / Remove Node
-  and Settings' stack re-ranking as `follow`), Motion & Swell (Core and the analysis) and Foreground & Ghost (with the
-  rainbow). Each layer group traces that layer's **Body** (over its body top), **Accent** (over its reserved accent
-  room) and **Swell**; Core traces Passage, Reaction and the strongest Swell; Audio Analysis the served band shares and
-  loudness. All are reads of the evaluator's own runtime and served answers (`DevCurveStudioEvaluator.measurements`),
-  never saver work. Instruments: no DevCurve value is a true interval, so none is a range; the stack order is a
-  segmented count. The transport overview is the recorded loudness, as Oscilloscope's (`engine_answers.loudness_level`).
+  the split is proven both ways (`tests/test_devcurve_studio.py`). Its pages: Layers (one panel per layer with its
+  Custom-row values, and Settings' stack re-ranking as `follow`), Contours (each layer's shape nodes, Add / Remove
+  Node), Motion & Swell (with the analysis) and Foreground & Ghost (with the rainbow). Each layer group traces that
+  layer's **Body** (over its body top), **Accent** (over its reserved accent room) and **Swell**; Motion traces Passage,
+  Reaction and the strongest Swell; Audio Analysis the served band shares and loudness. All are reads of the evaluator's
+  own runtime and served answers (`DevCurveStudioEvaluator.measurements`), never saver work. Instruments: no DevCurve
+  value is a true interval, so none is a range; the stack order is a segmented count. The transport overview is the
+  recorded loudness, as Oscilloscope's (`engine_answers.loudness_level`).
 - **Arrays answered by identity (Oscilloscope).** Oscilloscope's capture reads the capture history (a read-only NumPy
   array the engine keeps as the *same object* while its capture serial holds), the 256-sample waveform, onsets after the
   runtime's serial, the musical level and intensity, the analysis spectrum and the history's rate; its frame runtime
@@ -430,11 +435,11 @@ never takes the live preview's arena or history, and a replay starts the stream 
   a pool an array answer is still refused, so a mode whose answers hold no arrays records exactly as before. A shipped
   clip: about 830 distinct 4096-sample histories (13.6 MB sidecar), 7.6 MB of answer JSON, about 0.1 s to load.
   Engine-owned are the technical values (re-analysed from the PCM: every offered one moves Flare and Drive, as live);
-  every `osc_*` key is mode-owned. Workspaces follow the buckets: Trace (Display), Beam & Screen, Reaction (with the
-  analysis). Traces, read from the frame on screen (`OscilloscopeStudioEvaluator.measurements`): **Level** (the live
-  trace's swing in its display's own units), **Afterglow** (the newest afterglow trace's brightness against a fresh one)
-  and **Ghosts** (held traces against the capacity), **Flare**, **Drive**, **Tone**; the transport overview is the
-  recorded loudness (`EngineAnswerEvaluator.timeline_measure`). No value is a true interval: every slider is one scalar.
+  every `osc_*` key is mode-owned. Its pages: Trace (Display, Screen), Beam, Reaction (with the analysis). Traces, read
+  from the frame on screen (`OscilloscopeStudioEvaluator.measurements`): **Level** (the live trace's swing in its
+  display's own units), **Afterglow** (the newest afterglow trace's brightness against a fresh one) and **Ghosts** (held
+  traces against the capacity), **Flare**, **Drive**, **Tone**; the transport overview is the recorded loudness
+  (`EngineAnswerEvaluator.timeline_measure`). No value is a true interval: every slider is one scalar.
 - **Recorded-input modes re-analyse a clip for the Audio Analysis values (Bubble, Extruded Bubble, Sphere).** Their
   clip workers replay on `ProductionLaneEngine` (the events they record are those the production scheduler accepted,
   `feature_replay.fed_events`) and their adapters name the values a clip's analysis depends on
@@ -672,7 +677,7 @@ never takes the live preview's arena or history, and a replay starts the stream 
   mode navigates it (framed modes through `framed.camera_navigation`, free-orbit modes, Sphere and Extruded Spectrum,
   through `framed.orbit_navigation`). A view the gesture did not save holds for the session; the Studio's notice and
   help say that Save Camera keeps it (`StudioController.view_save_hint`; `tests/test_studio_view_save_notice.py`, with
-  the whole view's round trip in every mode). Until 11 Nov Sphere's View Turn / Tilt were plain committed rows: the
+  the whole view's round trip in every mode). Until 11 Nov Sphere's turn and tilt were plain committed rows: the
   canonical save, which leaves view keys to the camera owner, read the old view back and the slider snapped back
   (`tests/test_studio_view_pose_sliders.py`).
 - **Previews.** `preset_preview` (starting-point tiles) and `card_preview` (rendered cards at the Quiet or Peak
@@ -1010,10 +1015,10 @@ material theme is laid over Settings' own material stand-in, since a hidden surf
 
 1. Read `Docs/Guides/Visualizer_Change_Checklist.md`; the canonical control registry
    (`core/settings/visualizer_mode_settings.py`) stays the value and range authority.
-2. Implement the adapter in `ui/studio/<mode>_adapter.py` on the mode's production logical owner;
-   framed 3D modes reuse `ui/studio/framed.py` and the shared framed camera (`core/settings/framed_camera.py`).
-   Its schema is the shared translator (`spec_properties`, §3 "Spec controls") with the mode's bucket map, priorities,
-   icons and own rows, plus its extra rows; never a copy of the control loop.
+2. Implement the adapter in `ui/studio/<mode>_adapter.py` on the mode's production logical owner; framed 3D modes reuse
+   `ui/studio/framed.py` and the shared framed camera (`core/settings/framed_camera.py`). Its schema is its page table
+   (`pages.Layout`) and the shared translator behind it (`spec_properties`, §3 "Spec controls") with the mode's icons
+   and own rows, plus its extra rows; never a copy of the control loop.
 3. Register one line in `ui/studio/registry.py`.
 4. Add the coverage, parity and Settings round-trip tests; render evidence with the capture tool.
 5. The mode's builder is `build_studio_owned_mode_ui` with one plain sentence; `tests/test_visualizer_studio_parity.py`
