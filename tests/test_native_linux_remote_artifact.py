@@ -108,8 +108,10 @@ def validate(root):
 
 def test_complete_artifact_validates_without_resolving_runner_paths(artifact, monkeypatch):
     root, *_ = artifact
-    monkeypatch.setattr(Path, 'resolve', lambda *a, **k: pytest.fail('runner paths must not resolve on Windows'))
-    assert validate(root)['target'] == TARGET.key
+    # Scoped to the call: pytest's own temporary folder cleanup resolves paths after the test.
+    with monkeypatch.context() as scoped:
+        scoped.setattr(Path, 'resolve', lambda *a, **k: pytest.fail('runner paths must not resolve on Windows'))
+        assert validate(root)['target'] == TARGET.key
 
 
 @pytest.mark.parametrize('case', ['abi', 'api', 'pin', 'compiler', 'stdlib', 'platform', 'run', 'attempt',

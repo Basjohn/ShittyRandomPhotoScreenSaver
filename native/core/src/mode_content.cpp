@@ -9045,7 +9045,11 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             ++i;
             continue;
         }
-        if (pass.stage == StageKind::Defocus && (entrySkipped(i) || m_skippedPasses.test(i))) {
+        if (pass.stage == StageKind::Defocus && m_skippedPasses.test(i)) {
+            ++i;                              // harness (skip_scene_passes)
+            continue;
+        }
+        if (pass.stage == StageKind::Defocus && entrySkipped(i)) {
             ++i;                              // ABI 42: no work this record ("when" 0): none of its passes
             continue;
         }
