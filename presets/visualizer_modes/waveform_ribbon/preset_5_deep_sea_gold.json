@@ -106,7 +106,10 @@
           0.02,
           0.02
         ],
-        "waveform_ribbon_flow_speed": 1.2,
+        "waveform_ribbon_flow_speed": [
+          0.8,
+          1.6
+        ],
         "waveform_ribbon_fog_clearance": [
           0.35,
           0.7

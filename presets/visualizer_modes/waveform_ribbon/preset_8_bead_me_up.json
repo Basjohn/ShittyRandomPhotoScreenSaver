@@ -655,8 +655,8 @@
         "waveform_ribbon_pulse_rim": 2.0,
         "waveform_ribbon_travel_direction": "Right To Left",
         "waveform_ribbon_flow_speed": [
-          1.6,
-          1.6
+          1.03,
+          2.06
         ],
         "waveform_ribbon_stream_attack": 0.5,
         "waveform_ribbon_stream_decay": 3.0,

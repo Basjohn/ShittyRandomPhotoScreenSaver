@@ -238,8 +238,12 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
     loud songs it sits at 0.88-0.92 of its drive (preset 3 in every song); presets 2, 5, 6 and 7 listen to loudness and
     range over 0.0-0.8. Those four rows were set by hand in the Studio: the operator's to change.
   - *Swing:* size 1.3-5.3 times between quiet and loud inside a song; preset 7 widest, preset 3 least.
-  - *Speed:* roll changes 1.6-2.7 times in every song. Travel does not change at all in presets 1-3 and 5-8 (both
-    Stream Speed handles stand together); its follower works (0.1-0.9 over the songs, preset 4 uses it a little).
+  - *Speed:* roll changes 1.6-2.7 times in every song. Travel did not change at all in presets 1-3 and 5-8 (both Stream
+    Speed handles stood together); its follower works (0.1-0.9 over the songs, preset 4 uses it a little). The operator,
+    21 Dec: "do the adjustment and save them": each now runs from about two thirds of its former speed to twice that low
+    end (presets 1-3 and 8 1.03-2.06, 5 0.8-1.6, 6 0.97-1.94, 7 1.16-2.32), so a passage of middling loudness travels as
+    before, quiet ones slower, loud ones faster. Preset 4 keeps the operator's own 1.54-2.49. Not replayed or looked at
+    after the change, at the operator's word.
   - *Shadow Theatre* was the weakest: pinned like preset 1, beats 6-16 % of its size, one travel speed. Its Height row
     follows loudness now, its travel runs 1.3-3.0, beats bend, lift and breathe: size 1.8-2.5 times within a song
     (1.3-1.8), beats 12-24 % (8-13 %), at the height ceiling at most 15 % of the loudest song, curves no sharper than
