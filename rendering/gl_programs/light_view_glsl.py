@@ -76,7 +76,7 @@ LIGHT_THROUGH_CLEAR = (0.0, 0.0, 0.0, 1.0)
 LIGHT_THROUGH_FORMAT = "rgba16f"
 
 #: How much of its shade a see-through caster has lost where its edge is as wide as it gets (``lightSheetsLeft``).
-HIGH_LIGHTER = 0.4
+HIGH_LIGHTER = 0.25
 #: How many times its layers' share a sheet counts right at the receiver.
 NEAR_LAYERS = 3.0
 

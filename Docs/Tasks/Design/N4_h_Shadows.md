@@ -58,8 +58,11 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   disc, and small gaps shut in all round are filled (`CLOSED`). Since then each sheet counts for more near the floor
   (`NEAR_LAYERS`), so the contact is the darkest place, and a thread's gleam blends into its neighbours', which was a
   comb of bright and black lines (`THREADS_BLEND`). Costs 0.27 ms, 0.02 over the shadow's limit, in a frame of 1.60.
-  Left: two true openings in the loudest frame read as smudges, a flat fold like a sheet of card in one frame, dotted
-  rims (enlarged only).
+  **22 Dec: the light at 36 degrees, Fold Shade 50 %, high cloth paled less (`HIGH_LIGHTER` 0.25).** A shorter throw
+  that stays by the ribbon and is dense at the contact: blind, beside the committed look and a darker one, it won all
+  six frames and is the one the auditor would ship (`shadow_theatre/20261222_round22`, sets in `20261222_blind22`).
+  Left, all taste or enlarged only: broad middles could show more fold tone, a pale lip at the contacts, two true
+  openings in the loudest frame, dotted rims. Timing not repeated: the passes are the same.
 - [~] **Official cost at 4K** (21 Dec, two rounds in turn at one moment of `human_heavy1`, card at 2.6-2.8 GHz,
   `cost/20261221_shadow_4k`): Shadow Theatre 1.59 ms (limit 2.4), without shadow 1.34 (the shadow is 0.25, at its
   limit), without cloth 1.38, from the side 1.39, preset 1 1.71 (1.98 with cloth), preset 5 1.81. A second moment is in

@@ -630,7 +630,7 @@ const float NEAR_LAYERS=3.0, NEAR_SHARE=0.6;
 const vec2 CLOSED=vec2(0.5,1.0);
 const float LEAST=3.0;
 // How much of its shade a caster has lost where its edge is as wide as it gets: deep at a contact, light far off.
-const float HIGH_LIGHTER=0.4;
+const float HIGH_LIGHTER=0.25;
 float lightSheetsLeft(sampler2D map, vec2 uv, float spread, float softest, float stops, float layers, int taps,
                       out float blur) {
     vec2 texels=vec2(textureSize(map,0));
