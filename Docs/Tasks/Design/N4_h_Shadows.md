@@ -133,9 +133,14 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
     triangle, so the outline frayed. It is now worked out from the curl itself: an arc of radius r seen at a slant s
     stands r s^2 / 2 inside its outline (`foldPixels`). The stray-pixel count no longer judges outlines: it counts the
     half tones of a smooth one too (2964 against 1778 a round, and the smoother is the 2964).
+  - A dotted dark line along some rims, at true pixels: a near sheet's fading edge still counted as the nearest one, and
+    hid the sheet that evens out what lies behind them both. A sheet more than half gone at a pixel no longer counts
+    (`RIBBON_FRONT_FRAGMENT`). Fading its weight in the blend instead changed nothing.
 - [~] **No grid in the shadow** (audit of 21 Dec): where two sheets shade one place their thread lines crossed in a fine
   grid. Thread lines are now drawn only where a single sheet shades, read from the light map's own two sums
   (`lightThreads`).
+- [~] **The ribbon leads, the shadow answers** (two audits called the shadow too heavy): Shadow 0.52 to 0.40, Softness
+  0.07 to 0.13, so it is sharp at the waist and visibly softer where the cloth is high.
 - [~] **The cloth's shape comes before its light** (operator, 21 Dec: "Your cloth shaping is still extremely poor"): the
   sheets were flat leaves, each turned face-on through its fold and spun over at the waist. They now roll evenly along
   their length, each a step behind the next, so their edges cross and undersides show. A waist is a true knot (a

@@ -1166,19 +1166,17 @@ vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave
 # pass through each other) or by a fixed order; either way it stopped being see-through and went flat.
 CLOTH_AXIS_GLSL = f"""
 const vec2 CLOTH_AXIS=vec2({float(AXIAL_REST_PACKET[0])!r},{float(AXIAL_REST_PACKET[1])!r});
-const float CLOTH_STEPS=2048.0;  // steps a unit of depth in the nearest sheet's picture
 #define clothBefore() (dot(uViewZ,vec4(vWorld,1.0))-dot(uViewZ,vec4(vWorld.x,CLOTH_AXIS,1.0)))
 """
 CLOTH_HIDDEN_GLSL = CLOTH_AXIS_GLSL + """
 const float CLOTH_EVENS=200.0;    // halvings of the threads' contrast a unit behind the nearest sheet
-// How much of its threads a sheet standing `before` the axis draws: all of them where it is the nearest or the nearest is
-// open there. 1 where the program draws no such picture.
+// How much of its threads a sheet standing `before` the axis draws: all of them where it is the nearest that counts. 1
+// where the program draws no such picture.
 #ifdef SRPSS_CLOTH_FRONT
 uniform sampler2D uClothFront;   // the nearest sheet, in the card's pixels, rows up
 float clothThreads(float before, vec2 targetPx) {
     float front=texelFetch(uClothFront,ivec2(srpssGlFragPixel(targetPx)),0).r;
-    float behind=max(floor(front)/CLOTH_STEPS-before-0.004,0.0);
-    return mix(1.0,exp2(-CLOTH_EVENS*behind),min(fract(front)/0.96,1.0));
+    return exp2(-CLOTH_EVENS*max(front-before-0.004,0.0));
 }
 #else
 float clothThreads(float before, vec2 targetPx) { return 1.0; }
@@ -1222,18 +1220,19 @@ void main() {
 }
 """)
 
-# The sheet of cloth nearest the viewer at each of the card's pixels: how far it stands before the ribbons' own axis (in
-# whole steps) and how solid it is there (the fraction). Its fading outline, and the open part between a gauze's strands,
-# leave the sheets behind it their threads by as much as they let by.
-CLOTH_NOWHERE, CLOTH_FRONT_FORMAT = -204800., "r32f"
+# The sheet of cloth nearest the viewer at each of the card's pixels: how far it stands before the ribbons' own axis. One
+# that is more than half gone there (its fading outline, the open part between a gauze's strands) does not count, and the
+# next one does: a faint edge that counted by how solid it was hid the sheet that evens out what is behind them both, and
+# a row of dots stood along its rim.
+CLOTH_NOWHERE, CLOTH_FRONT_FORMAT = -100., "r32f"
 RIBBON_FRONT_FRAGMENT = ("#version 460 core\nlayout(location=0) out vec4 FragColor;\n" + CLOTH_AXIS_GLSL
                          + _RIBBON_MATERIAL_GLSL + """
 void main() {
     float across=acrossClamped();
     if(uWeave.x<=0.0) discard;
     float solid=weaveOutline(across)*ageFade()*smoothstep(0.35,0.65,weaveCover(across,pathLength(),1.0,uWeave.w));
-    if(solid<0.02) discard;
-    FragColor=vec4(floor(clothBefore()*CLOTH_STEPS)+0.96*solid,0.0,0.0,1.0);
+    if(solid<0.5) discard;
+    FragColor=vec4(clothBefore(),0.0,0.0,1.0);
 }
 """)
 

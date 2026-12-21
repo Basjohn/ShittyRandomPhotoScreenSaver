@@ -123,18 +123,16 @@ void sceneTransparent(vec3 premultiplied, float alpha, float viewDepth) {
 
 
 const vec2 CLOTH_AXIS=vec2(-2.0,0.0);
-const float CLOTH_STEPS=2048.0;  // steps a unit of depth in the nearest sheet's picture
 #define clothBefore() (dot(uViewZ,vec4(vWorld,1.0))-dot(uViewZ,vec4(vWorld.x,CLOTH_AXIS,1.0)))
 
 const float CLOTH_EVENS=200.0;    // halvings of the threads' contrast a unit behind the nearest sheet
-// How much of its threads a sheet standing `before` the axis draws: all of them where it is the nearest or the nearest is
-// open there. 1 where the program draws no such picture.
+// How much of its threads a sheet standing `before` the axis draws: all of them where it is the nearest that counts. 1
+// where the program draws no such picture.
 #ifdef SRPSS_CLOTH_FRONT
 layout(binding = 12) uniform sampler2D uClothFront;   // the nearest sheet, in the card's pixels, rows up
 float clothThreads(float before, vec2 targetPx) {
     float front=texelFetch(uClothFront,ivec2(srpssGlFragPixel(targetPx)),0).r;
-    float behind=max(floor(front)/CLOTH_STEPS-before-0.004,0.0);
-    return mix(1.0,exp2(-CLOTH_EVENS*behind),min(fract(front)/0.96,1.0));
+    return exp2(-CLOTH_EVENS*max(front-before-0.004,0.0));
 }
 #else
 float clothThreads(float before, vec2 targetPx) { return 1.0; }

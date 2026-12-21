@@ -41,7 +41,6 @@ layout(std140, binding = 18) uniform RibbonDraw {
 layout(location=0) out vec4 FragColor;
 
 const vec2 CLOTH_AXIS=vec2(-2.0,0.0);
-const float CLOTH_STEPS=2048.0;  // steps a unit of depth in the nearest sheet's picture
 #define clothBefore() (dot(uViewZ,vec4(vWorld,1.0))-dot(uViewZ,vec4(vWorld.x,CLOTH_AXIS,1.0)))
 
 layout(location = 0) in vec3 vWorld;
@@ -304,6 +303,6 @@ void main() {
     float across=acrossClamped();
     if(uWeave.x<=0.0) discard;
     float solid=weaveOutline(across)*ageFade()*smoothstep(0.35,0.65,weaveCover(across,pathLength(),1.0,uWeave.w));
-    if(solid<0.02) discard;
-    FragColor=vec4(floor(clothBefore()*CLOTH_STEPS)+0.96*solid,0.0,0.0,1.0);
+    if(solid<0.5) discard;
+    FragColor=vec4(clothBefore(),0.0,0.0,1.0);
 }
