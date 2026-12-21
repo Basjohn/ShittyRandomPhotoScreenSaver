@@ -21,7 +21,7 @@ SUN_WIDTHS = (0.002, 0.032)
 #: The bright water stands nearer the middle of the view than the sun that casts: turned this far round (degrees) and as
 #: low as this share of its height. With the one sun of a real scene in the frame, every shadow runs at the eye; the
 #: ledge's picture has the glare in one corner and the shadows across it.
-GLARE_TURN, GLARE_HEIGHT = 27.0, 0.62
+GLARE_TURN, GLARE_HEIGHT = 20.0, 0.62
 #: Caustic Size 1: how many of the net's cells one world unit holds.
 CAUSTIC_CELLS = 0.55
 
@@ -108,8 +108,8 @@ def shelf_fit(sun, height: float, leaf: float):
     # A stalk leans by a third of its height, more down the current (toward +x); its blade trails from its tip.
     away = STAND_REACH + 0.34 * STALK_TALLEST * height + BLADE_LONGEST * leaf
     x, z = STAND_PLACE
-    casters = box_corners((x - 0.6 * away, SHELF_HEIGHT - 2.5, z - 0.8 * away),
-                          (x + away, min(SHELF_HEIGHT + STALK_TALLEST * height + BLADE_LONGEST * leaf, 9.0), z + 0.8 * away))
+    casters = box_corners((x - 0.6 * away, SHELF_HEIGHT - 2.5, z - away),
+                          (x + away, min(SHELF_HEIGHT + STALK_TALLEST * height + BLADE_LONGEST * leaf, 9.0), z + away))
     receivers = box_corners((SHELF_LOW[0], SHELF_HEIGHT - 1.5, SHELF_LOW[1]), (SHELF_HIGH[0], SHELF_HEIGHT + 1.6, SHELF_HIGH[1]))
     return fit_light(tuple(-c for c in sun), casters, MAP_SIZE, receivers=receivers)
 

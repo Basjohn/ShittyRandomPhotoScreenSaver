@@ -23,7 +23,7 @@ SHELF_SAMPLERS = {**EB_SAMPLERS, "uShelfLit": 12, "uShelfStands": 13}
 SHELF_STEMS, SHELF_LEAVES = 24, 2
 #: The rows of a blade's strip: more than a forest's leaf, for its turns.
 BLADE_ROWS = 64
-STAND_PLACE, STAND_REACH = (-9.2, 3.2), 2.9
+STAND_PLACE, STAND_REACH = (-9.0, 1.6), 2.9
 #: The tallest stalk and the longest blade (world units, at Kelp Height and Leaf Size 1).
 STALK_TALLEST, BLADE_LONGEST = 3.0, 10.6
 #: The ledge's height, and what the map must cover of it (world x and z, low and high).
@@ -49,7 +49,7 @@ def _function(text: str, head: str, body: str) -> str:
 _BANK_GLSL = """
 float shelfInside(vec2 p) {
     float broken = 1.1 * (skyFbm2(p * 0.55 + 3.0, 3, 811u + kelp_seed) - 0.5) + 0.14 * (skyFbm2(p * 1.9, 2, 813u) - 0.5);
-    float near_ = dot(p - vec2(-7.0, 4.2), normalize(vec2(0.80, -0.60))) + 1.8 * broken;
+    float near_ = dot(p - vec2(-5.8, 3.5), normalize(vec2(0.62, -0.78))) + 1.8 * broken;
     float far_ = p.y + 15.0 + 2.0 * (skyFbm2(vec2(p.x * 0.22, 5.0), 3, 817u) - 0.5) - 0.10 * p.x;
     return min(near_, far_);
 }
@@ -67,7 +67,7 @@ float kelpRocks(vec2 p) {
     // Bedding: a few low steps that run along the ledge, and long worn cracks, wide apart.
     float bed = p.y * 0.30 + 0.10 * p.x + 1.7 * warp.x, stepped = 0.10 * (smoothstep(0.80, 0.90, fract(bed)) - fract(bed));
     float crack = 1.0 - smoothstep(0.0, 0.012, abs(skyFbm2(p * 0.23 + 0.5 * warp + 9.0, 3, 837u) - 0.5));
-    float slab = swell + stepped - 0.05 * crack;
+    float slab = swell + stepped - 0.03 * crack;
     // The blocks: cut off upright where the slab ends, each a step lower than the last, with gaps between.
     float away = -shelfInside(p), cut = smoothstep(0.0, 0.42, away);
     float blocks = 0.85 * kelpStones(p + 0.25 * warp, 2.1, 0.85, 839u) + 0.30 * kelpStones(p, 0.8, 0.8, 841u);
@@ -95,11 +95,11 @@ void main() {
     if (i < SHELF_STEMS) {
         uint own = uint(i) * 197u + 3u;
         float turn = 2.39996 * float(i) + 0.9 * kelpRandom(own, 44u), reach = STAND_REACH * sqrt((float(i) + 0.4) / float(SHELF_STEMS));
-        vec2 p = STAND_PLACE + reach * vec2(cos(turn), 0.8 * sin(turn));
+        vec2 p = STAND_PLACE + reach * vec2(0.9 * cos(turn), 1.35 * sin(turn));
         float h = kelpHeight(p), vary = kelpRandom(own, 47u), seed = kelpRandom(own, 46u);
         float tall = STALK_TALLEST * mix(0.5, 1.0, vary) * kelp_height;
         // The stalks part from one another as they rise.
-        vec2 lean = vec2(0.06, 0.0) + 0.16 * vec2(cos(turn), sin(turn)) + 0.10 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5);
+        vec2 lean = vec2(0.06, 0.0) + vec2(0.14, 0.30) * vec2(cos(turn), sin(turn)) + 0.10 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5);
         rows[0] = vec4(p.x, h - 0.12, p.y, tall);
         rows[1] = vec4(lean, turn, seed);
         rows[2] = vec4(kelpRocks(p), 0.074, mix(7.2, 9.4, kelpRandom(own, 54u)), kelpRandom(own, 55u));
@@ -121,11 +121,11 @@ _BLADE_GLSL = _BLADE + """
     float grown = leaf == 0 ? 1.0 : 0.62 * step(0.55, r.x), turn = k.yaw + 2.1 * float(leaf) + 0.8 * (r.y - 0.5);
     KelpLeaf l;
     l.base = kelpStem(k, leaf == 0 ? 0.97 : 0.45);
-    l.out_ = normalize(vec2(cos(turn), sin(turn)) + uKelpAlong * (0.55 + 1.4 * uKelpCurrent.y) + vec2(1e-4));
+    l.out_ = normalize(vec2(cos(turn), sin(turn)) + uKelpAlong * (0.75 + 1.4 * uKelpCurrent.y) + vec2(1e-4));
     l.length_ = k.leaf * mix(0.86, 1.12, r.z) * grown * uKelpLeaf;
-    l.width = 0.031 * l.length_ * mix(0.8, 1.2, r.w);
+    l.width = 0.028 * l.length_ * mix(0.8, 1.2, r.w);
     l.rise = mix(1.16, 1.44, r.x) - 0.4 * uKelpCurrent.y;
-    l.curl = mix(0.05, 1.05, r.y * r.y * r.y);
+    l.curl = mix(0.10, 1.25, r.y * r.y);
     l.roll = 1.6 * (r.w - 0.5);
     l.seed = r.z;
     l.wiry = 0.0;
@@ -140,11 +140,14 @@ _POINT_GLSL = _POINT + """
     vec3 outward = vec3(l.out_.x, 0.0, l.out_.y), side = vec3(-l.out_.y, 0.0, l.out_.x);
     float phase = uKelpCurrent.x * 1.6 + 17.0 * l.seed, start = 23.0 * l.seed;
     // It winds: to one side and back, wider as it goes, and leans over and rises again as it does.
-    float wind = start + t * (4.6 + 2.4 * fract(l.seed * 5.3)), swing = t * (1.35 - 0.55 * t);
+    float wind = start + t * (6.2 + 2.6 * fract(l.seed * 5.3)), swing = t * (1.35 - 0.55 * t);
     vec3 middle = l.base + outward * arc.x + vec3(0.0, arc.y, 0.0)
-                + l.length_ * swing * (0.060 * side * (sin(wind) - 0.4 * sin(start)) + 0.070 * outward * cos(wind + 0.8));
-    // And turns over and over as it climbs, never evenly, so its two faces and its edge show by turns.
-    float turns = l.seed > 0.5 ? 1.0 : -1.0, roll = l.roll + 6.2831853 * l.seed + turns * (7.6 * t + 0.55 * sin(t * 9.0 + 19.0 * l.seed));
+                + l.length_ * swing * (0.085 * side * (sin(wind) - 0.4 * sin(start)) + 0.095 * outward * (cos(wind + 0.8) - 0.4 * cos(start + 0.8)));
+    // Its face lies between the sun's side and the open ledge, so it is broad to the eye and in its shadow; it rolls to
+    // either side of that as it climbs, now and then past its edge.
+    const vec2 FACES = vec2(-0.6, -0.8);
+    float faced = atan(-dot(FACES, side.xz), -dot(FACES, outward.xz));
+    float roll = faced + 0.35 * l.roll + 1.05 * sin(t * 8.5 + 6.2831853 * l.seed) + 0.40 * sin(t * 15.0 + 19.0 * l.seed);
     vec3 over = outward * -sin(a) + vec3(0.0, cos(a), 0.0);
     vec3 across = side * cos(roll) + over * sin(roll), up = over * cos(roll) - side * sin(roll);
     // Narrow where it leaves the stalk, long at its full width, drawn out to a fine tip.
@@ -271,7 +274,7 @@ _CLEAR = "mix(0.40, 0.92, smoothstep(10.0, 30.0, distance(p, uEye)))"
 # A thin blade in open sun: an even light through it, the net faint on it, and yellow where a deep forest's leaf is green.
 _BLADE_LOOK = (
     ("light *= 0.36 + 2.1 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);",
-     "light *= 0.92 + 0.8 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);"),
+     "light *= mix(0.50, 1.22, smoothstep(0.36, 0.60, skyNoise2(vec2(t * 11.0 + 37.0 * seed, 1.5 * v + 0.12 * uSurfaceTravel), 889u))) + 0.35 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);"),
     ("float thin = clamp(mix(0.42, k.blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);",
      "float rib = exp(-v * v * 260.0) * (1.0 - t), thin = clamp(mix(0.66, k.blade.z, 0.30) * (0.62 + 0.75 * broad) * (0.85 + 0.4 * t), 0.0, 1.4) * (1.0 - 0.55 * rib);"),
     ("+ outward * up * k.blade.y) * 1.25);", "+ outward * up * k.blade.y) * 0.45);"),
@@ -281,8 +284,8 @@ _BLADE_LOOK = (
 _SCALLOPS = ("deep_ = 0.02 + 0.08 * skyNoise2(", "deep_ = 0.004 + 0.016 * skyNoise2(")      # its margin all but whole
 _STALK_LOOK = (
     ("mix(uKelpColour * vec3(0.22, 0.26, 0.30), uKelpColour * vec3(0.60, 0.70, 0.50), 0.6 * s + 0.4 * knot)",
-     "mix(uKelpColour * vec3(0.60, 0.50, 0.20), uKelpColour * vec3(0.92, 0.84, 0.34), 0.6 * s + 0.4 * knot)"),
-    ("(0.9 * max(dot(n, toward), 0.0) + 0.05)", "(0.9 * max(dot(n, toward), 0.0) + 0.42)"),
+     "mix(uKelpColour * vec3(0.80, 0.66, 0.24), uKelpColour * vec3(0.96, 0.86, 0.34), 0.6 * s + 0.4 * knot)"),
+    ("(0.9 * max(dot(n, toward), 0.0) + 0.05)", "(0.9 * max(dot(n, toward), 0.0) + 0.75)"),
 )
 
 
@@ -311,15 +314,15 @@ void main() {
     vec3 turned = vec3(0.8 * vWorld.x - 0.6 * vWorld.z, vWorld.y, 0.6 * vWorld.x + 0.8 * vWorld.z) * 0.62 + 5.3;
     Stone broad = stoneAt(turned, normalize(vec3(0.8 * lie.x - 0.6 * lie.z, lie.y, 0.6 * lie.x + 0.8 * lie.z)), footprint * 0.62);
     vec3 wide = vec3(0.8 * broad.rise.x + 0.6 * broad.rise.z, broad.rise.y, -0.6 * broad.rise.x + 0.8 * broad.rise.z);
-    vec3 rise = mix(0.26, 0.75, broken) * fine.rise + mix(0.12, 0.55, broken) * wide, n = normalize(lie - (rise - lie * dot(rise, lie)));
+    vec3 rise = mix(0.46, 0.85, broken) * fine.rise + mix(0.20, 0.60, broken) * wide, n = normalize(lie - (rise - lie * dot(rise, lie)));
     float open_ = 0.6 * fine.open_ + 0.4 * broad.open_, lies = min(vHollow, 1.0);
     // Weathered: broad paler and browner patches, pits where silt has gathered, a fine grain.
     float patch_ = skyFbm2(vWorld.xz * 0.55 + 0.3 * vWorld.y, 4, 853u), silt = smoothstep(0.60, 0.72, skyFbm2(vWorld.xz * 2.3, 4, 855u));
     float grain = mix(0.5, skyNoise2(vWorld.xz * 23.0, 857u) * 0.6 + skyNoise2(vWorld.xz * 57.0, 858u) * 0.4, 1.0 - smoothstep(0.012, 0.05, footprint));
-    float pits = smoothstep(0.86, 0.93, skyNoise2(vWorld.xz * 11.0 + 0.9 * warpOf(vWorld.xz), 867u)) + 0.7 * smoothstep(0.85, 0.93, skyNoise2(vWorld.xz * 29.0, 869u));
-    pits *= 1.0 - smoothstep(0.02, 0.07, footprint);
-    vec3 stone = shelf_stone * mix(0.88, 1.08, smoothstep(0.32, 0.68, patch_)) * mix(0.70, 1.24, grain) * (1.0 - 0.6 * min(pits, 1.0))
-               * mix(vec3(1.0), vec3(0.84, 0.77, 0.66), 0.35 * silt) * mix(vec3(0.84, 0.76, 0.64), vec3(1.0), smoothstep(0.2, 0.55, open_));
+    float pits = smoothstep(0.66, 0.98, skyNoise2(vWorld.xz * 24.0 + 1.8 * warpOf(vWorld.xz * 2.3), 867u)) + 0.8 * smoothstep(0.66, 0.98, skyNoise2(vWorld.xz * 61.0, 869u));
+    pits *= 1.0 - smoothstep(0.012, 0.045, footprint);
+    vec3 stone = shelf_stone * mix(0.88, 1.08, smoothstep(0.32, 0.68, patch_)) * mix(0.70, 1.24, grain) * (1.0 - 0.45 * min(pits, 1.0))
+               * mix(vec3(1.0), vec3(0.84, 0.77, 0.66), 0.22 * silt) * mix(vec3(0.84, 0.76, 0.64), vec3(1.0), smoothstep(0.2, 0.55, open_));
     // The surface gathers the sun into a net that slides over the rock, drawn along the way the light leans.
     vec2 lean = vWorld.xz - toward.xz / max(toward.y, 0.2) * vWorld.y;
     vec2 warp = vec2(skyFbm2(lean * 0.45 + 0.05 * uSurfaceTravel, 3, 859u), skyFbm2(lean * 0.45 + 7.7, 3, 863u)) - 0.5;
@@ -373,7 +376,7 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
     vec3 pale = mix(uShaftColour, uWater * 2.0, 0.45);
     vec3 glare = uLightStrength * (white * (4.5 * exp(-away * 650.0) + 1.15 * exp(-away * 120.0) + 0.30 * near_)
                                    + pale * 0.30 * exp(-away * 5.5)
-                                   + mix(pale, white, 0.55) * beams * (0.10 + 1.5 * uRays) * (0.75 * near_ + 0.40 * exp(-away * 6.0)) * smoothstep(0.0, 0.012, away));
+                                   + mix(pale, white, 0.55) * beams * (0.10 + 1.5 * uRays) * (0.75 * near_ + 0.40 * exp(-away * 9.0)) * smoothstep(0.0, 0.012, away));
     float distance_ = (SURFACE_Y - rayOrigin.y) / max(ray.y, 0.015);
     vec2 hit = rayOrigin.xz + (ray * distance_).xz;
     vec2 across = dFdx(hit), down = dFdy(hit);
@@ -384,14 +387,14 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
     vec3 sum = vec3(0.0);
     vec2 sunward = normalize(uSunBelow.xz + vec2(1e-5));
     for (int i = 0; i < 4; ++i) {
-        vec3 n = waveletNormal((hit + strip * ((float(i) + 0.5) / 4.0 - 0.5)) * 0.55, uSurfaceTravel, foot * 0.55);
+        vec3 n = waveletNormal((hit + strip * ((float(i) + 0.5) / 4.0 - 0.5)) * 0.36, uSurfaceTravel, foot * 0.36);
         // A face tipped toward the sun lets it through; the others mirror the water and the pale ledge below.
         vec3 mirrored = reflect(ray, -n);
         float tip = dot(-n.xz, sunward), lean = dot(n.xz, ray.xz);
         float beam = max(dot(normalize(ray + 0.75 * vec3(-n.x, 0.0, -n.z)), uSunBelow), 0.0);
         vec3 below = uWater * (0.45 + 0.75 * smoothstep(-0.9, 0.2, mirrored.y)) + uShaftColour * 0.06 * smoothstep(0.0, 0.5, abs(lean));
         float open_ = smoothstep(0.30, 0.62, lean);
-        sum += below + mix(uSkyTint, vec3(1.0), 0.35) * uSurfaceGain * (0.02 + 0.42 * exp(-away * 2.6)) * open_
+        sum += below * mix(0.55, 1.0, exp(-away * 3.0)) + mix(uSkyTint, vec3(1.0), 0.35) * uSurfaceGain * (0.02 + 0.42 * exp(-away * 2.6)) * open_
              + white * uSurfaceGain * (1.6 * pow(beam, 90.0) + 0.42 * pow(beam, 14.0)) * smoothstep(-0.05, 0.25, tip + 0.1);
     }
     float seen = exp(-distance_ * mix(0.055, 0.022, exp(-away * 2.2))) * smoothstep(0.015, 0.10, ray.y);
