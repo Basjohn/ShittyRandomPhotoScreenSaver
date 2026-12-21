@@ -518,7 +518,7 @@ def test_sustained_growth_distinguishes_soft_and_heavy_without_pulsing() -> None
     heavy_frame = heavy_frames[-1]
     assert heavy_frame is not None
     assert heavy_frame.size_pulse > soft_frame.size_pulse + 0.08
-    assert heavy_frame.size_pulse <= 0.42
+    assert heavy_frame.size_pulse < sphere_runtime.body_top(1.15)
     # No beat-like toggling: once the passage is held, adjacent frames move only
     # gradually toward the stable target.
     tail = [frame.size_pulse for frame in heavy_frames[-8:] if frame is not None]
@@ -1536,12 +1536,14 @@ def test_sustained_growth_uses_pre_agc_local_floor_peak_stages() -> None:
     assert "_fullness_floor" in source and "_fullness_peak" in source
     assert "_FULLNESS_FLOOR_RISE_S = 120.0" in source
     assert "relative_fullness" in source
-    # Four stages, each beginning before the last ends: the old gap (0.68 to 0.76) and the flat
-    # joins held the body still while the music moved.
-    stages = [tuple(map(float, pair)) for pair in re.findall(
-        r"_smooth_gate\(relative_fullness, ([0-9.]+), ([0-9.]+)\)", source)]
-    assert len(stages) == 4
-    assert all(later[0] < earlier[1] for earlier, later in zip(stages, stages[1:]))
+    # One rising line in place of the stages: nowhere on the loudness scale does the body stand still while the
+    # music moves, and its top is the one the renderer leaves room for.
+    _render_state, runtime = _load_plain_visualizer_modules()
+    sizes = [runtime._body_fullness(3.0 + 0.25 * step) for step in range(80)]
+    assert all(later > earlier for earlier, later in zip(sizes, sizes[1:])) and sizes[-1] <= 1.0
+    from rendering.quick.visualizer.implementations.sphere_voxel import SPHERE_MAX_SIZE_PULSE
+    assert runtime.body_top(2.54) == pytest.approx(SPHERE_MAX_SIZE_PULSE)
+    assert runtime.body_top(9.0) == runtime.body_top(2.54)
 
 
 def test_tracer_has_no_free_running_or_shape_sustained_floor() -> None:

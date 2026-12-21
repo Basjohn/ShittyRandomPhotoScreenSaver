@@ -63,10 +63,20 @@ def sphere_pixel_geometry(presentation) -> tuple[float, float, float]:
 
 # The size pulse's ceiling (the runtime's growth cap at the highest Size Response): the reach is
 # computed at it, so the scene target is stable for a given set of settings, never resized by music.
-SPHERE_MAX_SIZE_PULSE = 0.42
-_SPHERE_BODY_BOUND = ((VOXEL_SHELL_RADIUS + 0.25) / VOXEL_SHELL_RADIUS * (1.0 + SPHERE_MAX_SIZE_PULSE)
-                      + math.sqrt(3.0) * VOXEL_HALF_EXTENT * 1.09 * (1.0 + 0.28 * SPHERE_MAX_SIZE_PULSE))
-SPHERE_EXPANDED_RADIUS_FRACTION = (0.8 * 0.8) * 0.48 / scene3d_sphere_projected_radius(_SPHERE_BODY_BOUND)
+SPHERE_MAX_SIZE_PULSE = 0.609
+
+
+def _body_bound(size_pulse: float) -> float:
+    """The farthest corner of the body at ``size_pulse``, in shell radii."""
+    return ((VOXEL_SHELL_RADIUS + 0.25) / VOXEL_SHELL_RADIUS * (1.0 + size_pulse)
+            + math.sqrt(3.0) * VOXEL_HALF_EXTENT * 1.09 * (1.0 + 0.28 * size_pulse))
+
+
+# Expanded sizes the body so that at this pulse (loud music) it takes 0.64 of the fitted height; the few loudest
+# moments grow into the room left, still inside the frame.
+_SPHERE_EXPANDED_PULSE = 0.42
+SPHERE_EXPANDED_RADIUS_FRACTION = (0.8 * 0.8) * 0.48 / scene3d_sphere_projected_radius(
+    _body_bound(_SPHERE_EXPANDED_PULSE))
 
 
 def sphere_reach(presentation, parameters) -> tuple[float, float, float, float]:

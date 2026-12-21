@@ -9,7 +9,7 @@ import numpy as np
 from tools.visualizer_replay.sphere_zones import fragment_radial, shell, zone_weights
 from widgets.spotify_visualizer import sphere_zones as zones
 from widgets.spotify_visualizer.render_state import FrozenFields, VisualizerEnergyState, VisualizerTransientState
-from widgets.spotify_visualizer.sphere_frame_runtime import _LANE_RISE, SphereFrameRuntime
+from widgets.spotify_visualizer.sphere_frame_runtime import _LANE_RISE, SphereFrameRuntime, body_top
 
 FRAME = 1.0 / 90.0
 BANDS = 33
@@ -195,7 +195,8 @@ def test_singing_rises_and_falls_with_the_voice_and_a_held_note_eases():
     assert louder[-1] > 1.5 * soft[-1]                                      # and up again
     held = sung(3.2, 6.0)
     assert held[-1] < 0.4 * louder[-1]                                      # one held note does not hold its place out
-    assert all(b <= a + 1e-6 for a, b in zip(held[20:], held[21:]))
+    # The swell of the voice's other places joins the leading pair within half a second; from there it only eases.
+    assert all(b <= a + 1e-6 for a, b in zip(held[45:], held[46:]))
     sung(0.5, 0.6)
     assert max(song.step().section_drives) < 0.05                           # silence of the voice sends it home
 
@@ -223,7 +224,7 @@ def test_nothing_is_held_at_its_ceiling_through_a_long_loud_passage():
     longest = max(max((len(run) for run in "".join("1" if on else "0" for on in column).split("0")), default=0)
                   for column in high.T)
     assert longest * FRAME < 0.35
-    assert (sizes < 0.9 * 0.42).all()
+    assert (sizes < 0.9 * body_top(2.54)).all()
     assert sizes.max() - sizes.min() > 0.02                                 # loud music still moves the body
 
 
@@ -236,6 +237,71 @@ def test_louder_music_has_a_fuller_body_all_the_way_up():
             frame = song.step(loudness=loudness, intensity=intensity)
         sizes.append(frame.size_pulse)
     assert all(later > earlier + 0.008 for earlier, later in zip(sizes, sizes[1:]))
+    # Quiet stays small and loud is large: the range is wide, not only its top high.
+    assert sizes[0] < 0.10 * body_top(2.54) and sizes[-1] > 0.75 * body_top(2.54)
+
+
+def test_the_body_stands_largest_at_the_crest_and_is_no_beat_pulse():
+    song = _Song()
+    for _ in range(90 * 4):
+        calm = song.step(loudness=7.0).size_pulse
+    crest = [song.step(loudness=13.0).size_pulse for _ in range(45)]        # half a second of a loud crest
+    after = [song.step(loudness=7.0).size_pulse for _ in range(90)]
+    assert crest[-1] > 3.0 * calm                                           # it is there while the crest lasts
+    assert after[0] <= crest[-1] and all(b <= a for a, b in zip(after, after[1:]))
+    assert after[-1] < 0.4 * crest[-1]                                      # and gone a second later
+    assert max(np.diff([calm, *crest])) < 0.05
+    # Beats inside a steady loud passage barely move it.
+    beats = [song.step(loudness=12.0 if index % 45 < 6 else 11.0).size_pulse for index in range(90 * 6)][270:]
+    assert max(beats) - min(beats) < 0.08 * max(beats)
+
+
+def _singing(loudness, *, bass=0.5, voice=2.2, seconds=1.6):
+    """The voice's own places, frame by frame, under this much bass."""
+    song = _Song(interpolated=True)
+    for _ in range(90):
+        song.step(_sound(zones.LOW, level=bass), loudness=loudness)
+    spectrum = [0.5] * BANDS
+    for lane, level in ((zones.LOW, bass), (zones.VOWEL, voice)):
+        first, stop = zones.lane_bands(BANDS, 0)[lane]
+        spectrum[first:stop] = [level] * (stop - first)
+    own = list(zones.LANE_ZONES[zones.VOWEL])
+    return np.array([song.step(spectrum, loudness=loudness).section_drives
+                     for _ in range(int(seconds / FRAME))])[:, own]
+
+
+def test_the_voices_places_reach_further_in_louder_music_and_all_of_them_sing():
+    calm, loud = _singing(6.0), _singing(12.0, bass=4.5)
+    assert loud[-1].mean() > 1.3 * calm[-1].mean()                          # louder music around it: further
+    assert (loud[-1] > 0.25).all()                                          # every place of the voice joins in
+    joining = np.sort(loud, axis=1)[:, :4]                                  # those that only join in swell
+    assert np.diff(joining, axis=0).max() < 0.02
+    assert loud.max() > 0.45 and loud[:9].max() > 0.10                      # the leading pair is there at once
+
+
+def test_when_everything_strikes_the_voice_keeps_its_size_and_the_rest_give_way():
+    def struck(*lanes):
+        song = _Song()
+        song.settle()
+        song.runtime._last_big_ts = song.now                                # not the rare whole-side moment
+        peak = _peak(song, _struck(*lanes))
+        return [max(peak.section_drives[zone] for zone in own) for own in zones.LANE_ZONES], _moved(peak).mean()
+
+    over_bass, _ = struck(zones.LOW, zones.VOWEL)
+    together, area = struck(*range(len(zones.LANES)))
+    assert together[zones.VOWEL] > 0.95 * over_bass[zones.VOWEL] > 0.4
+    for lane in (zones.LOW, zones.SNAP, zones.AIR):
+        assert 0.0 < together[lane] < 0.5 * struck(lane)[0][lane]
+    assert area < 0.30
+
+
+def test_a_late_frame_never_throws_a_place():
+    song = _Song(interpolated=True)
+    song.settle()
+    before = np.array(song.step(_sound(zones.LOW, zones.VOWEL, level=5.0)).section_drives)
+    song.now += 0.03                                                        # three frames missed mid-attack
+    after = np.array(song.step(_sound(zones.LOW, zones.VOWEL, level=5.0)).section_drives)
+    assert (after - before).max() < 0.23
 
 
 def test_a_whole_side_moves_only_at_a_rare_big_moment():

@@ -33,6 +33,7 @@ PARTS = (("low", 0.0, 0.30, 0.55), ("mid", 0.30, 0.62, 0.45), ("high", 0.62, 1.0
 MOVED = 0.10            # a voxel has moved: this many shell radii
 ANSWER = 0.05           # a voxel answers an onset: this many radii beyond where it stood
 CEILING = 0.90
+PARKED = 0.0105         # one size of the body: a fortieth of its former range
 
 
 # ------------------------------------------------------------------------------------------- the vertex stage's mirror
@@ -110,7 +111,9 @@ def cohort_flow(cohort, selected, *, leave=True):
 class Surface:
     """The shell's motion over a run of frames: ``radial`` (fragmentation plus intake) and ``alpha``, (frames, voxels)."""
 
-    def __init__(self, states, *, weights=None, select=None, leave=True):
+    def __init__(self, states, *, weights=None, select=None, leave=True, body_ceiling=None):
+        from widgets.spotify_visualizer.sphere_frame_runtime import body_top
+
         self.centres, self.directions, seeds, polarity = shell()
         parameters = states[0].parameters
         strength = float(parameters["sphere_fragment_strength"])
@@ -135,7 +138,7 @@ class Surface:
                     self.alpha[index] = np.minimum(self.alpha[index], alpha)
         self.radial = self.fragments + self.flow
         self.size = np.array([state.size_pulse for state in states])
-        self.size_ceiling = min(0.42, 0.040 + 0.150 * float(np.clip(parameters["sphere_size_response"], 0, 2.54)))
+        self.size_ceiling = body_top(parameters["sphere_size_response"]) if body_ceiling is None else body_ceiling
         self.tracer = np.array([state.tracer_drive for state in states])
 
 
@@ -321,13 +324,18 @@ def measure(surface: Surface, facts) -> dict:
         out.update(vocal_measures(size, facts["pcm"]))
     # The falls: after a loudness crest, when the surface's own crest passes.
     mean = smooth(size.mean(1), 1.0)
-    envelope, falls = facts["envelope"], []
+    whole = smooth(np.maximum(size, 0.0).mean(1) + surface.size, 1.0)       # the body with them: what is seen
+    envelope, falls, seen_falls = facts["envelope"], [], []
     for i in range(20, frames - 40):
         if envelope[i] == envelope[i - 12:i + 13].max() and envelope[i] - envelope[i:i + 36].min() > 0.3 * envelope[i]:
             window = mean[i - 9:i + 28]
             if window.max() > 0.01:
                 falls.append(int(np.argmax(window)) - 9)
+            seen_falls.append(int(np.argmax(whole[i - 9:i + 28])) - 9)
     out["falls"] = len(falls)
+    out["seen_fall_ms"] = float(np.median(seen_falls)) * 1000 * FRAME_S if seen_falls else float("nan")
+    # Crests met: the seen one within a tenth of a second of the song's.
+    out["crests_met"] = float(np.mean([abs(lag) <= 9 for lag in seen_falls])) if seen_falls else float("nan")
     out["fall_ms"] = float(np.median(falls)) * 1000 * FRAME_S if falls else float("nan")
     flux = np.maximum(0.0, np.gradient(envelope))
     motion = np.maximum(0.0, np.gradient(mean))
@@ -337,9 +345,14 @@ def measure(surface: Surface, facts) -> dict:
     out["ebbs"], out["ebbs_ms"] = _follow_lag(ebb, sink)
     # Ceilings.
     # A zone is held high within 10% of the highest drive this song reached, wherever its limit lies; the body
-    # is parked where it spends the most time (a fortieth of its range), ceiling or not.
+    # is parked where it spends the most time (``PARKED`` wide), ceiling or not.
     pinned = surface.drives >= CEILING * surface.drives.max()
-    parked = np.histogram(surface.size, bins=40, range=(0.0, surface.size_ceiling))[0].max() / frames
+    parked = np.histogram(surface.size, bins=np.arange(0.0, surface.size_ceiling + PARKED, PARKED))[0].max() / frames
+    # At the song's crests (its loudest twentieth) against its quietest fifth.
+    crest, calm = envelope >= np.percentile(envelope, 95), envelope <= np.percentile(envelope, 20)
+    out.update(body_crest=float(surface.size[crest].mean()), body_calm=float(surface.size[calm].mean()),
+               travel_crest=float(size[crest].mean()), travel_calm=float(size[calm].mean()))
+    out["body_follows"], out["body_follows_ms"] = _follow_lag(envelope, surface.size, reach=90)
     out.update(body_parked=float(parked), zone_max=float(surface.drives.max()), zone_pinned=float(pinned.any(1).mean()),
                zone_pinned_run_s=max(_runs(column) for column in pinned.T),
                body_pinned=float((surface.size >= CEILING * surface.size_ceiling).mean()),
@@ -389,12 +402,18 @@ ROWS = (("reactions_per_s", "reactions/s", "{:.1f}"), ("area_median", "area per 
         ("voice_move_bass", "  their motion then (radii)", "{:.3f}"),
         ("follows", "follows the loudness (r)", "{:.2f}"), ("follows_ms", "  at a lag of ms", "{:.0f}"),
         ("ebbs", "falls as the loudness falls (r)", "{:.2f}"), ("ebbs_ms", "  at a lag of ms", "{:.0f}"),
-        ("fall_ms", "crest behind the song's, ms", "{:.0f}"), ("zone_max", "highest zone drive", "{:.2f}"),
+        ("fall_ms", "crest behind the song's, ms", "{:.0f}"),
+        ("seen_fall_ms", "  with the body, ms", "{:.0f}"), ("crests_met", "  within 0.1 s of it", "{:.0%}"),
+        ("zone_max", "highest zone drive", "{:.2f}"),
         ("zone_pinned", "a zone near that height", "{:.1%}"),
         ("zone_pinned_run_s", "  longest stretch of one s", "{:.2f}"),
         ("body_pinned", "body at its ceiling", "{:.1%}"), ("body_pinned_run_s", "  longest stretch s", "{:.2f}"),
         ("body_parked", "body parked at one size", "{:.1%}"),
         ("body_p10", "body growth p10", "{:.3f}"), ("body_p90", "body growth p90", "{:.3f}"),
+        ("body_calm", "  in the quietest fifth", "{:.3f}"), ("body_crest", "  at the loudest twentieth", "{:.3f}"),
+        ("body_follows", "body follows the loudness (r)", "{:.2f}"), ("body_follows_ms", "  at a lag of ms", "{:.0f}"),
+        ("travel_calm", "travel in the quietest fifth", "{:.3f}"),
+        ("travel_crest", "  at the loudest twentieth", "{:.3f}"),
         ("tracer_pinned", "tracer at its ceiling", "{:.1%}"),
         ("alike", "distant places alike (r)", "{:.2f}"), ("own_band", "keeps to its own band (dr)", "{:.3f}"),
         ("late", "late/early contrast", "{:.2f}"), ("song_late", "  the song's own", "{:.2f}"),

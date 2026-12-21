@@ -16,12 +16,12 @@ The response hierarchy is intentionally split by timescale:
   sustained level author nothing;
 * singing is a phrase, not a punch (``_hear_voice``): an onset of the voice opens one, and while it lasts
   a pair of places on opposite sides rises and falls with the voice itself, easing off under a
-  held note; the next phrase has the next pair;
+  held note; the next phrase has the next pair. The voice's other places swell slowly with it, and
+  louder music around the voice makes them all reach further;
 * only a truly big moment (``_BIG_*``: several lanes struck hard at once, very loud, rarely) moves
   a whole side of the shell;
-* ``size_pulse`` is a slowly changing sustained-fullness growth envelope.  Despite
-  the historical field name it is not a beat pulse: attack/release are deliberately
-  slow so loud passages read heavier without flicker;
+* ``size_pulse`` is the body's growth: it follows the loudness itself on one rising curve, up with a
+  crest and gently down after it.  Despite the historical field name it is not a beat pulse;
 * ``tracer_drive``/``tracer_phase`` are event-owned. Each accepted onset queues a
   small amount of tracer travel; there is no free-running tracer clock;
 * optional fragment interpolation is visual-only: a zone's target still lands on the
@@ -61,7 +61,8 @@ from widgets.spotify_visualizer.transient_bus import (
     passage_ramp,
 )
 from widgets.spotify_visualizer.sphere_zones import (
-    AIR, LANES, LANE_ZONES, LOW, SNAP, VOICE, VOICE_LANES, VOWEL, ZONE_COUNT, alignment_row, lane_bands,
+    AIR, LANES, LANE_ZONES, LOW, SNAP, VOICE, VOICE_LANES, VOWEL, ZONE_COUNT, ZONE_LANES, alignment_row,
+    lane_bands,
 )
 
 logger = get_logger(__name__)
@@ -125,14 +126,14 @@ _INTAKE_IMPACT_FLUX_RATIO_HIGH = 2.20
 _SPHERE_INCOMING_DOMINANCE_BLEND_S = 0.11
 _SPHERE_MAX_STEP_S = 0.05
 
-# Sustained passage weight is intentionally slow.  It must never look like a
-# pulse or reproduce transient flicker through whole-shell scaling.
-_SUSTAINED_ATTACK_S = 0.52
-_SUSTAINED_RELEASE_S = 1.08
-# The passage intensity reaches 1 a little above the usual loudness and stays there through loud music (the
-# recordings sat at the largest body for 70-96% of the time), so the body also reads how loud it is: a
-# line through (loudness, fullness) at the usual level and at the loudest music, rising all the way.
-_BODY_LOUDNESS = ((8.5, 0.57), (18.0, 0.84))
+# The body follows how loud the music is now: up with a crest, gently down after it, never a beat pulse.
+_SUSTAINED_ATTACK_S = 0.15
+_SUSTAINED_RELEASE_S = 0.50
+# (loudness, fullness): the body on the fixed loudness scale, straight between these. It keeps rising through the
+# loudest music (the passage intensity is full from about 10.7 and held the recordings at one size), and its top is
+# half as large again as the old one, so a crest is as large as it was and still nowhere near the end.
+_BODY_TOP_SHARE = 1.45
+_BODY_CURVE = ((3.0, 0.0), (6.0, 0.08), (8.5, 0.335), (11.0, 0.72), (14.0, 0.79), (24.0, 1.0))
 
 # Rotation/tracer respond quickly but are allowed to fall again during active
 # music.  The rejected runtime's ~0.93 average rotation drive is explicitly not
@@ -195,17 +196,40 @@ _LANE_BLEED = 0.35
 # The gap between a lane's own onsets, loud passage and quiet (``_ramp_interval``).
 _LANE_GAP_S = (0.16, 0.13, 0.11, 0.18, 0.18)
 _LANE_QUIET_GAP_S = (0.90, 0.45, 0.45, 0.90, 0.90)
+# The most a place moves in one frame, so a late frame cannot throw it.
+_ZONE_STEP = 0.215
 # How fast a place eases home.
 _LANE_RELEASE_S = (0.24, 0.20, 0.16, 0.18, 0.14)
 # Singing: the vowel lane's level (it follows the recordings' own 300-3400 Hz band at r +0.60..+0.96, bass
 # loud or not) from where it is heard to where it is full, on the fixed analysis scale; how it is eased;
 # how a held note eases off after the voice's last onset; the travel it may take.
-_SUNG_LEVEL = (0.85, 3.9)
+_SUNG_LEVEL = (1.0, 2.8)
+# Below the usual loudness the voice is quieter with its music, so that scale shrinks with it, down to this share.
+_SUNG_LEAST = 0.70
 _SUNG_RISE_S = 0.035
-_SUNG_FALL_S = 0.075
+_SUNG_FALL_S = 0.06
 _SUNG_HOLD_S = 2.6
 _SUNG_PASSAGE_POWER = 1.5
-_SUNG_SHARE = 0.92
+_SUNG_SHARE = 0.75
+# All the voice's places sing together under the leading pair: this share of the voice, rising at most this fast
+# (drive per second: a swell, the leading pair has the attack).
+_CHOIR_SHARE = 1.5
+_CHOIR_RISE_PER_S = 0.34
+# Each phrase's swell eases with its own age, so singing without a rest never holds the places out.
+_CHOIR_HOLD_S = 14.0
+# The places that do not sing breathe a little with a crest: this much drive per unit of loudness above its own last
+# moment (an average over _BREATH_S), at most _BREATH_MOST, and as slowly as a swell.
+_BREATH_S = 0.5
+_BREATH_SHARE = 0.03
+_BREATH_MOST = 0.12
+_BREATH_RISE_PER_S = 0.12
+# An onset of the voice stands on this share of the swell, so it still shows in full singing.
+_CHOIR_UNDER = 0.3
+# Singing eases towards this height and never reaches it, so the loudest still has somewhere to go.
+_VOICE_KNEE = 0.50
+_VOICE_TOP = 0.86
+# Louder music around the voice makes its places reach further: (loudness, reach) at both ends of a straight line.
+_VOICE_REACH = ((5.0, 0.70), (12.0, 1.55))
 # A phrase ends after this long without voice; an unbroken one hands over to the next pair after this long.
 _PHRASE_REST_S = 0.28
 _PHRASE_LONGEST_S = 4.5
@@ -219,6 +243,11 @@ _LANE_SHARE = (0.90, 1.0, 1.0, 0.86, 0.72)
 # of its onset where its rise (each in its own threshold) is this share of the strongest one's or less,
 # easing to all of it at the strongest. The voice yields far less than the rest, so nothing drowns it.
 _LANE_YIELD = (0.50, 0.25, 0.10, 0.50, 0.50)
+# Of the lanes that strike within this long of one another the voice's and then the strongest keep their size, this
+# many in all; the rest answer at this share, so a full band moves its few places and not a third of the shell.
+_CROWD_WINDOW_S = 0.09
+_CROWD_LANES = 2
+_CROWD_SHARE = 0.25
 # An onset's size at the threshold and how it grows to full: a slight one barely stirs its place.
 _LANE_LEAST = 0.12
 _LANE_GROWTH = 0.75
@@ -324,34 +353,32 @@ def _decay(current: float, dt: float, tau: float) -> float:
     return 0.0 if value < 1.0e-5 else value
 
 
-def _critical_damp(
-    current: float,
-    velocity: float,
-    target: float,
-    dt: float,
-    smooth_time: float,
-) -> tuple[float, float]:
-    """Stable critically-damped visual follower for one scalar geometry lane.
+def _critical_damp(values: list[float], velocities: list[float], targets, dt: float, smooth_time: float,
+                   most: float) -> None:
+    """Stable critically-damped visual follower for the zones, in place; no value rises more than ``most``.
 
-    This is presentation interpolation only: ``target`` may jump on the exact
-    audio frame while ``current`` keeps position/velocity continuous.
+    This is presentation interpolation only: a target may jump on the exact audio frame while its
+    value keeps position/velocity continuous.
     """
-
-    if dt <= 0.0:
-        return current, velocity
-    smooth_time = max(1.0e-4, float(smooth_time))
-    omega = 2.0 / smooth_time
+    omega = 2.0 / max(1.0e-4, float(smooth_time))
     x = omega * dt
     # Unity-style rational approximation of exp(-x), stable for long frames.
     decay = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
-    change = current - target
-    temp = (velocity + omega * change) * dt
-    new_velocity = (velocity - omega * temp) * decay
-    raw_value = target + (change + temp) * decay
-    new_value = max(0.0, min(1.0, raw_value))
-    if (new_value <= 0.0 and new_velocity < 0.0) or (new_value >= 1.0 and new_velocity > 0.0):
-        new_velocity = 0.0
-    return new_value, new_velocity
+    for index, target in enumerate(targets):
+        current, velocity = values[index], velocities[index]
+        if target == 0.0 and current < 1.0e-5:
+            values[index] = velocities[index] = 0.0
+            continue
+        change = current - target
+        temp = (velocity + omega * change) * dt
+        velocity = (velocity - omega * temp) * decay
+        value = target + (change + temp) * decay
+        if value <= 0.0:
+            value, velocity = 0.0, max(0.0, velocity)
+        elif value >= 1.0:
+            value, velocity = 1.0, min(0.0, velocity)
+        values[index] = min(value, current + most)
+        velocities[index] = velocity
 
 
 def _smooth_gate(value: float, low: float, high: float) -> float:
@@ -430,11 +457,35 @@ def _soft_top(value: float) -> float:
     return _ZONE_KNEE + room * (1.0 - math.exp(-(value - _ZONE_KNEE) / room))
 
 
-def _body_fullness(loudness: float, intensity: float) -> float:
-    """How full the body stands: the passage's intensity while that still tells passages apart, then the
-    loudness itself (``_BODY_LOUDNESS``, a fixed scale), so loud music never holds one size."""
-    (usual, low), (loudest, high) = _BODY_LOUDNESS
-    return _clamp01(min(intensity, high, low + (high - low) * (loudness - usual) / (loudest - usual)))
+def _body_fullness(loudness: float) -> float:
+    """How full the body stands at ``loudness`` (``_BODY_CURVE``)."""
+    below = _BODY_CURVE[0]
+    if loudness <= below[0]:
+        return below[1]
+    for above in _BODY_CURVE[1:]:
+        if loudness < above[0]:
+            return below[1] + (above[1] - below[1]) * (loudness - below[0]) / (above[0] - below[0])
+        below = above
+    return below[1]
+
+
+def body_top(size_response: float) -> float:
+    """The largest growth of the body, reached only by the loudest music, for a Size Response."""
+    return _BODY_TOP_SHARE * min(0.42, 0.040 + 0.150 * max(0.0, min(2.54, float(size_response))))
+
+
+def _voice_ease(drive: float) -> float:
+    """``drive`` itself up to ``_VOICE_KNEE``, then easing towards ``_VOICE_TOP``, which it never reaches."""
+    if drive <= _VOICE_KNEE:
+        return drive
+    room = _VOICE_TOP - _VOICE_KNEE
+    return _VOICE_KNEE + room * (1.0 - math.exp(-(drive - _VOICE_KNEE) / room))
+
+
+def _voice_reach(loudness: float) -> float:
+    """How far the voice's places reach in music this loud (``_VOICE_REACH``)."""
+    (quiet, least), (loud, most) = _VOICE_REACH
+    return least + (most - least) * _clamp01((loudness - quiet) / (loud - quiet))
 
 
 def _motion_activity(fast: float, slow: float, gain: float) -> float:
@@ -541,6 +592,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._lanes_primed = False
         self._last_big_ts = -1.0e9
         self._sung = 0.0
+        self._choir = 0.0
+        self._recent = 0.0
+        self._breath = 0.0
         self._phrase = -1
         self._phrase_open = False
         self._phrase_started = -1.0e9
@@ -638,13 +692,14 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         """The zones the current phrase sings from."""
         zones = LANE_ZONES[VOWEL]
         start = max(0, self._phrase) * _PHRASE_PLACES % len(zones)
-        return zones[start:start + _PHRASE_PLACES]
+        return tuple(zones[(start + place) % len(zones)] for place in range(_PHRASE_PLACES))
 
-    def _hear_voice(self, *, now: float, dt: float, loudness: float) -> float:
-        """The voice's own drive this frame, 0..1, keeping the phrase: an onset of the voice opens one (level
+    def _hear_voice(self, *, now: float, dt: float, loudness: float, weight: float) -> float:
+        """The leading pair's drive this frame, 0..1 (and the choir's and the breath's), keeping the phrase: an onset of the voice opens one (level
         alone never does), a rest or a long run ends it, a held note eases off. Singing never stands taller than
         the passage it is heard in, so a quiet one stays calmer than a loud one."""
-        low, full = _SUNG_LEVEL
+        scale = max(_SUNG_LEAST, _clamp01(loudness / MUSICAL_USUAL_LOUDNESS))
+        low, full = (edge * scale for edge in _SUNG_LEVEL)
         level = min(_clamp01((self._lanes[VOWEL].level - low) / (full - low)),
                     _clamp01(loudness / MUSICAL_USUAL_LOUDNESS) ** _SUNG_PASSAGE_POWER)
         self._sung = _ema(self._sung, level, dt, _SUNG_RISE_S if level > self._sung else _SUNG_FALL_S)
@@ -657,9 +712,16 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._phrase += 1
             self._phrase_open = True
             self._phrase_started = self._phrase_heard = now
-        if not self._phrase_open:
-            return 0.0
-        return self._sung * math.exp(-max(0.0, now - onset) / _SUNG_HOLD_S)
+        lead = 0.0
+        if self._phrase_open:
+            lead = (self._sung * math.exp(-max(0.0, now - onset) / _SUNG_HOLD_S)
+                    * _voice_reach(loudness) * weight)
+        self._recent = _ema(self._recent, loudness, dt, _BREATH_S)
+        self._breath = min(_BREATH_MOST, max(0.0, loudness - self._recent) * _BREATH_SHARE,
+                           self._breath + _BREATH_RISE_PER_S * dt)
+        tired = math.exp(-max(0.0, now - self._phrase_started) / _CHOIR_HOLD_S)
+        self._choir = min(_voice_ease(lead * _CHOIR_SHARE) * tired, self._choir + _CHOIR_RISE_PER_S * dt)
+        return _voice_ease(lead * _SUNG_SHARE)
 
     def _light(self, zone: int, amplitude: float) -> None:
         if amplitude >= _PACKET_MIN_AMPLITUDE:
@@ -668,16 +730,26 @@ class SphereFrameRuntime(RetirableFrameRuntime):
     def _move_lanes(self, *, now: float, reward: float, sung: float, vocal_response: float) -> None:
         """Every lane whose attack is under way holds its place at what the attack has earned, and the phrase
         its places at the voice (its own level is its size: neither the bass nor the passage scales it)."""
+        targets = self._section_targets
+        swell = _soft_top(self._choir) if self._choir >= _PACKET_MIN_AMPLITUDE else 0.0
+        for zone in LANE_ZONES[VOWEL]:
+            if targets[zone] < swell:
+                targets[zone] = swell
         for zone in self._phrase_places():
-            self._light(zone, sung * _SUNG_SHARE * vocal_response)
-        for lane, state in enumerate(self._lanes):
+            self._light(zone, sung)
+        struck = sorted((lane for lane, state in enumerate(self._lanes) if now - state.started <= _CROWD_WINDOW_S),
+                        key=lambda lane: (lane not in VOICE_LANES, -self._lanes[lane].strength))
+        for rank, lane in enumerate(struck):
+            state = self._lanes[lane]
             if now - state.started > _LANE_ATTACK_S or state.strength <= 0.0:
                 continue
             amplitude = state.strength * _LANE_SHARE[lane] * reward
+            if rank >= _CROWD_LANES:
+                amplitude *= _CROWD_SHARE
             if lane in VOICE_LANES:
                 amplitude *= vocal_response
             for zone in self._phrase_places() if lane == VOWEL else (self._lane_place(lane),):
-                self._light(zone, amplitude)
+                self._light(zone, amplitude + (self._choir * _CHOIR_UNDER if lane == VOWEL else 0.0))
 
     def _big_moment(self, *, now: float, loudness: float, reward: float) -> bool:
         """The rare moment that moves a whole side: ``_BIG_LANES`` lanes struck hard together in very loud music."""
@@ -1137,7 +1209,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._lanes_primed = False
             for state in self._lanes:
                 state.restart()
-            self._sung = 0.0
+            self._sung = self._choir = self._recent = self._breath = 0.0
             self._phrase_open = False
             self._flux_mean = 0.0
             self._flux_dev = 0.0
@@ -1273,7 +1345,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 if fresh:
                     sources.append(source)
 
-            sung = self._hear_voice(now=now, dt=dt, loudness=level_loudness) * musical
+            sung = self._hear_voice(now=now, dt=dt, loudness=level_loudness,
+                                    weight=vocal_response * musical)
             # Authored acoustic floors are post-qualification admission gates.
             fragment_energy_floor = _clamp01(float(parameters.get("sphere_fragment_energy_floor", 0.0)))
             if musical > 0.0 and intensity >= fragment_energy_floor:
@@ -1368,7 +1441,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
 
             # Sustained passage weight follows the passage (fast up / gentle down): a loud one still
             # breathes instead of holding the largest body.
-            fullness = _body_fullness(level_loudness, intensity)
+            fullness = _body_fullness(level_loudness) * musical
             sustained_target = fullness
             if not self._fullness_initialized:
                 self._fullness_floor = fullness
@@ -1441,32 +1514,10 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 dt,
                 sustained_tau,
             )
-            size_response = max(0.0, min(2.54, float(parameters["sphere_size_response"])))
-            max_growth = min(0.42, 0.040 + 0.150 * size_response)
-            if active:
-                # The intensity is already the position in the track's own range.
-                relative_fullness = _clamp01(self._sustained_drive)
-                # Do not let near-silence calibrate itself into a false top stage.
-                relative_fullness *= _smooth_gate(self._sustained_drive, 0.04, 0.16)
-                # Four graduated stages, each beginning before the last one ends: a level
-                # between two stages would hold the body still however the music moved. The
-                # last stays hard to finish, so only the loudest music nears the largest shell.
-                stage0 = 0.16 * _smooth_gate(relative_fullness, 0.12, 0.34)
-                stage1 = 0.22 * _smooth_gate(relative_fullness, 0.26, 0.52)
-                stage2 = 0.27 * _smooth_gate(relative_fullness, 0.44, 0.72)
-                stage3 = 0.35 * _smooth_gate(relative_fullness, 0.58, 1.00)
-                staged_growth = _clamp01(stage0 + stage1 + stage2 + stage3)
-                size_target = max_growth * staged_growth
-            else:
-                relative_fullness = 0.0
-                staged_growth = 0.0
-                size_target = 0.0
-            self._size_pulse = _ema(
-                self._size_pulse,
-                size_target,
-                dt,
-                _SUSTAINED_ATTACK_S if size_target > self._size_pulse else _SUSTAINED_RELEASE_S,
-            )
+            # Near silence the body stays small.
+            relative_fullness = staged_growth = (
+                _clamp01(self._sustained_drive) * _smooth_gate(self._sustained_drive, 0.02, 0.10))
+            self._size_pulse = body_top(parameters["sphere_size_response"]) * relative_fullness
 
             tracer_enabled = active and bool(parameters["sphere_light_tracer_enabled"])
             if not tracer_enabled:
@@ -1509,26 +1560,20 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             velocity_reaction = max(0.0, min(2.0, float(parameters["sphere_rotation_speed"])))
             rotation_velocity = base_rotation_speed + velocity_reaction * self._rotation_drive
 
+        targets = self._section_targets
+        if active and self._breath > 0.0:
+            breath = self._breath
+            targets = [target if lane == VOWEL else target + breath * (1.0 - target)
+                       for target, lane in zip(targets, ZONE_LANES)]
         # Audio packets always update ``_section_targets`` immediately.  The
         # optional visual interpolation changes only rendered geometry continuity;
         # it never delays/filters onset detection or lowers authored packet strength.
         interpolate_fragments = bool(parameters["sphere_fragment_interpolation_enabled"])
         if interpolate_fragments and dt > 0.0:
-            for index, target in enumerate(self._section_targets):
-                if target == 0.0 and self._section_drives[index] < 1.0e-5:
-                    self._section_drives[index] = self._section_velocities[index] = 0.0
-                    continue
-                value, velocity = _critical_damp(
-                    self._section_drives[index],
-                    self._section_velocities[index],
-                    target,
-                    dt,
-                    _FRAGMENT_VISUAL_SMOOTH_TIME_S,
-                )
-                self._section_drives[index] = value
-                self._section_velocities[index] = velocity
+            _critical_damp(self._section_drives, self._section_velocities, targets, dt,
+                           _FRAGMENT_VISUAL_SMOOTH_TIME_S, _ZONE_STEP)
         else:
-            self._section_drives = list(self._section_targets)
+            self._section_drives = list(targets)
             self._section_velocities = [0.0] * SECTION_COUNT
 
         authored_time = max(0.0, now - self._started_at)
