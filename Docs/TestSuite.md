@@ -165,7 +165,9 @@ what settles it again and what never does, the fixed light's place, every gain a
 undrawn, and a program without it that has none of it. `test_extruded_bubble_shelf.py` covers its sunlit shelf (Ground):
 nothing of it in a scene off it, no map without Leaf Shadows, no light grid beside the map, blades cast before anything
 reads them, the rock at full shading rate under VRS, what settles the ground again, the sun where its settings put it,
-and every blade that can shadow the ledge inside the map. `test_visual_controls.py` covers the shared visual controls:
+every blade that can shadow the ledge inside the map, each ground drawn with its own packs, Kelp Density growing its one
+stand, no blurred near kelp, a map that follows 3D Detail and the rows the Studio shows on each ground.
+`test_visual_controls.py` covers the shared visual controls:
 spec admission (order, clamp, normalise, wrap), real mouse/keyboard gestures (a range handle never passes the other,
 stacked handles follow the drag, corner/centre and spoke snapping, clamping outside), wheel ignored, and the spec
 builder's build/load/collect with one save per gesture (negative control: saving on the live signal fails it). Widgets

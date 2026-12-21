@@ -242,7 +242,7 @@ vec3 stalkAt(KelpPlant k, KelpLeaf l, float u) {
 }
 float stalkRadius(KelpPlant k, float u) {
     float s = min(u / STALK_ENDS, 1.0);
-    return k.radius * mix(1.0, 0.36, s) * (1.0 - clamp((u - STALK_ENDS) / (1.0 - STALK_ENDS), 0.0, 1.0))
+    return k.radius * mix(1.0, 0.36, s) * sqrt(1.0 - clamp((u - STALK_ENDS) / (1.0 - STALK_ENDS), 0.0, 1.0))
          * (1.0 + 0.30 * (skyNoise2(vec2(s * k.height * 2.3, 31.0 * k.seed), 769u) - 0.5));
 }
 """
@@ -409,6 +409,8 @@ void main() {
         vec2 warp = vec2(skyFbm2(lean * 0.45 + 0.05 * uSurfaceTravel, 3, 859u), skyFbm2(lean * 0.45 + 7.7, 3, 863u)) - 0.5;
         float net = waterCaustics((lean + 1.5 * warp) * shelf_look.z, uSurfaceTravel * 0.45), wideNet = footprint * shelf_look.z;
         net = mix(net * net * 1.25 + 0.25 * net, 0.16, smoothstep(0.05, 0.30, wideNet));
+        // On an upright side the leaning light draws it out into streaks: there it is an even light.
+        net = mix(0.16, net, smoothstep(0.35, 0.80, lie.y));
         float web = smoothstep(0.34, 0.62, skyFbm2(lean * 0.16 + vec2(0.04 * uSurfaceTravel, 3.1), 2, 865u));
         sunlight = mix(1.0, 0.66 + 7.5 * net * (0.30 + 0.70 * web), shelf_look.y);
     }

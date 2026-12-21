@@ -84,7 +84,7 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, related tests only
   (operator, 21 Dec: no whole suite).
 - [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; the
-  official 4K timing and the visual audit are open.
+  official 4K timing and the third stage's visual audit are open.
 - [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no. Ideas beside it, not promised:
   a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one line; curve editors using
   the free height below them.
@@ -112,7 +112,7 @@ Read from the plates on 21 Dec, before any code.
 | Host | Limits it takes | What the host has left | Ceiling at 4K, RTX 4090 |
 | --- | --- | --- | --- |
 | Waveform | 1 pass (2 with the strays), 1 target, 1 sampler on the floor | about 28 of 128 passes, 6 of 12 targets, 12 of 16 floor samplers | shadow 0.25 ms; the whole mode 2.4 ms, today's dearest preset |
-| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 7 of its 16 | 49 of 128 passes, 6 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
+| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 6 of its 16 | 83 of 128 passes (it uses 45), 5 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
 
 Off, neither host has the pass, the target or the sampler.
 
@@ -320,3 +320,21 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
     wider and fewer to a stalk, with plainer veins; the surface has no large clear windows of sky (tried as flat
     patches: they read as ice floes); the ledge's far end sinks into the water sooner; the big bubble's rim is thinner
     and less bright; the bead columns are finer and more even. The rock itself does not cast.
+- [~] **Canopy Cut, third stage** (22 Dec, a candidate, after both audits rejected the second; no official timing).
+  Stills and crops before and after: `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261222_third_stage/`.
+  - **Shelf with DLSS or FSR was refused by the core**: its settings named a pass its program lacks. Fixed where they
+    are made, and either ground is now admitted by the core at every render method in a test.
+  - **The picture**: one stand from one crevice, stalks unbroken into their blades; shadows in broad lenses that fan
+    from its foot, blue-grey; a few chipped slabs and boulders with stone that is not drawn out down their sides; a
+    clean far edge with no band behind it; the shadow on a blade smooth.
+  - **Causes removed**: dark rhombi were cracks narrower than the ground's grid, one node each; glowing dots were the
+    preset's few specks and the leaves' margin beads; hairlines were the stone tile's straight splits.
+  - **Controls**: the Studio hides on the shelf what it does not read, and shows the valley's rows under Deep Light.
+  - **Still short of the plate**: caustics are a more regular net; the surface has no large clear windows; the big
+    bubble's rim is thinner; the bead columns are finer; the shadows run flatter than the plate's wide fan; the ledge's
+    far right fades into the water; our blades twist less. The rock itself does not cast.
+  - **Left in the picture**: a small serrated patch in the shaded rock fold near (830, 2060) of the 4K still, and a fine
+    dither in the shadows' soft edges at 3x.
+  - **Side defect, cause not found**: lone pure black pixels, 2 in one turned view at 1672 x 936, none there with Bead
+    Chains at 0, none in the final 4K still. The beads' glass is suspected; it is shared with the other presets, where
+    this was not looked for beyond one still of the valley (none).
