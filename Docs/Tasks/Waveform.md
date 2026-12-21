@@ -188,10 +188,10 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
   - **Auto Orbit** has an Orbit Width: 35 degrees to each side as before, 180 goes all the way round. Its speed is now
     the degrees a second it says (it was a fifth of that; off in every shipped preset).
   - **The front is untouched**: up to 35 degrees either side 52 of 56 frames are the same, four differ by one pixel by
-    one level. **The back is the front mirrored.** Between them, by how square the camera looks at the ribbons:
-    the ribbons fade out to both sides before the camera and before the far plane, their light eases to a sixth (every
-    fold lies on one line there), and the mist's thick side turns with the camera (`ribbon_ends`, `mist_away`). A camera
-    looking down needs little or none of it.
+    one level. **The back is the front mirrored.** Between them, by how square the camera looks at the ribbons: the
+    ribbons fade out to both sides (from a sixteenth of the camera's distance, gone by a third), their light eases to a
+    tenth (every fold lies on one line there), and the mist's thick side turns with the camera (`ribbon_ends`,
+    `mist_away`). A camera looking down needs little or none of it.
   - **The music hears the same view from every side**: the pulse's birth edge, the lift's ceiling and Auto-Zoom's bounds
     are read from the camera held at 35 degrees (`heard_view`); Follow Pulse's slide eases away end-on.
     - **A vertical pan** (a drag up or down, Pan Y in the Studio, Pan Up and Down) did nothing in this mode: the
@@ -201,9 +201,17 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
   - Every new control driven through the real Studio on Shadow Theatre, 21 Dec (Flow's nine, Key Light's seven, Camera's
     four, the cloth's three, Surface Texture): each changes the picture, and an undo brings the value and the picture
     back exactly. The material tiles keep the light that shades a cloth.
-  - [ ] Judge it moving: Auto Orbit at 180, a held key and a drag, on recorded music; the light through the end-on view.
+    - **Turned a degree at a time round one moment** (all nine presets, 21 Dec): no jump anywhere, after one fault was
+    mended. The ribbons' level projection (`axial_clip`) has no meaning along them, and the key light's shadow, moved
+    along the ribbons to stay under the drawn ones, ran off: a dark slab on the floor from 87 to 93 degrees, which a
+    still at exactly 90 did not show. The projection now eases into the true perspective between 35 and 65 degrees
+    (`axial_share`). Preset 7 was a white ball end-on; the shorter fade shows its ribbons again.
+  - [ ] Judge it moving with the music: Auto Orbit at 180, a held key and a drag.
   - [ ] The key light stays where it is in the world, so from behind a shadow falls away from the camera. Judge whether
     that reads, or whether the light may follow the camera as an option.
+- [ ] **Where the Studio's controls sit and how they are shown** (operator, 21 Dec: "do a UX pass for where each control
+  is placed and how it is shown some are poorly arranged/placed"): every Waveform page, its groups, order, conditions
+  and units. The operator allows changes to the presets where one would help.
 - [ ] Stable eye height above the floor, approach/retreat and orbit, waveform always in view and no
   escape into ugly areas.
 - [ ] Admit a genuinely near-flat tilt with visible floor.

@@ -24,7 +24,7 @@ import numpy as np
 from rendering.native.light_fit import box_corners, fit_light, light_block
 from core.ribbon_continuation import continuation_bounds, frustum_axial_span
 from core.waveform_ribbon_scene import FLOOR_CONTACT, SPEC
-from core.waveform_ribbon_view import MIRROR_PLANE_Y, axial_w_row, mist_away, ribbon_ends
+from core.waveform_ribbon_view import MIRROR_PLANE_Y, axial_share, axial_w_row, mist_away, ribbon_ends
 from rendering.gl_programs.mist import FOG_OFF
 from rendering.gl_programs.scene3d import scene_samples
 from rendering.gl_programs.reflection import mirror_view
@@ -178,6 +178,16 @@ def history_mvp(matrix, mirror):
     return matrix if mirror is None else matrix @ mirror
 
 
+def _drawn_span(matrix, transverse):
+    """The history-axis x span a clip matrix's frame can show of the ribbons (their y and z in ``transverse``), as they
+    are drawn: a side plane by the axial projection's w (``axial_w_row``), by the true one's once the ribbons run into
+    the picture, and the wider of both while one eases into the other."""
+    share = axial_share(matrix)
+    spans = [frustum_axial_span(matrix, transverse, row) for row, used in ((axial_w_row(matrix), share > 0.),
+                                                                          (None, share < 1.)) if used]
+    return min(low for low, _high in spans), max(high for _low, high in spans)
+
+
 def _held(span, reach):
     """``span`` inside ``reach`` to either side of the middle."""
     return tuple(min(max(edge, -reach), reach) for edge in span)
@@ -235,12 +245,11 @@ def frame_geometry(packet, *, capacity, now, travel, recipe, size, view, project
     ribbon_mvp = tuple((projection @ ribbon_view).flatten(order='F'))
     continuation_origin = tuple(np.asarray(packet.world_origin)+scroll[:3, 3])
     transverse = continuation_bounds(packet, scroll[:3, 3], recipe.material.cross_curve)
-    # The span is culled as the ribbons are drawn: their x by the axial projection's w (``axial_w_row``).
     main = projection@history_view
-    main_span = frustum_axial_span(main, transverse, axial_w_row(main))
+    main_span = _drawn_span(main, transverse)
     mirrored = mirror_view(view, MIRROR_PLANE_Y)
     reflected = projection@(mirrored if mirror is None else mirrored@mirror)
-    reflected_span = frustum_axial_span(reflected, transverse, axial_w_row(reflected))
+    reflected_span = _drawn_span(reflected, transverse)
     back = view[2, :3]
     ends = ribbon_ends(back, np.linalg.inv(view)[:3, 3])
     span = _held((min(main_span[0], reflected_span[0]), max(main_span[1], reflected_span[1])), ends[1])

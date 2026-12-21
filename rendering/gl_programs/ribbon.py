@@ -22,7 +22,7 @@ from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, S
 from rendering.gl_programs.mist import MIST_GLSL
 from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL, SCENE_OIT_GLSL
 from rendering.gl_programs.light_view_glsl import LIGHT_THROUGH_GLSL, LIGHT_VIEW_GLSL
-from core.waveform_ribbon_view import AXIAL_RATIO, AXIAL_REST, AXIAL_REST_PACKET
+from core.waveform_ribbon_view import AXIAL_ACROSS, AXIAL_RATIO, AXIAL_REST, AXIAL_REST_PACKET
 
 #: Every ribbon-attached point's projection (``core.waveform_ribbon_view.axial_clip``, its arithmetic and its
 #: owner): screen x at the depth of the reference line beside the point (the rest axis's foot on the mirror plane),
@@ -33,11 +33,13 @@ from core.waveform_ribbon_view import AXIAL_RATIO, AXIAL_REST, AXIAL_REST_PACKET
 def axial_clip_glsl(rest):
     return f"""
 const float AXIAL_LEAST={AXIAL_RATIO[0]!r}, AXIAL_MOST={AXIAL_RATIO[1]!r};
-const vec2 AXIAL_REST=vec2({float(rest[0])!r},{float(rest[1])!r});
+const vec2 AXIAL_REST=vec2({float(rest[0])!r},{float(rest[1])!r}), AXIAL_ACROSS=vec2({AXIAL_ACROSS[0]!r},{AXIAL_ACROSS[1]!r});
 vec4 axialClip(mat4 mvp, vec3 p) {{
     vec4 clip=mvp*vec4(p,1.0);
     float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
-    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,AXIAL_LEAST,AXIAL_MOST);
+    vec3 side=vec3(mvp[0][0],mvp[1][0],mvp[2][0]);  // the camera's sideways direction
+    float share=smoothstep(AXIAL_ACROSS.x,AXIAL_ACROSS.y,abs(side.x)/length(side));
+    if(rest>0.0 && clip.w>0.0) clip.x*=mix(1.0,clamp(clip.w/rest,AXIAL_LEAST,AXIAL_MOST),share);
     return clip;
 }}
 vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {{

@@ -160,11 +160,13 @@ vec2 floorGiveGradient(vec2 xz) {
 }
 
 const float AXIAL_LEAST=0.5, AXIAL_MOST=2.0;
-const vec2 AXIAL_REST=vec2(-2.0,0.0);
+const vec2 AXIAL_REST=vec2(-2.0,0.0), AXIAL_ACROSS=vec2(0.42,0.81);
 vec4 axialClip(mat4 mvp, vec3 p) {
     vec4 clip=mvp*vec4(p,1.0);
     float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
-    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,AXIAL_LEAST,AXIAL_MOST);
+    vec3 side=vec3(mvp[0][0],mvp[1][0],mvp[2][0]);  // the camera's sideways direction
+    float share=smoothstep(AXIAL_ACROSS.x,AXIAL_ACROSS.y,abs(side.x)/length(side));
+    if(rest>0.0 && clip.w>0.0) clip.x*=mix(1.0,clamp(clip.w/rest,AXIAL_LEAST,AXIAL_MOST),share);
     return clip;
 }
 vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {

@@ -33,6 +33,11 @@ AXIAL_REST_PACKET = (AXIAL_REST[0] - PACKET_REST[0], AXIAL_REST[1] - PACKET_REST
 #: stay near 1 (about 1 +- 0.05 at the authored distance); the bound only keeps a point finite whose axis point is at
 #: the eye's plane.
 AXIAL_RATIO = (.5, 2.)
+#: The axial projection holds while the ribbons run across the picture, and has eased into the true perspective before
+#: they run into it (there is no sideways parallax to take out there, and a shadow moved along them to stay under the
+#: drawn ribbon would run off). By the share of the camera's sideways direction lying along them, |cos turn|: all of it
+#: to 35 degrees and a little past, none from 65.
+AXIAL_ACROSS = (.42, .81)
 
 
 def axial_w_row(matrix, rest=AXIAL_REST):
@@ -41,6 +46,14 @@ def axial_w_row(matrix, rest=AXIAL_REST):
     so culling follows the drawn frame exactly."""
     row = np.asarray(matrix, float)[3]
     return np.array((row[0], 0., 0., row[1] * rest[0] + row[2] * rest[1] + row[3]))
+
+
+def axial_share(matrix):
+    """How much of the axial projection a clip matrix's camera draws with (``AXIAL_ACROSS``), 0 to 1."""
+    row = np.asarray(matrix, float)[0, :3]
+    across = abs(float(row[0]))/max(float(np.linalg.norm(row)), 1e-12)
+    part = min(max((across-AXIAL_ACROSS[0])/(AXIAL_ACROSS[1]-AXIAL_ACROSS[0]), 0.), 1.)
+    return part*part*(3.-2.*part)
 
 
 def axial_clip(matrix, points, rest=AXIAL_REST):
@@ -60,7 +73,8 @@ def axial_clip(matrix, points, rest=AXIAL_REST):
     rest = np.c_[points[:, 0], ones] @ axial_w_row(matrix, rest)[[0, 3]]
     admitted = (rest > 0.) & (clip[:, 3] > 0.)
     ratio = np.clip(clip[:, 3] / np.where(admitted, rest, 1.), *AXIAL_RATIO)
-    clip[:, 0] *= np.where(admitted, ratio, 1.)
+    share = axial_share(matrix)
+    clip[:, 0] *= np.where(admitted, 1.-share+ratio*share, 1.)
     return clip
 
 
@@ -73,7 +87,7 @@ END_ON = (.78, .15)
 #: Straight along the ribbons, how far from the middle they begin to fade and are gone, in shares of the camera's own
 #: distance along them (the near end stops short of the camera, the far one before it is a cut tube); no nearer than
 #: END_LEAST units. And the share of their light left: every fold lies on one line then, and all of it added to white.
-END_FADE, END_LEAST, END_LIGHT = (.2, .62), 12., .16
+END_FADE, END_LEAST, END_LIGHT = (.06,.32), 12., .1
 #: Where Follow Pulse's slide along the ribbons has eased away: along them it only comes closer, and has no bound.
 TRUCK_YAW = math.radians(65.)
 

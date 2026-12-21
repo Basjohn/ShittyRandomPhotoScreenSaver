@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from core.ribbon_continuation import frustum_axial_span
-from core.waveform_ribbon_view import (AXIAL_REST, MIRROR_PLANE_Y, PACKET_REST, axial_clip, axial_w_row,
+from core.waveform_ribbon_view import (AXIAL_REST, MIRROR_PLANE_Y, PACKET_REST, axial_clip, axial_share, axial_w_row,
                                        physical_view, visible_span)
 from rendering.gl_programs.reflection import mirror_matrix
 from tests._visualizer_frozen_settings import frozen_visualizer_settings
@@ -163,3 +163,43 @@ def test_each_program_takes_the_reference_in_its_own_matrixs_frame():
     for text in (ribbon_bursts.VERTEX, waveform_beads.GLASS_VERTEX, waveform_beads.GLASS_FRAGMENT,
                  waveform_beads.HALO_VERTEX):
         assert world in text and packet not in text
+
+
+def test_it_eases_into_the_true_perspective_before_the_ribbons_run_into_the_picture():
+    """All of it up to 35 degrees of turn either side and in the mirror behind, none from 65, never a jump between."""
+    turned = [float(degrees) for degrees in range(0, 361)]
+    share = [axial_share(_camera(degrees / 35.)[0]) for degrees in turned]
+    for degrees, part in zip(turned, share, strict=True):
+        square = min(degrees % 180., 180. - degrees % 180.)
+        assert part == 1. if square <= 35. else part == 0. if square >= 66. else 0. < part <= 1., degrees
+    assert max(abs(b - a) for a, b in zip(share, share[1:])) < .08
+    matrix, _span = _camera(90. / 35.)
+    around = np.random.default_rng(5).uniform((-15., 0., -3.), (15., 6., 3.), (200, 3))
+    assert np.allclose(axial_clip(matrix, around), _plain(matrix, around))
+
+
+@pytest.mark.parametrize('degrees', (0., 35., 50., 60., 80., 88., 89.5, 90., 91., 120., 180.))
+def test_a_drawn_ribbon_never_strays_far_from_where_it_stands(degrees):
+    """The key light's shadow is moved along the ribbons to stay under the drawn ribbon. Looking along them there was
+    next to no distance on screen to the unit, so it ran far off and the floor went dark (21 Dec, from 87 degrees)."""
+    matrix, _span = _camera(degrees / 35.)
+    rng = np.random.default_rng(7)
+    points = np.c_[rng.uniform(-14., 14., 400), rng.uniform(0., 7., 400), rng.uniform(-4., 4., 400)]
+    drawn, true = axial_clip(matrix, points), _plain(matrix, points)
+    shown = np.all(np.abs(drawn[:, :2]) <= drawn[:, 3:4], axis=1) & (true[:, 3] > 1.)
+    assert shown.any()
+    seen = drawn[:, 0] / true[:, 3]
+    moved = (seen * true[:, 3] - true[:, 0]) / (matrix[0, 0] - seen * matrix[3, 0])
+    assert np.abs(moved[shown]).max() < 3.
+
+
+@pytest.mark.parametrize('degrees', (0., 35., 45., 55., 64., 75., 90., 125., 180.))
+def test_the_culled_span_holds_every_drawn_point_at_any_turn(degrees):
+    from rendering.quick.scene3d.waveform_plan import _drawn_span
+    matrix, _span = _camera(degrees / 35.)
+    low, high = _drawn_span(matrix, ((0., 6.), (-4., 4.)))
+    rng = np.random.default_rng(11)
+    points = np.c_[rng.uniform(-150., 150., 20000), rng.uniform(0., 6., 20000), rng.uniform(-4., 4., 20000)]
+    drawn = axial_clip(matrix, points)
+    shown = points[np.all(np.abs(drawn[:, :3]) <= drawn[:, 3:4], axis=1), 0]
+    assert len(shown) and low - 1e-6 <= shown.min() and shown.max() <= high + 1e-6
