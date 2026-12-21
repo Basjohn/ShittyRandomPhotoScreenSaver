@@ -227,13 +227,23 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
   and fixed for every Studio: percent settings read `0.70` beside tooltips that quote percents; value boxes now say what
   the control's own text says. Left as designed: Shadow or Light Strength dragged through 0 builds the program's other
   form once, so presets that cast nothing carry no shadow pass.
-- [ ] **Judge the reactivity afresh, after the settings audit** (operator, 21 Dec: "you probably shouldn't test the
+- [~] **Judge the reactivity afresh, after the settings audit** (operator, 21 Dec: "you probably shouldn't test the
   reactivity and pixel proofs on waveform given the extensive intentional changes we've made. Reactivity should be
   judged again [on] our reactivity knowledge and simulated real music clips with a clear focus on not pinning, big
   swings and motion speeds noticably changing throughout a song"). No comparison with old pictures or old traces: every
   preset and Shadow Theatre on the recorded clips, by the method of `Docs/Guides` and the reactivity notes; nothing at
   its ceiling for long, wide swings between quiet and loud, and travel, roll and swell visibly quicker and slower
-  through a song.
+  through a song. Judged 21 Dec on nine recorded songs back to back (`reactivity/20261221_fresh`, `judge.txt`):
+  - *Pinned:* Height in presets 1, 3, 4 and 8. Their Height row listens to the bass at 1.3-1.7 times its strength, so in
+    loud songs it sits at 0.88-0.92 of its drive (preset 3 in every song); presets 2, 5, 6 and 7 listen to loudness and
+    range over 0.0-0.8. Those four rows were set by hand in the Studio: the operator's to change.
+  - *Swing:* size 1.3-5.3 times between quiet and loud inside a song; preset 7 widest, preset 3 least.
+  - *Speed:* roll changes 1.6-2.7 times in every song. Travel does not change at all in presets 1-3 and 5-8 (both
+    Stream Speed handles stand together); its follower works (0.1-0.9 over the songs, preset 4 uses it a little).
+  - *Shadow Theatre* was the weakest: pinned like preset 1, beats 6-16 % of its size, one travel speed. Its Height row
+    follows loudness now, its travel runs 1.3-3.0, beats bend, lift and breathe: size 1.8-2.5 times within a song
+    (1.3-1.8), beats 12-24 % (8-13 %), at the height ceiling at most 15 % of the loudest song, curves no sharper than
+    before. Below a travel of about 1.3 a quick beat packs its bumps into a regular ripple: the slow end stays there.
 - [~] **More sections in the Studios' top bar** (operator, 21 Dec, with a picture of Waveform's four tabs in a mostly
   empty bar: "Plenty of room for more control sections in the bar as well, applies to all studios but this one the most
   it seems"). Built 21 Dec (candidate, the operator has not seen it): one page table for all nine Studios

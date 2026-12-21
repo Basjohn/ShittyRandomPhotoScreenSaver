@@ -44,13 +44,13 @@
         "waveform_ribbon_bead_speed_reactivity": 0.5,
         "waveform_ribbon_bend": [
           0.0,
-          0.3
+          2.4
         ],
         "waveform_ribbon_bloom": [
           0.03,
           0.03
         ],
-        "waveform_ribbon_breathing": 0.7,
+        "waveform_ribbon_breathing": 0.85,
         "waveform_ribbon_camera_fov": 6,
         "waveform_ribbon_camera_position": [
           0.0,
@@ -69,7 +69,7 @@
         "waveform_ribbon_gather_lean": -0.15,
         "waveform_ribbon_gather_fan": 0.75,
         "waveform_ribbon_gather_sink": 1.0,
-        "waveform_ribbon_gather_arch": 0.5,
+        "waveform_ribbon_gather_arch": 0.3,
         "waveform_ribbon_count": 3,
         "waveform_ribbon_damping": 0.6,
         "waveform_ribbon_depth": [
@@ -111,7 +111,10 @@
           0.02,
           0.02
         ],
-        "waveform_ribbon_flow_speed": 1.6,
+        "waveform_ribbon_flow_speed": [
+          1.3,
+          3.0
+        ],
         "waveform_ribbon_fog_clearance": [
           0.3,
           0.3
@@ -144,7 +147,7 @@
         "waveform_ribbon_gradient_share": 0.0,
         "waveform_ribbon_height": [
           0.1,
-          3.0
+          2.6
         ],
         "waveform_ribbon_height_mode": "Dynamic Height Shift",
         "waveform_ribbon_height_swell": 0.12,
@@ -153,12 +156,12 @@
           1.0
         ],
         "waveform_ribbon_idle_motion": 0.35,
-        "waveform_ribbon_impulse": 2.0,
+        "waveform_ribbon_impulse": 2.6,
         "waveform_ribbon_input_gain": 1.0778455284552833,
         "waveform_ribbon_kick_accent": 0.7,
         "waveform_ribbon_lift": [
           0.0,
-          0.2
+          0.6
         ],
         "waveform_ribbon_light": [
           0.75,
@@ -557,16 +560,16 @@
               1.0
             ],
             [
-              1.6896551724137931,
-              1.0
+              0.35,
+              1.3
             ],
             [
               0.0,
               1.0
             ],
             [
-              1.2605363984674325,
-              1.6
+              1.6,
+              1.9
             ],
             [
               0.0,
@@ -953,7 +956,7 @@
         "waveform_ribbon_tilt_shift": true,
         "waveform_ribbon_torsion": [
           0.0,
-          0.1
+          0.2
         ],
         "waveform_ribbon_travel_direction": "Left To Right",
         "waveform_ribbon_twist": [
