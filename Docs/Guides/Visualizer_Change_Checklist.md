@@ -11,6 +11,9 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
 - [ ] New work is placed by the native-core-first rule (`Docs/Guardrails.md`): what draws, places or derives the picture
       is a pack or compute entry in the core, what only Settings decide runs once a change, and Python sends the record.
 
+- [ ] A changed shader text is baked (`tools/regen_qrc.py --shaders`) and its packs committed with it: without that the
+      picture stays the old one, in every check and in the build.
+
 ## Preset and settings schema coherence (historical regression consolidation)
 
 - [ ] Per-mode curated slot label, editable filename, embedded slot metadata, persisted CUSTOM snapshot and runtime

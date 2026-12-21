@@ -136,6 +136,9 @@ assert settings.get("widgets.foo.position") == expected
 Better still, when the behavior being tested does not care about the exact authored value, assert the relevant schema or
 relationship instead.
 
+A limit is a value like any other: import it or read it from the source that enforces it, never type it into the test
+(a test held the core to 48 passes long after the core allowed 128, and read as a failure of new work).
+
 Tests whose purpose is **default authority itself** may compare all consumers to the canonical default. The canonical
 source is still the expected-value owner.
 

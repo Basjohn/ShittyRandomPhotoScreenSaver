@@ -120,14 +120,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (20 Dec):** the Render Method's DLSS and FSR, the settings architecture and the tools' move onto
+- **Where it stands (21 Dec):** the Render Method's DLSS and FSR, the settings architecture and the tools' move onto
   Vulkan have landed (git history; [Upscalers_DLSS_FSR](Docs/Guides/Upscalers_DLSS_FSR.md),
   [Settings_Architecture](Docs/Architecture/Settings_Architecture.md),
   [Vulkan_Tool_Migration](Docs/Guides/Vulkan_Tool_Migration.md) hold what they decided). The in-process suite runs on
-  Vulkan too (20 Dec, green at three batches at a time). Left: box 10's primitives. Open defects are in
-  [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec). [Settings
-  architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step that
-  touches settings, new primitives' controls included.
+  Vulkan too (20 Dec, green at three batches at a time). The Vulkan path's waste is audited and taken out (21 Dec, box
+  8), and what it taught stands in the [primitive
+  rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich). Left: box 10's primitives, N4.h's shadows
+  first. Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19
+  Dec). [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every
+  step that touches settings, new primitives' controls included.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
@@ -163,9 +165,9 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside affected work. Controls and
   primitives take priority. Retain Extruded Bubble (8.4), Neon Lake (8.3), settings and GPU gates and the [native
   checks](Docs/Tasks/NativeChecks.md) for later performance work. **21 Dec:** the [waste
-  audit](Docs/Tasks/Vulkan_Waste_Audit.md) of the Vulkan path and the native core: nine findings landed (Neon Lake 18-36
-  % less on the card, Night Water 19, Ember Drift's glass up to half the frame); `[~]` the bubbles' lens past the
-  frame's edge (clips with the operator); open are Kelp's small triangles.
+  audit](Docs/Tasks/Vulkan_Waste_Audit.md) of the Vulkan path and the native core is closed: nine findings landed (Neon
+  Lake 25-40 % less on the card, Night Water 19, Ember Drift's glass up to half the frame), Kelp's small triangles tried
+  and left; `[~]` the bubbles' lens past the frame's edge (clips with the operator).
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
 - [ ] **13 — Studio essentials only.** Keep the remaining

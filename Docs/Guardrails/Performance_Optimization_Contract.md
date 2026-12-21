@@ -420,6 +420,10 @@ Before editing production code for performance:
 - [ ] State which owner remains after the change.
 - [ ] Confirm the change does not violate any golden invariant in section 2.
 - [ ] Prefer one bounded mechanism change so before/after evidence remains attributable.
+- [ ] **Fix the cause, not the place it was seen.** When a fault or a waste is found in one scene, name what makes it
+      happen and look for it in the other presets and modes before writing the fix. The lens fix of 19 Dec was held to
+      Kelp's water surface, where the fault was first seen; every other bubble kept it until the operator found it again
+      two days later. A marked picture (what falls back, in red) shows it where the eye does not.
 - [ ] If the proposal is “lower cadence”, “add debounce”, “coalesce more”, “shrink response”, “change GC threshold”,
       “drop history”, “reduce cache” or “add fallback”, require a stronger mechanism-specific proof before proceeding.
 
@@ -430,6 +434,9 @@ After the change:
 - [ ] Visual behavior/reactivity physically remains correct at canonical and relevant extreme geometry.
 - [ ] Visualizer logical revisions/source/snapshot age remain healthy.
 - [ ] Bubble integration/freshness and R-69 remain intact when Bubble is affected.
+- [ ] A saving that leaves out what is not seen was compared with the camera moving: Auto Rotate and the hand's orbit to
+      their ends, the widest and narrowest views, the eye moved, the music moving the scene (operator, 21 Dec: "Cameras
+      are NOT fixed").
 - [ ] No queue/backlog/fallback/new cadence owner appeared.
 - [ ] p95/p99/max or severe-gap behavior improved or remained healthy under the same load class.
 - [ ] Resource counts plateau across recreation/soak where relevant.

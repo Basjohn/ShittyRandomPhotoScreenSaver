@@ -417,7 +417,11 @@ branches while any are still candidate recovery sources; `main` and tags are not
 here. Before recording a branch as merged with `git merge -s ours`, run `git log --oneline main..<branch>`: it must list
 only that branch's own commits, whose content is already on main. If it lists another branch's commits (an agent merged
 a work-in-progress branch), never use `-s ours`: git would then treat those commits as merged and silently drop them
-from the later real merge. Never remove an agent worktree with a bare `git worktree remove --force`: its evidence is
+from the later real merge. **A throwaway worktree of your own** (an old core
+held open for a comparison) gets the same links in `.artifacts/` from the checkout hook (`evidence`, `scratch`, `webp`):
+remove those three links by name first, then `git worktree remove` it, since a removal on Windows can delete through a
+link. Its `release/native_module` is copied in by hand when it stands on another drive. Never remove an agent worktree
+with a bare `git worktree remove --force`: its evidence is
 untracked and is deleted for good (the 1C.4 comparison sheets were lost that way on 12 Nov). Trim the copied evidence to
 what the report cites afterwards. `git pull --rebase=merges` can fail on a long merge-commit subject ("Filename too
 long" on `refs/rewritten/...`): `git rebase --abort`, then fetch and push or merge origin instead.

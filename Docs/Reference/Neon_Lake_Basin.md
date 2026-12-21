@@ -4,8 +4,8 @@
 also gives us a much nicer starting line for water deformation later." The seventh pass (Water Reaction, the skyline
 sheet fix; evidence `.artifacts/evidence/visualizers/shockwave_grid/fidelity/20261106_fidelity/pass7/`) is the accepted
 look. The remaining gaps it recorded against the goal mocks (whole-scene high-react look, net hue, dot field, far-shore
-line) are future enhancements, not acceptance failures. Water deformation (`Docs/Tasks/Design/README.md`, S3D-4 dynamic surface field)
-starts from this baseline. The camera step on real music stays open in `Docs/Tasks/Watchlist.md`.
+line) are future enhancements, not acceptance failures. Water deformation (`Docs/Tasks/Design/README.md`, S3D-4 dynamic
+surface field) starts from this baseline. The camera step on real music stays open in `Docs/Tasks/Watchlist.md`.
 
 **23 October addendum (not yet visually accepted):** the [operator
 reconciliation](2026-10-23_Operator_EB_Neon_Settings_Reconciliation.md) requires camera/control-hint parity with
@@ -18,8 +18,8 @@ Plan](../../Current_Plan.md) owns status.
 Neon Lake replaces the flat Shockwave Grid picture. The stable mode ID and settings prefix remain `shockwave_grid` and
 `shockwave_grid_*`; as a framed 3D Visualizer its CUSTOM layout profile is the same shared `planar` profile used by
 framed 2D modes. The operator accepted the existing mode and its existing graphics/behavior baseline; it is an accepted
-baseline in `Current_Plan.md` Accepted baseline with no live tasks. Its future water/brush/glow extensions below are **not**
-retroactive acceptance failures. The supplied low/high mock in
+baseline in `Current_Plan.md` Accepted baseline with no live tasks. Its future water/brush/glow extensions below are
+**not** retroactive acceptance failures. The supplied low/high mock in
 `Docs/Future_Work/Additional_Future_Transitions_Package.zip` (removed from the tree on 5 November; source control keeps
 it) is concept provenance, **not** the accepted artistic reference. The **operator's current** Preset 1 is the working
 visual comparison, not a frozen baseline; the operator may change it whenever desired.
@@ -28,10 +28,10 @@ Neon Lake is the **reference implementation** for a reusable **framed 3D interna
 copy its special-case view code into each future mode. The shared opt-in capability is the current camera owner for
 framed 3D visualizers. Preserve this mode's authored landscape angles, existing Settings/presentation pose and
 card/CUSTOM behavior while other modes supply their own bounds and visual target. Current acceptance is the accepted
-baseline (`Current_Plan.md` Accepted baseline); the existing Preset 1 remains the working visual reference while six new experimental
-presets are temporary and may all be rejected. Every preset remains operator-editable, including Preset 1 and all six
-experiments. The historical audio-reactivity acceptance gate included deterministic and operator real-music recordings;
-future additions retain those evidence requirements but do not reopen the accepted baseline.
+baseline (`Current_Plan.md` Accepted baseline); the existing Preset 1 remains the working visual reference while six new
+experimental presets are temporary and may all be rejected. Every preset remains operator-editable, including Preset 1
+and all six experiments. The historical audio-reactivity acceptance gate included deterministic and operator real-music
+recordings; future additions retain those evidence requirements but do not reopen the accepted baseline.
 
 ## Card, scene pose and input
 
@@ -493,12 +493,12 @@ plan.
 
 ## Continuous sky, terrain visibility and conditional Glow Settings
 
-The sky paints continuously across the framed card. The depth-only terrain prepass subtracts
-sky/emission according to `basinDistanceFade` coverage, and body visibility is tested against
-the **same** actual terrain depth. The landscape, vertices, glass, sky and celestial body must
-share one opacity/depth truth. A detached horizontal alpha strip, background wallpaper showing
-through opaque mountains or far geometry glowing after its surface faded is a regression.
-No second render target, geometry authority, body mesh, timer or opacity control is admitted.
+The land's depth is laid first, a hair behind the land (`PREPASS_BEHIND`), and the sky, its body and its shafts' source
+are drawn at the far plane only where no land stands, tested against that **same** actual terrain depth. The land covers
+all it stands before (`basinDistanceFade` is 1): land that faded would show nothing behind it. The landscape, vertices,
+glass, sky and celestial body must share one opacity/depth truth. A detached horizontal alpha strip, background
+wallpaper showing through opaque mountains or far geometry glowing after its surface faded is a regression. No second
+render target, geometry authority, body mesh, timer or opacity control is admitted.
 
 Glow controls sit beside what they light: **Surface Glow**, **Ridge Light Response** and **Water Line Glow** (colour and
 strength) under Glow; **Celestial Halo** (Intensity/Reactivity) and **Light Rays** (Strength/Colour) under Sun & Moon;

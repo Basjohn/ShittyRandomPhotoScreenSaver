@@ -119,8 +119,10 @@ a faint reflection, leaves and stones of a few pixels a triangle.
    surfaces (it took two fifths off Extruded Bubble's water and three quarters off its shafts). Edges, lines and
    highlights stay at full rate.
 7. **Triangles are several pixels across, and drawn front to back.** The card shades four pixels at a time, so a
-   two-pixel triangle pays double. Thin the mesh with distance, and leave out what is off screen: Neon Lake builds five
-   to twelve triangles for each one on screen. Send a mesh whose triangles share corners with `weld`.
+   two-pixel triangle pays double. Choose the mesh's spacing for that before the look is judged: thinning it later
+   changes the picture (Kelp's rock). Send a mesh whose triangles share corners with `weld`. Before a corner is worked
+   out, ask whether anything there could be in view, at any height and from this frame's camera, which users orbit by
+   hand and by Auto Rotate (Neon Lake's `basinUnseen`: eleven of twelve triangles stand out of view).
 8. **Declare only what is read**: mip levels, extra attachments. Each is an image of the frame's size and a pass that
    fills it. A capture's depth and a run's merged samples are made by themselves for the pass that names them, and a
    prefilter step takes the `deepest` level its cube is read at.
@@ -133,6 +135,12 @@ a faint reflection, leaves and stones of a few pixels a triangle.
    once a frame), never the pixel straight behind, which draws a cut.
 11. **Keep the frame record small.** Each field a pass reads is copied into its block every frame. That is cheap (16 us
     for Extruded Bubble's 164) because names are settled when the program is built: never look one up in a frame.
+
+12. **Two passes never land on the same depth by themselves.** A driver works one sum out differently in two pipelines,
+    even from one vertex stage, so a pass that must meet another's depth fails in specks and holes, on this card or on
+    the next one (Neon Lake's land, Kelp's leaves, 21 Dec). Set the first pass behind by more than that differs, with a
+    stage of its own (`PREPASS_BEHIND`), and test the second with less-or-equal. Depth first pays only where what it
+    hides is dear to shade: it saved Neon Lake's surface and its sky, and nothing for Kelp's leaves.
 
 **The check, before the first look goes to the operator:** `tools/visualizer_replay/native_pass_waste.py` on a take with
 the primitive on. Every new pass states its milliseconds beside the share of the picture it changes, at a quiet and at a

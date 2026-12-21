@@ -10,10 +10,11 @@ several rounds of timing: timers show what a step costs, never that its result i
 on against pixels kept, the pipeline's targets and passes, the core's processor and memory churn, its structure, and
 what a future primitive must know to stay cheap. The lead audits; no agent does.
 
-**21 Dec: nine of eleven findings are in the core or the mode.** Eight leave every compared frame the same: on the card
-Night Water costs 19 % less, Neon Lake 18-36, Waveform 7-11, Kelp 10, and the render thread's work a frame is a fifth to
-a third of what it was. The ninth, the glass (1), the operator judged on clips: Ember Drift costs up to half as much.
-Open: 8 (trials) and 5's off-screen ground.
+**21 Dec: closed.** Nine of eleven findings are in the core or the mode, two were measured and left (7, 8). On the card
+Neon Lake costs 25-40 % less, Night Water 19, Waveform 7-11, Kelp 10, and the render thread's work a frame is a fifth to
+a third of what it was, with every compared frame the same but for the grain of Neon Lake's light on the water (5). The
+glass (1) the operator judged on clips: Ember Drift costs up to half as much. Only the lens past the frame's edge still
+waits for the operator's word.
 
 ## Index
 
@@ -65,8 +66,8 @@ be byte-equal to the merged one, and the frame must come back the same after the
   no worse at all and should be brought in").
 - [~] The lens past the frame's edge, found by the operator on those clips: built for every bubble, clips with them
   (point 1 below).
-- [ ] 8: the rock before the leaves, then fewer rows on far leaves, each timed in turn.
-- [ ] 5: the ground's tiles left out when off screen, if a trial shows more than 0.1 ms is left there.
+- [x] 8: tried five ways and left (operator, 21 Dec: "the small triangles only if it is worth it"): it is not.
+- [x] 5: the ground out of view is not worked out: 0.09-0.17 ms, Neon Lake 4-8 %, proved with the camera turning.
 
 ## Findings
 
@@ -85,10 +86,10 @@ Exact means the finished frame can stay byte for byte the same.
 | 2 | The render thread looks every value up by name for every pass, each frame | processor: 1.1 ms Extruded Bubble, 0.7 Waveform, 0.36 Neon Lake | nearly all of it | yes | landed |
 | 3 | Extruded Bubble blurs its near layer when nothing is in it (Atmosphere 0: Night Water alone of the shipped presets) | 1.15 ms | 1.1 ms on those frames, part of it on others | yes | landed |
 | 4 | Neon Lake paints its whole sky, then the lake covers most of it | sky 1.48 / 1.74 / 0.75 ms | about 0.9 / 0.7 / 0.1 ms | yes | landed |
-| 5 | Neon Lake builds its whole ground four times a frame, five to twelve triangles for each one on screen, every corner up to six times | 0.5-0.65 ms | about 0.3-0.5 ms | yes | corners landed; tiles off screen not tried |
+| 5 | Neon Lake builds its whole ground four times a frame, five to twelve triangles for each one on screen, every corner up to six times | 0.5-0.65 ms | about 0.3-0.5 ms | yes | landed |
 | 6 | Waveform opens and closes a run for beads that are not there; its ribbon resolve covers the frame for a fourteenth of it | 0.10 + 0.20 ms | about 0.1 ms | yes | the run landed; the resolve is not worth bounding |
 | 7 | Extruded Bubble's glass resolve covers the frame for 9-18 % of it | 0.15-0.19 ms | 0.04 ms at most | yes | not worth bounding |
-| 8 | Kelp and rock: small triangles, leaves shaded 1.6 times a pixel for a fifth of the frame | 1.5 ms | not known: needs trials | order yes, thinner meshes no | open |
+| 8 | Kelp and rock: small triangles, leaves shaded 1.6 times a pixel for a fifth of the frame | 1.5 ms | 0.15 ms at most, and the leaves then speckle | no | not worth it |
 | 9 | Kelp's reflection cube is blurred to eight levels; its glass reads two of them, none past the fourth | 0.28 ms | at most 0.14 ms | yes | landed |
 | 10 | The scene copy for glass also copies the depth, which no mode reads | 0.03-0.06 ms and 67 MB | all of it | yes | landed |
 | 11 | Every run on a two-sample scene ends by merging its samples into images nothing reads before the next run does it again | 0.10-0.17 ms | all of it | yes | landed |
@@ -112,6 +113,10 @@ Neon Lake's are held against its own packs baked again: the half Moon's fix of 2
 | Waveform 8 | 2.51 / 2.45 / 2.48 to 2.33 / 2.26 / 2.30 | 7 % | |
 | Bubble 2 | 0.40 / 0.33 / 0.39, the same | 0 | 90 to 53 |
 
+The ground out of view came after, timed the same way (`20261221_ground/`): Neon Lake 1 1.94 / 2.00 / 1.87 to 1.85 /
+1.89 / 1.79 ms, 4 2.52 / 2.50 / 2.50 to 2.43 / 2.40 / 2.41, 6 2.09 / 2.17 / 2.01 to 1.91 / 2.00 / 1.84. With it the
+three stand 40, 32 and 25 % under the old core.
+
 ### Who gains
 
 Nothing here takes an ability away (operator, 21 Dec: "I'm only making sure we do not remove anything useful"). A fix
@@ -122,7 +127,7 @@ makes a step follow what is read or drawn, and the step comes back by itself whe
   run with nothing to draw is not opened, 9's levels made only as far as they are read, 10, 11.
 - **Built once in the core, first used by Extruded Bubble:** 3's tiles drawn only where a layer holds something. Any
   later blur, fog or frost layer can take it.
-- **One mode's own:** 1, 4, 8, and 5's tiles of ground. Their lessons are in the primitive guidance.
+- **One mode's own:** 1, 4, and 5's ground out of view. Their lessons are in the primitive guidance.
 
 ### What each one is
 
@@ -155,15 +160,33 @@ makes a step follow what is read or drawn, and the step comes back by itself whe
 5. **The lake's ground.** `basin` is 1,479,366 vertices drawn by the prepass, the mirrored lines, the surface and the
    skyline; 40,626 of its 493,122 triangles reach the screen at preset 1. **Landed:** a mesh sent with `weld` keeps its
    repeated corners once (267,240 here) and is drawn by their places. It costs the GUI thread 8.6 ms when the ground is
-   made, where the plain copy cost 2 and making the ground itself 30. Not tried: leaving out tiles that are off screen.
+   made, where the plain copy cost 2 and making the ground itself 30. **Landed:** a corner first asks whether anything
+   there could be in view (`basinUnseen`), and only then works out where the music has put the land. It tests, every
+   frame and against that frame's camera, the box that holds every height the land can reach and every triangle with
+   that corner; past one side of the view, the corner is left there and its triangles are clipped whole. Of the ground's
+   0.14 to 0.30 ms of corner work, 0.04 to 0.09 is left. The skip on against the same shaders with it off: 236 frames,
+   none different, over Auto Rotate at the lowest, highest and widest views and from a corner, both ends of the hand's
+   orbit, and land painted past the lake. A check that is too greedy is seen (a control). Against the old code the
+   glints of light on the water differ in their grain (at most 0.06 % of the pixels by more than 8 levels): the card
+   rounds a reworked sum differently. **The holes it uncovered.** The surface was drawn where its depth equals the
+   prepass's, both from one vertex stage. That held only while the driver worked the stage out alike in two pipelines,
+   and with the new check it no longer did: holes all over the land. The prepass now has its own stage, set a hair
+   behind (`PREPASS_BEHIND`), which also ends the risk on other cards.
 6. **Waveform.** `beads` draws nothing at preset 1 and its run still loaded, stored and merged the scene. **Landed** as
    a rule of the core: a run whose passes all draw nothing, on a target already cleared, is not opened. The ribbon
    resolve's pass itself is 0.02-0.04 ms of its run, the rest being the run, so bounding it to the ribbons' rectangle
    could save no more than that.
 7. **Extruded Bubble's resolve**, as Waveform's: 0.04 ms at the most.
 8. **Kelp.** 975,000 leaf and 645,000 rock triangles on screen, most a few pixels. Geometry alone is cheap (0.06 ms each
-   at 320 x 180); the shading of quads on their edges is not. Trials, cheapest first: the rock before the leaves; fewer
-   rows on far leaves.
+   at 320 x 180); the shading of quads on their edges is not. **Tried on 21 Dec and left as it was**, Kelp Soft Focus at
+   3.15 / 3.15 / 3.80 ms:
+   - The rock and the stalks before the leaves: the same to 0.01 ms.
+   - The leaves' depth first, then only the leaves seen lit: a sixth of the leaf shading is left, 0.15 to 0.2 ms saved
+     (5 %), but leaves speckle where the two draws land a bit apart, on this very card.
+   - The same with the leaves' solid middles laid a little behind them, so the picture is the same to the bit: nothing
+     saved. What the leaves cost is not the light worked out for the hidden ones.
+   - Half the rock's rows and columns everywhere: 0.3 ms, and the rock's relief goes soft. Its rows are a pixel tall
+     only because the ground lies flat to the eye, and they carry the hills' outlines.
 9. **The cube's levels.** The clear glass reads one level (`uProbeLevels - 5`) and its specks level 3, while
    `cube_prefilter` made every level from the one before. **Landed:** the step names the `deepest` level read, a value
    of the frame; the rest are made once with their texture and held.

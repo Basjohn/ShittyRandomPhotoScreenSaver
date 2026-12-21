@@ -268,6 +268,28 @@ removes the variable for the measured process (a launcher that deletes it from t
 write the cache, then measures, and records which it did. Figures taken with it set are compile-inclusive and are
 compared only with each other.
 
+**Timing one change on the card** (the 21 Dec [waste audit](../Tasks/Vulkan_Waste_Audit.md); each line is a mistake
+made there or before it):
+- **Old and new in turn.** Hold both open in one sitting and draw them one after the other, six pairs an input, at three
+  inputs of a recorded take, with the clock written beside the figures. Two separate runs are not a comparison: a
+  reading taken on 18 Dec while the card's clock rose called Neon Lake's sky not worth changing, and it was the largest
+  saving of the audit. Quiet is asked for by pop-up first.
+- **Know what the timer leaves out.** The record's timer started after the 1.1 ms of name lookups it was there to show.
+  Time a frame whole, on the card and on the render thread, before believing its parts, and take a part out to see what
+  it was worth: passes overlap, so their own times do not add up.
+- **A timer never shows waste.** It says what a step costs, not that its result is thrown away. Count the pixels worked
+  on against the pixels kept (`tools/visualizer_replay/native_pass_waste.py`).
+- **The best case first.** Before building a saving, make the trial that does all of it, however wrong it looks. Kelp's
+  rock at a quarter of its triangles gave 0.3 ms of 3.1, so the careful version was never built.
+- **A control each way.** The unchanged code against itself is zero difference, and a change made wrong on purpose is
+  seen. Both takes are stepped alike: Night Water differed by a fifth of its pixels only because one was drawn every
+  input and the other every tenth.
+- **A shader fix has landed only when its packs are baked.** `tools/regen_qrc.py --shaders --check` covers every mode.
+  When every figure and frame comes out the same, look there first.
+- **Rounding is not a loss, and is not the fix either.** A reworked shader moves the last bit of a position, and fine
+  glints show it. Prove the change against the same new shader with the change turned off, which is byte-equal, and show
+  the rest apart.
+
 The acceptance figures:
 - Frame-time p90 no worse than the pre-flip baseline beyond its run-to-run spread (stated with the figure).
 - No new late frames in steady state.
@@ -329,9 +351,9 @@ warm-up length before dispatch.
 
 ## 6. The long-term control
 
-`Fast_Reactivity_Baselines.md` is the single owner of the current reactivity baseline method: native Vulkan,
-tiered fixed material, immutable recording identities, frozen acceptance fixtures, warm input-index windows and
-per-mode proof budgets. Its section 17 records implementation status; the task documents (`Docs/Tasks/Performance.md`) own execution.
+`Fast_Reactivity_Baselines.md` is the single owner of the current reactivity baseline method: native Vulkan, tiered
+fixed material, immutable recording identities, frozen acceptance fixtures, warm input-index windows and per-mode proof
+budgets. Its section 17 records implementation status; the task documents (`Docs/Tasks/Performance.md`) own execution.
 The former four-take/alternate-offer/OpenGL routine set was tied to recordings lost on 30 Nov and is stale. Its
 commands, timings and sizes are historical evidence, not instructions for the replacement corpus.
 
