@@ -975,7 +975,7 @@ def stage_accounting_verdict(actual: dict, baseline: dict, expected: dict) -> di
             "baseline": {key: baseline.get(key) for key in ACCOUNTING_KEYS}, "expected_delta": expected}
 
 
-def _stage_accounting_expected(stage: str, state: dict, values: dict) -> dict:
+def _stage_accounting_expected(stage: str, state: dict, values: dict, *, vulkan: bool = False) -> dict:
     from rendering.quick.scene3d.post import BLOOM_LEVELS
 
     expected = dict.fromkeys(ACCOUNTING_KEYS, 0)
@@ -989,13 +989,16 @@ def _stage_accounting_expected(stage: str, state: dict, values: dict) -> dict:
                                         for level in range(1, BLOOM_LEVELS + 1)))
     else:
         level = int(values["u_defocus_level"])
-        expected.update(stage_defocus_steps=1, stage_textures=1, stage_pipelines=2 + 3 + 3,
+        # Two samplers, three binding sets, three pipelines; on Vulkan the sprites' cull (a set and a pipeline) and the
+        # gather's tiles (two of each) too, since this card's layer is whole tiles.
+        expected.update(stage_defocus_steps=1, stage_textures=1,
+                        stage_pipelines=2 + 3 + 3 + ((2 + 4) if vulkan else 0),
                         stage_bytes=max(1, width >> level) * max(1, height >> level) * 8)
     return expected
 
 
 def _allocation_fault_case(core, engine, app, host, packs: dict, stage: str, control: str, attempt: int,
-                           *, resize: bool = False, skipped_release: bool = False) -> dict:
+                           *, vulkan: bool, resize: bool = False, skipped_release: bool = False) -> dict:
     """Fail the real owner, close to baseline, then allocate/rebind/release successfully on the same QRhi."""
     zero = dict.fromkeys(ACCOUNTING_KEYS, 0)
     baseline = _live(core)
@@ -1019,11 +1022,13 @@ def _allocation_fault_case(core, engine, app, host, packs: dict, stage: str, con
         scene = stc.Scene(core, engine, host, CARD, 1.0, packs, passes=passes, targets=targets, settings=values)
         if resize:
             scene.targets(app)
-            checks["populated_before_resize"] = stage_accounting_verdict(
-                _live(core), baseline, _stage_accounting_expected(stage, scene.mode.state(), values))["pass"]
+            populated = _stage_accounting_expected(stage, scene.mode.state(), values, vulkan=vulkan)
+            checks["populated_before_resize"] = stage_accounting_verdict(_live(core), baseline, populated)["pass"]
             fault(control, attempt)
             scene.resize((768, 512))
         host.frames(3)                  # no readback is requested from a deliberately failed frame
+        if control == "fail_build":     # a pipeline's create is a warm-up unit of a later record (ABI 53, 59)
+            host_check.settle_build(app, host, scene.mode.composite)
         state, failed = scene.mode.state(), _live(core)
         facts["failure"] = {**_state_facts(state), "live": {key: failed.get(key) for key in ACCOUNTING_KEYS},
                             "build_failures": failed.get("stage_build_failures"),
@@ -1054,7 +1059,7 @@ def _allocation_fault_case(core, engine, app, host, packs: dict, stage: str, con
         scene = stc.Scene(core, engine, host, CARD, 1.0, packs, passes=passes, targets=targets, settings=values)
         scene.targets(app)
         facts["successful_allocation"] = stage_accounting_verdict(
-            _live(core), baseline, _stage_accounting_expected(stage, scene.mode.state(), values))
+            _live(core), baseline, _stage_accounting_expected(stage, scene.mode.state(), values, vulkan=vulkan))
         checks["successful_allocation_accounts_all_owned_objects"] = facts["successful_allocation"]["pass"]
         before_resize = _live(core)
         before_state = scene.mode.state()
@@ -1067,7 +1072,7 @@ def _allocation_fault_case(core, engine, app, host, packs: dict, stage: str, con
             "before_rebinds": before_state.get("texture_jobs", {}).get("rebinds"),
             "after_rebinds": scene.mode.state().get("texture_jobs", {}).get("rebinds")}
         facts["successful_rebind"] = stage_accounting_verdict(
-            after_resize, baseline, _stage_accounting_expected(stage, scene.mode.state(), values))
+            after_resize, baseline, _stage_accounting_expected(stage, scene.mode.state(), values, vulkan=vulkan))
         checks["successful_rebind_accounts_all_owned_objects"] = facts["successful_rebind"]["pass"]
         checks["successful_resize_reuses_bindings_without_churn"] = (
             after_resize["stage_objects_created"] == before_resize["stage_objects_created"]
@@ -1196,7 +1201,7 @@ def round_accounting(core, engine, app, api: str, packs: dict) -> dict:
             if api == "vulkan":
                 core.set_vulkan_phase(f"n34 accounting {label}")
             results[label] = _allocation_fault_case(core, engine, app, host, packs, stage, control, attempt,
-                                                    resize=resize, skipped_release=skipped)
+                                                    vulkan=api == "vulkan", resize=resize, skipped_release=skipped)
     finally:
         host.close()
         host_check._flush_deletes(app)

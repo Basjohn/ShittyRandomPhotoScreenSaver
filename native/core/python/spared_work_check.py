@@ -145,8 +145,8 @@ def bake(folder: Path) -> dict[str, bytes]:
              "wave.frag": WAVE_FRAG, **{f"face{f}.frag": FACE_FRAG % {"face": f} for f in range(6)}}
     packs = {name: probe_rings.bake(text, f"spared_{name}", folder) for name, text in texts.items()}
     # Only the EB scene's own fragments of the post stages' set.
-    wanted = ("backdrop", "near")
-    packs |= {name: probe_rings.bake(post_stages.texts()[name], f"spared_{name}.frag", folder) for name in wanted}
+    packs |= {name: probe_rings.bake(text, f"spared_{name}.frag", folder) for name, text in post_stages.texts().items()
+              if name in ("backdrop", "near") or name.startswith("eb_layer")}
     return packs
 
 

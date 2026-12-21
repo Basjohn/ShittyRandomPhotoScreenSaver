@@ -60,7 +60,7 @@ def test_fault_controls_reset_when_scene_creation_raises(monkeypatch):
         raise RuntimeError("scene failed")
     monkeypatch.setattr(check.stc, "Scene", fail)
     with pytest.raises(RuntimeError, match="scene failed"):
-        check._allocation_fault_case(core, None, None, None, {}, "bloom", "fail_allocation", 5)
+        check._allocation_fault_case(core, None, None, None, {}, "bloom", "fail_allocation", 5, vulkan=False)
     assert state == {"fail_allocation": 0, "fail_build": 0, "skip_stage_release": False}
 
 
