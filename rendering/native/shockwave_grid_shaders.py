@@ -62,20 +62,19 @@ def pass_name(program: str, variant: str) -> str:
     return program if variant == program else f"{program}_{variant}"
 
 
-#: Basin passes drawn with another pass's vertex stage: the depth prepass with the surface's. Python draws both with
-#: one program, so the surface's depth is the prepass's to the bit and its LESS_EQUAL always passes where the
-#: prepass drew. Two separately compiled stages (the prepass's own, its uDepthOnly a constant) put the surface a ulp
-#: behind the prepass at steep ridge tops, and the surface failed there: holes of erased sky (N5.5, P's isolation).
-SHARED_VERTEX = {("basin", "prepass"): "surface"}
+#: How far behind the land its depth prepass lies (in clip depth, times w): far under the marks' and the skyline's own
+#: offsets, over what two compilations of one sum differ by. The surface is drawn where its depth is no farther than the
+#: prepass's, so it must never land a bit behind it: at steep ridge tops it did (N5.5), and with both passes on one
+#: vertex stage a driver may still work the two out apart, its passes reading different outputs (21 Dec, on this very
+#: card: holes all over the land).
+PREPASS_BEHIND = "0.000004"
 
 
 def vertex_pack_name(program: str, variant: str, *, grown: bool) -> str:
     """The source name of a pass's vertex pack. The sky's vertex stage reads no terrain and no flip, so its passes
-    share one; the skyline's one pass has its grown and ungrown builds; each basin pass its own, but the depth
-    prepass, which takes the surface's (``SHARED_VERTEX``)."""
+    share one; the skyline's one pass has its grown and ungrown builds; each basin pass its own."""
     if program == "sky":
         return "neon_sky.vert"
-    variant = SHARED_VERTEX.get((program, variant), variant)
     return f"neon_{pass_name(program, variant)}{'' if grown else '_ungrown'}.vert"
 
 
@@ -232,7 +231,8 @@ def basin_vertex(text: str, variant: str) -> str:
         text = _replaced(text, point, "    gl_Position = srpssSpriteClip(clip, aCorner, vPointPx, u_target_px);\n"
                                       "    vCorner = aCorner;\n")
         return _depth_wrapped(text, SRPSS_GEOMETRY_GLSL)
-    return _depth_wrapped(_replaced(text, point, "    gl_Position = clip;\n"), "")
+    behind = f"    clip.z += {PREPASS_BEHIND}*clip.w;\n" if variant == "prepass" else ""
+    return _depth_wrapped(_replaced(text, point, behind + "    gl_Position = clip;\n"), "")
 
 
 #: A named fidelity gain over the Python text (N5.5): the skyline's lifted copy pushed this much farther in OpenGL's
@@ -247,7 +247,7 @@ SKYLINE_DEPTH_BIAS = "0.00005"
 def skyline_vertex(text: str) -> str:
     """The skyline's vertex stage: its lift and rise taken in OpenGL's clip form, its copy pushed back by
     ``SKYLINE_DEPTH_BIAS``, the clip depth the target's."""
-    text = _replaced(text, "    vec4 clip=basinClip(world);\n", "    vec4 clip=neonGlForm(basinClip(world));\n")
+    text = _replaced(text, "    clip=basinClip(world);\n", "    clip=neonGlForm(basinClip(world));\n")
     text = _replaced(text, "vec4 next=basinClip(basinSkylinePoint(aUv+toward*walked));\n",
                      "vec4 next=neonGlForm(basinClip(basinSkylinePoint(aUv+toward*walked)));\n")
     text = _replaced(text, "    gl_Position=clip;\n",
@@ -319,8 +319,6 @@ def shader_files() -> dict[str, str]:
                     # One vertex stage for the sky's passes (it reads none of their constants: its bake says so).
                     if grown:
                         files[name] = _native(vertex, program, {}, "the sky passes")
-                elif (program, variant) in SHARED_VERTEX:
-                    pass                                   # drawn with another pass's stage (its own text below)
                 else:
                     text = basin_vertex(vertex, variant) if program == "basin" else skyline_vertex(vertex)
                     files[name] = _native(text, program, constants, comment)
@@ -347,6 +345,6 @@ def pack(name: str) -> bytes:
     return folder_pack(PACK_FOLDER, name, "run tools/neon_native_shaders.py --write")
 
 
-__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "SHARED_VERTEX", "basin_vertex", "fragment_pack_name", "growth_pack_name",
+__all__ = ["MARKS", "PACK_FOLDER", "PASSES", "RAYS", "RAYS_PROGRAM", "PREPASS_BEHIND", "basin_vertex", "fragment_pack_name", "growth_pack_name",
            "shore_pack_name", "sky_map_pack_name", "pack",
            "pass_name", "rays_pack_name", "scene_fragment", "shader_files", "skyline_vertex", "vertex_pack_name"]

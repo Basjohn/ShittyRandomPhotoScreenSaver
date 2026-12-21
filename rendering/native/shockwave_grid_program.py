@@ -6,8 +6,8 @@ packs (``shockwave_grid_shaders``).
 In the renderer's order, into one scene target (colour; the emission while Glow is above 0; the shafts' source while
 the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Python's early return):
 
-1. **Depth prepass** (Sky or Sun on): the basin's depth alone, drawn with the surface's vertex stage
-   (``shockwave_grid_shaders.SHARED_VERTEX``), so the surface's LESS_EQUAL meets the very depth it wrote.
+1. **Depth prepass** (Sky or Sun on): the basin's depth alone, a hair behind the land
+   (``shockwave_grid_shaders.PREPASS_BEHIND``), so the surface's LESS_EQUAL always passes where it is the nearest.
 2. **Sky** (Sky on): the background at the far plane, LESS_EQUAL, so only where no land stands. The land covers
    whatever it stands before entirely (``basinDistanceFade`` is 1), so this is the picture of the sky drawn first and
    taken out again under the land, which cost 0.75 to 1.7 ms at 4K for a half that was never seen (21 Dec 2026).
@@ -214,10 +214,9 @@ def program(variant: tuple) -> dict:
         if v["marks"]:
             passes.append(scene("basin", "mirror_marks", marks("mirror_marks"),
                                 depth="always" if prepared else "less_equal", when="reflections"))
-    # After the prepass the surface writes no depth: its vertex stage is the prepass's (SHARED_VERTEX), so LESS_EQUAL
-    # passes only where its depth is the very depth already stored, and a write there changes no bit. The write was
-    # no pixel's, and beside the surface shader's discard it can hold the depth test back past that heavy shader
-    # (box 8.3).
+    # After the prepass the surface writes no depth: LESS_EQUAL passes only for the land the prepass left nearest, whose
+    # depth stands there already but for PREPASS_BEHIND. A write there would be no pixel's, and beside the surface
+    # shader's discard it can hold the depth test back past that heavy shader (box 8.3).
     passes.append(scene("basin", "surface", basin("surface"), depth="less_equal" if prepared else "less",
                         write=not prepared))
     if v["marks"]:

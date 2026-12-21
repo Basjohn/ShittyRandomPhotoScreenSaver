@@ -8,6 +8,7 @@ refused; a pass order other than the renderer's is seen.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 from pathlib import Path
@@ -131,14 +132,19 @@ def test_control_a_pass_out_of_order_is_seen():
 
 
 def _check_prepass_depth(passes) -> None:
-    """The depth prepass draws the surface's own vertex stage (Python draws both with one program): the surface's
-    LESS_EQUAL then meets the very depth the prepass wrote. Two stages compiled apart put the surface a ulp behind
-    it at steep ridge tops, where it failed: holes of erased sky (N5.5, P's isolation, g0 inputs 247-296)."""
+    """The depth prepass draws the surface's own triangles from a stage of its own, which stands a hair behind
+    (``PREPASS_BEHIND``): the surface's LESS_EQUAL then passes wherever it is the nearest land. On one shared stage it
+    met the very depth the prepass wrote only as long as the driver worked both passes out alike (21 Dec); on two with
+    nothing between them the surface failed at steep ridge tops: holes of erased sky (N5.5)."""
     by_name = {p.name: p for p in passes}
     prepass, surface = by_name.get("basin_prepass"), by_name["basin_surface"]
     if prepass is None:
         return
-    assert prepass.geometry == surface.geometry, "the prepass and the surface draw different vertex stages"
+    from rendering.native.shockwave_grid_shaders import pack
+
+    build = next(b for b in ("", "_ungrown") if surface.geometry.vertex_pack == pack(f"neon_basin_surface{b}.vert"))
+    assert prepass.geometry.vertex_pack == pack(f"neon_basin_prepass{build}.vert"), "the prepass is not set behind"
+    assert dataclasses.replace(prepass.geometry, vertex_pack=surface.geometry.vertex_pack) == surface.geometry
     assert (prepass.depth_test, prepass.depth_write, surface.depth_test) == ("less", True, "less_equal")
 
 
@@ -149,18 +155,18 @@ def test_the_prepass_writes_the_depth_the_surface_draws_at(scene):
     _check_prepass_depth(program(variant_of(_snapshot(scene)))["passes"])
 
 
-def test_control_a_prepass_with_its_own_vertex_stage_is_seen():
-    """Control: the prepass on a vertex stage of its own (the program before N5.5's fix) is refused."""
-    import dataclasses
-
+def test_control_a_prepass_on_another_passes_vertex_stage_is_seen():
+    """Control: the prepass on the surface's own stage (the program before 21 Dec), or on a third one, is refused."""
     from rendering.native.shockwave_grid_program import program, variant_of
     from rendering.native.shockwave_grid_shaders import pack
 
     passes = program(variant_of(_snapshot("everything")))["passes"]
-    own = [dataclasses.replace(p, geometry=dataclasses.replace(p.geometry, vertex_pack=pack(
-        "neon_basin_mirror_lines.vert"))) if p.name == "basin_prepass" else p for p in passes]
-    with pytest.raises(AssertionError, match="different vertex stages"):
-        _check_prepass_depth(own)
+    surface = next(p for p in passes if p.name == "basin_surface").geometry.vertex_pack
+    for stage in (surface, pack("neon_basin_mirror_lines.vert")):
+        other = [dataclasses.replace(p, geometry=dataclasses.replace(p.geometry, vertex_pack=stage))
+                 if p.name == "basin_prepass" else p for p in passes]
+        with pytest.raises(AssertionError, match="not set behind"):
+            _check_prepass_depth(other)
 
 
 def _max_unread() -> int:

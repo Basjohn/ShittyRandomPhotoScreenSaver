@@ -30,7 +30,7 @@ def _stages():
 
 
 def test_every_pass_names_each_block_member_for_its_program_and_holds_its_flips_as_constants():
-    from rendering.native.shockwave_grid_shaders import PASSES, SHARED_VERTEX, shader_files
+    from rendering.native.shockwave_grid_shaders import PASSES, shader_files
     from rendering.native.shockwave_grid_values import VARIANT_MEMBERS, block_members, member_name
 
     files = shader_files()
@@ -42,10 +42,8 @@ def test_every_pass_names_each_block_member_for_its_program_and_holds_its_flips_
             assert renamed == {m: member_name(program, m) for m in block_members(program)}, name
             assert not flip.search(files[name]), name
             constants = {k: int(v) for k, v in defined.items() if k in VARIANT_MEMBERS}
-            # A pass drawn with another's vertex stage (the prepass with the surface's) holds that pass's constants.
-            owner = variant if name == fragment else SHARED_VERTEX.get((program, variant), variant)
             if name == fragment or program != "sky":
-                assert constants == PASSES[program][owner], name
+                assert constants == PASSES[program][variant], name
     # Controls: without the prefixes two programs would share a name the core fills from one source, and the Python
     # text keeps its flips in the block.
     assert member_name("basin", "uEye") != member_name("skyline", "uEye")
@@ -95,6 +93,62 @@ def test_the_marks_are_instanced_quads_and_no_stage_sizes_a_point():
 
     _key, python_vertex, python_fragment = neon_program("basin", True)
     assert "gl_PointSize" in python_vertex and "gl_PointCoord" in python_fragment
+
+
+def test_the_depth_prepass_lies_behind_the_surface_and_before_its_marks():
+    """The surface is drawn where its depth is no farther than the prepass's, and a driver may work one sum out two ways
+    in two passes: the prepass stands back by more than that differs (holes all over the land, 21 Dec), and by far less
+    than the marks and the skyline are moved."""
+    from rendering.native.shockwave_grid_shaders import PREPASS_BEHIND, SKYLINE_DEPTH_BIAS, shader_files
+
+    files, push = shader_files(), f"clip.z += {PREPASS_BEHIND}*clip.w;"
+    for build in ("", "_ungrown"):
+        assert files[f"neon_basin_prepass{build}.vert"].count(push) == 1
+        assert all(push not in files[f"neon_basin_{other}{build}.vert"]
+                   for other in ("surface", "marks", "mirror_lines", "mirror_marks"))
+    # In 0..1 depth it is half of that: some tens of a float's own steps near 1, where most of the land lies.
+    assert 16 * 2.0 ** -24 < float(PREPASS_BEHIND) / 2.0 < float(SKYLINE_DEPTH_BIAS) / 10.0
+
+
+def test_every_ground_pass_leaves_the_land_out_of_view_unworked():
+    """Each corner of the ground asks whether it could be seen before it works the land out (a third of the ground's own
+    cost, 21 Dec); the mirrored passes ask it of the mirrored land."""
+    from rendering.native.shockwave_grid_shaders import shader_files
+
+    grounds = {name: text for name, text in shader_files().items()
+               if name.endswith(".vert") and name.startswith(("neon_basin_", "neon_skyline"))}
+    assert len(grounds) == 12
+    for name, text in grounds.items():
+        main = text[text.index("void neonMain() {"):]
+        asked, worked = main.index("basinUnseen(aUv,"), main.index("basinBase(aUv)" if "skyline" in name
+                                                                    else "basinSurface(aUv,")
+        assert asked < main.index("return;") < worked, name
+
+
+def test_no_cell_of_the_ground_is_wider_than_the_view_check_allows():
+    """A corner is left out only when no triangle that has it can be seen, so the check must know the widest cell."""
+    from rendering.gl_programs.neon_lake_basin_mesh import NO_EXTENT, basin_lattice
+    from rendering.gl_programs.neon_lake_basin_program import UNSEEN_CELL
+    from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
+    from rendering.gl_programs.shockwave_grid_program import shockwave_grid_cells
+
+    def widest(cells, extent) -> float:
+        """The widest cell against what the check allows at either of its ends (1: just as wide)."""
+        left, right, front, back = extent
+        worst = 0.0
+        for axis, low, high in zip(basin_lattice(cells, extent), (-left, -front), (1.0 + right, 1.0 + back)):
+            for a, b in zip(axis, axis[1:]):
+                for at in (a, b):
+                    outside = max(low - at, at - high, 0.0)
+                    worst = max(worst, (b - a) / (UNSEEN_CELL[0] + UNSEEN_CELL[1] * outside))
+        return worst
+
+    tiers = [detail.grid_cells for detail in SCENE3D_DETAIL_TIERS.values()]
+    assert tiers
+    for grid in tiers:
+        for extent in (NO_EXTENT, (0.375, 0.375, 0.75, 0.0), (0.5, 1.0, 1.5, 0.5)):
+            assert widest(shockwave_grid_cells(grid), extent) <= 1.0, (grid, extent)
+    assert widest((8, 8), NO_EXTENT) > 1.0                             # control: a lattice too coarse for it is seen
 
 
 def test_the_skylines_lifted_copy_is_pushed_back_by_the_named_bias_after_the_texts_own_push():

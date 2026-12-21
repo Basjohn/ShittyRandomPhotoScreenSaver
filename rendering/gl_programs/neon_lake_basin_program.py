@@ -46,6 +46,11 @@ def basin_pixel_scale(matrix, viewport) -> float:
     return math.sqrt(abs(determinant) * viewport[2] * viewport[3]) / (2.0 * abs(matrix[15]))
 
 
+#: The widest cell of the ground's lattice at a place: this much of the basin, and this much more for each basin past
+#: the authored land (``neon_lake_basin_mesh._axis``).
+UNSEEN_CELL = (0.05, 0.12)
+
+
 @dataclass(frozen=True, slots=True)
 class BasinView:
     """One frame's physical camera (the shared framed-camera standard) on the card's interior ``field``."""
@@ -490,6 +495,36 @@ vec3 basinSurface(vec2 uv, out float crest, out float energy) {
 }
 """
 
+# Eleven of twelve of the ground's triangles stand beside or behind the eye, and working out where the music has put
+# their corners is most of what the ground costs. A corner is first asked whether anything there could be seen at all.
+_UNSEEN_GLSL = f"""
+// The highest the land can stand, at any drive of the music (``basinLandHeight``), and the water's crest.
+float basinCeiling() {{
+    float raised=uReaction.x>0.0 ? REACTION_HEIGHT*uReaction.x*(uReaction.y+uReaction.z+uReaction.w)
+                                 +uReactionForms.x*max(GROWTH_HEIGHT.x,GROWTH_HEIGHT.y)*float(GROWTH_SLOTS) : 0.0;
+    return max(WATER_PEAK+0.01,uLand.x*(1.25+raised));
+}}
+// Whether no land at ``uv``, at any height, nor a triangle or a mark with a corner there, can reach the picture: the box
+// that holds them all lies past one side of the view, with a quarter of its half width to spare for a mark's size and
+// the skyline's lift. ``clip``: a point of that box, for the corner that is then left there. ``up``: -1 the mirrored
+// land; ``sway``: how far its ripple moves it.
+const float UNSEEN_CELL = {UNSEEN_CELL[0]:.6f}, UNSEEN_CELL_GROWTH = {UNSEEN_CELL[1]:.6f};   // the widest cell here (``_axis``)
+bool basinUnseen(vec2 uv,float up,float sway,out vec4 clip) {{
+    float outer=basinOutside(uv), cell=UNSEEN_CELL+UNSEEN_CELL_GROWTH*outer;
+    float near=max(0.0,outer-1.5*cell-DISTANT_FLAT), far=max(0.0,outer+1.5*cell-DISTANT_FLAT);
+    float top=basinCeiling()-DISTANT_CURVATURE*near*near, bottom=-WATER_PEAK-0.01-DISTANT_CURVATURE*far*far;
+    vec3 middle=vec3((uv.x*2.0-1.0)*uHalfWidth,up*0.5*(top+bottom),-uv.y*SHOCKWAVE_DEPTH);
+    vec3 reach=vec3(cell*2.0*uHalfWidth+sway,0.5*(top-bottom),cell*SHOCKWAVE_DEPTH);
+    clip=basinClip(middle);
+    vec4 x=basinClip(middle+vec3(1.0,0.0,0.0))-clip,y=basinClip(middle+vec3(0.0,1.0,0.0))-clip,
+         z=basinClip(middle+vec3(0.0,0.0,1.0))-clip;
+    vec4 past=vec4(clip.xy,-clip.xy)-1.25*clip.w;
+    past-=abs(vec4(x.xy,-x.xy)-1.25*x.w)*reach.x+abs(vec4(y.xy,-y.xy)-1.25*y.w)*reach.y
+         +abs(vec4(z.xy,-z.xy)-1.25*z.w)*reach.z;
+    return max(max(past.x,past.y),max(past.z,past.w))>0.0;
+}}
+"""
+
 _BODY_VISIBILITY = f"""
 vec4 basinVisibleBody(vec3 eye,vec3 ray,float stripeWidth,out vec3 hitPoint) {{
     vec4 body=basinCelestial(eye,ray,stripeWidth,hitPoint);
@@ -508,7 +543,7 @@ vec4 basinVisibleBody(vec3 eye,vec3 ray,float stripeWidth,out vec3 hitPoint) {{
 NEON_VERTEX_SOURCE = (
     "#version 460 core\nlayout(location=0) in vec2 aUv;\n"
     + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_GLSL + _PROJECTION + SHOCKWAVE_WAVE_GLSL + _POSE
-    + _DEPTH_SCALE + _TERRAIN + TRACE_EDGE_GLSL + TRACE_GLSL
+    + _DEPTH_SCALE + _TERRAIN + _UNSEEN_GLSL + TRACE_EDGE_GLSL + TRACE_GLSL
     + """
 out vec3 vWorld;
 out vec2 vUv;
@@ -520,6 +555,14 @@ out float vSpire;                        // Spire Glow at this point (0 = none)
 out float vTrace;                        // Vertex Trace at this point: how far it takes the trace's colour
 uniform int uSmoothGlass;
 void main() {
+    vec4 clip;
+    if (basinUnseen(aUv, uPass == 0 ? -1.0 : 1.0, uPass == 0 ? 0.05*uWaterDetail : 0.0, clip)) {
+        vWorld = vSurfaceNormal = vec3(0.0);
+        vUv = aUv;
+        vCrest = vEnergy = vPointPx = vSpire = vTrace = 0.0;
+        gl_Position = clip;
+        return;
+    }
     vec3 world = basinSurface(aUv, vCrest, vEnergy);
     vSpire = uReactionForms.w > 0.0 ? basinSpireGlow() : 0.0;   // of this point, before the normal's neighbours
     vTrace = uTraceCount > 0 ? basinTrace(aUv) : 0.0;
@@ -544,7 +587,7 @@ void main() {
     }
     vWorld = world;
     vUv = aUv;
-    vec4 clip = basinClip(world);
+    clip = basinClip(world);
     if (uMarks == 1) clip.z -= 0.0001*clip.w;
     vPointPx=uPointPx*basinDepthGrowth(clip.w);
     if (vTrace>0.0) vPointPx*=1.0+""" + repr(TRACE_MARK_GROWTH) + """*basinTraceEdge(vTrace,clip.w);
@@ -1181,7 +1224,7 @@ vec2 basinColumnAway(vec3 right, vec3 back, float side) {
 NEON_SKYLINE_VERTEX_SOURCE = (
     "#version 460 core\nlayout(location=0) in vec2 aUv;\n"
     + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_GLSL
-    + _PROJECTION + SHOCKWAVE_WAVE_GLSL + _POSE + _DEPTH_SCALE + _TERRAIN + COLUMN_AWAY_GLSL
+    + _PROJECTION + SHOCKWAVE_WAVE_GLSL + _POSE + _DEPTH_SCALE + _TERRAIN + _UNSEEN_GLSL + COLUMN_AWAY_GLSL
     + """
 out vec2 vUv;
 out float vContourFade;
@@ -1199,14 +1242,20 @@ vec3 basinSkylinePoint(vec2 uv) {
                 -uv.y*SHOCKWAVE_DEPTH);
 }
 void main() {
-    float crest, energy, curved;
+    vec4 clip;
+    if (basinUnseen(aUv,1.0,0.0,clip)) {
+        vUv=aUv;
+        vContourFade=vTerrainBase=vRidgeVary=vRidgeNear=vRidgeOver=vSpire=0.0;
+        gl_Position = clip;
+        return;
+    }
     float base=basinBase(aUv);
     float smoothed=basinCurve(aUv);
     vec3 world=vec3((aUv.x*2.0-1.0)*uHalfWidth,
                     sceneHeightfieldWater(base) ? -basinDistantDrop(aUv) : basinLandHeight(aUv,base,smoothed),
                     -aUv.y*SHOCKWAVE_DEPTH);
     vSpire=uReactionForms.w>0.0 ? basinSpireGlow() : 0.0;
-    vec4 clip=basinClip(world);
+    clip=basinClip(world);
     // Near ridges draw thicker with Depth Scale, like the marks on the same land.
     float growth=basinDepthGrowth(clip.w);
     float width=mix(1.8,uHorizonThickness,smoothstep(0.0,0.25,basinOutside(aUv)))*growth;
