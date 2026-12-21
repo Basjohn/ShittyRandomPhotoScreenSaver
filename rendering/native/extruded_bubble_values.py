@@ -217,10 +217,11 @@ def _scene_of(parameters) -> dict:
     from core.settings.visualizer_paths import admit_path, world_point
     from rendering.gl_programs.extruded_bubble_scene import scene_knobs
     from rendering.gl_programs.scene3d import scene3d_detail
+    from rendering.native.extruded_bubble_shelf import shelf_knobs
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.extruded_bubble import _FIZZ_PER_BUBBLE, _floats
 
-    knobs = _placed_light(scene_knobs(parameters), parameters)
+    knobs = _placed_light(shelf_knobs(scene_knobs(parameters)), parameters)
     path = admit_path(parameter(parameters, "extruded_bubble_stream_direction"), [0., 0.], "stream")
     detail = scene3d_detail(parameter(parameters, "scene3d_detail"))
     trails = float(parameter(parameters, "extruded_bubble_wake_trails"))
@@ -610,7 +611,9 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
 
     out: dict[str, Any] = {}
     if habitat:
-        out.update(kelp_layout_values(parameters), **kelp_counts(parameters))
+        from rendering.native.extruded_bubble_shelf import shelf_values
+
+        out.update(kelp_layout_values(parameters), **kelp_counts(parameters), **shelf_values(parameters))
     # Bubbles with Atmosphere soften by themselves: their program has no near layer to fill.
     clear = float(_own(parameters, "atmosphere")) > 0.0
     for program in values:
