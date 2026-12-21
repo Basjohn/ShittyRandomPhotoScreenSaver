@@ -198,12 +198,12 @@ block):
   density are calibrated independently of textless children: Glass/Frosted volume keeps its accepted recipe,
   Acrylic/Mica/Smoked volume removes 20% density.
 
-**Dark ink: bounded surface and corrected ink (12 Nov 2026, `Docs/Tasks/Materials.md` 1B.8 M1; supersedes the white panel
-of light themes and closes 1.7a's density question).** Operator: light themes were "practically opaque even when
-their settings gui variant shows the material correctly". Cause: the solver asked the panel to carry faint ink (the
-card text at 55 % unless a family passes its own) at 4.8:1, which dark ink cannot reach on any surface (black at 55 %
-reaches 4.76:1 on white), so the limit saturated at 1.0 and every light card's interior was the same white over any
-wallpaper (surviving wallpaper swing 0). The rule now, light ink (dark themes) unchanged:
+**Dark ink: bounded surface and corrected ink (12 Nov 2026, `Docs/Tasks/Materials.md` 1B.8 M1; supersedes the white
+panel of light themes and closes 1.7a's density question).** Operator: light themes were "practically opaque even when
+their settings gui variant shows the material correctly". Cause: the solver asked the panel to carry faint ink (the card
+text at 55 % unless a family passes its own) at 4.8:1, which dark ink cannot reach on any surface (black at 55 % reaches
+4.76:1 on white), so the limit saturated at 1.0 and every light card's interior was the same white over any wallpaper
+(surviving wallpaper swing 0). The rule now, light ink (dark themes) unchanged:
 
 - *The panel answers for the full-strength ink.* When the faint ink cannot read on white, `requiredReferenceContrast`
   solves for the reference ink (`card.text`) at full alpha instead: a reachable linear limit (about 0.25), never 1.0.
@@ -237,6 +237,12 @@ is about 0.73-0.76 (Polished Chrome and Pearl Blush 0.73, Platinum Workstation 0
 comes from the mirror's authored card alpha (232-242, the light mirrors' high runtime floor) under the same
 calibration. Reading the linked Settings theme at runtime would make cards depend on Settings window state, so the
 card keeps its own authored alpha as the input; the difference is the mirrors' deliberately denser runtime card.
+
+*Since 22 Dec 2026* the calibration for a pale Frosted or Mica material is -10 % rather than -20 %
+(`LIGHT_DENSITY_BASELINE`), so the bound sits higher than the figures above: at -20 % a dark wallpaper turned pale cards
+and windows mid-grey. The wallpaper still shows, less than before. On such a card the media bar, volume, mute and header
+chips keep their own fill rather than sampling the wallpaper a second time (`ChildMaterialSurface.onPaleCard`), unless
+the user chose a material for them.
 
 Evidence (`.artifacts/evidence/materials/20261111_m1/`, PERSONALSET `Usu_Underwater_Lab_1440p.png` dark and
 `uwyTD.jpg` bright; Weather, Media, Reddit, System Stats, Clock and Gmail, Feed, Friend Pulse, System Stats): the
@@ -328,20 +334,20 @@ reads as haze around the glyphs, and the plate now carries the contrast. Hard (d
 the inset. The border's own clarity against the face is the ring's job (1B.8 M3, 3.2.1). The outer card shadow (the
 shared shadow lane, R-74) is unchanged.
 
-**No inset on any theme (12 Nov 2026, `Docs/Tasks/Materials.md` 1B.8 M2).** The shader's legibility layer is the whole face
-(no `plateInset`, no 2 px soft step, one rounded box fewer per fragment). Glass's edge highlight (and Frosted's and
+**No inset on any theme (12 Nov 2026, `Docs/Tasks/Materials.md` 1B.8 M2).** The shader's legibility layer is the whole
+face (no `plateInset`, no 2 px soft step, one rounded box fewer per fragment). Glass's edge highlight (and Frosted's and
 Smoked's faint one) is added after the legibility layer, so the panel no longer flattens it at the real border; the
 diagonal sheen and the refraction stay in the face, unchanged. A child control (negative border width) keeps its
-highlight under its face exactly as before. Evidence `.artifacts/evidence/materials/20261111_m2/` (same wallpapers
-and cards as M1): `OPEN_FIRST_overview_{main,lists}.png`, `card_edge_zooms_3x.png` (every material, dark and light
-themes, both wallpapers), `ink_plate_*`, `media_children_before_after_3x.png`. Legibility on the composed pixels is
-unchanged on every theme, material and wallpaper (the per-run tables before and after are identical, small runs below
-4.5:1 on the light themes still 0). Change by zone (`identity_zones_{main,lists}.json`): Normal frames are unchanged
-(renderer jitter only); on every material the changed pixels lie in the band from the card's outer edge to border +
-5 px (the former rim) and its antialiased edge, plus, on the main cards only, the Media child controls (the former
-hairline inside the light-tinted mute button and volume level) and the ink plate's softer edge. The list cards'
-interiors are unchanged (at most 1 level). Steady GPU over Normal (two themes, control-relative, bimodal with the
-GPU clock state): within each clock state after is no higher than before (`gpu_cost.json`).
+highlight under its face exactly as before. Evidence `.artifacts/evidence/materials/20261111_m2/` (same wallpapers and
+cards as M1): `OPEN_FIRST_overview_{main,lists}.png`, `card_edge_zooms_3x.png` (every material, dark and light themes,
+both wallpapers), `ink_plate_*`, `media_children_before_after_3x.png`. Legibility on the composed pixels is unchanged on
+every theme, material and wallpaper (the per-run tables before and after are identical, small runs below 4.5:1 on the
+light themes still 0). Change by zone (`identity_zones_{main,lists}.json`): Normal frames are unchanged (renderer jitter
+only); on every material the changed pixels lie in the band from the card's outer edge to border + 5 px (the former rim)
+and its antialiased edge, plus, on the main cards only, the Media child controls (the former hairline inside the
+light-tinted mute button and volume level) and the ink plate's softer edge. The list cards' interiors are unchanged (at
+most 1 level). Steady GPU over Normal (two themes, control-relative, bimodal with the GPU clock state): within each
+clock state after is no higher than before (`gpu_cost.json`).
 
 **One ink rule on every theme (1B.8 M2b, 11-12 Nov).** The corrected-ink rule above now runs on dark (light-ink) themes
 too: a run that misses its ratio over the composed panel's black and white poles corrects its own ink (authored where it

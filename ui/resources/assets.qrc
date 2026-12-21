@@ -97,6 +97,9 @@
     <file alias="weather/partly-cloudy-night.png" compression-algorithm="none">../assets/weather/source/partly-cloudy-night.png</file>
     <file alias="weather/presented/clear-day.png" compression-algorithm="none">../assets/weather/source/presented/clear-day.png</file>
     <file alias="weather/presented/clear-night.png" compression-algorithm="none">../assets/weather/source/presented/clear-night.png</file>
+    <file alias="weather/presented/detail/dark/humidity.png" compression-algorithm="none">../assets/weather/source/presented/detail/dark/humidity.png</file>
+    <file alias="weather/presented/detail/dark/umbrella.png" compression-algorithm="none">../assets/weather/source/presented/detail/dark/umbrella.png</file>
+    <file alias="weather/presented/detail/dark/wind.png" compression-algorithm="none">../assets/weather/source/presented/detail/dark/wind.png</file>
     <file alias="weather/presented/detail/humidity.png" compression-algorithm="none">../assets/weather/source/presented/detail/humidity.png</file>
     <file alias="weather/presented/detail/umbrella.png" compression-algorithm="none">../assets/weather/source/presented/detail/umbrella.png</file>
     <file alias="weather/presented/detail/wind.png" compression-algorithm="none">../assets/weather/source/presented/detail/wind.png</file>

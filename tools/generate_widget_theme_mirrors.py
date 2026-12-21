@@ -218,7 +218,12 @@ def mirrored_widget_theme(
         "media.volume.track": _rgba(settings_theme, "control.input.surface"),
         "media.volume.fill": _rgba(settings_theme, "control.list.selected_accent"),
         "media.volume.outline": _rgba(settings_theme, "slider.groove.border"),
-        "media.progress.track": _rgba(settings_theme, "panel.subsection.surface"),
+        # A pale card's near-white panel colour would leave the unplayed part invisible; its border colour shows.
+        "media.progress.track": (
+            _scaled_alpha(_rgba(settings_theme, "panel.border"), 0.28)
+            if settings_theme_is_light(settings_theme)
+            else _rgba(settings_theme, "panel.subsection.surface")
+        ),
         "media.progress.fill": _rgba(settings_theme, "control.list.selected_accent"),
         "media.progress.glow": _scaled_alpha(
             _rgba(settings_theme, "control.list.selected_accent"), 0.72

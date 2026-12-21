@@ -266,10 +266,11 @@ def _readable_fields(raw, colors, native):
             continue
         need = min(4.5, legibility(colors, role))       # the value text stays as legible as the theme made it
         chosen = None
-        # Paths: the colour toward the theme's own input edge colour, then toward the pole away from the ink;
+        # Paths: the colour toward the theme's own input edge colour, then toward the pole away from the ink (dark ink
+        # the other way round: a pale field dulled toward its edge colour melts into its own shadow, a white one lifts);
         # each first moves the colour and then (material themes solve their fields to a faint overlay) the
         # fill's alpha toward opaque. The first point that reaches the floor and keeps the text is the least change.
-        for target in (edge, opposite):
+        for target in ((edge, opposite) if ink_is_light else (opposite, edge)):
             for step in range(1, 201):
                 weight = min(step, 100) / 100.0
                 alpha = round(fill.a + (255 - fill.a) * max(0, step - 100) / 100.0)
@@ -328,10 +329,12 @@ def _project_composition(theme, adjustment):
     if mode == "off" and adjustment == 0:
         return _state_inks(raw, dict(raw), native_raw)
     native = native_raw
+    light = native_raw is not None and (.2126 * native_raw.r + .7152 * native_raw.g + .0722 * native_raw.b) >= 128
     if native_raw is not None:
         dark = (.2126 * native_raw.r + .7152 * native_raw.g + .0722 * native_raw.b) < 128
         alpha = max(1, round(255 * settings_surface_density(mode, native_raw.a / 255,
-                                                           dark_surface=dark, adjustment=adjustment)))
+                                                           dark_surface=dark, light_material=light,
+                                                           adjustment=adjustment)))
         native = Rgba(native_raw.r, native_raw.g, native_raw.b, alpha)
     colors = dict(raw)
     for role, color in raw.items():
@@ -340,7 +343,8 @@ def _project_composition(theme, adjustment):
         dark = (.2126 * color.r + .7152 * color.g + .0722 * color.b) < 128
         parents = NEUTRAL_SURFACE_PARENTS.get(role)
         if parents is None:
-            alpha = settings_surface_density(mode, color.a / 255, dark_surface=dark, adjustment=adjustment)
+            alpha = settings_surface_density(mode, color.a / 255, dark_surface=dark, light_material=light,
+                                             adjustment=adjustment)
         else:
             # Resolve parent overlays first, regardless of authored map order.
             continue
@@ -353,7 +357,7 @@ def _project_composition(theme, adjustment):
             continue
         dark = (.2126 * color.r + .7152 * color.g + .0722 * color.b) < 128
         target = settings_surface_density(mode, _density(native_raw, raw, (*parents, role)),
-                                          dark_surface=dark, adjustment=adjustment)
+                                          dark_surface=dark, light_material=light, adjustment=adjustment)
         parent_density = _density(native, colors, parents)
         alpha = 0.0 if parent_density >= 1.0 else (target - parent_density) / (1.0 - parent_density)
         colors[role] = Rgba(color.r, color.g, color.b, round(255 * max(0.0, min(1.0, alpha))))

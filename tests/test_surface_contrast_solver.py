@@ -68,12 +68,24 @@ DARK_TINT = (30, 32, 40, 0.45)
 
 
 def test_settings_calibration_table_is_the_python_one() -> None:
-    from core.settings.surface_opacity import SETTINGS_DENSITY_BASELINE
+    from core.settings.surface_opacity import LIGHT_DENSITY_BASELINE, SETTINGS_DENSITY_BASELINE
 
     text = JS.read_text(encoding="utf-8")
-    table = re.search(r"SETTINGS_DENSITY_BASELINE = \{(.*?)\}", text, re.S).group(1)
-    parsed = {key: float(value) for key, value in re.findall(r'"(\w+)":\s*(-?[\d.]+)', table)}
-    assert parsed == SETTINGS_DENSITY_BASELINE
+    for name, expected in (("SETTINGS", SETTINGS_DENSITY_BASELINE), ("LIGHT", LIGHT_DENSITY_BASELINE)):
+        table = re.search(name + r"_DENSITY_BASELINE = \{(.*?)\}", text, re.S).group(1)
+        assert {key: float(value) for key, value in re.findall(r'"(\w+)":\s*(-?[\d.]+)', table)} == expected
+
+
+@pytest.mark.parametrize("material", ("frosted", "mica"))
+def test_a_pale_material_keeps_more_density_than_a_dark_one_in_cards_and_settings(solver, material) -> None:
+    from core.settings.surface_opacity import settings_surface_density
+
+    shells = {}
+    for light, (r, g, b, _alpha) in ((True, LIGHT_TINT), (False, DARK_TINT)):
+        shells[light] = solver(f"shellDensity('{material}', {_colour((r, g, b, 0.93))}, 0)")
+        assert shells[light] == pytest.approx(
+            settings_surface_density(material, 0.93, dark_surface=not light, light_material=light, adjustment=0))
+    assert shells[True] > shells[False]
 
 
 def test_faint_dark_ink_never_saturates_the_panel_to_white(solver) -> None:

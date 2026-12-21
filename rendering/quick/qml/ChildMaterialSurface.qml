@@ -34,6 +34,11 @@ Loader {
         ? materialOverride : (card !== null ? card.cardSurfaceMaterial : sourceMaterial)
     readonly property real resolvedOpacityAdjust: card !== null ? card.cardSurfaceOpacityAdjust : sourceOpacityAdjust
     readonly property color resolvedTextColor: card !== null ? card.cardSurfaceTextColor : sourceTextColor
+    // Whether the control merely follows its card, rather than wearing a material the user chose for it.
+    property bool followsCard: materialOverride === "inherit"
+    // A pale card (dark ink) covers the wallpaper, so a control on it that samples the wallpaper again is a dark, dirty
+    // patch over a dark desktop. There a control that follows its card keeps its own fill (operator, 22 Dec).
+    readonly property bool onPaleCard: followsCard && !ringOnly && resolvedTextColor.hslLightness < 0.5
     property color fillColor: "#b3101010"
     property real cornerRadius: 8.0
     // The tint's share of the fill's alpha (below 1 lets more backdrop read through).
@@ -48,7 +53,7 @@ Loader {
     readonly property bool ringOnly: ringWidth > 0.0
 
     anchors.fill: parent
-    active: !forceFlat && visible && width > 0 && height > 0
+    active: !forceFlat && !onPaleCard && visible && width > 0 && height > 0
         && resolvedBackdrop !== null && resolvedMaterial !== "normal"
         && (card === null || card.cardSurfaceMaterialActive === true
             || materialOverride !== "inherit")

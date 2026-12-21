@@ -236,6 +236,24 @@ light/light-metal Widget mirrors also establish a high-opacity light runtime car
 HWND, runtime cards sit directly over arbitrary wallpaper. Regeneration must remain deterministic; mirrors change only
 when their semantic source/mapping intentionally changes.
 
+**Light themes reworked (22 Dec 2026, operator: "light themes have always looked bad").** They looked bad over dark
+wallpapers for one measured reason: the -20 % density calibration, right for dark Frosted and Mica, thinned a pale
+window until the desktop turned it mid-grey and took its colour. A pale material now keeps 90 %
+(`LIGHT_DENSITY_BASELINE`, the same table in `SurfaceContrast.js`, so cards follow). The recipe every light theme
+shares, for the next one: tint alpha about 236 and a saturated pale hue; near-white controls on it; **one solid deep
+colour with white text for the selected page**, a pale wash of it for the open bucket and selected row; one second hue
+for checked pills; borders, shadows and text in the theme's own dark hue, never neutral grey or black. The pack holds
+ten: the seven older ones keep their names and hues, and Porcelain Cobalt, Washi Vermilion and Garden Raspberry are new.
+Every text role holds its bar over black and white desktops; body text went from about 5:1 to 8:1 and better.
+
+What the whole family needed besides colours: a control that only follows a pale card keeps its own fill instead of
+sampling the wallpaper again (`ChildMaterialSurface.onPaleCard`; a material the user picked for it still applies);
+Weather's rain, humidity and wind glyphs have dark twins for dark ink; Borderless fields on pale themes lift toward
+white; the Studio's accent is the most saturated colour *that reads on a panel* (a pastel used to win and was darkened
+to grey, in two dark themes too) and its selected fill on a pale theme is a clean pastel of that accent; a light Widget
+mirror draws the media progress track in the border colour. Evidence:
+`.artifacts/evidence/settings/light_themes/20261222_rework/`.
+
 ## Planned M4 unified Appearance Theme (after border M3, before SMP)
 
 **Future design, not yet the current runtime.** The two Settings/Widget catalogues, `.srtheme`/`.srwtheme` and their

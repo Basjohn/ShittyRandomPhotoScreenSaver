@@ -345,3 +345,24 @@ def test_achievement_capsules_never_run_into_the_artwork_or_metric(material_scen
         box = _rect(field)
         for other, label in ((artwork, "artwork"), (metric, "metric")):
             assert not box.intersects(other), (field.objectName(), label, box, other)
+
+
+def test_on_a_pale_card_the_controls_keep_their_own_fill_unless_a_material_was_chosen_for_them(material_scene, tmp_path):
+    """Sampling the wallpaper again over a pale card drew dark grey patches over a dark desktop (22 Dec 2026)."""
+    from PySide6.QtGui import QColor
+
+    scene = material_scene
+    scene.set_wallpaper(_flat(900, 520, (12, 14, 20, 255), "dark"))
+    media = _media(scene, tmp_path)
+    scene.set_material("frosted")
+    scene.render(4)
+    loaders = [_find(scene.scene.root, name) for name in (
+        "mediaAppVolumeTrackMaterial", "mediaAppVolumeFillMaterial", "mediaSystemMuteMaterial", "mediaControlsRowMaterial")]
+    assert all(loader.property("item") is not None for loader in loaders)       # light ink: material, as before
+    media.item.setProperty("cardSurfaceTextColor", QColor(20, 24, 30))
+    scene.render(4)
+    assert all(loader.property("item") is None for loader in loaders)
+    assert _find(scene.scene.root, "mediaAppVolumeFill").property("color").alpha() > 0      # its own colour is back
+    loaders[-1].setProperty("followsCard", False)                               # a material the user chose stays
+    scene.render(4)
+    assert loaders[-1].property("item") is not None

@@ -66,10 +66,17 @@ SETTINGS_DENSITY_BASELINE: dict[str, float] = {"acrylic": -.10, "frosted": -.20,
                                                "glass": .10, "smoked": -.10}
 
 
-def settings_surface_density(mode: str, density: float, *, dark_surface: bool = True,
+# A pale material (a light theme's) keeps more of its density: thinned like a dark one, a dark desktop behind it turns
+# the whole window mid-grey and takes the theme's colour with it (operator, 22 Dec).
+LIGHT_DENSITY_BASELINE: dict[str, float] = {"frosted": -.10, "mica": -.10}
+
+
+def settings_surface_density(mode: str, density: float, *, dark_surface: bool = True, light_material: bool = False,
                              adjustment: float | None = None) -> float:
     """Calibrate combined density; callers decide the actual composition boundary."""
     baseline = 0.0 if mode == "smoked" and not dark_surface else SETTINGS_DENSITY_BASELINE.get(mode, 0.0)
+    if light_material:
+        baseline = LIGHT_DENSITY_BASELINE.get(mode, baseline)
     calibrated = adjusted_surface_density(density, baseline)
     return adjusted_surface_density(calibrated, _settings_adjustment if adjustment is None else adjustment)
 

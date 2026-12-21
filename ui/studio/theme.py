@@ -6,7 +6,7 @@ own backdrop tint (so contrast is checked against a known colour); under a Glass
 Acrylic theme the Studio window takes the same native backdrop as Settings and the
 window surface, title bar and large panels then let it through (``panelAlpha``). Off Windows there is no native
 material: the window surface is composed over Settings' opaque material underlay instead. The accent is the theme's
-most saturated interaction colour (slider fill, focus, selection, outer border).
+most saturated interaction colour that reads on a panel (slider fill, focus, selection, outer border).
 Contrast is enforced after derivation (text >= 4.5:1 on surfaces, accent and
 outlines >= 3:1 / 1.6:1), so any theme stays legible. Scene colours never pass
 through here: a theme change cannot recolour any authored scene colour or material.
@@ -135,6 +135,24 @@ def _saturation(c: RGB) -> float:
     return colorsys.rgb_to_hls(*c)[2]
 
 
+def _accent_of(candidates: list[RGB], panel: RGB) -> RGB:
+    """The most saturated candidate that already reads on the panel.
+
+    HLS saturation rates a near-white pastel as high as a full colour, and darkened until it reads that pastel is grey
+    mud (Pearl Blush had a brown Studio, 22 Dec). Only a theme with no readable candidate falls back to the rest.
+    """
+    return max([c for c in candidates if contrast(c, panel) >= 3.0] or candidates, key=_saturation)
+
+
+def _selection_wash(accent: RGB, panel: RGB, light: bool) -> RGB:
+    """The fill of selected chips and tabs. Over a dark panel, the accent mixed in; over a pale one that mix greys (rose
+    into mint is mauve), so there it is a clean pastel of the accent's own hue. A grey accent stays the plain mix."""
+    hue, _lightness, saturation = colorsys.rgb_to_hls(*accent)
+    if not light or saturation < .2:
+        return _mix(panel, accent, .28)
+    return colorsys.hls_to_rgb(hue, .84, min(saturation, .62))
+
+
 #: The last derivation: (theme object, every other input it was derived under, its tokens).
 _last_derivation: tuple[object, tuple, dict[str, str]] | None = None
 
@@ -194,7 +212,8 @@ def _derive_studio_theme(theme) -> dict[str, str]:
     disabled = token("text.disabled", (102, 102, 102, 255))[0]
     border = token("panel.border", (255, 255, 255, 255))[0]
     outline = _ensure(_mix(panel, border, .32), panel, 1.6, light)
-    outline_soft = _mix(panel, border, .14)
+    # On a pale panel a soft edge or a track needs more of its colour than on a dark one to be seen at all.
+    outline_soft = _mix(panel, border, .34 if light else .14)
 
     candidates: list[RGB] = []
     for name in ("popup.input.focus_border", "control.list.selected_accent", "chrome.outer_border",
@@ -209,20 +228,20 @@ def _derive_studio_theme(theme) -> dict[str, str]:
         except KeyError:
             pass
     candidates.append(tint)
-    accent = max(candidates, key=_saturation) if candidates else text
+    accent = _accent_of(candidates, panel)
     if _saturation(accent) < .2:
         accent = _mix(text, panel, .15)            # a monochrome theme gets a monochrome Studio
     accent = _ensure(accent, panel, 3.0, light)
-    accent_soft = _mix(panel, accent, .28)
+    accent_soft = wash = _selection_wash(accent, panel, light)
     # Selected chips/tabs carry text on accent_soft: pick the most readable text, then settle the surface.
     accent_text = max((text, (1.0, 1.0, 1.0), (0.0, 0.0, 0.0)), key=lambda c: contrast(c, accent_soft))
     away = (0.0, 0.0, 0.0) if _luminance(accent_text) > .5 else (1.0, 1.0, 1.0)
     for step in range(1, 21):
         if contrast(accent_text, accent_soft) >= 4.5:
             break
-        accent_soft = _mix(_mix(panel, accent, .28), away, step / 20.0)
+        accent_soft = _mix(wash, away, step / 20.0)
     focus = _ensure(token("popup.input.focus_border", (106, 169, 217, 255))[0], panel, 3.0, light)
-    track = _mix(panel, text, .14)
+    track = _mix(panel, text, .24 if light else .14)
     input_surface = surface("control.input.surface", over=panel)
     viewport = _mix(bg, (0.0, 0.0, 0.0), .65)
     # Every instrument well uses the theme's input surface. The viewport's fixed

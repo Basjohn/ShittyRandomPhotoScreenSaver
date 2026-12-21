@@ -830,17 +830,23 @@ class WeatherPresentationModel(QObject):
     def conditionIconSource(self) -> str:
         return self._snapshot.condition_icon_source
 
+    def _detail_icon_source(self, name: str) -> str:
+        # Dark text means a light card: the pale glyphs vanish there, so it takes their pre-made dark twins.
+        dark_ink = QColor(*self.config.text_color).lightnessF() < 0.5
+        return _file_source(_DETAIL_ICON_FILES[name].replace("detail/", "detail/dark/" if dark_ink else "detail/"),
+                            presented=True)
+
     @Property(str, notify=stateChanged)
     def rainIconSource(self) -> str:
-        return _file_source(_DETAIL_ICON_FILES["rain"], presented=True)
+        return self._detail_icon_source("rain")
 
     @Property(str, notify=stateChanged)
     def humidityIconSource(self) -> str:
-        return _file_source(_DETAIL_ICON_FILES["humidity"], presented=True)
+        return self._detail_icon_source("humidity")
 
     @Property(str, notify=stateChanged)
     def windIconSource(self) -> str:
-        return _file_source(_DETAIL_ICON_FILES["wind"], presented=True)
+        return self._detail_icon_source("wind")
 
     @Property(str, notify=stateChanged)
     def rainText(self) -> str:
