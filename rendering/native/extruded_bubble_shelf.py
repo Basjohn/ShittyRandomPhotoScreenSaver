@@ -18,21 +18,22 @@ class ShelfLook:
     fast a shadow's edge widens; ``shadow``: "map" or "none" (``extruded_bubble_shelf.SHADOWS``); ``strength``,
     ``ambient``: the sun's light on the rock and the water's own round it."""
 
-    sun: tuple[float, float, float] = (-0.74, 0.36, -0.57)
-    sun_width: float = 0.012
+    sun: tuple[float, float, float] = (-0.87, 0.36, -0.30)
+    sun_width: float = 0.008
     shadow: str = "map"
     map_size: tuple[int, int] = (2048, 2048)
     stone: tuple[float, float, float] = (0.62, 0.56, 0.46)
-    strength: float = 3.0
-    ambient: float = 1.0
-    caustics: float = 0.8
-    caustic_size: float = 0.9
-    taps: tuple[int, int] = (8, 12)      # to find what stands in the light, to read its edge
+    strength: float = 3.4
+    ambient: float = 0.7
+    caustics: float = 0.85
+    caustic_size: float = 0.62
+    water: float = 0.6                   # how much of the water before it the ledge is seen through
+    taps: tuple[int, int] = (16, 16)      # to find what stands in the light, to read its edge
 
 
 LOOK: ShelfLook | None = None
 #: The widest a shadow's edge is looked for, in texels of the map.
-WIDEST = 24.0
+WIDEST = 14.0
 
 
 def shelf_of() -> ShelfLook | None:
@@ -59,11 +60,12 @@ def shelf_fit(look: ShelfLook, height: float, leaf: float):
     from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STAND_PLACE, STAND_REACH
     from rendering.native.light_fit import box_corners, fit_light
 
-    # A plant leans and sways by a third of its height, more down the current (toward +x), and its leaves reach past it.
-    away = STAND_REACH + 0.34 * 11.5 * height + 3.0 * leaf
+    # A stalk (5 at most) leans by a third of its height, more down the current (toward +x); its blade (8.6 at most)
+    # trails from its tip.
+    away = STAND_REACH + 0.34 * 5.0 * height + 8.6 * leaf
     x, z = STAND_PLACE
-    casters = box_corners((x - 0.7 * away, SHELF_HEIGHT - 1.5, z - 0.8 * away),
-                          (x + 1.1 * away, min(SHELF_HEIGHT + 11.5 * height, 9.0), z + 0.8 * away))
+    casters = box_corners((x - 0.5 * away, SHELF_HEIGHT - 1.5, z - 0.8 * away),
+                          (x + away, min(SHELF_HEIGHT + 5.0 * height + 8.6 * leaf, 9.0), z + 0.8 * away))
     receivers = box_corners((SHELF_LOW[0], SHELF_HEIGHT - 1.5, SHELF_LOW[1]), (SHELF_HIGH[0], SHELF_HEIGHT + 1.2, SHELF_HIGH[1]))
     return fit_light(tuple(-c for c in _unit(look.sun)), casters, look.map_size, receivers=receivers)
 
@@ -77,13 +79,15 @@ def shelf_values(parameters: Mapping[str, Any]) -> dict[str, Any]:
     from rendering.native.extruded_bubble_values import _kelp, kelp_counts
 
     out = {"shelf_sun": (*_unit(look.sun), float(look.sun_width)), "shelf_stone": tuple(look.stone),
+           "shelf_water": float(look.water),
            "shelf_look": (look.strength, look.ambient, look.caustics, look.caustic_size)}
     fit = shelf_fit(look, float(_kelp(parameters, "_height")), float(_kelp(parameters, "_leaf_size")))
-    out["shelf_light"] = fit.place
+    wide = fit.texel * look.map_size[0]
+    # The draws share one block, so its members are filled whichever shadow the rock was built with.
+    out |= {"shelf_light": fit.place,
+            "shelf_map": (fit.reach / wide, WIDEST / look.map_size[0], float(look.taps[0]), float(look.taps[1]))}
     if look.shadow == "map":
-        wide = fit.texel * look.map_size[0]
-        out |= {"shelf_map": (fit.reach / wide, WIDEST / look.map_size[0], float(look.taps[0]), float(look.taps[1])),
-                "shelf_cast_leaves": kelp_counts(parameters)["kelp_stems"] * STEM_LEAVES}
+        out["shelf_cast_leaves"] = kelp_counts(parameters)["kelp_stems"] * STEM_LEAVES
     return out
 
 

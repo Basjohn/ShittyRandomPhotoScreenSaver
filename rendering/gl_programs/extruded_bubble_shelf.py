@@ -18,7 +18,7 @@ from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
 SHELF_MAP = "shelf_map"
 SHELF_SAMPLERS = {**EB_SAMPLERS, "uShelfLit": 12, "uShelfStands": 13}
 #: Where the stand is rooted (world x and z) and how far its plants stand from there.
-STAND_PLACE, STAND_REACH = (-9.0, 4.4), 1.5
+STAND_PLACE, STAND_REACH = (-10.4, 1.0), 2.3
 #: The ledge's height, and what the map must cover of it (world x and z, low and high).
 SHELF_HEIGHT = -4.0
 SHELF_LOW, SHELF_HIGH = (-12.0, -14.0), (16.0, 14.0)
@@ -49,7 +49,7 @@ float kelpBank(vec2 p) {
     float top = """ + f"{SHELF_HEIGHT:.2f}" + """ + 0.9 * (skyFbm2(p * 0.13 + 1.7, 2, 821u) - 0.5) + 0.035 * p.x;
     float inside = shelfInside(p), away = max(-inside, 0.0);
     // Off the ledge the rock steps down, twice, then falls away.
-    float drop = 0.75 * smoothstep(0.0, 0.16, away) + 0.55 * smoothstep(0.9, 1.15, away) + 2.6 * smoothstep(2.4, 6.0, away);
+    float drop = 0.75 * smoothstep(0.0, 0.55, away) + 0.55 * smoothstep(1.1, 1.7, away) + 2.6 * smoothstep(2.4, 6.0, away);
     return top - drop;
 }
 """
@@ -84,11 +84,11 @@ void main() {
         float turn = 2.39996 * float(i) + 6.2831853 * kelpRandom(own, 44u), reach = STAND_REACH * sqrt((float(i) + 0.4) / 8.0);
         vec2 p = STAND_PLACE + reach * vec2(cos(turn), 0.8 * sin(turn));
         float h = kelpHeight(p), vary = kelpRandom(own, 47u), seed = kelpRandom(own, 46u);
-        float tall = mix(6.5, 11.5, vary) * kelp_height;
+        float tall = mix(2.6, 5.0, vary) * kelp_height;
         vec2 lean = vec2(0.10, -0.02) + 0.22 * vec2(kelpRandom(own, 50u) - 0.5, kelpRandom(own, 51u) - 0.5);
         rows[0] = vec4(p.x, h - 0.12, p.y, tall);
         rows[1] = vec4(lean, 6.2831853 * kelpRandom(own, 52u), seed);
-        rows[2] = vec4(kelpRocks(p), 0.056, mix(2.6, 3.9, kelpRandom(own, 54u)), kelpRandom(own, 55u));
+        rows[2] = vec4(kelpRocks(p), 0.050, mix(5.0, 7.5, kelpRandom(own, 54u)), kelpRandom(own, 55u));
     }
     for (int r = 0; r < PLANT_ROWS; ++r) kelpPlants[i * PLANT_ROWS + r] = rows[r];
 }
@@ -98,14 +98,36 @@ void main() {
 _CAP = "return uEye.y - 4.1 - 4.2 * t + aside * (0.66 + 0.012 * aside);"
 
 
-# A stalk carries a leaf in three places of the habitat's nine: a sparse stand, so its shadows stand apart.
-_GROWN = "(leaf % 4 == 3 ? 0.45 : 1.0)"
+# A short stalk draws out into one long blade that winds as it trails, and now and then a second lower down: few and
+# far apart, so each one's shadow can be told from the next.
+_BLADE = "KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {"
+_BLADE_GLSL = _BLADE + """
+    uint key = uint(plant) * 64u + uint(leaf);
+    r = vec4(sceneRandom(key, 3u, 71u), sceneRandom(key, 5u, 73u), sceneRandom(key, 7u, 79u), sceneRandom(key, 11u, 83u));
+    float grown = tuft || leaf > 1 ? 0.0 : leaf == 0 ? 1.0 : 0.62 * step(0.5, r.x);
+    KelpLeaf l;
+    l.base = kelpStem(k, leaf == 0 ? 0.97 : 0.5);
+    l.out_ = normalize(0.45 * uKelpAlong + 1.7 * vec2(0.5 * r.y, r.z - 0.5));
+    l.length_ = k.leaf * mix(0.8, 1.15, r.z) * grown * uKelpLeaf;
+    l.width = 0.046 * l.length_ * mix(0.8, 1.2, r.w);
+    l.rise = mix(1.05, 1.45, r.x) - 0.5 * uKelpCurrent.y;
+    l.curl = mix(0.1, 0.8, r.y);
+    l.roll = 4.0 * (r.w - 0.5);
+    l.seed = r.z;
+    l.wiry = 0.45;
+    return l;
+}
+"""
+
+
+def bladed(text: str) -> str:
+    return _function(text, _BLADE, _BLADE_GLSL)
 
 
 def standing(text: str) -> str:
-    """A habitat text whose ground keeps its height wherever the eye is, and whose stalks carry few leaves."""
+    """A habitat text whose ground keeps its height wherever the eye is, and whose stalks carry long blades."""
     text = _swapped(text, _CAP, "return uEye.y - 0.6;")
-    return _swapped(text, _GROWN, "(leaf % 3 == 1 ? 1.0 : 0.0)") if _GROWN in text else text
+    return bladed(text) if _BLADE in text else text
 
 
 SHELF_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE,
@@ -131,7 +153,7 @@ void main() {
 LEAF_CAST_VERTEX = _CAST_HEAD + f"""
 const int LEAF_ROWS = {kelp.LEAF_ROWS};
 const int LEAF_COLUMNS = {kelp.LEAF_COLUMNS};
-""" + _swapped(kelp._LEAF_GLSL, _GROWN, "(leaf % 3 == 1 ? 1.0 : 0.0)") + """
+""" + bladed(kelp._LEAF_GLSL) + """
 void main() {
     int plant = gl_InstanceID / STEM_LEAVES;
     KelpPlant k = kelpSeen(plant);
@@ -169,6 +191,7 @@ _HEAD, _MAIN = kelp.HABITAT_SOURCES["rock"].split("void main() {", 1)
 ROCK_HEAD, ROCK_MAIN = _HEAD + _LIGHT_UNIFORMS_GLSL + """
 uniform vec3 shelf_stone;    // the ledge's own colour
 uniform vec4 shelf_look;     // the sun's strength, the water's light round it, the caustics' strength, their size
+uniform float shelf_water;   // how much of the water between it and the eye the ledge is seen through
 """, """
 void main() {
     float wideX = length(dFdx(vWorld)), wideY = length(dFdy(vWorld)), footprint = mix(min(wideX, wideY), max(wideX, wideY), 0.25) * lensSoft(vWorld);
@@ -189,10 +212,14 @@ void main() {
     net *= mix(1.0, 0.25, smoothstep(0.05, 0.22, footprint * shelf_look.w));
     float sunlight = mix(1.0, 0.62 + 2.6 * net, shelf_look.z);
     float face = max(dot(n, toward), 0.0) * smoothstep(-0.05, 0.12, dot(lie, toward)), lit = face > 0.0 ? shelfLit(vWorld, lie) : 0.0;
-    vec3 round_ = (basinMedium(vec3(n.x, abs(n.y), n.z), 0.0) * 1.6 + uShaftColour * 0.10) * (0.55 + 0.45 * n.y);
+    // The water's own light, half of it scattered back pale by the ledge itself: a shadow is grey, not the water's hue.
+    vec3 water = basinMedium(vec3(n.x, abs(n.y), n.z), 0.0);
+    vec3 round_ = (mix(water, vec3(dot(water, vec3(0.30, 0.45, 0.25))), 0.6) * 1.9 + uShaftColour * 0.06) * (0.55 + 0.45 * n.y);
     vec3 colour = stone * (uLightColour * uLightStrength * shelf_look.x * face * lit * sunlight + round_ * shelf_look.y)
                 * mix(0.35, 1.0, lies) * mix(0.62, 1.0, open_);
-    habitatSolid(colour, vWorld);
+    vec3 behind, seen = habitatSeen(colour, mix(uEye, vWorld, shelf_water), behind);
+    FragColor = vec4(seen, 1.0 - lensCircle(distance(uEye, vWorld)) / KELP_LENS_WIDEST);
+    Emission = vec4(0.0);
 }
 """
 
