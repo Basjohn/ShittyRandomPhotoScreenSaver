@@ -506,6 +506,9 @@ vec3 ribbonLightWhole(out vec3 net) {
 }
 vec3 ribbonLight(out vec3 net) { return ribbonLightWhole(net)*weaveLightOutline(acrossClamped()); }
 
+// How far a thread's gleam is spread over its neighbours even close by: at none of it lit cloth was a comb of bright and
+// black lines.
+const float THREADS_BLEND=0.6;
 vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave's even average, 1 as woven
     vec3 to=normalize(uEye-vWorld), light=-uKeyWay, n=normalize(vNormal);
     if(dot(uKey,uKey)<=0.0) return dye;
@@ -515,7 +518,7 @@ vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave
     over/=max(length(over),1e-4);
     if(facingViewer()<0.0) n=-n;
     vec3 along=cross(over,n);
-    float x=weaveAcross(across), w=max(fwidth(x),1e-4), whole=mix(1.0,smoothstep(0.15,0.45,w),threads);
+    float x=weaveAcross(across), w=max(fwidth(x),1e-4), whole=mix(1.0,mix(THREADS_BLEND,1.0,smoothstep(0.15,0.45,w)),threads);
     // A thread's own roundness, brought back to flat at the middle of the space beside it: held at its edge's lean all the
     // way there, it met the next thread's opposite lean in one step, a jagged line along every thread.
     float s=(fract(x)-0.5)/STRAND_HALF, held=sign(s)*min(abs(s),(0.5/STRAND_HALF-abs(s))/(0.5/STRAND_HALF-1.0))*(1.0-whole);

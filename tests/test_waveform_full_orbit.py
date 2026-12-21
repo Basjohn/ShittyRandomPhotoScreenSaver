@@ -71,9 +71,9 @@ def _climb(degrees, aspect):
 
 @pytest.mark.parametrize('aspect', (2.4, 4.56, 8.66))
 def test_a_wide_card_keeps_the_ribbons_in_frame_and_the_orbit_whole(aspect):
-    for degrees in (8., 20., -20.):
+    for degrees in (8., 20., -20., 30.):
         # It was aspect/(16/9) times the 16:9 card's; what is left over keeps the orbit's speed even.
-        assert _climb(degrees, aspect) <= _climb(degrees, 16/9)*min(1.5, .9*aspect*9/16)
+        assert _climb(degrees, aspect) <= _climb(degrees, 16/9)*min(1.25, .9*aspect*9/16)
         assert np.sign(_yaw(degrees, aspect)) == np.sign(_yaw(degrees, 16/9))
     way_round = np.unwrap([np.radians(_yaw(d, aspect)) for d in np.arange(-180., 180., .5)])
     steps = np.degrees(np.diff(way_round))*np.sign(way_round[-1]-way_round[0])

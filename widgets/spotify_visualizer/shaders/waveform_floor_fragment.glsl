@@ -618,9 +618,16 @@ vec4 lightSheet(float sheets, float height, float more) { return vec4(sheets*hei
 // light; each more behind it adds `layers` of what it would stop alone. At 1 they darken as panes of glass do and every
 // one's outline shows inside the shadow; at 0 they shade as one. `spread`: how many texels wide a caster's edge gets for
 // each unit of its height, near the receiver; `softest`: the widest it may get, reached gently, or the shadow of
-// something high above lost its shape. The caster's height is found over that widest disc first;
-// then the light is read as wide as that height makes it, from the mip chain, a few taps to round its squares. Never
-// narrower than LEAST texels: an edge lying on the receiver showed the map's own steps.
+// something high above lost its shape. Over that widest disc first: the casters' height, how many lie over each other
+// (so a fold inside the shadow is a soft tone, with no edge of its own) and how nearly they close (a small gap shut in by
+// them all round is no hole in the shadow: CLOSED, from where it begins to fill to where it is full). Then the outline,
+// read as wide as that height makes it, from the mip chain, a few taps to round its squares. Never narrower than LEAST
+// texels: an edge lying on the receiver showed the map's own steps.
+const int WIDE_TAPS=5;
+// Near the receiver each sheet counts for more, so a shadow is darkest where they gather and nearly touch: this many
+// times `layers`, down to once where the edge has grown to that share of its widest.
+const float NEAR_LAYERS=3.0, NEAR_SHARE=0.6;
+const vec2 CLOSED=vec2(0.5,1.0);
 const float LEAST=3.0;
 // How much of its shade a caster has lost where its edge is as wide as it gets: deep at a contact, light far off.
 const float HIGH_LIGHTER=0.4;
@@ -631,15 +638,20 @@ float lightSheetsLeft(sampler2D map, vec2 uv, float spread, float softest, float
     float cover=lightCover(uv,texels);
     if(cover<=0.0) return 1.0;
     float wide=max(log2(max(softest,1.0))-1.0,0.0);
-    vec2 stood=textureLod(map,uv,wide).rg;
+    vec3 stood=vec3(0.0);
+    for(int i=0;i<WIDE_TAPS;i++)
+        stood+=textureLod(map,uv+lightDisc(i,WIDE_TAPS,0.0)*0.35*softest/texels,wide).rga;
+    stood/=float(WIDE_TAPS);
     if(stood.g<=1e-5) return 1.0;
     blur=softest*(1.0-exp(-spread*stood.r/(stood.g*softest)));
     stops*=1.0-HIGH_LIGHTER*blur/softest;
+    layers=mix(min(NEAR_LAYERS*layers,1.0),layers,smoothstep(0.0,NEAR_SHARE,blur/softest));
     float level=max(log2(max(blur,1.0))-1.0,0.0);
-    vec2 radius=max(0.5*blur,LEAST)/texels, found=vec2(0.0);
-    for(int i=0;i<taps;i++) found+=textureLod(map,uv+lightDisc(i,taps,0.0)*radius,level).ga;
-    found/=float(taps);
-    float shaded=1.0-found.y, more=max(found.x/max(shaded,1e-4)-1.0,0.0);
+    vec2 radius=max(0.5*blur,LEAST)/texels;
+    float left=0.0, around=1.0-stood.b;
+    for(int i=0;i<taps;i++) left+=textureLod(map,uv+lightDisc(i,taps,0.0)*radius,level).a;
+    float shaded=1.0-left/float(taps)*(1.0-smoothstep(CLOSED.x,CLOSED.y,around));
+    float more=max(stood.g/max(around,1e-4)-1.0,0.0);
     return 1.0-cover*shaded*(1.0-pow(1.0-stops,1.0+layers*more));
 }
 // What the casters' patterns make of the light left there, `blur` the one lightSheetsLeft found.
@@ -910,8 +922,8 @@ void main() {
 #ifdef SRPSS_FLOOR_SHADOW
     float blur;
     vec2 there=lightPlace(uShadowLight,vWorldPos).xy;
-    key*=lightSheetsLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,uShadowRead.z,uShadowRead.w,8,blur);
-    key*=lightThreads(uShadowMap,there,blur,4,0.0);
+    float lit=lightSheetsLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,uShadowRead.z,uShadowRead.w,6,blur);
+    if(lit<0.999) key*=lit*lightThreads(uShadowMap,there,blur,4,0.0);   // no pattern where nothing stands in the light
 #endif
     vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;
 #ifdef SRPSS_CLOTH_MIRROR

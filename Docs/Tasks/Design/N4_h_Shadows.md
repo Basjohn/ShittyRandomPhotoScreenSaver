@@ -53,9 +53,13 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   nearly touches and lighter and softer with height, and its softness levels off so a loud passage keeps its shape
   (`lightSheetsLeft`, proven in `shadow_map_check.py`'s `through` round). Three blind audits: the shadow 6.5, then 5.5
   from a stricter eye (its weight too far from the ribbon), then 6 with the light raised from 18 to 27 degrees, better
-  in all six frames; its last wish, a darker core at the contact, is set since (Shadow 0.92, Softness 0.6) and not yet
-  audited. Left: pale holes in the loudest frame's far shadow, comb lines across lit cloth, a short hard cut in the
-  shadow right under the ribbon (enlarged only).
+  in all six frames; then 6 again with a deeper contact, and 7 with nothing rejected once the folds inside became tone
+  without edges of their own: the outline is read as wide as the height makes it, the number of sheets over the widest
+  disc, and small gaps shut in all round are filled (`CLOSED`). Since then each sheet counts for more near the floor
+  (`NEAR_LAYERS`), so the contact is the darkest place, and a thread's gleam blends into its neighbours', which was a
+  comb of bright and black lines (`THREADS_BLEND`). Costs 0.27 ms, 0.02 over the shadow's limit, in a frame of 1.60.
+  Left: two true openings in the loudest frame read as smudges, a flat fold like a sheet of card in one frame, dotted
+  rims (enlarged only).
 - [~] **Official cost at 4K** (21 Dec, two rounds in turn at one moment of `human_heavy1`, card at 2.6-2.8 GHz,
   `cost/20261221_shadow_4k`): Shadow Theatre 1.59 ms (limit 2.4), without shadow 1.34 (the shadow is 0.25, at its
   limit), without cloth 1.38, from the side 1.39, preset 1 1.71 (1.98 with cloth), preset 5 1.81. A second moment is in
@@ -71,9 +75,10 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   with the raised light (the shadow 0.25 to 0.26; `cost/20261221_shadow_4k_after`).
 - [~] **Wide cards lost the ribbon** (21 Dec, stills at the operator's card sizes): seen at a slant it climbed out of
   the top right on every card wider than 16:9. Its slant is a fixed share of the width, so no zoom could help: the view
-  now turns back towards the ribbons as the card widens (`wide_card_pose`), all of it near the front and none from the
-  side, so the orbit still goes all the way round, never twice as fast. Presets seen square on keep every pixel. The
-  loudest crests still touch the top of the widest cards.
+  now turns back towards the ribbons as the card widens (`wide_card_pose`), nearly all of it to 30 degrees and none from
+  the side, so the orbit still goes all the way round, never twice as fast (at 45 degrees a very wide card's ribbons
+  still climb up to 1.8 times as far). What the music's motion is sized to turns with it on those cards. Presets seen
+  square on keep every pixel. The loudest crests still touch the top of the widest cards.
 - [ ] **Close out**: `shadow_map_check.py` rerun, key light tests, the casting program's branch sentinel, the operator's
   card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
   Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, the whole suite once.

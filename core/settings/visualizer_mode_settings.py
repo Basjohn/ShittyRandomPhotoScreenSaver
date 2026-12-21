@@ -2460,8 +2460,8 @@ def _waveform_ribbon() -> ModeSettings:
                tooltip='How much darker the shadow gets where ribbons and folds overlap. 0% is one even shadow; '
                        '100% shows every fold inside it, like panes of glass.'),
         Slider(prefix+'key_softness','Shadow Softness:',0.,1.,percent=True,bucket='key',when=lit,
-               tooltip='How much softer the shadow gets the higher the ribbon stands above the floor. Where it touches, '
-                       'the shadow is always sharp.')))
+               tooltip='How much softer and lighter the shadow gets the higher the ribbon stands above the floor. Where it '
+                       'touches, the shadow is always sharp and deep.')))
     entries.extend((Colour(prefix+'floor_tint','Surface Tint:','Floor Surface Tint',bucket='floor',alpha=False),
                     Slider(prefix+'floor_texture','Surface Texture:',0.,1.,percent=True,bucket='floor',
                            tooltip='How strongly the concrete shows its grain and relief. 0% is a smooth, even floor.'),
