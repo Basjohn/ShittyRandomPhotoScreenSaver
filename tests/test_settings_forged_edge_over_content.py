@@ -89,7 +89,8 @@ def _close(actual: QColor, expected, tolerance: int = 3) -> bool:
 
 
 @pytest.mark.parametrize("light", [True, False], ids=["light theme", "dark theme"])
-def test_the_outer_border_is_the_themes_own_on_top_of_the_content_and_the_corners_see_through(manager, light) -> None:
+def test_the_outer_border_is_the_themes_own_on_top_of_the_content_and_the_corners_see_through(manager, monkeypatch, light) -> None:
+    monkeypatch.setattr('ui.settings_window_edge.system_rounds_corners', lambda: False)     # painted corners: the fallback
     from ui.settings_window_edge import CORNER_OUTSIDE_ALPHA
 
     theme, image = _grab(manager, _shipped_theme(light))
@@ -144,3 +145,21 @@ def test_the_size_grip_keeps_its_place_clear_of_the_see_through_corner(manager) 
         dialog.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         QCoreApplication.processEvents()
+
+
+def test_windows_is_asked_to_round_settings_and_to_square_it_while_maximised(manager, monkeypatch) -> None:
+    from core.animation import AnimationManager
+    from ui.settings_dialog import SettingsDialog
+
+    asked = []
+    monkeypatch.setattr('core.windows.dwm_corners.round_window', lambda hwnd, rounded=True: asked.append(rounded) or True)
+    dialog = SettingsDialog(manager, AnimationManager())
+    try:
+        dialog._round_native_corners()
+        dialog._toggle_maximize()
+        dialog._toggle_maximize()
+        assert asked == [True, False, True]
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

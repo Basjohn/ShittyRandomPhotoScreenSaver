@@ -29,8 +29,8 @@ ui/settings_theme.py + component QSS/renderers
 ui/settings_dialog.py
     -> shell lifecycle, forged edge/corner renderer, native-mode transition ownership
 
-core/windows/dwm_blur.py
-    -> Windows AccentPolicy mechanics only
+core/windows/dwm_blur.py, core/windows/dwm_corners.py
+    -> Windows AccentPolicy and window-corner mechanics only
 ```
 
 No renderer may invent a second palette because a particular native material is inconvenient.
@@ -429,19 +429,31 @@ The rounded Settings outer edge remains renderer-owned: its geometry and painter
 Studio's frameless window, never copied. Its geometry is fragile and is **not** theme data; only its colour
 (`chrome.outer_border`) is themed.
 
-**See-through corners (11 Nov 2026, plan 1B.9).** The native window is a rectangle; the rounded silhouette is the
-4 px rounded border itself. Every pixel outside the border's outer edge is left see-through: the painter overwrites
-it with alpha 1/255 (`CORNER_OUTSIDE_ALPHA`), whatever the content painted there, so the corner shows the desktop
-through the window's material and never a painted colour. Not alpha 0: Settings is a layered window and Windows
-passes the mouse through a layered window's alpha-0 pixels, so one invisible level keeps every corner pixel the
-window's own for hit-testing, drag and resize, exactly as when the corners were opaque. The size grip keeps its place
-4 px inside the bottom-right corner (`SETTINGS_SIZE_GRIP_INSET`), wholly inside the border. A painter can only
+**Windows rounds both windows itself (22 Dec 2026).** On Windows 11 Settings and the Studio ask the system for its
+rounded corners and no line of its own (`core/windows/dwm_corners.py`, asked at each show, square while maximised by
+us). The compositor then clips everything in the window along its curve, the AccentPolicy blur too, which no region,
+mask or painting of ours can, smooths the edge and adds its soft shadow, which fades with the window. The border is
+painted inside that curve (`system_clipped`): as wide as before, its inner edge concentric. The radius is Windows' own,
+8 px (`SYSTEM_CORNER_RADIUS`), bordered or Borderless: a rounder one would show blur between the two curves again.
+Microsoft's guidance says layered windows are not rounded; ours are, on build 26300, and the note repeating it kept this
+untried for six weeks. Before, square blur lay outside every corner, widest in Borderless, whose painted radius was
+twice as large. Evidence: `.artifacts/evidence/settings/native_corners/20261222_*` (`borderless_before` against
+`borderless_after`, `bordered_after`, `studio_before` against `studio_after`), 150 %, one wallpaper, a dark Glass and a
+light Frosted theme. Where the system does not round windows (Windows 10, Linux), the corners below stay as they are.
+
+**See-through corners (11 Nov 2026, plan 1B.9; the fallback since 22 Dec).** The native window is a rectangle; the
+rounded silhouette is the 4 px rounded border itself. Every pixel outside the border's outer edge is left see-through:
+the painter overwrites it with alpha 1/255 (`CORNER_OUTSIDE_ALPHA`), whatever the content painted there, so the corner
+shows the desktop through the window's material and never a painted colour. Not alpha 0: Settings is a layered window
+and Windows passes the mouse through a layered window's alpha-0 pixels, so one invisible level keeps every corner pixel
+the window's own for hit-testing, drag and resize, exactly as when the corners were opaque. The size grip keeps its
+place 4 px inside the bottom-right corner (`SETTINGS_SIZE_GRIP_INSET`), wholly inside the border. A painter can only
 overwrite what is beneath it in its own surface: Settings' overlay paints into the dialog's backing store, so it
 overwrites the shell surfaces beneath; the Studio's edge is a Quick item with its own texture, so the Studio's
 full-window fills (the window surface and the title bar) are rounded (radius 7, under the border's stroke) instead.
 Maximised, the edge is a plain rectangle and nothing is cleared. Bars: `tests/test_window_edge_see_through_corners.py`
-(painter at 100/150/200%, negative control), `tests/test_settings_forged_edge_over_content.py` (real dialog, size
-grip), `tests/test_studio_chrome.py` (the real Studio shell rendered off-screen, negative control).
+(painter at 100/150/200%, negative control), `tests/test_settings_forged_edge_over_content.py` (real dialog, size grip),
+`tests/test_studio_chrome.py` (the real Studio shell rendered off-screen, negative control).
 
 This replaced the *forged* edge (April to 10 Nov 2026): opaque corner caps and a 6 px backing stroke in the title-bar
 colour forced opaque camouflaged the rectangle outside the border. The border's outer arc already reaches almost to
@@ -457,16 +469,11 @@ nearly clear and hid the defect, light themes author them nearly opaque and lost
 (fixed 8 Nov 2026; bar: `tests/test_settings_forged_edge_over_content.py`). `SettingsDialog.paintEvent` paints only
 the non-Windows material underlay (`paint_material_underlay`), beneath the content.
 
-**What no layered window can remove.** The AccentPolicy material covers the whole window rectangle and ignores
-window regions and masks, so the see-through corner still shows the *blurred* desktop (the material), not the raw
-desktop: a few pixels per corner differ from the wallpaper (worst difference about 40 on the dark wallpaper and 70-86
-on the light one at 150%, partly the border's own antialiasing). "Zero pixels differing from the desktop outside the
-arc" is therefore not a reachable acceptance for these windows; only a non-layered host (the Windows 11 DWM corner
-preference, which excludes layered and regioned windows) or a rounded composition host that clips the material
-itself could remove it, and both are architecture changes (plan 1B.9 e/f). Native acceptance is visual: a properly
-rounded, antialiased border with no painted colour outside it, in dark and light themes on dark and light
-backgrounds. Product outer-shadow coverage is zero; assess any OS-owned DWM shadow separately outside the HWND.
-Offscreen captures prove the painter and the Studio shell but cannot close this native composition gate.
+**What painting cannot remove.** The AccentPolicy material covers the whole window rectangle and ignores window regions
+and masks, so a painted see-through corner still shows the *blurred* desktop, not the raw desktop. Only the system's own
+rounding clips it (above). Native acceptance is visual: a properly rounded, antialiased border with no painted colour
+and no blur outside it, in dark and light themes. Offscreen captures prove the painter and the Studio shell but cannot
+close this native composition gate.
 
 `tools/settings_native_corners.py` captures this gate from the Windows desktop after `DwmFlush`, using an isolated
 profile and controlled backgrounds; never substitute its offscreen functional checks for those pixels. The rejected
@@ -474,7 +481,8 @@ logical-mask and post-Accent physical-region evidence of 9 Nov is under
 `.artifacts/evidence/settings/native_outer_border/` (`20261109_border_before`, `20261109_border_candidate`,
 `20261109_region_diagnostic`, `20261109_physical_region_diagnostic`). [Microsoft's rounded-corner
 guidance](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) also excludes
-per-pixel alpha layering and window regions from system rounding, including the opt-in API.
+per-pixel alpha layering and window regions from system rounding, including the opt-in API; for layering that is not
+what the system does (22 Dec, above).
 
 ### Native corner measurements (11 Nov 2026, plan 1B.9)
 
@@ -508,12 +516,11 @@ difference 57-58 on the light wallpaper, 12-13 on the dark). Same result as the 
 
 **Shipped: see-through corners** (above). Native, 150%, the same four cases (`20261111_settings_150_see_through`,
 `*_forged_vs_see_through.png`): the corner outside the border shows only the material, the border is round and
-antialiased, the camouflage speck and the inner line are gone; worst escape difference falls from 225-251 to 71-86
-in the three cases with a light theme or a light wallpaper and from 72 to 41 in the dark/dark case (what remains is
-material plus the border's antialiasing).
-The Studio is proven off-screen (`20261111_offscreen_see_through`, a never-shown render of the real shell): its
-corner alpha outside the border is 1 where it was 255. Its native capture never showed the Quick scene (the window
-rectangle composited only the material, and one capture hung), so the Studio has no native corner evidence yet.
+antialiased, the camouflage speck and the inner line are gone; worst escape difference falls from 225-251 to 71-86 in
+the three cases with a light theme or a light wallpaper and from 72 to 41 in the dark/dark case (what remains is
+material plus the border's antialiasing). The Studio is proven off-screen (`20261111_offscreen_see_through`, a
+never-shown render of the real shell): its corner alpha outside the border is 1 where it was 255. Its native capture
+showed no Quick scene until 22 Dec: the tool never revealed the cloaked window. It does now.
 
 Settings shadows remain under `ui/widgets/control_shadow.py`; ThemeSpec supplies their semantic visual parameters.
 Runtime screensaver widget shadow authority is separate. A control's body cast (`_BodyShadowEffect`) draws the control

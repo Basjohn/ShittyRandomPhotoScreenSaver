@@ -241,3 +241,18 @@ def test_columns_carry_their_sources_saturated_hue_through_a_grey_haze(harness):
         source_hue, source_saturation, _ = colorsys.rgb_to_hsv(*(np.asarray(rgb)/max(rgb)))
         assert abs((hue - source_hue + .5) % 1. - .5) < 20/360, (rgb, mean)
         assert saturation > .8*source_saturation, (rgb, mean, saturation, source_saturation)
+
+
+@pytest.mark.parametrize('name', ['albedo', 'roughness', 'height'])
+def test_the_floor_pictures_repeat_without_a_step(name):
+    """The floor repeats each picture, and one of its joins falls on the middle of the frame: texels across a join differ
+    no more than neighbours inside do (they once differed up to three times as much, an upright line on the floor)."""
+    from pathlib import Path
+    from PIL import Image
+    from core.waveform_ribbon_scene import Floor
+
+    root = Path(__file__).resolve().parents[1]
+    picture = np.asarray(Image.open(root / getattr(Floor(), name)).convert('RGB')).astype(float)
+    for axis in (0, 1):
+        inside = np.abs(np.diff(picture, axis=axis)).mean()
+        assert np.abs(picture.take(0, axis) - picture.take(-1, axis)).mean() <= inside

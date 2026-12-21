@@ -156,12 +156,14 @@ class StudioWindowEdge(_PaintedChrome):
     maximized = Property(bool, *_bool_property("maximized"), notify=_PaintedChrome.changed)
 
     def paint(self, painter: QPainter) -> None:  # noqa: D401 - Qt override
+        from core.windows.dwm_corners import system_rounds_corners
         from ui.settings_window_edge import paint_forged_window_edge
         self.paints += 1
         window = self.window()
         dpr = float(window.effectiveDevicePixelRatio()) if window is not None else 1.0
         paint_forged_window_edge(painter, QRectF(0.0, 0.0, self.width(), self.height()), dpr,
-                                 maximized=self._maximized, outer_border=self._outerBorder)
+                                 maximized=self._maximized, outer_border=self._outerBorder,
+                                 system_clipped=system_rounds_corners())
 
 
 def register_chrome_types() -> None:

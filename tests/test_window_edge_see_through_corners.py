@@ -7,6 +7,10 @@ border's outer arc reaches almost to the window corner, so the caps left a wedge
 corner (a near-white speck on light themes) and the backing a 1 px line just inside the border. The painter now
 leaves every pixel outside the border's outer edge see-through, whatever the content painted there.
 
+Since 22 Dec 2026 Windows 11 clips both windows itself (``core/windows/dwm_corners.py``), the only thing that clips the
+blur behind them; there the painter draws the border inside that curve and clears nothing. The clearing stays for the
+systems that do not.
+
 The checks render the painter itself into a device-pixel image at 100/150/200% over opaque "content", so they
 fail on the forged-edge painter (opaque corner pixels) and on the negative control that skips the clearing.
 """
@@ -123,3 +127,48 @@ def test_maximised_the_edge_is_a_plain_rectangle_and_clears_nothing(qt_app):
     edge.paint_forged_window_edge(painter, QRectF(0, 0, 200, 120), 1.0, maximized=True, outer_border=BORDER)
     painter.end()
     assert image.pixelColor(0, 0).alpha() == 255
+
+
+@pytest.mark.parametrize("dpr", [1.0, 1.5, 2.0])
+def test_where_the_system_rounds_the_window_the_border_follows_its_curve(qt_app, dpr):
+    """The system clips the corner, so the border fills it whole; its inner edge is the same arc, one border in."""
+    import ui.settings_window_edge as edge
+    from core.windows.dwm_corners import SYSTEM_CORNER_RADIUS
+
+    image = QImage(round(SIZE[0] * dpr), round(SIZE[1] * dpr), QImage.Format.Format_ARGB32_Premultiplied)
+    image.setDevicePixelRatio(dpr)
+    image.fill(CONTENT)
+    painter = QPainter(image)
+    edge.paint_forged_window_edge(painter, QRectF(0, 0, *SIZE), dpr, maximized=False, outer_border=BORDER,
+                                  system_clipped=True)
+    painter.end()
+    shown = next(x for x in range(image.width()) if image.pixelColor(x, image.height() // 2) == CONTENT) / dpr
+    for turn in range(5, 90, 10):
+        for inside, expected in ((0.75, BORDER), (shown + 0.75, CONTENT)):
+            reach = SYSTEM_CORNER_RADIUS - inside
+            x = int((SYSTEM_CORNER_RADIUS - reach * math.cos(math.radians(turn))) * dpr)
+            y = int((SYSTEM_CORNER_RADIUS - reach * math.sin(math.radians(turn))) * dpr)
+            seen = image.pixelColor(x, y)
+            assert max(abs(seen.red() - expected.red()), abs(seen.blue() - expected.blue())) <= 24, (turn, inside, seen.getRgb())
+    assert image.pixelColor(0, 0) == BORDER
+
+
+def test_without_a_border_the_system_rounded_window_is_left_as_its_content(qt_app):
+    import ui.settings_window_edge as edge
+
+    image = QImage(*SIZE, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(CONTENT)
+    before = image.copy()
+    painter = QPainter(image)
+    edge.paint_forged_window_edge(painter, QRectF(0, 0, *SIZE), 1.0, maximized=False, outer_border=QColor(0, 0, 0, 0),
+                                  system_clipped=True)
+    painter.end()
+    assert image == before
+
+
+def test_a_system_that_does_not_round_windows_is_never_asked(monkeypatch):
+    from core.windows import dwm_corners
+
+    monkeypatch.setattr(dwm_corners, "system_rounds_corners", lambda: False)
+    monkeypatch.setattr(dwm_corners, "ctypes", None)            # touching the system would raise
+    assert dwm_corners.round_window(1) is False

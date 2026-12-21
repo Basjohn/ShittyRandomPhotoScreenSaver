@@ -426,6 +426,7 @@ class StudioWindowSurface(QObject):
         from core import platform_paths
         if platform_paths.IS_WINDOWS:
             from core.windows.dwm_cloak import disable_transitions, set_cloaked
+            self._round_corners()
             if self._motion_on and not disable_transitions(int(window.winId())):
                 logger.info("[STUDIO] Windows' show transition could not be turned off for the Studio window")
             # Shown without activation: Settings keeps its look until the reveal (Qt reads this property at the show).
@@ -596,10 +597,16 @@ class StudioWindowSurface(QObject):
         if not self.maximized:
             self.window.startSystemResize(Qt.Edge(int(edges)))
 
+    def _round_corners(self) -> None:
+        """Windows 11 rounds the window itself, square while maximised: only it can clip the blur behind it."""
+        from core.windows.dwm_corners import round_window
+        round_window(int(self.window.winId()), not self.maximized)
+
     def toggle_maximize(self) -> None:
         """Maximise to the screen's work area, or restore (manual, as Settings: a frameless window)."""
         if self.maximized:
             self.maximized = False
+            self._round_corners()
             if self._normal_geometry is not None:
                 self.window.setGeometry(self._normal_geometry)
             return
@@ -607,6 +614,7 @@ class StudioWindowSurface(QObject):
         # Never self.window.screen(): the Studio window would own the shared wrapper and kill it at its close (R-278).
         screen = window_screen(self.window) or QGuiApplication.primaryScreen()
         self.maximized = True
+        self._round_corners()
         self.window.setGeometry(screen.availableGeometry())
 
     def minimize(self) -> None:

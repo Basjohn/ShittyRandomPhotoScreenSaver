@@ -94,7 +94,9 @@ Current comparison evidence remains under `.artifacts/evidence/visualizers/wavef
 task status. The lab authors phase/amplitude modulation and depth sway before immutable knots enter the shared ring,
 with no renderer-side simulation or new clock. Generated floor material custody/prompts are local at
 `assets/textures/waveform_floor/Source.md` (root `assets/` is excluded from normal GODZIPs). Albedo is sRGB; roughness
-and smooth-height are linear data. The target remains smooth finished wet concrete; rejected mottled floor studies are
+and smooth-height are linear data. Since 22 Dec all three repeat without a step, because a join falls on the middle of
+the frame: the smooth part their mismatched edges made was taken out (Moisan 2011, one correction for all channels). A
+new picture must pass the same test (`test_waveform_floor_fidelity.py`). The target remains smooth finished wet concrete; rejected mottled floor studies are
 negative evidence, not a current style option.
 
 ## 0B. Current visual work and required comparison

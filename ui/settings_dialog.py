@@ -2794,6 +2794,12 @@ class SettingsDialog(QDialog):
             self._outer_layout.setContentsMargins(0, 0, 0, 0)
         for grip in getattr(self, "corner_size_grips", {}).values():
             grip.setVisible(not self._is_maximized)
+        self._round_native_corners()
+
+    def _round_native_corners(self) -> None:
+        """Windows 11 rounds the window itself, square while maximised: only it can clip the blur behind it."""
+        from core.windows.dwm_corners import round_window
+        round_window(int(self.winId()), not self._is_maximized)
     
     def resizeEvent(self, event):
         """Handle resize event to position size grip and save geometry."""
@@ -2836,6 +2842,7 @@ class SettingsDialog(QDialog):
             # Before the native show, once until a close: Windows' transition off while Fade or Slide is on; Fade
             # starts at opacity 0, Slide past its edge (never from a maximized Settings).
             self._window_motion.prepare_show(slide_allowed=not self._is_maximized)
+            self._round_native_corners()
         super().showEvent(event)
         _record_diagnostic_stage("settings_show_event_after_super")
         # Clear the construction-time activation guard so the window can

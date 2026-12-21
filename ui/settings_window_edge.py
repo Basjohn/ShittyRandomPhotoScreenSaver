@@ -1,5 +1,9 @@
 """The rounded window edge of SRPSS's frameless top-level windows (Settings and the Studio).
 
+On Windows 11 the system rounds both windows (``core.windows.dwm_corners``): it alone can clip the blur behind them, so
+the silhouette is its curve and the edge here is only the border inside it (``system_clipped``). Everything below about
+clearing the corners is the fallback, Windows 10 and the platforms without a window blur.
+
 The edge geometry is renderer-owned by design (``Docs/Architecture/Settings_Theme_Architecture.md``). The native
 window stays a rectangle (a rectangular HWND whose AccentPolicy material covers the whole rectangle); the rounded
 silhouette is the rounded outer border itself (``chrome.outer_border``). Outside that border the window is left
@@ -36,6 +40,8 @@ from collections.abc import Callable
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
+
+from core.windows.dwm_corners import SYSTEM_CORNER_RADIUS, system_rounds_corners
 
 SETTINGS_OUTER_CORNER_RADIUS = 6.5
 SETTINGS_OUTER_BORDER_WIDTH = 4.0
@@ -82,13 +88,26 @@ def paint_forged_window_edge(painter: QPainter, outer_rect: QRectF, dpr: float, 
                              outer_border: QColor, underlay: QColor | None = None,
                              extra_border_device_px: float = 0.0, border_growth: str = "centre",
                              border_width: float = SETTINGS_OUTER_BORDER_WIDTH,
-                             corner_radius: float = SETTINGS_OUTER_CORNER_RADIUS) -> None:
+                             corner_radius: float = SETTINGS_OUTER_CORNER_RADIUS,
+                             system_clipped: bool = False) -> None:
     """Paint the window's edge into ``outer_rect`` (the whole window). ``underlay``: an opaque material substitute
     painted inside the rounded outline first (non-Windows Glass/Acrylic). ``extra_border_device_px`` /
-    ``border_growth``: measurement-only (``forged_edge_geometry``); product callers leave the defaults."""
+    ``border_growth``: measurement-only (``forged_edge_geometry``); product callers leave the defaults.
+    ``system_clipped``: Windows rounds this window itself, so ``corner_radius`` is not asked: the border follows the
+    system's curve, as wide as it shows along the straight edges, and nothing outside it is cleared."""
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     inset, radius, border_width = forged_edge_geometry(dpr, extra_border_device_px, border_growth,
                                                        border_width=border_width, corner_radius=corner_radius)
+    if system_clipped and not maximized:
+        if underlay is not None:
+            painter.fillRect(outer_rect, underlay)
+        shown = inset + border_width * 0.5
+        ring, inside = QPainterPath(), QPainterPath()
+        ring.addRect(QRectF(outer_rect))
+        inner_radius = max(SYSTEM_CORNER_RADIUS - shown, 0.0)
+        inside.addRoundedRect(QRectF(outer_rect).adjusted(shown, shown, -shown, -shown), inner_radius, inner_radius)
+        painter.fillPath(ring.subtracted(inside), outer_border)
+        return
     border_rect = QRectF(outer_rect).adjusted(inset, inset, -inset, -inset)
     if underlay is not None:
         painter.setPen(Qt.PenStyle.NoPen)
@@ -165,7 +184,8 @@ class ForgedWindowEdgeOverlay(QWidget):
             paint_forged_window_edge(painter, QRectF(self.rect()), float(self.devicePixelRatioF()),
                                      maximized=maximized, outer_border=outer_border,
                                      border_width=self._border_width,
-                                     corner_radius=radius)
+                                     corner_radius=radius,
+                                     system_clipped=system_rounds_corners())
         finally:
             painter.end()
 
@@ -176,7 +196,7 @@ def paint_material_underlay(painter: QPainter, outer_rect: QRectF, *, maximized:
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(underlay)
-    if maximized:
+    if maximized or system_rounds_corners():
         painter.drawRect(outer_rect)
     else:
         border_rect = QRectF(outer_rect).adjusted(0.5, 0.5, -0.5, -0.5)
