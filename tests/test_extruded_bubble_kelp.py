@@ -402,6 +402,7 @@ def test_each_gain_is_a_control_of_its_own_and_undrawn_by_default():
 
 def test_without_the_habitat_the_program_has_none_of_it():
     from rendering.native.extruded_bubble_program import program
+    from rendering.native.mode import MAX_PASSES
 
     without, with_ = program((4, False, False)), program((4, True, False))
     names = [p.name for p in without["passes"]]
@@ -410,4 +411,4 @@ def test_without_the_habitat_the_program_has_none_of_it():
     assert [p.name for p in with_["passes"] if p.name not in added] == names
     assert {b.name for b in with_["buffers"]} - {b.name for b in without["buffers"]} == {kelp.GROUND, kelp.PLANTS, kelp.SHADE_COUNT}
     assert not without["images"] and kelp.SHADE in {i.name for i in with_["images"]}
-    assert len(with_["passes"]) <= 48                                    # the core's passes
+    assert len(with_["passes"]) <= MAX_PASSES                            # the core's passes

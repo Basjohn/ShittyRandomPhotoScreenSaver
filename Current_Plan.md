@@ -163,9 +163,9 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside affected work. Controls and
   primitives take priority. Retain Extruded Bubble (8.4), Neon Lake (8.3), settings and GPU gates and the [native
   checks](Docs/Tasks/NativeChecks.md) for later performance work. **21 Dec:** the [waste
-  audit](Docs/Tasks/Vulkan_Waste_Audit.md) of the Vulkan path and the native core: eight findings landed, the picture
-  the same (Neon Lake 18-36 % less on the card, Night Water 19); open are the two-look glass (clips for the operator)
-  and Kelp's small triangles.
+  audit](Docs/Tasks/Vulkan_Waste_Audit.md) of the Vulkan path and the native core: nine findings landed (Neon Lake 18-36
+  % less on the card, Night Water 19, Ember Drift's glass up to half the frame); `[~]` the bubbles' lens past the
+  frame's edge (clips with the operator); open are Kelp's small triangles.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
 - [ ] **13 — Studio essentials only.** Keep the remaining

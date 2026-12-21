@@ -39,7 +39,7 @@ mode draws as it always did and the control says why. The goal picture, the open
 
 Python sends the layout key, the current's four numbers and the settings. It builds no geometry and sends no mesh. With
 the habitat off the program has none of its passes, buffers or images, and the record's habitat fields are declared
-unread. With it on the mode uses 45 passes with clear bubbles and 48 without (Atmosphere at 0 brings the near layer's
+unread. With it on the mode uses 46 passes with clear bubbles and 49 without (Atmosphere at 0 brings the near layer's
 three), of the core's 128 since ABI 65 (48 before; the limits were raised for the planned primitives,
 [N4.h](../../Tasks/Design/N4_h_Shadows.md)).
 
@@ -123,8 +123,9 @@ Nothing in a clear bubble steps from one pixel to the next (18 Dec, a hard dark 
 probe was measured seam-free and the same on both APIs, so it was never the cause). Its rim's noise is read by angle
 through `glassAround`, which joins atan's cut straight out left of the middle. Its lens view eases into the mirrored
 view over the last pixels before the angle where light stops passing (`glassBent`). Where that view leaves the frame,
-its fall back to the water behind the pixel spreads over a few pixels of the bubble, however fast the lens sweeps it
-(`behindSoft`'s fade, never trusting anything off the frame).
+it eases over a few pixels of the bubble, however fast the lens sweeps it, into the frame's own broad light there
+(`pastFrame`, from the small image `eb_frame_edge` makes once a frame) and the part of its disc still inside the frame.
+Every look of the glass does this, in every scene, Atmosphere at 0 included (21 Dec).
 
 A coloured light's glint burns in that light's colour, its heart hotter the nearer the bubble is to the light
 (`glassHeat`, `glassFire`), so it turns from ember toward white heat as the bubble moves; the light stands in the glass

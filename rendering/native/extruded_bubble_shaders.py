@@ -59,6 +59,8 @@ TRANSPARENT = ("shells", "clusters", "beads", "trails")
 #: The programs a scene with Atmosphere draws from packs of their own (``eb_<program>_clear``: ``EB_CLEAR_GLASS`` set in
 #: the Python text, which without it is the text every other scene runs).
 CLEAR = ("shells", "clusters", "beads")
+#: The programs that trace glass, every look of it: they read ``eb_frame_edge``'s small image.
+EDGED = (*CLEAR, "near", "near_clusters")
 #: The Kelp Habitat's draws (``extruded_bubble_habitat``), in the order they are drawn. They are the core's alone (no
 #: Python program draws them), and their three packs share one block's members under this one name, so the record holds
 #: each member once.
@@ -385,6 +387,10 @@ def shader_files() -> dict[str, str]:
     """Every native pack's source name (``eb_<program>.vert`` / ``.frag``, ``eb_<program>_sorted.frag``) and text."""
     files: dict[str, str] = {}
     texts = [(program, program, vertex, fragment) for program, (vertex, fragment, _layout) in _texts().items()]
+    # The core's glass reads the frame's broad light where a bent view leaves the frame (``eb_frame_edge``).
+    edged = _VERSION + "#define EB_FRAME_EDGE\n"
+    texts = [(program, name, vertex, fragment.replace(_VERSION, edged, 1) if program in EDGED else fragment)
+             for program, name, vertex, fragment in texts]
     defined = _VERSION + "#define EB_CLEAR_GLASS\n"
     texts += [(program, f"{program}_clear", vertex.replace(_VERSION, defined, 1), fragment.replace(_VERSION, defined, 1))
               for program, _name, vertex, fragment in texts if program in CLEAR]
@@ -408,10 +414,47 @@ def shader_files() -> dict[str, str]:
 
     files.update(compute_texts())       # the drift entries (eb_drift_*.comp)
     files.update(_habitat_files())
+    files.update(_frame_edge_files())
     from rendering.native.extruded_bubble_upscale import shader_files as upscale_files
 
     files.update(upscale_files())       # the whole-scene upscale's lift (native only)
     return files
+
+
+def _frame_edge_files() -> dict[str, str]:
+    """The frame's broad light at each point of a lattice over it (``EB_FRAME_EDGE_SIZE``), from the scene captured before
+    the glass: what a bubble's bent view sees where it leaves the frame. Drawn once a frame, where each such pixel read
+    its 45 points itself. The lattice stands in the glass's pixels, rows up; its image is read by index alone, so its own
+    rows need no turn. The frame's size and the capture's are the glass's own members."""
+    from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_GLSL
+    from rendering.gl_programs.extruded_bubble_program import EB_SAMPLERS
+    from rendering.gl_programs.extruded_bubble_shade_glsl import EB_FRAME_EDGE_STEP_GLSL
+
+    vertex = _VERSION + """
+void main() { gl_Position = vec4(vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2) * 2.0 - 1.0, 0.0, 1.0); }
+"""
+    fragment = _VERSION + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SRPSS_TARGET_CLIP_GLSL + EB_FRAME_EDGE_STEP_GLSL + f"""
+layout(std140, binding = 18) uniform EbFrameEdge {{
+    vec2 {member_name("shells", "uFrameSize")};
+    vec2 {member_name("shells", "uTargetSize")};
+}} blk_EbFrameEdge;
+layout(binding = {EB_SAMPLERS["uBackground"]}) uniform sampler2D uBackground;
+layout(location = 0) out vec4 FragColor;
+void main() {{
+    vec2 frame = blk_EbFrameEdge.{member_name("shells", "uFrameSize")}, held = blk_EbFrameEdge.{member_name("shells", "uTargetSize")};
+    float stepPx = frameEdgeStep(frame);
+    vec2 cell = floor(gl_FragCoord.xy);
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 5; i++) {{
+        float a = float(i) * 2.39996323;
+        vec2 at = (cell + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) * 0.12)) * stepPx;
+        vec3 c = srpssSceneLod(uBackground, clamp(at, vec2(0.5), frame - 0.5) / held, 0.0).rgb;
+        sum += vec4(c, 1.0) / (1.0 + 2.0 * dot(c, vec3(0.3333)));          // the bright ones held back, as the glass's looks
+    }}
+    FragColor = vec4(sum.rgb / sum.w, 1.0);
+}}
+"""
+    return {"eb_frame_edge.vert": vertex, "eb_frame_edge.frag": fragment}
 
 
 def _habitat_files() -> dict[str, str]:

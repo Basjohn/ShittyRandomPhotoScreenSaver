@@ -70,7 +70,14 @@ vec2 ebLens(vec4 sphere, mat4 projection, vec2 frameSize, float focus,
 
 # Atmosphere from which a bubble is clear glass alone. Below it both looks are traced and mixed, at the cost of both.
 EB_CLEAR_WHOLE = 0.4
-SHADE_GLSL = SRPSS_CONVENTIONS_FRAGMENT_GLSL + f"""
+# The frame's own broad light, for a view that leaves it: averaged about the points of a lattice, 20 steps to the frame's
+# height (70 to its width where that is wider: a very wide card), into a small image once a frame (``eb_frame_edge``).
+# Read by the core's glass (``EB_FRAME_EDGE``); the lab's falls back to the water behind the pixel.
+EB_FRAME_EDGE_SIZE = (72, 22)
+EB_FRAME_EDGE_STEP_GLSL = """
+float frameEdgeStep(vec2 size) { return max(size.y / 20.0, size.x / 70.0); }
+"""
+SHADE_GLSL = SRPSS_CONVENTIONS_FRAGMENT_GLSL + EB_FRAME_EDGE_STEP_GLSL + f"""
 const float kClearWhole = {EB_CLEAR_WHOLE};""" + """
 uniform sampler2D uBackground;   // what was drawn before the bubbles, covering the target allocation
 uniform vec3 uSunScreen;
@@ -83,6 +90,11 @@ uniform float uLens;             // share of the light through a bubble taken fr
 uniform float uPixelSize;        // view units per pixel at unit distance
 uniform mat4 uProjection;
 uniform vec2 uFrameSize;
+// Where a view-space point stands on the frame, in its pixels.
+vec2 glassOnScreen(vec3 viewPoint) {
+    vec4 clip = uProjection * vec4(viewPoint, 1.0);
+    return ndcToUv(clip.xy / max(clip.w, 1e-4)) * uFrameSize;
+}
 // What the captured frame shows at a view-space point (negative where it is off screen).
 vec4 behindAt(vec3 viewPoint, float blurPx) {
     vec4 clip = uProjection * vec4(viewPoint, 1.0);
@@ -100,30 +112,12 @@ vec4 behindAt(vec3 viewPoint, float blurPx) {
     for (int i = 0; i < 16; ++i) {
         float r = sqrt((float(i) + 0.5) / 16.0) * blurPx;
         float a = float(i) * 2.39996323;
-        vec2 at = px + vec2(cos(a), sin(a)) * r;
+        vec2 at = clamp(px + vec2(cos(a), sin(a)) * r, vec2(0.5 + 0.5 * tap), uFrameSize - 0.5 - 0.5 * tap);
         sum += textureLod(uBackground, (at + vec2(-0.5, -0.5) * tap) / uTargetSize, 0.0).rgb
              + textureLod(uBackground, (at + vec2(0.5, 0.5) * tap) / uTargetSize, 0.0).rgb;
     }
     return vec4(sum / 32.0, trust);
 }
-#ifdef EB_CLEAR_GLASS
-// The same, far softer, for clear glass: many points, the bright ones held back, so thin weed never prints as dots.
-// ``fade``: px in from the frame's edge over which it is trusted (60 at least; nothing off the frame is ever trusted).
-vec4 behindSoft(vec3 viewPoint, float blurPx, float fade) {
-    vec4 clip = uProjection * vec4(viewPoint, 1.0);
-    if (clip.w <= 0.0) return vec4(0.0);
-    vec2 px = ndcToUv(clip.xy / clip.w) * uFrameSize, inside = min(px, uFrameSize - px);
-    float trust = smoothstep(0.0, max(fade, 60.0), min(inside.x, inside.y));
-    if (trust <= 0.0) return vec4(0.0);
-    vec4 sum = vec4(0.0);
-    for (int i = 0; i < 48; ++i) {
-        float r = sqrt((float(i) + 0.5) / 48.0) * blurPx, a = float(i) * 2.39996323;
-        vec3 c = textureLod(uBackground, clamp(px + vec2(cos(a), sin(a)) * r, vec2(0.5), uFrameSize - 0.5) / uTargetSize, 0.0).rgb;
-        sum += vec4(c, 1.0) * (1.0 - 0.8 * r * r / (blurPx * blurPx)) / (1.0 + 2.0 * dot(c, vec3(0.3333)));
-    }
-    return vec4(sum.rgb / sum.w, trust);
-}
-#endif
 uniform float uShell;            // the glass wall's thickness, a share of the radius (0: a solid sphere)
 uniform vec3 uIors;              // outside, wall, core
 uniform float uRough;            // the surface's own blur (softly focused scenes)
@@ -269,6 +263,30 @@ vec3 glassHaze(vec3 colour, vec3 pointView) {
 #endif
 uniform float uReflect;          // reflections' share (near giants: their glass dims what they mirror)
 uniform float uFrameShare;       // what is seen through: the frame (1) or the probe (0)        // blur of the scene seen through a bubble, a share of its radius in pixels
+#ifdef EB_FRAME_EDGE
+uniform sampler2D uFrameEdge;    // the frame's broad light at each point of the lattice
+// What a view that leaves the frame at ``px`` sees, as far as the frame can tell: the light at its nearest edge, spread
+// too wide to show an edge of its own, and the farther out the more of the medium it looks into.
+vec3 pastFrame(vec3 toView, vec2 px) {
+    vec2 at = clamp(px, vec2(0.0), uFrameSize);
+    float past = length(px - at), stepPx = frameEdgeStep(uFrameSize);
+    vec2 q = clamp(at / stepPx, vec2(0.55), uFrameSize / stepPx - 0.55), base = floor(q + 0.5);
+    ivec2 last = textureSize(uFrameEdge, 0) - 1;
+    vec3 edge = vec3(0.0);
+    for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+        vec2 cell = base + vec2(j, k), delta = abs(q - cell);
+        vec2 share = mix(0.75 - delta * delta, 0.5 * (1.5 - delta) * (1.5 - delta), step(vec2(0.5), delta));
+        edge += share.x * share.y * texelFetch(uFrameEdge, min(ivec2(cell), last), 0).rgb;
+    }
+    vec3 d = uViewToWorld * (toView / max(length(toView), 1e-5));
+    vec3 ambient = mix(uDeep, uWater, smoothstep(-0.5, 0.9, d.y))
+                 + uShaftColour * uLightStrength * (0.085 + 0.053 * max(d.y, 0.0));
+    return mix(edge, ambient, 0.80 * smoothstep(0.0, 0.21 * uFrameSize.y, past));
+}
+// The traced look asks once a pixel, by its first ray that leaves the frame: too broad a light to differ between them.
+bool pastKnown = false;
+vec3 pastLight = vec3(0.0);
+#endif
 // A bubble seen along one view ray (view space: the ray, the sphere's centre and radius): the ray traced exactly
 // through the hollow sphere (front reflection, the glass wall with its total internal reflections, the core, the
 // back), every path looked up in the scene itself (the probe; what finally comes out behind, from the captured
@@ -353,10 +371,20 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
             // still sets how much light comes through.
             vec3 lensExit;
             vec3 lensDir = inside ? paths[i].xyz : sceneSphereRefraction(rayView, facingNormal, 1.0 / uIors.x, lensExit);
-            vec4 behind = behindAt(frontView + lensDir * uBehind, max(soft * pixels * 0.35, pixels * uInnerBlur));
-            // Off the frame's edge the bent view falls back to the scene behind this pixel, never to the probe (its
-            // scattered fill lit every bubble at the frame's edge).
+            vec3 toView = frontView + lensDir * uBehind;
+            vec4 behind = behindAt(toView, max(soft * pixels * 0.35, pixels * uInnerBlur));
+            // Off the frame's edge the bent view falls back to the frame's own light there (``pastFrame``), never to the
+            // probe (its scattered fill lit every bubble at the frame's edge) nor to the scene straight behind this pixel
+            // (a straight cut through the bubble, sharp and unbent past it).
+#ifdef EB_FRAME_EDGE
+            if (behind.a < 1.0 && !pastKnown) {
+                pastLight = pastFrame(toView, glassOnScreen(toView));
+                pastKnown = true;
+            }
+            vec3 here = pastLight;
+#else
             vec3 here = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
+#endif
             // Light that went through the glass wall leaves in directions that swing from pixel to pixel: its frame
             // lookups scatter over the screen (speckle). Only the core's gently bent view reads the frame; the rest
             // reads the scene's blurred light round this pixel.
@@ -396,9 +424,6 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
     if (uDiag == 4) return vec4(normalize(frontView - sphere.xyz) * 0.5 + 0.5, 1.0);
     return vec4(light, own);
 }
-// A bubble seen along one view ray (view space: the ray, the sphere's centre and radius): the ray traced exactly
-// through the hollow sphere, every path looked up in the scene itself. Toward the rim, where the paths change from
-// one pixel to the next (light guided round inside the wall), four rays spread over the pixel are averaged.
 #ifdef EB_CLEAR_GLASS
 // Clear glass (Atmosphere): a bubble of air in lit water, as an eye sees it. It is all but the water round it: that shows
 // through, a little brighter in the middle, spread wide toward the edge, where the kelp and the light beside it crowd in;
@@ -422,10 +447,6 @@ vec3 glassBent(vec3 rayView, vec3 normalView, float r, float pixels) {
     float fold = smoothstep(0.8547 - clamp(10.0 / max(pixels, 1.0), 0.004, 0.05), 0.8547, r);
     return fold > 0.0 ? normalize(mix(bent, reflect(rayView, normalView), fold)) : bent;
 }
-vec2 glassOnScreen(vec3 viewPoint) {
-    vec4 clip = uProjection * vec4(viewPoint, 1.0);
-    return ndcToUv(clip.xy / max(clip.w, 1e-4)) * uFrameSize;
-}
 vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, float seed) {
     float facing = clamp(dot(normalView, -rayView), 0.0, 1.0);
     float r = sqrt(max(1.0 - facing * facing, 0.0)), edge = (1.0 - r) * pixels;
@@ -446,70 +467,46 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     vec3 next = -rayView * sqrt(1.0 - r1 * r1) + outward * r1;
     float sweep = length(glassOnScreen(pointView + glassBent(rayView, next, r1, pixels) * 5.0)
                          - glassOnScreen(pointView + bent * 5.0));
-    vec3 here = textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb;
     // As soft as the bubble is wide, for the bend squeezes a wide view into it: light and colour come through, never a
-    // drawn line (a ray behind it bent into a sharp meridian, and the bubble read as a glass marble).
-    float blur = clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0);
-    float lens = smoothstep(3.0, 9.0, pixels);
-    vec4 behind = behindSoft(pointView + bent * 5.0, blur, min(sweep, 40.0) * clamp(0.06 * pixels, 4.0, 16.0));
-    vec3 seen = mix(here, behind.rgb, behind.a * lens);
-    // Gate on the surface seen by this pixel before the lens bends the ray.
-    float rise = (uViewToWorld * rayView).y;
-    float surfaceDistance = max(uSurfaceY - uEye.y, 0.0) / max(rise, 0.015);
-    float visible = (1.0 - smoothstep(24.0, 32.0, surfaceDistance)) * smoothstep(0.015, 0.05, rise);
-    float useWater = visible * lens;
-    if (behind.a < 1.0 && useWater > 0.0) {
-        // Estimate broad incident light at the edge, on a stable lattice independent of bubble size.
-        vec3 toView = pointView + 5.0 * bent;
-        vec2 px = glassOnScreen(toView);
-        vec2 edgePx = clamp(px, vec2(0.0), uFrameSize);
-        float past = length(px - edgePx);
-        float stepPx = uFrameSize.y / 20.0;
-        vec2 q_ = clamp(edgePx / stepPx, vec2(0.55), uFrameSize / stepPx - 0.55);
-        vec2 base_ = floor(q_ + 0.5);
-        vec3 sum_ = vec3(0.0);
-        for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
-            vec2 cell = base_ + vec2(j, k);
-            vec2 delta = abs(q_ - cell);
-            vec2 wt = mix(0.75 - delta * delta, 0.5 * (1.5 - delta) * (1.5 - delta), step(vec2(0.5), delta));
-            vec4 tap_ = vec4(0.0);
-            for (int i = 0; i < 5; i++) {
-                float a_ = float(i) * 2.39996323;
-                vec2 at_ = (cell + vec2(cos(a_), sin(a_)) * sqrt((float(i) + 0.5) * 0.12)) * stepPx;
-                vec3 c_ = textureLod(uBackground, clamp(at_, vec2(0.5), uFrameSize - 0.5) / uTargetSize, 0.0).rgb;
-                tap_ += vec4(c_, 1.0) / (1.0 + 2.0 * dot(c_, vec3(0.3333)));
-            }
-            sum_ += wt.x * wt.y * tap_.rgb / tap_.w;
+    // drawn line (a ray behind it bent into a sharp meridian, and the bubble read as a glass marble): many points, the
+    // bright ones held back, so thin weed never prints as dots.
+    float blur = clamp(pixels * (1.1 + 0.9 * r * r), 2.0, 110.0), lens = smoothstep(3.0, 9.0, pixels);
+    vec3 toView = pointView + bent * 5.0;
+    vec2 px = glassOnScreen(toView), inside = min(px, uFrameSize - px);
+    float ahead = (uProjection * vec4(toView, 1.0)).w, past = length(px - clamp(px, vec2(0.0), uFrameSize));
+    float fade = max(min(sweep, 40.0) * clamp(0.06 * pixels, 4.0, 16.0), 60.0);
+    float trust = ahead > 0.0 ? smoothstep(0.0, fade, min(inside.x, inside.y)) : 0.0;
+    // Where it leaves the frame, the light the frame can tell of (``pastFrame``), dimmer where the lens turns; as long as
+    // part of the disc still lies in the frame, that part is seen.
+    float turn_ = 1.0 - dot(rayView, bent), missing = (1.0 - trust) * lens;
+    bool shared_ = missing > 0.0 && past < blur && turn_ < 0.30;
+    vec4 sum = vec4(0.0), kept = vec4(0.0);
+    if (trust > 0.0 || shared_) for (int i = 0; i < 48; ++i) {
+        float r_ = sqrt((float(i) + 0.5) / 48.0) * blur, a = float(i) * 2.39996323;
+        vec2 look = px + vec2(cos(a), sin(a)) * r_;
+        vec3 c = textureLod(uBackground, clamp(look, vec2(0.5), uFrameSize - 0.5) / uTargetSize, 0.0).rgb;
+        vec4 one = vec4(c, 1.0) * (1.0 - 0.8 * r_ * r_ / (blur * blur)) / (1.0 + 2.0 * dot(c, vec3(0.3333)));
+        sum += one;
+        if (shared_) {
+            vec2 within = min(look, uFrameSize - look);
+            kept += one * smoothstep(0.0, 0.20 * blur, min(within.x, within.y));
         }
-        // The farther outside, the more the medium contributes. Transmission dips at the lens turn.
-        float turn_ = 1.0 - dot(rayView, bent);
-        vec3 d = uViewToWorld * (toView / max(length(toView), 1e-5));
-        vec3 ambient = mix(uDeep, uWater, smoothstep(-0.5, 0.9, d.y))
-                     + uShaftColour * uLightStrength * (0.085 + 0.053 * max(d.y, 0.0));
-        vec3 estimate = mix(sum_, ambient, 0.80 * smoothstep(0.0, 0.21 * uFrameSize.y, past))
-                      * (1.0 - 0.23 * smoothstep(0.16, 0.47, turn_) * (1.0 - smoothstep(0.855, 0.94, r)));
-        // Even when the centre leaves, part of the disc can still sample the real frame.
-        if (past < blur && turn_ < 0.30) {
-            vec3 shift = vec3(0.0);
-            for (int i = 0; i < 48; i++) {
-                float t_ = (float(i) + 0.5) / 48.0, a_ = float(i) * 2.39996323;
-                vec2 samplePx = px + vec2(cos(a_), sin(a_)) * (sqrt(t_) * blur);
-                vec2 dist = min(samplePx, uFrameSize - samplePx);
-                float valid = smoothstep(0.0, 0.20 * blur, min(dist.x, dist.y));
-                vec3 c_ = textureLod(uBackground, clamp(samplePx, vec2(0.5), uFrameSize - 0.5) / uTargetSize, 0.0).rgb;
-                shift += valid * (c_ - estimate) * (1.0 - 0.8 * t_) / (1.0 + 2.0 * dot(c_, vec3(0.3333)));
-            }
-            estimate += (1.0 - smoothstep(0.15, 0.30, turn_)) * shift / 32.0;
-        }
-        seen = mix(mix(here, estimate, useWater), behind.rgb, behind.a * lens);
     }
+    vec3 seen = trust > 0.0 ? sum.rgb / sum.w : vec3(0.0);
+    if (missing > 0.0) {
+        vec3 beyond = pastFrame(toView, px)
+                    * (1.0 - 0.23 * smoothstep(0.16, 0.47, turn_) * (1.0 - smoothstep(0.855, 0.94, r)));
+        beyond += (1.0 - smoothstep(0.15, 0.30, turn_)) * (kept.rgb - beyond * kept.w) / 32.0;
+        seen = mix(beyond, seen, trust);
+    }
+    if (lens < 1.0) seen = mix(textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb, seen, lens);
     // Lit a little from within, darkest in the ring where the light turns away.
     float angle = atan(at.y, at.x);
     float band = exp(-pow((r - 0.885) / 0.060, 2.0)) * smoothstep(5.0, 12.0, pixels) * (0.45 + 0.75 * glassAround(vec2(angle * 2.5 + 9.0, seed * 53.0), angle, 15.707963, 137u));
     vec3 colour = seen * (1.02 + 0.16 * (1.0 - smoothstep(0.15, 0.80, r)) * glassLight - 0.32 * band);
     float alpha = mix(0.80, 0.98, smoothstep(0.30, 0.85, r));
     // Exclude the sharp straight-through share only in proportion to missing transmission.
-    alpha = mix(alpha, 1.0, useWater * (1.0 - behind.a) * 0.78);
+    alpha = mix(alpha, 1.0, missing * 0.78);
     // Its skin, where it mirrors: what stands beside it in the frame, the water's own light where the frame ends.
     vec3 mirrored = reflect(rayView, normalView);
     vec3 round_ = textureLod(uProbe, uViewToWorld * mirrored, max(uProbeLevels - 5.0, 0.0)).rgb;
@@ -588,6 +585,9 @@ const float kRimRaysFull = 10.0;  // radius px from which a rim pixel averages e
 const float kSmallShellRays = 6.0;  // radius px below which every pixel of a shell averages rays, its face too
 const float kBeadShellFrom = 2.0;   // radius px from which a bead blends from glass speck to a shaded shell
 const float kBeadShellFull = 3.5;   // ... and at which it is a shaded shell
+// A bubble seen along one view ray (view space: the ray, the sphere's centre and radius): the ray traced exactly
+// through the hollow sphere, every path looked up in the scene itself. Toward the rim, where the paths change from
+// one pixel to the next (light guided round inside the wall), four rays spread over the pixel are averaged.
 vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float soft, vec3 frontView) {
 #ifdef EB_CLEAR_GLASS
     float clear_ = smoothstep(0.0, kClearWhole, uAtmosphere);
@@ -608,6 +608,9 @@ vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float 
     float footprint = log2(max(cone / texelAngle, 1.0)) / max(uProbeLevels - 1.0, 1.0);
     float blur = clamp(footprint + uRough + soft * 0.55, 0.0, 1.0);
     vec4 sum;
+#ifdef EB_FRAME_EDGE
+    pastKnown = false;                          // another bubble's, in a cluster
+#endif
     // One pixel's step in view directions, analytic (derivatives after the caller's discard are undefined: they
     // came back zero and every sub-ray was the same ray).
     vec3 dx = vec3(uPixelSize, 0.0, 0.0) * -rayView.z, dy = vec3(0.0, uPixelSize, 0.0) * -rayView.z;

@@ -27,6 +27,7 @@ from typing import Any
 
 #: The targets.
 PROBE, SHAFTS_A, SHAFTS_B, SCENE, GLASS, NEAR = "probe", "shafts_a", "shafts_b", "scene", "glass", "near"
+FRAME_EDGE = "frame_edge"                                    # the broad light a view that leaves the frame sees
 #: The storage the drift entries write and the draws read: its one output.
 DRIFT_OUT = "drift_out"
 #: The record's instance streams: (stream, its count field, its layout's attributes as (name, components)).
@@ -188,6 +189,7 @@ def program(variant: tuple) -> dict:
     a trailing True while VRS is on, a trailing "upscale" while the whole-scene upscale is on, and "fsr" after it while
     FSR draws it, not DLSS)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
+    from rendering.gl_programs.extruded_bubble_shade_glsl import EB_FRAME_EDGE_SIZE
     from rendering.native.extruded_bubble_shaders import PROBE_DEEPEST, pack
     from rendering.native.mode import (
         BlendState, BloomStep, CapturePass, CompositeStep, DefocusStep, ModePass, ModeStream, ModeTarget,
@@ -264,12 +266,16 @@ def program(variant: tuple) -> dict:
                         geometry=PassGeometry(qsb("eb_specks.vert"), topology="triangle_strip", vertices=4,
                                               instances="speck_count",
                                               storage=(("EbMaterialDrift", DRIFT_OUT),))),
-               CapturePass("background", card)]
+               CapturePass("background", card),
+               # What the glass sees where its bent view leaves the frame (``_frame_edge_files``).
+               ModePass("frame_edge", qsb("eb_frame_edge.frag"), "replace", target=FRAME_EDGE,
+                        geometry=full("frame_edge"), samplers=(background,))]
     if habitat and not upscale:                              # its outlines smoothed, from the copy just taken (DLSS
         # antialiases them under the upscale)
         passes.append(ModePass("kelp_edges", qsb("eb_kelp_edges.frag"), "replace", target=SCENE, geometry=full("kelp_edges"),
                                outputs=(PassOutput(True, replace), PassOutput(False)), samplers=(background,)))
     glass = (PassOutput(True), PassOutput(True), PassOutput(True, "additive"))
+    seen = (background, probe, PassSampler("uFrameEdge", f"{FRAME_EDGE}.colour", filter="nearest"))
 
     own = "_clear" if clear else ""                          # Atmosphere's bubbles, from their own packs
 
@@ -278,12 +284,12 @@ def program(variant: tuple) -> dict:
                         samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}{look}_sorted.frag"),
                         shading_rate=rate(name))
 
-    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells"), (background, probe)),
-               transparent("clusters", quads(f"clusters{own}", instance_from="clusters"), (background, probe)),
+    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells"), seen),
+               transparent("clusters", quads(f"clusters{own}", instance_from="clusters"), seen),
                transparent("beads", PassGeometry(qsb(f"eb_beads{own}.vert"), topology="triangle_strip", vertices=4,
                                                  instances="bead_instances",
                                                  storage=(("EbMaterialDrift", DRIFT_OUT), ("EbWakes", "wakes"))),
-                           (background, probe)),
+                           seen),
                transparent("trails", PassGeometry(qsb("eb_trails.vert"), topology="triangle_strip",
                                                   vertices=2 * (TRAIL_SEGMENTS + 1), instances="trail_instances",
                                                   storage=(("EbWakes", "wakes"),)), (background,), look="")]
@@ -294,9 +300,9 @@ def program(variant: tuple) -> dict:
     # Clear bubbles soften by themselves (``EB_CLEAR_GLASS``): no near layer, no gather over the whole frame.
     passes += [] if clear else [
                ModePass("near", qsb("eb_near.frag"), "premultiplied", target=NEAR, outputs=near,
-                        samplers=(background, probe), geometry=quads("near", instance_from="shells")),
+                        samplers=seen, geometry=quads("near", instance_from="shells")),
                ModePass("near_clusters", qsb("eb_near_clusters.frag"), "premultiplied", target=NEAR, outputs=near,
-                        samplers=(background, probe), geometry=quads("near_clusters", instance_from="clusters")),
+                        samplers=seen, geometry=quads("near_clusters", instance_from="clusters")),
                DefocusStep("near_defocus", NEAR, card, when="near_layer")]
     passes += [BloomStep("scene_bloom", f"{card}.emission"),
                CompositeStep("scene_show", "overlay_glow", f"{card}.colour", "scene_bloom.glow",
@@ -307,6 +313,7 @@ def program(variant: tuple) -> dict:
                    allocation="exact", cube=True),
         ModeTarget(SHAFTS_A, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
         ModeTarget(SHAFTS_B, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
+        ModeTarget(FRAME_EDGE, (TargetAttachment("colour", "rgba16f"),), size=EB_FRAME_EDGE_SIZE, allocation="exact"),
         ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f"), TargetAttachment("emission", "rgba16f")),
                    depth=True, samples=int(samples), scale=SCALE if upscale else None),
     ]

@@ -10,9 +10,10 @@ several rounds of timing: timers show what a step costs, never that its result i
 on against pixels kept, the pipeline's targets and passes, the core's processor and memory churn, its structure, and
 what a future primitive must know to stay cheap. The lead audits; no agent does.
 
-**21 Dec: eight of eleven findings are in the core or the mode, every compared frame the same.** On the card Night Water
-costs 19 % less, Neon Lake 18-36, Waveform 7-11, Kelp 10; the render thread's work a frame is a fifth to a third of what
-it was. Open: 1 (clips for the operator), 8 (trials) and 5's off-screen ground.
+**21 Dec: nine of eleven findings are in the core or the mode.** Eight leave every compared frame the same: on the card
+Night Water costs 19 % less, Neon Lake 18-36, Waveform 7-11, Kelp 10, and the render thread's work a frame is a fifth to
+a third of what it was. The ninth, the glass (1), the operator judged on clips: Ember Drift costs up to half as much.
+Open: 8 (trials) and 5's off-screen ground.
 
 ## Index
 
@@ -59,8 +60,11 @@ be byte-equal to the merged one, and the frame must come back the same after the
 - [x] 2, 3, 4, 5 (shared corners), 6, 9, 10 and 11 landed and proved (operator, 21 Dec: "Core fixes first"): ABI 82 on
   Windows; the wiring in `tests/test_native_core_spared_work.py`, the pictures in
   `native/core/python/spared_work_check.py`.
-- [ ] The Linux core built with the same source.
-- [ ] 1: before-and-after clips of Ember Drift and Indie Gogo to the operator.
+- [x] The Linux core built with the same source.
+- [x] 1: clear glass alone from Atmosphere 0.4, on the operator's word from clips of Ember Drift and Indie Gogo ("it's
+  no worse at all and should be brought in").
+- [~] The lens past the frame's edge, found by the operator on those clips: built for every bubble, clips with them
+  (point 1 below).
 - [ ] 8: the rock before the leaves, then fewer rows on far leaves, each timed in turn.
 - [ ] 5: the ground's tiles left out when off screen, if a trial shows more than 0.1 ms is left there.
 
@@ -77,7 +81,7 @@ Exact means the finished frame can stay byte for byte the same.
 
 | # | What is wasted | Cost | Could save | Exact | State |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Ember Drift and Indie Gogo shade two glass looks at every bubble pixel (Atmosphere 0.4 blends them) | glass 3.7-9.0 ms | 2.2-6 ms, a third to a half of the frame | no: a tenth of the glass changes | waits for the operator's yes on clips |
+| 1 | Ember Drift and Indie Gogo shade two glass looks at every bubble pixel (Atmosphere 0.4 blends them) | glass 3.7-9.0 ms | 2.2-6 ms, a third to a half of the frame | no: a tenth of the glass changes | landed (operator, 21 Dec) |
 | 2 | The render thread looks every value up by name for every pass, each frame | processor: 1.1 ms Extruded Bubble, 0.7 Waveform, 0.36 Neon Lake | nearly all of it | yes | landed |
 | 3 | Extruded Bubble blurs its near layer when nothing is in it (Atmosphere 0: Night Water alone of the shipped presets) | 1.15 ms | 1.1 ms on those frames, part of it on others | yes | landed |
 | 4 | Neon Lake paints its whole sky, then the lake covers most of it | sky 1.48 / 1.74 / 0.75 ms | about 0.9 / 0.7 / 0.1 ms | yes | landed |
@@ -122,11 +126,17 @@ makes a step follow what is read or drawn, and the step comes back by itself whe
 
 ### What each one is
 
-1. **Two looks.** `shadeBubble` returns the clear glass alone from Atmosphere 0.5; below it each pixel also traces the
-   ordinary glass (up to eight rays of eight paths) for its remaining tenth at 0.4. Any preset between 0 and 0.5 pays
-   both. The same take at 0.5, in turn: 8.0 to 4.7 ms, 6.3 to 3.9, 6.6 to 4.1 and 11.4 to 5.4 (inputs 300, 550, 800,
-   1050). It changes the picture, so it waits for the operator's yes on before-and-after clips. The smaller change is
-   the glass's own: its clear look whole from 0.4, the haze of the water left as it is.
+1. **Two looks.** `shadeBubble` returns the clear glass alone from a point of Atmosphere on; below it each pixel also
+   traces the ordinary glass (up to eight rays of eight paths). The point was 0.5, and Ember Drift and Indie Gogo stand
+   at 0.4: a tenth of a look at the price of a whole one. **Landed:** the point is 0.4 (`EB_CLEAR_WHOLE`, its one home).
+   Every preset follows the one setting; those two are the only shipped ones between 0 and 0.5. In turn, with the lens
+   below: Ember Drift 7.52 / 4.06 / 10.73 to 4.38 / 2.99 / 5.19 ms, Indie Gogo 5.68 / 3.20 / 3.17 to 3.34 / 2.60 / 2.56
+   (`20261221_glass/`). **The lens past the frame's edge** `[~]`. A bubble's bent view that left the frame fell back to
+   the water straight behind the pixel: a straight cut through the bubble, sharp and unbent past it. The 19 Dec fix for
+   Kelp filled it only where the pixel looked up at the water surface, at 45 to 93 reads a pixel. Now every look of the
+   glass fills it: the light along the frame's edges is averaged once a frame into a 72 x 22 image (`eb_frame_edge`),
+   and a pixel makes nine reads of it. Clear presets cost 0 to 0.13 ms less than before the fill, Night Water 0.005 to
+   0.02 more (0.5 % at most).
 2. **Values by name.** `packFrame` walked every field of the record for every pass, copied its name to the heap and
    looked it up: about 5,600 lookups a frame in Extruded Bubble, 5,900 in Waveform, 1,000 in Neon Lake. No figure showed
    it, since the record's timer started after it. **Landed:** `planFrame` works the places out once for a program and a

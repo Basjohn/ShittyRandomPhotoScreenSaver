@@ -110,8 +110,8 @@ a faint reflection, leaves and stones of a few pixels a triangle.
    lit tiles (`defocus_tiles.comp`) is the pattern to copy for a fog, frost or heat layer.
 3. **The background is drawn last**, at the far plane under the depth test, by a shader that writes no depth. Waveform's
    sky after its floor saved 8 %, Neon Lake's after its land up to a third.
-4. **One look a pixel.** A blend between two looks shades both over its whole range. Ember Drift's glass is nine tenths
-   one look, and the other tenth costs it 2.2-6 ms. Make it a choice, or keep the blend to a narrow band.
+4. **One look a pixel.** A blend between two looks shades both over its whole range. Ember Drift's glass was nine tenths
+   one look, and the other tenth cost it 1.1-5.5 ms. Make it a choice, or keep the blend to a narrow band.
 5. **Bake what does not move.** Relief, grain, a mirrored sky or a shoreline goes into a tile or map made when its key
    changes (a compute entry's `trigger`, a target's `persistent` key), read at a pixel for a few fetches. Per-pixel
    noise is for what must move.
@@ -127,7 +127,10 @@ a faint reflection, leaves and stones of a few pixels a triangle.
 9. **Few passes.** A pass costs a few microseconds before its first pixel. Forty-eight tiny ones for a reflection cube
    cost 0.28 ms for 131,000 pixels in all.
 10. **Reflections and transparency share the scene's.** Read the frame behind, the probe or the light grid that is
-    already there. A second mirrored scene, or another transparent layer, is a run and a resolve more.
+    already there. A second mirrored scene, or another transparent layer, is a run and a resolve more. A bent or
+    mirrored
+   view leaves the frame: read the frame's own edge light there (Extruded Bubble's `frame_edge`, a 72 x 22 image made
+   once a frame), never the pixel straight behind, which draws a cut.
 11. **Keep the frame record small.** Each field a pass reads is copied into its block every frame. That is cheap (16 us
     for Extruded Bubble's 164) because names are settled when the program is built: never look one up in a frame.
 

@@ -137,7 +137,8 @@ from rendering.gl_programs.portable import pack_block, portable_family  # noqa: 
 
 # The traced-glass vertex stage also binds material drift at 6 and wake storage at 7.
 EB_SAMPLERS = {"uShafts": 4, "uBackground": 5, "uProbe": 8, "uSource": 0, "uKelpShade": 9,
-               "uKelpStone": 10, "uKelpStoneMid": 11, "uKelpStoneFar": 14, "uKelpBlade": 15, "uKelpBladeFar": 16}
+               "uKelpStone": 10, "uKelpStoneMid": 11, "uKelpStoneFar": 14, "uKelpBlade": 15, "uKelpBladeFar": 16,
+               "uFrameEdge": 12}
 # The water, the shafts and their blur over the fullscreen triangle.
 _FULLSCREEN, FULLSCREEN_BLOCK = portable_family(
     {"vertex": FULL_VERTEX, "backdrop": BACKDROP_FRAGMENT, "probe_backdrop": PROBE_BACKDROP_FRAGMENT,
