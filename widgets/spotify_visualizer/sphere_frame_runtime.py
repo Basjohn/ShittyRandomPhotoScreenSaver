@@ -223,6 +223,7 @@ _BREATH_S = 0.5
 _BREATH_SHARE = 0.03
 _BREATH_MOST = 0.12
 _BREATH_RISE_PER_S = 0.12
+_BREATH_FALL_S = 0.30
 # An onset of the voice stands on this share of the swell, so it still shows in full singing.
 _CHOIR_UNDER = 0.3
 # Singing eases towards this height and never reaches it, so the loudest still has somewhere to go.
@@ -694,10 +695,12 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         start = max(0, self._phrase) * _PHRASE_PLACES % len(zones)
         return tuple(zones[(start + place) % len(zones)] for place in range(_PHRASE_PLACES))
 
-    def _hear_voice(self, *, now: float, dt: float, loudness: float, weight: float) -> float:
-        """The leading pair's drive this frame, 0..1 (and the choir's and the breath's), keeping the phrase: an onset of the voice opens one (level
-        alone never does), a rest or a long run ends it, a held note eases off. Singing never stands taller than
-        the passage it is heard in, so a quiet one stays calmer than a loud one."""
+    def _hear_voice(self, *, now: float, dt: float, loudness: float, response: float, weight: float) -> float:
+        """The leading pair's drive this frame, 0..1 (and the choir's and the breath's), keeping the phrase: an
+        onset of the voice opens one (level alone never does), a rest or a long run ends it, a held note eases off.
+        Singing never stands taller than the passage it is heard in, so a quiet one stays calmer than a loud one.
+        ``response`` is the Vocal Response, ``weight`` the music's (0: too quiet to move anything, or below the
+        authored floor; the swell and the breath then go home, and rise again from there)."""
         scale = max(_SUNG_LEAST, _clamp01(loudness / MUSICAL_USUAL_LOUDNESS))
         low, full = (edge * scale for edge in _SUNG_LEVEL)
         level = min(_clamp01((self._lanes[VOWEL].level - low) / (full - low)),
@@ -715,10 +718,11 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         lead = 0.0
         if self._phrase_open:
             lead = (self._sung * math.exp(-max(0.0, now - onset) / _SUNG_HOLD_S)
-                    * _voice_reach(loudness) * weight)
+                    * _voice_reach(loudness) * response * weight)
         self._recent = _ema(self._recent, loudness, dt, _BREATH_S)
-        self._breath = min(_BREATH_MOST, max(0.0, loudness - self._recent) * _BREATH_SHARE,
-                           self._breath + _BREATH_RISE_PER_S * dt)
+        breath = min(_BREATH_MOST, max(0.0, loudness - self._recent) * _BREATH_SHARE) if weight > 0.0 else 0.0
+        self._breath = (min(breath, self._breath + _BREATH_RISE_PER_S * dt) if breath > self._breath
+                        else _ema(self._breath, breath, dt, _BREATH_FALL_S))
         tired = math.exp(-max(0.0, now - self._phrase_started) / _CHOIR_HOLD_S)
         self._choir = min(_voice_ease(lead * _CHOIR_SHARE) * tired, self._choir + _CHOIR_RISE_PER_S * dt)
         return _voice_ease(lead * _SUNG_SHARE)
@@ -728,8 +732,10 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._section_targets[zone] = max(self._section_targets[zone], _soft_top(amplitude))
 
     def _move_lanes(self, *, now: float, reward: float, sung: float, vocal_response: float) -> None:
-        """Every lane whose attack is under way holds its place at what the attack has earned, and the phrase
-        its places at the voice (its own level is its size: neither the bass nor the passage scales it)."""
+        """This frame's places: all the voice's stand at least at the swell, the phrase's leading pair at the voice
+        itself (``sung``), and every lane whose attack is under way holds its place at what the attack has earned.
+        Of the lanes that struck together the voice's and then the strongest keep their size (``_CROWD_LANES``);
+        the rest answer at ``_CROWD_SHARE`` of it."""
         targets = self._section_targets
         swell = _soft_top(self._choir) if self._choir >= _PACKET_MIN_AMPLITUDE else 0.0
         for zone in LANE_ZONES[VOWEL]:
@@ -1095,7 +1101,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._lanes = [_LaneOnsets() for _ in LANES]
             self._lanes_primed = False
             self._last_big_ts = -1.0e9
-            self._sung = 0.0
+            self._sung = self._choir = self._breath = 0.0
+            self._recent = _bounded_nonnegative(musical_level[0], 1.0e6) if active else 0.0
             self._phrase = -1
             self._phrase_open = False
             self._phrase_started = -1.0e9
@@ -1249,6 +1256,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 ]
                 self._prev_spectrum = tuple(_bounded_nonnegative(value, 1.0e6) for value in analysis_spectrum)
                 self._lanes_primed = False
+                self._recent = level_loudness           # music that resumes is no crest to breathe with
                 self._flux_mean = 0.0
                 self._flux_dev = 0.0
                 initial_fullness = loudness_now
@@ -1345,11 +1353,13 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 if fresh:
                     sources.append(source)
 
-            sung = self._hear_voice(now=now, dt=dt, loudness=level_loudness,
-                                    weight=vocal_response * musical)
-            # Authored acoustic floors are post-qualification admission gates.
+            # Authored acoustic floors are post-qualification admission gates. Below the fragments' own nothing of
+            # theirs moves: neither a hit nor the singing nor the breath.
             fragment_energy_floor = _clamp01(float(parameters.get("sphere_fragment_energy_floor", 0.0)))
-            if musical > 0.0 and intensity >= fragment_energy_floor:
+            admitted = musical > 0.0 and intensity >= fragment_energy_floor
+            sung = self._hear_voice(now=now, dt=dt, loudness=level_loudness, response=vocal_response,
+                                    weight=musical if admitted else 0.0)
+            if admitted:
                 self._move_lanes(now=now, reward=reward, sung=sung, vocal_response=vocal_response)
                 big = self._big_moment(now=now, loudness=level_loudness, reward=reward)
                 if reward >= _PACKET_MIN_AMPLITUDE:

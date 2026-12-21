@@ -34,20 +34,21 @@ class _Kicks:
 class _Song:
     """Sphere's runtime fed one spectrum per frame at 90 Hz."""
 
-    def __init__(self, *, interpolated=False):
+    def __init__(self, *, interpolated=False, **settings):
         self.runtime, self.now = SphereFrameRuntime(), 10.0
         self.parameters = FrozenFields(tuple(sorted({
             "sphere_vocal_response": 1.0, "sphere_base_rotation_speed": 0.026, "sphere_rotation_speed": 0.32,
             "sphere_size_response": 2.54, "sphere_light_tracer_enabled": True,
             "sphere_fragment_interpolation_enabled": interpolated, "sphere_incoming_density_response_enabled": True,
-            "sphere_incoming_transient_velocity_enabled": True, "sphere_particle_outtake_enabled": False}.items())))
+            "sphere_incoming_transient_velocity_enabled": True, "sphere_particle_outtake_enabled": False, **settings}.items())))
 
-    def step(self, spectrum=QUIET, *, loudness=11.0, intensity=1.0, kick=0.0):
+    def step(self, spectrum=QUIET, *, loudness=11.0, intensity=1.0, kick=0.0, playing=True, activation=1):
         self.now += FRAME
         band = VisualizerEnergyState(bass=0.5, mid=0.5, high=0.3, overall=0.45)
         live = VisualizerEnergyState(bass=2.0, mid=2.0, high=1.0, overall=1.7)
         return self.runtime.resolve(
-            now_ts=self.now, runtime_generation=1, engine_generation=1, activation_id=1, source_active=True,
+            now_ts=self.now, runtime_generation=1, engine_generation=1, activation_id=activation,
+            source_active=playing,
             energy=band, reactive_energy=band, presence_energy=live, musical_level=(loudness, 1.0),
             musical_intensity=intensity, transient=VisualizerTransientState(), analysis_spectrum=tuple(spectrum),
             event_scheduler=_Kicks(kick) if kick else None, parameters=self.parameters)
@@ -302,6 +303,70 @@ def test_a_late_frame_never_throws_a_place():
     song.now += 0.03                                                        # three frames missed mid-attack
     after = np.array(song.step(_sound(zones.LOW, zones.VOWEL, level=5.0)).section_drives)
     assert (after - before).max() < 0.23
+
+
+def _rising(song, seconds=1.5, **kwargs):
+    """The drives while the loudness climbs from 5 to 12 with nothing striking or singing."""
+    steps = int(seconds / FRAME)
+    return np.array([song.step(loudness=5.0 + 7.0 * index / steps, **kwargs).section_drives for index in range(steps)])
+
+
+OTHERS = [zone for zone in range(zones.ZONE_COUNT) if zones.ZONE_LANES[zone] != zones.VOWEL]
+
+
+def test_below_the_fragment_floor_nothing_moves_while_the_music_grows_louder():
+    settled = _Song(interpolated=True)
+    settled.settle()
+    assert _rising(settled)[:, OTHERS].max() > 0.03                         # the crest does breathe
+    held = _Song(interpolated=True, sphere_fragment_energy_floor=1.0)
+    for _ in range(90):
+        held.step(loudness=5.0, intensity=0.6)
+    assert _rising(held, intensity=0.6).max() == 0.0
+    sung = [held.step(_sound(zones.VOWEL), loudness=12.0, intensity=0.6).section_drives for _ in range(90)]
+    assert np.max(sung) == 0.0
+    # When the passage climbs past the floor the singing swells in; it does not appear at full size.
+    joined = np.array([held.step(_sound(zones.VOWEL), loudness=12.0).section_drives for _ in range(30)])
+    assert np.diff(np.sort(joined, axis=1)[:, :-2], axis=0).max() < 0.03
+
+
+def test_music_that_resumes_or_starts_anew_does_not_swell_the_shell():
+    song = _Song(interpolated=True)
+    for _ in range(90):
+        song.step(loudness=11.0)
+    for _ in range(45):
+        song.step(playing=False)
+    resumed = np.array([song.step(loudness=11.0).section_drives for _ in range(60)])
+    assert resumed[:, OTHERS].max() < 0.01
+
+    # A new activation keeps nothing of the one before: neither its singing nor how quiet it had been.
+    for index in range(90):
+        song.step(_sound(zones.VOWEL), loudness=6.0)
+    assert song.runtime._choir > 0.05
+    first = song.step(loudness=14.0, activation=2)
+    assert max(first.section_drives) == 0.0
+    assert np.max([song.step(loudness=14.0, activation=2).section_drives for _ in range(60)]) < 0.01
+
+
+def test_the_places_that_breathe_with_a_crest_ease_home_after_it():
+    song = _Song(interpolated=True)
+    song.settle()
+    up = _rising(song)[:, OTHERS]
+    down = np.array([song.step(loudness=5.0).section_drives for _ in range(90)])[:, OTHERS]
+    assert up[-1].min() > 0.03
+    assert down[8].min() > 0.4 * up[-1].min()                               # a tenth of a second later it still shows
+    assert down[-1].max() < 0.2 * up[-1].max()                              # a second later it is gone
+    assert np.diff(np.vstack([up[-1:], down]), axis=0).max() <= 1e-6
+
+
+def test_a_block_comes_home_to_the_zone_its_sound_struck():
+    """The drawn record names the struck zone itself, wherever on the shell it lies."""
+    from rendering.quick.visualizer.implementations.sphere_voxel import sphere_particle_cohort_values
+    from widgets.spotify_visualizer.render_state import SphereParticleCohort
+
+    for zone in range(zones.ZONE_COUNT):
+        cohort = SphereParticleCohort(progress=0.5, strength=0.9, density=1.0, section=zone, lane=1,
+                                      velocity_accent=1.0, vocal_bounce=0.0, outtake=False)
+        assert sphere_particle_cohort_values((cohort,))["uCohortSection"][0] == zone
 
 
 def test_a_whole_side_moves_only_at_a_rare_big_moment():

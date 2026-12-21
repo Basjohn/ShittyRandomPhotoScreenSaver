@@ -734,7 +734,7 @@ def sphere_particle_cohort_values(cohorts) -> dict[str, object]:
         density[index] = max(0.0, min(1.0, float(cohort.density)))
         velocity[index] = max(0.0, min(1.0, float(cohort.velocity_accent)))
         bounce[index] = max(0.0, min(1.0, float(cohort.vocal_bounce)))
-        section[index] = int(cohort.section) & 3
+        section[index] = int(cohort.section)        # the zone its sound struck (validated by the cohort)
         lane[index] = int(cohort.lane) & 3
         outtake[index] = 1 if bool(cohort.outtake) else 0
     return {

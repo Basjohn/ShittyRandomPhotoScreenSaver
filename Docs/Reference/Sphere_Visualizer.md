@@ -11,9 +11,9 @@ response are preservation inputs, not permission to collapse its behavior into t
 Ordinary-widget semantic Edit/lifetime machinery is not part of Sphere's viewport ownership.
 
 The accepted representation is the stepped voxel shell, not the retired smooth icosphere. The musical *vocabulary* is
-the preservation target: strong/local detached fragmentation, granular event-owned intake/outtake cohorts, stable
-four-corner population identity, sustained body growth, event-stepped tracer travel, continuous rotation and the
-vocal-linked intake recoil. Its reaction *numbers* are not (operator 2026-10-04): the S19 ramp retune makes small sounds
+the preservation target: strong/local detached fragmentation, granular event-owned intake/outtake cohorts around the
+zone their sound struck, sustained body growth, event-stepped tracer travel, continuous rotation and the vocal-linked
+intake recoil. Its reaction *numbers* are not (operator 2026-10-04): the S19 ramp retune makes small sounds
 and near-silence deliberately calmer. Presentation or cleanup work may not make loud passages or big hits quieter or
 slower to react, nor the mode less spatially articulate or more ambient/free-running.
 
@@ -114,9 +114,10 @@ retain migration.
 | Presentation resources | `allow_overflow`, `mirror`, shared `scene3d_detail` and displayed `backdrop` | Stable authored reach, tier multisampling/reflection admission and window-owned wallpaper copy; no music-driven target resize |
 | Settings-only finish bundle | `finish` | UI selection writes Gloss/Specular; the renderer consumes those two axes, not a separate material selector |
 
-Source input is generation/activation-fenced current playback. Support-aware bands supply spatial articulation; live
-pre-AGC energy supplies body presence; the immutable pre-shape/pre-AGC spectrum supplies generic onsets; musical level
-and intensity supply passage-relative qualification; the existing typed event scheduler supplies kick/snare/vocal/onset
+Source input is generation/activation-fenced current playback. The immutable pre-shape/pre-AGC spectrum, read as five
+lanes, supplies every zone's onsets and the singing; the musical level supplies the body, the voice's reach and the
+near-silence rule, the passage intensity how often and how much the rest may fire; live pre-AGC energy gates the
+incoming blocks, and the support-aware bands supply only rotation and tracer articulation; the existing typed event scheduler supplies kick/snare/vocal/onset
 packets. No Sphere FFT, source manager or audio clock exists. `get_technical_profile_mode("sphere")` selects Sphere's
 own profile. Descriptor metadata selects only its eight consumed technical fields; the complete shared-worker API
 resolves unused output knobs from canonical engine defaults, never mutable Spectrum settings. The selected notch record
