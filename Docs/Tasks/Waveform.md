@@ -236,7 +236,12 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
   through a song. Judged 21 Dec on nine recorded songs back to back (`reactivity/20261221_fresh`, `judge.txt`):
   - *Pinned:* Height in presets 1, 3, 4 and 8. Their Height row listens to the bass at 1.3-1.7 times its strength, so in
     loud songs it sits at 0.88-0.92 of its drive (preset 3 in every song); presets 2, 5, 6 and 7 listen to loudness and
-    range over 0.0-0.8. Those four rows were set by hand in the Studio: the operator's to change.
+    range over 0.0-0.8. Those four rows were set by hand in the Studio. The operator, 21 Dec: "Ease them": each row's
+    gains scaled as one, its mix of sources kept (presets 1 and 8 x0.5, 4 x0.65, 3 x0.3, whose row sums all six
+    sources). On the nine songs the share of a song at the ceiling falls from up to 93 % (preset 3: 58-99 % in every
+    song) to at most 9 % (1 and 8), 11 % (4) and 16 % (3), beats move the Height 13-62 % (preset 3 0-14 % before) and
+    the quiet-to-loud swing within a song stays 1.3-7.6 times. Quiet passages sit lower than before: that is the room
+    the loud ones swing into. Drives only (`ease.py`, a dynamics run on `20261221_fresh/chain.npy`); no stills.
   - *Swing:* size 1.3-5.3 times between quiet and loud inside a song; preset 7 widest, preset 3 least.
   - *Speed:* roll changes 1.6-2.7 times in every song. Travel did not change at all in presets 1-3 and 5-8 (both Stream
     Speed handles stood together); its follower works (0.1-0.9 over the songs, preset 4 uses it a little). The operator,
