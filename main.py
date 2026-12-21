@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import sys
 import os
-import shutil
 import ctypes
 import math
 import time
@@ -434,34 +433,6 @@ def is_script_mode() -> bool:
         hasattr(sys.modules['__main__'], '__file__') and
         sys.modules['__main__'].__file__.endswith('.py')
     )
-
-
-def cleanup_pycache(root_path: Path) -> int:
-    """
-    Recursively delete all __pycache__ directories.
-    
-    Args:
-        root_path: Root directory to start cleanup from
-    
-    Returns:
-        Number of directories removed
-    """
-    removed_count = 0
-    
-    try:
-        for dirpath, dirnames, _ in os.walk(root_path):
-            # Look for __pycache__ directories
-            if '__pycache__' in dirnames:
-                pycache_path = Path(dirpath) / '__pycache__'
-                try:
-                    shutil.rmtree(pycache_path)
-                    removed_count += 1
-                except Exception as e:
-                    logger.warning(f"Failed to remove pycache {pycache_path}: {e}")
-    except Exception as e:
-        logger.warning(f"Error during pycache cleanup: {e}")
-    
-    return removed_count
 
 
 def _schedule_runtime_reddit_helper_session(engine) -> bool:
@@ -1422,14 +1393,6 @@ def main(*, entrypoint: str = "main"):
             int(settings_persistence.get("last_durable_revision", 0)),
         )
 
-    # Cleanup pycache on exit (script mode only)
-    if is_script_mode():
-        logger.info("Cleaning pycache on exit")
-        project_root = Path(__file__).parent
-        removed = cleanup_pycache(project_root)
-        if removed > 0:
-            logger.info(f"Removed {removed} __pycache__ directories")
-    
     logger.info("=" * 60)
     logger.info(f"ShittyRandomPhotoScreenSaver Exiting (code={exit_code})")
     logger.info("=" * 60)
