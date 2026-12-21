@@ -6,6 +6,10 @@ Modes:
            helpful"; the Haiku check cost 50-70k tokens and a resend per brief). A work brief (Agent) gets the standing
            rules that bear on it appended (``BRIEF_RULES``); a command or a message gets a one-line reminder of a slip
            it commits. [rules-ok] skips it.
+           The one denial (operator, 21 Dec: agreed after a push whose tests had failed, and a batch that never ran behind
+           a pipe): a git push while tests of this checkout stand failed, or one in the same command as pytest with
+           nothing between them that stops it on a failure. [tests-ok] lets a push through, the reason said beside it.
+  tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
   digest   rebuild srpss_digest.md (the memory files' rules) and srpss_plan_toc.md (the plan's outline).
   push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
            enabled and the command was a git push from the main checkout and the unsynced range on origin/main
@@ -285,16 +289,98 @@ def _lookup_told(payload, command):
     return True
 
 
+PYTEST_RE = re.compile(r"\bpytest\b|run_chunked\.py")
+_COUNT = lambda word, out: any(int(n) for n in re.findall(rf"\b(\d+) {word}\b", out))
+
+
+def _failed_path():
+    return os.path.join(HERE, "srpss_failed_tests.json")
+
+
+def _failed_tests():
+    try:
+        with open(_failed_path(), encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def _checkout(payload):
+    return os.path.normcase(os.path.normpath(str(payload.get("cwd") or REPO)))
+
+
+def _without_prose(command):
+    """A command without its prose (a heredoc's body, a commit message, an echo): what it runs."""
+    command = re.sub(r"<<-?\s*['\"]?(\w+)['\"]?.*?\n\1\b", " ", command, flags=re.S)
+    command = re.sub(r"@'.*?\n'@", " ", command, flags=re.S)
+    return re.sub(r"(-m|--message|echo|printf|Write-Output)\s+(\"(?:[^\"\\]|\\.)*\"|'[^']*')", " ", command, flags=re.S)
+
+
+def push_unguarded(command):
+    """Whether ``command`` pushes after tests whose failure would not stop it: anything but ``&&`` (or ``if ...; then``)
+    between them, or a pipe that hides pytest's exit code."""
+    for push in PUSH_RE.finditer(command):
+        tests = [m for m in PYTEST_RE.finditer(command, 0, push.start())]
+        if not tests:
+            continue
+        between = command[tests[-1].end():push.start()]
+        start = max(command.rfind(mark, 0, tests[-1].start()) for mark in ("\n", ";", "&&", "(")) + 1
+        if re.match(r"&?\s*if\s+", command[start:]) and "then" in between:
+            tested, _then, inside = between.partition("then")
+            guarded = "|" not in tested and tested.count(";") <= 1 and not re.search(r"\b(else|elif|fi)\b", inside)
+        else:
+            plain = re.sub(r"\d?>&\d|&>+", " ", between)
+            piped = re.search(r"(?<!\|)\|(?!\|)", plain) and "pipefail" not in command
+            guarded = "&&" in plain and not piped and not re.search(r";|\n|\|\||(?<!&)&(?!&)", plain.replace("\\\n", " "))
+        if not guarded:
+            return True
+    return False
+
+
+def mode_tested(payload):
+    command = _without_prose(str((payload.get("tool_input") or {}).get("command") or ""))
+    if not PYTEST_RE.search(command) or "--help" in command:
+        return
+    answer = payload.get("tool_response")
+    out = "\n".join(str(answer.get(k) or "") for k in ("stdout", "stderr")) if isinstance(answer, dict) else str(answer or "")
+    failed = {FWD(f) for f in re.findall(r"^(?:FAILED|ERROR) (tests[/\\][\w./\\-]+?\.py)", out, flags=re.M)}
+    if not failed and (_COUNT("failed", out) or _COUNT("errors?", out) or "no tests ran" in out):
+        failed = {"*"}
+    passed = _COUNT("passed", out)
+    if not failed and not passed:
+        return                                  # in the background, or its result went to a file: nothing known
+    everything = _failed_tests()
+    here = set(everything.get(_checkout(payload), []))
+    named = {FWD(f) for f in re.findall(r"tests[/\\][\w./\\-]+?\.py", command)}
+    if passed:
+        here -= (named - failed) | {"*"}
+    here |= failed
+    everything[_checkout(payload)] = sorted(here)
+    _write(_failed_path(), json.dumps({k: v for k, v in everything.items() if v}, indent=1))
+
+
+def push_refusal(payload, command):
+    """Why this push may not go, or None."""
+    if not PUSH_RE.search(command):
+        return None
+    if push_unguarded(command):
+        return ("Push refused: tests run in the same command and their failure would not stop the push. Join them with "
+                "`&&` and no pipe (`pytest ... > log 2>&1 && git push`), or push in the next call once you have read them.")
+    standing = _failed_tests().get(_checkout(payload))
+    if standing and not PYTEST_RE.search(command):
+        named = "a run that failed or ran nothing" if standing == ["*"] else ", ".join(standing[:6])
+        return (f"Push refused: tests stand failed in this checkout ({named}). Fix and rerun them; if they are not this "
+                "push's, say why and add [tests-ok] to the command.")
+    return None
+
+
 def mode_check(payload):
     tool = payload.get("tool_name") or ""
     inp = payload.get("tool_input") or {}
     full = ""
     if tool in ("Bash", "PowerShell"):
         raw = full = str(inp.get("command") or "")
-        # Prose inside a command (a heredoc's body, a commit message, an echo) is not what it runs.
-        raw = re.sub(r"<<-?\s*['\"]?(\w+)['\"]?.*?\n\1\b", " ", raw, flags=re.S)
-        raw = re.sub(r"@'.*?\n'@", " ", raw, flags=re.S)
-        raw = re.sub(r"(-m|--message|echo|printf|Write-Output)\s+(\"(?:[^\"\\]|\\.)*\"|'[^']*')", " ", raw, flags=re.S)
+        raw = _without_prose(full)      # what it runs, not what it says
     elif tool == "SendMessage":
         raw = str(inp.get("message") or "")
     elif tool == "Agent":
@@ -302,6 +388,12 @@ def mode_check(payload):
     else:
         return
     text = raw.lower()
+    if tool in ("Bash", "PowerShell") and "[tests-ok]" not in full:
+        refusal = push_refusal(payload, raw)
+        if refusal:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                     "permissionDecisionReason": refusal}}))
+            return
     if "[rules-ok]" in text or "[rules-checker]" in text:
         return
     if tool in ("Bash", "PowerShell"):
@@ -522,6 +614,12 @@ def main(argv):
         except ValueError:
             return 0
         mode_check(payload)
+    elif mode == "tested":
+        try:
+            payload = json.loads(sys.stdin.read() or "{}")
+        except ValueError:
+            return 0
+        mode_tested(payload)
     elif mode == "substop":
         try:
             payload = json.loads(sys.stdin.read() or "{}")

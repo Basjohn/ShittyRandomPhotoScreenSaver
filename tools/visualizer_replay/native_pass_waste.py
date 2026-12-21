@@ -68,7 +68,9 @@ class Take:
         QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan)
         self.app = QGuiApplication([sys.argv[0]])
         self.core = load(ROOT / "release" / "native_module")
-        if bootstrap.start_quick_backend(load_core=lambda: self.core).api != "vulkan":
+        from tools.tool_backend import start_tool_backend
+
+        if start_tool_backend(load_core=lambda: self.core).api != "vulkan":
             raise RuntimeError("the Vulkan instance failed")
         cleanup.callback(self.core.destroy_vulkan_instance)
         self.module, self.base = nsp._harness(self.mode)

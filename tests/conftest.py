@@ -76,12 +76,13 @@ def _start_the_process_qt(backend: str | None) -> None:
     traceback (exit 127 in Git Bash, 0xC0000409 natively; 1D.13, 14 Nov). A QApplication is a QGuiApplication, so those
     tests run unchanged on this one."""
     global _PROCESS_QT_APPLICATION
-    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
+    from rendering.quick.bootstrap import configure_quick_graphics
+    from tools.tool_backend import start_tool_backend
 
     if QApplication.instance() is None:
         configure_quick_graphics(backend=backend, reason="pytest-conftest")
     _PROCESS_QT_APPLICATION = QApplication.instance() or QApplication(sys.argv[:1])
-    start_quick_backend()
+    start_tool_backend()
 
 
 # ---------------------------------------------------------------------------

@@ -1322,13 +1322,13 @@ def _build_widget_previews(output: Path, scratch: Path, *,
                            photo: Path | None = None) -> list[dict[str, object]]:
     from PySide6.QtGui import QGuiApplication
 
-    from rendering.quick.bootstrap import start_quick_backend
+    from tools.tool_backend import start_tool_backend
     from tools.surface_material_capture import NativeHiddenScene
 
     app = QGuiApplication.instance() or QGuiApplication(["onboarding-preview-foundry"])
     del app
     art = _gradient_art(scratch / "media_artwork.png", (480, 480), ("#27336e", "#e7678a"), 1)
-    start_quick_backend()
+    start_tool_backend()
     # Every render of a mode's own frame comes first: it takes the core's one hidden host at its own size, which the
     # scene below then takes at the scene's.
     if not families or "visualizers" in families:

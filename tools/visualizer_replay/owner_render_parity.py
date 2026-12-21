@@ -1972,9 +1972,9 @@ def main(argv=None) -> int:
 
     app = QApplication(["owner-render-parity"])
     if not native_compare and args.api != "opengl":
-        from rendering.quick.bootstrap import start_quick_backend
+        from tools.tool_backend import start_tool_backend
 
-        start_quick_backend()
+        start_tool_backend()
     if args.lens_shift is not None:
         from rendering.quick.visualizer.implementations import extruded_bubble as eb_owner
 

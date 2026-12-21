@@ -237,12 +237,12 @@ def run(output_dir: Path) -> dict[str, object]:
     )
     from widgets.media_runtime import MediaRuntimeSnapshot, PreparedMediaArtwork
 
-    from rendering.quick.bootstrap import start_quick_backend
+    from tools.tool_backend import start_tool_backend
     from tools.native_transition_capture import ensure_application
     from tools.surface_material_capture import NativeHiddenScene
 
     ensure_application()
-    backend = start_quick_backend()
+    backend = start_tool_backend()
     scene_size = (1180, 880)
     scene = NativeHiddenScene(*scene_size, dpr=1.0)
     owner = scene.owner

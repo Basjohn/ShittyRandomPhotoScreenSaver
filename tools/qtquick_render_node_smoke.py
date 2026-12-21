@@ -33,8 +33,8 @@ from rendering.quick import bootstrap as quick_bootstrap
 from rendering.quick.bootstrap import (
     configure_quick_environment,
     configure_quick_graphics,
-    start_quick_backend,
 )
+from tools.tool_backend import start_tool_backend
 
 
 # Fix process-owned Quick environment before importing Qt.
@@ -1989,7 +1989,7 @@ def main(argv: list[str] | None = None) -> int:
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("SRPSSQuickRenderNodeSmoke")
     app.setQuitOnLastWindowClosed(False)
-    start_quick_backend()
+    start_tool_backend()
     if quick_bootstrap.native_core() is None:
         print(
             json.dumps(

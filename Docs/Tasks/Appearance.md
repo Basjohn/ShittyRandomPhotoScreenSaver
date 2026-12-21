@@ -46,6 +46,11 @@ below own the status.
 
 #### M4 Unified Appearance Theme
 
+- **Who and when (lead, 22 Dec, on the operator's question):** the theme model, its migration and its proof can go to
+  one agent beside the primitives, in stages with an audit after each, as soon as a slot is free. It stays out of
+  `core/settings/visualizer_mode_settings.py` and the presets, which the primitives are changing, and follows
+  `Docs/Architecture/Settings_Architecture.md`. Theme Studio's design stays with the lead and starts once the migrated
+  model is merged.
 - [ ] **M4 Unified Appearance Theme (operator, 16 and 23 Nov):** independent current-product QoL, after 1B.8 M3 / 1.7b
   material-border rendering and its proof. Consolidate the separately selected
   Settings and Widget themes into ONE typed, versioned Appearance Theme, one chosen ID and one global selector. Keep

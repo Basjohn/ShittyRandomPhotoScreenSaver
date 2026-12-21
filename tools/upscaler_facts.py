@@ -40,7 +40,9 @@ def facts(module_dir: Path, benchmark: tuple | None = None) -> dict:
     # The hidden host is the process owner's (facts J1), made on the owner's started Vulkan backend with this module
     # (native_stream_cost's route): the host retired first, the instance last, on every exit.
     with contextlib.ExitStack() as cleanup:
-        if bootstrap.start_quick_backend(load_core=lambda: core).api != "vulkan" or bootstrap.native_core() is not core:
+        from tools.tool_backend import start_tool_backend
+
+        if start_tool_backend(load_core=lambda: core).api != "vulkan" or bootstrap.native_core() is not core:
             return {"error": "the Vulkan instance failed"}
         cleanup.callback(core.destroy_vulkan_instance)
         host = bootstrap.native_hidden_host(4, 4)

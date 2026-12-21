@@ -154,8 +154,8 @@ def capture(output, *, families):
     configure_quick_graphics(reason="ordinary-widget-resize-capture")
     output.mkdir(parents=True, exist_ok=False)
     app = QApplication([])
-    from rendering.quick.bootstrap import start_quick_backend
-    start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
+    from tools.tool_backend import start_tool_backend
+    start_tool_backend()      # as the product: the native core on the default backend (Vulkan)
     artwork_path = output / "fixture.png"
     image = QImage(180, 240, QImage.Format.Format_ARGB32)
     image.fill(QColor("#3e6685"))
