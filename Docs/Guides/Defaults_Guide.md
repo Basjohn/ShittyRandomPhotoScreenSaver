@@ -37,7 +37,8 @@ Use `require_canonical_default(...)`, `get_default_settings(...)`, typed-model d
 resolved config already passed into a runtime owner. If a missing value is genuinely algorithmic/session/
 presentation policy rather than a user-facing product setting, keep it local and name it as such.
 
-The resolved defaults tree is built once per profile and every accessor returns a private copy. Runtime paths
+The resolved defaults tree is built once per profile. `frozen_canonical_default(...)` hands out one leaf read-only and
+shared, and is what a hot path reads; the other accessors return a private copy. Runtime paths
 (context menu, transition batches, widget routing/construction) read one section or leaf with
 `get_default_setting("dotted.key")` rather than copying the whole tree with `get_default_settings()`.
 
@@ -192,9 +193,8 @@ baseline rather than a substitute for ongoing schema validation.
 
 ## Reset / import safety
 
-Hidden/unbuilt/deactivated Settings page never overwrites preserved detail values with controls it did not
-hydrate. Checked-in SST defaults are generated canonical artifacts, not installed-machine snapshots and must
-not leak private/machine-local state.
+Hidden/unbuilt/deactivated Settings page never overwrites preserved detail values with controls it did not hydrate. An
+SST defaults document is projected in memory, never checked in, and must not leak private/machine-local state.
 
 ## Retired schema accepted only as compatibility input
 
@@ -209,9 +209,10 @@ Modern defaults/exports do not emit retired schema as current authority:
 
 ## Safe default change
 
-Update canonical source -> profile override only for genuine profile differences -> typed models/normalizers -> UI
-load/save -> parity tests -> compatibility/import coverage when installed settings are affected -> current docs when the
-contract changes. Tests guard contract; they are not second authority.
+Update canonical source -> profile override only for genuine profile differences -> the key's one declaration, which
+models, normalisers and UI rows follow from (never edit those by hand) -> the settings guards -> compatibility/import
+coverage when installed settings are affected -> current docs when the contract changes. Tests guard contract; they are
+not second authority.
 
 Nothing is generated from the canonical defaults. Readers (runtime, Settings, tools, tests) use
 `get_default_settings()` / `require_canonical_default()` directly, or `core.settings.defaults_snapshot_builder`

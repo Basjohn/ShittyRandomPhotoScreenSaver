@@ -1301,9 +1301,10 @@ transaction; it must not refresh the whole widgets map or disturb Media. A same-
 Visualizer owner, controller, BeatEngine/source, logical-runtime slot, retained presentation and display frame pacer.
 
 A mode request (double-click, context menu) takes the target's canonical activation and settings model from the
-Settings owner, `SettingsManager.resolve_visualizer_mode_activation`. It resolves each mode once per stored section
-(modulo `mode` and the active mode's shared Rainbow mirrors, which a mode write rewrites and no activation reads) and
-preset catalogue, per store, and drops every result on any other change (`core/settings/visualizer_mode_activation.py`).
+Settings owner, `SettingsManager.resolve_visualizer_mode_activation`. It keeps each mode's result while the stored
+slices that mode reads are the same (the shared one, apart from `mode` and the Rainbow mirrors, its own and its
+lenders'), so an edit of another mode keeps it; a new preset catalogue or drawing ability drops every mode's
+(`core/settings/visualizer_mode_activation.py`).
 A completed switch's preset toast reads only the mode, its preset index and the preset references.
 
 ## Visualizer display routing

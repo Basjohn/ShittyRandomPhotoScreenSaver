@@ -870,10 +870,10 @@ DisplayManager slot path, and Clock Settings preservation coverage must keep tho
 
 Protect:
 
-- the settings rules: `Docs/Architecture/Settings_Architecture.md` names the test that holds each, and a change to settings
-  storage or to a hot path runs those;
+- the settings rules: `Docs/Architecture/Settings_Architecture.md` names the test that holds each, and a change to
+  settings storage or to a hot path runs those;
 - `core/settings/default_settings.py` as defaults SSOT;
-- generated snapshot/SST parity;
+- defaults snapshots and SST documents projected in memory, with no checked-in copy;
 - no second fallback/default authority;
 - lazy Settings hydration cannot masquerade as user edits;
 - a Widget theme close commit updates retained typography, family projections and Visualizer chrome without replacing

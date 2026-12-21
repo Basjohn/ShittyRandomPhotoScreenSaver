@@ -190,9 +190,10 @@ after:
 - [ ] **Logical tick budget:** median 2.5 ms or less live at the ~90 Hz cadence (about a quarter of the GIL). Under a
       game the live tick runs ~1.4x its offline single-thread time, and while it runs the GUI thread waits for the
       interpreter up to a 5 ms switch interval at a time.
-- [ ] **No per-object Python over hundreds of objects per tick.** Vectorize from the start, or integrate on the GPU from
-      a step log (EB's free drift had to be rebuilt that way after the fact). Pure-Python per-bubble motion, collision
-      and wake loops are what remain of EB's tick.
+- [ ] **No per-object Python over hundreds of objects per tick.** Populations are the core's to make and move
+      (`Docs/Guardrails.md`, native core first): Python sends the record or a step log and the core integrates (EB's
+      free drift had to be rebuilt that way after the fact). Vectorize only what must stay in the logical tick.
+      Pure-Python per-bubble motion, collision and wake loops are what remain of EB's tick.
 - [ ] **Render thread:** no Python on it in normal drawing (the native core records the frame); a change that puts a
       Python slot there is refused. What Python still costs a frame is the record it encodes on the GUI thread: count
       its fields. GPU cost is the core's per-pass timers against the design note's ceiling, at card size and 4K.

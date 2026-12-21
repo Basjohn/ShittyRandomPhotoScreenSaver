@@ -211,7 +211,7 @@ Good: exercise the dormant mode and assert that it performs zero recurring work.
 test proves it.
 
 A generated documentation artifact may be tested when **the generated document is itself the product output**: generated
-API tables, machine-produced SST snapshots, packaging manifests, or similar deterministic artifacts. Keep those tests
+API tables, packaging manifests, or similar deterministic artifacts. Keep those tests
 separate from runtime behavior and annotate the content assertion immediately above it with:
 
 ```python

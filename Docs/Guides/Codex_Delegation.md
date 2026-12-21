@@ -14,7 +14,10 @@ Claude Code has the user-scoped MCP server `codex_delegate` (setup and troublesh
 - `wait_for_job(job_id, seconds=30)` until `completed` or `failed`; `list_jobs()`, `cancel_job(job_id)`.
 
 At most two jobs run at once; each is limited to 30 minutes. `model` / `effort` choose the job's Codex model and
-reasoning (unset: Codex's configured default, `gpt-6-astra` at xhigh, which spends the most quota).
+reasoning (unset: the default in `~/.codex/config.toml`, an Astra model, which spends the most quota).
+
+**Missing on this machine (seen 21 Dec 2026):** that folder is gone, so the bridge does not start from either side until
+it is set up again. Codex's `claude_delegate` entry in `~/.codex/config.toml` points at it too.
 
 ## Which model
 
@@ -31,8 +34,9 @@ Codex starts cold. Every prompt is self-contained:
 - what changed and why (the files, the new contract, what is retired);
 - exactly which files it may edit, and that everything else is read-only (partition ownership: never two writers on one
   file; say what Claude is editing in parallel);
-- the binding rules that apply (the focused guardrail docs by path, "never pin preset or default values", "no
-  production edits: report suspected defects with evidence", "do not commit");
+- the binding rules that apply (the focused guardrail docs by path, `Docs/Architecture/Settings_Architecture.md` for
+  anything touching settings, "never pin preset or default values", "no production edits: report suspected defects with
+  evidence", "do not commit");
 - how to verify (the exact commands) and what to report (per file: change and reason; remaining failures with
   evidence; anything regenerated and how).
 
