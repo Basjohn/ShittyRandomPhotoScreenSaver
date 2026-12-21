@@ -45,26 +45,38 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   place of its walk that nothing moving touches. A louder lane makes the others yield part of their size, the voice
   lanes least; no lane's gap blocks another's, so a kick never takes the voice's turn.
 - **Vocals** also hold two places per phrase: they rise with the singing, follow its level, ease home during a long held
-  note and move on at the next phrase.
+  note and move on at the next phrase. The voice's other six vowel places join as a slow swell under them, and louder
+  music around the voice makes all eight reach further. The swell eases with the phrase's age, so singing without a
+  rest never holds a place out.
+- **A full band striking together** moves the voice's places and the strongest other one at full size; the rest answer
+  at a quarter of theirs.
 - **Big moments** (at least four lanes at once in a loud passage, at most one in six seconds) may still move a large
   part of the shell.
-- **Never pinned:** zone drives end in a soft top (0.86) and leave it at once. The body grows on a line through the
-  absolute loudness instead of the passage intensity, which is full from loudness ~10.7 and held the body at its ceiling
-  for 70-96 % of eight of the nine recordings.
+- **The body** follows the absolute loudness on one always rising curve (`_BODY_CURVE`), up within 0.15 s and down over
+  0.5 s, so it is large at the crests, small in quiet passages and no beat pulse. The other places breathe a little with
+  a crest too. The passage intensity it used before is full from loudness ~10.7 and held the body at its ceiling for
+  70-96 % of eight of the nine recordings.
+- **Never pinned:** zone drives end in a soft top (0.86) and leave it at once. The body's top is 1.45 times the old one
+  (0.609 at full Size Response, `body_top`, the same bound as the renderer's `SPHERE_MAX_SIZE_PULSE`) and only the very
+  loudest music nears it. Expanded keeps its size and lets those peaks use the spare height.
 - **Particles** come mostly from around the struck zone. A block travels whole or not at all, and an intake block fades
   out of its slot before it arrives from outside, so none pops.
 - Every size is a fixed function of the music now playing; nothing is learned from the track.
 
 `python -m tools.visualizer_replay.sphere_zones --clip PATH` measures all of this on a recording (today's production DSP
 on the recording's own PCM; `--recorded-lanes` for the stored, quieter lanes). Measured on nine whole songs, before to
-after: one reaction moves a median 22-25 % to 15-19 % of the shell, its largest single place 13 % to 7 %; onsets are
-answered at 11-33 ms to 0-11 ms (90 % within 122-156 to 33-67 ms); the voice's places follow the PCM voice at r 0-0.42
-to 0.28-0.71; the body is never at its ceiling.
+after (second round, 2026-12-22): one reaction moves a median 22-25 % to 13-18 % of the shell, its largest single place
+13 % to 7 %; onsets are answered at 11-33 ms to 0-11 ms (90 % within 122-156 to 33-56 ms); the voice's places follow the
+PCM voice at r 0-0.42 to 0.41-0.83, and while the bass is loud they travel further than before on all nine songs; the
+body's loud end is larger than before on all nine and follows the loudness at r 0.77-0.97 (0.18-0.85 before, a second
+late); it is near its ceiling at most 2 % of a song.
 
-Known costs of the change, open to the operator's eye: the largest 5 % of reactions cover more than before (27 % to
-28-34 %), the body and the mean voxel travel are smaller in loud songs, the voice's places move less far while the bass
-is loud on seven of the nine songs although they follow the voice more closely on eight, and the logical step costs
-about 10-20 us more per frame.
+Known costs, open to the operator's eye: the largest 5 % of reactions cover 28-30 % on three songs (27 % before; in
+these 4.8-5.0 of the five lanes strike, 4.0-4.5 in the others); the swell moves the voice's eight places together, so
+distant places are more alike than in the first round; where a voice stands alone in a quiet part its places may move
+more than at that song's crests; on the loudest song they follow the voice a little less while the bass is loud (r 0.29
+to 0.23); on the quieter recorded lanes they travel less than before on seven songs; the logical step costs about 20 us
+more per frame.
 
 ## Consolidated Sphere event/cohort investigation
 
@@ -328,6 +340,11 @@ answered on their own frame; the body is smaller (kicks 0.206 to 0.113, big hit 
 loudness instead of parking; the sustained bed's fragment peak rises 0.173 to 0.819 because singing-band energy now
 holds a phrase, and the synthetic clip's spectrum lies far above the scale real recordings reach. The frozen settings
 did not change.
+
+**Re-recorded 2026-12-22** for the second round, an intended change: the body follows the loudness itself with a higher
+top and a wider range (kicks 0.113 to 0.412, sustained 0.189 to 0.442, big hit 0.303 to 0.515; flat low bed 0.203 to
+0.105, quiet outro 0.288 to 0.132, silence 0.177 to 0.0), and the fragment peaks sit up to 0.08 lower because singing
+eases towards its top and lanes that strike together share their size. The frozen settings did not change.
 
 For any future shared-resource change, replay the same test-owned evidence. Sphere's behavioural golden is a
 **historical reference, not a lock**: the 2026-10-04 replay identified under-reactive and overactive bands, after which
