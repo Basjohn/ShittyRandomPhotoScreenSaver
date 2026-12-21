@@ -36,9 +36,9 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
 ## Rain-Slick Floor
 
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry
-  material, placement, quality and independent sustained/transient breakup. Prove moving ribbons change their
-  reflections while puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches
-  and lost dry texture. Compare cache rebuilds, mirror bandwidth and total cost with the dry reference.
+  material, placement and independent sustained/transient breakup. Prove moving ribbons change their reflections while
+  puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches and lost dry texture.
+  Compare cache rebuilds, mirror bandwidth and total cost with the dry reference.
 
 ## Views to reproduce
 

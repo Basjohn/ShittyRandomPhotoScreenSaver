@@ -1228,11 +1228,13 @@ Each foundation slice adds what it learned here.
   and replay once; a fresh activation per song hides what a follower carries over the boundary.
 
 **Where a mode's work lives on the native core (14 Nov; `Current_Plan.md` port rule (g) and N2.9)**
-- One layer by default. A mode is a Python simulation in the engine worker (off the render thread, publishing its
-  frame record), its shaders loaded at runtime from the product's `.qsb`, and its spec. The core packs the settings
-  block (on a Settings or card change only) and the frame block (from the record) by reflected name. Studio and
-  Settings work, shader changes and simulation changes never need a module build.
-- Escape hatch: when a measurement shows the simulation too slow in the engine worker (its tick misses the frame
+- One layer by default. A mode is its logical tick in the engine worker (off the render thread, publishing its frame
+  record), its shader and compute packs loaded at runtime from the product's `.qsb`, and its spec. What it grows,
+  scatters, places or moves is a compute entry from the start ([native core
+  first](../Guardrails.md#non-negotiable-boundaries)). The core packs the settings block (on a Settings or card change
+  only) and the frame block (from the record) by reflected name. Studio and Settings work, shader changes and simulation
+  changes never need a module build.
+- Escape hatch: when a measurement shows the tick too slow in the engine worker (its tick misses the frame
   budget, or GIL-holding calls stall it), only that hot path moves to C++, after the mode's visual and reactive
   goals are met, never while it is still being iterated toward its mock.
 - No competing layers. The move replaces the Python path in the same change, as a port replaces a renderer: one

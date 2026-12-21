@@ -394,6 +394,9 @@ renewed SMP admission; it uses the one C++/QRhi native core, its existing 3D cam
 material, lifetime, target and compute services, with optional raw Vulkan via N6.7. It does not acquire a
 mode-private renderer, camera, audio clock or GPU service. The old OpenGL substrate names are conceptual reuse
 instructions, not a mandate to create a legacy OpenGL build or match non-existent OpenGL pixels.
+Section 4.4's field runs in the core's compute entries ([N6.1](../Tasks/Design/N6_1_Surface.md)) and displaces the
+vertices in the shader; its OpenGL and per-vertex CPU options have lapsed ([native core
+first](../Guardrails.md#non-negotiable-boundaries)).
 
 N6.7's reusable mesh/task capability is brought up independently in its focused native harness. **Melt Pool is the
 preferred first production/artistic consumer** because it is new Vulkan-native content with no legacy OpenGL picture

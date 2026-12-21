@@ -56,7 +56,7 @@ share. Canopy Cut is judged with that grid; this map stays for Shadow Theatre an
 - [ ] Admit the current [Waveform strip](N4_b_Ribbons.md) as caster and the floor as receiver. Preserve floor
   lighting and reflections. Move music-driven geometry while holding the light fixed and verify corresponding
   silhouette travel. Check that floor caching cannot freeze the shadow.
-- [ ] Expose participation, direction, reach, colour, opacity, bounded bias, falloff, quality and independent
+- [ ] Expose participation, direction, reach, colour, opacity, bounded bias, falloff and independent
   emphasis/softness mappings. Verify quiet and accent motion, close overlap and near-flat tilt through
   [Studio, visual and cost review](README.md#shared-proof-for-primitive-sheets).
 

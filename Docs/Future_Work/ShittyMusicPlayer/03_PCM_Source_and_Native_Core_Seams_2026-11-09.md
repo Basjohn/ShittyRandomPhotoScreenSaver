@@ -188,7 +188,9 @@ and exactly-once retirement), `QueueController` (ordered track references, shuff
 from window and display lifetime.
 
 - [ ] Begin with local file play/pause/stop/seek/volume, one player-owned stream, one queue and one persisted player
-      state. If media missing/unsupported, fail action with visible reason while preserving queue and library.
+      state (`PlaybackService`'s own record beside the library database, never a setting:
+      [§0A.4](Reentry.md#0a4-ssot-owners)). If media missing/unsupported, fail action with visible reason while
+      preserving queue and library.
 - [ ] **One permanent native audio path, no throwaway Qt prototype:** MC brings up native WAV/PCM to event-driven WASAPI
       shared playback and directly linked FFmpeg decoding; M3 adds gapless queue scheduling, exclusive output, DSP and
       the Visualizer PCM tap as successive vertical slices. Every slice extends the same shipped-intent engine; probes
@@ -250,9 +252,11 @@ The standalone host uses the rendering substrate without importing those feature
       Native Core, **not** its render thread, GPU device, event loop, lifetime or failure domain. GPU device loss,
       Settings teardown, hidden or destroyed Visualizer and display rehosting cannot interrupt audible playback.
 
-- [ ] One Qt Quick backend per window; no raw-GL Visualizer in a Vulkan window. OpenGL remains a selectable QRhi backend
-      after pixel-parity migration. Keep full UI material/Qt Quick controls on their existing owners; they are not
-      reimplemented as custom draw calls.
+- [ ] One Qt Quick backend per window; no raw-GL Visualizer in a Vulkan window. SMP is designed for Vulkan; OpenGL stays
+      only as today's fallback and nothing new is made for it ([Vulkan
+      first](../../Guardrails.md#non-negotiable-boundaries)). What a run cannot draw is greyed with its reason ([What
+      this run can draw](../../Contracts.md#what-this-run-can-draw)). Keep full UI material/Qt Quick controls on their
+      existing owners; they are not reimplemented as custom draw calls.
 - [ ] Keep a clean render-admission lifecycle for independent SMP desktop host and SRPSS/Dashboard display windows:
       mapping quiescence before unmap, native reader ownership, no two frame acknowledgers, no second DSP clock. Closing
       the SMP pop-out must never retire application-owned playback.

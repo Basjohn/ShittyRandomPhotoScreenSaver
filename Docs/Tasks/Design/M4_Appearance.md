@@ -17,10 +17,10 @@ first, and Theme Studio consumes its result. Detailed requirements live in the S
 
 ## Scope and status
 
-**Step 14, first.** Require M3 / 1.7b material-border rendering and proof plus step 11 overlay roles.
-[Settings Theme Architecture](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-planned-design-detail)
-owns the detailed semantic requirements and colour findings. Keep the native Settings HWND and retained Quick
-rendering projections. The [Theme Studio](Theme_Studio.md) editor consumes this completed contract.
+**Step 14, first.** Require M3 / 1.7b material-border rendering and proof plus step 11 overlay roles. [Settings Theme
+Architecture](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-planned-design-detail) owns
+the detailed semantic requirements and colour findings. Keep the native Settings HWND and retained Quick rendering
+projections. The [Theme Studio](Theme_Studio.md) editor consumes this completed contract.
 
 ## 1. Establish the effective baseline
 
@@ -58,10 +58,11 @@ rendering projections. The [Theme Studio](Theme_Studio.md) editor consumes this 
   single atomic selection and rederive path. Preserve one undo step. Check startup, reset, import, revert and
   restart. Extend `engine/settings_session.py::widget_theme_changes` beyond its current colours/material
   comparison to every effective projected change. Metadata alone must not invalidate pixels.
-- [ ] Convert linked pairs, independently selected scopes and user Custom data once. Preserve distinct looks
-  in a user-owned unified document where necessary. Map favourites and stable IDs. Protect originals before
-  replacement. If backup or conversion fails, report the reason, leave personal data intact and prove safe
-  retry. Test duplicate IDs, malformed input, interrupted writes and a second launch without repeating migration.
+- [ ] Convert linked pairs, independently selected scopes and user Custom data once, where settings are loaded and
+  nowhere else ([Settings architecture](../../Architecture/Settings_Architecture.md#the-rules), rule 5). Preserve
+  distinct looks in a user-owned unified document where necessary. Map favourites and stable IDs. Protect originals
+  before replacement. If backup or conversion fails, report the reason, leave personal data intact and prove safe retry.
+  Test duplicate IDs, malformed input, interrupted writes and a second launch without repeating migration.
 - [ ] Regenerate the curated catalogue. After parity, correct the documented accent collapse, eight low-contrast
   dark accents and failing raw Widget roles using `tools/theme_legibility.py`. Review intended changed pixels
   separately. Retire duplicate catalogues and mirror sync after consumer and packaging checks.

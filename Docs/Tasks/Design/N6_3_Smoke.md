@@ -33,12 +33,13 @@ declarations and `native/core/src/compute_passes.cpp`.
 
 ## Smoke Signals
 
-- [ ] Emit from selected [ribbon](N4_b_Ribbons.md) positions and inherit local velocity only at birth.
-  Use `rendering/quick/scene3d/waveform_plan.py::frame_geometry` and `native_route.py::waveform_program`
-  to align real and reflected views. Prevent history wrap or reversed travel from respawning old plumes.
-- [ ] Expose emitter geometry, optical appearance, flow and quality, then independent sustained emission,
-  ascent, curl, accent and recovery mappings. Review lingering wisps over quiet passages and legibility on
-  peaks. Reject flat sprites, banding and general fog recolouring under [shared proof](README.md#shared-proof-for-primitive-sheets).
+- [ ] Emit from selected [ribbon](N4_b_Ribbons.md) positions, in a compute entry that reads the `ribbon_knots` stream
+  the strips are drawn from (as the floor's give does), and inherit local velocity only at birth. Use
+  `rendering/quick/scene3d/waveform_plan.py::frame_geometry` and `native_route.py::waveform_program` to align real and
+  reflected views. Prevent history wrap or reversed travel from respawning old plumes.
+- [ ] Expose emitter geometry, optical appearance and flow, then independent sustained emission, ascent, curl, accent
+  and recovery mappings. Review lingering wisps over quiet passages and legibility on peaks. Reject flat sprites,
+  banding and general fog recolouring under [shared proof](README.md#shared-proof-for-primitive-sheets).
 
 ## [Smoke Signals composition](Plates/Smoke_Signals.jpg)
 

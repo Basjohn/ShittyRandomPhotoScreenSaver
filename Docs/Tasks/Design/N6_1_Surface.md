@@ -21,10 +21,11 @@ Rainfall Echo composition.
 [receiver optics](N4_d_Receivers.md) and only the needed [impact population](N4_c_Populations.md).
 The native compute declarations live in `rendering/native/mode.py` and `native/core/src/compute_passes.cpp`.
 
-- [ ] Define field extent, cell spacing, bounded height/velocity storage, impulse units and water mask.
-  Inject deterministic impulses in surface coordinates. Use separate read and write states with explicit
-  pass order. Bound the integration step and catch-up from the existing logical clock. Specify edge and
-  shore conditions, damping and reset on genuinely replaced domains.
+- [ ] Define field extent, cell spacing, bounded height/velocity storage, impulse units and water mask. Inject
+  deterministic impulses in surface coordinates: the core chooses the strikes from a seed, the logical clock and the
+  record's few numbers (rate, strength), and Python sends no list of them. Use separate read and write states with
+  explicit pass order. Bound the integration step and catch-up from the existing logical clock. Specify edge and shore
+  conditions, damping and reset on genuinely replaced domains.
 - [ ] Compare a tiny grid against a CPU calculation in a compute harness. Probe zero input, a central strike,
   interference, a shore strike, a large elapsed gap and return to calm. Verify finite state, bounded energy,
   no land leakage and no new step on a repeated presentation. Check compute-to-vertex visibility on Vulkan.

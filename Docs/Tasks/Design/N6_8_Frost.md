@@ -17,10 +17,11 @@ remaining gap kept explicit.
 
 ## Scope and status
 
-**Step 10 exit review and demonstration 7.** Ice chunks, fragments and their wakes belong exclusively to
-**Extruded Bubble**. Use the operator's [existing EB ice mock](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png)
-(local, outside Git), the [whole-scene target](../../Reference/Extruded_Bubble/Target.md) and the
-[art direction](../../Reference/Primitives.md#n68-frost-and-ice-and-n67-dense-procedural-geometry-design-and-operator-wording).
+**Step 10 exit review and demonstration 7.** Ice chunks, fragments and their wakes belong exclusively to **Extruded
+Bubble**. Use the operator's [existing EB ice
+mock](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png) (local, outside Git), the [whole-scene
+target](../../Reference/Extruded_Bubble/Target.md) and the [art
+direction](../../Reference/Primitives.md#n68-frost-and-ice-and-n67-dense-procedural-geometry-design-and-operator-wording).
 Keep ordinary Bubble's simulation, shaders, controls and presets untouched by this feature.
 
 [Ice Passage proof preset](ProofPresets.md) · [Visual brief](Mockups.md#frost-and-ice)
@@ -40,9 +41,11 @@ Keep ordinary Bubble's simulation, shaders, controls and presets untouched by th
 ## Demonstration 7 · Faceted chunks and fracture
 
 - [ ] Trace `widgets/spotify_visualizer/extruded_bubble_simulation.py`, `extruded_bubble_frame_runtime.py`,
-  `extruded_bubble_drift.py` and `core/visualizer_engine/extruded_bubble_native_schema.py`. Bind thin volumes
-  to the same diagonal stream as the bubbles. Keep stable seeds, identity, bounded populations, one logical
-  step and a single fracture per parent. Preserve existing bubble, particle and wake behaviour.
+  `extruded_bubble_drift.py` and `core/visualizer_engine/extruded_bubble_native_schema.py`. Bind thin volumes to the
+  same diagonal stream as the bubbles. The chunks, fragments and dust are a population of the core's, moved by compute
+  entries on the drift's logical steps as the beads are; the Python simulation gains no chunk loop, only the few numbers
+  that drive them (the fracture's onset among them). Keep stable seeds, identity, bounded populations, one logical step
+  and a single fracture per parent. Preserve existing bubble, particle and wake behaviour.
 - [ ] Show irregular silhouettes, refracting facets, slight translucency and independently switchable subtle
   chill glow over bright and dark backgrounds. Inspect real shape bounds, edges, shell occlusion and lighting
   through the camera's orbit. Reject screen-aligned shards and incorrect depth ordering.
@@ -60,11 +63,12 @@ Keep ordinary Bubble's simulation, shaders, controls and presets untouched by th
   simulation and drift path. Expose every effect through typed EB Studio controls, including freeze direction,
   speed and amount, chunk count, size, independent reactivity and Stream Speed-style speed. Verify existing
   bodies respond and timing survives changing presentation. Use `eb_core_check.py` and `eb_stream_check.py`.
-- [ ] Compare incremental costs per contribution and combined peaks. Use [shared proof](README.md#shared-proof-for-primitive-sheets)
-  and author a new whole-scene ice preset. Judge 4K stills beside the mock, including crops of crystals,
-  refracting facets, wakes, broken sheet, caustics and shafts. Compare four sides, above, below and travelled
-  positions plus showcase WebPs over bright and dark wallpaper. Record each shortfall and iterate to parity
-  or better. A remaining gap stays explicit for lead review, even after the best achievable attempt.
+- [ ] Compare incremental costs per contribution and combined peaks. Use [shared
+  proof](README.md#shared-proof-for-primitive-sheets) and author a new whole-scene ice preset. Judge 4K stills beside
+  the mock, including crops of crystals, refracting facets, wakes, broken sheet, caustics and shafts. Compare four
+  sides, above, below and travelled positions plus showcase WebPs over bright and dark wallpaper. Record each shortfall
+  and iterate to parity or better. A remaining gap stays explicit for lead review, even after the best achievable
+  attempt.
 
 ## Ice Passage composition
 

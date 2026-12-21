@@ -1,7 +1,7 @@
 # Rendering primitives and shared services (catalogue)
 
 Written 12 Nov 2026 from the plan's former item 8b (its open parts now live in `Docs/Tasks/NativeCore.md`,
-`Docs/Tasks/NativeModes.md` and `Docs/Tasks/Design/`), the decisions
+`Docs/Tasks/NativeModes.md` and `Docs/Tasks/Design/`: look there wherever an entry cites item 8b), the decisions
 document `Docs/Future_Work/Native_Core_P3_Decisions.md` ("Decisions"), `Docs/Reference/Scene3D_Resources.md`
 ("Resources"), `Docs/Reference/Transitions.md` ("Lessons" = its section "3D foundation lessons", line 149) and the code.
 Anything not checked against code or a document is marked **unverified**. This file is the catalogue and the "what is it
@@ -30,9 +30,11 @@ Rules (owned here; item 8b's standing rules link to them):
    We can always improve."). The lead classifies and writes the class at each item. The class is given below where the
    plan gives it; where it gives none the entry says "no class stated".
 3. **No new 3D primitive is built in the Python OpenGL renderer** unless an open defect needs it; new modes are built on
-   the native core only (was N1.5), through its generic mode content (N2.9): a new mode is a Python simulation in the
-   engine worker (off the render thread, publishing its frame record), its shaders loaded at runtime and its spec, with
-   no C++ and no build round while it is iterated to its mock and reactivity goals. Hand-written C++ for a mode is an
+   the native core only (was N1.5), through its generic mode content (N2.9): a new mode is its logical tick in the
+   engine worker (what the music asks for, a few numbers a record), its shader and compute packs loaded at runtime and
+   its spec, with no C++ and no build round while it is iterated to its mock and reactivity goals. Whatever is grown,
+   scattered, placed or moved is a compute entry of its program from the start, never a Python loop to be ported later
+   ([native core first](../Guardrails.md#non-negotiable-boundaries)). Hand-written C++ for a mode's tick is an
    optimisation admitted only after those goals are met and a measurement shows the hot path; a new GPU technique is a
    primitive, built and proved once in C++ and then used by every mode as data (lead, 14 Nov, from the operator's
    question).
@@ -534,10 +536,10 @@ irradiance from caller-supplied positions, radii and flux, no resources. Consume
 importers are `tools/labs/ribbon_lighting.py:11` and `tests/test_scene3d_lighting.py:8`), matching the plan ("written,
 tested, used by a lab only"). Test: `test_scene3d_lighting.py`, `test_ribbon_lighting.py`. Native: **N4.m, high
 potential, built without a consumer** (N4.m's box). Notes: it uses loose `uLightCount` / `uLightPosition[96]` /
-`uLightFlux[96]` uniforms, so it needs an N1.6 conversion into a block before it can be baked (**unverified** whether
-the conversion is scheduled; N1.6's group list item 8b, N1.6 does not name it); it is "a low-frequency lighting
-approximation, not area-light visibility or specular reflection".
-Native status: not built (N4.m).
+`uLightFlux[96]` uniforms, so it needs an N1.6 conversion before it can be baked, into the storage buffer its sheet
+plans (**unverified** whether the conversion is scheduled; N1.6's group list item 8b, N1.6 does not name it); it is "a
+low-frequency lighting approximation, not area-light visibility or specular reflection". Native status: not built
+(N4.m).
 
 <a id="e26"></a>
 ### E26. Waveform's own fields (borderline: mode code in a shared folder)
@@ -696,14 +698,14 @@ proof of reactivity. Operator signs off live music response and editable authore
   Save/Cancel, undo/redo, Custom, Settings, preset authoring and restart. No separate Studio renderer,
   bespoke settings source, raw frame-thread editing or inconsistent setting fallback. Give sufficient
   discoverable grouping and explanatory labels so an operator can art-direct the feature in detail.
-- **Music response must be authored rather than generic noise**: reuse the existing mode's canonical
-  production audio snapshot and sole logical clock. Distinguish sustained musical motion, transients,
-  envelope/phrasing and silence recovery where useful, with independent mapping for each
-  visually meaningful reaction. Avoid the assumption that all effects should follow bass, a
-  lone shared scalar or identical peaks. Controls should provide quiet/peak response, modulation
-  strength, sensitivity, attack/decay/recovery, speed or lag and event emphasis only as appropriate
-  to that physical component; don't duplicate native DSP or mask the mode's existing musical output.
-  Continuous motion should have inertia, no pops, strobe, clipping or reset on the next beat.
+- **Music response must be authored rather than generic noise**: reuse the existing mode's canonical production audio
+  snapshot and sole logical clock. Distinguish sustained musical motion, transients, envelope/phrasing and silence
+  recovery where useful, with independent mapping for each visually meaningful reaction. Avoid the assumption that all
+  effects should follow bass, a lone shared scalar or identical peaks. Controls should provide quiet/peak response,
+  modulation strength, sensitivity, attack/decay/recovery, speed or lag and event emphasis only as appropriate to that
+  physical component; don't duplicate native DSP or mask the mode's existing musical output. Continuous motion should
+  have inertia, no pops, strobe, clipping or reset on the next beat. Quality is no Studio control: caps and detail steps
+  come from [3D Quality](../Future_Work/Scene3D_Quality_Architecture.md#24-presentation-quality-is-not-authored-art).
 - **Visual fidelity bar:** no static substitute for a reactive element, geometry made of conspicuous
   camera-facing cards, identical repeated pattern, broken attachment/contact, depth/sort flicker,
   shimmery aliasing, disconnected reflection/shadow, foreground clipping, overly uniform noise,
@@ -771,7 +773,7 @@ generation/turbulence/vertical drift and a bounded transient accent plume; linge
 smoke retains history as a phrase ends, no instant reset/disappearance on silence.
 Studio: enable, emitter geometry/position, amount/rate, thickness, lifetime, colour
 gradient/opacity, buoyancy/direction, inherited motion, advection/curl/turbulence,
-diffusion, depth softness, occlusion and quality; independently controllable
+diffusion, depth softness and occlusion; independently controllable
 musical emission, curl force, ascent/spread, transient accents and decay/inertia
 mappings. A music-controlled recolour of existing fog **does not count**.
 
@@ -810,8 +812,7 @@ deformation causing continuously evolving silhouettes; optional gently
 varied shadow intensity/penumbra can respond separately but must stay
 physically coherent with the caster and light. Studio: enable, caster/receiver
 participation and light selection/direction, shadow opacity/colour,
-filtering softness, contact falloff, projection reach, bias within safe
-limits, quality resolution and optional music-controlled shadow
+filtering softness, contact falloff, projection reach, bias within safe limits and optional music-controlled shadow
 emphasis/softness with response curves/smoothing. Validate depth-sampling
 and backend bias via synthetic harness; never tie correctness to the
 demonstration preset's ribbon pose or camera.
@@ -832,7 +833,7 @@ fade; genuine bubble lighting changes, not a glow overlay floating
 on top. Studio: enable, population size/cluster density/regions,
 emitter shape/size, colour/temperature/gradient, brightness,
 light radius/falloff/softness, affected geometry, motion direction,
-drift speed/coherence and quality cap; independently controllable
+drift speed/coherence; independently controllable
 quiet-to-peak brightness, pulse probability/strength, travel
 acceleration, phrase speed, transient accent and decay. Maintain
 stable identities across source updates and camera moves.
@@ -855,8 +856,7 @@ breakup with sustained phrasing and gentle transient emphasis
 while the wet coverage itself remains anchored. Studio: enable,
 coverage/seed/patch density/scale/irregularity, wet and dry
 tint/roughness, film-depth impression, micro-normal strength,
-glancing highlight and reflection strength/blur, distortion
-anisotropy and quality; separate response intensity, quiet/peak
+glancing highlight and reflection strength/blur, distortion anisotropy; separate response intensity, quiet/peak
 disturbance, transient detail, attack and smoothing/recovery.
 Reject spatially disconnected reflections, sliding/teleporting
 puddles, uniform polished mirror and postprocessing pretending
@@ -1037,7 +1037,8 @@ Per-pass attribution on the native side needs the N2.6 timer.
 ### Portability (what a primitive must satisfy to bake)
 - **Bake targets**: SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2 (`Scene3D_Resources.md:300-301`; `Current_Plan.md` item 8b, N1's
   boxes). GLSL ES is **not** a target (removed by N1.7, 12 Nov). `.qsb` bakes for every backend, not `--glsl 460` only
-  (item 8b, N1's boxes). A scalar half-float storage image is `r16f`.
+  (item 8b, N1's boxes). A scalar half-float storage image is `r16f`. These targets bind what OpenGL draws today and
+  never shrink a new primitive: one that needs more takes a Vulkan-only pack, as N6.7's mesh stages do.
 - **No 64-bit types** in any shader on any backend (D4).
 - **Reserved block bindings**: 16 `SCENE3D_COMPUTE_BLOCK_BINDING`, 17 `SCENE3D_CONVENTIONS_BLOCK_BINDING`, 18
   `SCENE3D_PASS_BLOCK_BINDING` (`rendering/gl_programs/scene3d.py:1035,1040,1046`); the per-frame uniform block sits

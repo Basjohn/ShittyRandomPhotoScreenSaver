@@ -69,7 +69,7 @@ Classify each dependency as satisfied, superseded or still needed. Preserve unre
 | P4 / AC-05 · `core/visualizer_engine/engine_worker.py::EngineSession` drives the production beat engine. `core/media/audio_shared_source.py` shares endpoint volume and mute events. | The endpoint owner supplies no PCM. Recorded capture exercises pre-open injection. [M3](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) must prove source arbitration, stale-sample rejection and output timing. | `test_beat_engine_single_authority.py`, `test_audio_shared_source.py`, `test_visualizer_engine_paced.py` |
 | P5 / AC-07 · `core/settings/settings_manager.py` suppresses unchanged publications. Reset and import have distinct semantics. `engine/engine_handlers.py` routes eligible opens through `engine/settings_session.py::use_session_route`. | Check both retained and retiring routes. Live display and interactive desktop eligibility, diagnostic exclusions, affected-resource classification and rollback matter. Reuse the accepted [shared session](../Live_Settings_Transactional_Runtime_2026-11-23.md). | `test_settings_unchanged_writes_do_not_publish.py`, `test_settings_session_state_machine.py` |
 | Family · `core/settings/widget_family_catalog.py` and `rendering/widget_descriptors.py` describe membership. `rendering/widget_runtime_manager.py` and `rendering/quick/widgets/family_binder.py` admit retained presentations. | Trace capability, ordinary enable, visibility, display routing and Edit geometry independently. Exercise two IDs, one capability and a moving member. | `test_widget_family_catalog.py`, `test_qtquick_family_binder.py`, `test_qtquick_custom_layout_owner.py` |
-| Profiles · `main_dashboard.py`, `main.py`, `core/dashboard.py` and `core/build_profile.py` separate product identity and flavour. `core/settings/defaults.py::_resolve_profile` distinguishes Dashboard from Normal. | Check `core/settings/json_store.py::determine_storage_path` and `storage_paths.py::StorageRoot`. A made-up profile risks Normal defaults and an isolated data root. No launcher until M6 passes. | `test_storage_paths.py` |
+| Profiles · `main_dashboard.py`, `main.py`, `core/dashboard.py` and `core/build_profile.py` separate product identity and flavour. `core/settings/default_contract.py::_resolve_profile` distinguishes Dashboard from Normal. | Check `core/settings/json_store.py::determine_storage_path` and `storage_paths.py::StorageRoot`. A made-up profile risks Normal defaults and an isolated data root. No launcher until M6 passes. | `test_storage_paths.py` |
 | Media · `widgets/media_runtime.py`, `core/media/provider_registry.py` and `media_controller.py` support external session identity and commands. | [M5](Media.md) needs typed internal commands and a separately fenced outbound publisher. Inspect Linux MPRIS independently where applicable. | `test_media_provider_registry.py`, `test_media_runtime.py` |
 
 ### Read only the relevant sections
@@ -78,6 +78,7 @@ Start with [live order](../../../Current_Plan.md) and [Spec](../../../Spec.md). 
 use the [project overview](../../00_PROJECT_OVERVIEW.md) to locate the owner, then inspect the source.
 Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardrails.md) per change.
 
+- Any setting, from M1 on, uses the [Settings architecture](../../Architecture/Settings_Architecture.md) contract first.
 - M1 family and onboarding work uses the [widget guide](../../Guides/10_WIDGET_GUIDELINES.md)
   and [Guided Setup](../../Reference/Guided_Setup.md). For M1 or M8 navigation use
   [bucket persistence](../../Architecture/Settings_Bucket_Persistence_Contract.md).
@@ -136,7 +137,9 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 | --- | --- | --- |
 | product identity (Standard / Dashboard / SMP; `--smp`) | `core/dashboard.py` + `core/smp.py` predicates, resolved from the entry point/profile/flag | a settings key, an env var, a second resolver |
 | `music_workspace` family, two member ids | `core/settings/widget_family_catalog.py` + `rendering/widget_descriptors.py` | a second capability, a third pane identity without operator authorisation |
-| `widgets.music_workspace.*` (enabled, per-pane visible/monitor/position, appearance) | canonical defaults + `SettingsManager`, profile-scoped | the library DB, a sidecar |
+| `widgets.music_workspace.*` (enabled, per-pane visible/monitor/position, appearance) | canonical defaults + `SettingsManager`, profile-scoped, as every widget's | the library DB, a sidecar |
+| every other player setting (output, DSP, library policy, environment source, SMP layout tree and slots, skin choice) | the player's own sliced root in the same store ([Settings](Settings.md)) | `widgets.*`, a second store, cache or writer |
+| player state (queue, position, history, play counts) | `PlaybackService` and `LibraryRepository`, in the shared non-settings data root | the settings store: each write there is a settings change every listener hears |
 | library, playlists, favourites, groups, art cache index | `LibraryRepository` (SQLite in the shared non-settings data root), application-service tier (P2) | `profile settings JSON`, tags, QML |
 | playback, queue, state revision | `PlaybackService` + `QueueController` in the application-service tier; one per process that activates it | Media widget, playlist pane, SMTC, GSMTC |
 | real-time PCM delivery, DSP, device clock and output | independent native C++ SMP audio engine leased by `PlaybackService` | Python callbacks, Qt Multimedia, QML or the QRhi render core |

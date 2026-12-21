@@ -3,7 +3,7 @@
 ## Summary
 
 The checklist for Neon Lake's authored heightfields and refined meshes. It traces the existing base, delta, reach and
-refinement path, checks any new discrete field format on both graphics APIs, and measures construction and steady cost.
+refinement path, checks any new discrete field format on Vulkan, and measures construction and steady cost.
 It also carries the Contour Map proof-preset composition.
 
 ## Index
@@ -19,10 +19,10 @@ It also carries the Contour Map proof-preset composition.
 `resources`, `shockwave_grid_values.py::terrain_textures` and `shockwave_grid_shaders.py`.
 Separate first-entry preparation in the optimisation plan from the grid reuse needed by [N6.1](N6_1_Surface.md).
 
-- [ ] Trace authored base, delta, painted reach and refinement through resource keys, vertex sampling and
-  mirrored passes. Preserve the current linear terrain sampler's format requirements. For a new discrete
-  field use a supported R16F/R32F format, vertex-stage visibility and explicit texelFetch. Prove compute-write
-  to vertex-read ordering on both APIs before sharing a grid.
+- [ ] Trace authored base, delta, painted reach and refinement through resource keys, vertex sampling and mirrored
+  passes. Preserve the current linear terrain sampler's format requirements. For a new discrete field use a supported
+  R16F/R32F format, vertex-stage visibility and explicit texelFetch. Prove compute-write to vertex-read ordering on
+  Vulkan before sharing a grid.
 - [ ] Add a synthetic ramp, corner spike and cross-tile brush stroke to `float_texture_check.py` (it has none). Check
   refinement boundaries, normals, edges, reflections and shoreline from above and grazing poses. Reverse an
   axis or omit the delta to show the check fails. Reject unsupported formats before drawing.

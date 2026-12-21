@@ -26,7 +26,7 @@ that sends a mesh (none is scheduled; not on the primitives' path) (`core/scene_
   --require-validation --layer-path
   D:\Temp\Scratch\SRPSS\native_spike\validation_layers\extracted` (the layer is on this machine; the stored run,
   `native_core/n3_2/20261212_n62_corner_final`, went without it). That run proves retained uploads, resize, loss/resend,
-  orbit, contact shading and reversed normals/winding on both APIs. Record CPU and GPU median and p90 at card size and
+  orbit, contact shading and reversed normals/winding. Record CPU and GPU median and p90 at card size and
   4K with it: no cost is stored yet.
 - [ ] Reuse `core/scene_geometry.py`'s Y-up, CCW and unfolded-receiver conventions for the admitted
   consumer. Measure upload bytes, card and 4K performance at the selected detail tiers before integration.

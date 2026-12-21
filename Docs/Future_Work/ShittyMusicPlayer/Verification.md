@@ -41,8 +41,9 @@ Prove at every milestone (`test_smp_cross_product_dormancy.py`) and record in th
   Once activated, the tab builds lazily and opening it alone never leases a backend.
 - panes hidden, no playback: per-display views released; the repository idles and closes connections; no polling,
   no filesystem watcher (scans are user actions or one opt-in change worker).
-- displays off: playback and analysis continue (audio is not presentation); SMP presentation parks like any
-  display content; no toast, no HUD animation while parked.
+- displays off: playback continues (audio is not presentation); SMP presentation parks like any display content, and the
+  Visualizer parks with its analysis, its session ended ([one rule for hidden
+  work](../Pause_Controls_and_Hidden_Work.md)); no toast, no HUD animation while parked.
 - SMP-only build: image-saver workers, wallpaper transitions, screen capture, monitor stagger, Reddit/Gmail/Steam
   families are never imported (payload reachability report at M9).
 
@@ -75,10 +76,11 @@ Prove at every milestone (`test_smp_cross_product_dormancy.py`) and record in th
     tolerance);
   - a negative control: the Visualizer left ticking while Settings is open fails the dormancy check.
 
-**Distinguish display sleep from Settings.** Display sleep parks presentation while active playback and
-analysis may continue. A player Settings session explicitly parks the Visualizer itself, including analysis.
-For overlap, exercise both event orders. Closing one scope cannot release the other's hold. Compare resumed
-frames at equivalent audio positions, recording the intended discontinuity policy before judging parity.
+**Distinguish display sleep from Settings.** Both park the Visualizer with its analysis, and neither touches playback.
+Display sleep also parks all presentation and ends the Visualizer's session; a player Settings session keeps the session
+warm and the Media widget visible. For overlap, exercise both event orders. Closing one scope cannot release the other's
+hold. Compare resumed frames at equivalent audio positions, recording the intended discontinuity policy before judging
+parity.
 
 ### 0A.7 Performance budgets
 

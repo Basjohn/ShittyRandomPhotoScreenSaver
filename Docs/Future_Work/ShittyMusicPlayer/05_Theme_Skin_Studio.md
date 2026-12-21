@@ -151,11 +151,11 @@ competing global theme engine; see §8.2B below.
       panes, nested panels, section junctions, queue and library rows, album tiles, artwork frames, navigation/tabs,
       context menus, transport, buttons/inputs, seek and scrollbar, status, text/icon,
       hover/selected/playing/focused/disabled and error. A single immutable SMP appearance projection resolves an
-      explicit supported component override -> SMP role -> inherited unified Appearance Theme/material roles -> compiled
-      safe defaults, at style/activation edges. Record typed/ranged schema, sparse override inheritance, stable IDs,
-      migration, import/export and per-profile SMP style selection with one-time legacy user-theme conversion handled by
-      pre-SMP M4, not a permanent parallel Widget Theme runtime. Keep overrides distinct from the saved layout/section
-      tree.
+      explicit supported component override -> SMP role -> inherited unified Appearance Theme/material roles -> that
+      theme schema's own default theme (no second table of defaults in SMP), at style/activation edges. Record
+      typed/ranged schema, sparse override inheritance, stable IDs, migration, import/export and per-profile SMP style
+      selection with one-time legacy user-theme conversion handled by pre-SMP M4, not a permanent parallel Widget Theme
+      runtime. Keep overrides distinct from the saved layout/section tree.
 - [ ] **Full shape spectrum:** expose square `0` through fully round/pill with logical-DP and bounded proportional
       options. Separate outer window, outer pane/section, inner nested panel, track row/tile, button/control and popup
       radii. Support four-corner overrides, *concave* interior/split junctions and the relationship between outer and

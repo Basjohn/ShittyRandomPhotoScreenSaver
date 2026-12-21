@@ -24,14 +24,14 @@ owns the order and SMP awaits renewed operator admission.
 
 ## Scope and status
 
-**Status:** design reference for the full-size ShittyMusicPlayer window, the long-range goal ("far far ahead of
-us"). It is a mock: one example of the layout, coloured by one theme. The lead may adjust it for better UX and
-functionality, and adjust the plans with it. Nothing here is scheduled; the order of work is plan 02
-([02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md)), whose phase ladder and `--smp` gate still bind. Sections 7 to 9
-record the operator's clarification of the same evening: the product's shape, the contract route for SMP Edit
-and the long-term audio and library goals. SMP is deferred until **after the native core/Vulkan flip, Melt Pool, Concrete Rain and substantial QoL work**, with
-explicit operator readmission (23 Nov 2026). All R1-R16, mock references and future host guarantees remain
-binding design references, not current implementation tasks.
+**Status:** design reference for the full-size ShittyMusicPlayer window, the long-range goal ("far far ahead of us"). It
+is a mock: one example of the layout, coloured by one theme. The lead may adjust it for better UX and functionality, and
+adjust the plans with it. Nothing here is scheduled; the order of work is plan 02 ([02 · Admission and
+milestones](02_ShittyMusicPlayer_Implementation_Plan.md)), whose phase ladder and `--smp` gate still bind. Sections 7 to
+9 record the operator's clarification of the same evening: the product's shape, the contract route for SMP Edit and the
+long-term audio and library goals. SMP is deferred until **after the native core/Vulkan flip, Melt Pool, Concrete Rain
+and substantial QoL work**, with explicit operator readmission (23 Nov 2026). All R1-R16, mock references and future
+host guarantees remain binding design references, not current implementation tasks.
 
 **Files (in `references/`, which git ignores, so this document carries their content in words):**
 
@@ -190,10 +190,10 @@ The operator's clarification, in their order. SMP stays long term: the native co
 fullscreen Visualizer come first. It is written down now so that work done before then does not close doors.
 
 - P1. **Three builds from profiles, as the saver and Dashboard build today.** SMP functionality exists in all three: the
-  screensaver build, the Dashboard build and an SMP build. The screensaver and Dashboard builds carry full SMP functionality
-  *along with* the compositor (images, transitions, every widget). Only the SMP profile build comes without the
-  compositor: no transitions, no image presenter, no widgets that are not the Visualizer or media related. At
-  least two of its media widgets do not exist yet (the Library and the Playlist / Queue of plan 02 section 3).
+  screensaver build, the Dashboard build and an SMP build. The screensaver and Dashboard builds carry full SMP
+  functionality *along with* the compositor (images, transitions, every widget). Only the SMP profile build comes
+  without the compositor: no transitions, no image presenter, no widgets that are not the Visualizer or media related.
+  At least two of its media widgets do not exist yet (the Library and the Playlist / Queue of plan 02 section 3).
 - P2. **Small mode** is the Media widget as it is now, on the live user's desktop: proper snapping, its outer
   geometry adjustable at all times, and its children adjustable behind the lock glyph.
 - P3. **The Up arrow switches Small mode to Full mode**, which is what the mock shows. (The mock's down-left arrow,
@@ -269,10 +269,11 @@ needed to meet P4 and stays unadmitted unless the operator asks for it.
 **8.6 SMP Edit is its own owner beside the existing Edit modes, built from the same parts.** This is what keeps
 P5 true.
 
-- *Separate owner and record.* SMP Edit edits one thing: the section tree of a Full mode layout, stored in SMP's
-  own layout record (profile scoped, with layout slots as the saver has). It never reads or writes the widget
-  layout record that ordinary Edit, Arrange and Fullscreen Visualizer Edit own, and those never touch the tree.
-  Neither owner knows the other exists; there is no mode flag inside the existing Edit owner.
+- *Separate owner and record.* SMP Edit edits one thing: the section tree of a Full mode layout, stored in SMP's own
+  layout record (profile scoped, with layout slots as the saver has), which is part of the player's root in the one
+  settings store: a gesture writes once, when it is committed. It never reads or writes the widget layout record that
+  ordinary Edit, Arrange and Fullscreen Visualizer Edit own, and those never touch the tree. Neither owner knows the
+  other exists; there is no mode flag inside the existing Edit owner.
 - *Shared parts, not shared state.* The handles, guides, snap rules, lock glyph, keyboard nudging, the
   commit / cancel transaction and the "one undo per gesture" rule are the components and helpers the existing
   Edit modes already use (the route Fullscreen Visualizer Edit took: its own surface, ordinary Edit's handlers).
@@ -313,8 +314,8 @@ has.
 - The Visualizer stays one owner that can be retargeted between hosts and rendered at any aspect, strips included
   with the same viewport and border rules.
 - Edit handles, guides and snapping stay reusable components, not code welded to the widget layout owner.
-- The native core ([native host contract](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)) renders the Visualizer into whatever surface its host provides, with no
-  dependency on the image compositor.
+- The native core ([native host contract](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)) renders the Visualizer
+  into whatever surface its host provides, with no dependency on the image compositor.
 
 ## 9. Long-term audio and library parity (P6)
 

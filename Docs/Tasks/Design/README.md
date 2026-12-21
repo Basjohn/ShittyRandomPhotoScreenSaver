@@ -69,6 +69,9 @@ changes only after a yes on its before and after clips. So every gain a primitiv
 - **One control for each thing one can see**, declared once in `core/settings/visualizer_mode_settings.py`, with its
   `Needs` and a default that draws what was drawn before. A new way to draw something that exists is a new entry in a
   choice (Water Surface: Ripples or Wavelets), never a second switch beside it.
+- **Quality is not a look.** Caps, resolutions and detail steps come from 3D Quality's tier and its feature registry
+  ([its owner](../../Future_Work/Scene3D_Quality_Architecture.md#24-presentation-quality-is-not-authored-art)), never
+  from a Studio control or a preset.
 - **A control does one thing.** Atmosphere once also set how far the bead chains wander; that is Stream Wander now, and
   the presets that had it hold it themselves.
 - **The renderer keeps no defaults.** It reads each setting with `parameter` (`implementation_values.py`); a frame
@@ -128,11 +131,10 @@ needs a harness check. Leave package and installer work outside the measurement 
   Disabled features must match the original frame with no effect-only resources, analysis, passes or simulation.
 - [ ] For **each integration**, declare typed controls in `core/settings/visualizer_mode_settings.py`, with what the
   feature `needs` on its switch or amount ([What this run can draw](../../Contracts.md#what-this-run-can-draw)), route
-  through
-  the mode bucket and `ui/studio/schema.py` (`spec_properties`) and existing adapter to production. Reuse that
-  mode's clock and audio snapshot. Exercise each control, off, extremes, quiet, sustained, accent and recovery.
-  Cover preview, undo/redo, Save/Cancel, Custom, Settings and restart with synthetic, test-owned settings.
-  Use the proof guide's recorded audio for production response and timing comparisons.
+  through the mode bucket and `ui/studio/schema.py` (`spec_properties`) and existing adapter to production. Reuse that
+  mode's clock and audio snapshot. Exercise each control, off, extremes, quiet, sustained, accent and recovery. Cover
+  preview, undo/redo, Save/Cancel, Custom, Settings and restart with synthetic, test-owned settings. Use the proof
+  guide's recorded audio for production response and timing comparisons.
 - [ ] Independently review the Studio and a **new** editable Save To Preset demonstration. Preserve authored files.
   Never automate against presets, even for persistence. Judge quiet/loud motion, near/far and camera movement on
   bright and dark wallpaper at card and fullscreen. Keep native cost, visual evidence and live response acceptance

@@ -52,8 +52,14 @@ construction of the saver.
       low-level unsafe change live.
 - [ ] The player's settings are their own sliced root: one line in `sliced_roots.ROOT_DECLARATIONS`, with its own
       slices, models, declarations and cost contracts, never keys inside the Visualizer section. The mechanism needs no
-      rework ([Settings architecture](../../Architecture/Settings_Architecture.md)). No key, stub, placeholder root or
-      flag before admission (operator, 19 Dec: "no frankenstein").
+      rework ([Settings architecture](../../Architecture/Settings_Architecture.md)). A key is declared once, and its
+      row, model, admission and default come from that; only where a pane stands stays under `widgets.music_workspace`
+      ([§0A.4](Reentry.md#0a4-ssot-owners)). No key, stub, placeholder root or flag before admission (operator, 19 Dec:
+      "no frankenstein").
+- [ ] Name every player key's owner in `engine/settings_live_apply.py`: an unnamed key takes the full rebuild, and
+      closing Settings must not touch playback. A slider (volume, EQ) is heard while dragged and written once, at
+      release, with its line in `CONTRACTS`. Per-device memory and EQ presets grow with use: they are entries under one
+      declared key, never new keys.
 - [ ] SMP Settings priority: Playback/Audio, Library/Playlists, Visualizers (same detailed mode builders),
       Appearance/themes, windows/immersive and integrations, Advanced. Screensaver/Dashboard current tab order remains
       unchanged unless operator chooses otherwise.
@@ -63,10 +69,10 @@ construction of the saver.
       **Controlled service transaction:** output device, active queue operations and folder indexing; commit/discard
       handling includes irreversible external side effects. **Deferred:** renderer backend/major Qt host rebuild
       requiring exact resource shutdown. **App restart:** packaging-level change only with clear notice.
-- [ ] Do not confuse `SettingsUndo` 30-gesture memory list with a durable Save/Cancel transaction. Define a scoped
-      preview buffer, original committed values, preview side-effects, Commit, Cancel and rollback for the specific
-      controllable settings. Native file edits / external network calls / library scan cannot claim magical rollback of
-      side effects.
+- [ ] Do not confuse `SettingsUndo` 30-gesture memory list with a durable Save/Cancel transaction. For the player's
+      controllable settings define the preview's side effects, Commit, Cancel and rollback on the shared Settings
+      session: its committed values are the original and a commit is one `change_set`, never a second store of values.
+      Native file edits / external network calls / library scan cannot claim magical rollback of side effects.
 - [ ] Opening/closing Settings with playback active must preserve decoder, audio device, queue, visualizer source and
       SMTC session unless user changed that exact resource. Qt presentation/GUI window is independent; late callbacks
       from closed Settings widgets must fail closed.

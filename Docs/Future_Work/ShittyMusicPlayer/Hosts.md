@@ -65,9 +65,9 @@ Deferred
 
 - [ ] Introduce explicit SMP profile resolver/identity through existing side-effect-free startup policy. Update
       `core/settings/storage_paths.py` canonical data-root set, `core/settings/json_store.py::determine_storage_path`
-      explicit settings directory mapping, **and** `core/settings/defaults.py::_resolve_profile` /
-      `get_default_settings` plus canonical raw defaults/override lookup. Otherwise SMP silently receives Normal
-      defaults or isolated test-profile storage.
+      explicit settings directory mapping, **and** `core/settings/default_contract.py::_resolve_profile` (Dashboard or
+      Normal today, and the default caches there and in `defaults.py` hold two profiles) with the profile overrides.
+      Otherwise SMP silently receives Normal defaults or isolated test-profile storage.
 - [ ] Settings profile, runtime host and frozen build flavour are three independent axes. New entrypoint calls shared
       core initialisation/service registration but **never** starts/screensaver engine just to paint a music library. No
       `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager.
@@ -205,8 +205,9 @@ production route in its own core-hosted Qt Quick window.
 
 Modes that show or reflect a background read it from one environment source per host, through the existing
 backdrop/reflection owner (`widgets/spotify_visualizer/backdrop.py`) and the card blur pyramid
-([Card_Surface_Materials.md](../../Architecture/Card_Surface_Materials.md)). The SMP profile builds no compositor or
-photo engine to supply it. The screensaver and Dashboard builds keep the photo as their source.
+([Card_Surface_Materials.md](../../Architecture/Card_Surface_Materials.md)). Pictures decode off the GUI thread; the
+blur and the fade between two are the native core's, never a blurred copy Python makes. The SMP profile builds no
+compositor or photo engine to supply it. The screensaver and Dashboard builds keep the photo as their source.
 
 - [ ] **Sources, chosen per host in the SMP tab:**
   - **Desktop Wallpaper**, the default: each monitor's wallpaper and its fit, re-read on the system's change event
@@ -231,7 +232,7 @@ photo engine to supply it. The screensaver and Dashboard builds keep the photo a
 - [ ] **Single instance.** A second launch forwards its files to the running instance and exits.
 - [ ] **Files.** Explorer verbs "Play with SMP" and "Add to SMP queue", registered by the installer; drag and drop onto
   the queue; M3U8, PLS and XSPF import and export; a one-time MusicBee import of play counts and ratings.
-- [ ] **Resume.** The last queue and position are restored at start, never auto-playing.
+- [ ] **Resume.** The last queue and position are restored from the player state at start, never auto-playing.
 
 ## 16. Full visual rearrangement: every widget and panel, on par with our app and beyond MusicBee (operator)
 
@@ -331,8 +332,9 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 - **Built-in starts:** 3–4 layouts, e.g. Visualizer Stage (Visualizer large, Transport bottom, Queue right),
   Library, Now Playing (Artwork + Track Information + Visualizer), Minimal (Visualizer + Transport).
 - **Slots:** three user slots plus the default, like the saver's Layout Slots, with import/export.
-- **Persisted in the SMP profile:** whether SMP is fullscreen (restored at start), the active layout tree, and the
-  slots. Per-aspect-class variants (16:9, 21:9, portrait) are optional later; normalised ratios cover most cases.
+- **Persisted in the SMP profile** (the player's root in the one settings store, never a sidecar): whether SMP is
+  fullscreen (restored at start), the active layout tree, and the slots. Per-aspect-class variants (16:9, 21:9,
+  portrait) are optional later; normalised ratios cover most cases.
 
 **Settings → Layout gets two pills: Widgets and SMP.**
 - Dashboard builds show both and auto-select the one that matters now: SMP when SMP is fullscreen or was last edited,

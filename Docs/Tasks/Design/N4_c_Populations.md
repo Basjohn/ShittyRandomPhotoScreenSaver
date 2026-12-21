@@ -3,7 +3,7 @@
 ## Summary
 
 The checklist for compacted sprites and streaks. The indirect draw path already ships for two transitions, so the work
-is to prove it on both graphics APIs, find or produce same-count cost evidence, and add a count/scan/scatter pool for
+is to check its counts and order, find or produce same-count cost evidence, and add a count/scan/scatter pool for
 Rainfall Echo or lanterns only where pool size pays for it. It also carries the First Drops proof-preset composition.
 
 ## Index
