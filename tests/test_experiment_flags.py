@@ -126,6 +126,14 @@ def test_gpu_pass_timing_is_admitted_only_by_its_own_token():
     assert ef.experiment_flag_tokens(["main.py", ef.GPU_PASS_TIMING_FLAG, "/s"]) == (ef.GPU_PASS_TIMING_FLAG,)
 
 
+def test_no_overscan_is_asked_for_only_by_its_own_token():
+    assert ef.overscan_disabled() is False
+    assert ef.parse_experiment_flags(["main.py", "--no-overscan=1"]).no_overscan is False
+    ef.activate_experiment_flags(ef.parse_experiment_flags(["main.py", "/s", ef.NO_OVERSCAN_FLAG]))
+    assert ef.overscan_disabled() is True
+    assert ef.experiment_flag_tokens(["main.py", ef.NO_OVERSCAN_FLAG, "/s"]) == (ef.NO_OVERSCAN_FLAG,)
+
+
 def test_gpu_pass_timing_activation_and_its_trace_condition():
     from rendering.native.gpu_timing import gpu_pass_timing_wanted
 

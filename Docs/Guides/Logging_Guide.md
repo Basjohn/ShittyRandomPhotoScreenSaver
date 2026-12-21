@@ -135,6 +135,9 @@ entry point and explicit CLI admissions:
 & '.\.venv\Scripts\python.exe' main_dashboard.py /s --debug --verbose --perf --usage --handle-attribution --viz --geo --set --life --cache --steam --feeds --frame-trace --gui-stall-stacks --viz-switch-telemetry --exit-after 40
 ```
 
+`--no-overscan` (RUN only, also on the Foundry's RUN page) gives the display windows their monitor's exact rectangle,
+without R-63's one-edge overscan, for that run only.
+
 `--only-display <index>` (RUN only) puts the saver's windows on that one screen, numbered as the logs number them
 (`screen 0`, `screen 1`); an index no screen has refuses RUN startup with exit code 2 (`Docs/Reference/Harness_Index.md`
 → Bounded self-terminating RUN sessions).

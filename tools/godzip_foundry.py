@@ -246,6 +246,7 @@ from godzip_foundry_core import (  # noqa: E402
     PullInspection,
     RepoFile,
     RUN_DEFAULT_FLAGS,
+    RUN_DISPLAY_FLAGS,
     RUN_ENTRYPOINTS,
     apply_godzip,
     archive_source_relation,
@@ -3572,8 +3573,9 @@ class RunTab(QWidget):
         self._update_preview()
 
     def select_all(self) -> None:
-        for check in self.flag_checks.values():
-            check.setChecked(True)
+        for flag, check in self.flag_checks.items():
+            if flag not in RUN_DISPLAY_FLAGS:
+                check.setChecked(True)
         self._update_preview()
 
     def select_none(self) -> None:

@@ -188,6 +188,16 @@ def test_fullscreen_compat_geometry_overscans_without_losing_coverage():
     assert screen == QRect(2560, 0, 2560, 1440)
 
 
+def test_the_no_overscan_run_covers_the_monitor_exactly_and_no_other_run_does(monkeypatch):
+    import rendering.quick.window as owner
+    from rendering.quick.device_geometry import compat_native_rect
+
+    monitor, virtual = (2560, 0, 6400, 2160), (0, 0, 6400, 2160)
+    assert owner.display_native_rect(monitor, virtual, 1.5) == compat_native_rect(monitor, virtual, 1.5) != monitor
+    monkeypatch.setattr(owner, "overscan_disabled", lambda: True)
+    assert owner.display_native_rect(monitor, virtual, 1.5) == monitor
+
+
 def test_native_compat_window_overscans_one_exterior_edge_in_device_pixels():
     # R-63 mixed-DPR follow-up: Qt sizes windows in whole logical pixels, so the
     # 150% 2560x1440 display's logical overscan came out 2561 device pixels wide

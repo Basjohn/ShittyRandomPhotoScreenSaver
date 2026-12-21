@@ -619,6 +619,27 @@ def test_run_flag_discovery_uses_current_main_cli_surface_and_collapses_aliases(
     assert set(core.RUN_DEFAULT_FLAGS).issubset(set(flags))
 
 
+def test_run_page_offers_the_no_overscan_test_and_all_leaves_it_alone() -> None:
+    from types import SimpleNamespace
+
+    from tools import godzip_foundry
+
+    flags = core.discover_run_flags(Path(__file__).resolve().parents[1])
+    assert "--no-overscan" in flags and "--no-overscan" not in core.RUN_DEFAULT_FLAGS
+    assert "overscan" in core.run_flag_description("--no-overscan")
+
+    class Check:
+        on = False
+
+        def setChecked(self, value):
+            self.on = value
+
+    page = SimpleNamespace(flag_checks={flag: Check() for flag in flags}, _update_preview=lambda: None)
+    pages = [cls for cls in vars(godzip_foundry).values() if isinstance(cls, type) and hasattr(cls, "refresh_flags")]
+    pages[0].select_all(page)
+    assert [flag for flag, check in page.flag_checks.items() if not check.on] == ["--no-overscan"]
+
+
 def test_run_command_defaults_to_repo_venv_and_rejects_unknown_flags(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _add_runtime_surface(repo)

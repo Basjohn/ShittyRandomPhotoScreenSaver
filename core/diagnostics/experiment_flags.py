@@ -43,6 +43,10 @@ Admissions:
   with ``--frame-trace`` (``gpu_pass_timing_wanted``). Without it a host's timer is never switched on and the core
   holds no timer, no query object and no per-frame call for it (:func:`gpu_pass_timing_admitted`). Its consumer is
   the backend owner that attaches native hosts (``rendering.quick.bootstrap``, N2.7: window hosts on Vulkan only).
+* ``--no-overscan`` — display windows cover their monitor exactly, without R-63's one-edge overscan: the A/B of whether
+  Vulkan still needs it (operator, 21 Dec). Exact cover lets Windows flip the window straight to the display, and its
+  switches between that and composing are what flashed black on OpenGL. For the run only, never a setting; absent, the
+  overscan is as it was (:func:`overscan_disabled`; its one consumer is ``rendering.quick.window``).
 * ``--graphics-backend=vulkan`` / ``--graphics-backend=opengl`` — this start's Qt Quick backend, whatever the
   Graphics Backend setting (Settings -> Display, ``core.settings.render_backend``) says (D10 point 1): the one
   backend owner, ``rendering.quick.bootstrap``, runs the process's Qt Quick windows on that API (Vulkan on the native
@@ -91,6 +95,8 @@ class ExperimentFlags:
     only_display: int | None = None
     # ``--gpu-pass-timing``: the native core's per-pass GPU timer, into the frame trace (N2.6).
     gpu_pass_timing: bool = False
+    # ``--no-overscan``: display windows cover their monitor exactly (the R-63 A/B on Vulkan).
+    no_overscan: bool = False
     # ``--graphics-backend=<name>``: the Qt Quick graphics backend asked for (one of GRAPHICS_BACKENDS); None is the
     # default (Vulkan). The backend owner (``rendering.quick.bootstrap``) decides what the process actually runs.
     graphics_backend: str | None = None
@@ -107,6 +113,7 @@ class ExperimentFlags:
 
 ONLY_DISPLAY_FLAG = "--only-display"
 GPU_PASS_TIMING_FLAG = "--gpu-pass-timing"
+NO_OVERSCAN_FLAG = "--no-overscan"
 GRAPHICS_BACKEND_FLAG = "--graphics-backend"
 #: The backends ``--graphics-backend`` may name (``rendering.quick.bootstrap.QUICK_BACKENDS`` is the same pair).
 GRAPHICS_BACKENDS = ("opengl", "vulkan")
@@ -161,6 +168,7 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
     visualizer_engine_worker: bool | None = None
     in_process_chosen = False
     gpu_pass_timing = False
+    no_overscan = False
     graphics_backend: str | None = None
     for index, arg in enumerate(args):
         if arg == "--viz-switch-telemetry":
@@ -172,6 +180,9 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
             continue
         if arg == GPU_PASS_TIMING_FLAG:
             gpu_pass_timing = True
+            continue
+        if arg == NO_OVERSCAN_FLAG:
+            no_overscan = True
             continue
         if arg == "--viz-engine-worker":
             visualizer_engine_worker = True
@@ -235,6 +246,7 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
         visualizer_engine_worker=visualizer_engine_worker,
         only_display=only_display,
         gpu_pass_timing=gpu_pass_timing,
+        no_overscan=no_overscan,
         graphics_backend=graphics_backend,
     )
 
@@ -253,6 +265,7 @@ def experiment_flag_tokens(argv: Sequence[str]) -> tuple[str, ...]:
         if (
             arg == "--viz-switch-telemetry"
             or arg == GPU_PASS_TIMING_FLAG
+            or arg == NO_OVERSCAN_FLAG
             or arg == "--viz-engine-worker"
             or arg == "--viz-in-process"
             or arg == "--profile-cpu"
@@ -352,6 +365,11 @@ def gpu_pass_timing_admitted() -> bool:
     """True when ``--gpu-pass-timing`` admitted the native core's per-pass GPU timer (it writes only into a frame trace:
     ``rendering.native.gpu_timing.gpu_pass_timing_wanted``)."""
     return active_experiment_flags().gpu_pass_timing
+
+
+def overscan_disabled() -> bool:
+    """True when ``--no-overscan`` asked for display windows that cover their monitor exactly."""
+    return active_experiment_flags().no_overscan
 
 
 def graphics_backend_request() -> str | None:

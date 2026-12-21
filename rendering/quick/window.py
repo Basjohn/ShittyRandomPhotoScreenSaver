@@ -11,6 +11,7 @@ from PySide6.QtCore import QEvent, QMetaObject, QObject, QPointF, QRect, QRectF,
 from PySide6.QtGui import QColor, QGuiApplication, QKeyEvent, QMouseEvent, QPointingDevice, QScreen
 from PySide6.QtQuick import QQuickWindow
 
+from core.diagnostics.experiment_flags import overscan_disabled
 from core.screen_labels import screen_labels
 
 from .bootstrap import (
@@ -26,11 +27,16 @@ from .state import (
     capture_display_identity,
 )
 from .cursor_controller import QuickCursorController
-from .device_geometry import compat_native_rect, visible_rect_in_window
+from .device_geometry import Rect, compat_native_rect, visible_rect_in_window
 from .input_controller import QuickInputController
 
 
 logger = logging.getLogger(__name__)
+
+
+def display_native_rect(monitor: Rect, virtual: Rect, dpr: float) -> Rect:
+    """Where a display's window goes, in device pixels: the R-63 rect, or the monitor itself under ``--no-overscan``."""
+    return monitor if overscan_disabled() else compat_native_rect(monitor, virtual, dpr)
 
 
 class QuickDisplayWindow(QQuickWindow):
@@ -1124,7 +1130,7 @@ class QuickDisplayWindow(QQuickWindow):
             return
         hwnd, current, monitor, virtual = rects
         dpr = float(self.effectiveDevicePixelRatio())
-        desired = compat_native_rect(monitor, virtual, dpr)
+        desired = display_native_rect(monitor, virtual, dpr)
         if current != desired:
             import ctypes
             from ctypes import wintypes
@@ -1267,7 +1273,7 @@ class QuickDisplayWindow(QQuickWindow):
         # Wayland fullscreen buffers must match the compositor's output size.
         # Windows' borderless flip-avoidance overscan is not legal there.
         adjusted = (
-            QRect(geometry) if self._uses_wayland_fullscreen()
+            QRect(geometry) if self._uses_wayland_fullscreen() or overscan_disabled()
             else self._fullscreen_compat_geometry(geometry, virtual_geometry)
         )
         if self._placement_is_current(adjusted):
@@ -1323,7 +1329,7 @@ class QuickDisplayWindow(QQuickWindow):
         if rects is None:
             return not self._native_rects_expected()
         _hwnd, current, monitor, virtual = rects
-        return current == compat_native_rect(monitor, virtual, float(self.effectiveDevicePixelRatio()))
+        return current == display_native_rect(monitor, virtual, float(self.effectiveDevicePixelRatio()))
 
     def _queue_meta_call(self, method: str) -> None:
         if not QMetaObject.invokeMethod(

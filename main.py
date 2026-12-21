@@ -341,6 +341,7 @@ def parse_screensaver_args() -> tuple[ScreensaverMode, int | None]:
         "--debug", "-d", "--verbose", "-v", "--perf", "--usage", "--handle-attribution", "--viz", "--geo", "--set", "--life", "--cache", "--steam", "--feeds", "--studio",
         "--noupdates", "--frame-trace", "--gui-stall-stacks",
         "--fresh",
+        "--no-overscan",        # owned by the experiment flags below; named here so the Foundry's RUN page offers it
     }
     # Diagnostic experiment admissions (--abc-drive[=|space]<A|B|C>,
     # --viz-switch-telemetry) are owned by the diagnostics resolver, not by mode
