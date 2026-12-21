@@ -398,7 +398,11 @@ Extruded Bubble's P1-P2.3 found:
         size); with `upscale_prepare()` at start it falls on the mode switch's own first frame instead. The take tools
         set `upscale_wait_ready`, so their frames stay DLSS's from the first. Python calls it
         (`bootstrap.prepare_upscalers`, once a process) at the first activation with any mode's Render Method on DLSS,
-        or the first after an edit turns it on (`display_manager._prepare_upscalers`).
+        or the first after an edit turns it on (`display_manager._prepare_upscalers`). A start that fails after the
+        probe said yes would leave the mode at the lift for good, so `bootstrap.report_upscalers` (each activation, the
+        finished reveal, the displays' end) logs how each start settled and takes a failed method out of the run's
+        abilities. Live, 21 Dec, Kelp Cathedral Soft Focus display-wide at 4K with DLSS: 3,405 frames DLSS's, 52 lifted;
+        beside Native 3.84 against 4.1 ms of `gpu_frame`, 37 % at 2528 MHz and 175 W against 38 % at 2775 and 208 W.
      3. *The row* (built, ABI 77, accepted). The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built:
         a third choice) replaces the hidden toggle (`render_method`, a `method` feature stored explicitly, `Native` by
         default; the run carries `scene3d_render_method`). Availability is the graphics ability `dlss`: NGX's

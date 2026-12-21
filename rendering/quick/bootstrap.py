@@ -520,6 +520,7 @@ class _BackendOwner:
         self.missing_abilities: frozenset[str] | None = None
         self.upscalers_prepared: set[str] = set()         # the methods prepare_upscalers asked the core for
         self.upscalers_pending: frozenset[str] = frozenset()  # upscaler abilities still to come from the core's probe
+        self.upscalers_reported: dict[str, tuple[str, str]] = {}   # method -> (state, why) last logged
         self.upscalers_host: Any = None                   # the host whose device state carries them
 
 
@@ -608,6 +609,48 @@ def prepare_upscalers(method: str) -> bool:
     prepare(method)
     _owner.upscalers_prepared.add(method)
     return True
+
+
+def report_upscalers(*, frames: bool = False) -> None:
+    """Log each prepared upscaler's start once it has settled, and take one that failed out of the run's abilities: its
+    mode then draws Native from the next activation on, instead of its two-thirds-size frame enlarged plainly (what the
+    core shows until an upscaler is ready). Called where the app already stops to look (an activation, a finished
+    reveal, the displays' quiesce); ``frames`` adds the run's own count of upscaled and plainly enlarged frames. A
+    report that cannot be made is logged and never reaches the reveal or the teardown it was called from."""
+    state_of = getattr(getattr(_owner.core, "module", None), "upscale_state", None)
+    if not _owner.upscalers_prepared or state_of is None:
+        return
+    try:
+        _report_upscaler_state(json.loads(state_of()), frames)
+    except Exception:
+        _logger().warning("[UPSCALER] The upscalers' state could not be read", exc_info=True)
+
+
+def _report_upscaler_state(state: dict[str, Any], frames: bool) -> None:
+    settled: dict[str, tuple[str, str]] = {}
+    for held in state.get("devices", ()):
+        method, answer = str(held.get("method")), (str(held.get("state")), str(held.get("why") or ""))
+        if method not in _owner.upscalers_prepared:
+            continue
+        # One of its devices that failed speaks for the method, then one still starting.
+        order = ("failed", "pending", "ready")
+        known = settled.get(method)
+        if known is None or order.index(answer[0]) < order.index(known[0]):
+            settled[method] = answer
+    for method, answer in settled.items():
+        if answer[0] == "pending" or _owner.upscalers_reported.get(method) == answer:
+            continue
+        _owner.upscalers_reported[method] = answer
+        if answer[0] == "failed":
+            _owner.missing_abilities = frozenset((_owner.missing_abilities or frozenset()) | {method})
+            _logger().warning("[UPSCALER] %s did not start (%s): modes set to it draw Native from their next activation",
+                              method.upper(), answer[1] or "no reason given")
+        else:
+            _logger().info("[UPSCALER] %s ready", method.upper())
+    if frames:
+        _logger().info("[UPSCALER] This run's upscaled frames: %d drawn by %s, %d enlarged plainly while it started",
+                       int(state.get("evaluated") or 0), "/".join(sorted(m.upper() for m in _owner.upscalers_prepared)),
+                       int(state.get("lifted") or 0))
 
 
 def native_core() -> Any:

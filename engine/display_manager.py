@@ -489,8 +489,9 @@ def _prepare_upscalers(section: Any) -> None:
     at the first activation, or the first after an edit picks it, so a later switch to that mode finds it ready."""
     from core.settings.scene3d_quality_features import RENDER_METHOD_UPSCALERS, resolve_method_feature
     from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
-    from rendering.quick.bootstrap import prepare_upscalers
+    from rendering.quick.bootstrap import prepare_upscalers, report_upscalers
 
+    report_upscalers()      # first: a start that failed since the last activation makes this one draw Native
     for method in {RENDER_METHOD_UPSCALERS[choice] for mode in VISUALIZER_MODE_IDS
                    if (choice := resolve_method_feature(section, mode, "render_method")) in RENDER_METHOD_UPSCALERS}:
         prepare_upscalers(method)
@@ -7496,6 +7497,8 @@ class DisplayManager(QObject):
             "[STARTUP_REVEAL] Coordinated retained reveal complete generation=%s",
             generation,
         )
+        from rendering.quick.bootstrap import report_upscalers
+        report_upscalers()      # started with the first activation, normally settled by now
         self.startup_reveal_completed.emit(int(generation))
 
     def _cancel_quick_startup_reveal(self) -> None:
@@ -7591,6 +7594,8 @@ class DisplayManager(QObject):
         for display in self.displays:
             display.quiesce()
         logger.info("All displays quiesced")
+        from rendering.quick.bootstrap import report_upscalers
+        report_upscalers(frames=True)
     
     def hide_all(self) -> None:
         """Hide all display widgets (for showing dialogs on top)."""

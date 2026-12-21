@@ -7,6 +7,7 @@ page and the mode's own page draw one switch of the same key, a choice never cha
 """
 from __future__ import annotations
 
+import json
 import uuid
 from types import SimpleNamespace
 
@@ -17,6 +18,7 @@ from core.settings.scene3d_quality_features import (
     QUALITY_FEATURES,
     QualityFeature,
     mode_quality_features,
+    resolve_method_feature,
     resolve_quality_feature,
     scene3d_feature_key,
 )
@@ -320,6 +322,56 @@ def test_ngx_is_prepared_once_and_only_when_a_mode_draws_dlss(monkeypatch):
     monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.VULKAN,)))
     display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
     assert asked == ["dlss", "fsr"]                                        # control: a run without DLSS draws Native
+
+
+def test_an_upscaler_that_does_not_start_is_said_and_its_mode_draws_native(monkeypatch, caplog):
+    """A supported GPU can still refuse the start (the probe asks support only): without this the mode stays at its
+    two-thirds-size frame enlarged plainly, and nothing says so."""
+    from core.settings.graphics_abilities import DLSS
+    from engine import display_manager
+    from rendering.quick import bootstrap
+
+    state = {"devices": [], "lifted": 0, "evaluated": 0}
+    owner = bootstrap._BackendOwner()
+    owner.missing_abilities = frozenset()
+    owner.core = type("Core", (), {"module": type("Module", (), {
+        "upscale_prepare": staticmethod(lambda method: None), "upscale_state": staticmethod(lambda: json.dumps(state))})})()   # JSON text, as the core's
+    monkeypatch.setattr(bootstrap, "_owner", owner)
+    monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: "vulkan")
+    section = {"extruded_bubble_render_method": "DLSS"}
+
+    def said():
+        lines = [(r.levelname, r.getMessage()) for r in caplog.records if "[UPSCALER]" in r.getMessage()]
+        caplog.clear()
+        return lines
+
+    caplog.set_level("INFO")
+    display_manager._prepare_upscalers(section)
+    state["devices"] = [{"method": "dlss", "state": "ready", "why": ""}, {"method": "dlss", "state": "pending", "why": ""}]
+    bootstrap.report_upscalers()
+    assert said() == []                                     # one display's device is still starting
+    state["devices"][1]["state"] = "ready"
+    bootstrap.report_upscalers()
+    bootstrap.report_upscalers()
+    assert [level for level, _ in said()] == ["INFO"]       # once, not at every look
+    assert DLSS in bootstrap.quick_backend_abilities()
+
+    state["devices"][1].update(state="failed", why="NGX refused the device (0xbad)")
+    display_manager._prepare_upscalers(section)
+    (level, line), = said()
+    assert level == "WARNING" and "NGX refused the device (0xbad)" in line
+    assert DLSS not in bootstrap.quick_backend_abilities()
+    assert resolve_method_feature(section, "extruded_bubble", "render_method") == "Native"
+
+    state.update(evaluated=900, lifted=7)
+    bootstrap.report_upscalers(frames=True)
+    (_, line), = said()
+    assert "900" in line and "7" in line
+
+    owner.core.module.upscale_state = staticmethod(lambda: "not JSON")
+    bootstrap.report_upscalers(frames=True)                 # a teardown's report: said, never raised
+    (level, _), = said()
+    assert level == "WARNING"
 
 
 def test_the_card_disables_dlss_with_its_reason_where_the_run_lacks_it(qt_app, tmp_path, monkeypatch):
