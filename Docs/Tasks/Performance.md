@@ -329,9 +329,13 @@ is historical. Separate runs do not establish the cause of the difference.
       sphere crosses the near plane) and declaring `layout(depth_greater) out float gl_FragDepth` keeps every written
       depth at or beyond the rasterised one, so the hardware rejects early exactly the fragments the late test rejects:
       pixel-identical by construction, worth something only where shells stand behind kelp or rock (the open water
-      writes no depth), and the spike frames' near shells may be in front of everything; measure before building. then
-      the upscaler's whole-scene placement waits for what remains (Docs/Guides/Upscalers_DLSS_FSR.md, Placement by
-      numbers). It feeds the stall box above: under game load this p90 is the saturation.
+      writes no depth), and the spike frames' near shells may be in front of everything; measure before building. Live
+      on 21 Dec (defocus cull, VRS and DLSS in) Soft Focus display-wide is 3.8 ms median, p95 4.6, with music and Auto
+      Rotate, a third of a 90 Hz frame. What is left that costs no pixel, by the orbit take's units: this depth
+      candidate (shells 0.88 ms, 2.43 p90) and the shafts' march through empty light grid (0.71 ms). The probe's six
+      faces and prefilter (about 0.5 ms) and the kelp's light sweep (0.33 ms) are redrawn each frame because water and
+      kelp move: drawing them less often changes pixels, so it needs sheets. A primitive that touches Extruded Bubble is
+      measured on this take before and after, unit by unit, and presets that do not use it must not move.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
   EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before Melt Pool (step

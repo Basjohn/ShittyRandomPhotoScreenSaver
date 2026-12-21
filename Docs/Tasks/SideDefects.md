@@ -23,15 +23,3 @@ pair) are in the [Watchlist](Watchlist.md).
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
-- [ ] **A source run lingers after exit while it deletes `__pycache__` (soak, 21 Dec).** `cleanup_pycache` (`main.py`)
-  walks the whole checkout: 38 s on 21 Dec (07:22:55 to 07:23:33), 20 s on 20 Dec, 2 s on 19 Dec. Warm, the same walk
-  takes 1.4 s, 1.25 s of it in `.artifacts` (11,486 of 15,701 folders, no bytecode in them). It also empties `.venv`'s
-  bytecode, so the next launch compiles its imports again. Builds are unaffected (script mode only). Next: walk only
-  the source packages, or drop the cleanup.
-- [ ] **The first Widgets tab open in a Settings session holds the GUI 0.8 s when it opens on News (soak, 21 Dec
-  07:20:52).** `Tab 'widgets' built in 795.5 ms`: `_setup_ui_sections` 762.5 ms, of which the feeds section 313.2 and
-  defaults 43.7, the rest untimed. The tab fade drew 3 frames, and Qt logged 154 "Failed to create a precise timer"
-  lines in the same moment (152 of them 20 ms timers; the earlier runs in the evidence chest have none). One sample.
-  Next: time the untimed 400 ms and name the timers' owner before changing anything.
-- [ ] **No log line says which render method drew (soak, 21 Dec).** Extruded Bubble's load could be judged as DLSS only
-  from the settings file, never from the run's logs. Next: log the resolved method once per activation.
