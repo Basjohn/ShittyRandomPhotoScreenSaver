@@ -469,5 +469,6 @@
 //    twice, not once each; the passes count its vertices as sent). Without a key: a run whose passes all draw nothing
 //    is not opened once its target was cleared, a capture's depth is made only while a pass reads it, and a defocus
 //    step's gather draws only the tiles its layer's light can reach (Vulkan; stage_control's defocus_gather_whole is
-//    the whole-frame gather). Backward compatible: the pixels are the same.
+//    the whole-frame gather). A run on a multisampled target resolves only what is read before the target's next run
+//    (resolve_every_run: all of it). Backward compatible: the pixels are the same.
 #define SRPSS_NATIVE_CORE_ABI 82

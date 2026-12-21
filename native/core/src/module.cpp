@@ -1019,6 +1019,7 @@ PyObject *composite_live(PyObject *, PyObject *)
     o.insert(QStringLiteral("scene_target_depth_primes"), double(scenes.depthPrimes));
     o.insert(QStringLiteral("scene_target_resolve_primes"), double(scenes.resolvePrimes));
     o.insert(QStringLiteral("scene_target_nearest_resolves"), double(scenes.nearestResolves));
+    o.insert(QStringLiteral("scene_target_resolves_spared"), double(scenes.resolvesSpared)); // ABI 82
     o.insert(QStringLiteral("scene_target_mips"), double(scenes.generatedMips)); // ABI 33: self-mipped chains made
     o.insert(QStringLiteral("scene_cube_face_runs"), double(scenes.cubeFaceRuns));        // ABI 42 (N5.6)
     o.insert(QStringLiteral("scene_cube_prefilters"), double(scenes.cubePrefilters));
@@ -2028,9 +2029,10 @@ PyObject *composite_mode_mesh(PyObject *, PyObject *args)
         PyErr_SetString(PyExc_TypeError, "a mesh's vertices (and instances) are bytes (interleaved f32 records)");
         return nullptr;
     }
-    const QByteArray v(PyBytes_AsString(vertices), qsizetype(PyBytes_Size(vertices)));
+    // Lent, not copied: the caller holds the bytes for the call, and the mesh takes its own copy (or its welded form).
+    const QByteArray v = QByteArray::fromRawData(PyBytes_AsString(vertices), qsizetype(PyBytes_Size(vertices)));
     const QByteArray i = (instances && instances != Py_None)
-        ? QByteArray(PyBytes_AsString(instances), qsizetype(PyBytes_Size(instances)))
+        ? QByteArray::fromRawData(PyBytes_AsString(instances), qsizetype(PyBytes_Size(instances)))
         : QByteArray();
     QString error;
     if (!item->meshMode(QByteArray(name), QByteArray(declaration, qsizetype(declarationLength)), v, i, &error)) {
@@ -2913,6 +2915,8 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setDefocusSpritesNoFill(value);
     else if (control == "defocus_sprites_uncull") // harness (19 Dec): the sprites' instanced draw, no cull
         srpss_core::setDefocusSpritesUncull(value);
+    else if (control == "resolve_every_run")    // harness (21 Dec): every run resolves all that is read (the A/B)
+        srpss_core::setResolveEveryRun(value);
     else if (control == "defocus_gather_whole") // harness (21 Dec): the gather over the whole frame, no tiles
         srpss_core::setDefocusGatherWhole(value);
     else

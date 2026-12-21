@@ -141,6 +141,7 @@ struct TargetDeclaration
     QList<TargetAttachment> colour;   // 1 to kMaxTargetColour
     bool depth = false;               // one D32F texture
     bool depthRead = false;           // derived: a sampler or the capture reads the depth (its nearest resolve when multisampled)
+    bool resolveEachRun = false;      // ABI 82, derived: read by something no pass's colourReads names
     bool depthSampled = false;        // derived: a sampler reads the depth
     int samples = 1;                  // the request (1 to kMaxSceneSamples)
     // Audit 2, M4: a pass may sample the target before any pass of the frame drew it (it reads the frame before) only
@@ -262,6 +263,10 @@ void countResolvePrimes(int primed);
 void setNearestFirstSample(bool firstOnly);
 bool nearestFirstSample();
 void countNearestResolve();
+// ABI 82: harness, every run resolves every read attachment, as before (read per record; the A/B), and the count of
+// resolves left out because nothing read them before the target's next run (process-wide).
+void setResolveEveryRun(bool every);
+bool resolveEveryRun();
 
 // The process's scene targets (lifecycle proofs, composite_live, the destruction barrier's reading).
 struct SceneTargetCounts
@@ -275,6 +280,7 @@ struct SceneTargetCounts
     qint64 depthPrimes = 0; // depth transitions recorded by the core before a load (rule C for depth)
     qint64 resolvePrimes = 0; // resolve barriers recorded by the core before a run (audit 2, H1)
     qint64 nearestResolves = 0; // nearest resolve passes recorded
+    qint64 resolvesSpared = 0; // ABI 82: resolves a run left out, unread before the target's next run
     qint64 generatedMips = 0;   // ABI 33: a self-mipped target's attachment chains generated (after its runs)
     qint64 cubeFaceRuns = 0;    // ABI 42: runs of passes on a cube target's face
     qint64 cubePrefilters = 0;  // ABI 42: prefilter steps recorded (every level of every face)
@@ -375,6 +381,12 @@ public:
         // so the passes' pipelines draw into it. Null for every other target.
         RhiOwned<QRhiRenderPassDescriptor> depthClearRenderPass;
         RhiOwned<QRhiTextureRenderTarget> depthClearTarget;
+        // ABI 82: renderTarget with fewer resolves, by the attachments still resolved (a bit each): the target of a run
+        // some of whose resolves nothing reads before the next run (targetResolving). Its descriptor differs in its
+        // resolves alone, which leaves a render pass of one subpass compatible, so the passes' pipelines draw into it.
+        RhiOwned<QRhiRenderPassDescriptor> fewerRenderPass[1 << kMaxTargetColour];
+        RhiOwned<QRhiTextureRenderTarget> fewerTarget[1 << kMaxTargetColour];
+        bool fewerRefused = false;            // one could not be made: every run resolves all
         // The nearest resolves' render targets (slot: a colour attachment, or kNearestDepthSlot).
         RhiOwned<QRhiRenderPassDescriptor> nearestRenderPass[kNearestSlots];
         RhiOwned<QRhiTextureRenderTarget> nearestTarget[kNearestSlots];
@@ -463,7 +475,12 @@ public:
     int loadedColour(int index, QRhiTexture **out) const;
     // The resolve textures a run on target `index` writes (QRhi's average of a read multisampled attachment; audit 2,
     // H1: primed before every run), into `out` (room for kMaxTargetColour); returns how many.
-    int averageResolves(int index, QRhiTexture **out) const;
+    // ABI 82: only those of the attachments in `read` (a bit each).
+    int averageResolves(int index, QRhiTexture **out, quint32 read) const;
+    // ABI 82, render thread, outside any pass: the render target of a run on target `index` that resolves only the
+    // attachments in `read`: its renderTarget when that leaves none out, else one made at first need and kept until the
+    // target's objects are made again. A resolve costs a full-screen read of every sample (about 0.03 ms at 4K).
+    QRhiTextureRenderTarget *targetResolving(QRhi *rhi, int index, quint32 read);
     // ABI 33, render thread, after a run of passes on target `index` (outside any pass): a self-mipped target's chains
     // of the attachments a sampler reads with mips, one compute pass of the box kernel a level; nothing for any other
     // target. Returns the chains made; false in `ok` (with `error`) when the kernel or a binding could not be made, or

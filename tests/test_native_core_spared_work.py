@@ -134,6 +134,33 @@ def test_the_prefilter_step_names_its_deepest_level():
                                                                          "deepest": "deep"}
 
 
+# --------------------------------------------------------------------------------- a resolve nobody reads (finding 11)
+
+def test_a_run_resolves_what_is_read_before_the_targets_next_run_and_its_last_run_everything():
+    cpp = _source("mode_content.cpp")
+    rule = _body(cpp, "quint32 ModeContent::resolvesRead(")
+    scan = rule[rule.index("for (int j = last + 1;"):]
+    # What a pass reads counts before its own run is taken for the next one, and a run left closed is no next run.
+    assert scan.index("read |= later.colourReads[target];") < scan.index("!drawsNothing(j)") < scan.index("return read;")
+    assert scan.index("return read;") < scan.index("return kEvery;")
+    whole = rule[:rule.index("for (int j")]
+    for kept_whole in ("t.samples <= 1", "t.decl.persistent", "t.decl.cube", "t.decl.resolveEachRun"):
+        assert kept_whole in whole
+    # Every run on a scene target asks: the passes' and the near blur's.
+    record = cpp[cpp.index("void ModeContent::recordDefocus("):]
+    assert "resolvesRead(pass.target, index)" in record and "resolvesRead(runTarget, last)" in record
+    assert record.count("m_targets.targetResolving(rhi, ") == 2
+    assert "beginPass(onto->renderTarget" not in record and ": t.renderTarget.get()" not in record
+
+
+def test_a_reader_no_pass_names_keeps_every_resolve():
+    parse = _source("mode_content.cpp")
+    parse = parse[parse.index("bool ModeProgram::fromJson("):]
+    named = parse[parse.index("// ABI 82: which colour attachments each pass and step reads"):]
+    named = named[:named.index("*out = program;")]
+    assert "target.colour.at(a).read && !(named & (1u << a))" in named and "resolveEachRun" in named
+
+
 # ------------------------------------------------------------------------------------------ welded meshes (finding 5)
 
 def test_the_basin_is_sent_welded_and_a_weld_is_the_meshs_own_choice():

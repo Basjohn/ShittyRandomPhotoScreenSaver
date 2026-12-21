@@ -3730,6 +3730,35 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             return false;
         }
     }
+    // ABI 82: which colour attachments each pass and step reads (a capture's own copy is not the attachment). A target
+    // read by anything this does not name resolves at every run.
+    for (ModePass &pass : program.passes) {
+        for (const PassSampler &s : pass.samplers) {
+            const qsizetype dot = s.texture.indexOf('.');
+            const int t = dot > 0 ? targetNamed(program.targets, s.texture.left(dot)) : -1;
+            const int a = t >= 0 ? program.targets.at(t).colourIndex(s.texture.mid(dot + 1)) : -1;
+            if (a < 0)
+                continue;
+            const TargetAttachment &read = program.targets.at(t).colour.at(a);
+            if (read.borrowed)
+                pass.colourReads[program.targets.at(t).owner] |= quint8(1u << read.ownerColour);
+            else
+                pass.colourReads[t] |= quint8(1u << a);
+        }
+        if (pass.capture && pass.target >= 0)
+            pass.colourReads[pass.target] |= 1u;
+        if (pass.stage == StageKind::Bloom && pass.stageSource >= 0)
+            pass.colourReads[pass.stageSource] |= quint8(1u << pass.stageAttachment);
+    }
+    for (int t = 0; t < int(program.targets.size()); ++t) {
+        quint32 named = 0;
+        for (const ModePass &pass : std::as_const(program.passes))
+            named |= pass.colourReads[t];
+        TargetDeclaration &target = program.targets[t];
+        target.resolveEachRun = false;
+        for (int a = 0; a < int(target.colour.size()); ++a)
+            target.resolveEachRun = target.resolveEachRun || (target.colour.at(a).read && !(named & (1u << a)));
+    }
     program.generation = generations.fetchAndAddRelaxed(1) + 1;
     *out = program;
     return true;
@@ -7826,6 +7855,35 @@ bool ModeContent::drawsNothing(int index) const
     return instances == 0 || resolveCount(pass.vertices, 1u) == 0;
 }
 
+bool ModeContent::defocusRuns(int index) const
+{
+    const ModePass &pass = m_source->drawnProgram().passes.at(index);
+    const SceneTargets::Target *layer = m_targets.target(pass.stageSource);
+    const SceneTargets::Target *onto = m_targets.target(pass.target);
+    return !m_skippedPasses.test(index) && !whenOff(index) && m_post.hasDefocus(index) && layer && onto
+        && layer->colour[0] && layer->colour[1] && onto->renderTarget;
+}
+
+quint32 ModeContent::resolvesRead(int target, int last) const
+{
+    constexpr quint32 kEvery = (1u << kMaxTargetColour) - 1u;
+    const SceneTargets::Target &t = *m_targets.target(target);
+    if (t.samples <= 1 || t.decl.persistent || t.decl.cube || t.decl.resolveEachRun || resolveEveryRun())
+        return kEvery;
+    const ModeProgram &program = m_source->drawnProgram();
+    quint32 read = 0;
+    for (int j = last + 1; j < m_res->passCount; ++j) {
+        const ModePass &later = program.passes.at(j);
+        read |= later.colourReads[target];
+        if (later.capture || later.compute || later.prefilter || later.depthClear || later.upscale
+            || effectiveTarget(j) != target)
+            continue;                         // no run on this target
+        if (later.stage == StageKind::Defocus ? defocusRuns(j) : !drawsNothing(j))
+            return read;                      // the next run, which resolves what is read after it
+    }
+    return kEvery;                            // the last run: what is read after it, and by the harness
+}
+
 bool ModeContent::whenOff(int index) const
 {
     const ModePass &pass = m_source->drawnProgram().passes.at(index);
@@ -8912,7 +8970,7 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     Resources &r = *m_res;
     SceneTargets::Target *layer = m_targets.target(pass.stageSource);
     SceneTargets::Target *onto = m_targets.target(pass.target);
-    if (!m_post.hasDefocus(index) || !layer || !onto || !layer->colour[0] || !layer->colour[1] || !onto->renderTarget)
+    if (!defocusRuns(index))
         return;
     if (*pending) {
         cb->resourceUpdate(*pending);         // the record's uploads before the step's own passes
@@ -8932,9 +8990,12 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     primeForLoad(rhi, cb, textures, m_targets.loadedColour(pass.target, textures));
     if (onto->depthTexture() && !skipDepthPrime() && primeDepthForLoad(rhi, cb, onto->depthTexture()))
         countDepthPrime();
+    const quint32 resolved = resolvesRead(pass.target, index);
     if (!skipResolvePrime())
-        countResolvePrimes(primeResolvesForPass(rhi, cb, textures, m_targets.averageResolves(pass.target, textures)));
-    cb->beginPass(onto->renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, nullptr, m_post.defocusPassFlags());
+        countResolvePrimes(primeResolvesForPass(rhi, cb, textures,
+                                                m_targets.averageResolves(pass.target, textures, resolved)));
+    cb->beginPass(m_targets.targetResolving(rhi, pass.target, resolved), QColor(0, 0, 0, 0), { 1.0f, 0 }, nullptr,
+                  m_post.defocusPassFlags());
     if (!cleared[pass.target]) {
         setGraphicsPipelineAdopting(cb, r.targetClears[pass.target].pipeline.get());
         setViewportAndScissor(cb, QRect(QPoint(), onto->allocation));
@@ -9356,9 +9417,6 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             primeForLoad(rhi, cb, textures, m_targets.loadedColour(runTarget, textures));
             if (t.depthTexture() && !skipDepthPrime() && primeDepthForLoad(rhi, cb, t.depthTexture()))
                 countDepthPrime();
-            if (!skipResolvePrime())
-                countResolvePrimes(primeResolvesForPass(rhi, cb, textures, m_targets.averageResolves(runTarget,
-                                                                                                    textures)));
             // ABI 42: a cube's run draws into its face's render target, and every face is cleared at its run (colour to
             // the attachment's clear, depth to 1: probe.py clears both per face).
             const bool cube = t.decl.cube && pass.face >= 0;
@@ -9371,6 +9429,12 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             const bool depthClears = !passClears && !cube && cleared[runTarget] && depthClearPending[runTarget]
                 && t.depthClearTarget;
             depthClearPending[runTarget] = false;
+            // ABI 82: the resolves something reads before this target's next run; a run that begins on a render target of
+            // its own (a cube's face, a clear at the pass's begin) makes them all.
+            const quint32 resolved = cube || passClears || depthClears ? ~0u : resolvesRead(runTarget, last);
+            if (!skipResolvePrime())
+                countResolvePrimes(primeResolvesForPass(rhi, cb, textures,
+                                                        m_targets.averageResolves(runTarget, textures, resolved)));
             // Its depth is not preserved, so QRhi begins the pass from UNDEFINED with no external dependency (defect B,
             // N3.1 audit 2 H1's resolves): on Vulkan an always-recorded barrier orders that transition after the last
             // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
@@ -9381,8 +9445,9 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             else if (depthClears)
                 cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
             else
-                cb->beginPass(cube ? t.faceRenderTarget(pass.face) : t.renderTarget.get(), QColor(0, 0, 0, 0),
-                              { 1.0f, 0 }, pending);
+                cb->beginPass(cube ? t.faceRenderTarget(pass.face)
+                                   : m_targets.targetResolving(rhi, runTarget, resolved),
+                              QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
             pending = nullptr;
             if (cube) {
                 cleared[runTarget] = false;

@@ -1249,9 +1249,13 @@ def round_barriers(core, engine, app, api: str, packs: dict) -> dict:
         if vulkan:
             # The depth prime: the scene drawn first with it (its depth created and settled), then records without it.
             # Within a record the only depth load after a sampled read is then the transparency run's (the capture
-            # samples the owner's depth just before it), so the phase's first finding is that run's (the messenger
-            # keeps the first message of each id).
+            # samples the owner's depth just before it, for the pass that reads its copy), so the phase's first finding
+            # is that run's (the messenger keeps the first message of each id).
             passes, targets, values = build(CASE["eb_1x"], packs)
+            with tempfile.TemporaryDirectory(prefix="srpss_look_depth_") as folder:
+                look, small = stc._scene_module().depth_reader(Path(folder))
+            after = next(i for i, p in enumerate(passes) if p.name == "capture") + 1
+            passes, targets = (*passes[:after], look, *passes[after:]), (*targets, small)
             scene = stc.Scene(core, engine, host, CARD, 1.0, packs, passes=passes, targets=targets, settings=values)
             try:
                 for i in range(3):

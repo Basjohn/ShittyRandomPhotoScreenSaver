@@ -46,6 +46,18 @@ def bake_all(folder: Path) -> dict[str, bytes]:
     return {name: probe_rings.bake(shader_text(filename), filename, folder) for name, filename in FRAGMENTS}
 
 
+def depth_reader(folder: Path, scene: str = "scene"):
+    """(pass, target): a small pass that reads the depth ``scene``'s capture copied, to go after the capture: the core
+    makes that copy only while something reads it (ABI 82)."""
+    import probe_rings
+    from rendering.native.mode import ModePass, ModeTarget, PassSampler, TargetAttachment
+
+    pack = probe_rings.bake(shader_text("look_depth.frag"), "look_depth.frag", folder)
+    return (ModePass("look_depth", pack, "replace", target="look",
+                     samplers=(PassSampler("u_captured_depth", f"{scene}.capture_depth", "nearest"),)),
+            ModeTarget("look", (TargetAttachment("colour", "rgba8"),), size=(16, 16)))
+
+
 def targets(*, samples: int = 1, ambient_size: tuple[int, int] = (300, 170)):
     """The program's two targets (``rendering.native.mode.ModeTarget``): ``samples`` is the scene's request."""
     from rendering.native.mode import ModeTarget, TargetAttachment

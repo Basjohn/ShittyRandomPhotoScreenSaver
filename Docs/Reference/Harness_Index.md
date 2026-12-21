@@ -1287,6 +1287,13 @@ python native/core/python/storage_carry_check.py --deliveries <delivery folder> 
 # compare within-run controls (nvidia-smi is recorded in the summary).
 python native/core/python/post_stage_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis opengl vulkan] [--rounds parity gate accounting rest steady retire barriers cost defocus_cost defocus_draws defocus_boundaries showcase python_cost python_defocus_cost] [--label n34_post_stages]
+# The waste audit (ABI 82): each thing the core no longer does against the same scene with it done, every image byte for
+# byte: tiles (the near blur's gather over its lit tiles; stage_control defocus_gather_whole), runs (a run that draws
+# nothing is not opened), capture (its depth copied only while a pass reads it), levels (a reflection cube's levels to
+# the deepest read), resolves (a run resolves only what is read before the target's next run; resolve_every_run), weld (a
+# mesh's shared corners once). Half a minute, both APIs side by side.
+python native/core/python/spared_work_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
+    [--apis vulkan opengl] [--rounds tiles runs capture levels resolves weld] [--label spared_work]
 ```
 
 Tests: `tests/test_native_core_jobs.py` (the built module, GPU-free: the job service's latch, cancellation while

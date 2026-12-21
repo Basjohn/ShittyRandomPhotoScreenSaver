@@ -823,6 +823,21 @@ bool nearestFirstSample()
     return g_nearestFirstSample.loadAcquire() != 0;
 }
 
+namespace {
+QAtomicInteger<int> g_resolveEveryRun { 0 };        // ABI 82, harness
+QAtomicInteger<qint64> g_resolvesSpared { 0 };      // ABI 82
+} // namespace
+
+void setResolveEveryRun(bool every)
+{
+    g_resolveEveryRun.storeRelease(every ? 1 : 0);
+}
+
+bool resolveEveryRun()
+{
+    return g_resolveEveryRun.loadAcquire() != 0;
+}
+
 void countNearestResolve()
 {
     g_nearestResolves.fetchAndAddRelaxed(1);
@@ -856,6 +871,7 @@ SceneTargetCounts sceneTargetCounts()
     c.depthPrimes = g_depthPrimes.loadRelaxed();
     c.resolvePrimes = g_resolvePrimes.loadRelaxed();
     c.nearestResolves = g_nearestResolves.loadRelaxed();
+    c.resolvesSpared = g_resolvesSpared.loadRelaxed();
     c.generatedMips = g_selfMips.loadRelaxed();
     c.cubeFaceRuns = g_cubeFaceRuns.loadRelaxed();       // ABI 42
     c.cubePrefilters = g_cubePrefilters.loadRelaxed();
@@ -952,6 +968,18 @@ int SceneTargets::indexOf(const QByteArray &name) const
     return -1;
 }
 
+namespace {
+// ABI 82: the render targets that name fewer resolves go before what they name.
+void dropFewer(SceneTargets::Target &t)
+{
+    for (int i = 0; i < (1 << kMaxTargetColour); ++i) {
+        t.fewerTarget[i].reset();
+        t.fewerRenderPass[i].reset();
+    }
+    t.fewerRefused = false;
+}
+} // namespace
+
 void SceneTargets::releaseTarget(Target &t)
 {
     // Reverse order of creation: the capture's target, its descriptor and textures; the nearest resolves' targets and
@@ -975,6 +1003,7 @@ void SceneTargets::releaseTarget(Target &t)
         t.nearestTarget[s].reset();
         t.nearestRenderPass[s].reset();
     }
+    dropFewer(t);
     t.clearingTarget.reset();                 // N5.2h: names the same textures as renderTarget
     t.clearingRenderPass.reset();
     t.depthClearTarget.reset();               // ABI 49: likewise
@@ -1309,6 +1338,7 @@ bool SceneTargets::step(Target &t, int index, QString *error)
             ++m_layoutGeneration;
         }
         m_objectGeneration += 1;
+        dropFewer(t);                         // its textures may be new: made again at the first run that needs one
         if (!t.renderTarget->create()) {
             *error = QStringLiteral("target '%1': its render target could not be created at %2 x %3")
                          .arg(QString::fromLatin1(t.decl.name)).arg(t.allocation.width()).arg(t.allocation.height());
@@ -1479,17 +1509,55 @@ int SceneTargets::loadedColour(int index, QRhiTexture **out) const
     return n;
 }
 
-int SceneTargets::averageResolves(int index, QRhiTexture **out) const
+int SceneTargets::averageResolves(int index, QRhiTexture **out, quint32 read) const
 {
     const Target *t = target(index);
     int n = 0;
     if (!t || t->samples <= 1)
         return 0;
     for (int i = 0; i < int(t->decl.colour.size()) && i < kMaxTargetColour; ++i) {
-        if (!t->decl.colour.at(i).nearest && t->resolve[i])   // the render target's resolve (step's attachments)
+        if ((read & (1u << i)) && !t->decl.colour.at(i).nearest && t->resolve[i])   // the render target's resolve
             out[n++] = t->resolve[i].get();
     }
     return n;
+}
+
+QRhiTextureRenderTarget *SceneTargets::targetResolving(QRhi *rhi, int index, quint32 read)
+{
+    Target *t = target(index);
+    if (!t || !t->renderTarget)
+        return nullptr;
+    QRhiTextureRenderTarget *const every = t->renderTarget.get();
+    quint32 made = 0;                         // the resolves renderTarget makes
+    for (int i = 0; t->samples > 1 && i < int(t->decl.colour.size()) && i < kMaxTargetColour; ++i) {
+        if (!t->decl.colour.at(i).nearest && t->resolve[i])
+            made |= 1u << i;
+    }
+    const quint32 kept = made & read;
+    if (kept == made || t->fewerRefused || !rhi)
+        return every;
+    RhiOwned<QRhiTextureRenderTarget> &fewer = t->fewerTarget[kept];
+    if (!fewer) {
+        const QRhiTextureRenderTargetDescription whole = every->description();
+        QList<QRhiColorAttachment> attachments(whole.cbeginColorAttachments(), whole.cendColorAttachments());
+        for (int i = 0; i < int(attachments.size()); ++i) {
+            if (!(kept & (1u << i)))
+                attachments[i].setResolveTexture(nullptr);
+        }
+        QRhiTextureRenderTargetDescription description = whole;
+        description.setColorAttachments(attachments.cbegin(), attachments.cend());
+        fewer.reset(rhi->newTextureRenderTarget(description, every->flags()));
+        fewer->setName(every->name() + QByteArrayLiteral(" fewer resolves"));
+        t->fewerRenderPass[kept].reset(fewer->newCompatibleRenderPassDescriptor());
+        fewer->setRenderPassDescriptor(t->fewerRenderPass[kept].get());
+        if (!fewer->create()) {
+            dropFewer(*t);
+            t->fewerRefused = true;           // the same picture at the price it had
+            return every;
+        }
+    }
+    g_resolvesSpared.fetchAndAddRelaxed(qPopulationCount(made & ~kept));
+    return fewer.get();
 }
 
 int SceneTargets::generateSelfMips(QRhi *rhi, QRhiCommandBuffer *cb, int index, bool *ok, QString *error)

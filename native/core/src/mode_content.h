@@ -433,6 +433,7 @@ struct ModePass
     // N3.1 (scene targets): the target it draws into (-1: the surface), or the target a capture step copies.
     int target = -1;
     bool capture = false;     // a capture step (no fragment, no block, no samplers)
+    quint8 colourReads[kMaxSceneTargets] = {}; // ABI 82: the colour attachments of each target it reads, a bit each
     QList<PassOutput> outputs; // one per colour attachment of its target (the surface: one, the pass's blend)
     DepthTest depthTest = DepthTest::None;
     bool depthWrite = false;
@@ -1398,6 +1399,11 @@ private:
     // Whether drawPass would record no draw for this pass at this record (its "when", no resolve, no instance, vertex,
     // batch or command). A draw that would be refused or missed is not "nothing": drawPass says why.
     bool drawsNothing(int index) const;
+    // ABI 82: the colour attachments of `target`, a bit each, whose resolve a run ending at pass `last` has to make: those
+    // read before the target's next run of this record, or all when no later run is drawn (or the target is cleared or
+    // kept by rules of its own). The samples are stored either way, and the next run resolves what is read after it.
+    quint32 resolvesRead(int target, int last) const;
+    bool defocusRuns(int index) const; // whether recordDefocus draws the step at this record (so runs on its onto target)
     // Harness (skip_scene_passes): the program's passes named by the control, at the control's and the program's
     // generations; one load a record at rest.
     void syncSkippedPasses();

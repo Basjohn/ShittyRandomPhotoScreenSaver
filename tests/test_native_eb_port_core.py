@@ -150,7 +150,7 @@ def cube_passes_are_wired(mode_cpp: str) -> bool:
     prefilter step runs outside any run; a vertex stage's uMatrix gains the cube's Y flip."""
     passes = _function(mode_cpp, "void ModeContent::recordPasses(", "bool ModeContent::record(")
     return ("&& program.passes.at(last + 1).face == pass.face)" in passes
-            and "cube ? t.faceRenderTarget(pass.face) : t.renderTarget.get()" in passes
+            and "cube ? t.faceRenderTarget(pass.face)" in passes and "cube || passClears || depthClears ? ~0u" in passes
             and "cleared[runTarget] = false;" in passes
             and "cube ? cubeInput : t.decl.surfaceSized() ? surfaceInput : ownInput" in passes
             and "m_cubePrefilter.record(rhi, cb, *cube, deepest, &pending, &prefilterError)" in passes

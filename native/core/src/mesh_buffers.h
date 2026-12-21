@@ -172,18 +172,20 @@ struct ModeMesh
     quint32 vertexCount = 0;
     quint32 instanceCount = 0;
     bool storage = false;             // N3.3 (D16 point 2): also a StorageBuffer a compute entry reads (D3's geometry)
-    quint32 ownVertices = 0;          // ABI 82: the different ones a welded mesh holds (0: not welded)
+    quint32 ownVertices = 0;          // ABI 82: the ones a welded mesh keeps (0: not welded)
     QSharedPointer<MeshImage> image;  // the core's copy, until the render thread takes it
 
     QJsonObject toJson() const;
 };
-// ABI 82 (the waste audit's finding 5): `vertices` (records of `stride` bytes) with every different record once, in the
-// order first met, and each vertex's place among them (u32). Drawn by those places the same vertices come in the same
-// order, so the picture is the same, but the card works on a shared corner once or twice, not once a triangle. Equal
-// means equal bytes.
+// ABI 82 (the waste audit's finding 5): `vertices` (records of `stride` bytes) with a repeated record kept once where it
+// comes again soon (in the same triangles or the next rows of a grid; one that comes again much later may be kept twice),
+// in the order first met, and each vertex's place among them (u32). Drawn by those places the same vertices come in the
+// same order, so the picture is the same, but the card works on a shared corner once or twice, not once a triangle.
+// Equal means equal bytes.
 void weldVertices(const QByteArray &vertices, quint32 stride, QByteArray *own, QByteArray *indices);
-// GUI thread: a mesh from its declaration ({"vertices": layout, "instances"?: layout, "storage"?: true, "weld"?: true}) and bytes; refused with
-// the reason (a bad name, layout or byte count, past kMaxMeshBytes, the built-in name). ABI 82: "weld" welds it here; the
+// GUI thread: a mesh from its declaration ({"vertices": layout, "instances"?: layout, "storage"?: true, "weld"?: true})
+// and bytes, only lent for the call: the image holds its own copy. Refused with the reason (a bad name, layout or byte
+// count, past kMaxMeshBytes, the built-in name). ABI 82: "weld" welds it here; the
 // passes go on counting its vertices as sent. Not with "storage" (a compute entry reads the vertices as sent), nor drawn
 // by indirect commands, batches or a shader reading gl_VertexIndex.
 bool makeModeMesh(const QByteArray &name, const QByteArray &declaration, const QByteArray &vertices,

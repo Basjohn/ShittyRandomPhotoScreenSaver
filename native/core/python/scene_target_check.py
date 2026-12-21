@@ -636,8 +636,9 @@ def _scissor_program(folder: Path, samples: int):
     fragment = probe_rings.bake(st.shader_text("scissor_quad.frag"), "scissor_quad.frag", folder)
     quad = ModePass("quad", fragment, "replace", target="scene", depth_test="always", depth_write=True,
                     geometry=PassGeometry(vertex, topology="triangle_strip", vertices=4))
-    return (quad, CapturePass("background", "scene")), (
-        ModeTarget("scene", (TargetAttachment("colour", "rgba8"),), depth=True, samples=samples),)
+    look, small = st.depth_reader(folder)
+    return (quad, CapturePass("background", "scene"), look), (
+        ModeTarget("scene", (TargetAttachment("colour", "rgba8"),), depth=True, samples=samples), small)
 
 
 def round_scissor(core, engine, app, api: str, folder: Path, out: Path, *, skip_control: bool = False) -> dict:
