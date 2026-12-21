@@ -74,7 +74,7 @@ vec2 floorGiveGradient(vec2 xz) {
                 zDifference)/(2.0*e);
 }
 
-layout(location = 0) in vec2 vFloorNdc;
+layout(location = 0) in vec2 vFloorNdc;   // the vertex stage's location (portable output): Mesa matches by location
 
 
 

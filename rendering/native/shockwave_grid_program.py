@@ -6,10 +6,11 @@ packs (``shockwave_grid_shaders``).
 In the renderer's order, into one scene target (colour; the emission while Glow is above 0; the shafts' source while
 the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Python's early return):
 
-1. **Sky** (Sky on): the background, over the whole card, without depth.
-2. **Depth prepass** (Sky or Sun on): the basin's depth, its coverage taken out of the sky (ZERO, ONE_MINUS_SRC_ALPHA
-   on the colour and the emission: ``_terrain_sky_occlusion_blend``), drawn with the surface's vertex stage
+1. **Depth prepass** (Sky or Sun on): the basin's depth alone, drawn with the surface's vertex stage
    (``shockwave_grid_shaders.SHARED_VERTEX``), so the surface's LESS_EQUAL meets the very depth it wrote.
+2. **Sky** (Sky on): the background at the far plane, LESS_EQUAL, so only where no land stands. The land covers
+   whatever it stands before entirely (``basinDistanceFade`` is 1), so this is the picture of the sky drawn first and
+   taken out again under the land, which cost 0.75 to 1.7 ms at 4K for a half that was never seen (21 Dec 2026).
 3. **Mirrored lines** (Water Lines above 0) and **mirrored marks** (a marks style), while the record's
    ``reflections``: under the later surface (ALWAYS after a prepass), never writing depth.
 4. **Surface**, writing depth, and the **marks** over it (a marks style; Python's points as instanced quads).
@@ -150,7 +151,6 @@ def program(variant: tuple) -> dict:
     # Replace declared as an enabled blend (ONE, ZERO): R-256 (blending off beside a blended attachment drew with the
     # funcs another pipeline left, on OpenGL).
     replace = BlendState(("add", "one", "zero"), ("add", "one", "zero"))
-    occlusion = BlendState(("add", "zero", "one_minus_src_alpha"), ("add", "zero", "one_minus_src_alpha"))
     ground = tuple(PassSampler(sampler, TEXTURES[sampler], **linear)
                    for sampler in (("uTerrain", "uTerrainDelta") if grown else ("uTerrain",)))
     terrain = ground + (PassSampler("uGrowthSites", GROWTH_SITES, filter="nearest", wrap="clamp"),
@@ -202,12 +202,11 @@ def program(variant: tuple) -> dict:
     # The sky the lake mirrors, drawn again only when something in it changed (``sky_map``: one number while Sky is off).
     passes.append(ComputePass("sky_map", pack(sky_map_pack_name(grown=grown)), groups=sky_map_groups(),
                               trigger="sky_map", bindings=(ComputeBinding("uMap", SKY_MAP, "image", "write"),)))
-    if v["sky"]:
-        passes.append(scene("sky", "background", sky))
     if prepared:
         passes.append(scene("basin", "prepass", basin("prepass"),
-                            attachments=outputs(PassOutput(True, occlusion), PassOutput(True, occlusion)),
-                            depth="less", write=True))
+                            attachments=outputs(PassOutput(False), PassOutput(False)), depth="less", write=True))
+    if v["sky"]:
+        passes.append(scene("sky", "background", sky, depth="less_equal"))
     if v["reflection"]:
         if v["lines"]:
             passes.append(scene("basin", "mirror_lines", basin("mirror_lines"),

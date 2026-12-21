@@ -82,13 +82,11 @@ def test_thick_glass_sky_and_body_use_existing_depth_surface():
     sky=renderer.index('scene("sky", "background"')
     land=renderer.index('scene("basin", "surface"')
     body=renderer.index('scene("sky", "body"')
-    # The sky stays continuous, then depth + fade erase its light from only
-    # the covered terrain. Drawing sky after the prepass caused an opacity band.
-    assert sky<prepass<land<body
-    assert 'occlusion = BlendState(("add", "zero", "one_minus_src_alpha")' in renderer
-    assert 'vec4(0.0,0.0,0.0,distanceFade)' in program
+    # The land's depth first, then the sky at the far plane behind it. (Drawn after the prepass while the land still
+    # faded, it left an opacity band; the land has covered everything it stands before since 5 Nov 2026.)
+    assert prepass<sky<land<body
     assert 'depth="greater"' not in renderer
-    assert 'gl_FragDepth=0.999999' in program
+    assert 'gl_Position.z=gl_Position.w;' in program
 
 def test_forward_migration_yields_clean_canonical_runtime_style():
     from core.settings.visualizer_migrations import LegacyVisualizerInput, migrate_visualizer_section

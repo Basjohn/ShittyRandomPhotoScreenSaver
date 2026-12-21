@@ -100,7 +100,7 @@ def test_each_scene_draws_its_variant(scene):
 #: settle Growth's sites, trace the shoreline and draw the sky the lake mirrors (compute: they run only when the land or
 #: that sky changes).
 _ORDER = ("growth_climb", "growth_settle", "shore_level", "shore_edge", "shore_smooth", "sky_map",
-          "sky_background", "basin_prepass", "basin_mirror_lines", "basin_mirror_marks", "basin_surface",
+          "basin_prepass", "sky_background", "basin_mirror_lines", "basin_mirror_marks", "basin_surface",
           "basin_marks", "skyline", "sky_body", "sky_shaft_source", "rays_down", "rays_wide", "rays_fine", "bloom",
           "composite")
 

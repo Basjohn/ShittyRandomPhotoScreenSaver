@@ -407,7 +407,8 @@ float basinDetailFade(vec2 uv) {
 float basinDistanceFade(vec2 uv) {
     // Land keeps full coverage everywhere, toward the camera too (2026-11-05): it reaches the horizon all round,
     // and the camera floor's collision keeps the near plane out of it, so the old camera-facing skirt fade only
-    // left land floating over the sky once the eye could roam past it. Only detail fades with distance.
+    // left land floating over the sky once the eye could roam past it. Only detail fades with distance. The sky is
+    // drawn only where no land stands (21 Dec 2026), so land that faded again would show nothing behind it.
     return 1.0;
 }
 float basinDetail(vec2 p) {
@@ -783,9 +784,8 @@ void main() {
     }
     if (distanceFade<0.001) discard;
     if (uDepthOnly==1) {
-        // Sky has already been drawn. Erase its premultiplied radiance by
-        // precisely the surface's fading coverage, while writing real depth.
-        // The renderer sets a temporary destination-only blend for this pass.
+        // The land's depth alone: the program writes no attachment here, and the sky,
+        // drawn after it at the far plane, stands only where no land does.
         FragColor=vec4(0.0,0.0,0.0,distanceFade);
         Emission=vec4(0.0,0.0,0.0,distanceFade);
         return;
@@ -1323,7 +1323,10 @@ uniform mat4 uMatrix;
 uniform vec4 uField;
 void main() {
     vUv=aUv;
-    gl_Position=uMatrix*vec4(uField.xy+aUv*uField.zw,0.999,1.0);
+    // At the far plane (depth exactly 1): the depth test keeps the sky, its body and its shafts' source off the land
+    // before a pixel of them is worked out. The fragment writes no depth, which would put that test after it.
+    gl_Position=uMatrix*vec4(uField.xy+aUv*uField.zw,0.0,1.0);
+    gl_Position.z=gl_Position.w;
 }
 """
 NEON_SKY_FRAGMENT_SOURCE = (
@@ -1381,7 +1384,6 @@ void main() {
         float source=basinShaftSource(eye,ray,bodyRay);
         if (source<0.0001) discard;
         ShaftSource=vec4(source,0.0,0.0,1.0);
-        gl_FragDepth=1.0;
         return;
     }
     if (uSkyPass==2) {
@@ -1484,7 +1486,6 @@ void main() {
         // Sun/Moon are celestial background. Their authored analytic sphere
         // still supplies apparent pose, phase, reflection and illumination,
         // but the SAME land depth owns their visible horizon/sky coverage.
-        gl_FragDepth=1.0;
     } else {
         // One celestial coverage evaluation for ordinary stars AND the
         // independent beat-star emission attachment. No duplicate ray hits.
@@ -1497,7 +1498,6 @@ void main() {
         // sky (which would turn on widespread bloom and flatten the scene).
         vec3 sparkle=basinBeatStarColour()*uStarColor.a*basinBeatStarLight(eye,ray,uStarGlow,starVisibility,sparkleWidth)*0.95;
         Emission=vec4(sparkle,dot(sparkle,vec3(0.2126,0.7152,0.0722)));
-        gl_FragDepth=0.999999;
     }
 }
 """

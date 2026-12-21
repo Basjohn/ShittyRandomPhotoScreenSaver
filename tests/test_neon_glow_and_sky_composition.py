@@ -51,7 +51,7 @@ def test_one_glow_bucket_has_canonical_closed_default_and_distinct_controls():
         assert controls[key].when==(('shockwave_grid_sky_enabled',True),('shockwave_grid_starscape_beat',True))
 
 
-def test_sky_is_composited_first_then_subtracted_by_exact_terrain_coverage():
+def test_the_sky_is_drawn_only_where_no_land_stands():
     # The Python renderer is gone (5a023f75b): the native program declares the passes in a frame's order.
     renderer=(ROOT/'rendering/native/shockwave_grid_program.py').read_text()
     terrain=(ROOT/'rendering/gl_programs/neon_lake_basin_program.py').read_text()
@@ -59,11 +59,19 @@ def test_sky_is_composited_first_then_subtracted_by_exact_terrain_coverage():
     prepass=renderer.index('scene("basin", "prepass"')
     colour=renderer.index('scene("basin", "surface"')
     body=renderer.index('scene("sky", "body"')
-    assert sky < prepass < colour < body
-    # The prepass takes its coverage out of the sky on the colour and the emission attachments both.
-    assert 'occlusion = BlendState(("add", "zero", "one_minus_src_alpha")' in renderer
-    assert 'outputs(PassOutput(True, occlusion), PassOutput(True, occlusion))' in renderer
-    assert 'vec4(0.0,0.0,0.0,distanceFade)' in terrain
+    assert prepass < sky < colour < body
+    # The prepass writes depth alone; the sky stands at the far plane under the depth test. That is the picture of the
+    # sky taken out under the land only while the land covers all it stands before.
+    assert 'attachments=outputs(PassOutput(False), PassOutput(False)), depth="less", write=True' in renderer
+    assert 'scene("sky", "background", sky, depth="less_equal")' in renderer
+    fade=terrain[terrain.index('float basinDistanceFade(vec2 uv) {'):]
+    fade=fade[:fade.index('\n}\n')]
+    assert [line.strip() for line in fade.splitlines() if 'return' in line]==['return 1.0;']
+    assert 'gl_Position.z=gl_Position.w;' in terrain
+    # A pack that writes depth is tested after its shading: no sky pass writes one, so the land hides them first.
+    from rendering.native.shockwave_grid_shaders import shader_files
+    skies=[text for name, text in shader_files().items() if name.startswith('neon_sky_') and name.endswith('.frag')]
+    assert len(skies)==12 and not any('gl_FragDepth' in text for text in skies)
     assert 'vTerrainBase=base;' in terrain
     assert 'vTerrainBase<0.035' in terrain
     # Do not let the distant skyline fall back to the rejected flat strip.
