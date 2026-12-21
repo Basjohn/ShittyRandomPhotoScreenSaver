@@ -431,8 +431,8 @@ float weaveRidge(float x, float w) {
     float d=clamp(abs(fract(x)-0.5)/STRAND_HALF,0.0,1.0);
     return mix(0.3+0.9*pow(1.0-d*d,2.0),0.6,smoothstep(0.15,0.45,w));
 }
-// All of it at this point; `net` its woven net's part.
-vec3 ribbonLight(out vec3 net) {
+// All of it at this point but for its fading outline; `net` its woven net's part.
+vec3 ribbonLightWhole(out vec3 net) {
     float across=acrossClamped();
     float x=ribbonStrandCoordinate(across,vPhase,uStrands.w,uBody.w,uTone.z)*uStrands.x;
     float w=max(fwidth(x),1e-4);
@@ -456,8 +456,9 @@ vec3 ribbonLight(out vec3 net) {
         float strand=mix(1.0,weaveRidge(x,w),uWeave.x);
         fill*=strand;
         rimGlow*=strand;
-        // A sliver of a fold seen edge-on is no rim, though a pixel there takes in both edges: it left red specks.
-        float sliver=smoothstep(0.2,0.45,wa)*uWeave.x;
+        // A sliver of a fold seen edge-on is no rim, though a pixel there takes in both edges, nor is a cut edge that
+        // lies in a fold's last pixels: it came out in some of them and not in others, a row of red dots along the fold.
+        float sliver=max(smoothstep(0.2,0.45,wa),1.0-smoothstep(0.0,0.7,weaveFade(across).y))*uWeave.x;
         rims*=1.0-sliver;
         rimGlow*=1.0-sliver;
     }
@@ -501,8 +502,9 @@ vec3 ribbonLight(out vec3 net) {
     float sheetScale=pathLength()*clamp(vCoverage,0.0,1.0);
     float scale=max(vEmission,0.0)*endFade()*uEnds.z*mistTransmittance(vWorld+uMistOrigin);
     net=colour*lattice*sheetScale*scale;
-    return ((sheet*sheetScale+boundary)*scale+net)*weaveLightOutline(across);
+    return (sheet*sheetScale+boundary)*scale+net;
 }
+vec3 ribbonLight(out vec3 net) { return ribbonLightWhole(net)*weaveLightOutline(acrossClamped()); }
 
 vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave's even average, 1 as woven
     vec3 to=normalize(uEye-vWorld), light=-uKeyWay, n=normalize(vNormal);
@@ -538,6 +540,12 @@ vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave
     return dye*(0.35+0.65*lit)+uWeave.z*(uKey*silk*0.6*gleam+strength*(0.03*lit+0.05*room*room))+uKey*through*0.5;
 }
 
+vec3 clothPaintCeiling(vec3 light) {
+    float largest=max(max(light.r,light.g),light.b), over=max(largest-0.5,0.0);
+    const float ROOM=1.1;
+    return over>0.0?light*((0.5+ROOM*(1.0-exp(-over/ROOM)))/largest):light;
+}
+
 void main() {
     srpssItemOnly(uViewport,u_target_px);
     float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*endFade()
@@ -551,8 +559,8 @@ void main() {
         // Its light is painted on it here, so a sheet in front dims what glows behind it.
         vec3 net;
         body=mix(body,weaveLit(across,body,threads),uWeave.x);
-        clothTransparent(body*alpha+ribbonLight(net)*uWeave.x,alpha,
-                         before);
+        vec3 paint=clothPaintCeiling(ribbonLightWhole(net))*weaveLightOutline(across);
+        clothTransparent(body*alpha+paint*uWeave.x,alpha,before);
     } else sceneTransparent(body*alpha,alpha,viewDepth());
     Emission=vec4(0.0);
 }

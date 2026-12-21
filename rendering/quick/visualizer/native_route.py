@@ -522,7 +522,8 @@ def waveform_program(variant: tuple) -> dict:
         return ModePass(name, pack(fragment), blend, target=target, outputs=outputs, depth_test="less",
                         samplers=(fog_sampler(camera), give_sampler, *samplers), sorted_pack=sorted_pack,
                         geometry=PassGeometry(pack(f"waveform_ribbon{files or camera}.vert"), vertices=vertices,
-                                              instances="ribbon_instances", storage=storage))
+                                              instances="ribbon_mirror_draws" if camera else "ribbon_instances",
+                                              storage=storage))
 
     def stray(camera, target, blend, outputs):
         return ModePass("strays" + camera, pack(f"waveform_strays{camera}.frag"), blend, target=target,
@@ -550,7 +551,8 @@ def waveform_program(variant: tuple) -> dict:
     mirrored = (PassOutput(True, add),)
     passes += [ModePass("sky_mirror", pack("waveform_sky_mirror.frag"), add, target=WAVEFORM_REFLECTION,
                         outputs=mirrored, depth_test="less", samplers=(fog_sampler("_mirror"),),
-                        geometry=PassGeometry(pack("waveform_sky_mirror.vert"), vertices=3, instances="fog_draws")),
+                        geometry=PassGeometry(pack("waveform_sky_mirror.vert"), vertices=3,
+                                              instances="sky_mirror_draws")),
                ribbon("ribbon_mirror", "waveform_ribbon_light_mirror.frag", "_mirror", WAVEFORM_REFLECTION, add,
                       mirrored),
                stray("_mirror", WAVEFORM_REFLECTION, add, mirrored),
@@ -729,14 +731,17 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     values[member_name("floor_prepass", "uSpecMode")] = 1.0
     values["floor_prepass_draws"] = 0.0 if prepass is None else 1.0
     sheets = float(snapshot.logical.mode_state.packet.instances)
-    values["cloth_draws"] = sheets if recipe.material.strand_body > 0. else 0.0
+    values["cloth_draws"] = sheets if recipe.cloth else 0.0
+    values["ribbon_mirror_draws"] = sheets if recipe.floor.reflects else 0.0
     values["cloth_mirror_draws"] = sheets if cloth_mirrored(recipe) else 0.0
     values["cloth_picture_draws"] = 1.0 if cloth_mirrored(recipe) else 0.0
     fog = recipe.fog
     values["fog_draws"] = 0.0 if fog is None else 1.0
+    values["sky_mirror_draws"] = 1.0 if fog is not None and recipe.floor.reflects else 0.0
     for camera, cell, slices in (("", getattr(fog, "cell", 1), getattr(fog, "slices", 1)),
                                  ("_mirror", getattr(fog, "reflection_cell", 1), getattr(fog, "reflection_slices", 1))):
-        grid = fog_grid(size, cell, slices) if fog is not None else (0, 0, 0)
+        seen = fog is not None and (not camera or recipe.floor.reflects)
+        grid = fog_grid(size, cell, slices) if seen else (0, 0, 0)
         for axis, cells in zip("xyz", grid):
             values[f"medium{camera}_groups_{axis}"] = float(-(-int(cells) // 4))
         values[f"integrate{camera}_groups_x"] = float(-(-int(grid[0]) // 8))
@@ -757,17 +762,18 @@ def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
               "prepass_size": floor_prepass_size(size, recipe.floor)}
     if fog is not None:
         counts["fog_grid"] = fog_grid(size, fog.cell, fog.slices)
-        counts["fog_grid_mirror"] = fog_grid(size, fog.reflection_cell, fog.reflection_slices)
+        if recipe.floor.reflects:
+            counts["fog_grid_mirror"] = fog_grid(size, fog.reflection_cell, fog.reflection_slices)
     field = int(recipe.fog.field_span[2]) if recipe.fog is not None else 1
     give = int(recipe.floor.give_span[2]) if recipe.floor.give > 0. else 1
     from rendering.gl_programs.waveform_atmosphere import FIELD_ROWS
     from rendering.gl_programs.waveform_floor_give import FLOOR_GIVE_ROWS
     from rendering.gl_programs.waveform_atmosphere import FIELD_RIBBONS
 
-    sizes = {WAVEFORM_REFLECTION: tuple(counts["reflection_size"]),
+    sizes = {WAVEFORM_REFLECTION: tuple(counts["reflection_size"]) if recipe.floor.reflects else _WAVEFORM_IDLE,
              WAVEFORM_PREPASS: tuple(counts["prepass_size"] or _WAVEFORM_IDLE),
              WAVEFORM_BEHIND: waveform_behind_size(snapshot, size),
-             WAVEFORM_CLOTH: size if recipe.material.strand_body > 0. else _WAVEFORM_IDLE,
+             WAVEFORM_CLOTH: size if recipe.cloth else _WAVEFORM_IDLE,
              **dict.fromkeys((WAVEFORM_CLOTH_SHEETS, WAVEFORM_CLOTH_MIRROR),
                              cloth_mirror_size(size) if cloth_mirrored(recipe) else _WAVEFORM_IDLE),
              "field": (field, FIELD_ROWS if recipe.fog is not None else 1),

@@ -66,6 +66,9 @@ class Floor:
     albedo_bias: float = .5        # preserve filtered material variation at grazing angles
     ambient: tuple = (.4, .4, .45)
     reflection: float = 6.         # reflection strength before Fresnel (look gain)
+    # Whether the setting reflects at all, at its quiet or its loud end. It decides what is drawn and sized for the
+    # reflection, so music passing through a quiet end of 0 changes neither.
+    reflects: bool = True
     f0: float = .02                 # water film
     relief: tuple = (.03, .4)       # height amplitude of the broad and micro relief (world units)
     # Reflection offset per unit slope (uv): broad wobble, micro offset across and along the view.
@@ -257,6 +260,7 @@ class Recipe:
     pulse_rim: float = 0.
     bead: BeadLook = field(default_factory=BeadLook)   # read only while the frame publishes beads
     key: KeyLight = field(default_factory=KeyLight)
+    cloth: bool = False                # Filament Body above 0 at either end (as ``Floor.reflects``)
 
 
 FLOOR_CONTACT = (0., .03, .15)

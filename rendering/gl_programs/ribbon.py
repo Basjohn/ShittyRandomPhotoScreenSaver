@@ -1040,8 +1040,8 @@ float weaveRidge(float x, float w) {
     float d=clamp(abs(fract(x)-0.5)/STRAND_HALF,0.0,1.0);
     return mix(0.3+0.9*pow(1.0-d*d,2.0),0.6,smoothstep(0.15,0.45,w));
 }
-// All of it at this point; `net` its woven net's part.
-vec3 ribbonLight(out vec3 net) {
+// All of it at this point but for its fading outline; `net` its woven net's part.
+vec3 ribbonLightWhole(out vec3 net) {
     float across=acrossClamped();
     float x=ribbonStrandCoordinate(across,vPhase,uStrands.w,uBody.w,uTone.z)*uStrands.x;
     float w=max(fwidth(x),1e-4);
@@ -1065,8 +1065,9 @@ vec3 ribbonLight(out vec3 net) {
         float strand=mix(1.0,weaveRidge(x,w),uWeave.x);
         fill*=strand;
         rimGlow*=strand;
-        // A sliver of a fold seen edge-on is no rim, though a pixel there takes in both edges: it left red specks.
-        float sliver=smoothstep(0.2,0.45,wa)*uWeave.x;
+        // A sliver of a fold seen edge-on is no rim, though a pixel there takes in both edges, nor is a cut edge that
+        // lies in a fold's last pixels: it came out in some of them and not in others, a row of red dots along the fold.
+        float sliver=max(smoothstep(0.2,0.45,wa),1.0-smoothstep(0.0,0.7,weaveFade(across).y))*uWeave.x;
         rims*=1.0-sliver;
         rimGlow*=1.0-sliver;
     }
@@ -1109,8 +1110,9 @@ vec3 ribbonLight(out vec3 net) {
 """ + PULSE_RIM_LINE + """    float sheetScale=pathLength()*clamp(vCoverage,0.0,1.0);
     float scale=max(vEmission,0.0)*endFade()*uEnds.z*mistTransmittance(vWorld+uMistOrigin);
     net=colour*lattice*sheetScale*scale;
-    return ((sheet*sheetScale+boundary)*scale+net)*weaveLightOutline(across);
+    return (sheet*sheetScale+boundary)*scale+net;
 }
+vec3 ribbonLight(out vec3 net) { return ribbonLightWhole(net)*weaveLightOutline(acrossClamped()); }
 """)
 
 # The cloth under the key light (Kajiya and Kay's thread): each strand a small cylinder with a lit and a dark side; along
@@ -1194,9 +1196,22 @@ void clothTransparent(vec3 premultiplied, float alpha, float before) {
 }
 """
 
+# The light painted on cloth levels off a little above white, its hue kept. A rim many times brighter than white covering
+# one of a pixel's four samples still showed as a whole one, and its fading outline did not fade: rows of red dots and
+# steps along rims and folds. So it levels off first and fades after. What it loses nobody sees on the cloth; its halo is
+# the light pass's, of the full light.
+CLOTH_PAINT_KNEE, CLOTH_PAINT_CEILING = 0.5, 1.6
+CLOTH_PAINT_GLSL = f"""
+vec3 clothPaintCeiling(vec3 light) {{
+    float largest=max(max(light.r,light.g),light.b), over=max(largest-{CLOTH_PAINT_KNEE!r},0.0);
+    const float ROOM={CLOTH_PAINT_CEILING-CLOTH_PAINT_KNEE!r};
+    return over>0.0?light*(({CLOTH_PAINT_KNEE!r}+ROOM*(1.0-exp(-over/ROOM)))/largest):light;
+}}
+"""
+
 RIBBON_BODY_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + SCENE_OIT_GLSL
                         + "uniform vec2 u_target_px;\n" + CLOTH_HIDDEN_GLSL + CLOTH_OIT_GLSL + "layout(location=2) out vec4 Emission;\n"
-                        + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_WEAVE_GLSL + """
+                        + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_WEAVE_GLSL + CLOTH_PAINT_GLSL + """
 void main() {
     srpssItemOnly(uViewport,u_target_px);
     float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*endFade()
@@ -1210,8 +1225,8 @@ void main() {
         // Its light is painted on it here, so a sheet in front dims what glows behind it.
         vec3 net;
         body=mix(body,weaveLit(across,body,threads),uWeave.x);
-        clothTransparent(body*alpha+ribbonLight(net)*uWeave.x,alpha,
-                         before);
+        vec3 paint=clothPaintCeiling(ribbonLightWhole(net))*weaveLightOutline(across);
+        clothTransparent(body*alpha+paint*uWeave.x,alpha,before);
     } else sceneTransparent(body*alpha,alpha,viewDepth());
     Emission=vec4(0.0);
 }

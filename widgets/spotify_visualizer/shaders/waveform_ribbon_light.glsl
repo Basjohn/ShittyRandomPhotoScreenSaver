@@ -400,8 +400,8 @@ float weaveRidge(float x, float w) {
     float d=clamp(abs(fract(x)-0.5)/STRAND_HALF,0.0,1.0);
     return mix(0.3+0.9*pow(1.0-d*d,2.0),0.6,smoothstep(0.15,0.45,w));
 }
-// All of it at this point; `net` its woven net's part.
-vec3 ribbonLight(out vec3 net) {
+// All of it at this point but for its fading outline; `net` its woven net's part.
+vec3 ribbonLightWhole(out vec3 net) {
     float across=acrossClamped();
     float x=ribbonStrandCoordinate(across,vPhase,uStrands.w,uBody.w,uTone.z)*uStrands.x;
     float w=max(fwidth(x),1e-4);
@@ -425,8 +425,9 @@ vec3 ribbonLight(out vec3 net) {
         float strand=mix(1.0,weaveRidge(x,w),uWeave.x);
         fill*=strand;
         rimGlow*=strand;
-        // A sliver of a fold seen edge-on is no rim, though a pixel there takes in both edges: it left red specks.
-        float sliver=smoothstep(0.2,0.45,wa)*uWeave.x;
+        // A sliver of a fold seen edge-on is no rim, though a pixel there takes in both edges, nor is a cut edge that
+        // lies in a fold's last pixels: it came out in some of them and not in others, a row of red dots along the fold.
+        float sliver=max(smoothstep(0.2,0.45,wa),1.0-smoothstep(0.0,0.7,weaveFade(across).y))*uWeave.x;
         rims*=1.0-sliver;
         rimGlow*=1.0-sliver;
     }
@@ -470,8 +471,9 @@ vec3 ribbonLight(out vec3 net) {
     float sheetScale=pathLength()*clamp(vCoverage,0.0,1.0);
     float scale=max(vEmission,0.0)*endFade()*uEnds.z*mistTransmittance(vWorld+uMistOrigin);
     net=colour*lattice*sheetScale*scale;
-    return ((sheet*sheetScale+boundary)*scale+net)*weaveLightOutline(across);
+    return (sheet*sheetScale+boundary)*scale+net;
 }
+vec3 ribbonLight(out vec3 net) { return ribbonLightWhole(net)*weaveLightOutline(acrossClamped()); }
 
 const float RIBBON_LIGHT_CEILING=1024.0;
 // The write scaled down (its hue kept) so its largest channel stays at most the ceiling; below it, unchanged.

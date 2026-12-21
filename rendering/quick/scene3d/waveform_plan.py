@@ -132,7 +132,7 @@ def reflection_size(size, floor) -> tuple[int, int]:
 
 def cloth_mirrored(recipe) -> bool:
     """Whether the floor shows a mirror image of the ribbons as cloth: there is cloth, and the floor reflects."""
-    return recipe.material.strand_body > 0. and recipe.floor.reflection > 0.
+    return recipe.cloth and recipe.floor.reflects
 
 
 def cloth_mirror_size(size) -> tuple[int, int]:
@@ -149,7 +149,9 @@ def bead_view_size(size) -> tuple[int, int]:
 
 def floor_prepass_size(size, floor) -> tuple[int, int] | None:
     """The floor's reduced pre-pass target (the reflection term alone, read back by the full pass), or None when the
-    scene is short enough to evaluate it inline."""
+    scene is short enough to evaluate it inline or the floor reflects nothing (``Floor.reflects``)."""
+    if not floor.reflects:
+        return None
     factor = min(1., floor.specular_max_height/max(size[1], 1))
     if factor >= 1.:
         return None

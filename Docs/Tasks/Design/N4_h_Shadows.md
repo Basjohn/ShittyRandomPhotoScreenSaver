@@ -204,6 +204,17 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   pale floor has none, so its slow gradient showed one-level steps with their colours apart. An HDR scene (Waveform,
   Extruded Bubble) is dithered wherever it has light now. Seen gone in the build of 1497b68a3 (18x contrast, before
   and after: `20261221_build84/stripes_before_after.png`).
+- [~] **A floor that reflects nothing drew its whole reflection** (found 21 Dec with `native_pass_waste.py`): the
+  mirrored view and the reflection pass, all multiplied by Reflectivity 0, were nearly half of Shadow Theatre at 4K (1.4
+  of 3.0 ms, rough). Skipped now (`Floor.reflects`), pixel for pixel the same. It and `Recipe.cloth` follow the
+  setting's loud end, never the moment, so music passing through a quiet end of 0 resizes no target.
+- [~] **Rows of red dots along folds** (operator, 21 Dec: "the ribbons are jagged"; the audits' stair-steps): a cut edge
+  lying in a fold's last pixels was a lit rim in some and none in others, and a rim many times brighter than white
+  showed whole where a quarter of a pixel held it. Rims fade in a fold's last pixels, and the light painted on cloth
+  levels off just above white before its outline fades (`CLOTH_PAINT_CEILING`); its halo keeps the full light.
+- **Blind audit of the livelier Shadow Theatre, 21 Dec** (`shadow_theatre/20261221_round14`, before the dots were
+  fixed): reaction range 7, cloth shape 6, composition 6, surface 5, shadow 4; four stills ACCEPT WITH FIXES, the two
+  loudest REJECT. Its first wish is one coherent soft shadow in place of stacked layers with hard cores.
 - **Blind audit, 21 Dec** (`shadow_theatre/20261221_round13`): cloth on a wet night floor ACCEPT; the polished pale
   floor ACCEPT WITH FIXES (it reads the contact line as hard: it is where the cloth touches); six turns of Shadow
   Theatre REJECT, chiefly because an endless ribbon leaves the frame between front and side. The edges it called stepped

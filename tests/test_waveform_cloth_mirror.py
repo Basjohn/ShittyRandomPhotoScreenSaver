@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -25,8 +26,8 @@ _SCENE = {"material_strand_body": (1., 1.), "material_strands": (40, 40), "mater
 def _scene(cloth, reflection):
     snapshot = _snapshot()
     scene = snapshot.logical.mode_state.scene
-    return _snapshot(material=replace(scene.material, strand_body=cloth),
-                     floor=replace(scene.floor, reflection=reflection))
+    return _snapshot(material=replace(scene.material, strand_body=cloth), cloth=cloth > 0.,
+                     floor=replace(scene.floor, reflection=reflection, reflects=reflection > 0.))
 
 
 @pytest.mark.parametrize("cloth, reflection, shown", [(1., 4., True), (.4, .2, True), (0., 4., False), (1., 0., False)])
@@ -42,6 +43,40 @@ def test_the_mirror_is_drawn_only_for_cloth_on_a_floor_that_reflects(cloth, refl
         assert (sizes[target] != (1, 1)) is shown
     assert values[member_name("cloth_mirror", "uViewport")] == [float(v) for v in sizes[route.WAVEFORM_CLOTH_MIRROR]]
     assert (project(snapshot.logical)[member_name("floor", "uReflectionLook")][3] > 0.) is shown
+
+
+@pytest.mark.parametrize("reflects", [True, False])
+def test_a_floor_that_reflects_nothing_draws_nothing_for_a_reflection(reflects):
+    """Its mirrored view and its reflection pass cost nearly half of a frame seen from above, all multiplied by 0."""
+    from core.visualizer_engine.waveform_native_schema import member_name
+    from rendering.quick.visualizer import native_route as route
+
+    tall = (1600, 2160)                 # past the height where the reflection has a pass of its own
+    snapshot = _scene(1., 4. if reflects else 0.)
+    values, sizes = route.waveform_settings_values(snapshot, tall), route.waveform_sizes(snapshot, tall)
+    drawn = [values[key] > 0. for key in ("ribbon_mirror_draws", "sky_mirror_draws", "floor_prepass_draws",
+                                          "medium_mirror_groups_x", "integrate_mirror_groups_y")]
+    assert drawn == [reflects]*5
+    assert values["fog_draws"] == 1. and values["medium_groups_x"] > 0.             # the mist itself is not touched
+    assert values[member_name("floor", "uSpecMode")] == (2. if reflects else 0.)
+    assert (sizes[route.WAVEFORM_REFLECTION] != (1, 1)) is reflects
+    assert (sizes[route.WAVEFORM_PREPASS] != (1, 1)) is reflects
+    assert (sizes["fog_volume_mirror"] != (1, 1, 1)) is reflects
+
+
+def test_music_passing_through_a_quiet_end_of_zero_resizes_nothing():
+    """Reflectivity and Filament Body from 0 to something: the setting decides targets and draws, never the moment."""
+    from rendering.quick.visualizer import native_route as route
+    from tests.test_waveform_pulse_rim import _settled, _state
+
+    values, configuration, _model, snapshot = _settled(floor_reflection=[0., 4.], material_strand_body=[0., 1.])
+    held = []
+    for passage in (0., .5):
+        state = replace(_state(values, configuration, replace(snapshot, passage=passage)), framed_view=(1.5, 1., 1.))
+        assert (state.scene.floor.reflection > 0., state.scene.material.strand_body > 0.) == (passage > 0.,)*2
+        frame = SimpleNamespace(logical=SimpleNamespace(mode_state=state, mode_id="waveform_ribbon"), presentation=None)
+        held.append((route.waveform_sizes(frame, (1600, 2160)), route.waveform_settings_values(frame, (1600, 2160))))
+    assert held[0] == held[1] and held[0][1]["cloth_draws"] > 0. and held[0][1]["ribbon_mirror_draws"] > 0.
 
 
 @pytest.mark.qt

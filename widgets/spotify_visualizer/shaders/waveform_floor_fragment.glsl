@@ -813,8 +813,9 @@ void main() {
     CacheRise=vec4(rise,0.0,0.0,1.0); Emission=vec4(0.0);
     return;
 #endif
-    vec3 specular;
-    if(uSpecMode==2) {
+    vec3 specular=vec3(0.0);        // a floor of Reflectivity 0 reflects nothing: its mirrored view is not drawn at all
+    if(uFloor.z<=0.0) {
+    } else if(uSpecMode==2) {
         specular=textureLod(uSpecular,screenUv,0.0).rgb;   // one level: no derivative
     } else {
     float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
