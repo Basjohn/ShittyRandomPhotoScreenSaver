@@ -14,7 +14,7 @@ Pause reasons (any present: paused):
 * ``settings_session``: a Settings session is open over the running displays (``engine.settings_session``). It takes
   an earlier pause over (design decision 11): the user and AUTO-PAUSE reasons end at its edge and none is added while it
   holds, so its close is the resume.
-* ``user``: the overlay Pause glyph (step 11).
+* ``user``: the overlay Pause glyph (step 11) or the P key.
 * ``auto_time``, ``auto_idle``, ``auto_display``: AUTO-PAUSE's triggers (step 11).
 * ``minimized``: the overlay Minimize glyph (step 11).
 
@@ -43,7 +43,7 @@ PAUSE_AUTO_TIME = "auto_time"
 PAUSE_AUTO_IDLE = "auto_idle"
 PAUSE_AUTO_DISPLAY = "auto_display"
 PAUSE_MINIMIZED = "minimized"
-#: The reasons a manual resume (Space or the overlay Pause glyph) clears (design decision 11):
+#: The reasons a manual resume (Space, P or the overlay Pause glyph) clears (design decision 11):
 #: the user's own pause and every AUTO-PAUSE reason. Never ``settings_session`` (only the session's close), ``minimized``
 #: or the console display power.
 MANUAL_RESUME_REASONS = ("user", "auto_time", "auto_idle", "auto_display")

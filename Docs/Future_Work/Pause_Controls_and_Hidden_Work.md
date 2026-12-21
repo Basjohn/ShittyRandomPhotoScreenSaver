@@ -319,6 +319,9 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - Space (operator, 12 Dec: "Space is media play pause but that is while unpaused"): unpaused, it is media
       Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
       It never starts a pause and never clears the Settings pause.
+    - P (operator, 21 Dec: "add P to manual pause ... for easier pausing"): the Pause glyph's own toggle
+      (`DisplayManager._toggle_user_pause`), on every product whether or not it draws the glyph. One physical press,
+      never its repeat; nothing in Edit, under the context menu or while Settings holds the pause.
 12. **What ends each AUTO-PAUSE reason (lead, 12 Dec, revisitable).**
     - `auto_idle` holds until a manual resume (operator, 13 Dec, revising the lead's 12 Dec rule that input movement
       ended it). Movement only stamps the idle clock; the resume clears the reason and restarts the idle clock there

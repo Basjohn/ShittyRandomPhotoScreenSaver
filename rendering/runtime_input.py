@@ -161,6 +161,7 @@ class RuntimeInputOwner(QObject):
     # V: toggle the Expanded (fullscreen) Visualizer, one physical press. The product owner
     # routes it to the expand/collapse glyph's own press, with every admission rule it has.
     visualizer_expand_toggle_requested = Signal()
+    pause_toggle_requested = Signal()       # P: the overlay Pause glyph's own toggle, one physical press
     # While a 3D freeform Visualizer is shown: W/A/S/D publish the held keys' combined direction
     # (turn, tilt) whenever it changes (the view turns at a steady rate while held, whatever the
     # OS key repeat does); an Alt + left drag on it in interaction/Ctrl mode steps it (a step per
@@ -421,15 +422,24 @@ class RuntimeInputOwner(QObject):
     @staticmethod
     def is_expand_toggle_key(event: QKeyEvent) -> bool:
         """The V key (by key, text or native virtual key, like the other letter hotkeys)."""
-        if event.key() == Qt.Key.Key_V:
+        return RuntimeInputOwner._is_letter_key(event, Qt.Key.Key_V, "v", 0x56)
+
+    @staticmethod
+    def is_pause_toggle_key(event: QKeyEvent) -> bool:
+        """The P key: pauses the saver, or resumes a user or AUTO-PAUSE pause."""
+        return RuntimeInputOwner._is_letter_key(event, Qt.Key.Key_P, "p", 0x50)
+
+    @staticmethod
+    def _is_letter_key(event: QKeyEvent, key: Qt.Key, text: str, native: int) -> bool:
+        if event.key() == key:
             return True
         try:
-            if (event.text() or "").lower() == "v":
+            if (event.text() or "").lower() == text:
                 return True
         except Exception:
             pass
         try:
-            return int(event.nativeVirtualKey() or 0) == 0x56
+            return int(event.nativeVirtualKey() or 0) == native
         except Exception:
             return False
 
@@ -448,7 +458,8 @@ class RuntimeInputOwner(QObject):
             return False
         text, native = (event.text() or "").lower(), int(event.nativeVirtualKey() or 0)
         if (key in self._SHORTCUT_KEYS or text in ("z", "x", "c") or native in (0x5A, 0x58, 0x43)
-                or self._layout_slot_id_for_key_event(event) is not None or self.is_expand_toggle_key(event)):
+                or self._layout_slot_id_for_key_event(event) is not None or self.is_expand_toggle_key(event)
+                or self.is_pause_toggle_key(event)):
             return False
         if not self._view_orbit_enabled:
             return True
@@ -538,6 +549,10 @@ class RuntimeInputOwner(QObject):
             # Key repeat never re-toggles; under the context menu the key does nothing.
             if not event.isAutoRepeat() and not self._context_menu_active:
                 self.visualizer_expand_toggle_requested.emit()
+            return True
+        if self.is_pause_toggle_key(event):
+            if not event.isAutoRepeat() and not self._context_menu_active:
+                self.pause_toggle_requested.emit()
             return True
         if (self._view_orbit_enabled and (key == Qt.Key.Key_R or key_text == "r" or native_vk == 0x52)
                 and not (event.modifiers() & (Qt.KeyboardModifier.ControlModifier

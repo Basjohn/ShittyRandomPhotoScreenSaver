@@ -133,6 +133,27 @@ def test_v_requests_the_expanded_visualizer_toggle_once_and_leaves_other_hotkeys
         controller.deleteLater()
 
 
+def test_p_asks_for_the_pause_toggle_and_nothing_under_the_menu_or_in_edit() -> None:
+    edit_active = [False]
+    controller = QuickInputController(
+        screen_index=0, runtime_generation=1, custom_layout_active_provider=lambda: edit_active[0],
+    )
+    routed: list[str] = []
+    for name in ("pause_toggle_requested", "exit_requested", "play_pause_requested"):
+        getattr(controller, name).connect(lambda name=name: routed.append(name))
+    try:
+        assert controller.handle_key_press(_key_press(Qt.Key.Key_P, "p")) is True
+        assert routed == ["pause_toggle_requested"]                    # never the exit an unbound letter is
+        controller.set_context_menu_active(True)
+        assert controller.handle_key_press(_key_press(Qt.Key.Key_P, "p")) is True
+        controller.set_context_menu_active(False)
+        edit_active[0] = True
+        assert controller.handle_key_press(_key_press(Qt.Key.Key_P, "p")) is True
+        assert routed == ["pause_toggle_requested"]
+    finally:
+        controller.deleteLater()
+
+
 def test_v_is_refused_in_edit_without_touching_edits_own_keys() -> None:
     controller = QuickInputController(
         screen_index=0, runtime_generation=1, custom_layout_active_provider=lambda: True,
@@ -236,6 +257,7 @@ def test_quick_input_uses_the_single_neutral_policy_owner():
         "context_menu_requested",
         "layout_slot_load_requested",
         "layout_slot_save_requested",
+        "pause_toggle_requested",
         "visualizer_expand_toggle_requested",
         "view_orbit_requested",
         "view_orbit_finished",

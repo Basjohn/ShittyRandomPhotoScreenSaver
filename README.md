@@ -278,7 +278,8 @@ Use it for EVERYTHING. EMBRACE IT. HOLD IT. DO NOT LET OTHERS KNOW YOU HAVE IT. 
 | `R` | Reset framed 3D camera when admitted |
 | `O` | Start or stop a 3D visualizer's auto-rotate at the preset's Auto Rotate Speed (the Auto Rotate setting itself is unchanged) |
 | `PgUp` / `PgDown` | System volume up / down |
-| `Space` | Play/pause |
+| `P` | Pause the screensaver / resume it |
+| `Space` | Play/pause (while paused: resume) |
 | `Home` | Global media play/pause |
 | `End` | Global system mute toggle |
 | `Esc` | Exit the screensaver

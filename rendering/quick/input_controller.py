@@ -315,8 +315,8 @@ class QuickInputController(RuntimeInputOwner):
         if custom_active and event.key() == Qt.Key.Key_Escape:
             self.custom_layout_cancel_requested.emit()
             return True
-        if custom_active and self.is_expand_toggle_key(event):
-            # Edit never shows an expanded state: V is consumed and does nothing there.
+        if custom_active and (self.is_expand_toggle_key(event) or self.is_pause_toggle_key(event)):
+            # Edit never shows an expanded or paused state: V and P are consumed and do nothing there.
             return True
         # Development/diagnostic-only, single physical key edge. No subscription,
         # polling or readback in the compiled release build.

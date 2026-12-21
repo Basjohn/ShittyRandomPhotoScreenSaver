@@ -271,12 +271,12 @@ class AccessibilityTab(SectionPills, QWidget):
 
     PAUSE_TIPS = {
         "auto_enabled": "Lets the saver pause itself on the triggers below. Off by default; nothing is checked while off.",
-        "auto_time_enabled": "Pauses once, this long after the saver started. Space resumes it, and it stays resumed for the run.",
+        "auto_time_enabled": "Pauses once, this long after the saver started. Space or P resumes it, and it stays resumed for the run.",
         "auto_time_minutes": "Minutes after the saver starts.",
         "auto_idle_enabled": "Pauses after a period with no keyboard or mouse use anywhere on the PC (a game or video keeping the display on counts as use), and stays paused until you resume it or Auto-Resume does. Time spent in Settings does not count.",
         "auto_idle_minutes": "Minutes without keyboard or mouse use on the PC.",
         "auto_display_enabled": "Pauses when a monitor the saver is shown on disconnects, so nothing runs on a changed "
-                                "layout. It resumes a few seconds after that monitor comes back, or with Space.",
+                                "layout. It resumes a few seconds after that monitor comes back, or with Space or P.",
         "auto_resume_enabled": "Lets the saver end its own pauses, just as a click on Pause would. It never ends a pause "
                                "you made yourself or the one Settings holds.",
         "auto_resume_activity_enabled": "Resumes at the next mouse or keyboard use anywhere on the PC, whichever trigger "

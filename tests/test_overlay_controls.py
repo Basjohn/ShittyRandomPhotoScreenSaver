@@ -107,6 +107,31 @@ def test_pause_toggles_the_user_reason_and_resumes_like_paused(frig):
     assert _owner(m).state.reasons == frozenset()
 
 
+def test_the_p_key_is_the_glyphs_toggle_on_every_display(frig):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+
+    m = frig
+    first, second = m.manager.displays[:2]
+
+    def press(unit, **kw):
+        event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_P, Qt.KeyboardModifier.NoModifier, "p", kw.get("repeat", False))
+        return unit.runtime._input.handle_key_press(event)
+
+    assert press(first) is True
+    assert _owner(m).state.reasons == {PAUSE_USER}
+    assert press(first, repeat=True) is True                          # held down: one press, one toggle
+    assert _owner(m).state.reasons == {PAUSE_USER}
+    press(second)                                                     # resumes from any display
+    assert _owner(m).state.reasons == frozenset()
+    _owner(m).set_reason("auto_idle", True)
+    press(first)                                                      # an AUTO-PAUSE is resumed, never doubled
+    assert _owner(m).state.reasons == frozenset()
+    _owner(m).set_reason(PAUSE_SETTINGS_SESSION, True)
+    press(first)
+    assert _owner(m).state.reasons == {PAUSE_SETTINGS_SESSION}        # only its close ends that one
+
+
 def test_a_click_while_settings_holds_or_on_a_glyph_not_drawn_changes_nothing(frig):
     m = frig
     unit = m.manager.displays[0]

@@ -817,7 +817,9 @@ value. Quick runtime Space/Home (play/pause), Left (previous) and Right (next) s
 to exactly one **live** Media presentation across all active displays, preferring the invoking display when it owns
 Media. Input focus on a display without Media must not drop the command. Retired display/generation units are
 ineligible. The canonical Media action names are `play`, `previous`, `next`; do not reintroduce `prev` at the Media
-boundary or emit commands on multiple displays.
+boundary or emit commands on multiple displays. P is the overlay Pause glyph's toggle
+(`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decision 11), never media.
+
 
 ## Dynamic images
 

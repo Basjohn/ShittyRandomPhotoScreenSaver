@@ -593,6 +593,7 @@ KEY_SUMMARY = (
     ("Z / X", "Previous / next image"),
     ("C", "Cycle transition"),
     ("V", "Fullscreen Visualizer on / off"),
+    ("P", "Pause / resume the screensaver"),
     ("Space  ·  ← / →", "Play/pause  ·  previous/next track"),
     ("↑ / ↓  ·  PgUp / PgDn", "Media volume  ·  system volume"),
     ("1–9, 0  ·  Shift + number", "Load / save a layout slot"),

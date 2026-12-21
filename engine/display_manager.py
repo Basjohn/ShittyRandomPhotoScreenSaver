@@ -3514,6 +3514,9 @@ class DisplayManager(QObject):
         runtime.play_pause_requested.connect(
             lambda: live_unit_route(self._route_space)
         )
+        runtime.pause_toggle_requested.connect(
+            lambda: live_unit_route(self._route_pause_key)
+        )
         runtime.home_play_pause_requested.connect(
             lambda: live_unit_route(self._route_quick_media_transport, "play")
         )
@@ -4451,14 +4454,26 @@ class DisplayManager(QObject):
             logger.info("[PAUSE] Minimize glyph clicked")
             self.minimize_requested.emit()
             return
+        if control == PAUSE:
+            self._toggle_user_pause("Pause glyph clicked")
+
+    def _route_pause_key(self, _display: object) -> None:
+        """P: the Pause glyph's toggle on every product, whether or not it draws the glyph. Nothing while the Settings
+        session holds the pause (only its close ends that one)."""
+        if self._retired or PAUSE_SETTINGS_SESSION in self._pause_state.reasons:
+            return
+        self._toggle_user_pause("P pressed")
+
+    def _toggle_user_pause(self, source: str) -> None:
+        """The one user pause toggle: the manual resume while a user or AUTO-PAUSE reason holds, otherwise ``user``."""
         owner = getattr(self, "_pause_owner", None)
-        if control != PAUSE or owner is None:
+        if owner is None:
             return
         if self._paused_click_resumes() and owner.manually_resumable:
-            logger.info("[PAUSE] Pause glyph clicked: manual resume")
+            logger.info("[PAUSE] %s: manual resume", source)
             owner.manual_resume()
         else:
-            logger.info("[PAUSE] Pause glyph clicked: user pause")
+            logger.info("[PAUSE] %s: user pause", source)
             owner.set_reason(PAUSE_USER, True)
 
     def _project_overlay_controls_held(self) -> None:
