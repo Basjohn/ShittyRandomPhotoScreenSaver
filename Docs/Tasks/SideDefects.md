@@ -14,9 +14,6 @@ pair) are in the [Watchlist](Watchlist.md).
 
 ## 3. Side defects
 
-- [ ] **Waveform's floor has a faint upright seam at the middle of the frame** (21 Dec, blind audit of the older presets
-      at 1600x900: a step of 1.4 to 2 grey levels at x=800, y 580 to 780; much weaker in the presets as they are,
-      clearer with cloth and the key light). Find its source before any older preset takes the cloth.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.

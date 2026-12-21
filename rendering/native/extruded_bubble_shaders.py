@@ -480,23 +480,28 @@ def _habitat_files() -> dict[str, str]:
 
 
 def _shelf_files() -> dict[str, str]:
-    """The sunlit shelf's packs (``extruded_bubble_shelf``, N4.h): its ground, stand and light grid entries, its draws
-    with the rock built with and without the fronds' shadow, and the two draws that cast it into the depth map (an exact
-    target: not placed). Its members carry the habitat's names, so the record's and the settings' values serve both."""
+    """The sunlit shelf's packs (``extruded_bubble_shelf``, N4.h): its ground and stand entries, its draws, each built
+    with and without the fronds' shadow, the two draws that cast it into the depth map (an exact target: not placed), and
+    the water behind it. Its members carry the habitat's and the backdrop's names, so the record's and the settings'
+    values serve both."""
     from rendering.gl_programs import extruded_bubble_shelf as shelf
 
     files = {f"eb_shelf_{entry}.comp": text for entry, text in shelf.SHELF_COMPUTE.items()}
-    drawn, _layout = shelf.draw_family({f"rock_{name}": shelf.rock_fragment(name) for name in shelf.SHADOWS})
-    for name, vertex, fragment in (("stem", "stem", "stem"), ("leaf", "leaf", "leaf"),
-                                   *((f"rock_{source}", "rock", f"rock_{source}") for source in shelf.SHADOWS)):
-        own = placed_fragment(drawn[fragment])
-        placed, own = _located(_unread_removed(placed_vertex(drawn[f"{vertex}_vertex"]), own), own)
-        files[f"eb_shelf_{name}.vert"] = _instanced(_renamed(placed, HABITAT), HABITAT)
-        files[f"eb_shelf_{name}.frag"] = _instanced(_renamed(own, HABITAT), HABITAT)
+    drawn, _layout = shelf.draw_family()
+    for name in ("rock", "stem", "leaf"):
+        for shadow in shelf.SHADOWS:
+            own = placed_fragment(drawn[f"{name}_{shadow}"])
+            placed, own = _located(_unread_removed(placed_vertex(drawn[f"{name}_vertex"]), own), own)
+            files[f"eb_shelf_{name}.vert"] = _instanced(_renamed(placed, HABITAT), HABITAT)      # one for both
+            files[f"eb_shelf_{name}_{shadow}.frag"] = _instanced(_renamed(own, HABITAT), HABITAT)
     cast, _layout = shelf.cast_family()
     for name in ("stem", "leaf"):
         files[f"eb_shelf_cast_{name}.vert"] = _instanced(_renamed(cast[f"{name}_vertex"], HABITAT), HABITAT)
     files["eb_shelf_cast.frag"] = shelf.CAST_FRAGMENT
+    vertex, backdrop, _layout = _texts()["backdrop"]
+    backdrop = placed_fragment(shelf.shelf_backdrop(backdrop))
+    _vertex, backdrop = _located(_unread_removed(placed_vertex(vertex), backdrop), backdrop)
+    files["eb_shelf_backdrop.frag"] = _instanced(_renamed(backdrop, "backdrop"), "backdrop")
     return files
 
 

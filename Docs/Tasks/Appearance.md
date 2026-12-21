@@ -56,11 +56,12 @@ below own the status.
   Settings and Widget themes into ONE typed, versioned Appearance Theme, one chosen ID and one global selector. Keep
   separate actual native Settings-HWND and Qt Quick rendering projections. Current linked pairs and mirror generation
   are transitional, not the desired permanent architecture.
-  - [ ] Shared semantic roles with independently authored Settings / Widget scopes: surface
-    colour/material, **surface transparency bias** (neutral 0), border-surface colour/material, **border transparency
-    bias** (neutral 0), **border thickness** and **four-corner curvature** (correct concentric inner edge), plus
-    typography/contrast. The skinning system does not own these global renderers. Neutral user Style Overrides inherit
-    the authored theme value; nonzero user biases are relative adjustments applied once.
+  - [ ] Shared semantic roles with independently authored Settings / Widget scopes: surface colour/material, **surface
+    transparency bias** (neutral 0), border-surface colour/material, **border transparency bias** (neutral 0), **border
+    thickness** and **four-corner curvature** (correct concentric inner edge; not the Settings and Studio windows' own
+    corners, whose radius is Windows'), plus typography/contrast. The skinning system does not own these global
+    renderers. Neutral user Style Overrides inherit the authored theme value; nonzero user biases are relative
+    adjustments applied once.
   - [ ] Retire roles left unused by the 22 Nov tile unification (System Stats' `metric_surface_color` and its theme
     role;
     tiles now take `tile_wash`) when the themes are regenerated here.

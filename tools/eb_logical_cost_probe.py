@@ -18,7 +18,7 @@ reports the peak bytes each tick allocates. ``--profile N`` prints the top N fun
 cProfile (also slowed; use it to localise, not to rank). ``--set KEY=JSON`` overrides one of the preset's settings. Presets are operator-authored workloads: record which one was used, never pin values.
 
 Scope: CPU work of the logical side only, on one thread, with no render thread competing for the GIL. It cannot show
-GL/driver cost or cross-thread contention; ``tools/extruded_bubble_capture.py --passes`` times the GPU passes.
+GL/driver cost or cross-thread contention; ``tools/visualizer_replay/native_stream_cost.py`` times the GPU passes.
 """
 from __future__ import annotations
 

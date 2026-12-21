@@ -11,36 +11,16 @@ investigation of the weak Extruded Bubble speed swing awaits validation.
 
 ## Index
 
-- [1B.9 Settings and Studio window corners bleed (continues
-  1.9)](#1b9-settings-and-studio-window-corners-bleed-continues-19)
+- [1B.9 Window borders (corners done 22 Dec)](#1b9-window-borders-corners-done-22-dec)
 - [1B.10 Presets (low priority, when nothing more significant waits; the lead judges
   the…](#1b10-presets-low-priority-when-nothing-more-significant-waits-the-lead-judges-the-pixels)
 - [1B.10a Extruded Bubble stream and particle response (after the native
   port)](#1b10a-extruded-bubble-stream-and-particle-response-after-the-native-port)
 
-### 1B.9 Settings and Studio window corners bleed (continues 1.9)
+### 1B.9 Window borders (corners done 22 Dec)
 
-**Context**
-
-- Measurements, rejected alternatives and the residue no layered window can remove:
-  `Docs/Architecture/Settings_Theme_Architecture.md` (native corners).
-
-- [ ] **Studio's outer corners match the visible Settings improvement** (operator, 9 Nov). Do it with this section's
-      corner work, as one owner. `ui/studio/chrome.py` `StudioWindowEdge` already calls Settings' painter
-      (`ui.settings_window_edge.paint_forged_window_edge`), so never build a second corner renderer, and never call it
-      fixed because the painter is shared.
-  - [ ] Reproduce: Settings and the Studio at the same state (normal, maximised), DPI and theme, opaque and on
-        Glass/Acrylic. Compare the four extreme corner pixels, the border beside them and the desktop just outside.
-  - [ ] Find which it is: the painted edge (its size, cached texture, `forgedEdge` and `outerBorder` colours, stacking
-        in `StudioShell.qml`) or the native backdrop showing past the rounded shape.
-  - [ ] Fix it at the one Settings painter and native composition owner. If Windows' own clipping of a rounded material
-        is the cause, keep that open here; never cover it with more opaque caps, and no window-region tricks (they break
-        the material).
-  - [ ] Prove it at 100 % and 150 %, on both operator wallpapers, dark and light, through resize and maximise/restore:
-        no gap, square bleed, damaged shadow or lost mouse area. Keep hidden renders and real window captures apart.
-
-- [ ] Side defect: the Studio window shows only blur (no title bar or content) in native captures by
-  `tools/settings_native_corners.py --window studio`; find whether it is the capture setup or the Studio.
+- The corners are done for both windows ([1.9](Materials.md#19-settings-and-studio-window-corners)); the Studio's native
+  captures work again.
 - [ ] The lead decides whether `tools/settings_native_corners.py --qt-scale-factor` (it sets Qt's `QT_SCALE_FACTOR`
   inside the tool process to emulate 100% and 200%) stands as a tool-only use under the no-environment-variables rule.
 - [ ] Window border material: the border ring takes 1.7b's border-material treatment (one rule for cards and

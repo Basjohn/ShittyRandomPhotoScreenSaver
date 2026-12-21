@@ -212,7 +212,7 @@ handbook do.
 | Accepted original Bubble Settings/replay and musical response reference | `Docs/Reference/Visualizer_Reference.md` → Settings declarations; `Docs/Reference/Harness_Index.md`; `Spec.md` |
 | Original Bubble two-node gradient, named recipe compatibility and gesture undo | `Docs/Reference/Bubble_Gradient.md`; `core/gradient_geometry.py`; `ui/widgets/visual_controls.py` |
 | EB shader programs: the assembler and where each GLSL body lives | `rendering/gl_programs/extruded_bubble_program.py` (assembler, final texts); bodies in `extruded_bubble_water_glsl.py` (scene block, backdrop, shafts), `extruded_bubble_shade_glsl.py` (lens, glass shading), `extruded_bubble_glass_glsl.py` (shells, clusters), `extruded_bubble_populations_glsl.py` (inlet, wake, drift, beads, specks, trails) |
-| EB Kelp Habitat: rock, rooted kelp, current, controls and who does what | `Docs/Reference/Extruded_Bubble/Kelp_Habitat.md`; `rendering/gl_programs/extruded_bubble_habitat.py` |
+| EB Kelp Habitat: rock, rooted kelp, current, the sunlit shelf (Ground), controls and who does what | `Docs/Reference/Extruded_Bubble/Kelp_Habitat.md`; `rendering/gl_programs/extruded_bubble_habitat.py`, `rendering/gl_programs/extruded_bubble_shelf.py` |
 | EB accepted baseline, targets and historical recovery | `Docs/Reference/Extruded_Bubble/README.md`; `Current_Plan.md` Accepted baseline |
 | Hover-glyph first-click recovery and themed tooltip feasibility (R40, unaccepted) | `Docs/Reference/R40_Glyph_Lock_And_Tooltip_Feasibility.md` |
 | EB screenshot geometry, range transport and glyph presentation audit (R41) | `Docs/Reference/R41_EB_Geometry_Motion_Glyph_Audit.md` |

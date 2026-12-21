@@ -59,6 +59,8 @@ function limits(reference, ratio) {
 // tests/test_surface_materials.py keeps the two tables equal).
 var SETTINGS_DENSITY_BASELINE = { "acrylic": -0.10, "frosted": -0.20, "mica": -0.20, "glass": 0.10,
                                   "smoked": -0.10 }
+// A pale material's own calibration (surface_opacity.py LIGHT_DENSITY_BASELINE).
+var LIGHT_DENSITY_BASELINE = { "frosted": -0.10, "mica": -0.10 }
 
 function adjustedDensity(density, amount) {
     density = Math.max(0, Math.min(1, density))
@@ -80,6 +82,7 @@ function _term(value, adjustment) { return value > 0 ? adjustedDensity(value, ad
 function shellDensity(material, tint, adjustment) {
     var darkSurface = _encodedLuma([tint.r, tint.g, tint.b]) < 0.5
     var baseline = material === "smoked" && !darkSurface ? 0 : (SETTINGS_DENSITY_BASELINE[material] || 0)
+    if (!darkSurface && LIGHT_DENSITY_BASELINE[material] !== undefined) baseline = LIGHT_DENSITY_BASELINE[material]
     return adjustedDensity(adjustedDensity(tint.a, baseline), adjustment)
 }
 

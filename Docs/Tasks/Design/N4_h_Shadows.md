@@ -2,8 +2,8 @@
 
 ## Summary
 
-Shared directional shadows, built harness first and independent of any mode (landed 21 Dec). Shadow Theatre is built and
-a candidate; Canopy Cut is next.
+Shared directional shadows, built harness first and independent of any mode (landed 21 Dec). Shadow Theatre and
+Canopy Cut are built and candidates.
 Solid things cast through a depth map (a depth-only target, a compare sampler, a pass's depth bias: ABI 83); see-through
 things through a light map that keeps how much light gets past them and how high they stand. Both share one fit of the
 light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on a shelf, solid) are the first consumers.
@@ -17,6 +17,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
 - [What is built](#what-is-built)
 - [Shadow Theatre](#shadow-theatre)
 - [Two directional studies](#two-directional-studies)
+  - [Canopy Cut, fourth stage](#canopy-cut-fourth-stage)
 
 ## Scope and status
 
@@ -58,8 +59,11 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   disc, and small gaps shut in all round are filled (`CLOSED`). Since then each sheet counts for more near the floor
   (`NEAR_LAYERS`), so the contact is the darkest place, and a thread's gleam blends into its neighbours', which was a
   comb of bright and black lines (`THREADS_BLEND`). Costs 0.27 ms, 0.02 over the shadow's limit, in a frame of 1.60.
-  Left: two true openings in the loudest frame read as smudges, a flat fold like a sheet of card in one frame, dotted
-  rims (enlarged only).
+  **22 Dec: the light at 36 degrees, Fold Shade 50 %, high cloth paled less (`HIGH_LIGHTER` 0.25).** A shorter throw
+  that stays by the ribbon and is dense at the contact: blind, beside the committed look and a darker one, it won all
+  six frames and is the one the auditor would ship (`shadow_theatre/20261222_round22`, sets in `20261222_blind22`).
+  Left, all taste or enlarged only: broad middles could show more fold tone, a pale lip at the contacts, two true
+  openings in the loudest frame, dotted rims. Timing not repeated: the passes are the same.
 - [~] **Official cost at 4K** (21 Dec, two rounds in turn at one moment of `human_heavy1`, card at 2.6-2.8 GHz,
   `cost/20261221_shadow_4k`): Shadow Theatre 1.59 ms (limit 2.4), without shadow 1.34 (the shadow is 0.25, at its
   limit), without cloth 1.38, from the side 1.39, preset 1 1.71 (1.98 with cloth), preset 5 1.81. A second moment is in
@@ -83,7 +87,9 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
   Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, related tests only
   (operator, 21 Dec: no whole suite).
-- [ ] **Canopy Cut** ([study](#two-directional-studies)): Kelp's light grid first at 3x, else the depth map.
+- [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
+      stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
+      for](#canopy-cut-fourth-stage).
 - [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no. Ideas beside it, not promised:
   a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one line; curve editors using
   the free height below them.
@@ -111,7 +117,7 @@ Read from the plates on 21 Dec, before any code.
 | Host | Limits it takes | What the host has left | Ceiling at 4K, RTX 4090 |
 | --- | --- | --- | --- |
 | Waveform | 1 pass (2 with the strays), 1 target, 1 sampler on the floor | about 28 of 128 passes, 6 of 12 targets, 12 of 16 floor samplers | shadow 0.25 ms; the whole mode 2.4 ms, today's dearest preset |
-| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 7 of its 16 | 49 of 128 passes, 6 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
+| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 6 of its 16 | 83 of 128 passes (it uses 45), 5 of 12 targets (10 of 12 with opaque bubbles and FSR) | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
 
 Off, neither host has the pass, the target or the sampler.
 
@@ -285,9 +291,8 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   habitat against the [operator-selected
   goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png).
 - [~] **Canopy Cut, first stage** (21 Dec, a candidate: the depth map, judged at 3x beside the plate, no official
-  timing). The shelf is built beside the habitat and nothing asks for it: `LOOK` in
-  `rendering/native/extruded_bubble_shelf.py` is None. Stills and the 3x sheet:
-  `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261221_first_picture/`.
+  timing). Its verdict on the light grid stands; its look is replaced by the second stage below. Stills and the 3x
+  sheet: `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261221_first_picture/`.
   - **Today's light grid cannot hold a leaf's shadow.** Its columns fan from one place at 0.87 degrees each: on the
     shelf, 17.5 units below, a column is 0.27 units straight down, 0.53 where the light leans 45 degrees and 1.3 where
     it rakes in at 27. A blade is about 0.9 units wide. At 3x the shelf shows two pale smudges and no blade.
@@ -306,3 +311,65 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
     and a sun in the frame would throw the shadows at the camera); the plate's shadows curve and spread, ours run
     straighter and closer together; the caustics on the rock are paler; blades are darker and less yellow; the sun
     stands at 21 degrees, lower than refraction allows (about 41). The rock and the tufts do not cast.
+- [~] **Canopy Cut, second stage** (21 Dec, a candidate: judged at 3x beside the plate, no official timing). How it
+  works: [The sunlit shelf](../../Reference/Extruded_Bubble/Kelp_Habitat.md#the-sunlit-shelf). Stills and sheets:
+  `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261221_second_stage/`.
+  - **Controls:** Ground (Valley or Shelf), then Sun Height, Leaf Shadows, Shadow Softness, Stone Colour, Caustics and
+    Caustic Size with the shelf alone. Ledge Clearness was dropped: Haze already does it. Preset "Canopy Cut" is
+    authored; it reacts through the mode's bubbles, rays and current as they were.
+  - **Closed:** the sun's glow and the bright surface; blades that wind, spread and are lit through; curving
+    shadows that fan over the ledge; brighter caustics; warm pale stone; a broken front edge.
+  - **Cost by count:** the light grid's two passes are gone, the map's two come in. Leaf Shadows at 0 leaves no map,
+    pass or sampler. The ten earlier presets draw the same to the pixel.
+  - **Still short of the plate:** our shadows are thinner and fewer, so the ledge's middle stays emptier; our blades are
+    wider and fewer to a stalk, with plainer veins; the surface has no large clear windows of sky (tried as flat
+    patches: they read as ice floes); the ledge's far end sinks into the water sooner; the big bubble's rim is thinner
+    and less bright; the bead columns are finer and more even. The rock itself does not cast.
+- [~] **Canopy Cut, third stage** (22 Dec, a candidate, after both audits rejected the second; its own were passed as a
+  candidate). **4K timing:** 4.4 to 4.7 ms a frame, p90 5.1 to 5.6 (Vulkan, 3840 x 2160, `anything_mixed2`,
+  `native_stream_cost.py`, two rounds in turn), beside Kelp Cathedral's 4.8 and 5.5 on the same take. Stills and crops
+  before and after: `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261222_third_stage/`.
+  - **Shelf with DLSS or FSR was refused by the core**: its settings named a pass its program lacks. Fixed where they
+    are made, and either ground is now admitted by the core at every render method in a test.
+  - **The picture**: one stand from one crevice, stalks unbroken into their blades; shadows in broad lenses that fan
+    from its foot, blue-grey; a few chipped slabs and boulders with stone that is not drawn out down their sides; a
+    clean far edge with no band behind it; the shadow on a blade smooth.
+  - **Causes removed**: dark rhombi were cracks narrower than the ground's grid, one node each; glowing dots were the
+    preset's few specks and the leaves' margin beads; hairlines were the stone tile's straight splits.
+  - **Controls**: the Studio hides on the shelf what it does not read, and shows the valley's rows under Deep Light.
+  - **Still short of the plate**: caustics are a more regular net; the surface has no large clear windows; the big
+    bubble's rim is thinner; the bead columns are finer; the shadows run flatter than the plate's wide fan; the ledge's
+    far right fades into the water; our blades twist less. The rock itself does not cast.
+  - **Left in the picture**: a small serrated patch in the shaded rock fold near (830, 2060) of the 4K still, and a fine
+    dither in the shadows' soft edges at 3x.
+  - **Side defect, cause not found**: lone pure black pixels, 2 in one turned view at 1672 x 936, none there with Bead
+    Chains at 0, none in the final 4K still. The beads' glass is suspected; it is shared with the other presets, where
+    this was not looked for beyond one still of the valley (none).
+
+### Canopy Cut, fourth stage
+
+From the two independent audits of the third (22 Dec), most important first. Scores against the plate: far edge and
+light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.5, front rock and water surface 5.
+
+- [ ] **FSR breaks the picture; DLSS holds.** The water surface smears into streaks at (1500-1920, 250-550) of the 4K
+  still and blade edges turn to teeth near (655, 1060). Suspects first: the motion and the reactive mask of the surface
+  and the blades.
+- [ ] **Caustics**: a closed net of equal cells reads as cracked tile. Broken, clustered light, scale that varies, whole
+  quiet regions.
+- [ ] **Water surface**: busy speckle. A few large bright windows in calm dark water, longer swells; not flat grey
+  patches.
+- [ ] **The stand's silhouette and its shadow**: separate ribbons with repeated pinched twists, two or three tips
+  leaving the top of the frame, fewer near-black patches (1230, 790); the shadow then fans to the lower right instead of
+  lying in level bands.
+- [ ] **Front ledge**: crisp, layered, undercut and warm; the second stage's pitting back; the serrated fold at (830,
+  2060) gone.
+- [ ] **Hero bubble** about 11 % of the frame's width, against dark water; bead columns fewer, clumped, spreading at the
+  surface.
+- [ ] **Water Surface is hidden on the shelf but still changes what the bubbles mirror** (`uWavelets` reaches the mirror
+  cube): send it as drawn on the shelf, and test that the stored value then changes nothing.
+- [ ] **Shadow taps on blades and stalks ignore 3D Detail** (16 at every tier; the rock's follow it): take the tier's,
+  judged by eye at the lower tiers.
+- [ ] **The map's fit counts the shadow's fan for the stalk's height only**, not the blade's: no shadow is lost today,
+  by slack. Correct the bound and its test before the fan grows.
+- [ ] Lone black pixels: also one at (960, 678) of `from_behind.png`. Find the source (a NaN would spread through
+  bloom and upscaling); a pale shell stands outside the block's right edge in the same view.

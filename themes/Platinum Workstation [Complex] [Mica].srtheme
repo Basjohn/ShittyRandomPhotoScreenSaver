@@ -5,1152 +5,1152 @@
   "backdrop": {
     "mode": "mica",
     "tint": [
-      210,
-      213,
-      217,
-      216
+      226,
+      229,
+      238,
+      238
     ]
   },
   "colors": {
     "window.dialog_glass": [
-      210,
-      213,
-      217,
-      84
+      241,
+      243,
+      248,
+      96
     ],
     "window.titlebar.surface": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       150
     ],
     "window.titlebar.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "window.titlebar.button.surface": [
-      225,
-      228,
-      230,
+      253,
+      253,
+      255,
       0
     ],
     "window.titlebar.button.hover": [
-      205,
-      214,
-      226,
+      212,
+      222,
+      242,
       188
     ],
     "window.titlebar.button.pressed": [
-      191,
-      204,
-      220,
+      186,
+      203,
+      236,
       218
     ],
     "window.titlebar.close.hover": [
-      205,
-      214,
-      226,
+      190,
+      73,
+      86,
       230
     ],
     "navigation.sidebar.surface": [
-      218,
-      221,
-      224,
-      242
+      253,
+      253,
+      255,
+      64
     ],
     "navigation.tab.surface": [
-      218,
-      221,
-      224,
-      255
+      253,
+      253,
+      255,
+      150
     ],
     "navigation.tab.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "navigation.tab.hover_surface": [
       212,
-      220,
-      230,
-      255
+      222,
+      242,
+      235
     ],
     "navigation.tab.hover_text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "navigation.tab.selected_surface": [
-      205,
-      214,
-      226,
+      40,
+      70,
+      138,
       255
     ],
     "navigation.tab.selected_text": [
-      23,
-      31,
-      39,
+      255,
+      255,
+      255,
       255
     ],
     "navigation.subtab.surface": [
-      225,
-      228,
-      230,
-      255
+      241,
+      243,
+      248,
+      230
     ],
     "navigation.subtab.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "navigation.subtab.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       255
     ],
     "navigation.subtab.hover_surface": [
       212,
-      220,
-      230,
-      255
+      222,
+      242,
+      230
     ],
     "navigation.subtab.selected_surface": [
-      205,
-      214,
-      226,
-      255
+      186,
+      203,
+      236,
+      230
     ],
     "bucket.closed.surface": [
-      225,
-      228,
-      230,
-      255
+      241,
+      243,
+      248,
+      235
     ],
     "bucket.closed.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "bucket.closed.border": [
-      56,
-      89,
-      151,
-      165
+      44,
+      76,
+      144,
+      225
     ],
     "bucket.closed.hover_surface": [
       212,
-      220,
-      230,
+      222,
+      242,
       242
     ],
     "bucket.closed.hover_border": [
-      212,
-      220,
-      230,
+      44,
+      76,
+      144,
       205
     ],
     "bucket.open.surface": [
-      210,
-      213,
-      217,
-      255
+      186,
+      203,
+      236,
+      250
     ],
     "bucket.open.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "bucket.open.border": [
-      56,
-      89,
-      151,
-      215
+      44,
+      76,
+      144,
+      255
     ],
     "bucket.open.hover_surface": [
       212,
-      220,
-      230,
+      222,
+      242,
       246
     ],
     "content.surface": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       0
     ],
     "panel.group.surface": [
-      225,
-      228,
-      230,
-      242
+      253,
+      253,
+      255,
+      165
     ],
     "panel.subsection.surface": [
-      229,
-      232,
-      234,
-      242
+      241,
+      243,
+      248,
+      150
     ],
     "panel.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       255
     ],
     "text.primary": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "text.disabled": [
-      134,
-      139,
-      144,
+      108,
+      114,
+      130,
       255
     ],
     "text.secondary": [
-      53,
+      52,
       60,
-      67,
+      78,
       255
     ],
     "text.tertiary": [
-      81,
-      87,
-      93,
+      66,
+      74,
+      92,
       255
     ],
     "text.helper": [
-      53,
+      52,
       60,
-      67,
+      78,
       255
     ],
     "text.helper_disabled": [
-      134,
-      139,
-      144,
+      108,
+      114,
+      130,
       255
     ],
     "control.input.surface": [
-      225,
-      228,
-      230,
+      253,
+      253,
+      255,
       255
     ],
     "control.input.hover_surface": [
-      206,
-      214,
+      212,
       222,
+      242,
       255
     ],
     "control.input.focus_surface": [
-      222,
-      220,
-      228,
+      186,
+      203,
+      236,
       255
     ],
     "control.input.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "control.input.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       255
     ],
     "control.input.disabled_text": [
-      134,
-      139,
-      144,
-      125
+      108,
+      114,
+      130,
+      255
     ],
     "control.input.disabled_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       255
     ],
     "control.stepper.surface": [
-      225,
-      228,
+      226,
       230,
+      239,
       255
     ],
     "control.stepper.hover_surface": [
       212,
-      220,
-      230,
+      222,
+      242,
       255
     ],
     "control.stepper.pressed_surface": [
-      191,
-      204,
-      220,
+      186,
+      203,
+      236,
       255
     ],
     "control.stepper.disabled_surface": [
-      225,
-      228,
+      226,
       230,
+      239,
       255
     ],
     "combo.popup.surface": [
-      210,
-      213,
-      217,
-      255
+      253,
+      253,
+      255,
+      240
     ],
     "combo.popup.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       255
     ],
     "combo.popup.selection_surface": [
-      122,
-      86,
-      142,
+      186,
+      203,
+      236,
       62
     ],
     "combo.popup.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "combo.popup.selection_text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "tooltip.surface": [
-      210,
-      213,
-      217,
-      255
+      253,
+      253,
+      255,
+      246
     ],
     "tooltip.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "tooltip.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       220
     ],
     "control.list.surface": [
-      225,
-      228,
-      230,
-      255
+      253,
+      253,
+      255,
+      235
     ],
     "control.list.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "control.list.border": [
-      56,
-      89,
-      151,
-      165
+      44,
+      76,
+      144,
+      230
     ],
     "control.list.selected_surface": [
-      205,
-      214,
-      226,
-      255
+      186,
+      203,
+      236,
+      235
     ],
     "control.list.selected_accent": [
-      110,
-      77,
-      128,
+      104,
+      58,
+      136,
       255
     ],
     "control.list.hover_surface": [
       212,
-      220,
-      230,
-      255
+      222,
+      242,
+      190
     ],
     "control.button.surface": [
-      225,
-      228,
-      230,
-      255
+      253,
+      253,
+      255,
+      245
     ],
     "control.button.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "control.button.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       255
     ],
     "control.button.hover_surface": [
       212,
-      220,
-      230,
-      255
+      222,
+      242,
+      230
     ],
     "control.button.pressed_surface": [
-      191,
-      204,
-      220,
-      255
+      186,
+      203,
+      236,
+      230
     ],
     "control.button.pressed_border": [
-      191,
-      204,
-      220,
+      44,
+      76,
+      144,
       205
     ],
     "control.setup_action.surface": [
-      225,
-      228,
-      230,
-      255
+      241,
+      243,
+      248,
+      230
     ],
     "control.setup_action.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "control.setup_action.border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "control.setup_action.hover_surface": [
-      212,
-      220,
-      230,
+      202,
+      174,
+      226,
       230
     ],
     "control.setup_action.pressed_surface": [
-      191,
-      204,
-      220,
+      218,
+      196,
+      236,
       230
     ],
     "control.ghost_action.surface": [
-      218,
-      221,
-      224,
-      255
+      226,
+      230,
+      239,
+      230
     ],
     "control.ghost_action.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "control.ghost_action.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       100
     ],
     "control.ghost_action.hover_surface": [
       212,
-      220,
-      230,
-      255
+      222,
+      242,
+      230
     ],
     "control.ghost_action.hover_border": [
-      212,
-      220,
-      230,
+      44,
+      76,
+      144,
       140
     ],
     "control.ghost_action.pressed_surface": [
-      191,
-      204,
-      220,
+      186,
+      203,
+      236,
       230
     ],
     "control.ghost_action.disabled_text": [
-      134,
-      139,
-      144,
+      108,
+      114,
+      130,
       95
     ],
     "control.ghost_action.disabled_surface": [
-      122,
-      86,
-      142,
+      226,
+      230,
+      239,
       230
     ],
     "control.ghost_action.disabled_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       40
     ],
     "control.mode.surface": [
-      218,
-      221,
-      224,
+      253,
+      253,
+      255,
       255
     ],
     "control.mode.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "control.mode.border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "control.mode.hover_surface": [
       212,
-      220,
-      230,
+      222,
+      242,
       255
     ],
     "control.mode.checked_surface": [
-      219,
-      215,
-      225,
+      218,
+      196,
+      236,
       255
     ],
     "control.mode.checked_border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "control.mode.disabled_text": [
-      134,
-      139,
-      144,
+      108,
+      114,
+      130,
       255
     ],
     "control.mode.disabled_border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "control.checkbox.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "control.checkbox.indicator.surface": [
-      225,
-      228,
-      230,
+      241,
+      243,
+      248,
       205
     ],
     "control.checkbox.indicator.highlight_border": [
-      122,
-      86,
-      142,
-      195
+      44,
+      76,
+      144,
+      255
     ],
     "control.checkbox.indicator.right_shadow_border": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       175
     ],
     "control.checkbox.indicator.bottom_shadow_border": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       190
     ],
     "control.checkbox.checked.surface": [
-      205,
-      214,
-      226,
+      218,
+      196,
+      236,
       225
     ],
     "control.checkbox.checked.highlight_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       220
     ],
     "control.checkbox.checked.right_shadow_border": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       175
     ],
     "control.checkbox.checked.bottom_shadow_border": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       190
     ],
     "panel.group.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "panel.group.title_text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "sources.ratio.surface": [
-      225,
-      228,
-      230,
+      241,
+      243,
+      248,
       255
     ],
     "sources.ratio.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       255
     ],
     "sources.ratio.disabled_surface": [
-      122,
-      86,
-      142,
+      241,
+      243,
+      248,
       255
     ],
     "sources.ratio.disabled_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       255
     ],
     "sources.rss_input.surface": [
-      225,
-      228,
-      230,
+      241,
+      243,
+      248,
       220
     ],
     "sources.rss_input.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       170
     ],
     "sources.rss_input.focus_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       215
     ],
     "shadow.direction.surface": [
-      218,
-      221,
-      224,
+      226,
+      230,
+      239,
       228
     ],
     "shadow.direction.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       220
     ],
     "shadow.direction.hover_surface": [
       212,
-      220,
-      230,
+      222,
+      242,
       235
     ],
     "shadow.direction.hover_border": [
-      212,
-      220,
-      230,
+      44,
+      76,
+      144,
       255
     ],
     "shadow.direction.pressed_surface": [
-      191,
-      204,
-      220,
+      186,
+      203,
+      236,
       242
     ],
     "shadow.direction.checked_surface": [
-      219,
-      215,
-      225,
+      218,
+      196,
+      236,
       74
     ],
     "shadow.direction.checked_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       255
     ],
     "slider.groove.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       235
     ],
     "slider.groove.top_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       180
     ],
     "slider.groove.bottom_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       80
     ],
     "slider.fill.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       220
     ],
     "slider.fill.top_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       185
     ],
     "slider.fill.bottom_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       95
     ],
     "slider.handle.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       255
     ],
     "slider.handle.hover_border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "slider.handle.pressed_border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "slider.handle.disabled_surface": [
-      122,
-      86,
-      142,
+      226,
+      230,
+      239,
       255
     ],
     "slider.handle.active_border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "slider.recommended_mark": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       185
     ],
     "about.card.surface": [
-      225,
-      228,
-      230,
+      241,
+      243,
+      248,
       190
     ],
     "about.card.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       255
     ],
     "about.blurb.text": [
-      53,
+      52,
       60,
-      67,
+      78,
       255
     ],
     "about.hotkeys.text": [
-      53,
+      52,
       60,
-      67,
+      78,
       255
     ],
     "about.link.surface": [
-      225,
-      228,
+      226,
       230,
+      239,
       230
     ],
     "about.link.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "about.link.border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "about.link.hover_surface": [
-      212,
-      220,
-      230,
+      202,
+      174,
+      226,
       230
     ],
     "about.link.pressed_surface": [
-      191,
-      204,
-      220,
+      218,
+      196,
+      236,
       230
     ],
     "about.link.pressed_border": [
-      191,
-      204,
-      220,
+      114,
+      64,
+      146,
       215
     ],
     "about.more.surface": [
-      225,
-      228,
+      226,
       230,
+      239,
       230
     ],
     "about.more.text": [
-      23,
-      31,
-      39,
-      255
+      18,
+      24,
+      38,
+      230
     ],
     "about.more.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       165
     ],
     "about.more.hover_surface": [
       212,
-      220,
-      230,
+      222,
+      242,
       230
     ],
     "about.notice.surface": [
-      219,
-      215,
-      225,
+      218,
+      196,
+      236,
       225
     ],
     "about.notice.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "about.art.liquid": [
-      23,
-      31,
-      39,
+      44,
+      76,
+      144,
       255
     ],
     "popup.container.surface": [
-      210,
-      213,
-      217,
-      255
+      253,
+      253,
+      255,
+      246
     ],
     "popup.container.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       190
     ],
     "popup.icon.info": [
-      91,
-      179,
-      239,
+      61,
+      103,
+      154,
       255
     ],
     "popup.icon.warning": [
-      244,
-      188,
-      86,
+      155,
+      108,
+      30,
       255
     ],
     "popup.icon.error": [
-      234,
-      102,
-      115,
+      184,
+      59,
+      78,
       255
     ],
     "popup.icon.success": [
-      94,
-      204,
-      149,
+      54,
+      126,
+      83,
       255
     ],
     "popup.icon.question": [
-      180,
-      146,
-      246,
+      111,
+      82,
+      156,
       255
     ],
     "popup.title.text": [
-      23,
-      31,
-      39,
-      255
+      18,
+      24,
+      38,
+      245
     ],
     "popup.message.text": [
-      53,
+      52,
       60,
-      67,
-      255
+      78,
+      230
     ],
     "popup.button.surface": [
-      225,
-      228,
-      230,
-      255
+      241,
+      243,
+      248,
+      230
     ],
     "popup.button.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       195
     ],
     "popup.button.text": [
-      23,
-      31,
-      39,
-      255
+      18,
+      24,
+      38,
+      240
     ],
     "popup.button.hover_surface": [
       212,
-      220,
-      230,
-      255
+      222,
+      242,
+      230
     ],
     "popup.button.pressed_surface": [
-      191,
-      204,
-      220,
-      255
+      186,
+      203,
+      236,
+      230
     ],
     "popup.input.surface": [
-      225,
-      228,
-      230,
+      241,
+      243,
+      248,
       225
     ],
     "popup.input.border": [
-      56,
-      89,
-      151,
+      44,
+      76,
+      144,
       100
     ],
     "popup.input.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "popup.input.focus_border": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       255
     ],
     "swatch.hover_mix": [
-      122,
-      86,
-      142,
+      186,
+      203,
+      236,
       255
     ],
     "swatch.pressed_mix": [
-      122,
-      86,
-      142,
+      218,
+      196,
+      236,
       255
     ],
     "swatch.inner_highlight": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       30
     ],
     "swatch.inner_shade": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       35
     ],
     "swatch.border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       235
     ],
     "swatch.light_accent": [
-      122,
-      86,
-      142,
+      44,
+      76,
+      144,
       70
     ],
     "swatch.dark_accent": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       100
     ],
     "color_picker.window": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       255
     ],
     "color_picker.window_text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "color_picker.base": [
-      210,
-      213,
-      217,
+      253,
+      253,
+      255,
       255
     ],
     "color_picker.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "color_picker.button": [
-      225,
-      228,
-      230,
+      241,
+      243,
+      248,
       255
     ],
     "color_picker.button_text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "context.menu.surface": [
-      210,
-      213,
-      217,
-      255
+      253,
+      253,
+      255,
+      246
     ],
     "context.menu.border": [
-      23,
-      31,
-      39,
+      44,
+      76,
+      144,
       230
     ],
     "context.menu.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "context.menu.selected_surface": [
-      205,
-      214,
-      226,
-      255
+      186,
+      203,
+      236,
+      224
     ],
     "context.menu.disabled_text": [
-      134,
-      139,
-      144,
+      108,
+      114,
+      130,
       160
     ],
     "context.menu.separator": [
-      23,
-      31,
-      39,
+      44,
+      76,
+      144,
       165
     ],
     "context.submenu.surface": [
-      210,
-      213,
-      217,
-      255
+      253,
+      253,
+      255,
+      246
     ],
     "context.submenu.border": [
-      23,
-      31,
-      39,
+      44,
+      76,
+      144,
       230
     ],
     "context.submenu.text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "context.submenu.selected_surface": [
-      205,
-      214,
-      226,
-      255
+      186,
+      203,
+      236,
+      224
     ],
     "context.submenu.checked_text": [
-      23,
-      31,
-      39,
+      18,
+      24,
+      38,
       255
     ],
     "context.submenu.checked_surface": [
-      205,
-      214,
-      226,
-      255
+      186,
+      203,
+      236,
+      224
     ],
     "chrome.outer_border": [
-      122,
-      86,
-      142,
+      114,
+      64,
+      146,
       255
     ],
     "chrome.size_grip": [
-      122,
-      86,
-      142,
-      215
+      114,
+      64,
+      146,
+      230
     ]
   },
   "shadows": {
@@ -1159,10 +1159,10 @@
       "offset_x": 6.0,
       "offset_y": 8.0,
       "color": [
-        199,
-        198,
-        208,
-        70
+        54,
+        66,
+        100,
+        74
       ],
       "disabled_alpha_scale": 0.4
     },
@@ -1171,10 +1171,10 @@
       "offset_x": 5.0,
       "offset_y": 6.0,
       "color": [
-        199,
-        198,
-        208,
-        55
+        54,
+        66,
+        100,
+        59
       ],
       "disabled_alpha_scale": 0.4
     },
@@ -1183,10 +1183,10 @@
       "offset_x": 5.0,
       "offset_y": 6.0,
       "color": [
-        199,
-        198,
-        208,
-        64
+        54,
+        66,
+        100,
+        68
       ],
       "disabled_alpha_scale": 0.4
     },
@@ -1195,10 +1195,10 @@
       "offset_x": 3.0,
       "offset_y": 4.0,
       "color": [
-        199,
-        198,
-        208,
-        35
+        54,
+        66,
+        100,
+        37
       ],
       "disabled_alpha_scale": 0.4
     },
@@ -1207,46 +1207,46 @@
       "offset_x": 5.0,
       "offset_y": 6.0,
       "color": [
-        199,
-        198,
-        208,
-        61
+        54,
+        66,
+        100,
+        65
       ],
       "disabled_alpha_scale": 0.4
     },
     "text.section": {
       "blur_radius": 0.0,
-      "offset_x": 2.0,
-      "offset_y": 2.0,
+      "offset_x": 1.0,
+      "offset_y": 1.0,
       "color": [
-        199,
-        198,
-        208,
-        72
+        54,
+        66,
+        100,
+        22
       ],
       "disabled_alpha_scale": 0.4
     },
     "text.page": {
       "blur_radius": 0.0,
-      "offset_x": 2.0,
-      "offset_y": 3.0,
+      "offset_x": 1.0,
+      "offset_y": 1.0,
       "color": [
-        199,
-        198,
-        208,
-        81
+        54,
+        66,
+        100,
+        25
       ],
       "disabled_alpha_scale": 0.4
     },
     "text.title": {
       "blur_radius": 0.0,
-      "offset_x": 3.0,
-      "offset_y": 4.0,
+      "offset_x": 2.0,
+      "offset_y": 2.0,
       "color": [
-        199,
-        198,
-        208,
-        81
+        54,
+        66,
+        100,
+        27
       ],
       "disabled_alpha_scale": 0.4
     },
@@ -1255,10 +1255,10 @@
       "offset_x": 6.0,
       "offset_y": 8.0,
       "color": [
-        199,
-        198,
-        208,
-        56
+        54,
+        66,
+        100,
+        60
       ],
       "disabled_alpha_scale": 0.4
     },
@@ -1267,10 +1267,10 @@
       "offset_x": 4.0,
       "offset_y": 5.0,
       "color": [
-        199,
-        198,
-        208,
-        64
+        54,
+        66,
+        100,
+        68
       ],
       "disabled_alpha_scale": 0.4
     },
@@ -1279,10 +1279,10 @@
       "offset_x": 6.0,
       "offset_y": 8.0,
       "color": [
-        199,
-        198,
-        208,
-        52
+        54,
+        66,
+        100,
+        56
       ],
       "disabled_alpha_scale": 0.4
     },
@@ -1291,10 +1291,10 @@
       "offset_x": 0.0,
       "offset_y": 4.0,
       "color": [
-        199,
-        198,
-        208,
-        87
+        54,
+        66,
+        100,
+        93
       ],
       "disabled_alpha_scale": 0.4
     }
@@ -1303,39 +1303,30 @@
     "slider.groove.surface": {
       "stops": [
         {
-          "position": 0.0,
+          "position": 0,
           "color": [
-            210,
-            213,
-            217,
-            242
-          ]
-        },
-        {
-          "position": 0.35,
-          "color": [
-            218,
-            221,
-            224,
-            230
-          ]
-        },
-        {
-          "position": 0.65,
-          "color": [
-            225,
-            228,
+            226,
             230,
-            217
+            239,
+            255
           ]
         },
         {
-          "position": 1.0,
+          "position": 0.5,
           "color": [
-            212,
-            220,
-            230,
-            179
+            241,
+            243,
+            248,
+            255
+          ]
+        },
+        {
+          "position": 1,
+          "color": [
+            253,
+            253,
+            255,
+            255
           ]
         }
       ]
@@ -1343,30 +1334,21 @@
     "slider.fill.surface": {
       "stops": [
         {
-          "position": 0.0,
+          "position": 0,
           "color": [
-            60,
-            105,
-            161,
-            232
+            74,
+            110,
+            180,
+            255
           ]
         },
         {
-          "position": 0.5,
+          "position": 1,
           "color": [
             40,
-            90,
-            153,
-            220
-          ]
-        },
-        {
-          "position": 1.0,
-          "color": [
-            69,
-            89,
-            149,
-            198
+            70,
+            138,
+            255
           ]
         }
       ]
@@ -1376,27 +1358,27 @@
         {
           "position": 0.0,
           "color": [
-            122,
-            86,
-            142,
+            44,
+            76,
+            144,
             255
           ]
         },
         {
           "position": 0.85,
           "color": [
-            225,
-            228,
-            230,
+            241,
+            243,
+            248,
             255
           ]
         },
         {
           "position": 1.0,
           "color": [
-            210,
-            213,
-            217,
+            253,
+            253,
+            255,
             255
           ]
         }
@@ -1407,27 +1389,27 @@
         {
           "position": 0.0,
           "color": [
-            149,
-            120,
-            165,
+            114,
+            64,
+            146,
             255
           ]
         },
         {
           "position": 0.85,
           "color": [
-            122,
-            86,
-            142,
+            94,
+            48,
+            124,
             255
           ]
         },
         {
           "position": 1.0,
           "color": [
-            205,
-            214,
-            226,
+            186,
+            203,
+            236,
             255
           ]
         }
@@ -1438,18 +1420,18 @@
         {
           "position": 0.0,
           "color": [
-            122,
-            86,
-            142,
+            94,
+            48,
+            124,
             255
           ]
         },
         {
           "position": 1.0,
           "color": [
-            40,
-            90,
-            153,
+            186,
+            203,
+            236,
             255
           ]
         }
@@ -1460,27 +1442,27 @@
         {
           "position": 0.0,
           "color": [
-            122,
-            86,
-            142,
+            114,
+            64,
+            146,
             255
           ]
         },
         {
           "position": 0.85,
           "color": [
-            81,
-            88,
-            148,
+            94,
+            48,
+            124,
             255
           ]
         },
         {
           "position": 1.0,
           "color": [
-            40,
-            90,
-            153,
+            186,
+            203,
+            236,
             255
           ]
         }

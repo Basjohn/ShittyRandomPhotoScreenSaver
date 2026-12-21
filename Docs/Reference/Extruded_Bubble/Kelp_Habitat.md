@@ -18,6 +18,7 @@ mode draws as it always did and the control says why. The goal picture, the open
 - [Light and water](#light-and-water)
 - [The bubbles in it](#the-bubbles-in-it)
 - [Kelp before the eye](#kelp-before-the-eye)
+- [The sunlit shelf](#the-sunlit-shelf)
 - [Order in the frame](#order-in-the-frame)
 - [Controls](#controls)
 - [What others can take](#what-others-can-take)
@@ -34,8 +35,9 @@ mode draws as it always did and the control says why. The goal picture, the open
 | Packs (`eb_kelp_*.qsb`, `eb_shafts_kelp`, `eb_*_clear*`), member names (one name, `habitat`, for all four draws) | `rendering/native/extruded_bubble_shaders.py`; bake with `tools/eb_native_shaders.py --write` |
 | Passes, buffers, images, the variants | `rendering/native/extruded_bubble_program.py` (`variant_of`: samples, habitat, clear bubbles) |
 | Settings to values, the layout key, the current, the lens | `rendering/native/extruded_bubble_values.py` (`kelp_layout`, `kelp_current`, `kelp_counts`, `_placed_light`) |
+| The sunlit shelf: its texts; its settings, sun, map and passes | `rendering/gl_programs/extruded_bubble_shelf.py`; `rendering/native/extruded_bubble_shelf.py` (`shelf_shadow` says whether a scene stands on it, `shelf_of` reads the rest) |
 | Record fields (version 3) | `core/visualizer_engine/extruded_bubble_native_schema.py` |
-| Tests | `tests/test_extruded_bubble_kelp.py`, `tests/test_native_eb_shaders.py`, `tests/test_eb_native_placement.py` |
+| Tests | `tests/test_extruded_bubble_kelp.py`, `tests/test_extruded_bubble_shelf.py`, `tests/test_native_eb_shaders.py`, `tests/test_eb_native_placement.py` |
 
 Python sends the layout key, the current's four numbers and the settings. It builds no geometry and sends no mesh. With
 the habitat off the program has none of its passes, buffers or images, and the record's habitat fields are declared
@@ -158,22 +160,60 @@ Kelp stands all round the bubbles, so an eye that circles them passes through it
 
 The rock gives way under the eye in both.
 
+## The sunlit shelf
+
+Ground's second choice (21 Dec, a candidate; [N4.h](../../Tasks/Design/N4_h_Shadows.md), Canopy Cut): a pale ledge with
+one sparse stand of long winding blades, whose shadows lie across it with edges. It needs Sunlit Surface; under Deep
+Light the valley is drawn. The habitat's own texts are used with these parts of their own:
+
+- **Ground and stand.** `ground` and `plants` run the shelf's `kelpBank` (a slab that rises away from the eye to a clean
+  far edge, past which the ground falls out of sight) and `kelpRocks` (courses of a few great blocks down its broken
+  near left corner, and boulders before them). Up to 24 stalks grow from the one crevice there, two blades each at most,
+  and Kelp Density covers that stand. A stalk runs on up into its first blade and is that blade's midrib (`stalkAt`), so
+  nothing can come apart between them.
+- **Two directions of one sun.** What casts stands behind the ledge, to the side Light Source sets and as high as Sun
+  Height says. The water, rays and glass are lit from nearer the middle of the view and lower (`GLARE_TURN`,
+  `GLARE_HEIGHT`). With one real sun in the frame every shadow would run at the eye.
+- **What casts is not quite what stands there.** A far sun lays every shadow the same way and as narrow as the blade;
+  seen low over the ledge that is a bundle of lines. So each plant's shadow turns its own way round its foot
+  (`SHADOW_FAN`) and each blade's is wider than the blade, in lenses (`SHADOW_BROAD`). Both start from nothing at the
+  foot.
+- **The depth map** (2048 x 2048 at High 3D Detail, 1024 at the lowest, its taps fewer too; `shelf_map`) takes the place
+  of the light grid. Two passes draw the same bent stalks and blades from the sun. The rock reads it twice, once
+  compared and once for how far off the blade stands, so an edge widens with that distance; blades and stalks compare
+  only. Its fit takes settings alone, so nothing crawls with the camera or the music.
+- **Full shading rate** for the rock: a shadow's edge is a pixel wide.
+- **Relief tiles of its own**: the habitat's without the stone's few straight splits, which are long dark hairlines on
+  pale rock in open sun.
+- **DLSS and FSR** draw it as they draw the valley. The settings of the blurred near kelp stay out: it has no such pass,
+  and the core refuses a program with a setting for one.
+- **What it does not read** is hidden in the Studio while the shelf is drawn: Near Kelp, Rock Slopes, Fixed Light Place,
+  Opening Width and Water Surface (`extruded_bubble_adapter._extra_conditions`). Water Surface still reaches the
+  bubbles' mirror cube there (open, [fourth stage](../../Tasks/Design/N4_h_Shadows.md#canopy-cut-fourth-stage)).
+
+With clear bubbles the shelf is 45 passes, 7 targets and 5 images; with Leaf Shadows at 0 it is 43 and 6, no map and no
+sampler of it. The valley is 46, 6 and 6. The rock declares 6 pass samplers (4 without the shadow, 5 in the valley).
+
 ## Order in the frame
 
-The light grid, then leaves, stalks, rock, the backdrop, specks and the captured copy. `kelp_edges` then reads that
-copy, softens what is close to the eye and smooths the outlines, and the glass is drawn over it. Near things come first
-because each writes its depth, and the backdrop (surface, rays and all) is then worked out only where nothing stands.
-Among the stalks the nearest is drawn first (the light grid's first entry works the order out each frame, behind the
-plants in their buffer), and the rock's rows start from the eye's side. The blurred kelp comes last among the glass. The
-target is larger than the scene, so the edge pass keeps every look inside the scene's own rectangle (`u_scene_item`).
-The bubbles' mirror cube has no depth, so the kelp is not in it; a clear bubble mirrors the captured frame beside it
-instead.
+The light grid (on the shelf the two passes into its depth map), then leaves, stalks, rock, the backdrop, specks and the
+captured copy. `kelp_edges` then reads that copy, softens what is close to the eye and smooths the outlines, and the
+glass is drawn over it. Near things come first because each writes its depth, and the backdrop (surface, rays and all)
+is then worked out only where nothing stands. Among the valley's stalks the nearest is drawn first; the shelf draws its
+few in the order they stand in (the light grid's first entry works the order out each frame, behind the plants in their
+buffer), and the rock's rows start from the eye's side. The blurred kelp comes last among the glass. The target is
+larger than the scene, so the edge pass keeps every look inside the scene's own rectangle (`u_scene_item`). The bubbles'
+mirror cube has no depth, so the kelp is not in it; a clear bubble mirrors the captured frame beside it instead.
 
 ## Controls
 
 Kelp Habitat (on or off), Kelp Density, Kelp Height, Leaf Size, Kelp Colour, Leaf Glow, Current, Phrase Bend, Hit
 Flutter, Near Kelp, Rock Slopes, Boulders and Layout (24 arrangements). Only Layout, Rock Slopes, Boulders and Kelp
 Height settle the habitat again; the rest are read as it is drawn.
+
+Ground (Valley or Shelf) also settles it. Shelf has six more, shown only with it: Sun Height, Leaf Shadows, Shadow
+Softness, Stone Colour, Caustics and Caustic Size. Under Deep Light the valley is drawn whatever Ground holds, so its
+Near Kelp and Rock Slopes show there.
 
 Made for it and open to every preset, each on its own: Fixed Light Place and its Opening Width (light), Water Surface
 and Murk (water), Atmosphere (glass), Lane Count and Stream Wander (bubbles). None switches another on; the kelp's

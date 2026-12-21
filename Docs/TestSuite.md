@@ -162,21 +162,26 @@ plant rooted on the rock and out of the bubbles' way, the home view in open wate
 move, leaves that stay on their bent stalk, density that grows the stands one by one, light that only ever lessens
 behind what stands in it, kelp in the eye's way that withers or keeps its place and crown, relief tiles that repeat,
 what settles it again and what never does, the fixed light's place, every gain as a control of its own that rests
-undrawn, and a program without it that has none of it. `test_visual_controls.py` covers the shared visual controls: spec
-admission (order, clamp, normalise, wrap), real mouse/keyboard gestures (a range handle never passes the other, stacked
-handles follow the drag, corner/centre and spoke snapping, clamping outside), wheel ignored, and the spec builder's
-build/load/collect with one save per gesture (negative control: saving on the live signal fails it). Widgets are never
-shown. `test_visualizer_mode_settings_spec.py` requires exact coverage of every registered original mode and exercises
-their real lazy Settings bodies, canonical model/default admission, conditional rows and actual consumer routes.
-`test_bubble_spec_ui.py` replaces the retired fake-widget Bubble binding checks with real-body tests for all nine
-drift/Swirl choices, silent hydration, one-time gradient migration, ghost conditions, labels/quantization and external
-accessory ownership. `test_bubble_spec_runtime.py` counts one application per existing consumer and checks stored versus
-runtime bounds. `test_bubble_parity_capture.py` proves full replay observation is non-mutating and detects trail, extra,
-protected-event and fade differences that position-only comparisons miss. `tools.visualizer_replay.bubble_parity` saves
-native-recording full-frame fingerprints, source/settings provenance and actual GPU stills, then fails on drift against
-a separately saved frozen-settings run. This is deterministic output evidence, not physical display cadence or audible
-latency. Existing lazy-body/preset/resource checks retain zero unopened bodies, canonical Custom saves and reusable
-renderer data ownership.
+undrawn, and a program without it that has none of it. `test_extruded_bubble_shelf.py` covers its sunlit shelf (Ground):
+nothing of it in a scene off it, no map without Leaf Shadows, no light grid beside the map, blades cast before anything
+reads them, the rock at full shading rate under VRS, what settles the ground again, the sun where its settings put it,
+every blade that can shadow the ledge inside the map, each ground drawn with its own packs, Kelp Density growing its one
+stand, no blurred near kelp, a map that follows 3D Detail and the rows the Studio shows on each ground.
+`test_visual_controls.py` covers the shared visual controls:
+spec admission (order, clamp, normalise, wrap), real mouse/keyboard gestures (a range handle never passes the other,
+stacked handles follow the drag, corner/centre and spoke snapping, clamping outside), wheel ignored, and the spec
+builder's build/load/collect with one save per gesture (negative control: saving on the live signal fails it). Widgets
+are never shown. `test_visualizer_mode_settings_spec.py` requires exact coverage of every registered original mode and
+exercises their real lazy Settings bodies, canonical model/default admission, conditional rows and actual consumer
+routes. `test_bubble_spec_ui.py` replaces the retired fake-widget Bubble binding checks with real-body tests for all
+nine drift/Swirl choices, silent hydration, one-time gradient migration, ghost conditions, labels/quantization and
+external accessory ownership. `test_bubble_spec_runtime.py` counts one application per existing consumer and checks
+stored versus runtime bounds. `test_bubble_parity_capture.py` proves full replay observation is non-mutating and detects
+trail, extra, protected-event and fade differences that position-only comparisons miss.
+`tools.visualizer_replay.bubble_parity` saves native-recording full-frame fingerprints, source/settings provenance and
+actual GPU stills, then fails on drift against a separately saved frozen-settings run. This is deterministic output
+evidence, not physical display cadence or audible latency. Existing lazy-body/preset/resource checks retain zero
+unopened bodies, canonical Custom saves and reusable renderer data ownership.
 
 Neon Lake (`shockwave_grid`) is operator-accepted; its historical closure required actual rendered horizon/depth and
 size/DPR evidence. Future visual/temporal changes to star/celestial response, terrain reactivity or water must still be
@@ -1366,6 +1371,9 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_studio_scene_theme_independence.py` — every registered Studio's scene pixels are the same under the
   darkest and the lightest shipped Settings theme, within the multisample noise (control: without the viewport's
   scene backing the theme leaks into Bubble's and Spectrum's scenes).
+- `tests/test_window_edge_see_through_corners.py` — the window edge both windows share: where the system rounds the
+  window, the border fills to its curve with a concentric inner edge and a borderless window is left as its content;
+  where it does not, everything outside the painted border is see-through.
 - `tests/test_studio_chrome.py` — the Studio wears Settings' chrome through Settings' owners: frameless window, the
   shell's title bar and the forged edge painted by Settings' own painter; Normal / Acrylic / Glass follow the active
   theme through the shared backdrop mapping (Settings uses it too); card borders stroke one continuous path (control:

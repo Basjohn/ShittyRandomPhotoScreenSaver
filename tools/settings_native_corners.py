@@ -19,6 +19,7 @@ Measurement-only parameters (never product settings, never environment variables
   every width is captured from the same shown window. ``--border-growth centre|outward``.
 * ``--region-before-accent``: a native rounded region (``CreateRoundRectRgn``, nominal radius) is set on the measured
   HWND immediately BEFORE its AccentPolicy call, so Accent is enabled on an already-regioned window.
+* ``--painted-corners``: the corners as painted where the system does not round windows itself (before 22 Dec 2026).
 * ``--qt-scale-factor``: Qt rasterises at ``screen DPR x factor`` (Qt's own high-DPI scale) to emulate another DPR on
   the real monitor; the painted corner pixels are Qt's at that DPR, while DWM (shadow, blur kernel) stays at the
   monitor's real DPI. Reported as emulated, never as a measured monitor.
@@ -359,7 +360,7 @@ class _NoSettingsPresence:
 def capture(label, material, dark_theme=None, light_theme=None, text_evidence=False, page="sources",
             single_theme=None, dark_background=None, light_background=None, background_pole="both",
             window="settings", extra_border_device_px=(0.0,), border_growth="centre", region_before_accent=False,
-            qt_scale_factor=None, studio_mode="waveform_ribbon", retry_wait_s=20.0):
+            qt_scale_factor=None, studio_mode="waveform_ribbon", retry_wait_s=20.0, borderless=False, painted_corners=False):
     if sys.platform != "win32":
         raise RuntimeError("this gate requires a native Windows interactive desktop")
     if window not in ("settings", "studio"):
@@ -408,6 +409,8 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                and s.availableGeometry().height() >= WINDOW_LOGICAL_SIZE[1] + 200]
     if not screens:
         raise RuntimeError("no native screen can display all four corners at the minimum window size")
+    # Never on the primary display while another can take it: the operator works there.
+    screens = [s for s in screens if s != app.primaryScreen()] or screens
     screen = max(screens, key=lambda s: s.availableGeometry().width() * s.availableGeometry().height())
     dpr_screen = float(screen.devicePixelRatio())
     out = artifact_paths.evidence_dir("settings", TOPIC, label)
@@ -428,6 +431,7 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                                 if qt_scale_factor else None),
               "parameters": {"extra_border_device_px": list(widths), "border_growth": border_growth,
                              "region_before_accent": bool(region_before_accent),
+                             "borderless": bool(borderless), "painted_corners": bool(painted_corners),
                              "studio_mode": studio_mode if window == "studio" else None},
               "placement_logical": list(placement), "cursor_logical": [cursor.x(), cursor.y()],
               "window_captures": 0, "background_captures": 0,
@@ -439,6 +443,10 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
     report["composition_control"] = ("region_before_accent" if region_before_accent else "current_shared_product_only")
     import core.windows.dwm_blur as native_backdrop
     import ui.studio.surface as studio_surface
+    import core.windows.dwm_corners as native_corners
+    original_rounding = native_corners.system_rounds_corners
+    if painted_corners:
+        native_corners.system_rounds_corners = edge_owner.system_rounds_corners = lambda: False
     original_accent_policy = native_backdrop._apply_accent_policy
     original_edge = edge_owner.paint_forged_window_edge
     original_geometry = studio_surface.initial_geometry
@@ -519,6 +527,7 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                 settings = SettingsManager(application="native_settings_corner_evidence", storage_base_dir=profile)
                 settings.set("sources.folders", [str(profile)])
                 settings.set("ui.last_tab_key", page)
+                settings.set("ui.settings_borderless", bool(borderless))
                 settings.set("ui.settings_theme_selection", f"file:{theme_path.name}")
                 selected = activate_persisted_settings_theme(settings, ROOT / "themes").resolution
                 if selected.used_fallback:
@@ -595,7 +604,9 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                     until = time.monotonic() + 1.8
                     while len(presented) < 3 and time.monotonic() < until:
                         _pump(app, 0.05)
-                    _pump(app, 0.2)
+                    # The Studio stays cloaked until its controller reveals it; here nobody else does.
+                    surfaces[0].reveal(force=True)
+                    _pump(app, 0.4)
                     report.setdefault("studio_frames_swapped_before_capture", []).append(len(presented))
                     hwnd = int(surfaces[0].window.winId())
                     dpr = float(surfaces[0].window.effectiveDevicePixelRatio())
@@ -744,6 +755,7 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
         StyledPopup.exec = old_popup
         native_backdrop._apply_accent_policy = original_accent_policy
         edge_owner.paint_forged_window_edge = original_edge
+        native_corners.system_rounds_corners = edge_owner.system_rounds_corners = original_rounding
         studio_surface.initial_geometry = original_geometry
         set_active_settings_theme(previous_theme)
     print(f"Native evidence: {out}", flush=True)
@@ -803,6 +815,9 @@ if __name__ == "__main__":
                         help="Experiment: native rounded region set immediately before the AccentPolicy call")
     parser.add_argument("--qt-scale-factor", type=float, help="Emulate DPR = monitor DPR x factor (Qt rasterisation)")
     parser.add_argument("--studio-mode", default="waveform_ribbon")
+    parser.add_argument("--borderless", action="store_true", help="With Borderless Settings on")
+    parser.add_argument("--painted-corners", action="store_true",
+                        help="The fallback of systems that do not round windows themselves (Windows 10)")
     args = parser.parse_args()
     capture(args.label, args.material, dark_theme=args.dark_theme, light_theme=args.light_theme,
             text_evidence=args.text_evidence, page=args.page, single_theme=args.theme,
@@ -810,4 +825,5 @@ if __name__ == "__main__":
             background_pole=args.background_pole, window=args.window,
             extra_border_device_px=args.extra_border_device_px, border_growth=args.border_growth,
             region_before_accent=args.region_before_accent,
-            qt_scale_factor=args.qt_scale_factor, studio_mode=args.studio_mode)
+            qt_scale_factor=args.qt_scale_factor, studio_mode=args.studio_mode,
+            borderless=args.borderless, painted_corners=args.painted_corners)

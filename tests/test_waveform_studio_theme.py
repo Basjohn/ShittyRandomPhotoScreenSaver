@@ -196,3 +196,25 @@ def test_trace_cards_and_the_transport_readout_wear_the_well(qt_app):
         assert QColor(skin["well"]) != QColor(skin["viewportBg"])
     finally:
         controller.close()
+
+
+def test_a_pale_pastel_fill_never_becomes_the_accent_over_a_real_colour():
+    """A near-white pastel has a high HLS saturation; darkened until it reads it is grey (22 Dec 2026)."""
+    from ui.studio.theme import _accent_of
+
+    pastel, colour, grey, panel = (1.0, .97, .92), (.72, .16, .09), (.4, .4, .4), (.95, .95, .95)
+    assert _accent_of([pastel, grey, colour], panel) == colour
+    assert _accent_of([pastel], panel) == pastel
+
+
+def test_on_a_pale_panel_the_selected_fill_is_a_clean_pastel_of_the_accent():
+    """Mixed into a pale panel of another hue, an accent turns grey: rose into mint is mauve (22 Dec 2026)."""
+    import colorsys
+
+    from ui.studio.theme import _mix, _saturation, _selection_wash
+
+    rose, mint, night = (.59, .08, .27), (.9, .96, .88), (.08, .09, .1)
+    wash = _selection_wash(rose, mint, True)
+    assert abs(colorsys.rgb_to_hls(*wash)[0] - colorsys.rgb_to_hls(*rose)[0]) < .01
+    assert _saturation(wash) > 1.5 * _saturation(_mix(mint, rose, .28))
+    assert _selection_wash(rose, night, False) == _mix(night, rose, .28)        # dark themes as before

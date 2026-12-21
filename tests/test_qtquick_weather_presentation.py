@@ -638,3 +638,14 @@ def test_weather_qml_and_registry_are_static_presentation_only() -> None:
     descriptor = ordinary_widget_family_component("weather")
     assert descriptor.qml_filename == "WeatherPresentation.qml"
     assert descriptor.presentation_model_kind == "WeatherPresentationModel"
+
+
+@pytest.mark.parametrize("ink, dark", (((24, 28, 36, 255), True), ((245, 246, 250, 255), False)))
+def test_the_detail_icons_follow_the_cards_ink(ink, dark):
+    """Pale glyphs vanish on a light card, which writes in dark ink."""
+    from dataclasses import replace
+
+    model = _model()[0]
+    model.apply_config(replace(model.config, text_color=ink))
+    for source in (model.rainIconSource, model.humidityIconSource, model.windIconSource):
+        assert source and ("/detail/dark/" in source) is dark

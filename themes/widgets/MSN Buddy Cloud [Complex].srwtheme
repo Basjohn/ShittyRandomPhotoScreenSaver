@@ -7,333 +7,333 @@
   "surface_material": "frosted",
   "colors": {
     "card.background": [
-      209,
-      230,
-      236,
-      242
+      251,
+      254,
+      255,
+      232
     ],
     "card.border": [
-      44,
-      118,
-      150,
+      14,
+      94,
+      128,
       255
     ],
     "card.text": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "context.menu.surface": [
-      179,
-      211,
-      223,
-      255
+      251,
+      254,
+      255,
+      246
     ],
     "context.menu.border": [
-      23,
-      31,
-      39,
+      14,
+      94,
+      128,
       230
     ],
     "context.menu.text": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "context.menu.selected_surface": [
-      194,
-      224,
-      234,
-      255
+      164,
+      215,
+      237,
+      224
     ],
     "context.menu.disabled_text": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       255
     ],
     "context.menu.separator": [
-      23,
-      31,
-      39,
+      14,
+      94,
+      128,
       165
     ],
     "context.submenu.surface": [
-      179,
-      211,
-      223,
-      255
+      251,
+      254,
+      255,
+      246
     ],
     "context.submenu.border": [
-      23,
-      31,
-      39,
+      14,
+      94,
+      128,
       230
     ],
     "context.submenu.text": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "context.submenu.selected_surface": [
-      194,
-      224,
-      234,
-      255
+      164,
+      215,
+      237,
+      224
     ],
     "context.submenu.checked_text": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "context.submenu.checked_surface": [
-      194,
-      224,
-      234,
-      255
+      164,
+      215,
+      237,
+      224
     ],
     "header.fill": [
-      194,
-      224,
-      234,
-      255
+      164,
+      215,
+      237,
+      230
     ],
     "header.border": [
-      44,
-      118,
-      150,
+      14,
+      94,
+      128,
       255
     ],
     "header.text": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "widget.panel": [
-      209,
-      230,
-      236,
+      251,
+      254,
+      255,
       255
     ],
     "widget.panel.alt": [
-      217,
-      235,
-      240,
-      242
+      237,
+      247,
+      252,
+      150
     ],
     "widget.outline": [
-      44,
-      118,
-      150,
+      14,
+      94,
+      128,
       255
     ],
     "widget.separator": [
-      44,
-      118,
-      150,
-      165
+      14,
+      94,
+      128,
+      225
     ],
     "widget.icon": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "widget.muted": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       255
     ],
     "widget.accent": [
-      162,
-      69,
-      43,
+      168,
+      60,
+      28,
       255
     ],
     "widget.gradient.start": [
-      179,
-      211,
-      223,
-      242
-    ],
-    "widget.gradient.middle": [
-      209,
-      230,
-      236,
-      217
-    ],
-    "widget.gradient.end": [
-      203,
-      229,
+      219,
       237,
-      179
-    ],
-    "media.transport.surface": [
-      209,
-      230,
-      236,
+      246,
       255
     ],
+    "widget.gradient.middle": [
+      237,
+      247,
+      252,
+      255
+    ],
+    "widget.gradient.end": [
+      251,
+      254,
+      255,
+      255
+    ],
+    "media.transport.surface": [
+      251,
+      254,
+      255,
+      245
+    ],
     "media.transport.border": [
-      44,
-      118,
-      150,
+      14,
+      94,
+      128,
       255
     ],
     "media.transport.separator": [
-      44,
-      118,
-      150,
-      165
+      14,
+      94,
+      128,
+      225
     ],
     "media.transport.icon": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "media.mute.surface": [
-      195,
-      221,
-      230,
+      251,
+      254,
+      255,
       255
     ],
     "media.mute.border": [
-      222,
-      96,
-      59,
+      200,
+      74,
+      32,
       255
     ],
     "media.mute.inner_border": [
-      44,
-      118,
-      150,
+      14,
+      94,
+      128,
       235
     ],
     "media.mute.icon": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "media.mute.muted_icon": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       255
     ],
     "media.volume.track": [
-      209,
-      230,
-      236,
+      251,
+      254,
+      255,
       255
     ],
     "media.volume.fill": [
-      162,
-      69,
-      43,
+      168,
+      60,
+      28,
       255
     ],
     "media.volume.outline": [
-      44,
-      118,
-      150,
+      14,
+      94,
+      128,
       235
     ],
     "media.progress.track": [
-      217,
-      235,
-      240,
-      242
+      14,
+      94,
+      128,
+      71
     ],
     "media.progress.fill": [
-      162,
-      69,
-      43,
+      168,
+      60,
+      28,
       255
     ],
     "media.progress.glow": [
-      162,
-      69,
-      43,
+      168,
+      60,
+      28,
       184
     ],
     "media.progress.shadow": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       143
     ],
     "abandonment_issues.accent": [
-      162,
-      69,
-      43,
+      168,
+      60,
+      28,
       255
     ],
     "gmail.sender": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       255
     ],
     "gmail.read_sender": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       255
     ],
     "gmail.read_subject": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "gmail.timestamp": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       255
     ],
     "reddit.age": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       255
     ],
     "reddit2.age": [
-      52,
-      61,
-      68,
+      38,
+      66,
+      82,
       255
     ],
     "context.menu.indicator.border": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "context.menu.indicator.fill": [
-      162,
-      69,
-      43,
+      168,
+      60,
+      28,
       255
     ],
     "context.submenu.indicator.border": [
-      23,
-      31,
-      39,
+      10,
+      32,
+      44,
       255
     ],
     "context.submenu.indicator.fill": [
-      162,
-      69,
-      43,
+      168,
+      60,
+      28,
       255
     ]
   }

@@ -106,6 +106,7 @@ Rectangle {
         additionalOpacityAdjust: bar.materialChildOpacityAdjust
         sourceTextColor: bar.materialTextColor
         forceFlat: bar.materialMode === "normal"
+        followsCard: bar.materialMode === "inherit"
         fillColor: bar.effectiveSurfaceColor
         cornerRadius: bar.radius
         // Volume child behaviour: no text panel and 40% semantic tint alpha.

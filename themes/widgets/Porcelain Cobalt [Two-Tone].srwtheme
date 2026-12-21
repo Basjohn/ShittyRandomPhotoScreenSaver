@@ -1,0 +1,340 @@
+{
+  "format": "srpss.widget-theme",
+  "schema_version": 3,
+  "theme_id": "mirror:file:Porcelain Cobalt [Two-Tone] [Frosted].srtheme",
+  "name": "Porcelain Cobalt [Two-Tone]",
+  "linked_settings_theme_id": "file:Porcelain Cobalt [Two-Tone] [Frosted].srtheme",
+  "surface_material": "frosted",
+  "colors": {
+    "card.background": [
+      253,
+      254,
+      255,
+      232
+    ],
+    "card.border": [
+      20,
+      64,
+      178,
+      255
+    ],
+    "card.text": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "context.menu.surface": [
+      253,
+      254,
+      255,
+      246
+    ],
+    "context.menu.border": [
+      20,
+      64,
+      178,
+      230
+    ],
+    "context.menu.text": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "context.menu.selected_surface": [
+      190,
+      210,
+      247,
+      224
+    ],
+    "context.menu.disabled_text": [
+      44,
+      58,
+      98,
+      255
+    ],
+    "context.menu.separator": [
+      20,
+      64,
+      178,
+      165
+    ],
+    "context.submenu.surface": [
+      253,
+      254,
+      255,
+      246
+    ],
+    "context.submenu.border": [
+      20,
+      64,
+      178,
+      230
+    ],
+    "context.submenu.text": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "context.submenu.selected_surface": [
+      190,
+      210,
+      247,
+      224
+    ],
+    "context.submenu.checked_text": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "context.submenu.checked_surface": [
+      190,
+      210,
+      247,
+      224
+    ],
+    "header.fill": [
+      190,
+      210,
+      247,
+      230
+    ],
+    "header.border": [
+      20,
+      64,
+      178,
+      255
+    ],
+    "header.text": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "widget.panel": [
+      253,
+      254,
+      255,
+      255
+    ],
+    "widget.panel.alt": [
+      243,
+      247,
+      254,
+      150
+    ],
+    "widget.outline": [
+      20,
+      64,
+      178,
+      255
+    ],
+    "widget.separator": [
+      20,
+      64,
+      178,
+      225
+    ],
+    "widget.icon": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "widget.muted": [
+      44,
+      58,
+      98,
+      255
+    ],
+    "widget.accent": [
+      24,
+      64,
+      164,
+      255
+    ],
+    "widget.gradient.start": [
+      230,
+      237,
+      249,
+      255
+    ],
+    "widget.gradient.middle": [
+      243,
+      247,
+      254,
+      255
+    ],
+    "widget.gradient.end": [
+      253,
+      254,
+      255,
+      255
+    ],
+    "media.transport.surface": [
+      253,
+      254,
+      255,
+      245
+    ],
+    "media.transport.border": [
+      20,
+      64,
+      178,
+      255
+    ],
+    "media.transport.separator": [
+      20,
+      64,
+      178,
+      225
+    ],
+    "media.transport.icon": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "media.mute.surface": [
+      253,
+      254,
+      255,
+      255
+    ],
+    "media.mute.border": [
+      158,
+      108,
+      20,
+      255
+    ],
+    "media.mute.inner_border": [
+      20,
+      64,
+      178,
+      235
+    ],
+    "media.mute.icon": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "media.mute.muted_icon": [
+      44,
+      58,
+      98,
+      255
+    ],
+    "media.volume.track": [
+      253,
+      254,
+      255,
+      255
+    ],
+    "media.volume.fill": [
+      24,
+      64,
+      164,
+      255
+    ],
+    "media.volume.outline": [
+      20,
+      64,
+      178,
+      235
+    ],
+    "media.progress.track": [
+      20,
+      64,
+      178,
+      71
+    ],
+    "media.progress.fill": [
+      24,
+      64,
+      164,
+      255
+    ],
+    "media.progress.glow": [
+      24,
+      64,
+      164,
+      184
+    ],
+    "media.progress.shadow": [
+      44,
+      58,
+      98,
+      143
+    ],
+    "abandonment_issues.accent": [
+      24,
+      64,
+      164,
+      255
+    ],
+    "gmail.sender": [
+      44,
+      58,
+      98,
+      255
+    ],
+    "gmail.read_sender": [
+      44,
+      58,
+      98,
+      255
+    ],
+    "gmail.read_subject": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "gmail.timestamp": [
+      44,
+      58,
+      98,
+      255
+    ],
+    "reddit.age": [
+      44,
+      58,
+      98,
+      255
+    ],
+    "reddit2.age": [
+      44,
+      58,
+      98,
+      255
+    ],
+    "context.menu.indicator.border": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "context.menu.indicator.fill": [
+      24,
+      64,
+      164,
+      255
+    ],
+    "context.submenu.indicator.border": [
+      13,
+      25,
+      58,
+      255
+    ],
+    "context.submenu.indicator.fill": [
+      24,
+      64,
+      164,
+      255
+    ]
+  }
+}
