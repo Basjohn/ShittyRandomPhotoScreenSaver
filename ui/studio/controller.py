@@ -1209,7 +1209,9 @@ class StudioBridge(QObject):
                     raise ValueError("enter a number")
                 scale = prop.shown_scale
                 value = self._coerce(prop, typed / scale)
-                if abs(float(value) * scale - typed) > (0.0 if scale == 1.0 else 0.5 * scale + 1e-9):
+                # Rounded to a whole stored step is not limited; a scaled value's own last bits are not either.
+                if abs(float(value) * scale - typed) > (0.0 if scale == 1.0 else
+                                                        (0.5 * scale if prop.integer else 0.0) + 1e-9):
                     self.notify(f"{prop.label} limited to {prop.minimum * scale:g}..{prop.maximum * scale:g}")
             if prop.view_pose:
                 self._c.set_pose(prop.path[0], value)
@@ -2918,7 +2920,7 @@ class StudioController(QObject):
         out = []
         for axis in (nav.zoom, nav.dolly, nav.orbit_h, nav.orbit_v):
             if axis is not None:
-                value = float(values[axis.key])
+                value = float(values[axis.key]) * axis.shown_scale
                 out.append({"label": axis.label, "value": value, "units": axis.units,
                             "changed": axis.key in self._pose})
         return out

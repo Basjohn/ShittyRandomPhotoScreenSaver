@@ -235,6 +235,7 @@ class NavAxis:
     label: str = ""
     units: str = ""
     wraps: bool = False           # the bounds are one full turn: past either end it goes on from the other
+    shown_scale: float = 1.0      # the readout shows the stored value times this (a turn stored in the mode's own unit)
 
 
 @dataclass(frozen=True)

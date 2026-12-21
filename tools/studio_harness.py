@@ -667,7 +667,7 @@ def build_parser() -> argparse.ArgumentParser:
                         metavar="PROPERTY_ID=JSON",
                         help="a Studio edit committed once the first mode is fully visible (repeatable, one per dwell)")
     parser.add_argument("--apply-preset", dest="steps", action="append", type=_preset_pair, metavar="GROUP=PRESET_ID",
-                        help="a card's starting point applied, e.g. 'Sheet & Highlights=satin' (repeatable, in order)")
+                        help="a card's starting point applied, e.g. 'Sheet=satin' (repeatable, in order)")
     parser.add_argument("--workspace", dest="steps", action="append", type=lambda text: ("workspace", text),
                         metavar="ID", help="switch the Studio's workspace, e.g. appearance (in order with the edits)")
     parser.add_argument("--play", dest="steps", action="append_const", const=("play", True),

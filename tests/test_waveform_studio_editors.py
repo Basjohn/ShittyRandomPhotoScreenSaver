@@ -348,8 +348,10 @@ def test_lifecycle_timelines_cards_and_tiles_render_in_their_groups(studio):
     bridge._schema = dataclasses.replace(bridge._schema, workspaces=tuple(
         dataclasses.replace(w, open_groups=tuple(g for g in w.groups if g in wanted) or w.open_groups)
         for w in bridge._schema.workspaces))
+    for key in ("sparks_enabled", "strands_enabled"):       # a feature that is off shows no life bar
+        bridge.commitValue(f"{MODE}_{key}", 0, True)
     seen = {"lifecycleLane": 0, "lifecycleGrip": 0}
-    for workspace in ("appearance", "world"):
+    for workspace in [w.id for w in bridge._schema.workspaces]:
         bridge.setWorkspace(workspace)
         surface.pump(3)
         for name in seen:
@@ -470,7 +472,8 @@ def test_preset_tiles_render_once_per_starting_point_and_stay_idle(studio, monke
     controller.bridge.setWorkspace("composition")
     surface.pump(3)
     assert requests == []                               # tiles off screen: nothing is rendered
-    controller.bridge.setWorkspace("appearance")
+    page = next(w.id for w in controller.session.schema.workspaces if group in w.groups)
+    controller.bridge.setWorkspace(page)
     for _ in range(200):
         if not controller.previews_pending:
             break
@@ -485,7 +488,7 @@ def test_preset_tiles_render_once_per_starting_point_and_stay_idle(studio, monke
     # Idle: more frames and workspace round trips render nothing new.
     surface.pump(10)
     controller.bridge.setWorkspace("world")
-    controller.bridge.setWorkspace("appearance")
+    controller.bridge.setWorkspace(page)
     surface.pump(10)
     assert len(requests) == len(presets)
     # A live drag renders no tiles; its commit re-renders each tile once.
@@ -607,12 +610,12 @@ def test_preset_tiles_are_drawn_by_the_production_renderer_and_differ(qt_app, tm
     assert controller.open()
     surface = surfaces[0]
     try:
-        controller.bridge.setWorkspace("appearance")
+        group, presets = controller.session.schema.group_presets[0]
+        controller.bridge.setWorkspace(next(w.id for w in controller.session.schema.workspaces if group in w.groups))
         for _ in range(300):
             surface.pump()
             if controller.bridge.viewportStatus == "live" and not controller.previews_pending:
                 break
-        group, presets = controller.session.schema.group_presets[0]
         images = []
         for preset in presets:
             url = controller.bridge.presetPreviews[f"{group}/{preset.id}"]
@@ -648,12 +651,21 @@ def _settle_previews(controller, surface, limit=300):
     raise AssertionError("previews did not settle")
 
 
-def test_world_cards_render_per_commit_follow_the_edited_lane_and_rest_idle(studio, monkeypatch):
+def test_a_rendered_card_renders_per_commit_follows_the_edited_lane_and_rests_idle(studio, monkeypatch):
+    """The Studio's rendered cards (Extruded Bubble's Light Rays use them; Waveform's own went on 21 Dec, repeating the
+    preview above them), on a card given to this Studio for the test."""
+    import dataclasses
+    from ui.studio.adapter import StudioPreview
+    from ui.studio.schema import CardSpec
     controller, surface = studio
     bridge = controller.bridge
-    schema = controller.session.schema
-    rendered = [card.group for card in schema.cards if card.rendered]
-    assert {"Mist", "Floor"} <= set(rendered)
+    schema = dataclasses.replace(controller.session.schema, cards=(
+        CardSpec("Mist", "falloff", (("density", f"{MODE}_fog_density"),), "Atmosphere", rendered=True),))
+    monkeypatch.setattr(controller.session, "_schema", schema)
+    monkeypatch.setattr(bridge, "_schema", schema)
+    monkeypatch.setattr(controller.adapter, "card_preview", lambda group, values, endpoint, framing, evaluator=None:
+                        StudioPreview(controller.last_frame, (420.0, 280.0), (), (220.0, 146.0), (0.0, 0.34, 1.0, 0.46)))
+    rendered = ["Mist"]
     requests = []
     original = controller.viewport.request_snapshot
 
@@ -690,95 +702,3 @@ def test_world_cards_render_per_commit_follow_the_edited_lane_and_rest_idle(stud
     bridge.commitValue(density.id, 1, density.minimum)
     surface.pump(10)
     assert requests.count("card/Mist") == 3                 # off screen: nothing renders
-
-
-def test_floor_card_render_is_the_production_floor_and_tracks_floor_values(qt_app):
-    """Real renderer: the Floor card is a lit render and a Floor commit changes it."""
-    import base64
-    import io
-    import numpy as np
-    from PIL import Image
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-    from core.settings.visualizer_presets import resolve_visualizer_activation_payload
-    from ui.studio.controller import StudioController
-    from ui.studio.surface import HiddenStudioSurface
-    disable_per_call_gl_error_checking()
-
-    class Store:
-        def __init__(self):
-            self.values = dict(resolve_visualizer_activation_payload(
-                {"mode": MODE, f"preset_{MODE}": 0}, mode=MODE).resolved_config)
-
-        def snapshot(self):
-            return dict(self.values)
-
-        def commit(self, values, changed):
-            self.values.update(values)
-            return dict(self.values)
-
-        def preset_label(self):
-            return "Test"
-
-    class Presence:
-        def conceal(self):
-            pass
-
-        def reveal(self):
-            pass
-
-    class RealAdapter(WaveformStudioAdapter):
-        def recorded_clips(self):
-            return ()
-
-    surfaces = []
-    controller = StudioController(RealAdapter(), Store(), Presence(), lambda c: (
-        surfaces.append(HiddenStudioSurface(c, size=(1100, 700), present_on_show=False)) or surfaces[-1]))
-    assert controller.open()
-    surface = surfaces[0]
-
-    def floor_image():
-        url = controller.bridge.previews["card/Floor"]
-        return np.asarray(Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB"), dtype=float)
-    try:
-        controller.select_fixture("peak")
-        controller.seek(4.0)
-        for _ in range(300):
-            surface.pump()
-            if controller.bridge.viewportStatus == "live":
-                break
-        controller.bridge.setWorkspace("world")
-        _settle_previews(controller, surface)
-        before = floor_image()
-        assert before.mean() > 8.0
-        prop = controller.session.schema.find(f"{MODE}_floor_brightness")
-        controller.bridge.commitValue(prop.id, 1, prop.minimum)
-        controller.bridge.commitValue(prop.id, 0, prop.minimum)
-        _settle_previews(controller, surface)
-        after = floor_image()
-        assert after.shape == before.shape and np.abs(after - before).mean() > 0.5
-    finally:
-        controller.close()
-        qt_app.processEvents()
-
-
-def test_preview_only_layer_omission_is_unreachable_from_production():
-    """The scene's preview-only omission defaults off and nothing in settings or runtime sets it. (The Studio's Mist
-    and Floor cards set it through the deleted Python Studio renderer; the native route does not apply the card style's
-    ``preview_hidden`` yet, so no writer is left but the default.)"""
-    import ast
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    from rendering.quick.scene3d.waveform import WaveformScene
-    assert WaveformScene.__init__.__code__.co_names.count("preview_hidden") >= 1
-    writers = []
-    for base in ("core", "engine", "rendering", "ui", "widgets"):
-        for path in (root / base).rglob("*.py"):
-            text = path.read_text(encoding="utf-8")
-            if "preview_hidden" not in text:
-                continue
-            for node in ast.walk(ast.parse(text)):
-                if isinstance(node, (ast.Assign, ast.AugAssign)):
-                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                    if any(isinstance(t, ast.Attribute) and t.attr == "preview_hidden" for t in targets):
-                        writers.append(path.relative_to(root).as_posix())
-    assert sorted(set(writers)) == ["rendering/quick/scene3d/waveform.py"]

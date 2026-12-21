@@ -547,7 +547,7 @@ its controller's `presented`; the exit: the Studio window destroyed with Setting
   refused unless the mode's selected slot is Custom (a curated preset's file is never written); `--switch-to none`
   exits from the opened mode without a swap; `--setting DOTTED.KEY=JSON` (repeatable) is passed to `d1_run`;
   `--workspace ID` switches the Studio's workspace and `--apply-preset 'GROUP=PRESET_ID'` applies a card's starting
-  point (e.g. `'Sheet & Highlights=satin'`), both in command-line order with the commits. Every 50 ms tick records a
+  point (e.g. `'Sheet=satin'`), both in command-line order with the commits. Every 50 ms tick records a
   `native_in_flight` event in `studio_harness.json` whenever the core's in-flight counts change (the kinds a
   destruction barrier waits for, `job_images_retiring` among them), so the timeline shows which step leaves native work
   in flight. `--gui-stall-stacks` passes the saver's stall sampler through (`--diag gui-stall-stacks`), Settings
@@ -555,7 +555,7 @@ its controller's `presented`; the exit: the Studio window destroyed with Setting
   operator's 9 Dec path (R-282), with Waveform fullscreen on the display and its Custom slot selected:
 
 ```powershell
-.venv\Scripts\python.exe tools\studio_harness.py --hidden --mode waveform_ribbon --switch-to none --workspace appearance --commit waveform_ribbon_pulse_speed=12 --apply-preset 'Sheet & Highlights=satin' --apply-preset 'Sheet & Highlights=crystal' --apply-preset 'Sheet & Highlights=satin' --dwell 2.5 --setting widgets.spotify_visualizer.expanded_display_requested=true --setting widgets.spotify_visualizer.preset_waveform_ribbon=7 --label operator_path
+.venv\Scripts\python.exe tools\studio_harness.py --hidden --mode waveform_ribbon --switch-to none --workspace material --commit waveform_ribbon_pulse_speed=12 --apply-preset 'Sheet=satin' --apply-preset 'Sheet=crystal' --apply-preset 'Sheet=satin' --dwell 2.5 --setting widgets.spotify_visualizer.expanded_display_requested=true --setting widgets.spotify_visualizer.preset_waveform_ribbon=7 --label operator_path
 ```
 
 - **Play first to time an edit while playing.** A Studio opens paused, where an edit shows at once and is then replayed

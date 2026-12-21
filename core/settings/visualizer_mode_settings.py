@@ -2222,8 +2222,13 @@ def _waveform_ribbon() -> ModeSettings:
         ('depth','Depth Bending',0.,3.,'shape'),('rotation','Axial Speed',0.,360.,'flow'),
         ('light','Musical Light',0.,3.,'surface'),('sparkle','Particle Admission',0.,1.,'sparks'),
         ('colour','Colour Shift',0.,1.,'colour'),('highlights','Highlight Packing',0.,1.,'surface'))
+    # A feature's rows show while its switch is on (as the Bead's and the Key Light's do).
+    switched = {'sparks':(prefix+'sparks_enabled',True),'strands':(prefix+'strands_enabled',True),
+                'mist':(prefix+'mist_enabled',True)}
+    rolling = (prefix+'rotation_enabled',True)
     for key,label,low,high,bucket in targets:
         entries.append(Range(prefix+key,label+':',low,high,bucket=bucket,logical=True,
+            when=rolling if key=='rotation' else switched.get(bucket,()),
             tooltip='Quiet → peak '+label.lower()+'. Source routing is set in the matrix.',
             suffix='°/s' if key=='rotation' else ''))
     for key,label,low,high,bucket in (
@@ -2234,7 +2239,8 @@ def _waveform_ribbon() -> ModeSettings:
         ('idle_motion','Idle Motion',0.,1.,'reaction'),
         ('release','Decay',.1,4.,'reaction'),('rotation_attack','Roll Attack',.01,.5,'flow'),
         ('rotation_release','Roll Decay',.1,6.,'flow'),('colour_threshold','Power Threshold',0.,.95,'colour')):
-        entries.append(Slider(prefix+key,label+':',low,high,bucket=bucket,logical=True))
+        entries.append(Slider(prefix+key,label+':',low,high,bucket=bucket,logical=True,
+                              when=rolling if key.startswith('rotation_') else ()))
     for key,label,low,high,tip in (
         ('gather','Gather',0.,1.,'Draws the ribbons together at waists along the waveform, into a knot at 1, with broad '
          'open folds between them. The waists travel with the ribbons. 0 leaves the bundle as it is.'),
@@ -2294,13 +2300,15 @@ def _waveform_ribbon() -> ModeSettings:
         ('pulse_saturation','Pulse Saturation',0.,1.,'How much a passing swell deepens the ribbon colour where it is. '
          'Hue and brightness are kept; neutral colours stay neutral.'),
         ('pulse_particles','Pulse Particles',0.,2.,'Extra sparks a swell carries, born on the swell as it travels; '
-         'ordinary sparks also gather toward it. Needs Sparks on.'),
+         'ordinary sparks also gather toward it. Needs Particles on.'),
         ('pulse_strands','Pulse Strands',0.,1.,'Gently leans free strands toward a passing swell and lifts their '
          'chance and glow there. Never adds strands of its own. Needs Free Strands on.'),
         ('pulse_rim','Pulse Rim',0.,4.,'Makes the ribbon edges brighter still where a swell is, fading softly along '
          'the edge on either side, so the eye can follow the pulse. 0 leaves the edges as they are.')):
         entries.append(Slider(prefix+key,label+':',low,high,bucket='pulse',logical=True,tooltip=tip,
                               suffix=' s' if key=='pulse_fade' else '',
+                              enabled_when={'pulse_particles':switched['sparks'],
+                                            'pulse_strands':switched['strands']}.get(key,()),
                               **({'integer':True,'scale':1,'decimals':0} if key=='pulse_count' else {})))
     entries.append(Choice(prefix+'travel_direction','Travel Direction:',('Right To Left','Left To Right'),
         bucket='stream',logical=True,tooltip='Which way the waveform history travels across the view: new history '
@@ -2346,7 +2354,7 @@ def _waveform_ribbon() -> ModeSettings:
         entries.append(Range(prefix+'material_'+name,label+':',low,high,bucket='surface',integer=integer,
                              scale=1 if integer else 1000,decimals=0 if integer else 3,
                              tooltip=cloth.get(name,'Quiet → peak '+label.lower()+'.')))
-    entries.extend((Toggle(prefix+'sparks_enabled','','Sparks',bucket='sparks'),
+    entries.extend((Toggle(prefix+'sparks_enabled','','Particles',bucket='sparks'),
                     Toggle(prefix+'strands_enabled','','Free Strands',bucket='strands'),
                     Toggle(prefix+'mist_enabled','','Night Atmosphere',bucket='mist')))
     for key,label,low,high,bucket in (
@@ -2370,9 +2378,9 @@ def _waveform_ribbon() -> ModeSettings:
         ('floor_brightness','Surface Brightness',0.,3.,'floor'),('floor_wetness','Wetness',0.,1.,'floor'),
         ('floor_streak','Streak Length',0.,1.,'floor'),('floor_column','Column Fade',.1,20.,'floor'),
         ('bloom','Bloom',0.,1.,'lens')):
-        entries.append(Range(prefix+key,label+':',low,high,bucket=bucket,
+        entries.append(Range(prefix+key,label+':',low,high,bucket=bucket,when=switched.get(bucket,()),
                              logical=key.startswith('strand_'),percent=key=='strand_fade',scale=10000 if key=='fog_density' else 100,
-                             decimals=4 if key=='fog_density' else 2,
+                             decimals=4 if key=='fog_density' else 1 if key.endswith(('_count','_beads')) else 2,
                              tooltip='Quiet → peak '+label.lower()+'.'))
     beads = (prefix+'bead_enabled',True)
     bead = dict(bucket='bead',when=beads)
@@ -2425,6 +2433,7 @@ def _waveform_ribbon() -> ModeSettings:
                        "waveform's own travel. It eases into Speed when music starts."),
     ))
     lit = (prefix+'key_enabled',True)
+    orbiting = (prefix+'auto_rotate',True)
     entries.extend((
         Toggle(prefix+'key_enabled','','Key Light',bucket='key',needs=Needs(VULKAN,off=False),
                tooltip='A far light over the floor, like a low sun or a stage lamp. It lights the floor and lets the '
@@ -2491,9 +2500,10 @@ def _waveform_ribbon() -> ModeSettings:
                            enabled_when=(prefix+'dynamic_zoom','Follow Pulse'),
                            tooltip='How tightly Follow Pulse frames the lit pulse: higher draws the view in closer '
                                    'around it. The lit pulse always stays in view.'),
-                    Slider(prefix+'auto_rotate_after','Orbit After:',0.,120.,bucket='camera',suffix=' s'),
-                    Slider(prefix+'auto_rotate_speed','Orbit Speed:',0.,30.,bucket='camera',suffix='°/s'),
-                    Slider(prefix+'auto_rotate_width','Orbit Width:',*ORBIT_WIDTH_RANGE,bucket='camera',scale=1,decimals=0,
+                    Slider(prefix+'auto_rotate_after','Orbit After:',0.,120.,bucket='camera',when=orbiting,suffix=' s',
+                           tooltip='How long the view rests after you move it before Auto Orbit takes it on.'),
+                    Slider(prefix+'auto_rotate_speed','Orbit Speed:',0.,30.,bucket='camera',when=orbiting,suffix='°/s'),
+                    Slider(prefix+'auto_rotate_width','Orbit Width:',*ORBIT_WIDTH_RANGE,bucket='camera',when=orbiting,scale=1,decimals=0,
                            suffix='°',tooltip='How far Auto Orbit swings to each side. At 180 it goes all the way round.'),
                     Slider(prefix+'turn','',-FULL_TURN,FULL_TURN),Slider(prefix+'tilt','',-.5,.5),
                     Slider(prefix+'scene_scale','',.25,4.),Slider(prefix+'scene_pan_x','',-.5,.5),

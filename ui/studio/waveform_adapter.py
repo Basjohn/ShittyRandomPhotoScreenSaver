@@ -33,65 +33,139 @@ PREFIX = "waveform_ribbon_"
 STEP = 1.0 / 60.0            # synthetic logical step (s)
 PREROLL = 1.5                # held first-input pre-roll so history is primed before t = 0
 
-# Workspace and group placement of the canonical buckets (presentation only).
+# Where a canonical bucket's controls land unless ``_LAYOUT`` places them (presentation only): a new registry key
+# appears at the end of its bucket's group without a change here.
 _BUCKET_PLACEMENT = {
     "ribbons": ("composition", "Ribbons"),
     "flow": ("composition", "Flow"),
-    "stream": ("composition", "Flow"),   # the whole ribbon's travel: Travel Direction heads Flow, Stream Speed beside it
-    "shape": ("reactivity", "Shape Response"),
+    "stream": ("composition", "Flow"),
+    "shape": ("motion", "Shape Response"),
     "pulse": ("reactivity", "Energy Pulse"),
-    "reaction": ("reactivity", "Timing"),
-    "colour": ("appearance", "Colour"),
-    "surface": ("appearance", "Sheet & Highlights"),
-    "sparks": ("appearance", "Particles"),
-    "strands": ("appearance", "Free Strands"),
-    "bead": ("appearance", "Bead"),
+    "reaction": ("motion", "Timing"),
+    "colour": ("appearance", "Colour Response"),
+    "surface": ("material", "Sheet"),
+    "sparks": ("effects", "Particles"),
+    "strands": ("effects", "Free Strands"),
+    "bead": ("effects", "Bead"),
     "mist": ("world", "Mist"),
     "floor": ("world", "Floor"),
     "key": ("world", "Key Light & Shadow"),
     "lens": ("world", "Lens & Quality"),
-    "camera": ("world", "Camera"),
+    "camera": ("camera", "Camera"),
 }
-# Flow-bucket values that describe musical roll/twist response rather than resting composition.
-_ROLL_KEYS = frozenset(PREFIX + k for k in ("rotation_enabled", "rotation", "twist_speed",
-                                            "rotation_attack", "rotation_release"))
-# The dashboard (mock): each workspace's groups as side-by-side panels under the wide viewport.
+# Headline controls lead their group (operator, 5 Nov): the floor controls tuned most.
+HEADLINE_FLOOR = ("floor_brightness", "floor_light_far", "floor_reflection", "floor_contrast",
+                  "floor_glow_limit", "floor_colour")
+# Every control's group and order (operator, 21 Dec: "do a UX pass for where each control is placed"). A group opens
+# with its switch or its first decision, then what is tuned most, then the fine points; values that act together stand
+# together. Direction is a basic need (operator, 5 Nov): Pulse Direction sits right under Reaction Mode, Travel
+# Direction heads Flow. A target no longer moving geometry keeps its data (operator, 5 Nov): Advanced only.
+_LAYOUT = {
+    ("composition", "Flow"): ("travel_direction", "flow_speed", "stream_attack", "stream_decay", "wave_rate",
+                              "wave_swell", "height_swell"),
+    ("composition", "Folds"): ("gather", "gather_open", "gather_spacing", "gather_turn", "gather_variety", "gather_lean",
+                               "gather_fan", "gather_arch", "gather_sink"),
+    ("reactivity", "Energy Pulse"): ("reaction_mode", "pulse_direction", "frozen_deflate", "bend",
+                                     "reaction_sensitivity", "breathing", "pulse_speed", "pulse_width", "pulse_count",
+                                     "pulse_falloff"),
+    ("reactivity", "Pulse Look"): ("pulse_rim", "pulse_colour", "pulse_saturation", "pulse_fade", "pulse_particles",
+                                   "pulse_strands"),
+    ("motion", "Shape Response"): ("height", "width", "spread", "depth", "lift", "height_mode", "tilt_shift"),
+    ("motion", "Roll & Twist"): ("rotation_enabled", "rotation", "rotation_attack", "rotation_release", "twist_speed",
+                                 "twist", "torsion"),
+    ("motion", "Timing"): ("attack", "release", "impulse", "kick_accent", "elastic_frequency", "damping", "idle_motion"),
+    ("motion", "Advanced (Retired)"): ("stretch",),
+    ("appearance", "Colour Response"): ("colour", "colour_threshold", "gradient_share", "mist_gradient_share"),
+    ("material", "Sheet"): ("light", "material_fill_light", "material_fill_centre", "material_body_alpha",
+                            "material_body_tint", "material_cross_curve", "material_glow", "material_hot"),
+    ("material", "Filaments"): ("material_strands", "material_strand_half_width", "material_strand_light",
+                                "material_strand_white", "material_strand_variation", "material_strand_jitter",
+                                "material_strand_warp", "material_warp_frequency"),
+    ("material", "Cloth"): ("material_strand_body", "material_strand_gap", "material_strand_sheen"),
+    ("material", "Rims"): ("material_rim_light", "material_rim_half_width", "material_rim_white",
+                           "material_rim_glow_light", "material_rim_glow_width"),
+    ("material", "Highlights"): ("highlights", "material_glint_light", "material_glint_density", "material_glint_chance",
+                                 "material_glint_radius", "material_glint_reactivity"),
+    ("effects", "Bead"): ("bead_enabled", "bead_path", "bead_size", "bead_speed", "bead_speed_reactivity", "bead_clarity",
+                          "bead_match_colour", "bead_colour", "bead_glow", "bead_glow_reactivity", "bead_glow_match",
+                          "bead_glow_colour", "bead_breathing", "bead_breathing_amount", "bead_echoes",
+                          "bead_echo_spacing", "bead_idle", "bead_idle_speed"),
+    ("effects", "Particles"): ("sparks_enabled", "sparkle", "spark_count", "spark_size", "spark_light", "spark_glow",
+                               "spark_white", "spark_lifetime", "spark_drift", "spark_rise", "spark_span"),
+    ("effects", "Free Strands"): ("strands_enabled", "strand_chance", "strand_count", "strand_length", "strand_reach",
+                                  "strand_width", "strand_light", "strand_glow", "strand_halo", "strand_beads",
+                                  "strand_eol", "strand_fade", "strand_peel", "strand_pulse_growth",
+                                  "strand_pulse_glow", "strand_span"),
+    ("world", "Mist"): ("mist_enabled", "fog_density", "fog_height", "fog_light", "fog_clearance", "fog_softness",
+                        "fog_variation", "fog_drift"),
+    ("world", "Floor"): HEADLINE_FLOOR + ("floor_wetness", "floor_streak", "floor_column", "floor_tint", "floor_texture",
+                                          "floor_light_reach", "floor_give"),
+    ("world", "Key Light & Shadow"): ("key_enabled", "key_light", "key_colour", "key_turn", "key_height", "key_shadow",
+                                      "key_softness"),
+    ("world", "Lens & Quality"): ("exposure", "bloom", "quality"),
+    ("camera", "Camera"): ("camera_fov", "camera_raise", "camera_depth", "camera_shift"),
+    ("camera", "Auto Orbit"): ("auto_rotate", "auto_rotate_width", "auto_rotate_speed", "auto_rotate_after"),
+    ("camera", "Auto-Zoom"): ("dynamic_zoom", "zoom_amount", "zoom_focus"),
+}
+_PLACES = {PREFIX + key: place for place, keys in _LAYOUT.items() for key in keys}
+_PRIORITY = {PREFIX + key: rank for keys in _LAYOUT.values() for rank, key in enumerate(keys)}
+# The dashboard: each workspace's groups as side-by-side panels under the wide viewport, few enough to show without a
+# long scroll (operator, 21 Dec: "Plenty of room for more control sections in the bar").
 _WORKSPACES = (
-    Workspace("composition", "Composition", ("Ribbons", "{object}", "Flow"), icon="wave",
-              open_groups=("Ribbons", "{object}", "Flow"),
-              help="Lay out the ribbons: how many, how tall and wide, their spacing and phase, and how the waves flow.",
-              columns=(WorkspaceColumn("Ribbon Shape", ("{object}",), "wave", "Selected ribbon", 1.2),
-                       WorkspaceColumn("Global", ("Ribbons", "Flow"), "ribbons", "Every ribbon"))),
-    Workspace("reactivity", "Reactivity", ("Energy Pulse", "Shape Response", "Roll & Twist", "Timing",
-                                           "Routing Details", "Audio Analysis", "Advanced (Retired)"),
-              open_groups=("Energy Pulse", "Shape Response", "Timing"), icon="bars",
-              help="Decide how the music moves the scene: the travelling pulse, what each target listens to "
-                   "(the Response Editor panel) and how quickly it reacts.",
+    Workspace("composition", "Composition", ("Ribbons", "{object}", "Flow", "Folds"), icon="wave",
+              open_groups=("Ribbons", "{object}", "Flow", "Folds"),
+              help="Lay out the ribbons: how many, how tall and wide, their spacing and phase, how the waves flow and "
+                   "how the bundle folds.",
+              columns=(WorkspaceColumn("Ribbons", ("Ribbons", "{object}"), "wave", "How many, and the selected one"),
+                       WorkspaceColumn("Flow", ("Flow",), "flow", "Every ribbon's travel and waves"),
+                       WorkspaceColumn("Folds", ("Folds",), "ribbons", "Waists, turns and folds"))),
+    Workspace("reactivity", "Reactivity", ("Energy Pulse", "Pulse Look", "Routing Details"),
+              open_groups=("Energy Pulse", "Pulse Look"), icon="bars",
+              help="Decide what the music does: what each target listens to (the Response Editor) and the pulse that "
+                   "travels the waveform.",
               columns=(WorkspaceColumn("Reactivity", (RESPONSE_PANEL,), "bars", "Response Editor", 2.0),
-                       WorkspaceColumn("Energy & Timing", ("Energy Pulse", "Shape Response", "Roll & Twist", "Timing",
-                                                           "Routing Details", "Audio Analysis", "Advanced (Retired)"),
-                                       "bolt",
-                                       "Pulse, shape and timing"))),
-    Workspace("appearance", "Appearance", ("Gradient Nodes", "Sheet & Highlights", "{object} Colours", "Colour",
-                                           "Bead", "Particles", "Free Strands"),
-              open_groups=("Gradient Nodes", "Sheet & Highlights", "{object} Colours", "Bead", "Particles",
-                           "Free Strands"),
-              icon="palette",
-              help="Colour and material: the quiet and peak palettes, sheet and highlight looks, the travelling bead, "
-                   "particles and strands.",
-              columns=(WorkspaceColumn("Ribbon Colours", ("Gradient Nodes", "{object} Colours", "Colour"), "palette",
-                                       "Colours"),
-                       WorkspaceColumn("Material", ("Sheet & Highlights",), "material", "Sheet & highlights"),
-                       WorkspaceColumn("Bead", ("Bead",), "bead", "Glass bead"),
-                       WorkspaceColumn("Particles & Strands", ("Particles", "Free Strands"), "dots", "Emitters"))),
-    Workspace("world", "World", ("Mist", "Floor", "Key Light & Shadow", "Lens & Quality", "Camera", "View"),
+                       WorkspaceColumn("Pulse", ("Energy Pulse", "Pulse Look", "Routing Details"), "bolt",
+                                       "How it travels and looks"))),
+    Workspace("motion", "Motion", ("Shape Response", "Roll & Twist", "Timing", "Audio Analysis", "Advanced (Retired)"),
+              open_groups=("Shape Response", "Roll & Twist", "Timing", "Audio Analysis"), icon="roll",
+              help="How far the music moves the ribbons and how quickly: their size and lift, the axial roll, attack "
+                   "and decay, and the audio analysis behind them.",
+              columns=(WorkspaceColumn("Shape Response", ("Shape Response",), "height", "Size, spacing and lift"),
+                       WorkspaceColumn("Roll & Twist", ("Roll & Twist", "Advanced (Retired)"), "roll",
+                                       "Axial roll, twist and torsion"),
+                       WorkspaceColumn("Timing", ("Timing", "Audio Analysis"), "clock", "Speed of the response"))),
+    Workspace("appearance", "Colour", ("Gradient Nodes", "{object} Colours", "Colour Response"),
+              open_groups=("Gradient Nodes", "{object} Colours", "Colour Response"), icon="palette",
+              help="The quiet and peak gradients, each ribbon's own colours, and how the music shifts them.",
+              columns=(WorkspaceColumn("Gradient Nodes", ("Gradient Nodes",), "gradient", "Quiet and peak"),
+                       WorkspaceColumn("Ribbon Colours", ("{object} Colours",), "colour", "Selected ribbon"),
+                       WorkspaceColumn("Colour Response", ("Colour Response",), "palette", "Shift and sharing"))),
+    Workspace("material", "Material", ("Sheet", "Filaments", "Cloth", "Rims", "Highlights"),
+              open_groups=("Sheet", "Filaments", "Cloth", "Rims", "Highlights"), icon="material",
+              help="What the ribbons are made of: the sheet, its filaments or cloth, the rims and the highlights.",
+              columns=(WorkspaceColumn("Sheet", ("Sheet",), "material", "Starting points, fill and glow"),
+                       WorkspaceColumn("Threads", ("Cloth", "Filaments"), "strand", "Cloth and filaments"),
+                       WorkspaceColumn("Edges & Sparkle", ("Rims", "Highlights"), "sparkle", "Rims and highlights"))),
+    Workspace("effects", "Effects", ("Particles", "Free Strands", "Bead"),
+              open_groups=("Particles", "Free Strands", "Bead"), icon="dots",
+              help="What lives on the waveform: particles, strands that peel from the rims and the travelling bead.",
+              columns=(WorkspaceColumn("Particles", ("Particles",), "dots", "Born from the music"),
+                       WorkspaceColumn("Free Strands", ("Free Strands",), "strand", "Peel from the rims"),
+                       WorkspaceColumn("Bead", ("Bead",), "bead", "Glass bead"))),
+    Workspace("world", "World", ("Mist", "Floor", "Key Light & Shadow", "Lens & Quality"),
               open_groups=("Mist", "Floor", "Key Light & Shadow", "Lens & Quality"), icon="cube",
-              help="The world around the ribbons: mist, the reflective floor, the light over it and its shadow, the "
-                   "lens and the camera.",
+              help="The world around the ribbons: mist, the reflective floor, the light over it and its shadow, and the "
+                   "lens.",
               columns=(WorkspaceColumn("Mist", ("Mist",), "cloud", "Atmosphere"),
                        WorkspaceColumn("Floor", ("Floor",), "floor", "Floor & reflections"),
-                       WorkspaceColumn("Lighting", ("Key Light & Shadow", "Lens & Quality", "Camera", "View"), "sun",
-                                       "Light, lens & camera"))),
+                       WorkspaceColumn("Lighting", ("Key Light & Shadow", "Lens & Quality"), "sun", "Light and lens"))),
+    Workspace("camera", "Camera", ("Camera", "View", "Auto Orbit", "Auto-Zoom"),
+              open_groups=("Camera", "View", "Auto Orbit", "Auto-Zoom"), icon="camera",
+              help="The framed camera's lens and place, the view you drag in the preview, and how the camera moves on "
+                   "its own.",
+              columns=(WorkspaceColumn("Camera", ("Camera",), "camera", "Lens and place"),
+                       WorkspaceColumn("View", ("View",), "view", "What dragging the preview sets"),
+                       WorkspaceColumn("Movement", ("Auto Orbit", "Auto-Zoom"), "loop", "On its own"))),
 )
 # Row glyphs where a canonical icon exists (mock: an icon before each shape control).
 _ROW_ICONS = {"height": "height", "width": "width", "rate": "wave", "phase": "clock", "light": "sun", "band": "bars",
@@ -102,15 +176,6 @@ _ROW_ICONS = {"height": "height", "width": "width", "rate": "wave", "phase": "cl
               "bead_glow": "sun", "bead_speed": "flow", "bead_echoes": "dots", "bead_idle_speed": "flow",
               "pulse_direction": "flow", "travel_direction": "flow"}
 _CAMERA_FIELDS = ("turn", "tilt", "scene_scale", "scene_pan_x", "scene_pan_y")
-# Headline controls lead their group (operator, 5 Nov): mist density and the floor controls tuned most
-# (surface, far surface, reflection, its contrast / ceiling / colour) come first; the reaction mode is the
-# first decision in Reactivity. Everything else keeps registry order.
-HEADLINE_FLOOR = ("floor_brightness", "floor_light_far", "floor_reflection", "floor_contrast",
-                  "floor_glow_limit", "floor_colour")
-# Direction is a basic need (operator, 5 Nov): Pulse Direction sits right under Reaction Mode and Travel Direction
-# (when the registry has it) heads Flow, both visible without scrolling.
-_PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
-    "reaction_mode", "pulse_direction", "travel_direction", "bend", "mist_enabled", "fog_density") + HEADLINE_FLOOR)}
 # Material starting points (mock: Sheen / Glass / Satin / Crystal): scale the OPENING material values
 # (both quiet and peak endpoints), clamped by the canonical ranges. Applying one replaces the previous
 # one (always from the opening values) and is a single undoable edit; "Original" restores them.
@@ -144,7 +209,7 @@ _CHOICE_NOTES = {PREFIX + "reaction_mode": {
     "Right To Left": "New history enters at the right and flows to the left.",
     "Left To Right": "New history enters at the left and flows to the right (the mirror image).",
 }}
-# Targets kept in data but no longer moving geometry (operator, 5 Nov): Advanced only, never in the tuner.
+# Targets kept in data but no longer moving geometry: never in the tuner (``_LAYOUT``: Advanced only).
 _RETIRED_TARGETS = frozenset({"stretch"})
 
 
@@ -184,7 +249,7 @@ from ui.studio.technical import TECHNICAL_GROUP  # noqa: E402
 def _technical_properties() -> dict:
     """The mode's technical (audio analysis) controls exactly as Settings' Technical group builds them."""
     from ui.studio.technical import technical_properties
-    return technical_properties(MODE, workspace="reactivity")
+    return technical_properties(MODE, workspace="motion")
 
 
 def build_schema() -> StudioSchema:
@@ -195,30 +260,32 @@ def build_schema() -> StudioSchema:
     position = spec.control(PREFIX + "camera_position")
     own = {control.key for control in spec.body_controls if isinstance(control, VisualEditor)}
     own |= {position.key, *(PREFIX + field for field in _CAMERA_FIELDS)}
-    places = {key: ("reactivity", "Roll & Twist") for key in _ROLL_KEYS}
-    places.update({PREFIX + target: ("reactivity", "Advanced (Retired)") for target in _RETIRED_TARGETS})
     overrides = {key: {"choice_notes": tuple(notes.get(choice, "") for choice in spec.control(key).choices)}
                  for key, notes in _CHOICE_NOTES.items() if key in spec.keys()}
     overrides[PREFIX + "count"] = {"instrument": COUNT}
     props = spec_properties(spec, PREFIX, buckets=_BUCKET_PLACEMENT, fallback="world", priority=_PRIORITY,
-                            icons=_ROW_ICONS, own=own, places=places, overrides=overrides)
+                            icons=_ROW_ICONS, own=own, places=_PLACES, overrides=overrides)
     declared = {group for workspace in _WORKSPACES for group in workspace.groups}
     extra_groups = list(dict.fromkeys(prop.group for prop in props if prop.group not in declared))
     # Camera position: the normalized offsets the shared framed camera lets the eye move along (its grounded orbit
     # keeps the eye's height, so there is no Camera Y).
     for index, low, high in framed.camera_position_axes(MODE):
         props.append(StudioProperty(id=f"{position.key}.{index}", path=(position.key, index),
-                                    label=f"Camera {'XYZ'[index]}", workspace="world", group="Camera",
+                                    label=f"Camera {'XYZ'[index]}", workspace="camera", group="Camera",
                                     instrument=SCALAR, minimum=low, maximum=high, decimals=3,
                                     tooltip="Normalized camera offset; admitted by the shared framed camera."))
     # Live view pose (not body controls): previewed while navigating; turn/tilt are saved only when the
     # preset's camera checkbox includes the view, zoom/pan stay preview views.
+    nav = framed.camera_navigation(MODE, PREFIX)
     for field, label in (("turn", "Orbit Turn"), ("tilt", "Orbit Tilt"), ("scene_scale", "Zoom"),
                          ("scene_pan_x", "Pan X"), ("scene_pan_y", "Pan Y")):
         control = spec.control(PREFIX + field)
-        props.append(StudioProperty(id=control.key, path=(control.key,), label=label, workspace="world",
+        degrees = {"turn": nav.orbit_h, "tilt": nav.orbit_v}.get(field)
+        props.append(StudioProperty(id=control.key, path=(control.key,), label=label, workspace="camera",
                                     group="View", instrument=SCALAR, minimum=control.low,
-                                    maximum=control.high, decimals=3, view_pose=True,
+                                    maximum=control.high, view_pose=True,
+                                    **(dict(decimals=3) if degrees is None else
+                                       dict(decimals=1, units=degrees.units, shown_scale=degrees.shown_scale)),
                                     tooltip="Preview view. Drag the viewport to orbit. Orbit is saved only when "
                                             "the preset's camera checkbox includes the view."))
     # Colour gradient nodes (quiet and peak): one strip each, draggable nodes + picker (1..6 nodes).
@@ -273,31 +340,23 @@ def build_schema() -> StudioSchema:
                         group_traces=(("Energy Pulse", ("Input Energy", "Travelling Pulse")),
                                       ("Shape Response", ("Passage", "Height", "Pulse Strength"))),
                         group_icons=(("Ribbons", "ribbons"), ("{object}", "wave"), ("Flow", "flow"),
-                                     ("Energy Pulse", "bolt"), ("Shape Response", "height"),
+                                     ("Folds", "ribbons"), ("Energy Pulse", "bolt"), ("Pulse Look", "sparkle"),
+                                     ("Shape Response", "height"),
                                      ("Roll & Twist", "roll"), ("Timing", "clock"), ("Routing Details", "grid"),
                                      ("Advanced (Retired)", "grid"), ("{object} Colours", "colour"),
-                                     ("Colour", "palette"), ("Gradient Nodes", "gradient"),
-                                     ("Sheet & Highlights", "material"), ("Bead", "bead"), ("Particles", "dots"),
+                                     ("Colour Response", "palette"), ("Gradient Nodes", "gradient"),
+                                     ("Sheet", "material"), ("Filaments", "strand"), ("Cloth", "ribbons"),
+                                     ("Rims", "width"), ("Highlights", "sparkle"), ("Bead", "bead"),
+                                     ("Particles", "dots"), ("Auto Orbit", "loop"), ("Auto-Zoom", "lens"),
                                      ("Free Strands", "strand"), ("Mist", "cloud"), ("Floor", "floor"),
-                                     ("Key Light & Shadow", "sun"), ("Lens & Quality", "lens"), ("Camera", "camera"), ("View", "view")),
+                                     ("Key Light & Shadow", "sun"), ("Lens & Quality", "lens"),
+                                     ("Camera", "camera"), ("View", "view")),
                         object_noun="Ribbon",
-                        group_presets=(("Sheet & Highlights", MATERIAL_PRESETS),),
+                        group_presets=(("Sheet", MATERIAL_PRESETS),),
                         lifecycles=(LifecycleSpec("Particles", PREFIX + "spark_lifetime", label="Particle life"),
                                     LifecycleSpec("Free Strands", PREFIX + "strand_eol", PREFIX + "strand_fade",
                                                   PREFIX + "strand_peel", label="Strand life")),
-                        cards=(CardSpec("Mist", "falloff", (("density", PREFIX + "fog_density"),
-                                                            ("height", PREFIX + "fog_height"),
-                                                            ("clearance", PREFIX + "fog_clearance"),
-                                                            ("softness", PREFIX + "fog_softness"),
-                                                            ("enabled", PREFIX + "mist_enabled")),
-                                        "Atmosphere", rendered=True),
-                               CardSpec("Floor", "reflection", (("brightness", PREFIX + "floor_brightness"),
-                                                                ("reflection", PREFIX + "floor_reflection"),
-                                                                ("wetness", PREFIX + "floor_wetness"),
-                                                                ("streak", PREFIX + "floor_streak"),
-                                                                ("tint", PREFIX + "floor_tint")),
-                                        "Floor & reflections", rendered=True),
-                               CardSpec("Lens & Quality", "exposure", (("exposure", PREFIX + "exposure"),
+                        cards=(CardSpec("Lens & Quality", "exposure", (("exposure", PREFIX + "exposure"),
                                                                        ("bloom", PREFIX + "bloom")),
                                         "Lighting"),
                                CardSpec("Particles", "particles", (("enabled", PREFIX + "sparks_enabled"),
@@ -386,7 +445,7 @@ def _response_model(spec, props: list):
     timing = tuple(PREFIX + k for k in ("attack", "release", "breathing", "elastic_frequency", "damping", "impulse")
                    if PREFIX + k in labels)
     return StudioResponse(sources, tuple(targets), gain_bounds, power_bounds, timing,
-                          "Attack and decay are shared by every target in this mode.",
+                          "Attack and decay are shared by every target: Motion, Timing.",
                           (("Gentle", 2.0), ("Smooth", 1.4), ("Linear", 1.0), ("Punchy", .6)))
 
 
@@ -656,7 +715,7 @@ class WaveformStudioEvaluator(ExactReplay):
         self._resolved = None              # (compiled settings, advance options, history signature) of ``_revision``
         self._revision = None
         self._origin = 0.0
-        self._presented = None             # the logical snapshot of the frame shown (``restyle`` re-presents it)
+        self._presented = None             # the logical snapshot of the frame shown (re-presented while a replay converges)
         # Production always has a card extent (the canonical baseline until a CUSTOM edge drag commits one).
         from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
         self._extent = tuple(float(v) for v in CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE)
@@ -783,16 +842,6 @@ class WaveformStudioEvaluator(ExactReplay):
         if fresh:
             self._signature = signature
         return self._replay(time, values, signature, exact=exact, deadline=deadline)
-
-    def restyle(self, values: Mapping[str, Any]):
-        """The instant last evaluated, re-presented under other ``values`` without stepping or replaying:
-        the production scene construction (``CompiledWaveformSettings.scene``) applied to the same logical
-        snapshot. Truthful for render-side controls (world, material, colour); None before any evaluation."""
-        from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
-        shown = self._presented
-        if shown is None or not shown.ready:
-            return None
-        return build_frame(CompiledWaveformSettings(_logical_values(values)), shown, values)
 
     def timeline(self, samples: int = 240) -> list[float]:
         """The selected input's energy over its duration (0..1), for the transport's scrub track."""
@@ -998,7 +1047,7 @@ class WaveformStudioAdapter(StudioModeAdapter):
                      for index, card in enumerate(cards))
 
     def apply_preset(self, group, preset_id, baseline, values):
-        if group != "Sheet & Highlights":
+        if group != "Sheet":
             return {}
         spec = require_mode_settings(MODE)
         scales = _MATERIAL_SCALES.get(preset_id, {})
@@ -1104,35 +1153,6 @@ class WaveformStudioAdapter(StudioModeAdapter):
         if frame is PREVIEW_PENDING:
             return frame
         return StudioPreview(frame, (base_h * 1.5, base_h), (), (96.0, 64.0))
-
-    # Rendered world cards: the live framing, the group's Quiet/Peak pairs held on one lane, drawn by the
-    # production scene with its actors omitted (Studio preview-only layers): Mist = the haze lit by the ribbons'
-    # light field with no ribbon/particle/strand geometry; Floor = the floor with its reflections, no direct actors.
-    CARD_HIDDEN = {"Mist": ("actors", "reflected_actors"), "Floor": ("actors",)}
-    CARD_CROPS = {"Mist": (0.0, 0.34, 1.0, 0.46), "Floor": (0.0, 0.52, 1.0, 0.48)}
-
-    def card_preview(self, group, values, endpoint, framing, evaluator=None):
-        from ui.studio.adapter import StudioPreview
-        if group not in self.CARD_CROPS:
-            return None
-        view = dict(values)
-        endpoint = 1 if int(endpoint) else 0
-        for prop in self.schema().properties:
-            if prop.group == group and prop.instrument == RANGE and len(prop.path) == 1 and prop.path[0] in view:
-                pair = list(view[prop.path[0]])
-                view[prop.path[0]] = [pair[endpoint], pair[endpoint]]
-        for key in ("sparks_enabled", "strands_enabled", "bead_enabled"):   # the card shows the world, no emitters
-            if PREFIX + key in view:
-                view[PREFIX + key] = False
-        extent = framing.extent if framing is not None else None
-        style = (*(framing.style if framing is not None else ()), ("preview_hidden", self.CARD_HIDDEN[group]))
-        aspect = (extent[0] / extent[1]) if extent else 1.5
-        logical = (220.0, round(220.0 / aspect, 1))
-        # The scene on screen (the Studio evaluator's current instant), re-presented with these values.
-        frame = evaluator.restyle(view) if evaluator is not None and hasattr(evaluator, "restyle") else None
-        if frame is None:
-            return None
-        return StudioPreview(frame, extent, style, logical, self.CARD_CROPS[group])
 
     def scene_handles(self, frame, values, object_id, size, extent, style):
         return ribbon_handles(frame, values, object_id, size, extent, style)

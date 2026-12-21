@@ -213,9 +213,20 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
   - [ ] Judge it moving with the music: Auto Orbit at 180, a held key and a drag.
   - [ ] The key light stays where it is in the world, so from behind a shadow falls away from the camera. Judge whether
     that reads, or whether the light may follow the camera as an option.
-- [ ] **Where the Studio's controls sit and how they are shown** (operator, 21 Dec: "do a UX pass for where each control
+- [~] **Where the Studio's controls sit and how they are shown** (operator, 21 Dec: "do a UX pass for where each control
   is placed and how it is shown some are poorly arranged/placed"): every Waveform page, its groups, order, conditions
-  and units. The operator allows changes to the presets where one would help.
+  and units. The operator allows changes to the presets where one would help. Built 21 Dec (candidate, the operator has
+  not seen it): eight pages for the former four, the folds, cloth, rims, bead, camera and auto orbit in panels of their
+  own; each feature opens with its switch and hides its rows, card and life bar while off; units in the value boxes,
+  turn and tilt in degrees. The Mist and Floor cards went: they repeated the preview above them over half of their
+  panels.
+- [ ] **Judge the reactivity afresh, after the settings audit** (operator, 21 Dec: "you probably shouldn't test the
+  reactivity and pixel proofs on waveform given the extensive intentional changes we've made. Reactivity should be
+  judged again [on] our reactivity knowledge and simulated real music clips with a clear focus on not pinning, big
+  swings and motion speeds noticably changing throughout a song"). No comparison with old pictures or old traces: every
+  preset and Shadow Theatre on the recorded clips, by the method of `Docs/Guides` and the reactivity notes; nothing at
+  its ceiling for long, wide swings between quiet and loud, and travel, roll and swell visibly quicker and slower
+  through a song.
 - [ ] **More sections in the Studios' top bar** (operator, 21 Dec, with a picture of Waveform's four tabs in a mostly
   empty bar: "Plenty of room for more control sections in the bar as well, applies to all studios but this one the most
   it seems"). After the pass above, Waveform first, then each other Studio.

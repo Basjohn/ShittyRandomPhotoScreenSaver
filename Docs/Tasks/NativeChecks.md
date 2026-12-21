@@ -17,7 +17,7 @@ folders and for how turned cards are judged.
 
 Windows' GPU counters under-read OpenGL: compare the two APIs as section 5 of
 `Docs/Guardrails/Performance_Optimization_Contract.md` says.
-- [ ] Python-renderer deletion residuals: Mist/Floor `preview_hidden` native support; Bubble P frame 0 against a valid
+- [ ] Python-renderer deletion residuals: Bubble P frame 0 against a valid
   replacement store.
 - Follow the native proof guide section 3. Turned cards
   (operator, 28 Nov): rotation is a minor side feature; turned cards get a visual look for gross defects (placement,

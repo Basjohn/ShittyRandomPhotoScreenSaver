@@ -171,7 +171,8 @@ def test_a_row_waiting_for_another_is_greyed_untouchable_and_comes_back(qt_app, 
     """Its value is kept, its controls take no input, and its tooltip says what it waits for."""
     controller, surface = _open(dialog_tab()[1])
     bridge, schema = controller.bridge, controller.session.schema
-    prop = next(p for p in schema.properties if p.enabled_when and not p.when and p.instrument == "scalar")
+    prop = next(p for p in schema.properties if p.enabled_when and not p.when and p.instrument == "scalar"
+                and schema.find(p.enabled_when[0][0]).instrument == "choice")
     key, accepted = prop.enabled_when[0]
     driver = schema.find(key)
     label = dict(zip(driver.choice_values or driver.choices, driver.choices))

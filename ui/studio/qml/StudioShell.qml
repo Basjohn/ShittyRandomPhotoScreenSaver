@@ -175,6 +175,13 @@ Rectangle {
         return Number(value).toFixed(decimals) + (units || "")
     }
 
+    // A row's unit, where its longest value and the unit fit the value box (``room`` characters).
+    function unitFor(row, room) {
+        var units = row.units || ""
+        var ends = [row.min, row.max].map(function (v) { return fmt(v * (row.shownScale || 1), row.decimals, "").length })
+        return Math.max(ends[0], ends[1]) + units.length <= room ? units : ""
+    }
+
     // ------------------------------------------------------------------ primitives
     component FocusRing: Rectangle {
         anchors.fill: parent
@@ -2129,6 +2136,54 @@ Rectangle {
     }
 
     // One collapsible inspector group: header, live traces, card, starting-point tiles, lifetime and rows.
+    // One row of a group: the instrument of its property, hidden or greyed by its Settings conditions.
+    component InspectorRow: Loader {
+        id: inspectorRow
+        objectName: "inspectorRow"
+        // A row whose Settings condition does not hold is hidden, as in Settings.
+        visible: studio.conditionHidden[rowData.id] !== true
+        height: visible && item ? item.implicitHeight || item.height : 0
+        property var rowData: ({})
+        // Shown but not editable: unavailable in this build, or waiting for another row's value.
+        readonly property string waitsFor: studio.conditionWaiting[rowData.id] || ""
+        readonly property bool greyed: rowData.enabled === false || waitsFor !== ""
+        opacity: greyed ? 0.45 : 1.0
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Binding {
+            target: inspectorRow.item
+            property: "enabled"
+            value: false
+            when: inspectorRow.item !== null && inspectorRow.greyed
+            restoreMode: Binding.RestoreBindingOrValue
+        }
+        sourceComponent: {
+            switch (rowData.instrument) {
+            case "range": return rangeDelegate
+            case "switch": return switchDelegate
+            case "choice": return choiceDelegate
+            case "count": return countDelegate
+            case "colour": return colourDelegate
+            case "gradient": return gradientDelegate
+            case "shape": return shapeDelegate
+            default: return scalarDelegate
+            }
+        }
+        Loader {
+            anchors.fill: parent
+            active: inspectorRow.greyed
+            readonly property string hint: [inspectorRow.waitsFor, parent.rowData.tooltip || ""]
+                                           .filter(function (line) { return line !== "" }).join("\n")
+            sourceComponent: MouseArea {
+                objectName: "unavailableControlHint"
+                hoverEnabled: true
+                acceptedButtons: Qt.AllButtons
+                C.ToolTip.visible: containsMouse && parent.hint !== ""
+                C.ToolTip.text: parent.hint
+                C.ToolTip.delay: 600
+            }
+        }
+    }
+
     component InspectorGroup: Column {
         id: group
         objectName: "inspectorGroup"
@@ -2137,6 +2192,11 @@ Rectangle {
         // and is always open.
         property bool bare: false
         property bool open: bare || groupData.open === true
+        // A feature that is off shows its switch alone: no card and no life bar of what is not there.
+        function off(ids) {
+            for (var i in ids) if (studio.conditionHidden[ids[i]] === true) return true
+            return false
+        }
         spacing: 6
         Rectangle {
             objectName: "groupHeader"
@@ -2172,6 +2232,20 @@ Rectangle {
             Keys.onSpacePressed: group.open = !group.open
             FocusRing { visible: parent.activeFocus }
         }
+        // The switch of a feature with a card or a life bar stands above them: first whether, then what.
+        readonly property var leadRow: {
+            var rows = groupData.rows || []
+            var pictured = (groupData.card || ({})).kind !== undefined || (groupData.lifecycle || ({})).total !== undefined
+            return pictured && rows.length > 0 && rows[0].instrument === "switch" ? rows[0] : null
+        }
+        Column {
+            visible: group.open && group.leadRow !== null
+            width: parent.width
+            Repeater {
+                model: group.leadRow !== null ? [group.leadRow] : []
+                delegate: InspectorRow { width: parent.width; rowData: modelData }
+            }
+        }
         SignalTrace {
             visible: group.open && (group.groupData.traces || []).length > 0
             width: parent.width
@@ -2179,6 +2253,7 @@ Rectangle {
         }
         SchematicCard {
             visible: group.open && group.groupData.card !== undefined && group.groupData.card.kind !== undefined
+                     && !group.off(group.groupData.card.roles)
             width: parent.width
             height: visible ? implicitHeight : 0
             spec: group.groupData.card || ({})
@@ -2191,6 +2266,7 @@ Rectangle {
         }
         LifecycleTimeline {
             visible: group.open && group.groupData.lifecycle !== undefined && group.groupData.lifecycle.total !== undefined
+                     && !group.off([group.groupData.lifecycle.total.id])
             width: parent.width
             spec: group.groupData.lifecycle || ({})
         }
@@ -2199,54 +2275,8 @@ Rectangle {
             width: parent.width
             spacing: 4
             Repeater {
-                model: group.groupData.rows || []
-                delegate: Loader {
-                    id: inspectorRow
-                    objectName: "inspectorRow"
-                    width: parent.width
-                    // A row whose Settings condition does not hold is hidden, as in Settings.
-                    visible: studio.conditionHidden[modelData.id] !== true
-                    height: visible && item ? item.implicitHeight || item.height : 0
-                    property var rowData: modelData
-                    // Shown but not editable: unavailable in this build, or waiting for another row's value.
-                    readonly property string waitsFor: studio.conditionWaiting[modelData.id] || ""
-                    readonly property bool greyed: rowData.enabled === false || waitsFor !== ""
-                    opacity: greyed ? 0.45 : 1.0
-                    Behavior on opacity { NumberAnimation { duration: 180 } }
-                    Binding {
-                        target: inspectorRow.item
-                        property: "enabled"
-                        value: false
-                        when: inspectorRow.item !== null && inspectorRow.greyed
-                        restoreMode: Binding.RestoreBindingOrValue
-                    }
-                    sourceComponent: {
-                        switch (modelData.instrument) {
-                        case "range": return rangeDelegate
-                        case "switch": return switchDelegate
-                        case "choice": return choiceDelegate
-                        case "count": return countDelegate
-                        case "colour": return colourDelegate
-                        case "gradient": return gradientDelegate
-                        case "shape": return shapeDelegate
-                        default: return scalarDelegate
-                        }
-                    }
-                    Loader {
-                        anchors.fill: parent
-                        active: inspectorRow.greyed
-                        readonly property string hint: [inspectorRow.waitsFor, parent.rowData.tooltip || ""]
-                                                       .filter(function (line) { return line !== "" }).join("\n")
-                        sourceComponent: MouseArea {
-                            objectName: "unavailableControlHint"
-                            hoverEnabled: true
-                            acceptedButtons: Qt.AllButtons
-                            C.ToolTip.visible: containsMouse && parent.hint !== ""
-                            C.ToolTip.text: parent.hint
-                            C.ToolTip.delay: 600
-                        }
-                    }
-                }
+                model: (group.groupData.rows || []).slice(group.leadRow !== null ? 1 : 0)
+                delegate: InspectorRow { width: parent.width; rowData: modelData }
             }
         }
         Flow {              // structural edits of the group's list values (e.g. Add Node)
@@ -2284,7 +2314,7 @@ Rectangle {
         // While dragged the readout follows the slider at once (the scene follows at the next frame).
         NumberField { objectName: "sliderValueField"; propId: row.id; anchors.verticalCenter: parent.verticalCenter
                       display: shell.fmt((scalarSlider.dragging ? scalarSlider.dragValue : studio.values[row.id])
-                                         * row.shownScale, row.decimals, "") }
+                                         * row.shownScale, row.decimals, shell.unitFor(row, 9)) }
         Repeater {          // structural edits of this element (remove a node, reorder a lane)
             model: scalarRow.rowActions
             delegate: StudioButton { objectName: "rowAction"; icon: modelData.icon; iconSize: 14; width: 22
@@ -2456,7 +2486,7 @@ Rectangle {
                 model: 2
                 delegate: NumberField { objectName: "sliderValueField"; propId: row.id; endpoint: index; width: 58
                                         anchors.verticalCenter: parent.verticalCenter
-                                        display: shell.fmt(rrSlider.shown(index), row.decimals, "") }
+                                        display: shell.fmt(rrSlider.shown(index), row.decimals, shell.unitFor(row, 8)) }
             }
         }
     }
@@ -2942,6 +2972,8 @@ Rectangle {
             }
             Row {
                 id: tabRow
+                // As wide as the mock's, narrower where the window cannot hold them all (then without their icons).
+                readonly property real tabWidth: Math.min(196, (parent.width - 28) / Math.max(1, studio.workspaces.length) - 2)
                 anchors.centerIn: parent
                 spacing: 2
                 Repeater {
@@ -2949,7 +2981,7 @@ Rectangle {
                     delegate: Rectangle {
                         id: tab
                         readonly property bool current: studio.workspace === modelData.id
-                        width: 196; height: 34; radius: 7
+                        width: tabRow.tabWidth; height: 34; radius: 7
                         color: current ? shell.cAccentSoft : (tabMouse.containsMouse ? shell.cRaised : "transparent")
                         gradient: current ? currentTabFill : null
                         border.width: current ? 1 : 0
@@ -2961,7 +2993,8 @@ Rectangle {
                         Row {
                             anchors.centerIn: parent
                             spacing: 8
-                            StudioIcon { name: modelData.icon || ""; visible: modelData.icon !== ""; width: 18; height: 18
+                            StudioIcon { name: modelData.icon || ""; width: 18; height: 18
+                                         visible: modelData.icon !== "" && tab.width >= 132
                                          color: tab.current ? shell.cAccent : shell.cDim; anchors.verticalCenter: parent.verticalCenter }
                             Text { text: modelData.title; color: shell.cText; anchors.verticalCenter: parent.verticalCenter
                                    font.pixelSize: shell.fontBase + 1; font.bold: tab.current }
@@ -4183,7 +4216,7 @@ Rectangle {
                             property var rowData: studio.targetRange
                             sourceComponent: rangeDelegate
                         }
-                        Text { text: studio.response.timingNote + " (Timing panel)"
+                        Text { text: studio.response.timingNote
                                color: shell.cDim; font.pixelSize: shell.fontBase - 3; width: parent.width; wrapMode: Text.Wrap }
                     }
                 }

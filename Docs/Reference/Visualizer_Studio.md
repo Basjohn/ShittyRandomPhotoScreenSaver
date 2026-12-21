@@ -248,12 +248,21 @@ never takes the live preview's arena or history, and a replay starts the stream 
   - *Label*: Settings' row label (colon dropped), else a checkbox's own words, else the key's words in Title Case.
     A label longer than the 118 px label column wraps onto a second line there (the row grows to it) and is
     never elided while two lines hold it (12 Dec: Microbubble Reactivity was cut).
+    - *Page, group and order (21 Dec, operator: "do a UX pass for where each control is placed and how it is shown").* A
+    page is a tab with up to four panels that show most of their rows without scrolling; more pages rather than longer
+    lists (the bar holds eight at full width and narrows its tabs, without their icons under 132 px, when the window
+    cannot). A group opens with its switch or first decision, then what is tuned most, then the fine points. A
+    feature's rows show while its switch is on (`when` in the registry); with it off its card and life bar go too, and
+    the switch stands above both. What an adapter cannot say with the registry's buckets it lists once, control by
+    control (`waveform_adapter._LAYOUT`); a new registry key still lands at the end of its bucket's group.
   - *Tooltip*: the control's own; a checkbox without one shows its own words unless they already are the label.
   - *Slider and range*: Settings' decimals in stored units, plus the places a display multiplier shifts (sizes shown
-    x1000), at least two for a percent (stored 0..1), none for an integer; a percent shows no suffix. Range is a
-    `RANGE`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row right after its
-    swatch: stored 0..255, shown and typed 0.00..1.00 like every other opacity (`schema.ALPHA_ROW`,
-    `StudioProperty.shown_scale`).
+    x1000), at least two for a percent (stored 0..1), none for an integer; a percent shows no suffix. A value box shows
+    its row's unit (`5°`, `3.00 s`) where the longest value and the unit fit it (`StudioShell.unitFor`, 21 Dec); a typed
+    value may carry it or not. A framed camera's turn and tilt read in degrees there and in the preview's readout
+    (`NavAxis.shown_scale`, the camera's own spans). Range is a `RANGE`, Gradient four `SCALAR` endpoints, a colour with
+    alpha an Opacity row right after its swatch: stored 0..255, shown and typed 0.00..1.00 like every other opacity
+    (`schema.ALPHA_ROW`, `StudioProperty.shown_scale`).
   - *Range (12 Dec).* Every `RANGE` in every Studio is one two-handle range slider, Settings' `RangeSlider` UX: the left
     handle is the quiet endpoint, the right the loud one, and neither passes the other (Settings' `Range` admits `low <=
     high`, so the Studio can no longer preview a crossed pair that saving would sort). Wherever the two handles' hit
@@ -436,24 +445,24 @@ never takes the live preview's arena or history, and a replay starts the stream 
   and do not react to Audio Analysis (the engine-answer modes' note above says why).
 - **Exact replay without a stall (`ui/studio/exact_replay.py`).** The engine-answer evaluators (Spectrum, Extruded
   Spectrum, Neon Lake, DevCurve, Oscilloscope), Waveform, Bubble, Sphere and Extruded Bubble share one mechanism,
-  `ExactReplay` (the last three without checkpoints, below). Such an evaluator never re-configures its controller for a mode-owned edit:
-  `replay_engine.StepState` captures the production step state (controller, logical tick state, presentation state
-  and the mode runtimes they hold; locks, QObjects and the engine view shared; Waveform: its frame runtime, the
-  compiled configuration shared) right after configuration and at checkpoints (every 90 ticks, for the current values
-  and the last two), and a rewind restores the pristine capture plus the production restyle (Waveform: the runtime's
-  own `reset` and `configure`), or the latest checkpoint of the same values (undo, seek back). The rewound replay
-  equals the production replay. The controller sets a frame budget (`set_frame_budget`,
+  `ExactReplay` (the last three without checkpoints, below). Such an evaluator never re-configures its controller for a
+  mode-owned edit: `replay_engine.StepState` captures the production step state (controller, logical tick state,
+  presentation state and the mode runtimes they hold; locks, QObjects and the engine view shared; Waveform: its frame
+  runtime, the compiled configuration shared) right after configuration and at checkpoints (every 90 ticks, for the
+  current values and the last two), and a rewind restores the pristine capture plus the production restyle (Waveform:
+  the runtime's own `reset` and `configure`), or the latest checkpoint of the same values (undo, seek back). The rewound
+  replay equals the production replay. The controller sets a frame budget (`set_frame_budget`,
   `StudioController.EVALUATION_BUDGET_S`); a replay that does not fit continues on the next frames (`converging`, the
-  controller requests them) while the last frame shown stays on screen (the live-applied one after a click or a
-  drag), and when a rewind alone used the frame's budget, stepping starts on the next frame. What remains per commit
-  is one configuration build (an engine-answer mode's production settings model, Waveform's compiled settings) on the
-  commit frame; a single production tick cannot be split. **Step-state contract:** a step state holds plain values
-  only (the snapshot refuses what it cannot copy, naming the holder); a cache in a logical owner never keys or holds a
-  NumPy dtype object (it fails every Studio of that mode as "uncopyable Float64DType"), but its string,
-  `dtype.str`, as `core/waveform_ribbon_dynamics.py` keys its HSV columns. A step state that holds a logical capture's
-  settings epoch (`config_applier.settings_epoch`) restores the runtime and both hosts together: an epoch restored alone
-  matches a cache read under other values (Auditor, 19 Dec). Today the Waveform Studio steps the frame runtime directly,
-  so its `settings_read` stays None.
+  controller requests them) while the last frame shown stays on screen (the live-applied one after a click or a drag),
+  and when a rewind alone used the frame's budget, stepping starts on the next frame. What remains per commit is one
+  configuration build (an engine-answer mode's production settings model, Waveform's compiled settings) on the commit
+  frame; a single production tick cannot be split. **Step-state contract:** a step state holds plain values only (the
+  snapshot refuses what it cannot copy, naming the holder); a cache in a logical owner never keys or holds a NumPy dtype
+  object (it fails every Studio of that mode as "uncopyable Float64DType"), but its string, `dtype.str`, as
+  `core/waveform_ribbon_dynamics.py` keys its HSV columns. A step state that holds a logical capture's settings epoch
+  (`config_applier.settings_epoch`) restores the runtime and both hosts together: an epoch restored alone matches a
+  cache read under other values (Auditor, 19 Dec). Today the Waveform Studio steps the frame runtime directly, so its
+  `settings_read` stays None.
 - **Waveform presentation edits retain history.** Waveform's history identity is its compiled production
   `HybridControls` and advance options, resolved only when the session revision changes. A material edit whose
   compiled controls are unchanged re-presents the current logical snapshot with the new scene configuration;
@@ -464,18 +473,19 @@ never takes the live preview's arena or history, and a replay starts the stream 
 - **Bubble, Sphere and Extruded Bubble replay a paused edit under the frame budget (19 Dec).** Their evaluators are
   `ExactReplay`s (no longer bare `PassRestart`s): an edit made while paused replays from the fixture start over several
   evaluations within `EVALUATION_BUDGET_S` (`converging`), and the replay it lands is the same exact replay the old
-  one-evaluation route gave (equal digest). What shows meanwhile: Extruded Bubble shows the edit on the first frame
-  (the step re-published with dt = 0), then that frame stays until the replay lands; Bubble and Sphere keep the frame
-  shown (their change shows from the next tick, so there is nothing to show before the replay) and the edit appears
-  when it lands. They set `CHECKPOINTS = False` (their runtimes hold no capturable step state, so every replay starts
-  at the fixture start) and Bubble and Sphere `RESTEPS = False`. A first-ever history (a fixture just selected, nothing
-  shown) still replays in one evaluation. A gesture during a converging replay, a second edit during one (the frame
-  shown stays; the new replay starts at once) and a seek with an edit stay within the budget and never show an earlier
-  instant. While playing, the transport still waits for a converging replay (`controller.on_frame`): that wait is
-  what lets a history slower than real time catch up (letting the transport run on left the preview frozen). Bubble's `restyle` re-presents the held frame with the new render parameters and its
-  `measurements` read the frame shown, while converging. Measured 6 s into Human, paused edit, hidden, one logical
-  control (`tools/studio_paused_edit_replay.py`, evidence `.artifacts/evidence/studio/paused_edit/20261219_budget/`; the
-  "before" is the same code without a budget, one evaluation replaying everything, not a build of the old code):
+  one-evaluation route gave (equal digest). What shows meanwhile: Extruded Bubble shows the edit on the first frame (the
+  step re-published with dt = 0), then that frame stays until the replay lands; Bubble and Sphere keep the frame shown
+  (their change shows from the next tick, so there is nothing to show before the replay) and the edit appears when it
+  lands. They set `CHECKPOINTS = False` (their runtimes hold no capturable step state, so every replay starts at the
+  fixture start) and Bubble and Sphere `RESTEPS = False`. A first-ever history (a fixture just selected, nothing shown)
+  still replays in one evaluation. A gesture during a converging replay, a second edit during one (the frame shown
+  stays; the new replay starts at once) and a seek with an edit stay within the budget and never show an earlier
+  instant. While playing, the transport still waits for a converging replay (`controller.on_frame`): that wait is what
+  lets a history slower than real time catch up (letting the transport run on left the preview frozen). Bubble's
+  `restyle` re-presents the held frame with the new render parameters and its `measurements` read the frame shown, while
+  converging. Measured 6 s into Human, paused edit, hidden, one logical control (`tools/studio_paused_edit_replay.py`,
+  evidence `.artifacts/evidence/studio/paused_edit/20261219_budget/`; the "before" is the same code without a budget,
+  one evaluation replaying everything, not a build of the old code):
 
   | Mode | Without a budget: longest GUI block = total | 8 ms budget: longest block / total / evaluations |
   | --- | --- | --- |

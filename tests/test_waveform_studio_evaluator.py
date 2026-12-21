@@ -198,6 +198,8 @@ def test_material_survives_checkpoint_seeks_and_dynamic_undo_with_production_par
 
 def test_material_edit_during_convergence_restyles_held_snapshot_and_preserves_exact_history():
     from core.settings.visualizer_mode_settings import require_mode_settings
+    from ui.studio.waveform_adapter import _logical_values, build_frame
+    from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
     values = _material_values(canonical_section(), 0.0)
     evaluator = WaveformStudioEvaluator()
     try:
@@ -212,7 +214,8 @@ def test_material_edit_during_convergence_restyles_held_snapshot_and_preserves_e
         edited = _material_values(dynamic, 1.0)
         frame = evaluator.evaluate(2.0, edited, revision=2)
         assert evaluator.converging
-        assert frame.scene == evaluator.restyle(edited).scene
+        assert frame.scene == build_frame(CompiledWaveformSettings(_logical_values(edited)), evaluator._presented,
+                                          edited).scene
         assert frame.packet.payload == evaluator._presented.packet.payload
         evaluator.set_frame_budget(None)
         _assert_production_frame(evaluator.evaluate(2.0, edited, revision=2), edited, 2.0)
@@ -272,7 +275,7 @@ def test_adapter_schema_is_derived_from_the_canonical_registry():
     by_id = {p.id: p for p in schema.properties}
     assert ranges <= set(by_id)
     assert all(by_id[key].instrument == "range" for key in ranges)     # two ends of one quantity: one range row each
-    assert {w.id for w in schema.workspaces} == {"composition", "reactivity", "appearance", "world"}
+    assert {"composition", "reactivity", "appearance", "world", "camera"} <= {w.id for w in schema.workspaces}
     assert not [p.id for p in schema.properties if p.instrument == "scalar" and p.path[0] in ranges]
 
 
@@ -306,7 +309,30 @@ def test_retired_stretch_is_advanced_only_and_pulse_is_first_class():
     assert reactivity.groups[0] == "Energy Pulse"
     from core.settings.visualizer_mode_settings import require_mode_settings
     pulse_keys = {c.key for c in require_mode_settings("waveform_ribbon").controls if c.bucket == "pulse"}
-    assert pulse_keys and all(p.group == "Energy Pulse" for p in schema.properties if p.path[0] in pulse_keys)
+    assert pulse_keys and all((p.workspace, p.group) in (("reactivity", "Energy Pulse"), ("reactivity", "Pulse Look"))
+                              for p in schema.properties if p.path[0] in pulse_keys)
+
+
+def test_every_placed_control_exists_and_a_switch_opens_its_group():
+    """The layout table names registry controls only; a feature's switch is its group's first row and the rows that
+    need it hide without it; no page is one long list (operator, 21 Dec: poorly arranged and placed controls)."""
+    from core.settings.visualizer_mode_settings import Toggle, require_mode_settings
+    from ui.studio.waveform_adapter import _LAYOUT, PREFIX
+    spec, schema = require_mode_settings("waveform_ribbon"), WaveformStudioAdapter().schema()
+    placed = [PREFIX + key for keys in _LAYOUT.values() for key in keys]
+    assert len(placed) == len(set(placed)) and set(placed) <= {control.key for control in spec.body_controls}
+    rows = {}
+    for prop in sorted(schema.properties, key=lambda p: p.priority):
+        if not prop.instrument_only and prop.object_scope in ("", "ribbon0"):
+            rows.setdefault((prop.workspace, prop.group), []).append(prop)
+    assert max(len(group) for group in rows.values()) <= 18
+    for key in ("sparks_enabled", "strands_enabled", "bead_enabled", "mist_enabled", "key_enabled", "auto_rotate",
+                "rotation_enabled"):
+        assert isinstance(spec.control(PREFIX + key), Toggle)
+        group = next(group for group in rows.values() if any(p.id == PREFIX + key for p in group))
+        assert group[0].id == PREFIX + key
+        needs = [p for p in group[1:] if any(term[0] == PREFIX + key for term in p.when)]
+        assert len(needs) >= 3, key
 
 
 def test_world_and_reaction_headline_controls_lead_open_groups():

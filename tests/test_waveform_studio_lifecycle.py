@@ -440,7 +440,7 @@ def test_inspector_rows_never_overlap_at_any_inspector_width(qt_app, dialog_tab,
                 yield from visible_descendants(child)
 
     checked = 0
-    for workspace in ("composition", "reactivity", "appearance", "world"):
+    for workspace in [w.id for w in controller.session.schema.workspaces]:
         controller.bridge.setWorkspace(workspace)
         surface.pump(3)
         def walk(item):
@@ -580,7 +580,7 @@ def test_dashboard_panels_tile_under_the_viewport_without_overlap(qt_app, dialog
     assert controller.bridge.framingId == controller.adapter.default_framing()
     root = surface.host.root
     window = QRectF(0, 0, size[0], size[1])
-    for workspace in ("composition", "reactivity", "appearance", "world"):
+    for workspace in [w.id for w in controller.session.schema.workspaces]:
         controller.bridge.setWorkspace(workspace)
         surface.pump(3)
         panels = [rect(i) for i in walk(root) if i.isVisible()
@@ -605,7 +605,7 @@ def test_switch_rows_are_checkboxes_that_commit(qt_app, dialog_tab, no_gl_checks
     surfaces = []
     controller = open_mode_studio(tab, MODE, adapter=LightAdapter(), surface_factory=_surfaces(surfaces, size=(1400, 820)))
     surface = surfaces[0]
-    controller.bridge.setWorkspace("appearance")
+    controller.bridge.setWorkspace("effects")
     surface.pump(3)
 
     def walk(item):
@@ -615,7 +615,7 @@ def test_switch_rows_are_checkboxes_that_commit(qt_app, dialog_tab, no_gl_checks
     boxes = [i for i in walk(surface.host.root) if i.objectName() == "checkBox" and i.isVisible()]
     assert boxes
     prop = next(p for p in controller.session.schema.properties
-                if p.instrument == "switch" and p.workspace == "appearance")
+                if p.instrument == "switch" and p.workspace == "effects")
     before = controller.session.get(prop.path)
     controller.bridge.commitValue(prop.id, 0, not before)
     assert controller.session.get(prop.path) is (not before)
