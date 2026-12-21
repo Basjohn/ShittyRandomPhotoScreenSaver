@@ -825,6 +825,23 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(16)
 
+        # The scroll area, its page and the tab's styles are in place before the sections are built: a finished section
+        # is then styled once, on insertion, not again by the page's insertion and by the tab's style sheet.
+        scroll.setWidget(content)
+
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.addWidget(scroll)
+
+        shared_styles.bind_shared_styles(
+            self,
+            "SPINBOX_STYLE",
+            "TOOLTIP_STYLE",
+            "CIRCLE_CHECKBOX_STYLE",
+            "COMBOBOX_STYLE",
+            "SLIDER_STYLE",
+        )
+
         # Title
         title = QLabel("Overlay Widgets")
         shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
@@ -885,22 +902,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
                 self._perf_log(builder_name, section_start)
 
             layout.addStretch()
-
-        # Set scroll area widget and add to main layout
-        scroll.setWidget(content)
-
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(scroll)
-
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "TOOLTIP_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-            "COMBOBOX_STYLE",
-            "SLIDER_STYLE",
-        )
 
         if not self._lazy_sections:
             self._subtab_containers = list(

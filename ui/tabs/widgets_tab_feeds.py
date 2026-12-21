@@ -583,6 +583,12 @@ def _group_bucket(tab: "WidgetsTab", host: QVBoxLayout, key: str, title: str, in
 def build_feeds_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     group = QGroupBox("Feeds")
     style_group_box(group)
+    # In its container before it is filled: inserted afterwards, all of its ten cards would be styled again.
+    container = QWidget()
+    container_layout = QVBoxLayout(container)
+    container_layout.setContentsMargins(0, 20, 0, 0)
+    container_layout.setSpacing(20)
+    container_layout.addWidget(group)
     root = QVBoxLayout(group)
     root.setContentsMargins(16, 18, 16, 16)
     root.setSpacing(14)
@@ -618,12 +624,6 @@ def build_feeds_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     for slot in FEED_SLOT_NUMBERS:
         _build_card(tab, custom_layout, feed_slot_widget_id(slot), f"Custom {slot}")
     finalize_bucket_body(custom_toggle, custom_body)
-
-    container = QWidget()
-    container_layout = QVBoxLayout(container)
-    container_layout.setContentsMargins(0, 20, 0, 0)
-    container_layout.setSpacing(20)
-    container_layout.addWidget(group)
     return container
 
 

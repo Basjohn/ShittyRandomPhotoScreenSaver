@@ -9,7 +9,6 @@ This module is ONLY used by the settings dialog and does not affect runtime.
 """
 from __future__ import annotations
 
-from copy import deepcopy
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Dict, List, Mapping, Tuple
@@ -430,15 +429,17 @@ def _merge_section_defaults(
     defaults: Mapping[str, Any],
     current: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """Overlay current section state onto its canonical product baseline."""
-    merged = deepcopy(dict(defaults))
+    """Current section state over its canonical product baseline, to read only: a value of neither is copied (every
+    status update resolves each section, and copying the whole defaults each time was a quarter of the News page's
+    build)."""
+    merged = dict(defaults)
     if not isinstance(current, Mapping):
         return merged
     for key, value in current.items():
         if isinstance(value, Mapping) and isinstance(merged.get(key), Mapping):
             merged[key] = _merge_section_defaults(merged[key], value)
         else:
-            merged[key] = deepcopy(value)
+            merged[key] = value
     return merged
 
 

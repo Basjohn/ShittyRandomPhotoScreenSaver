@@ -231,3 +231,21 @@ def test_widget_stack_predictor_includes_presented_feed_cards_only():
     _can_stack, message = get_position_status_for_widget(
         settings, WidgetType.FEEDS_NEWS_WORLD, "Bottom Left", "1", defaults=_widget_defaults())
     assert "Custom 1" in message
+
+
+def test_predicting_leaves_the_settings_and_the_defaults_as_they_were():
+    """The estimates read both maps without copying them, so nothing on the way may write to either."""
+    from copy import deepcopy
+
+    from ui.widget_stack_predictor import WidgetType, get_position_status_for_widget
+
+    defaults = _widget_defaults()
+    settings = {
+        "global": {"stacking_enabled": True},
+        "weather": {"enabled": True, "position": "Top Left", "font_size": 18},
+        "gmail": {"enabled": True, "position": "Top Left", "limit": 25, "width": 600},
+    }
+    before = deepcopy(settings), deepcopy(defaults)
+    _, message = get_position_status_for_widget(settings, WidgetType.WEATHER, "Top Left", "ALL", defaults=defaults)
+    assert message
+    assert (settings, defaults) == before

@@ -46,6 +46,16 @@ def _find_toggle(container, text: str) -> QToolButton | None:
     return None
 
 
+@pytest.fixture(autouse=True)
+def _delete_each_tests_tabs(qt_app):
+    """Each test's tabs go with it. Left waiting, the module's fifty went in the next test that ran an event loop: 2.4
+    s inside another module's 2 s wait (21 Dec)."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    yield
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 @pytest.fixture
 def widgets_tab(qt_app, settings_manager):
     """Create WidgetsTab for testing."""
@@ -1625,3 +1635,20 @@ def test_widget_bucket_state_roundtrip(qt_app, settings_manager):
         reloaded.deleteLater()
 
 
+def test_a_section_is_built_into_a_page_that_already_has_its_styles(qt_app, settings_manager, monkeypatch):
+    """Styling the page, or placing it in its scroll area, after it was filled styles every control again: the News
+    page's 1,369 widgets were styled three times on the first visit (soak, 21 Dec)."""
+    seen = []
+    build = WidgetsTab._build_section_descriptor_content
+
+    def spy(self, descriptor, host_layout, subtab_id):
+        host = host_layout.parentWidget()
+        seen.append((bool(self.styleSheet()), self.isAncestorOf(host)))
+        return build(self, descriptor, host_layout, subtab_id)
+
+    monkeypatch.setattr(WidgetsTab, "_build_section_descriptor_content", spy)
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "feeds"})
+    try:
+        assert seen and all(styled and placed for styled, placed in seen)
+    finally:
+        tab.deleteLater()
