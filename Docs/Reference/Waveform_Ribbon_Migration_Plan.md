@@ -645,9 +645,9 @@ noise-floor Sensitivity (it reads the raw lanes ahead of the floor); its Sensiti
 These sit beside the Shape Tuner, which says *what* each source moves; these say *how* the music arrives.
 
 ### Camera (advanced, shared framed camera)
-- Camera Position (Existing: `SceneCameraPosition`), FOV, Auto Rotate with After and Speed, Auto-Zoom with Zoom
-  Amount and Focus. (The Projection control was removed with Orthographic on 5 Nov 2026; Perspective is the only
-  projection.)
+- Camera Position (Existing: `SceneCameraPosition`), FOV, Auto Orbit with After, Speed and Width (21 Dec: 180 degrees
+  goes all the way round), Auto-Zoom with Zoom Amount and Focus. (The Projection control was removed with Orthographic
+  on 5 Nov 2026; Perspective is the only projection.)
 
 #### Auto-Zoom (operator 11 Dec; built 12 Dec)
 One Choice, **Auto-Zoom** (`waveform_ribbon_dynamic_zoom`, Off / Follow Loudness / Follow Pulse, default Off), with
@@ -709,20 +709,22 @@ Studio pass to `advance(auto_zoom=)`.
     past the authored frame at 4K (Turn -1, Tilt .5, FOV 35, Amount 50 %). Each authored side/top/bottom plane is linear
     in the truck, so it holds over the volume's corners in the zoomed frame (the volume's edge lines across the frame's
     planes, the frame's edge rays across the volume's faces); the nearest content depth binds. None at a zoom of 1 or
-    wider, and None with the eye inside the volume (no authorable camera puts it there: the grounded orbit keeps the eye
-    37 world units or more in front of it, so the eye is never a corner). The near and far planes are left out of the
-    solid, which only enlarges it, so the bound stays safe: the near plane never cuts the volume, and the far plane only
-    at the widest authorable frames (yaw at its 35 degree cap, the widest lens, a wide card, the eye flown out; corners
-    to 1.0014 of the far depth), where the bound is a little tighter than needed. Yaw past the cap would let a frame
-    edge run along the axis, and the corners would run away. Cached on its inputs (zoom, camera), so the renderer's call
-    reuses the dynamics' (Follow Pulse over Off on a turned camera: 126 to 90 microseconds a tick, at Amount 50 % 137 to
-    102). Bounding on the scene axis alone (the first form) let content off the axis show past the authored frame: up to
-    101 px at 4K at Amount 50 % on an unturned camera (25 px at 20 %; the camera is 80 units away, the content up to 4
-    units nearer), and up to 4 144 px at Turn -1, Tilt .5, FOV 5. With the volume bound, content inside the volume shows
-    0 px past the authored frame (under a millionth of a pixel) over Turn -1 to 1, Tilt -.5 to .5, FOV 2-35, Amount 20 %
-    and 50 %, at the solid's vertices and on a grid across it; what holds is that bound over that volume, so the sparks
-    and the floor's reflection may still pass the frame edge as they always could. The room it costs at the default
-    camera: 1.01 world units each way at 20 % where the axis alone gave 1.24.
+    wider, and None with the eye inside the volume (a low camera looking along the ribbons, since the full orbit of 21
+    Dec; from the front the grounded orbit keeps the eye 37 world units or more in front of it, so the eye is never a
+    corner). The near and far planes are left out of the solid, which only enlarges it, so the bound stays safe: the
+    near plane never cuts the volume, and the far plane only at the widest authorable frames (yaw at its 35 degree cap,
+    the widest lens, a wide card, the eye flown out; corners to 1.0014 of the far depth), where the bound is a little
+    tighter than needed. Further round a frame edge may run along the axis and the corners would run away, so the
+    dynamics bound the camera held at 35 degrees (`heard_view`) and the truck eases away by 65. Cached on its inputs
+    (zoom, camera), so the renderer's call reuses the dynamics' (Follow Pulse over Off on a turned camera: 126 to 90
+    microseconds a tick, at Amount 50 % 137 to 102). Bounding on the scene axis alone (the first form) let content off
+    the axis show past the authored frame: up to 101 px at 4K at Amount 50 % on an unturned camera (25 px at 20 %; the
+    camera is 80 units away, the content up to 4 units nearer), and up to 4 144 px at Turn -1, Tilt .5, FOV 5. With the
+    volume bound, content inside the volume shows 0 px past the authored frame (under a millionth of a pixel) over Turn
+    -1 to 1, Tilt -.5 to .5, FOV 2-35, Amount 20 % and 50 %, at the solid's vertices and on a grid across it; what holds
+    is that bound over that volume, so the sparks and the floor's reflection may still pass the frame edge as they
+    always could. The room it costs at the default camera: 1.01 world units each way at 20 % where the axis alone gave
+    1.24.
   - Two cascaded followers each (`ZOOM_PULSE_EASE`, both ways) make both speeds continuous; a handover to the next
     band glides. Nothing lit returns both home (zoom 1, truck exactly 0). Follow Pulse never widens past the authored
     framing (the zoom stays in [1 - Amount, 1]).

@@ -35,9 +35,9 @@ MAX_TAN_X = math.tan(math.radians(FRAMED_MAX_HORIZONTAL_FOV_DEG) / 2.0)
 
 @dataclass(frozen=True, slots=True)
 class GroundedOrbitSpec:
-    """Focus-preserving front orbit at one authored fixed world height.
+    """Focus-preserving orbit at one authored fixed world height, all the way round.
 
-    Radius bounds apply on the ground plane; yaw stays within +/-yaw_span.
+    Radius bounds apply on the ground plane; how far the turn may go is its setting's own range.
     Tilt moves the focus vertically through the body, never the physical eye.
     """
     radius_range: tuple[float, float]
@@ -189,7 +189,7 @@ def grounded_orbit_eye(spec: FramedCameraSpec, radius: float, turn: float) -> Ve
     """Admitted eye of an optional grounded policy, retaining the authored fixed height."""
     low,high=spec.grounded_orbit.radius_range
     radius=max(low,min(high,float(radius)))
-    yaw=spec.yaw_span*max(-1.,min(1.,float(turn)))
+    yaw=spec.yaw_span*float(turn)
     return (spec.pivot[0]+radius*math.sin(yaw),spec.grounded_orbit.eye_height,spec.pivot[2]+radius*math.cos(yaw))
 
 

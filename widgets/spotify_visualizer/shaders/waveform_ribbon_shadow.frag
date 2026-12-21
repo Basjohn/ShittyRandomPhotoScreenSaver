@@ -22,7 +22,7 @@
 #define uFill ribbon_u_fill
 #define uGlint ribbon_u_glint
 #define uTone ribbon_u_tone
-#define uAge ribbon_u_age
+#define uEnds ribbon_u_ends
 #define uGlow ribbon_u_glow
 #define uLattice ribbon_u_lattice
 #define uLatticeTone ribbon_u_lattice_tone

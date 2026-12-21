@@ -83,7 +83,7 @@ void main(){uint i=gl_GlobalInvocationID.x;io[i]=vec4(atmosphereLight(io[i].rgb,
         gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER,data.nbytes,data,gl.GL_STREAM_READ)
         gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,2,buffer)
         gl.glUseProgram(program);location=lambda name:gl.glGetUniformLocation(program,name)
-        gl.glUniform2f(location('uAtmosphereLight'),ceiling,share);gl.glUniform3f(location('uAmbient'),*ambient)
+        gl.glUniform4f(location('uAtmosphereLight'),ceiling,share,0.,-1.);gl.glUniform3f(location('uAmbient'),*ambient)
         gl.glDispatchCompute(count,1,1);gl.glMemoryBarrier(gl.GL_BUFFER_UPDATE_BARRIER_BIT)
         out=np.frombuffer(gl.glGetBufferSubData(gl.GL_SHADER_STORAGE_BUFFER,0,data.nbytes),np.float32).reshape(count,4)
         return out[:,:3].astype(float)

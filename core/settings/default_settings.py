@@ -1013,6 +1013,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'waveform_ribbon_auto_rotate': False,
                                     'waveform_ribbon_auto_rotate_after': 20.0,
                                     'waveform_ribbon_auto_rotate_speed': 6.0,
+                                    'waveform_ribbon_auto_rotate_width': 35.0,
                                     'waveform_ribbon_dynamic_zoom': 'Off',
                                     'waveform_ribbon_zoom_amount': 0.2,
                                     'waveform_ribbon_zoom_focus': 0.7,

@@ -170,7 +170,7 @@ class RibbonValues:
             ranges=self._ranges[key]=_continuation_draw_ranges(packet,continuation,frame_x,cross_divisions,stations)
         return ranges
 
-    def ribbon(self, packet, mvp, *, shading, viewport=None, diagnostic=0, view=None, material=None, age_fade=None,
+    def ribbon(self, packet, mvp, *, shading, viewport=None, diagnostic=0, view=None, material=None, ends=None,
                mist=None, mist_frame=(0., 0., 0.), sweep_axis=None, grade=None, floor=None, continuation=None,
                floor_give=None, pulse_rim=None):
         """(values, vertices) of one ribbon draw (``RibbonPrimitive.draw``'s inputs; ``floor_give`` = (``uFloorGive``[,
@@ -209,7 +209,7 @@ class RibbonValues:
             ranges=self.draw_ranges(packet,continuation,float(frame[0]),cross_divisions,stations)
         if shading != 'diagnostic':
             shaded = self.material(view, translate, material)
-            shaded['uAge'] = (0., 0., 0., 0.)
+            shaded['uEnds'] = (1e6, 2e6, 1., 0.) if ends is None else (*(float(v) for v in ends), 0.)
             shaded.update({'uMist': (0., 0., 1., 1.), 'uMistShape': (0., 0., 0., 0.), **FOG_OFF, **GRADE_OFF, **(grade or {})})
             if mist is not None:
                 shaded.update(mist)
@@ -218,11 +218,6 @@ class RibbonValues:
                 raise ValueError('Finite mist frame required')
             shaded['uMistOrigin'] = tuple(frame.tolist())
             shaded['uFloorContact'] = _floor_contact(floor, frame)
-            if age_fade is not None:
-                now, fade_in, max_age, fade_out = (float(v) for v in age_fade)
-                if not all(math.isfinite(v) for v in (now, fade_in, max_age, fade_out)) or min(fade_in, max_age, fade_out) < 0:
-                    raise ValueError('Ribbon age fade needs finite non-negative times')
-                shaded['uAge'] = (now - float(packet.coordinate_origin), fade_in, max_age, fade_out)
             # Edge-on widening works in pixels: the bound target's viewport.
             shaded['uViewport'] = tuple(float(v) for v in viewport)
         values = {}

@@ -2,7 +2,7 @@
 plus shared Alt + left drag. No second camera, clock, or FOV manipulation.
 
 A mode opts in through its descriptor's ``view_orbit_settings`` (its turn and tilt
-presentation settings; turn spans -1..1 as a full circle and wraps, tilt clamps to its
+presentation settings; turn's range is a full circle and wraps, tilt clamps to its
 canonical range) and ``view_orbit_steps`` (one step of each: a drag's unit, and a held key's
 rate is ``VIEW_ORBIT_STEPS_PER_SECOND`` of them).
 
@@ -79,8 +79,8 @@ def inertia_pose(inertia: OrbitInertia, now: float) -> Dict[str, float]:
 @dataclass(frozen=True, slots=True)
 class AutoRotate:
     """The view of ``mode_id`` swivels from ``turn`` at ``rate`` (turn units per second) from ``start``
-    (logical-clock seconds) on; before ``start`` it holds still. A landscape whose turn does not wrap carries its
-    ``sweep`` range: the view then eases back and forth across it, at ``rate`` through the middle and slowing to
+    (logical-clock seconds) on; before ``start`` it holds still. A landscape whose turn does not wrap, or an orbit
+    kept to a width, carries its ``sweep`` range: the view then eases back and forth across it, at ``rate`` through the middle and slowing to
     a stop at each end, instead of circling."""
 
     mode_id: str
@@ -93,7 +93,7 @@ class AutoRotate:
 def auto_rotate_turn(record: AutoRotate, turn_key: str, now: float) -> float:
     elapsed = max(0.0, float(now) - record.start)
     if record.sweep is None:
-        return _wrap(record.turn + record.rate * elapsed)
+        return _wrap(turn_key, record.turn + record.rate * elapsed)
     low, high = record.sweep
     span = high - low
     if span <= 0.0 or record.rate == 0.0:
@@ -104,7 +104,8 @@ def auto_rotate_turn(record: AutoRotate, turn_key: str, now: float) -> float:
     if record.rate < 0.0:
         phase = -phase
     phase += 2.0 * abs(record.rate) / span * elapsed
-    return low + span * 0.5 * (1.0 - math.cos(phase))
+    # A sweep about the back crosses the circle's end; one that does not wrap never leaves its range.
+    return _turn_for_mode(record.mode_id, turn_key, low + span * 0.5 * (1.0 - math.cos(phase)))
 
 
 
@@ -353,7 +354,7 @@ def framed_flight_position(motion: FramedFlightMotion, now: float) -> tuple[floa
         base=camera_baseline(spec,motion.turn,motion.tilt,motion.scale,motion.pan_x,motion.pan_y,motion.fov)
         start=bound_eye(spec,tuple(base[i]+motion.offset[i]*spec.offset_scale[i] for i in range(3)))
         radius=math.hypot(start[0]-spec.pivot[0],start[2]-spec.pivot[2])-motion.travel*spec.travel_speed*dt
-        turn=max(-1.,min(1.,motion.turn+motion.turn_rate*dt))
+        turn=motion.turn+motion.turn_rate*dt
         yaw=math.atan2(start[0]-spec.pivot[0],start[2]-spec.pivot[2])+spec.yaw_span*(turn-motion.turn)
         eye=grounded_orbit_eye(spec,radius,yaw/spec.yaw_span)
         final=camera_baseline(spec,turn,_tilt_at(motion,spec,dt),motion.scale,motion.pan_x,motion.pan_y,motion.fov)
@@ -443,8 +444,11 @@ def view_orbit_settings(mode_id: str) -> tuple[str, str] | tuple[()]:
         return ()
 
 
-def _wrap(turn: float) -> float:
-    return (turn + 1.0) % 2.0 - 1.0                              # a full circle: round and round
+def _wrap(key: str, turn: float) -> float:
+    from widgets.spotify_visualizer.config_applier import presentation_setting_range
+
+    low, high = presentation_setting_range(key)
+    return (turn - low) % (high - low) + low                     # a full circle: round and round
 
 
 def _clamped(key: str, value: float) -> float:
@@ -456,7 +460,13 @@ def _clamped(key: str, value: float) -> float:
 
 def _turn_for_mode(mode_id: str, key: str, value: float) -> float:
     # A mode whose turn does not wrap (a landscape) clamps it to its range.
-    return _wrap(value) if get_visualizer_mode_descriptor(mode_id).view_orbit_turn_wraps else _clamped(key, value)
+    return _wrap(key, value) if get_visualizer_mode_descriptor(mode_id).view_orbit_turn_wraps else _clamped(key, value)
+
+
+def _turn_degrees(mode_id: str) -> float:
+    """Degrees of one unit of ``mode_id``'s turn."""
+    spec = _spec(mode_id)
+    return 180.0 if spec is None else math.degrees(abs(spec.yaw_span))
 
 
 def scene_pan_delta(dx: float, dy: float, width: float, height: float) -> tuple[float, float]:
@@ -607,11 +617,17 @@ def arm_view_auto_rotate(host: Any, mode_id: str, now: float, *, immediate: bool
 def _start_auto_rotate(host: Any, descriptor: Any, mode_id: str, speed: float, start: float) -> AutoRotate:
     """Publish the swivel of ``mode_id`` at ``speed`` (degrees a second) from ``start`` on, from its current turn."""
     turn_key = descriptor.view_orbit_settings[0]
-    sweep = None
+    turn, degrees, sweep = float(getattr(host, f"_{turn_key}")), _turn_degrees(mode_id), None
     if not descriptor.view_orbit_turn_wraps:
         from widgets.spotify_visualizer.config_applier import presentation_setting_range
         sweep = tuple(float(v) for v in presentation_setting_range(turn_key))
-    record = AutoRotate(mode_id, float(getattr(host, f"_{turn_key}")), speed / 180.0, float(start), sweep)
+    elif descriptor.view_auto_rotate_width_setting:
+        width = float(getattr(host, f"_{descriptor.view_auto_rotate_width_setting}"))
+        if width < 180.0:
+            # About the front; from a view outside that, about where it stands, so that it starts without a jump.
+            middle = 0.0 if abs(turn) <= width / degrees else turn
+            sweep = (middle - width / degrees, middle + width / degrees)
+    record = AutoRotate(mode_id, turn, speed / degrees, float(start), sweep)
     setattr(host, _AUTO, record)
     return record
 

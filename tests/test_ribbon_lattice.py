@@ -78,8 +78,8 @@ def scene_render(parts, packet, material):
 SURFACE_VERTEX = '''#version 460 core
 layout(location=0) out vec3 vWorld; layout(location=1) out vec3 vNormal; layout(location=2) out float vPhase;
 layout(location=3) out float vAcross; layout(location=4) out float vEmission; layout(location=5) out float vLocal;
-layout(location=6) out float vCoverage; layout(location=7) out float vExpanded; layout(location=8) out float vFaceScale; layout(location=12) centroid out vec2 vFacing;
-layout(location=9) flat out vec4 vColour; layout(location=10) flat out vec4 vColourB; layout(location=11) out vec4 vTint;
+layout(location=6) out float vCoverage; layout(location=7) out float vExpanded; layout(location=8) out float vFaceScale; layout(location=9) centroid out vec2 vFacing;
+layout(location=10) flat out vec4 vColour; layout(location=11) flat out vec4 vColourB; layout(location=12) out vec4 vTint;
 uniform vec3 uSheet;  // phase per pixel, across per pixel, phase offset
 void main() {
     vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.0-1.0;
@@ -102,7 +102,7 @@ def surface(parts, material, phase_per_pixel, across_per_pixel, phase_offset=0.)
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glDisable(gl.GL_BLEND)
     gl.glBindVertexArray(parts.target.vao)
-    with parts.resources.pass_blocks.bound(pack_block(RIBBON_BLOCK, material.uniforms())):
+    with parts.resources.pass_blocks.bound(pack_block(RIBBON_BLOCK, {**material.uniforms(), 'uEnds': (1e6, 2e6, 1., 0.)})):
         gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
     image = parts.target.read_rgba()[:, :, 0].astype(float)
     # Rows inside the sheet (across in 0..1) and away from its rims.

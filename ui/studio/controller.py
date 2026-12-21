@@ -2875,8 +2875,8 @@ class StudioController(QObject):
     def _nudge(self, axis, delta: float) -> None:
         if axis is None:
             return
-        value = float(self.evaluation_values()[axis.key]) + float(delta)
-        self.set_pose(axis.key, min(axis.bounds[1], max(axis.bounds[0], value)))
+        value, (low, high) = float(self.evaluation_values()[axis.key]) + float(delta), axis.bounds
+        self.set_pose(axis.key, (value - low) % (high - low) + low if axis.wraps else min(high, max(low, value)))
 
     def orbit_by(self, dx: float, dy: float) -> None:
         nav = self.navigation()

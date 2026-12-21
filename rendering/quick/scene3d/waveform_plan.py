@@ -14,6 +14,7 @@ volumes', world field's and yielding floor's own members are their owners' (``Ri
 """
 from __future__ import annotations
 
+import math
 import struct
 
 from types import SimpleNamespace
@@ -23,7 +24,7 @@ import numpy as np
 from rendering.native.light_fit import box_corners, fit_light, light_block
 from core.ribbon_continuation import continuation_bounds, frustum_axial_span
 from core.waveform_ribbon_scene import FLOOR_CONTACT, SPEC
-from core.waveform_ribbon_view import MIRROR_PLANE_Y, axial_w_row
+from core.waveform_ribbon_view import MIRROR_PLANE_Y, axial_w_row, mist_away, ribbon_ends
 from rendering.gl_programs.mist import FOG_OFF
 from rendering.gl_programs.scene3d import scene_samples
 from rendering.gl_programs.reflection import mirror_view
@@ -177,15 +178,20 @@ def history_mvp(matrix, mirror):
     return matrix if mirror is None else matrix @ mirror
 
 
+def _held(span, reach):
+    """``span`` inside ``reach`` to either side of the middle."""
+    return tuple(min(max(edge, -reach), reach) for edge in span)
+
+
 #: The widest a key light's shadow edge may get, in texels of its map (``light_view_glsl``: read through its levels),
 #: and the places read across it.
 SHADOW_SOFTEST, SHADOW_TAPS = 96., 8
 
 
-def shadow_reach(key, main, transverse, side):
+def shadow_reach(key, main, transverse, side, gone=math.inf):
     """What the key light's shadow needs of the ribbons (N4.h): (the history-axis x span whose shadow the camera can
     see, the world box casting it as (low, high) corners). ``main``: the history axis's clip matrix; ``transverse``: the
-    ribbons' (y, z) bounds. The floor is y 0; a caster ``h`` above it throws its shadow ``h`` slopes away."""
+    ribbons' (y, z) bounds; ``gone``: how far along they are drawn at all (``ribbon_ends``). The floor is y 0; a caster ``h`` above it throws its shadow ``h`` slopes away."""
     (_low_y, top), (near_z, far_z) = transverse
     top = max(float(top), 0.)
     across, along = (float(v)/-key.direction[1] for v in (key.direction[0], key.direction[2]))
@@ -193,7 +199,7 @@ def shadow_reach(key, main, transverse, side):
     # The floor is drawn in true perspective, so no axial w here.
     seen = frustum_axial_span(main, ((0., 0.), (min(near_z, near_z+thrown), max(far_z, far_z+thrown))))
     shift = side*top*across
-    span = (min(seen[0], seen[0]-shift), max(seen[1], seen[1]-shift))
+    span = _held((min(seen[0], seen[0]-shift), max(seen[1], seen[1]-shift)), gone)
     ends = sorted((side*span[0], side*span[1]))
     return span, ((ends[0], 0., near_z), (ends[1], top, far_z))
 
@@ -235,14 +241,16 @@ def frame_geometry(packet, *, capacity, now, travel, recipe, size, view, project
     mirrored = mirror_view(view, MIRROR_PLANE_Y)
     reflected = projection@(mirrored if mirror is None else mirrored@mirror)
     reflected_span = frustum_axial_span(reflected, transverse, axial_w_row(reflected))
-    span = (min(main_span[0], reflected_span[0]), max(main_span[1], reflected_span[1]))
+    back = view[2, :3]
+    ends = ribbon_ends(back, np.linalg.inv(view)[:3, 3])
+    span = _held((min(main_span[0], reflected_span[0]), max(main_span[1], reflected_span[1])), ends[1])
     casting = None
     if recipe.key.casts:   # what stands outside the frame may still throw its shadow into it
-        thrown, casting = shadow_reach(recipe.key, main, transverse, side)
+        thrown, casting = shadow_reach(recipe.key, main, transverse, side, ends[1])
         span = (min(span[0], thrown[0]), max(span[1], thrown[1]))
     draw = dict(view=tuple(ribbon_view.flatten(order='F')), material=recipe.material,
                 sweep_axis=(1., 0., 0.), floor=FLOOR_CONTACT,
-                age_fade=(now, 0., (capacity - 1)/flow.knot_hz, 0.), continuation=(*span, 2048),
+                ends=ends, continuation=(*span, 2048),
                 mist=environment.mist, mist_frame=(scroll[0, 3], 0., 0.),
                 grade=ribbon_grade(*history_grade(grade[:3], mirror)),
                 pulse_rim=pulse_rim, viewport=(width, height),
@@ -251,6 +259,7 @@ def frame_geometry(packet, *, capacity, now, travel, recipe, size, view, project
     return SimpleNamespace(scroll=scroll, mvp=mvp, side=side, mirror=mirror, ribbon_view=ribbon_view,
                            ribbon_mvp=ribbon_mvp, continuation_origin=continuation_origin,
                            continuation_count=packet.instances, span=span, casting=casting, draw=draw, mirrored=mirrored,
+                           away=mist_away(back),
                            reflected_view=reflected_view,
                            reflected_mvp=tuple((projection @ reflected_view).flatten(order='F')))
 
@@ -268,14 +277,14 @@ def field_receiver_values(recipe, *, origin, count, mirror, grade) -> dict:
     return values
 
 
-def medium_values(recipe, *, now, origin, count, mirror, grade) -> dict:
+def medium_values(recipe, *, now, origin, count, mirror, grade, away) -> dict:
     """The fog medium's own members (its one block also holds the volume's: ``fog_volume_values``)."""
     fog = recipe.fog
     values = field_receiver_values(recipe, origin=origin, count=count, mirror=mirror, grade=grade)
     values['uAtmosphere'] = (fog.density, fog.height, fog.softness, fog.light)
     values['uAtmosphereMotion'] = (now, fog.drift, fog.noise, fog.noise_scale)
     values['uAtmosphereAmbient'] = tuple(fog.ambient)
-    values['uAtmosphereLight'] = (fog.light_ceiling, fog.light_tint)
+    values['uAtmosphereLight'] = (fog.light_ceiling, fog.light_tint, *away)
     return values
 
 

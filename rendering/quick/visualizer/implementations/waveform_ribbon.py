@@ -114,7 +114,7 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
         passes['field']=field_values(packet,translation=frame.scroll[:3,3],span=fog.field_span,grade=grade,side=side)
         counts['field_samples']=int(fog.field_span[2])
         medium=medium_values(recipe,now=now,origin=frame.continuation_origin,count=frame.continuation_count,
-                             mirror=frame.mirror,grade=grade)
+                             mirror=frame.mirror,grade=grade,away=frame.away)
         for name,camera_view,cell,slices in (('',view,fog.cell,fog.slices),
                                              ('_mirror',frame.mirrored,fog.reflection_cell,fog.reflection_slices)):
             grid=fog_grid(size,cell,slices)

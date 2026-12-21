@@ -5,6 +5,7 @@ clamping; and saving: once, when orbiting stops, never per step; on a curated pr
 moves the mode to Custom."""
 from __future__ import annotations
 
+import math
 from copy import deepcopy
 from types import SimpleNamespace
 
@@ -61,15 +62,20 @@ def test_only_3d_freeform_modes_orbit_through_their_own_view_settings():
 def test_turn_goes_round_a_full_circle_and_tilt_stops_at_its_ends(mode):
     turn, tilt = view_orbit_settings(mode)
     turn_step, tilt_step = get_visualizer_mode_descriptor(mode).view_orbit_steps
+    from core.settings.framed_camera import spec_for_mode
+    from widgets.spotify_visualizer.config_applier import presentation_setting_range
+    start, end = presentation_setting_range(turn)
+    spec = spec_for_mode(mode)                                    # the range is one full circle, whatever its unit
+    assert (end - start) * (abs(spec.yaw_span) if spec else math.pi) == pytest.approx(math.tau)
     host = _host()
     before = view_orbit_values(host, mode)
     after = orbit_visualizer_view(host, mode, 1, 0)
     assert after == view_orbit_values(host, mode)                 # the live state the capture reads
-    assert after[turn] == pytest.approx((before[turn] + turn_step + 1.0) % 2.0 - 1.0)
-    # Turning on and on goes round and comes back: a whole circle is 2 in setting units.
-    steps = round(2.0 / turn_step)
+    assert after[turn] == pytest.approx((before[turn] + turn_step - start) % (end - start) + start)
+    # Turning on and on goes round and comes back.
+    steps = round((end - start) / turn_step)
     seen = [orbit_visualizer_view(host, mode, 1, 0)[turn] for _ in range(steps)]
-    assert min(seen) < -0.9 and max(seen) > 0.9 and all(-1.0 <= value <= 1.0 for value in seen)
+    assert min(seen) < 0.9 * start and max(seen) > 0.9 * end and all(start <= value <= end for value in seen)
     assert seen[-1] == pytest.approx(after[turn], abs=1e-6)
     # Tilt stops at its ends.
     for _ in range(round(2.0 / tilt_step)):

@@ -234,6 +234,7 @@ class NavAxis:
     bounds: tuple[float, float]
     label: str = ""
     units: str = ""
+    wraps: bool = False           # the bounds are one full turn: past either end it goes on from the other
 
 
 @dataclass(frozen=True)

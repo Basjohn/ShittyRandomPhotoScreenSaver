@@ -743,7 +743,7 @@ def test_restore_check_detects_a_concealed_settings_negative_control(qt_app, dia
 
 
 def test_viewport_orbit_is_a_preview_view_of_the_modes_own_pose(qt_app, dialog_tab, settings_manager, no_gl_checks):
-    """Drag orbits the descriptor's turn / tilt within the registry bounds; the evaluated frame carries the view;
+    """Drag orbits the descriptor's turn / tilt within the registry bounds (a turn that wraps goes round); the evaluated frame carries the view;
     with no camera policy to save it the stored view never changes, and Reset returns to it."""
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     from ui.studio.settings_link import open_mode_studio
@@ -759,11 +759,13 @@ def test_viewport_orbit_is_a_preview_view_of_the_modes_own_pose(qt_app, dialog_t
     assert (nav.zoom, nav.dolly, nav.pan_x, nav.pan_y) == (None, None, None, None)     # free orbit only
     stored_before = {k: settings_manager.get("widgets")["spotify_visualizer"].get(k) for k in (turn_key, tilt_key)}
     turn0 = float(controller.evaluation_values()[turn_key])
-    controller.orbit_by(10_000.0, 10_000.0)                          # far past the bounds: clamped
-    assert controller.evaluation_values()[turn_key] == pytest.approx(nav.orbit_h.bounds[1])
+    controller.orbit_by(10_000.0, 10_000.0)                          # far past the bounds: turn goes round, tilt stops
+    low, high = nav.orbit_h.bounds
+    turned = (turn0 + 10_000.0 * (high - low) / 900.0 - low) % (high - low) + low
+    assert nav.orbit_h.wraps and controller.evaluation_values()[turn_key] == pytest.approx(turned)
     assert controller.evaluation_values()[tilt_key] == pytest.approx(nav.orbit_v.bounds[1])
     assert _pump_until(surface, lambda: controller.last_frame is not None and dict(
-        controller.last_frame.mode_state.parameters)[turn_key] == pytest.approx(nav.orbit_h.bounds[1]))
+        controller.last_frame.mode_state.parameters)[turn_key] == pytest.approx(turned))
     controller.end_orbit()
     assert {k: settings_manager.get("widgets")["spotify_visualizer"].get(k)
             for k in (turn_key, tilt_key)} == stored_before                 # a preview view, never saved

@@ -137,7 +137,7 @@ vec4 bodyField(vec3 world) {
 # wash the frame) and the colour keeps only a capped share of the source hue over the medium's own cool hue, so the
 # smoke is tinted near each ribbon but never recoloured. Brightness is set by luminance, independently of the hue.
 ATMOSPHERE_LIGHT_GLSL='''
-uniform vec2 uAtmosphereLight; // ceiling radiance, source-hue share
+uniform vec4 uAtmosphereLight; // ceiling radiance, source-hue share, the level way it thickens (x, z)
 vec3 atmosphereLight(vec3 local,vec3 ambient) {
     float strength=max(max(local.r,local.g),max(local.b,0.0));
     if(strength<=1e-6)return vec3(0);
@@ -177,9 +177,11 @@ void fogMedium(vec3 world,out vec3 radiance,out float extinction,out float stead
     // One continuous medium with a tiny high-altitude density.
     // Distance thickening belongs to this same medium, behind the world waveform rather than the viewport.
     // Without it grazing rays through the same ground-height profile expose textured far ground across the sky.
-    float behind=max(-world.z-6.0,0.0);
+    // From wherever the camera stands: it was the world's own -z, and past the ribbons' end the eye stood inside it.
+    float beyond=dot(world.xz,uAtmosphereLight.zw);
+    float behind=max(beyond-6.0,0.0);
     float distanceWeight=1.0+min(pow(behind/12.0,2.0),64.0);
-    float foreground=mix(1.0,0.15,smoothstep(4.0,35.0,world.z));
+    float foreground=mix(1.0,0.15,smoothstep(4.0,35.0,-beyond));
     extinction=uAtmosphere.x*(0.0004+exp(-world.y/max(uAtmosphere.y,0.05))*distanceWeight)
         *foreground*variation*clearance*ground;
     steady=extinction;

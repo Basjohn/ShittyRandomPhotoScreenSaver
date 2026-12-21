@@ -31,7 +31,7 @@ layout(std140, binding = 18) uniform RibbonDraw {
     vec4 uFill;
     vec4 uGlint;
     vec4 uTone;
-    vec4 uAge;
+    vec4 uEnds;
     vec3 uMistOrigin;
     vec3 uGlow;
     vec4 uLattice;

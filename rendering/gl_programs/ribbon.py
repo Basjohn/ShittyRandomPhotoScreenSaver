@@ -888,7 +888,7 @@ uniform vec4 uBody;         // alpha, tint, strand intensity variation, warp fre
 uniform vec4 uFill;         // emissive sheet light, its centre level (edges are 1), rim glow width (across), rim glow light
 uniform vec4 uGlint;        // glints per strand per phase unit, chance, light, radius (strand units)
 uniform vec4 uTone;         // strand whiteness, rim whiteness, strand spacing jitter, glint minimum radius (px)
-uniform vec4 uAge;          // local now, fade-in, maximum age, fade-out (seconds); fades off when both are zero
+uniform vec4 uEnds;         // how far along from the middle the ribbons begin to fade, and are gone; their light's share
 uniform vec3 uMistOrigin;   // packet-local -> mist world translation (packet origin plus the caller's frame)
 uniform vec3 uGlow;         // local bloom share, white-hot share, local musical highlight admission
 uniform vec4 uLattice;      // spacings across the width, spacings per phase unit (whole), half-width (spacings), light
@@ -942,14 +942,9 @@ float pathLength() {
 // MSAA shades a covered sample at the pixel centre, which on an edge-on sliver lies far outside the triangle:
 // interpolants extrapolate there (across reached -50 and exp() overflowed into the bloom). Clamp before use.
 float acrossClamped() { return clamp(vAcross,0.0,1.0); }
-// The ribbon's ends live in the world where a navigating camera can see them: the head fades in and the tail
-// fades out by AGE (continuous logical time), never by knot index, which would step at every admitted knot.
-float ageFade() {
-    float age=uAge.x-vLocal;
-    float fadeIn=uAge.y>0.0?smoothstep(0.0,uAge.y,age):1.0;
-    float fadeOut=uAge.w>0.0?1.0-smoothstep(uAge.z-uAge.w,uAge.z,age):1.0;
-    return fadeIn*fadeOut;
-}
+// The ribbons run on past any frame that looks across them. A camera looking along them would see where they stop, so
+// there they fade away to both sides (``core.waveform_ribbon_view.ribbon_ends``).
+float endFade() { return 1.0-smoothstep(uEnds.x,uEnds.y,abs(vWorld.x+uMistOrigin.x)); }
 // The sheet as cloth (uWeave.x): strands with a thickness of their own, more of them than space. Along `slant` (1 square
 // to the sheet, more at a slant) the strands close over the spaces beside them, as a blind's slats do.
 const float STRAND_HALF=0.25;
@@ -1110,7 +1105,7 @@ vec3 ribbonLight(out vec3 net) {
                +mix(colour,vec3(1.0),0.6)*glints*uGlint.z;
     vec3 boundary=colour*rimGlow+mix(colour,vec3(1.0),uTone.y)*rims*uRim.y;
 """ + PULSE_RIM_LINE + """    float sheetScale=pathLength()*clamp(vCoverage,0.0,1.0);
-    float scale=max(vEmission,0.0)*ageFade()*mistTransmittance(vWorld+uMistOrigin);
+    float scale=max(vEmission,0.0)*endFade()*uEnds.z*mistTransmittance(vWorld+uMistOrigin);
     net=colour*lattice*sheetScale*scale;
     return ((sheet*sheetScale+boundary)*scale+net)*weaveLightOutline(across);
 }
@@ -1202,7 +1197,7 @@ RIBBON_BODY_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL 
                         + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_WEAVE_GLSL + """
 void main() {
     srpssItemOnly(uViewport,u_target_px);
-    float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*ageFade()
+    float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*endFade()
                       *mistTransmittance(vWorld+uMistOrigin)*clamp(vColour.a,0.0,1.0),0.0,0.95);
     vec3 body=ribbonColour()*uBody.y;
     if(uWeave.x>0.0) {
@@ -1230,7 +1225,7 @@ RIBBON_FRONT_FRAGMENT = ("#version 460 core\nlayout(location=0) out vec4 FragCol
 void main() {
     float across=acrossClamped();
     if(uWeave.x<=0.0) discard;
-    float solid=weaveOutline(across)*ageFade()*smoothstep(0.35,0.65,weaveCover(across,pathLength(),1.0,uWeave.w));
+    float solid=weaveOutline(across)*endFade()*smoothstep(0.35,0.65,weaveCover(across,pathLength(),1.0,uWeave.w));
     if(solid<0.5) discard;
     FragColor=vec4(clothBefore(),0.0,0.0,1.0);
 }
@@ -1254,7 +1249,7 @@ void main() {
     float path=min(1.0/max(abs(dot(normalize(vNormal),forward)),1e-4),max(uShadow.z,1.0));
     // A sheet of light thickens at a slant. Cloth does not: its threads are solid, and only the spaces between them close.
     float stopped=1.0-pow(1.0-clamp(uShadow.x,0.0,0.98),mix(path,1.0,uWeave.x));
-    float edge=clamp(0.5*min(across,1.0-across)/wa+0.1,0.0,1.0)*ageFade()*clamp(vColour.a,0.0,1.0);
+    float edge=clamp(0.5*min(across,1.0-across)/wa+0.1,0.0,1.0)*endFade()*clamp(vColour.a,0.0,1.0);
     float x=weaveAcross(across), blur=max(0.5*SHADOW_HATCH_BLUR*uShadow.w*vHeight,1.0);
     float closed=min(2.0*STRAND_HALF*sqrt(path),1.0), between=sqrt(uWeave.y)*uWeave.x;
     float open=1.0-strandCoverage(x,0.5*closed,max(1.25*max(fwidth(x)*blur,1e-4),0.18));

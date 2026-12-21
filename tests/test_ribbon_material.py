@@ -237,8 +237,8 @@ def test_surface_glints_stay_round_when_sheet_coordinates_are_skewed(scene):
     vertex = '''#version 460 core
 layout(location=0) out vec3 vWorld; layout(location=1) out vec3 vNormal; layout(location=2) out float vPhase;
 layout(location=3) out float vAcross; layout(location=4) out float vEmission; layout(location=5) out float vLocal;
-layout(location=6) out float vCoverage; layout(location=7) out float vExpanded; layout(location=8) out float vFaceScale; layout(location=12) centroid out vec2 vFacing;
-layout(location=9) flat out vec4 vColour; layout(location=10) flat out vec4 vColourB; layout(location=11) out vec4 vTint;
+layout(location=6) out float vCoverage; layout(location=7) out float vExpanded; layout(location=8) out float vFaceScale; layout(location=9) centroid out vec2 vFacing;
+layout(location=10) flat out vec4 vColour; layout(location=11) flat out vec4 vColourB; layout(location=12) out vec4 vTint;
 void main() {
     vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.0-1.0;
     gl_Position=vec4(p,0,1);
@@ -263,7 +263,7 @@ void main() {
     gl.glDisable(gl.GL_BLEND)
     gl.glBindVertexArray(scene.target.vao)
     blocks=PassBlocks('skewed glint',block_bytes=RIBBON_BLOCK.size)
-    with blocks.bound(pack_block(RIBBON_BLOCK,material.uniforms())):
+    with blocks.bound(pack_block(RIBBON_BLOCK,{**material.uniforms(),'uEnds':(1e6,2e6,1.,0.)})):
         gl.glDrawArrays(gl.GL_TRIANGLES,0,3)
     blocks.release()
     crop=scene.target.read_rgba()[H//2-15:H//2+15,W//2-15:W//2+15,0].astype(float)

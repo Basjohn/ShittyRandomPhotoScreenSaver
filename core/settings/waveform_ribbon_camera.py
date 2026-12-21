@@ -16,7 +16,12 @@ FLOOR_Y = 0.0
 NEAR = 0.3
 FAR = 200.0
 FOV_RANGE = (2.,35.)
+# One unit of turn is 35 degrees: the whole orbit until 21 Dec, and what stored views are written in. The range is the
+# full circle and wraps.
 YAW_SPAN = math.radians(35.)
+FULL_TURN = 180./35.
+# Auto Orbit's reach to each side in degrees: at 180 it goes round and round.
+ORBIT_WIDTH_RANGE = (10., 180.)
 # Look Down (N4.h, Shadow Theatre): degrees the whole finished pose turns about the pivot, up and over the ribbons. The
 # grounded orbit, its tilt, its bounds and flight stay as they are underneath it; at 0 the pose is untouched.
 RAISE_KEY, RAISE_RANGE = 'waveform_ribbon_camera_raise', (0., 60.)

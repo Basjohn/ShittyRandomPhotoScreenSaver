@@ -84,12 +84,14 @@ def camera_navigation(mode_id: str, prefix: str) -> StudioNavigation:
     camera's dolly (scene_scale); pan = scene pan. Bounds are the registry's. Orbit is saved only with the
     preset's camera policy; Save Camera saves the whole view."""
     from core.settings.visualizer_mode_settings import require_mode_settings
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     spec = require_mode_settings(mode_id)
 
-    def axis(field, label, units=""):
+    def axis(field, label, units="", wraps=False):
         control = spec.control(prefix + field)
-        return NavAxis(control.key, (float(control.low), float(control.high)), label, units)
-    orbit_h, orbit_v = axis("turn", "Turn"), axis("tilt", "Tilt")
+        return NavAxis(control.key, (float(control.low), float(control.high)), label, units, wraps)
+    orbit_h = axis("turn", "Turn", wraps=get_visualizer_mode_descriptor(mode_id).view_orbit_turn_wraps)
+    orbit_v = axis("tilt", "Tilt")
     return StudioNavigation(orbit_h=orbit_h, orbit_v=orbit_v, zoom=axis("camera_fov", "FOV", "°"),
                             zoom_inverts=True, dolly=axis("scene_scale", "Dolly", "×"),
                             pan_x=axis("scene_pan_x", "Pan X"), pan_y=axis("scene_pan_y", "Pan Y"),
@@ -102,13 +104,14 @@ def orbit_navigation(mode_id: str) -> StudioNavigation:
     only when the store's camera policy allows it (otherwise a preview view)."""
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     from core.settings.visualizer_mode_settings import require_mode_settings
-    turn, tilt = get_visualizer_mode_descriptor(mode_id).view_orbit_settings
+    descriptor = get_visualizer_mode_descriptor(mode_id)
+    turn, tilt = descriptor.view_orbit_settings
     spec = require_mode_settings(mode_id)
 
-    def axis(key, label):
+    def axis(key, label, wraps=False):
         control = spec.control(key)
-        return NavAxis(control.key, (float(control.low), float(control.high)), label)
-    orbit_h, orbit_v = axis(turn, "Turn"), axis(tilt, "Tilt")
+        return NavAxis(control.key, (float(control.low), float(control.high)), label, wraps=wraps)
+    orbit_h, orbit_v = axis(turn, "Turn", descriptor.view_orbit_turn_wraps), axis(tilt, "Tilt")
     return StudioNavigation(orbit_h=orbit_h, orbit_v=orbit_v,
                             saved_with_camera_policy=frozenset({orbit_h.key, orbit_v.key}))
 

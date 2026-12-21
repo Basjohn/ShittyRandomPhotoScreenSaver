@@ -33,7 +33,7 @@ layout(std140, binding = 18) uniform RibbonShadowDraw {
     vec4 uFill;
     vec4 uGlint;
     vec4 uTone;
-    vec4 uAge;
+    vec4 uEnds;
     vec3 uGlow;
     vec4 uLattice;
     vec2 uLatticeTone;

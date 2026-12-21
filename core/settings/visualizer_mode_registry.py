@@ -143,9 +143,9 @@ class VisualizerModeDescriptor:
     # Keep False only for a registered mode whose product admission is not yet ready.
     guided_setup_offered: bool = True
     # 3D modes that expose an orbitable internal/free view name their (turn, tilt) presentation
-    # settings here; W/A/S/D then orbit through widgets/spotify_visualizer/view_orbit.py. Turn spans -1..1 as a full
-    # circle and wraps; ``view_orbit_steps`` is one key event's (turn, tilt) step in setting
-    # units. Empty: the keys keep their ordinary meaning (any key exits).
+    # settings here; W/A/S/D then orbit through widgets/spotify_visualizer/view_orbit.py. Turn's range is a full
+    # circle (-1..1 but where a framed camera's ``yaw_span`` says otherwise) and wraps; ``view_orbit_steps`` is one key
+    # event's (turn, tilt) step in setting units. Empty: the keys keep their ordinary meaning (any key exits).
     view_orbit_settings: tuple[str, ...] = ()
     view_orbit_steps: tuple[float, ...] = ()
     # Framed camera (FC) policy, declared per mode (the camera code never branches on a mode id):
@@ -155,11 +155,13 @@ class VisualizerModeDescriptor:
     # framed scene's anchor between left and right and its anchor/upper reference reachable as pan and zoom change;
     # ``view_auto_rotate_settings`` names ([enabled toggle,] Auto Rotate After seconds, Auto Rotate Speed degrees/s)
     # presentation settings: after that long without camera input the view swivels gently round a full circle (turn
-    # only), starting at once when a startup or mode/preset swap completes. Only for modes whose turn wraps.
+    # only), starting at once when a startup or mode/preset swap completes. A turn that does not wrap sweeps its range;
+    # ``view_auto_rotate_width_setting`` names a setting (degrees to each side) that makes one that wraps sweep too.
     view_orbit_turn_wraps: bool = True
     view_orbit_inertia: bool = False
     scene_pan_envelope: tuple[float, ...] = ()
     view_auto_rotate_settings: tuple[str, ...] = ()
+    view_auto_rotate_width_setting: str = ""
     # The standard framed physical camera (``core.settings.framed_camera``), as "module:SPEC": its declared pivot,
     # distances, pitch/yaw mapping and eye bounds. A mode with one gets keyboard flight, Camera Position, Camera
     # Field of View and reset from the shared camera; none of that code branches on a mode id.
@@ -500,8 +502,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # VRS (Native_Core_Vulkan_Performance_Research 6.2): the floor's ripples run along the rows, so it shades two pixels wide.
         quality_features=(('vrs', 'the floor shaded two pixels wide; ribbons, beads and sparks at full rate'),),
         view_orbit_settings=('waveform_ribbon_turn','waveform_ribbon_tilt'),
-        view_orbit_steps=(2./180.,2./90.),view_orbit_inertia=True,view_orbit_turn_wraps=False,
+        view_orbit_steps=(2./35.,2./90.),view_orbit_inertia=True,view_orbit_turn_wraps=True,   # a turn unit is 35 degrees
         view_auto_rotate_settings=('waveform_ribbon_auto_rotate','waveform_ribbon_auto_rotate_after','waveform_ribbon_auto_rotate_speed'),
+        view_auto_rotate_width_setting='waveform_ribbon_auto_rotate_width',
         framed_camera='core.waveform_ribbon_scene:SPEC',
         scene_pan_envelope=(.5,.5,.5,.15,.85),
         scene_transform_settings=('waveform_ribbon_scene_scale','waveform_ribbon_scene_pan_x','waveform_ribbon_scene_pan_y'),

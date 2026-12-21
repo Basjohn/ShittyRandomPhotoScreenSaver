@@ -43,7 +43,7 @@ from rendering.quick import gl_query
 from rendering.quick.scene3d.resources import MeshResources, warm_programs
 from rendering.quick.scene3d.stream import StreamRing
 
-_MATERIAL_UNIFORMS = ('uViewZ', 'uEye', 'uStrands', 'uRim', 'uBody', 'uFill', 'uGlint', 'uAge',
+_MATERIAL_UNIFORMS = ('uViewZ', 'uEye', 'uStrands', 'uRim', 'uBody', 'uFill', 'uGlint', 'uEnds',
                       'uMist', 'uMistShape', 'uMistOrigin', 'uTone',
                       'uViewport', 'uFogVolume', 'uFogView', 'uFogLens', 'uFogRange', 'uGradeStops', 'uGrade', 'uFloorContact', 'uGlow',
                       'uLattice', 'uLatticeTone', 'uWeave')
@@ -153,11 +153,11 @@ class RibbonPrimitive:
             with self._stream().bound(gl.GL_SHADER_STORAGE_BUFFER,0,packet.payload):yield
 
     def draw(self, packet: RibbonPacket, mvp, *, diagnostic=0, timing_query=None, shading='diagnostic',
-             view=None, material: RibbonMaterial | None = None, age_fade=None,
+             view=None, material: RibbonMaterial | None = None, ends=None,
              mist=None, mist_frame=(0., 0., 0.), sparks: RibbonSparks | None = None, now=None, sweep_axis=None,
              grade=None, floor=None, strays: RibbonStrays | None = None, continuation=None,
              strand_births=None,strand_origin=0.,floor_give=None,pulse_rim=None,viewport=None,restore=True):
-        """``age_fade`` = (absolute now, fade-in s, maximum age s, fade-out s) fades the head and tail by age.
+        """``ends`` = (how far along from the middle the ribbons begin to fade, are gone, their light's share).
 
         ``viewport`` (width, height) is the bound target's viewport when the caller knows it; otherwise it is read
         back. ``restore=False`` is for a caller that owns the GL state of its whole frame (a scene): the program, vertex
@@ -183,7 +183,7 @@ class RibbonPrimitive:
             self._check_context(admit=True)
             viewport = tuple(float(v) for v in gl_query.get_ints(gl.GL_VIEWPORT, 4)[2:4])
         found = self.values.ribbon(packet, mvp, shading=shading, viewport=viewport, diagnostic=diagnostic, view=view,
-                                   material=material, age_fade=age_fade, mist=mist, mist_frame=mist_frame,
+                                   material=material, ends=ends, mist=mist, mist_frame=mist_frame,
                                    sweep_axis=sweep_axis, grade=grade, floor=floor, continuation=continuation,
                                    floor_give=None if floor_give is None else tuple(floor_give[1:]),
                                    pulse_rim=None if pulse_rim is None else tuple(pulse_rim[1:]))

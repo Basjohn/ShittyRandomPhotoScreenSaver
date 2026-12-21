@@ -20,7 +20,7 @@ layout(std140, binding = 18) uniform RibbonDraw {
     vec4 uFill;
     vec4 uGlint;
     vec4 uTone;
-    vec4 uAge;
+    vec4 uEnds;
     vec3 uMistOrigin;
     vec3 uGlow;
     vec4 uLattice;
@@ -144,7 +144,7 @@ layout(location = 12) in vec4 vTint;
          // emissive sheet light, its centre level (edges are 1), rim glow width (across), rim glow light
         // glints per strand per phase unit, chance, light, radius (strand units)
          // strand whiteness, rim whiteness, strand spacing jitter, glint minimum radius (px)
-          // local now, fade-in, maximum age, fade-out (seconds); fades off when both are zero
+         // how far along from the middle the ribbons begin to fade, and are gone; their light's share
    // packet-local -> mist world translation (packet origin plus the caller's frame)
          // local bloom share, white-hot share, local musical highlight admission
       // spacings across the width, spacings per phase unit (whole), half-width (spacings), light
@@ -324,14 +324,9 @@ float pathLength() {
 // MSAA shades a covered sample at the pixel centre, which on an edge-on sliver lies far outside the triangle:
 // interpolants extrapolate there (across reached -50 and exp() overflowed into the bloom). Clamp before use.
 float acrossClamped() { return clamp(vAcross,0.0,1.0); }
-// The ribbon's ends live in the world where a navigating camera can see them: the head fades in and the tail
-// fades out by AGE (continuous logical time), never by knot index, which would step at every admitted knot.
-float ageFade() {
-    float age=uAge.x-vLocal;
-    float fadeIn=uAge.y>0.0?smoothstep(0.0,uAge.y,age):1.0;
-    float fadeOut=uAge.w>0.0?1.0-smoothstep(uAge.z-uAge.w,uAge.z,age):1.0;
-    return fadeIn*fadeOut;
-}
+// The ribbons run on past any frame that looks across them. A camera looking along them would see where they stop, so
+// there they fade away to both sides (``core.waveform_ribbon_view.ribbon_ends``).
+float endFade() { return 1.0-smoothstep(uEnds.x,uEnds.y,abs(vWorld.x+uMistOrigin.x)); }
 // The sheet as cloth (uWeave.x): strands with a thickness of their own, more of them than space. Along `slant` (1 square
 // to the sheet, more at a slant) the strands close over the spaces beside them, as a blind's slats do.
 const float STRAND_HALF=0.25;
@@ -473,7 +468,7 @@ vec3 ribbonLight(out vec3 net) {
     vec3 boundary=colour*rimGlow+mix(colour,vec3(1.0),uTone.y)*rims*uRim.y;
     if(uPulseRim.z>0.0) boundary*=1.0+uPulseRim.z*pulseRimResponse(vWorld.x+uMistOrigin.x);
     float sheetScale=pathLength()*clamp(vCoverage,0.0,1.0);
-    float scale=max(vEmission,0.0)*ageFade()*mistTransmittance(vWorld+uMistOrigin);
+    float scale=max(vEmission,0.0)*endFade()*uEnds.z*mistTransmittance(vWorld+uMistOrigin);
     net=colour*lattice*sheetScale*scale;
     return ((sheet*sheetScale+boundary)*scale+net)*weaveLightOutline(across);
 }

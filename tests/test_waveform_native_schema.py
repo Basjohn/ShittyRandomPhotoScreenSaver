@@ -115,7 +115,7 @@ def test_the_record_holds_the_pass_values_streams_and_counts():
     assert decoded["u_hdr_exposure"] == state.scene.exposure
     # Negative control: another frame's record differs in its per-frame members.
     later = replace(state, time=state.time + .5)
-    age = member_name("ribbon", "uAge")
+    age = member_name("medium", "uAtmosphereMotion")
     assert schema.decode(schema.encode(_logical(later)))[age] != decoded[age]
 
 

@@ -21,7 +21,7 @@
 #define uFill ribbon_mirror_u_fill
 #define uGlint ribbon_mirror_u_glint
 #define uTone ribbon_mirror_u_tone
-#define uAge ribbon_mirror_u_age
+#define uEnds ribbon_mirror_u_ends
 #define uMistOrigin ribbon_mirror_u_mist_origin
 #define uGlow ribbon_mirror_u_glow
 #define uLattice ribbon_mirror_u_lattice

@@ -178,23 +178,26 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
 - Native geometry and persistence tests alone cannot establish feel or beauty across moving audio, view and viewport
   extremes.
 
-- [ ] **A full 360 degree orbit** (operator, 21 Dec: "Ideally a full 360 orbit should be possible with the waveform
+- [~] **A full 360 degree orbit** (operator, 21 Dec: "Ideally a full 360 orbit should be possible with the waveform
   staying in its position and the far edges either fading out, mist covered or reaching our full view so there is no
-  awkward cut off"). Replaces the bounded orbit below. Trial of 21 Dec with the 35 degree cap lifted in a script
-  (stills, `full_orbit/20261221_trial`): the renderer draws every angle. From behind an ordinary preset looks as good as
-  from the front, and Shadow Theatre holds up all round. What the cap was hiding, each to be fixed:
-  - **Mist stands on one side only**: it thickens with world -z ("behind the world waveform"), so past about 100 degrees
-    the eye is inside it and the picture goes black. Thicken it away from the eye instead.
-  - **End-on, about 75 to 105 degrees, from a low eye**: every fold lines up and its light adds to white, and the
-    ribbon's end shows as a cut tube. Fade the ribbon out toward the eye and past a set length as the view turns end-on.
-    From a raised eye (Look Down) the same angle is already good.
-  - **What the music reads from the view** (`visible_span`, `truck_room`) grows without bound end-on. Hold it at what it
-    is at the present cap, so the reaction is the same from every side and exactly today's inside 35 degrees.
-  - The floor's material is stretched along world z for the front view; the key light falls away from the eye from
-    behind. Judge both by eye.
-  - Stored turns keep their look (one unit stays 35 degrees; the range grows and wraps), and nothing is drawn
-    differently inside today's range.
-- [ ] Stable eye height above the floor, approach/retreat and bounded left/right orbit, waveform always in view and no
+  awkward cut off"). Built 21 Dec; stills of all presets, `full_orbit/20261221_trial` (cap lifted, before) and
+  `full_orbit/20261221_built`.
+  - **The turn is a full circle and wraps**, as Extruded Bubble's (`view_orbit_turn_wraps`): keys, drags, the Studio's
+    drag (which stopped at the back in every mode that wraps, mended for all), Auto Orbit. One unit stays 35 degrees, so
+    stored views and presets keep their look; a key step turns 2 degrees as in the other 3D modes (it was 0.4).
+  - **Auto Orbit** has an Orbit Width: 35 degrees to each side as before, 180 goes all the way round. Its speed is now
+    the degrees a second it says (it was a fifth of that; off in every shipped preset).
+  - **The front is untouched**: up to 35 degrees either side 52 of 56 frames are the same, four differ by one pixel by
+    one level. **The back is the front mirrored.** Between them, by how square the camera looks at the ribbons:
+    the ribbons fade out to both sides before the camera and before the far plane, their light eases to a sixth (every
+    fold lies on one line there), and the mist's thick side turns with the camera (`ribbon_ends`, `mist_away`). A camera
+    looking down needs little or none of it.
+  - **The music hears the same view from every side**: the pulse's birth edge, the lift's ceiling and Auto-Zoom's bounds
+    are read from the camera held at 35 degrees (`heard_view`); Follow Pulse's slide eases away end-on.
+  - [ ] Judge it moving: Auto Orbit at 180, a held key and a drag, on recorded music; the light through the end-on view.
+  - [ ] The key light stays where it is in the world, so from behind a shadow falls away from the camera. Judge whether
+    that reads, or whether the light may follow the camera as an option.
+- [ ] Stable eye height above the floor, approach/retreat and orbit, waveform always in view and no
   escape into ugly areas.
 - [ ] Admit a genuinely near-flat tilt with visible floor.
 - [ ] Keep eye/basis, navigation, editor markers and saved pose under the shared owner; preserve continuous/infinite
@@ -202,7 +205,7 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
 - [ ] Reproduce the new cut-to-black at one end and staggered entry at the opposite end against recorded wide/angled
   playback.
 - [ ] Current visual route (operator delegates the choice): a restrained long-lens Perspective primary view,
-  calibrated with a farther physical eye and narrow lens together; preserve stable height, bounded orbit and actual
+  calibrated with a farther physical eye and narrow lens together; preserve stable height, orbit and actual
   camera movement; no camera-dependent actor density or audio compensation.
 - [ ] Judge colours, restrained reactive twisting, floor material and full-scene mist together against the references
   before acceptance.

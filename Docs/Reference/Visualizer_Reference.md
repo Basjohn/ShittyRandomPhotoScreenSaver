@@ -1104,11 +1104,12 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   Sphere), `scene_pan_envelope` (anchor x/y, upper reference y, left/right margins bounding pan at each zoom: Neon Lake;
   identical to its former bounds over a dense scale/pan grid) and `view_auto_rotate_settings` (Auto Rotate After
   seconds, Speed degrees/s). Orbit is rotation of the view (turn/tilt); pan and zoom are the separate scene transform.
-  **Auto Rotate** swivels turn only, round a full circle (wrapping modes only), after that long without camera input;
-  a completed startup or mode/preset swap (the orbit-admission edge) starts it at once, so a preset's starting view
-  is where it begins. The GUI thread publishes one immutable `AutoRotate` record (armed at that edge and when
-  orbiting stops, dropped by any camera input, which first settles the swivelled turn so the view never snaps); the
-  logical capture evaluates it at its frame time. No timer, polling or per-frame write; the swivel is never
+  **Auto Rotate** swivels turn only, round a full circle (a mode may keep it to a width,
+  `view_auto_rotate_width_setting`: Waveform's Orbit Width; a turn that does not wrap sweeps its range), after that long
+  without camera input; a completed startup or mode/preset swap (the orbit-admission edge) starts it at once, so a
+  preset's starting view is where it begins. The GUI thread publishes one immutable `AutoRotate` record (armed at that
+  edge and when orbiting stops, dropped by any camera input, which first settles the swivelled turn so the view never
+  snaps); the logical capture evaluates it at its frame time. No timer, polling or per-frame write; the swivel is never
   persisted. Tests: `test_visualizer_view_orbit.py` (swivel, wait, input takeover, off/clamped/undeclared).
 - **One camera control contract across every orbiting mode (checklist AC-11, operator 7 Nov: "don't ruin the
   bordered 3D cameras so adjust the freeform Sphere").** Every mode that declares `view_orbit_settings` declares a
@@ -1127,7 +1128,7 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   | `extruded_spectrum` | home | no | yes | Freeform bars: its orbit policy is kept as it was (a drag places the view). |
   | `shockwave_grid` | framed | no | no | A landscape: no underside to swing round to. |
   | `extruded_bubble` | framed | no | yes | A volume seen from any side; Auto Rotate swivels it round. |
-  | `waveform_ribbon` | framed | yes | no | A ribbon over a floor: it coasts but never swings below the floor. |
+  | `waveform_ribbon` | framed | yes | yes | A ribbon over a floor, all the way round it; the eye never goes below the floor. |
 
   **The camera home has one owner, `framed_camera.home_view(mode, preset_index)` (operator, 22 Nov).** It is the record
   a preset save writes: the pose from the preset's `starting_view` and, for a framed camera, the lens (`camera_fov`) and

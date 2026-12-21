@@ -1151,19 +1151,8 @@ class WaveformStudioAdapter(StudioModeAdapter):
         return WaveformStudioEvaluator()
 
     def navigation(self):
-        """Orbit = turn/tilt; wheel zoom = the lens field of view (a saved Camera setting); Shift+wheel =
-        the framed camera's grounded dolly (scene_scale); pan = scene pan. Bounds are the registry's."""
-        from ui.studio.adapter import NavAxis, StudioNavigation
-        spec = require_mode_settings(MODE)
-
-        def axis(field, label, units=""):
-            control = spec.control(PREFIX + field)
-            return NavAxis(control.key, (float(control.low), float(control.high)), label, units)
-        orbit_h, orbit_v = axis("turn", "Turn"), axis("tilt", "Tilt")
-        return StudioNavigation(orbit_h=orbit_h, orbit_v=orbit_v, zoom=axis("camera_fov", "FOV", "°"),
-                                zoom_inverts=True, dolly=axis("scene_scale", "Dolly", "×"),
-                                pan_x=axis("scene_pan_x", "Pan X"), pan_y=axis("scene_pan_y", "Pan Y"),
-                                saved_with_camera_policy=frozenset({orbit_h.key, orbit_v.key}))
+        from ui.studio.framed import camera_navigation
+        return camera_navigation(MODE, PREFIX)
 
     def framings(self, card_extent, card_style=None):
         from ui.studio.framed import card_framings

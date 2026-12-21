@@ -290,7 +290,7 @@ class WaveformScene:
     def _medium_values(self):
         frame=self._frame
         return medium_values(self.recipe,now=self._now,origin=frame.continuation_origin,
-                             count=frame.continuation_count,mirror=frame.mirror,grade=self._grade)
+                             count=frame.continuation_count,mirror=frame.mirror,grade=self._grade,away=frame.away)
 
     def _sky(self,volume,*,reflection=False):
         program=self.fog_resources.program('sky',SKY_VERTEX,SKY_FRAGMENT)
@@ -370,20 +370,20 @@ class WaveformScene:
             self.ribbons.draw(packet, reflected_mvp, shading='light', **{**draw, 'view': tuple(frame.reflected_view.flatten(order='F')),
                                                                           'viewport': self.reflection.size})
             if self.recipe.sparks is not None and self._burst_payload is None:
-                self.ribbons.draw(packet, reflected_mvp, shading='sparks', sparks=self.recipe.sparks, now=draw['age_fade'][0],
+                self.ribbons.draw(packet, reflected_mvp, shading='sparks', sparks=self.recipe.sparks, now=self._now,
                                   mist=draw['mist'], mist_frame=draw['mist_frame'], material=self.recipe.material,
                                   sweep_axis=draw['sweep_axis'], grade=draw['grade'], floor=draw['floor'],
                                   floor_give=draw['floor_give'], viewport=self.reflection.size, **OWNED)
             if self.recipe.strays is not None:
                 self.ribbons.draw(packet, reflected_mvp, shading='strays', strays=self.recipe.strays,
-                                  now=draw['age_fade'][0], mist=draw['mist'], mist_frame=draw['mist_frame'],
+                                  now=self._now, mist=draw['mist'], mist_frame=draw['mist_frame'],
                                   material=self.recipe.material, sweep_axis=draw['sweep_axis'], grade=draw['grade'],
                                   floor=draw['floor'],strand_births=self._strand_payload,strand_origin=self._strand_origin,
                                   continuation=draw['continuation'],floor_give=draw['floor_give'],
                                   viewport=self.reflection.size, **OWNED)
             if self.recipe.sparks is not None and self._burst_payload:
                 self.bursts.draw(self._burst_payload,mvp=tuple(history_mvp(self._projection @ frame.mirrored,self._history_mirror).flatten(order='F')),
-                    now=draw['age_fade'][0]-self._burst_origin,
+                    now=self._now-self._burst_origin,
                     viewport=self.reflection.size,mist=draw['mist'],grade=draw['grade'],**OWNED)
         finally:
             gl.glDisablei(gl.GL_BLEND, 0)

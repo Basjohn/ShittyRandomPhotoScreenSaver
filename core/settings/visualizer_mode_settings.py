@@ -2181,7 +2181,8 @@ def _waveform_ribbon() -> ModeSettings:
     from core.waveform_ribbon_authoring import RIBBON_CAPACITY
     from core.ribbon_bursts import MAX_BURST
     from core.settings.waveform_ribbon_camera import (
-        AUTO_ZOOM_MODES, DEPTH_RANGE, FOV_RANGE, RAISE_RANGE, SHIFT_RANGE, ZOOM_AMOUNT_RANGE, ZOOM_FOCUS_RANGE)
+        AUTO_ZOOM_MODES, DEPTH_RANGE, FOV_RANGE, FULL_TURN, ORBIT_WIDTH_RANGE, RAISE_RANGE, SHIFT_RANGE,
+        ZOOM_AMOUNT_RANGE, ZOOM_FOCUS_RANGE)
     from core.waveform_ribbon_reach import LIFT_RANGE, SHEET_CAMBER_RANGE, STRAND_REACH_RANGE
     from core.waveform_ribbon_beads import MAX_ECHOES, MIN_SPACING, MOST_BREATHING, PATHS
     from core.waveform_ribbon_dynamics import stream_speed_ceiling
@@ -2492,7 +2493,9 @@ def _waveform_ribbon() -> ModeSettings:
                                    'around it. The lit pulse always stays in view.'),
                     Slider(prefix+'auto_rotate_after','Orbit After:',0.,120.,bucket='camera',suffix=' s'),
                     Slider(prefix+'auto_rotate_speed','Orbit Speed:',0.,30.,bucket='camera',suffix='°/s'),
-                    Slider(prefix+'turn','',-1.,1.),Slider(prefix+'tilt','',-.5,.5),
+                    Slider(prefix+'auto_rotate_width','Orbit Width:',*ORBIT_WIDTH_RANGE,bucket='camera',scale=1,decimals=0,
+                           suffix='°',tooltip='How far Auto Orbit swings to each side. At 180 it goes all the way round.'),
+                    Slider(prefix+'turn','',-FULL_TURN,FULL_TURN),Slider(prefix+'tilt','',-.5,.5),
                     Slider(prefix+'scene_scale','',.25,4.),Slider(prefix+'scene_pan_x','',-.5,.5),
                     Slider(prefix+'scene_pan_y','',-.5,.5)))
     return ModeSettings('waveform_ribbon',buckets,

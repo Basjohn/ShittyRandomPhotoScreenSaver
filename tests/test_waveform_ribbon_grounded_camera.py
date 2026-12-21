@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from core.settings import framed_camera as fc
+from core.settings.waveform_ribbon_camera import FULL_TURN
 from core.waveform_ribbon_scene import SPEC
 from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
 from tests.test_waveform_ribbon_camera import camera
@@ -19,8 +20,6 @@ def focused(values):
     radius=math.hypot(eye[0]-SPEC.pivot[0],eye[2]-SPEC.pivot[2])
     assert eye[1]==pytest.approx(SPEC.grounded_orbit.eye_height,abs=1e-12)
     assert SPEC.grounded_orbit.radius_range[0]-1e-10<=radius<=SPEC.grounded_orbit.radius_range[1]+1e-10
-    assert abs(math.atan2(eye[0]-SPEC.pivot[0],eye[2]-SPEC.pivot[2]))<=SPEC.yaw_span+1e-10
-    assert eye[2]>=SPEC.grounded_orbit.radius_range[0]*math.cos(SPEC.yaw_span)-1e-10
     tilt=max(SPEC.tilt_range[0],min(SPEC.tilt_range[1],values[SPEC.key('tilt')]))
     target=(*SPEC.pivot,1.)
     target=np.asarray(target);target[1]=fc.grounded_focus_height(SPEC,tilt,eye)
@@ -32,9 +31,9 @@ def focused(values):
     return np.asarray(eye),radius,lens
 
 
-def test_all_pose_authoring_paths_keep_height_focus_and_front_annulus():
+def test_all_pose_authoring_paths_keep_height_focus_and_annulus_all_the_way_round():
     for turn,tilt,scale,pan,position in itertools.product(
-            (-1.,0.,1.),(-.5,.5),(.25,1.,4.),(-.5,.5),((-1.,-1.,-1.),(1.,1.,1.))):
+            (-1.,0.,1.,90./35.,FULL_TURN),(-.5,.5),(.25,1.,4.),(-.5,.5),((-1.,-1.,-1.),(1.,1.,1.))):
         values=camera(turn=turn,tilt=tilt,scene_scale=scale,
                       scene_pan_x=pan,scene_pan_y=-pan,camera_position=position)
         eye,radius,lens=focused(values)
@@ -72,7 +71,7 @@ def test_held_orbit_pitch_and_approach_stay_grounded_and_persist_the_same_admitt
     for now in (.01,.1,1.,3.,10000.):
         pose={**values,**apply_view_orbit_motion(host,'waveform_ribbon',values,now)}
         focused(pose)
-        assert -1.<=pose[SPEC.key('turn')]<=1.
+        assert -FULL_TURN<=pose[SPEC.key('turn')]<=FULL_TURN
     frozen=pose
     offset=settle_framed_flight(host,10000.)
     stop_view_orbit_motion(host,10000.)
@@ -80,7 +79,6 @@ def test_held_orbit_pitch_and_approach_stay_grounded_and_persist_the_same_admitt
     # Existing Camera Position settings persist six decimals (120-unit X/Z normalization).
     np.testing.assert_allclose(focused(persisted)[0],focused(frozen)[0],atol=8e-5)
     assert tuple(offset)==pytest.approx(persisted[SPEC.key('camera_position')])
-    if strafe:assert abs(persisted[SPEC.key('turn')])==pytest.approx(1.)
 
 
 def test_near_level_tilt_is_half_a_degree_down_at_every_admitted_radius_with_shared_inverse():

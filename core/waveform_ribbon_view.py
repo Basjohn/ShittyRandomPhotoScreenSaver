@@ -12,7 +12,7 @@ import functools
 import math
 import numpy as np
 from core.settings import framed_camera as fc
-from core.settings.waveform_ribbon_camera import (NEAR, FAR, RAISE_KEY, RAISE_RANGE, SHIFT_KEY, SHIFT_RANGE,
+from core.settings.waveform_ribbon_camera import (NEAR, FAR, YAW_SPAN, RAISE_KEY, RAISE_RANGE, SHIFT_KEY, SHIFT_RANGE,
                                                   SHIFT_EYE_FLOOR, DEPTH_KEY, DEPTH_RANGE, DEPTH_NEAREST)
 from core.waveform_ribbon_scene import SPEC
 from core.waveform_ribbon_reach import CONTENT_ABOVE, CONTENT_BELOW, CONTENT_DEPTH
@@ -61,6 +61,50 @@ def axial_clip(matrix, points, rest=AXIAL_REST):
     ratio = np.clip(clip[:, 3] / np.where(admitted, rest, 1.), *AXIAL_RATIO)
     clip[:, 0] *= np.where(admitted, ratio, 1.)
     return clip
+
+
+# All the way round (operator, 21 Dec). Up to FRONT_YAW either side of the front, the whole orbit there was, nothing below
+# changes anything; the back is the front mirrored. In between the camera comes to look along the ribbons.
+FRONT_YAW = YAW_SPAN
+#: How square to the ribbons the camera still looks (1 square, 0 straight along them) where their ends begin to close
+#: in, and where they have closed in all the way. Above the first: every view up to FRONT_YAW, and one looking down.
+END_ON = (.78, .15)
+#: Straight along the ribbons, how far from the middle they begin to fade and are gone, in shares of the camera's own
+#: distance along them (the near end stops short of the camera, the far one before it is a cut tube); no nearer than
+#: END_LEAST units. And the share of their light left: every fold lies on one line then, and all of it added to white.
+END_FADE, END_LEAST, END_LIGHT = (.2, .62), 12., .16
+#: Where Follow Pulse's slide along the ribbons has eased away: along them it only comes closer, and has no bound.
+TRUCK_YAW = math.radians(65.)
+
+
+def _eased(low, high, value):
+    share = min(max((value-low)/(high-low),0.),1.)
+    return share*share*(3.-2.*share)
+
+
+def folded_yaw(yaw):
+    """How far from square to the ribbons a camera at ``yaw`` about them stands, the back as the front: 0 to 90 degrees."""
+    turned = abs(math.remainder(yaw,math.tau))
+    return min(turned,math.pi-turned)
+
+
+def ribbon_ends(back, eye):
+    """(where the ribbons begin to fade, where they are gone, both in world x to either side of the middle; the share of
+    their light left) for a camera looking along -``back`` from ``eye``. Out of reach, and all of it, from the front."""
+    along = 1.-_eased(END_ON[1],END_ON[0],math.sqrt(max(1.-float(back[0])**2,0.)))
+    if along <= 0.:
+        return 1e6,2e6,1.
+    away = max(abs(float(eye[0])-SPEC.pivot[0]),END_LEAST)
+    return away*END_FADE[0]/along,away*END_FADE[1]/along,1.-along*(1.-END_LIGHT)
+
+
+def mist_away(back):
+    """The level direction (x, z) the mist thickens toward: behind the ribbons from the front as it always was, and from
+    the back behind them again. It turns the half circle while the camera passes their end."""
+    yaw = math.atan2(float(back[0]),float(back[2]))
+    share = min(max((abs(yaw)-FRONT_YAW)/(math.pi-2.*FRONT_YAW),0.),1.)
+    turned = math.copysign(share*math.pi,yaw)
+    return -math.sin(turned),-math.cos(turned)
 
 
 def axis_window(line, scale=1.):
@@ -118,10 +162,10 @@ def content_corners(zoom, mvp):
     (``truck_room`` holds that), so it is never a corner. The near and far planes are left out, and leaving a
     bounding plane out only enlarges the solid, so the bound stays safe (it never admits a truck the whole solid
     would refuse). The near plane never cuts the volume: the grounded orbit keeps the eye at least 37 world units in
-    front of it. The far plane cuts it only at the widest authorable frames (yaw at the 35 degree cap, the widest
-    lens, a wide card, the eye flown out: corners to 1.0014 of the far depth), where the edge rays run nearly along
-    the axis; there the bound is a little tighter than the drawn frame needs. Yaw past the cap would let an edge ray
-    run parallel to the axis, and the corners (and the bound) would run away."""
+    front of it. The far plane cuts it only at the widest frames (yaw at FRONT_YAW, the widest lens, a wide card, the
+    eye flown out: corners to 1.0014 of the far depth), where the edge rays run nearly along the axis; there the bound
+    is a little tighter than the drawn frame needs. Further round an edge ray may run along the axis and the corners
+    away with it, so the dynamics hold their view at FRONT_YAW (``heard_view``) and the truck eases away."""
     r0,r1,_,r3 = mvp
     planes = [tuple(zoom*r3[i]+sign*row[i] for i in range(4)) for row in (r0,r1) for sign in (-1.,1.)]
     (y_low,y_high),(z_low,z_high) = content_volume()
@@ -171,9 +215,8 @@ def camera_eye(mvp):
 def truck_room(zoom, mvp):
     """(low, high): the trucks that keep everything the frame zoomed to ``zoom`` shows of the content's volume
     (``content_volume``) inside the authored frame of ``mvp`` (4x4, row tuples), or None for none: a zoom of 1 or
-    wider, no content in view, or the eye inside the volume (no authorable camera puts it there: the grounded orbit
-    holds the eye 64-104 world units from the pivot within 35 degrees of yaw, so at least 52 units nearer the camera
-    than the axis, 37 past the volume's depth; the guard keeps the corner search honest should that change). The truck
+    wider, no content in view, or the eye inside the volume (a low camera looking along the ribbons; from the front the
+    grounded orbit holds it 64-104 world units from the pivot, at least 37 past the volume's depth). The truck
     slides the zoomed frame along world x; each authored side/top/bottom plane, linear in the truck, holds over the
     volume's corners in view (``content_corners``), so the nearest content depth binds and the bound is exact over the
     whole volume, at any turn and tilt. Cached on its inputs: the renderer's ``physical_view`` asks for the zoom and
@@ -272,6 +315,8 @@ def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.):
     lens=(tangents[0]*zoom,tangents[1]*zoom);projection=fc.perspective_matrix(lens,NEAR,FAR)
     projection=np.asarray(projection).reshape(4,4,order='F')
     if truck:
+        aside=folded_yaw(math.atan2(back[0],back[2]))
+        truck=float(truck)*(1.-_eased(FRONT_YAW,TRUCK_YAW,aside)) if aside>FRONT_YAW else truck
         authored=np.asarray(fc.perspective_matrix(tangents,NEAR,FAR)).reshape(4,4,order='F')
         truck=bounded_truck(float(truck),float(zoom),tuple(map(tuple,(authored@view).tolist())))
         if truck:
@@ -280,10 +325,26 @@ def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.):
     return view,projection,np.asarray(eye),lens
 
 
+def heard_view(parameters:Mapping,aspect:float,aperture_scale:float=1.):
+    """(view, projection) the music's reaction is sized from: ``physical_view``'s own from the front; further round, the
+    same camera held at FRONT_YAW on its side, and from the back the front's mirror. So the reaction is the same from
+    every side, and what the frame shows of the ribbons, which has no end when looking along them, stays bounded."""
+    view,projection,eye,_=physical_view(parameters,aspect,aperture_scale)
+    yaw=math.atan2(eye[0]-SPEC.pivot[0],eye[2]-SPEC.pivot[2])
+    if abs(yaw)>FRONT_YAW:
+        turn=yaw-math.copysign(min(folded_yaw(yaw),FRONT_YAW),yaw)
+        c,s=math.cos(turn),math.sin(turn)
+        about=np.identity(4);about[0,0],about[0,2],about[2,0],about[2,2]=c,s,-s,c
+        pivot=np.asarray(SPEC.pivot,float);about[:3,3]=pivot-about[:3,:3]@pivot
+        view=view@about
+    return view,projection
+
+
 def visible_span(parameters:Mapping,aspect:float,aperture_scale:float=1.):
-    """(low, high) world x of the scene axis (the rest line through the camera pivot) inside the frustum, zoom 1."""
+    """(low, high) world x of the scene axis (the rest line through the camera pivot) inside the frustum, zoom 1
+    (``heard_view``)."""
     from core.ribbon_continuation import frustum_axial_span
-    view,projection,_,_=physical_view(parameters,aspect,aperture_scale)
+    view,projection=heard_view(parameters,aspect,aperture_scale)
     y,z=SPEC.pivot[1],SPEC.pivot[2]
     low,high=frustum_axial_span(projection@view,((y,y),(z,z)))
     if not high>low:
@@ -294,15 +355,16 @@ def visible_span(parameters:Mapping,aspect:float,aperture_scale:float=1.):
 def visible_mvp(parameters:Mapping,aspect:float,aperture_scale:float=1.):
     """The authored camera's projection x view (zoom 1, no truck), as four row tuples: with it the dynamics place
     Auto-Zoom's zoomed window (``axis_line``) and bound its truck (``truck_room``) exactly as ``physical_view``
-    does, at any turn and tilt."""
-    view,projection,_,_=physical_view(parameters,aspect,aperture_scale)
+    does, at any turn and tilt (``heard_view``)."""
+    view,projection=heard_view(parameters,aspect,aperture_scale)
     return tuple(map(tuple,(projection@view).tolist()))
 
 
 def visible_top(parameters:Mapping,aspect:float,aperture_scale:float=1.):
     """World y where the frustum's top plane crosses the vertical line through the camera pivot, zoom 1 (the card's
-    top edge above the scene axis); None when that plane holds the line (a camera looking straight up or down)."""
-    view,projection,_,_=physical_view(parameters,aspect,aperture_scale)
+    top edge above the scene axis); None when that plane holds the line (a camera looking straight up or down)
+    (``heard_view``)."""
+    view,projection=heard_view(parameters,aspect,aperture_scale)
     mvp=projection@view
     plane=mvp[3]-mvp[1]          # clip y = w
     if abs(plane[1])<1e-12:
