@@ -17,6 +17,7 @@ what a future primitive must know to stay cheap. The lead audits; no agent does.
 - [Checklist](#checklist)
 - [Findings](#findings)
   - [Ranked](#ranked)
+  - [Who gains](#who-gains)
   - [What each one is](#what-each-one-is)
   - [Looked at and left](#looked-at-and-left)
   - [Structure](#structure)
@@ -75,6 +76,18 @@ Exact means the finished frame can stay byte for byte the same.
 | 9 | Kelp's reflection cube is blurred to eight levels; its glass reads two of them, none past the fourth | 0.28 ms | at most 0.14 ms | yes |
 | 10 | The scene copy for glass also copies the depth, which no mode reads | 0.03-0.06 ms and 67 MB | all of it | yes |
 
+### Who gains
+
+Nothing here takes an ability away (operator, 21 Dec: "I'm only making sure we do not remove anything useful"). A fix
+makes a step follow what is read or drawn, and the step comes back by itself when something needs it.
+
+- **Every native mode but Spectrum, which is hand-written C++, and every new one:** 2.
+- **Any mode, in the core, as soon as it has the case:** 5's indexed meshes, 6's rule that a run with nothing to draw is
+  not opened, 6 and 7's resolve bounded to what was drawn, 9's levels made only as far as they are read, 10.
+- **Built once in the core, first used by Extruded Bubble:** 3's tiles drawn only where a layer holds something. Any
+  later blur, fog or frost layer can take it.
+- **One mode's own:** 1, 4, 8, and 5's tiles of ground. Their lessons are in the primitive guidance.
+
 ### What each one is
 
 1. **Two looks.** `shadeBubble` returns the clear glass alone from Atmosphere 0.5; below it each pixel also traces the
@@ -119,7 +132,10 @@ Exact means the finished frame can stay byte for byte the same.
    `cube_prefilter` makes every level from the one before in 48 passes, so levels 5 to 8 can go where only clear glass
    reads it.
 10. **The copied depth.** A capture always makes `capture_depth` and, on a two-sample scene, the nearest depth it is
-    copied from. Only the harness samples it. Exact form: made when a pass reads it, as colour resolves already are.
+    copied from. Only the harness samples it. Exact form: the ability stays and the core makes it when a pass of the
+    program names it as a sampler, as colour resolves already do: no switch, setting or ABI field. The ice's refraction
+    ([N6.8](Design/N6_8_Frost.md)) is its likely first reader and gets it by naming it. A test draws one program that
+    reads it and one that does not.
 
 ### Looked at and left
 
