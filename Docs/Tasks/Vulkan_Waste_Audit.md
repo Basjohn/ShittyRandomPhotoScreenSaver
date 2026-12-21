@@ -13,8 +13,8 @@ what a future primitive must know to stay cheap. The lead audits; no agent does.
 **21 Dec: closed.** Nine of eleven findings are in the core or the mode, two were measured and left (7, 8). On the card
 Neon Lake costs 25-40 % less, Night Water 19, Waveform 7-11, Kelp 10, and the render thread's work a frame is a fifth to
 a third of what it was, with every compared frame the same but for the grain of Neon Lake's light on the water (5). The
-glass (1) the operator judged on clips: Ember Drift costs up to half as much. Only the lens past the frame's edge still
-waits for the operator's word.
+glass (1) the operator judged on clips: Ember Drift costs up to half as much. The lens past the frame's edge is kept in
+every preset (operator, 21 Dec).
 
 ## Index
 
@@ -64,8 +64,8 @@ be byte-equal to the merged one, and the frame must come back the same after the
 - [x] The Linux core built with the same source.
 - [x] 1: clear glass alone from Atmosphere 0.4, on the operator's word from clips of Ember Drift and Indie Gogo ("it's
   no worse at all and should be brought in").
-- [~] The lens past the frame's edge, found by the operator on those clips: built for every bubble, clips with them
-  (point 1 below).
+- [x] The lens past the frame's edge, found by the operator on those clips: built for every bubble and kept in every
+  preset (operator, 21 Dec: "Why would I possibly want to undo the fix?"; point 1 below).
 - [x] 8: tried five ways and left (operator, 21 Dec: "the small triangles only if it is worth it"): it is not.
 - [x] 5: the ground out of view is not worked out: 0.09-0.17 ms, Neon Lake 4-8 %, proved with the camera turning.
 
@@ -136,12 +136,13 @@ makes a step follow what is read or drawn, and the step comes back by itself whe
    at 0.4: a tenth of a look at the price of a whole one. **Landed:** the point is 0.4 (`EB_CLEAR_WHOLE`, its one home).
    Every preset follows the one setting; those two are the only shipped ones between 0 and 0.5. In turn, with the lens
    below: Ember Drift 7.52 / 4.06 / 10.73 to 4.38 / 2.99 / 5.19 ms, Indie Gogo 5.68 / 3.20 / 3.17 to 3.34 / 2.60 / 2.56
-   (`20261221_glass/`). **The lens past the frame's edge** `[~]`. A bubble's bent view that left the frame fell back to
+   (`20261221_glass/`). **The lens past the frame's edge.** A bubble's bent view that left the frame fell back to
    the water straight behind the pixel: a straight cut through the bubble, sharp and unbent past it. The 19 Dec fix for
    Kelp filled it only where the pixel looked up at the water surface, at 45 to 93 reads a pixel. Now every look of the
    glass fills it: the light along the frame's edges is averaged once a frame into a 72 x 22 image (`eb_frame_edge`),
    and a pixel makes nine reads of it. Clear presets cost 0 to 0.13 ms less than before the fill, Night Water 0.005 to
-   0.02 more (0.5 % at most).
+   0.02 more (0.5 % at most). Kept by the operator. Soft Rays and Deep Water were looked at last, turning: no cut at any
+   edge (`20261221_glass/edges_presets_3_10.png`); in the original Kelp Cathedral no bubble crossed the edge.
 2. **Values by name.** `packFrame` walked every field of the record for every pass, copied its name to the heap and
    looked it up: about 5,600 lookups a frame in Extruded Bubble, 5,900 in Waveform, 1,000 in Neon Lake. No figure showed
    it, since the record's timer started after it. **Landed:** `planFrame` works the places out once for a program and a

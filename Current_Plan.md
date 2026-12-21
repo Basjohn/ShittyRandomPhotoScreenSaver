@@ -167,7 +167,7 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   checks](Docs/Tasks/NativeChecks.md) for later performance work. **21 Dec:** the [waste
   audit](Docs/Tasks/Vulkan_Waste_Audit.md) of the Vulkan path and the native core is closed: nine findings landed (Neon
   Lake 25-40 % less on the card, Night Water 19, Ember Drift's glass up to half the frame), Kelp's small triangles tried
-  and left; `[~]` the bubbles' lens past the frame's edge (clips with the operator).
+  and left; the bubbles' lens past the frame's edge is kept in every preset (operator, 21 Dec).
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
 - [ ] **13 — Studio essentials only.** Keep the remaining
