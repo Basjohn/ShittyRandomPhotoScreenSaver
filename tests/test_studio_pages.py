@@ -24,6 +24,8 @@ def test_the_table_names_real_controls_and_every_control_has_a_panel(mode):
     assert set(layout.places) <= set(spec.keys()) | {key for prop in schema.properties for key in prop.path[:1]}
     shown = {(page.id, title) for page in schema.workspaces for column in page.columns for title in column.groups}
     assert {(prop.workspace, prop.group) for prop in schema.properties} <= shown
+    rows = {key for prop in schema.properties for key in (prop.id, *prop.path[:1])}
+    assert not {control.key for control in spec.body_controls} - rows      # none left to a row nobody built
     for page in schema.workspaces:
         assert page.help and page.icon and len(page.columns) <= 4, page.id
 

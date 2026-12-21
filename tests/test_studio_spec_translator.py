@@ -17,7 +17,7 @@ from core.settings.visualizer_mode_settings import (
 )
 from ui.studio.registry import create_adapter, studio_modes
 from ui.studio.schema import (
-    CHOICE, COLOUR, SCALAR, SWITCH, choice_entries, control_available, control_tooltip, slider_decimals,
+    CHOICE, COLOUR, SCALAR, SWITCH, choice_entries, control_available, control_tooltip, slider_display,
     spec_properties,
 )
 
@@ -54,8 +54,8 @@ def test_every_spec_control_row_follows_the_shared_rule(mode, vulkan_run):
         checked += 1
         assert prop.tooltip == control_tooltip(control, prop.label), control.key
         if isinstance(control, (Slider, Range)):
-            assert prop.decimals == slider_decimals(control), control.key
-            assert prop.units == ("" if control.percent else control.suffix), control.key
+            shown = {"decimals": prop.decimals, "units": prop.units, "shown_scale": prop.shown_scale}
+            assert shown == slider_display(control), control.key
         if isinstance(control, Toggle):
             assert prop.instrument == SWITCH, control.key
         if isinstance(control, Choice):
@@ -121,15 +121,28 @@ def test_a_checkbox_without_a_tooltip_shows_its_words_unless_they_are_the_label(
     assert tipped.tooltip == "Its own tooltip."
 
 
-def test_decimals_follow_settings_in_stored_units():
+def test_a_value_box_says_what_the_controls_own_text_says():
     rows = _build(_spec(Slider(PREFIX + "thin", "Thin:", 0.0, 4.0, bucket="look", scale=10, decimals=1),
                         Slider(PREFIX + "pct", "Pct:", 0.0, 1.0, bucket="look", percent=True, decimals=0),
                         Slider(PREFIX + "size", "Size:", 0.0, 0.1, bucket="look", decimals=0,
                                display_multiplier=1000),
                         Slider(PREFIX + "count", "Count:", 1, 9, bucket="look", integer=True, decimals=2),
                         Range(PREFIX + "span", "Span:", 0.0, 1.0, bucket="look", percent=True, suffix="%")))
-    assert [row.decimals for row in rows] == [1, 2, 3, 0, 2]
-    assert rows[-1].units == ""                                            # a percent shows no suffix
+    assert [row.decimals for row in rows] == [1, 0, 0, 0, 0]
+    assert [row.shown_scale for row in rows] == [1.0, 100.0, 1000.0, 1.0, 100.0]
+    assert [row.units for row in rows] == ["", "%", "", "", "%"]            # a percent is a percentage
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_every_percent_control_reads_as_its_own_text(mode):
+    """"Surface Texture ... 0% is a smooth, even floor" stood beside a box that read 0.70."""
+    by_id = {prop.id: prop for prop in create_adapter(mode).schema().properties}
+    for control in require_mode_settings(mode).body_controls:
+        prop = by_id.get(control.key)
+        if (isinstance(control, Slider) and not control.integer and prop is not None and prop.path == (control.key,)
+                and not prop.view_pose):
+            shown = f"{control.high * prop.shown_scale:.{prop.decimals}f}{prop.units}"
+            assert shown == control.text(round(control.high * control.scale)).lstrip("+"), control.key
 
 
 def test_every_choice_names_its_stored_values():

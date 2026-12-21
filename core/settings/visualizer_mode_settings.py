@@ -1050,7 +1050,8 @@ _SHOCKWAVE_GRID = ModeSettings(
                "Level lines over the land's slopes, like a contour map, fading where they would crowd. 0 draws none.",
                bucket="render"),
         Slider("shockwave_grid_floor", "Base Opacity:", 0.0, 1.0,
-               "Shared base visibility of land and water before their independent colour alpha.", bucket="render"),
+               "Shared base visibility of land and water before their independent colour alpha.", bucket="render",
+               percent=True),
         Slider("shockwave_grid_horizon_thickness", "Horizon Thickness:", 0.0, 4.0,
                "Distant horizon width in physical pixels; inherits Ridge/Shore Colour. Zero hides its highlight, not land occlusion.",
                bucket="render", scale=10, decimals=1, suffix=" px"),
@@ -1076,7 +1077,7 @@ _SHOCKWAVE_GRID = ModeSettings(
         Slider("shockwave_grid_cloud_scale", "Cloud Size:", 0.0, 1.0, "Large, near clouds at 0; small, far ones at 1.",
                bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
         Slider("shockwave_grid_cloud_opacity", "Cloud Opacity:", 0.0, 1.0, "How solid the clouds are.",
-               bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
+               bucket="sky", percent=True, when=_CLOUDS, enabled_when=_CLOUDS),
         Slider("shockwave_grid_cloud_drift", "Cloud Drift:", 0.0, 1.0,
                "How fast the clouds drift, up to a third faster while the music swells; 0 holds them still.",
                bucket="sky", when=_CLOUDS, enabled_when=_CLOUDS),
@@ -1454,7 +1455,8 @@ _EXTRUDED_SPECTRUM = ModeSettings(
         Toggle('extruded_spectrum_rainbow_ghost', 'Rainbow Ghost:', 'Colour trailing ghosts with rainbow hues',
                'Colour only the existing 3D ghost columns; faces and edges retain their independently authored Rainbow/Bar Colours presentation.', bucket="effects"),
         Slider('extruded_spectrum_ghost_alpha', 'Ghost Opacity:', 0.0, 1.0,
-               'Opacity of the bar-history ghosts.', bucket='effects', source=True, when=('extruded_spectrum_ghosting_enabled', True)),
+               'Opacity of the bar-history ghosts.', bucket='effects', source=True, percent=True,
+               when=('extruded_spectrum_ghosting_enabled', True)),
         Slider('extruded_spectrum_ghost_decay', 'Ghost Decay:', 0.1, 1.0,
                'How quickly ghosts descend after a bar falls.', bucket='effects', source=True, when=('extruded_spectrum_ghosting_enabled', True)),
         Slider("extruded_spectrum_turn", "", -1.0, 1.0),
@@ -2245,19 +2247,19 @@ def _waveform_ribbon() -> ModeSettings:
         ('gather','Gather',0.,1.,'Draws the ribbons together at waists along the waveform, into a knot at 1, with broad '
          'open folds between them. The waists travel with the ribbons. 0 leaves the bundle as it is.'),
         ('gather_open','Open Crossings',0.,1.,'How far every second waist stays open, the ribbons rolling past each other '
-         'there instead of drawing together. Needs Gather.'),
+         'there instead of drawing together. Acts with Gather.'),
         ('gather_spacing','Fold Length',4.,40.,'How long a fold is from waist to waist (world units).'),
         ('gather_turn','Fold Turn',0.,2.,'Half turns the whole bundle rolls from one fold to the next, evenly along its '
          'length, so the ribbons turn over and show their other side. Works with Gather at 0 too.'),
         ('gather_variety','Fold Variety',0.,1.,'How unlike each other the folds are: one wide and high, the next '
-         'narrow and low, one waist tight and deep, the next loose and high. 0 makes every fold the same. Needs '
-         'Gather, Fold Turn or Waist Sink.'),
+         'narrow and low, one waist tight and deep, the next loose and high. 0 makes every fold the same. Acts once '
+         'Gather, Fold Turn, Fold Fan, Fold Arch or Waist Sink shapes the folds.'),
         ('gather_lean','Fold Lean',-1.,1.,'Where a fold is widest: 0 the middle, to either side nearer one of its waists. '
-         'Needs Gather, Fold Turn or Waist Sink.'),
+         'Acts once Gather, Fold Turn, Fold Fan, Fold Arch or Waist Sink shapes the folds.'),
         ('gather_fan','Fold Fan',-1.,1.,'Turns each ribbon a little past the one before, so their edges cross one after '
          'the other and each takes the light at an angle of its own. Below 0 the other way round.'),
-        ('gather_sink','Waist Sink',0.,1.,'How far the waists come down to the floor. At 1 it all but rests on '
-         'it, and a shadow starts there. Works with Gather at 0 too.'),
+        ('gather_sink','Waist Sink',0.,1.,'How far the waists come down to the floor. At 1 they all but rest on '
+         'it, and their shadow meets them there. Works with Gather at 0 too.'),
         ('gather_arch','Fold Arch',0.,5.,'How high the waveform rises between its waists (world units).')):
         entries.append(Slider(prefix+key,label+':',low,high,bucket='flow',logical=True,tooltip=tip))
     entries.append(Choice(prefix+'reaction_mode','Reaction Mode:',('Travelling Pulse','Frozen Past','Whole Swell','Group Wave'),
@@ -2333,8 +2335,9 @@ def _waveform_ribbon() -> ModeSettings:
     cloth = {'strand_body':'Quiet → peak filament body: how far the sheet is cloth, woven of filaments with a thickness of '
                            'their own. A sheet in front then hides the one behind it. 0 is an even sheet of light.',
              'strand_gap':'Quiet → peak filament gaps: how much shows through between the filaments of cloth. They close as '
-                          'the sheet turns away.',
-             'strand_sheen':'Quiet → peak filament sheen: how brightly cloth catches the Key Light where it turns through it.'}
+                          'the sheet turns away. Acts with Filament Body.',
+             'strand_sheen':'Quiet → peak filament sheen: how brightly cloth catches the Key Light where it turns '
+                            'through it. Acts with Filament Body.'}
     for name,label,low,high,integer in (
         ('strands','Filament Count',1.,256.,True),('strand_half_width','Filament Fineness',.001,.5,False),
         ('strand_light','Filament Light',0.,8.,False),('strand_warp','Filament Weave',0.,1.,False),
@@ -2353,6 +2356,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('strand_sheen','Filament Sheen',0.,2.,False)):
         entries.append(Range(prefix+'material_'+name,label+':',low,high,bucket='surface',integer=integer,
                              scale=1 if integer else 1000,decimals=0 if integer else 3,
+                             enabled_when=(prefix+'key_enabled',True) if name=='strand_sheen' else (),
                              tooltip=cloth.get(name,'Quiet → peak '+label.lower()+'.')))
     entries.extend((Toggle(prefix+'sparks_enabled','','Particles',bucket='sparks'),
                     Toggle(prefix+'strands_enabled','','Free Strands',bucket='strands'),
@@ -2483,12 +2487,12 @@ def _waveform_ribbon() -> ModeSettings:
                     Slider(prefix+'camera_raise','Look Down:',*RAISE_RANGE,bucket='camera',scale=1,decimals=0,
                            suffix='°',tooltip='Lifts the camera up and over the waveform to look down on it and the '
                                               'floor. 0 is the low view along the ground.'),
-                    Slider(prefix+'camera_depth','Perspective:',*DEPTH_RANGE,bucket='camera',
+                    Slider(prefix+'camera_depth','Perspective:',*DEPTH_RANGE,bucket='camera',percent=True,
                            tooltip='Brings the camera close with a wider lens: near folds grow and far ones shrink, '
                                    'while the middle of the waveform keeps its size. Turn the view for the strongest '
                                    'depth. 0 is the long, flat lens.'),
-                    Slider(prefix+'camera_shift','Frame Shift:',*SHIFT_RANGE,bucket='camera',
-                           tooltip='Moves the waveform up (right) or down (left) in the frame, as seen from the front. The camera stays above '
+                    Slider(prefix+'camera_shift','Frame Shift:',*SHIFT_RANGE,bucket='camera',percent=True,
+                           tooltip='Raises the waveform in the frame, or lowers it below 0. The camera stays above '
                                    'the floor, so the low view moves only a little; Look Down gives it room.'),
                     Toggle(prefix+'auto_rotate','','Auto Orbit',bucket='camera'),
                     Choice(prefix+'dynamic_zoom','Auto-Zoom:',AUTO_ZOOM_MODES,bucket='camera',

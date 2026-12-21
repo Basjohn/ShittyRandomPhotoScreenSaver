@@ -26,9 +26,13 @@ class Group:
     open: bool = True
 
 
+CURVE = 1.6      # a node curve is drawn and dragged along its length: it needs more width than rows do
+
+
 @dataclass(frozen=True)
 class Panel:
-    """One column of a page. With ``keys`` (or nothing) it is one group of its own title; ``groups`` stacks several."""
+    """One column of a page. With ``keys`` (or nothing) it is one group of its own title; ``groups`` stacks several.
+    A panel holding a curve editor takes ``CURVE`` of the width a list of rows does."""
     title: str
     icon: str = ""
     subtitle: str = ""
@@ -119,4 +123,4 @@ class Layout:
         return tuple(out)
 
 
-__all__ = ["Group", "Layout", "Page", "Panel"]
+__all__ = ["CURVE", "Group", "Layout", "Page", "Panel"]

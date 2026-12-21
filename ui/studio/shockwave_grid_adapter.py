@@ -42,7 +42,7 @@ from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator
 from ui.studio.shockwave_grid_recorded_inputs import NEON_LAKE
-from ui.studio.pages import Group, Layout, Page, Panel
+from ui.studio.pages import CURVE, Group, Layout, Page, Panel
 from ui.studio.schema import (
     SCALAR, SHAPE_BANDS, SWITCH, ShapeLayout, ShapeSpec, StudioAction, StudioProperty, StudioSchema,
 )
@@ -116,15 +116,16 @@ LAYOUT = Layout(PREFIX, (
         Panel(REACTION_GROUP, "bolt", "Pulses, peaks and swell", (
             "terrain_reaction_enabled", "terrain_reaction_strength", "terrain_pulses", "terrain_peaks", "terrain_swell",
             "terrain_indents", "terrain_motion_speed", "terrain_growth_attack", "terrain_growth_release")),
-        Panel("Growth", "height", "Spires and their glow", (
-            "terrain_growth", "terrain_growth_shape", "terrain_growth_density", "terrain_growth_region",
-            "terrain_spire_glow", "terrain_spire_glow_color")),
-        Panel("Vertex Trace", "strand", "Light along the vertices", (
-            "vertex_trace", "vertex_trace_color", "vertex_trace_start", "vertex_trace_length")),
-        Panel(SHAPER_GROUP, "wave", "How much each height moves"))),
+        Panel("Growth & Trace", "height", "Spires, and light along the vertices", groups=(
+            Group("Growth", (
+                "terrain_growth", "terrain_growth_shape", "terrain_growth_density", "terrain_growth_region",
+                "terrain_spire_glow", "terrain_spire_glow_color"), "height"),
+            Group("Vertex Trace", (
+                "vertex_trace", "vertex_trace_color", "vertex_trace_start", "vertex_trace_length"), "strand"))),
+        Panel(SHAPER_GROUP, "wave", "How much each height moves", weight=CURVE))),
     Page("response", "Response", "bars",
          "Which frequencies the waves and the land answer, how strongly, and the audio analysis feeding them.", (
-        Panel(RESPONSE_GROUP, "bars", "The curve and its lanes"),
+        Panel(RESPONSE_GROUP, "bars", "The curve and its lanes", weight=CURVE),
         Panel("Reactivity", "bolt", "Strength, falloff and smoothing", (
             "wave_amplitude", "profile_floor", "drop_speed", "visual_smoothing_enabled", "visual_smoothing",
             "solid_bar_hysteresis_enabled")),

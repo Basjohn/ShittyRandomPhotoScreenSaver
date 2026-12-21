@@ -1219,7 +1219,7 @@ class StudioBridge(QObject):
                 # Rounded to a whole stored step is not limited; a scaled value's own last bits are not either.
                 if abs(float(value) * scale - typed) > (0.0 if scale == 1.0 else
                                                         (0.5 * scale if prop.integer else 0.0) + 1e-9):
-                    self.notify(f"{prop.label} limited to {prop.minimum * scale:g}..{prop.maximum * scale:g}")
+                    self.notify(f"{prop.label} limited to {prop.minimum * scale:g}..{prop.maximum * scale:g}{prop.units}")
             if prop.view_pose:
                 self._c.set_pose(prop.path[0], value)
                 self._c.end_orbit()

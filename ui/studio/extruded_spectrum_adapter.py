@@ -30,7 +30,7 @@ from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode
-from ui.studio.pages import Layout, Page, Panel
+from ui.studio.pages import CURVE, Layout, Page, Panel
 from ui.studio.schema import ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema
 from ui.studio.spectrum_shape import ShapeKeys
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
@@ -52,7 +52,7 @@ LAYOUT = Layout(PREFIX, (
     Page("shape", "Shape & Response", "wave",
          "Bar depth, the authored silhouette and its frequency lanes, how hard the music drives them, and the audio "
          "analysis feeding the bars.", (
-        Panel("Shape", "bars", "Depth and silhouette", ("depth", "mirrored")),
+        Panel("Shape", "bars", "Depth and silhouette", ("depth", "mirrored"), weight=CURVE),
         Panel("Response", "bolt", "Reactivity, falloff and smoothing", (
             "wave_amplitude", "profile_floor", "drop_speed", "visual_smoothing_enabled", "visual_smoothing",
             "solid_bar_hysteresis_enabled")),

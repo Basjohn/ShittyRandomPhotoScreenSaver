@@ -220,6 +220,13 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
   own; each feature opens with its switch and hides its rows, card and life bar while off; units in the value boxes,
   turn and tilt in degrees. The Mist and Floor cards went: they repeated the preview above them over half of their
   panels.
+- [~] **Settings audit of the new controls** (21 Dec, by a reader who did not build them): no wrong default, no stored
+  value lost, no per-frame read; load, preset, Custom, import and reset fill a missing key alike. Fixed from it:
+  Filament Sheen is greyed without a Key Light; fold and cloth tooltips name what they act with; Frame Shift, Waist Sink
+  and Perspective reworded; the reference has the section it lacked (`Visualizer_Reference.md` 16D). Found on the way
+  and fixed for every Studio: percent settings read `0.70` beside tooltips that quote percents; value boxes now say what
+  the control's own text says. Left as designed: Shadow or Light Strength dragged through 0 builds the program's other
+  form once, so presets that cast nothing carry no shadow pass.
 - [ ] **Judge the reactivity afresh, after the settings audit** (operator, 21 Dec: "you probably shouldn't test the
   reactivity and pixel proofs on waveform given the extensive intentional changes we've made. Reactivity should be
   judged again [on] our reactivity knowledge and simulated real music clips with a clear focus on not pinning, big

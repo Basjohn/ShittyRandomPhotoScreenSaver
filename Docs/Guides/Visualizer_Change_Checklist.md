@@ -78,8 +78,9 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
 ## New optional features and demonstration presets (operator, 23 Nov)
 
 - [ ] Declare the feature Vulkan only: its switch or amount names what it needs (`needs` in
-  `core/settings/visualizer_mode_settings.py`), and its other controls wait on it (`enabled_when`). It is then off,
-  greyed and skipped wherever it cannot draw ([What this run can draw](../Contracts.md#what-this-run-can-draw)).
+  `core/settings/visualizer_mode_settings.py`), and its other controls wait on it (`enabled_when` greys them, `when`
+  hides them; a feature of many rows hides them and leaves its switch). It is then off, greyed and skipped wherever it
+  cannot draw ([What this run can draw](../Contracts.md#what-this-run-can-draw)).
 - [ ] Deliver a mode-local **optional feature** through canonical typed settings and
   the SAME production-renderer Studio. Its Studio exposes real, independently useful
   appearance/shape/material/placement parameters AND musical reactivity, attack/decay,

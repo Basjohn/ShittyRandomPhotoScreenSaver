@@ -253,6 +253,7 @@ never takes the live preview's arena or history, and a replay starts the stream 
     "Plenty of room for more control sections in the bar as well, applies to all studios").* A mode writes one table,
     `LAYOUT` in its adapter: pages (tabs), each with up to four panels, each a titled list of controls or a stack of
     such groups; tabs, panels, icons and row order all come from it. A panel shows most of its rows without scrolling;
+    one that holds a node curve is `pages.CURVE` times as wide as a list of rows, so the curve has length to drag along;
     more pages rather than longer lists (the bar holds eight at full width and narrows its tabs, without their icons
     under 132 px, when the window cannot). A group opens with its switch or first decision, then what is tuned most,
     then the fine points. A feature's rows show while its switch is on (`when` in the registry); with it off its trace,
@@ -261,13 +262,15 @@ never takes the live preview's arena or history, and a replay starts the stream 
     (`framed.view_rows`: Orbit Turn and Tilt in degrees, then Zoom and Pan where the camera has them). Every Studio
     keeps every control in the move: `tests/test_studio_pages.py`.
   - *Tooltip*: the control's own; a checkbox without one shows its own words unless they already are the label.
-  - *Slider and range*: Settings' decimals in stored units, plus the places a display multiplier shifts (sizes shown
-    x1000), at least two for a percent (stored 0..1), none for an integer; a percent shows no suffix. A value box shows
-    its row's unit (`5°`, `3.00 s`) where the longest value and the unit fit it (`StudioShell.unitFor`, 21 Dec); a typed
-    value may carry it or not. The view's turn and tilt read in degrees there and in the preview's readout
-    (`NavAxis.shown_scale`: a framed camera's own spans, a freeform mode's `view_orbit_degrees`). Range is a `RANGE`,
-    Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row right after its swatch: stored 0..255, shown
-    and typed 0.00..1.00 like every other opacity (`schema.ALPHA_ROW`, `StudioProperty.shown_scale`).
+  - *Slider and range*: the value box says what the control's own `text` says (`schema.slider_display`): a percent
+    (stored 0..1) as `70%`, a display multiplier applied (Bubble's sizes, x1000), Settings' decimals, none for an
+    integer. Shown and typed so; the stored value is untouched (21 Dec: tooltips quoted percents beside boxes that read
+    `0.70`). A value box shows its row's unit (`5°`, `3.00 s`) where the longest value and the unit fit it
+    (`StudioShell.unitFor`, 21 Dec); a typed value may carry it or not. The view's turn and tilt read in degrees there
+    and in the preview's readout (`NavAxis.shown_scale`: a framed camera's own spans, a freeform mode's
+    `view_orbit_degrees`). Range is a `RANGE`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row
+    right after its swatch: stored 0..255, shown and typed in percent like every other opacity (`schema.ALPHA_ROW`,
+    `StudioProperty.shown_scale`).
   - *Range (12 Dec).* Every `RANGE` in every Studio is one two-handle range slider, Settings' `RangeSlider` UX: the left
     handle is the quiet endpoint, the right the loud one, and neither passes the other (Settings' `Range` admits `low <=
     high`, so the Studio can no longer preview a crossed pair that saving would sort). Wherever the two handles' hit

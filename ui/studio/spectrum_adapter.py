@@ -33,7 +33,7 @@ from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapt
 from ui.studio.engine_answers import (  # noqa: F401  (re-exported: Spectrum's evaluator inputs)
     EngineAnswerEvaluator, EngineAnswerMode, RecordedInputs, RestInputs, ServedTick, source_of, synthetic_fixtures,
 )
-from ui.studio.pages import Layout, Page, Panel
+from ui.studio.pages import CURVE, Layout, Page, Panel
 from ui.studio.schema import ALPHA_ROW, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema
 from ui.studio.spectrum_shape import (  # noqa: F401  (re-exported: Spectrum's structural action ids)
     ADD_NODE, LANE_NEXT, LANE_PREVIOUS, REMOVE_NODE, ShapeKeys, added_node,
@@ -78,7 +78,7 @@ LAYOUT = Layout(PREFIX, (
     Page("shape", "Shape & Response", "wave",
          "The authored silhouette, its frequency lanes and how hard the music drives them, and the audio analysis "
          "feeding the bars.", (
-        Panel("Shape", "wave", "Silhouette and frequency lanes", ("mirrored",)),
+        Panel("Shape", "wave", "Silhouette and frequency lanes", ("mirrored",), weight=CURVE),
         Panel("Audio", "bolt", "Reactivity and falloff", ("wave_amplitude", "profile_floor", "drop_speed")),
         Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding Spectrum"))),
 ), fallback="colour")

@@ -10,7 +10,6 @@ here, under one rule set; an adapter supplies only its bucket map, priorities, i
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping
 
@@ -31,9 +30,9 @@ INSTRUMENTS = frozenset({SCALAR, COUNT, SWITCH, CHOICE, RANGE, COLOUR, GRADIENT,
 Path = tuple  # (settings_key, *index)
 
 
-# A colour's own opacity row: the alpha of its stored RGBA (0..255), shown as every other opacity is.
-ALPHA_ROW = {"instrument": SCALAR, "minimum": 0.0, "maximum": 255.0, "integer": True, "decimals": 2,
-             "shown_scale": 1.0 / 255.0}
+# A colour's own opacity row: the alpha of its stored RGBA (0..255), shown in percent as every other opacity is.
+ALPHA_ROW = {"instrument": SCALAR, "minimum": 0.0, "maximum": 255.0, "integer": True, "decimals": 0, "units": "%",
+             "shown_scale": 100.0 / 255.0}
 
 
 @dataclass(frozen=True)
@@ -57,8 +56,8 @@ class StudioProperty:
     # Shown only when the scene object with this id is selected (per-object inspector).
     object_scope: str = ""
     integer: bool = False
-    # The row shows (and reads a typed number as) the stored value times this: a colour's alpha, stored 0..255, reads
-    # 0.00..1.00 like every other opacity.
+    # The row shows (and reads a typed number as) the stored value times this: a percent stored 0..1 reads 0..100, as
+    # does a colour's alpha, stored 0..255.
     shown_scale: float = 1.0
     # COLOUR only: "srgb255" (0..255 display channels, alpha kept) or "linear01" (0..1 linear-light RGB).
     colour_format: str = "srgb255"
@@ -504,14 +503,13 @@ def control_tooltip(control, label: str) -> str:
     return text if settings_label(text) not in ("", label) else ""
 
 
-def slider_decimals(control) -> int:
-    """A slider's (or range's) decimals in stored units: Settings' own, plus the places its display multiplier shifts
-    (sizes shown x1000), and at least two for a percent (stored 0..1)."""
-    if control.integer:
-        return 0
-    multiplier = getattr(control, "display_multiplier", 1.0)
-    extra = max(0, int(round(math.log10(multiplier)))) if multiplier > 1 else 0
-    return max(control.decimals + extra, 2 if control.percent else 0)
+def slider_display(control) -> dict[str, Any]:
+    """How a slider's (or range's) value box shows its stored value: as the control's own ``text`` says it. A percent is
+    stored 0..1 and shown x100 with its sign; a display multiplier (Bubble's sizes, x1000) applies here too."""
+    if control.percent:
+        return {"decimals": 0, "units": "%", "shown_scale": 100.0}
+    return {"decimals": 0 if control.integer else control.decimals, "units": control.suffix,
+            "shown_scale": float(getattr(control, "display_multiplier", 1.0))}
 
 
 def choice_entries(control) -> tuple[tuple[str, ...], tuple]:
@@ -609,8 +607,7 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
             continue
         if isinstance(control, (Range, Slider)):
             row = dict(instrument=RANGE if isinstance(control, Range) else SCALAR, minimum=control.low,
-                       maximum=control.high, decimals=slider_decimals(control),
-                       units="" if control.percent else control.suffix, integer=control.integer)
+                       maximum=control.high, integer=control.integer, **slider_display(control))
         elif isinstance(control, Toggle):
             row = dict(instrument=SWITCH)
         elif isinstance(control, Choice):
@@ -644,5 +641,5 @@ __all__ = [
     "SWITCH", "SceneObject", "ShapeLayout", "ShapeSpec", "StudioAction", "StudioProperty", "StudioSchema",
     "Workspace", "choice_entries", "condition_hidden", "condition_waiting", "control_available", "control_bucket",
     "control_condition", "control_label", "control_tooltip", "control_unavailable_reason", "place_groups",
-    "settings_label", "slider_decimals", "spec_properties",
+    "settings_label", "slider_display", "spec_properties",
 ]

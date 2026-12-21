@@ -32,7 +32,9 @@ DSP/capture authority. Bubble's accepted response is protected by differential s
 shaper-enabled path (energy, transient, onsets and adaptive-floor history); never replace this with static curated
 preset-value assertions. Heavy implementation resources remain lazy and retire through the normal owner.
 
-### Settings declarations**Approved optional post-NF primitives, 23 Nov:** Existing-mode ports and
+### Settings declarations
+
+**Approved optional post-NF primitives, 23 Nov:** Existing-mode ports and
 the native Studio N5.8 switch are parity obligations before any of the
 six approved artistic extensions. The active N4/N6 art box in
 `Current_Plan.md` governs all six optional additions to existing
@@ -948,13 +950,14 @@ vertical view reduced until the horizontal view is exactly 90°; below the cap n
 `effective_aperture_scale` is the aperture that lens really has (EB's near-field blur reference height uses it). Scene
 Pan keeps the authored lens, so the eye never depends on the card. The lens range is the spec's `fov_range` (the
 standard `FOV_RANGE` is 20-62°; Neon declares 20-62°, Waveform its own long-lens 2-35°); each mode's Field of View
-slider is built from it. Waveform opts into the optional `GroundedOrbitSpec`: one fixed-height admitted eye, a bounded
-front annulus and focus-preserving left/right orbit. W/S changes physical radius; A/D orbits rather than strafing out of
-the scene. Tilt changes the physical focus within the body; its near-level endpoint uses the admitted radius and retains
-visible floor. The Perspective camera, editor marker/aim inverse and persisted offsets consume `resolve_camera_frame`
-and the same policy in `core/settings/waveform_ribbon_camera.py`. Other modes retain their ordinary physical-flight
-policy. Perspective is the only projection (Orthographic and its fitted raster slab were removed 5 Nov 2026); every mode
-keeps its positive clipping.
+slider is built from it. Waveform opts into the optional `GroundedOrbitSpec`: one fixed-height admitted eye in an
+annulus round the whole scene (a full circle since 21 Dec) and a focus-preserving left/right orbit; Look Down,
+Perspective and Frame Shift act on the finished pose (16D). W/S changes physical radius; A/D orbits rather than strafing
+out of the scene. Tilt changes the physical focus within the body; its near-level endpoint uses the admitted radius and
+retains visible floor. The Perspective camera, editor marker/aim inverse and persisted offsets consume
+`resolve_camera_frame` and the same policy in `core/settings/waveform_ribbon_camera.py`. Other modes retain their
+ordinary physical-flight policy. Perspective is the only projection (Orthographic and its fitted raster slab were
+removed 5 Nov 2026); every mode keeps its positive clipping.
 
 - **GLSL:** include `SCENE3D_GLSL` from `rendering/gl_programs/scene3d.py` (camera with a real near plane, lighting,
   planar shadows, streaks, integer hash, impulse and departure helpers). Every function has a CPU mirror in the same
@@ -1194,6 +1197,26 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   independently of art presets; Extruded Allow Overflow near screen edges.
 - **Guided Setup preview:** rendered by the foundry through the production capture and renderer
   (`_RENDERED_VISUALIZER_PREVIEWS`); legacy screenshot sheets are not catalog authority.
+
+## 16D. Waveform Ribbon: cloth, folds, key light and camera (21 Dec 2026)
+
+Candidate, not yet accepted (`Docs/Tasks/Waveform.md`); preset 9, Shadow Theatre, shows all of it together. Every
+default leaves an older preset as it was. Keys carry the prefix `waveform_ribbon_`; the spec is in
+`core/settings/visualizer_mode_settings.py`, the Studio page in `ui/studio/waveform_adapter.py::LAYOUT`.
+
+| Feature | Controls | What it does |
+| --- | --- | --- |
+| Cloth | `material_strand_body`, `_strand_gap`, `_strand_sheen` | Filament Body 0 is the ribbon of light every older preset has; above it the sheet is woven cloth: it hides what is behind it, takes the key light and mirrors in a wet floor. Gaps are how open the weave is; Sheen is its gleam in the Key Light, greyed without one. Quiet and loud ends like every material. |
+| Folds | `gather`, `gather_open`, `_spacing`, `_turn`, `_variety`, `_lean`, `_fan`, `_sink`, `_arch` | Waists along the waveform with folds between them, travelling with it (`core/waveform_ribbon_dynamics.py::Gather`). Gather, Fold Turn, Fold Fan, Waist Sink or Fold Arch above 0 shapes them; Variety and Lean then act, Open Crossings with Gather. Smooth curves, never dents. Logical: they are part of the motion. |
+| Key Light | `key_enabled`, `key_light`, `_colour`, `_turn`, `_height`, `_shadow`, `_softness` | One far light over the floor and the shadow the ribbons cast in it (`core/waveform_ribbon_scene.py::KeyLight`, `rendering/native/light_fit.py`; design: `Docs/Tasks/Design/N4_h_Shadows.md`). Vulkan only; off in the OpenGL renderer. The shadow is sharp where the ribbon touches the floor and softens with height. |
+| Camera | `camera_raise` (Look Down), `camera_depth` (Perspective), `camera_shift` (Frame Shift), `auto_rotate_width` (Orbit Width) | Turn is a full circle that wraps, the eye always above the floor; far ends fade before they would show a cut. Orbit Width is how far Auto Orbit swings to each side; at 180 it goes round and round. |
+| Floor | `floor_texture` | Surface Texture: the concrete's grain and relief, 0% a smooth, even floor. |
+| Reflected cloth | Reflectivity, Wetness, Streak Length (`floor_reflection`, `_wetness`, `_streak`) | Where the sheets are cloth, the floor mirrors a real picture of them (`rendering/gl_programs/waveform_cloth_mirror.py`), softer the higher they hang; Streak Length 0 is a clean mirror. Off at Reflectivity 0, at no cost. |
+
+The program has two forms (`native_route.waveform_variant`): with a shadow (Key Light on, Light Strength and Shadow
+above
+0) or without, so a preset that casts none holds no shadow pass, target or sampler. Dragging Shadow or Light Strength
+through 0 in the Studio therefore builds the other form once. Every other feature is a count in the one program.
 
 ## 16C. Oscilloscope
 

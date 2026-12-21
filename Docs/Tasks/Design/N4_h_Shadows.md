@@ -202,7 +202,8 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   It slides the picture now, as Frame Shift does (built 21 Dec with the full orbit).
 - [~] **A pale floor stepped in faint stripes** (found 21 Dec): the final pass dithered only where glow was added, and a
   pale floor has none, so its slow gradient showed one-level steps with their colours apart. An HDR scene (Waveform,
-  Extruded Bubble) is dithered wherever it has light now; needs the next native build.
+  Extruded Bubble) is dithered wherever it has light now. Seen gone in the build of 1497b68a3 (18x contrast, before
+  and after: `20261221_build84/stripes_before_after.png`).
 - **Blind audit, 21 Dec** (`shadow_theatre/20261221_round13`): cloth on a wet night floor ACCEPT; the polished pale
   floor ACCEPT WITH FIXES (it reads the contact line as hard: it is where the cloth touches); six turns of Shadow
   Theatre REJECT, chiefly because an endless ribbon leaves the frame between front and side. The edges it called stepped

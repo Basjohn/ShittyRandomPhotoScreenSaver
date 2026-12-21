@@ -273,8 +273,8 @@ def test_a_panel_with_more_below_shows_its_scroll_bar_beside_the_fields(studio_r
 
 
 @pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
-def test_a_colours_opacity_reads_zero_to_one(studio_root, mode):
-    """A colour's own opacity is stored 0..255 and shows, and takes a typed number, as 0..1 like every other opacity
+def test_a_colours_opacity_reads_in_percent(studio_root, mode):
+    """A colour's own opacity is stored 0..255 and shows, and takes a typed number, in percent like every other opacity
     (one panel had both: "Border Opacity 1.00" beside "Bar Fill Opacity 255")."""
     studio_root(mode)
     bridge = studio_root.bridge
@@ -282,10 +282,10 @@ def test_a_colours_opacity_reads_zero_to_one(studio_root, mode):
     notices = []
     bridge.notify = lambda message, *a: notices.append(message)
     opacities = [p for p in bridge._schema.properties if p.label.endswith("Opacity") and len(p.path) == 2]
-    assert all(p.maximum * p.shown_scale == pytest.approx(1.0) and p.decimals == 2 for p in opacities), opacities
+    assert all(p.maximum * p.shown_scale == pytest.approx(100.0) and p.units == "%" for p in opacities), opacities
     for prop in opacities[:1]:
         key, channel = prop.path
-        bridge.commitText(prop.id, 0, "0.5")
+        bridge.commitText(prop.id, 0, "50%")
         assert session.values[key][channel] == pytest.approx(127.5, abs=0.5) and not notices
-        bridge.commitText(prop.id, 0, "3")
-        assert session.values[key][channel] == 255 and "limited to 0..1" in notices[-1]
+        bridge.commitText(prop.id, 0, "300")
+        assert session.values[key][channel] == 255 and "limited to 0..100%" in notices[-1]

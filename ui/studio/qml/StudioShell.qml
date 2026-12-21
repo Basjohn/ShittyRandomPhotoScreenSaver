@@ -2495,7 +2495,8 @@ Rectangle {
                 model: 2
                 delegate: NumberField { objectName: "sliderValueField"; propId: row.id; endpoint: index; width: 58
                                         anchors.verticalCenter: parent.verticalCenter
-                                        display: shell.fmt(rrSlider.shown(index), row.decimals, shell.unitFor(row, 8)) }
+                                        display: shell.fmt(rrSlider.shown(index) * row.shownScale, row.decimals,
+                                                           shell.unitFor(row, 8)) }
             }
         }
     }

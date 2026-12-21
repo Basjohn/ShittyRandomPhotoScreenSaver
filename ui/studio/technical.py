@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ui.studio.schema import CHOICE, SCALAR, SWITCH, StudioProperty
+from ui.studio.schema import CHOICE, SCALAR, SWITCH, StudioProperty, slider_display
 
 TECHNICAL_GROUP = "Audio Analysis"
 _NOTE = ("Live audio analysis for this mode (Settings' Technical controls). The synthetic previews bypass "
@@ -51,8 +51,7 @@ def technical_properties(mode_id: str, *, workspace: str, group: str = TECHNICAL
                                   choice_values=tuple(control.choices), **common)
         else:
             prop = StudioProperty(instrument=SCALAR, minimum=float(control.low), maximum=float(control.high),
-                                  decimals=0 if control.integer else 2, integer=control.integer,
-                                  units=control.suffix if not control.percent else "", **common)
+                                  integer=control.integer, **slider_display(control), **common)
         out[key] = (prop, control)
     return out
 
