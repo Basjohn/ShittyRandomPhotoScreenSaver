@@ -13,6 +13,8 @@ of the product's OpenGL 4.6 context, and the shipped targets of
 ``tools/vulkan_shader_readiness.py`` (GLSL 430, HLSL 5.0, MSL 1.2). ``--shaders --check``
 fails when a committed pack is not what its source bakes to. The fullscreen transitions' fragments (their Python
 renderers' own text, N5.2a) are baked the same way into ``rendering/quick/qml/shaders/transitions/<id>.frag.qsb``.
+It covers every shader the product ships: Waveform's files are first written from their texts, and the modes that bake
+from texts made in memory (``tools/<mode>_native_shaders.py``, discovered) are baked or checked by their own tools.
 """
 from __future__ import annotations
 
@@ -551,14 +553,22 @@ def transition_pack_path(transition_id: str, repo_root: Path = ROOT) -> Path:
     return transition_shader_dir(repo_root) / f"{transition_id}.frag.qsb"
 
 
+def _in_parallel(work: Callable, items: Sequence) -> list:
+    """``work`` over ``items`` in their order, several at once: each is one short ``qsb`` process."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=max(1, min(6, (os.cpu_count() or 2) // 2))) as pool:
+        return list(pool.map(work, items))
+
+
 def _transition_shader_status(qsb: Path, targets: Sequence[str], run, *, bake: bool) -> list[QuickShaderStatus]:
     """Whether each native transition's committed pack (``transition_shader_sources``) is what its text bakes to;
     ``bake``: a stale one is replaced by the fresh bake."""
     import tempfile
 
-    statuses = []
     with tempfile.TemporaryDirectory(prefix="srpss_transition_qsb_") as folder:
-        for name, text in sorted(transition_shader_sources().items()):
+        def status(item: tuple[str, str]) -> QuickShaderStatus:
+            name, text = item
             source = Path(folder) / name
             source.write_text(text, encoding="utf-8")
             fresh = Path(folder) / f"{name}.qsb"
@@ -571,8 +581,9 @@ def _transition_shader_status(qsb: Path, targets: Sequence[str], run, *, bake: b
                 current = True
             reason = "current" if current else ("the pack is missing" if not pack.is_file()
                                                 else "the pack is not what its text bakes to for every target")
-            statuses.append(QuickShaderStatus(Path(f"{name} (native transition)"), pack, current, reason))
-    return statuses
+            return QuickShaderStatus(Path(f"{name} (native transition)"), pack, current, reason)
+
+        return _in_parallel(status, sorted(transition_shader_sources().items()))
 
 
 def quick_shader_sources(shader_dir: Path | None = None) -> tuple[Path, ...]:
@@ -670,19 +681,18 @@ def quick_shader_status(
     import tempfile
 
     targets = tuple(quick_shader_targets() if targets is None else targets)
-    statuses = []
     with tempfile.TemporaryDirectory(prefix="srpss_qsb_") as folder:
-        for source in quick_shader_sources(shader_dir):
+        def status(source: Path) -> QuickShaderStatus:
             pack = source.with_name(source.name + ".qsb")
             fresh = Path(folder) / pack.name
             _bake_quick_shader(qsb, source, fresh, targets, run)
             if not pack.is_file():
-                statuses.append(QuickShaderStatus(source, pack, False, "the pack is missing"))
-            elif pack.read_bytes() != fresh.read_bytes():
-                statuses.append(QuickShaderStatus(source, pack, False,
-                                                  "the pack is not what its source bakes to for every target"))
-            else:
-                statuses.append(QuickShaderStatus(source, pack, True, "current"))
+                return QuickShaderStatus(source, pack, False, "the pack is missing")
+            if pack.read_bytes() != fresh.read_bytes():
+                return QuickShaderStatus(source, pack, False, "the pack is not what its source bakes to for every target")
+            return QuickShaderStatus(source, pack, True, "current")
+
+        statuses = _in_parallel(status, quick_shader_sources(shader_dir))
     if shader_dir is None:
         statuses += _transition_shader_status(qsb, targets, run, bake=False)
     return tuple(statuses)
@@ -715,6 +725,24 @@ def bake_quick_shaders(
     return final
 
 
+def mode_shader_bakers() -> tuple[str, ...]:
+    """The tools that bake a mode's packs from texts made in memory (discovered, never listed)."""
+    return tuple(sorted(f"tools.{path.stem}" for path in (ROOT / "tools").glob("*_native_shaders.py")))
+
+
+def mode_shader_status(*, bake: bool) -> list[tuple[str, bool, str]]:
+    """(pack, current, reason) of every pack those tools own; ``bake``: the stale ones baked. A text changed without
+    this kept 32 of Neon Lake's packs old for a day (21 Dec): ``--shaders`` did not reach them."""
+    import importlib
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    tools = [importlib.import_module(name) for name in mode_shader_bakers()]
+    return [(f"{tool.pack_folder().name}/{name}", current, reason)
+            for tool, found in zip(tools, _in_parallel(lambda t: t.statuses(bake=bake), tools))
+            for name, current, reason in found]
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--python", type=Path, default=Path(sys.executable))
@@ -723,28 +751,36 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
                         help="binary .rcc output for --qrc (default: that product manifest's own pack)")
     parser.add_argument("--check", action="store_true", help="fail if regeneration is needed")
     parser.add_argument("--shaders", action="store_true",
-                        help="the shader packs (rendering/quick/qml/shaders and the Visualizer modes' "
-                             "widgets/spotify_visualizer/shaders) instead of the .rcc packs")
+                        help="every shader pack the product ships (rendering/quick/qml/shaders and the Visualizer "
+                             "modes' widgets/spotify_visualizer/shaders) instead of the .rcc packs")
     return parser.parse_args(argv)
 
 
 def _main_shaders(args: argparse.Namespace) -> int:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from tools import waveform_shader_files
+
+    texts = waveform_shader_files.differences()             # its files on disk are the source its packs bake from
+    if texts and not args.check:
+        waveform_shader_files.main(["--write"])
+        texts = []
     try:
         qsb = quick_shader_baker(args.python)
-        if args.check:
-            stale = [status for status in quick_shader_status(qsb=qsb) if not status.current]
-            for status in stale:
-                print(f"{status.pack.name}: {status.reason}", file=sys.stderr)
-            if stale:
-                return 1
-            statuses = quick_shader_status(qsb=qsb)
-        else:
-            statuses = bake_quick_shaders(qsb=qsb)
+        statuses = quick_shader_status(qsb=qsb) if args.check else bake_quick_shaders(qsb=qsb)
     except QrcRegenerationError as exc:
         print(f"Quick shader bake failed: {exc}", file=sys.stderr)
         return 1
+    modes = mode_shader_status(bake=not args.check)
+    stale = [f"{name}: the file is not its text" for name in texts]
+    stale += [f"{status.pack.name}: {status.reason}" for status in statuses if not status.current]
+    stale += [f"{name}: {reason}" for name, current, reason in modes if not current]
+    if stale:
+        print("\n".join((*stale, "run tools/regen_qrc.py --shaders" if args.check else "the bake left these")),
+              file=sys.stderr)
+        return 1
     print(f"Quick shader packs are current for {' '.join(quick_shader_targets())} (and SPIR-V); "
-          f"{len(statuses)} packs")
+          f"{len(statuses)} packs, and {len(modes)} of the modes' own")
     return 0
 
 
