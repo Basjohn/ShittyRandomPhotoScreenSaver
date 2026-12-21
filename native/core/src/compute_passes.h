@@ -220,6 +220,8 @@ bool computeNoFloat32Linear();
 // taken as filterable (D3D11's feature level 10 filters it). False with the reason (`why`, may be null). The
 // harness's faked device answers false for rgba32f and r32f.
 bool storageImageLinearFilter(QRhi *rhi, QRhiTexture::Format format, QString *why);
+// ABI 83 (N4.h): the same of a D32F depth under a comparing sampler (vulkan_context.h d32f_linear_filter).
+bool depthLinearFilter(QRhi *rhi, QString *why);
 
 // The device's compute facts (QRhi's features and limits; any thread). ABI 33: and linear_filter_formats (per storage
 // format, storageImageLinearFilter's answer; OpenGL's needs its context current) and float32_linear_control.

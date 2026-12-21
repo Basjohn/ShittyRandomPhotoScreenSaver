@@ -2,14 +2,16 @@
 
 ## Summary
 
-The checklist for one shared directional shadow map, built harness first and independent of any mode. It adds the
-smallest missing depth target and compare sampler, fits and stabilises the light frustum, and proves bias, acne and
-crawl behaviour on Vulkan. Waveform strip shadows (Shadow Theatre) and Kelp leaf shadows (Canopy Cut) are
-the first consumers.
+The checklist for shared directional shadows, built harness first and independent of any mode. Solid things cast through
+a depth map (a depth-only target, a compare sampler, a pass's depth bias: ABI 83); see-through things through a light
+map that keeps how much light gets past them and how high they stand. Both share one fit of the light. Shadow Theatre
+(Waveform's strands, see-through) and Canopy Cut (kelp on a shelf, solid) are the first consumers.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
+- [What the pictures ask for](#what-the-pictures-ask-for)
+- [Limits and ceiling](#limits-and-ceiling)
 - [Shadow Theatre](#shadow-theatre)
 - [Two directional studies](#two-directional-studies)
 
@@ -38,12 +40,41 @@ can darken the rays behind the leaves as well as the rocks under them: judge tha
 
 Decided 17 Dec: Kelp Cathedral does not wait for this map. Its source is a broad opening, so it has a light grid of its
 own ([Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)) that its surfaces and its rays
-share. Canopy Cut is judged with that grid; this map stays for Shadow Theatre and other narrow lights.
+share. Decided 21 Dec (lead; replaces the 17 Dec line that judged Canopy Cut with that grid): Canopy Cut's sun is narrow
+and its leaves have edges, so the grid is tried first, on the plate's own area at 3x, and the depth map is used if the
+grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near a degree each.
 
-- [ ] Trace `rendering/native/mode.py` target, sampler and pass declarations through
-  `native/core/src/mode_schema.cpp`, `mode_content.cpp` and `scene_targets.cpp`. Add the smallest missing
-  depth-only D32F target and single linear compare sampler support. Prove one-texel compare direction and
-  near/far conventions on Vulkan before relying on them. Reject invalid target/sampler combinations.
+## What the pictures ask for
+
+Read from the plates on 21 Dec, before any code.
+
+- **Shadow Theatre.** The shadow is see-through: light falls between the strands and draws them on the floor, two folds
+  one over the other are darker than one, and nothing in it is black. It is sharp where the ribbon nearly touches the
+  floor and soft where it is raised, in one shadow. The floor is flat, pale and matte, and nothing falls on the ribbon
+  itself. A depth map answers only lit or unlit, so it cannot make this. The light map does: in the light's view each
+  strand multiplies what is left of the light and adds how high it stands, and the floor reads it wider the higher the
+  caster is. One RGBA16F target with a mip chain holds it (colour: heights added; alpha: light multiplied), which the
+  core can already draw.
+- **Canopy Cut.** Leaf shadows with edges, wide at the far end, over rock that has its own relief, with moving caustics
+  that stay. Casters and receiver are solid and the rock stands in its own light, so this is the depth map's.
+- **Both** need the same fit: the light's view laid round what casts and what receives, moved in whole texels so that
+  nothing crawls when the camera orbits.
+
+## Limits and ceiling
+
+| Host | Limits it takes | What the host has left | Ceiling at 4K, RTX 4090 |
+| --- | --- | --- | --- |
+| Waveform | 1 pass (2 with the strays), 1 target, 1 sampler on the floor | about 28 of 128 passes, 6 of 12 targets, 12 of 16 floor samplers | shadow 0.25 ms; the whole mode 2.4 ms, today's dearest preset |
+| Extruded Bubble with kelp | 1 or 2 passes, 1 target, 1 sampler a receiver | 49 of 128 passes, 6 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
+
+Off, neither host has the pass, the target or the sampler.
+
+- [ ] **The core's three additions (ABI 83), Vulkan only.** A target with `"colour": []` and a depth (explicit size,
+  exact allocation, one sample; its first run of a frame clears it at the pass's begin). A sampler's `"compare"` (less,
+  less or equal, greater, greater or equal) on a single-sampled target's depth, read by a `sampler2DShadow`; a raw read
+  of the same depth may stand beside it. A pass's depth `"bias"`: [constant, slope]. Refused with a reason: compare on
+  anything else, a shadow sampler without compare and the reverse (read from the pack's SPIR-V), a device that does not
+  filter D32F, OpenGL. Prove the one-texel compare direction and the near and far ends before relying on them.
 - [ ] Fit one directional light frustum to admitted caster/receiver bounds, stabilise its texel origin and
   handle outside coordinates explicitly. Measure pipeline depth bias and bounded softness taps
   on sloped, touching and separated geometry. Compare resolution tiers, depth memory and caster cost.
@@ -68,8 +99,9 @@ share. Canopy Cut is judged with that grid; this map stays for Shadow Theatre an
   floor can sustain this contrast before extending its material. Feed current ribbon geometry into the
   new depth pass in `native_route.py::waveform_program`. Compare casting off, then sweep the key across
   a low fold and a high crest to see contact sharpen and the long shadow soften.
-- [ ] **[Canopy Cut · upper left](Plates/EB_Studies.jpg).** In `extruded_bubble_program.py` reuse a single
-  shelf and a sparse patch of [Kelp Cathedral](N6_2_Geometry.md). Set a raking Light Source → End and
-  restrain Haze. Pass the same bent fronds to both the depth and visible draws. Disable frond casting,
-  retaining the water caustics. This isolates moving leaf silhouettes. Judge the full habitat against
-  the [operator-selected goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png).
+- [ ] **[Canopy Cut · upper left](Plates/EB_Studies.jpg).** In `extruded_bubble_program.py` reuse a single shelf and a
+  sparse patch of [Kelp Cathedral](N6_2_Geometry.md). Set a raking Light Source → End and restrain Haze. Try the light
+  grid first ([why](#scope-and-status)); with the depth map, pass the same bent fronds to both the depth and visible
+  draws. Disable frond casting, retaining the water caustics. This isolates moving leaf silhouettes. Judge the full
+  habitat against the [operator-selected
+  goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png).

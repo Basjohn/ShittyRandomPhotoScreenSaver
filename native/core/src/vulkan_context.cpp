@@ -1341,6 +1341,13 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
                               (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0);
             }
             facts.insert(QStringLiteral("linear_filter_formats"), linear);
+            // ABI 83 (N4.h): whether a D32F is drawn into and filtered (a comparing sampler's 2x2 taps); Vulkan promises
+            // no filtering of it, and QRhi asks about neither.
+            VkFormatProperties depth32 = {};
+            getFormat(physDev, VK_FORMAT_D32_SFLOAT, &depth32);
+            constexpr VkFormatFeatureFlags shadow = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT
+                | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+            facts.insert(QStringLiteral("d32f_linear_filter"), (depth32.optimalTilingFeatures & shadow) == shadow);
         }
         // N3.4 (D17 point 3): the per-attachment blend and per-sample shading features as enabled on this device.
         facts.insert(QStringLiteral("independent_blend"), f2.features.independentBlend == VK_TRUE);

@@ -456,6 +456,23 @@ bool skipStorageRelease() { return g_skipStorageRelease.loadRelaxed() != 0; }
 void setComputeNoFloat32Linear(bool on) { g_noFloat32Linear.storeRelaxed(on ? 1 : 0); }
 bool computeNoFloat32Linear() { return g_noFloat32Linear.loadRelaxed() != 0; }
 
+bool depthLinearFilter(QRhi *rhi, QString *why)
+{
+    if (!rhi || rhi->backend() != QRhi::Vulkan)
+        return true;
+    const auto *handles = static_cast<const QRhiVulkanNativeHandles *>(rhi->nativeHandles());
+    const QJsonObject facts = handles && handles->dev
+        ? vulkanDeviceFacts(quint64(reinterpret_cast<quintptr>(handles->dev))) : QJsonObject();
+    const QJsonValue linear = facts.value(QStringLiteral("d32f_linear_filter"));
+    if (!linear.isBool())
+        return true;                          // a device of Qt's own: no facts read (never the product's)
+    const bool filtered = linear.toBool() && !computeNoFloat32Linear();
+    if (!filtered && why)
+        *why = QStringLiteral("this Vulkan device does not filter a D32F depth linearly "
+                              "(VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT is not set)");
+    return filtered;
+}
+
 bool storageImageLinearFilter(QRhi *rhi, QRhiTexture::Format format, QString *why)
 {
     const bool float32 = format == QRhiTexture::RGBA32F || format == QRhiTexture::R32F;

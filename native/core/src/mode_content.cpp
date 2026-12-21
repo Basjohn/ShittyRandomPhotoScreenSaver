@@ -15,6 +15,7 @@
 
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QHash>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonParseError>
@@ -536,6 +537,7 @@ bool cardQuad(QRhi *rhi, const ModeCard &card, const QSize &target, float *out)
 const char *const kFilterNames[] = { "nearest", "linear" };
 const char *const kWrapNames[] = { "clamp", "repeat", "mirror" };
 const char *const kMipsNames[] = { "none", "nearest", "linear" };
+const char *const kCompareNames[] = { "none", "less", "less_equal", "greater", "greater_equal" }; // ABI 83
 
 int nameIndex(const QString &text, const char *const *names, int count)
 {
@@ -636,6 +638,92 @@ QRhiGraphicsPipeline::CompareOp rhiCompare(DepthTest test)
     return QRhiGraphicsPipeline::Less;
 }
 
+// ABI 83: a declared sampler's compare operation on the object QRhi makes for it (Never: an ordinary read).
+void applyCompare(QRhiSampler *sampler, SamplerCompare compare)
+{
+    switch (compare) {
+    case SamplerCompare::None: return;
+    case SamplerCompare::Less: sampler->setTextureCompareOp(QRhiSampler::Less); return;
+    case SamplerCompare::LessOrEqual: sampler->setTextureCompareOp(QRhiSampler::LessOrEqual); return;
+    case SamplerCompare::Greater: sampler->setTextureCompareOp(QRhiSampler::Greater); return;
+    case SamplerCompare::GreaterOrEqual: sampler->setTextureCompareOp(QRhiSampler::GreaterOrEqual); return;
+    }
+}
+
+// ABI 83: the bindings a pack reads with a comparison (sampler2DShadow). Qt's reflection names such a sampler sampler2D
+// like any other, and one read through an ordinary sampler (or an ordinary read through a comparing one) is undefined on
+// Vulkan, so the pack's own SPIR-V answers: an OpTypeImage whose Depth operand is 1, behind the variable's binding.
+QSet<int> comparingBindings(const QShader &shader)
+{
+    constexpr quint32 kMagic = 0x07230203u;
+    constexpr int kOpTypeImage = 25, kOpTypeSampledImage = 27, kOpTypePointer = 32, kOpVariable = 59, kOpDecorate = 71;
+    constexpr quint32 kBinding = 33;
+    QSet<int> found;
+    for (const QShaderKey &key : shader.availableShaders()) {
+        if (key.source() != QShader::SpirvShader)
+            continue;
+        const QByteArray code = shader.shader(key).shader();
+        QList<quint32> words(code.size() / qsizetype(sizeof(quint32)));
+        std::memcpy(words.data(), code.constData(), size_t(words.size()) * sizeof(quint32));
+        if (words.size() < 5 || words.at(0) != kMagic)
+            continue;
+        QHash<quint32, quint32> bindings;     // a variable's binding
+        QSet<quint32> types;                  // comparing image types, and what is made of them
+        QHash<quint32, quint32> variables;    // a variable's pointer type
+        for (qsizetype i = 5; i < words.size();) {
+            const qsizetype length = words.at(i) >> 16;
+            const int op = int(words.at(i) & 0xffffu);
+            if (length < 1 || i + length > words.size())
+                break;
+            if (op == kOpDecorate && length >= 4 && words.at(i + 2) == kBinding)
+                bindings.insert(words.at(i + 1), words.at(i + 3));
+            else if (op == kOpTypeImage && length >= 9 && words.at(i + 4) == 1u)
+                types.insert(words.at(i + 1));
+            else if (op == kOpTypeSampledImage && length >= 3 && types.contains(words.at(i + 2)))
+                types.insert(words.at(i + 1));
+            else if (op == kOpTypePointer && length >= 4 && types.contains(words.at(i + 3)))
+                types.insert(words.at(i + 1));
+            else if (op == kOpVariable && length >= 4)
+                variables.insert(words.at(i + 2), words.at(i + 1));
+            i += length;
+        }
+        for (auto it = variables.cbegin(); it != variables.cend(); ++it) {
+            if (types.contains(it.value()) && bindings.contains(it.key()))
+                found.insert(int(bindings.value(it.key())));
+        }
+        break;                                // every version of a pack is made from the same source
+    }
+    return found;
+}
+
+// ABI 83: each sampler of a pass that reads a depth, or compares, reads as its shaders declare it. A pass that does
+// neither is not looked at (its packs' code is not read).
+bool checkComparing(const ModePass &pass, const QList<const QShader *> &stages, QString *error)
+{
+    bool asked = false;
+    for (const PassSampler &s : pass.samplers)
+        asked = asked || s.compare != SamplerCompare::None || s.texture.endsWith(".depth");
+    if (!asked)
+        return true;
+    QSet<int> comparing;
+    for (const QShader *stage : stages) {
+        if (stage->isValid())
+            comparing.unite(comparingBindings(*stage));
+    }
+    for (const PassSampler &s : pass.samplers) {
+        const bool declared = s.compare != SamplerCompare::None;
+        if (declared == comparing.contains(s.binding))
+            continue;
+        *error = declared
+            ? QStringLiteral("pass '%1': the sampler '%2' is declared with \"compare\", and its shader does not read it as "
+                             "a sampler2DShadow").arg(QString::fromLatin1(pass.name), QString::fromLatin1(s.name))
+            : QStringLiteral("pass '%1': its shader reads '%2' as a sampler2DShadow, and it is declared without "
+                             "\"compare\"").arg(QString::fromLatin1(pass.name), QString::fromLatin1(s.name));
+        return false;
+    }
+    return true;
+}
+
 // A setting's numbers: a number (a boolean as 0 or 1), or a list of them (BlockValues::setJson's reading).
 bool settingNumbers(const QString &key, const QJsonValue &value, QList<double> *out, QString *error)
 {
@@ -693,8 +781,8 @@ QJsonArray numbersJson(const double *values, int count)
     return array;
 }
 
-// A pass's declared samplers ({"name", "texture", "filter", "wrap", "mips"} each, mode_content.h), before the pack is
-// read: a sampler named twice is doubly bound.
+// A pass's declared samplers ({"name", "texture", "filter", "wrap", "mips"} each, and ABI 83's "compare"; mode_content.h),
+// before the pack is read: a sampler named twice is doubly bound.
 bool parseSamplers(const QJsonValue &value, ModePass &pass, QString *error)
 {
     const QString passLabel = QString::fromLatin1(pass.name);
@@ -713,12 +801,22 @@ bool parseSamplers(const QJsonValue &value, ModePass &pass, QString *error)
         const int filter = nameIndex(o.value(QStringLiteral("filter")).toString(), kFilterNames, 2);
         const int wrap = nameIndex(o.value(QStringLiteral("wrap")).toString(), kWrapNames, 3);
         const int mips = nameIndex(o.value(QStringLiteral("mips")).toString(), kMipsNames, 3);
-        if (!entry.isObject() || o.size() != 5 || !shaderIdentifier(s.name)
-            || !(passName(s.texture) || targetTextureName(s.texture)) || filter < 0 || wrap < 0 || mips < 0) {
+        const bool compares = o.contains(QStringLiteral("compare")); // ABI 83
+        const int compare = compares ? nameIndex(o.value(QStringLiteral("compare")).toString(), kCompareNames, 5) : 0;
+        if (!entry.isObject() || o.size() != (compares ? 6 : 5) || !shaderIdentifier(s.name)
+            || !(passName(s.texture) || targetTextureName(s.texture)) || filter < 0 || wrap < 0 || mips < 0
+            || (compares && compare < 1)) {
             *error = QStringLiteral("pass '%1': a sampler is {\"name\": the shader's sampler2D, \"texture\": an item "
                                     "texture's name (a-z, 0-9, _) or a scene target's \"<target>.<attachment>\", "
                                     "\"filter\": nearest or linear, \"wrap\": clamp, repeat or mirror, \"mips\": none, "
-                                    "nearest or linear}").arg(passLabel);
+                                    "nearest or linear, \"compare\"?: less, less_equal, greater or greater_equal}")
+                         .arg(passLabel);
+            return false;
+        }
+        s.compare = SamplerCompare(compare);
+        if (compares && !(targetTextureName(s.texture) && s.texture.endsWith(".depth"))) {
+            *error = QStringLiteral("pass '%1': the sampler '%2' compares '%3', which is no scene target's depth")
+                         .arg(passLabel, QString::fromLatin1(s.name), QString::fromLatin1(s.texture));
             return false;
         }
         s.filter = SamplerFilter(filter);
@@ -972,6 +1070,11 @@ bool checkPassOutputs(ModePass &pass, const QList<TargetDeclaration> &targets, c
         // which write colour and emission, reach the one-attachment reflection as a one-output variant of the same file
         // (a wrapper that defines the variant and includes it), while Python's one-attachment framebuffer takes both.
         const int expected = int(target->colour.size());
+        if (expected == 0 && !outputs.isEmpty()) {
+            *error = QStringLiteral("pass '%1' writes '%2' into target '%3', which holds a depth alone (ABI 83)")
+                         .arg(name, QString::fromLatin1(outputs.first().name), QString::fromLatin1(target->name));
+            return false;
+        }
         bool seen[kMaxTargetColour] = {};
         for (const QShaderDescription::InOutVariable &output : outputs) {
             const bool vector = output.type == QShaderDescription::Float || output.type == QShaderDescription::Vec2
@@ -1154,21 +1257,39 @@ bool parsePassTargetState(const QJsonObject &o, ModePass &pass, const QList<Targ
     if (!depth.isUndefined()) {
         const QJsonObject d = depth.toObject();
         const QJsonValue write = d.value(QStringLiteral("write"));
-        const bool ok = depth.isObject() && d.size() == (write.isUndefined() ? 1 : 2)
+        // ABI 83 (N4.h): "bias": [constant, slope], the pipeline's own (a constant in the depth format's steps, a whole
+        // number, and a factor of the triangle's depth slope), on a pass that writes the depth.
+        const QJsonValue bias = d.value(QStringLiteral("bias"));
+        const QJsonArray biases = bias.toArray();
+        const bool biasOk = bias.isUndefined()
+            || (bias.isArray() && biases.size() == 2 && biases.at(0).isDouble() && biases.at(1).isDouble()
+                && biases.at(0).toDouble() == std::floor(biases.at(0).toDouble())
+                && std::fabs(biases.at(0).toDouble()) <= 16777216.0 && std::fabs(biases.at(1).toDouble()) <= 64.0
+                && write.toBool(false));
+        const bool ok = depth.isObject() && biasOk
+            && d.size() == 1 + (write.isUndefined() ? 0 : 1) + (bias.isUndefined() ? 0 : 1)
             && parseDepthTest(d.value(QStringLiteral("test")).toString(), &pass.depthTest)
             && (write.isUndefined() || write.isBool());
         if (!ok || !target || !target->depth) {
             *error = QStringLiteral("pass '%1': \"depth\" is {\"test\": none, never, less, equal, less_equal, greater, "
-                                    "not_equal, greater_equal or always, \"write\"?: true or false}, on a scene target "
-                                    "with depth").arg(label);
+                                    "not_equal, greater_equal or always, \"write\"?: true or false, \"bias\"?: [a whole "
+                                    "number, a slope within 64] where it writes}, on a scene target with depth")
+                         .arg(label);
             return false;
         }
         pass.depthWrite = write.toBool(false);
+        pass.depthBias = bias.isUndefined() ? 0 : int(biases.at(0).toDouble());
+        pass.depthSlopeBias = bias.isUndefined() ? 0.0f : float(biases.at(1).toDouble());
         if (pass.depthTest == DepthTest::None && pass.depthWrite) {
             *error = QStringLiteral("pass '%1' writes depth with no test (a depth write needs a test; 'always' writes "
                                     "everywhere)").arg(label);
             return false;
         }
+    }
+    if (target && target->depthOnly() && !pass.depthWrite) {
+        *error = QStringLiteral("pass '%1' draws into target '%2', which holds a depth alone, and writes none (ABI 83)")
+                     .arg(label, QString::fromLatin1(target->name));
+        return false;
     }
     return true;
 }
@@ -1219,6 +1340,13 @@ bool checkTargetSampler(const ModePass &pass, const PassSampler &s, QList<Target
         if (!t.depth) {
             *error = QStringLiteral("pass '%1': the sampler '%2' reads the depth of target '%3', which has none")
                          .arg(label, QString::fromLatin1(s.name), QString::fromLatin1(targetName));
+            return false;
+        }
+        if (s.compare != SamplerCompare::None && (t.samples != 1 || t.cube)) {
+            // ABI 83: a multisampled depth is read through its nearest resolve, a colour (R32F) nothing compares.
+            *error = QStringLiteral("pass '%1': the sampler '%2' compares the depth of target '%3', which is not a "
+                                    "single-sampled 2D target").arg(label, QString::fromLatin1(s.name),
+                                                                    QString::fromLatin1(targetName));
             return false;
         }
         t.depthRead = true;
@@ -2722,6 +2850,8 @@ QJsonObject PassSampler::toJson() const
     o.insert(QStringLiteral("filter"), QLatin1String(kFilterNames[int(filter)]));
     o.insert(QStringLiteral("wrap"), QLatin1String(kWrapNames[int(wrap)]));
     o.insert(QStringLiteral("mips"), QLatin1String(kMipsNames[int(mips)]));
+    if (compare != SamplerCompare::None)
+        o.insert(QStringLiteral("compare"), QLatin1String(kCompareNames[int(compare)])); // ABI 83
     return o;
 }
 
@@ -3252,9 +3382,9 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 return false;
             }
             if (program.targets.at(pass.target).transparency() || program.targets.at(pass.target).mips
-                || program.targets.at(pass.target).cube) {
-                *error = QStringLiteral("capture '%1': a transparency, mipped or cube target has no capture (N3.4, "
-                                        "ABI 42)").arg(QString::fromLatin1(pass.name));
+                || program.targets.at(pass.target).cube || program.targets.at(pass.target).depthOnly()) {
+                *error = QStringLiteral("capture '%1': a transparency, mipped, cube or depth-only target has no capture "
+                                        "(N3.4, ABI 42, ABI 83)").arg(QString::fromLatin1(pass.name));
                 return false;
             }
             TargetDeclaration &target = program.targets[pass.target];
@@ -3266,7 +3396,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             if (!parseComputeEntry(o, pass, error))
                 return false;
             pass.computeShader = unpacking.shader(fragmentPack);
-            if (!checkComputePass(pass, program, error))
+            if (!checkComputePass(pass, program, error) || !checkComparing(pass, { &pass.computeShader }, error))
                 return false;
             for (const PassSampler &s : pass.samplers) {
                 if (!targetTextureName(s.texture))
@@ -3439,7 +3569,8 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                     return false;
                 }
             }
-            if (!checkPass(pass, program.targets, error))
+            if (!checkPass(pass, program.targets, error)
+                || !checkComparing(pass, { &pass.fragment, &pass.vertex }, error)) // ABI 83
                 return false;
             if (!sortedPack.isEmpty()                                                          // N3.4
                 && !checkSortedPack(pass, unpacking.shader(sortedPack), program.targets, error))
@@ -3854,6 +3985,8 @@ QJsonObject ModeProgram::toJson() const
         p.insert(QStringLiteral("attachments"), outputs);
         p.insert(QStringLiteral("depth"), QJsonObject { { QStringLiteral("test"), depthTestName(pass.depthTest) },
                                                         { QStringLiteral("write"), pass.depthWrite } });
+        if (pass.depthBias != 0 || pass.depthSlopeBias != 0.0f) // ABI 83
+            p.insert(QStringLiteral("depth_bias"), QJsonArray { pass.depthBias, double(pass.depthSlopeBias) });
         p.insert(QStringLiteral("frag_depth"), pass.fragDepth);
         if (pass.customBlend)
             p.insert(QStringLiteral("blend_state"), blendJson(pass.blendState)); // N3.2
@@ -7502,6 +7635,8 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
             pipeline->setDepthTest(true);
             pipeline->setDepthOp(rhiCompare(pass.depthTest));
             pipeline->setDepthWrite(pass.depthWrite);
+            pipeline->setDepthBias(pass.depthBias);                 // ABI 83
+            pipeline->setSlopeScaledDepthBias(pass.depthSlopeBias);
         }
         pipeline->setSampleCount(samples);
         pipeline->setShaderStages({ { QRhiShaderStage::Vertex, vertex }, { QRhiShaderStage::Fragment, fragment } });
@@ -8346,6 +8481,18 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
                                   QString::fromLatin1(s.texture), why);
                 return false;
             }
+            // ABI 83 (N4.h): a comparing sampler is Vulkan's (new work is), and filters its compares only where the
+            // device filters a D32F.
+            if (s.compare != SamplerCompare::None && rhi->backend() != QRhi::Vulkan)
+                why = QStringLiteral("only the core's Vulkan path compares");
+            else if (s.compare != SamplerCompare::None && s.filter == SamplerFilter::Linear)
+                (void)depthLinearFilter(rhi, &why);
+            if (!why.isEmpty()) {
+                *error = QStringLiteral("pass '%1': the sampler '%2' compares '%3', and %4")
+                             .arg(QString::fromLatin1(pass.name), QString::fromLatin1(s.name),
+                                  QString::fromLatin1(s.texture), why);
+                return false;
+            }
             // ABI 48 (N5.5): likewise an item texture's front of 32-bit floats (Neon Lake's RGBA32F and R32F
             // heightfield, a field's R32F output).
             const QString refusal = itemTextureFilterRefusal(rhi, pass, s);
@@ -8530,6 +8677,8 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
         const SceneTargets::Target *scene = m_targets.target(t);
         if (scene && scene->dormant)
             continue;                         // N3.4: a transparency target not admitted holds nothing to clear
+        if (scene && scene->decl.depthOnly())
+            continue;                         // ABI 83: cleared at its first run's begin, never by a draw
         Resources::TargetClear &c = res->targetClears[t];
         const int attachments = int(scene->decl.colour.size());
         const QShader shader = sceneClearShader(attachments);
@@ -8720,6 +8869,7 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
                                                     rhiMipFilter(declared.mips), rhiWrap(declared.wrap),
                                                     rhiWrap(declared.wrap), rhiWrap(declared.wrap)));
                 p.samplers[s]->setName(label + QByteArrayLiteral(" sampler ") + declared.name);
+                applyCompare(p.samplers[s].get(), declared.compare); // ABI 83
                 ok = ok && created(p.samplers[s]->create());
             }
             QList<QRhiShaderResourceBinding> bindings;
@@ -8763,6 +8913,7 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
                                                 rhiMipFilter(declared.mips), rhiWrap(declared.wrap),
                                                 rhiWrap(declared.wrap), rhiWrap(declared.wrap)));
             p.samplers[s]->setName(label + QByteArrayLiteral(" sampler ") + declared.name);
+            applyCompare(p.samplers[s].get(), declared.compare); // ABI 83
             ok = ok && created(p.samplers[s]->create());
         }
         QList<QRhiShaderResourceBinding> bindings;
@@ -8803,6 +8954,8 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
                 p.pipeline->setDepthTest(true);
                 p.pipeline->setDepthOp(rhiCompare(pass.depthTest));
                 p.pipeline->setDepthWrite(pass.depthWrite);
+                p.pipeline->setDepthBias(pass.depthBias);           // ABI 83
+                p.pipeline->setSlopeScaledDepthBias(pass.depthSlopeBias);
             }
             p.pipeline->setSampleCount(scene->samples);
             p.pipeline->setRenderPassDescriptor(scene->renderPass.get());
@@ -9415,7 +9568,9 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             QRhiTexture *textures[kMaxTargetColour];
             // N3.4: a transparency target's borrowed attachments and depth (the owner's) are loaded and primed too.
             primeForLoad(rhi, cb, textures, m_targets.loadedColour(runTarget, textures));
-            if (t.depthTexture() && !skipDepthPrime() && primeDepthForLoad(rhi, cb, t.depthTexture()))
+            // ABI 83: a depth-only target's first run loads nothing: it begins on its clearing render target.
+            const bool depthBegun = t.decl.depthOnly() && !cleared[runTarget];
+            if (!depthBegun && t.depthTexture() && !skipDepthPrime() && primeDepthForLoad(rhi, cb, t.depthTexture()))
                 countDepthPrime();
             // ABI 42: a cube's run draws into its face's render target, and every face is cleared at its run (colour to
             // the attachment's clear, depth to 1: probe.py clears both per face).
@@ -9424,7 +9579,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // clears every attachment and the depth (glClear) to what its clearing draw wrote, without the draw's
             // fragments over the whole allocation (per attachment and per sample). Vulkan, a cube, a transparency
             // target and the control scene_clear_draw keep the draw.
-            const bool passClears = !cube && !cleared[runTarget] && t.clearingTarget && !sceneClearDraw();
+            const bool passClears = depthBegun
+                || (!cube && !cleared[runTarget] && t.clearingTarget && !sceneClearDraw());
             // ABI 49 (N5.3): a depth clear before this run (after the first): the depth cleared at the pass's begin.
             const bool depthClears = !passClears && !cube && cleared[runTarget] && depthClearPending[runTarget]
                 && t.depthClearTarget;
@@ -9438,7 +9594,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // Its depth is not preserved, so QRhi begins the pass from UNDEFINED with no external dependency (defect B,
             // N3.1 audit 2 H1's resolves): on Vulkan an always-recorded barrier orders that transition after the last
             // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
-            if (depthClears && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
+            if ((depthClears || depthBegun) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
                 countDepthPrime();
             if (passClears)
                 cb->beginPass(t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending);

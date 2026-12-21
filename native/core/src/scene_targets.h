@@ -57,6 +57,12 @@
 // level L - 1, then copied into the cube's level L (QRhi tracks a texture whole: one texture is never read and written
 // in one pass). A sampler reads the cube as a samplerCube with its mips.
 //
+// ABI 83 (N4.h, Docs/Tasks/Design/N4_h_Shadows.md): a depth-only target ("colour": [], "depth": true), a light's view of
+// what casts: one D32F texture of an explicit size, its allocation exact, single-sampled, without a capture. Vulkan only.
+// Its first run of a record begins on a render target that clears it (no draw: nothing of it is loaded), ordered after
+// the last read and store by primeDepthForClear; later runs of the record load it. Its passes write no colour and always
+// a depth, with a bias of their pipeline's when declared; samplers read "<target>.depth" plainly or comparing.
+//
 // Render thread only, but the counts (any thread) and the readback's results (taken by the GUI thread through
 // SceneReadback's own lock).
 #pragma once
@@ -138,7 +144,7 @@ struct TargetDeclaration
 {
     QByteArray name;
     QSize size;                       // explicit pixels; empty: the surface's
-    QList<TargetAttachment> colour;   // 1 to kMaxTargetColour
+    QList<TargetAttachment> colour;   // 1 to kMaxTargetColour; none: a depth-only target (ABI 83)
     bool depth = false;               // one D32F texture
     bool depthRead = false;           // derived: a sampler or the capture reads the depth (its nearest resolve when multisampled)
     bool resolveEachRun = false;      // ABI 82, derived: read by something no pass's colourReads names
@@ -200,6 +206,7 @@ struct TargetDeclaration
     bool surfaceSized() const { return size.isEmpty(); }
     bool scaled() const { return scaleNum != scaleDen; }
     bool transparency() const { return !transparencyOf.isEmpty(); }
+    bool depthOnly() const { return colour.isEmpty() && !transparency(); } // ABI 83
     // Everything but the size: a change needs new objects and a new render-pass descriptor.
     bool sameLayout(const TargetDeclaration &other) const;
     QJsonObject toJson() const;
@@ -209,8 +216,8 @@ struct TargetDeclaration
 // {"name", "size": "surface" | [w, h], "colour": [{"name", "format", "clear"?: [r, g, b, a], "resolve"?: "average" |
 // "nearest"}, ...], "depth"?: bool, "samples"?: n, "previous_frame"?: bool (single-sampled only), "mips"?: bool,
 // "allocation"?: "bucket" | "exact" (ABI 33), "cube"?: bool (ABI 42), "persistent"?: a record u32 field (ABI 60),
-// "scale"?: [n, d] (ABI 69, a surface-sized bucketed target)};
-// false with the reason.
+// "scale"?: [n, d] (ABI 69, a surface-sized bucketed target)}; ABI 83: "colour": [] with "depth": true is a depth-only
+// target (the header). False with the reason.
 bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QString *error);
 // N3.4 (D17 point 2): each transparency target's owner resolved (declared before it, surface-sized, with depth, not a
 // transparency target, one transparency target an owner), its borrowed attachments checked (the owner's, never its

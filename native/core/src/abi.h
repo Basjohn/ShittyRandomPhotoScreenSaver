@@ -471,4 +471,9 @@
 //    step's gather draws only the tiles its layer's light can reach (Vulkan; stage_control's defocus_gather_whole is
 //    the whole-frame gather). A run on a multisampled target resolves only what is read before the target's next run
 //    (resolve_every_run: all of it). Backward compatible: the pixels are the same.
-#define SRPSS_NATIVE_CORE_ABI 82
+// 83 (Docs/Tasks/Design/N4_h_Shadows.md, N4.h's depth map; Vulkan only): a target with "colour": [] and "depth": true holds
+//    a D32F alone (an explicit size, exact, one sample; cleared at its first run's begin); a sampler's optional "compare"
+//    (less, less_equal, greater, greater_equal) over a single-sampled target's "<target>.depth", read by a
+//    sampler2DShadow (checked against the pack's SPIR-V both ways); a pass's depth "bias": [constant, slope]; the device
+//    fact d32f_linear_filter. Backward compatible: a program without them draws exactly as before.
+#define SRPSS_NATIVE_CORE_ABI 83

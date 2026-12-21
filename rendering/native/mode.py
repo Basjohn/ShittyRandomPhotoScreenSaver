@@ -166,39 +166,53 @@ def mode_card(presentation: Any, geometry: Any, *, window_size: tuple[float, flo
 SAMPLER_FILTERS = ("nearest", "linear")
 SAMPLER_WRAPS = ("clamp", "repeat", "mirror")
 SAMPLER_MIPS = ("none", "nearest", "linear")
+#: ABI 83 (N4.h): what a comparing sampler asks of each texel: "reference <compare> stored".
+SAMPLER_COMPARES = ("less", "less_equal", "greater", "greater_equal")
 
 
 @dataclass(frozen=True)
 class PassSampler:
     """One ``sampler2D`` of a pass (by its name in the shader) bound to one of the item's textures (by its name), with
-    its sampler state declared beside it (N4.a)."""
+    its sampler state declared beside it (N4.a). ``compare`` (ABI 83, Vulkan only): a ``sampler2DShadow`` over a
+    single-sampled scene target's ``"<target>.depth"``: how much of the texels under it hold "reference <compare>
+    stored", filtered over 2x2 with ``linear``."""
 
     name: str
     texture: str
     filter: str = "linear"
     wrap: str = "clamp"
     mips: str = "none"
+    compare: str | None = None
 
     def __post_init__(self) -> None:
+        if self.compare is not None and (self.compare not in SAMPLER_COMPARES or not self.texture.endswith(".depth")):
+            raise ValueError(f"a comparing sampler ({', '.join(SAMPLER_COMPARES)}) reads a scene target's depth, not "
+                             f"{self.texture!r} with {self.compare!r}")
         for value, allowed, what in ((self.filter, SAMPLER_FILTERS, "filter"), (self.wrap, SAMPLER_WRAPS, "wrap"),
                                      (self.mips, SAMPLER_MIPS, "mips")):
             if value not in allowed:
                 raise ValueError(f"unknown {what} {value!r} (the {what} values are {', '.join(allowed)})")
 
     def declaration(self) -> dict:
-        return {"name": self.name, "texture": self.texture, "filter": self.filter, "wrap": self.wrap,
-                "mips": self.mips}
+        entry = {"name": self.name, "texture": self.texture, "filter": self.filter, "wrap": self.wrap,
+                 "mips": self.mips}
+        if self.compare is not None:
+            entry["compare"] = self.compare
+        return entry
 
 
 def _one_state_per_texture(samplers: tuple[PassSampler, ...], what: str) -> None:
     """A pass (or compute entry) binds each texture with one sampler state. OpenGL keeps sampler state on the texture
     (Qt applies a combined sampler's state with glTexParameteri), so two samplers of one texture with different states
     both read with whichever was applied last: Waveform's floor pre-pass read its mipped reflection without mips on
-    OpenGL (8 Dec). An unread placeholder takes the bound texture's own state."""
-    seen: dict[str, PassSampler] = {}
+    OpenGL (8 Dec). An unread placeholder takes the bound texture's own state. A depth may be read plainly beside its
+    comparing sampler (ABI 83: a shadow's blocker search): such a program is Vulkan's, where each sampler keeps its
+    own."""
+    seen: dict[tuple[str, bool], PassSampler] = {}
     for sampler in samplers:
-        first = seen.setdefault(sampler.texture, sampler)
-        if (first.filter, first.wrap, first.mips) != (sampler.filter, sampler.wrap, sampler.mips):
+        first = seen.setdefault((sampler.texture, sampler.compare is not None), sampler)
+        if ((first.filter, first.wrap, first.mips, first.compare)
+                != (sampler.filter, sampler.wrap, sampler.mips, sampler.compare)):
             raise ValueError(f"{what}: {first.name} and {sampler.name} bind texture {sampler.texture!r} with different "
                              f"sampler states (OpenGL keeps one state per texture)")
 
@@ -240,7 +254,9 @@ class ModeTarget:
     else explicit pixels, changed later with :meth:`NativeMode.target_size`), its colour attachments, whether it has a
     depth (one D32F texture) and its requested samples (``rendering.gl_programs.scene3d.scene_samples``).
     ``previous_frame``: a pass may sample it before any pass of the frame drew it, reading the frame before
-    (single-sampled only; the core refuses such a read otherwise, audit 2 M4)."""
+    (single-sampled only; the core refuses such a read otherwise, audit 2 M4). ABI 83 (N4.h, Vulkan only): no colour
+    attachment and ``depth`` is a depth-only target (a light's view of what casts): an explicit size, one sample, the
+    exact allocation; its first run of a frame clears it, its passes write no colour and always the depth."""
 
     name: str
     colour: tuple[TargetAttachment, ...]
@@ -282,8 +298,13 @@ class ModeTarget:
                           or self.colour[0].format != "rgba16f" or int(self.samples) != 1 or self.mips
                           or self.previous_frame or self.allocation != "exact"):
             raise ValueError("a cube target is square, one rgba16f attachment, one sample, exact, without mips")
-        if not 1 <= len(self.colour) <= MAX_TARGET_COLOUR:
-            raise ValueError(f"a target has 1 to {MAX_TARGET_COLOUR} colour attachments")
+        if not self.colour:
+            if (not self.depth or self.size is None or int(self.samples) != 1 or self.previous_frame or self.mips
+                    or self.cube or self.scale is not None or self.allocation != "exact"):
+                raise ValueError("a target without colour holds a depth alone: an explicit size, one sample, the exact "
+                                 "allocation, no previous_frame, mips, cube or scale")
+        elif len(self.colour) > MAX_TARGET_COLOUR:
+            raise ValueError(f"a target has at most {MAX_TARGET_COLOUR} colour attachments")
         if not 1 <= int(self.samples) <= MAX_TARGET_SAMPLES:
             raise ValueError(f"a target requests 1 to {MAX_TARGET_SAMPLES} samples")
         if self.mips and (int(self.samples) != 1 or self.previous_frame):
@@ -549,9 +570,16 @@ class ModePass:
     #: only where the device supports it at the pass target's sample count (Vulkan's per-draw VRS); every other draw is
     #: 1x1. None: 1x1.
     shading_rate: str | None = None
+    #: ABI 83 (N4.h): (constant, slope), the pipeline's depth bias where the pass writes its depth: a whole number of the
+    #: depth format's own steps (a D32F's are tiny near 0) and a factor of the triangle's depth slope.
+    depth_bias: tuple[int, float] | None = None
 
     def __post_init__(self) -> None:
         _blend_declaration(self.blend)
+        if self.depth_bias is not None and not (self.depth_write and self.depth_test is not None
+                                                and len(self.depth_bias) == 2
+                                                and abs(float(self.depth_bias[1])) <= 64.0):
+            raise ValueError("a depth bias is (a whole constant, a slope within 64) of a pass that writes its depth")
         _one_state_per_texture(self.samplers, f"pass {self.name!r}")
         if self.shading_rate is not None and self.shading_rate not in SHADING_RATES:
             raise ValueError(f"unknown shading rate {self.shading_rate!r} (the rates are {', '.join(SHADING_RATES)})")
@@ -583,6 +611,8 @@ class ModePass:
                 entry["attachments"][:2] = [{} for _ in entry["attachments"][:2]]
         if self.depth_test is not None:
             entry["depth"] = {"test": self.depth_test, "write": bool(self.depth_write)}
+            if self.depth_bias is not None:
+                entry["depth"]["bias"] = [int(self.depth_bias[0]), float(self.depth_bias[1])]
         if self.viewport != "content":
             entry["viewport"] = self.viewport
         if self.face is not None:
@@ -1319,5 +1349,5 @@ __all__ = ["BLEND_FACTORS", "BLEND_OPS", "BUILTIN_QUAD_MESH", "BlendState", "COM
            "MAX_BATCHES", "MAX_TARGETS", "MAX_TARGET_COLOUR", "MAX_TARGET_SAMPLES", "MODE_CARD_KEYS", "MODE_CORE_MEMBERS",
            "MeshAttribute", "ModePass", "ModeStream", "ModeTarget", "NativeMode", "PASS_BLENDS", "PassGeometry",
            "PassOutput", "PassSampler", "RecordLayout", "STREAM_KINDS", "TOPOLOGIES",
-           "SAMPLER_FILTERS", "SAMPLER_MIPS", "SAMPLER_WRAPS", "TARGET_FORMATS", "TARGET_RESOLVES", "TargetAttachment", "UpscaleStep", "mode_blocks",
+           "SAMPLER_COMPARES", "SAMPLER_FILTERS", "SAMPLER_MIPS", "SAMPLER_WRAPS", "TARGET_FORMATS", "TARGET_RESOLVES", "TargetAttachment", "UpscaleStep", "mode_blocks",
            "mode_card", "program_json", "schema_table_entry"]

@@ -360,6 +360,9 @@ constexpr int kMaxTextureSide = 16384;
 enum class SamplerFilter { Nearest = 0, Linear = 1 };
 enum class SamplerWrap { Clamp = 0, Repeat = 1, Mirror = 2 };
 enum class SamplerMips { None = 0, Nearest = 1, Linear = 2 };
+// ABI 83 (N4.h): a comparing sampler (a sampler2DShadow over a single-sampled scene target's depth): what it answers is
+// how much of its texels hold "reference <compare> stored". None: an ordinary read.
+enum class SamplerCompare { None = 0, Less = 1, LessOrEqual = 2, Greater = 3, GreaterOrEqual = 4 };
 
 // One combined image sampler of a pass, bound by name to a texture of the item.
 struct PassSampler
@@ -372,6 +375,7 @@ struct PassSampler
     SamplerMips mips = SamplerMips::None;
     int stages = 0;       // N3.2: QRhiShaderResourceBinding::StageFlags the pass's stages read it in (0: the fragment)
     int dimensions = 2;   // N3.3: 3 for a sampler3D (it reads a 3D storage image)
+    SamplerCompare compare = SamplerCompare::None; // ABI 83
 
     QJsonObject toJson() const;
 };
@@ -437,6 +441,8 @@ struct ModePass
     QList<PassOutput> outputs; // one per colour attachment of its target (the surface: one, the pass's blend)
     DepthTest depthTest = DepthTest::None;
     bool depthWrite = false;
+    int depthBias = 0;        // ABI 83: the pipeline's constant depth bias (the depth format's own steps) and its slope's
+    float depthSlopeBias = 0.0f;
     bool fragDepth = false;   // the fragment writes gl_FragDepth
     // N3.2 (D15): its own vertex stage and geometry (mode_content.h's header, mesh_buffers.h).
     bool customBlend = false;                        // "blend" was a full declaration

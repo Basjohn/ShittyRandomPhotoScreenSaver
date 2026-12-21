@@ -4,8 +4,7 @@
 
 ## Summary
 
-The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch, and three small
-findings of the 21 Dec soak (exit cleanup, the first Widgets tab open, the render method in the logs). The watches with
+The temporary checklist of side defects: a lab check owed at reuse and the onboarding media mismatch. The watches with
 no work owed (a Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall
 pair) are in the [Watchlist](Watchlist.md).
 

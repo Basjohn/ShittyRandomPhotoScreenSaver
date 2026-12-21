@@ -88,7 +88,8 @@ QJsonObject vulkanDeviceFacts(quint64 device);
 // a device that lacks the feature; false restores it. Read at each device's creation.
 // ABI 33 (N5.4): the facts also hold linear_filter_formats (per storage-image format:
 // VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT, optimal tiling), read by compute_passes.h
-// storageImageLinearFilter.
+// storageImageLinearFilter. ABI 83: and d32f_linear_filter (a D32F attachment sampled with linear filtering), read by
+// compute_passes.h depthLinearFilter.
 void setDeviceWithoutIndependentBlend(bool without);
 bool deviceWithoutIndependentBlend();
 // D6 / N6.7 mesh-shader readiness (ABI 50; capability plumbing, no mesh-shader pipeline): every device probes

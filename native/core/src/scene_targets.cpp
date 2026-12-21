@@ -481,8 +481,12 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
         d.scaleDen = int(den);
     }
     const QJsonArray colour = o.value(QStringLiteral("colour")).toArray();
-    if (colour.isEmpty() || colour.size() > kMaxTargetColour) {
-        *error = QStringLiteral("target '%1' has 1 to %2 colour attachments").arg(label).arg(kMaxTargetColour);
+    // ABI 83: an empty list (never a missing one) with a depth is a depth-only target, checked whole below.
+    const bool depthOnly = o.value(QStringLiteral("colour")).isArray() && colour.isEmpty()
+        && o.value(QStringLiteral("depth")) == QJsonValue(true);
+    if ((colour.isEmpty() && !depthOnly) || colour.size() > kMaxTargetColour) {
+        *error = QStringLiteral("target '%1' has 1 to %2 colour attachments, or none and a depth").arg(label)
+                     .arg(kMaxTargetColour);
         return false;
     }
     for (const QJsonValue &entry : colour) {
@@ -561,6 +565,15 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
         return false;
     }
     d.previousFrame = previous.toBool(false);
+    if (depthOnly) {
+        if (d.surfaceSized() || d.samples != 1 || d.previousFrame || d.mips || !scale.isUndefined()
+            || o.value(QStringLiteral("cube")).toBool(false) || allocation.toString() == QLatin1String("bucket")) {
+            *error = QStringLiteral("target '%1': a depth-only target has an explicit size, one sample, an exact "
+                                    "allocation, no previous_frame, no mips, no scale and is no cube").arg(label);
+            return false;
+        }
+        d.exact = true;
+    }
     if (d.previousFrame && d.samples > 1) {
         // Audit 2, M4: a multisampled target's nearest resolves are made after the runs that read them, so a pass
         // before its first run would read memory nothing wrote.
@@ -1092,6 +1105,11 @@ bool SceneTargets::sync(QRhi *rhi, const QList<TargetDeclaration> &declarations,
             t.content = QSize();
             continue;
         }
+        if (d.depthOnly() && rhi && rhi->backend() != QRhi::Vulkan) {
+            *error = QStringLiteral("target '%1' holds a depth alone, which only the core's Vulkan path draws (ABI 83)")
+                         .arg(QString::fromLatin1(d.name));
+            return false;
+        }
         const Target *owner = d.transparency() && d.owner >= 0 && d.owner < i ? m_targets[d.owner].get() : nullptr;
         if (d.transparency() && (!owner || owner->dormant)) {
             *error = QStringLiteral("transparency target '%1' has no owner allocated").arg(QString::fromLatin1(d.name));
@@ -1318,8 +1336,11 @@ bool SceneTargets::step(Target &t, int index, QString *error)
             t.renderTarget->setRenderPassDescriptor(t.renderPass.get());
             // N5.2h: on OpenGL, the same description without the preserving flags: a pass begun on it clears (glClear)
             // what the clearing draw cleared. Vulkan keeps the draw (rule B, targets.h).
-            QColor passColour;
-            if (rhi->backend() == QRhi::OpenGLES2 && scenePassClearColour(t.decl, t.samples, &passColour)) {
+            // ABI 83: a depth-only target's first run always begins so, on Vulkan too (its load ordered by
+            // primeDepthForClear), so its depth is cleared by the pass and nothing is loaded.
+            QColor passColour(0, 0, 0, 0);
+            if (t.decl.depthOnly()
+                || (rhi->backend() == QRhi::OpenGLES2 && scenePassClearColour(t.decl, t.samples, &passColour))) {
                 t.clearingTarget.reset(rhi->newTextureRenderTarget(description));
                 t.clearingTarget->setName(label + QByteArrayLiteral(" clearing"));
                 t.clearingRenderPass.reset(t.clearingTarget->newCompatibleRenderPassDescriptor());
@@ -1349,6 +1370,12 @@ bool SceneTargets::step(Target &t, int index, QString *error)
         if (t.clearingTarget && !t.clearingTarget->create()) {
             t.clearingTarget.reset();
             t.clearingRenderPass.reset();
+            if (t.decl.depthOnly()) {         // ABI 83: it has no clearing draw to fall back on
+                *error = QStringLiteral("target '%1': its clearing render target could not be created at %2 x %3")
+                             .arg(QString::fromLatin1(t.decl.name)).arg(t.allocation.width())
+                             .arg(t.allocation.height());
+                return false;
+            }
         }
         // ABI 49: re-created with renderTarget; a failure is the target's (its depth clears would be lost otherwise).
         if (t.depthClearTarget && !t.depthClearTarget->create()) {
