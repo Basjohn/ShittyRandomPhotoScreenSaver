@@ -22,6 +22,7 @@ from core.settings.visualizer_mode_registry import (
     VisualizerClipPolicy,
     VisualizerShellPolicy,
 )
+from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
 from widgets.spotify_visualizer.presentation_orientation import (
     normalize_content_rotation_quarters,
 )
@@ -455,7 +456,8 @@ class SphereParticleCohort:
 
     ``progress`` is normalized authored travel time (0 = launch, 1 = settled/expired).
     Direction is captured at launch so toggling outtake never reverses an in-flight
-    cohort.  The renderer owns only presentation of this already-authored state.
+    cohort.  ``section`` is the zone its sound struck (``sphere_zones``).  The renderer
+    owns only presentation of this already-authored state.
     """
 
     progress: float = 1.0
@@ -474,8 +476,8 @@ class SphereParticleCohort:
                 raise ValueError(f"sphere cohort {attr} must be within 0..1")
             object.__setattr__(self, attr, value)
         section = int(self.section)
-        if section < 0 or section >= 4:
-            raise ValueError("sphere cohort section must be within 0..3")
+        if section < 0 or section >= ZONE_COUNT:
+            raise ValueError(f"sphere cohort section must be within 0..{ZONE_COUNT - 1}")
         object.__setattr__(self, "section", section)
         lane = int(self.lane)
         if lane < 0 or lane >= 4:

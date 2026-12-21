@@ -39,6 +39,7 @@ class EngineTick:
     musical_level: tuple | None = None                   # get_musical_level: (loudness, presence)
     musical_intensity: float | None = None               # get_musical_intensity
     spectrum: tuple | None = None                        # get_pre_agc_analysis_spectrum
+    fft_bins: int = 0                                    # get_analysis_fft_bins (0: the reference block)
 
 
 def clocked_scheduler():
@@ -118,6 +119,9 @@ def fixture_engine_type():
             value = self._field("spectrum")
             return tuple(float(v) for v in value) if value is not None else ()
 
+        def get_analysis_fft_bins(self):
+            return int(self._field("fft_bins") or 0)
+
         def get_transient_energy_bands(self):
             if self._tick is None:
                 return TransientEnergyBands()
@@ -167,6 +171,7 @@ def recorded_answers(engine, feature) -> dict:
         "musical_level": [float(v) for v in engine.get_musical_level()],
         "musical_intensity": float(engine.get_musical_intensity()),
         "spectrum": [float(v) for v in engine.get_pre_agc_analysis_spectrum()],
+        "fft_bins": int(engine.get_analysis_fft_bins()),
         "transient": [float(transient.bass_transient), float(transient.mid_transient),
                       float(transient.high_transient), bool(transient.onset_detected),
                       str(transient.onset_type), float(transient.onset_strength)],

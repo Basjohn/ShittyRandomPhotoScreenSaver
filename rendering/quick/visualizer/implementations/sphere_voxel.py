@@ -16,6 +16,9 @@ from rendering.gl_programs.scene3d import (
     scene_samples, scene3d_sphere_projected_radius,
 )
 from rendering.quick.scene3d.frame import reach_item_frame
+from widgets.spotify_visualizer.sphere_zones import (
+    FLOW_FAR, FLOW_NEAR, FLOW_REACH, INTAKE_LEAVE, ZONE_COUNT, ZONE_CUT, zone_table_glsl,
+)
 
 from ..implementation_values import parameter
 from .sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
@@ -26,7 +29,6 @@ from .sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
 # copy of the rejected smooth-sphere silhouette.
 SPHERE_RADIUS_FRACTION = 0.215
 
-_SPHERE_SECTION_COUNT = 8
 _PARTICLE_COHORT_COUNT = 4
 
 # The accepted tracer predates a user-facing colour swatch and was authored as
@@ -105,7 +107,7 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uGeometry', 'vec3'),
     ('uItemSize', 'vec2'),
     ('uViewPose', 'vec2'),
-    ('uSectionDrives', 'float[8]'),
+    ('uSectionDrives', f'float[{ZONE_COUNT}]'),
     ('uFragmentStrength', 'float'),
     ('uParticleDistance', 'float'),
     ('uParticleAmount', 'float'),
@@ -204,33 +206,31 @@ mat3 axisAngle(vec3 axis, float angle) {{
     );
 }}
 
+{zone_table_glsl()}
+
 float sectionField(vec3 direction) {{
-    const vec3 sectionDirs[8] = vec3[8](
-        normalize(vec3( 1.0,  1.0,  1.0)),
-        normalize(vec3(-1.0,  1.0,  1.0)),
-        normalize(vec3( 1.0, -1.0,  1.0)),
-        normalize(vec3(-1.0, -1.0,  1.0)),
-        normalize(vec3( 1.0,  1.0, -1.0)),
-        normalize(vec3(-1.0,  1.0, -1.0)),
-        normalize(vec3( 1.0, -1.0, -1.0)),
-        normalize(vec3(-1.0, -1.0, -1.0))
-    );
+    // Each voxel takes the zones around it in shares that sum to 1: neighbours join
+    // softly, no part of the shell is left out and no sum can saturate.
     float drive = 0.0;
-    for (int i = 0; i < 8; ++i) {{
-        float alignment = dot(direction, normalize(sectionDirs[i]));
-        float weight = smoothstep(0.62, 0.95, alignment);
-        weight *= weight;
-        drive += uSectionDrives[i] * weight;
+    float whole = 0.0;
+    for (int i = 0; i < {ZONE_COUNT}; ++i) {{
+        float share = max(0.0, dot(direction, zoneDirections[i]) - {ZONE_CUT:.9f});
+        share *= share;
+        share *= share;  // sphere_zones.ZONE_POWER
+        drive += uSectionDrives[i] * share;
+        whole += share;
     }}
-    return clamp(drive, 0.0, 1.0);
+    return clamp(drive / max(whole, 1.0e-6), 0.0, 1.0);
 }}
 
-float stableFlowSelection(vec3 direction, int dominant, int lane, float densityScale) {{
-    // Every cohort reuses the same stable per-voxel rank. Event identity and
-    // current dominance never re-hash the foundational population. The selected
-    // quadrant receives the familiar +24% fringe while all four participate.
+float stableFlowSelection(vec3 direction, int zone, int lane, float densityScale) {{
+    // Every cohort reuses the same stable per-voxel rank. Event identity never
+    // re-hashes the foundational population: the zone its sound struck only
+    // admits more of the voxels around it, a few come from everywhere.
     int quadrant = (direction.x < 0.0 ? 1 : 0) | (direction.y < 0.0 ? 2 : 0);
-    float admission = 0.46 + (quadrant == (dominant & 3) ? 0.24 : 0.0);
+    vec3 struck = zoneDirections[clamp(zone, 0, {ZONE_COUNT - 1})];
+    float near = smoothstep({FLOW_REACH[0]:.9f}, {FLOW_REACH[1]:.9f}, dot(direction, struck));
+    float admission = mix({FLOW_FAR:.9f}, {FLOW_NEAR:.9f}, near);
     admission *= clamp(densityScale, 0.0, 1.0);
     admission = clamp(admission * clamp(uParticleAmount, 0.25, 1.75), 0.0, 1.0);
     float pick = fract(
@@ -238,8 +238,7 @@ float stableFlowSelection(vec3 direction, int dominant, int lane, float densityS
         + float(quadrant) * 0.271
         + 0.137
     );
-    float threshold = 1.0 - admission;
-    float selected = smoothstep(threshold - 0.028, threshold + 0.028, pick);
+    float selected = step(1.0 - admission, pick);
     // Four fixed cohort lanes partition the eligible population. Concurrent
     // cohorts therefore travel independently instead of repeatedly resetting
     // the same majority of shell voxels. The partition is spatially scrambled,
@@ -320,6 +319,8 @@ void particleFlow(
             direction, uCohortSection[i], uCohortLane[i], uCohortDensity[i]
         );
         if (selected <= 0.001) continue;
+        // A block travels whole or not at all: its fade takes no share of the selection, so none
+        // slides outward while it still shows in its slot.
 
         float progress = clamp(uCohortProgress[i], 0.0, 1.0);
         float travel = cohortTravel(progress, uCohortVelocity[i]);
@@ -332,9 +333,9 @@ void particleFlow(
             float radial = selected * strength * travel;
             outtakeRadial = max(outtakeRadial, radial);
             float sourceFade = 1.0 - smoothstep(0.16, 0.96, travel);
-            outtakeAlpha = max(outtakeAlpha, selected * sourceFade);
+            outtakeAlpha = max(outtakeAlpha, sourceFade);
             float replacementFade = smoothstep(0.08, 0.72, travel);
-            baseAlpha = min(baseAlpha, mix(1.0, replacementFade, selected));
+            baseAlpha = min(baseAlpha, replacementFade);
         }} else {{
             // Intake: the actual shell voxel begins detached and returns to its
             // own canonical slot. Vocal-owned cohorts retain a small late-flight
@@ -343,7 +344,10 @@ void particleFlow(
             float recoil = 0.15 * clamp(uCohortBounce[i], 0.0, 1.0)
                          * exp(-recoilX * recoilX);
             float remaining = clamp(1.0 - travel + recoil, 0.0, 1.20);
-            intakeRadial = max(intakeRadial, selected * strength * remaining);
+            // The voxel first fades out of its own slot, then arrives from outside:
+            // it never blinks off the shell (its jump outward happens unseen).
+            bool leaving = progress < {INTAKE_LEAVE:.9f};
+            intakeRadial = max(intakeRadial, leaving ? 0.0 : selected * strength * remaining);
 
             // Intake fade is intentionally gentler than outtake and follows
             // authored cohort time rather than the accelerated travel curve.
@@ -362,7 +366,10 @@ void particleFlow(
             // a small radial field; canonical travel/recoil amplitude is untouched.
             float excursionFade = 1.0 - smoothstep(1.00, 1.18, remaining);
             arrival *= excursionFade;
-            baseAlpha = min(baseAlpha, mix(1.0, arrival, selected));
+            arrival = leaving
+                ? 1.0 - smoothstep(0.0, {INTAKE_LEAVE:.9f}, progress)
+                : arrival * smoothstep({INTAKE_LEAVE:.9f}, {2.0 * INTAKE_LEAVE:.9f}, progress);
+            baseAlpha = min(baseAlpha, arrival);
         }}
     }}
 }}

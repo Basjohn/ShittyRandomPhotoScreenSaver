@@ -7,16 +7,24 @@ reactivity rule.
 
 The response hierarchy is intentionally split by timescale:
 
-* detached cube fragmentation is a *punch* reward. It may be authored only by
-  typed vocal/kick/snare/onset events or Sphere-local peak-picked spectral flux over
-  the existing temporally-unsmoothed pre-shape/pre-AGC analysis spectrum; generic
-  crest/sustained level cannot spray packets;
+* detached cube fragmentation is a *punch* reward in small zones (``sphere_zones``). The
+  analysis spectrum (temporally unsmoothed, pre-shape, pre-AGC) is read as five lanes by
+  frequency, half of the shell the voice's; each lane finds its own onsets (a rise over its own
+  last tenth of a second, ``_spectral_onset``), answers in the frame the rise is heard, and moves
+  the next of its own places. A typed kick, snare or vocal swell belongs to its lane. No lane can
+  delay, outrank or silence another, so a bass line never takes the voice's turn. Crest and
+  sustained level author nothing;
+* singing is a phrase, not a punch (``_hear_voice``): an onset of the voice opens one, and while it lasts
+  a pair of places on opposite sides rises and falls with the voice itself, easing off under a
+  held note; the next phrase has the next pair;
+* only a truly big moment (``_BIG_*``: several lanes struck hard at once, very loud, rarely) moves
+  a whole side of the shell;
 * ``size_pulse`` is a slowly changing sustained-fullness growth envelope.  Despite
   the historical field name it is not a beat pulse: attack/release are deliberately
   slow so loud passages read heavier without flicker;
 * ``tracer_drive``/``tracer_phase`` are event-owned. Each accepted onset queues a
   small amount of tracer travel; there is no free-running tracer clock;
-* optional fragment interpolation is visual-only: audio packets still land on the
+* optional fragment interpolation is visual-only: a zone's target still lands on the
   exact event frame while rendered displacement remains position/velocity-continuous;
 * whole-shell rotation follows current articulation with a short release rather than
   holding near maximum for the duration of active playback;
@@ -52,15 +60,15 @@ from widgets.spotify_visualizer.transient_bus import (
     musical_weight,
     passage_ramp,
 )
+from widgets.spotify_visualizer.sphere_zones import (
+    AIR, LANES, LANE_ZONES, LOW, SNAP, VOICE, VOICE_LANES, VOWEL, ZONE_COUNT, alignment_row, lane_bands,
+)
 
 logger = get_logger(__name__)
 
 
-SECTION_COUNT = 8
+SECTION_COUNT = ZONE_COUNT
 
-# Packet reward/fallout remains generous; this pass changes who may author a
-# packet, not the accepted detached travel once one is earned.
-_SPHERE_SECTION_RELEASE_S = 0.34
 _SPHERE_INCOMING_MIN_INTERVAL_S = 0.26
 # Playing-state silence is not permission to author new incoming voxels.  This
 # hysteretic gate uses the same live pre-AGC lane that already owns Sphere
@@ -121,6 +129,10 @@ _SPHERE_MAX_STEP_S = 0.05
 # pulse or reproduce transient flicker through whole-shell scaling.
 _SUSTAINED_ATTACK_S = 0.52
 _SUSTAINED_RELEASE_S = 1.08
+# The passage intensity reaches 1 a little above the usual loudness and stays there through loud music (the
+# recordings sat at the largest body for 70-96% of the time), so the body also reads how loud it is: a
+# line through (loudness, fullness) at the usual level and at the loudest music, rising all the way.
+_BODY_LOUDNESS = ((8.5, 0.57), (18.0, 0.84))
 
 # Rotation/tracer respond quickly but are allowed to fall again during active
 # music.  The rejected runtime's ~0.93 average rotation drive is explicitly not
@@ -157,27 +169,73 @@ _VOCAL_PRESENCE_HIGH = 0.115
 _BASS_PRESENCE_LOW = 0.045
 _BASS_PRESENCE_HIGH = 0.150
 
-# Sphere onset authority uses half-wave spectral flux over the existing
-# temporally-unsmoothed pre-shape/pre-AGC analysis spectrum, followed by
-# adaptive thresholding and peak-picking.  This is the
-# only generic (non-typed) fragmentation authority; three-band rise latches
-# were rejected because they fired continuously on support-shaped energy.
+# The whole spectrum's half-wave flux against its own recent mean: how sharp an admitted
+# event is (an incoming cohort's speed and population), never whether anything fires.
 _FLUX_MEAN_RISE_S = 2.4
 _FLUX_MEAN_FALL_S = 0.85
 _FLUX_DEV_S = 1.8
 _FLUX_THRESHOLD_SIGMA = 1.45
 _FLUX_MIN_THRESHOLD = 0.040
-_FLUX_MIN_PEAK_AGE_S = 0.012
-_FLUX_MAX_PEAK_AGE_S = 0.075
-_FLUX_EVENT_REFRACTORY_S = 0.15
 
-# Fragmentation admission. Hardware logs rejected generic crest and reduced-band
-# rise latches as counterfeit event authorities. Crest remains diagnostic /
-# whole-shell articulation only; generic packet authority is spectral peak-picking.
-_PACKET_MIN_INTERVAL_S = 0.16
-# The ramp (intensity 0 -> 1): the longest gap between fragments / cohorts / tracer steps in a
-# quiet passage, falling to the accepted loud-passage minimum; the reward's quiet-passage share.
-_PACKET_QUIET_INTERVAL_S = 0.9
+# The lanes' onsets (``sphere_zones.LANES``: low, voice, vowel, snap, air). A lane's level is the mean of
+# its bands on the fixed analysis scale (about 0..5, recorded music); its rise is that level over the
+# lane's own follower. An onset is a rise past _LANE_RISE, full size at _LANE_FULL times that; a softer
+# passage asks for less (down to _LANE_QUIET_SHARE of it, by the loudness now, never by the track).
+# The sizes come from the nine recordings: a lane fires on its real attacks, not on its flicker.
+_LANE_RISE = (0.60, 0.50, 0.34, 0.30, 0.17)
+_LANE_FULL = 4.2
+_LANE_QUIET_SHARE = 0.45
+_LANE_FOLLOW_UP_S = 0.10
+_LANE_FOLLOW_DOWN_S = 0.05
+_LANE_REARM = 0.55
+# An onset is answered at once and grows with the attack while that still rises, this long.
+_LANE_ATTACK_S = 0.05
+# A low hit is broadband: this share of its rise is taken off the voice's, so a drum does not sing.
+_LANE_BLEED = 0.35
+# The gap between a lane's own onsets, loud passage and quiet (``_ramp_interval``).
+_LANE_GAP_S = (0.16, 0.13, 0.11, 0.18, 0.18)
+_LANE_QUIET_GAP_S = (0.90, 0.45, 0.45, 0.90, 0.90)
+# How fast a place eases home.
+_LANE_RELEASE_S = (0.24, 0.20, 0.16, 0.18, 0.14)
+# Singing: the vowel lane's level (it follows the recordings' own 300-3400 Hz band at r +0.60..+0.96, bass
+# loud or not) from where it is heard to where it is full, on the fixed analysis scale; how it is eased;
+# how a held note eases off after the voice's last onset; the travel it may take.
+_SUNG_LEVEL = (0.85, 3.9)
+_SUNG_RISE_S = 0.035
+_SUNG_FALL_S = 0.075
+_SUNG_HOLD_S = 2.6
+_SUNG_PASSAGE_POWER = 1.5
+_SUNG_SHARE = 0.92
+# A phrase ends after this long without voice; an unbroken one hands over to the next pair after this long.
+_PHRASE_REST_S = 0.28
+_PHRASE_LONGEST_S = 4.5
+_PHRASE_PLACES = 2
+# A place counts as moving above this drive, and is clear of it where their directions align less than this.
+_PLACE_BUSY = 0.10
+_PLACE_CLEAR = 0.30
+# A lane's own share of the travel: the voice leads, the bass is kept but never the largest.
+_LANE_SHARE = (0.90, 1.0, 1.0, 0.86, 0.72)
+# A hit that sounds in every lane moves the place of the lane it is strongest in: another lane keeps none
+# of its onset where its rise (each in its own threshold) is this share of the strongest one's or less,
+# easing to all of it at the strongest. The voice yields far less than the rest, so nothing drowns it.
+_LANE_YIELD = (0.50, 0.25, 0.10, 0.50, 0.50)
+# An onset's size at the threshold and how it grows to full: a slight one barely stirs its place.
+_LANE_LEAST = 0.12
+_LANE_GROWTH = 0.75
+# A zone's travel is its amplitude up to _ZONE_KNEE, then eases toward _ZONE_TOP: loud music keeps its
+# differences and nothing reaches the end of its travel.
+_ZONE_KNEE = 0.55
+_ZONE_TOP = 0.86
+# The rare whole-side moment: this many lanes struck this hard within the window, this loud, this far
+# apart; its reach over the shell and its share of the travel.
+_BIG_LANES = 4
+_BIG_STRENGTH = 0.55
+_BIG_WINDOW_S = 0.07
+_BIG_LOUDNESS = 12.0
+_BIG_GAP_S = 6.0
+_BIG_SHARE = 0.62
+# The ramp (intensity 0 -> 1): the longest gap between cohorts / tracer steps in a quiet passage,
+# falling to the accepted loud-passage minimum; the reward's quiet-passage share.
 _INCOMING_QUIET_INTERVAL_S = 1.6
 _TRACER_QUIET_DEBOUNCE_S = 0.8
 _RAMP_QUIET_REWARD = 0.2
@@ -357,6 +415,28 @@ def _incoming_density_from_event(event_strength: float, motion_intensity: float)
     )
 
 
+def _clean_spectrum(spectrum: tuple[float, ...]) -> tuple[float, ...]:
+    """The analysis spectrum, itself unless a band is not a finite non-negative number."""
+    if not spectrum or (math.isfinite(sum(spectrum)) and min(spectrum) >= 0.0):
+        return spectrum
+    return tuple(_bounded_nonnegative(value, 1.0e6) for value in spectrum)
+
+
+def _soft_top(value: float) -> float:
+    """A zone's travel for an amplitude: itself up to the knee, then easing toward the top without reaching it."""
+    if value <= _ZONE_KNEE:
+        return max(0.0, value)
+    room = _ZONE_TOP - _ZONE_KNEE
+    return _ZONE_KNEE + room * (1.0 - math.exp(-(value - _ZONE_KNEE) / room))
+
+
+def _body_fullness(loudness: float, intensity: float) -> float:
+    """How full the body stands: the passage's intensity while that still tells passages apart, then the
+    loudness itself (``_BODY_LOUDNESS``, a fixed scale), so loud music never holds one size."""
+    (usual, low), (loudest, high) = _BODY_LOUDNESS
+    return _clamp01(min(intensity, high, low + (high - low) * (loudness - usual) / (loudest - usual)))
+
+
 def _motion_activity(fast: float, slow: float, gain: float) -> float:
     raw = abs(float(fast) - float(slow)) * float(gain)
     if raw <= _ACTIVITY_DEAD_ZONE:
@@ -385,6 +465,24 @@ def _event_packet(strength: float, *, floor: float = 0.0) -> float:
     if s <= 0.0:
         return 0.0
     return _clamp01(float(floor) + (1.0 - float(floor)) * math.sqrt(s))
+
+
+@dataclass(slots=True)
+class _LaneOnsets:
+    """One lane of the spectrum: its follower, its current attack and its place in the walk over its zones."""
+
+    level: float = 0.0
+    follower: float = 0.0
+    armed: bool = True
+    started: float = -1.0e9
+    strength: float = 0.0
+    step: int = -1
+
+    def restart(self) -> None:
+        """A new source: nothing to rise over yet (the walk goes on)."""
+        self.level = self.follower = self.strength = 0.0
+        self.armed = True
+        self.started = -1.0e9
 
 
 @dataclass(slots=True)
@@ -439,20 +537,20 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._prev_spectrum: tuple[float, ...] = ()
         self._flux_mean = 0.0
         self._flux_dev = 0.0
-        self._flux_peak_active = False
-        self._flux_peak = 0.0
-        self._flux_peak_threshold = 0.0
-        self._flux_peak_band = 1
-        self._flux_peak_started = 0.0
-        self._last_flux_event_ts = -1.0e9
-        self._fragment_sequence = 0
+        self._lanes = [_LaneOnsets() for _ in LANES]
+        self._lanes_primed = False
+        self._last_big_ts = -1.0e9
+        self._sung = 0.0
+        self._phrase = -1
+        self._phrase_open = False
+        self._phrase_started = -1.0e9
+        self._phrase_heard = -1.0e9
         self._tracer_target_phase = 0.0
         self._tracer_impulse = 0.0
         self._last_tracer_event_ts = -1.0e9
         self._fullness_floor = 0.0
         self._fullness_peak = 0.0
         self._fullness_initialized = False
-        self._last_packet_ts = -1.0e9
         self._source_active = False
         self._last_reward = 0.0
         self._intensity_now = 0.0
@@ -465,6 +563,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             "kick": 0,
             "snare": 0,
             "onset": 0,
+            "big": 0,
         }
 
         self._latest = SphereResolvedFrame(
@@ -496,66 +595,99 @@ class SphereFrameRuntime(RetirableFrameRuntime):
     def reset(self) -> None:
         self.__init__()
 
-    def _section_for_change(
-        self,
-        *,
-        bass: float,
-        mid: float,
-        high: float,
-        source: str,
-    ) -> int:
-        """Map current spectral balance/contour to one deterministic octant."""
-
-        vocal = max(1.0e-6, float(mid) + float(high))
-        brightness = float(high) / vocal
-        vocal_weight = vocal / max(1.0e-6, float(bass) + vocal)
-        rising = self._vocal_fast >= self._vocal_slow
-
-        section = 0
-        if brightness < 0.31:
-            section |= 1
-        if not rising:
-            section |= 2
-        if vocal_weight < 0.48:
-            section |= 4
-
-        if source in {"kick", "spectral"}:
-            section ^= 4
-        elif source == "snare":
-            section ^= 3
-        elif source == "onset":
-            section ^= 1
-        return section % SECTION_COUNT
-
-    def _emit_packet(
-        self,
-        *,
-        now: float,
-        source: str,
-        section: int,
-        amplitude: float,
-        min_interval: float = _PACKET_MIN_INTERVAL_S,
-    ) -> bool:
-        if now - self._last_packet_ts < min_interval:
+    def _lane_onset(self, lane: int, *, now: float, strength: float, gap: float) -> bool:
+        """Offer ``lane`` an onset of ``strength``: a new one steps to the lane's next place, the same attack
+        still rising (``_LANE_ATTACK_S``) only grows. True when it is a new one."""
+        state = self._lanes[lane]
+        age = now - state.started
+        if age < gap:
+            if age <= _LANE_ATTACK_S:
+                state.strength = max(state.strength, strength)
             return False
-        idx = int(section) % SECTION_COUNT
-        value = _clamp01(amplitude)
-        if value <= 0.0:
+        if lane != VOWEL:
+            state.step = self._free_step(lane, now=now)
+        state.started = now
+        state.strength = strength
+        return True
+
+    def _free_step(self, lane: int, *, now: float) -> int:
+        """The lane's next place: the first of its walk that nothing moving now touches, or the clearest one, so
+        sounds that strike together move places apart instead of merging into one large one."""
+        moving = [(zone, light) for zone, light in enumerate(self._section_targets) if light > _PLACE_BUSY]
+        moving += [(self._lane_place(other), 1.0) for other, state in enumerate(self._lanes)
+                   if other not in (lane, VOWEL) and now - state.started <= _LANE_ATTACK_S]
+        if self._phrase_open:
+            moving += [(zone, 1.0) for zone in self._phrase_places()]
+        zones, step = LANE_ZONES[lane], self._lanes[lane].step
+        best, least = step, math.inf
+        for ahead in range(1, len(zones) + 1):
+            candidate = (step + ahead) % len(zones)
+            reach = alignment_row(zones[candidate])
+            crowd = max((light * max(0.0, reach[zone] - _PLACE_CLEAR) for zone, light in moving), default=0.0)
+            if crowd < least:
+                best, least = candidate, crowd
+                if crowd <= 0.0:
+                    break
+        return best
+
+    def _lane_place(self, lane: int) -> int:
+        """The zone of ``lane``'s latest onset."""
+        return LANE_ZONES[lane][max(0, self._lanes[lane].step)]
+
+    def _phrase_places(self) -> tuple[int, ...]:
+        """The zones the current phrase sings from."""
+        zones = LANE_ZONES[VOWEL]
+        start = max(0, self._phrase) * _PHRASE_PLACES % len(zones)
+        return zones[start:start + _PHRASE_PLACES]
+
+    def _hear_voice(self, *, now: float, dt: float, loudness: float) -> float:
+        """The voice's own drive this frame, 0..1, keeping the phrase: an onset of the voice opens one (level
+        alone never does), a rest or a long run ends it, a held note eases off. Singing never stands taller than
+        the passage it is heard in, so a quiet one stays calmer than a loud one."""
+        low, full = _SUNG_LEVEL
+        level = min(_clamp01((self._lanes[VOWEL].level - low) / (full - low)),
+                    _clamp01(loudness / MUSICAL_USUAL_LOUDNESS) ** _SUNG_PASSAGE_POWER)
+        self._sung = _ema(self._sung, level, dt, _SUNG_RISE_S if level > self._sung else _SUNG_FALL_S)
+        onset = max(self._lanes[lane].started for lane in VOICE_LANES)
+        if level > 0.04:
+            self._phrase_heard = now
+        elif now - self._phrase_heard > _PHRASE_REST_S:
+            self._phrase_open = False
+        if onset == now and (not self._phrase_open or now - self._phrase_started > _PHRASE_LONGEST_S):
+            self._phrase += 1
+            self._phrase_open = True
+            self._phrase_started = self._phrase_heard = now
+        if not self._phrase_open:
+            return 0.0
+        return self._sung * math.exp(-max(0.0, now - onset) / _SUNG_HOLD_S)
+
+    def _light(self, zone: int, amplitude: float) -> None:
+        if amplitude >= _PACKET_MIN_AMPLITUDE:
+            self._section_targets[zone] = max(self._section_targets[zone], _soft_top(amplitude))
+
+    def _move_lanes(self, *, now: float, reward: float, sung: float, vocal_response: float) -> None:
+        """Every lane whose attack is under way holds its place at what the attack has earned, and the phrase
+        its places at the voice (its own level is its size: neither the bass nor the passage scales it)."""
+        for zone in self._phrase_places():
+            self._light(zone, sung * _SUNG_SHARE * vocal_response)
+        for lane, state in enumerate(self._lanes):
+            if now - state.started > _LANE_ATTACK_S or state.strength <= 0.0:
+                continue
+            amplitude = state.strength * _LANE_SHARE[lane] * reward
+            if lane in VOICE_LANES:
+                amplitude *= vocal_response
+            for zone in self._phrase_places() if lane == VOWEL else (self._lane_place(lane),):
+                self._light(zone, amplitude)
+
+    def _big_moment(self, *, now: float, loudness: float, reward: float) -> bool:
+        """The rare moment that moves a whole side: ``_BIG_LANES`` lanes struck hard together in very loud music."""
+        struck = [state for state in self._lanes
+                  if now - state.started <= _BIG_WINDOW_S and state.strength >= _BIG_STRENGTH]
+        if len(struck) < _BIG_LANES or loudness < _BIG_LOUDNESS or now - self._last_big_ts < _BIG_GAP_S:
             return False
-        self._section_targets[idx] = max(self._section_targets[idx], value)
-        # One onset should read as a fragmented *patch*, not a single hidden
-        # octant. Give it one weaker companion region while keeping the event
-        # globally sparse in time. The coprime walk prevents a persistent corner.
-        neighbor = (idx + 3 + (self._fragment_sequence & 1) * 2) % SECTION_COUNT
-        self._section_targets[neighbor] = max(
-            self._section_targets[neighbor],
-            value * (0.46 if value >= 0.65 else 0.34),
-        )
-        self._fragment_sequence = (self._fragment_sequence + 1) % SECTION_COUNT
-        self._last_packet_ts = now
-        self._packets_since_diag += 1
-        if source in self._packet_sources_since_diag:
-            self._packet_sources_since_diag[source] += 1
+        self._last_big_ts = now
+        for zone, near in enumerate(alignment_row(self._lane_place(LOW))):
+            self._light(zone, _BIG_SHARE * reward * max(0.0, near))
         return True
 
     def _advance_particle_cohorts(self, dt: float) -> None:
@@ -590,7 +722,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 progress=_clamp01(cohort.progress),
                 strength=_clamp01(cohort.strength),
                 density=_clamp01(cohort.density),
-                section=int(cohort.section) & 3,
+                section=int(cohort.section) % SECTION_COUNT,
                 lane=int(cohort.lane) & 3,
                 velocity_accent=_clamp01(cohort.velocity_accent),
                 vocal_bounce=_clamp01(cohort.vocal_bounce),
@@ -604,7 +736,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self,
         *,
         now: float,
-        section: int,
+        zone: int,
         strength: float,
         density: float,
         velocity_accent: float,
@@ -653,10 +785,10 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             )
             minimum_duration = _INCOMING_TRAVEL_FAST_S
 
-        # Incoming fallout uses four visible ingress quadrants rather than one
-        # 3D octant. Each cohort captures one dominant quadrant while all four
-        # retain the accepted distributed participation floor.
-        next_section = (int(section) + self._incoming_sequence * 3) % 4
+        # The cohort belongs to the zone its sound struck: most of its voxels come home
+        # there, a few from everywhere else (``sphere_zones.FLOW_*``). The quarter walk
+        # below only feeds the aggregate fields kept for the renderer's fallback.
+        next_section = (self._incoming_section + 1 + (self._incoming_sequence & 1)) % 4
         self._incoming_sequence = (self._incoming_sequence + 1) % 4
         if next_section != self._incoming_section:
             self._incoming_previous_section = self._incoming_section
@@ -672,7 +804,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         # intentionally independent below so vocal recoil keeps its full reward.
         slot.strength = value * (0.76 + 0.24 * velocity) if velocity_response_enabled else value
         slot.density = _clamp01(density)
-        slot.section = next_section
+        slot.section = int(zone) % SECTION_COUNT
         # Fixed lane partitions make overlapping cohorts genuinely independent:
         # each active cohort owns a disjoint quarter of the stable eligible
         # population instead of repeatedly resetting the same 46% foundation.
@@ -711,118 +843,84 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         now: float,
         dt: float,
         spectrum: tuple[float, ...],
-    ) -> tuple[float, int, float, float, float]:
-        """Peak-pick half-wave flux from the raw existing analysis spectrum.
+        fft_bins: int,
+        loudness: float,
+        intensity: float,
+    ) -> float:
+        """Each lane's own onset in the raw analysis spectrum, answered in the frame its rise is heard; returns
+        the strongest one that began now (0: none).
 
-        ``spectrum`` is published at the verified FFT commit boundary before
-        Spectrum shape, temporal bar smoothing and AGC. It is already frequency
-        binned by the existing analysis worker, so Sphere adds no FFT/worker.
-
-        Flux uses positive log-ratio movement with a support gate. This preserves
-        attacks across quiet and loud songs without letting tiny near-zero noise
-        bins win merely because their relative ratio is large.
+        ``spectrum`` is published at the verified FFT commit boundary before Spectrum shape,
+        temporal bar smoothing and AGC, already banded: Sphere adds no FFT or worker.
         """
-        current = tuple(_bounded_nonnegative(value, 1.0e6) for value in spectrum)
-        spectrum_level = sum(current) / max(1, len(current)) if current else 0.0
-        if len(current) < 8:
-            self._prev_spectrum = current
-            self._flux_peak_active = False
-            return 0.0, 1, 0.0, 0.0, spectrum_level
-        if len(self._prev_spectrum) != len(current):
-            self._prev_spectrum = current
-            self._flux_peak_active = False
-            threshold = max(
-                _FLUX_MIN_THRESHOLD,
-                self._flux_mean + _FLUX_THRESHOLD_SIGMA * self._flux_dev,
-            )
-            return 0.0, 1, self._flux_mean, threshold, spectrum_level
+        if len(spectrum) < 8:
+            self._lanes_primed = False
+            return 0.0
+        ease = _LANE_QUIET_SHARE + (1.0 - _LANE_QUIET_SHARE) * _clamp01(loudness / MUSICAL_USUAL_LOUDNESS)
+        rises = []
+        for state, (first, stop) in zip(self._lanes, lane_bands(len(spectrum), fft_bins)):
+            state.level = sum(spectrum[first:stop]) / (stop - first) if stop > first else 0.0
+            if not self._lanes_primed:
+                state.follower = state.level
+            rises.append(state.level - state.follower)
+        self._lanes_primed = True
+        for lane in VOICE_LANES:
+            rises[lane] -= _LANE_BLEED * max(0.0, rises[LOW]) * _LANE_RISE[lane] / _LANE_RISE[LOW]
+        shares = [rise / (least * ease) for rise, least in zip(rises, _LANE_RISE)]
+        dominant = max(shares)
+        strongest = 0.0
+        for lane, state in enumerate(self._lanes):
+            share = shares[lane]
+            if share >= 1.0:
+                grown = _clamp01((share - 1.0) / (_LANE_FULL - 1.0)) ** _LANE_GROWTH
+                strength = (_LANE_LEAST + (1.0 - _LANE_LEAST) * grown) * _smooth_gate(
+                    share / dominant, _LANE_YIELD[lane], 1.0)
+                if state.armed:
+                    if self._lane_onset(lane, now=now, strength=strength, gap=_ramp_interval(
+                            _LANE_QUIET_GAP_S[lane], _LANE_GAP_S[lane], intensity)):
+                        state.armed = False
+                        strongest = max(strongest, strength)
+                elif now - state.started <= _LANE_ATTACK_S:
+                    state.strength = max(state.strength, strength)
+            elif share < _LANE_REARM:
+                state.armed = True
+            state.follower = _ema(state.follower, state.level, dt,
+                                  _LANE_FOLLOW_UP_S if state.level > state.follower else _LANE_FOLLOW_DOWN_S)
+        return strongest
 
-        previous = self._prev_spectrum
+    def _spectral_flux(self, *, dt: float, spectrum: tuple[float, ...]) -> tuple[float, float, float]:
+        """(flux, its threshold, the spectrum's mean level): the whole spectrum's half-wave flux.
+
+        Positive log-ratio movement with a support gate: attacks in quiet and loud songs read
+        alike without letting tiny near-zero noise bins win merely because their relative ratio
+        is large.
+        """
+        current = spectrum
+        spectrum_level = sum(current) / max(1, len(current))
+        threshold = max(_FLUX_MIN_THRESHOLD, self._flux_mean + _FLUX_THRESHOLD_SIGMA * self._flux_dev)
+        previous, self._prev_spectrum = self._prev_spectrum, current
+        if len(current) < 8 or len(previous) != len(current):
+            return 0.0, threshold, spectrum_level
         previous_level = sum(previous) / max(1, len(previous))
         epsilon = max(1.0e-8, min(spectrum_level, previous_level) * 0.012)
         support_scale = max(1.0e-8, spectrum_level * 0.34)
-        diffs: list[float] = []
-        for value, prior in zip(current, previous):
-            log_rise = max(
-                0.0,
-                math.log(value + epsilon) - math.log(prior + epsilon),
-            )
-            support = value / (value + support_scale) if value > 0.0 else 0.0
-            diffs.append(log_rise * support)
-        self._prev_spectrum = current
-
-        count = len(diffs)
+        count = len(current)
         low_end = max(1, int(count * 0.23))
         mid_end = max(low_end + 1, int(count * 0.68))
         weighted: list[float] = []
-        band_sums = [0.0, 0.0, 0.0]
-        band_counts = [0, 0, 0]
-        for index, diff in enumerate(diffs):
-            if index < low_end:
-                band, weight = 0, 0.88
-            elif index < mid_end:
-                band, weight = 1, 1.08
-            else:
-                band, weight = 2, 1.16
-            sample = diff * weight
-            weighted.append(sample)
-            band_sums[band] += sample
-            band_counts[band] += 1
-        mean_flux = sum(weighted) / max(1, count)
+        for index, (value, prior) in enumerate(zip(current, previous)):
+            if value <= prior or value <= 0.0:
+                weighted.append(0.0)
+                continue
+            weight = 0.88 if index < low_end else (1.08 if index < mid_end else 1.16)
+            weighted.append(math.log((value + epsilon) / (prior + epsilon)) * value / (value + support_scale) * weight)
         top_count = max(3, count // 10)
-        top_flux = sum(sorted(weighted)[-top_count:]) / top_count
-        flux = mean_flux * 0.40 + top_flux * 0.60
-        band_means = [band_sums[i] / max(1, band_counts[i]) for i in range(3)]
-        dominant_band = max(range(3), key=band_means.__getitem__)
-
-        threshold = max(
-            _FLUX_MIN_THRESHOLD,
-            self._flux_mean + _FLUX_THRESHOLD_SIGMA * self._flux_dev,
-        )
-        onset_strength = 0.0
-        onset_band = dominant_band
-        if flux > threshold:
-            if not self._flux_peak_active:
-                self._flux_peak_active = True
-                self._flux_peak = flux
-                self._flux_peak_threshold = threshold
-                self._flux_peak_band = dominant_band
-                self._flux_peak_started = now
-            elif flux > self._flux_peak:
-                self._flux_peak = flux
-                self._flux_peak_band = dominant_band
-            peak_age = max(0.0, now - self._flux_peak_started)
-            if peak_age >= _FLUX_MAX_PEAK_AGE_S:
-                if now - self._last_flux_event_ts >= _FLUX_EVENT_REFRACTORY_S:
-                    excess = max(0.0, self._flux_peak - self._flux_peak_threshold)
-                    onset_strength = _clamp01(
-                        0.30 + excess / max(0.020, self._flux_peak_threshold * 2.2)
-                    )
-                    onset_band = self._flux_peak_band
-                    self._last_flux_event_ts = now
-                self._flux_peak_active = False
-        elif self._flux_peak_active:
-            peak_age = max(0.0, now - self._flux_peak_started)
-            if (
-                peak_age >= _FLUX_MIN_PEAK_AGE_S
-                and now - self._last_flux_event_ts >= _FLUX_EVENT_REFRACTORY_S
-            ):
-                excess = max(0.0, self._flux_peak - self._flux_peak_threshold)
-                onset_strength = _clamp01(
-                    0.30 + excess / max(0.020, self._flux_peak_threshold * 2.2)
-                )
-                onset_band = self._flux_peak_band
-                self._last_flux_event_ts = now
-            self._flux_peak_active = False
-
+        flux = sum(weighted) / count * 0.40 + sum(sorted(weighted)[-top_count:]) / top_count * 0.60
         if dt > 0.0:
-            mean_tau = _FLUX_MEAN_RISE_S if flux > self._flux_mean else _FLUX_MEAN_FALL_S
             old_mean = self._flux_mean
-            self._flux_mean = _ema(self._flux_mean, flux, dt, mean_tau)
-            self._flux_dev = _ema(
-                self._flux_dev, abs(flux - old_mean), dt, _FLUX_DEV_S
-            )
-        return onset_strength, onset_band, flux, threshold, spectrum_level
+            self._flux_mean = _ema(old_mean, flux, dt, _FLUX_MEAN_RISE_S if flux > old_mean else _FLUX_MEAN_FALL_S)
+            self._flux_dev = _ema(self._flux_dev, abs(flux - old_mean), dt, _FLUX_DEV_S)
+        return flux, threshold, spectrum_level
 
     def _trigger_tracer(self, *, now: float, strength: float, debounce: float = _TRACER_EVENT_DEBOUNCE_S) -> None:
         value = _clamp01(strength)
@@ -857,10 +955,12 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         analysis_spectrum: tuple[float, ...],
         event_scheduler: Any,
         parameters: FrozenFields,
+        analysis_fft_bins: int = 0,
     ) -> SphereResolvedFrame | None:
         """``musical_level`` is the transient bus's (loudness, presence) for this frame
-        (``BeatEngine.get_musical_level``), ``musical_intensity`` where the music sits in the
-        track's own dynamic range (``BeatEngine.get_musical_intensity``)."""
+        (``BeatEngine.get_musical_level``), ``musical_intensity`` how loud the passage is on the
+        fixed scale (``BeatEngine.get_musical_intensity``), ``analysis_fft_bins`` the block the
+        spectrum was analysed over (``BeatEngine.get_analysis_fft_bins``; 0: the reference block)."""
         if not isinstance(parameters, FrozenFields):
             raise TypeError("Sphere runtime requires configure-owned FrozenFields")
         for value, name in (
@@ -920,13 +1020,14 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._prev_spectrum = tuple(_bounded_nonnegative(value, 1.0e6) for value in analysis_spectrum) if active else ()
             self._flux_mean = 0.0
             self._flux_dev = 0.0
-            self._flux_peak_active = False
-            self._flux_peak = 0.0
-            self._flux_peak_threshold = 0.0
-            self._flux_peak_band = 1
-            self._flux_peak_started = now
-            self._last_flux_event_ts = -1.0e9
-            self._fragment_sequence = 0
+            self._lanes = [_LaneOnsets() for _ in LANES]
+            self._lanes_primed = False
+            self._last_big_ts = -1.0e9
+            self._sung = 0.0
+            self._phrase = -1
+            self._phrase_open = False
+            self._phrase_started = -1.0e9
+            self._phrase_heard = -1.0e9
             self._tracer_target_phase = 0.0
             self._tracer_impulse = 0.0
             self._last_tracer_event_ts = -1.0e9
@@ -948,7 +1049,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._fullness_floor = initial_fullness
             self._fullness_peak = initial_fullness
             self._fullness_initialized = bool(active)
-            self._last_packet_ts = -1.0e9
             self._source_active = active
             self._last_reward = 0.0
             self._intensity_now = 0.0
@@ -1017,8 +1117,11 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._incoming_gate_open = True
 
         if dt > 0.0:
-            for index, current in enumerate(self._section_targets):
-                self._section_targets[index] = _decay(current, dt, _SPHERE_SECTION_RELEASE_S)
+            for lane, zones in enumerate(LANE_ZONES):
+                kept = math.exp(-dt / _LANE_RELEASE_S[lane])
+                for zone in zones:
+                    eased = self._section_targets[zone] * kept
+                    self._section_targets[zone] = 0.0 if eased < 1.0e-5 else eased
             if self._incoming_blend < 1.0:
                 self._incoming_blend = min(
                     1.0,
@@ -1031,7 +1134,11 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._shape_slow = [0.5, 0.5]
             self._transient_slow = [0.0, 0.0, 0.0]
             self._prev_spectrum = ()
-            self._flux_peak_active = False
+            self._lanes_primed = False
+            for state in self._lanes:
+                state.restart()
+            self._sung = 0.0
+            self._phrase_open = False
             self._flux_mean = 0.0
             self._flux_dev = 0.0
             self._tracer_impulse = 0.0
@@ -1046,7 +1153,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             bass_activity = vocal_activity = 0.0
             gated_bass_activity = gated_vocal_activity = 0.0
             spectral_onset_strength = 0.0
-            spectral_onset_band = 1
             spectral_flux = spectral_threshold = spectrum_level = 0.0
             kick_event_strength = vocal_event_strength = snare_event_strength = 0.0
             onset_strength = 0.0
@@ -1070,7 +1176,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                     _bounded_nonnegative(transient.high, 3.0),
                 ]
                 self._prev_spectrum = tuple(_bounded_nonnegative(value, 1.0e6) for value in analysis_spectrum)
-                self._flux_peak_active = False
+                self._lanes_primed = False
                 self._flux_mean = 0.0
                 self._flux_dev = 0.0
                 initial_fullness = loudness_now
@@ -1090,17 +1196,12 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             vocal_activity = _motion_activity(self._vocal_fast, self._vocal_slow, _VOCAL_ACTIVITY_GAIN)
             gated_bass_activity = bass_activity * bass_presence_gate
             gated_vocal_activity = vocal_activity * vocal_presence_gate
-            (
-                spectral_onset_strength,
-                spectral_onset_band,
-                spectral_flux,
-                spectral_threshold,
-                spectrum_level,
-            ) = self._spectral_onset(
-                now=now,
-                dt=dt,
-                spectrum=analysis_spectrum,
-            )
+            analysis_spectrum = _clean_spectrum(analysis_spectrum)
+            spectral_flux, spectral_threshold, spectrum_level = self._spectral_flux(
+                dt=dt, spectrum=analysis_spectrum)
+            spectral_onset_strength = self._spectral_onset(
+                now=now, dt=dt, spectrum=analysis_spectrum, fft_bins=int(analysis_fft_bins),
+                loudness=level_loudness, intensity=intensity)
 
             kick_event_strength = _event_strength(
                 _consume_event(event_scheduler, "kick", max_age_s=0.28)
@@ -1151,54 +1252,37 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                     )
 
             vocal_response = max(0.0, min(1.35, float(parameters["sphere_vocal_response"])))
-            response_scale = vocal_response
-            candidates: list[tuple[float, str, float]] = []
-
+            # A typed event is its lane's onset, heard by the shared classifier: it joins the attack the
+            # spectrum already found or starts one. No lane waits for another.
+            typed = []
             if vocal_response > 0.0 and vocal_event_strength >= _TYPED_VOCAL_MIN_STRENGTH:
-                amplitude = (0.42 + 0.54 * math.sqrt(vocal_event_strength)) * response_scale
-                candidates.append((amplitude + 0.18, "vocal", amplitude))
-
-            # Generic fragmentation now follows a real onset-detection shape:
-            # half-wave spectral flux across the existing bar spectrum, adaptive
-            # threshold, then local peak-picking. Three-band rise latches were
-            # rejected by hardware because they re-armed on ordinary bass chatter.
-            if spectral_onset_strength > 0.0:
-                amplitude = 0.70 + 0.30 * math.sqrt(spectral_onset_strength)
-                candidates.append((amplitude + 0.15, "spectral", amplitude))
-
+                voice_lane = max(VOICE_LANES, key=lambda lane: self._lanes[lane].started)
+                typed.append((voice_lane, "vocal", 0.46 + 0.54 * math.sqrt(vocal_event_strength)))
             if kick_event_strength >= _TYPED_KICK_MIN_STRENGTH:
-                amplitude = 0.58 + 0.40 * math.sqrt(kick_event_strength)
-                candidates.append((amplitude + 0.22, "kick", amplitude))
-
+                typed.append((LOW, "kick", 0.55 + 0.45 * math.sqrt(kick_event_strength)))
             if snare_event_strength >= _TYPED_SNARE_MIN_STRENGTH:
-                amplitude = 0.44 + 0.46 * math.sqrt(snare_event_strength)
-                candidates.append((amplitude + 0.19, "snare", amplitude))
-
+                typed.append((SNAP, "snare", 0.46 + 0.54 * math.sqrt(snare_event_strength)))
             if onset_strength >= _ONSET_MIN_STRENGTH:
-                amplitude = 0.46 + 0.46 * math.sqrt(onset_strength)
-                candidates.append((amplitude + 0.16, "onset", amplitude))
+                kind = str(transient.onset_type)
+                typed.append((LOW if kind in ("kick", "bass") else SNAP if kind == "snare" else VOICE,
+                              "onset", 0.46 + 0.46 * math.sqrt(onset_strength)))
+            sources = ["spectral"] if spectral_onset_strength > 0.0 else []
+            for lane, source, strength in typed:
+                fresh = self._lane_onset(lane, now=now, strength=strength, gap=_ramp_interval(
+                    _LANE_QUIET_GAP_S[lane], _LANE_GAP_S[lane], intensity))
+                if fresh:
+                    sources.append(source)
 
+            sung = self._hear_voice(now=now, dt=dt, loudness=level_loudness) * musical
             # Authored acoustic floors are post-qualification admission gates.
-            # With their defaults, the accepted typed/onset event contract is identical.
             fragment_energy_floor = _clamp01(float(parameters.get("sphere_fragment_energy_floor", 0.0)))
-            if candidates and musical > 0.0 and intensity >= fragment_energy_floor:
-                _priority, packet_source, packet_amplitude = max(candidates, key=lambda item: item[0])
-                packet_amplitude *= reward
-                if packet_amplitude >= _PACKET_MIN_AMPLITUDE:
-                    packet_section = self._section_for_change(
-                        bass=bass_now,
-                        mid=mid_now,
-                        high=high_now,
-                        source=packet_source,
-                    )
-                    emitted = self._emit_packet(
-                        now=now,
-                        source=packet_source,
-                        section=packet_section,
-                        amplitude=packet_amplitude,
-                        min_interval=_ramp_interval(_PACKET_QUIET_INTERVAL_S, _PACKET_MIN_INTERVAL_S, intensity),
-                    )
-                    _ = emitted
+            if musical > 0.0 and intensity >= fragment_energy_floor:
+                self._move_lanes(now=now, reward=reward, sung=sung, vocal_response=vocal_response)
+                big = self._big_moment(now=now, loudness=level_loudness, reward=reward)
+                if reward >= _PACKET_MIN_AMPLITUDE:
+                    for source in (*sources, *(("big",) if big else ())):
+                        self._packets_since_diag += 1
+                        self._packet_sources_since_diag[source] += 1
 
             # Density and velocity are captured per cohort on its event frame.
             # They do not continuously modulate already travelling voxels.
@@ -1230,39 +1314,19 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                     self._intake_energy_slow, intake_energy, dt, _INTAKE_IMPACT_BASELINE_S
                 )
 
+            # The voice outranks the drums it arrives with (guide section 2C); the drums' blocks come with
+            # their next hit.
             incoming_candidates: list[tuple[float, str, int, float, float]] = []
-            if vocal_event_strength >= _INCOMING_VOCAL_MIN:
-                incoming_candidates.append((
-                    vocal_event_strength + 0.08,
-                    "vocal",
-                    self._section_for_change(bass=bass_now, mid=mid_now, high=high_now, source="vocal"),
-                    0.34 + 0.46 * math.sqrt(vocal_event_strength),
-                    vocal_event_strength,
-                ))
-            if kick_event_strength >= _INCOMING_KICK_MIN:
-                incoming_candidates.append((
-                    kick_event_strength + 0.12,
-                    "kick",
-                    self._section_for_change(bass=bass_now, mid=mid_now, high=high_now, source="kick"),
-                    0.38 + 0.42 * math.sqrt(kick_event_strength),
-                    kick_event_strength,
-                ))
-            if snare_event_strength >= _INCOMING_SNARE_MIN:
-                incoming_candidates.append((
-                    snare_event_strength + 0.10,
-                    "snare",
-                    self._section_for_change(bass=bass_now, mid=mid_now, high=high_now, source="snare"),
-                    0.30 + 0.38 * math.sqrt(snare_event_strength),
-                    snare_event_strength,
-                ))
-            if onset_strength >= _INCOMING_ONSET_MIN:
-                incoming_candidates.append((
-                    onset_strength + 0.06,
-                    "onset",
-                    self._section_for_change(bass=bass_now, mid=mid_now, high=high_now, source="onset"),
-                    0.26 + 0.38 * math.sqrt(onset_strength),
-                    onset_strength,
-                ))
+            for source, lane, event, least, priority, (floor, span) in (
+                    ("vocal", VOWEL, vocal_event_strength,
+                     _INCOMING_VOCAL_MIN, 1.0, (0.34, 0.46)),
+                    ("kick", LOW, kick_event_strength, _INCOMING_KICK_MIN, 0.12, (0.38, 0.42)),
+                    ("snare", SNAP, snare_event_strength, _INCOMING_SNARE_MIN, 0.10, (0.30, 0.38)),
+                    ("onset", AIR, onset_strength, _INCOMING_ONSET_MIN, 0.06, (0.26, 0.38))):
+                if event >= least:
+                    zone = self._phrase_places()[0] if lane == VOWEL else self._lane_place(lane)
+                    incoming_candidates.append((event + priority, source, zone,
+                                                floor + span * math.sqrt(event), event))
             particle_energy_floor = _clamp01(float(parameters.get(
                 "sphere_particle_energy_floor", _INCOMING_AUTHOR_FLOOR
             )))
@@ -1274,7 +1338,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             musically_present = musical > 0.0 and intensity >= particle_energy_floor
             if (incoming_candidates and authoring_presence and musically_present
                     and (self._incoming_gate_open or typed_force_gate)):
-                _incoming_priority, incoming_source, incoming_section, incoming_strength, event_confidence = max(
+                _incoming_priority, incoming_source, incoming_zone, incoming_strength, event_confidence = max(
                     incoming_candidates, key=lambda item: item[0]
                 )
                 # A softer-than-usual event earns a smaller, sparser, slower cohort.
@@ -1290,7 +1354,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                     incoming_density = 1.0
                 self._author_incoming(
                     now=now,
-                    section=incoming_section,
+                    zone=incoming_zone,
                     strength=incoming_strength,
                     density=incoming_density,
                     velocity_accent=motion_intensity if velocity_enabled else 0.0,
@@ -1302,11 +1366,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             elif not incoming_candidates:
                 self._last_intake_motion_intensity = 0.0
 
-            # Sustained passage weight follows the passage intensity (already relative to the
-            # track and fast up / gentle down). The live pre-AGC lane it used to read is clamped
-            # at 2.5 and pinned through ordinary music (80-95% of recorded frames), so the body
-            # barely grew between a verse and a chorus.
-            fullness = intensity
+            # Sustained passage weight follows the passage (fast up / gentle down): a loud one still
+            # breathes instead of holding the largest body.
+            fullness = _body_fullness(level_loudness, intensity)
             sustained_target = fullness
             if not self._fullness_initialized:
                 self._fullness_floor = fullness
@@ -1386,13 +1448,13 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 relative_fullness = _clamp01(self._sustained_drive)
                 # Do not let near-silence calibrate itself into a false top stage.
                 relative_fullness *= _smooth_gate(self._sustained_drive, 0.04, 0.16)
-                # Four visibly separated song-relative stages. The first three are
-                # graduated; the last remains deliberately hard so only a real
-                # sustained peak reaches the largest shell state.
-                stage0 = 0.16 * _smooth_gate(relative_fullness, 0.12, 0.30)
-                stage1 = 0.22 * _smooth_gate(relative_fullness, 0.30, 0.48)
-                stage2 = 0.27 * _smooth_gate(relative_fullness, 0.48, 0.68)
-                stage3 = 0.35 * _smooth_gate(relative_fullness, 0.76, 0.94)
+                # Four graduated stages, each beginning before the last one ends: a level
+                # between two stages would hold the body still however the music moved. The
+                # last stays hard to finish, so only the loudest music nears the largest shell.
+                stage0 = 0.16 * _smooth_gate(relative_fullness, 0.12, 0.34)
+                stage1 = 0.22 * _smooth_gate(relative_fullness, 0.26, 0.52)
+                stage2 = 0.27 * _smooth_gate(relative_fullness, 0.44, 0.72)
+                stage3 = 0.35 * _smooth_gate(relative_fullness, 0.58, 1.00)
                 staged_growth = _clamp01(stage0 + stage1 + stage2 + stage3)
                 size_target = max_growth * staged_growth
             else:
@@ -1453,6 +1515,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         interpolate_fragments = bool(parameters["sphere_fragment_interpolation_enabled"])
         if interpolate_fragments and dt > 0.0:
             for index, target in enumerate(self._section_targets):
+                if target == 0.0 and self._section_drives[index] < 1.0e-5:
+                    self._section_drives[index] = self._section_velocities[index] = 0.0
+                    continue
                 value, velocity = _critical_damp(
                     self._section_drives[index],
                     self._section_velocities[index],
@@ -1511,8 +1576,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         if is_viz_diagnostics_enabled() and now - self._last_diag_ts >= _DIAG_INTERVAL_S:
             logger.debug(
                 "[SPHERE_AUDIO] active=%s reactive=%.3f/%.3f/%.3f live=%.3f/%.3f/%.3f presence=%.3f/%.3f "
-                "activity=%.3f/%.3f spectrum=%.5f flux=%.4f threshold=%.4f spectral_evt=%.3f/%d crest=%.3f crest_bmh=%.3f/%.3f/%.3f shape=%.3f envelope=%.3f "
-                "events=%.3f/%.3f/%.3f onset=%.3f loudness=%.3f floor=%.3f peak=%.3f sustained=%.3f relative=%.3f stage=%.3f body=%.3f tracer=%.3f tracer_phase=%.3f tracer_target=%.3f tracer_remaining=%.3f rotation=%.3f target=%.3f velocity=%.4f phase=%.3f intake=%.3f gate=%s density=%.3f impact=%.3f motion=%.3f cohorts=%d in/out=%d/%d progress=%.3f-%.3f cohort_v=%.3f-%.3f incoming=%.3f/%d<-%d@%.2f section_target=%.3f section_visual=%.3f active_sections=%d packets=%d packet_src=%d/%d/%d/%d/%d "
+                "activity=%.3f/%.3f spectrum=%.5f flux=%.4f threshold=%.4f spectral_evt=%.3f crest=%.3f crest_bmh=%.3f/%.3f/%.3f shape=%.3f envelope=%.3f "
+                "events=%.3f/%.3f/%.3f onset=%.3f loudness=%.3f floor=%.3f peak=%.3f sustained=%.3f relative=%.3f stage=%.3f body=%.3f tracer=%.3f tracer_phase=%.3f tracer_target=%.3f tracer_remaining=%.3f rotation=%.3f target=%.3f velocity=%.4f phase=%.3f intake=%.3f gate=%s density=%.3f impact=%.3f motion=%.3f cohorts=%d in/out=%d/%d progress=%.3f-%.3f cohort_v=%.3f-%.3f incoming=%.3f/%d<-%d@%.2f section_target=%.3f section_visual=%.3f active_sections=%d packets=%d packet_src=%d/%d/%d/%d/%d/%d "
                 "musical=%.3f/%.3f standout=%.3f intensity=%.3f reward=%.3f",
                 active,
                 bass_now,
@@ -1529,7 +1594,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 spectral_flux,
                 spectral_threshold,
                 spectral_onset_strength,
-                spectral_onset_band,
                 crest_score,
                 crest_components[0],
                 crest_components[1],
@@ -1580,6 +1644,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 self._packet_sources_since_diag["kick"],
                 self._packet_sources_since_diag["snare"],
                 self._packet_sources_since_diag["onset"],
+                self._packet_sources_since_diag["big"],
                 level_loudness,
                 level_presence,
                 level_loudness / MUSICAL_USUAL_LOUDNESS,

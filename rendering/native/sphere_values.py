@@ -25,6 +25,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
+
 #: The Python programs' one block, named for the native text.
 PROGRAM = "sphere"
 #: The layers a frame draws with the one block (``_draw_scene_shadow``'s two, then the hero).
@@ -205,9 +207,8 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
 
     state = logical.mode_state
     parameters = state.parameters
-    count = min(8, len(state.section_drives))
-    drives = [0.0] * 8
-    for index in range(count):
+    drives = [0.0] * ZONE_COUNT
+    for index in range(min(ZONE_COUNT, len(state.section_drives))):
         drives[index] = _f32(max(0.0, min(1.0, float(state.section_drives[index]))))   # Python's float32 array
     # The renderer draws only while the content shows: at a content fade of 0 its host prepares instead
     # (``QuickVisualizerRenderHost.render``), so its wallpaper environment is not stepped there either.

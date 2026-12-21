@@ -63,14 +63,15 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
     )
 
     # Keep three different authorities deliberately separate:
-    # - Bubble's support-aware energy remains useful only for Sphere spatial
-    #   routing / whole-shell articulation;
+    # - Bubble's support-aware energy remains useful only for whole-shell
+    #   articulation (spin);
     # - unsmoothed live pre-AGC energy owns sustained body weight;
-    # - an immutable pre-shape/pre-AGC analysis spectrum owns generic onset
-    #   detection for fragmentation + tracer travel.
+    # - an immutable pre-shape/pre-AGC analysis spectrum, read as lanes by
+    #   frequency over its block, owns the zones' onsets + tracer travel.
     reactive_energy = _energy_state(None)
     presence_energy = _energy_state(None)
     analysis_spectrum: tuple[float, ...] = ()
+    analysis_fft_bins = 0
     # How much an event counts musically (the shared onset rule): the live pre-AGC lane above
     # is clamped and sits at its cap through ordinary music, so it cannot tell near-silence or a
     # quiet passage from a loud one; the transient bus's unclamped level and presence can.
@@ -106,6 +107,9 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
                 analysis_spectrum = tuple(float(value) for value in spectrum_getter())
             except Exception:
                 analysis_spectrum = ()
+        bins_getter = getattr(engine, "get_analysis_fft_bins", None)
+        if callable(bins_getter):
+            analysis_fft_bins = int(bins_getter())
     scheduler = None
     if source_is_current and engine is not None:
         getter = getattr(engine, "get_event_scheduler", None)
@@ -131,6 +135,7 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
         analysis_spectrum=analysis_spectrum,
         event_scheduler=scheduler,
         parameters=parameters,
+        analysis_fft_bins=analysis_fft_bins,
     )
     if resolved is None:
         if controller.peek_logical_mode_state("sphere") is not runtime:

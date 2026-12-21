@@ -1,0 +1,447 @@
+"""Voxel Sphere's surface on recorded music, voxel by voxel: python -m tools.visualizer_replay.sphere_zones --clip X.jsonl
+
+Replays whole songs through Sphere's production capture without a reset and asks of the *surface* (each of the shell's
+voxels, moved by the CPU mirror of the vertex stage: ``fragment_radial``, ``flow_state``) what a viewer would:
+
+* how much of it one reaction moves, and in how many separate places (``area``, ``places``);
+* how soon it answers the song's own onsets, and how many of them (``lag``, ``answered``; ``by_chance`` is the share
+  answered at the same onsets moved 0.37 s, so a surface that always moves cannot look attentive);
+* how large the largest single place of a reaction is (``largest``), and how the surface falls as the song's loudness
+  falls (``ebbs``) and where its crest stands against the loudness' (``fall``);
+* the share of time any zone sits near the highest drive the song reached, the body or the tracer near its ceiling, the
+  longest such stretch, and the share of time the body is parked at any one size (a ceiling in all but name);
+* how alike its distant places move (``alike``, lower is more distinct) and how well a place keeps to its own part of
+  the spectrum (``own_band``);
+* its contrast in the last third of the song against the first (``late``), beside the song's own (``song_late``);
+* the largest voxel step, jerk and opacity step between two frames (``step``, ``jerk``, ``pop``).
+
+Every lane comes from today's production DSP on the recording's own PCM (``ProductionLaneEngine``).
+The onsets are found from the analysis spectrum with hindsight (a centred smoothing), never by Sphere's own detector.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+FRAME_S = 1.0 / 90.0
+#: The song's onsets are looked for in three parts of the 33-band analysis spectrum (shares of it), each with the rise
+#: that counts as one on the analysis scale.
+PARTS = (("low", 0.0, 0.30, 0.55), ("mid", 0.30, 0.62, 0.45), ("high", 0.62, 1.0, 0.25))
+MOVED = 0.10            # a voxel has moved: this many shell radii
+ANSWER = 0.05           # a voxel answers an onset: this many radii beyond where it stood
+CEILING = 0.90
+
+
+# ------------------------------------------------------------------------------------------- the vertex stage's mirror
+
+def shell():
+    """(centres, unit directions, seeds, polarity) of the shell's voxels."""
+    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
+        VOXEL_INSTANCE_STRIDE_FLOATS, build_voxel_shell_instances)
+
+    rows = build_voxel_shell_instances().reshape(-1, VOXEL_INSTANCE_STRIDE_FLOATS).astype(np.float64)
+    centres = rows[:, :3]
+    return centres, centres / np.linalg.norm(centres, axis=1, keepdims=True), rows[:, 3], rows[:, 4]
+
+
+def smoothstep(low, high, x):
+    t = np.clip((np.asarray(x, float) - low) / (high - low), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def zone_weights(directions):
+    """(voxels, zones): each voxel's share of every zone, the shader's ``sectionField`` weights."""
+    from widgets.spotify_visualizer.sphere_zones import ZONE_CUT, ZONE_DIRECTIONS, ZONE_POWER
+
+    raw = np.maximum(0.0, directions @ np.array(ZONE_DIRECTIONS).T - ZONE_CUT) ** ZONE_POWER
+    return raw / raw.sum(1, keepdims=True)
+
+
+def fragment_radial(drives, weights, polarity, strength):
+    """(frames, voxels) radial travel of the fragmentation, in shell radii."""
+    local = np.clip(np.asarray(drives) @ weights.T, 0.0, 1.0)
+    return local * (0.68 * strength) * polarity * np.where(polarity > 0.0, 1.12, 0.72)
+
+
+def flow_selection(directions, seeds, zone, lane, density, amount):
+    """The shader's ``stableFlowSelection`` for one cohort."""
+    from widgets.spotify_visualizer.sphere_zones import FLOW_FAR, FLOW_NEAR, FLOW_REACH, ZONE_DIRECTIONS
+
+    x, y = directions[:, 0], directions[:, 1]
+    quadrant = (x < 0.0).astype(int) | ((y < 0.0).astype(int) << 1)
+    near = smoothstep(*FLOW_REACH, directions @ np.array(ZONE_DIRECTIONS[zone]))
+    admission = np.clip((FLOW_FAR + (FLOW_NEAR - FLOW_FAR) * near) * np.clip(density, 0, 1)
+                        * np.clip(amount, 0.25, 1.75), 0.0, 1.0)
+    return _picked(seeds, quadrant, lane, admission, x, y)
+
+
+def _picked(seeds, quadrant, lane, admission, x, y):
+    pick = np.mod(seeds * 19.371 + quadrant * 0.271 + 0.137, 1.0)
+    selected = pick >= 1.0 - admission
+    lanes = np.floor(np.mod(seeds * 43.117 + quadrant * 0.193 + 0.419, 1.0) * 4.0).astype(int) & 3
+    return selected * (lanes == lane) * (0.82 + 0.18 * smoothstep(0.0, 0.16, np.minimum(np.abs(x), np.abs(y))))
+
+
+def cohort_flow(cohort, selected, *, leave=True):
+    """(radial, base alpha) of one intake cohort (the outtake's replacement voxel only fades). ``leave``: the voxel
+    leaves its slot before it arrives from outside (the shader's ``intakeLeave``)."""
+    progress, velocity = cohort.progress, cohort.velocity_accent
+    gentle = progress * progress * (3.0 - 2.0 * progress)
+    travel = gentle + (1.0 - (1.0 - progress) ** 1.7 - gentle) * 0.18 * velocity
+    if cohort.outtake:
+        return np.zeros_like(selected), 1.0 + (smoothstep(0.08, 0.72, travel) - 1.0) * (selected > 0.001)
+    recoil = 0.15 * cohort.vocal_bounce * np.exp(-((progress - 0.70) / 0.115) ** 2)
+    remaining = float(np.clip(1.0 - travel + recoil, 0.0, 1.2))
+    floor = 0.018 + 0.042 * velocity
+    arrival = floor + (1.0 - floor) * smoothstep(0.02, 0.96 - 0.24 * velocity, progress)
+    arrival = arrival * (1.0 - smoothstep(1.0, 1.18, remaining))
+    if leave:
+        from widgets.spotify_visualizer.sphere_zones import INTAKE_LEAVE
+
+        if progress < INTAKE_LEAVE:
+            return np.zeros_like(selected), 1.0 - (selected > 0.001) * float(smoothstep(0.0, INTAKE_LEAVE, progress))
+        arrival = arrival * float(smoothstep(INTAKE_LEAVE, 2.0 * INTAKE_LEAVE, progress))
+    return selected * cohort.strength * remaining, 1.0 + (arrival - 1.0) * (selected > 0.001 if leave else selected)
+
+
+class Surface:
+    """The shell's motion over a run of frames: ``radial`` (fragmentation plus intake) and ``alpha``, (frames, voxels)."""
+
+    def __init__(self, states, *, weights=None, select=None, leave=True):
+        self.centres, self.directions, seeds, polarity = shell()
+        parameters = states[0].parameters
+        strength = float(parameters["sphere_fragment_strength"])
+        scale = 0.88 + 0.42 * float(np.clip(parameters["sphere_particle_distance"], 0.0, 4.5))
+        amount = float(parameters["sphere_particle_amount"])
+        weights = zone_weights(self.directions) if weights is None else weights
+        select = flow_selection if select is None else select
+        self.drives = np.array([state.section_drives for state in states])
+        self.fragments = fragment_radial(self.drives, weights, polarity, strength)
+        self.flow = np.zeros_like(self.fragments)
+        self.alpha = np.ones_like(self.fragments)
+        chosen: dict = {}
+        if bool(parameters["sphere_fade_incoming_blocks"]):
+            for index, state in enumerate(states):
+                for cohort in state.particle_cohorts:
+                    key = (cohort.section, cohort.lane, cohort.density)
+                    if key not in chosen:
+                        chosen[key] = select(self.directions, seeds, cohort.section, cohort.lane, cohort.density,
+                                             amount)
+                    radial, alpha = cohort_flow(cohort, chosen[key], leave=leave)
+                    self.flow[index] = np.maximum(self.flow[index], radial * scale)
+                    self.alpha[index] = np.minimum(self.alpha[index], alpha)
+        self.radial = self.fragments + self.flow
+        self.size = np.array([state.size_pulse for state in states])
+        self.size_ceiling = min(0.42, 0.040 + 0.150 * float(np.clip(parameters["sphere_size_response"], 0, 2.54)))
+        self.tracer = np.array([state.tracer_drive for state in states])
+
+
+# ------------------------------------------------------------------------------------------------- the song's own facts
+
+def smooth(values, sigma):
+    reach = int(np.ceil(3 * sigma))
+    kernel = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
+    kernel /= kernel.sum()
+    padded = np.pad(np.asarray(values, float), reach, mode="edge")
+    return np.convolve(padded, kernel, mode="valid")
+
+
+def onsets(level, threshold):
+    """Frames where ``level`` starts a rise of at least ``threshold`` (found with hindsight)."""
+    eased = smooth(level, 1.2)
+    found, index, count = [], 1, len(eased)
+    while index < count - 1:
+        if eased[index + 1] > eased[index]:
+            start = index
+            while index < count - 1 and eased[index + 1] > eased[index]:
+                index += 1
+            rise = eased[index] - eased[start]
+            if rise >= threshold and index - start <= 14:
+                begun = start + int(np.argmax(eased[start:index + 1] - eased[start] >= 0.15 * rise))
+                if not found or begun - found[-1] >= 9:
+                    found.append(begun)
+        index += 1
+    return np.array(found, int)
+
+
+def pcm_bands(history) -> tuple[float, float]:
+    """(voice 300-3400 Hz over the newest 1024 samples, bass 30-150 Hz over the newest 2048) of a frame's own PCM,
+    log1p of the energy (guide section 2C's reference, on a shorter window: 21 ms of delay less)."""
+    if history is None:
+        return 0.0, 0.0
+    pcm = np.frombuffer(history.pcm_f32le, dtype="<f4")
+    if len(pcm) < 2048:
+        return 0.0, 0.0
+    out = []
+    for low, high, count in ((300.0, 3400.0, 1024), (30.0, 150.0, 2048)):
+        power = np.abs(np.fft.rfft(pcm[-count:] * np.hanning(count))) ** 2
+        freqs = np.fft.rfftfreq(count, 1.0 / history.sample_rate)
+        out.append(float(np.log1p(power[(freqs >= low) & (freqs <= high)].sum())))
+    return tuple(out)
+
+
+def song_facts(ticks, pcm=None):
+    """``ticks``: one (spectrum, loudness) per frame; ``pcm``: one ``pcm_bands`` per frame (the vocal score)."""
+    width = max(len(spectrum) for spectrum, _loud in ticks)
+    spectrum = np.array([s if len(s) == width else (0.0,) * width for s, _loud in ticks])
+    loud = np.array([loud for _s, loud in ticks])
+    parts = {}
+    for name, low, high, threshold in PARTS:
+        level = spectrum[:, int(low * width):max(int(low * width) + 1, int(high * width))].mean(1)
+        parts[name] = (level, onsets(level, threshold))
+    return {"loud": loud, "envelope": smooth(loud, 4.0), "parts": parts, "pcm": None if pcm is None else np.array(pcm)}
+
+
+# ---------------------------------------------------------------------------------------------------------- the measures
+
+def _groups(moved, adjacency):
+    """The sizes of the separate places (two voxels or more) the moved voxels form."""
+    left, sizes = set(np.flatnonzero(moved)), []
+    while left:
+        stack, size = [left.pop()], 0
+        while stack:
+            size += 1
+            near = adjacency[stack.pop()] & left
+            left -= near
+            stack.extend(near)
+        if size >= 2:
+            sizes.append(size)
+    return sizes
+
+
+def _runs(mask):
+    longest = current = 0
+    for value in mask:
+        current = current + 1 if value else 0
+        longest = max(longest, current)
+    return longest * FRAME_S
+
+
+def _lags(marks, radial, shift=0, reach=18):
+    """Frames from each onset until the surface answers it (None: not within 0.2 s)."""
+    out = []
+    for mark in marks + shift:
+        if mark < 1 or mark + reach >= len(radial):
+            continue
+        risen = (np.abs(radial[mark:mark + reach]) - np.abs(radial[mark - 1])).max(1) > ANSWER
+        out.append(int(np.argmax(risen)) if risen.any() else None)
+    return out
+
+
+def _locked(marks, rise, reach=27):
+    """(reaction, ms to half of it): the surface's outward motion averaged over every onset, its peak over the
+    motion's own mean (1: moves no more at an onset than at any other time)."""
+    marks = [m for m in marks if 9 <= m < len(rise) - reach]
+    if not marks or rise.mean() <= 0.0:
+        return 0.0, float("nan")
+    trace = np.mean([rise[m - 9:m + reach] for m in marks], axis=0) / rise.mean()
+    rest, after = float(np.median(trace[:9])), trace[9:]
+    peak = int(np.argmax(after))
+    level = rest + 0.5 * (after[peak] - rest)
+    return float(after[peak]), int(np.argmax(after >= level)) * 1000.0 * FRAME_S
+
+
+def _follow_lag(signal, motion, reach=27):
+    """(best correlation, its lag in ms) of a surface motion behind a signal."""
+    fits = [np.corrcoef(signal[:len(signal) - k], motion[k:])[0, 1] for k in range(reach)]
+    return float(np.max(fits)), int(np.argmax(fits)) * 1000.0 * FRAME_S
+
+
+def vocal_measures(size, pcm) -> dict:
+    """The voice's own places: the quarter of the shell that follows the PCM voice best (found per song with
+    hindsight, the same way whatever the zones are), scored on the voice and while the bass is loud."""
+    voice, bass = smooth(pcm[:, 0], 4.0), smooth(pcm[:, 1], 4.0)
+    moved = np.array([smooth(column, 4.0) for column in size.T])
+    lagged = 4
+    fit = np.array([np.corrcoef(voice[:-lagged], column[lagged:])[0, 1] if column.std() > 1e-6 else -1.0
+                    for column in moved])
+    own = np.argsort(fit)[-(size.shape[1] // 4):]
+    place = moved[own].mean(0)
+    out = {}
+    out["voice_r"], out["voice_ms"] = _follow_lag(voice, place)
+    onset = onsets(pcm[:, 0], 0.9)
+    out["voice_onset"], out["voice_onset_ms"] = _locked(onset, np.maximum(0.0, np.gradient(size[:, own].mean(1))))
+    loud = bass >= np.percentile(bass, 67)
+    out["voice_r_bass"] = float(np.corrcoef(voice[:-lagged][loud[:-lagged]], place[lagged:][loud[:-lagged]])[0, 1])
+    out["voice_move_bass"] = _contrast(place[loud])
+    clean = place[lagged:] - np.polyval(np.polyfit(bass[:-lagged], place[lagged:], 1), bass[:-lagged])
+    rest = voice[:-lagged] - np.polyval(np.polyfit(bass[:-lagged], voice[:-lagged], 1), bass[:-lagged])
+    out["voice_r_free"] = float(np.corrcoef(rest, clean)[0, 1])
+    return out
+
+
+def _contrast(values):
+    return float(np.percentile(values, 90) - np.percentile(values, 10))
+
+
+def measure(surface: Surface, facts) -> dict:
+    radial = surface.fragments
+    size = np.abs(radial)
+    frames = len(radial)
+    centres = surface.centres * 5.0
+    distance = np.linalg.norm(centres[:, None] - centres[None], axis=2)
+    adjacency = [set(np.flatnonzero((row > 0) & (row < 1.8))) for row in distance]
+    # Reactions: the moments the most voxels are on their way out (their travel over the next 0.1 s).
+    ahead = size[9:] - size[:-9]
+    rising = (ahead > MOVED).sum(1)
+    peaks = [i for i in range(2, len(rising) - 2) if rising[i] >= 2 and rising[i] == rising[max(0, i - 7):i + 8].max()
+             and rising[i] > rising[i - 1]]
+    area = [rising[i] / size.shape[1] for i in peaks]
+    places = [_groups(ahead[i] > MOVED, adjacency) for i in peaks]
+    largest = [max(sizes, default=0) / size.shape[1] for sizes in places]
+    seconds = frames * FRAME_S
+    out = {"reactions_per_s": len(peaks) / seconds,
+           "area_median": float(np.median(area)) if area else 0.0,
+           "area_p95": float(np.percentile(area, 95)) if area else 0.0,
+           "places": float(np.mean([len(sizes) for sizes in places])) if places else 0.0,
+           "largest_median": float(np.median(largest)) if places else 0.0,
+           "largest_p95": float(np.percentile(largest, 95)) if places else 0.0,
+           "surface_in_motion": float((size > MOVED).mean()),
+           "surface_visited": float(((size > 2 * MOVED).mean(0) > 0.02).mean())}
+    # The song's onsets.
+    lags, chance, by_part = [], [], {}
+    for name, (_level, marks) in facts["parts"].items():
+        mine = _lags(marks, surface.radial)
+        lags += mine
+        chance += _lags(marks, surface.radial, shift=33)
+        got = [v for v in mine if v is not None]
+        by_part[name] = [len(mine), len(got) / max(1, len(mine)), float(np.median(got)) * 1000 * FRAME_S if got else None]
+    got = [v for v in lags if v is not None]
+    out.update(onsets=len(lags), answered=len(got) / max(1, len(lags)),
+               by_chance=sum(v is not None for v in chance) / max(1, len(chance)),
+               lag_ms=float(np.median(got)) * 1000 * FRAME_S if got else float("nan"),
+               lag_p90_ms=float(np.percentile(got, 90)) * 1000 * FRAME_S if got else float("nan"), parts=by_part)
+    rise = np.maximum(0.0, np.gradient(size.mean(1)))
+    marks = np.sort(np.concatenate([marks for _level, marks in facts["parts"].values()]))
+    out["locked"], out["locked_ms"] = _locked(marks, rise)
+    if facts.get("pcm") is not None:
+        out.update(vocal_measures(size, facts["pcm"]))
+    # The falls: after a loudness crest, when the surface's own crest passes.
+    mean = smooth(size.mean(1), 1.0)
+    envelope, falls = facts["envelope"], []
+    for i in range(20, frames - 40):
+        if envelope[i] == envelope[i - 12:i + 13].max() and envelope[i] - envelope[i:i + 36].min() > 0.3 * envelope[i]:
+            window = mean[i - 9:i + 28]
+            if window.max() > 0.01:
+                falls.append(int(np.argmax(window)) - 9)
+    out["falls"] = len(falls)
+    out["fall_ms"] = float(np.median(falls)) * 1000 * FRAME_S if falls else float("nan")
+    flux = np.maximum(0.0, np.gradient(envelope))
+    motion = np.maximum(0.0, np.gradient(mean))
+    lead = [np.corrcoef(flux[:frames - k], motion[k:])[0, 1] for k in range(0, 23)]
+    out["follows"], out["follows_ms"] = float(np.max(lead)), float(np.argmax(lead)) * 1000 * FRAME_S
+    ebb, sink = np.maximum(0.0, -np.gradient(envelope)), np.maximum(0.0, -np.gradient(mean))
+    out["ebbs"], out["ebbs_ms"] = _follow_lag(ebb, sink)
+    # Ceilings.
+    # A zone is held high within 10% of the highest drive this song reached, wherever its limit lies; the body
+    # is parked where it spends the most time (a fortieth of its range), ceiling or not.
+    pinned = surface.drives >= CEILING * surface.drives.max()
+    parked = np.histogram(surface.size, bins=40, range=(0.0, surface.size_ceiling))[0].max() / frames
+    out.update(body_parked=float(parked), zone_max=float(surface.drives.max()), zone_pinned=float(pinned.any(1).mean()),
+               zone_pinned_run_s=max(_runs(column) for column in pinned.T),
+               body_pinned=float((surface.size >= CEILING * surface.size_ceiling).mean()),
+               body_pinned_run_s=_runs(surface.size >= CEILING * surface.size_ceiling),
+               body_p10=float(np.percentile(surface.size, 10)), body_p90=float(np.percentile(surface.size, 90)),
+               tracer_pinned=float((surface.tracer >= CEILING).mean()))
+    # Distinctness: fixed probe patches (the lattice's 26 principal directions), whatever the zones are.
+    probes = np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z], float)
+    probes /= np.linalg.norm(probes, axis=1, keepdims=True)
+    near = (surface.directions @ probes.T) > 0.94
+    patches = np.array([size[:, column].mean(1) for column in near.T])
+    live = patches.std(1) > 1e-6
+    together = np.corrcoef(patches[live]) if live.sum() > 1 else np.ones((1, 1))
+    apart = (probes[live] @ probes[live].T) < 0.3
+    out["alike"] = float(together[apart].mean()) if apart.any() else 1.0
+    rises = [np.maximum(0.0, np.gradient(smooth(level, 1.5))) for level, _marks in facts["parts"].values()]
+    own = []
+    for patch in patches[live]:
+        moving = np.maximum(0.0, np.gradient(patch))
+        fits = sorted(max(np.corrcoef(rise[:frames - k], moving[k:])[0, 1] for k in range(1, 12)) for rise in rises)
+        own.append(fits[-1] - np.mean(fits[:-1]))
+    out["own_band"] = float(np.mean(own)) if own else 0.0
+    # Late against early.
+    third = frames // 3
+    out["late"] = _contrast(mean[-third:]) / max(1e-9, _contrast(mean[:third]))
+    out["song_late"] = _contrast(envelope[-third:]) / max(1e-9, _contrast(envelope[:third]))
+    # Smoothness: what is seen (a voxel hidden at its launch may move freely).
+    seen = np.minimum(surface.alpha[1:], surface.alpha[:-1]) > 0.10
+    steps = np.abs(np.diff(surface.radial, axis=0)) * seen
+    jerk = np.abs(np.diff(surface.fragments, n=3, axis=0))
+    out.update(step_max=float(steps.max()), step_p999=float(np.percentile(steps, 99.9)),
+               jerk_p999=float(np.percentile(jerk, 99.9)), pop_max=float(np.abs(np.diff(surface.alpha, axis=0)).max()),
+               travel_p99=float(np.percentile(size, 99)), travel_mean=float(size.mean()))
+    return out
+
+
+ROWS = (("reactions_per_s", "reactions/s", "{:.1f}"), ("area_median", "area per reaction, median", "{:.1%}"),
+        ("area_p95", "area per reaction, p95", "{:.1%}"), ("places", "separate places", "{:.1f}"),
+        ("largest_median", "largest single place, median", "{:.1%}"), ("largest_p95", "  its p95", "{:.1%}"),
+        ("surface_in_motion", "surface in motion", "{:.1%}"), ("surface_visited", "surface visited", "{:.0%}"),
+        ("answered", "onsets answered", "{:.0%}"), ("by_chance", "  answered by chance", "{:.0%}"),
+        ("lag_ms", "onset lag, median ms", "{:.0f}"), ("lag_p90_ms", "onset lag, p90 ms", "{:.0f}"),
+        ("locked", "reaction at an onset (x mean)", "{:.2f}"), ("locked_ms", "  ms to half of it", "{:.0f}"),
+        ("voice_r", "voice places follow voice (r)", "{:.2f}"), ("voice_ms", "  at a lag of ms", "{:.0f}"),
+        ("voice_onset", "voice places at its onsets (x)", "{:.2f}"), ("voice_onset_ms", "  ms to half of it", "{:.0f}"),
+        ("voice_r_bass", "  r while the bass is loud", "{:.2f}"), ("voice_r_free", "  r with the bass removed", "{:.2f}"),
+        ("voice_move_bass", "  their motion then (radii)", "{:.3f}"),
+        ("follows", "follows the loudness (r)", "{:.2f}"), ("follows_ms", "  at a lag of ms", "{:.0f}"),
+        ("ebbs", "falls as the loudness falls (r)", "{:.2f}"), ("ebbs_ms", "  at a lag of ms", "{:.0f}"),
+        ("fall_ms", "crest behind the song's, ms", "{:.0f}"), ("zone_max", "highest zone drive", "{:.2f}"),
+        ("zone_pinned", "a zone near that height", "{:.1%}"),
+        ("zone_pinned_run_s", "  longest stretch of one s", "{:.2f}"),
+        ("body_pinned", "body at its ceiling", "{:.1%}"), ("body_pinned_run_s", "  longest stretch s", "{:.2f}"),
+        ("body_parked", "body parked at one size", "{:.1%}"),
+        ("body_p10", "body growth p10", "{:.3f}"), ("body_p90", "body growth p90", "{:.3f}"),
+        ("tracer_pinned", "tracer at its ceiling", "{:.1%}"),
+        ("alike", "distant places alike (r)", "{:.2f}"), ("own_band", "keeps to its own band (dr)", "{:.3f}"),
+        ("late", "late/early contrast", "{:.2f}"), ("song_late", "  the song's own", "{:.2f}"),
+        ("step_max", "largest voxel step", "{:.3f}"), ("step_p999", "voxel step p99.9", "{:.3f}"),
+        ("jerk_p999", "jerk p99.9", "{:.3f}"), ("pop_max", "largest opacity step", "{:.2f}"),
+        ("travel_mean", "mean travel (radii)", "{:.3f}"), ("travel_p99", "travel p99 (radii)", "{:.2f}"))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--clip", type=Path, nargs="+", required=True, help="schema 2 recordings (.jsonl)")
+    parser.add_argument("--preset", type=int, default=1, help="the curated preset's index")
+    parser.add_argument("--recorded-lanes", action="store_true",
+                        help="the lanes as they were recorded, not today's production DSP on the recording's PCM")
+    parser.add_argument("--json", type=Path, help="write the measures here (under .artifacts/evidence)")
+    args = parser.parse_args()
+    from PySide6.QtCore import QCoreApplication
+
+    QCoreApplication.instance() or QCoreApplication([])
+    from tools import artifact_paths
+    from widgets.spotify_visualizer.feature_frame import load_jsonl
+    from widgets.spotify_visualizer.feature_replay import ProductionLaneEngine, ReplayBeatEngine
+
+    from .driver import replay_clip
+
+    output = None if args.json is None else artifact_paths.checked_output(args.json)
+    found = {}
+    for path in args.clip:
+        clip = load_jsonl(path)
+        heard: list = []
+
+        class Engine(ReplayBeatEngine if args.recorded_lanes else ProductionLaneEngine):
+            def accept_feature_frame(self, feature):
+                accepted = super().accept_feature_frame(feature)
+                heard.append((tuple(self.get_pre_agc_analysis_spectrum()), self.get_musical_level()[0]))
+                return accepted
+
+        series = replay_clip(clip, "sphere", preset=args.preset, engine_class=Engine)["logical_series"]
+        facts = song_facts(heard,
+                           [pcm_bands(frame.capture_history) for frame in clip.frames])
+        found[path.stem] = measure(Surface([logical.mode_state for logical in series]), facts)
+        print(f"== {path.stem}")
+        for key, label, form in ROWS:
+            print(f"  {label:30s} {form.format(found[path.stem][key])}")
+    if output is not None:
+        output.write_text(json.dumps(found, indent=1), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

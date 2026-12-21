@@ -1,0 +1,290 @@
+"""Voxel Sphere's zones: each part of the music moves its own small places, the voice always answered, nothing held at
+the end of its travel (``widgets/spotify_visualizer/sphere_zones.py``, ``sphere_frame_runtime.py``)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from tools.visualizer_replay.sphere_zones import fragment_radial, shell, zone_weights
+from widgets.spotify_visualizer import sphere_zones as zones
+from widgets.spotify_visualizer.render_state import FrozenFields, VisualizerEnergyState, VisualizerTransientState
+from widgets.spotify_visualizer.sphere_frame_runtime import _LANE_RISE, SphereFrameRuntime
+
+FRAME = 1.0 / 90.0
+BANDS = 33
+_CENTRES, DIRECTIONS, _SEEDS, POLARITY = shell()
+WEIGHTS = zone_weights(DIRECTIONS)
+QUIET = (0.5,) * BANDS
+
+
+@dataclass
+class _Event:
+    strength: float
+
+
+class _Kicks:
+    def __init__(self, strength):
+        self._strength = strength
+
+    def consume_next(self, name, *, max_age_s):
+        return _Event(self._strength) if name == "kick" else None
+
+
+class _Song:
+    """Sphere's runtime fed one spectrum per frame at 90 Hz."""
+
+    def __init__(self, *, interpolated=False):
+        self.runtime, self.now = SphereFrameRuntime(), 10.0
+        self.parameters = FrozenFields(tuple(sorted({
+            "sphere_vocal_response": 1.0, "sphere_base_rotation_speed": 0.026, "sphere_rotation_speed": 0.32,
+            "sphere_size_response": 2.54, "sphere_light_tracer_enabled": True,
+            "sphere_fragment_interpolation_enabled": interpolated, "sphere_incoming_density_response_enabled": True,
+            "sphere_incoming_transient_velocity_enabled": True, "sphere_particle_outtake_enabled": False}.items())))
+
+    def step(self, spectrum=QUIET, *, loudness=11.0, intensity=1.0, kick=0.0):
+        self.now += FRAME
+        band = VisualizerEnergyState(bass=0.5, mid=0.5, high=0.3, overall=0.45)
+        live = VisualizerEnergyState(bass=2.0, mid=2.0, high=1.0, overall=1.7)
+        return self.runtime.resolve(
+            now_ts=self.now, runtime_generation=1, engine_generation=1, activation_id=1, source_active=True,
+            energy=band, reactive_energy=band, presence_energy=live, musical_level=(loudness, 1.0),
+            musical_intensity=intensity, transient=VisualizerTransientState(), analysis_spectrum=tuple(spectrum),
+            event_scheduler=_Kicks(kick) if kick else None, parameters=self.parameters)
+
+    def settle(self, spectrum=QUIET, seconds=1.0):
+        for _ in range(int(seconds / FRAME)):
+            frame = self.step(spectrum)
+        return frame
+
+
+def _sound(*lanes, level=3.0, rest=0.5):
+    """A spectrum with these lanes sounding at ``level``."""
+    spectrum = [rest] * BANDS
+    for lane in lanes:
+        first, stop = zones.lane_bands(BANDS, 0)[lane]
+        spectrum[first:stop] = [level] * (stop - first)
+    return tuple(spectrum)
+
+
+def _struck(*lanes, times=6.0, rest=0.5):
+    """These lanes struck equally hard: each rises this many times what it takes to be an onset there."""
+    spectrum = [rest] * BANDS
+    for lane in lanes:
+        first, stop = zones.lane_bands(BANDS, 0)[lane]
+        spectrum[first:stop] = [rest + times * _LANE_RISE[lane]] * (stop - first)
+    return tuple(spectrum)
+
+
+def _moved(frame):
+    """The voxels a frame's drives have pushed out by a tenth of the shell's radius or more."""
+    return np.abs(fragment_radial([frame.section_drives], WEIGHTS, POLARITY, 1.0)[0]) > 0.10
+
+
+def _peak(song, spectrum, frames=8, **kwargs):
+    return max((song.step(spectrum, **kwargs) for _ in range(frames)), key=lambda frame: _moved(frame).sum())
+
+
+# --------------------------------------------------------------------------------------------------- the map
+
+def test_the_zones_cover_the_shell_without_seams_and_every_lane_is_spread_over_it():
+    assert np.isfinite(WEIGHTS).all() and np.allclose(WEIGHTS.sum(1), 1.0)
+    assert sorted(zone for lane in zones.LANE_ZONES for zone in lane) == list(range(zones.ZONE_COUNT))
+    # Neighbouring voxels never take very different zones: no seam where two places meet.
+    near = DIRECTIONS @ DIRECTIONS.T > np.cos(np.radians(12.0))
+    first, second = np.nonzero(np.triu(near, 1))
+    assert len(first) > 100
+    assert (np.abs(WEIGHTS[first] - WEIGHTS[second]).sum(1) / 2).max() < 0.75
+    for lane in zones.LANE_ZONES:
+        assert zones.alignment(lane[0], lane[1]) < -0.5                     # the next place is across the shell
+        directions = np.array(zones.ZONE_DIRECTIONS)[list(lane)]
+        views = np.array(zones.ZONE_DIRECTIONS)
+        assert ((views @ directions.T).max(1) > 0.15).all()                 # some of it faces any viewer
+    assert sum(len(zones.LANE_ZONES[lane]) for lane in zones.VOICE_LANES) >= zones.ZONE_COUNT // 2
+
+
+def test_a_lane_keeps_its_music_when_the_analysis_block_changes():
+    from widgets.spotify_visualizer.raw_audio_scale import analysis_band_centres
+
+    for count in (17, 33, 64):
+        for bins in (128, 256, 512):
+            centres = analysis_band_centres(count, bins)
+            for (first, stop), (name, low, high, _zones) in zip(zones.lane_bands(count, bins), zones.LANES):
+                assert stop > first, (name, count, bins)
+                inside = centres[first:stop]
+                if name == "low":                       # a short block's first bin already lies above its limit
+                    assert first == 0 and all(centre < high or centre == centres[0] for centre in inside)
+                else:
+                    assert all(low <= centre < high and centre > centres[0] for centre in inside)
+    for bins in (0, 64):                                # unknown, and the shortest block: no band in two lanes
+        taken = [band for first, stop in zones.lane_bands(33, bins) for band in range(first, stop)]
+        assert sorted(taken) == list(range(33))
+
+
+# ------------------------------------------------------------------------------------------------- the reactions
+
+def test_each_part_of_the_music_answers_at_once_in_its_own_small_places():
+    places = {}
+    for lane in range(len(zones.LANES)):
+        song = _Song()
+        assert max(song.settle().section_drives) == 0.0
+        first = song.step(_sound(lane))
+        assert max(first.section_drives) > 0.10                             # in the very frame it is heard
+        peak = _peak(song, _sound(lane))
+        lit = {zone for zone, drive in enumerate(peak.section_drives) if drive > 0.10}
+        assert lit and all(zones.ZONE_LANES[zone] == lane for zone in lit), zones.LANES[lane][0]
+        assert 0.0 < _moved(peak).mean() < 0.15
+        places[lane] = lit
+    assert len(set().union(*places.values())) == sum(map(len, places.values()))
+
+
+def test_the_next_hit_moves_another_place():
+    song, seen = _Song(), []
+    song.settle()
+    for _ in range(4):
+        peak = _peak(song, _sound(zones.LOW))
+        seen.append(int(np.argmax(peak.section_drives)))
+        song.settle(seconds=0.4)
+    assert len(set(seen)) == 4
+
+
+def test_sounds_that_strike_together_move_places_apart():
+    song = _Song()
+    song.settle()
+    for _ in range(6):
+        peak = _peak(song, _struck(zones.LOW, zones.SNAP))
+        lit = [zone for zone, drive in enumerate(peak.section_drives) if drive > 0.3]
+        assert len(lit) >= 2
+        assert max(zones.alignment(a, b) for a in lit for b in lit if a != b) < 0.5
+        song.settle(seconds=0.4)
+
+
+def test_loud_bass_and_kicks_never_take_the_voices_places_or_its_turn():
+    def sing(bass):
+        song = _Song()
+        rest = _sound(zones.LOW, level=4.5) if bass else QUIET
+        voice = _sound(*((zones.LOW, zones.VOWEL) if bass else (zones.VOWEL,)), level=4.5 if bass else 3.0)
+        voice = tuple(min(value, 3.0) if zones.lane_bands(BANDS, 0)[zones.VOWEL][0] <= band else value
+                      for band, value in enumerate(voice))
+        # Kicks up to the very frame before the voice starts.
+        for index in range(90):
+            song.step(rest, kick=1.0 if bass and index % 9 == 8 else 0.0)
+        frames = [song.step(voice, kick=1.0 if bass and index % 9 == 0 else 0.0) for index in range(18)]
+        own = list(zones.LANE_ZONES[zones.VOWEL])
+        heard = [max(frame.section_drives[zone] for zone in own) for frame in frames]
+        return heard[0], max(heard)
+
+    (alone_first, alone), (over_first, over) = sing(False), sing(True)
+    assert alone > 0.4 and over > 0.9 * alone
+    assert alone_first > 0.10 and over_first > 0.10
+
+
+def test_singing_rises_and_falls_with_the_voice_and_a_held_note_eases():
+    song = _Song()
+    song.settle()
+    own = list(zones.LANE_ZONES[zones.VOWEL])
+
+    def sung(level, seconds):
+        frames = [song.step(_sound(zones.VOWEL, level=level)) for _ in range(int(seconds / FRAME))]
+        return [max(frame.section_drives[zone] for zone in own) for frame in frames]
+
+    loud = sung(3.2, 0.8)
+    soft = sung(1.6, 0.6)
+    assert 0.05 < soft[-1] < 0.6 * loud[-1]                                 # it follows the voice down
+    louder = sung(3.2, 0.5)
+    assert louder[-1] > 1.5 * soft[-1]                                      # and up again
+    held = sung(3.2, 6.0)
+    assert held[-1] < 0.4 * louder[-1]                                      # one held note does not hold its place out
+    assert all(b <= a + 1e-6 for a, b in zip(held[20:], held[21:]))
+    sung(0.5, 0.6)
+    assert max(song.step().section_drives) < 0.05                           # silence of the voice sends it home
+
+
+# --------------------------------------------------------------------------------------------- never at the end of its travel
+
+def test_nothing_is_held_at_its_ceiling_through_a_long_loud_passage():
+    song = _Song(interpolated=True)
+    rng = np.random.default_rng(7)
+    drives, sizes = [], []
+    for index in range(90 * 24):
+        beat, phrase = index % 30, (index // 200) % 2
+        spectrum = np.array(QUIET) + 2.6
+        for lane, (first, stop) in enumerate(zones.lane_bands(BANDS, 0)):
+            if (index + 7 * lane) % 30 < 5:
+                spectrum[first:stop] += 6.0 * _LANE_RISE[lane]
+        spectrum += rng.uniform(0.0, 0.3, BANDS)
+        loud = 15.0 + 2.0 * phrase + (1.0 if beat < 5 else 0.0)
+        frame = song.step(spectrum, loudness=loud, kick=1.0 if beat == 0 else 0.0)
+        drives.append(frame.section_drives)
+        sizes.append(frame.size_pulse)
+    drives, sizes = np.array(drives[270:]), np.array(sizes[270:])
+    assert drives.max() > 0.6
+    high = drives >= 0.9 * drives.max()
+    longest = max(max((len(run) for run in "".join("1" if on else "0" for on in column).split("0")), default=0)
+                  for column in high.T)
+    assert longest * FRAME < 0.35
+    assert (sizes < 0.9 * 0.42).all()
+    assert sizes.max() - sizes.min() > 0.02                                 # loud music still moves the body
+
+
+def test_louder_music_has_a_fuller_body_all_the_way_up():
+    sizes = []
+    for loudness, intensity in ((4.0, 0.2), (7.0, 0.5), (8.5, 0.65), (10.0, 0.9), (11.5, 1.0), (13.0, 1.0),
+                                (15.0, 1.0), (17.0, 1.0)):
+        song = _Song()
+        for _ in range(90 * 6):
+            frame = song.step(loudness=loudness, intensity=intensity)
+        sizes.append(frame.size_pulse)
+    assert all(later > earlier + 0.008 for earlier, later in zip(sizes, sizes[1:]))
+
+
+def test_a_whole_side_moves_only_at_a_rare_big_moment():
+    everything = _struck(*range(len(zones.LANES)))
+    song, areas = _Song(), []
+    song.settle()
+    for _ in range(20):                                                     # a tutti every 0.6 s for 12 s
+        areas.append(_moved(_peak(song, everything, frames=10, loudness=16.0)).mean())
+        song.settle(seconds=0.5)
+    big = [area > 0.30 for area in areas]
+    assert big[0] and 1 < sum(big) <= 3
+    quieter = _Song()
+    quieter.settle()
+    assert _moved(_peak(quieter, everything, frames=10, loudness=9.0)).mean() < 0.30
+
+
+def test_the_places_move_out_and_home_without_a_jump():
+    song = _Song(interpolated=True)
+    trace = [song.settle().section_drives]
+    trace += [song.step(_sound(zones.VOWEL, zones.LOW, level=4.0) if index < 12 else QUIET).section_drives
+              for index in range(120)]
+    steps = np.diff(np.array(trace), axis=0)
+    assert np.max(trace) > 0.5
+    assert steps.max() < 0.30 and steps.min() > -0.08                       # fast out, gentle home
+
+
+def test_an_arriving_block_never_blinks_off_the_shell():
+    """An intake's voxel fades out of its slot, jumps outward unseen, and fades in on its way home."""
+    from tools.visualizer_replay.sphere_zones import cohort_flow, flow_selection
+    from widgets.spotify_visualizer.render_state import SphereParticleCohort
+
+    def cohort(progress):
+        return SphereParticleCohort(progress=progress, strength=0.9, density=1.0, section=3, lane=1,
+                                    velocity_accent=1.0, vocal_bounce=0.0, outtake=False)
+
+    chosen = flow_selection(DIRECTIONS, _SEEDS, 3, 1, 1.0, 1.0)
+    assert 0 < (chosen > 0).sum() < len(chosen) // 2
+    radial, alpha = zip(*(cohort_flow(cohort(step * FRAME / 0.84), chosen) for step in range(76)))
+    radial, alpha = np.array(radial), np.array(alpha)
+    assert np.abs(np.diff(alpha, axis=0)).max() < 0.30
+    jumps = np.abs(np.diff(radial, axis=0)) > 0.20
+    assert jumps.any()
+    assert np.minimum(alpha[1:], alpha[:-1])[jumps].max() < 0.10
+    assert (radial[:, chosen == 0] == 0.0).all() and (alpha[:, chosen == 0] == 1.0).all()
+
+
+def test_the_shader_draws_the_zone_map_the_runtime_uses():
+    from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
+
+    assert zones.zone_table_glsl() in _VERTEX_SOURCE
+    assert f"- {zones.ZONE_CUT:.9f})" in _VERTEX_SOURCE
+    assert _VERTEX_SOURCE.count("share *= share;") == np.log2(zones.ZONE_POWER)
