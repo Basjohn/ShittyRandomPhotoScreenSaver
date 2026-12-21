@@ -105,7 +105,8 @@ const GpuUnitBrackets *gpuUnitBrackets();
 void setGpuUnitBrackets(const GpuUnitBrackets *brackets);
 
 // Harness control split_scene_runs: every pass is a run of its own (its target's load, store and resolves with it), so a
-// unit's counts are one pass's. The picture is the merged run's; its times are not. A persistent target's run stays whole.
+// unit's counts are one pass's. The picture is the merged run's; its times are not. A persistent target's run and a cube
+// face's stay whole.
 void setSplitSceneRuns(bool on);
 bool splitSceneRuns();
 // Harness control skip_scene_passes: the named passes draw nothing (a drawing pass or a defocus step), so what a pass adds

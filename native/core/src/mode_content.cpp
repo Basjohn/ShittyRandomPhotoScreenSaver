@@ -6652,6 +6652,8 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
     m_reason = source.drawnWaiting();
     if (!m_reason.isEmpty() || (!still && !source.drawnSchema()) || !target.texture)
         return;
+    QElapsedTimer packTimer;                  // the render thread's time in this step (mesh_buffers.h packNs)
+    packTimer.start();
     if (m_blocksGeneration != source.drawnGeneration()) {
         m_blocks = source.drawnSettings(); // the settings packed when they changed; overwritten per frame (L4)
         m_blocksGeneration = source.drawnGeneration();
@@ -6706,6 +6708,7 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
         extras.previous = newFrame ? &m_lastValues : nullptr;
         extras.current = &current;
     }
+    const qint64 valuesFrom = packTimer.nsecsElapsed();
     if (!program.packFrame(schema, still ? QByteArray() : source.frameRecord(), source.drawnCard(),
                            target.texture->pixelSize(), m_blocks, &m_reason, passTargets, correction.constData(),
                            anchored ? &sceneCard : nullptr, scaled ? &scaledCard : nullptr, &extras)) {
@@ -6713,6 +6716,7 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
         m_blocksGeneration = 0;               // the next frame starts from the packed settings again
         return;
     }
+    const qint64 valuesNs = packTimer.nsecsElapsed() - valuesFrom;
     if (!program.prevNames.isEmpty() && newFrame) {
         m_lastValues = current;
         m_prevSerial = source.frameSerial();
@@ -6732,6 +6736,7 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
     m_facts.insert(QStringLiteral("passes"), passes);
     m_reason.clear();
     m_draw = true;
+    countPackTime(packTimer.nsecsElapsed(), valuesNs);
 }
 
 bool ModeContent::keepsTarget(QRhi *rhi, ColorTarget &target)
@@ -9131,8 +9136,9 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
         // into its owner: D17 choice D).
         const int runTarget = effectiveTarget(i);
         int last = i;
-        const bool split = splitRuns
-            && !(runTarget >= 0 && m_targets.target(runTarget) && m_targets.target(runTarget)->decl.persistent);
+        const SceneTargets::Target *const whole = splitRuns && runTarget >= 0 ? m_targets.target(runTarget) : nullptr;
+        // Never a persistent target's run (kept or drawn whole) nor a cube face's (every run on one clears it).
+        const bool split = splitRuns && !(whole && (whole->decl.persistent || whole->decl.cube));
         // ABI 42: a run on a cube target is one face's passes (each face its own render target, cleared per face).
         while (!split && last + 1 < count && !program.passes.at(last + 1).capture
                && !program.passes.at(last + 1).compute && !program.passes.at(last + 1).stepOfItsOwn() && effectiveTarget(last + 1) == runTarget

@@ -163,7 +163,8 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   in [8.V and 8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside
   affected work. Controls and primitives take priority.
   Retain Extruded Bubble (8.4), Neon Lake (8.3), settings and GPU gates and the
-  [native checks](Docs/Tasks/NativeChecks.md) for later performance work.
+  [native checks](Docs/Tasks/NativeChecks.md) for later performance work. **Running (21 Dec):** the [waste
+  audit](Docs/Tasks/Vulkan_Waste_Audit.md) of the Vulkan path and the native core.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
 - [ ] **13 — Studio essentials only.** Keep the remaining

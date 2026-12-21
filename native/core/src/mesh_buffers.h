@@ -207,6 +207,10 @@ struct MeshBufferCounts
     qint64 recordsTimed = 0;
     qint64 recordNs = 0;
     qint64 streamWriteNs = 0;
+    // The step before it: a frame's values packed into every pass's block (ModeContent::pack), whole and
+    // ModeProgram::packFrame alone (the waste audit, 21 Dec: the record's timer starts after it).
+    qint64 packNs = 0;
+    qint64 packValuesNs = 0;
     qint64 drawsRefused = 0;    // audit 4: pass draws refused for a count their buffers do not hold (H2, M1)
     qint64 entriesSkipped = 0;  // ABI 42 (N5.6): entries a record skipped (its "when" field 0: no work)
     qint64 persistentKept = 0;  // ABI 60 (8.W): persistent targets' runs a record kept whole (nothing recorded)
@@ -219,6 +223,7 @@ void countPersistentRun(bool kept);
 void countIndirectDraw();
 void countBatched(bool indirect);
 void countRecordTime(qint64 recordNs, qint64 streamWriteNs);
+void countPackTime(qint64 packNs, qint64 valuesNs);
 
 // Harness controls (each the negative control of one proof; process-wide, the harness's only).
 // - hide the draw-parameters features: a batched pass is recorded one draw a batch on every device;

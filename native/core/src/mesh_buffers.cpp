@@ -38,6 +38,8 @@ QAtomicInteger<qint64> g_batchedLoop { 0 };
 QAtomicInteger<qint64> g_recordsTimed { 0 };
 QAtomicInteger<qint64> g_recordNs { 0 };
 QAtomicInteger<qint64> g_streamWriteNs { 0 };
+QAtomicInteger<qint64> g_packNs { 0 };
+QAtomicInteger<qint64> g_packValuesNs { 0 };
 QAtomicInteger<quint64> g_meshGenerations { 0 };
 QAtomicInteger<int> g_hideDrawParameters { 0 };
 QAtomicInteger<int> g_hideDrawIndirect { 0 };     // ABI 41 (N5.2f, N4.c)
@@ -481,6 +483,8 @@ MeshBufferCounts meshBufferCounts()
     c.recordsTimed = g_recordsTimed.loadRelaxed();
     c.recordNs = g_recordNs.loadRelaxed();
     c.streamWriteNs = g_streamWriteNs.loadRelaxed();
+    c.packNs = g_packNs.loadRelaxed();
+    c.packValuesNs = g_packValuesNs.loadRelaxed();
     c.drawsRefused = g_drawsRefused.loadRelaxed();
     c.entriesSkipped = g_entriesSkipped.loadRelaxed();
     c.persistentKept = g_persistentKept.loadRelaxed();
@@ -493,6 +497,12 @@ void countRecordTime(qint64 recordNs, qint64 streamWriteNs)
     g_recordsTimed.fetchAndAddRelaxed(1);
     g_recordNs.fetchAndAddRelaxed(recordNs);
     g_streamWriteNs.fetchAndAddRelaxed(streamWriteNs);
+}
+
+void countPackTime(qint64 packNs, qint64 valuesNs)
+{
+    g_packNs.fetchAndAddRelaxed(packNs);
+    g_packValuesNs.fetchAndAddRelaxed(valuesNs);
 }
 
 void countIndirectDraw() { g_indirectDraws.fetchAndAddRelaxed(1); }

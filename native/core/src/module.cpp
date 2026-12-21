@@ -1045,6 +1045,8 @@ PyObject *composite_live(PyObject *, PyObject *)
     o.insert(QStringLiteral("mesh_buffers_records_timed"), double(mb.recordsTimed));
     o.insert(QStringLiteral("mesh_buffers_record_ns"), double(mb.recordNs));
     o.insert(QStringLiteral("mesh_buffers_stream_write_ns"), double(mb.streamWriteNs));
+    o.insert(QStringLiteral("mesh_buffers_pack_ns"), double(mb.packNs));
+    o.insert(QStringLiteral("mesh_buffers_pack_values_ns"), double(mb.packValuesNs));
     o.insert(QStringLiteral("mesh_buffers_draws_refused"), double(mb.drawsRefused)); // audit 4 H2, M1
     o.insert(QStringLiteral("mode_entries_skipped"), double(mb.entriesSkipped));   // ABI 42 (N5.6)
     o.insert(QStringLiteral("mode_persistent_runs_kept"), double(mb.persistentKept));       // ABI 60 (8.W)
