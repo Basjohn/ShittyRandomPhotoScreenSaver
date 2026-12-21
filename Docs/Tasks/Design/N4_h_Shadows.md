@@ -17,6 +17,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
 - [What is built](#what-is-built)
 - [Shadow Theatre](#shadow-theatre)
 - [Two directional studies](#two-directional-studies)
+  - [Canopy Cut, fourth stage](#canopy-cut-fourth-stage)
 
 ## Scope and status
 
@@ -86,8 +87,9 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
   Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, related tests only
   (operator, 21 Dec: no whole suite).
-- [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; the
-  official 4K timing and the third stage's visual audit are open.
+- [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
+      stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
+      for](#canopy-cut-fourth-stage).
 - [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no. Ideas beside it, not promised:
   a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one line; curve editors using
   the free height below them.
@@ -115,7 +117,7 @@ Read from the plates on 21 Dec, before any code.
 | Host | Limits it takes | What the host has left | Ceiling at 4K, RTX 4090 |
 | --- | --- | --- | --- |
 | Waveform | 1 pass (2 with the strays), 1 target, 1 sampler on the floor | about 28 of 128 passes, 6 of 12 targets, 12 of 16 floor samplers | shadow 0.25 ms; the whole mode 2.4 ms, today's dearest preset |
-| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 6 of its 16 | 83 of 128 passes (it uses 45), 5 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
+| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 6 of its 16 | 83 of 128 passes (it uses 45), 5 of 12 targets (10 of 12 with opaque bubbles and FSR) | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
 
 Off, neither host has the pass, the target or the sampler.
 
@@ -323,8 +325,10 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
     wider and fewer to a stalk, with plainer veins; the surface has no large clear windows of sky (tried as flat
     patches: they read as ice floes); the ledge's far end sinks into the water sooner; the big bubble's rim is thinner
     and less bright; the bead columns are finer and more even. The rock itself does not cast.
-- [~] **Canopy Cut, third stage** (22 Dec, a candidate, after both audits rejected the second; no official timing).
-  Stills and crops before and after: `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261222_third_stage/`.
+- [~] **Canopy Cut, third stage** (22 Dec, a candidate, after both audits rejected the second; its own were passed as a
+  candidate). **4K timing:** 4.4 to 4.7 ms a frame, p90 5.1 to 5.6 (Vulkan, 3840 x 2160, `anything_mixed2`,
+  `native_stream_cost.py`, two rounds in turn), beside Kelp Cathedral's 4.8 and 5.5 on the same take. Stills and crops
+  before and after: `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261222_third_stage/`.
   - **Shelf with DLSS or FSR was refused by the core**: its settings named a pass its program lacks. Fixed where they
     are made, and either ground is now admitted by the core at every render method in a test.
   - **The picture**: one stand from one crevice, stalks unbroken into their blades; shadows in broad lenses that fan
@@ -341,3 +345,31 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   - **Side defect, cause not found**: lone pure black pixels, 2 in one turned view at 1672 x 936, none there with Bead
     Chains at 0, none in the final 4K still. The beads' glass is suspected; it is shared with the other presets, where
     this was not looked for beyond one still of the valley (none).
+
+### Canopy Cut, fourth stage
+
+From the two independent audits of the third (22 Dec), most important first. Scores against the plate: far edge and
+light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.5, front rock and water surface 5.
+
+- [ ] **FSR breaks the picture; DLSS holds.** The water surface smears into streaks at (1500-1920, 250-550) of the 4K
+  still and blade edges turn to teeth near (655, 1060). Suspects first: the motion and the reactive mask of the surface
+  and the blades.
+- [ ] **Caustics**: a closed net of equal cells reads as cracked tile. Broken, clustered light, scale that varies, whole
+  quiet regions.
+- [ ] **Water surface**: busy speckle. A few large bright windows in calm dark water, longer swells; not flat grey
+  patches.
+- [ ] **The stand's silhouette and its shadow**: separate ribbons with repeated pinched twists, two or three tips
+  leaving the top of the frame, fewer near-black patches (1230, 790); the shadow then fans to the lower right instead of
+  lying in level bands.
+- [ ] **Front ledge**: crisp, layered, undercut and warm; the second stage's pitting back; the serrated fold at (830,
+  2060) gone.
+- [ ] **Hero bubble** about 11 % of the frame's width, against dark water; bead columns fewer, clumped, spreading at the
+  surface.
+- [ ] **Water Surface is hidden on the shelf but still changes what the bubbles mirror** (`uWavelets` reaches the mirror
+  cube): send it as drawn on the shelf, and test that the stored value then changes nothing.
+- [ ] **Shadow taps on blades and stalks ignore 3D Detail** (16 at every tier; the rock's follow it): take the tier's,
+  judged by eye at the lower tiers.
+- [ ] **The map's fit counts the shadow's fan for the stalk's height only**, not the blade's: no shadow is lost today,
+  by slack. Correct the bound and its test before the fan grows.
+- [ ] Lone black pixels: also one at (960, 678) of `from_behind.png`. Find the source (a NaN would spread through
+  bloom and upscaling); a pale shell stands outside the block's right edge in the same view.

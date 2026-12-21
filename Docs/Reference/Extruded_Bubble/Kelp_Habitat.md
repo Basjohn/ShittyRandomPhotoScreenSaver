@@ -188,7 +188,8 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
 - **DLSS and FSR** draw it as they draw the valley. The settings of the blurred near kelp stay out: it has no such pass,
   and the core refuses a program with a setting for one.
 - **What it does not read** is hidden in the Studio while the shelf is drawn: Near Kelp, Rock Slopes, Fixed Light Place,
-  Opening Width and Water Surface (`extruded_bubble_adapter._extra_conditions`).
+  Opening Width and Water Surface (`extruded_bubble_adapter._extra_conditions`). Water Surface still reaches the
+  bubbles' mirror cube there (open, [fourth stage](../../Tasks/Design/N4_h_Shadows.md#canopy-cut-fourth-stage)).
 
 With clear bubbles the shelf is 45 passes, 7 targets and 5 images; with Leaf Shadows at 0 it is 43 and 6, no map and no
 sampler of it. The valley is 46, 6 and 6. The rock declares 6 pass samplers (4 without the shadow, 5 in the valley).
@@ -196,14 +197,13 @@ sampler of it. The valley is 46, 6 and 6. The rock declares 6 pass samplers (4 w
 ## Order in the frame
 
 The light grid (on the shelf the two passes into its depth map), then leaves, stalks, rock, the backdrop, specks and the
-captured copy. `kelp_edges` then reads that
-copy, softens what is close to the eye and smooths the outlines, and the glass is drawn over it. Near things come first
-because each writes its depth, and the backdrop (surface, rays and all) is then worked out only where nothing stands.
-Among the stalks the nearest is drawn first (the light grid's first entry works the order out each frame, behind the
-plants in their buffer), and the rock's rows start from the eye's side. The blurred kelp comes last among the glass. The
-target is larger than the scene, so the edge pass keeps every look inside the scene's own rectangle (`u_scene_item`).
-The bubbles' mirror cube has no depth, so the kelp is not in it; a clear bubble mirrors the captured frame beside it
-instead.
+captured copy. `kelp_edges` then reads that copy, softens what is close to the eye and smooths the outlines, and the
+glass is drawn over it. Near things come first because each writes its depth, and the backdrop (surface, rays and all)
+is then worked out only where nothing stands. Among the valley's stalks the nearest is drawn first; the shelf draws its
+few in the order they stand in (the light grid's first entry works the order out each frame, behind the plants in their
+buffer), and the rock's rows start from the eye's side. The blurred kelp comes last among the glass. The target is
+larger than the scene, so the edge pass keeps every look inside the scene's own rectangle (`u_scene_item`). The bubbles'
+mirror cube has no depth, so the kelp is not in it; a clear bubble mirrors the captured frame beside it instead.
 
 ## Controls
 
