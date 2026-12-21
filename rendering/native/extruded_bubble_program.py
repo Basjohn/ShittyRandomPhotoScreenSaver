@@ -125,8 +125,9 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
     ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room), what
     the lens blurs of it (its geometry and samplers), its buffers, the light grid's image and the sampler every reader
-    of it takes. ``shelf`` (``extruded_bubble_shelf.shelf_of``): the ground a sunlit ledge, the draws from its packs,
-    the fronds cast into the depth map first and the rock reading it."""
+    of it takes. ``shelf`` (``extruded_bubble_shelf.shelf_shadow``): the ground a sunlit ledge, the draws from its
+    packs, the fronds cast into the depth map first and read from it by the ledge and the kelp alike, so it has no
+    light grid and, its stand withering near the eye, nothing the lens blurs."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp, extruded_bubble_relief as relief
     from rendering.native.mode import (
         ComputeBinding, ComputePass, ModePass, PassGeometry, PassOutput, PassSampler, StorageBuffer,
@@ -134,40 +135,46 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
     )
 
     nodes = tuple(-(-count // 8) for count in kelp.GROUND_NODES)
-    kind = "kelp" if shelf is None else "shelf"
+    kind, grid = ("kelp", True) if shelf is None else ("shelf", False)
     entries = [ComputePass("kelp_ground", pack(f"eb_{kind}_ground.comp"), groups=(*nodes, 1), trigger="kelp_layout",
                            bindings=(ComputeBinding("EbKelpGround", kelp.GROUND, access="write"),)),
                ComputePass("kelp_plants", pack(f"eb_{kind}_plants.comp"),
                            groups=(-(-(kelp.STEMS + kelp.TUFTS) // 64), 1, 1), trigger="kelp_layout",
-                           bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS, access="write"),)),
-               # The light grid, made again with each record from the plants as they bend; and the order they are drawn in.
-               ComputePass("kelp_shade_count", pack(f"eb_{kind}_shade_count.comp"), groups=kelp.shade_groups()["count"],
+                           bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS, access="write"),))]
+    if grid:
+        # The light grid, made again with each record from the plants as they bend; and the order they are drawn in.
+        entries += [
+               ComputePass("kelp_shade_count", pack("eb_kelp_shade_count.comp"), groups=kelp.shade_groups()["count"],
                            bindings=(ComputeBinding("EbKelpPlants", kelp.PLANTS, access="read_write"),
                                      ComputeBinding("EbKelpShadeCount", kelp.SHADE_COUNT, access="read_write"))),
-               ComputePass("kelp_shade_sweep", pack(f"eb_{kind}_shade_sweep.comp"), groups=kelp.shade_groups()["sweep"],
+               ComputePass("kelp_shade_sweep", pack("eb_kelp_shade_sweep.comp"), groups=kelp.shade_groups()["sweep"],
                            bindings=(ComputeBinding("EbKelpShadeCount", kelp.SHADE_COUNT, access="read_write"),
                                      ComputeBinding("EbKelpGround", kelp.GROUND),
                                      ComputeBinding("uKelpShadeOut", kelp.SHADE, "image", "write")))]
     # The stone's and the blade's fine relief, each tile and its smaller copies, worked out when the habitat settles.
-    entries.append(ComputePass("kelp_relief", pack("eb_kelp_relief.comp"), over=relief.RELIEF_COPIES[0][0], trigger="kelp_layout",
+    entries.append(ComputePass("kelp_relief", pack(f"eb_{kind}_relief.comp"), over=relief.RELIEF_COPIES[0][0], trigger="kelp_layout",
                                bindings=tuple(ComputeBinding(f"uReliefOut{i}", copy[0], "image", "write")
                                               for i, copy in enumerate(relief.RELIEF_COPIES))))
-    shade = PassSampler("uKelpShade", kelp.SHADE, filter="linear", wrap="clamp")
+    shade = (PassSampler("uKelpShade", kelp.SHADE, filter="linear", wrap="clamp"),) if grid else ()
     tiles = {tile: tuple(PassSampler(sampler, name, filter="linear", wrap=wrap) for name, sampler, *_size in copies)
              for tile, copies, wrap in (("stone", relief.STONE, "repeat"), ("blade", relief.BLADE, "clamp"))}
     read = {"leaf": tiles["blade"], "stem": tiles["stone"], "rock": tiles["stone"]}
     packs = {name: f"eb_{kind}_{name}" for name in read}
     cast: list = []
+    leaf_vertices = kelp.leaf_vertices()
+    own = "" if shelf is None else f"_{shelf}"               # the shelf's draws, with its shadow or without
     if shelf is not None:
+        from rendering.gl_programs.extruded_bubble_shelf import blade_vertices
         from rendering.native.extruded_bubble_shelf import cast_passes, map_samplers
 
-        packs["rock"] = f"eb_shelf_rock_{shelf}"
-        cast, read["rock"] = cast_passes(pack, shelf), (*read["rock"], *map_samplers(shelf))
+        cast = cast_passes(pack, shelf)
+        leaf_vertices = blade_vertices()
+        read = {name: (*tiles_, *map_samplers(shelf, name)) for name, tiles_ in read.items()}
 
     def draw(name, geometry):
-        return ModePass(f"kelp_{name}", pack(f"{packs[name]}.frag"), "replace", target=SCENE, samplers=(shafts, shade, *read[name]),
+        return ModePass(f"kelp_{name}", pack(f"{packs[name]}{own}.frag"), "replace", target=SCENE, samplers=(shafts, *shade, *read[name]),
                         outputs=(PassOutput(True, replace), PassOutput(True, replace)), depth_test="less",
-                        depth_write=True, geometry=geometry, shading_rate=rate(f"kelp_{name}"))
+                        depth_write=True, geometry=geometry, shading_rate=rate(f"kelp_{name}") if shelf is None else None)
 
     def strip(name, vertices, instances, block, buffer, cull="none"):
         return PassGeometry(pack(f"{packs[name]}.vert"), topology="triangle_strip", vertices=vertices,
@@ -175,22 +182,24 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
 
     # Front to back, as near as whole kinds can be: what a leaf covers is never shaded.
     draws = [*cast,
-             draw("leaf", strip("leaf", kelp.leaf_vertices(), "kelp_leaves", "EbKelpPlants", kelp.PLANTS)),
+             draw("leaf", strip("leaf", leaf_vertices, "kelp_leaves", "EbKelpPlants", kelp.PLANTS)),
              draw("stem", strip("stem", kelp.stem_vertices(), "kelp_stems", "EbKelpPlants", kelp.PLANTS)),
              draw("rock", strip("rock", kelp.ground_vertices(), kelp.ground_rows(), "EbKelpGround", kelp.GROUND,
                                cull="back"))]
     # What the lens blurs, for the glass's own target: it reads what the leaves and the stalks read.
     near = (PassGeometry(pack("eb_kelp_near.vert"), topology="triangle_strip", vertices=kelp.near_vertices(),
                          instances="kelp_near_strips", storage=(("EbKelpPlants", kelp.PLANTS),)),
-            (shafts, shade, *tiles["stone"], *tiles["blade"]))
-    return (entries, draws, near, [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items()],
-            [StorageImage(kelp.SHADE, kelp.SHADE_SIZE, "r16f"),
+            (shafts, *shade, *tiles["stone"], *tiles["blade"])) if shelf is None else None
+    buffers = [StorageBuffer(name, size) for name, size in kelp.buffer_bytes().items() if grid or name != kelp.SHADE_COUNT]
+    return (entries, draws, near, buffers,
+            [*((StorageImage(kelp.SHADE, kelp.SHADE_SIZE, "r16f"),) if grid else ()),
              *(StorageImage(name, size, relief.RELIEF_FORMAT) for name, size in relief.RELIEF_IMAGES.items())], shade)
 
 
 #: Box 2.3: the passes the 3D Quality VRS toggle shades coarsely (``scene3d.extruded_bubble_vrs``): the light shafts
 #: (blurred after) in 2x2 blocks, the backdrop (its surface ripples run along the rows) and the rock two pixels wide.
-#: The glass stays at full rate: at 2x1 its rims, drawn by the shell shader, stepped at 3x (18 Dec).
+#: The glass stays at full rate: at 2x1 its rims, drawn by the shell shader, stepped at 3x (18 Dec). So does the sunlit
+#: shelf's rock, whose shadows have edges a pixel wide.
 SHADING_RATES = {"shafts": "2x2", "backdrop": "2x1", "kelp_rock": "2x1"}
 
 
@@ -208,8 +217,9 @@ def program(variant: tuple) -> dict:
     )
 
     samples, habitat, clear, *flags = variant
-    # The sunlit shelf (N4.h): its rock's shadow, None without it (every scene the product has today).
+    # The sunlit shelf (N4.h): its shadow ("map" or "none"), None on any other ground.
     shelf = next((flag.partition(":")[2] for flag in flags if isinstance(flag, str) and flag.startswith("shelf:")), None)
+    grid = habitat and shelf is None
     vrs = any(flag is True for flag in flags)
     # The whole-scene upscale (extruded_bubble_upscale): the opaque scene under the core's scaled card, one sample (the
     # upscale antialiases), DLSS bringing it to the card's size; then the specks, the glass and the near layer draw on
@@ -256,9 +266,9 @@ def program(variant: tuple) -> dict:
                    ModePass(f"proxies_f{face}", qsb("eb_proxies.frag"), light, target=PROBE, face=face,
                             geometry=quads("proxies", instance_from="proxies"))]
     passes.append(PrefilterStep("probe_prefilter", PROBE, deepest=PROBE_DEEPEST))
-    # With the habitat drawn the rays stop at what stands in its light grid.
-    passes += [ModePass("shafts", qsb("eb_shafts_kelp.frag" if habitat else "eb_shafts.frag"), "replace",
-                        target=SHAFTS_A, geometry=full("shafts"), samplers=(shade,) if habitat else (),
+    # With the habitat drawn the rays stop at what stands in its light grid (the shelf, under the far sun, has none).
+    passes += [ModePass("shafts", qsb("eb_shafts_kelp.frag" if grid else "eb_shafts.frag"), "replace",
+                        target=SHAFTS_A, geometry=full("shafts"), samplers=shade if grid else (),
                         shading_rate=rate("shafts")),
                ModePass("blur_x", qsb("eb_blur.frag"), "replace", target=SHAFTS_B, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_A}.colour", **linear),)),
@@ -268,7 +278,7 @@ def program(variant: tuple) -> dict:
     # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
     # and the specks are tested against it, as the glass always is.
     passes += [*kelp_draws,
-               ModePass("backdrop", qsb("eb_backdrop.frag"), "replace", target=SCENE,
+               ModePass("backdrop", qsb("eb_backdrop.frag" if shelf is None else "eb_shelf_backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, "additive")), geometry=full("backdrop"),
                         samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss") if upscale else ()),
@@ -305,7 +315,7 @@ def program(variant: tuple) -> dict:
                transparent("trails", PassGeometry(qsb("eb_trails.vert"), topology="triangle_strip",
                                                   vertices=2 * (TRAIL_SEGMENTS + 1), instances="trail_instances",
                                                   storage=(("EbWakes", "wakes"),)), (background,), look="")]
-    if habitat:                                              # last, the nearest, where nothing sorts them
+    if grid:                                                 # last, the nearest, where nothing sorts them
         passes.append(transparent("kelp_near", *kelp_near, look=""))
     passes.append(TransparencyResolve("glass_resolve", GLASS))
     near = (PassOutput(True, "premultiplied"), PassOutput(True, maximum))
@@ -359,13 +369,13 @@ def variant_of(snapshot: Any) -> tuple:
     from rendering.quick.visualizer.implementations.extruded_bubble import _scene_samples
 
     parameters = snapshot.logical.mode_state.parameters
-    from rendering.native.extruded_bubble_shelf import shelf_of
+    from rendering.native.extruded_bubble_shelf import shelf_shadow
 
     base = (int(_scene_samples(parameters)), bool(parameter(parameters, "extruded_bubble_kelp")),
             float(parameter(parameters, "extruded_bubble_atmosphere")) > 0.0)
-    shelf = shelf_of() if base[1] else None                  # N4.h: no setting asks for it yet
+    shelf = shelf_shadow(parameters)
     if shelf is not None:
-        base = (*base, f"shelf:{shelf.shadow}")
+        base = (*base, f"shelf:{shelf}")
     # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
     variant = (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
     # The whole-scene upscale (extruded_bubble_upscale) appends "upscale" only while on, and "fsr" after it while FSR
@@ -391,8 +401,7 @@ def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
     shafts = scene_geometry(snapshot)["shafts"]
     from rendering.native.extruded_bubble_shelf import map_sizes
 
-    return {PROBE: (side, side), SHAFTS_A: shafts, SHAFTS_B: shafts,
-            **(map_sizes() if parameter(snapshot.logical.mode_state.parameters, "extruded_bubble_kelp") else {})}
+    return {PROBE: (side, side), SHAFTS_A: shafts, SHAFTS_B: shafts, **map_sizes(snapshot.logical.mode_state.parameters)}
 
 
 __all__ = ["DRIFT_OUT", "INSTANCE_STREAMS", "STORAGE_STREAMS", "buffer_bytes", "program", "target_sizes",

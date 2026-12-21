@@ -416,6 +416,20 @@ def test_the_built_core_admits_the_program_with_the_kelp_habitat(qt_app):
 
 @pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
 @pytest.mark.qt
+@pytest.mark.parametrize("ground", ["Valley", "Shelf"])
+@pytest.mark.parametrize("method", ["Native", "DLSS", "FSR"])
+@pytest.mark.parametrize("shadow", [0.0, 1.0])
+def test_the_built_core_admits_either_ground_at_every_render_method(qt_app, ground, method, shadow):
+    """The scene drawn at the card's size or scaled below it: every setting filled, and none for a pass that is not there."""
+    parameters = {**dict(_snapshot().logical.mode_state.parameters), "extruded_bubble_kelp": True,
+                  "extruded_bubble_light_type": "Sunlit Surface", "extruded_bubble_kelp_ground": ground,
+                  "extruded_bubble_shelf_shadow": shadow, "scene3d_render_method": method}
+    blocks, _facts = _admit(_core(), snapshot=_snapshot(parameters=parameters))
+    assert blocks
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
 def test_control_a_setting_left_out_is_refused_unfilled(qt_app):
     def drop(program, values):
         values.pop("shells_u_projection")

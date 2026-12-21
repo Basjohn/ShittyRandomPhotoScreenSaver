@@ -26,7 +26,8 @@ def pack_folder() -> Path:
 
 
 def statuses(*, bake: bool, only: tuple[str, ...] = ()) -> list[tuple[str, bool, str]]:
-    """(source name, current, reason) of every pack; ``bake``: a stale one is replaced by its fresh bake."""
+    """(source name, current, reason) of every pack; ``bake``: a stale one is replaced by its fresh bake. A pack no text
+    makes any more is reported, never removed."""
     import subprocess
 
     from rendering.native.extruded_bubble_shaders import shader_files
@@ -54,6 +55,9 @@ def statuses(*, bake: bool, only: tuple[str, ...] = ()) -> list[tuple[str, bool,
                 pack.write_bytes(fresh.read_bytes())
                 current = True
             found.append((name, current, "current" if current else ("missing" if not pack.is_file() else "stale")))
+    if not only:
+        held = {pack.name.removesuffix(".qsb") for pack in folder.glob("*.qsb")}
+        found += [(name, False, "no text bakes to it: remove it") for name in sorted(held - set(shader_files()))]
     return found
 
 

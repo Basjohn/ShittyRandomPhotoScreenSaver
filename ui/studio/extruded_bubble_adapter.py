@@ -78,16 +78,19 @@ LAYOUT = Layout(PREFIX, (
         Panel("Glass", "material", "Bubble glass", (
             "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass")))),
     Page("life", "Particles & Kelp", "strand",
-         "The specks drifting in the water, and the kelp habitat: its growth, how it sways and the rocks it stands "
-         "on.", (
+         "The specks drifting in the water, and the kelp habitat: its growth, how it sways and the rocks or the sunlit "
+         "ledge it stands on.", (
         Panel("Particles", "dots", "Specks and their glow", (
             "particles", "particle_spread", "particle_size", "particle_colour", "particle_warmth", "particle_glow",
             "particle_glow_reactivity", "particle_bands", "band_contrast", "band_gather")),
         Panel("Kelp Habitat", "strand", "Density, height and colour", (
-            "kelp", "kelp_density", "kelp_height", "kelp_leaf_size", "kelp_colour", "kelp_glow", "kelp_near",
+            "kelp", "kelp_ground", "kelp_density", "kelp_height", "kelp_leaf_size", "kelp_colour", "kelp_glow", "kelp_near",
             "kelp_layout")),
         Panel("Current & Rocks", "wave", "How it sways and stands", (
-            "kelp_current", "kelp_bend", "kelp_flutter", "kelp_slopes", "kelp_boulders")))),
+            "kelp_current", "kelp_bend", "kelp_flutter", "kelp_slopes", "kelp_boulders")),
+        Panel("Sunlit Shelf", "sun", "Sun, shadows and stone", (
+            "shelf_sun_height", "shelf_shadow", "shelf_shadow_softness", "shelf_stone", "shelf_caustics",
+            "shelf_caustic_size")))),
     Page("camera", "Camera & Lens", "camera",
          "Focus, exposure, the framed camera, its view and its own rotation.", (
         Panel("Lens", "lens", "Focus and exposure", ("focus", "aperture", "exposure")),
@@ -188,10 +191,21 @@ def _triangle_rows(control, label: str, common: dict) -> list[StudioProperty]:
             for index, corner in enumerate(control.corners)]
 
 
+def _extra_conditions() -> dict[str, dict]:
+    """Which ground is drawn is an either-or the registry's ``when`` cannot say. The valley's own rows show on the valley,
+    and under a Deep Light, which has no shelf whatever Ground holds; the sunlit surface's rows the shelf does not read
+    (its sun and its water are its own) show without the habitat or on the valley."""
+    valley = (PREFIX + "kelp_ground", ("Valley",))
+    of_the_valley = (valley, (PREFIX + "light_type", ("Deep Light",)))
+    off_the_shelf = (valley, (PREFIX + "kelp", (False,)))
+    return {**{PREFIX + row: {"when_any": of_the_valley} for row in ("kelp_near", "kelp_slopes")},
+            **{PREFIX + row: {"when_any": off_the_shelf} for row in ("light_fixed", "light_width", "surface_style")}}
+
+
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     view = framed.view_rows(framed.camera_navigation(MODE, PREFIX), "camera", VIEW_GROUP)
-    props = LAYOUT.rows(spec, icons=_ROW_ICONS, own={row.id for row in view},
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS, own={row.id for row in view}, conditions=_extra_conditions(),
                         expand={ScenePath: _path_rows, SceneCameraPosition: _camera_position_rows,
                                 Triangle: _triangle_rows})
     props.extend(view)

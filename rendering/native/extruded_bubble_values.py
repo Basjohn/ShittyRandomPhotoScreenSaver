@@ -221,7 +221,7 @@ def _scene_of(parameters) -> dict:
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations.extruded_bubble import _FIZZ_PER_BUBBLE, _floats
 
-    knobs = _placed_light(shelf_knobs(scene_knobs(parameters)), parameters)
+    knobs = _placed_light(shelf_knobs(scene_knobs(parameters), parameters), parameters)
     path = admit_path(parameter(parameters, "extruded_bubble_stream_direction"), [0., 0.], "stream")
     detail = scene3d_detail(parameter(parameters, "scene3d_detail"))
     trails = float(parameter(parameters, "extruded_bubble_wake_trails"))
@@ -247,8 +247,10 @@ def _placed_light(knobs: dict, parameters) -> dict:
     Opening Width widens its patch of the surface. A wider one lies under a farther light: its rays run more alike, and the
     glass sees it from farther off along the axis, so each bubble's glint stands at its rim, as under the open sky."""
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE, PLACE_WIDTH
+    from rendering.native.extruded_bubble_shelf import on_shelf
 
-    if knobs["mode"] != "surface" or not _own(parameters, "light_fixed"):
+    # The sunlit shelf always has the far sun.
+    if knobs["mode"] != "surface" or not _own(parameters, "light_fixed") or on_shelf(parameters):
         return {**knobs, "light_place": (0.0, 0.0, 0.0, 0.0)}
     below, surface = [float(v) for v in knobs["sun_below"]], float(knobs["surface"])
     middle = [0.5 * (float(a) + float(b)) for a, b in zip(knobs["light_source"], knobs["light_end"])]
@@ -314,9 +316,14 @@ def kelp_layout_values(parameters) -> dict[str, Any]:
 def kelp_layout(parameters) -> int:
     """One number for the settled habitat (the record's ``kelp_layout``, the entries' trigger): it changes with what they
     work from and with nothing else, and is one number while the habitat is off."""
+    from rendering.native.extruded_bubble_shelf import on_shelf
+
     if not _kelp(parameters, ""):
         return 0
-    return 1 + zlib.crc32(repr(tuple(kelp_layout_values(parameters).items())).encode()) % (2 ** 31 - 2)
+    from_ = tuple(kelp_layout_values(parameters).items())
+    if on_shelf(parameters):                                 # another ground: its own entries
+        from_ = (*from_, ("ground", "shelf"))
+    return 1 + zlib.crc32(repr(from_).encode()) % (2 ** 31 - 2)
 
 
 def kelp_current(parameters, state: Any) -> tuple[float, float, float, float]:
@@ -330,14 +337,19 @@ def kelp_current(parameters, state: Any) -> tuple[float, float, float, float]:
 
 
 def kelp_blurs(parameters) -> bool:
-    """Near Kelp, Blurs: what stands near the eye keeps its place and the lens spreads it."""
-    return _kelp(parameters, "_near") == "Blurs"
+    """Near Kelp, Blurs: what stands near the eye keeps its place and the lens spreads it (the shelf's stand withers)."""
+    from rendering.native.extruded_bubble_shelf import on_shelf
+
+    return _kelp(parameters, "_near") == "Blurs" and not on_shelf(parameters)
 
 
 def kelp_counts(parameters) -> dict[str, int]:
     """The plants and leaves Kelp Density draws, whole stands at a time (the last one part grown)."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp
+    from rendering.native.extruded_bubble_shelf import on_shelf, shelf_counts
 
+    if on_shelf(parameters):
+        return shelf_counts(parameters)
     density = max(0.0, min(1.0, float(_kelp(parameters, "_density"))))
     stems = math.ceil(density * kelp.STEMS / kelp.STAND) * kelp.STAND
     tufts = math.ceil(density * kelp.TUFTS / kelp.TUFT_STAND) * kelp.TUFT_STAND
@@ -590,8 +602,11 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                       **_kelp_look(parameters, knobs)})
 
     # Each pass's own: the cube faces' views and the blur's directions (scoped; the unscoped member is no pass's).
+    from rendering.native.extruded_bubble_shelf import on_shelf
+
     scoped: dict[str, Any] = {}
-    if habitat and (card_w, card_h) != (width, height):  # the nearest kelp draws with the glass, on the card (P2.3)
+    # The nearest kelp draws with the glass, on the card (P2.3); the shelf's program has no such pass.
+    if habitat and not on_shelf(parameters) and (card_w, card_h) != (width, height):
         scoped[f"{member_name(HABITAT, 'uFrameSize')}@kelp_near"] = (float(card_w), float(card_h))
         scoped[f"{member_name(HABITAT, 'uKelpLens')}@kelp_near"] = (
             float(knobs.get("focus", 4.2)), float(knobs.get("aperture", 3.0)), 0.6 * near_coc)
@@ -659,8 +674,10 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
         light = tuple(float(v) * rise for v in below)
     colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour"))[:3]]
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
+    from rendering.native.extruded_bubble_shelf import on_shelf, shelf_density
     from widgets.spotify_visualizer.extruded_bubble_geometry import WATER_SURFACE_Y
 
+    density = shelf_density(parameters) if on_shelf(parameters) else float(_kelp(parameters, "_density"))
     # Its rays meet over the same window: a fixed light's own, so shadow and ray agree at any Opening Width. A deep light
     # has no window (its surface lies far above): the grid stands over the emitter, as high as it always does.
     place = (tuple(knobs["light_place"][:3]) if knobs["light_place"][3] > 0.0
@@ -670,7 +687,7 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
             "uKelpLeaf": float(_kelp(parameters, "_leaf_size")),
             "uKelpNear": 1.0 if kelp_blurs(parameters) else 0.0,
             "uKelpStems": kelp_counts(parameters)["kelp_stems"],
-            "uKelpDensity": max(0.0, min(1.0, float(_kelp(parameters, "_density"))))}
+            "uKelpDensity": max(0.0, min(1.0, density))}
 
 
 def _plain(value: Any) -> Any:
