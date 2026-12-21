@@ -125,7 +125,7 @@ def _habitat(pack, replace, shafts, rate, shelf=None) -> tuple:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
     ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room), what
     the lens blurs of it (its geometry and samplers), its buffers, the light grid's image and the sampler every reader
-    of it takes. ``shelf`` (``extruded_bubble_shelf.shelf_of``'s shadow): the ground a sunlit ledge, the draws from its
+    of it takes. ``shelf`` (``extruded_bubble_shelf.shelf_shadow``): the ground a sunlit ledge, the draws from its
     packs, the fronds cast into the depth map first and read from it by the ledge and the kelp alike, so it has no
     light grid and, its stand withering near the eye, nothing the lens blurs."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp, extruded_bubble_relief as relief
@@ -369,13 +369,13 @@ def variant_of(snapshot: Any) -> tuple:
     from rendering.quick.visualizer.implementations.extruded_bubble import _scene_samples
 
     parameters = snapshot.logical.mode_state.parameters
-    from rendering.native.extruded_bubble_shelf import shelf_of
+    from rendering.native.extruded_bubble_shelf import shelf_shadow
 
     base = (int(_scene_samples(parameters)), bool(parameter(parameters, "extruded_bubble_kelp")),
             float(parameter(parameters, "extruded_bubble_atmosphere")) > 0.0)
-    shelf = shelf_of(parameters)
+    shelf = shelf_shadow(parameters)
     if shelf is not None:
-        base = (*base, f"shelf:{shelf.shadow}")
+        base = (*base, f"shelf:{shelf}")
     # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
     variant = (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
     # The whole-scene upscale (extruded_bubble_upscale) appends "upscale" only while on, and "fsr" after it while FSR
