@@ -317,7 +317,7 @@ OTHERS = [zone for zone in range(zones.ZONE_COUNT) if zones.ZONE_LANES[zone] != 
 def test_below_the_fragment_floor_nothing_moves_while_the_music_grows_louder():
     settled = _Song(interpolated=True)
     settled.settle()
-    assert _rising(settled)[:, OTHERS].max() > 0.03                         # the crest does breathe
+    assert _rising(settled)[:, OTHERS].max() > 0.02                         # the crest does breathe
     held = _Song(interpolated=True, sphere_fragment_energy_floor=1.0)
     for _ in range(90):
         held.step(loudness=5.0, intensity=0.6)
@@ -340,7 +340,7 @@ def test_music_that_resumes_or_starts_anew_does_not_swell_the_shell():
 
     # A new activation keeps nothing of the one before: neither its singing nor how quiet it had been.
     for index in range(90):
-        song.step(_sound(zones.VOWEL), loudness=6.0)
+        song.step(_sound(zones.VOWEL), loudness=9.0)
     assert song.runtime._choir > 0.05
     first = song.step(loudness=14.0, activation=2)
     assert max(first.section_drives) == 0.0
@@ -352,7 +352,7 @@ def test_the_places_that_breathe_with_a_crest_ease_home_after_it():
     song.settle()
     up = _rising(song)[:, OTHERS]
     down = np.array([song.step(loudness=5.0).section_drives for _ in range(90)])[:, OTHERS]
-    assert up[-1].min() > 0.03
+    assert up[-1].min() > 0.02
     assert down[8].min() > 0.4 * up[-1].min()                               # a tenth of a second later it still shows
     assert down[-1].max() < 0.2 * up[-1].max()                              # a second later it is gone
     assert np.diff(np.vstack([up[-1:], down]), axis=0).max() <= 1e-6
@@ -419,3 +419,74 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
     assert zones.zone_table_glsl() in _VERTEX_SOURCE
     assert f"- {zones.ZONE_CUT:.9f})" in _VERTEX_SOURCE
     assert _VERTEX_SOURCE.count("share *= share;") == np.log2(zones.ZONE_POWER)
+
+
+# ------------------------------------------------------------------------------------------ home, and inside the picture
+
+def _syllables(song, seconds, *, loudness, sing=0.22, rest=0.11):
+    """Singing without a pause: a syllable every third of a second; the frames."""
+    beat, sung = round((sing + rest) / FRAME), round(sing / FRAME)
+    return [song.step(_sound(*zones.VOICE_LANES) if index % beat < sung else QUIET, loudness=loudness)
+            for index in range(int(seconds / FRAME))]
+
+
+def _longest_out(frames, above=0.30):
+    longest = run = np.zeros(zones.ZONE_COUNT, int)
+    for frame in frames:
+        run = np.where(np.array(frame.section_drives) > above, run + 1, 0)
+        longest = np.maximum(longest, run)
+    return longest.max() * FRAME
+
+
+def test_no_place_stays_out_through_unbroken_singing_and_a_softer_passage_brings_them_home():
+    song = _Song()
+    song.settle()
+    assert _longest_out(_syllables(song, 20.0, loudness=9.5)) < 3.5
+    song = _Song()
+    song.settle()
+    loud = _syllables(song, 3.0, loudness=14.0)[-90:]
+    after = _syllables(song, 1.5, loudness=7.0)
+    reach = lambda frames: np.mean([sum(frame.section_drives) for frame in frames])
+    assert reach(after[45:]) < 0.55 * reach(loud)               # half a second later, the voice still singing
+
+
+def _travels(room, asked=4.0, body=1.3, perspective=1.0):
+    """(drawn places, camera depth, travel) of every block sent ``asked`` radii out, over many turns of the ball."""
+    from tools.visualizer_replay.sphere_zones import eased_travel, projected, turned
+
+    toward = turned(np.linspace(0.0, 40.0, 60), DIRECTIONS, {"sphere_spin_direction": "Default", "sphere_turn": 0.1,
+                                                             "sphere_tilt": 0.2})
+    travel = eased_travel(np.full(toward.shape[:2], asked), body, toward, _SEEDS, room, perspective)
+    place, w = projected(body + travel, toward, perspective)
+    return place, w, travel
+
+
+def test_a_block_eases_off_before_the_pictures_edge_and_the_camera():
+    for room in ((3.6,) * 4, (2.3,) * 4, (1.9, 2.9, 2.9, 2.4)):
+        place, w, travel = _travels(room)
+        assert (place[..., 0] > -room[0]).all() and (place[..., 0] < room[2]).all()
+        assert (place[..., 1] < room[1]).all() and (place[..., 1] > -room[3]).all()
+        assert (travel > 0.0).all()                              # it still answers
+        assert (1.0 / w).max() < 2.0                             # and never fills the view
+    # A short travel is drawn whole, farther never lands nearer, and inward is free.
+    _place, _w, near = _travels((3.6,) * 4, asked=0.2)
+    assert np.allclose(near[near > 0.19], 0.2) and (near > 0.19).mean() > 0.95
+    steps = np.array([_travels((2.3,) * 4, asked=asked)[2] for asked in np.linspace(0.0, 4.0, 40)])
+    assert (np.diff(steps, axis=0) >= 0.0).all()
+    assert np.allclose(_travels((2.3,) * 4, asked=-0.7)[2], -0.7)
+
+
+def test_the_room_around_the_ball_ends_at_the_card_or_with_overflow_at_the_window():
+    from rendering.native.sphere_values import card_frame
+    from rendering.quick.visualizer.implementations.sphere_voxel import sphere_pixel_geometry, sphere_room
+    from tools.visualizer_replay.sphere_golden import _custom_presentation
+
+    parameters = {"sphere_allow_overflow": False, "sphere_fragment_strength": 3.6, "sphere_particle_distance": 2.25,
+                  "sphere_shadow_enabled": False}
+    card = _custom_presentation(400.0, 300.0, (30.0, 300.0))
+    radius = sphere_pixel_geometry(card)[2]
+    frame = card_frame(card, viewport=(0, 0, 1600, 1000))
+    assert np.allclose(np.array(sphere_room(card, parameters, frame)) * radius, (200.0, 150.0, 200.0, 150.0))
+    left, top, right, bottom = sphere_room(card, {**parameters, "sphere_allow_overflow": True}, frame)
+    assert np.isclose(left * radius, 230.0, atol=0.01)           # the window's left edge, 30 past the card's
+    assert right == bottom == top and top * radius < 450.0       # as far as the scene is drawn, well inside the window

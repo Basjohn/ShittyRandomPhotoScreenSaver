@@ -12,12 +12,13 @@ import math
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
 from rendering.gl_programs.scene3d import (
-    SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, SCENE3D_SPHERE_CAMERA_GLSL, Scene3DBlockLayout, scene3d_detail,
-    scene_samples, scene3d_sphere_projected_radius,
+    SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, SCENE3D_SPHERE_CAMERA_DISTANCE, SCENE3D_SPHERE_CAMERA_GLSL,
+    Scene3DBlockLayout, scene3d_detail, scene_samples, scene3d_sphere_projected_radius,
 )
 from rendering.quick.scene3d.frame import reach_item_frame
 from widgets.spotify_visualizer.sphere_zones import (
-    FLOW_FAR, FLOW_NEAR, FLOW_REACH, INTAKE_LEAVE, ZONE_COUNT, ZONE_CUT, zone_table_glsl,
+    FADED_SIZE, FLOW_FAR, FLOW_NEAR, FLOW_REACH, INTAKE_LEAVE, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN,
+    ROOM_NEAR, ROOM_OWN, ZONE_COUNT, ZONE_CUT, zone_table_glsl,
 )
 
 from ..implementation_values import parameter
@@ -98,6 +99,22 @@ def sphere_reach(presentation, parameters) -> tuple[float, float, float, float]:
     return cx - extent, cy - extent, cx + extent, cy + extent
 
 
+def sphere_room(presentation, parameters, frame) -> tuple[float, float, float, float]:
+    """How far the picture goes on past the ball's middle, (left, top, right, bottom) in shell radii: to the card's
+    edge, or with overflow as far as the scene target and the window go (``frame``: the drawn card's in the window)."""
+    cx, cy, radius = sphere_pixel_geometry(presentation)
+    width, height = frame.logical_size
+    bounds = (0.0, 0.0, width, height)
+    if bool(parameters["sphere_allow_overflow"]):
+        m = frame.matrix_values
+        left, top = -(m[12] + 1.0) / m[0], (1.0 - m[13]) / m[5]             # the window's corner from the card's
+        reach = sphere_reach(presentation, parameters)
+        bounds = (max(reach[0], left), max(reach[1], top),
+                  min(reach[2], left + 2.0 / m[0]), min(reach[3], top - 2.0 / m[5]))
+    return tuple(max(0.0, side) / max(radius, 1.0e-6)
+                 for side in (cx - bounds[0], cy - bounds[1], bounds[2] - cx, bounds[3] - cy))
+
+
 def sphere_mirror(parameters) -> float:
     """Mirror Cubes as drawn: off where the tier has no reflections or no wallpaper is there."""
     if not scene3d_detail(parameter(parameters, "scene3d_detail")).reflections:
@@ -122,6 +139,7 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uParticleDistance', 'float'),
     ('uParticleAmount', 'float'),
     ('uPerspectiveStrength', 'float'),
+    ('uRoom', 'vec4'),
     ('uRotationPhase', 'float'),
     ('uSpinMode', 'int'),
     ('uSizePulse', 'float'),
@@ -416,6 +434,24 @@ float tracerField(vec3 direction) {{
     return clamp(crossGate * frontGate * rearGate * tailTaper * driveGate, 0.0, 1.0);
 }}
 
+float easedTravel(float travel, float body, vec3 toward) {{
+    // Outward travel eases off before the picture's edge, and a block coming at the
+    // camera stops short of filling it. The room is the block's own way there: it
+    // changes only as slowly as the ball grows and turns, round (an ellipse in the picture)
+    // and a little its own, so blocks never line up at it. Inward travel is free.
+    if (travel <= 0.0) return travel;
+    float near = uPerspectiveStrength / {SCENE3D_SPHERE_CAMERA_DISTANCE:.9f};
+    vec2 side = vec2(toward.x > 0.0 ? uRoom.z : uRoom.x, toward.y > 0.0 ? uRoom.y : uRoom.w)
+              - {ROOM_MARGIN:.9f};
+    float edge = 1.0 / max(length(toward.xy / max(side, vec2(1.0e-3))) + toward.z * near, 1.0e-3);
+    float room = mix({ROOM_OWN:.9f}, 1.0, aInstanceSeed) * edge - body;
+    room = min(room, mix(8.0, {ROOM_NEAR:.9f},
+                         uPerspectiveStrength * smoothstep({ROOM_FACING[0]:.9f}, {ROOM_FACING[1]:.9f}, toward.z)));
+    room = max(room, {ROOM_LEAST:.9f});
+    float free = {ROOM_FREE:.9f} * room;
+    return travel <= free ? travel : free + (room - free) * (1.0 - exp((free - travel) / (room - free)));
+}}
+
 void main() {{
     vec3 direction = normalize(aInstanceCenter);
     float localDrive = sectionField(direction);
@@ -445,13 +481,19 @@ void main() {{
     }}
 
     float bodyScale = 1.0 + uSizePulse;
+    mat3 turn = rotation();
+    vec3 toward = sceneCameraSpace(turn * direction, vec4(1.0, 1.0, 0.0, 0.0),
+                                   vec4(uViewPose.y, uViewPose.x, 0.0, 0.0));
+    radial = easedTravel(radial, length(aInstanceCenter) * bodyScale, toward);
     vec3 center = aInstanceCenter * bodyScale + direction * radial;
 
     float seedVariation = (aInstanceSeed - 0.5) * 0.18 * uVoxelSizeVariation;
     float blockGrowth = 1.0 + 0.28 * uSizePulse;
     float halfExtent = {VOXEL_HALF_EXTENT:.9f}
                      * max(0.58, 1.0 + seedVariation)
-                     * blockGrowth;
+                     * blockGrowth
+                     // A fading block shrinks with its fade: no large pale one drifts by itself.
+                     * mix({FADED_SIZE:.9f}, 1.0, clamp(arrivalFade, 0.0, 1.0));
 
     // Intentional version of the useful "one bright block" accident.  Stronger
     // articulation extends the head into a short snake. Selected cubes rotate
@@ -466,7 +508,6 @@ void main() {{
     localAngle *= 0.94 + 0.06 * sin(aInstanceSeed * 23.17 + uTracerPhase * 0.61);
     mat3 localTurn = axisAngle(localAxis, localAngle);
 
-    mat3 turn = rotation();
     vec3 turnedCenter = turn * center;
     vec3 turnedPosition = turnedCenter + turn * (localTurn * (aPosition * halfExtent * uVoxelScale));
 
@@ -756,6 +797,7 @@ __all__ = [
     "sphere_particle_cohort_values",
     "sphere_pixel_geometry",
     "sphere_reach",
+    "sphere_room",
     "sphere_samples",
     "sphere_target_frame",
     "sphere_tracer_color_rgba",

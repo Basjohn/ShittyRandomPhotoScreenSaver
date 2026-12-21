@@ -37,6 +37,20 @@ FLOW_FAR = 0.18
 FLOW_REACH = (0.10, 0.80)
 #: The first share of an intake's travel, in which its voxel fades out of its slot before it arrives from outside.
 INTAKE_LEAVE = 0.10
+#: A fading block's size where nothing of it is left to see: it shrinks with its fade.
+FADED_SIZE = 0.25
+
+#: Outward travel eases off before the picture ends (the shader's ``easedTravel``), in shell radii: what a block and
+#: its perspective need beside its centre, and the least it may still move.
+ROOM_MARGIN = 0.30
+ROOM_LEAST = 0.15
+#: The smallest share of the way to the edge one block may take (its own, by its seed): they never line up there.
+ROOM_OWN = 0.85
+#: The travel left to a block that comes straight at the camera, eased in between these alignments with it.
+ROOM_NEAR = 0.60
+ROOM_FACING = (0.25, 0.85)
+#: The share of its room a block travels freely; the rest it nears and never passes.
+ROOM_FREE = 0.65
 
 
 def _directions() -> tuple[tuple[float, float, float], ...]:

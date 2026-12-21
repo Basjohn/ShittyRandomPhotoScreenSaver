@@ -10,6 +10,8 @@ voxels, moved by the CPU mirror of the vertex stage: ``fragment_radial``, ``flow
   falls (``ebbs``) and where its crest stands against the loudness' (``fall``);
 * the share of time any zone sits near the highest drive the song reached, the body or the tracer near its ceiling, the
   longest such stretch, and the share of time the body is parked at any one size (a ceiling in all but name);
+* how far out the shell reaches in the song's quieter and louder moments and how closely that follows the loudness
+  (``reach``), and the longest any place stays out (``held``);
 * how alike its distant places move (``alike``, lower is more distinct) and how well a place keeps to its own part of
   the spectrum (``own_band``);
 * its contrast in the last third of the song against the first (``late``), beside the song's own (``song_late``);
@@ -33,6 +35,7 @@ PARTS = (("low", 0.0, 0.30, 0.55), ("mid", 0.30, 0.62, 0.45), ("high", 0.62, 1.0
 MOVED = 0.10            # a voxel has moved: this many shell radii
 ANSWER = 0.05           # a voxel answers an onset: this many radii beyond where it stood
 CEILING = 0.90
+HELD = 0.30             # a place whose drive stays above this has not come home
 PARKED = 0.0105         # one size of the body: a fortieth of its former range
 
 
@@ -108,10 +111,59 @@ def cohort_flow(cohort, selected, *, leave=True):
     return selected * cohort.strength * remaining, 1.0 + (arrival - 1.0) * (selected > 0.001 if leave else selected)
 
 
-class Surface:
-    """The shell's motion over a run of frames: ``radial`` (fragmentation plus intake) and ``alpha``, (frames, voxels)."""
+def turned(phases, directions, parameters):
+    """(frames, voxels, 3): the shell's directions as the camera sees them (the shader's ``rotation`` and view pose)."""
+    axes = {"Reverse": (-0.21, -0.57, -0.29), "Y Clockwise": (0.0, 0.57, 0.0), "Y Counterclockwise": (0.0, -0.57, 0.0)}
+    angles = np.asarray(phases, float)[:, None] * np.array(axes.get(parameters["sphere_spin_direction"], (0.21, 0.57, 0.29)))
+    x, y, z = np.broadcast_to(directions.T[:, None], (3, len(angles), len(directions)))
 
-    def __init__(self, states, *, weights=None, select=None, leave=True, body_ceiling=None):
+    def spin(first, second, angle):
+        c, s = np.cos(angle)[:, None], np.sin(angle)[:, None]
+        return first * c - second * s, first * s + second * c
+    y, z = spin(y, z, angles[:, 0])
+    z, x = spin(z, x, angles[:, 1])
+    x, y = spin(x, y, angles[:, 2])
+    turn = np.full(len(angles), float(parameters.get("sphere_turn", 0.0)) * np.pi)
+    tilt = np.full(len(angles), float(parameters.get("sphere_tilt", 0.0)) * np.pi / 2.0)
+    y, z = spin(y, z, tilt)
+    z, x = spin(z, x, turn)
+    return np.stack((x, y, z), -1)
+
+
+def eased_travel(travel, body, toward, seeds, room, perspective):
+    """The shader's ``easedTravel``: ``room`` (left, top, right, bottom) in shell radii."""
+    from rendering.gl_programs.scene3d import SCENE3D_SPHERE_CAMERA_DISTANCE
+    from widgets.spotify_visualizer.sphere_zones import (
+        ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN)
+
+    side = np.stack((np.where(toward[..., 0] > 0.0, room[2], room[0]),
+                     np.where(toward[..., 1] > 0.0, room[1], room[3])), -1) - ROOM_MARGIN
+    edge = 1.0 / np.maximum(np.linalg.norm(toward[..., :2] / np.maximum(side, 1.0e-3), axis=-1)
+                            + toward[..., 2] * perspective / SCENE3D_SPHERE_CAMERA_DISTANCE, 1.0e-3)
+    facing = perspective * smoothstep(*ROOM_FACING, toward[..., 2])
+    left = np.maximum(np.minimum((ROOM_OWN + (1.0 - ROOM_OWN) * seeds) * edge - body, 8.0 + (ROOM_NEAR - 8.0) * facing), ROOM_LEAST)
+    free = ROOM_FREE * left
+    beyond = free + (left - free) * (1.0 - np.exp(np.minimum(0.0, free - travel) / (left - free)))
+    return np.where(travel <= free, travel, beyond)
+
+
+def projected(distance, toward, perspective):
+    """(x and y in shell radii as drawn, the camera's w): a block at ``distance`` along ``toward``."""
+    from rendering.gl_programs.scene3d import SCENE3D_SPHERE_CAMERA_DISTANCE
+
+    w = 1.0 - distance * toward[..., 2] * perspective / SCENE3D_SPHERE_CAMERA_DISTANCE
+    return distance[..., None] * toward[..., :2] / w[..., None], w
+
+
+#: The room around the ball: the card with Scene Overflow (the scene target's end), the card alone, Expanded.
+ROOMS = {"overflow": 3.67, "card": 0.5 / 0.215, "expanded": 0.5 / 0.171}
+
+
+class Surface:
+    """The shell's motion over a run of frames: ``radial`` (fragmentation plus intake) and ``alpha``, (frames, voxels).
+    ``fragments`` is what the zones ask for; ``radial`` what is drawn, eased before the picture's edge (``eased``)."""
+
+    def __init__(self, states, *, weights=None, select=None, leave=True, body_ceiling=None, eased=True):
         from widgets.spotify_visualizer.sphere_frame_runtime import body_top
 
         self.centres, self.directions, seeds, polarity = shell()
@@ -136,8 +188,15 @@ class Surface:
                     radial, alpha = cohort_flow(cohort, chosen[key], leave=leave)
                     self.flow[index] = np.maximum(self.flow[index], radial * scale)
                     self.alpha[index] = np.minimum(self.alpha[index], alpha)
-        self.radial = self.fragments + self.flow
         self.size = np.array([state.size_pulse for state in states])
+        self.body = np.linalg.norm(self.centres, axis=1) * (1.0 + self.size[:, None])
+        self.toward = turned([state.rotation_phase for state in states], self.directions, parameters)
+        self.perspective = float(parameters["sphere_perspective_strength"])
+        asked = self.fragments + self.flow
+        self.by_room = {name: asked if not eased else
+                        eased_travel(asked, self.body, self.toward, seeds, (room,) * 4, self.perspective)
+                        for name, room in ROOMS.items()}
+        self.radial = self.by_room["overflow"]
         self.size_ceiling = body_top(parameters["sphere_size_response"]) if body_ceiling is None else body_ceiling
         self.tracer = np.array([state.tracer_drive for state in states])
 
@@ -353,6 +412,20 @@ def measure(surface: Surface, facts) -> dict:
     out.update(body_crest=float(surface.size[crest].mean()), body_calm=float(surface.size[calm].mean()),
                travel_crest=float(size[crest].mean()), travel_calm=float(size[calm].mean()))
     out["body_follows"], out["body_follows_ms"] = _follow_lag(envelope, surface.size, reach=90)
+    # The shell's outline: how far its outermost twentieth stands, the body with it.
+    outline = smooth(np.percentile(surface.body + surface.radial, 95, axis=1), 2.0)
+    # A block in sight whose middle the picture's edge has reached, and how large the nearest one is drawn.
+    seen = surface.alpha > 0.15
+    for name, room in ROOMS.items():
+        place, w = projected(surface.body + surface.by_room[name], surface.toward, surface.perspective)
+        out[f"cut_{name}"] = float(((np.abs(place).max(-1) > room - 0.1) & seen).any(1).mean())
+        if name == "overflow":
+            out["near_p99"] = float(np.percentile(np.where(seen, 1.0 / w, 1.0).max(1), 99))
+    out["reach_follows"], out["reach_follows_ms"] = _follow_lag(envelope, outline)
+    out["reach_calm"] = float(outline[envelope <= np.percentile(envelope, 33)].mean())
+    out["reach_crest"] = float(outline[envelope >= np.percentile(envelope, 90)].mean())
+    held = [_runs(column > HELD) for column in surface.drives.T]
+    out["held_s"], out["held_places"] = max(held), float((surface.drives > HELD).sum(1).mean())
     out.update(body_parked=float(parked), zone_max=float(surface.drives.max()), zone_pinned=float(pinned.any(1).mean()),
                zone_pinned_run_s=max(_runs(column) for column in pinned.T),
                body_pinned=float((surface.size >= CEILING * surface.size_ceiling).mean()),
@@ -414,6 +487,11 @@ ROWS = (("reactions_per_s", "reactions/s", "{:.1f}"), ("area_median", "area per 
         ("body_follows", "body follows the loudness (r)", "{:.2f}"), ("body_follows_ms", "  at a lag of ms", "{:.0f}"),
         ("travel_calm", "travel in the quietest fifth", "{:.3f}"),
         ("travel_crest", "  at the loudest twentieth", "{:.3f}"),
+        ("reach_calm", "outline in the quieter third", "{:.2f}"), ("reach_crest", "  in the loudest tenth", "{:.2f}"),
+        ("reach_follows", "outline follows loudness (r)", "{:.2f}"), ("reach_follows_ms", "  at a lag of ms", "{:.0f}"),
+        ("held_s", "a place out without a rest, s", "{:.1f}"), ("held_places", "places out at a time", "{:.1f}"),
+        ("cut_overflow", "a block cut, Scene Overflow", "{:.1%}"), ("cut_card", "  kept to the card", "{:.1%}"),
+        ("cut_expanded", "  Expanded", "{:.1%}"), ("near_p99", "nearest block's size, p99 (x)", "{:.2f}"),
         ("tracer_pinned", "tracer at its ceiling", "{:.1%}"),
         ("alike", "distant places alike (r)", "{:.2f}"), ("own_band", "keeps to its own band (dr)", "{:.3f}"),
         ("late", "late/early contrast", "{:.2f}"), ("song_late", "  the song's own", "{:.2f}"),

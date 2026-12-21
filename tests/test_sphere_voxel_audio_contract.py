@@ -115,7 +115,7 @@ def test_voxel_renderer_is_sectional_audio_geometry_not_time_motion() -> None:
     source = (
         ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py"
     ).read_text(encoding="utf-8")
-    vertex = source.split("void main() {{", 1)[1].split("mat3 turn = rotation();", 1)[0]
+    vertex = source.split("void main() {{", 1)[1].split("vec3 turnedCenter", 1)[0]
     assert "uTime" not in vertex
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
     from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT

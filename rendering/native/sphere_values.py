@@ -263,7 +263,8 @@ def state_values(logical: Any, presentation: Any, reflection: Any) -> tuple[dict
 def settings_values(parameters, presentation: Any, frame: Any) -> dict[str, Any]:
     """The route's settings by native name: every member no frame state decides, as the renderer draws it, on the
     render node's ``frame`` (``card_frame`` in the window's viewport: the wallpaper map spans it)."""
-    from rendering.quick.visualizer.implementations.sphere_voxel import sphere_pixel_geometry, sphere_tracer_color_rgba
+    from rendering.quick.visualizer.implementations.sphere_voxel import (
+        sphere_pixel_geometry, sphere_room, sphere_tracer_color_rgba)
 
     light, _xy = light_terms(parameters)
     rainbow = bool(parameters["sphere_taste_the_rainbow_enabled"])
@@ -277,6 +278,7 @@ def settings_values(parameters, presentation: Any, frame: Any) -> dict[str, Any]
         "uParticleDistance": float(parameters["sphere_particle_distance"]),
         "uParticleAmount": float(parameters["sphere_particle_amount"]),
         "uPerspectiveStrength": float(parameters["sphere_perspective_strength"]),
+        "uRoom": sphere_room(presentation, parameters, frame),
         "uSpinMode": _SPIN[str(parameters["sphere_spin_direction"])],
         "uVoxelSizeVariation": float(parameters["sphere_voxel_size_variation"]),
         "uFadeIncoming": 1 if bool(parameters["sphere_fade_incoming_blocks"]) else 0,

@@ -46,8 +46,9 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   lanes least; no lane's gap blocks another's, so a kick never takes the voice's turn.
 - **Vocals** also hold two places per phrase: they rise with the singing, follow its level, ease home during a long held
   note and move on at the next phrase. The voice's other six vowel places join as a slow swell under them, and louder
-  music around the voice makes all eight reach further. The swell eases with the phrase's age, so singing without a
-  rest never holds a place out.
+  music around the voice makes all eight reach further. The swell stands low in a soft passage and full in a loud one,
+  eases with the phrase's age, and a phrase hands over after 2.5 s, so singing without a rest never holds a place out.
+  While the loudness falls every raised place goes home sooner.
 - **A full band striking together** moves the voice's places and the strongest other one at full size; the rest answer
   at a quarter of theirs.
 - **Big moments** (at least four lanes at once in a loud passage, at most one in six seconds) may still move a large
@@ -61,6 +62,10 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   loudest music nears it. Expanded keeps its size and lets those peaks use the spare height.
 - **Particles** come mostly from around the struck zone. A block travels whole or not at all, and an intake block fades
   out of its slot before it arrives from outside, so none pops.
+- **Inside the picture:** the vertex stage eases outward travel off before the picture ends (`easedTravel`; `uRoom`,
+  the way to the card's edge, or with Scene Overflow to the end of the scene target or the window, whichever is
+  nearer) and lets a block coming straight at the camera travel only 0.6 radii more, so none is cut and none fills the
+  view. Every block has its own share of that way, so they never line up at it. A fading block shrinks with its fade.
 - Every size is a fixed function of the music now playing; nothing is learned from the track.
 
 `python -m tools.visualizer_replay.sphere_zones --clip PATH` measures all of this on a recording (today's production DSP
@@ -117,14 +122,14 @@ retain migration.
 Source input is generation/activation-fenced current playback. The immutable pre-shape/pre-AGC spectrum, read as five
 lanes, supplies every zone's onsets and the singing; the musical level supplies the body, the voice's reach and the
 near-silence rule, the passage intensity how often and how much the rest may fire; live pre-AGC energy gates the
-incoming blocks, and the support-aware bands supply only rotation and tracer articulation; the existing typed event scheduler supplies kick/snare/vocal/onset
-packets. No Sphere FFT, source manager or audio clock exists. `get_technical_profile_mode("sphere")` selects Sphere's
-own profile. Descriptor metadata selects only its eight consumed technical fields; the complete shared-worker API
-resolves unused output knobs from canonical engine defaults, never mutable Spectrum settings. The selected notch record
-owns only the first and penultimate interior fractions consumed by the worker, with no unused Spectrum shaper nodes.
-Spectrum shape/ghost presentation controls are not Sphere controls. Existing audio-contract tests and the frozen
-promotion golden protect event/response vocabulary; visual control usability and standard-mode promotion have now
-received operator physical acceptance (2026-10-09).
+incoming blocks, and the support-aware bands supply only rotation and tracer articulation; the existing typed event
+scheduler supplies kick/snare/vocal/onset packets. No Sphere FFT, source manager or audio clock exists.
+`get_technical_profile_mode("sphere")` selects Sphere's own profile. Descriptor metadata selects only its eight consumed
+technical fields; the complete shared-worker API resolves unused output knobs from canonical engine defaults, never
+mutable Spectrum settings. The selected notch record owns only the first and penultimate interior fractions consumed by
+the worker, with no unused Spectrum shaper nodes. Spectrum shape/ghost presentation controls are not Sphere controls.
+Existing audio-contract tests and the frozen promotion golden protect event/response vocabulary; visual control
+usability and standard-mode promotion have now received operator physical acceptance (2026-10-09).
 
 ### Shared frame upload and retirement
 
@@ -346,6 +351,10 @@ did not change.
 top and a wider range (kicks 0.113 to 0.412, sustained 0.189 to 0.442, big hit 0.303 to 0.515; flat low bed 0.203 to
 0.105, quiet outro 0.288 to 0.132, silence 0.177 to 0.0), and the fragment peaks sit up to 0.08 lower because singing
 eases towards its top and lanes that strike together share their size. The frozen settings did not change.
+
+Re-recorded twice more the same day for the third round: the breath no longer starts from no loudness at all (vocals
+fragment peak 0.691 to 0.662), then raised places come home sooner in softer music (vocals 0.662 to 0.608, quiet outro
+0.713 to 0.684, silence after the end 0.179 to 0.052; sustained and big hit within 0.012). Nothing else in it moved.
 
 For any future shared-resource change, replay the same test-owned evidence. Sphere's behavioural golden is a
 **historical reference, not a lock**: the 2026-10-04 replay identified under-reactive and overactive bands, after which

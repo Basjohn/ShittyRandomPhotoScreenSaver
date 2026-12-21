@@ -198,17 +198,21 @@ _LANE_GAP_S = (0.16, 0.13, 0.11, 0.18, 0.18)
 _LANE_QUIET_GAP_S = (0.90, 0.45, 0.45, 0.90, 0.90)
 # The most a place moves in one frame, so a late frame cannot throw it.
 _ZONE_STEP = 0.215
-# How fast a place eases home.
+# How fast a place eases home, and how much sooner while the music falls away: the rate grows by this much per unit of
+# loudness below its own last moment.
 _LANE_RELEASE_S = (0.24, 0.20, 0.16, 0.18, 0.14)
+_HOME_SOONER = 0.3
 # Singing: the vowel lane's level (it follows the recordings' own 300-3400 Hz band at r +0.60..+0.96, bass
 # loud or not) from where it is heard to where it is full, on the fixed analysis scale; how it is eased;
 # how a held note eases off after the voice's last onset; the travel it may take.
 _SUNG_LEVEL = (1.0, 2.8)
-# Below the usual loudness the voice is quieter with its music, so that scale shrinks with it, down to this share.
+# The voice is as loud as its music, so that scale shrinks and grows with the loudness, between these shares: loud
+# singing still rises and falls instead of standing at its full size.
 _SUNG_LEAST = 0.70
+_SUNG_MOST = 1.1
 _SUNG_RISE_S = 0.035
 _SUNG_FALL_S = 0.06
-_SUNG_HOLD_S = 2.6
+_SUNG_HOLD_S = 1.4
 _SUNG_PASSAGE_POWER = 1.5
 _SUNG_SHARE = 0.75
 # All the voice's places sing together under the leading pair: this share of the voice, rising at most this fast
@@ -216,11 +220,13 @@ _SUNG_SHARE = 0.75
 _CHOIR_SHARE = 1.5
 _CHOIR_RISE_PER_S = 0.34
 # Each phrase's swell eases with its own age, so singing without a rest never holds the places out.
-_CHOIR_HOLD_S = 14.0
+_CHOIR_HOLD_S = 6.0
+# How high the swell stands in music this loud (its soft top would hide it): (loudness, share) at both ends of a line.
+_CHOIR_LEVEL = ((6.5, 0.05), (12.0, 1.0))
 # The places that do not sing breathe a little with a crest: this much drive per unit of loudness above its own last
 # moment (an average over _BREATH_S), at most _BREATH_MOST, and as slowly as a swell.
 _BREATH_S = 0.5
-_BREATH_SHARE = 0.03
+_BREATH_SHARE = 0.015
 _BREATH_MOST = 0.12
 _BREATH_RISE_PER_S = 0.12
 _BREATH_FALL_S = 0.30
@@ -230,10 +236,10 @@ _CHOIR_UNDER = 0.3
 _VOICE_KNEE = 0.50
 _VOICE_TOP = 0.86
 # Louder music around the voice makes its places reach further: (loudness, reach) at both ends of a straight line.
-_VOICE_REACH = ((5.0, 0.70), (12.0, 1.55))
+_VOICE_REACH = ((6.0, 0.60), (13.0, 2.0))
 # A phrase ends after this long without voice; an unbroken one hands over to the next pair after this long.
 _PHRASE_REST_S = 0.28
-_PHRASE_LONGEST_S = 4.5
+_PHRASE_LONGEST_S = 2.5
 _PHRASE_PLACES = 2
 # A place counts as moving above this drive, and is clear of it where their directions align less than this.
 _PLACE_BUSY = 0.10
@@ -483,9 +489,9 @@ def _voice_ease(drive: float) -> float:
     return _VOICE_KNEE + room * (1.0 - math.exp(-(drive - _VOICE_KNEE) / room))
 
 
-def _voice_reach(loudness: float) -> float:
-    """How far the voice's places reach in music this loud (``_VOICE_REACH``)."""
-    (quiet, least), (loud, most) = _VOICE_REACH
+def _between(ends: tuple[tuple[float, float], tuple[float, float]], loudness: float) -> float:
+    """The value at ``loudness`` on the straight line between two (loudness, value) ends, held past them."""
+    (quiet, least), (loud, most) = ends
     return least + (most - least) * _clamp01((loudness - quiet) / (loud - quiet))
 
 
@@ -701,7 +707,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         Singing never stands taller than the passage it is heard in, so a quiet one stays calmer than a loud one.
         ``response`` is the Vocal Response, ``weight`` the music's (0: too quiet to move anything, or below the
         authored floor; the swell and the breath then go home, and rise again from there)."""
-        scale = max(_SUNG_LEAST, _clamp01(loudness / MUSICAL_USUAL_LOUDNESS))
+        scale = max(_SUNG_LEAST, min(_SUNG_MOST, loudness / MUSICAL_USUAL_LOUDNESS))
         low, full = (edge * scale for edge in _SUNG_LEVEL)
         level = min(_clamp01((self._lanes[VOWEL].level - low) / (full - low)),
                     _clamp01(loudness / MUSICAL_USUAL_LOUDNESS) ** _SUNG_PASSAGE_POWER)
@@ -718,13 +724,14 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         lead = 0.0
         if self._phrase_open:
             lead = (self._sung * math.exp(-max(0.0, now - onset) / _SUNG_HOLD_S)
-                    * _voice_reach(loudness) * response * weight)
+                    * _between(_VOICE_REACH, loudness) * response * weight)
         self._recent = _ema(self._recent, loudness, dt, _BREATH_S)
         breath = min(_BREATH_MOST, max(0.0, loudness - self._recent) * _BREATH_SHARE) if weight > 0.0 else 0.0
         self._breath = (min(breath, self._breath + _BREATH_RISE_PER_S * dt) if breath > self._breath
                         else _ema(self._breath, breath, dt, _BREATH_FALL_S))
         tired = math.exp(-max(0.0, now - self._phrase_started) / _CHOIR_HOLD_S)
-        self._choir = min(_voice_ease(lead * _CHOIR_SHARE) * tired, self._choir + _CHOIR_RISE_PER_S * dt)
+        self._choir = min(_voice_ease(lead * _CHOIR_SHARE) * tired * _between(_CHOIR_LEVEL, loudness),
+                          self._choir + _CHOIR_RISE_PER_S * dt)
         return _voice_ease(lead * _SUNG_SHARE)
 
     def _light(self, zone: int, amplitude: float) -> None:
@@ -1196,8 +1203,9 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._incoming_gate_open = True
 
         if dt > 0.0:
+            sooner = 1.0 + _HOME_SOONER * max(0.0, self._recent - level_loudness)
             for lane, zones in enumerate(LANE_ZONES):
-                kept = math.exp(-dt / _LANE_RELEASE_S[lane])
+                kept = math.exp(-dt * sooner / _LANE_RELEASE_S[lane])
                 for zone in zones:
                     eased = self._section_targets[zone] * kept
                     self._section_targets[zone] = 0.0 if eased < 1.0e-5 else eased
