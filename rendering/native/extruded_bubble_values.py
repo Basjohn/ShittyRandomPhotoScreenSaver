@@ -635,10 +635,12 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
 
 
 def probe_deepest(levels: int, atmosphere: float) -> int:
-    """The deepest level of the probe the glass reads. The clear glass (whole from Atmosphere 0.5: ``shadeBubble``
+    """The deepest level of the probe the glass reads. The clear glass (whole from ``EB_CLEAR_WHOLE``: ``shadeBubble``
     returns before the first look) reads its skin at ``uProbeLevels - 5`` and its specks at 3; the first look's cone
     widens to the last level."""
-    if atmosphere < 0.5:
+    from rendering.gl_programs.extruded_bubble_shade_glsl import EB_CLEAR_WHOLE
+
+    if atmosphere < EB_CLEAR_WHOLE:
         return levels - 1
     return max(min(levels - 1, 3), levels - 5, 0)
 

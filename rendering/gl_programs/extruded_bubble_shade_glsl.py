@@ -68,7 +68,10 @@ vec2 ebLens(vec4 sphere, mat4 projection, vec2 frameSize, float focus,
 }
 """
 
-SHADE_GLSL = SRPSS_CONVENTIONS_FRAGMENT_GLSL + """
+# Atmosphere from which a bubble is clear glass alone. Below it both looks are traced and mixed, at the cost of both.
+EB_CLEAR_WHOLE = 0.4
+SHADE_GLSL = SRPSS_CONVENTIONS_FRAGMENT_GLSL + f"""
+const float kClearWhole = {EB_CLEAR_WHOLE};""" + """
 uniform sampler2D uBackground;   // what was drawn before the bubbles, covering the target allocation
 uniform vec3 uSunScreen;
 uniform vec2 uTargetSize;
@@ -587,7 +590,7 @@ const float kBeadShellFrom = 2.0;   // radius px from which a bead blends from g
 const float kBeadShellFull = 3.5;   // ... and at which it is a shaded shell
 vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float soft, vec3 frontView) {
 #ifdef EB_CLEAR_GLASS
-    float clear_ = smoothstep(0.0, 0.5, uAtmosphere);
+    float clear_ = smoothstep(0.0, kClearWhole, uAtmosphere);
     vec4 clearLook = vec4(0.0);
     if (clear_ > 0.0) {
         clearLook = clearGlass(rayView, normalize(frontView - sphere.xyz), frontView, pixels, glassSeed);

@@ -179,7 +179,7 @@ void main() {
             float spark = 0.9 * exp(-dot(at - side * 0.50, at - side * 0.50) * 26.0);
             float shone = mix((0.24 + 2.6 * own_ * own_) * exp(-2.6 * r * r), seen_ * (arc + spark) * (0.35 + 0.9 * own_), wide);
             vec3 tiny = mix(uShaftColour, vec3(1.0), 0.78 * glassPale(uShaftColour)) * shone * (0.35 + 1.0 * glassLight);
-            float clear_ = smoothstep(0.0, 0.5, uAtmosphere), own = clamp(0.02 * seen_ + shone * 0.85, 0.0, 1.0);
+            float clear_ = smoothstep(0.0, kClearWhole, uAtmosphere), own = clamp(0.02 * seen_ + shone * 0.85, 0.0, 1.0);
             light = mix(light, tiny / max(own, 1e-3) * (0.45 + 0.55 * own), clear_);
             alpha = mix(alpha, coverage * own * vExtra.z * vOpacity, clear_);
         }

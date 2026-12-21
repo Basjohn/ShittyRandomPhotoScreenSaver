@@ -105,12 +105,13 @@ def test_the_gathers_tiles_are_one_size_everywhere_and_reach_past_every_tap():
 
 @pytest.mark.parametrize("levels", [7, 8, 9])
 def test_the_probes_levels_are_made_as_deep_as_the_glass_reads(levels):
+    from rendering.gl_programs.extruded_bubble_shade_glsl import EB_CLEAR_WHOLE
     from rendering.native.extruded_bubble_values import probe_deepest
 
-    # The clear look alone from Atmosphere 0.5 (shadeBubble returns before the first): its skin and its specks.
-    assert probe_deepest(levels, 0.5) == probe_deepest(levels, 1.0) == max(levels - 5, 3)
+    # The clear look alone from EB_CLEAR_WHOLE (shadeBubble returns before the first): its skin and its specks.
+    assert probe_deepest(levels, EB_CLEAR_WHOLE) == probe_deepest(levels, 1.0) == max(levels - 5, 3)
     # Below it the first look is still mixed in, and its cone widens to the last level.
-    assert probe_deepest(levels, 0.0) == probe_deepest(levels, 0.49) == levels - 1
+    assert probe_deepest(levels, 0.0) == probe_deepest(levels, EB_CLEAR_WHOLE - 0.01) == levels - 1
 
 
 def test_the_glass_reads_the_probe_at_no_other_level():
@@ -123,7 +124,7 @@ def test_the_glass_reads_the_probe_at_no_other_level():
     assert any("max(uProbeLevels - 5.0, 0.0)" in r for r in reads)
     assert any("min(uProbeLevels - 1.0, 3.0)" in r for r in reads)
     assert any("min(blur + 0.06 * float(i), 1.0), uProbeLevels)" in r for r in reads)   # the first look's: any level
-    assert "float clear_ = smoothstep(0.0, 0.5, uAtmosphere);" in text and "if (clear_ >= 1.0) return clearLook;" in text
+    assert "float clear_ = smoothstep(0.0, kClearWhole, uAtmosphere);" in text and "if (clear_ >= 1.0) return clearLook;" in text
 
 
 def test_the_prefilter_step_names_its_deepest_level():
