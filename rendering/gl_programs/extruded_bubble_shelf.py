@@ -98,9 +98,14 @@ void main() {
 _CAP = "return uEye.y - 4.1 - 4.2 * t + aside * (0.66 + 0.012 * aside);"
 
 
+# A stalk carries a leaf in three places of the habitat's nine: a sparse stand, so its shadows stand apart.
+_GROWN = "(leaf % 4 == 3 ? 0.45 : 1.0)"
+
+
 def standing(text: str) -> str:
-    """A habitat text whose ground keeps its height wherever the eye is."""
-    return _swapped(text, _CAP, "return uEye.y - 0.6;")
+    """A habitat text whose ground keeps its height wherever the eye is, and whose stalks carry few leaves."""
+    text = _swapped(text, _CAP, "return uEye.y - 0.6;")
+    return _swapped(text, _GROWN, "(leaf % 3 == 1 ? 1.0 : 0.0)") if _GROWN in text else text
 
 
 SHELF_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE,
@@ -126,7 +131,7 @@ void main() {
 LEAF_CAST_VERTEX = _CAST_HEAD + f"""
 const int LEAF_ROWS = {kelp.LEAF_ROWS};
 const int LEAF_COLUMNS = {kelp.LEAF_COLUMNS};
-""" + kelp._LEAF_GLSL + """
+""" + _swapped(kelp._LEAF_GLSL, _GROWN, "(leaf % 3 == 1 ? 1.0 : 0.0)") + """
 void main() {
     int plant = gl_InstanceID / STEM_LEAVES;
     KelpPlant k = kelpSeen(plant);

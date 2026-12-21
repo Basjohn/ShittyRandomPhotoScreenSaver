@@ -18,7 +18,7 @@ class ShelfLook:
     fast a shadow's edge widens; ``shadow``: "map" or "none" (``extruded_bubble_shelf.SHADOWS``); ``strength``,
     ``ambient``: the sun's light on the rock and the water's own round it."""
 
-    sun: tuple[float, float, float] = (-0.80, 0.42, -0.43)
+    sun: tuple[float, float, float] = (-0.74, 0.36, -0.57)
     sun_width: float = 0.012
     shadow: str = "map"
     map_size: tuple[int, int] = (2048, 2048)
