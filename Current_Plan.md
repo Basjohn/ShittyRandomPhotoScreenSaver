@@ -150,7 +150,8 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 
 
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
-  Melt Pool").** Kelp Cathedral (N6.2) is done (18 Dec). Next: N4.h shadows (harness first), then N4.k shafts. [Follow
+  Melt Pool").** Kelp Cathedral (N6.2) is done (18 Dec). N4.h's harness is
+  done; next its two pictures ([open steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)), then N4.k shafts. [Follow
   the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
   targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). N6.2's
   retained-mesh validation and cost wait for a consumer that sends a mesh. Require host parity and Studio acceptance

@@ -6,17 +6,20 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
-**Current roster (operator, 19 and 20 Dec 2026; supersedes the 11 Dec roster and every slot table, cap and provider
+**Current roster (operator, 19, 20 and 21 Dec 2026; supersedes the 11 Dec roster and every slot table, cap and provider
 below until the operator changes it):** the lead builds and does the hardest work itself (design, owners, lifecycle,
 the native core) on main. Beside it, reused through SendMessage for related work rather than spawned again:
-- **the Workhorse**, Sonnet 5.5 Medium: mechanical and well-bounded fixes, merges, test runs;
-- **the Auditor**, Sonnet 5.5 High: reads diffs against the plan's invariants, never builds;
-- **the Visual Auditor**, Sonnet 5.5 High: judges pictures the lead did not judge alone. It compares blind, area by
+- **the Workhorse**, Sonnet 5.6 Medium: mechanical and well-bounded fixes, merges, test runs;
+- **the Auditor**, Sonnet 5.6 High: reads diffs against the plan's invariants, never builds;
+- **the Visual Auditor**, Sonnet 5.6 High: judges pictures the lead did not judge alone. It compares blind, area by
   area at 3x, against the goal picture and the last accepted version, with a score for each area. It is critical
   always and **very critical while a primitive's new proof preset is made or older presets are adjusted for its
   uplift**: anything below the mock's detail stays open, and only the operator closes it below the bar (Parity+);
-- at most one Opus 5.5 Medium agent, kept only while it proves reliable, and one-time agents only when the operator
-  names them.
+- **one Opus 5.6 Medium agent** (opened by the operator, 21 Dec), for work too involved for the Workhorse, current or
+  next, at the lead's judgement; kept only while it proves reliable. One-time agents only when the operator names them.
+
+**Helpers run on the 5.6 models** (operator, 21 Dec: "Make sure you use 5.6 agents"). The Agent tool takes `sonnet` and
+`opus`, not a version, so every brief asks the helper to name the model it runs on in its first journal line.
 
 Primitive work runs without long pauses: the lead builds, the Visual Auditor judges, the lead fixes, round after
 round. The operator sees milestones and accepts an older preset's change from before and after WebPs; nothing waits

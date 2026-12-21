@@ -2,7 +2,8 @@
 
 ## Summary
 
-Shared directional shadows, built harness first and independent of any mode (landed 21 Dec); two pictures are next.
+Shared directional shadows, built harness first and independent of any mode (landed 21 Dec). Shadow Theatre is built and
+a candidate; Canopy Cut is next.
 Solid things cast through a depth map (a depth-only target, a compare sampler, a pass's depth bias: ABI 83); see-through
 things through a light map that keeps how much light gets past them and how high they stand. Both share one fit of the
 light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on a shelf, solid) are the first consumers.
@@ -10,6 +11,7 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
 ## Index
 
 - [Scope and status](#scope-and-status)
+- [Open steps, in order](#open-steps-in-order)
 - [What the pictures ask for](#what-the-pictures-ask-for)
 - [Limits and ceiling](#limits-and-ceiling)
 - [What is built](#what-is-built)
@@ -42,6 +44,23 @@ share. Decided 21 Dec (lead; replaces the 17 Dec line that judged Canopy Cut wit
 and its leaves have edges, so the grid is tried first, on the plate's own area at 3x, and the depth map is used if the
 grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near a degree each.
 
+## Open steps, in order
+
+- [ ] **One soft shadow in Shadow Theatre** in place of stacked layers with hard cores (the 21 Dec audit's first wish),
+  then a blind audit beside the last liked round.
+- [ ] **Official cost at 4K, on a quiet machine** (asked for by pop-up): Shadow Theatre, without shadow, without cloth,
+  from the side, with the reflective floor; presets 1 and 5; and **at least one measured DLSS case at 4K before DLSS is
+  dismissed** (operator, 21 Dec). Rough figures of 21 Dec, machine busy: 1.61 ms, without shadow 1.34, without cloth
+  1.37, side 1.39, preset 1 1.72 (2.04 with cloth), preset 5 1.77.
+- [ ] **The optional reflective floor is over the limit**: 3.31 ms rough against 2.4; the cloth's mirror is about 1.7.
+- [ ] **Close out**: `shadow_map_check.py` rerun, key light tests, the casting program's branch sentinel, the operator's
+  card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
+  Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, the whole suite once.
+- [ ] **Canopy Cut** ([study](#two-directional-studies)): Kelp's light grid first at 3x, else the depth map.
+- [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no.
+- [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads from
+  behind, wide cards, the end-on pinch.
+
 ## What the pictures ask for
 
 Read from the plates on 21 Dec, before any code.
@@ -69,7 +88,7 @@ Off, neither host has the pass, the target or the sampler.
 
 ## What is built
 
-Landed 21 Dec, Vulkan only, both modules at ABI 83. A mode takes the pieces it needs; no mode uses one yet.
+Landed 21 Dec, Vulkan only, both modules at ABI 83. A mode takes the pieces it needs; Waveform uses the light map.
 
 - **The core**: a target may hold a depth alone (`ModeTarget("map", (), size=..., depth=True, allocation="exact")`,
   cleared as its first run of a frame begins), a sampler may compare a depth (`PassSampler(..., compare="less_equal")`
