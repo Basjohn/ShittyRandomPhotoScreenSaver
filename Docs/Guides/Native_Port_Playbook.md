@@ -313,16 +313,19 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 <a id="pb-e21"></a>
 ### E21 Shadows (N4.h, N4.l; catalogue: [E21](../Reference/Primitives.md#e21))
 - Status: partly built: Exploding Tiles' planar shadows run native as program data (N5.2e, N4.l;
-  `transition_route_check.py`). The fitted light's view and its two maps are built (N4.h, ABI 83, Vulkan only) and wait
-  for their first mode; the directional silhouette is decided, not built.
+  `transition_route_check.py`). The fitted light's view and its two maps are built (N4.h, ABI 83, Vulkan only):
+  Waveform's key light uses the light map, the depth map waits for its first mode; the directional silhouette is
+  decided, not built.
 - Contract: solid casters draw into a depth-only target (`ModeTarget` without colour) read by a comparing `PassSampler`
   (`less_equal` is lit); see-through casters into a mipped RGBA16F light map (`light_view_glsl.LIGHT_THROUGH_BLEND`).
-  Both are laid by `light_fit.fit_light`, and read by `LIGHT_DEPTH_GLSL` or `LIGHT_THROUGH_GLSL`. As built:
-  [the sheet](../Tasks/Design/N4_h_Shadows.md#what-is-built).
+  Both are laid by `light_fit.fit_light` (`on_floor=True` for a map that shadows a level floor alone: under a low light
+  its texels stay square there; `receivers` cuts it to what can be shadowed), and read by `LIGHT_DEPTH_GLSL` or
+  `LIGHT_THROUGH_GLSL`. As built: [the sheet](../Tasks/Design/N4_h_Shadows.md#what-is-built).
 - Traps: lay a map that is read through its levels by whole blocks (`light_block`), or its soft edges creep; compare
   each tap at the receiver's own depth there (`lightSlope`) and no pipeline bias is needed, which is baked per pipeline
   and counts the depth format's own steps; no clamp-to-border, so the shader fades the map out at its edge; the rejected
-  Extruded cast shadows stay rejected (`Primitives.md` E21; R-125 to R-128).
+  Extruded cast shadows stay rejected (`Primitives.md` E21; R-125 to R-128); what stands outside the frame may throw
+  into it, so a mode widens what it draws to cover the casters (Waveform: `waveform_plan.shadow_reach`).
 - Proof: `shadow_map_check.py` for the pieces; no mode turns it on without its own review (Plan N4.h).
 
 <a id="pb-e13"></a>
