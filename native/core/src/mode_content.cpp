@@ -7400,11 +7400,30 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
     return true;
 }
 
+void ModeContent::syncSkippedPasses()
+{
+    const quint64 asked = skippedScenePassesGeneration();
+    const ModeProgram &program = m_source->drawnProgram();
+    if (asked == 0 || (asked == m_skippedGeneration && program.generation == m_skippedProgram))
+        return;                               // never asked (the product), or nothing changed
+    const QList<QByteArray> names = skippedScenePasses(&m_skippedGeneration);
+    m_skippedProgram = program.generation;
+    m_skippedPasses = PassMask();
+    for (int i = 0; i < int(program.passes.size()) && i < kMaxModePasses; ++i) {
+        if (names.contains(program.passes.at(i).name))
+            m_skippedPasses.set(i);
+    }
+    for (Resources::Held &held : m_res->held)
+        held = Resources::Held {};            // a persistent run drawn under another list is drawn again
+}
+
 void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QRect &viewport,
                            const QRhiCommandBuffer::VertexInput &triangle, const QRect &scissor,
                            quint32 triangleVertices)
 {
     Q_UNUSED(rhi);
+    if (m_skippedPasses.test(index))
+        return;                               // harness (skip_scene_passes)
     if (entrySkipped(index))
         return;                               // ABI 42 (N5.6): no work this record (its "when" field is 0)
     const ModeProgram &program = m_source->drawnProgram();
@@ -8942,6 +8961,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
     // (time_scene_run_parts, OpenGL only), read once per record.
     const GpuUnitBrackets *const brackets = gpuUnitBrackets();
     const bool runParts = brackets && timeSceneRunParts() && rhi->backend() == QRhi::OpenGLES2;
+    const bool splitRuns = splitSceneRuns();  // harness: every pass a run of its own (gpu_timer.h)
+    syncSkippedPasses();
     // ABI 35: the item textures committed with mips this record: their chains before any pass samples them.
     {
         // N5.2h: each unit below is bracketed under the harness's time_scene_passes; the brackets are read once here
@@ -9024,7 +9045,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             ++i;
             continue;
         }
-        if (pass.stage == StageKind::Defocus && entrySkipped(i)) {
+        if (pass.stage == StageKind::Defocus && (entrySkipped(i) || m_skippedPasses.test(i))) {
             ++i;                              // ABI 42: no work this record ("when" 0): none of its passes
             continue;
         }
@@ -9106,9 +9127,11 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
         // into its owner: D17 choice D).
         const int runTarget = effectiveTarget(i);
         int last = i;
+        const bool split = splitRuns
+            && !(runTarget >= 0 && m_targets.target(runTarget) && m_targets.target(runTarget)->decl.persistent);
         // ABI 42: a run on a cube target is one face's passes (each face its own render target, cleared per face).
-        while (last + 1 < count && !program.passes.at(last + 1).capture && !program.passes.at(last + 1).compute
-               && !program.passes.at(last + 1).stepOfItsOwn() && effectiveTarget(last + 1) == runTarget
+        while (!split && last + 1 < count && !program.passes.at(last + 1).capture
+               && !program.passes.at(last + 1).compute && !program.passes.at(last + 1).stepOfItsOwn() && effectiveTarget(last + 1) == runTarget
                && program.passes.at(last + 1).face == pass.face)
             ++last;
         if (runTarget < 0) {

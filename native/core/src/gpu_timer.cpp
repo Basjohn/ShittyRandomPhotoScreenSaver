@@ -39,6 +39,13 @@ constexpr unsigned int kGlQueryResult = 0x8866;
 constexpr unsigned int kGlQueryResultAvailable = 0x8867;
 constexpr int kQueriesPerSlot = GpuTimer::kMaxScopes * 2; // Vulkan: a begin and an end timestamp per scope
 constexpr int kVulkanQueries = GpuTimer::kRingFrames * kQueriesPerSlot;
+constexpr int kCountQueries = GpuTimer::kRingFrames * GpuTimer::kMaxScopes; // count_scene_passes: one a scope a pool
+// The statistics each query holds, in the order their results come (Vulkan writes them from the lowest bit up).
+constexpr VkQueryPipelineStatisticFlags kPassStatistics = VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT
+    | VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT | VK_QUERY_PIPELINE_STATISTIC_CLIPPING_PRIMITIVES_BIT
+    | VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT
+    | VK_QUERY_PIPELINE_STATISTIC_COMPUTE_SHADER_INVOCATIONS_BIT;
+constexpr int kPassStatisticCount = 5;
 constexpr int kGlQueries = GpuTimer::kRingFrames * GpuTimer::kMaxScopes; // OpenGL: one TIME_ELAPSED query per scope
 
 using GlGenQueries = void(SRPSS_GLAPI *)(int, unsigned int *);
@@ -98,6 +105,55 @@ void setTimeSceneRunParts(bool on)
 bool timeSceneRunParts()
 {
     return g_timeSceneRunParts.loadRelaxed() != 0;
+}
+
+namespace {
+QAtomicInteger<int> g_countScenePasses { 0 };
+QAtomicInteger<int> g_splitSceneRuns { 0 };
+QMutex g_skippedMutex;
+QList<QByteArray> g_skippedPasses;
+QAtomicInteger<quint64> g_skippedGeneration { 0 };
+} // namespace
+
+void setCountScenePasses(bool on)
+{
+    g_countScenePasses.storeRelaxed(on ? 1 : 0);
+}
+
+bool countScenePasses()
+{
+    return g_countScenePasses.loadRelaxed() != 0;
+}
+
+void setSplitSceneRuns(bool on)
+{
+    g_splitSceneRuns.storeRelaxed(on ? 1 : 0);
+}
+
+bool splitSceneRuns()
+{
+    return g_splitSceneRuns.loadRelaxed() != 0;
+}
+
+void setSkippedScenePasses(const QList<QByteArray> &names)
+{
+    QMutexLocker lock(&g_skippedMutex);
+    if (names == g_skippedPasses)
+        return;
+    g_skippedPasses = names;
+    g_skippedGeneration.fetchAndAddRelease(1);
+}
+
+QList<QByteArray> skippedScenePasses(quint64 *generation)
+{
+    QMutexLocker lock(&g_skippedMutex);
+    *generation = g_skippedGeneration.loadRelaxed();
+    return g_skippedPasses;
+}
+
+quint64 skippedScenePassesGeneration()
+{
+    return g_skippedGeneration.loadAcquire();
 }
 
 const GpuUnitBrackets *gpuUnitBrackets()
@@ -245,6 +301,8 @@ struct GpuTimer::Vulkan
     VkDevice device = VK_NULL_HANDLE;
     VkQueue queue = VK_NULL_HANDLE;
     VkQueryPool pool = VK_NULL_HANDLE;
+    VkQueryPool statistics = VK_NULL_HANDLE; // count_scene_passes only: one query per scope each
+    VkQueryPool occlusion = VK_NULL_HANDLE;
     quint64 mask = ~quint64(0);
 };
 
@@ -393,6 +451,39 @@ bool GpuTimer::ensure(QRhi *rhi)
     return false;
 }
 
+bool GpuTimer::ensureCounters()
+{
+    // Made when a counted scope first asks (render thread, inside a frame, nothing of them used yet).
+    if (!m_vk)
+        return false;
+    if (m_vk->statistics != VK_NULL_HANDLE)
+        return true;
+    if (!m_counters.isEmpty())
+        return false;                         // refused once: said in the state, never tried again
+    VkQueryPoolCreateInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    info.queryType = VK_QUERY_TYPE_PIPELINE_STATISTICS;
+    info.queryCount = uint32_t(kCountQueries);
+    info.pipelineStatistics = kPassStatistics;
+    VkResult result = m_vk->df->vkCreateQueryPool(m_vk->device, &info, nullptr, &m_vk->statistics);
+    if (result == VK_SUCCESS) {
+        info.queryType = VK_QUERY_TYPE_OCCLUSION;
+        info.pipelineStatistics = 0;
+        result = m_vk->df->vkCreateQueryPool(m_vk->device, &info, nullptr, &m_vk->occlusion);
+    }
+    if (result != VK_SUCCESS) {
+        if (m_vk->statistics != VK_NULL_HANDLE)
+            m_vk->df->vkDestroyQueryPool(m_vk->device, m_vk->statistics, nullptr);
+        m_vk->statistics = VK_NULL_HANDLE;
+        m_vk->occlusion = VK_NULL_HANDLE;
+        m_counters = QStringLiteral("unavailable: vkCreateQueryPool %1").arg(int(result));
+        return false;
+    }
+    m_counters = QStringLiteral("vulkan statistics");
+    setQueryObjects(3, kVulkanQueries + 2 * kCountQueries);
+    return true;
+}
+
 void GpuTimer::beginFrame(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge)
 {
     ++m_frames;
@@ -470,6 +561,7 @@ bool GpuTimer::resolveSlot(int index, qint64 edge)
     Slot &slot = m_slots[index];
     const bool wait = m_config.waitForResults;
     qint64 nanoseconds[kMaxScopes] = {};
+    QList<GpuPassCounts> counts;              // empty unless a scope of this slot was counted
     for (int s = 0; s < slot.scopes; ++s) {
         if (!slot.scope[s].closed)
             continue;
@@ -501,6 +593,32 @@ bool GpuTimer::resolveSlot(int index, qint64 edge)
             }
             const quint64 ticks = (data[2] - data[0]) & m_vk->mask;
             nanoseconds[s] = qint64(std::llround(double(ticks) * m_timestampPeriodNs));
+            if (slot.scope[s].counted) {
+                const uint32_t one = uint32_t(index * kMaxScopes + s);
+                quint64 values[kPassStatisticCount + 1] = {}; // the last is the availability
+                quint64 passed[2] = {};
+                const VkResult read = m_vk->df->vkGetQueryPoolResults(
+                    m_vk->device, m_vk->statistics, one, 1, sizeof(values), values, sizeof(values),
+                    VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
+                const VkResult seen = m_vk->df->vkGetQueryPoolResults(
+                    m_vk->device, m_vk->occlusion, one, 1, sizeof(passed), passed, sizeof(passed),
+                    VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
+                if (read == VK_NOT_READY || seen == VK_NOT_READY || values[kPassStatisticCount] == 0 || passed[1] == 0)
+                    return false;             // read again at a later edge
+                if (read != VK_SUCCESS || seen != VK_SUCCESS) {
+                    m_error = QStringLiteral("vkGetQueryPoolResults (counts): %1, %2").arg(int(read)).arg(int(seen));
+                    return false;
+                }
+                if (counts.isEmpty())
+                    counts.resize(slot.scopes);
+                GpuPassCounts &c = counts[s];
+                c.vertices = qint64(values[0]);
+                c.primitivesIn = qint64(values[1]);
+                c.primitives = qint64(values[2]);
+                c.fragments = qint64(values[3]);
+                c.compute = qint64(values[4]);
+                c.samplesPassed = qint64(passed[0]);
+            }
         } else if (m_gl) {
             const unsigned int name = m_gl->names[index * kMaxScopes + s];
             if (!wait) {
@@ -527,6 +645,8 @@ bool GpuTimer::resolveSlot(int index, qint64 edge)
         sample.nanoseconds = nanoseconds[s];
         sample.pass = slot.scope[s].pass;
         sample.part = slot.scope[s].part;
+        if (!counts.isEmpty())
+            sample.counts = counts.at(s);
         m_queue->append(sample);
         ++m_results;
     }
@@ -548,6 +668,7 @@ int GpuTimer::begin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass
         return -1;
     }
     const int s = slot.scopes;
+    const bool count = kind == GpuPassKind::ScenePass && m_vk && countScenePasses() && ensureCounters();
     cb->beginExternal(); // outside any pass: what QRhi holds is recorded first, so the bracket is in submission order
     if (m_vk) {
         const auto *handles = static_cast<const QRhiVulkanCommandBufferNativeHandles *>(cb->nativeHandles());
@@ -559,6 +680,13 @@ int GpuTimer::begin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass
         const uint32_t base = uint32_t(m_current * kQueriesPerSlot);
         if (s == 0) // the slot's queries are reset in the frame, before its first write, outside the pass
             m_vk->df->vkCmdResetQueryPool(handles->commandBuffer, m_vk->pool, base, uint32_t(kQueriesPerSlot));
+        if (count) {
+            const uint32_t one = uint32_t(m_current * kMaxScopes + s);
+            m_vk->df->vkCmdResetQueryPool(handles->commandBuffer, m_vk->statistics, one, 1);
+            m_vk->df->vkCmdResetQueryPool(handles->commandBuffer, m_vk->occlusion, one, 1);
+            m_vk->df->vkCmdBeginQuery(handles->commandBuffer, m_vk->statistics, one, 0);
+            m_vk->df->vkCmdBeginQuery(handles->commandBuffer, m_vk->occlusion, one, VK_QUERY_CONTROL_PRECISE_BIT);
+        }
         m_vk->df->vkCmdWriteTimestamp(handles->commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, m_vk->pool,
                                       base + uint32_t(2 * s));
     } else {
@@ -569,6 +697,7 @@ int GpuTimer::begin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass
     slot.scope[s].pass = pass;
     slot.scope[s].part = part;
     slot.scope[s].closed = false;
+    slot.scope[s].counted = count;
     slot.scopes = s + 1;
     slot.pending = true;
     m_lastWriteEdge = m_edge;
@@ -588,6 +717,11 @@ void GpuTimer::end(QRhi *rhi, QRhiCommandBuffer *cb, int scope)
         if (handles && handles->commandBuffer) {
             m_vk->df->vkCmdWriteTimestamp(handles->commandBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, m_vk->pool,
                                           uint32_t(m_current * kQueriesPerSlot + 2 * scope + 1));
+            if (slot.scope[scope].counted) {
+                const uint32_t one = uint32_t(m_current * kMaxScopes + scope);
+                m_vk->df->vkCmdEndQuery(handles->commandBuffer, m_vk->occlusion, one);
+                m_vk->df->vkCmdEndQuery(handles->commandBuffer, m_vk->statistics, one);
+            }
             slot.scope[scope].closed = true;
         } else {
             m_error = QStringLiteral("Vulkan: no native command buffer");
@@ -639,6 +773,8 @@ bool GpuTimer::drained(QRhi *rhi, qint64 edge) const
 void GpuTimer::release(QRhi *rhi, bool outsideFrame, qint64 windowEdge)
 {
     if (m_vk) {
+        // count_scene_passes' pools go exactly as the timestamps' does, before it (its wait or its edge covers them).
+        VkQueryPool pools[3] = { m_vk->statistics, m_vk->occlusion, m_vk->pool };
         if (m_vk->pool != VK_NULL_HANDLE) {
             bool deferred = false;
             if (m_lastWriteEdge >= 0) {
@@ -653,8 +789,12 @@ void GpuTimer::release(QRhi *rhi, bool outsideFrame, qint64 windowEdge)
                         object.device = quint64(reinterpret_cast<quintptr>(m_vk->device));
                         object.functions = m_vk->df;
                         object.kind = RawVulkanKind::QueryPool;
-                        object.handle = quint64(reinterpret_cast<quintptr>(m_vk->pool));
-                        deferRawVulkanDestroy(object, windowEdge);
+                        for (VkQueryPool pool : pools) {
+                            if (pool == VK_NULL_HANDLE)
+                                continue;
+                            object.handle = quint64(reinterpret_cast<quintptr>(pool));
+                            deferRawVulkanDestroy(object, windowEdge);
+                        }
                         ++m_deferredReleases;
                         deferred = true;
                     } else {
@@ -663,9 +803,11 @@ void GpuTimer::release(QRhi *rhi, bool outsideFrame, qint64 windowEdge)
                     }
                 }
             }
-            if (!deferred)
-                m_vk->df->vkDestroyQueryPool(m_vk->device, m_vk->pool, nullptr);
-            m_vk->pool = VK_NULL_HANDLE;
+            for (VkQueryPool pool : pools) {
+                if (!deferred && pool != VK_NULL_HANDLE)
+                    m_vk->df->vkDestroyQueryPool(m_vk->device, pool, nullptr);
+            }
+            m_vk->pool = m_vk->statistics = m_vk->occlusion = VK_NULL_HANDLE;
         }
         m_vk.reset();
     }
@@ -691,6 +833,7 @@ QJsonObject GpuTimer::stateJson() const
     o.insert(QStringLiteral("config"), m_config.toJson());
     o.insert(QStringLiteral("backend"), m_backend);
     o.insert(QStringLiteral("per_pass"), m_perPass);
+    o.insert(QStringLiteral("counters"), m_counters);
     o.insert(QStringLiteral("created"), m_created);
     o.insert(QStringLiteral("stopped"), m_stopped);
     o.insert(QStringLiteral("frames_in_flight"), m_framesInFlight);

@@ -208,6 +208,12 @@ def test_the_unit_parts_are_one_list_in_cpp_and_python_and_a_row_carries_its_pas
     six, four = gpu_timing.samples_from([(5, 9, 10, 1_000, 3, 1), (2, 9, 10, 2_000)])
     assert (six.kind_name, six.pass_index, six.part_name) == ("scenepass", 3, "nearest")
     assert (four.kind_name, four.pass_index, four.part_name) == ("surface", -1, "unit")
+    # count_scene_passes: a counted unit's row goes on with its six counts, in GpuPassCounts' order.
+    counted = gpu_timing.samples_from([(5, 9, 10, 1_000, 3, 0, 1, 2, 3, 4, 5, 6)])[0]
+    members = re.findall(r"^\s*qint64 (\w+) = -1;", re.search(r"struct GpuPassCounts\s*\{(.*?)\};", header, re.S).group(1),
+                         re.M)
+    names = [re.sub(r"(?<!^)([A-Z])", r"_\1", name).lower() for name in members]
+    assert [getattr(counted.counts, name) for name in names] == [1, 2, 3, 4, 5, 6] and six.counts is None
 
 
 def test_off_holds_no_timer_and_the_edge_tests_one_pointer_for_it():

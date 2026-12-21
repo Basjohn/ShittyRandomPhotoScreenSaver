@@ -87,6 +87,13 @@ bool timeScenePasses();
 void setTimeSceneRunParts(bool on);
 bool timeSceneRunParts();
 
+// Harness control count_scene_passes (the 21 Dec 2026 waste audit): under time_scene_passes on Vulkan each ScenePass scope
+// also holds a pipeline-statistics query and a precise occlusion query, so a unit says how many fragments it shaded and
+// how many samples it left standing, beside its time. Both are begun and ended outside the unit's render passes. Off (the
+// default) there is no such pool and no command. Never with an upscale step in the program: its commands are the SDK's.
+void setCountScenePasses(bool on);
+bool countScenePasses();
+
 // N5.2h: the render thread's unit brackets for the record in progress (null: no unit is timed, one pointer read per unit).
 struct GpuUnitBrackets
 {
@@ -96,6 +103,16 @@ struct GpuUnitBrackets
 };
 const GpuUnitBrackets *gpuUnitBrackets();
 void setGpuUnitBrackets(const GpuUnitBrackets *brackets);
+
+// Harness control split_scene_runs: every pass is a run of its own (its target's load, store and resolves with it), so a
+// unit's counts are one pass's. The picture is the merged run's; its times are not. A persistent target's run stays whole.
+void setSplitSceneRuns(bool on);
+bool splitSceneRuns();
+// Harness control skip_scene_passes: the named passes draw nothing (a drawing pass or a defocus step), so what a pass adds
+// to the picture is what changes without it. The generation moves with the list (0: never set).
+void setSkippedScenePasses(const QList<QByteArray> &names);
+QList<QByteArray> skippedScenePasses(quint64 *generation);
+quint64 skippedScenePassesGeneration();
 
 // N5.2h: a unit's bracket for its scope (render thread; outside any pass at construction and destruction, except
 // RunDraw and RunResolve, which open inside the run's pass). `brackets` is the record's gpuUnitBrackets(), read once per
@@ -142,6 +159,17 @@ struct GpuTimerConfig
     QJsonObject toJson() const;
 };
 
+// What count_scene_passes reads per scope; -1 where nothing was counted.
+struct GpuPassCounts
+{
+    qint64 vertices = -1;       // vertex shader invocations
+    qint64 primitivesIn = -1;   // primitives reaching the clipper
+    qint64 primitives = -1;     // primitives leaving it
+    qint64 fragments = -1;      // fragment shader invocations (helpers included as the driver counts them)
+    qint64 compute = -1;        // compute shader invocations
+    qint64 samplesPassed = -1;  // samples that passed every test (VK_QUERY_TYPE_OCCLUSION, precise)
+};
+
 struct GpuTimingSample
 {
     int kind = 0;           // GpuPassKind
@@ -150,6 +178,7 @@ struct GpuTimingSample
     qint64 nanoseconds = 0; // GPU time
     int pass = -1;          // N5.2h, ScenePass only: the unit's first program pass (-1: none)
     int part = 0;           // N5.2h, ScenePass only: GpuUnitPart
+    GpuPassCounts counts;   // ScenePass only, under count_scene_passes
 };
 
 // The frame driver's queue of results, drained from the GUI thread (bounded: the oldest are kept, overflow is counted).
@@ -223,6 +252,7 @@ private:
         int pass = -1;
         int part = 0;
         bool closed = false;
+        bool counted = false; // its statistics and occlusion queries were begun
     };
     struct Slot
     {
@@ -235,6 +265,7 @@ private:
     struct OpenGl;
 
     bool ensure(QRhi *rhi);
+    bool ensureCounters();
     void resolve(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge);
     bool resolveSlot(int index, qint64 edge);
     void readFrameFigure(QRhiCommandBuffer *cb, qint64 edge);
@@ -247,6 +278,7 @@ private:
     QString m_backend;
     QString m_perPass; // "vulkan timestamps", "opengl GL_TIME_ELAPSED", or why there is none
     QString m_error;
+    QString m_counters;    // count_scene_passes: "" until asked, then "vulkan statistics" or why there is none
     bool m_created = false;
     bool m_stopped = false;
     Slot m_slots[kRingFrames];

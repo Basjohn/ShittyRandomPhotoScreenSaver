@@ -796,8 +796,15 @@ PyObject *host_gpu_samples(PyObject *, PyObject *args)
     for (qsizetype i = 0; i < samples.size(); ++i) {
         const srpss_core::GpuTimingSample &s = samples.at(i);
         // N5.2h: a ScenePass figure's unit (pass, part) rides as the row's last two items (-1, 0 for every other kind).
-        PyObject *row = Py_BuildValue("(iLLLii)", s.kind, (long long)s.frame, (long long)s.readAt,
-                                      (long long)s.nanoseconds, s.pass, s.part);
+        // count_scene_passes: a counted unit's row goes on with its six counts (GpuPassCounts).
+        const srpss_core::GpuPassCounts &c = s.counts;
+        PyObject *row = c.fragments < 0
+            ? Py_BuildValue("(iLLLii)", s.kind, (long long)s.frame, (long long)s.readAt, (long long)s.nanoseconds,
+                            s.pass, s.part)
+            : Py_BuildValue("(iLLLiiLLLLLL)", s.kind, (long long)s.frame, (long long)s.readAt,
+                            (long long)s.nanoseconds, s.pass, s.part, (long long)c.vertices,
+                            (long long)c.primitivesIn, (long long)c.primitives, (long long)c.fragments,
+                            (long long)c.compute, (long long)c.samplesPassed);
         if (!row) {
             Py_DECREF(list);
             return nullptr;
@@ -2810,6 +2817,33 @@ PyObject *stage_control(PyObject *, PyObject *args)
             srpss_core::setStageBuildFailure(int(attempt));
         Py_RETURN_TRUE;
     }
+    if (control == "skip_scene_passes") {     // the waste audit: the named passes draw nothing (an empty list: off)
+        // The stable ABI: PySequence_Size and PySequence_GetItem (a new reference each), never the Fast macros.
+        const Py_ssize_t count = PySequence_Check(argument) ? PySequence_Size(argument) : -1;
+        if (count < 0) {
+            if (!PyErr_Occurred())
+                PyErr_SetString(PyExc_TypeError, "skip_scene_passes takes a sequence of pass names");
+            return nullptr;
+        }
+        QList<QByteArray> passes;
+        for (Py_ssize_t i = 0; i < count; ++i) {
+            PyObject *item = PySequence_GetItem(argument, i);
+            PyObject *bytes = item && PyUnicode_Check(item) ? PyUnicode_AsUTF8String(item) : nullptr;
+            Py_XDECREF(item);
+            char *text = nullptr;
+            Py_ssize_t length = 0;
+            if (!bytes || PyBytes_AsStringAndSize(bytes, &text, &length) < 0) {
+                Py_XDECREF(bytes);
+                if (!PyErr_Occurred())
+                    PyErr_SetString(PyExc_TypeError, "skip_scene_passes takes a sequence of pass names");
+                return nullptr;
+            }
+            passes.append(QByteArray(text, qsizetype(length)));
+            Py_DECREF(bytes);
+        }
+        srpss_core::setSkippedScenePasses(passes);
+        Py_RETURN_TRUE;
+    }
     const int on = PyObject_IsTrue(argument); // preserve every existing boolean control's truth/error semantics
     if (on < 0)
         return nullptr;
@@ -2840,6 +2874,10 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setTimeScenePasses(value);
     else if (control == "time_scene_run_parts")   // N5.2h: a scene run's opening, passes and resolves apart (OpenGL)
         srpss_core::setTimeSceneRunParts(value);
+    else if (control == "count_scene_passes")     // the waste audit: a unit's fragments and samples (Vulkan)
+        srpss_core::setCountScenePasses(value);
+    else if (control == "split_scene_runs")       // the waste audit: every pass a run of its own
+        srpss_core::setSplitSceneRuns(value);
     else if (control == "skip_stage_release")
         srpss_core::setSkipStageRelease(value);
     else if (control == "device_without_independent_blend")

@@ -225,6 +225,7 @@ constexpr int kPassMaskWords = (kMaxModePasses + 63) / 64;
 struct PassMask {
     quint64 words[kPassMaskWords] = {};
     void set(int pass) { words[pass / 64] |= quint64(1) << (pass % 64); }
+    bool test(int pass) const { return (words[pass / 64] >> (pass % 64)) & 1; }
     bool none() const
     {
         for (quint64 word : words) {
@@ -1331,6 +1332,12 @@ private:
     void reportCheck();
     // ABI 42 (N5.6): the entry's "when" field is 0 at this record (counted: mode_entries_skipped).
     bool entrySkipped(int index) const;
+    // Harness (skip_scene_passes): the program's passes named by the control, at the control's and the program's
+    // generations; one load a record at rest.
+    void syncSkippedPasses();
+    PassMask m_skippedPasses;
+    quint64 m_skippedGeneration = 0;
+    quint64 m_skippedProgram = 0;
     // ABI 60 (8.W): a persistent target's key at this record (false: a still, or no such field: drawn every record).
     bool persistentKey(const TargetDeclaration &decl, quint32 *key) const;
     ComputeTrack m_compute[kMaxModePasses];

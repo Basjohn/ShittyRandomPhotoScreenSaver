@@ -36,10 +36,24 @@ LOAD_TIMINGS = ("pass", "before")
 
 
 @dataclass(frozen=True)
+class GpuCounts:
+    """What one scene-pass unit worked on (the harness control ``count_scene_passes``, Vulkan): vertex invocations,
+    primitives into and out of the clipper, fragment and compute invocations, and the samples that passed every test."""
+
+    vertices: int
+    primitives_in: int
+    primitives: int
+    fragments: int
+    compute: int
+    samples_passed: int
+
+
+@dataclass(frozen=True)
 class GpuSample:
     """One figure: ``kind`` (``GPU_PASS_KINDS``), the frame edge the pass was recorded at (-1 for QRhi's frame figure,
     whose frame Qt does not name), the edge its result was read at, and the GPU time in nanoseconds. A scene-pass figure
-    (N5.2h) also names its program pass (-1: none) and its part (``GPU_UNIT_PARTS``)."""
+    (N5.2h) also names its program pass (-1: none) and its part (``GPU_UNIT_PARTS``), and holds its counts when
+    they were asked for (``GpuCounts``)."""
 
     kind: int
     frame: int
@@ -47,6 +61,7 @@ class GpuSample:
     nanoseconds: int
     pass_index: int = -1
     part: int = 0
+    counts: GpuCounts | None = None
 
     @property
     def part_name(self) -> str:
@@ -67,8 +82,14 @@ class GpuSample:
 
 
 def samples_from(raw: Iterable[Any]) -> tuple[GpuSample, ...]:
-    """The module's rows (``host_gpu_samples``: kind, frame, read_at, nanoseconds[, pass, part]) as samples."""
-    return tuple(GpuSample(*(int(value) for value in row)) for row in raw)
+    """The module's rows (``host_gpu_samples``: kind, frame, read_at, nanoseconds[, pass, part[, six counts]]) as
+    samples."""
+    out = []
+    for row in raw:
+        values = [int(value) for value in row]
+        counts = GpuCounts(*values[6:]) if len(values) > 6 else None
+        out.append(GpuSample(*values[:6], counts=counts))
+    return tuple(out)
 
 
 def gpu_pass_timing_wanted(flags: Any, sink: Any) -> bool:
@@ -96,5 +117,5 @@ def write_to_frame_trace(sink: Any, samples: Iterable[GpuSample], *, screen_inde
     return written
 
 
-__all__ = ["GPU_PASS_KINDS", "GPU_UNIT_PARTS", "GpuSample", "LOAD_OPTIONS", "LOAD_TIMINGS", "TIMER_OPTIONS",
+__all__ = ["GPU_PASS_KINDS", "GPU_UNIT_PARTS", "GpuCounts", "GpuSample", "LOAD_OPTIONS", "LOAD_TIMINGS", "TIMER_OPTIONS",
            "gpu_pass_timing_wanted", "samples_from", "write_to_frame_trace"]
