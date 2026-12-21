@@ -34,13 +34,16 @@ def test_tiny_shrinks_every_card_and_leaves_the_shared_scales_alone(monkeypatch)
 
     seen = []
     monkeypatch.setattr(cost, "rescale", lambda card, sizes, scale: (
-        seen.append((card["n"], cost.SCALES[scale])) or {"n": card["n"], "tiny": True}, sizes))
-    monkeypatch.setattr(cost, "rescale_settings", lambda settings, delivered, shown: {**settings, "moved": True})
+        seen.append((card["n"], dict(sizes), cost.SCALES[scale])) or {"n": card["n"], "tiny": True}, {"tiny": 1}))
+    monkeypatch.setattr(cost, "rescale_settings", lambda settings, delivered, shown: {**settings, "for": delivered["n"]})
     before = dict(cost.SCALES)
-    inputs = [{"card": {"n": 1}, "settings": {"a": 1}}, {"record": [0, 1]}, {"card": {"n": 2}}]
+    inputs = [{"card": {"n": 1}, "sizes": {"ambient": 9}, "settings": {"a": 1}}, {"record": [0, 1]},
+              {"card": {"n": 2}}, {"settings": {"a": 2}}]
     waste.shrink(inputs)
-    assert seen == [(1, waste.TINY), (2, waste.TINY)] and cost.SCALES == before
-    assert inputs[0]["card"]["tiny"] and inputs[0]["settings"]["moved"] and inputs[1] == {"record": [0, 1]}
+    # A line names only what changed: the others are the last delivered ones, never an already shrunk one.
+    assert seen == [(n, {"ambient": 9}, waste.TINY) for n in (1, 2, 2)] and cost.SCALES == before
+    assert [line.get("settings") for line in inputs] == [{"a": 1, "for": 1}, None, {"a": 1, "for": 2}, {"a": 2, "for": 2}]
+    assert inputs[1] == {"record": [0, 1]} and all(inputs[i]["card"]["tiny"] for i in (0, 2, 3))
 
 
 def test_a_frame_that_recorded_nothing_is_not_counted():

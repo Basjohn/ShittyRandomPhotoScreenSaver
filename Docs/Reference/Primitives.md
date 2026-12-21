@@ -73,6 +73,62 @@ Rules (owned here; item 8b's standing rules link to them):
    on OpenGL, and the mode's original look stays intact there.
 8. **Ids**: the old `S3D-n` ids map to N-ids as in section 5's table (item 8b, standing rules).
 
+### What keeps a primitive cheap and rich
+
+From the [waste audit](../Tasks/Vulkan_Waste_Audit.md) of 21 Dec 2026: ten takes at native 4K, two samples, on an RTX
+4090 near 2,700 MHz. A whole mode costs 1.7 to 4.1 ms there. Read it before a primitive's sheet is written.
+
+**What things cost**
+
+| Work | Cost a frame |
+| --- | --- |
+| A full-screen copy or clear, a composite, the whole bloom chain | 0.03-0.09 ms each |
+| One more render run on the two-sample scene, even when it draws nothing | about 0.10 ms |
+| A full-screen resolve read per sample (any glass or ribbon over the scene) | 0.15-0.21 ms, whatever the glass covers |
+| Half-resolution light shafts shaded in 2x2 blocks, their two blurs included | 0.23-0.30 ms |
+| 20,000-55,000 instanced sprites | 0.03-0.20 ms |
+| A full-screen layer of stacked noise | 0.4-1.7 ms |
+| A 64-tap blur over the whole frame | 1.1 ms |
+| Traced glass over a tenth of the frame | 0.8-1.7 ms; up to 8 ms where bubbles come close |
+| One 4K half-float image held | 67 MB, 134 MB at two samples |
+
+**What looks rich for its price**, by how much of the picture it changes: soft shafts at half resolution, bloom, tens of
+thousands of small additive sprites, thin bright lines, a sky drawn only where it is seen. **What costs most for what it
+changes:** glass traced along several paths, noise stacked octave on octave at every pixel, a scene mirrored in full for
+a faint reflection, leaves and stones of a few pixels a triangle.
+
+**Rules**
+
+1. **An empty effect costs nothing.** Its switch says "something is drawn this frame", never "the feature is on" or "a
+   bubble exists". Extruded Bubble's near blur ran empty for more than half of a 12 s take, at 1.1 ms a frame.
+2. **Bound a full-screen step to the pixels it changes**: tiles that hold something, a rectangle round the shapes, the
+   depth test. A step that reads and rewrites the frame for a twelfth of it pays for all of it.
+3. **The background is drawn last**, at the far plane under the depth test. Waveform's sky after its floor saved 8 %.
+4. **One look a pixel.** A blend between two looks shades both over its whole range. Ember Drift's glass is nine tenths
+   one look, and the other tenth costs it 2.2-6 ms. Make it a choice, or keep the blend to a narrow band.
+5. **Bake what does not move.** Relief, grain, a mirrored sky or a shoreline goes into a tile or map made when its key
+   changes (a compute entry's `trigger`, a target's `persistent` key), read at a pixel for a few fetches. Per-pixel
+   noise is for what must move.
+6. **Soft things are drawn small.** Shafts, fog and glows at half resolution or less; `shading_rate` on broad smooth
+   surfaces (it took two fifths off Extruded Bubble's water and three quarters off its shafts). Edges, lines and
+   highlights stay at full rate.
+7. **Triangles are several pixels across, and drawn front to back.** The card shades four pixels at a time, so a
+   two-pixel triangle pays double. Thin the mesh with distance, and leave out what is off screen: Neon Lake builds five
+   to twelve triangles for each one on screen.
+8. **Declare only what is read**: a target's depth copy, mip levels, extra attachments. Each is an image of the frame's
+   size and a pass that fills it.
+9. **Few passes.** A pass costs a few microseconds before its first pixel. Forty-eight tiny ones for a reflection cube
+   cost 0.28 ms for 131,000 pixels in all.
+10. **Reflections and transparency share the scene's.** Read the frame behind, the probe or the light grid that is
+    already there. A second mirrored scene, or another transparent layer, is a run and a resolve more.
+11. **Keep the frame record small.** Every field is looked at for every pass, each frame, on the render thread (1.3 ms
+    for Extruded Bubble's 164, until the audit's finding 2 is fixed).
+
+**The check, before the first look goes to the operator:** `tools/visualizer_replay/native_pass_waste.py` on a take with
+the primitive on. Every new pass states its milliseconds beside the share of the picture it changes, at a quiet and at a
+busy input. A pass that shades more than twice what it keeps, or runs with nothing to show, is fixed or explained in the
+sheet.
+
 ## 2. When primitive work happens
 
 The native ladder (`Current_Plan.md` item 8b, "Order" paragraph): **N0** (decisions, contracts, proofs) and **N1**

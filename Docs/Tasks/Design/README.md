@@ -101,6 +101,8 @@ water and fine relief were.
   49 of 48 passes and only a test of that variant showed it.
 - **Measure cost from several sides, with the camera as the product admits it**, and find which draw costs before
   changing one: "the leaves" were mostly rock.
+- **Know what is cheap before you design with it**: the catalogue's [What keeps a primitive cheap and
+  rich](../../Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich), measured on 21 Dec, and its check.
 
 ## Shared proof for primitive sheets
 

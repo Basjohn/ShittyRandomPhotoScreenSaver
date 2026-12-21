@@ -18,7 +18,8 @@ what another frame needs may be invisible in this one. The frame is checked to d
 skipped. Hidden only, one process, nothing kept but the report. Never with an upscale step (its commands are the SDK's).
 
 ``--scale tiny`` draws the same frames at 320 x 180: what a pass still costs there is its geometry's own work, not its
-pixels'. ``--cpu N`` instead plays N inputs from each ``--at`` one by one and reports the render thread's own time a frame
+pixels'. Read the time, not the picture: a mode whose record places its ground for the delivered card (Neon Lake) draws it
+off screen there, its vertices worked on all the same. ``--cpu N`` instead plays N inputs from each ``--at`` one by one and reports the render thread's own time a frame
 from the core's counters (``mesh_buffers_*_ns``): the values packed into the passes' blocks, then the record. Its scale
 does not matter to the processor, so tiny spares the card.
 """
@@ -201,12 +202,15 @@ def shrink(inputs: list) -> None:
     held = cost.SCALES.get("tiny")
     cost.SCALES["tiny"] = TINY
     try:
+        delivered: dict = {}                      # a line names only what changed: the rest is the last one's
         for line in inputs:
-            if "card" in line:
-                delivered = line["card"]
-                line["card"], line["sizes"] = cost.rescale(delivered, line.get("sizes") or {}, "tiny")
-                if "settings" in line:
-                    line["settings"] = cost.rescale_settings(line["settings"], delivered, line["card"])
+            fresh = {k: line[k] for k in ("card", "sizes", "settings") if k in line}
+            delivered.update(fresh)
+            if not fresh or "card" not in delivered:
+                continue
+            line["card"], line["sizes"] = cost.rescale(delivered["card"], delivered.get("sizes") or {}, "tiny")
+            if "settings" in delivered:
+                line["settings"] = cost.rescale_settings(delivered["settings"], delivered["card"], line["card"])
     finally:
         if held is None:
             del cost.SCALES["tiny"]
