@@ -1072,6 +1072,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'waveform_ribbon_key_colour': [255, 236, 214, 255],
                                     'waveform_ribbon_key_enabled': False,
                                     'waveform_ribbon_key_height': 38.0,
+                                    'waveform_ribbon_key_layers': 0.25,
                                     'waveform_ribbon_key_light': 1.5,
                                     'waveform_ribbon_key_shadow': 0.8,
                                     'waveform_ribbon_key_softness': 0.4,

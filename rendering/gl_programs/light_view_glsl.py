@@ -75,21 +75,30 @@ LIGHT_THROUGH_BLEND = (("add", "one", "one"), ("add", "zero", "one_minus_src_alp
 LIGHT_THROUGH_CLEAR = (0.0, 0.0, 0.0, 1.0)
 LIGHT_THROUGH_FORMAT = "rgba16f"
 
+#: How much of its shade a see-through caster has lost where its edge is as wide as it gets (``lightSheetsLeft``).
+HIGH_LIGHTER = 0.4
+
 LIGHT_THROUGH_GLSL = """
 // What a see-through caster writes: `opacity` of the light it stops, standing `height` above what receives it.
 vec4 lightThrough(float opacity, float height) { return vec4(opacity*height,opacity,0.0,opacity); }
-// The same of a caster with a fine pattern in it: `more` is how much more light than `opacity` leaves gets through here
-// (less where negative; none on the whole). Read by lightThreads, sharper than the shadow's own edge.
+// What a caster writes that makes ONE shadow with the others (lightSheetsLeft): `sheets` of them, less than 1 where it lets
+// some light by, more where it is thicker, standing `height` above what receives it. `more`: its fine pattern, how much
+// more light than its own shade leaves gets through here (less where negative; none on the whole), read by lightThreads
+// sharper than the shadow's own edge.
 const float SHADOW_HATCH_BLUR=0.3;
-vec4 lightThreaded(float opacity, float height, float more) {
-    return vec4(opacity*height,opacity,more/max(1.0-opacity,0.05),opacity);
-}
-// The light left at a place (1 all of it), and its blur in texels. `spread`: how many texels wide a caster's edge gets
-// for each unit of its height; `softest`: the widest it may get. The caster's height is found over that widest disc
-// first; then the light is read as wide as that height makes it, from the mip chain, a few taps to round its squares.
-// Never narrower than LEAST texels: an edge lying on the receiver showed the map's own steps.
+vec4 lightSheet(float sheets, float height, float more) { return vec4(sheets*height,sheets,more,min(sheets,1.0)); }
+// The light left at a place (1 all of it) behind such casters, and its blur in texels. One sheet stops `stops` of the
+// light; each more behind it adds `layers` of what it would stop alone. At 1 they darken as panes of glass do and every
+// one's outline shows inside the shadow; at 0 they shade as one. `spread`: how many texels wide a caster's edge gets for
+// each unit of its height, near the receiver; `softest`: the widest it may get, reached gently, or the shadow of
+// something high above lost its shape. The caster's height is found over that widest disc first;
+// then the light is read as wide as that height makes it, from the mip chain, a few taps to round its squares. Never
+// narrower than LEAST texels: an edge lying on the receiver showed the map's own steps.
 const float LEAST=3.0;
-float lightThroughLeft(sampler2D map, vec2 uv, float spread, float softest, int taps, float turn, out float blur) {
+// How much of its shade a caster has lost where its edge is as wide as it gets: deep at a contact, light far off.
+const float HIGH_LIGHTER=""" + repr(HIGH_LIGHTER) + """;
+float lightSheetsLeft(sampler2D map, vec2 uv, float spread, float softest, float stops, float layers, int taps,
+                      out float blur) {
     vec2 texels=vec2(textureSize(map,0));
     blur=0.0;
     float cover=lightCover(uv,texels);
@@ -97,14 +106,16 @@ float lightThroughLeft(sampler2D map, vec2 uv, float spread, float softest, int 
     float wide=max(log2(max(softest,1.0))-1.0,0.0);
     vec2 stood=textureLod(map,uv,wide).rg;
     if(stood.g<=1e-5) return 1.0;
-    blur=clamp(spread*stood.r/stood.g,0.0,softest);
+    blur=softest*(1.0-exp(-spread*stood.r/(stood.g*softest)));
+    stops*=1.0-HIGH_LIGHTER*blur/softest;
     float level=max(log2(max(blur,1.0))-1.0,0.0);
-    vec2 radius=(taps>1?max(0.5*blur,LEAST):0.0)/texels;
-    float left=0.0;
-    for(int i=0;i<taps;i++) left+=textureLod(map,uv+(taps>1?lightDisc(i,taps,turn)*radius:vec2(0.0)),level).a;
-    return mix(1.0,left/float(taps),cover);
+    vec2 radius=max(0.5*blur,LEAST)/texels, found=vec2(0.0);
+    for(int i=0;i<taps;i++) found+=textureLod(map,uv+lightDisc(i,taps,0.0)*radius,level).ga;
+    found/=float(taps);
+    float shaded=1.0-found.y, more=max(found.x/max(shaded,1e-4)-1.0,0.0);
+    return 1.0-cover*shaded*(1.0-pow(1.0-stops,1.0+layers*more));
 }
-// What the casters' patterns make of the light left there, `blur` the one lightThroughLeft found.
+// What the casters' patterns make of the light left there, `blur` the one lightSheetsLeft found.
 float lightThreads(sampler2D map, vec2 uv, float blur, int taps, float turn) {
     vec2 texels=vec2(textureSize(map,0));
     if(lightCover(uv,texels)<=0.0) return 1.0;
@@ -123,5 +134,5 @@ float lightThreads(sampler2D map, vec2 uv, float blur, int taps, float turn) {
 }
 """
 
-__all__ = ["LIGHT_DEPTH_GLSL", "LIGHT_THROUGH_BLEND", "LIGHT_THROUGH_CLEAR", "LIGHT_THROUGH_FORMAT", "LIGHT_THROUGH_GLSL",
+__all__ = ["HIGH_LIGHTER", "LIGHT_DEPTH_GLSL", "LIGHT_THROUGH_BLEND", "LIGHT_THROUGH_CLEAR", "LIGHT_THROUGH_FORMAT", "LIGHT_THROUGH_GLSL",
            "LIGHT_VIEW_GLSL"]

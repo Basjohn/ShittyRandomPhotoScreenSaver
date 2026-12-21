@@ -967,6 +967,7 @@
         "waveform_ribbon_key_turn": 40.0,
         "waveform_ribbon_key_height": 38.0,
         "waveform_ribbon_key_shadow": 0.8,
+        "waveform_ribbon_key_layers": 0.25,
         "waveform_ribbon_key_softness": 0.4,
         "waveform_ribbon_floor_tint": [
           255,

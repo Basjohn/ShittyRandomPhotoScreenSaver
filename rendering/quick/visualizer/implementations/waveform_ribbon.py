@@ -83,7 +83,7 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
     from rendering.quick.scene3d.ribbon_values import RibbonValues, STRAY_SEGMENTS, _sweep_axis, burst_values
     from rendering.quick.scene3d.waveform_values import (colour_grade, field_values, floor_give_values,
                                                          fog_volume_values, pulse_rim_values)
-    from rendering.quick.scene3d.waveform_plan import (field_receiver_values, floor_prepass, floor_prepass_size,
+    from rendering.quick.scene3d.waveform_plan import (field_receiver_values, floor_light_pass, floor_prepass,
                                                        floor_values, fog_focus, fog_grid, frame_geometry,
                                                        history_mist, history_mvp, medium_values, reflection_size,
                                                        shadow_values, sky_values)
@@ -172,13 +172,13 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
                                  field=field_receiver_values(recipe,origin=frame.continuation_origin,
                                                              count=frame.continuation_count,mirror=frame.mirror,
                                                              grade=grade) if fogged else None,
-                                 fog_uniforms=receivers[''] if fogged else None)
+                                 fog_uniforms=receivers[''] if fogged else None,beads=state.beads)
     if frame.casting is not None and 'ribbon' in passes:
         light,shadow=shadow_values(recipe,frame.casting)
         passes['floor'].update(light)
         # The ribbons' own members, seen from the light.
         passes['ribbon_shadow']={**passes['ribbon'],**light,**shadow}
-    prepass=floor_prepass_size(size,recipe.floor)
+    prepass=floor_light_pass(size,recipe,state.beads)[1]
     if prepass is not None:
         passes['floor_prepass']=floor_prepass(passes['floor'],prepass)
     counts['reflection_size']=mirrored_size

@@ -16,7 +16,7 @@ Rounds:
   solid       boxes, a leaning plate, a ball and a floor under suns high and low: the map's answer against rays cast at
               the same shapes, nothing speckled with its own shadow and no light let in at a contact, one tap and wide;
               the bounds breathing leave every pixel as it was, and a view that is not snapped does not.
-  through     see-through sheets over a floor: the light left under one and under two, an edge that widens with the
+  through     see-through sheets over a floor: the light left under one and under two by how much the second adds, an edge that widens with the
               sheet's height, and the same stillness.
   refused     (OpenGL) a depth-only target and a comparing sampler, each refused by its reason.
 
@@ -42,7 +42,7 @@ import round_harness  # noqa: E402
 from round_harness import APIS, Bench, Run  # noqa: E402
 import host_check  # noqa: E402
 
-from rendering.gl_programs.light_view_glsl import (LIGHT_DEPTH_GLSL, LIGHT_THROUGH_BLEND, LIGHT_THROUGH_CLEAR,  # noqa: E402
+from rendering.gl_programs.light_view_glsl import (HIGH_LIGHTER, LIGHT_DEPTH_GLSL, LIGHT_THROUGH_BLEND, LIGHT_THROUGH_CLEAR,  # noqa: E402
                                                    LIGHT_THROUGH_FORMAT, LIGHT_THROUGH_GLSL, LIGHT_VIEW_GLSL)
 
 COLUMNS = 8
@@ -216,7 +216,7 @@ layout(std140, binding = 18) uniform Sheets {
     mat4 u_light;
     vec4 u_sun;         // the way the light travels
     vec4 u_sheet[3];    // centre x, height, centre z, half side
-    vec4 u_stops;       // each sheet's opacity
+    vec4 u_stops;       // how much of a sheet each is; w: the light one stops
     vec4 u_read;        // texels an edge widens a unit of height, the widest, taps, the floor's half side
 };
 """
@@ -235,7 +235,7 @@ SHEETS_FRAG = """#version 440
 layout(location = 0) flat in vec2 vSheet;
 layout(location = 0) out vec4 colour;
 """ + LIGHT_VIEW_GLSL + LIGHT_THROUGH_GLSL + """
-void main() { colour = lightThrough(vSheet.x, vSheet.y); }
+void main() { colour = lightSheet(vSheet.x, vSheet.y, 0.0); }
 """
 SHEETS_READ_FRAG = """#version 440
 // The floor from above, a pixel a fixed place in the world.
@@ -247,7 +247,8 @@ void main()
 {
     vec3 world = vec3((vUv.x * 2.0 - 1.0) * u_read.w, 0.0, (vUv.y * 2.0 - 1.0) * u_read.w);
     float blur;
-    float left = lightThroughLeft(u_map, lightPlace(u_light, world).xy, u_read.x, u_read.y, int(u_read.z), 0.0, blur);
+    float left = lightSheetsLeft(u_map, lightPlace(u_light, world).xy, u_read.x, u_read.y, u_stops.w, u_sun.w,
+                                 int(u_read.z), blur);
     colour = vec4(left, blur, 0.0, 1.0);
 }
 """
@@ -712,7 +713,7 @@ def round_through(bench: Bench) -> dict:
     size, side, half, softest = (1024, 512), 768, 4.0, 48.0
     #: The first stands low, the second high; the third lies over a part of the first.
     sheets = [-2.0, 0.05, 0.0, 0.9, 1.6, 1.6, 0.0, 0.9, -2.6, 0.06, 0.3, 0.7]
-    stops = [0.5, 0.5, 0.4, 0.0]
+    stops = [1.0, 1.0, 1.0, 0.5]
     sun = np.array((0.3, -1.0, 0.15)) / np.linalg.norm((0.3, -1.0, 0.15))
     cast = ModePass("sheets", bench.packs["sheets.frag"], BlendState(*LIGHT_THROUGH_BLEND), target="map",
                     geometry=PassGeometry(bench.packs["sheets.vert"], topology="triangle_strip", vertices=4, instances=3))
@@ -721,7 +722,8 @@ def round_through(bench: Bench) -> dict:
     targets = (ModeTarget("map", (TargetAttachment("light", LIGHT_THROUGH_FORMAT, LIGHT_THROUGH_CLEAR),), size=size,
                           mips=True, allocation="exact"), _numbers("floor", (side, side), "rgba16f"))
 
-    def values(breathe: float = 0.0, *, spread: float = 12.0, snapped: bool = True, whole_blocks: bool = True) -> dict:
+    def values(breathe: float = 0.0, *, spread: float = 12.0, snapped: bool = True, whole_blocks: bool = True,
+               layers: float = 1.0) -> dict:
         corners = box_corners((-3.4 * (1 + breathe), 0.0, -1.0), (2.6 * (1 + 0.5 * breathe), 1.7, 1.1))
         fit = fit_light(sun, corners, size, receivers=box_corners((-4, 0, -4), (4, 0, 4)),
                         block=light_block(softest) if whole_blocks else 1)
@@ -729,7 +731,7 @@ def round_through(bench: Bench) -> dict:
         if not snapped:
             place[0, 3] += 0.31 * breathe
         facts.setdefault("texel", fit.texel)
-        return {"u_light": _flat(place), "u_sun": [*sun.tolist(), 0.0], "u_sheet": sheets, "u_stops": stops,
+        return {"u_light": _flat(place), "u_sun": [*sun.tolist(), layers], "u_sheet": sheets, "u_stops": stops,
                 "u_read": [spread, softest, 16.0, half]}
 
     def line(array, z: float):
@@ -742,6 +744,8 @@ def round_through(bench: Bench) -> dict:
     with Run(bench, (cast, read, _show(bench)), targets, values()) as run:
         got = run.read()["floor.colour"]["array"].astype(np.float32)
         hard = run.read(values(spread=0.0))["floor.colour"]["array"].astype(np.float32)
+        shades = {share: run.read(values(layers=share))["floor.colour"]["array"].astype(np.float32)
+                  for share in (0.0, 0.5)}
         still = [run.read(values(0.004 * i))["floor.colour"]["array"][..., 0].astype(np.float32) for i in range(6)]
         moved = [run.read(values(0.004 * i, snapped=False))["floor.colour"]["array"][..., 0].astype(np.float32)
                  for i in range(6)]
@@ -753,8 +757,18 @@ def round_through(bench: Bench) -> dict:
     found = {"open": at(got, 0.0, -3.0), "one": at(got, -1.45 + low[0], -0.6 + low[1]),
              "two": at(got, -2.4 + low[0], 0.3 + low[1]), "raised": at(got, 1.6 + high[0], high[1])}
     facts["light_left"] = found
-    for name, expected in (("open", 1.0), ("one", 0.5), ("two", 0.3), ("raised", 0.5)):
+    # The higher a caster stands the softer and the lighter its shade: 12 texels a unit, 1.6 units up.
+    raised = 1.0 - 0.5 * (1.0 - HIGH_LIGHTER * (1.0 - float(np.exp(-12.0 * 1.6 / softest))))
+    for name, expected in (("open", 1.0), ("one", 0.5), ("two", 0.25), ("raised", raised)):
         checks[f"{name}_leaves_{expected:g}"] = abs(found[name] - expected) < 0.01
+    # What a sheet behind another adds: nothing at 0 (their outlines are gone from the one shadow), half its own at 0.5.
+    for share, array in shades.items():
+        for name, expected in (("one", 0.5), ("two", 0.5 ** (1 + share))):
+            x, z = {"one": (-1.45, -0.6), "two": (-2.4, 0.3)}[name]
+            left = at(array, x + low[0], z + low[1])
+            facts["light_left"][f"{name}_layers_{share:g}"] = left
+            checks[f"{name}_leaves_{expected:.2g}_at_layers_{share:g}"] = abs(left - expected) < 0.01
+    checks["a_raised_one_shades_less"] = found["raised"] > found["one"] + 0.03
     row_low, row_high = line(got, -0.6 + low[1]), line(got, high[1])
     middle = side // 2
     edges = {"low": _edge(row_low[:middle], 0.5), "raised": _edge(row_high[middle:], 0.5),

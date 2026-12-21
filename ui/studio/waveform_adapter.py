@@ -128,7 +128,7 @@ LAYOUT = Layout(PREFIX, (
             "floor_wetness", "floor_streak", "floor_column", "floor_tint", "floor_texture", "floor_light_reach",
             "floor_give")),
         Panel("Key Light & Shadow", "sun", "One far light over the floor", (
-            "key_enabled", "key_light", "key_colour", "key_turn", "key_height", "key_shadow", "key_softness")))),
+            "key_enabled", "key_light", "key_colour", "key_turn", "key_height", "key_shadow", "key_layers", "key_softness")))),
     Page("camera", "Camera", "camera",
          "The framed camera's lens and place, the view you drag in the preview, exposure and quality, and how the "
          "camera moves on its own.", (

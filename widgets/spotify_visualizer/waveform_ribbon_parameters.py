@@ -91,10 +91,12 @@ class CompiledWaveformSettings:
                                                          'gather_arch'))))
         # The scene's alone, set once the dynamics have theirs: an edit of the light replays nothing in the Studio.
         light=float(read('key_light')) if read('key_enabled') else 0.
-        self.base=replace(self.base,cloth=max(read('material_strand_body'))>0.,key=detached(KeyLight(
+        self.base=replace(self.base,cloth=max(read('material_strand_body'))>0.,
+                          cloth_alone=min(read('material_strand_body'))>=1.,key=detached(KeyLight(
             light=tuple(light*v for v in linear_colour(read('key_colour'))),
             direction=key_light_direction(read('key_turn'),read('key_height')),
             shadow=float(read('key_shadow')),softness=float(read('key_softness')),
+            layers=float(read('key_layers')),
             map_size={'Low':(1024,512),'Medium':(2048,1024),'High':(4096,2048)}[str(read('quality'))])))
 
     def _scene_plan(self):

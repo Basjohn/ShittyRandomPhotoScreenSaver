@@ -1295,7 +1295,8 @@ void main() {
     float opacity=stopped*edge*(1.0-(1.0-closed)*between);
     // The threads go beside the shadow, not into it: its edges are soft long before its threads should be gone.
     float threads=vColourB.a<0.5?(open-(1.0-closed))*between*SHADOW_THREADS:0.0;
-    FragColor=lightThreaded(opacity,vHeight,stopped*edge*threads);
+    float one=clamp(uShadow.x,1e-3,0.98), sheets=opacity>one?log(1.0-min(opacity,0.999))/log(1.0-one):opacity/one;
+    FragColor=lightSheet(sheets,vHeight,stopped*edge*threads/max(1.0-opacity,0.05));
 }
 """)
 

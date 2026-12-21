@@ -2455,7 +2455,10 @@ def _waveform_ribbon() -> ModeSettings:
         Slider(prefix+'key_height','Light Height:',10.,85.,bucket='key',when=lit,scale=1,decimals=0,suffix='°',
                tooltip='How high the light stands. Low throws a long shadow, high a short one close under the ribbons.'),
         Slider(prefix+'key_shadow','Shadow:',0.,1.,percent=True,bucket='key',when=lit,
-               tooltip='How much of the light one ribbon stops. Folds over each other darken further. 0 casts none.'),
+               tooltip='How much of the light one ribbon stops. 0 casts none.'),
+        Slider(prefix+'key_layers','Fold Shade:',0.,1.,percent=True,bucket='key',when=lit,
+               tooltip='How much darker the shadow gets where ribbons and folds overlap. 0% is one even shadow; '
+                       '100% shows every fold inside it, like panes of glass.'),
         Slider(prefix+'key_softness','Shadow Softness:',0.,1.,percent=True,bucket='key',when=lit,
                tooltip='How much softer the shadow gets the higher the ribbon stands above the floor. Where it touches, '
                        'the shadow is always sharp.')))

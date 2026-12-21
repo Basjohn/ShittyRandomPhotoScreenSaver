@@ -108,13 +108,13 @@ uniform float uPoolZ;       // the sheets' depth (world z)
 uniform vec3 uColumn;       // fade length toward the camera, far sparkle strength, sparkle threshold
 uniform float uReflectionHue; // reflected chroma about its luminance (1 as reflected)
 uniform vec3 uBound;        // reflected-light ceiling (linear luminance), surface-light reach (world), far surface level
-uniform int uSpecMode;      // reflection term: 0 inline, 1 write it alone (pre-pass), 2 read it from uSpecular
+uniform int uSpecMode;      // reflection term: 0 inline, 1 write it alone (pre-pass), 2 read it from uSpecular, 3 none
 uniform sampler2D uSpecular;
 uniform vec3 uForward;
 uniform vec2 uFloorGiveLook; // yielding floor: reflection reach (world), relief shading per unit tilt
 uniform vec3 uKey;           // the key light on the open floor (linear), 0 without one (N4.h)
 uniform mat4 uShadowLight;   // world to the key light's map of the ribbons
-uniform vec4 uShadowRead;    // texels a shadow's edge widens a unit of its caster's height, the widest, taps, 0
+uniform vec4 uShadowRead;    // texels a shadow's edge widens a unit of its caster's height, the widest, the light one stops, Fold Shade
 #ifdef SRPSS_FLOOR_SHADOW
 uniform sampler2D uShadowMap; // the light left behind the ribbons (light_view_glsl), read only where they cast
 #endif
@@ -268,7 +268,7 @@ void main() {
     vec3 groundForward=normalize(vec3(uForward.x,0.0,uForward.z));
     vec3 groundRight=cross(groundForward,vec3(0,1,0));
     vec2 broadSlope=vec2(0.0);  // read again only by the inline reflection term
-    if(!cached || uSpecMode!=2) broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
+    if(!cached || uSpecMode<2) broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
     // Unit-RMS rise of the broad relief along the view. Foreshortening turns it into the long horizontal breaks a
     // grazing wet floor shows; the material's shading and the reflection's breakup are both this one surface.
     float rise=cached?FLOOR_CACHE_READ(uCacheRise)
@@ -280,7 +280,7 @@ void main() {
     return;
 #endif
     vec3 specular=vec3(0.0);        // a floor of Reflectivity 0 reflects nothing: its mirrored view is not drawn at all
-    if(uFloor.z<=0.0) {
+    if(uFloor.z<=0.0 || uSpecMode==3) {
     } else if(uSpecMode==2) {
         specular=textureLod(uSpecular,screenUv,0.0).rgb;   // one level: no derivative
     } else {
@@ -368,7 +368,7 @@ void main() {
 #ifdef SRPSS_FLOOR_SHADOW
     float blur;
     vec2 there=lightPlace(uShadowLight,vWorldPos).xy;
-    key*=lightThroughLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,int(uShadowRead.z),0.0,blur);
+    key*=lightSheetsLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,uShadowRead.z,uShadowRead.w,8,blur);
     key*=lightThreads(uShadowMap,there,blur,4,0.0);
 #endif
     vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;

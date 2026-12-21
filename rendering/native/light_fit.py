@@ -63,7 +63,7 @@ def box_corners(low: Sequence[float], high: Sequence[float]) -> np.ndarray:
 
 def light_block(softest: float) -> int:
     """The block a light map is laid by when its widest blur is ``softest`` texels: a texel of the coarsest level that
-    blur reads (``light_view_glsl.lightThroughLeft``: between the levels either side of log2(softest) - 1)."""
+    blur reads (``light_view_glsl.lightSheetsLeft``: between the levels either side of log2(softest) - 1)."""
     return 2 ** max(math.ceil(math.log2(max(float(softest), 1.0)) - 1.0), 0)
 
 
