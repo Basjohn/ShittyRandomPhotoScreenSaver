@@ -1,4 +1,4 @@
-"""Canonical normalisation of Visualizer section mappings, slice by slice (Settings_Architecture_For_Growth, proposals
+"""Canonical normalisation of Visualizer section mappings, slice by slice (Settings_Architecture, proposals
 1 and 4, step 3).
 
 A section is its shared slice and one slice per mode (``VISUALIZER_SLICED_ROOT``). Each slice is normalised alone by

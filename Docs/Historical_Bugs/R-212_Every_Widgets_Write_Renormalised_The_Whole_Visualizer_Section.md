@@ -8,6 +8,9 @@ first write after load included; its stored section equals the full normalisatio
 for every key-local setting and value type; any other difference, or a changed preset catalogue, normalises whole;
 the writer never changes a stored value it shares; the first two and the last red on the pre-fix code).
 
+**Superseded 19 Dec 2026:** the key-local derivation below is deleted. The section is normalised slice by slice, so a route
+write pays the shared slice like any other write (`Docs/Architecture/Settings_Architecture.md`).
+
 ## Symptom
 
 Lead, hidden real-saver runs, 12-13 Nov: the cross-display Save of a Visualizer display move held the GUI thread

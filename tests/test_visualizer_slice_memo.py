@@ -1,4 +1,4 @@
-"""The slice memo (Settings_Architecture_For_Growth, proposals 1 and 4, step 3: ``sliced_roots.SliceMemo``).
+"""The slice memo (Settings_Architecture, proposals 1 and 4, step 3: ``sliced_roots.SliceMemo``).
 
 The mechanism on a toy root (it knows no slice), then its one rule the Visualizer's models must meet:
 - a section the memo gave back costs no pass; a section that changed one member slice pays that slice alone; a change

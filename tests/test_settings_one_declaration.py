@@ -1,4 +1,4 @@
-"""Every stored Settings key has exactly one declaration (Settings_Architecture_For_Growth, proposal 6).
+"""Every stored Settings key has exactly one declaration (Settings_Architecture, proposal 6).
 
 Built from the canonical defaults only: never presets (authored, mutable) and never the operator's Custom. Behaviour,
 not values: nothing here counts keys or reads a value.

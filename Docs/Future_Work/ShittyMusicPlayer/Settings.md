@@ -50,6 +50,10 @@ construction of the saver.
 - [ ] One `SettingsManager`/canonical schemas/preset and theme authorities. Three axes: application profile eligibility,
       Settings navigation/presentation descriptor, setting-specific live/recreate/defer policy. UI cannot declare a
       low-level unsafe change live.
+- [ ] The player's settings are their own sliced root: one line in `sliced_roots.ROOT_DECLARATIONS`, with its own
+      slices, models, declarations and cost contracts, never keys inside the Visualizer section. The mechanism needs no
+      rework ([Settings architecture](../../Architecture/Settings_Architecture.md)). No key, stub, placeholder root or
+      flag before admission (operator, 19 Dec: "no frankenstein").
 - [ ] SMP Settings priority: Playback/Audio, Library/Playlists, Visualizers (same detailed mode builders),
       Appearance/themes, windows/immersive and integrations, Advanced. Screensaver/Dashboard current tab order remains
       unchanged unless operator chooses otherwise.

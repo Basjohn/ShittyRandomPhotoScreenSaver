@@ -1,4 +1,4 @@
-"""Visualizer migrations run where input is loaded, and only there (Settings_Architecture_For_Growth, proposal 5).
+"""Visualizer migrations run where input is loaded, and only there (Settings_Architecture, proposal 5).
 
 One owner (``core.settings.visualizer_migrations``) migrates a stored profile at every load (before the defaults
 merge), an SST import and a preset file. The hot path migrates nothing: a whole normalisation refuses input that

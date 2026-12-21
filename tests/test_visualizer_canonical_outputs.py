@@ -1,5 +1,5 @@
 """The Visualizer normaliser is the join of its slices, each remembered: re-normalising a canonical section costs
-comparisons, and a section pays the slices that differ (Settings_Architecture_For_Growth, proposals 1 and 4, step 3).
+comparisons, and a section pays the slices that differ (Settings_Architecture, proposals 1 and 4, step 3).
 
 Performance.md, "A preset or mode click pays for what it changes" (operator, 18 Dec: "Make sure activation is clean and
 doesn't leave potential poison"). What the slice memo and the activation's skip rely on is proven here per mode, on the

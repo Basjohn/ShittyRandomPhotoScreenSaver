@@ -82,6 +82,12 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
     images, meshes: the `MAX_` figures in `rendering/native/mode.py`); and its **GPU ceiling**, in milliseconds at 4K
     for the whole mode with it on, beside what the mode costs today. Over the ceiling it is made cheaper, or the
     operator chooses with both pictures and both figures in front of them; it is never accepted in silence.
+- **Settings: a change pays for what it changes, and every value has one owner.** Never normalise, rebuild or copy a
+  whole section on a click, edit or save; never change a stored value in place; never migrate outside a load; never add
+  a second store, cache, default or hand-wired list of keys. When one path is slow, fix the shape, not that path: fixing
+  paths one at a time let the same cost come back twice (R-212, R-216, R-308). Read [Settings
+  architecture](Architecture/Settings_Architecture.md) first; its guards and cost contracts are never loosened to land a
+  change.
 - Settings remembers only the active tab/pill editing path and necessary ancestors. Inactive buckets close; Settings
   values and presets remain freely editable.
 - Use the present virtual environment and bounded focused tests. **No environment-variable flags or toggles (feature
@@ -147,4 +153,7 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - [Logging Guide](Guides/Logging_Guide.md): diagnostic captures and evidence logging.
 - [Linux Compatibility](Guardrails/Linux_Compatibility.md): platform branching, the single path-root owner, marked
   dependencies, loud unavailability and Linux evidence limits.
-- [Settings Bucket Persistence](Architecture/Settings_Bucket_Persistence_Contract.md): active editing-path ownership.
+- [Settings Architecture](Architecture/Settings_Architecture.md): storage, slices, frozen values, migrations, cost
+  contracts and how to add a setting. [Settings Bucket
+  Persistence](Architecture/Settings_Bucket_Persistence_Contract.md): owner files, crash safety and the active editing
+  path.

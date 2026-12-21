@@ -1,5 +1,5 @@
 """The Visualizer's settings as one value: the shared model, the mode models built for it and the active mode's derived
-values (Settings_Architecture_For_Growth, proposals 1 and 4, step 3).
+values (Settings_Architecture, proposals 1 and 4, step 3).
 
 ``VisualizerSettings`` replaced the flat model that held every mode's fields. An activation builds what it draws
 (``for_activation``): the shared model, the active mode's model and its lenders' (none today), and the few keys of

@@ -1,5 +1,5 @@
 """Counted (never timed) costs of the Visualizer settings' hot paths: the instrument of the cost contracts
-(``tests/test_settings_visualizer_route_write_cost.py``; Docs/Future_Work/Settings_Architecture_For_Growth.md,
+(``tests/test_settings_visualizer_route_write_cost.py``; Docs/Architecture/Settings_Architecture.md,
 proposal 10, and proposal 4's step 3: the costs are counted per slice).
 
 What one path pays is counted per kind, on every thread:

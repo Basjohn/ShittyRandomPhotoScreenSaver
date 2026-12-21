@@ -912,7 +912,7 @@ def _visualizer_slice_model(slice_id: str):
     return model_of(slice_id)
 
 
-# The Visualizer section as the first sliced root (Settings_Architecture_For_Growth, proposals 1 and 4): shared keys
+# The Visualizer section as the first sliced root (Settings_Architecture, proposals 1 and 4): shared keys
 # plus one slice per mode, the store keeping each slice's identity while nothing in it changes, each slice with its
 # model (the shared model, one per mode).
 VISUALIZER_SLICED_ROOT = SlicedRoot(

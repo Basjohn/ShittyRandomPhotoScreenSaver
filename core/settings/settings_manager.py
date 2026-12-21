@@ -496,7 +496,7 @@ class SettingsManager(QObject):
     def _migrate_visualizer_inputs_before_defaults(self) -> None:
         """Migrate the stored Visualizer section and Custom cache, at every load, before the defaults merge.
 
-        The one profile seam of ``core.settings.visualizer_migrations`` (Settings_Architecture_For_Growth, proposal
+        The one profile seam of ``core.settings.visualizer_migrations`` (Settings_Architecture, proposal
         5): nothing after it migrates, and a hot path refuses what a migration would still read. It runs at every load,
         not only when the schema advances, so retiring a key needs no schema bump; on a current profile it changes
         nothing and writes nothing. The Custom cache's borrowed-profile bridge reads this raw section.

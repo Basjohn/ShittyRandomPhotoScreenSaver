@@ -1,4 +1,4 @@
-"""The Visualizer section as shared keys plus one slice per mode (Settings_Architecture_For_Growth, proposals 1 and 4,
+"""The Visualizer section as shared keys plus one slice per mode (Settings_Architecture, proposals 1 and 4,
 step 1: the root declaration, the partition and the ``SlicedSection`` in the store).
 
 - The partition: the Visualizer root's key-to-slice function puts every key where the mode's own authorities (its

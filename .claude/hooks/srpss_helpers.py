@@ -200,6 +200,11 @@ CORE_RULES = (
 )
 #: (words in the brief, the rule it then gets). Patterns match the lower-cased brief.
 TOPIC_RULES = (
+    (r"core/settings|settingsmanager|\bsettings (key|write|store|architecture|section|migration)|new (control|setting|mode)\b|"
+     r"visualizer_mode_settings|default_settings",
+     "Settings: read Docs/Architecture/Settings_Architecture.md first (rules, recipes, \"Refuse on sight\"). A change pays "
+     "for its own mode's keys; stored values are read-only (`thaw` to edit); one declaration and one default per key; "
+     "migrate only at load. Never raise a cost contract or loosen a guard to land a change."),
     (r"\bpreset", "Presets are mutable authored content: never test, list or build around their names or contents."),
     (r"vsync|pacer|refresh rate|90 ?hz|swap ?interval|\bcadence\b",
      "Cadence, vsync, pacer and presentation are off limits; never a cause or a candidate."),

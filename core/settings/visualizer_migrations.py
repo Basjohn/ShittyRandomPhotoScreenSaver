@@ -1,4 +1,4 @@
-"""The one owner of forward migrations of Visualizer input (Settings_Architecture_For_Growth, proposal 5).
+"""The one owner of forward migrations of Visualizer input (Settings_Architecture, proposal 5).
 
 Old Visualizer input is migrated only where it enters: a stored profile at load
 (``SettingsManager._migrate_visualizer_inputs_before_defaults``), an SST import (``normalize_sst_snapshot``), a preset

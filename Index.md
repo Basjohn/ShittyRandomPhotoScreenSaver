@@ -16,10 +16,11 @@
   and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The
   agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
 
-- **Settings editing-path persistence:** [durable ownership
-  contract](Docs/Architecture/Settings_Bucket_Persistence_Contract.md). [Live Settings
-  design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) distinguishes implemented routes from open
-  proof. [Current route
+- **Settings architecture:** read [the contract](Docs/Architecture/Settings_Architecture.md) before touching how
+  settings are stored, read, changed or added: its rules, their owners, the test that holds each, and the recipes for a
+  new setting. [Files on disk and editing-path memory](Docs/Architecture/Settings_Bucket_Persistence_Contract.md). [Live
+  Settings design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) distinguishes implemented routes
+  from open proof. [Current route
   inventory](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-route-inventory-6-dec-source-audit) maps profiles,
   Studios and nested editors to their existing owners. [Paused commit architecture
   assessment](Docs/Future_Work/Live_Settings_L2_Readiness.md#paused-commit-architecture-assessment-6-dec) separates the
@@ -236,6 +237,7 @@ handbook do.
 | native port playbook (the port checklist, the standard proof, and per primitive its native contract, audit-found traps and proof; port briefs cite its sections) | `Docs/Guides/Native_Port_Playbook.md`; catalogue `Docs/Reference/Primitives.md` |
 | runtime audit 2026-09-22 outcomes and rejected ideas (closed) | `Docs/Guardrails/Performance_Optimization_Contract.md` |
 | FEEDS architecture, terminal failure/queued settlement, bundle admission and open physical acceptance | `Docs/Reference/Feeds.md`; `Docs/TestSuite.md` → FEEDS |
+| settings: storage, slices, frozen values, migrations, cost contracts, adding or retiring a key | `Docs/Architecture/Settings_Architecture.md`; how it was built, measured and what was rejected: `Docs/Historical_Work/Settings_Architecture_For_Growth.md` |
 | defaults | `Docs/Guides/Defaults_Guide.md` |
 | Guided Setup / Quick Start / Settings Layout tab (Arrange, Layout Slots, Reset Widget Layouts) | `Docs/Reference/Guided_Setup.md` (open physical acceptance at its end) |
 | logging / bounded Dashboard CLI capture / Qt-QML observability | `Docs/Guides/Logging_Guide.md` + `Docs/Guides/Qt_QML_Observability.md` |

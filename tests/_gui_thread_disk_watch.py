@@ -1,4 +1,4 @@
-"""Which file-system calls the settings package makes on the GUI thread (Settings_Architecture_For_Growth.md,
+"""Which file-system calls the settings package makes on the GUI thread (Settings_Architecture.md,
 proposal 8: no disk on the GUI thread).
 
 ``watch(monkeypatch)`` patches the file-system entry points every read, check, listing, path resolution and write goes

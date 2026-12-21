@@ -1,4 +1,4 @@
-"""The Visualizer's slice models (Settings_Architecture_For_Growth, proposals 1 and 4): one shared model and one model
+"""The Visualizer's slice models (Settings_Architecture, proposals 1 and 4): one shared model and one model
 per mode, each built from its own slice of the stored section.
 
 ``visualizer_slice_model(slice_id)`` is the Visualizer sliced root's ``slice_model``: the shared model for the shared

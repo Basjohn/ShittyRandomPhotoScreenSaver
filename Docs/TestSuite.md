@@ -870,6 +870,8 @@ DisplayManager slot path, and Clock Settings preservation coverage must keep tho
 
 Protect:
 
+- the settings rules: `Docs/Architecture/Settings_Architecture.md` names the test that holds each, and a change to settings
+  storage or to a hot path runs those;
 - `core/settings/default_settings.py` as defaults SSOT;
 - generated snapshot/SST parity;
 - no second fallback/default authority;
@@ -1212,7 +1214,7 @@ structure, never authored values:
   an old store's `Custom` and `Auto` read back unchanged (also after the dialog closes), a mode section reuses its card
   through reselection with one handler call per change, and a deleted card leaves nothing connected.
 - `tests/test_settings_one_declaration.py` — every stored key has exactly one declaration
-  (Settings_Architecture_For_Growth proposal 6), from the canonical defaults only: each Visualizer key by one spec
+  (Settings architecture, rule 6), from the canonical defaults only: each Visualizer key by one spec
   control, model own rule or stamp, or shared field, in its own slice; each Custom row key one of its model's own rules;
   each technical and shared bar member stored as its canonical default's type; each `scene3d` key one tier or one
   admitted feature key.

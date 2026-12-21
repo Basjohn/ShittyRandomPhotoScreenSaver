@@ -1,5 +1,8 @@
 # Settings bucket persistence
 
+Owner files, crash safety and the editing path Settings reopens on. How values are stored, changed and drawn from is
+[Settings architecture](Settings_Architecture.md).
+
 Only the active pill's editor context (or active tab where no pills exist) retains its last-open editing path for
 reopening Settings. Inactive pills and unrelated tabs present as closed, including after lazy reconstruction. Nested
 ancestors remain open only to expose the selected leaf. Fresh profiles start closed. Preset choice, current mode and
@@ -86,38 +89,22 @@ round-trips through the cache), both on the real dialog.
 
 ## Storage change boundary
 
-Any storage change (`Docs/Tasks/Hygiene.md`, Settings persistence) changes the storage implementation, not this
-editing-path policy. `SettingsManager` remains the semantic and notification owner; `JsonSettingsStore` owns the
-shared in-memory state and revision, and `OrderedSettingsPersistence` owns ordered, coalesced durable writes and
-flush acknowledgements. The Visualizer section is nested in `widgets`; its Custom preset state must remain atomic
-with that section. The store's unchanged `setValue` avoids a revision, and
-`SettingsManager.set_many` / `change_set` commit a whole set of writes as one revision with its exact keys.
+A storage change changes the storage implementation, not this editing-path policy. `SettingsManager` remains the
+semantic and notification owner; `JsonSettingsStore` owns the shared in-memory state and revision, and
+`OrderedSettingsPersistence` owns ordered, coalesced durable writes and flush acknowledgements. The Visualizer section
+is nested in `widgets`; its Custom preset state must remain atomic with that section. The store's unchanged `setValue`
+avoids a revision, and `SettingsManager.set_many` / `change_set` commit a whole set of writes as one revision with its
+exact keys.
 
-Before choosing a split-file format, establish a recoverable commit boundary across all changed owner files: a crash,
+Keep one recoverable commit boundary across all changed owner files: a crash,
 partial write or failed flush must never expose a mixed revision. Preserve the existing writer's ordering,
 coalescing, load fence, error acknowledgement and profile isolation; include migration in both directions, backup
 and restore, and direct file readers. Tests must exercise real manager/store operations and fault boundaries, not
 only independent file replacement. The existing Studio value-cache and active-path projection remain authoritative;
 the later L0–L7 live-session work is not implemented by this storage change.
 
-The planned implementation and proof proceed in these bounded slices:
-
-1. **Admission and baseline:** reconcile the accepted native Studio route and its prerequisite with the scoped N5.8
-   residuals before implementation, without treating every residual as an automatic blocker. Inventory actual direct
-   file readers, profile paths, import/reset and backup owners; measure current single-key and Visualizer writes on a
-   synthetic real-sized copy.
-2. **Commit and migration design:** specify owner partitions, one recoverable commit point, partial-write recovery,
-   backups and both directions of one-file migration. Define cross-process and profile behavior from actual callers;
-   exercise fault boundaries without introducing another writer or settings authority.
-3. **Logical change set:** provide one revision and exact canonical changed-key notifications for a committed set,
-   including derived display bindings and Visualizer-plus-Custom changes. Prove unchanged and mixed changes, metadata,
-   shared managers, writer coalescing and in-flight acknowledgements through the real manager/store seam.
-4. **Owner-scoped persistence:** implement the admitted storage design and adapt direct readers, reset and restore.
-   Fault-injection tests must prove each cross-owner result is all-old or all-new, untouched owner bytes stay unchanged,
-   errors remain visible, and profiles and migrations remain isolated.
-5. **Acceptance:** run proportional focused persistence, structural-sharing, Visualizer, bucket and real-dialog tests;
-   compare the same real-sized workload before and after and run the planned invisible saver check. A compiled run is
-   only made when the operator calls one. Update the affected `Spec.md` and focused contracts with the landed design.
+Built 4 and 5 December in five build slices: 1 inventory, 2 design, 3 the change set, 4 the owner files, 5 the terrain
+owner. (A build slice here is a step of that work, not a mode's slice of the section.)
 
 ### Storage design (4 Dec, ruled)
 
@@ -264,7 +251,7 @@ copy with the app closed; no code path restores one owner.
 
 | # | Proposed rule (deciding callers) |
 |---|---|
-| 1 | Lead must rule. A: keep `==` at the store gate (`json_store.py:354`; revision gate `settings_manager.py:1286-1327`): no behaviour change, so L0-L7 A1 counts are stable; a 1/1.0/True type flip is dropped. B: strict `same_stored_value` (`stored_values.py:35`), already the rule for the Visualizer helpers (`settings_manager.py:1439`, `visualizer_mode_activation.py:72`, `visualizer_settings_snapshot.py:318`) and probed by `tests/test_settings_visualizer_route_write_cost.py` (`_PROBE_VALUES` True/1/0): types stay as written, a slider emitting `50.0` over `50` writes once. Found no caller that needs loose equality; searched `same_stored_value`, `setValue`/`set` gate readers and tests naming the pair, so absence is not proof. |
+| 1 | Strict `same_stored_value` at every gate (ruled above): types stay as written. |
 | 2 | Yes: `update_metadata` and `replace_all` compare and bump only on change (`json_store.py:393-402`). Deciding callers: `settings_manager.py:703,727,1822` (guarded or unconditional), reset/import/migration. Cost: one state compare on rare paths. |
 | 3 | Keep `'*'` for listeners that need it (`scene3d_tab.py:122`, `themes_tab.py:312`, `transitions_tab.py:197`) and add the exact key list to the change set; one revision. |
 | 4 | Section 5. |
@@ -434,7 +421,7 @@ was 1.6-2.5 ms of a 5.4-5.7 ms gesture under game60 (18 Dec 2026) for menus nobo
 
 Settings dialog and Themes-tab listeners use `core/settings/notice_keys.py` (`notice_touches`) to read affected leaves,
 rather than copying the entire widgets root for each notice. Preserve one committed change set and exact notice keys
-when changing these paths. Current measurement and UI-validation debt belongs only in `Current_Plan.md`.
+when changing these paths.
 
 ## Coverage
 

@@ -1,8 +1,9 @@
 # R-308: A preset click normalised the whole Visualizer section five times (2026-12-18)
 
-**Status:** fixed in part 18 Dec (c60419c15, e95c2a971): a preset click normalises the section once, from the click to
-the stored write, and the activation re-checks it by comparison. The apply side (`_sync_present_owed`) and the
-remaining copies are open in `Docs/Tasks/Performance.md`, box "A preset or mode click pays for what it changes".
+**Status:** the settings side is fixed. 18 Dec (c60419c15, e95c2a971): one whole pass a click. 19 Dec: no whole pass at all;
+the section is normalised slice by slice, and the memos, write pairs and copies described below are deleted
+(`Docs/Architecture/Settings_Architecture.md`). The apply side (`_sync_present_owed`) is open in
+`Docs/Tasks/Performance.md`, box "A preset or mode click pays for what it changes".
 Evidence `.artifacts/evidence/settings/preset_click_cost/20261218/` (`timeline.txt` and the timing scripts).
 
 ## What was seen

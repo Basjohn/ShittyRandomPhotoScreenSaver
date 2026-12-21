@@ -64,100 +64,28 @@ is historical. Separate runs do not establish the cause of the difference.
 
 ## Shared runtime and mode switching
 
-- [ ] **A preset or mode click pays for what it changes (R-212's rule on the runtime steps; operator, 18 Dec: "This
-  was supposed to be fixed ages ago. See to it we do it properly and architecturally robustly so we don't fall into
-  this again").** The operator's run (17:25-17:36, D1) stalled the GUI thread 105-145 ms on each middle-click preset
-  step and ~60 ms on each double-click mode step (`logs/gui_stall_stacks.log`: `mousePressEvent` ->
-  `resolve_next_visualizer_runtime_preset` -> `normalize_visualizer_section_mapping` -> `from_mapping` -> `admit`),
-  then 55-100 ms more in `quick_presentation_sync._deliver` -> `_sync_present_owed`. One click today:
-  - three whole-section normalisations (every mode's ~550 keys): the resolve
-    (`visualizer_runtime_preset_cycle.py`), the completion's `_normalized_runtime_preset_state` and the store write
-    (`_store_widgets_root_locked`, whose R-212 derivation covers only key-local keys);
-  - a model build again from the normalised section (`resolve_visualizer_mode_activation`), two whole-model `asdict`
-    copies (`logical_kwargs`, `presentation_kwargs`) and a settings `sync()` to disk, all on the GUI thread.
+- [ ] **A preset or mode click pays for what it changes (operator, 18 Dec: "This was supposed to be fixed ages ago. See
+  to it we do it properly and architecturally robustly so we don't fall into this again").** The settings side is done:
+  a click pays its own mode's keys, prepared before the click where it can be, and cost contracts hold it ([Settings
+  architecture](../Architecture/Settings_Architecture.md); figures in its
+  [record](../Historical_Work/Settings_Architecture_For_Growth.md) and R-308). Every mode's shader pack is read once per
+  file version (`rendering/native/shader_packs.py`). **Left: the render side's apply**, a 57-88 ms frame gap per click
+  (`PERF_HUD` dt_max) and a 176 ms frame with no Python at the first one: attribute it in the core (the box below,
+  "Attribute shared program changes on D1") and measure the mode click (double-click). The next click's preparation
+  waits `_NEXT_CLICK_SETTLE_FRAMES` after an activation, because pure Python beside the apply holds the GIL against it.
+  A hidden run shows a click's GUI stall in the stall log only, never in `PERF_HUD`.
 
-  Landed 18 Dec (cost of one step on the frozen EB section, quiet machine: 33 -> 10.4 ms): the step no longer
-  normalises the Custom snapshot it never reads (only a step leaving or landing on Custom does); `from_mapping` reads
-  its fallbacks from a defaults model built once per defaults profile (a read-only view that copies every mutable
-  value it hands out), not a fresh model per pass (whole pass 13.7 -> 8.4 ms); a flat list or mapping default is
-  copied shallowly (`default_contract.get_canonical_default`); a canonical heightfield is remembered by its whole
-  input, types included (0.64 -> 0.16 ms a call, twice a pass).
-
-  Landed 18 Dec (the architecture's first step): the click resolves its section once through the store
-  (`resolve_*_runtime_preset(normalize_section=SettingsManager.prepare_visualizer_section_for_write)`, Studio's route,
-  ce048f335), which remembers it; the completion (`_normalized_runtime_preset_state`) and the store write derive from
-  it (`_derive_visualizer_section_locked`), and a miss (another write or a catalogue change in between) falls back to
-  the whole pass. The preparation's pass now runs outside the store's lock (only the memo is recorded under it). One
-  click from resolve to stored write: 3 whole passes / 38.8 ms -> 1 / 23.3 ms. Regression bar in
-  `tests/test_settings_visualizer_route_write_cost.py`: one whole pass per click for every active mode; the stored
-  section and Custom cache equal the old path's (fresh default stores; a catalogue change between click and write
-  too). The step's section now carries stamped preset references from the start, so the in-memory snapshot matches
-  what is stored, and a stale reference whose slot equals the target can no longer resolve back to the source (a
-  latent bug of the old path; Sonnet audit).
-
-  Landed 18 Dec (e95c2a971, with the step above; record R-308): `normalize_visualizer_section_mapping` remembers its
-  last four outputs per parameters and preset catalogue (overlay-off passes only: with the overlay it is not a fixed
-  point for Bubble, SideDefects), so a canonical input costs a type-strict comparison and a fresh copy; the activation
-  (`resolve_visualizer_activation_payload`) skips its second pass when its overlays changed nothing and the mode is the
-  section's own. Activation 25.4 -> 8.5 ms. A click's settings stages now (frozen EB, quiet machine): read 1.3, resolve
-  14.8, activation 8.5, two `asdict` copies 1.5, store write 8.0 ms. Proofs
-  `tests/test_visualizer_canonical_outputs.py`; evidence `.artifacts/evidence/settings/preset_click_cost/20261218/`.
-
-  The operator's next run (18 Dec 20:09-20:33, after e95c2a971; `logs/gui_stall_stacks.log`, one GUI stack sampled per
-  stall) still stalled 45-109 ms on clicks, the sample often at the GUI thread touching the disk or handing off the GIL:
-  Neon Lake's shader pack read (`shockwave_grid_shaders.pack` -> `read_bytes`, 109 ms, apply side), the fragment pack
-  path resolved (`mode_fragment_pack_path` -> `realpath`, 76 ms, engine reply), `get_preset_file_path` (57 ms), deep
-  copies (67-78 ms), `config_applier` -> `heightfield` (49-53 ms), `native_route.unbind` -> `shared_memory.close` (49-51
-  ms, mode switch), `_arm_transition_deadline` -> `single_shot` (45-56 ms), Reddit's `replace_rows` (107 ms). Landed 18
-  Dec: every mode's shader pack is read once per file version and its folder resolved once
-  (`rendering/native/shader_packs.py`; `tests/test_shader_packs.py`). The stored write
-  (`replace_visualizer_runtime_preset_state`) reads by `peek` and hands over without copying (the store keeps none of
-  the containers it is handed), copying only what listeners get: 7.1 -> 4.1 ms a click (single-threaded, frozen EB). Not
-  a cut: Neon Lake's surface bytes cost 0.8 ms warm (an earlier 10.9 ms reading carried numpy's first import); the
-  click's remembered-output copy (`_remember_canonical`) is the price of a poison-proof memo.
-
-  Landed 19 Dec (the click side's architecture): what a click resolves is prepared before the click. After every
-  completed activation (`DisplayManager._finish_quick_visualizer_activation`, the mode completion) and at the owner's
-  admission (the first click), once the activation has presented `_NEXT_CLICK_SETTLE_FRAMES` (45) frames, one COMPUTE
-  job resolves the next mode's activation into the store's memo and the active mode's preset step each way
-  (`SettingsManager.prepare_visualizer_preset_steps`; owner `core/settings/visualizer_prepared_steps.py`). The click
-  takes its step (`take_prepared_visualizer_preset_step`) while the stored section, Custom cache, catalogue and
-  abilities are the objects it was resolved from (identity: a stored value is never changed in place), once, and its
-  write derives from the step's own canonical copy; anything else resolves as before. Frozen EB, quiet machine: the
-  click's resolve and activation 23.5 -> 0.25 ms (the worker pays 49 ms for both directions); no whole pass from click
-  to stored write. Proofs `tests/test_visualizer_prepared_steps.py` (every steppable mode both ways equals the click's
-  own resolve, the write stores what the click's own write stores, stale inputs and a write mid-preparation keep
-  nothing, the display manager's click resolves nothing; mutation-checked). Samples land at a fixed ~40 ms into a stall
-  on a deterministic path, so a leaf such as `get_preset_file_path -> is_file` or `_arm_transition_deadline ->
-  single_shot` is where the click had got to, not a slow call (no other Python thread was busy at any of them). The job is pure Python: started at the completion it ran beside the apply's own GUI work in every click of the
-  hidden run and held the GIL against it (the GUI waits ~5 ms at each reacquisition while a CPU-bound thread runs), so
-  it waits for the settling frames; counting swaps waits out slow frames by itself. Hidden D1 after-run, clean
-  (`20261219_preset_click_prepared_clean`, before the settle wait): clicks 2-6 made no GUI stall at the click (the stall
-  log's samples are all on the apply), each click left one gap (the apply, 50-100 ms) where the baseline had two, and
-  the first click was cold (164 ms; the admission now prepares it). A hidden run shows the click's GUI stall in the
-  stall log only, never in `PERF_HUD` dt_max (the render thread keeps presenting); the operator's visible run showed
-  both. Measured with the settle wait and the admission's preparation (hidden D1, quiet,
-  `20261219_preset_click_settled`): the first click made no settings stall (164 ms before); of clicks 2-6 three made no
-  GUI stall of 40 ms or more at all and two made one each (47-49 ms: a native route arm, a frame with no Python); the
-  job ran beside a stall twice in the run. The GUI side of a preset click is done. What a click still shows is the
-  render side's apply: a 57-88 ms frame gap per click (`PERF_HUD` dt_max), the core's program change and first records
-  at the new activation, and a 176 ms frame with no Python at the first click. Next: attribute that in the core (the box
-  below, "Attribute shared program changes on D1"), and measure the mode click (double-click) with the warmed next mode.
   No lasting frame latency from a click (the operator's question, 19 Dec: what matters is latency going forward, not the
   switch): logical publish to presented swap, median 9.5 ms before the first click and 9.6-10.5 ms in each window
   between later clicks, frame intervals 11.05 ms throughout; the one higher window (13.8 ms) is an image transition
   running beside the Visualizer at that time, in the baseline run too
-  (`.artifacts/evidence/settings/preset_click_cost/20261219/steady_latency.py`, `latency_stages.py`). Audited (Sonnet
-  High, read only): no must-fix; fixed after it: a step's write pair is recorded only once the owner accepts the click
-  (a refused click left the in-flight completion to normalise whole), the activation memo remembers only under the
-  inputs it was resolved from, the copies run outside the store lock, any Visualizer or Custom write prepares again once
-  the window settles (`DisplayManager.visualizer_settings_written`, from the engine's settings route), the countdown is
-  one connection held weakly (`_PresentedFrameCountdown`), and the catalogue's writers take its build lock. The apply
-  side, timed per call on the GUI thread (hidden D1, EB, `20261219_preset_click_timed*`, a temporary hook, never
-  committed): the worker's commit reply 8-14 ms (`configure_presentation_side` 6.5-12 ms: the presentation reset to
-  defaults and every control re-applied, 4.7 ms of it on a quiet thread), then the new activation's first `_sync` in the
-  same frame: 13-34 ms, of which a preset step that changes the program variant (Extruded Bubble's Kelp, Atmosphere or
-  scene samples; two clicks in four) pays `item.program` 20-32 ms (the Python description is 2 ms: the core's
+  (`.artifacts/evidence/settings/preset_click_cost/20261219/steady_latency.py`, `latency_stages.py`).
+
+  The apply side, timed per call on the GUI thread (hidden D1, EB, `20261219_preset_click_timed*`, a temporary hook,
+  never committed): the worker's commit reply 8-14 ms (`configure_presentation_side` 6.5-12 ms: the presentation reset
+  to defaults and every control re-applied, 4.7 ms of it on a quiet thread), then the new activation's first `_sync` in
+  the same frame: 13-34 ms, of which a preset step that changes the program variant (Extruded Bubble's Kelp, Atmosphere
+  or scene samples; two clicks in four) pays `item.program` 20-32 ms (the Python description is 2 ms: the core's
   `ModeSource::setProgram` takes the mutex the render thread holds, or the program's conversion costs; attribute it
   inside the binding, the box "Attribute shared program changes on D1"), and an unchanged variant pays `item.settings`
   3-6 ms plus `item.bind` to the activation's new frame mapping 3.3-4.2 ms; then the completion 8.6-10.4 ms (the store
@@ -175,26 +103,6 @@ is historical. Separate runs do not establish the cause of the difference.
   before, during and after both sessions, so nothing lasts: a mode switch's cost by the operator's rule (19 Dec). The
   lasting cut, if wanted: build the edit chrome for the selected frame only (most of the delegate's 1550 eager lines),
   as the child-role layer already is.
-
-  The hidden D1 baseline (`display/d1_run/20261219_preset_click_baseline`, EB frozen, six middle-clicks): each click
-  stalled the GUI 50-97 ms at the click (the settings work above) and again about a second later, at the apply, 56-108
-  ms (`PERF_HUD` dt_max). Next, the apply side, measured on the same run: `native_route._sync -> encode ->
-  extruded_bubble_native_schema.encode_drawn -> project` (65 ms on the GUI thread at the activation's first sync), a
-  50-67 ms block with no Python frame at the reveal (Qt/native: attribute it in the frame trace before any fix), then
-  the completion's own GUI work (the store write ~4 ms, the snapshot's deep copy, the menu refresh). Remaining small
-  click costs: the technical cache (1.2 ms), the two `asdict` copies (1.5 ms), the disk `sync()` on the GUI thread
-  (the ordered writer).
-
-  Landed 19 Dec, candidate (settings proposals 1 and 4, step 3; `Docs/Future_Work/Settings_Architecture_For_Growth.md`,
-  "Step 3 built"): the settings side of a click pays the slices it changes. The Visualizer section is normalised slice
-  by slice through one memo of canonical slices (`sliced_roots.SliceMemo`); the whole-section memo, the payload memo,
-  R-212's derivation, the write pairs and the prepared step's adoption are deleted, and the activation builds only the
-  shared model and the active mode's (`VisualizerSettings`, whose `kwargs()` replaced the two `asdict` copies). No click
-  or edit path pays a whole pass (`tests/test_settings_visualizer_route_write_cost.py`, counted per slice with its
-  controls). The settings stages on the frozen EB section, single-threaded, before against after: a prepared preset step
-  4.6 -> 2.9 ms (two `kwargs()` copies and the stored write), a cold one 23.6 -> 8.0 ms, a prepared mode step 7.1 -> 3.9
-  ms, a cold one 24.2 -> 6.1 ms (evidence `settings/preset_click_cost/20261219_step3/`). The apply side above is
-  untouched.
 - [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing
@@ -254,15 +162,17 @@ is historical. Separate runs do not establish the cause of the difference.
 
 - [ ] **Pixel-identical cut candidates from the 18 Dec survey** (operator, 18 Dec: "document any other potential cuts
   you eyeball as you work"; per pass at display-wide 4K, D1 hidden, `live_check/20261218_*`). Waveform: the scene's
-  reload around the transparency run (its own render pass borrows the scene's emission and depth), the Vulkan clear
-  draw at the scene's first run (a whole 4K 2x draw where a pass clear would do), the floor pre-pass (0.9 ms), the
-  floor's fog volume read twice. Neon Lake: the basin surface, about a third of the scene run (shader work; the sky
-  behind the basin measured not worth its marking, `shockwave_grid/live_check/20261218_neon_abl_*`). Extruded Bubble:
-  the shafts' light-grid march (fewer steps where the grid is empty). Landed from the same survey: Waveform's sky after
-  its floor (-8.3 %), the VRS toggles (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp rock 2x1),
-  Extruded Bubble's defocus sprite cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and dropped: a
-  stencil mark for the transparency resolve (identical, no saving), Extruded Bubble's near-layer gate (identical, never
-  closed live), the defocus gather's tile skip or scissor (at most 1.3 ms once the sprites were culled).
+  reload around the transparency run (its own render pass borrows the scene's emission and depth), the Vulkan clear draw
+  at the scene's first run (a whole 4K 2x draw where a pass clear would do), the floor pre-pass (0.9 ms), the floor's
+  fog volume read twice. Neon Lake: the basin surface, about a third of the scene run (shader work; the sky behind the
+  basin read as not worth its marking, `shockwave_grid/live_check/20261218_neon_abl_*`, while the clock ramped:
+  overturned on 21 Dec by the [waste audit](Vulkan_Waste_Audit.md), finding 4). Extruded Bubble: the shafts' light-grid
+  march (fewer steps where the grid is empty). Landed from the same survey: Waveform's sky after its floor (-8.3 %), the
+  VRS toggles (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp rock 2x1), Extruded Bubble's
+  defocus sprite cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and dropped: a stencil mark for the
+  transparency resolve (identical, no saving), Extruded Bubble's near-layer gate (identical, never closed live), the
+  defocus gather's tile skip or scissor (at most 1.3 ms once the sprites were culled; reopened on 21 Dec as the [waste
+  audit](Vulkan_Waste_Audit.md)'s finding 3, since the layer is often empty).
 
 ## 8.0 Shared per-frame work
 

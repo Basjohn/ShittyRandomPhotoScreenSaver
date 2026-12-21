@@ -6,14 +6,15 @@ Canonical guidance for defaults, reset behavior, snapshots, import safety and ru
 
 Canonical defaults: `core/settings/default_settings.py`; Dashboard differences:
 `core/settings/default_profile_overrides.py`; normalization/preserve-on-reset: `core/settings/defaults.py`;
-generated snapshot/SST artifacts are derived; persistent profile store is `JsonSettingsStore` through
+persistent profile store is `JsonSettingsStore` through
 `SettingsManager`. `core/settings/default_contract.py` is the lightweight read seam for code that must
 resolve a product default without importing Settings UI/runtime owners; `core/settings/structured_roots.py`
 owns structured-root repair membership; `core/settings/defaults_authority_audit.py` is the permanent
 anti-fragmentation audit.
 
-Regenerate derived artifacts with project tooling rather than hand-editing. Normal/Screensaver defaults are
-base authority; Dashboard is base plus compact differences.
+No generated copy of the defaults is checked in; `defaults_snapshot_builder.py` projects one in memory. How values are
+stored, migrated and changed: [Settings architecture](../Architecture/Settings_Architecture.md). Normal/Screensaver
+defaults are base authority; Dashboard is base plus compact differences.
 
 
 ## Canonical-default authority rules
@@ -44,30 +45,31 @@ The resolved defaults tree is built once per profile and every accessor returns 
 
 ### Test expectations
 
-Tests are consumers of the same authority, not a second default registry. For an ordinary mutable product default, obtain
-the expected value from `require_canonical_default(...)` or `get_default_settings(...)`. A default change is one
+Tests are consumers of the same authority, not a second default registry. For an ordinary mutable product default,
+obtain the expected value from `require_canonical_default(...)` or `get_default_settings(...)`. A default change is one
 canonical edit; there are no derived copies to regenerate and no scattered test literals to update.
 
 Retain a literal only when its exact value is independently contractual. Annotate those assertions with
-`EXACT-VALUE INVARIANT:` and the reason. Conversely, a behavior test is free to choose an explicit non-default stimulus or
-cadence; if it could be mistaken for a product default, label it `TEST INPUT, NOT A DEFAULT GOLDEN` and calculate later
-expectations from the fixture value.
+`EXACT-VALUE INVARIANT:` and the reason. Conversely, a behavior test is free to choose an explicit non-default stimulus
+or cadence; if it could be mistaken for a product default, label it `TEST INPUT, NOT A DEFAULT GOLDEN` and calculate
+later expectations from the fixture value.
 
-Collapsible Settings bucket identity is canonical under `ui.gmail_bucket_states`,
-`ui.widget_bucket_states` and `ui.visualizer_bucket_states`, and every canonical
-bucket starts closed. Those three maps are deliberately **sparse persisted state**: canonical defaults enumerate valid identities, while
-storage contains only the currently open identity for each local accordion scope. Missing entries mean closed.
-`SettingsManager` must not deep-fill these sparse subtrees on startup. Fresh runtime-store projection, Reset and
-SST replace-import likewise omit the all-closed maps rather than re-emitting a full false representation. Legacy full
-boolean maps are accepted and normalized to one winner per local scope; the next bucket interaction writes the sparse form. Nested card buckets
-(for example Steam Layout/Appearance/Content) coordinate inside their parent card rather than closing that parent.
-The Visualizer Technical AGC/Transient leaves and the outer Advanced / Technical disclosures are retired
-(`ui.visualizer_tech_bucket_states`, `ui.visualizer_tech_states`, `ui.visualizer_adv_states`; AC-23): no builder
-constructs them, and `project_settings_bucket_context` drops their stored members once.
+Collapsible Settings bucket identity is canonical under `ui.gmail_bucket_states`, `ui.widget_bucket_states` and
+`ui.visualizer_bucket_states`, and every canonical bucket starts closed. Those three maps are deliberately **sparse
+persisted state**: canonical defaults enumerate valid identities, while storage contains only the currently open
+identity for each local accordion scope. Missing entries mean closed. `SettingsManager` must not deep-fill these sparse
+subtrees on startup. Fresh runtime-store projection, Reset and SST replace-import likewise omit the all-closed maps
+rather than re-emitting a full false representation. Legacy full boolean maps are accepted and normalized to one winner
+per local scope; the next bucket interaction writes the sparse form. Nested card buckets (for example Steam
+Layout/Appearance/Content) coordinate inside their parent card rather than closing that parent. The Visualizer Technical
+AGC/Transient leaves and the outer Advanced / Technical disclosures are retired (`ui.visualizer_tech_bucket_states`,
+`ui.visualizer_tech_states`, `ui.visualizer_adv_states`; AC-23): no builder constructs them, and
+`project_settings_bucket_context` drops their stored members once.
 
 ### Schema admission is not runtime initialization
 
-A runtime consumer needing a value **does not make that value persisted Settings schema**. Classify the value before adding/removing a canonical default:
+A runtime consumer needing a value **does not make that value persisted Settings schema**. Classify the value before
+adding/removing a canonical default:
 
 ```text
 user/product configuration meant to survive restart -> persisted Settings + canonical default
@@ -76,24 +78,40 @@ transient DSP/lifecycle/readiness/cache/history state -> runtime owner initializ
 renderer/catalog/implementation capability fact -> implementation metadata
 ```
 
-Never add a canonical key merely to silence an `AttributeError`/`KeyError` from transient runtime state. Conversely, never remove a canonical setting merely because it looks presentation/runtime-like: first prove every current consumer and persistence/import path has a legitimate replacement authority in the same change. The durable failure modes are both guarded: transient Visualizer DSP snapshot attributes belong in `audio_worker.__init__`, while Visualizer appearance fields are projected from mode-owned settings rather than invented as unprefixed defaults.
+Never add a canonical key merely to silence an `AttributeError`/`KeyError` from transient runtime state. Conversely,
+never remove a canonical setting merely because it looks presentation/runtime-like: first prove every current consumer
+and persistence/import path has a legitimate replacement authority in the same change. The durable failure modes are
+both guarded: transient Visualizer DSP snapshot attributes belong in `audio_worker.__init__`, while Visualizer
+appearance fields are projected from mode-owned settings rather than invented as unprefixed defaults.
 
-The permanent completeness tests are therefore intentionally **settings-contract** tests, not a claim that every runtime attribute belongs in schema. `tests/test_settings_defaults_completeness.py` covers current settings/default-resolvable descriptors and per-mode technical keys, allowing explicit derivation-by-design; runtime-state initialization needs its own owner-specific tests.
+The permanent completeness tests are therefore intentionally **settings-contract** tests, not a claim that every runtime
+attribute belongs in schema. `tests/test_settings_defaults_completeness.py` covers current settings/default-resolvable
+descriptors and per-mode technical keys, allowing explicit derivation-by-design; runtime-state initialization needs its
+own owner-specific tests.
 
 ## Approved fresh-profile baseline
 
 The reviewed standard/Screensaver baseline is intentionally conservative about screen space and capability cost:
 
 - Settings theme: `Default Dark [Single] [Glass]`; Widget Theme remains linked to `default_dark`;
-- all canonical Settings bucket state starts collapsed; sparse bucket persistence begins with no remembered open identity;
-- every ordinary/Visualizer widget monitor route in the standard profile starts on **Display 1**; changing a route does not change that widget's `enabled` state;
-- Dashboard is a deliberate profile exception and preserves its established monitor routes through `default_profile_overrides.py` (including existing Display-2 and `ALL` routes);
-- Weather remains enabled with blank location (`""`), leaving location discovery/onboarding user-specific rather than baking a city into product defaults;
+- all canonical Settings bucket state starts collapsed; sparse bucket persistence begins with no remembered open
+  identity;
+- every ordinary/Visualizer widget monitor route in the standard profile starts on **Display 1**; changing a route does
+  not change that widget's `enabled` state;
+- Dashboard is a deliberate profile exception and preserves its established monitor routes through
+  `default_profile_overrides.py` (including existing Display-2 and `ALL` routes);
+- Weather remains enabled with blank location (`""`), leaving location discovery/onboarding user-specific rather than
+  baking a city into product defaults;
 - Gmail remains enabled and starts on Display 1;
-- Spotify Visualizer remains enabled and starts in **Bubble**; its existing Media/now-playing admission keeps it dormant when there is nothing to visualize. **Voxel Sphere** is a standard registered mode and is present in the canonical enabled-mode pool; Extruded Spectrum and Shockwave Grid remain default-disabled choices rather than hidden product exceptions;
-- Transitions start in Random mode through canonical `transitions.random_always=True`; `transitions.type` remains the remembered manual selection and must not be rewritten to the retired `"Random"` sentinel.
+- Spotify Visualizer remains enabled and starts in **Bubble**; its existing Media/now-playing admission keeps it dormant
+  when there is nothing to visualize. **Voxel Sphere** is a standard registered mode and is present in the canonical
+  enabled-mode pool; Extruded Spectrum and Shockwave Grid remain default-disabled choices rather than hidden product
+  exceptions;
+- Transitions start in Random mode through canonical `transitions.random_always=True`; `transitions.type` remains the
+  remembered manual selection and must not be rewritten to the retired `"Random"` sentinel.
 
-Do not infer ordinary widget enablement from monitor routing. The standard profile may place disabled families on Display 1 so future activation has a sane single-monitor destination without consuming fresh-install screen space.
+Do not infer ordinary widget enablement from monitor routing. The standard profile may place disabled families on
+Display 1 so future activation has a sane single-monitor destination without consuming fresh-install screen space.
 
 ## Storage / durability
 
@@ -160,9 +178,17 @@ frozen-build packaging visibility.
 
 ## 5.0.0 installer reset/import compatibility
 
-For the 5.0.0 compatibility boundary, the Standard and Dashboard installer `resetsettings` task defaults ON. A selected reset must remove both the profile's settings files (`settings_v3.json`, `settings_v3.visualizer.json`, `settings_v3.terrain.json`, `settings_v3.commit.json` and the older `settings_v2.json`) and that profile's pre-JSON Qt `QSettings` registry tree; deleting JSON alone is not a reset because first launch can import the legacy registry state again. Diagnostic deliberately remains opt-in because it consumes the ordinary Screensaver profile.
+For the 5.0.0 compatibility boundary, the Standard and Dashboard installer `resetsettings` task defaults ON. A selected
+reset must remove both the profile's settings files (`settings_v3.json`, `settings_v3.visualizer.json`,
+`settings_v3.terrain.json`, `settings_v3.commit.json` and the older `settings_v2.json`) and that profile's pre-JSON Qt
+`QSettings` registry tree; deleting JSON alone is not a reset because first launch can import the legacy registry state
+again. Diagnostic deliberately remains opt-in because it consumes the ordinary Screensaver profile.
 
-If reset is not selected, valid legacy state is intentionally migrated, canonical missing leaves are filled, known aliases/schema are normalized, and validation repairs known invalid values. Malformed JSON or a non-mapping snapshot is treated as a load failure and regenerates canonical defaults. A syntactically valid historical value outside known migration/validation rules can survive by design, so v5's default-checked installer reset is the safe compatibility baseline rather than a substitute for ongoing schema validation.
+If reset is not selected, valid legacy state is intentionally migrated, canonical missing leaves are filled, known
+aliases/schema are normalized, and validation repairs known invalid values. Malformed JSON or a non-mapping snapshot is
+treated as a load failure and regenerates canonical defaults. A syntactically valid historical value outside known
+migration/validation rules can survive by design, so v5's default-checked installer reset is the safe compatibility
+baseline rather than a substitute for ongoing schema validation.
 
 ## Reset / import safety
 
@@ -183,7 +209,9 @@ Modern defaults/exports do not emit retired schema as current authority:
 
 ## Safe default change
 
-Update canonical source -> profile override only for genuine profile differences -> typed models/normalizers -> UI load/save -> parity tests -> compatibility/import coverage when installed settings are affected -> current docs when the contract changes. Tests guard contract; they are not second authority.
+Update canonical source -> profile override only for genuine profile differences -> typed models/normalizers -> UI
+load/save -> parity tests -> compatibility/import coverage when installed settings are affected -> current docs when the
+contract changes. Tests guard contract; they are not second authority.
 
 Nothing is generated from the canonical defaults. Readers (runtime, Settings, tools, tests) use
 `get_default_settings()` / `require_canonical_default()` directly, or `core.settings.defaults_snapshot_builder`
@@ -206,14 +234,19 @@ Family deactivation and ordinary enabled=False remain distinct.
 
 ## Defaults Foundry
 
-A Defaults Foundry/editor may edit canonical defaults/profile differences, but it is an authoring surface rather than authority. After a save, `tools/default_settings_editor.py` runs `tools/check_defaults_authority.py` in a fresh interpreter (so the written sources are what gets imported) and restores the previous sources if it fails; it generates nothing. Any Foundry must remain import-safe, must not carry its own product-default literals, must strip private/machine-local state on import, and must never mutate installed user settings merely because defaults are being edited.
+A Defaults Foundry/editor may edit canonical defaults/profile differences, but it is an authoring surface rather than
+authority. After a save, `tools/default_settings_editor.py` runs `tools/check_defaults_authority.py` in a fresh
+interpreter (so the written sources are what gets imported) and restores the previous sources if it fails; it generates
+nothing. Any Foundry must remain import-safe, must not carry its own product-default literals, must strip
+private/machine-local state on import, and must never mutate installed user settings merely because defaults are being
+edited.
 
 Finding values (operator UX pass, 2026-10-10): **All Settings** shows every default as stored, each section's loose
 values first and its subsections sorted by label (a transition's own section reads as its Settings name, e.g.
-`blockspin` as 3D Block Spins). **By Transition** gathers each registered transition into one row, named and sorted
-as in Settings, whose value reads On/Off, Random Pool and its duration; opening it shows Activated, In Random Pool,
-Duration and every value of its own section (`TransitionDescriptor.settings_section`), and **All Transitions** holds
-the shared ones. Both views edit the same paths. **Changed Only** shows just the unsaved edits (in the Dashboard view also
+`blockspin` as 3D Block Spins). **By Transition** gathers each registered transition into one row, named and sorted as
+in Settings, whose value reads On/Off, Random Pool and its duration; opening it shows Activated, In Random Pool,
+Duration and every value of its own section (`TransitionDescriptor.settings_section`), and **All Transitions** holds the
+shared ones. Both views edit the same paths. **Changed Only** shows just the unsaved edits (in the Dashboard view also
 every Dashboard difference); a matching section in a search shows everything inside it.
 
 ## Visualizer / CUSTOM defaults
@@ -234,4 +267,4 @@ The Quick-era family/transition activation defaults, Random/pool defaults and re
 current destination behavior. Duplicate/shadow product-default owners are forbidden and the whole-first-party-Python
 anti-fragmentation audit enforces that boundary. Cleanup may delete caller-dead residue only after exact use/caller
 proof; it must not silently redefine reset/default behavior. Any future default change follows the safe-default workflow
-above and regenerates derived artifacts deliberately.
+above.

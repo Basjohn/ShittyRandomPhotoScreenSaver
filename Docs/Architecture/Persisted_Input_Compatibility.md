@@ -136,21 +136,21 @@ without the safe path below.
   reauthentication; they are not silently treated as plaintext or migrated by guessing their purpose.
   The legacy IMAP plaintext bridge above and legacy OAuth JSON bridge are separate, explicit inputs.
   Windows DPAPI bytes and legacy reads are unchanged. Fixtures exercise all purpose permutations.
-- **Old Visualizer persisted schema / preset inputs** (`enabled_modes` →
-  `mode_activation`, v9 schema versioning, retired global/technical keys, Bubble
-  gradient direction, Spectrum notch layout, Sphere finish/material keys, old
-  snapshot wrappers). Current authority is the mode registry + per-mode
-  settings/preset contracts. Every one of these bridges is called, in one order, only by
-  `core/settings/visualizer_migrations.py`, where input is loaded: a stored profile at every load (before the
-  defaults merge), an SST import, a preset file and the frozen fixtures; the hot path refuses old input
-  (`LegacyVisualizerInput`) instead of migrating it (Settings_Architecture_For_Growth, proposal 5).
-  *Blocked:* calling a bridge from a normaliser, the model or a write path again.
-  *Blocked:* using shipped manifests or defaults to overwrite authored preset
-  files; flattening sparse/arbitrary authored preset numbering; retaining
-  `enabled_modes` as a second dormancy representation. Widest cascade in the
-  repo and touches irreplaceable user data — retire dead last, in the smallest
-  groups, and keep **profile-migration** fixtures separate from
-  **authored-preset** fixtures.
+- **Old Visualizer persisted schema / preset inputs** (`enabled_modes` → `mode_activation`, v9 schema versioning,
+  retired global/technical keys, Bubble gradient direction, Spectrum notch layout, Sphere finish/material keys, old
+  snapshot wrappers). Current authority is the mode registry + per-mode settings/preset contracts. Every one of these
+  bridges is called, in one order, only by `core/settings/visualizer_migrations.py`, where input is loaded: a stored
+  profile at every load (before the defaults merge), an SST import, a preset file and the frozen fixtures; the hot path
+  refuses old input (`LegacyVisualizerInput`) instead of migrating it ([Settings
+  architecture](Settings_Architecture.md), rule 5). What no step consumes, and the stored keys of a step that refuses
+  its data or fails twice, moves to a quarantine in the profile's metadata (the newest five), Settings says so once, and
+  the rest of the profile loads. A step that owns no stored key is skipped with the schema left unstamped, so it runs
+  again at the next load. Retiring a key is an entry in that owner, never a schema bump. *Blocked:* running a session on
+  unmigrated data, or dropping what did not migrate. *Blocked:* calling a bridge from a normaliser, the model or a write
+  path again. *Blocked:* using shipped manifests or defaults to overwrite authored preset files; flattening
+  sparse/arbitrary authored preset numbering; retaining `enabled_modes` as a second dormancy representation. Widest
+  cascade in the repo and touches irreplaceable user data — retire dead last, in the smallest groups, and keep
+  **profile-migration** fixtures separate from **authored-preset** fixtures.
 - **SST import versions / flat snapshots** (`core/settings/sst_io.py`).
   *Blocked:* deleting forward/newer-version rejection because it "mentions schema
   versions"; weakening Steam-secret stripping (SST is a privacy boundary) to

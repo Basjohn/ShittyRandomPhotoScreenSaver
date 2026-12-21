@@ -1,4 +1,4 @@
-"""The settings package touches no file on the GUI thread once a process runs (Settings_Architecture_For_Growth.md,
+"""The settings package touches no file on the GUI thread once a process runs (Settings_Architecture.md,
 proposal 8).
 
 Every settings write goes to the ordered writer (``JsonSettingsStore.sync`` only admits a snapshot); the preset

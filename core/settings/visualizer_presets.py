@@ -393,7 +393,7 @@ def _presets_root() -> Path:
     # machine-wide tree so both binaries consume the exact same authored files.
     # Never fall back to onefile extraction paths for curated preset reads.
     # The tree is looked for once (the first catalogue read, at startup): a folder found stays the root, so a later
-    # lookup on the GUI thread costs no disk check (Settings_Architecture_For_Growth.md, proposal 8).
+    # lookup on the GUI thread costs no disk check (Settings_Architecture.md, proposal 8).
     if shared_root in _FOUND_SHARED_ROOTS or shared_root.is_dir():
         _FOUND_SHARED_ROOTS.add(shared_root)
         return shared_root

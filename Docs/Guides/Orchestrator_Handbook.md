@@ -316,6 +316,9 @@ one audit; docs, tests and tooling merges get none (the lead's own check below s
   test file that names it run.
 - Pixels: open the "open first" sheets yourself. A new control, row or list is compared side by side, at the same
   scale, with an existing themed sibling: font, weight, size, spacing, colours, states.
+- **Settings:** a diff that reads, writes, adds or migrates a setting is read against the rules table and "Refuse on
+  sight" of [Settings architecture](../Architecture/Settings_Architecture.md); a raised cost contract or a new guard
+  exception is sent back.
 - **Presets:** grep the diff for preset names. Anything that lists, records, counts, guards or compares the
   shipped presets is rejected (`Docs/Guardrails/Visualizer_Presentation.md`, first section). Presets are authored,
   mutable and exchangeable; a stored selection that no longer resolves falls back quietly.

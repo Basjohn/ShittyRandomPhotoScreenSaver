@@ -107,10 +107,6 @@ combining (no physics engine, no extra animation clock):
 
 ## 4. Deferred maintenance / product work
 
-- Settings architecture for growth (operator, 19 Dec; admitted and built apart from proposal 9, SMP's own root, deferred
-  with SMP; proposal 7 withdrawn 20 Dec):
-  [Settings_Architecture_For_Growth](Docs/Future_Work/Settings_Architecture_For_Growth.md).
-
 - Live Settings independent-family projection while an unrelated unsupported key is held: current blocking protects
   whole-snapshot consistency. Reopen only for demonstrated usability/cost, with dependency isolation proved first;
   not a required correctness repair or a reason to weaken unknown-key recovery.

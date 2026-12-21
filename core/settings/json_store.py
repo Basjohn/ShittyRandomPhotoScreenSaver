@@ -269,7 +269,7 @@ class JsonSettingsStore:
                     self._path,
                 )
 
-        # Every stored value frozen (Settings_Architecture_For_Growth, proposal 3): a reader gets it as it is. A sliced
+        # Every stored value frozen (Settings_Architecture, proposal 3): a reader gets it as it is. A sliced
         # root's section is split once here (proposal 1); the disk image stays flat.
         self._data = {key: slice_stored(key, None, freeze(value)) for key, value in flat.items()}
         if loaded.main_payload is not None:

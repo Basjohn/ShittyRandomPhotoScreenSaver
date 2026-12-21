@@ -220,6 +220,49 @@ launch-authority record is `Docs/Historical_Bugs/R-02_Reddit_Helper_Link_Handoff
 
 Product details and maintenance: `Docs/Reference/Guided_Setup.md`.
 
+## Settings state and storage
+
+[Settings architecture](Architecture/Settings_Architecture.md) owns the rules; this is who to call.
+
+| Need | Owner |
+| --- | --- |
+| read a value | `SettingsManager.get`: the stored, frozen object; `thaw` it to edit |
+| write several keys as one change | `SettingsManager.set_many` / `change_set` |
+| normalise a Visualizer section | `normalize_visualizer_section_mapping`, through the slice memo (`core/settings/sliced_roots.py`) |
+| the settings a mode draws from | `resolve_visualizer_mode_activation` -> `VisualizerSettings` (`core/settings/models/visualizer/`) |
+| which mode owns a key | `visualizer_mode_registry.visualizer_setting_slice` |
+| apply a preset or Custom snapshot | `select_visualizer_preset`; `restore_visualizer_snapshot` (replace, never merge) |
+| write a preset file | `core/settings/visualizer_preset_file.py` |
+| migrate old Visualizer input | `core/settings/visualizer_migrations.py`, at load only |
+| read or write a settings or preset file from a dialog | `core/settings/disk_owner.py` (`run_file_action`) |
+| know what a write changed | `SettingsManager.observe_store_changes`; `sliced_roots.keys_of_changed_slices` |
+
+**Storage data root (2026-10-24):** settings are per profile; everything else is shared.
+`json_store.determine_storage_path` owns each profile's settings folder (`SRPSS` or `SRPSS_Dashboard`: the `settings_v3`
+owner files, `backups/`, `banned_images/`). `core/settings/storage_paths` resolves the data root, the one `SRPSS` folder
+for both canonical profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail, Steam incl. Friend
+Pulse pins, Settings dialog cache/indicators, Reddit under `cache/reddit`) and `state/`. Non-canonical profile names
+keep `SRPSS_profiles/<name>`. One sign-in serves both builds and provider fetches are not doubled. Because both builds
+may write the same files at once, data-root writers replace files atomically (`core/utils/atomic_files.py`; guard
+`tests/test_shared_data_root_writers.py`). The Dashboard settings path migrates the entire old `SRPSS_MC` directory when
+the new directory is absent; a conflict preserves both and selects Dashboard, and failures are logged and raised.
+Pre-rule Feeds snapshots from the former Media Center profile are adopted once by `core/feeds/mc_snapshot_bridge.py`. Do
+not reintroduce `detect_current_profile()` for data paths.
+
+**A settings publication means a change (AC-07, 7 Nov):** `SettingsManager` publishes (`settings_changed`, the per-key
+handlers, the engine's EventSystem bridge) only when the store's state moved: `set`, `set_section` / `set_widgets_map`,
+`remove` and the typed Visualizer writes compare `JsonSettingsStore.state_revision` around the mutation, and a write the
+store drops as unchanged publishes nothing. A first write of an explicit `None` is a change; a display section stays one
+transaction published after coherence; `'*'` resets and imports always publish. Owners never add per-caller equality
+guards. Bar: `tests/test_settings_unchanged_writes_do_not_publish.py`.
+
+**Isolated storage roots:** a `SettingsManager(storage_base_dir=...)` returns `StorageRoot(get_settings_dir())` from
+`get_storage_root()` (production managers return `None`). Any `core/settings/storage_paths` getter accepts it in place
+of a profile name and then resolves only inside that directory, never caching it as the process profile. Settings and
+Guided Setup Steam operations (connection status, save, disconnect, library refresh, recent-title/library hydration) and
+Guided Setup account hints all take this one reference, so isolated captures and tests cannot read or write the real
+profile. Bar: `tests/test_storage_root_isolation.py`.
+
 ## Settings theme ownership
 
 ```text
@@ -502,32 +545,6 @@ card style; not provider, persistence, SettingsManager, network or cadence. Fami
 | System Stats | runtime-generation shared low-priority CPU/Memory/Uptime/Network sampler + display leases | retained model/QML |
 
 Presentation destruction does not automatically mean backend destruction; shared owners use real consumer cardinality.
-
-**Storage data root (2026-10-24):** settings are per profile; everything else is shared.
-`json_store.determine_storage_path` owns each profile's settings folder (`SRPSS` or `SRPSS_Dashboard`: the `settings_v3`
-owner files, `backups/`, `banned_images/`). `core/settings/storage_paths` resolves the data root, the one `SRPSS` folder
-for both canonical profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail, Steam incl. Friend
-Pulse pins, Settings dialog cache/indicators, Reddit under `cache/reddit`) and `state/`. Non-canonical profile names
-keep `SRPSS_profiles/<name>`. One sign-in serves both builds and provider fetches are not doubled. Because both builds
-may write the same files at once, data-root writers replace files atomically (`core/utils/atomic_files.py`; guard
-`tests/test_shared_data_root_writers.py`). The Dashboard settings path migrates the entire old `SRPSS_MC` directory when
-the new directory is absent; a conflict preserves both and selects Dashboard, and failures are logged and raised.
-Pre-rule Feeds snapshots from the former Media Center profile are adopted once by `core/feeds/mc_snapshot_bridge.py`. Do
-not reintroduce `detect_current_profile()` for data paths.
-
-**A settings publication means a change (AC-07, 7 Nov):** `SettingsManager` publishes (`settings_changed`, the per-key
-handlers, the engine's EventSystem bridge) only when the store's state moved: `set`, `set_section` / `set_widgets_map`,
-`remove` and the typed Visualizer writes compare `JsonSettingsStore.state_revision` around the mutation, and a write the
-store drops as unchanged publishes nothing. A first write of an explicit `None` is a change; a display section stays one
-transaction published after coherence; `'*'` resets and imports always publish. Owners never add per-caller equality
-guards. Bar: `tests/test_settings_unchanged_writes_do_not_publish.py`.
-
-**Isolated storage roots:** a `SettingsManager(storage_base_dir=...)` returns `StorageRoot(get_settings_dir())` from
-`get_storage_root()` (production managers return `None`). Any `core/settings/storage_paths` getter accepts it in place
-of a profile name and then resolves only inside that directory, never caching it as the process profile. Settings and
-Guided Setup Steam operations (connection status, save, disconnect, library refresh, recent-title/library hydration) and
-Guided Setup account hints all take this one reference, so isolated captures and tests cannot read or write the real
-profile. Bar: `tests/test_storage_root_isolation.py`.
 
 **Reddit candidate reservoir:** each Reddit member keeps one persisted reservoir per subreddit identity
 (`<data root>/cache/reddit/<member>__<subreddit>_posts.json`, schema 2, recording its case-folded subreddit).

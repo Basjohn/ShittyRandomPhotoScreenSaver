@@ -159,11 +159,8 @@ credential status checks free of D-Bus calls. `core/gmail/imap_credentials.py` o
 plaintext adoption/removal; the GUI backend commits prepared state after its lifetime fence. Legacy-token compatibility
 is maintained in `Docs/Architecture/Persisted_Input_Compatibility.md`; native Linux keyring validation is tracked in
 `Linux_Plan.md`. Linux per-user application-directory identities and migration/refusal rules are maintained in
-`Docs/Guides/Linux_Guide.md` §2; they do not rename the Settings profiles or shared data root. The forward-only profile
-and settings-key migration is owned by `core/settings/json_store.py` and `core/settings/legacy_setting_aliases.py`; old
-Visualizer input is migrated only where it is loaded, by `core/settings/visualizer_migrations.py`, and refused on every
-hot path. What no migration consumes is set aside in the profile's Visualizer quarantine, never lost, and Settings
-says so once. See `Docs/Architecture/Persisted_Input_Compatibility.md`.
+`Docs/Guides/Linux_Guide.md` §2; they do not rename the Settings profiles or shared data root. Settings
+storage and migration: Settings state, below.
 
 Installed acceptance does not block source work.
 The canonical runtime dependency probe reads the four exact Qt pins from `requirements.txt` and checks both
@@ -223,6 +220,27 @@ build-directory mutation or compilation.
 The legacy `DisplayWidget` / QRhiWidget / `GLCompositorWidget` physical path is retired. The accepted Quick runtime is
 the sole production presentation authority; the old path is not rollback architecture, a facade, test convenience or
 fallback. Caller-dead residue is cleanup debt and must not be rebuilt merely to satisfy stale tests.
+
+## Settings state
+
+`SettingsManager -> JsonSettingsStore -> OrderedSettingsPersistence` is the one settings authority: meaning and
+publication, the in-memory state, the writer thread. `Docs/Architecture/Settings_Architecture.md` owns the rules and
+names the test that holds each. What the product promises:
+
+- **A change pays for what it changes.** A preset or mode click, a Save or a Studio edit costs its own mode's keys,
+  however many modes, primitives and controls exist. Each hot path has a counted cost contract.
+- **Stored values are read-only** and handed out without copies; a write that changes nothing stores and publishes
+  nothing.
+- **A key is declared once**, with one canonical default. Models, Settings and Studio rows, Custom and presets come from
+  the declaration.
+- **A profile is never lost to an upgrade.** Old input is migrated only where it is loaded, by
+  `core/settings/visualizer_migrations.py` for the Visualizer and `core/settings/json_store.py` and
+  `core/settings/legacy_setting_aliases.py` for profile folders and other keys, never on a
+  later path. Visualizer input that cannot be migrated is set aside and Settings says so once
+  (`Docs/Architecture/Persisted_Input_Compatibility.md`).
+- **A crash never mixes revisions** across the profile's owner files
+  (`Docs/Architecture/Settings_Bucket_Persistence_Contract.md`), and no settings file is read or written on the GUI
+  thread once a window shows.
 
 ## Settings themes / native backdrop
 

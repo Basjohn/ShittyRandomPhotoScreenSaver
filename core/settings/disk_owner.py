@@ -1,4 +1,4 @@
-"""The settings package's one owner of file reads and writes once a process runs (Settings_Architecture_For_Growth.md,
+"""The settings package's one owner of file reads and writes once a process runs (Settings_Architecture.md,
 proposal 8: no disk on the GUI thread).
 
 Settings writes are the ordered writer's (``core.settings.persistence``); everything else goes through the thread here,

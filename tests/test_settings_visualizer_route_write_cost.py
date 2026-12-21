@@ -1,4 +1,4 @@
-"""The Visualizer settings' hot paths pay what their cost contracts allow (Settings_Architecture_For_Growth.md,
+"""The Visualizer settings' hot paths pay what their cost contracts allow (Settings_Architecture.md,
 proposal 10, counted per slice since proposal 4's step 3), and a widgets write pays only the slices it changed.
 
 The cost contracts (``CONTRACTS``, below) name, per hot path, how many sections it may ask of the slice memo, how many

@@ -1,4 +1,4 @@
-"""Stored settings values are frozen, store-wide (Settings_Architecture_For_Growth, proposal 3).
+"""Stored settings values are frozen, store-wide (Settings_Architecture, proposal 3).
 
 A reader receives the stored object itself, with no copy, and a mutation of anything it receives raises
 ``StoredValueReadOnly``. A fresh temporary profile only; no operator settings, no preset content.

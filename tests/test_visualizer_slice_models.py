@@ -1,4 +1,4 @@
-"""The Visualizer's slice models (Settings_Architecture_For_Growth, proposals 1 and 4, steps 2 and 3).
+"""The Visualizer's slice models (Settings_Architecture, proposals 1 and 4, steps 2 and 3).
 
 One shared model and one model per mode, each built from its own slice; the sliced root names them. Proven here on
 the frozen settings (never curated presets):
