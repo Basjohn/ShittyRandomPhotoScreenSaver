@@ -90,9 +90,11 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
 - [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
       stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
       for](#canopy-cut-fourth-stage).
-- [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no. Ideas beside it, not promised:
-  a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one line; curve editors using
-  the free height below them.
+- [ ] **Cloth on the older Waveform presets**, the operator's yes or no. Blind audit, 21 Dec: 1, 2, 3 and 8 gain, 4 to 7
+  stay as they are. Since 22 Dec there are clips of today beside cloth over a darker, richer floor
+  (`.artifacts/evidence/visualizers/waveform_ribbon/older_presets_cloth/20261222/`), at their own audit; then shown.
+  Ideas beside it, not promised: a Cloth starting tile in the Studio's materials; colour rows that carry their opacity
+  on one line; curve editors using the free height below them.
 - [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
   from behind, wide cards, the end-on pinch.
 
@@ -352,8 +354,11 @@ From the two independent audits of the third (22 Dec), most important first. Sco
 light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.5, front rock and water surface 5.
 
 - [ ] **FSR breaks the picture; DLSS holds.** The water surface smears into streaks at (1500-1920, 250-550) of the 4K
-  still and blade edges turn to teeth near (655, 1060). Suspects first: the motion and the reactive mask of the surface
-  and the blades.
+  still and blade edges turn to teeth near (655, 1060). Cause found 22 Dec, shared with every scene that upscales: the
+  core jitters last frame's projection too (`jitter_members()` matches `prev_shells_u_projection`), so every motion
+  vector carries the jitter, and FSR's `jitter_sign` was measured with that fault present. Operator, 22 Dec: "Definitely
+  fix the bug". One shared fix, no gate, a commit of its own, proven against Native for each scene; it sharpens older
+  presets under DLSS and FSR only.
 - [ ] **Caustics**: a closed net of equal cells reads as cracked tile. Broken, clustered light, scale that varies, whole
   quiet regions.
 - [ ] **Water surface**: busy speckle. A few large bright windows in calm dark water, longer swells; not flat grey
