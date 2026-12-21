@@ -1236,6 +1236,12 @@ structure, never authored values:
 - `tests/test_waveform_cloth_mirror.py` — the reflective floor's picture of the cloth: drawn only for cloth on a floor
   that reflects (its passes, sizes and the floor's own share), and at true pixels a picture, not a glow (cloth darker
   than the floor darkens it), on the floor alone, softer with Streak Length.
+- `tests/test_waveform_key_light.py` — the key light's shadow: only a light that is on and stops something casts, what
+  lands its shadow in the frame is inside the light's view, the view moves by whole blocks while the camera orbits, and
+  Travel Direction mirrors the ribbons and not the light.
+- `tests/test_native_core_shadow_maps.py` — the shadow maps (N4.h): what a depth target, comparing sampler and depth
+  bias may declare, the light's view (on a floor too) and the built core's comparisons; the pictures are
+  `shadow_map_check.py`'s.
 
 These establish mechanisms only; musical feel and visual acceptance stay in `Docs/Tasks/Waveform.md` 7.1.
 
