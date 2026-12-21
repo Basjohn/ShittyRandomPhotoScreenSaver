@@ -58,8 +58,8 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, the whole suite once.
 - [ ] **Canopy Cut** ([study](#two-directional-studies)): Kelp's light grid first at 3x, else the depth map.
 - [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no.
-- [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads from
-  behind, wide cards, the end-on pinch.
+- [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
+  from behind, wide cards, the end-on pinch.
 
 ## What the pictures ask for
 
@@ -260,3 +260,22 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   draws. Disable frond casting, retaining the water caustics. This isolates moving leaf silhouettes. Judge the full
   habitat against the [operator-selected
   goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png).
+- [~] **Canopy Cut, first stage** (21 Dec, a candidate; pictures against the plate still to come). The shelf is built
+  beside the habitat and nothing asks for it: `LOOK` in `rendering/native/extruded_bubble_shelf.py` is None.
+  - **The light grid, by its figures, cannot hold a leaf's edge.** Its columns fan from one place at 0.87 degrees each:
+    on the shelf, 17.5 units below, a column is 0.27 units straight down, 0.53 where the light leans 45 degrees and 1.3
+    where it rakes in at 27. A leaf is 0.5 to 0.8 units wide. Laying and reading each spread an edge over about two
+    columns, so it is a ramp of 0.5 to 2.6 units: as wide as the leaf or wider. Its rows are 0.36 units deep, so no
+    contact either.
+  - **The cheapest better grid** gives up the fan: parallel columns along the sun over the 28-unit ledge alone. That is
+    0.175 units a column at 160, 0.088 at 320, 0.044 at 640. A leaf then has to be filled with points (6 along it
+    today), which is drawing it by hand. The sweep grows with the columns: from today's 0.2 ms for the whole grid at
+    160, about 0.8 at 320 and 3 at 640 by scaling (not measured), and 20 MB and 79 MB of counting buffer. The limit is
+    0.35 ms.
+  - **The depth map**: the same bent stalks and leaves drawn from the sun into a 2048 x 2048 depth, 0.013 units a texel
+    (a twentieth of the fan's column at its finest). Two passes, one target, and two samplers on the rock, not the one
+    the table above allows: one compares, one finds how far off the frond is, so an edge widens with that distance. Only
+    the sun's light is taken away; caustics lie in the sun's light and stop in a shadow, the water's own light stays.
+  - **Off, nothing is added**: the 70 pack texts and 72 program variants of before are the same to the byte.
+  - **Open**: stills beside the plate at 3x, the grid's own picture, the shadow off, packs, tests, official timing. The
+    rock and the tufts do not cast, and the plate's ribbon-like fronds are not the habitat's leafy stalks.
