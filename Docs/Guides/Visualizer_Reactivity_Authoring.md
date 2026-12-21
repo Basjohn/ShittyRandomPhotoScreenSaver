@@ -1,10 +1,16 @@
 # Visualizer Reactivity Authoring Guide
 
-Status: **authoring guidance for reactivity work the operator asks for**. Proof triggers and reference replacement: `Docs/Guides/Fast_Reactivity_Baselines.md` sections 1.1 and 9.2.
+Status: **authoring guidance for reactivity work the operator asks for**. Proof triggers and reference replacement:
+`Docs/Guides/Fast_Reactivity_Baselines.md` sections 1.1 and 9.2.
 
-This guide collects the signal-selection and response-shaping lessons that SRPSS modes repeatedly had to rediscover independently. It does **not** replace a mode's accepted goldens, the stored reactivity references (`Docs/Guides/Fast_Reactivity_Baselines.md`), the Visualizer Presentation guardrail, or an explicitly authored mode-specific contract. Those remain stronger when they are more specific.
+This guide collects the signal-selection and response-shaping lessons that SRPSS modes repeatedly had to rediscover
+independently. It does **not** replace a mode's accepted goldens, the stored reactivity references
+(`Docs/Guides/Fast_Reactivity_Baselines.md`), the Visualizer Presentation guardrail, or an explicitly authored
+mode-specific contract. Those remain stronger when they are more specific.
 
-The purpose is to stop a new mode from spending days repeating already-proven failure patterns: dead post-AGC response, raw-energy blowout, hot-chorus flatlining, stale event replay, absolute-loudness particle spam, viewport-dependent reaction loss, and smoothing that hides delivery defects instead of fixing them.
+The purpose is to stop a new mode from spending days repeating already-proven failure patterns: dead post-AGC response,
+raw-energy blowout, hot-chorus flatlining, stale event replay, absolute-loudness particle spam, viewport-dependent
+reaction loss, and smoothing that hides delivery defects instead of fixing them.
 
 ---
 
@@ -20,7 +26,9 @@ Do not ask one scalar to mean all of these things:
 6. **presentation smoothing** — how should already-authored state reach the screen without visual stepping?
 7. **idle motion** — what remains alive without pretending silence is music?
 
-A source that is excellent for one job may be actively harmful for another. Sphere became healthy only after admission, particle velocity, particle population, sustained fullness and visual interpolation stopped sharing false authority. Bubble/Blob repeatedly hit the same class of error through support/overdrive/event coupling.
+A source that is excellent for one job may be actively harmful for another. Sphere became healthy only after admission,
+particle velocity, particle population, sustained fullness and visual interpolation stopped sharing false authority.
+Bubble/Blob repeatedly hit the same class of error through support/overdrive/event coupling.
 
 ---
 
@@ -70,9 +78,14 @@ Consequences, all learned the hard way:
   return look tens of times louder than usual (presence 46 was measured); the bus holds its level through
   near-silence.
 
-Sphere's rejected spectral-flux implementation is the cleanest negative example: `get_smoothed_bars()` had already passed through Spectrum-oriented shaping, temporal bar smoothing and AGC/play-ramp behavior. That made a Sphere-local onset detector depend on another mode's display signal. The accepted path uses the already-computed, temporally unsmoothed, pre-shape/pre-AGC analysis spectrum instead.
+Sphere's rejected spectral-flux implementation is the cleanest negative example: `get_smoothed_bars()` had already
+passed through Spectrum-oriented shaping, temporal bar smoothing and AGC/play-ramp behavior. That made a Sphere-local
+onset detector depend on another mode's display signal. The accepted path uses the already-computed, temporally
+unsmoothed, pre-shape/pre-AGC analysis spectrum instead.
 
-Conversely, raw/pre-AGC is **not** automatically better everywhere. Bubble/Blob proved that pushing hotter raw pressure through downstream math tuned for a cooler smoothed signal simply changes “dead” into “blown out.” Source choice and response math must be calibrated together.
+Conversely, raw/pre-AGC is **not** automatically better everywhere. Bubble/Blob proved that pushing hotter raw pressure
+through downstream math tuned for a cooler smoothed signal simply changes “dead” into “blown out.” Source choice and
+response math must be calibrated together.
 
 ### 2B. No adaptivity: the same music draws the same response (binding)
 
@@ -186,7 +199,10 @@ Early clamping such as:
 raw energy -> min(1.0, energy * gain) -> response
 ```
 
-throws away the remaining contrast exactly where loud music needs it most. Bubble historically showed `bass=1.000 mid=1.000` with near-zero useful variation through hot sections. Sphere later showed the related population failure: absolute pre-AGC passage energy around `2.0-2.5` fed a density curve already saturated at `1.5`, so practically every admitted event became full-density.
+throws away the remaining contrast exactly where loud music needs it most. Bubble historically showed
+`bass=1.000 mid=1.000` with near-zero useful variation through hot sections. Sphere later showed the related population
+failure: absolute pre-AGC passage energy around `2.0-2.5` fed a density curve already saturated at `1.5`, so practically
+every admitted event became full-density.
 
 ### Proven direction
 
@@ -207,7 +223,8 @@ a second; §2B: the one legitimate adaptive threshold). Never size a reaction fr
 same kick just after a dense passage scores far lower (lead audit 7 Nov, synthetic: reward .22 against .61 at 50 ms
 after the drop, equal after ~2 s). Size rewards on the fixed scale (`musical_emphasis`, `passage_ramp`).
 
-Typed events remain valid evidence over a loud bed. Do **not** reduce a kick/vocal because the surrounding passage is loud. Instead, separate the question “did the event happen?” from “how much presentation reward did this event earn?”
+Typed events remain valid evidence over a loud bed. Do **not** reduce a kick/vocal because the surrounding passage is
+loud. Instead, separate the question “did the event happen?” from “how much presentation reward did this event earn?”
 
 Sphere's current detached-flow contract is the concrete example:
 
@@ -217,13 +234,17 @@ Sphere's current detached-flow contract is the concrete example:
 - absolute passage loudness does not own cohort population;
 - maximum population requires exceptional event + motion evidence rather than merely a loud song.
 
+Its surface zones (2026-12-21, `Docs/Reference/Sphere_Visualizer.md` "Musical zones") add the spatial half: each part of
+the spectrum owns several small places and hears its own onsets, so sources do not share one admission gap.
+
 ---
 
 ## 4. Preserve headroom; clamp late
 
 The most repeated mathematical failure is **premature saturation**.
 
-If the source naturally occupies `0..2.5`, a response that reaches full at `1.0` or `1.5` is likely to spend ordinary loud passages pinned. Once a signal is hard-clamped, downstream math cannot recover lost variation.
+If the source naturally occupies `0..2.5`, a response that reaches full at `1.0` or `1.5` is likely to spend ordinary
+loud passages pinned. Once a signal is hard-clamped, downstream math cannot recover lost variation.
 
 Prefer this shape:
 
@@ -245,12 +266,15 @@ x = clamp((signal - low) / (high - low), 0, 1)
 
 Then choose the curve for the visual meaning:
 
-- `pow(x, gamma)` with `gamma > 1` makes maximum response harder to reach and preserves more room in the middle/high range;
+- `pow(x, gamma)` with `gamma > 1` makes maximum response harder to reach and preserves more room in the middle/high
+  range;
 - `gamma < 1` makes weak signals more visible, but can easily make everything feel permanently hot;
 - `smoothstep` is useful when a soft entrance/exit is desired without inventing a new time-domain smoother;
 - separate attack/release envelopes are preferable when the visual should rise promptly but relax more slowly.
 
-Do not tune by the mathematical elegance of the curve. Inspect **occupancy**: how often real music sits below 10%, in the middle, above 90%, and exactly at the ceiling. A curve that spends half a song at `1.0` has failed even if its equation is tidy.
+Do not tune by the mathematical elegance of the curve. Inspect **occupancy**: how often real music sits below 10%, in
+the middle, above 90%, and exactly at the ceiling. A curve that spends half a song at `1.0` has failed even if its
+equation is tidy.
 
 ---
 
@@ -260,11 +284,14 @@ SRPSS has repeatedly succeeded when short-lived events and sustained motion are 
 
 ### Fast/discrete
 
-Use typed events, peak-picked flux, Schmitt/rise edges or another explicit event mechanism. Add a refractory/debounce only to prevent one physical event from authoring repeated discrete rewards. Consume one-shot scheduler events once; do not poll `peek_latest(...)` every frame when the semantic is an edge.
+Use typed events, peak-picked flux, Schmitt/rise edges or another explicit event mechanism. Add a refractory/debounce
+only to prevent one physical event from authoring repeated discrete rewards. Consume one-shot scheduler events once; do
+not poll `peek_latest(...)` every frame when the semantic is an edge.
 
 ### Medium continuous response
 
-For things such as shape articulation or rotation speed, use short asymmetric attack/release smoothing. Fast attack + slower release can preserve punch without jittering back to zero immediately.
+For things such as shape articulation or rotation speed, use short asymmetric attack/release smoothing. Fast attack +
+slower release can preserve punch without jittering back to zero immediately.
 
 **Everything ramps (operator 2026-10-03).** Every reactive element follows the music's weight with a fast rise and a
 gentle fall, and each one ramps on its own: particle population and power, fragmentation power *and how often it
@@ -301,20 +328,25 @@ it changes with frame rate. (Superseded in part 2026-11-05: the heights now pass
 
 ### Slow sustained response
 
-Whole-object fullness/growth should use a slower envelope of the current level on a fixed scale (never a learned
-floor or peak: §2A). Sphere's sustained body weight is deliberately slow so a loud passage reads heavier without becoming a giant beat pulse.
+Whole-object fullness/growth should use a slower envelope of the current level on a fixed scale (never a learned floor
+or peak: §2A). Sphere's sustained body weight is deliberately slow so a loud passage reads heavier without becoming a
+giant beat pulse.
 
 ### Presentation-only interpolation
 
-When event timing is already correct but geometry looks discontinuous, interpolate **after** the event has been authored. Sphere Fragment Interpolation is the pattern: the packet exists on the exact event frame; only rendered displacement follows through a short position/velocity-continuous response.
+When event timing is already correct but geometry looks discontinuous, interpolate **after** the event has been
+authored. Sphere Fragment Interpolation is the pattern: the packet exists on the exact event frame; only rendered
+displacement follows through a short position/velocity-continuous response.
 
-Do not fix missed logical/presentation frames by adding more audio smoothing. The Bubble timing history and the Spectrum tall-viewport history both show that delivery holes can masquerade as bad mode smoothing. Fix cadence/freshness first.
+Do not fix missed logical/presentation frames by adding more audio smoothing. The Bubble timing history and the Spectrum
+tall-viewport history both show that delivery holes can masquerade as bad mode smoothing. Fix cadence/freshness first.
 
 ---
 
 ## 6. Admission and reward are different authorities
 
-Binary admission is appropriate for genuinely discrete state: spawn a cohort, pop a bubble, author a fragment packet, queue tracer travel.
+Binary admission is appropriate for genuinely discrete state: spawn a cohort, pop a bubble, author a fragment packet,
+queue tracer travel.
 
 The *reward* after admission should usually remain continuous:
 
@@ -328,7 +360,8 @@ This avoids two opposite failures:
 - threshold barely crossed -> full-power visual explosion;
 - threshold not crossed -> nothing at all even though a continuous response would have been appropriate.
 
-Do not multiply independent evidence blindly before admission; that can erase legitimate events. Multiplication/convex shaping is safer **after** admission when it is being used to make a full presentation endpoint deliberately rare.
+Do not multiply independent evidence blindly before admission; that can erase legitimate events. Multiplication/convex
+shaping is safer **after** admission when it is being used to make a full presentation endpoint deliberately rare.
 
 ---
 
@@ -336,14 +369,16 @@ Do not multiply independent evidence blindly before admission; that can erase le
 
 `playing=True` means the source is active. It does **not** mean the current frame contains sound.
 
-A mode that authors new discrete particles/packets must have a current acoustic-presence rule if silence would otherwise create visible activity. Sphere's intake gate is the proven pattern:
+A mode that authors new discrete particles/packets must have a current acoustic-presence rule if silence would otherwise
+create visible activity. Sphere's intake gate is the proven pattern:
 
 - hysteresis prevents gate chatter around the boundary;
 - a stricter current-authoring floor prevents stale/latched event evidence from creating a new cohort in near-silence;
 - existing in-flight cohorts may finish naturally;
 - the silence gate does not raise the shared transient thresholds or weaken legitimate events.
 
-Idle motion remains a separate authored visual choice. Never use fake music energy merely to keep a mode visually alive when an explicit idle lane can own that behavior honestly.
+Idle motion remains a separate authored visual choice. Never use fake music energy merely to keep a mode visually alive
+when an explicit idle lane can own that behavior honestly.
 
 ---
 
@@ -351,7 +386,9 @@ Idle motion remains a separate authored visual choice. Never use fake music ener
 
 One-shot events must remain one-shot.
 
-Bubble/Blob historically reused recent scheduler events with `peek_latest(...)` every frame. One valid event then behaved like a sustained level for its entire max-age window, repeatedly re-authorizing burst/overdrive/stage lanes. The result looked “reactive” in logs but was actually a fake permanently-hot state.
+Bubble/Blob historically reused recent scheduler events with `peek_latest(...)` every frame. One valid event then
+behaved like a sustained level for its entire max-age window, repeatedly re-authorizing burst/overdrive/stage lanes. The
+result looked “reactive” in logs but was actually a fake permanently-hot state.
 
 Rule:
 
@@ -366,7 +403,8 @@ Do not convert one into the other accidentally.
 
 ## 9. Geometry must not become a hidden gain control
 
-Reactivity is not only audio math. A correct logical response can become visibly weak if viewport/domain projection applies a second compensation.
+Reactivity is not only audio math. A correct logical response can become visibly weak if viewport/domain projection
+applies a second compensation.
 
 R-69/Bubble is binding:
 
@@ -376,7 +414,8 @@ R-69/Bubble is binding:
 - do not globally compress the full mode merely to keep an extreme tail inside bounds;
 - if one tail/overshoot is excessive, target that proven tail only.
 
-Spectrum's tall-viewport history adds the timing equivalent: a presentation delivery gap becomes a larger physical-pixel jump on a tall viewport. Do not lower amplitude or source energy to hide a cadence problem.
+Spectrum's tall-viewport history adds the timing equivalent: a presentation delivery gap becomes a larger physical-pixel
+jump on a tall viewport. Do not lower amplitude or source energy to hide a cadence problem.
 
 ---
 
@@ -384,9 +423,12 @@ Spectrum's tall-viewport history adds the timing equivalent: a presentation deli
 
 A renderer can be perfectly implemented and still receive the wrong musical lanes.
 
-Historical H5c work proved that losing configured Spectrum notch/shaping boundaries changed the bass/mid source lanes before mode logic even ran. Therefore preset -> canonical Settings -> technical/source application -> BeatEngine/audio lane -> mode capture must be treated as one reactivity chain.
+Historical H5c work proved that losing configured Spectrum notch/shaping boundaries changed the bass/mid source lanes
+before mode logic even ran. Therefore preset -> canonical Settings -> technical/source application -> BeatEngine/audio
+lane -> mode capture must be treated as one reactivity chain.
 
-A green renderer/replay test that begins *after* feature state already exists does not prove that a live preset actually reaches the source owner.
+A green renderer/replay test that begins *after* feature state already exists does not prove that a live preset actually
+reaches the source owner.
 
 When a mode looks globally too weak/hot, trace the first bad stage. Do not immediately add mode gain.
 
@@ -411,7 +453,8 @@ Treat these as warning signs:
 - a new timer/poller/FFT/audio worker created because the mode wants a different response signal;
 - normalising by `_raw_bass_avg` or any level that only adapts while Dynamic Floor is ON: with the floor OFF it
   is the manual-floor setting, so the lane pins at its ceiling (§13A);
-- relying on Dynamic Floor for good reactions: it learns a level from the track and degrades as the song continues (§13A);
+- relying on Dynamic Floor for good reactions: it learns a level from the track and degrades as the song continues
+  (§13A);
 - any memory in a response path: a running mean, a remembered peak, a learn gate, a presence ratio used as a gain or
   gate, a per-block peak normaliser, contrast about a running mean (§2B);
 - a main drive routed from bass alone, or a routing lane hidden in code instead of the canonical routing matrix (§2C).
@@ -441,13 +484,16 @@ Then:
    first (§2C);
 4. choose attack/release/refractory times from the visual meaning, not from one global smoothing constant;
 5. establish neutral, weak, medium, strong and maximum synthetic cases and assert monotonic ordering;
-6. explicitly test **silence**, a quiet song, ordinary material, a hot chorus/dense passage, and isolated strong kick/vocal events over a loud bed;
-7. inspect output occupancy/distribution, not only averages, including the **share of frames at each lane's ceiling** with the mode's floor OFF (§13A);
+6. explicitly test **silence**, a quiet song, ordinary material, a hot chorus/dense passage, and isolated strong
+   kick/vocal events over a loud bed;
+7. inspect output occupancy/distribution, not only averages, including the **share of frames at each lane's ceiling**
+   with the mode's floor OFF (§13A);
 8. test preset/runtime source configuration reachability, not only already-built feature frames;
 9. test canonical/wide/tall geometry without changing authored response amplitude;
 10. run installed eyes-on validation; synthetic tests do not prove musical feel.
 
-If the mode is dead, find whether the failure is source, normalization, event semantics, logical evolution, delivery, geometry or presentation **before changing gain**.
+If the mode is dead, find whether the failure is source, normalization, event semantics, logical evolution, delivery,
+geometry or presentation **before changing gain**.
 
 ---
 
@@ -557,7 +603,9 @@ from 1.0 and changed resting shells.
 
 ### How to measure Parity+ (all tools are sidecars; production never imports them)
 
-These metrics and the worktree comparison judge an intended reactivity change, as diagnostics. Proof that nothing else moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Reactivity_Baselines.md` (sections 1.1 and 9.2).
+These metrics and the worktree comparison judge an intended reactivity change, as diagnostics. Proof that nothing else
+moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Reactivity_Baselines.md` (sections 1.1 and
+9.2).
 
 ```powershell
 # Floor-ON 2D reference vs the mode's own floor-OFF feed, both recomputed from recorded PCM:
@@ -743,27 +791,28 @@ constants and gates are in `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` �
 - **Selectable reaction styles must be measurably distinct.** Review each style on long strips; a variant that looks
   the same as another is machinery without a gain. Every style still obeys the flow rule and the no-twitch probes.
 - **A fix to one style is a check on every style.** The fresh-field fix reached Travelling Pulse only; Group Wave kept
-  building its wide set envelope from the long-fade field with a peak-keeping blur (x7.4 on Preset 7), so on dense
-  music its swell sat at the soft bound over two thirds of the view (median/max .98). The whole body then inflated at
-  once with the strength drive: no decay in soft passages, flat sustained passages, and a full-size swell whenever that
-  drive's band rose (Preset 7 on Rag Doll, 5 Nov). For every style, measure on recorded continuous play: median/max of the swell over the
-  visible span, the share of it at the soft bound, and its rise and fall within 3 s windows.
-- **A pulse is a band, and a freeze holds everything that moves.** (Waveform, operator 7 Nov: "The pulse is a
-  relatively small horizontal width and the full vertical width"; Frozen Past: "each part stays frozen until the pulse
-  reaches it, then it moves to match the current values low or high and freezes again when the pulse leaves.") A
-  travelling field that sums every hit covers the whole view on dense music, so "where the pulse is" means everywhere:
-  launch discrete bands on onsets (spaced at least two widths apart, later energy strengthening the newest), combine
-  them by maximum (never summed), cap how many are in view (Pulse Count 1-3; a Centre Out pair is one) and gate a
-  freeze on each band's window (a full core and a Pulse Falloff at each side). A frozen region must hold every quantity that moves it, not just the body drives: the
-  swell, the final bounded gain (one shared bound rescales every held swell), vertical offsets (a whole-ribbon lift
-  moves frozen cloth), the surge displacement (a scene-fixed drift field moves cloth flowing through it, and so does
-  scaling it by a live strength), shape springs, roll and twist phase, idle motion and the clock. Hold it on cells
-  FIXED TO THE CLOTH: re-interpolating held state onto a scene grid every tick is numerical diffusion, and the held
-  shape slowly melts. Never low-pass the shown held state with a wide kernel either: it carries each band's update into
-  the gaps; soften the band's own edges instead. Prove it on a space-time map of each cloth point's vertical motion
-  (cloth coordinate keyed on the history's absolute coordinate, never the packet-relative one that re-bases) on a REAL
-  preset (a synthetic test with narrow bands and wide gaps passed while Preset 5's 6-unit bands moved everywhere) and on
-  rendered frames: motion outside the bands must be noise (Frozen Past, 7 Nov night: median .002 vs .46 world units/s).
+  building its wide set envelope from the long-fade field with a peak-keeping blur (x7.4 on Preset 7), so on dense music
+  its swell sat at the soft bound over two thirds of the view (median/max .98). The whole body then inflated at once
+  with the strength drive: no decay in soft passages, flat sustained passages, and a full-size swell whenever that
+  drive's band rose (Preset 7 on Rag Doll, 5 Nov). For every style, measure on recorded continuous play: median/max of
+  the swell over the visible span, the share of it at the soft bound, and its rise and fall within 3 s windows.
+- **A pulse is a band, and a freeze holds everything that moves.** (Waveform, operator 7 Nov: "The pulse is a relatively
+  small horizontal width and the full vertical width"; Frozen Past: "each part stays frozen until the pulse reaches it,
+  then it moves to match the current values low or high and freezes again when the pulse leaves.") A travelling field
+  that sums every hit covers the whole view on dense music, so "where the pulse is" means everywhere: launch discrete
+  bands on onsets (spaced at least two widths apart, later energy strengthening the newest), combine them by maximum
+  (never summed), cap how many are in view (Pulse Count 1-3; a Centre Out pair is one) and gate a freeze on each band's
+  window (a full core and a Pulse Falloff at each side). A frozen region must hold every quantity that moves it, not
+  just the body drives: the swell, the final bounded gain (one shared bound rescales every held swell), vertical offsets
+  (a whole-ribbon lift moves frozen cloth), the surge displacement (a scene-fixed drift field moves cloth flowing
+  through it, and so does scaling it by a live strength), shape springs, roll and twist phase, idle motion and the
+  clock. Hold it on cells FIXED TO THE CLOTH: re-interpolating held state onto a scene grid every tick is numerical
+  diffusion, and the held shape slowly melts. Never low-pass the shown held state with a wide kernel either: it carries
+  each band's update into the gaps; soften the band's own edges instead. Prove it on a space-time map of each cloth
+  point's vertical motion (cloth coordinate keyed on the history's absolute coordinate, never the packet-relative one
+  that re-bases) on a REAL preset (a synthetic test with narrow bands and wide gaps passed while Preset 5's 6-unit bands
+  moved everywhere) and on rendered frames: motion outside the bands must be noise (Frozen Past, 7 Nov night: median
+  .002 vs .46 world units/s).
 - **Measure over what the camera actually shows.** The visible span is the production aperture times the authored
   lens (Waveform: about +-14 scene units at the capture aperture, not the lens' +-4 nor the +-30 the constants assume).
   Metrics over a wider span hide a pinned field; metrics over a narrower one miss swells arriving from the edge.
@@ -823,66 +872,67 @@ constants and gates are in `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` �
   taper) steps at every admission; anchor it at a point that advances with the admission phase on a smooth curve.
 
 **DevCurve (2026-11-05, the same lessons applied).** Operator: "its smoothness is great but it has almost no
-reactivity". Measured (`tools/visualizer_replay/devcurve_reactivity_audit.py`, three 60 s recordings, presets 1 and
-6): the layer drives read the shared pre-AGC *control* lanes, which divide each band by a fast-adapting norm of the
-loudest band — a band **share**, not a level — so bass/mids sat above 0.9 of their Range on 95–98% of playing
-ticks (bass input p05 = p50 = p95 = 1.0 on two songs), beat modulation of the displacement was 2–5%, quiet and loud
-windows differed by ≤ 1.4×, and the smoothness slope limiter held the bass curve on 72–98% of ticks. Fix, owner
-`widgets/spotify_visualizer/devcurve_runtime.py`: each layer's level = its share × the bus loudness (fixed real
-scale); the height is a slow **body** plus fast **accents**: only the body (two slow stages) is divided by the
-remembered peak (floor in loudness units, landing at 1.0 of the drive; **a learned level that breaks §2B**: known
-and accepted while reactivity is closed; it changes only when the operator asks), while accents — the body layers' flux lane above its
-own recent mean, the transients layer's flux spike above its body, captured and held 0.06 s — are read on fixed
-scales into the reserved room above it, then eased by two stages of (0.025, 0.15) s (each second stage follows its
-first as it stood at the start of the tick, so a hit's first tick never jumps the velocity). A first cut normalised
-the whole height, beats included: a sustained-chorus kick then lifted the visible reaction by ~2% of its level;
-**normalise the passage, never the beats**, and measure kicks in continuous play (`devcurve_continuous_kicks.py`;
-same recording twice, so identical kicks compare early vs late). A per-layer travelling swell born just beyond the
-right edge, travelling left with the material and multiplying the layer's own undulation under the flow rule
-(closed-form share, rate-limited relaxation). Lesson: **a self-normalised lane (band over the loudest band) is a
-ratio, never a level**; and **check the geometric ceiling** (slope limiter, clamps) as you would a drive's Range — a
-reaction that lands where the geometry is already limited is invisible.
+reactivity". Measured (`tools/visualizer_replay/devcurve_reactivity_audit.py`, three 60 s recordings, presets 1 and 6):
+the layer drives read the shared pre-AGC *control* lanes, which divide each band by a fast-adapting norm of the loudest
+band — a band **share**, not a level — so bass/mids sat above 0.9 of their Range on 95–98% of playing ticks (bass input
+p05 = p50 = p95 = 1.0 on two songs), beat modulation of the displacement was 2–5%, quiet and loud windows differed by ≤
+1.4×, and the smoothness slope limiter held the bass curve on 72–98% of ticks. Fix, owner
+`widgets/spotify_visualizer/devcurve_runtime.py`: each layer's level = its share × the bus loudness (fixed real scale);
+the height is a slow **body** plus fast **accents**: only the body (two slow stages) is divided by the remembered peak
+(floor in loudness units, landing at 1.0 of the drive; **a learned level that breaks §2B**: known and accepted while
+reactivity is closed; it changes only when the operator asks), while accents — the body layers' flux lane above its own
+recent mean, the transients layer's flux spike above its body, captured and held 0.06 s — are read on fixed scales into
+the reserved room above it, then eased by two stages of (0.025, 0.15) s (each second stage follows its first as it stood
+at the start of the tick, so a hit's first tick never jumps the velocity). A first cut normalised the whole height,
+beats included: a sustained-chorus kick then lifted the visible reaction by ~2% of its level; **normalise the passage,
+never the beats**, and measure kicks in continuous play (`devcurve_continuous_kicks.py`; same recording twice, so
+identical kicks compare early vs late). A per-layer travelling swell born just beyond the right edge, travelling left
+with the material and multiplying the layer's own undulation under the flow rule (closed-form share, rate-limited
+relaxation). Lesson: **a self-normalised lane (band over the loudest band) is a ratio, never a level**; and **check the
+geometric ceiling** (slope limiter, clamps) as you would a drive's Range — a reaction that lands where the geometry is
+already limited is invisible.
 
-*Kick headroom and loud size (lead reviews, 6 Nov).* (1) **Kick-lock the measurement:** average the traces around
-every kick first and take the peak of the mean; a per-kick "max after minus mean before" is positive on any noisy
-trace, kick or not (`locked_*` in the tool). (2) **Check that an accent source rises on the kick, per passage.** In
-loud passages the body layers' "fast level above the body" *fell* on kicks (+0.38 → −0.32 loudness units within
-150 ms: the bus loudness dips after onsets) and its noise held the accent half-saturated, so loud kicks ride the flux
-lanes; in quiet passages the flux lanes are passage-ramped to ~20%, and the band **share**'s rise is the kick (bass
-0.67 → 1.0 kick-locked), so quiet passages take the eased share rise, weighted by quietness, on its own linear path
-(through the flux accent's saturating response it never matched pre-work main). (3) **Keep the reserved headroom
-through the geometry, and keep the loud body big.** Capping body + accent together let the steady accent fill the cap
-(kicks invisible); a hard half-share for the body halved the loud look ("far less alive"). The body now owns 0.85 of
-the drawn ceiling (soft knee), the accent stays **linear** in its share, only overflow eases past the ceiling, the
-swell multiplies the body inside the body's share (never the accent, or a full passage's swell pushes kicks into the
-overflow), and troughs ease into a soft floor. (4) **Size is the slope budget, triangles are the limiter.** A big
-smooth wave needs a gentle carrier: a body the mixed carrier cannot draw blends it slowly toward its broad 1.35-cycle
+*Kick headroom and loud size (lead reviews, 6 Nov).* (1) **Kick-lock the measurement:** average the traces around every
+kick first and take the peak of the mean; a per-kick "max after minus mean before" is positive on any noisy trace, kick
+or not (`locked_*` in the tool). (2) **Check that an accent source rises on the kick, per passage.** In loud passages
+the body layers' "fast level above the body" *fell* on kicks (+0.38 → −0.32 loudness units within 150 ms: the bus
+loudness dips after onsets) and its noise held the accent half-saturated, so loud kicks ride the flux lanes; in quiet
+passages the flux lanes are passage-ramped to ~20%, and the band **share**'s rise is the kick (bass 0.67 → 1.0
+kick-locked), so quiet passages take the eased share rise, weighted by quietness, on its own linear path (through the
+flux accent's saturating response it never matched pre-work main). (3) **Keep the reserved headroom through the
+geometry, and keep the loud body big.** Capping body + accent together let the steady accent fill the cap (kicks
+invisible); a hard half-share for the body halved the loud look ("far less alive"). The body now owns 0.85 of the drawn
+ceiling (soft knee), the accent stays **linear** in its share, only overflow eases past the ceiling, the swell
+multiplies the body inside the body's share (never the accent, or a full passage's swell pushes kicks into the
+overflow), and troughs ease into a soft floor. (4) **Size is the slope budget, triangles are the limiter.** A big smooth
+wave needs a gentle carrier: a body the mixed carrier cannot draw blends it slowly toward its broad 1.35-cycle
 component, and the ceiling subtracts the slope the contour and the idle wave already use. A smooth wave reaches ~0.8 of
 a slope-limited triangle's RMS at the same slope, so the strongest preset (Deep Blue bass) stays ~18% below the old
 triangle peaks while others are within ~10%; time at the limiter goes from 76–100% to ~0. (5) **Separate onset from
-muting in continuous play:** a kick's swell share drops in the first ~5 s of a passage while the swell fills, then
-stays flat to 55 s; gate per layer "settled vs late", not only "first seconds vs late". (6) **Vectorise before
-tuning:** the curve build vectorised byte-identically (16.8 M samples) took the tick from +25% over pre-work main to
-below it, which paid for the new reactivity. Evidence: `.artifacts/evidence/visualizers/devcurve/reactivity/20261105_reactivity/`
+muting in continuous play:** a kick's swell share drops in the first ~5 s of a passage while the swell fills, then stays
+flat to 55 s; gate per layer "settled vs late", not only "first seconds vs late". (6) **Vectorise before tuning:** the
+curve build vectorised byte-identically (16.8 M samples) took the tick from +25% over pre-work main to below it, which
+paid for the new reactivity. Evidence: `.artifacts/evidence/visualizers/devcurve/reactivity/20261105_reactivity/`
 (`continuous_v5/`, `strips_v3/`, `tick_cost_v2.jsonl`); gates `tests/test_devcurve_reactivity.py`,
 `tests/test_devcurve_continuous_play.py`, `tests/test_devcurve_kick_headroom.py`.
 
 *Replay floors (6 Nov).* The synthetic replay floors' `output_flux` for DevCurve fell to 15-31% of the pre-rework value
-(five cases) when the rework merged. Measured (`.artifacts/evidence/visualizers/devcurve/floors/20261106_floors/`), it is the **cold start of the slow
-body**, not lost motion: the shipped fixtures last 0.5-2 s and carry a constant schema-1 loudness, while the body's two
-stages (0.45 s, 0.8 s) take ~3 s to settle, so a 1 s clip sees a quarter of the settled motion. Held to 8 s the same
-inputs settle at 62-95% of the pre-rework flux and ~75% of its bass amplitude (the smooth wave against the slope-limited
-triangle, above), and on four recordings (150 s each) flux is 89-104% of the pre-rework value, the quiet-to-loud
-contrast is kept or larger (growingpains 2.0x -> 2.5x) and the kick-locked rise of the field is 2-9x the old one. A real
-loudness step still lifts the field within ~1.5 s. Only DevCurve's entries of `reactivity_floor.json` were recalibrated
-(`floors.calibrate`); `test_devcurve_held_input_keeps_moving_the_field_after_its_slow_body_settles` (with its frozen-field
-control) guards the settled response the 1 s floors cannot see. Lesson: **a floor measured on a clip shorter than the
-mode's slowest stage guards its cold start only; add a held-input check when a mode gets a slow body.**
-The Oscilloscope's two sustained entries were recalibrated the same way (7 Dec) for Trace Calm (`osc_calm`, 30 Nov),
-which carries a held tone's trace over: at its default .5 a steady tone moves the trace about half as much (sustained
-bass 60.0 -> 22.5, treble 59.4 -> 26.3), and with Trace Calm 0 the same input gives exactly the pre-calm values.
-`test_oscilloscope_held_tone_floors_are_trace_calm_alone` holds that: the pre-calm floors with Trace Calm off, and
-Trace Calm still steadying the trace.
+(five cases) when the rework merged. Measured (`.artifacts/evidence/visualizers/devcurve/floors/20261106_floors/`), it
+is the **cold start of the slow body**, not lost motion: the shipped fixtures last 0.5-2 s and carry a constant schema-1
+loudness, while the body's two stages (0.45 s, 0.8 s) take ~3 s to settle, so a 1 s clip sees a quarter of the settled
+motion. Held to 8 s the same inputs settle at 62-95% of the pre-rework flux and ~75% of its bass amplitude (the smooth
+wave against the slope-limited triangle, above), and on four recordings (150 s each) flux is 89-104% of the pre-rework
+value, the quiet-to-loud contrast is kept or larger (growingpains 2.0x -> 2.5x) and the kick-locked rise of the field is
+2-9x the old one. A real loudness step still lifts the field within ~1.5 s. Only DevCurve's entries of
+`reactivity_floor.json` were recalibrated (`floors.calibrate`);
+`test_devcurve_held_input_keeps_moving_the_field_after_its_slow_body_settles` (with its frozen-field control) guards the
+settled response the 1 s floors cannot see. Lesson: **a floor measured on a clip shorter than the mode's slowest stage
+guards its cold start only; add a held-input check when a mode gets a slow body.** The Oscilloscope's two sustained
+entries were recalibrated the same way (7 Dec) for Trace Calm (`osc_calm`, 30 Nov), which carries a held tone's trace
+over: at its default .5 a steady tone moves the trace about half as much (sustained bass 60.0 -> 22.5, treble 59.4 ->
+26.3), and with Trace Calm 0 the same input gives exactly the pre-calm values.
+`test_oscilloscope_held_tone_floors_are_trace_calm_alone` holds that: the pre-calm floors with Trace Calm off, and Trace
+Calm still steadying the trace.
 
 **Collisions with the world**
 - **Preserve the shape: lift the whole object.** Per-point clamps against a floor produce boxy, flat-bottomed troughs;
@@ -898,10 +948,10 @@ Trace Calm still steadying the trace.
 - **Smeared colour beats crisp streaks.** Reflection taps weighted by a steep luminance power make the winning tap
   jump as objects move (column popping). Use gentler weights over overlapping taps, keep the hue, and ease reflected
   light toward a ceiling so a bright source cannot flood the ground with one colour.
-- **Dark wet ground, bounded medium.** A grey floor came from the far surface level, not the reflections; surface light falls
-  off from the lit objects toward a dark far level, so wide views still read as dark wet ground. Atmosphere takes a saturating, capped share of the objects' light and hue
-  over its own tone, so strong local light cannot wash the frame. Check consecutive frames for flicker after any
-  floor or medium change.
+- **Dark wet ground, bounded medium.** A grey floor came from the far surface level, not the reflections; surface light
+  falls off from the lit objects toward a dark far level, so wide views still read as dark wet ground. Atmosphere takes
+  a saturating, capped share of the objects' light and hue over its own tone, so strong local light cannot wash the
+  frame. Check consecutive frames for flicker after any floor or medium change.
 - **Particles:** at least a one-pixel core, a soft halo in the emitter's colour, fade in and out (never vanish);
   swell-carried births fill only the headroom the authored count leaves.
 
@@ -918,13 +968,26 @@ Trace Calm still steadying the trace.
 
 Read these for the cases behind this guide rather than copying their old implementation literally:
 
-- `Docs/Guides/Fast_Reactivity_Baselines.md` and `Docs/Guides/Native_Parity_And_Timing_Proof.md` — the stored L/P/T/C references and the proof method for behavioral shape and temporal fidelity.
-- `Docs/Historical_Bugs.md` **U-02 Bubble / Blob Signal-Contract Trap** — dead smoothed/post-AGC hold vs raw-energy blowout, stale-event replay, hot-chorus hard-ceiling failure.
-- `Docs/Historical_Bugs/Sphere_2026-09-10_Acoustic_Admission_And_Cohort_Motion_Investigation.md` — consolidated acoustic intake and detached-cohort mistakes: playing state, loudness, saturated event confidence, and one global decay are **not** interchangeable admission/population/velocity authorities.
+- `Docs/Guides/Fast_Reactivity_Baselines.md` and `Docs/Guides/Native_Parity_And_Timing_Proof.md` — the stored L/P/T/C
+  references and the proof method for behavioral shape and temporal fidelity.
+- `Docs/Historical_Bugs.md` **U-02 Bubble / Blob Signal-Contract Trap** — dead smoothed/post-AGC hold vs raw-energy
+  blowout, stale-event replay, hot-chorus hard-ceiling failure.
+- `Docs/Historical_Bugs/Sphere_2026-09-10_Acoustic_Admission_And_Cohort_Motion_Investigation.md` — consolidated acoustic
+  intake and detached-cohort mistakes: playing state, loudness, saturated event confidence, and one global decay are
+  **not** interchangeable admission/population/velocity authorities.
 - R-69 / Bubble viewport evidence — viewport adaptation may not globally damp authored reaction.
-- R-76 / tall Spectrum evidence — physical-pixel flicker caused by delivery/temporal scaling must not be “fixed” by reducing response.
-- `Docs/Reference/Extruded_Bubble/Investigation.md` §65 — floor-independent fixed-scale body feed, sustained-lane knee/timing and per-identity breathing measured against 2D with Dynamic Floor ON (§13A).
-- `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model and its "Decisions of the 5 Nov audit" — travelling pulse, flow rule, adaptive gain, floor lift and no-twitch evidence (§13D); negative-control tests `tests/test_waveform_no_twitch.py`, `tests/test_waveform_reaction_modes.py`, `tests/test_waveform_trough_clearance.py`.
-- `.artifacts/evidence/visualizers/waveform_ribbon/memoryless_reactivity/` (`20261107_lead/README.md`, `20261107_bands/`) — the adaptive stages removed and what replaced them (§2B), pulse bands and the cloth-fixed freeze (§13D), and the vocals-first routing (§2C, commit 683042e0); tests `tests/test_waveform_memoryless_response.py`, `tests/test_waveform_fixed_response_and_kick_accent.py`, `tests/test_waveform_pulse_count_and_falloff.py`.
+- R-76 / tall Spectrum evidence — physical-pixel flicker caused by delivery/temporal scaling must not be “fixed” by
+  reducing response.
+- `Docs/Reference/Extruded_Bubble/Investigation.md` §65 — floor-independent fixed-scale body feed, sustained-lane
+  knee/timing and per-identity breathing measured against 2D with Dynamic Floor ON (§13A).
+- `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model and its "Decisions of the 5 Nov audit" —
+  travelling pulse, flow rule, adaptive gain, floor lift and no-twitch evidence (§13D); negative-control tests
+  `tests/test_waveform_no_twitch.py`, `tests/test_waveform_reaction_modes.py`,
+  `tests/test_waveform_trough_clearance.py`.
+- `.artifacts/evidence/visualizers/waveform_ribbon/memoryless_reactivity/` (`20261107_lead/README.md`,
+  `20261107_bands/`) — the adaptive stages removed and what replaced them (§2B), pulse bands and the cloth-fixed freeze
+  (§13D), and the vocals-first routing (§2C, commit 683042e0); tests `tests/test_waveform_memoryless_response.py`,
+  `tests/test_waveform_fixed_response_and_kick_accent.py`, `tests/test_waveform_pulse_count_and_falloff.py`.
 
-Historical files are evidence and negative controls. Current source + `Spec.md` + current guardrails remain implementation authority.
+Historical files are evidence and negative controls. Current source + `Spec.md` + current guardrails remain
+implementation authority.
