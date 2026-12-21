@@ -130,6 +130,17 @@ def reflection_size(size, floor) -> tuple[int, int]:
     return tuple(int(v) for v in capped(size, floor.resolution, floor.resolution_max_height))
 
 
+def cloth_mirrored(recipe) -> bool:
+    """Whether the floor shows a mirror image of the ribbons as cloth: there is cloth, and the floor reflects."""
+    return recipe.material.strand_body > 0. and recipe.floor.reflection > 0.
+
+
+def cloth_mirror_size(size) -> tuple[int, int]:
+    """The size of the floor's mirror image of the cloth, for a scene of ``size``: as sharp as the scene on a small card,
+    and at most 720 rows of it."""
+    return tuple(max(1, int(v)) for v in capped(size, 1., 720))
+
+
 def bead_view_size(size) -> tuple[int, int]:
     """The size of the small picture of the ribbons the Bead's glass bends, for a scene of ``size``: a ball shows about
     three times its own width, so a third of the scene's resolution is all it can resolve."""
@@ -316,7 +327,7 @@ def floor_values(recipe, *, mvp, eye, view, size, flat=False, lit, give_span=Non
     u['uFlat'] = int(flat)
     u['uMvp'] = tuple(np.asarray(mvp, np.float32))
     u['uFogLit'] = int(lit)
-    u['uReflectionLook'] = (floor.streak[0], floor.lod[0], floor.lod[1], 0.)
+    u['uReflectionLook'] = (floor.streak[0], floor.lod[0], floor.lod[1], floor.reflection if cloth_mirrored(recipe) else 0.)
     u['uHot'] = (*floor.hot, floor.albedo_bias)
     u['uPool'] = floor.pool if lit else 0.
     u['uColumn'] = tuple(floor.column)
@@ -362,4 +373,4 @@ def floor_prepass(values, size) -> dict:
 
 __all__ = ["HISTORY_X_MIRROR", "capped", "field_receiver_values", "floor_prepass", "floor_prepass_size",
            "floor_values", "fog_focus", "fog_grid", "frame_geometry", "history_grade", "history_mist", "history_mvp",
-           "bead_view_size", "medium_values", "reflection_size", "shadow_values", "sky_values"]
+           "bead_view_size", "cloth_mirror_size", "cloth_mirrored", "medium_values", "reflection_size", "shadow_values", "sky_values"]

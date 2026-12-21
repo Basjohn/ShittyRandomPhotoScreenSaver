@@ -264,7 +264,7 @@ SHAFT_ADD = "glow += textureLod(uShafts, glowUv, 0.0).r * u_shaft_colour * scene
 SHAFT_ALONE = "vec3 glow = textureLod(uShafts, glowUv, 0.0).r * u_shaft_colour * scene.a;"
 GLOW_LINE = "vec3 glow = textureLod(uBloom, glowUv, 0.0).rgb * u_bloom_strength;"
 DISCARD_LINE = "if (scene.a <= 0.0 && max(glow.r, max(glow.g, glow.b)) < 1.0 / 512.0) discard;"
-DITHER_LINE = "if (max(glow.r, max(glow.g, glow.b)) >= SCENE_DITHER_FLOOR)"
+DITHER_LINE = "if (max(smoothLight.r, max(smoothLight.g, smoothLight.b)) >= SCENE_DITHER_FLOOR)"
 
 
 def _shader(name: str) -> str:

@@ -2357,6 +2357,10 @@ def _waveform_ribbon() -> ModeSettings:
     entries.extend((Toggle(prefix+'sparks_enabled','','Particles',bucket='sparks'),
                     Toggle(prefix+'strands_enabled','','Free Strands',bucket='strands'),
                     Toggle(prefix+'mist_enabled','','Night Atmosphere',bucket='mist')))
+    more = {'floor_reflection':' Where the sheets are cloth, the floor mirrors the cloth itself.',
+            'floor_wetness':' The wetter, the more a floor seen from above still mirrors.',
+            'floor_streak':' Draws reflected light out into columns; reflected cloth softens the higher it hangs. 0 is a '
+                           'clean mirror.'}
     for key,label,low,high,bucket in (
         ('spark_count','Count',0.,float(MAX_BURST),'sparks'),('strand_count','Count',0.,8.,'strands'),
         ('spark_lifetime','Lifetime',.2,8.,'sparks'),('spark_drift','Drift',0.,3.,'sparks'),
@@ -2381,7 +2385,7 @@ def _waveform_ribbon() -> ModeSettings:
         entries.append(Range(prefix+key,label+':',low,high,bucket=bucket,when=switched.get(bucket,()),
                              logical=key.startswith('strand_'),percent=key=='strand_fade',scale=10000 if key=='fog_density' else 100,
                              decimals=4 if key=='fog_density' else 1 if key.endswith(('_count','_beads')) else 2,
-                             tooltip='Quiet → peak '+label.lower()+'.'))
+                             tooltip='Quiet → peak '+label.lower()+'.'+more.get(key,'')))
     beads = (prefix+'bead_enabled',True)
     bead = dict(bucket='bead',when=beads)
     moving = dict(bead,logical=True)

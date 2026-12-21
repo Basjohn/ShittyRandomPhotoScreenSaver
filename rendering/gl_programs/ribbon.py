@@ -1217,6 +1217,28 @@ void main() {
 }
 """)
 
+# The cloth as a polished floor shows it (drawn through the mirrored camera): its paint, averaged as above, and what is
+# left behind it with the height it stands at, in any order (``LIGHT_THROUGH_GLSL``): ``waveform_cloth_mirror`` makes one
+# picture of them. Too small there for its threads, so its weave is evened out.
+RIBBON_MIRROR_FRAGMENT = ("#version 460 core\nlayout(location=0) out vec4 ClothPaint;\n"
+                          "layout(location=1) out vec4 ClothLeft;\n" + CLOTH_AXIS_GLSL
+                          + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_WEAVE_GLSL + LIGHT_VIEW_GLSL
+                          + LIGHT_THROUGH_GLSL + """
+void main() {
+    float across=acrossClamped();
+    float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*endFade()
+                      *clamp(vColour.a,0.0,1.0),0.0,0.95);
+    vec3 net, body=ribbonColour()*uBody.y;
+    alpha*=weaveCover(across,pathLength(),8.0,uWeave.w)*weaveOutline(across);
+    vec3 paint=mix(body,weaveLit(across,body,0.0),uWeave.x)*alpha+ribbonLight(net)*uWeave.x;
+    // The weights stay small: many folds lie on one texel here, and their sum is a half float.
+    float weight=exp2(clamp(7.0*clothBefore(),-10.0,9.0)-4.0);
+    weight=min(weight,1024.0/max(1.0,max(max(paint.r,paint.g),paint.b)));
+    ClothPaint=vec4(paint,alpha)*weight;
+    ClothLeft=lightThrough(alpha*uWeave.x,max(vWorld.y+uMistOrigin.y,0.0));
+}
+""")
+
 # The sheet of cloth nearest the viewer at each of the card's pixels: how far it stands before the ribbons' own axis. One
 # that is more than half gone there (its fading outline, the open part between a gauze's strands) does not count, and the
 # next one does: a faint edge that counted by how solid it was hid the sheet that evens out what is behind them both, and
@@ -1315,10 +1337,10 @@ from rendering.gl_programs.portable import portable_program  # noqa: E402
 RIBBON_FLOOR_GIVE_UNIT = 13
 _SAMPLERS = {"uFloorGiveField": RIBBON_FLOOR_GIVE_UNIT, "uFogVolume": _FOG_UNIT, "uClothFront": 12}
 (RIBBON_VERTEX, RIBBON_CONTINUOUS_VERTEX), \
-    (RIBBON_FRAGMENT, RIBBON_BODY_FRAGMENT, RIBBON_LIGHT_FRAGMENT, RIBBON_FRONT_FRAGMENT), \
+    (RIBBON_FRAGMENT, RIBBON_BODY_FRAGMENT, RIBBON_LIGHT_FRAGMENT, RIBBON_FRONT_FRAGMENT, RIBBON_MIRROR_FRAGMENT), \
     RIBBON_BLOCK = portable_program((RIBBON_VERTEX, RIBBON_CONTINUOUS_VERTEX),
                                     (RIBBON_FRAGMENT, RIBBON_BODY_FRAGMENT, RIBBON_LIGHT_FRAGMENT,
-                                     RIBBON_FRONT_FRAGMENT),
+                                     RIBBON_FRONT_FRAGMENT, RIBBON_MIRROR_FRAGMENT),
                                     block="RibbonDraw", samplers=_SAMPLERS)
 RIBBON_SHADOW_VERTEX, (RIBBON_SHADOW_FRAGMENT,), RIBBON_SHADOW_BLOCK = portable_program(
     RIBBON_SHADOW_VERTEX, (RIBBON_SHADOW_FRAGMENT,), block="RibbonShadowDraw", samplers=_SAMPLERS)

@@ -184,13 +184,29 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   cost is preset K, a transformer model: the core asks for no preset and K is this SDK's default at Quality. Of the
   lighter convolution presets A to D are gone from it; E and F remain, deprecated (operator, 21 Dec, asked). Time those
   only if this preset comes near paying.
-- [ ] **The floor reflects the cloth, as an option** (operator, 21 Dec: "is the light floor optionally reflective?
-  Optionally, I don't intend for the showcase preset to have that."): Reflectivity and Wetness mirror the ribbons' light
-  alone, so on a pale floor the dark cloth has no reflection and from above its glow lands as a red patch with a visible
-  end. Mirror the cloth's body as well, fix that patch, and keep it off in Shadow Theatre.
-- [ ] **Pan Up/Down does nothing in Waveform** (found 21 Dec, older than this work): its camera holds the eye's height,
-  so vertical pan has no effect anywhere in its range. Frame Shift does what it promises. Give the control Frame Shift's
-  effect or take it out; a stored value must keep its look.
+- [~] **The floor reflects the cloth, as an option** (operator, 21 Dec: "is the light floor optionally reflective?
+  Optionally, I don't intend for the showcase preset to have that."). Built 21 Dec, off in Shadow Theatre; not timed
+  yet.
+  - **What was wrong**: the floor mirrored the ribbons' light alone, so on a pale floor the dark cloth had no reflection
+    and its glow, drawn out into a column, was the red patch with a visible end.
+  - **Now** the cloth itself is drawn through the mirrored camera (`cloth_sheets`), made one picture (`cloth_picture`,
+    at most 720 rows) and laid on the floor by Reflectivity and Wetness
+    (`rendering/gl_programs/waveform_cloth_mirror.py`). It is sharp where it touches the floor and softer the higher it
+    hangs; Streak Length says by how much, 0 is a clean mirror. No new setting. Light that is not cloth (sparks,
+    strands, the Bead, a sheet of light) reflects as before.
+  - Without cloth, or at Reflectivity 0, nothing is drawn and both pictures are one texel. The Python OpenGL renderer
+    has no cloth mirror (Vulkan first).
+  - Tried first: blurring the added sheets directly. The nearest sheet's faint fringe painted over what lay behind it in
+    steps, so the picture is made before the blur. Bright rims are held back while blurring, or they leave red blots.
+- [~] **Pan Up/Down did nothing in Waveform** (found 21 Dec, older than this work): its camera holds the eye's height.
+  It slides the picture now, as Frame Shift does (built 21 Dec with the full orbit).
+- [~] **A pale floor stepped in faint stripes** (found 21 Dec): the final pass dithered only where glow was added, and a
+  pale floor has none, so its slow gradient showed one-level steps with their colours apart. An HDR scene (Waveform,
+  Extruded Bubble) is dithered wherever it has light now; needs the next native build.
+- **Blind audit, 21 Dec** (`shadow_theatre/20261221_round13`): cloth on a wet night floor ACCEPT; the polished pale
+  floor ACCEPT WITH FIXES (it reads the contact line as hard: it is where the cloth touches); six turns of Shadow
+  Theatre REJECT, chiefly because an endless ribbon leaves the frame between front and side. The edges it called stepped
+  are clean at true pixels but for stray dots along the thinnest folds.
 
 - [ ] Admit the current [Waveform strip](N4_b_Ribbons.md) as caster and the floor as receiver. Preserve floor
   lighting and reflections. Move music-driven geometry while holding the light fixed and verify corresponding

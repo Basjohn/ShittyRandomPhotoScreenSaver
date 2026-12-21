@@ -404,8 +404,10 @@ the item "high potential", N4.d's box)**. Notes: the primitive does **not** yet 
 for the wet floor draw at 820 x 718 on an RTX 4090 with an unexplained spiky p90; consumer inclusion, clipping, resize,
 failure-path and whole-scene cost remain open in the Waveform lab plan (`Scene3D_Resources.md:197-205`). Neon Lake's
 water reflection is analytic in its own basin shader and needs none of this (N4.d's box). Native status: partly built:
-the planar reflection as program data for Waveform's floor (N5.4, ABI 33); wet-surface masks and the clipping, resize
-and failure-path boxes not built (N4.d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
+the planar reflection as program data for Waveform's floor (N5.4, ABI 33), and a mirror image of its cloth (21 Dec:
+`rendering/gl_programs/waveform_cloth_mirror.py`, dark things as well as light); wet-surface masks and the clipping,
+resize and failure-path boxes not built (N4.d). Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e13).
 
 <a id="e14"></a>
 ### E14. Scene probe

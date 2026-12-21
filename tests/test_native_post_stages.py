@@ -288,7 +288,8 @@ def test_the_core_composite_tone_map_and_dither_are_pythons() -> None:
     assert f"(a + b - 1.0) * {scene3d.SCENE_DITHER_STEP:.9f};" in glow
     for statement in ("if (scene.a <= 0.0 && max(glow.r, max(glow.g, glow.b)) < 1.0 / 512.0) discard",
                       "vec3 light = scene.rgb + glow", "float cover = max(scene.a, 1e-4)",
-                      "light = sceneToneMap(light / cover) * cover"):
+                      "light = sceneToneMap(light / cover) * cover",
+                      "if (max(smoothLight.r, max(smoothLight.g, smoothLight.b)) >= SCENE_DITHER_FLOOR)"):
         assert statement in _main(glow) or any(statement in s for s in _main(glow)), statement
     # Negative control: another ACES coefficient is caught.
     assert norm(core_tone.replace("2.43", "2.5")) != norm(tone.replace("uHdrExposure", "u_hdr_exposure"))

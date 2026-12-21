@@ -71,7 +71,9 @@ void main()
         float cover = max(scene.a, 1e-4);
         light = sceneToneMap(light / cover) * cover;
     }
-    if (max(glow.r, max(glow.g, glow.b)) >= SCENE_DITHER_FLOOR)
+    // An HDR scene is smooth light all over, so all of it is dithered; one drawn as it is only where glow was added.
+    vec3 smoothLight = u_hdr_exposure > 0.0 ? light : glow;
+    if (max(smoothLight.r, max(smoothLight.g, smoothLight.b)) >= SCENE_DITHER_FLOOR)
         light += sceneOutputDither(local);
     FragColor = vec4(light * u_fade, scene.a * u_fade);
 }

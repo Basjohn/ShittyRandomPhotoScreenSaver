@@ -86,6 +86,10 @@ PASS_MEMBERS = (
         ('uPulseRim', 4, 'vec4'),
         ('uPulseRimShape', 2, 'vec2'),
     )),
+    ('cloth_mirror', (
+        ('uViewport', 2, 'vec2'),
+        ('u_target_px', 2, 'vec2'),
+    )),
     ('ribbon_behind', (
         ('uFloorGive', 4, 'vec4'),
         ('uSurface', 3, 'vec3'),

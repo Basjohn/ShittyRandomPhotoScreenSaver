@@ -134,7 +134,7 @@ CORE_SHADERS = {"bloom": "composite_overlay_shafts.frag", "alone": "composite_ov
 
 _SHAFT_LINE = "    glow += textureLod(uShafts, glowUv, 0.0).r * u_shaft_colour * scene.a;\n"
 _ALONE_LINE = "    vec3 glow = textureLod(uShafts, glowUv, 0.0).r * u_shaft_colour * scene.a;\n"
-_DITHER_TEST = "    if (max(glow.r, max(glow.g, glow.b)) >= SCENE_DITHER_FLOOR)\n"
+_DITHER_TEST = "    if (max(smoothLight.r, max(smoothLight.g, smoothLight.b)) >= SCENE_DITHER_FLOOR)\n"
 _GLOW_UV_DIVISOR = " - 0.5) / vec2(allocation);\n"
 
 

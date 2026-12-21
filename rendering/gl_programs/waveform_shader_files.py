@@ -59,8 +59,8 @@ def sorted_body(body: str) -> str:
 
 def _bodies() -> dict[str, str]:
     """Body name -> the converted text the Python renderer compiles (its version line first)."""
-    from rendering.gl_programs import (ribbon, ribbon_bursts, waveform_atmosphere, waveform_beads, waveform_floor_give,
-                                       waveform_ribbon)
+    from rendering.gl_programs import (ribbon, ribbon_bursts, waveform_atmosphere, waveform_beads, waveform_cloth_mirror,
+                                       waveform_floor_give, waveform_ribbon)
     from rendering.gl_programs.fog_volume import FOG_INTEGRATE_COMPUTE
 
     return {
@@ -69,6 +69,9 @@ def _bodies() -> dict[str, str]:
         "waveform_ribbon_body_sorted": sorted_body(ribbon.RIBBON_BODY_FRAGMENT),
         "waveform_ribbon_light": ribbon.RIBBON_LIGHT_FRAGMENT,
         "waveform_ribbon_front": ribbon.RIBBON_FRONT_FRAGMENT,
+        "waveform_ribbon_mirror": ribbon.RIBBON_MIRROR_FRAGMENT,
+        "waveform_cloth_mirror_vertex": waveform_cloth_mirror.VERTEX,
+        "waveform_cloth_mirror_fragment": waveform_cloth_mirror.FRAGMENT,
         "waveform_ribbon_shadow_vertex": ribbon.RIBBON_SHADOW_VERTEX,
         "waveform_ribbon_shadow_fragment": ribbon.RIBBON_SHADOW_FRAGMENT,
         "waveform_strays_vertex": ribbon.RIBBON_COHORT_STRAY_VERTEX,
@@ -103,6 +106,9 @@ PASS_FILES = (
     ("waveform_ribbon_body_sorted.frag", "waveform_ribbon_body_sorted", "ribbon"),
     ("waveform_ribbon_light.frag", "waveform_ribbon_light", "ribbon"),
     ("waveform_ribbon_light_mirror.frag", "waveform_ribbon_light", "ribbon_mirror"),
+    ("waveform_ribbon_mirror.frag", "waveform_ribbon_mirror", "ribbon_mirror"),
+    ("waveform_cloth_mirror.vert", "waveform_cloth_mirror_vertex", "cloth_mirror"),
+    ("waveform_cloth_mirror.frag", "waveform_cloth_mirror_fragment", "cloth_mirror"),
     ("waveform_ribbon_behind.vert", "waveform_ribbon_vertex", "ribbon_behind"),
     ("waveform_ribbon_behind.frag", "waveform_ribbon_light", "ribbon_behind"),
     ("waveform_ribbon_shadow.vert", "waveform_ribbon_shadow_vertex", "ribbon_shadow"),
@@ -218,9 +224,12 @@ FILE_DEFINES.update({name: ("SRPSS_GL_FORM_TARGET",) for name in (
 FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY",) for name in (
     "waveform_ribbon_body.frag", "waveform_ribbon_body_sorted.frag", "waveform_ribbon_light.frag",
     "waveform_strays.frag", "waveform_bursts.frag", "waveform_beads.frag", "waveform_bead_glow.frag",
-    "waveform_sky.frag", "waveform_floor.frag")})
-#: The floor under a casting key light (N4.h): the same pass with the light map read.
-FILE_DEFINES["waveform_floor_shadowed.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_FLOOR_SHADOW")
+    "waveform_sky.frag")})
+#: The scene's floor: it mirrors the cloth, and under a casting key light (N4.h) it reads the light map as well.
+FILE_DEFINES["waveform_floor.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR")
+FILE_DEFINES["waveform_floor_shadowed.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR", "SRPSS_FLOOR_SHADOW")
+FILE_DEFINES.update({name: ("SRPSS_GL_FORM_TARGET",) for name in (
+    "waveform_ribbon_mirror.frag", "waveform_cloth_mirror.vert", "waveform_cloth_mirror.frag")})
 #: The sheets of cloth against the nearest one's picture (rows up, the card's own pixels: an explicit-size target).
 FILE_DEFINES["waveform_ribbon_front.vert"] = ("SRPSS_GL_FORM_TARGET",)
 FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_FRONT") for name in (

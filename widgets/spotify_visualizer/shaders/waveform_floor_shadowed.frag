@@ -1,6 +1,7 @@
 #version 460 core
 // Waveform Ribbon (rendering/gl_programs/waveform_shader_files.py): waveform_floor_fragment for the floor pass, its block's members named for it (the arithmetic the body's)
 #define SRPSS_SCENE_ITEM_ONLY
+#define SRPSS_CLOTH_MIRROR
 #define SRPSS_FLOOR_SHADOW
 #define uViewport floor_u_viewport
 #define uFloorGive floor_u_floor_give

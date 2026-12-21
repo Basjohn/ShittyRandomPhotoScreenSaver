@@ -35,10 +35,11 @@ def test_the_routes_card_values_are_the_pass_values(size):
     # sparks before one is born, the pre-pass of a short scene, a stage turned off).
     owners = {member_name(pass_id, member): pass_id for pass_id, members in passes.items() for member in members}
     owners.update({member_name(pass_id, "uViewport"): pass_id for pass_id in
-                   ("bursts", "bursts_mirror", "strays", "strays_mirror", "floor_prepass", "ribbon_behind")})
+                   ("bursts", "bursts_mirror", "strays", "strays_mirror", "floor_prepass", "ribbon_behind", "cloth_mirror")})
     owners[member_name("floor_prepass", "uSpecMode")] = "floor_prepass"
     extra = {owners[name] for name in set(settings) - set(decided) if name in SETTINGS_MEMBERS}
-    assert extra <= {"bursts", "bursts_mirror", "strays", "strays_mirror", "floor_prepass", "ribbon_behind"}
+    assert extra <= {"bursts", "bursts_mirror", "strays", "strays_mirror", "floor_prepass", "ribbon_behind",
+                     "cloth_mirror"}
     sizes = waveform_sizes(drawn, size)
     assert sizes["reflection"] == tuple(counts["reflection_size"])
     assert sizes["prepass"] == tuple(counts["prepass_size"] or (1, 1))

@@ -4,7 +4,7 @@
 dark block. Both were one 8-bit output step every few pixels of a slow gradient: the overlay composite wrote its
 float glow and shafts, and the Neon sky pass its dark gradient, to 8-bit colour undithered.
 ``scene3d.SCENE_OUTPUT_DITHER_GLSL`` (``sceneOutputDither``) is the one dither; the overlay-bloom composites add it
-where they add glow, and the Neon sky adds it to its background.
+where an HDR scene has light, else where they add glow, and the Neon sky adds it to its background.
 """
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ def test_a_slow_gradient_keeps_its_level_without_contour_bands(qt_app):
         capture.close()
 
 
-def test_every_overlay_glow_composite_dithers_only_where_it_adds_glow():
+def test_every_overlay_glow_composite_dithers_its_smooth_light_and_nothing_else():
     from rendering.quick.scene3d import target
 
     sources = [target._COMPOSITE_OVERLAY_BLOOM_FRAGMENT, target._COMPOSITE_OVERLAY_BLOOM_SAMPLES_FRAGMENT,
@@ -97,9 +97,11 @@ def test_every_overlay_glow_composite_dithers_only_where_it_adds_glow():
     for source in sources:
         body = source.split("vec4 sceneOverlayBloom(", 1)[1]
         assert "sceneOutputDither(texel)" in body
-        # Gated on the glow actually added: a pixel without glow (a photograph, the empty card) stays exact.
+        # Gated on light: an HDR scene's own (a pale floor stepped too), else the glow added, so a pixel without
+        # either (a photograph, the empty card) stays exact.
         gate = body.split("sceneOutputDither(texel)", 1)[0].rsplit("\n", 1)[-1]
-        assert "glow" in gate and "SCENE_DITHER_FLOOR" in gate
+        assert "smoothLight" in gate and "SCENE_DITHER_FLOOR" in gate
+        assert "vec3 smoothLight = uHdrExposure > 0.0 ? light : glow;" in body
         # The shafts join the glow before the gate, so they are dithered too.
         if "uShafts" in source:
             assert body.index("uShaftColour") < body.index("sceneOutputDither(texel)")

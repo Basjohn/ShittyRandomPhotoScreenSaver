@@ -4,7 +4,7 @@
 // its glow added, under the core's "premultiplied" blend (Python's ONE, ONE_MINUS_SRC_ALPHA). The HDR resolve: with
 // u_hdr_exposure above 0 the straight colour is tone mapped (the ACES fit) at that exposure, so the coverage at an
 // overlay's edge is kept; 0 draws it as it is. A triangular dither of one output step, from the exact integer hash
-// (R-94), only where glow was added.
+// (R-94), wherever an HDR scene has light, else only where glow was added.
 //
 // Python's texel is the item's own pixel (its SceneTarget starts there: item_pixel_rect), x from the item's left, rows
 // from its bottom; it discards outside the item and reads its glow at that texel's centre over the allocation (the glow
@@ -80,7 +80,9 @@ void main()
         float cover = max(scene.a, 1e-4);
         light = sceneToneMap(light / cover) * cover;
     }
-    if (max(glow.r, max(glow.g, glow.b)) >= SCENE_DITHER_FLOOR)
+    // An HDR scene is smooth light all over, so all of it is dithered; one drawn as it is only where glow was added.
+    vec3 smoothLight = u_hdr_exposure > 0.0 ? light : glow;
+    if (max(smoothLight.r, max(smoothLight.g, smoothLight.b)) >= SCENE_DITHER_FLOOR)
         light += sceneOutputDither(local);
     FragColor = vec4(light * u_fade, scene.a * u_fade);
 }

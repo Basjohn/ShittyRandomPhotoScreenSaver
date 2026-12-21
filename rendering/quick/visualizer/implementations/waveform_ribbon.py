@@ -135,8 +135,6 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
             passes['ribbon'+name],counts['ribbon_vertices']=found
             way=recipe.key.direction
             found[0].update(uKey=tuple(recipe.key.light),uKeyWay=(side*way[0],*way[1:]))
-            # The reflection holds the ribbons' light alone, with no cloth to paint it on.
-            if name:found[0]['uWeave']=(0.,0.,0.,0.)
         if recipe.strays is not None:
             stray=values.sparks(packet,mvp,RibbonSparks(),now,draw['mist'],draw['mist_frame'],draw['grade'],
                                 recipe.material,_sweep_axis(draw['sweep_axis']),draw['floor'],recipe.strays,

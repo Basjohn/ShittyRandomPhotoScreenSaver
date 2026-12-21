@@ -4,6 +4,7 @@ from rendering.gl_programs.conventions import (SRPSS_CONVENTIONS_FRAGMENT_GLSL, 
 from rendering.gl_programs.light_view_glsl import LIGHT_THROUGH_GLSL, LIGHT_VIEW_GLSL
 from rendering.gl_programs.mist import MIST_GLSL
 from rendering.gl_programs.reflection import PLANAR_REFLECTION_UNIFORMS
+from rendering.gl_programs.waveform_cloth_mirror import CLOTH_MIRROR_GLSL
 from rendering.gl_programs.ribbon import FLOOR_GIVE_GLSL
 from rendering.gl_programs.waveform_atmosphere import WORLD_FIELD_GLSL
 
@@ -117,6 +118,10 @@ uniform vec4 uShadowRead;    // texels a shadow's edge widens a unit of its cast
 #ifdef SRPSS_FLOOR_SHADOW
 uniform sampler2D uShadowMap; // the light left behind the ribbons (light_view_glsl), read only where they cast
 #endif
+#ifdef SRPSS_CLOTH_MIRROR
+uniform sampler2D uClothPicture; // the cloth in the mirror (waveform_cloth_mirror): its colour by how much it covers,
+uniform sampler2D uClothStood;   // and the height it stands at
+#endif
 uniform int uFloorCache;    // 1: the view-fixed terms (albedo grain, rise) read from the floor cache (8.W; the native
                             // record's, set while the camera holds; the Python renderer leaves it 0)
 layout(location=0) out vec4 FragColor;
@@ -207,6 +212,7 @@ vec3 columnReflection(vec2 screenUv, vec2 dScreenUvdx, vec2 dScreenUvdy, vec2 of
     float strength=pow(moment/total,1.0/(COLUMN_POWER+1.0));
     return colour*strength/max(dot(colour,vec3(0.2126,0.7152,0.0722)),1e-6);
 }
+""" + CLOTH_MIRROR_GLSL + """
 // The wet film follows the yielding floor: the reflected ray leaves the dented surface about its own normal, and the
 // planar reflection is read where the image of what that ray reaches (uFloorGiveLook.x along it) lies on screen. On
 // the undented plane this is exactly the pixel itself, so the dent bends the reflected column; it never shifts it.
@@ -365,6 +371,18 @@ void main() {
     key*=lightThreads(uShadowMap,there,blur,4,0.0);
 #endif
     vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;
+#ifdef SRPSS_CLOTH_MIRROR
+    if(uReflectionLook.w>0.0) {
+        vec2 there=screenUv;
+        if(uFloorGive.y>0.0) there+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
+        vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
+        vec4 cloth=clothMirror(there,length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
+        float grazing=clamp(abs(dot(normalize(vWorldPos-uEye),giveNormal)),0.0,1.0);
+        float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows cloth
+        float share=1.0-exp(-film*uReflectionLook.w);
+        colour=colour*(1.0-cloth.a*share)+cloth.rgb*share;
+    }
+#endif
     float clear=mistTransmittance(vWorldPos);
     colour=mistOver(colour,uBackdrop,vWorldPos);
     FragColor=vec4(colour,1.0);
@@ -377,12 +395,12 @@ FLAT = {'ribbon': (1., 0., 1.)}
 # (``rendering.quick.scene3d.waveform``): albedo 0, slope 1, reflection 2, roughness 3, the specular pre-pass 4, the
 # mist volume FOG_TEXTURE_UNIT, the floor cache 9-12 (8.W: the native core's only; the Python renderer leaves
 # uFloorCache 0 and never reads them), the yielding floor 13, the world body field 14, the key light's map 6 (N4.h: the
-# core's only, in the shadowed floor's pack alone).
+# core's only, in the shadowed floor's pack alone), the cloth's mirror image 7 and 15 (the core's only, the scene's floor).
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT as _FOG_UNIT  # noqa: E402
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
 FLOOR_SAMPLERS = {"uAlbedo": 0, "uSlope": 1, "uReflection": 2, "uRoughness": 3, "uSpecular": 4, "uFogVolume": _FOG_UNIT,
                   "uCacheGrainR": 9, "uCacheGrainG": 10, "uCacheGrainB": 11, "uCacheRise": 12, "uFloorGiveField": 13,
-                  "uBodyField": 14, "uShadowMap": 6}
+                  "uBodyField": 14, "uShadowMap": 6, "uClothPicture": 7, "uClothStood": 15}
 FLOOR_VERTEX, (FLOOR_FRAGMENT,), FLOOR_BLOCK = portable_program(FLOOR_VERTEX, (FLOOR_FRAGMENT,), block="WaveformFloor",
                                                                 samplers=FLOOR_SAMPLERS)

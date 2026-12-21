@@ -915,7 +915,7 @@ class BloomStep:
 class CompositeStep:
     """N3.4 (D17 point 5): the scene ``scene`` (``"<target>.<attachment>"``) onto the card's surface with the core's
     composite (``COMPOSITE_FORMS``): ``overlay`` (straight colour times the fade), ``overlay_glow`` (premultiplied, the
-    glow at ``u_bloom_strength``, tone mapped at ``u_hdr_exposure`` when above 0, dithered where glow is added) or
+    glow at ``u_bloom_strength``, tone mapped at ``u_hdr_exposure`` when above 0 and then dithered wherever it has light, else where glow is added) or
     ``opaque_glow``. ``glow`` is a :class:`BloomStep`'s ``"<name>.glow"`` (the glow forms only). Its block's
     ``u_bloom_strength`` and ``u_hdr_exposure`` are settings or record fields, by the one rule. ABI 27: every form
     reads the core's ``u_scene_item`` (the item's cover in the surface) as Python's ``SceneTarget`` reads its own rect:

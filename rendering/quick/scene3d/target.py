@@ -213,8 +213,10 @@ vec4 sceneOverlayBloom(vec4 scene, ivec2 texel) {
     }
     // The glow and shafts are smooth float light written to an 8-bit output: dark, slow gradients (a halo or a
     // shaft fading over hundreds of pixels) stepped into visible contour bands. Triangular dither of one output
-    // step, from the exact integer hash (R-94), only where glow was added, so a pixel without glow is untouched.
-    if (max(glow.r, max(glow.g, glow.b)) >= SCENE_DITHER_FLOOR) light += sceneOutputDither(texel);
+    // step, from the exact integer hash (R-94): wherever an HDR scene has light (a pale floor stepped too), else only
+    // where glow was added, so a pixel without glow is untouched.
+    vec3 smoothLight = uHdrExposure > 0.0 ? light : glow;
+    if (max(smoothLight.r, max(smoothLight.g, smoothLight.b)) >= SCENE_DITHER_FLOOR) light += sceneOutputDither(texel);
     return vec4(light * uOpacity, scene.a * uOpacity);
 }
 """

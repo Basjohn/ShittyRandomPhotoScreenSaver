@@ -77,7 +77,7 @@ SETTINGS_MEMBERS = frozenset({
     *(member_name(pass_id, "uViewport") for pass_id in ("ribbon", "ribbon_mirror", "ribbon_behind", "strays",
                                                         "strays_mirror", "bursts",
                                                         "bursts_mirror", "floor", "floor_prepass", "sky",
-                                                        "sky_mirror")),
+                                                        "sky_mirror", "cloth_mirror")),
     member_name("floor", "uSpecMode"), member_name("floor_prepass", "uSpecMode"),
 })
 

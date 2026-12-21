@@ -151,6 +151,10 @@ layout(binding = 4) uniform sampler2D uSpecular;
 #ifdef SRPSS_FLOOR_SHADOW
 layout(binding = 6) uniform sampler2D uShadowMap; // the light left behind the ribbons (light_view_glsl), read only where they cast
 #endif
+#ifdef SRPSS_CLOTH_MIRROR
+layout(binding = 7) uniform sampler2D uClothPicture; // the cloth in the mirror (waveform_cloth_mirror): its colour by how much it covers,
+layout(binding = 15) uniform sampler2D uClothStood;   // and the height it stands at
+#endif
     // 1: the view-fixed terms (albedo grain, rise) read from the floor cache (8.W; the native
                             // record's, set while the camera holds; the Python renderer leaves it 0)
 layout(location=0) out vec4 FragColor;
@@ -720,6 +724,29 @@ vec3 columnReflection(vec2 screenUv, vec2 dScreenUvdx, vec2 dScreenUvdy, vec2 of
     float strength=pow(moment/total,1.0/(COLUMN_POWER+1.0));
     return colour*strength/max(dot(colour,vec3(0.2126,0.7152,0.0722)),1e-6);
 }
+
+#ifdef SRPSS_CLOTH_MIRROR
+// Cloth in a polished floor: a true picture of it, sharp where it touches and softer the higher it hangs, by Streak
+// Length. (its colour by how much it covers, that cover.) `unit`: one world unit across, in uv.
+const int CLOTH_MIRROR_TAPS=12;
+const float CLOTH_MIRROR_SOFTEST=64.0, CLOTH_MIRROR_SPREAD=0.25;
+vec4 clothMirror(vec2 uv, float unit) {
+    vec2 texels=vec2(textureSize(uClothPicture,0));
+    vec2 stood=textureLod(uClothStood,uv,log2(CLOTH_MIRROR_SOFTEST)-1.0).rg;
+    if(stood.g<=1e-5) return vec4(0.0);
+    float blur=clamp(CLOTH_MIRROR_SPREAD*uReflectionLook.x*unit*texels.x*stood.r/stood.g,1.0,CLOTH_MIRROR_SOFTEST);
+    float level=max(log2(blur)-1.0,0.0);
+    vec2 radius=0.5*blur/texels;
+    vec4 cloth=vec4(0.0);
+    for(int i=0;i<CLOTH_MIRROR_TAPS;i++)
+        cloth+=textureLod(uClothPicture,uv+lightDisc(i,CLOTH_MIRROR_TAPS,0.0)*radius,level);
+    cloth/=float(CLOTH_MIRROR_TAPS);
+    vec3 colour=cloth.rgb/max(cloth.a,1e-5);
+    colour/=max(1.0-dot(colour,vec3(0.2126,0.7152,0.0722)),0.02);
+    return vec4(colour*cloth.a,cloth.a);
+}
+#endif
+
 // The wet film follows the yielding floor: the reflected ray leaves the dented surface about its own normal, and the
 // planar reflection is read where the image of what that ray reaches (uFloorGiveLook.x along it) lies on screen. On
 // the undented plane this is exactly the pixel itself, so the dent bends the reflected column; it never shifts it.
@@ -878,6 +905,18 @@ void main() {
     key*=lightThreads(uShadowMap,there,blur,4,0.0);
 #endif
     vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;
+#ifdef SRPSS_CLOTH_MIRROR
+    if(uReflectionLook.w>0.0) {
+        vec2 there=screenUv;
+        if(uFloorGive.y>0.0) there+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
+        vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
+        vec4 cloth=clothMirror(there,length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
+        float grazing=clamp(abs(dot(normalize(vWorldPos-uEye),giveNormal)),0.0,1.0);
+        float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows cloth
+        float share=1.0-exp(-film*uReflectionLook.w);
+        colour=colour*(1.0-cloth.a*share)+cloth.rgb*share;
+    }
+#endif
     float clear=mistTransmittance(vWorldPos);
     colour=mistOver(colour,uBackdrop,vWorldPos);
     FragColor=vec4(colour,1.0);
