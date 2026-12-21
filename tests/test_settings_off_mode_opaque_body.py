@@ -83,7 +83,8 @@ def _body_points(image):
     return ((w // 2, 6), (w // 2, h - 8), (w - 8, h // 2), (8, h // 2), (w // 2, h // 2))
 
 
-def test_an_off_theme_body_is_opaque_and_its_corners_stay_see_through(manager) -> None:
+def test_an_off_theme_body_is_opaque_and_its_corners_stay_see_through(manager, monkeypatch) -> None:
+    monkeypatch.setattr('ui.settings_window_edge.system_rounds_corners', lambda: False)     # painted corners: the fallback
     from ui.settings_window_edge import CORNER_OUTSIDE_ALPHA
 
     theme, image = _grab(manager, _shipped(off=True))

@@ -175,11 +175,10 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
-- [ ] **14 — Appearance.** **Borderless Settings' corners come first and may start before step 14**
-  ([1.9](Docs/Tasks/Materials.md), operator, 22 Dec). [Verify material density, borders and
-  corners](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move
-  Style Overrides, include Guided Setup and integrate overlay roles. Launch [Theme
-  Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
+- [ ] **14 — Appearance.** The window corners are done (22 Dec, [1.9](Docs/Tasks/Materials.md)). [Verify material
+  density and borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme
+  Studio](Docs/Tasks/Appearance.md). Move Style Overrides, include Guided Setup and integrate overlay roles. Launch
+  [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
 - [ ] **12 — New modes.** [Develop Melt Pool and Concrete Rain](Docs/Tasks/NewModes.md) in that order, once every step
       10 primitive is proven.
 

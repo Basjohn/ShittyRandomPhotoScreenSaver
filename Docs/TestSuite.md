@@ -1366,6 +1366,9 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_studio_scene_theme_independence.py` — every registered Studio's scene pixels are the same under the
   darkest and the lightest shipped Settings theme, within the multisample noise (control: without the viewport's
   scene backing the theme leaks into Bubble's and Spectrum's scenes).
+- `tests/test_window_edge_see_through_corners.py` — the window edge both windows share: where the system rounds the
+  window, the border fills to its curve with a concentric inner edge and a borderless window is left as its content;
+  where it does not, everything outside the painted border is see-through.
 - `tests/test_studio_chrome.py` — the Studio wears Settings' chrome through Settings' owners: frameless window, the
   shell's title bar and the forged edge painted by Settings' own painter; Normal / Acrylic / Glass follow the active
   theme through the shared backdrop mapping (Settings uses it too); card borders stroke one continuous path (control:
