@@ -125,6 +125,9 @@ def _child(harness: Harness, args) -> dict:
     except NativeCoreUnavailable as exc:
         return {**record, "error": f"the module did not load: {exc.reason}"}
     record["module_loaded"] = True
+    from tools.tool_backend import keep_pipelines_in_scratch
+
+    keep_pipelines_in_scratch(core)
     if vulkan:
         record["instance"] = core.vulkan_instance(validation=True)
         if not record["instance"].get("ok"):

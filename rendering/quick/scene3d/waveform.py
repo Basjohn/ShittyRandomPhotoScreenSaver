@@ -43,7 +43,7 @@ OWNED = dict(restore=False)
 
 # The frame's values are the plan's (GL-free, shared with the native record): ``rendering.quick.scene3d.waveform_plan``.
 from rendering.quick.scene3d.waveform_plan import (capped, field_receiver_values, floor_prepass,  # noqa: E402,F401
-                                                   floor_images, floor_prepass_size, floor_values, fog_focus, fog_grid,
+                                                   floor_images, floor_light_pass, floor_values, fog_focus, fog_grid,
                                                    frame_geometry, history_mist, history_mvp, medium_values,
                                                    reflection_size, sky_values, slope_pixels)
 from rendering.quick.scene3d.pulse_rim import pulse_rim_values  # noqa: E402
@@ -414,10 +414,9 @@ class WaveformScene:
 
     def _floor_draws(self, u, count, size, flat, drawing_to):
         """The floor's draws (its pre-pass first past the pre-pass height) with its program, textures and mesh bound."""
-        floor = self.recipe.floor
         # The reflection term (column taps) holds no detail finer than its reflection target, so on
         # large displays it is evaluated at a capped height and read back by the full-resolution pass.
-        prepass = None if flat else floor_prepass_size(size, floor)
+        prepass = None if flat else floor_light_pass(size, self.recipe)[1]
         if prepass is None:
             with self.resources.pass_blocks.bound(pack_block(FLOOR_BLOCK, u)):
                 gl.glDrawArrays(gl.GL_TRIANGLES, 0, count)

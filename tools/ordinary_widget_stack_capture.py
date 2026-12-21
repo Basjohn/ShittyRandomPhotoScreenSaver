@@ -28,8 +28,8 @@ def capture(output: Path) -> None:
     configure_quick_graphics(reason="ordinary-widget-stack-capture")
     output.mkdir(parents=True, exist_ok=False)
     app = QApplication([])
-    from rendering.quick.bootstrap import start_quick_backend
-    start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
+    from tools.tool_backend import start_tool_backend
+    start_tool_backend()      # as the product: the native core on the default backend (Vulkan)
     artwork = QImage(180, 240, QImage.Format.Format_ARGB32)
     artwork.fill(QColor("#3e6685"))
     path = output / "fixture.png"

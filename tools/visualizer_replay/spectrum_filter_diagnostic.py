@@ -310,11 +310,12 @@ def main(argv=None):
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance()
     if app is None:
-        from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
+        from rendering.quick.bootstrap import configure_quick_graphics
+        from tools.tool_backend import start_tool_backend
 
         configure_quick_graphics(reason="spectrum-filter-diagnostic")
         app = QApplication(['spectrum-filter-diagnostic'])
-        start_quick_backend()
+        start_tool_backend()
     result = run(args.recording, args.seconds, args.out, start_input=args.start_input, end_input=args.end_input, settings_file=args.settings_file)
     print(json.dumps(stdout_summary(result, args.out)), flush=True)
     return 0

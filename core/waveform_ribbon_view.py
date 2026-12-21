@@ -287,16 +287,18 @@ def raised_pose(axes,eye,degrees):
 
 
 def wide_card_pose(axes,eye,aspect):
-    """The pose turned back towards the ribbons on a card wider than ``WIDE_ASPECT``, so they climb no more of its
-    height than on that one: seen at a slant they rise a fixed share of the width, and on a wide card left through the
-    top. Zooming out cannot help, the slant stays. Full near the front, gone looking along the ribbons, the back as the
-    front; a view square to them, and any narrower card, keep the pose itself."""
+    """The pose turned back towards the ribbons on a card wider than ``WIDE_ASPECT``, so they climb about
+    as much of its height as on that one: seen at a slant they rise a fixed share of the width, and on a wide card left
+    through the top. Zooming out cannot help, the slant stays. Nearly all of it to 30 degrees, less from there (at 45 a
+    very wide card's still climb most of twice as far) and gone looking along the ribbons, so an orbit never turns twice
+    as fast as it is asked to; the back as the front. A view square to them, and any narrower card, keep the pose itself.
+    The music's own view (``heard_view``) turns with it: it is sized to what the card shows."""
     back=axes[6:9]
     if aspect<=WIDE_ASPECT or not back[0]:
         return axes,eye
     yaw=math.atan2(back[0],back[2]);aside=math.atan2(abs(back[0]),abs(back[2]))
     eased=math.atan(math.tan(aside)*WIDE_ASPECT/aspect) if aside<math.pi/2.-1e-9 else aside
-    turn=(eased-aside)*math.cos(yaw)**2*math.copysign(1.,yaw)*math.copysign(1.,back[2])
+    turn=(eased-aside)*(1.-math.sin(yaw)**4)*math.copysign(1.,yaw)*math.copysign(1.,back[2])
     c,s=math.cos(turn),math.sin(turn)
     def turned(v):
         return v[0]*c+v[2]*s,v[1],v[2]*c-v[0]*s

@@ -42,7 +42,7 @@ import round_harness  # noqa: E402
 from round_harness import APIS, Bench, Run  # noqa: E402
 import host_check  # noqa: E402
 
-from rendering.gl_programs.light_view_glsl import (HIGH_LIGHTER, LIGHT_DEPTH_GLSL, LIGHT_THROUGH_BLEND, LIGHT_THROUGH_CLEAR,  # noqa: E402
+from rendering.gl_programs.light_view_glsl import (HIGH_LIGHTER, NEAR_LAYERS, LIGHT_DEPTH_GLSL, LIGHT_THROUGH_BLEND, LIGHT_THROUGH_CLEAR,  # noqa: E402
                                                    LIGHT_THROUGH_FORMAT, LIGHT_THROUGH_GLSL, LIGHT_VIEW_GLSL)
 
 COLUMNS = 8
@@ -745,7 +745,7 @@ def round_through(bench: Bench) -> dict:
         got = run.read()["floor.colour"]["array"].astype(np.float32)
         hard = run.read(values(spread=0.0))["floor.colour"]["array"].astype(np.float32)
         shades = {share: run.read(values(layers=share))["floor.colour"]["array"].astype(np.float32)
-                  for share in (0.0, 0.5)}
+                  for share in (0.0, 0.2)}
         still = [run.read(values(0.004 * i))["floor.colour"]["array"][..., 0].astype(np.float32) for i in range(6)]
         moved = [run.read(values(0.004 * i, snapped=False))["floor.colour"]["array"][..., 0].astype(np.float32)
                  for i in range(6)]
@@ -761,9 +761,10 @@ def round_through(bench: Bench) -> dict:
     raised = 1.0 - 0.5 * (1.0 - HIGH_LIGHTER * (1.0 - float(np.exp(-12.0 * 1.6 / softest))))
     for name, expected in (("open", 1.0), ("one", 0.5), ("two", 0.25), ("raised", raised)):
         checks[f"{name}_leaves_{expected:g}"] = abs(found[name] - expected) < 0.01
-    # What a sheet behind another adds: nothing at 0 (their outlines are gone from the one shadow), half its own at 0.5.
+    # What a sheet behind another adds: nothing at 0 (they shade as one), and this near the receiver
+    # NEAR_LAYERS times its share.
     for share, array in shades.items():
-        for name, expected in (("one", 0.5), ("two", 0.5 ** (1 + share))):
+        for name, expected in (("one", 0.5), ("two", 0.5 ** (1 + min(NEAR_LAYERS * share, 1.0)))):
             x, z = {"one": (-1.45, -0.6), "two": (-2.4, 0.3)}[name]
             left = at(array, x + low[0], z + low[1])
             facts["light_left"][f"{name}_layers_{share:g}"] = left

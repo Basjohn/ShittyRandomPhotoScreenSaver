@@ -283,7 +283,9 @@ class HiddenDisplayHost:
         self.scene_offset = (scene_rect[0], scene_rect[1]) if scene_rect is not None else (0.0, 0.0)
         self.pixels = (round(width * self.dpr), round((height + overscan) * self.dpr))
         if bootstrap.native_core() is None:
-            bootstrap.start_quick_backend()        # on the API the process chose (configure_quick_graphics)
+            from tools.tool_backend import start_tool_backend
+
+            start_tool_backend()        # on the API the process chose (configure_quick_graphics)
         # One resident at a time: a second live display is refused ("already holds another resident scene").
         self.native = native_capture.claim_hidden_host(self, *self.pixels, dpr=self.dpr)
         _close_host_at_exit()
@@ -841,13 +843,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="ordinary digests only (runs on a tree without the M2 route, e.g. main)")
     args = parser.parse_args(argv)
 
-    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
+    from rendering.quick.bootstrap import configure_quick_graphics
+    from tools.tool_backend import start_tool_backend
 
     configure_quick_graphics(reason="expanded-visualizer-evidence")   # the product's default backend, Vulkan
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["expanded-visualizer-evidence"])
-    start_quick_backend()                     # before any window: the owner replay's runtime and the hidden host
+    start_tool_backend()                     # before any window: the owner replay's runtime and the hidden host
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
     import subprocess

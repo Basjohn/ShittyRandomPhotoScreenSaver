@@ -65,6 +65,7 @@ def _cost(monkeypatch, tmp_path, advance, *, close_failure=False):
         {"mode": "spectrum"}, [{"input": 0, "drawn": True, "card": card, "settings": {}, "record": [0, 4]}], records))
     core = SimpleNamespace(info={}, vulkan_instance=lambda **kwargs: {"ok": True},
                            module=SimpleNamespace(stage_control=lambda *args: True),
+                           pipeline_cache_directory=lambda directory: str(directory),
                            destroy_vulkan_instance=lambda: calls.append("instance_destroyed") or {"ok": True})
     monkeypatch.setattr(native, "load", lambda path: core)
     # Vulkan starts through the backend owner with this module (native_stream_cost, 19 Dec): the owner's started

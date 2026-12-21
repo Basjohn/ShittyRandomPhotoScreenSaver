@@ -133,7 +133,9 @@ def run(out: Path, *, backend: str = "vulkan", size: int = 512, neutral: bool = 
     bootstrap.configure_quick_graphics(reason="bubble-brightness-probe", backend=backend)
     from PySide6.QtGui import QGuiApplication
     app = QGuiApplication(["bubble-brightness-probe"])
-    bootstrap.start_quick_backend()
+    from tools.tool_backend import start_tool_backend
+
+    start_tool_backend()
     from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture, reserve_hidden_host
     from core.settings.visualizer_presets import resolve_visualizer_activation_payload
     from ui.studio.native_viewport import studio_presentation, studio_snapshot

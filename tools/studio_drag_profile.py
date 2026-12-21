@@ -97,8 +97,8 @@ def main() -> int:
     from PySide6.QtGui import QMouseEvent
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv)
-    from rendering.quick.bootstrap import start_quick_backend
-    start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
+    from tools.tool_backend import start_tool_backend
+    start_tool_backend()      # as the product: the native core on the default backend (Vulkan)
     from ui.studio.controller import StudioBridge, StudioController
     from ui.studio.registry import create_adapter
     from ui.studio.surface import HiddenStudioSurface

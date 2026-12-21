@@ -2788,7 +2788,9 @@ def start_identity_backend(module_dir: Path, *, start=None) -> str:
     from rendering.quick import bootstrap
 
     core = load(Path(module_dir))
-    backend = (start or bootstrap.start_quick_backend)(load_core=lambda: core)
+    from tools.tool_backend import start_tool_backend
+
+    backend = (start or start_tool_backend)(load_core=lambda: core)
     if backend.api != "vulkan" or bootstrap.native_core() is not core:
         raise RuntimeError("the Vulkan backend did not start on the native module (use --backend opengl for the "
                            "OpenGL route, which draws the Vulkan-only controls off)")

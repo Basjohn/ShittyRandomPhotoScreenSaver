@@ -17,8 +17,8 @@ if str(ROOT) not in sys.path:
 from rendering.quick.bootstrap import (  # noqa: E402
     configure_quick_environment,
     configure_quick_graphics,
-    start_quick_backend,
 )
+from tools.tool_backend import start_tool_backend
 
 
 configure_quick_environment()
@@ -189,7 +189,7 @@ def _busy(image: QImage, path: Path) -> None:
 
 def run(output_dir: Path) -> dict[str, object]:
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
-    backend = start_quick_backend()
+    backend = start_tool_backend()
     scene = NativeHiddenScene(1500, 920)
     owner = scene.owner
     hosts = []

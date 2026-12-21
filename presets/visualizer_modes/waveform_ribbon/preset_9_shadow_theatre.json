@@ -1002,8 +1002,8 @@
         "waveform_ribbon_camera_depth": 1.0,
         "waveform_ribbon_camera_shift": 0.19,
         "waveform_ribbon_key_softness": 0.6,
-        "waveform_ribbon_key_shadow": 0.92,
-        "waveform_ribbon_key_layers": 0.3,
+        "waveform_ribbon_key_shadow": 0.95,
+        "waveform_ribbon_key_layers": 0.35,
         "waveform_ribbon_gather_open": 0.7
       }
     }

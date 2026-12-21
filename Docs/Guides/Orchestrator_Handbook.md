@@ -44,41 +44,17 @@ section.
   `model: "fable"`, a fixed question and a brief that names the few documents it may edit (the decision documents and
   the plan, never product code, tests or builds); nobody else edits the plan while it runs; nothing else runs on Fable.
   Its decisions are written with their reasons where the brief says, and the lead reviews and merges the branch.
-- **Agent slots, the cap** (operator, 12 Nov 2026 evening; agents were dying to usage limits before delivering;
-  brand-neutral alternatives added 14 Nov). Each slot is a role; the model is whichever provider runs it:
-
-  | Slot | Claude (Agent tool) | Codex (`codex_delegate`) |
-  |---|---|---|
-  | Complex or architecturally sensitive work | Opus 5.5 High | Sol 6.1 High |
-  | General work (bounded repairs, tests, presets) | Opus 5.5 Medium | Sol 6.1 Medium |
-  | Audits, including document and plan audits | Opus 5.5 Medium; Opus 5.5 High only for core C++ with real risk | Terra 6.1 High (a Codex audit always uses Terra 6.1 High) |
-  | Research, documents, and large writing with little deduction (much code, simple logic: mechanical ports, bulk test or doc writing to a decided design) | Sonnet 5.5 Medium | Terra 6.1 Medium |
-  | Milestone audit (rare, below) | Fable 5.2 High | none: Opus 5.5 High when Fable is unavailable |
-
-  Plus the lead. The research and writing slot never decides design, never touches architecture-sensitive code,
-  and its output is reviewed like any other branch. Codex jobs run only from the repository root (no worktrees),
-  never block the lead, and are paused whenever the operator has disabled Codex delegation (out of quota);
-  their CLI and setup are in `C:\Users\Basjohn\.local\share\codex-claude-bridge\README.md`.
-
-  The current roster above sets today's cap. The table, the 28 Nov cap and "first pass High" below are kept for
-  when the operator opens more slots; they grant none now.
-  The cap (operator, 28 Nov): at most three agents at once, two Opus 5.5 Medium drivers and Sonnet 5.5 Medium or
-  Haiku 5.5 High workhorses; High only where it truly pays. Plus one **fourth, cheap-only slot** (operator, 28 Nov):
-  Haiku 5.5 High or Sonnet 5.5 Medium, mechanical runs whose result does not depend on machine load only (layer L
-  sweeps, layer P against references, test suites, reference regeneration, recordings). It never designs or fixes,
-  and it never runs while a timing, cost or hitch run (T, C, hitch rows) is going: those runs keep the machine to
-  themselves apart from the operator's own load. Display-bound runs still share one Visualizer on screen at a time.
-  **First pass High, successors Medium** (operator's idea, 28 Nov; lead's check): a port, new primitive or complex
-  feature gets its first pass on Opus 5.5 High, bounded to its foundation (design, data model, ABI, proof harness,
-  first "ready for build"). Every successor is Opus 5.5 Medium or a workhorse, except a truly critical phase
-  (concurrency, ABI or core lifetime changes). High audits at merges stay as they are. Why it is cheap: over this
-  session's 23 Opus agents, High cost about 3 % more per turn than Medium (22.2k against 21.4k weighted tokens; the
-  context re-read dominates, effort changes only the thinking), so the premium is the first pass's length, not its
-  rate. Why it pays: the expensive defects were foundations decided but never built (N3.6's in-process warm-up) or
-  built loosely; successors inherit the first pass's design. Never on the cheap slot.
-  The cap counts agents running at once. When it shrinks, nobody busy is stopped: they finish, or hand over safely
-  (journal current, work committed). New work starts only once the plans are in logical order and the open
-  worries are solved.
+- **Successors at stage ends** (operator agreed, 21 Dec). A helper keeps related work until its stage is reviewed and
+  merged; the next stage goes to a fresh one that starts from its journal and report. Mid-stage it is never replaced
+  unless it is past about 200k tokens or has compacted twice (7a).
+- **Audits compare; their scores drift** (operator agreed, 21 Dec: the same pictures got 7 from one Visual Auditor and
+  5.5 from the next). Every visual audit carries the last accepted version and one fixed reference set, unnamed, beside
+  the new one. Judge by which set wins and by the faults named, never by a score against an earlier round's. Two rounds
+  without a clear win end it: the lead decides, records what is left and moves on.
+- **A push waits for its tests** (operator agreed, 21 Dec). The `check` hook refuses a push beside tests whose failure
+  would not stop it, and any push while tests of that checkout stand failed (`tested` notes them). `[tests-ok]` with the
+  reason lets one through.
+- A slot is a role, and more open only on the operator's word.
 - **Closing before opening:** a slot takes no new work while its last report is unreviewed or unmerged. A dispatch
   is one plan item, or one step of a large one, sized to finish and report well inside a usage window.
 
@@ -126,7 +102,7 @@ rules check and the compaction line now spend no model tokens and deny nothing.
   on first run. To restore on a new machine or after a lost settings file: merge the block, then run
   `srpss_helpers.py init` (arm at `origin/main`) and `digest`. The hooks:
   - SessionStart with matcher `compact` runs `compact`.
-  - PreToolUse on Agent|SendMessage|Bash|PowerShell runs `check`.
+  - PreToolUse on Agent|SendMessage|Bash|PowerShell runs `check`; PostToolUse on Bash|PowerShell runs `tested`.
   - PostToolUse on Bash|PowerShell runs `push`, only while the doc keeper is on: that block is the separate
     `.claude/hooks/doc_keeper.hooks.settings.json`, merged when the keeper is enabled and removed when it is not.
   - SubagentStop runs `substop` (a helper that ends its turn only to wait on a run is told once to wait in the
@@ -150,7 +126,7 @@ rules check and the compaction line now spend no model tokens and deny nothing.
   with line numbers, rebuilt at each compaction. (`srpss_digest.md`, the memory digest the Haiku check read, is still
   built by `digest` but nothing reads it.)
 - **Rules check (12 Dec, the operator: "remind you of relevant memories/rules you are leaving out"; rebuilt 20 Dec).**
-  The PreToolUse `check` uses no model and denies nothing.
+  The PreToolUse `check` uses no model and denies nothing but an untested push (section 1).
   - An Agent work brief gets the standing rules appended (`CORE_RULES` for every brief, then each `TOPIC_RULES` line
     whose words the brief uses: presets, cadence, reactivity, saver runs, windows, pictures, proof presets and uplift,
     Extruded Bubble, docs, media, worktrees, Linux, `--isolated`), through the hook's `updatedInput`. The helper reads
@@ -499,11 +475,10 @@ defaults, the installer script) are committed and pushed at once, silently.
   compacted twice is retired at its next stop and a fresh successor starts from its journal; long proof sweeps stay
   on the cheap slot. A restricted-tool agent definition (to drop the 58k prefix) was
   not pursued (operator, 29 Nov: no experiments that would be a waste).
-- **Mechanical proof sweeps go to the cheap slot** (lead, 27 Nov). Once a box's design, root cause and fix are done
-  and one take of its proof has passed, running the named commands over the remaining takes, keys and APIs and
-  collecting the figures is mechanical. Hand it, with the branch and journal, to Sonnet 5.5 Medium or Haiku 5.5
-  High. Opus keeps any failure the sweep finds. Turns are the cost (every turn re-reads the context), and a sweep
-  is many turns of little reasoning.
+- **Mechanical proof sweeps go to the cheap slot** (lead, 27 Nov). Once a box's design, root cause and fix are done and
+  one take of its proof has passed, running the named commands over the remaining takes, keys and APIs and collecting
+  the figures is mechanical. Hand it, with the branch and journal, to the Workhorse. Opus keeps any failure the sweep
+  finds. Turns are the cost (every turn re-reads the context), and a sweep is many turns of little reasoning.
 - **No ticket system** (lead, 27 Nov, on the operator's question). The plan as live checklists already acts as the
   ticket store. Agents read only their box: in the 17-27 Nov transcripts, the plan slices read were a few percent of an
   agent's context. An external tracker would put its tool schemas into every turn of every agent and split the one owner

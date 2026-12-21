@@ -1238,7 +1238,10 @@ structure, never authored values:
 - `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
 - `tests/test_waveform_cloth_mirror.py` — the reflective floor's picture of the cloth: drawn only for cloth on a floor
   that reflects (its passes, sizes and the floor's own share), and at true pixels a picture, not a glow (cloth darker
-  than the floor darkens it), on the floor alone, softer with Streak Length.
+  than the floor darkens it), on the floor alone, softer with Streak Length; under cloth alone no reflected light is
+  worked out, and any light of its own brings it back.
+- `tests/test_waveform_cloth.py` — cloth and its folds: curves stay curves, folds stay on the cloth, an even ribbon is
+  left alone.
 - `tests/test_waveform_key_light.py` — the key light's shadow: only a light that is on and stops something casts, what
   lands its shadow in the frame is inside the light's view, the view moves by whole blocks while the camera orbits, and
   Travel Direction mirrors the ribbons and not the light.

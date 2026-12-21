@@ -368,8 +368,8 @@ void main() {
 #ifdef SRPSS_FLOOR_SHADOW
     float blur;
     vec2 there=lightPlace(uShadowLight,vWorldPos).xy;
-    key*=lightSheetsLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,uShadowRead.z,uShadowRead.w,8,blur);
-    key*=lightThreads(uShadowMap,there,blur,4,0.0);
+    float lit=lightSheetsLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,uShadowRead.z,uShadowRead.w,6,blur);
+    if(lit<0.999) key*=lit*lightThreads(uShadowMap,there,blur,4,0.0);   // no pattern where nothing stands in the light
 #endif
     vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;
 #ifdef SRPSS_CLOTH_MIRROR

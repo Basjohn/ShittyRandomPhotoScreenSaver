@@ -163,12 +163,12 @@ def run(output_dir: Path) -> dict[str, object]:
         with_unavailable_state,
     )
 
-    from rendering.quick.bootstrap import start_quick_backend
+    from tools.tool_backend import start_tool_backend
     from tools.native_transition_capture import ensure_application
     from tools.surface_material_capture import NativeHiddenScene
 
     app = ensure_application()
-    backend = start_quick_backend()
+    backend = start_tool_backend()
     output_dir.mkdir(parents=True, exist_ok=True)
     portrait_path = output_dir / "synthetic_portrait.png"
     wide_path = output_dir / "synthetic_wide.png"

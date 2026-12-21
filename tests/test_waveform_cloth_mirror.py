@@ -156,3 +156,23 @@ def test_a_polished_floor_shows_a_picture_of_the_cloth(native_core):
         return float((np.diff((image-dull).sum(-1), axis=1).astype(float)**2).sum())
 
     assert edges(soft) < .7*edges(polished)                                    # Streak Length softens it
+
+
+def _compiled(**settings):
+    """The scene the settings compile to."""
+    from tests.test_waveform_pulse_rim import parameters
+    from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
+
+    values = parameters()
+    values.update({_P + key: value for key, value in settings.items()})
+    return CompiledWaveformSettings(values).base
+
+
+@pytest.mark.parametrize("body, alone", [([1., 1.], True), ([0., 1.], False), ([1., .5], False), ([0., 0.], False)])
+def test_only_cloth_whole_at_both_ends_stands_alone(body, alone):
+    """Cloth that is part light at either end of the music sends light of its own to the floor."""
+    assert _compiled(material_strand_body=body).cloth_alone is alone
+
+
+def test_fold_shade_reaches_the_shadow():
+    assert [_compiled(key_enabled=True, key_layers=share).key.layers for share in (0., .4, 1.)] == [0., .4, 1.]
