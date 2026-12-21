@@ -27,9 +27,11 @@ ORBIT_WIDTH_RANGE = (10., 180.)
 RAISE_KEY, RAISE_RANGE = 'waveform_ribbon_camera_raise', (0., 60.)
 # Frame Shift: how far up the frame the ribbons stand, in shares of the frame's height, the same at every card size. The
 # grounded orbit holds the eye's height, so its pan moves nothing vertically; this slides the finished pose along its own
-# up, eye and aim together. The eye stays SHIFT_EYE_FLOOR above the floor, so a level view has little room for it.
+# up, eye and aim together. The eye stays SHIFT_EYE_FLOOR above the floor, so a level view has little room for it. A
+# vertical pan (a drag) is the same movement on top of it, and both together stay inside SHIFT_MOST.
 SHIFT_KEY, SHIFT_RANGE = 'waveform_ribbon_camera_shift', (-.4, .4)
 SHIFT_EYE_FLOOR = 1.
+SHIFT_MOST = .5
 # Perspective: the finished pose comes in toward the pivot while its lens widens by as much, so what stands at the pivot
 # keeps its size in the frame and only the depth changes: near folds grow, far ones shrink. 0 is the long, flat lens the
 # orbit's 64 to 104 units ask for; at 1 the camera stands this share of its distance away.

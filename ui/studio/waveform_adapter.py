@@ -1057,13 +1057,14 @@ class WaveformStudioAdapter(StudioModeAdapter):
                 return frame
         return evaluator.evaluate(instant, dict(values), exact=False)
 
-    # Tile close-up: the selected ribbon alone, nothing around it (no particles, strands, mist or floor);
-    # the lens factor and pose frame one crest and one trough running across the 3:2 tile (measured, 5 Nov).
+    # Tile close-up: the selected ribbon alone, nothing around it (no particles, strands, mist or floor); a cloth
+    # keeps the light that shades it but casts nothing, and its folds hang level.
+    # The lens factor and pose frame one crest and one trough running across the 3:2 tile (measured, 5 Nov).
     TILE_LENS = 1.1
     TILE_POSE = {"turn": 0.25, "tilt": 0.15, "scene_pan_x": 0.0, "scene_pan_y": 0.0, "scene_scale": 1.0}
     _TILE_OFF = {"sparks_enabled": False, "strands_enabled": False, "bead_enabled": False, "mist_enabled": False,
-                 "key_enabled": False, "camera_raise": 0.0, "camera_shift": 0.0,
-                 "camera_depth": 0.0}
+                 "key_shadow": 0.0, "camera_raise": 0.0, "camera_shift": 0.0, "camera_depth": 0.0,
+                 "gather_sink": 0.0, "gather_arch": 0.0}
     _TILE_ZERO = ("floor_brightness", "floor_reflection")
 
     def tile_values(self, values, object_id):

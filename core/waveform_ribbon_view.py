@@ -13,10 +13,11 @@ import math
 import numpy as np
 from core.settings import framed_camera as fc
 from core.settings.waveform_ribbon_camera import (NEAR, FAR, YAW_SPAN, RAISE_KEY, RAISE_RANGE, SHIFT_KEY, SHIFT_RANGE,
-                                                  SHIFT_EYE_FLOOR, DEPTH_KEY, DEPTH_RANGE, DEPTH_NEAREST)
+                                                  SHIFT_EYE_FLOOR, SHIFT_MOST, DEPTH_KEY, DEPTH_RANGE, DEPTH_NEAREST)
 from core.waveform_ribbon_scene import SPEC
 from core.waveform_ribbon_reach import CONTENT_ABOVE, CONTENT_BELOW, CONTENT_DEPTH
 
+PAN_KEY = SPEC.key('scene_pan_y')
 #: The wet floor's mirror plane: the floor's planar reflection mirrors the scene across y = MIRROR_PLANE_Y. The
 #: floor's own shader draws its plane at y = 0 (``rendering.gl_programs.waveform_ribbon``): the two move together.
 MIRROR_PLANE_Y = 0.
@@ -272,7 +273,7 @@ def raised_pose(axes,eye,degrees):
 def shifted_eye(axes,eye,share,tangent):
     """The eye slid along the pose's up so that what stands at the pivot rises by ``share`` of the frame's height
     (``tangent``: the frame's half height a unit away). 0 returns the eye itself."""
-    share=min(max(float(share),SHIFT_RANGE[0]),SHIFT_RANGE[1])
+    share=min(max(float(share),-SHIFT_MOST),SHIFT_MOST)
     if not share:
         return eye
     up,back=axes[3:6],axes[6:9]
@@ -307,7 +308,8 @@ def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.):
     axes,eye,_=fc.resolve_camera_frame(SPEC,parameters)
     axes,eye=raised_pose(axes,eye,parameters[RAISE_KEY])
     tangents=fc.viewport_tangents(fov,aspect,aperture_scale,SPEC.fov_range)
-    eye=shifted_eye(axes,eye,parameters[SHIFT_KEY],tangents[1])
+    shift=min(max(float(parameters[SHIFT_KEY]),SHIFT_RANGE[0]),SHIFT_RANGE[1])
+    eye=shifted_eye(axes,eye,shift-float(parameters[PAN_KEY]),tangents[1])
     eye,tangents=closer_view(axes,eye,tangents,parameters[DEPTH_KEY])
     right,up,back=(np.asarray(axes[i:i+3]) for i in (0,3,6))
     view=np.identity(4);view[0,:3],view[1,:3],view[2,:3]=right,up,back

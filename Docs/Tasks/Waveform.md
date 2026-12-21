@@ -194,6 +194,13 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
     looking down needs little or none of it.
   - **The music hears the same view from every side**: the pulse's birth edge, the lift's ceiling and Auto-Zoom's bounds
     are read from the camera held at 35 degrees (`heard_view`); Follow Pulse's slide eases away end-on.
+    - **A vertical pan** (a drag up or down, Pan Y in the Studio, Pan Up and Down) did nothing in this mode: the
+      grounded
+    orbit took the height out again. It now slides the picture, on top of Frame Shift and held to half a frame together
+    with it. No shipped preset stores one.
+  - Every new control driven through the real Studio on Shadow Theatre, 21 Dec (Flow's nine, Key Light's seven, Camera's
+    four, the cloth's three, Surface Texture): each changes the picture, and an undo brings the value and the picture
+    back exactly. The material tiles keep the light that shades a cloth.
   - [ ] Judge it moving: Auto Orbit at 180, a held key and a drag, on recorded music; the light through the end-on view.
   - [ ] The key light stays where it is in the world, so from behind a shadow falls away from the camera. Judge whether
     that reads, or whether the light may follow the camera as an option.

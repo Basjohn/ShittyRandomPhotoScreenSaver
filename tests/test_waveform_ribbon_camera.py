@@ -50,7 +50,9 @@ def test_saved_pose_admission_and_render_use_one_above_floor_eye():
                         camera_position=position)
         eye, offset = fc.resolve_from_values(SPEC, values)
         admitted = {**values, SPEC.key('camera_position'): offset}
-        view, matrix, rendered_eye, _ = physical_view(admitted, 1.5)
+        # A vertical pan slides the finished picture, its eye never into the floor; the pose itself has none.
+        assert physical_view(admitted, 1.5)[2][1] >= FLOOR_Y + SPEC.clearance - 1e-12
+        view, matrix, rendered_eye, _ = physical_view({**admitted, SPEC.key('scene_pan_y'): 0.}, 1.5)
         assert rendered_eye == pytest.approx(eye)
         assert rendered_eye[1] >= FLOOR_Y + SPEC.clearance - 1e-12
         assert floor(eye[0], eye[2]) == FLOOR_Y

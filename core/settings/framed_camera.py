@@ -233,9 +233,9 @@ def camera_baseline(spec: FramedCameraSpec, turn: float, tilt: float, scale: flo
         base=grounded_orbit_eye(spec,spec.orbit_distance/max(float(scale),1e-3),turn)
         basis=camera_axes(spec,turn,tilt,eye=base)
         distance=math.hypot(base[0]-spec.pivot[0],base[2]-spec.pivot[2])
-        tangent=tan_half_fov(fov_y_degrees,spec.fov_range)
-        dx,dy=-2.*distance*tangent*float(pan_x),2.*distance*tangent*float(pan_y)
-        return tuple(base[i]+dx*basis[i]+dy*basis[i+3] for i in range(3))
+        # The eye keeps its height here, so a vertical pan is the mode's to draw (Waveform's Frame Shift).
+        dx=-2.*distance*tan_half_fov(fov_y_degrees,spec.fov_range)*float(pan_x)
+        return tuple(base[i]+dx*basis[i] for i in range(3))
     axes = camera_axes(spec, turn, tilt) if axes is None else axes
     right, up, back = axes[:3], axes[3:6], axes[6:9]
     pivot = spec.pivot

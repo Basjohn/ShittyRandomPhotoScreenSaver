@@ -23,7 +23,8 @@ def focused(values):
     tilt=max(SPEC.tilt_range[0],min(SPEC.tilt_range[1],values[SPEC.key('tilt')]))
     target=(*SPEC.pivot,1.)
     target=np.asarray(target);target[1]=fc.grounded_focus_height(SPEC,tilt,eye)
-    view,projection,rendered,lens=physical_view(values,1.5)
+    # The pose itself; a vertical pan slides the finished picture (test_a_vertical_pan_slides_the_picture).
+    view,projection,rendered,lens=physical_view({**values,SPEC.key('scene_pan_y'):0.},1.5)
     np.testing.assert_allclose(rendered,eye,atol=1e-12)
     clip=projection@view@target
     np.testing.assert_allclose(clip[:2]/clip[3],0.,atol=1e-12)
@@ -39,6 +40,22 @@ def test_all_pose_authoring_paths_keep_height_focus_and_annulus_all_the_way_roun
         eye,radius,lens=focused(values)
         offset=fc.admit_camera_parameters(SPEC,values)
         focused({**values,SPEC.key('camera_position'):offset})
+
+
+@pytest.mark.parametrize('raised',(0.,60.))
+def test_a_vertical_pan_slides_the_picture(raised):
+    """A drag down by a share of the frame's height moves what stands at the pivot down by as much, with the lens, the
+    turn and the size as they were (it did nothing until 21 Dec); the eye stays above the floor however far it goes."""
+    def seen(pan,**values):
+        pose={**camera(scene_pan_y=pan,**values),'waveform_ribbon_camera_raise':raised}
+        view,projection,eye,lens=physical_view(pose,1.5)
+        clip=projection@view@np.array((*SPEC.pivot,1.))
+        return clip[:2]/clip[3],clip[3],eye,lens
+    (still,depth,_eye,lens),(moved,near,_,same)=seen(0.),seen(.2)
+    assert still[1]-moved[1]==pytest.approx(.4,abs=1e-6)          # clip space is two frame heights' halves
+    assert moved[0]==pytest.approx(still[0]) and near==pytest.approx(depth) and same==lens
+    for pan in (-.5,.5):
+        assert seen(pan,turn=2.)[2][1]>=1.-1e-9
 
 
 def test_forward_approaches_visibly_and_reverse_has_no_boundary_debt():
