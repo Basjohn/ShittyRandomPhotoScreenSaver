@@ -67,10 +67,13 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
 - [~] **The optional reflective floor was over the limit** (3.16 ms against 2.4). Its cost was not the cloth's mirror
   (about 0.2) but the pass that works out reflected light, 1.43 ms, black where cloth stands alone: cloth has a mirror
   image of its own. It is skipped there now (`light_mirrored`), pixel for pixel the same; mist, strands, sparks, a Bead
-  or ribbons of light bring it back. The new figure is not taken yet.
-- [ ] **Wide cards lose the ribbon** (21 Dec, stills at the operator's card sizes): seen at a slant it climbs out of the
-  top right on 979x409, 1993x437, 2285x409 and 2294x265, quiet passages too, and at 2294x265 it also leaves at the
-  bottom left.
+  or ribbons of light bring it back. Timed after it, two rounds: **1.64 ms**, and Shadow Theatre without it 1.54 to 1.59
+  with the raised light (the shadow 0.25 to 0.26; `cost/20261221_shadow_4k_after`).
+- [~] **Wide cards lost the ribbon** (21 Dec, stills at the operator's card sizes): seen at a slant it climbed out of
+  the top right on every card wider than 16:9. Its slant is a fixed share of the width, so no zoom could help: the view
+  now turns back towards the ribbons as the card widens (`wide_card_pose`), all of it near the front and none from the
+  side, so the orbit still goes all the way round, never twice as fast. Presets seen square on keep every pixel. The
+  loudest crests still touch the top of the widest cards.
 - [ ] **Close out**: `shadow_map_check.py` rerun, key light tests, the casting program's branch sentinel, the operator's
   card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
   Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, the whole suite once.
