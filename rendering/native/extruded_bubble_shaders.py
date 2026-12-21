@@ -276,20 +276,22 @@ def _instanced(text: str, program: str) -> str:
 def sorted_text(fragment: str) -> str:
     """A transparent fragment's sorted pack text: ``SCENE_OIT_GLSL`` replaced by ``_SORTED_GLSL``, its emission moved
     to location 1 and its sphere depth (``gl_FragDepth``) left out, nothing else changed. The core's sorted pass never
-    writes depth; the depth test it keeps decides nothing either way, since nothing before the glass writes the scene's
-    depth (the backdrop and the specks draw with it off, as ``extruded_bubble_program`` declares), so every fragment in
-    the frustum passes against the cleared far plane whichever depth it carries."""
+    writes depth; the depth test it keeps sees the quad's own depth, its sphere's nearest (``sceneSphereQuadDepth``).
+    Only the Kelp Habitat writes depth before the glass: a bubble wholly behind rock or kelp is hidden there, one partly
+    behind it is drawn whole."""
     from rendering.gl_programs.scene3d import SCENE_OIT_GLSL
 
     emission = "layout(location=2) out vec4 Emission;"
     if fragment.count(SCENE_OIT_GLSL) != 1 or fragment.count(emission) != 1:
         raise ValueError("a transparent program's fragment holds SCENE_OIT_GLSL once and its emission at location 2")
     text = fragment.replace(SCENE_OIT_GLSL, _SORTED_GLSL).replace(emission, "layout(location=1) out vec4 Emission;")
-    return _FRAG_DEPTH.sub("", text)
+    return _FRAG_DEPTH.sub("", text).replace(_DEPTH_DECLARED, "")
 
 
 #: A sphere depth write (one statement on its own line), left out of the sorted packs.
 _FRAG_DEPTH = re.compile(r"^[ \t]*gl_FragDepth = [^;\n]*;[ \t]*\n", re.M)
+#: The glass's promise about the depth it writes (early depth rejection), without meaning where it writes none.
+_DEPTH_DECLARED = "layout(depth_greater) out float gl_FragDepth;\n"
 
 
 def unemitted_text(fragment: str) -> str:

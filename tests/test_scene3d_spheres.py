@@ -237,3 +237,77 @@ def test_touching_spheres_join_with_a_smooth_neck_and_none_without_a_blend(scene
     ys, xs = np.nonzero(added)
     junction_x = WIDTH / 2 + (0.0 / 5.0) * WIDTH          # the spheres meet near the image centre column
     assert abs(xs.mean() - junction_x) < WIDTH * 0.08
+
+
+_QUAD_VERTEX = """#version 460 core
+uniform mat4 uProjection;
+uniform vec4 uSphere;       // view-space centre, reach
+uniform int uWhole;         // 1: the whole screen, whatever the sphere
+""" + spheres.SCENE3D_SPHERES_VERTEX_GLSL + """
+void main() {
+    vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+    gl_Position = uWhole == 1 ? vec4(corner, -1.0, 1.0)
+                              : sceneSphereClipCorner(uSphere.xyz, uSphere.w, corner, uProjection);
+}
+"""
+_QUAD_FRAGMENT = """#version 460 core
+uniform mat4 uProjection;
+uniform vec4 uSphere;
+uniform vec2 uTan;
+uniform vec2 uSize;
+out vec4 FragColor;         // drawn at all; the sphere seen here past the near plane; no nearer than its quad
+""" + spheres.SCENE3D_SPHERES_GLSL + """
+void main() {
+    vec3 ray = normalize(vec3((gl_FragCoord.xy / uSize * 2.0 - 1.0) * uTan, -1.0));
+    float tNear, tFar, minT = 0.05 / -ray.z;
+    bool seen = sceneSphereRay(ray, uSphere.xyz, uSphere.w, tNear, tFar) && tFar >= minT;
+    float depth = clamp(sceneSphereDepth(ray * (tNear >= minT ? tNear : tFar), uProjection), 0.0, 1.0);  // as stored
+    FragColor = vec4(1.0, seen ? 1.0 : 0.0, !seen || depth >= gl_FragCoord.z ? 1.0 : 0.0, 1.0);
+}
+"""
+
+
+def test_a_sphere_s_quad_holds_all_of_it_and_nothing_off_screen_costs_the_screen(scene):
+    """A sphere crossing the near plane drew a full-screen quad: beads level with the eye but far to its side, hundreds
+    in a full scene, were each tested at every pixel (21 Dec). The quad now bounds the part past the near plane: every
+    pixel that sees the sphere is still in it, none of them nearer than the quad stands (``depth_greater``)."""
+    from rendering.quick.render.gl_resources import compile_program
+
+    rng = np.random.default_rng(21)
+    crossing = [(*rng.uniform(-0.6, 0.6, 2), rng.uniform(-0.35, 0.15), rng.uniform(0.02, 0.5)) for _ in range(120)]
+    ahead = [(*rng.uniform(-3.0, 3.0, 2), rng.uniform(-8.0, -0.6), rng.uniform(0.01, 1.2)) for _ in range(60)]
+    beside = [(8.0, 0.5, -0.05, 0.04), (-6.0, -2.0, -0.06, 0.05), (0.3, 7.0, -0.04, 0.03), (-0.5, -9.0, 0.0, 0.08)]
+    program = compile_program(_QUAD_VERTEX, _QUAD_FRAGMENT, label="sphere quad test")
+    try:
+        assert scene.capture.context.makeCurrent(scene.capture.surface)
+        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, scene.capture.fbo)
+        gl.glViewport(0, 0, WIDTH, HEIGHT)
+        gl.glDisable(gl.GL_DEPTH_TEST)
+        gl.glUseProgram(program)
+        u = lambda name: gl.glGetUniformLocation(program, name)
+        tan = math.tan(FOV / 2)
+        gl.glUniformMatrix4fv(u("uProjection"), 1, gl.GL_FALSE, _projection())
+        gl.glUniform2f(u("uTan"), tan * WIDTH / HEIGHT, tan)
+        gl.glUniform2f(u("uSize"), WIDTH, HEIGHT)
+        gl.glBindVertexArray(scene.capture.vao)
+
+        def picture(sphere, whole):
+            gl.glClearColor(0, 0, 0, 0)
+            gl.glClear(gl.GL_COLOR_BUFFER_BIT)
+            gl.glUniform4f(u("uSphere"), *sphere)
+            gl.glUniform1i(u("uWhole"), whole)
+            gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
+            raw = gl.glReadPixels(0, 0, WIDTH, HEIGHT, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
+            return np.frombuffer(bytes(raw), dtype=np.uint8).reshape(HEIGHT, WIDTH, 4) > 0
+
+        seen_near = 0
+        for sphere in crossing + ahead:
+            own, whole = picture(sphere, 0), picture(sphere, 1)
+            assert (own[..., 1] == whole[..., 1]).all(), sphere      # nothing of it is lost
+            assert (own[..., 2] | ~own[..., 0]).all(), sphere        # none of it nearer than the quad
+            seen_near += int(whole[..., 1].any()) if sphere in crossing else 0
+        assert seen_near > 20                                        # the crossing ones are really on screen
+        for sphere in beside:
+            assert not picture(sphere, 1)[..., 1].any() and not picture(sphere, 0)[..., 0].any(), sphere
+    finally:
+        delete_program(program)

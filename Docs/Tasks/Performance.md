@@ -313,6 +313,12 @@ is historical. Separate runs do not establish the cause of the difference.
       outside. Not the fix: no transitions while fullscreen (operator, 19 Dec). The run's other stalls are settled
       (Arrange, the Feeds-closing save and new rows, Settings opening, the exit census; 5f7b66476). Analysis:
       `.artifacts/evidence/performance/stall_hunt/xfade_gpu.py <trace.bin>`.
+- [ ] **Beside a game (the operator's run, 21 Dec, a Switch 2 emulator over Kelp display-wide at 4K, RTX 4090):** the
+      saver held 90 fps for the ten minutes the two ran together (about 20 s at 65 fps, one 0.42 s gap, as the emulator
+      started); the card read mostly 60-85 % by the driver, 224-304 W, against 33-43 % and 195-220 W for Kelp alone and
+      86 W for the card-sized visualizer. The emulator's own frame rate is not in our logs. Kelp display-wide is about a
+      third of a 4090, so a card a third as fast has nothing left for a game (an estimate), and nothing makes the
+      Dashboard back off when one starts. Whether it should is the operator's decision.
 - [ ] **Extruded Bubble's glass run at 4K: 4.5 ms median, 14.4 ms p90 where the bubbles come close (found 19 Dec, the
       upscaler placement).** The near-gate take re-recorded through the Vulkan identity route with code variant a (Kelp
       Habitat on; every earlier Extruded Bubble cost had it off, the identity run drew Vulkan-only controls off),
@@ -322,20 +328,24 @@ is historical. Separate runs do not establish the cause of the difference.
       it at the median and 14.4 ms at p90; over 1200-1440 the same run is 0.7 ms. The opaque scene run (kelp, rock,
       backdrop, specks) is a steady 2.64 ms, the shafts 0.67. Next: which stream and what per-fragment work makes the
       near frames' glass cost (overdraw of large near shells, per-sample shading at 2x, the refraction reads), each
-      change lossless and pixel-proven as the defocus cull was; First candidate (read 19 Dec): the glass fragments write
-      `gl_FragDepth` (`extruded_bubble_glass_glsl.py`, every path, for the depth test against the Kelp Habitat), which
-      turns off early depth rejection for the whole run, and the quad rasterises at a fixed window depth 0.5
-      (`sceneSphereClipCorner`, clip z 0). Placing the quad at its sphere's nearest depth (`depth - reach`; 0 when the
-      sphere crosses the near plane) and declaring `layout(depth_greater) out float gl_FragDepth` keeps every written
-      depth at or beyond the rasterised one, so the hardware rejects early exactly the fragments the late test rejects:
-      pixel-identical by construction, worth something only where shells stand behind kelp or rock (the open water
-      writes no depth), and the spike frames' near shells may be in front of everything; measure before building. Live
-      on 21 Dec (defocus cull, VRS and DLSS in) Soft Focus display-wide is 3.8 ms median, p95 4.6, with music and Auto
-      Rotate, a third of a 90 Hz frame. What is left that costs no pixel, by the orbit take's units: this depth
-      candidate (shells 0.88 ms, 2.43 p90) and the shafts' march through empty light grid (0.71 ms). The probe's six
-      faces and prefilter (about 0.5 ms) and the kelp's light sweep (0.33 ms) are redrawn each frame because water and
-      kelp move: drawing them less often changes pixels, so it needs sheets. A primitive that touches Extruded Bubble is
-      measured on this take before and after, unit by unit, and presets that do not use it must not move.
+      change lossless and pixel-proven as the defocus cull was; **Done 21 Dec, both pixel-identical** (1,380 frames of
+      six Auto Rotate takes byte-equal: Kelp, Night Water, Ember Drift, native and DLSS;
+      `.artifacts/evidence/performance/hidden_bubbles`): (1) a sphere crossing the near plane drew a full-screen quad,
+      so every microbubble level with the eye, however far to its side, was tested at every pixel (made to blend, the
+      beads cost 11.6 ms); its quad now bounds only the part past the near plane (`sceneSphereClipCorner`). (2) A quad
+      stands at its sphere's nearest depth and the glass declares `depth_greater`, so what lies behind rock or kelp is
+      refused before it is shaded. What it saves follows how many dots are level with the eye: native 4K frames of Night
+      Water 5.9 to 5.6 ms and Ember Drift 8.7 to 8.0 (6-8 %), the 19 Dec Kelp fixture 1.9 to 0.19 ms (p90 of the frame
+      11.3 to 8.8), Kelp Soft Focus live nothing at the median (2.6-2.7 ms both). Tried and left out: skipping the
+      ordinary bead look that Atmosphere of a half and more replaces whole (three runs each way overlap; it also moves
+      about 3 pixels in 8.1 million by one level, the compiler's rounding). Live on 21 Dec (defocus cull, VRS and DLSS
+      in) Soft Focus display-wide is 3.8 ms median, p95 4.6, with music and Auto Rotate, a third of a 90 Hz frame. What
+      is left that costs no pixel: the shafts' march through empty light grid (0.71 ms by the orbit take's units), and
+      the opaque scene run (kelp, rock, backdrop: 2.3 of 5.4 ms on the Soft Focus take, native 4K), which draws leaves
+      before the rock that hides some of them: measure the order before changing it. The probe's six faces and prefilter
+      (about 0.5 ms) and the kelp's light sweep (0.33 ms) are redrawn each frame because water and kelp move: drawing
+      them less often changes pixels, so it needs sheets. A primitive that touches Extruded Bubble is measured on this
+      take before and after, unit by unit, and presets that do not use it must not move.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
   EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before Melt Pool (step

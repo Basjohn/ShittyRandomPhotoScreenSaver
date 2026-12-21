@@ -54,17 +54,34 @@ SCENE3D_SPHERES_GLSL = """
 float sceneNearCircle(float frontDepth, float focus, float aperture, float pixelScale) {
     return pixelScale * (aperture / 3.0) * max(focus - frontDepth, 0.0) / max(frontDepth, 2.5);
 }
-// Conservative pinhole bounds, including near-plane/eye-inside spheres. A near
-// crossing uses a full-screen quad; actual intersections/depth reject empty pixels.
+// Conservative pinhole bounds, including near-plane/eye-inside spheres; actual
+// intersections/depth reject empty pixels.
+// The quad stands at the reach's nearest depth, a hair nearer for rounding (at the near plane when the reach crosses
+// it): no nearer than that is any depth its fragments write, so a fragment that declares ``depth_greater`` is refused
+// before it is shaded wherever something solid stands in front of the whole sphere.
+float sceneSphereQuadDepth(float depth, float reach, mat4 projection) {
+    float nearest = (depth - reach) * 0.9999;
+    if (nearest <= 0.05) return -1.0;
+    vec4 clip = projection * vec4(0.0, 0.0, -nearest, 1.0);
+    return clamp(clip.z / clip.w, -1.0, 1.0);
+}
 vec4 sceneSphereClipCorner(vec3 centre, float reach, vec2 corner, mat4 projection) {
     float depth = -centre.z;
     if (reach <= 0.0 || depth + reach <= 0.05) return vec4(2.0, 2.0, 2.0, 1.0);
-    if (depth - reach <= 0.05) return vec4(corner, 0.0, 1.0);
+    if (depth - reach <= 0.05) {
+        // Only what lies past the near plane is ever drawn: the box round that part, so a sphere level with the eye but
+        // far to its side covers nothing (as a full-screen quad, hundreds of such beads were tested at every pixel).
+        vec2 side = centre.xy + corner * (reach * 1.001 + 1e-5);
+        vec2 atNear = side / 0.0499, atFar = side / ((depth + reach) * 1.001);
+        vec2 slope = mix(min(atNear, atFar), max(atNear, atFar), step(0.0, corner));
+        return vec4(clamp(slope * vec2(projection[0][0], projection[1][1]) - projection[2].xy, vec2(-1.0), vec2(1.0)),
+                    -1.0, 1.0);
+    }
     float denominator = depth * depth - reach * reach;
     vec2 root = sqrt(max(centre.xy * centre.xy + denominator, vec2(0.0)));
     vec2 slopes = (centre.xy * depth + corner * reach * root) / denominator;
     vec2 ndc = slopes * vec2(projection[0][0], projection[1][1]) - projection[2].xy;
-    return vec4(clamp(ndc, vec2(-1.0), vec2(1.0)), 0.0, 1.0);
+    return vec4(clamp(ndc, vec2(-1.0), vec2(1.0)), sceneSphereQuadDepth(depth, reach, projection), 1.0);
 }
 vec3 sceneSphereCorner(vec3 centre, float radius, float blur, vec2 corner) {
     float reach = radius + max(blur, 0.0);

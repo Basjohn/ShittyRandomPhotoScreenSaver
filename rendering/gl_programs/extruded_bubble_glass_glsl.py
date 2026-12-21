@@ -77,6 +77,10 @@ void main() {
 BUBBLE_FRAGMENT_BODY = (""
                    + SCENE3D_SPHERES_GLSL + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + SCENE3D_PROBE_GLSL + COMMON
                    + SHADE_GLSL + """
+#ifndef NEAR_LAYER
+// No fragment lies nearer than its quad (``sceneSphereClipCorner``): what stands behind rock or kelp is never shaded.
+layout(depth_greater) out float gl_FragDepth;
+#endif
 in vec2 vCorner;
 flat in vec4 vSphere;
 flat in float vBlur;
@@ -322,6 +326,10 @@ void main() {
 """
 CLUSTER_FRAGMENT_BODY = (SCENE3D_SPHERES_GLSL + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + SCENE3D_PROBE_GLSL + COMMON
                     + SHADE_GLSL + """
+#ifndef NEAR_LAYER
+// No fragment lies nearer than its quad (``sceneSphereClipCorner``): what stands behind rock or kelp is never shaded.
+layout(depth_greater) out float gl_FragDepth;
+#endif
 in vec3 vView;
 flat in vec4 vSpheres[3];
 flat in vec4 vBound;
