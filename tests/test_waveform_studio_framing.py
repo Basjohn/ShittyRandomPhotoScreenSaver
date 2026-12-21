@@ -46,7 +46,9 @@ def studio_frame_presentation(slot, extent):
 
 
 def visible_world(frame, presentation):
-    """(horizontal tangent, vertical tangent, world-x span, world-y span) at the camera pivot."""
+    """(half width, half height, world-x span, world-y span, crests) of the world shown at the camera pivot. The first two
+    are the lens tangents times the pivot's distance: Perspective brings the camera in and widens the lens to match, less
+    on a very wide card (the framed view's widest lens), so the lens alone does not say how much world shows."""
     from core.settings.framed_camera import spec_for_mode
     from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
     from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
@@ -68,7 +70,8 @@ def visible_world(frame, presentation):
         ndc = projected[:, axis] / np.where(np.abs(w) > 1e-9, w, np.nan)
         inside = samples[(w > 0) & (np.abs(ndc) <= 1.0)]
         return float(inside.max() - inside.min()) if inside.size else 0.0
-    return float(lens[0]), float(lens[1]), span(0), span(1), visible_crests(frame, clip)
+    away = -float((view @ np.append(pivot, 1.0))[2])
+    return float(lens[0])*away, float(lens[1])*away, span(0), span(1), visible_crests(frame, clip)
 
 
 def visible_crests(frame, clip) -> int:

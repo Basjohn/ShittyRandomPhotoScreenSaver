@@ -10,6 +10,8 @@ from core.ribbon_strand_cohorts import COHORT_BYTES
 from core.ribbon_strand_cohorts import COHORT_ROWS
 from core.ribbon_style import RibbonMaterial
 from rendering.gl_programs.mist import FOG_OFF
+from rendering.gl_programs.ribbon import CLOTH_STATIONS
+from rendering.gl_programs.ribbon import CLOTH_STRIPS
 from rendering.gl_programs.ribbon import RIBBON_BODY_FRAGMENT
 from rendering.gl_programs.ribbon import RIBBON_FRAGMENT
 from rendering.gl_programs.ribbon import RIBBON_LIGHT_FRAGMENT
@@ -84,13 +86,14 @@ def _sweep_axis(value):
     length = math.hypot(*scaled)
     return tuple(v/length for v in scaled)
 
-def _continuation_draw_ranges(packet, continuation, frame_x, cross_divisions):
+def _continuation_draw_ranges(packet, continuation, frame_x, cross_divisions, stations=8):
     """Cull draw intervals only; retain original gl_VertexIDs and tessellation.
 
     The monotone B-spline's exact axial station boundaries can be searched from
     a few ring controls. Neither the packet nor any world-space field changes.
     Endpoint strips keep their original endpoint-anchored quadratic lattice;
     inverse lattice coordinates skip only intervals wholly outside the view.
+    ``stations``: the most the draw takes from knot to knot (``CLOTH_STATIONS`` for a curled sheet).
     """
     x0,x1,budget=continuation
     if (not all(math.isfinite(v) for v in (x0,x1,frame_x)) or x1<x0
@@ -104,6 +107,7 @@ def _continuation_draw_ranges(packet, continuation, frame_x, cross_divisions):
         count,start,capacity,subdivisions=int(path[0,0]),int(path[1,1]),int(path[1,2]),int(path[0,1])
         if not 3<=count<=capacity or not 1<=subdivisions<=8:
             raise ValueError('Continuation needs at least three monotone cloth controls')
+        subdivisions=min(subdivisions,stations)
         def axial(index):
             return float(path[4+((start+index)%capacity)*KNOT_ROWS,0])
         first,last=axial(0),axial(count-1)
@@ -156,14 +160,14 @@ class RibbonValues:
         self._strand_bounds_payload=None
         self._strand_bounds=(0.,0.)
 
-    def draw_ranges(self,packet,continuation,frame_x,cross_divisions):
+    def draw_ranges(self,packet,continuation,frame_x,cross_divisions,stations=8):
         """``_continuation_draw_ranges`` of this packet, computed once per payload and query."""
         if packet.payload is not self._ranges_payload:
             self._ranges_payload,self._ranges=packet.payload,{}
-        key=(tuple(continuation),frame_x,cross_divisions)
+        key=(tuple(continuation),frame_x,cross_divisions,stations)
         ranges=self._ranges.get(key)
         if ranges is None:
-            ranges=self._ranges[key]=_continuation_draw_ranges(packet,continuation,frame_x,cross_divisions)
+            ranges=self._ranges[key]=_continuation_draw_ranges(packet,continuation,frame_x,cross_divisions,stations)
         return ranges
 
     def ribbon(self, packet, mvp, *, shading, viewport=None, diagnostic=0, view=None, material=None, age_fade=None,
@@ -194,14 +198,15 @@ class RibbonValues:
             raise ValueError('Rebased MVP exceeds float32 range')
         shaded = None
         material = material or RibbonMaterial()
-        cross_divisions = 8 if material.cross_curve > 0 else 1
+        curls = material.strand_body > 0 and material.cross_curve > 1e-3        # the vertex stage's clothCurls
+        cross_divisions,stations = (CLOTH_STRIPS,CLOTH_STATIONS) if curls else (1 if material.cross_curve <= 0 else 8,8)
         axis = _sweep_axis(sweep_axis)
         if continuation is not None and axis!=(1.,0.,0.):
             raise ValueError('Continuation requires the monotone world-x cloth sweep')
         ranges=None
         if continuation is not None:
             frame=origin+np.asarray(mist_frame,float)
-            ranges=self.draw_ranges(packet,continuation,float(frame[0]),cross_divisions)
+            ranges=self.draw_ranges(packet,continuation,float(frame[0]),cross_divisions,stations)
         if shading != 'diagnostic':
             shaded = self.material(view, translate, material)
             shaded['uAge'] = (0., 0., 0., 0.)
@@ -222,12 +227,12 @@ class RibbonValues:
             shaded['uViewport'] = tuple(float(v) for v in viewport)
         values = {}
         values['uMvp'] = tuple(matrix.flatten(order='F'))
-        values['uSurface'] = (material.cross_curve, float(cross_divisions))
+        values['uSurface'] = (material.cross_curve, float(cross_divisions), material.strand_body)
         values['uSweepAxis'] = axis
         _floor_give_values(values, floor_give, origin+np.asarray(mist_frame, float))
         if shading == 'light':_pulse_rim_values(values, pulse_rim)
         body,span,extensions=(ranges if ranges is not None else
-            ((0,packet.vertices*cross_divisions),None,()))
+            ((0,self._strip_vertices(packet,stations)*cross_divisions),None,()))
         drawn=body[1]
         if continuation is not None:
             # One draw (N5.4): the culled body, then each extension, as consecutive vertex ranges.
@@ -246,6 +251,12 @@ class RibbonValues:
         else:
             values.update(shaded)
         return values, drawn
+
+    @staticmethod
+    def _strip_vertices(packet, stations):
+        """The packet's vertices, one strip across, with at most ``stations`` from knot to knot."""
+        held=int(np.frombuffer(packet.payload,np.float32,2)[1])
+        return packet.vertices//held*min(held,stations)
 
     def strand_bounds(self, strand_births):
         """The strand cohorts' (length, reach) bounds of these births, found once per payload."""
@@ -277,7 +288,7 @@ class RibbonValues:
         u = {}
         u['uMvp'] = tuple(matrix.astype(np.float32).flatten(order='F'))
         u['uSweepAxis'] = sweep_axis
-        u['uSurface'] = (material.cross_curve,1.)
+        u['uSurface'] = (material.cross_curve,1.,material.strand_body)
         clock = (float(now) - float(packet.coordinate_origin), float(packet.coordinate_origin) % 1000.)
         if strays is None:
             u['uSpark'] = (float(sparks.per_knot), sparks.lifetime, sparks.drift, sparks.rise)

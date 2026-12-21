@@ -25,6 +25,9 @@ layout(std140, binding = 18) uniform WaveformFloor {
     int uSpecMode;
     vec3 uForward;
     vec2 uFloorGiveLook;
+    vec3 uKey;
+    mat4 uShadowLight;
+    vec4 uShadowRead;
     int uFloorCache;
     vec4 uFieldOrigin;
     float uFieldSide;

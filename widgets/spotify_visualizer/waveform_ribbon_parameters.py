@@ -4,8 +4,8 @@ from dataclasses import fields, is_dataclass, replace
 from types import MappingProxyType
 from collections.abc import Mapping
 from core.ribbon_style import RibbonMaterial, RibbonSparks, RibbonStrays
-from core.waveform_ribbon_scene import BeadLook, Recipe, Flow
-from core.waveform_ribbon_dynamics import HybridControls, PulseControls
+from core.waveform_ribbon_scene import BeadLook, Recipe, Flow, KeyLight, key_light_direction
+from core.waveform_ribbon_dynamics import Gather, HybridControls, PulseControls
 from core.waveform_ribbon_beads import BeadControls
 from core.waveform_ribbon_authoring import TARGETS, admit_routing, admit_ribbons, admit_palette, sensitive_routing
 from core.ribbon_bursts import RibbonAccentControls
@@ -85,7 +85,17 @@ class CompiledWaveformSettings:
                                float(read('bead_echo_spacing')),bool(read('bead_idle')),
                                float(read('bead_idle_speed')),
                                float(read('bead_breathing_amount')) if read('bead_breathing') else 0.)
-                  if read('bead_enabled') else None)
+                  if read('bead_enabled') else None,
+            gather=Gather(*(float(read(key)) for key in ('gather','gather_open','gather_spacing','gather_turn','gather_sink',
+                                                         'gather_variety','gather_lean','gather_fan',
+                                                         'gather_arch'))))
+        # The scene's alone, set once the dynamics have theirs: an edit of the light replays nothing in the Studio.
+        light=float(read('key_light')) if read('key_enabled') else 0.
+        self.base=replace(self.base,key=detached(KeyLight(
+            light=tuple(light*v for v in linear_colour(read('key_colour'))),
+            direction=key_light_direction(read('key_turn'),read('key_height')),
+            shadow=float(read('key_shadow')),softness=float(read('key_softness')),
+            map_size={'Low':(1024,512),'Medium':(2048,1024),'High':(4096,2048)}[str(read('quality'))])))
 
     def _scene_plan(self):
         """What scene() reads from the immutable settings, resolved once per compiled configuration: each driven
@@ -113,6 +123,8 @@ class CompiledWaveformSettings:
                dict(glow_limit=float(read('floor_glow_limit')),hue=float(read('floor_colour')),
                     hot=(float(read('floor_contrast')),*self.base.floor.hot[1:]),
                     light_reach=float(read('floor_light_reach')),light_far=float(read('floor_light_far')),
+                    contrast=self.base.floor.contrast*float(read('floor_texture')),
+                    shading=self.base.floor.shading*float(read('floor_texture')),
                     give=float(read('floor_give'))))
         sparks=tuple(span(key) for key in ('spark_size','spark_lifetime','spark_drift','spark_rise','spark_light',
                                            'spark_white')) if read('sparks_enabled') else None

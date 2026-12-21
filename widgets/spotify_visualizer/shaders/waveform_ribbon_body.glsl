@@ -1,6 +1,6 @@
 layout(std140, binding = 18) uniform RibbonDraw {
     vec4 uFloorGive;
-    vec2 uSurface;
+    vec3 uSurface;
     vec3 uSweepAxis;
     vec3 uFloorContact;
     vec3 uFloorGiveFrame;
@@ -25,6 +25,9 @@ layout(std140, binding = 18) uniform RibbonDraw {
     vec3 uGlow;
     vec4 uLattice;
     vec2 uLatticeTone;
+    vec4 uWeave;
+    vec3 uKey;
+    vec3 uKeyWay;
     vec4 uGradeStops[6];
     vec4 uGrade;
     vec4 uMist;
@@ -125,8 +128,33 @@ void sceneTransparent(vec3 premultiplied, float alpha, float viewDepth) {
     SceneAccum = vec4(premultiplied, alpha) * weight;
     SceneReveal = vec4(alpha);
 }
-layout(location=2) out vec4 Emission;
 
+
+const vec2 CLOTH_AXIS=vec2(-2.0,0.0);
+const float CLOTH_STEPS=2048.0;  // steps a unit of depth in the nearest sheet's picture
+#define clothBefore() (dot(uViewZ,vec4(vWorld,1.0))-dot(uViewZ,vec4(vWorld.x,CLOTH_AXIS,1.0)))
+
+const float CLOTH_EVENS=200.0;    // halvings of the threads' contrast a unit behind the nearest sheet
+// How much of its threads a sheet standing `before` the axis draws: all of them where it is the nearest or the nearest is
+// open there. 1 where the program draws no such picture.
+#ifdef SRPSS_CLOTH_FRONT
+layout(binding = 12) uniform sampler2D uClothFront;   // the nearest sheet, in the card's pixels, rows up
+float clothThreads(float before, vec2 targetPx) {
+    float front=texelFetch(uClothFront,ivec2(srpssGlFragPixel(targetPx)),0).r;
+    float behind=max(floor(front)/CLOTH_STEPS-before-0.004,0.0);
+    return mix(1.0,exp2(-CLOTH_EVENS*behind),min(fract(front)/0.96,1.0));
+}
+#else
+float clothThreads(float before, vec2 targetPx) { return 1.0; }
+#endif
+
+void clothTransparent(vec3 premultiplied, float alpha, float before) {
+    float weight=exp2(clamp(7.0*before,-12.0,11.0));
+    weight=min(weight,2048.0/max(1.0,max(max(premultiplied.r,premultiplied.g),premultiplied.b)));
+    SceneAccum=vec4(premultiplied,alpha)*weight;
+    SceneReveal=vec4(alpha);
+}
+layout(location=2) out vec4 Emission;
 
 layout(location = 0) in vec3 vWorld;
 layout(location = 1) in vec3 vNormal;
@@ -136,10 +164,11 @@ layout(location = 4) in float vEmission;
 layout(location = 5) in float vLocal;
 layout(location = 6) in float vCoverage;
 layout(location = 7) in float vExpanded;
-layout(location = 8) in float vFaceScale;
-layout(location = 9) flat in vec4 vColour;
-layout(location = 10) flat in vec4 vColourB;
-layout(location = 11) in vec4 vTint;
+layout(location = 8) in float vFaceScale;        // a widened sheet's share of its face-on width; a curled one's slant to the picture
+layout(location = 9) centroid in vec2 vFacing;     // x the same inside its own triangle: at a pixel's middle, past a sliver's edge, it ran on beyond 0
+layout(location = 10) flat in vec4 vColour;
+layout(location = 11) flat in vec4 vColourB;       // rgb, the ribbon's number
+layout(location = 12) in vec4 vTint;
         // local -> view-space z (row 2 of the rebased view matrix)
           // local eye
           // half-width (across units), light, path-length cap, minimum on-screen width (px)
@@ -153,6 +182,10 @@ layout(location = 11) in vec4 vTint;
          // local bloom share, white-hot share, local musical highlight admission
       // spacings across the width, spacings per phase unit (whole), half-width (spacings), light
   // musical gain above the quiet emission, share sent to the bloom
+        // the sheet as cloth of its strands (0: an even sheet), how open the spaces between them are,
+                            // the key light's sheen on them, how much of that pattern the sheets past the first keep
+          // the key light (linear), black without one
+       // the way it travels, in this frame
 
 // World colour grade (a preset look): up to GRADE_STOPS colour nodes at ascending positions across a world-x range,
 // and the share they take of the ribbon's own colour. Share 0 leaves every ribbon its own colours. Between two nodes
@@ -311,10 +344,14 @@ float viewDepth() { return -dot(uViewZ,vec4(vWorld,1.0)); }
 // A thin emissive translucent sheet seen at an angle: light and optical depth grow with the path through it,
 // 1/|N.V| (capped), while its projected width shrinks by the same factor, so light per unit length is conserved.
 // A fixed "grazing" boost instead lit the whole near-edge-on stretch as one flat neon band.
+     // as the vertex stage reads it
+// How far the sheet faces the viewer here (below 0: its back). A curled one is judged as it is drawn: by the eye's own ray
+// its lit side changed along a line across the open sheet.
+float facingViewer() {
+    return uSurface.z>0.0 && uSurface.x>1e-3?vFaceScale:-dot(normalize(vNormal),normalize(vWorld-uEye));
+}
 float pathLength() {
-    vec3 n=normalize(vNormal);
-    vec3 view=normalize(vWorld-uEye);
-    float path=min(1.0/max(abs(dot(n,view)),1e-4),max(uRim.z,1.0));
+    float path=min(1.0/max(abs(facingViewer()),1e-4),max(uRim.z,1.0));
     return mix(path,vFaceScale,clamp(vExpanded,0.0,1.0));
 }
 // MSAA shades a covered sample at the pixel centre, which on an edge-on sliver lies far outside the triangle:
@@ -328,15 +365,201 @@ float ageFade() {
     float fadeOut=uAge.w>0.0?1.0-smoothstep(uAge.z-uAge.w,uAge.z,age):1.0;
     return fadeIn*fadeOut;
 }
+// The sheet as cloth (uWeave.x): strands with a thickness of their own, more of them than space. Along `slant` (1 square
+// to the sheet, more at a slant) the strands close over the spaces beside them, as a blind's slats do.
+const float STRAND_HALF=0.25;
+float weaveAcross(float across) { return ribbonStrandCoordinate(across,vPhase,uStrands.w,uBody.w,uTone.z)*uStrands.x; }
+// The open share at a point, seen `w` spacings wide, with soft edges. Two sheets' patterns seen through each other beat in
+// rings as the folds move, so the first ribbon alone is gauze: the others are close cloth, `kept` as open and with no
+// pattern to their spaces.
+float weaveSpace(float x, float w, float slant, float kept) {
+    float closed=min(2.0*STRAND_HALF*slant,1.0);
+    float open=1.0-strandCoverage(x,0.5*closed,max(1.25*w,0.18));   // the exact share over the pixel, a little wide
+    return vColourB.a<0.5?open:(1.0-closed)*kept;
+}
+float weaveOpen(float x, float w, float slant, float kept) { return weaveSpace(x,w,slant,kept)*uWeave.y; }
+// The share of the body standing there: strands and rims whole, the spaces between them let the rest through.
+float weaveCover(float across, float slant, float blur, float kept) {
+    float x=weaveAcross(across), wa=max(fwidth(across)*blur,1e-5);
+    float rims=max(rimCoverage(across,max(2.0*uRim.x,1.5*wa),wa),rimCoverage(1.0-across,max(2.0*uRim.x,1.5*wa),wa));
+    return 1.0-weaveOpen(x,max(fwidth(x)*blur,1e-4),slant,kept)*(1.0-clamp(rims,0.0,1.0))*uWeave.x;
+}
+// The sheet's own outline, faded in over its last pixels, at its cut edges and where it folds away from the eye (there
+// the squared slant grows evenly from 0 on the outline inwards). The scene's samples cannot smooth it: a pale floor is so
+// far above white that a pixel half covered by dark cloth still shows white. So the fade is shaped for what is seen; at a
+// fold two layers end on one line, and each takes half of it.
+const float FOLD_PIXELS=2.2, EDGE_BODY=1.7, EDGE_LIGHT=1.7;
+vec2 weaveFade(float across) {   // the share left at the point: x at its cut edges, y at its folds, even steps a pixel
+    // How far inside the fold's outline, in pixels: an arc of radius r seen at a slant s stands r*s*s/2 from it. (Taken from
+    // the slant's change from pixel to pixel it was a different guess a triangle, and frayed the outline.)
+    float inside=0.5*vFacing.y*vFacing.x*vFacing.x;
+    return vec2(clamp(min(across,1.0-across)/clamp(2.2*fwidth(across),1e-5,0.3),0.0,1.0),
+                clamp((inside-0.25)/FOLD_PIXELS,0.0,1.0));
+}
+float weaveOutline(float across) {
+    vec2 gone=1.0-weaveFade(across);
+    return 1.0-max(pow(gone.x,EDGE_BODY),pow(gone.y,0.5*EDGE_BODY))*uWeave.x;
+}
+// The light painted on the cloth fades the other way: a rim is far brighter than what it borders, so half of it still
+// looks whole, and its outer side was a row of steps. Fading much faster than the body left a black fringe over a sheet
+// behind.
+float weaveLightOutline(float across) {
+    vec2 left=weaveFade(across);
+    return mix(1.0,min(pow(left.x,EDGE_LIGHT),pow(left.y,0.5*EDGE_LIGHT)),uWeave.x);
+}
 vec3 ribbonColour() {
     vec3 own=mix(mix(vColour.rgb,vColourB.rgb,acrossClamped()),vTint.rgb,clamp(vTint.a,0.0,1.0));
     return graded(own,vWorld.x+uMistOrigin.x);
+}
+
+layout(std430,binding=2) readonly buffer PulseRimField { float pulseRimSamples[]; };
+       // field edge x (history axis), inverse covered length, strength (0: off), tap spread (u)
+  // inverse reference field level, response ceiling
+const int PULSE_RIM_SAMPLES=385;
+float pulseRimTap(float u) {
+    // Every index stays inside the bound buffer whatever its size (no robust buffer access).
+    int last=min(PULSE_RIM_SAMPLES,pulseRimSamples.length())-1;
+    float s=u*float(PULSE_RIM_SAMPLES)-0.5;
+    float i=floor(s);
+    int a=clamp(int(i),0,last), b=clamp(int(i)+1,0,last);
+    return mix(pulseRimSamples[a],pulseRimSamples[b],s-i);
+}
+float pulseRimField(float x) {
+    float u=(x-uPulseRim.x)*uPulseRim.y;
+    return 0.25*pulseRimTap(u-uPulseRim.w)+0.5*pulseRimTap(u)+0.25*pulseRimTap(u+uPulseRim.w);
+}
+float pulseRimResponse(float x) {
+    float level=max(pulseRimField(x),0.0)*uPulseRimShape.x;
+    return uPulseRimShape.y*tanh(level*level/uPulseRimShape.y);
+}
+
+// A strand's lit ridge: bright along its middle, dark beside it, its average once a pixel holds a whole one.
+float weaveRidge(float x, float w) {
+    float d=clamp(abs(fract(x)-0.5)/STRAND_HALF,0.0,1.0);
+    return mix(0.3+0.9*pow(1.0-d*d,2.0),0.6,smoothstep(0.15,0.45,w));
+}
+// All of it at this point; `net` its woven net's part.
+vec3 ribbonLight(out vec3 net) {
+    float across=acrossClamped();
+    float x=ribbonStrandCoordinate(across,vPhase,uStrands.w,uBody.w,uTone.z)*uStrands.x;
+    float w=max(fwidth(x),1e-4);
+    float hash=strandHash(floor(x));
+    float strength=mix(0.55+0.45*hash,0.08+2.1*hash*hash,uBody.z);
+    // Once unresolved, preserve the average emitted energy instead of hashing whichever line the pixel lands on.
+    strength=mix(strength,mix(0.775,0.78,uBody.z),smoothstep(0.65,1.2,w));
+    float strands=strandCoverage(x,uStrands.y,w)*strength;
+    float wa=max(fwidth(across),1e-5);
+    // The boundaries are luminous filaments, not a slab of emissive sheet. Give both a resolved core even in
+    // quiet/narrow sheets. Their brightness must not depend on the two edges' different surface normals.
+    float rimWidth=max(uRim.x,min(.5,mix(1.2,3.2,uWeave.x)*wa));     // cloth fades its last pixels: the rim stands inside them
+    float rims=rimCoverage(across,rimWidth,wa)+rimCoverage(1.0-across,rimWidth,wa);
+    // The sheet itself glows (both references): a fill brightening toward the edges, a wide rim glow beside
+    // the crisp rim line, then strands and their glints on top.
+    float edge=min(across,1.0-across);
+    float fill=uFill.x*mix(uFill.y,1.0,pow(1.0-2.0*edge,2.0));
+    float rimGlow=uFill.w*exp(-edge/max(uFill.z,min(.5,2.0*wa)));
+    // Cloth glows on its strands, not in the spaces between them, and holds no woven net.
+    if(uWeave.x>0.0) {
+        float strand=mix(1.0,weaveRidge(x,w),uWeave.x);
+        fill*=strand;
+        rimGlow*=strand;
+        // A sliver of a fold seen edge-on is no rim, though a pixel there takes in both edges: it left red specks.
+        float sliver=smoothstep(0.2,0.45,wa)*uWeave.x;
+        rims*=1.0-sliver;
+        rimGlow*=1.0-sliver;
+    }
+    float glints=0.0;
+    if(uGlint.x>0.0 && uGlint.z>0.0) {
+        // Sparse bright points riding strands, fixed to the absolute path phase: they travel with the history.
+        // Differentiate continuous coordinates before the divergent cell test. The hashed cell offset is
+        // constant within each cell and must never enter derivatives at a neighbouring strand boundary.
+        vec2 alongGradient=vec2(dFdx(vPhase),dFdy(vPhase))*uGlint.x;
+        vec2 acrossGradient=vec2(dFdx(x),dFdy(x));
+        float determinant=alongGradient.x*acrossGradient.y-alongGradient.y*acrossGradient.x;
+        float k=floor(x);
+        float along=vPhase*uGlint.x+strandHash(k)*7.0;
+        float j=floor(along);
+        float chance=clamp(uGlint.y*(1.0+uGlow.z*max(vEmission-0.6,0.0)),0.0,1.0);
+        if(cellHash(k,j)<chance && abs(determinant)>1e-10) {
+            // Invert the local surface-to-screen Jacobian. Dividing each coordinate by fwidth separately
+            // assumes perpendicular projected axes and stretches points into dashes on skewed folds.
+            vec2 delta=vec2(fract(along)-0.5,fract(x)-0.5);
+            vec2 pixel=vec2(acrossGradient.y*delta.x-alongGradient.y*delta.y,
+                            -acrossGradient.x*delta.x+alongGradient.x*delta.y)/determinant;
+            float radiusPx=max(uGlint.w/max(w,1e-4),max(uTone.w,0.75));
+            float r2=dot(pixel,pixel)/(radiusPx*radiusPx);
+            // Glints belong to resolved strands: they fade with them, never smear across a sub-pixel sheet.
+            glints=exp(-3.0*r2)*min(1.0,radiusPx*radiusPx)*(1.0-smoothstep(0.35,0.9,w));
+        }
+    }
+    // The lattice glows in the sheet's own colour, quiet at rest and lit by the knot's music above its quiet level.
+    float lattice=0.0;
+    if(uLattice.w>0.0 && uWeave.x<0.5)
+        lattice=ribbonLattice(x/uStrands.x,vPhase)*uLattice.w*(1.0-2.0*uWeave.x)
+                *(1.0+uLatticeTone.x*max(vEmission-0.6,0.0));
+    // The body glows in its saturated colour; strands and rims carry the near-white light (the mock's look).
+    vec3 colour=ribbonColour();
+    // The brightest strands burn white-hot at their cores; the rest keep their colour.
+    float hot=clamp(uTone.x+uGlow.y*smoothstep(0.9,1.9,strength),0.0,1.0);
+    vec3 sheet=colour*fill+mix(colour,vec3(1.0),hot)*strands*uStrands.z
+               +mix(colour,vec3(1.0),0.6)*glints*uGlint.z;
+    vec3 boundary=colour*rimGlow+mix(colour,vec3(1.0),uTone.y)*rims*uRim.y;
+    if(uPulseRim.z>0.0) boundary*=1.0+uPulseRim.z*pulseRimResponse(vWorld.x+uMistOrigin.x);
+    float sheetScale=pathLength()*clamp(vCoverage,0.0,1.0);
+    float scale=max(vEmission,0.0)*ageFade()*mistTransmittance(vWorld+uMistOrigin);
+    net=colour*lattice*sheetScale*scale;
+    return ((sheet*sheetScale+boundary)*scale+net)*weaveLightOutline(across);
+}
+
+vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave's even average, 1 as woven
+    vec3 to=normalize(uEye-vWorld), light=-uKeyWay, n=normalize(vNormal);
+    if(dot(uKey,uKey)<=0.0) return dye;
+    // The sheet is swept along x, so across it is square to both the sweep and the sheet's face: smooth as the normal is.
+    // (Taken from the screen's own derivatives it was one direction a triangle, and the sheen came out in ticks.)
+    vec3 over=cross(n,vec3(1.0,0.0,0.0));
+    over/=max(length(over),1e-4);
+    if(facingViewer()<0.0) n=-n;
+    vec3 along=cross(over,n);
+    float x=weaveAcross(across), w=max(fwidth(x),1e-4), whole=mix(1.0,smoothstep(0.15,0.45,w),threads);
+    // A thread's own roundness, brought back to flat at the middle of the space beside it: held at its edge's lean all the
+    // way there, it met the next thread's opposite lean in one step, a jagged line along every thread.
+    float s=(fract(x)-0.5)/STRAND_HALF, held=sign(s)*min(abs(s),(0.5/STRAND_HALF-abs(s))/(0.5/STRAND_HALF-1.0))*(1.0-whole);
+    vec3 ridge=normalize(n*sqrt(1.0-0.85*held*held)+over*0.92*held);
+    float facing=dot(n,light), lit=max(dot(ridge,light),0.0);
+    vec3 halfway=normalize(light+to);
+    float turned=max(1.0-dot(along,halfway)*dot(along,halfway),0.0);
+    float satin=0.4*pow(turned,30.0)+0.6*pow(turned,3.0);
+    vec2 leaning=vec2(dot(halfway,n),dot(halfway,over));
+    float middle=clamp(leaning.y/max(length(leaning),1e-4)/0.92,-0.8,0.8);
+    const float LINE=0.34;
+    float seen=sqrt(LINE*LINE+pow(0.8*w/STRAND_HALF,2.0)), off=(s-middle)/seen;
+    float line=LINE/seen*exp(-0.5*off*off);
+    float gleam=satin*mix(line,2.5066*LINE*STRAND_HALF,whole)*smoothstep(-0.25,0.35,facing);
+    vec3 through=dye*max(-facing,0.0);
+    // Even turned from the light the threads stand out: the room's own light lies on their ridges, more on what looks up.
+    float room=(0.6+0.4*n.y)*mix(weaveRidge(x,1.0),weaveRidge(x,w),threads);
+    // Silk's gleam takes some of its dye; the soft light on it is the room's, with no colour of its own.
+    vec3 own=ribbonColour();
+    vec3 silk=mix(vec3(1.0),own/max(max(own.r,own.g),max(own.b,1e-4)),0.12);
+    float strength=dot(uKey,vec3(0.2126,0.7152,0.0722));
+    return dye*(0.35+0.65*lit)+uWeave.z*(uKey*silk*0.6*gleam+strength*(0.03*lit+0.05*room*room))+uKey*through*0.5;
 }
 
 void main() {
     srpssItemOnly(uViewport,u_target_px);
     float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*ageFade()
                       *mistTransmittance(vWorld+uMistOrigin)*clamp(vColour.a,0.0,1.0),0.0,0.95);
-    sceneTransparent(ribbonColour()*uBody.y*alpha,alpha,viewDepth());
+    vec3 body=ribbonColour()*uBody.y;
+    if(uWeave.x>0.0) {
+        float across=acrossClamped();
+        float outline=weaveOutline(across);
+        float before=clothBefore(), threads=clothThreads(before,u_target_px);
+        alpha*=mix(weaveCover(across,pathLength(),8.0,uWeave.w),weaveCover(across,pathLength(),1.0,uWeave.w),threads)*outline;
+        // Its light is painted on it here, so a sheet in front dims what glows behind it.
+        vec3 net;
+        body=mix(body,weaveLit(across,body,threads),uWeave.x);
+        clothTransparent(body*alpha+ribbonLight(net)*uWeave.x,alpha,
+                         before);
+    } else sceneTransparent(body*alpha,alpha,viewDepth());
     Emission=vec4(0.0);
 }

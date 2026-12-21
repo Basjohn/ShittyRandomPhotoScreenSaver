@@ -48,6 +48,7 @@ _BUCKET_PLACEMENT = {
     "bead": ("appearance", "Bead"),
     "mist": ("world", "Mist"),
     "floor": ("world", "Floor"),
+    "key": ("world", "Key Light & Shadow"),
     "lens": ("world", "Lens & Quality"),
     "camera": ("world", "Camera"),
 }
@@ -83,12 +84,14 @@ _WORKSPACES = (
                        WorkspaceColumn("Material", ("Sheet & Highlights",), "material", "Sheet & highlights"),
                        WorkspaceColumn("Bead", ("Bead",), "bead", "Glass bead"),
                        WorkspaceColumn("Particles & Strands", ("Particles", "Free Strands"), "dots", "Emitters"))),
-    Workspace("world", "World", ("Mist", "Floor", "Lens & Quality", "Camera", "View"),
-              open_groups=("Mist", "Floor", "Lens & Quality"), icon="cube",
-              help="The world around the ribbons: mist, the reflective floor, lens and lighting, and the camera.",
+    Workspace("world", "World", ("Mist", "Floor", "Key Light & Shadow", "Lens & Quality", "Camera", "View"),
+              open_groups=("Mist", "Floor", "Key Light & Shadow", "Lens & Quality"), icon="cube",
+              help="The world around the ribbons: mist, the reflective floor, the light over it and its shadow, the "
+                   "lens and the camera.",
               columns=(WorkspaceColumn("Mist", ("Mist",), "cloud", "Atmosphere"),
                        WorkspaceColumn("Floor", ("Floor",), "floor", "Floor & reflections"),
-                       WorkspaceColumn("Lighting", ("Lens & Quality", "Camera", "View"), "sun", "Lens & camera"))),
+                       WorkspaceColumn("Lighting", ("Key Light & Shadow", "Lens & Quality", "Camera", "View"), "sun",
+                                       "Light, lens & camera"))),
 )
 # Row glyphs where a canonical icon exists (mock: an icon before each shape control).
 _ROW_ICONS = {"height": "height", "width": "width", "rate": "wave", "phase": "clock", "light": "sun", "band": "bars",
@@ -276,7 +279,7 @@ def build_schema() -> StudioSchema:
                                      ("Colour", "palette"), ("Gradient Nodes", "gradient"),
                                      ("Sheet & Highlights", "material"), ("Bead", "bead"), ("Particles", "dots"),
                                      ("Free Strands", "strand"), ("Mist", "cloud"), ("Floor", "floor"),
-                                     ("Lens & Quality", "sun"), ("Camera", "camera"), ("View", "view")),
+                                     ("Key Light & Shadow", "sun"), ("Lens & Quality", "lens"), ("Camera", "camera"), ("View", "view")),
                         object_noun="Ribbon",
                         group_presets=(("Sheet & Highlights", MATERIAL_PRESETS),),
                         lifecycles=(LifecycleSpec("Particles", PREFIX + "spark_lifetime", label="Particle life"),
@@ -1058,7 +1061,9 @@ class WaveformStudioAdapter(StudioModeAdapter):
     # the lens factor and pose frame one crest and one trough running across the 3:2 tile (measured, 5 Nov).
     TILE_LENS = 1.1
     TILE_POSE = {"turn": 0.25, "tilt": 0.15, "scene_pan_x": 0.0, "scene_pan_y": 0.0, "scene_scale": 1.0}
-    _TILE_OFF = {"sparks_enabled": False, "strands_enabled": False, "bead_enabled": False, "mist_enabled": False}
+    _TILE_OFF = {"sparks_enabled": False, "strands_enabled": False, "bead_enabled": False, "mist_enabled": False,
+                 "key_enabled": False, "camera_raise": 0.0, "camera_shift": 0.0,
+                 "camera_depth": 0.0}
     _TILE_ZERO = ("floor_brightness", "floor_reflection")
 
     def tile_values(self, values, object_id):

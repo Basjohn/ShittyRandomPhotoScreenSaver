@@ -1,6 +1,6 @@
 layout(std140, binding = 18) uniform RibbonCohortStrayDraw {
     vec4 uFloorGive;
-    vec2 uSurface;
+    vec3 uSurface;
     vec3 uSweepAxis;
     vec3 uFloorContact;
     vec3 uFloorGiveFrame;

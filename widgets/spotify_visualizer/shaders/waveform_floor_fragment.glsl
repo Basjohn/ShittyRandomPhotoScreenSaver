@@ -25,6 +25,9 @@ layout(std140, binding = 18) uniform WaveformFloor {
     int uSpecMode;
     vec3 uForward;
     vec2 uFloorGiveLook;
+    vec3 uKey;
+    mat4 uShadowLight;
+    vec4 uShadowRead;
     int uFloorCache;
     vec4 uFieldOrigin;
     float uFieldSide;
@@ -142,6 +145,12 @@ layout(binding = 1) uniform sampler2D uSlope;      // height slope per uv unit (
 layout(binding = 4) uniform sampler2D uSpecular;
 
  // yielding floor: reflection reach (world), relief shading per unit tilt
+           // the key light on the open floor (linear), 0 without one (N4.h)
+   // world to the key light's map of the ribbons
+    // texels a shadow's edge widens a unit of its caster's height, the widest, taps, 0
+#ifdef SRPSS_FLOOR_SHADOW
+layout(binding = 6) uniform sampler2D uShadowMap; // the light left behind the ribbons (light_view_glsl), read only where they cast
+#endif
     // 1: the view-fixed terms (albedo grain, rise) read from the floor cache (8.W; the native
                             // record's, set while the camera holds; the Python renderer leaves it 0)
 layout(location=0) out vec4 FragColor;
@@ -577,6 +586,68 @@ layout(binding = 2) uniform sampler2D uReflection;
    // streak half-length (uv), min/max optical mip, Gaussian sigma (receiver pixels)
  // plane height (world), spread (uv per world unit of height; 0 off), along/across, probe mip
 
+// A light's view (light_fit.py): a world point's place in the map, (across, down, depth), each 0 to 1.
+vec3 lightPlace(mat4 light, vec3 world) { return (light*vec4(world,1.0)).xyz; }
+// Where a caster at that place is drawn (Vulkan's clip space: down is down, depth 0 to 1).
+vec4 lightClip(vec3 place) { return vec4(place.xy*2.0-1.0,place.z,1.0); }
+// How much of the map is under a place: 1 inside, 0 past its edge, over its last texels, so a shadow that reaches the
+// edge fades there and nothing is read past it.
+float lightCover(vec2 uv, vec2 texels) {
+    vec2 inner=min(uv,1.0-uv)*texels;
+    return clamp(min(inner.x,inner.y)-1.0,0.0,1.0);
+}
+// The i-th of n points spread evenly over the unit disc, turned by `turn` radians.
+vec2 lightDisc(int i, int n, float turn) {
+    float angle=float(i)*2.39996323+turn;
+    return sqrt((float(i)+0.5)/float(n))*vec2(cos(angle),sin(angle));
+}
+
+// What a see-through caster writes: `opacity` of the light it stops, standing `height` above what receives it.
+vec4 lightThrough(float opacity, float height) { return vec4(opacity*height,opacity,0.0,opacity); }
+// The same of a caster with a fine pattern in it: `more` is how much more light than `opacity` leaves gets through here
+// (less where negative; none on the whole). Read by lightThreads, sharper than the shadow's own edge.
+const float SHADOW_HATCH_BLUR=0.3;
+vec4 lightThreaded(float opacity, float height, float more) {
+    return vec4(opacity*height,opacity,more/max(1.0-opacity,0.05),opacity);
+}
+// The light left at a place (1 all of it), and its blur in texels. `spread`: how many texels wide a caster's edge gets
+// for each unit of its height; `softest`: the widest it may get. The caster's height is found over that widest disc
+// first; then the light is read as wide as that height makes it, from the mip chain, a few taps to round its squares.
+// Never narrower than LEAST texels: an edge lying on the receiver showed the map's own steps.
+const float LEAST=3.0;
+float lightThroughLeft(sampler2D map, vec2 uv, float spread, float softest, int taps, float turn, out float blur) {
+    vec2 texels=vec2(textureSize(map,0));
+    blur=0.0;
+    float cover=lightCover(uv,texels);
+    if(cover<=0.0) return 1.0;
+    float wide=max(log2(max(softest,1.0))-1.0,0.0);
+    vec2 stood=textureLod(map,uv,wide).rg;
+    if(stood.g<=1e-5) return 1.0;
+    blur=clamp(spread*stood.r/stood.g,0.0,softest);
+    float level=max(log2(max(blur,1.0))-1.0,0.0);
+    vec2 radius=(taps>1?max(0.5*blur,LEAST):0.0)/texels;
+    float left=0.0;
+    for(int i=0;i<taps;i++) left+=textureLod(map,uv+(taps>1?lightDisc(i,taps,turn)*radius:vec2(0.0)),level).a;
+    return mix(1.0,left/float(taps),cover);
+}
+// What the casters' patterns make of the light left there, `blur` the one lightThroughLeft found.
+float lightThreads(sampler2D map, vec2 uv, float blur, int taps, float turn) {
+    vec2 texels=vec2(textureSize(map,0));
+    if(lightCover(uv,texels)<=0.0) return 1.0;
+    float wide=SHADOW_HATCH_BLUR*blur, level=max(log2(max(wide,1.0))-1.0,0.0), threads=0.0;
+    vec2 radius=max(0.5*wide,1.0)/texels;
+    vec2 all=vec2(0.0);
+    for(int i=0;i<taps;i++) {
+        vec4 there=textureLod(map,uv+lightDisc(i,taps,turn)*radius,level);
+        threads+=there.b; all+=there.ga;
+    }
+    // Where casters lie over each other their patterns cross in a grid, so only what one alone shades keeps its own. One
+    // alone stops just what the light lacks; two stop together more than it lacks, by g/(4-g) of it where they are alike.
+    all/=float(taps);
+    float over=all.x/max(1.0-all.y,1e-4)-1.0, two=all.x/max(4.0-all.x,1e-3);
+    return exp(threads/float(taps)*(1.0-smoothstep(0.15,0.75,over/max(two,1e-4))));
+}
+
 const float HEIGHT_SLOPE_RMS=5.0;
 // The maps' and the reflection's anisotropy (N5.4: the shader's taps, rendering/gl_programs/anisotropic.py, in both
 // renderers; the samplers at 1x, as the native core's are): the maps' former hardware 8x, the reflection's 16x.
@@ -798,7 +869,15 @@ void main() {
     // the mist already takes the ground into the dark). Smooth and world-fixed: no seam, no motion.
     float reach=exp(-max(vWorldPos.z-uPoolZ,0.0)/max(uBound.y,1e-3));
     vec3 ambient=uAmbient*mix(uBound.z,1.0,reach);
-    vec3 colour=albedo*uFloorTint*(ambient+pool)*shade+specular;
+    // The key light: even over the floor but for what the ribbons stop of it.
+    vec3 key=uKey*mix(uBound.z,1.0,reach);   // it falls off toward the viewer as the rest of the surface light does
+#ifdef SRPSS_FLOOR_SHADOW
+    float blur;
+    vec2 there=lightPlace(uShadowLight,vWorldPos).xy;
+    key*=lightThroughLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,int(uShadowRead.z),0.0,blur);
+    key*=lightThreads(uShadowMap,there,blur,4,0.0);
+#endif
+    vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;
     float clear=mistTransmittance(vWorldPos);
     colour=mistOver(colour,uBackdrop,vWorldPos);
     FragColor=vec4(colour,1.0);

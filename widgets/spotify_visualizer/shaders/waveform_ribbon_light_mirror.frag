@@ -27,6 +27,9 @@
 #define uGlow ribbon_mirror_u_glow
 #define uLattice ribbon_mirror_u_lattice
 #define uLatticeTone ribbon_mirror_u_lattice_tone
+#define uWeave ribbon_mirror_u_weave
+#define uKey floor_u_key
+#define uKeyWay ribbon_u_key_way
 #define uGradeStops ribbon_mirror_u_grade_stops
 #define uGrade ribbon_mirror_u_grade
 #define uMist ribbon_mirror_u_mist

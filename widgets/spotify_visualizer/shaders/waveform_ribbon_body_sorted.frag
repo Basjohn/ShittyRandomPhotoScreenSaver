@@ -1,6 +1,7 @@
 #version 460 core
 // Waveform Ribbon (rendering/gl_programs/waveform_shader_files.py): waveform_ribbon_body_sorted for the ribbon pass, its block's members named for it (the arithmetic the body's)
 #define SRPSS_SCENE_ITEM_ONLY
+#define SRPSS_CLOTH_FRONT
 #define uFloorGive ribbon_u_floor_give
 #define uSurface ribbon_u_surface
 #define uSweepAxis ribbon_u_sweep_axis
@@ -26,6 +27,9 @@
 #define uGlow ribbon_u_glow
 #define uLattice ribbon_u_lattice
 #define uLatticeTone ribbon_u_lattice_tone
+#define uWeave ribbon_u_weave
+#define uKey floor_u_key
+#define uKeyWay ribbon_u_key_way
 #define uGradeStops ribbon_u_grade_stops
 #define uGrade ribbon_u_grade
 #define uMist ribbon_u_mist

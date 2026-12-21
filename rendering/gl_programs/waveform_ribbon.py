@@ -1,6 +1,7 @@
 """Waveform infinite wet-floor material; no scene lifetime or simulation."""
 from rendering.gl_programs.conventions import (SRPSS_CONVENTIONS_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_GLSL,
                                                SRPSS_TARGET_CLIP_VERTEX_GLSL)
+from rendering.gl_programs.light_view_glsl import LIGHT_THROUGH_GLSL, LIGHT_VIEW_GLSL
 from rendering.gl_programs.mist import MIST_GLSL
 from rendering.gl_programs.reflection import PLANAR_REFLECTION_UNIFORMS
 from rendering.gl_programs.ribbon import FLOOR_GIVE_GLSL
@@ -110,6 +111,12 @@ uniform int uSpecMode;      // reflection term: 0 inline, 1 write it alone (pre-
 uniform sampler2D uSpecular;
 uniform vec3 uForward;
 uniform vec2 uFloorGiveLook; // yielding floor: reflection reach (world), relief shading per unit tilt
+uniform vec3 uKey;           // the key light on the open floor (linear), 0 without one (N4.h)
+uniform mat4 uShadowLight;   // world to the key light's map of the ribbons
+uniform vec4 uShadowRead;    // texels a shadow's edge widens a unit of its caster's height, the widest, taps, 0
+#ifdef SRPSS_FLOOR_SHADOW
+uniform sampler2D uShadowMap; // the light left behind the ribbons (light_view_glsl), read only where they cast
+#endif
 uniform int uFloorCache;    // 1: the view-fixed terms (albedo grain, rise) read from the floor cache (8.W; the native
                             // record's, set while the camera holds; the Python renderer leaves it 0)
 layout(location=0) out vec4 FragColor;
@@ -127,7 +134,7 @@ uniform sampler2D uCacheGrainB;
 uniform sampler2D uCacheRise;
 #define FLOOR_CACHE_READ(map) texelFetch(map,ivec2(gl_FragCoord.xy),0).r
 #endif
-""" + SCENE_EMISSION_OUTPUT_GLSL + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SRPSS_TARGET_CLIP_GLSL + _FLOOR_WORLD_FIELD_GLSL + MIST_GLSL + PLANAR_REFLECTION_UNIFORMS + """
+""" + SCENE_EMISSION_OUTPUT_GLSL + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SRPSS_TARGET_CLIP_GLSL + _FLOOR_WORLD_FIELD_GLSL + MIST_GLSL + PLANAR_REFLECTION_UNIFORMS + LIGHT_VIEW_GLSL + LIGHT_THROUGH_GLSL + """
 const float HEIGHT_SLOPE_RMS=""" + repr(HEIGHT_SLOPE_RMS) + """;
 // The maps' and the reflection's anisotropy (N5.4: the shader's taps, rendering/gl_programs/anisotropic.py, in both
 // renderers; the samplers at 1x, as the native core's are): the maps' former hardware 8x, the reflection's 16x.
@@ -349,7 +356,15 @@ void main() {
     // the mist already takes the ground into the dark). Smooth and world-fixed: no seam, no motion.
     float reach=exp(-max(vWorldPos.z-uPoolZ,0.0)/max(uBound.y,1e-3));
     vec3 ambient=uAmbient*mix(uBound.z,1.0,reach);
-    vec3 colour=albedo*uFloorTint*(ambient+pool)*shade+specular;
+    // The key light: even over the floor but for what the ribbons stop of it.
+    vec3 key=uKey*mix(uBound.z,1.0,reach);   // it falls off toward the viewer as the rest of the surface light does
+#ifdef SRPSS_FLOOR_SHADOW
+    float blur;
+    vec2 there=lightPlace(uShadowLight,vWorldPos).xy;
+    key*=lightThroughLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,int(uShadowRead.z),0.0,blur);
+    key*=lightThreads(uShadowMap,there,blur,4,0.0);
+#endif
+    vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;
     float clear=mistTransmittance(vWorldPos);
     colour=mistOver(colour,uBackdrop,vWorldPos);
     FragColor=vec4(colour,1.0);
@@ -361,12 +376,13 @@ FLAT = {'ribbon': (1., 0., 1.)}
 # N1.6: the floor's values in one std140 pass block (``portable_program``), each sampler at the unit its owner binds
 # (``rendering.quick.scene3d.waveform``): albedo 0, slope 1, reflection 2, roughness 3, the specular pre-pass 4, the
 # mist volume FOG_TEXTURE_UNIT, the floor cache 9-12 (8.W: the native core's only; the Python renderer leaves
-# uFloorCache 0 and never reads them), the yielding floor 13, the world body field 14.
+# uFloorCache 0 and never reads them), the yielding floor 13, the world body field 14, the key light's map 6 (N4.h: the
+# core's only, in the shadowed floor's pack alone).
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT as _FOG_UNIT  # noqa: E402
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
 FLOOR_SAMPLERS = {"uAlbedo": 0, "uSlope": 1, "uReflection": 2, "uRoughness": 3, "uSpecular": 4, "uFogVolume": _FOG_UNIT,
                   "uCacheGrainR": 9, "uCacheGrainG": 10, "uCacheGrainB": 11, "uCacheRise": 12, "uFloorGiveField": 13,
-                  "uBodyField": 14}
+                  "uBodyField": 14, "uShadowMap": 6}
 FLOOR_VERTEX, (FLOOR_FRAGMENT,), FLOOR_BLOCK = portable_program(FLOOR_VERTEX, (FLOOR_FRAGMENT,), block="WaveformFloor",
                                                                 samplers=FLOOR_SAMPLERS)

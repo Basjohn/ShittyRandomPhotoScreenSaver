@@ -11,7 +11,7 @@
 #endif
 layout(std140, binding = 18) uniform RibbonCohortStrayDraw {
     vec4 uFloorGive;
-    vec2 uSurface;
+    vec3 uSurface;
     vec3 uSweepAxis;
     vec3 uFloorContact;
     vec3 uFloorGiveFrame;
@@ -144,11 +144,12 @@ vec2 floorGiveGradient(vec2 xz) {
                 zDifference)/(2.0*e);
 }
 
+const float AXIAL_LEAST=0.5, AXIAL_MOST=2.0;
 const vec2 AXIAL_REST=vec2(-2.0,0.0);
 vec4 axialClip(mat4 mvp, vec3 p) {
     vec4 clip=mvp*vec4(p,1.0);
     float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
-    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,0.5,2.0);
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,AXIAL_LEAST,AXIAL_MOST);
     return clip;
 }
 vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
@@ -156,9 +157,10 @@ vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
     if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
     return clip;
 }
+const int CLOTH_STATIONS=2;
 
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share
-     // camber in half-widths; transverse subdivision count
+     // camber in half-widths; transverse subdivision count; how far the camber is a round curl
    // zero: transported width; otherwise fixed cross-section plane
 vec3 curve(vec3 a, vec3 b, vec3 c, vec3 d, float u) {
     if(u==0.0 || all(equal(b,c))) return b;
@@ -262,10 +264,41 @@ vec3 floorContact(vec3 p) {
     }
     return uFloorContact.z>0.0?vec3(p.x,floorEased(p.y),p.z):p;
 }
+// Cloth curls as an arc with the same edges and the same rise as the bow, so it bends alike all the way across: a bow
+// bends hardest along its middle and is all but straight beside it, and a deep one showed that as a ridge. The point (along
+// the sheet's width, out of its plane) in half widths, q -1 to 1, and its slope in q.
+vec2 clothCurl(float q, out vec2 slope) {
+    float turn=2.0*atan(uSurface.x), radius=1.0/max(sin(turn),1e-3), angle=q*turn;
+    slope=vec2(cos(angle),-sin(angle))*radius*turn;
+    slope=mix(vec2(1.0,-2.0*uSurface.x*q),slope,uSurface.z);
+    return mix(vec2(q,uSurface.x*(1.0-q*q)),vec2(sin(angle),cos(angle)-cos(turn))*radius,uSurface.z);
+}
+bool clothCurls() { return uSurface.z>0.0 && uSurface.x>1e-3; }
+// How far a surface at p faces the picture (below 0: its back): 0 exactly where it is drawn edge-on. The line of sight is
+// the direction the drawn point does not move along; the axial projection bends it well away from the eye's own ray.
+float pictureSlant(mat4 mvp, vec3 p, vec3 n) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(clip.w<=1e-4 || rest<=1e-4) return 1.0;
+    vec3 right=vec3(mvp[0][0],mvp[1][0],mvp[2][0]), up=vec3(mvp[0][1],mvp[1][1],mvp[2][1]), deep=vec3(mvp[0][3],mvp[1][3],mvp[2][3]);
+    float ratio=clip.w/rest;
+    bool axial=ratio>AXIAL_LEAST && ratio<AXIAL_MOST;
+    vec3 sight=cross(axial?right-clip.x/rest*vec3(deep.x,0.0,0.0):right-clip.x/clip.w*deep,up-clip.y/clip.w*deep);
+    return (dot(sight,deep)>0.0?-1.0:1.0)*dot(n,sight)/max(length(sight),1e-9);
+}
+// The curl's radius in pixels there: an arc over a chord of twice `halfWidth`, rising uSurface.x half-widths.
+float foldPixels(mat4 mvp, vec3 p, float halfWidth, vec2 viewport) {
+    float w=max((mvp*vec4(p,1.0)).w,1e-4), rise=max(uSurface.x,1e-3);
+    return halfWidth*(1.0+rise*rise)/(2.0*rise)*0.5*viewport.y*length(vec3(mvp[0][1],mvp[1][1],mvp[2][1]))/w;
+}
 vec3 surfacePoint(vec3 low, vec3 high, vec3 normal, float across) {
     vec3 side=normalize(high-low);
     vec3 bow=dot(uSweepAxis,uSweepAxis)>0.5?cross(uSweepAxis,side):normal;
     float q=2.0*across-1.0;
+    if(clothCurls()) {
+        vec2 slope, curl=clothCurl(q,slope);
+        return floorContact(0.5*(low+high)+0.5*length(high-low)*(curl.x*side+curl.y*bow));
+    }
     return floorContact(mix(low,high,across)+bow*0.5*length(high-low)*uSurface.x*(1.0-q*q));
 }
 

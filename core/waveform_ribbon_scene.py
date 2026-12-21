@@ -11,7 +11,8 @@ SPEC = fc.FramedCameraSpec(
     prefix='waveform_ribbon_', pivot=(0., 2., 0.), orbit_distance=80., pitch_base_degrees=-15.,
     pitch_span_degrees=60., yaw_span=YAW_SPAN, tilt_range=(-.5, .5), eye_center=(0., 8., 0.), eye_half=(120., 8., 120.),
     clearance=.4, offset_scale=(120., 8., 120.), travel_speed=16.,
-    floor_hook='core.settings.waveform_ribbon_camera:floor',grounded_orbit=GROUNDED_ORBIT,fov_range=FOV_RANGE)
+    floor_hook='core.settings.waveform_ribbon_camera:floor',grounded_orbit=GROUNDED_ORBIT,fov_range=FOV_RANGE,
+    context_suffixes=('camera_raise','camera_shift','camera_depth'))
 
 PALETTE = (((0., .52, 1.), (0., .22, 1.)),    # cyan -> electric blue
            ((.03, .08, 1.), (.24, .025, 1.)),  # blue -> violet
@@ -192,6 +193,28 @@ class BeadLook:
 
 
 @dataclass(frozen=True)
+class KeyLight:
+    """One far light over the floor (N4.h, Shadow Theatre): what it adds to the floor's own light, and the shadow the
+    ribbons cast in it. Ribbons made of cloth (Filament Body) take it too; ribbons of light keep their own."""
+    light: tuple = (0., 0., 0.)         # linear rgb on the open floor; black: no key light
+    direction: tuple = (0., -1., 0.)    # the way it travels (unit, always down)
+    shadow: float = 0.                  # how much of it one sheet stops
+    softness: float = .5                # how wide a shadow's edge gets for each unit its caster stands above the floor
+    map_size: tuple = (2048, 1024)      # the light map's texels, along the ribbons and across them
+
+    @property
+    def casts(self) -> bool:
+        return self.shadow > 0. and max(self.light) > 0.
+
+
+def key_light_direction(turn, height) -> tuple:
+    """The way a key light travels: ``turn`` degrees round from straight toward the viewer (positive: its shadows fall
+    to the right), ``height`` degrees above the floor."""
+    turn, height = math.radians(float(turn)), math.radians(float(height))
+    return (math.sin(turn)*math.cos(height), -math.sin(height), math.cos(turn)*math.cos(height))
+
+
+@dataclass(frozen=True)
 class Recipe:
     environment: Environment = field(default_factory=Environment)
     fog: Fog | None = field(default_factory=Fog)
@@ -233,6 +256,7 @@ class Recipe:
     # where the pulse is (light pass only). 0 draws exactly the rims without it.
     pulse_rim: float = 0.
     bead: BeadLook = field(default_factory=BeadLook)   # read only while the frame publishes beads
+    key: KeyLight = field(default_factory=KeyLight)
 
 
 FLOOR_CONTACT = (0., .03, .15)

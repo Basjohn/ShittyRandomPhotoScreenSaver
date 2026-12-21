@@ -46,7 +46,7 @@ from rendering.quick.scene3d.stream import StreamRing
 _MATERIAL_UNIFORMS = ('uViewZ', 'uEye', 'uStrands', 'uRim', 'uBody', 'uFill', 'uGlint', 'uAge',
                       'uMist', 'uMistShape', 'uMistOrigin', 'uTone',
                       'uViewport', 'uFogVolume', 'uFogView', 'uFogLens', 'uFogRange', 'uGradeStops', 'uGrade', 'uFloorContact', 'uGlow',
-                      'uLattice', 'uLatticeTone')
+                      'uLattice', 'uLatticeTone', 'uWeave')
 
 
 # Texture unit of the yielding floor's field (``rendering.quick.scene3d.floor_give``), the programs' sampler binding

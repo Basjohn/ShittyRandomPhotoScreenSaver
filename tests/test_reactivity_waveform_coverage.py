@@ -43,7 +43,8 @@ def test_one_code_owned_program_uses_real_capture_compiler_and_registered_predic
     actual = store._waveform_variant_of_configuration(configuration)
     assert len(configured) == len(predicates) == 1
     assert configured[0]['waveform_ribbon_mist_enabled'] == configuration.visualizer['waveform_ribbon_mist_enabled']
-    assert actual == (Recipe().environment.backdrop, False) and set(store._waveform_variants()) == {actual}
+    plain = (Recipe().environment.backdrop, False, False)     # the backdrop, a full shading rate, no shadow cast
+    assert actual == plain and set(store._waveform_variants()) == {plain, (*plain[:2], True)}
     program = build(actual)
     scene = next(target for target in program['targets'] if target.name == route.WAVEFORM_SCENE)
     assert scene.samples == SCENE_SAMPLES
@@ -52,9 +53,14 @@ def test_one_code_owned_program_uses_real_capture_compiler_and_registered_predic
     assert {'give_section', 'give_blur', 'field', 'medium', 'integrate', 'sky', 'sky_mirror',
             'strays', 'strays_mirror', 'bursts', 'bursts_mirror', 'floor_prepass',
             'floor', 'ribbon_body', 'ribbon_light', 'waveform_show'} <= names
-    assert program['unread'] == [] and MODE not in settings.SETTING_EDGES
+    # With no shadow cast nothing draws one, so its one value is the only one the record holds and no pass reads.
+    assert program['unread'] == ['ribbon_shadow_u_shadow'] and MODE not in settings.SETTING_EDGES
+    assert build((*actual[:2], True))['unread'] == []
     monkeypatch.setitem(store.SENTINELS, MODE, ())
-    assert store.uncovered_variants(MODE) == []  # reachability only; no sentinel/native admission
+    # Reachability only, no sentinel or native admission: the default settings cast no shadow, so without a sentinel that
+    # does, exactly that program is named as uncovered.
+    uncovered = store.uncovered_variants(MODE)
+    assert len(uncovered) == 1 and 'casting a shadow' in uncovered[0]
 
 
 @pytest.mark.parametrize('control,value,attribute', [

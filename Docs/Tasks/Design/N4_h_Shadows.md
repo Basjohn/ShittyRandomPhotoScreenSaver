@@ -79,6 +79,10 @@ Landed 21 Dec, Vulkan only, both modules at ABI 83. A mode takes the pieces it n
   size takes eight steps a doubling and its corner moves by whole texels, so nothing crawls as the camera
   turns or the bounds breathe. A map read through its levels moves by whole blocks of the coarsest level read
   (`light_block`): by single texels its soft edges crept by 3 % of full light.
+- **Laid on a floor** (`fit_light(..., on_floor=True)`, 21 Dec): for a map that shadows a level floor alone. Face-on to
+  a low light each texel covers a floor strip 3 to 5 times longer than wide, which showed as teeth along an edge; laid
+  on the floor itself the texels are square there. Same map size, teeth gone and single threads readable. Tried first
+  and taken out: a wider least blur, and splitting a sheet's pieces where its edges cross.
 - **Reading it** (`rendering/gl_programs/light_view_glsl.py`): `LIGHT_DEPTH_GLSL` for solid casters (each tap compared
   at the receiver's own depth there, so a surface needs no pipeline bias; the blocker's distance widens the edge) and
   `LIGHT_THROUGH_GLSL` for see-through ones (light left, and an edge as wide as its caster is high). Past the map's edge
@@ -93,6 +97,95 @@ Landed 21 Dec, Vulkan only, both modules at ABI 83. A mode takes the pieces it n
   Keep [Kelp](N6_2_Geometry.md) admission separate.
 
 ## Shadow Theatre
+
+The operator's direction (21 Dec): the plate is the bar for the ribbon, the shadow and the camera together, and the
+whole shape comes first. Whatever Waveform needs to reach it becomes a control any preset can use, shown in the Studio;
+the new preset is its showcase. A very critical Visual Auditor judges every round against the plate, blind and whole
+shape first, before the operator sees it, and its score goes with the picture.
+
+**Past the plate (operator, 21 Dec: "From this point the visual audits shouldn't be against the mock but just against
+high fidelity/reactivity achievement. You've gotten close enough for that."):** the auditor now judges the frames on
+their own. Fidelity: smooth arcs, clean outlines, sheets that layer and shade as cloth, a shadow that belongs to them,
+no fault at true pixels. Reaction: quiet, medium and loud passages side by side differ clearly in size, width and light,
+and the curves stay curves. The plate is no longer a target for camera, layout or tone.
+
+What the plate turned out to need (built, not accepted yet: `[~]`):
+
+- [~] **Cloth** (Filament Body, Gaps, Sheen): the first ribbon is gauze and the rest close cloth, since two open
+  patterns beat in rings. Cloth takes the key light and paints its own glow, and hides what is behind it.
+- [~] **Threads on the nearest sheet only** (21 Dec): two close sheets' threads beat in a basket weave. One small pass
+  (`ribbon_front`, into `cloth_front`: one number a pixel, one texel without cloth) records which sheet is nearest and
+  how solid it is there; a sheet behind it keeps its colour, light and rims and draws its weave evened out
+  (`clothThreads`). Tried first and taken out: hiding the sheets behind altogether, by depth (wedges with hard ends
+  where two pass through each other) or in a fixed order. Both cured the weave and lost the look: no folds or rims
+  showing through, a flat solid ribbon (operator, 21 Dec: "your most recent mocks look worse?").
+- [~] **No jagged threads or rims** (operator, 21 Dec: "And the ribbons are jagged"). Stray pixels a 4K frame, counted:
+  about 620 before, about 220 now, most of those thin clean lines. The causes:
+  - A thread's shading leaned one way up to the middle of the space beside it and the other way from there: one hard
+    step along every thread. It now comes back to flat in between.
+  - Threads under three pixels apart were drawn sharp until under two; they even out earlier.
+  - Light and body fade at an edge at different rates: a rim is far brighter than what it borders and still looks whole
+    at half, while the body fading much slower than its light leaves a black fringe over a sheet behind
+    (`EDGE_BODY`, `EDGE_LIGHT`). A rim of one pixel vanishes in that fade, so thin rims stand three wide.
+  - A sliver of a fold seen edge-on is shaded at a pixel's middle, outside its own triangle: red specks (it took in both
+    rims) and black ones (its slant ran on past 0). `vFacing` is read inside the triangle.
+  - The fade at a fold took its distance from how fast the slant changes from pixel to pixel: a different guess in every
+    triangle, so the outline frayed. It is now worked out from the curl itself: an arc of radius r seen at a slant s
+    stands r s^2 / 2 inside its outline (`foldPixels`). The stray-pixel count no longer judges outlines: it counts the
+    half tones of a smooth one too (2964 against 1778 a round, and the smoother is the 2964).
+- [~] **No grid in the shadow** (audit of 21 Dec): where two sheets shade one place their thread lines crossed in a fine
+  grid. Thread lines are now drawn only where a single sheet shades, read from the light map's own two sums
+  (`lightThreads`).
+- [~] **The cloth's shape comes before its light** (operator, 21 Dec: "Your cloth shaping is still extremely poor"): the
+  sheets were flat leaves, each turned face-on through its fold and spun over at the waist. They now roll evenly along
+  their length, each a step behind the next, so their edges cross and undersides show. A waist is a true knot (a
+  sixteenth of the width, its neck round), the sheets fan from it, and every second one may stay open (Open Crossings)
+  and up.
+- [~] **Curves, never spikes, dents or blocks** (operator, 21 Dec: "We can still react heavily while being smoothly
+  curved"). What broke a curve, and what mends it:
+  - Too few strips across a curled sheet: its outline hops from strip to strip where it rolls over. In 8 it was all
+    corners, in 24 it had bumps of 2 to 4 px every 90 at 4K. Cloth now takes 64 across and 2 along each knot (8 was four
+    times what it needs), a third fewer points than 24 by 8. Ribbons of light keep 8 by 8.
+  - Dark cloth on a floor far above white: half a pixel covered still shows white, so the scene's samples smooth
+    nothing. Cloth fades itself out over its last pixels, at its cut edges and where it folds away from the eye
+    (`weaveOutline`).
+  - "Edge-on" by the eye's own ray is not where the picture draws it edge-on: the axial projection bends the line of
+    sight. Judged by the eye, the fade tore slits across open sheets and the lit side changed along a line inside them.
+    `pictureSlant` takes the line of sight from the projection itself.
+  - Folds stretched to half and one and a half times their length (the old Fold Variety) ran straight in one place and
+    spiked in the next. Variety is now in each knot's depth and tightness and each fold's width and rise; lengths differ
+    by a tenth. Across an open crossing the folds rise in one round sweep, not level.
+  - The music's height does not sharpen anything: from none to twice the loud height, the share of tight bends moved by
+    one point in a hundred. Width, height and light may follow the music hard; roll and fold length may not.
+- [~] **Folds** (Gather, Open Crossings, Fold Length, Turn, Variety, Lean, Fan, Arch, Waist Sink): sheets draw together
+  at waists, fan apart between them, and every second waist comes down to the floor, where the shadow starts.
+- [~] **The cloth hears the music as before**: with and without it, presets 1, 6 and 8 answer quiet, medium and loud
+  passages with the same light and near the same height; width keeps its proportions, about a third narrower for the
+  knots.
+- [~] **Key Light may be switched on while drawing**: the program that casts is another one, and the route now rebuilds
+  for it before sizing its targets (`program_changed`); before, the first frame failed.
+- [~] **Camera** (Look Down, Frame Shift, Perspective): high, with the ribbon in the upper half and the floor below it.
+- [~] **The shadow**: threads are solid, so at a slant only the spaces between them close (letting the threads stop more
+  light at a slant made every sheet opaque under a low light). The gauze's thread lines go in the light map's spare
+  channel and are read sharper than the shadow's own edge, so soft edges keep them.
+- [ ] A branch sentinel for the program that casts (`reactivity_store.SENTINELS`, `waveform_ribbon`), captured once the
+  preset's look is settled: until then `uncovered_variants` names that program.
+- [~] Presets 1 to 8 draw as before: 30 of 32 frames the same, the other two one pixel by one level.
+- [~] **VRS is safe here** (21 Dec): it coarsens Waveform's floor alone (2x1), never the cloth. On this shadow, at 4K,
+  0.14 % of the pixels change by more than two levels and the most by 17, all along soft edges.
+- [ ] **DLSS and FSR on Shadow Theatre**: built for Extruded Bubble's whole scene only; the lighter Waveform presets
+  save less than DLSS costs ([the figures](../../Guides/Upscalers_DLSS_FSR.md#placement)). Ask again with this preset's
+  own time at 4K: it has to save more than 0.93 ms, and threads and see-through cloth are what such methods smear. That
+  cost is preset K, a transformer model: the core asks for no preset and K is this SDK's default at Quality. Of the
+  lighter convolution presets A to D are gone from it; E and F remain, deprecated (operator, 21 Dec, asked). Time those
+  only if this preset comes near paying.
+- [ ] **The floor reflects the cloth, as an option** (operator, 21 Dec: "is the light floor optionally reflective?
+  Optionally, I don't intend for the showcase preset to have that."): Reflectivity and Wetness mirror the ribbons' light
+  alone, so on a pale floor the dark cloth has no reflection and from above its glow lands as a red patch with a visible
+  end. Mirror the cloth's body as well, fix that patch, and keep it off in Shadow Theatre.
+- [ ] **Pan Up/Down does nothing in Waveform** (found 21 Dec, older than this work): its camera holds the eye's height,
+  so vertical pan has no effect anywhere in its range. Frame Shift does what it promises. Give the control Frame Shift's
+  effect or take it out; a stored value must keep its look.
 
 - [ ] Admit the current [Waveform strip](N4_b_Ribbons.md) as caster and the floor as receiver. Preserve floor
   lighting and reflections. Move music-driven geometry while holding the light fixed and verify corresponding

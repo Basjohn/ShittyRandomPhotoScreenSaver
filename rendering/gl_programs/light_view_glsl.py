@@ -78,9 +78,17 @@ LIGHT_THROUGH_FORMAT = "rgba16f"
 LIGHT_THROUGH_GLSL = """
 // What a see-through caster writes: `opacity` of the light it stops, standing `height` above what receives it.
 vec4 lightThrough(float opacity, float height) { return vec4(opacity*height,opacity,0.0,opacity); }
+// The same of a caster with a fine pattern in it: `more` is how much more light than `opacity` leaves gets through here
+// (less where negative; none on the whole). Read by lightThreads, sharper than the shadow's own edge.
+const float SHADOW_HATCH_BLUR=0.3;
+vec4 lightThreaded(float opacity, float height, float more) {
+    return vec4(opacity*height,opacity,more/max(1.0-opacity,0.05),opacity);
+}
 // The light left at a place (1 all of it), and its blur in texels. `spread`: how many texels wide a caster's edge gets
 // for each unit of its height; `softest`: the widest it may get. The caster's height is found over that widest disc
 // first; then the light is read as wide as that height makes it, from the mip chain, a few taps to round its squares.
+// Never narrower than LEAST texels: an edge lying on the receiver showed the map's own steps.
+const float LEAST=3.0;
 float lightThroughLeft(sampler2D map, vec2 uv, float spread, float softest, int taps, float turn, out float blur) {
     vec2 texels=vec2(textureSize(map,0));
     blur=0.0;
@@ -91,10 +99,27 @@ float lightThroughLeft(sampler2D map, vec2 uv, float spread, float softest, int 
     if(stood.g<=1e-5) return 1.0;
     blur=clamp(spread*stood.r/stood.g,0.0,softest);
     float level=max(log2(max(blur,1.0))-1.0,0.0);
-    vec2 radius=max(0.5*blur,0.35)/texels;
+    vec2 radius=(taps>1?max(0.5*blur,LEAST):0.0)/texels;
     float left=0.0;
     for(int i=0;i<taps;i++) left+=textureLod(map,uv+(taps>1?lightDisc(i,taps,turn)*radius:vec2(0.0)),level).a;
     return mix(1.0,left/float(taps),cover);
+}
+// What the casters' patterns make of the light left there, `blur` the one lightThroughLeft found.
+float lightThreads(sampler2D map, vec2 uv, float blur, int taps, float turn) {
+    vec2 texels=vec2(textureSize(map,0));
+    if(lightCover(uv,texels)<=0.0) return 1.0;
+    float wide=SHADOW_HATCH_BLUR*blur, level=max(log2(max(wide,1.0))-1.0,0.0), threads=0.0;
+    vec2 radius=max(0.5*wide,1.0)/texels;
+    vec2 all=vec2(0.0);
+    for(int i=0;i<taps;i++) {
+        vec4 there=textureLod(map,uv+lightDisc(i,taps,turn)*radius,level);
+        threads+=there.b; all+=there.ga;
+    }
+    // Where casters lie over each other their patterns cross in a grid, so only what one alone shades keeps its own. One
+    // alone stops just what the light lacks; two stop together more than it lacks, by g/(4-g) of it where they are alike.
+    all/=float(taps);
+    float over=all.x/max(1.0-all.y,1e-4)-1.0, two=all.x/max(4.0-all.x,1e-3);
+    return exp(threads/float(taps)*(1.0-smoothstep(0.15,0.75,over/max(two,1e-4))));
 }
 """
 

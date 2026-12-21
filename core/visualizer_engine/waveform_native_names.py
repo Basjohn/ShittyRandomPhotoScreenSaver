@@ -16,6 +16,8 @@ SHARED_MEMBERS = {"floor_prepass": ("floor", frozenset({"uViewport", "uSpecMode"
                   "floor_cache": ("floor", frozenset()),
                   # The ribbons' light again, small, for the Bead's glass to bend.
                   "ribbon_behind": ("ribbon", frozenset({"uViewport"})),
+                  # The ribbons as the key light sees them (N4.h).
+                  "ribbon_shadow": ("ribbon", frozenset({"uShadow", "uShadowLight"})),
                   # The Bead draws in the sparks' frame: the same cameras on the history axis, mist and grade.
                   "beads": ("bursts", _BEAD_LOOK | {"uEye", "uBackdrop"}),
                   "bead_glow": ("beads", frozenset()),
@@ -24,6 +26,11 @@ SHARED_MEMBERS = {"floor_prepass": ("floor", frozenset({"uViewport", "uSpecMode"
 #: One member that holds another pass's value: (pass id, member) -> (that pass, its member). The Bead's glass
 #: fades into the floor's backdrop; its mirrored halo has the look of the halo it mirrors.
 MEMBER_SOURCES = {("beads", "uBackdrop"): ("floor", "uBackdrop"),
+                  # One light's view: the map is drawn and read with it.
+                  ("ribbon_shadow", "uShadowLight"): ("floor", "uShadowLight"),
+                  # One key light on the floor and on the ribbons' cloth.
+                  ("ribbon", "uKey"): ("floor", "uKey"), ("ribbon_mirror", "uKey"): ("floor", "uKey"),
+                  ("ribbon_mirror", "uKeyWay"): ("ribbon", "uKeyWay"),
                   **{("bead_glow_mirror", member): ("beads", member) for member in _BEAD_LOOK}}
 
 #: The members the core fills itself under their own names (``mode_content.cpp``'s table), never the record or the

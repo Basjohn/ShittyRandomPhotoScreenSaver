@@ -70,7 +70,7 @@ def test_a_wide_card_shows_exactly_the_capped_horizontal_view(fov, aspect, apert
 
 def test_negative_control_without_the_cap_the_wide_card_test_fails(monkeypatch):
     fov, aspect, aperture = next(iter(_wide_cases()))
-    monkeypatch.setattr(fc, "_MAX_TAN_X", math.inf)
+    monkeypatch.setattr(fc, "MAX_TAN_X", math.inf)
     with pytest.raises(AssertionError):
         _assert_capped(fov, aspect, aperture)
 

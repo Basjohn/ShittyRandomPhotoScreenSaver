@@ -46,6 +46,16 @@ def light_basis(direction: Sequence[float], along: Sequence[float] = (1.0, 0.0, 
     raise ValueError("no direction across the light was found")
 
 
+def floor_basis(direction: Sequence[float]) -> np.ndarray:
+    """Rows (x, z, forward): where on the floor the light through a point lands, and forward the way the light travels. For
+    what shadows a level floor alone: seen from a low light a floor is a sliver, and a map laid face-on to that light
+    covers it with texels several times longer than wide. Laid on the floor itself, its texels are square there."""
+    forward = light_basis(direction)[2]
+    if forward[1] > -1e-3:
+        raise ValueError("a light that shadows a floor travels down to it")
+    return np.array(((1.0, -forward[0] / forward[1], 0.0), (0.0, -forward[2] / forward[1], 1.0), forward))
+
+
 def box_corners(low: Sequence[float], high: Sequence[float]) -> np.ndarray:
     """The eight corners of a world box."""
     return np.array([(x, y, z) for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])], float)
@@ -58,16 +68,18 @@ def light_block(softest: float) -> int:
 
 
 def fit_light(direction: Sequence[float], casters, size: tuple[int, int], *, receivers=None,
-              along: Sequence[float] = (1.0, 0.0, 0.0), guard: float = GUARD_TEXELS, block: int = 1) -> LightFit | None:
+              along: Sequence[float] = (1.0, 0.0, 0.0), guard: float = GUARD_TEXELS, block: int = 1,
+              on_floor: bool = False) -> LightFit | None:
     """The view of a light travelling along ``direction`` over ``casters`` (N x 3 world points: the corners of what may
     cast), for a map of ``size`` texels. ``receivers``: the corners of what may be shadowed; the map covers only casters
     whose shadow can land there, and its depth reaches past the farthest receiver. ``block``: the map moves by whole
     blocks of this many texels, for one read through its levels (``light_block``): a coarser level's texels then cover the
-    same places too. None: nothing casts on anything."""
+    same places too. ``on_floor``: laid on the level floor it shadows (``floor_basis``), not face-on to the light. None:
+    nothing casts on anything."""
     points = np.atleast_2d(np.asarray(casters, float))
     if points.size == 0 or not np.isfinite(points).all():
         return None
-    basis = light_basis(direction, along)
+    basis = floor_basis(direction) if on_floor else light_basis(direction, along)
     seen = points @ basis.T
     low, high = seen.min(axis=0), seen.max(axis=0)
     near, far = float(low[2]), float(high[2])
@@ -100,4 +112,4 @@ def fit_light(direction: Sequence[float], casters, size: tuple[int, int], *, rec
     return LightFit(tuple(float(v) for v in rows.flatten(order="F")), float(texel), float(far - near), (width, height))
 
 
-__all__ = ["GUARD_TEXELS", "LightFit", "box_corners", "fit_light", "light_basis", "light_block"]
+__all__ = ["GUARD_TEXELS", "LightFit", "box_corners", "fit_light", "floor_basis", "light_basis", "light_block"]

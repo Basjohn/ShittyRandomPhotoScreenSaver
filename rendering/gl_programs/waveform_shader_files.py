@@ -48,11 +48,12 @@ def sorted_body(body: str) -> str:
     """The ribbon body's sorted pack text: its order-independent outputs replaced by ``SORTED_GLSL`` and its emission
     moved to location 1 (the owner's emission attachment), nothing else changed. The Python renderer always draws the
     order-independent form; the native core draws this only where its gate refuses order independence."""
+    from rendering.gl_programs.ribbon import CLOTH_OIT_GLSL, CLOTH_SORTED_GLSL
     from rendering.gl_programs.scene3d import SCENE_OIT_GLSL
 
-    if body.count(SCENE_OIT_GLSL) != 1 or body.count("layout(location=2) out vec4 Emission;") != 1:
+    if body.count(SCENE_OIT_GLSL) != 1 or body.count(CLOTH_OIT_GLSL) != 1 or body.count("layout(location=2) out vec4 Emission;") != 1:
         raise ValueError("the ribbon body holds SCENE_OIT_GLSL once and its emission at location 2")
-    return body.replace(SCENE_OIT_GLSL, SORTED_GLSL).replace("layout(location=2) out vec4 Emission;",
+    return body.replace(SCENE_OIT_GLSL, SORTED_GLSL).replace(CLOTH_OIT_GLSL, CLOTH_SORTED_GLSL).replace("layout(location=2) out vec4 Emission;",
                                                              "layout(location=1) out vec4 Emission;")
 
 
@@ -67,6 +68,9 @@ def _bodies() -> dict[str, str]:
         "waveform_ribbon_body": ribbon.RIBBON_BODY_FRAGMENT,
         "waveform_ribbon_body_sorted": sorted_body(ribbon.RIBBON_BODY_FRAGMENT),
         "waveform_ribbon_light": ribbon.RIBBON_LIGHT_FRAGMENT,
+        "waveform_ribbon_front": ribbon.RIBBON_FRONT_FRAGMENT,
+        "waveform_ribbon_shadow_vertex": ribbon.RIBBON_SHADOW_VERTEX,
+        "waveform_ribbon_shadow_fragment": ribbon.RIBBON_SHADOW_FRAGMENT,
         "waveform_strays_vertex": ribbon.RIBBON_COHORT_STRAY_VERTEX,
         "waveform_strays_fragment": ribbon.RIBBON_COHORT_STRAY_FRAGMENT,
         "waveform_bursts_vertex": ribbon_bursts.VERTEX,
@@ -93,12 +97,16 @@ def _bodies() -> dict[str, str]:
 PASS_FILES = (
     ("waveform_ribbon.vert", "waveform_ribbon_vertex", "ribbon"),
     ("waveform_ribbon_mirror.vert", "waveform_ribbon_vertex", "ribbon_mirror"),
+    ("waveform_ribbon_front.vert", "waveform_ribbon_vertex", "ribbon"),
+    ("waveform_ribbon_front.frag", "waveform_ribbon_front", "ribbon"),
     ("waveform_ribbon_body.frag", "waveform_ribbon_body", "ribbon"),
     ("waveform_ribbon_body_sorted.frag", "waveform_ribbon_body_sorted", "ribbon"),
     ("waveform_ribbon_light.frag", "waveform_ribbon_light", "ribbon"),
     ("waveform_ribbon_light_mirror.frag", "waveform_ribbon_light", "ribbon_mirror"),
     ("waveform_ribbon_behind.vert", "waveform_ribbon_vertex", "ribbon_behind"),
     ("waveform_ribbon_behind.frag", "waveform_ribbon_light", "ribbon_behind"),
+    ("waveform_ribbon_shadow.vert", "waveform_ribbon_shadow_vertex", "ribbon_shadow"),
+    ("waveform_ribbon_shadow.frag", "waveform_ribbon_shadow_fragment", "ribbon_shadow"),
     ("waveform_strays.vert", "waveform_strays_vertex", "strays"),
     ("waveform_strays_mirror.vert", "waveform_strays_vertex", "strays_mirror"),
     ("waveform_strays.frag", "waveform_strays_fragment", "strays"),
@@ -116,6 +124,7 @@ PASS_FILES = (
     ("waveform_floor.vert", "waveform_floor_vertex", "floor"),
     ("waveform_floor_prepass.vert", "waveform_floor_vertex", "floor_prepass"),
     ("waveform_floor.frag", "waveform_floor_fragment", "floor"),
+    ("waveform_floor_shadowed.frag", "waveform_floor_fragment", "floor"),
     ("waveform_floor_prepass.frag", "waveform_floor_fragment", "floor_prepass"),
     ("waveform_floor_cache.vert", "waveform_floor_vertex", "floor_cache"),
     ("waveform_floor_cache.frag", "waveform_floor_fragment", "floor_cache"),
@@ -210,6 +219,12 @@ FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY",) for name in (
     "waveform_ribbon_body.frag", "waveform_ribbon_body_sorted.frag", "waveform_ribbon_light.frag",
     "waveform_strays.frag", "waveform_bursts.frag", "waveform_beads.frag", "waveform_bead_glow.frag",
     "waveform_sky.frag", "waveform_floor.frag")})
+#: The floor under a casting key light (N4.h): the same pass with the light map read.
+FILE_DEFINES["waveform_floor_shadowed.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_FLOOR_SHADOW")
+#: The sheets of cloth against the nearest one's picture (rows up, the card's own pixels: an explicit-size target).
+FILE_DEFINES["waveform_ribbon_front.vert"] = ("SRPSS_GL_FORM_TARGET",)
+FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_FRONT") for name in (
+    "waveform_ribbon_body.frag", "waveform_ribbon_body_sorted.frag")})
 #: The scene's sky, drawn after the floor at the far plane (``SRPSS_SKY_FAR``), so early depth keeps it off every
 #: pixel the floor drew (``native_route.waveform_program``); its mirror keeps its own depth.
 FILE_DEFINES["waveform_sky.vert"] = ("SRPSS_SKY_FAR",)

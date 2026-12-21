@@ -397,6 +397,8 @@ def waveform_card_size(presentation: Any) -> tuple[int, int]:
 #: Waveform's scene targets (N5.4): the HDR scene (colour, emission, depth; ``SCENE_SAMPLES``), its transparency (the ribbon
 #: body), the planar reflection (exact size, its box chain read by the floor) and the floor's reduced pre-pass.
 WAVEFORM_SCENE, WAVEFORM_OIT, WAVEFORM_REFLECTION, WAVEFORM_PREPASS = "scene", "scene_oit", "reflection", "prepass"
+WAVEFORM_CLOTH = "cloth_front"             # how far forward the nearest sheet of cloth stands (one texel without cloth)
+WAVEFORM_SHADOW = "key_shadow"             # the key light's map of the ribbons (N4.h), only in a program that casts
 WAVEFORM_BEHIND = "ribbon_behind"          # the Bead's picture of the ribbons (``waveform_plan.bead_view_size``)
 #: 8.W: the floor's view-fixed terms (``waveform_ribbon.FLOOR_FRAGMENT``'s albedo grain and rise), one r32f attachment
 #: each, kept across frames while its key holds (ABI 60, ``waveform_native_schema.floor_cache_key``).
@@ -427,12 +429,14 @@ def waveform_variant(snapshot: Any) -> tuple:
     new program, D17 choice E). Every stage's passes are in the one program, each drawing nothing while its stage is
     off (its count 0: ``waveform_settings_values``, the record's counts), so a Setting turning a stage on or off builds
     nothing: the core's unread list holds at most 16 record fields, and a program leaving a stage out would leave its
-    members' fields unread. And whether its floor shades at a coarse rate (``scene3d_vrs``, the 3D Quality toggle
-    resolved at the activation: Native_Core_Vulkan_Performance_Research 6.2), a new program at that Settings edge."""
+    members' fields unread. Whether its floor shades at a coarse rate (``scene3d_vrs``, the 3D Quality toggle
+    resolved at the activation: Native_Core_Vulkan_Performance_Research 6.2), a new program at that Settings edge. And
+    whether the ribbons cast a shadow (N4.h): a program without one holds no pass, target or sampler of it."""
     from rendering.quick.visualizer.implementation_values import parameter
 
     return (tuple(float(c) for c in snapshot.logical.mode_state.scene.environment.backdrop),
-            bool(parameter(snapshot.logical.mode_state.parameters, "scene3d_vrs")))
+            bool(parameter(snapshot.logical.mode_state.parameters, "scene3d_vrs")),
+            snapshot.logical.mode_state.scene.key.casts)
 
 
 def waveform_program(variant: tuple) -> dict:
@@ -443,6 +447,9 @@ def waveform_program(variant: tuple) -> dict:
     the glow in the content's orientation. Each pass draws its pass file
     (``rendering.gl_programs.waveform_shader_files``), its members named for it; the scene clears to the backdrop x .35
     (declared once: the lead's decision of 21 Nov)."""
+    from core.visualizer_engine.waveform_native_names import member_name
+    from rendering.gl_programs.light_view_glsl import LIGHT_THROUGH_BLEND, LIGHT_THROUGH_CLEAR, LIGHT_THROUGH_FORMAT
+    from rendering.gl_programs.ribbon import CLOTH_FRONT_FORMAT, CLOTH_NOWHERE
     from rendering.gl_programs.waveform_shader_files import PASS_FILES
     from rendering.native.mode import (
         BlendState,
@@ -463,7 +470,7 @@ def waveform_program(variant: tuple) -> dict:
     )
     from rendering.quick.scene3d.waveform_plan import SCENE_SAMPLES
 
-    backdrop, vrs = variant
+    backdrop, vrs, casts = variant
     pack = _shader_pack
     add = BlendState(("add", "one", "one"), ("add", "one", "one"))
     light = BlendState(("add", "one", "one"), ("add", "zero", "one"))
@@ -508,10 +515,10 @@ def waveform_program(variant: tuple) -> dict:
                                       ComputeBinding("uFogIntegrated", fog[camera], "image", "write")))]
 
     def ribbon(name, fragment, camera, target, blend, outputs, *, sorted_pack=None, storage_pulse=True, files="",
-               vertices="ribbon_vertices"):
+               vertices="ribbon_vertices", samplers=()):
         storage = (("Paths", "ribbon_knots"),) + ((("PulseRimField", "ribbon_pulse"),) if storage_pulse else ())
         return ModePass(name, pack(fragment), blend, target=target, outputs=outputs, depth_test="less",
-                        samplers=(fog_sampler(camera), give_sampler), sorted_pack=sorted_pack,
+                        samplers=(fog_sampler(camera), give_sampler, *samplers), sorted_pack=sorted_pack,
                         geometry=PassGeometry(pack(f"waveform_ribbon{files or camera}.vert"), vertices=vertices,
                                               instances="ribbon_instances", storage=storage))
 
@@ -561,7 +568,22 @@ def waveform_program(variant: tuple) -> dict:
         PassSampler("uRoughness", "roughness", "linear", "repeat", "linear"),
         specular,
         fog_sampler(""), give_sampler, PassSampler("uBodyField", "field", **linear), *cache)
+    if casts:
+        # The ribbons as the key light sees them: what is left of its light behind them, in any order, and how high they
+        # stand; the floor reads it as wide as that height blurs it.
+        passes.append(ModePass(
+            "ribbon_shadow", pack("waveform_ribbon_shadow.frag"), BlendState(*LIGHT_THROUGH_BLEND),
+            target=WAVEFORM_SHADOW, outputs=(PassOutput(True, BlendState(*LIGHT_THROUGH_BLEND)),),
+            samplers=(fog_sampler(""), give_sampler),
+            geometry=PassGeometry(pack("waveform_ribbon_shadow.vert"), vertices="ribbon_vertices",
+                                  instances="ribbon_instances", storage=(("Paths", "ribbon_knots"),))))
     passes += [
+        # The nearest sheet of cloth at each of the card's pixels: the sheets behind it know they are hidden.
+        ModePass("ribbon_front", pack("waveform_ribbon_front.frag"), replace, target=WAVEFORM_CLOTH,
+                 outputs=(PassOutput(True, replace),), depth_test="less", depth_write=True,
+                 samplers=(fog_sampler(""), give_sampler),
+                 geometry=PassGeometry(pack("waveform_ribbon_front.vert"), vertices="ribbon_vertices",
+                                       instances="cloth_draws", storage=(("Paths", "ribbon_knots"),))),
         # 8.W: the floor's view-fixed terms into the floor cache, drawn only when its key changes (ABI 60: the core
         # keeps the target whole otherwise); the floor reads them at its own pixel (uFloorCache). Its uSpecular, never
         # read, is the reflection with the reflection's own sampler state (as the pre-pass's: drawn before this pass).
@@ -581,9 +603,11 @@ def waveform_program(variant: tuple) -> dict:
                                        instances="floor_prepass_draws", storage=(("Paths", "ribbon_knots"),))),
         # The floor reads its pre-pass (uSpecMode 2) or evaluates the reflection term itself (0, the pre-pass target
         # one texel, bound and never read).
-        ModePass("floor", pack("waveform_floor.frag"), replace, target=WAVEFORM_SCENE, outputs=opaque,
-                 depth_test="less", depth_write=True,
-                 samplers=floor_samplers(PassSampler("uSpecular", f"{WAVEFORM_PREPASS}.colour", **linear)),
+        ModePass("floor", pack("waveform_floor_shadowed.frag" if casts else "waveform_floor.frag"), replace,
+                 target=WAVEFORM_SCENE, outputs=opaque, depth_test="less", depth_write=True,
+                 samplers=(*floor_samplers(PassSampler("uSpecular", f"{WAVEFORM_PREPASS}.colour", **linear)),
+                           *((PassSampler("uShadowMap", f"{WAVEFORM_SHADOW}.light", "linear", "clamp", "linear"),)
+                             if casts else ())),
                  geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
                                        storage=(("Paths", "ribbon_knots"),)),
                  # VRS (3D Quality, ``scene3d.waveform_ribbon_vrs``): two pixels wide, one tall, since its ripples and
@@ -608,7 +632,8 @@ def waveform_program(variant: tuple) -> dict:
                     depth_test="less", depth_write=True)]
     passes += [ribbon("ribbon_body", "waveform_ribbon_body.frag", "", WAVEFORM_OIT, add,
                       (PassOutput(True), PassOutput(True), PassOutput(True, add)),
-                      sorted_pack=pack("waveform_ribbon_body_sorted.frag"), storage_pulse=False),
+                      sorted_pack=pack("waveform_ribbon_body_sorted.frag"),
+                      samplers=(PassSampler("uClothFront", f"{WAVEFORM_CLOTH}.front", "nearest", "clamp"),)),
                TransparencyResolve("ribbon_resolve", WAVEFORM_OIT),
                ribbon("ribbon_light", "waveform_ribbon_light.frag", "", WAVEFORM_SCENE, light, lit),
                stray("", WAVEFORM_SCENE, light, lit), burst("", WAVEFORM_SCENE, light, lit),
@@ -625,19 +650,27 @@ def waveform_program(variant: tuple) -> dict:
         ModeTarget(WAVEFORM_BEHIND, (TargetAttachment("colour", "rgba16f"),), size=_WAVEFORM_IDLE, depth=True,
                    mips=True, allocation="exact"),
         ModeTarget(WAVEFORM_PREPASS, (TargetAttachment("colour", "rgba16f"),), size=_WAVEFORM_IDLE, allocation="exact"),
+        ModeTarget(WAVEFORM_CLOTH, (TargetAttachment("front", CLOTH_FRONT_FORMAT, clear=(CLOTH_NOWHERE, 0., 0., 1.)),),
+                   size=_WAVEFORM_IDLE, depth=True, allocation="exact"),
         # Surface-sized and bucketed beside the scene, so both allocate in lockstep: the same content origin, so the
         # cache's pass shades the floor's own 2x2 quads (its derivatives, so its values, exactly the floor's).
         ModeTarget(WAVEFORM_FLOOR_CACHE, tuple(TargetAttachment(attachment, "r32f")
                                                for _name, attachment in FLOOR_CACHE_ATTACHMENTS),
                    persistent="floor_cache_key"),
     ]
+    if casts:
+        targets.append(ModeTarget(WAVEFORM_SHADOW,
+                                  (TargetAttachment("light", LIGHT_THROUGH_FORMAT, clear=LIGHT_THROUGH_CLEAR),),
+                                  size=_WAVEFORM_IDLE, mips=True, allocation="exact"))
     streams = [ModeStream("ribbon_knots", "ribbon_knots", "storage", used="ribbon_knot_floats"),
                ModeStream("ribbon_cohorts", "ribbon_cohorts", "storage", used="ribbon_cohort_floats"),
                ModeStream("ribbon_bursts", "ribbon_bursts", "storage", used="ribbon_burst_floats"),
                ModeStream("ribbon_pulse", "ribbon_pulse", "storage", used="ribbon_pulse_floats"),
                ModeStream("ribbon_beads", "ribbon_beads", "storage", used="ribbon_bead_floats")]
-    assert {pass_id for _name, _body, pass_id in PASS_FILES} <= {p.name for p in passes} | {"ribbon"}
-    return {"passes": passes, "targets": targets, "streams": streams, "images": images, "unread": []}
+    drawn = {p.name for p in passes} | {"ribbon"} | (set() if casts else {"ribbon_shadow"})
+    assert {pass_id for _name, _body, pass_id in PASS_FILES} <= drawn
+    return {"passes": passes, "targets": targets, "streams": streams, "images": images,
+            "unread": [] if casts else [member_name("ribbon_shadow", "uShadow")]}
 
 
 def waveform_behind_size(snapshot: Any, size: tuple[int, int]) -> tuple[int, int]:
@@ -671,6 +704,7 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     values[member_name("floor", "uSpecMode")] = 0.0 if prepass is None else 2.0
     values[member_name("floor_prepass", "uSpecMode")] = 1.0
     values["floor_prepass_draws"] = 0.0 if prepass is None else 1.0
+    values["cloth_draws"] = float(snapshot.logical.mode_state.packet.instances) if recipe.material.strand_body > 0. else 0.0
     fog = recipe.fog
     values["fog_draws"] = 0.0 if fog is None else 1.0
     for camera, cell, slices in (("", getattr(fog, "cell", 1), getattr(fog, "slices", 1)),
@@ -705,9 +739,12 @@ def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
     sizes = {WAVEFORM_REFLECTION: tuple(counts["reflection_size"]),
              WAVEFORM_PREPASS: tuple(counts["prepass_size"] or _WAVEFORM_IDLE),
              WAVEFORM_BEHIND: waveform_behind_size(snapshot, size),
+             WAVEFORM_CLOTH: size if recipe.material.strand_body > 0. else _WAVEFORM_IDLE,
              "field": (field, FIELD_ROWS if recipe.fog is not None else 1),
              "give_sections": (give, FIELD_RIBBONS if give > 1 else 1),
              "give_field": (give, FLOOR_GIVE_ROWS if give > 1 else 1)}
+    if recipe.key.casts:
+        sizes[WAVEFORM_SHADOW] = tuple(recipe.key.map_size)
     for camera in ("", "_mirror"):
         grid = tuple(counts.get("fog_grid" + camera, (1, 1, 1)))
         for image in ("fog_inject", "fog_steady", "fog_volume"):
@@ -744,7 +781,7 @@ def _prepare_waveform() -> Callable[[], None]:
             waveform_prefetch.fill(reservation, lambda: prefetched_floor_images(Floor()))
         # The shader packs its program reads (plan 13.2t): the build here fills ``_shader_pack``'s memory, its result
         # dropped; the GUI thread's own build then reads none of them from disk.
-        waveform_program(((0.0, 0.0, 0.0), True))
+        waveform_program(((0.0, 0.0, 0.0), True, False))
 
     return work
 
@@ -842,6 +879,9 @@ GENERIC_MODE_SETTINGS: dict[str, Callable[[Any, dict], dict]] = {
     "bubble": _bubble_settings,
     "oscilloscope": _oscilloscope_settings,
 }
+#: The modes whose variant may change while none of their settings members does, so the route asks for it at each update
+#: (a comparison of a few values): Waveform's Key Light is the scene's, and turning it on or off is another program.
+GENERIC_MODE_SCENE_VARIANTS = frozenset({"waveform_ribbon"})
 #: Bubble's settings function by name (its diagnostics and tests call it directly).
 BUBBLE_SETTINGS = _bubble_settings
 #: A generic mode with more than its one fragment pass (N5.1, Bubble): mode id -> ``(fragment pack, target sizes) ->
@@ -1728,7 +1768,7 @@ class NativeVisualizerRoute:
                 sent = True
                 sent_bits |= 1
             settings = self.settings(drawn, full)
-            if settings != self._settings:
+            if settings != self._settings or content.program_changed(drawn):
                 content.settings(settings, drawn)    # by name; re-packed by the core only when they change
                 self._settings = settings
                 sent = True
@@ -1934,6 +1974,9 @@ class _SpectrumContent:
 
     def settings(self, values: dict, snapshot: Any = None) -> None:
         self.item.settings(values)
+
+    def program_changed(self, snapshot: Any) -> bool:
+        return False
 
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         return False
@@ -2300,6 +2343,13 @@ class _ModeContent:
         if source is not None:
             self._carry_storage(source)       # N3.9: the move's history, now that this item holds the program
         self._return_storage()
+
+    def program_changed(self, snapshot: Any) -> bool:
+        """The drawn snapshot needs the mode's other program though no settings member says so
+        (``GENERIC_MODE_SCENE_VARIANTS``): ``settings`` builds it, before anything is sized for it."""
+        mode_id = str(self._program_mode)
+        return (mode_id in GENERIC_MODE_SCENE_VARIANTS and self._pending is None
+                and self._variant(mode_id, snapshot) != self._program_variant)
 
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         """The bound mode's explicit-size targets follow its card and Settings (Bubble's ambient target, N5.1): sent

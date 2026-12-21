@@ -12,7 +12,8 @@ import functools
 import math
 import numpy as np
 from core.settings import framed_camera as fc
-from core.settings.waveform_ribbon_camera import NEAR, FAR
+from core.settings.waveform_ribbon_camera import (NEAR, FAR, RAISE_KEY, RAISE_RANGE, SHIFT_KEY, SHIFT_RANGE,
+                                                  SHIFT_EYE_FLOOR, DEPTH_KEY, DEPTH_RANGE, DEPTH_NEAREST)
 from core.waveform_ribbon_scene import SPEC
 from core.waveform_ribbon_reach import CONTENT_ABOVE, CONTENT_BELOW, CONTENT_DEPTH
 
@@ -208,6 +209,49 @@ def bounded_truck(truck, zoom, mvp):
     return 0. if room is None else min(max(truck,room[0]),room[1])
 
 
+def raised_pose(axes,eye,degrees):
+    """The pose (right, up, back axes and eye) turned ``degrees`` up and over the pivot, about the level axis through it
+    square to the view: every distance and what the view centres on stay. 0 returns the pose itself."""
+    angle=math.radians(min(max(float(degrees),RAISE_RANGE[0]),RAISE_RANGE[1]))
+    if not angle:
+        return axes,eye
+    back=np.asarray(axes[6:9],float)
+    level=np.array((back[2],0.,-back[0]));level/=np.linalg.norm(level)
+    c,s=math.cos(angle),math.sin(angle)
+    def turned(v):
+        v=np.asarray(v,float)          # Rodrigues, the sign that lifts the eye
+        return v*c-np.cross(level,v)*s+level*float(level@v)*(1.-c)
+    pivot=np.asarray(SPEC.pivot,float)
+    return (tuple(float(v) for i in (0,3,6) for v in turned(axes[i:i+3])),
+            tuple(float(v) for v in pivot+turned(np.asarray(eye,float)-pivot)))
+
+
+def shifted_eye(axes,eye,share,tangent):
+    """The eye slid along the pose's up so that what stands at the pivot rises by ``share`` of the frame's height
+    (``tangent``: the frame's half height a unit away). 0 returns the eye itself."""
+    share=min(max(float(share),SHIFT_RANGE[0]),SHIFT_RANGE[1])
+    if not share:
+        return eye
+    up,back=axes[3:6],axes[6:9]
+    distance=sum((e-p)*b for e,p,b in zip(eye,SPEC.pivot,back))
+    move=-2.*share*tangent*distance
+    if move*up[1]<0.:
+        move=math.copysign(min(abs(move),max(eye[1]-SHIFT_EYE_FLOOR,0.)/abs(up[1])),move)
+    return tuple(float(e+move*u) for e,u in zip(eye,up))
+
+
+def closer_view(axes,eye,tangents,depth):
+    """(eye, lens tangents) with the camera brought in along its own view and the lens widened to match (``DEPTH_KEY``).
+    The framed view's widest lens still holds. 0 returns both as they are."""
+    depth=min(max(float(depth),DEPTH_RANGE[0]),DEPTH_RANGE[1])
+    if not depth:
+        return eye,tangents
+    share=max(1.-depth*(1.-DEPTH_NEAREST),tangents[0]/fc.MAX_TAN_X)
+    back=axes[6:9]
+    move=(share-1.)*sum((e-p)*b for e,p,b in zip(eye,SPEC.pivot,back))
+    return tuple(float(e+move*b) for e,b in zip(eye,back)),(tangents[0]/share,tangents[1]/share)
+
+
 def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.):
     """``zoom`` scales the visible extent (Auto-Zoom); ``truck`` (Auto-Zoom's Follow Pulse) moves the eye and its
     look-at point together along world x by that many world units, so the framed window slides along the scene axis
@@ -218,10 +262,13 @@ def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.):
     Perspective is the only projection (Orthographic retired 5 Nov 2026); ``lens`` is the tangent pair."""
     fov=float(parameters['waveform_ribbon_camera_fov'])
     axes,eye,_=fc.resolve_camera_frame(SPEC,parameters)
+    axes,eye=raised_pose(axes,eye,parameters[RAISE_KEY])
+    tangents=fc.viewport_tangents(fov,aspect,aperture_scale,SPEC.fov_range)
+    eye=shifted_eye(axes,eye,parameters[SHIFT_KEY],tangents[1])
+    eye,tangents=closer_view(axes,eye,tangents,parameters[DEPTH_KEY])
     right,up,back=(np.asarray(axes[i:i+3]) for i in (0,3,6))
     view=np.identity(4);view[0,:3],view[1,:3],view[2,:3]=right,up,back
     view[:3,3]=-view[:3,:3]@np.asarray(eye)
-    tangents=fc.viewport_tangents(fov,aspect,aperture_scale,SPEC.fov_range)
     lens=(tangents[0]*zoom,tangents[1]*zoom);projection=fc.perspective_matrix(lens,NEAR,FAR)
     projection=np.asarray(projection).reshape(4,4,order='F')
     if truck:

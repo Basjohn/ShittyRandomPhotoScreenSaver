@@ -17,6 +17,18 @@ NEAR = 0.3
 FAR = 200.0
 FOV_RANGE = (2.,35.)
 YAW_SPAN = math.radians(35.)
+# Look Down (N4.h, Shadow Theatre): degrees the whole finished pose turns about the pivot, up and over the ribbons. The
+# grounded orbit, its tilt, its bounds and flight stay as they are underneath it; at 0 the pose is untouched.
+RAISE_KEY, RAISE_RANGE = 'waveform_ribbon_camera_raise', (0., 60.)
+# Frame Shift: how far up the frame the ribbons stand, in shares of the frame's height, the same at every card size. The
+# grounded orbit holds the eye's height, so its pan moves nothing vertically; this slides the finished pose along its own
+# up, eye and aim together. The eye stays SHIFT_EYE_FLOOR above the floor, so a level view has little room for it.
+SHIFT_KEY, SHIFT_RANGE = 'waveform_ribbon_camera_shift', (-.4, .4)
+SHIFT_EYE_FLOOR = 1.
+# Perspective: the finished pose comes in toward the pivot while its lens widens by as much, so what stands at the pivot
+# keeps its size in the frame and only the depth changes: near folds grow, far ones shrink. 0 is the long, flat lens the
+# orbit's 64 to 104 units ask for; at 1 the camera stands this share of its distance away.
+DEPTH_KEY, DEPTH_RANGE, DEPTH_NEAREST = 'waveform_ribbon_camera_depth', (0., 1.), .18
 # Low grounded eye with a physical near-level tilt endpoint; keep the floor in view.
 # The closer radius also stays outside the maximum deformed sheet's transverse domain at either yaw limit.
 GROUNDED_ORBIT = GroundedOrbitSpec(radius_range=(64.,104.),eye_height=4.5,minimum_downward_pitch_degrees=.5)

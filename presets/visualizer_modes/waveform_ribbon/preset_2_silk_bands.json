@@ -50,12 +50,15 @@
           0.12
         ],
         "waveform_ribbon_breathing": 0.7,
+        "waveform_ribbon_camera_depth": 0.0,
         "waveform_ribbon_camera_fov": 5,
         "waveform_ribbon_camera_position": [
           0.0,
           0.0,
           0.0
         ],
+        "waveform_ribbon_camera_raise": 0.0,
+        "waveform_ribbon_camera_shift": 0.0,
         "waveform_ribbon_colour": [
           0.0,
           1.0
@@ -92,6 +95,7 @@
           0.5,
           0.5
         ],
+        "waveform_ribbon_floor_texture": 1.0,
         "waveform_ribbon_floor_tint": [
           255,
           255,
@@ -132,6 +136,15 @@
           0.3
         ],
         "waveform_ribbon_frozen_deflate": 0.0,
+        "waveform_ribbon_gather": 0.0,
+        "waveform_ribbon_gather_arch": 0.0,
+        "waveform_ribbon_gather_fan": 0.0,
+        "waveform_ribbon_gather_lean": 0.0,
+        "waveform_ribbon_gather_open": 0.0,
+        "waveform_ribbon_gather_sink": 0.0,
+        "waveform_ribbon_gather_spacing": 12.0,
+        "waveform_ribbon_gather_turn": 0.0,
+        "waveform_ribbon_gather_variety": 0.0,
         "waveform_ribbon_gradient_share": 0.0,
         "waveform_ribbon_height": [
           1.2,
@@ -146,6 +159,18 @@
         "waveform_ribbon_idle_motion": 0.35,
         "waveform_ribbon_impulse": 2.0,
         "waveform_ribbon_input_gain": 1.0,
+        "waveform_ribbon_key_colour": [
+          255,
+          236,
+          214,
+          255
+        ],
+        "waveform_ribbon_key_enabled": false,
+        "waveform_ribbon_key_height": 38.0,
+        "waveform_ribbon_key_light": 1.5,
+        "waveform_ribbon_key_shadow": 0.8,
+        "waveform_ribbon_key_softness": 0.4,
+        "waveform_ribbon_key_turn": 40.0,
         "waveform_ribbon_kick_accent": 0.7,
         "waveform_ribbon_lift": [
           0.5,
@@ -223,6 +248,14 @@
           0.0,
           0.01
         ],
+        "waveform_ribbon_material_strand_body": [
+          0.0,
+          0.0
+        ],
+        "waveform_ribbon_material_strand_gap": [
+          0.5,
+          0.5
+        ],
         "waveform_ribbon_material_strand_half_width": [
           0.022,
           0.022
@@ -234,6 +267,10 @@
         "waveform_ribbon_material_strand_light": [
           2.4,
           2.4
+        ],
+        "waveform_ribbon_material_strand_sheen": [
+          0.5,
+          0.5
         ],
         "waveform_ribbon_material_strand_variation": [
           0.9,

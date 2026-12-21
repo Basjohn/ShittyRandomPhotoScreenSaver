@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from rendering.native.light_fit import box_corners, fit_light, light_basis, light_block
+from rendering.native.light_fit import box_corners, fit_light, floor_basis, light_basis, light_block
 from rendering.native.mode import ModePass, ModeTarget, PassSampler, TargetAttachment
 
 SUN = (0.4, -1.0, -0.3)
@@ -53,6 +53,24 @@ def test_a_bias_is_for_a_pass_that_writes_its_depth():
 
 
 # ------------------------------------------------------------------------------------------------------ the light's view
+
+@pytest.mark.parametrize("sun", [SUN, (0.8, -0.22, 0.6), (0.0, -1.0, 0.0)])
+def test_a_map_laid_on_the_floor_puts_a_caster_where_its_shadow_lands_and_keeps_its_texels_square_there(sun):
+    corners = box_corners(LOW, HIGH)
+    fit = fit_light(sun, corners, (1024, 512), on_floor=True)
+    way = np.asarray(sun) / np.linalg.norm(sun)
+    landed = corners - corners[:, 1:2] / way[1] * way               # along the light, down to y 0
+    np.testing.assert_allclose(_place(fit, corners)[:, :2], _place(fit, landed)[:, :2], atol=1e-9)
+    assert ((_place(fit, corners) >= 0.0) & (_place(fit, corners) <= 1.0)).all()
+    step = _place(fit, [(0, 0, 0), (1, 0, 0), (0, 0, 1)])[:, :2] * fit.size
+    np.testing.assert_allclose(step[1:] - step[0], np.eye(2) / fit.texel, atol=1e-6)     # as many texels each way
+    np.testing.assert_allclose(floor_basis(sun)[2], way)            # what still tells how square a sheet is to the light
+
+
+def test_a_light_that_never_comes_down_has_no_floor_to_shadow():
+    with pytest.raises(ValueError):
+        fit_light((1.0, 0.0, 0.0), box_corners(LOW, HIGH), (1024, 512), on_floor=True)
+
 
 @pytest.mark.parametrize("sun", [SUN, (0.0, -1.0, 0.0), (1.0, -0.2, 0.0), (0.0, 0.0, -1.0)])
 def test_everything_that_casts_is_inside_the_map_and_square_to_the_light(sun):

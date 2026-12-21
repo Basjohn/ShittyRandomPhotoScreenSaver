@@ -102,11 +102,12 @@ bool srpssOutsideItem(vec2 viewport, vec2 targetPx) {
 #endif
 #endif
 
+const float AXIAL_LEAST=0.5, AXIAL_MOST=2.0;
 const vec2 AXIAL_REST=vec2(0.0,0.0);
 vec4 axialClip(mat4 mvp, vec3 p) {
     vec4 clip=mvp*vec4(p,1.0);
     float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
-    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,0.5,2.0);
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,AXIAL_LEAST,AXIAL_MOST);
     return clip;
 }
 vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {

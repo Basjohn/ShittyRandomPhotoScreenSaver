@@ -141,7 +141,8 @@ def camera(pose: Pose, aspect: float):
 
 def _pose_parameters(pose):
     return {'waveform_ribbon_'+key:value for key,value in dict(turn=pose.turn,tilt=pose.tilt,scene_scale=pose.scale,
-        scene_pan_x=pose.pan_x,scene_pan_y=pose.pan_y,camera_fov=pose.fov,camera_position=(0.,0.,0.)).items()}
+        scene_pan_x=pose.pan_x,scene_pan_y=pose.pan_y,camera_fov=pose.fov,camera_position=(0.,0.,0.),
+        camera_raise=0.,camera_shift=0.,camera_depth=0.).items()}
 
 
 def lens(pose: Pose, aspect: float) -> tuple[float, float]:

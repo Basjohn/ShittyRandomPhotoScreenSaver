@@ -21,6 +21,7 @@ from core.waveform_ribbon_dynamics import PULSE_GRID
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.mist import MIST_GLSL
 from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL, SCENE_OIT_GLSL
+from rendering.gl_programs.light_view_glsl import LIGHT_THROUGH_GLSL, LIGHT_VIEW_GLSL
 from core.waveform_ribbon_view import AXIAL_RATIO, AXIAL_REST, AXIAL_REST_PACKET
 
 #: Every ribbon-attached point's projection (``core.waveform_ribbon_view.axial_clip``, its arithmetic and its
@@ -31,11 +32,12 @@ from core.waveform_ribbon_view import AXIAL_RATIO, AXIAL_REST, AXIAL_REST_PACKET
 #: shift, so a ball or a burst keeps its true shape.
 def axial_clip_glsl(rest):
     return f"""
+const float AXIAL_LEAST={AXIAL_RATIO[0]!r}, AXIAL_MOST={AXIAL_RATIO[1]!r};
 const vec2 AXIAL_REST=vec2({float(rest[0])!r},{float(rest[1])!r});
 vec4 axialClip(mat4 mvp, vec3 p) {{
     vec4 clip=mvp*vec4(p,1.0);
     float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
-    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,{AXIAL_RATIO[0]!r},{AXIAL_RATIO[1]!r});
+    if(rest>0.0 && clip.w>0.0) clip.x*=clamp(clip.w/rest,AXIAL_LEAST,AXIAL_MOST);
     return clip;
 }}
 vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {{
@@ -115,9 +117,13 @@ vec2 floorGiveGradient(vec2 xz) {
 }
 """
 
-_RIBBON_SURFACE_GLSL = FLOOR_GIVE_GLSL + AXIAL_CLIP_PACKET_GLSL + """
+# A curled sheet of cloth, in strips: its outline on a pale floor steps from one strip to the next where it rolls over, in
+# bumps of 2 to 4 pixels at 4K with 24 across (and all corners with 8). Along its length it turns far less from knot to knot
+# (a quarter of a unit), and two stations there stay under a fifth of a pixel. The dense strips of light keep eight and eight.
+CLOTH_STRIPS, CLOTH_STATIONS = 64, 2
+_RIBBON_SURFACE_GLSL = FLOOR_GIVE_GLSL + AXIAL_CLIP_PACKET_GLSL + f"const int CLOTH_STATIONS={CLOTH_STATIONS};\n" + """
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share
-uniform vec2 uSurface;     // camber in half-widths; transverse subdivision count
+uniform vec3 uSurface;     // camber in half-widths; transverse subdivision count; how far the camber is a round curl
 uniform vec3 uSweepAxis;   // zero: transported width; otherwise fixed cross-section plane
 vec3 curve(vec3 a, vec3 b, vec3 c, vec3 d, float u) {
     if(u==0.0 || all(equal(b,c))) return b;
@@ -221,10 +227,41 @@ vec3 floorContact(vec3 p) {
     }
     return uFloorContact.z>0.0?vec3(p.x,floorEased(p.y),p.z):p;
 }
+// Cloth curls as an arc with the same edges and the same rise as the bow, so it bends alike all the way across: a bow
+// bends hardest along its middle and is all but straight beside it, and a deep one showed that as a ridge. The point (along
+// the sheet's width, out of its plane) in half widths, q -1 to 1, and its slope in q.
+vec2 clothCurl(float q, out vec2 slope) {
+    float turn=2.0*atan(uSurface.x), radius=1.0/max(sin(turn),1e-3), angle=q*turn;
+    slope=vec2(cos(angle),-sin(angle))*radius*turn;
+    slope=mix(vec2(1.0,-2.0*uSurface.x*q),slope,uSurface.z);
+    return mix(vec2(q,uSurface.x*(1.0-q*q)),vec2(sin(angle),cos(angle)-cos(turn))*radius,uSurface.z);
+}
+bool clothCurls() { return uSurface.z>0.0 && uSurface.x>1e-3; }
+// How far a surface at p faces the picture (below 0: its back): 0 exactly where it is drawn edge-on. The line of sight is
+// the direction the drawn point does not move along; the axial projection bends it well away from the eye's own ray.
+float pictureSlant(mat4 mvp, vec3 p, vec3 n) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(clip.w<=1e-4 || rest<=1e-4) return 1.0;
+    vec3 right=vec3(mvp[0][0],mvp[1][0],mvp[2][0]), up=vec3(mvp[0][1],mvp[1][1],mvp[2][1]), deep=vec3(mvp[0][3],mvp[1][3],mvp[2][3]);
+    float ratio=clip.w/rest;
+    bool axial=ratio>AXIAL_LEAST && ratio<AXIAL_MOST;
+    vec3 sight=cross(axial?right-clip.x/rest*vec3(deep.x,0.0,0.0):right-clip.x/clip.w*deep,up-clip.y/clip.w*deep);
+    return (dot(sight,deep)>0.0?-1.0:1.0)*dot(n,sight)/max(length(sight),1e-9);
+}
+// The curl's radius in pixels there: an arc over a chord of twice `halfWidth`, rising uSurface.x half-widths.
+float foldPixels(mat4 mvp, vec3 p, float halfWidth, vec2 viewport) {
+    float w=max((mvp*vec4(p,1.0)).w,1e-4), rise=max(uSurface.x,1e-3);
+    return halfWidth*(1.0+rise*rise)/(2.0*rise)*0.5*viewport.y*length(vec3(mvp[0][1],mvp[1][1],mvp[2][1]))/w;
+}
 vec3 surfacePoint(vec3 low, vec3 high, vec3 normal, float across) {
     vec3 side=normalize(high-low);
     vec3 bow=dot(uSweepAxis,uSweepAxis)>0.5?cross(uSweepAxis,side):normal;
     float q=2.0*across-1.0;
+    if(clothCurls()) {
+        vec2 slope, curl=clothCurl(q,slope);
+        return floorContact(0.5*(low+high)+0.5*length(high-low)*(curl.x*side+curl.y*bow));
+    }
     return floorContact(mix(low,high,across)+bow*0.5*length(high-low)*uSurface.x*(1.0-q*q));
 }
 """
@@ -246,6 +283,7 @@ out float vLocal;
 out float vCoverage;
 out float vExpanded;
 out float vFaceScale;
+centroid out vec2 vFacing;   // the same, never read past its own triangle; the curl's radius in pixels
 flat out vec4 vColour;
 flat out vec4 vColourB;
 out vec4 vTint;
@@ -257,7 +295,7 @@ void main() {
     ringCapacity=clamp(int(paths[owner].extra.z),1,MAX_KNOTS);
     ringStart=clamp(int(paths[owner].extra.y),0,ringCapacity-1);
     int count=clamp(int(paths[owner].meta.x),0,ringCapacity);
-    int divisions=clamp(int(paths[owner].meta.y),1,8);
+    int divisions=clamp(int(paths[owner].meta.y),1,clothCurls()?CLOTH_STATIONS:8);
     int crossDiv=max(int(uSurface.y),1);
     int vertexId=gl_VertexID;
     int interval=vertexId/(6*crossDiv), corner=vertexId%6;
@@ -309,6 +347,11 @@ void main() {
     vec3 acrossSlope=side-2.0*uSurface.x*signWidth*bow;
     // The floor contact squashes height: the across derivative's y scales with the eased height's slope.
     vec3 unsquashed=mix(low,high,acrossFraction)+bow*0.5*length(high-low)*uSurface.x*(1.0-signWidth*signWidth);
+    if(clothCurls()) {
+        vec2 slope, curl=clothCurl(signWidth,slope);
+        acrossSlope=slope.x*side+slope.y*bow;
+        unsquashed=0.5*(low+high)+0.5*length(high-low)*(curl.x*side+curl.y*bow);
+    }
     if(uFloorContact.z>0.0 && uFloorGive.y>0.0) {
         // Eased onto the yielding surface h(x,z): y' = h + E(y-h), so dy'/da = E'(y-h)(dy/da-dh/da)+dh/da.
         float h=floorGiveSurface(unsquashed);
@@ -324,10 +367,12 @@ void main() {
     vLocal=mix(left.q.x,right.q.x,u);
     vPhase=paths[owner].meta.z+mix(left.q.x,right.q.x,u)/paths[owner].meta.w;
     vColour=paths[owner].colourA;
-    vColourB=paths[owner].colourB;
+    vColourB=vec4(paths[owner].colourB.rgb,float(owner));
     vTint=mix(left.tint,right.tint,u);
     gl_Position=srpssTargetClip(axialClip(uMvp,vWorld),uViewport,u_target_px);
-    vCoverage=1.0; vExpanded=0.0; vFaceScale=1.0;
+    // A curled sheet is never widened: the value then says how far it faces the picture (weaveOutline).
+    vCoverage=1.0; vExpanded=0.0; vFaceScale=clothCurls()?pictureSlant(uMvp,vWorld,vNormal):1.0;
+    vFacing=vec2(vFaceScale,clothCurls()?foldPixels(uMvp,vWorld,0.5*length(high-low),uViewport):1.0);
     // An edge-on sheet projects narrower than a pixel and MSAA catches it in dashes. Keep at least uRim.w pixels
     // across the screen-space tangent. Light per unit length must stay that of the real sheet through the fold:
     // the fragment's path-length gain becomes (face-on width)/(drawn width), which equals 1/|N.V| where widening
@@ -419,8 +464,9 @@ void continuationMain(int owner,int crossDiv) {
     vAcross=across;vEmission=mix(k0.side.w,k1.side.w,share);
     vLocal=k0.q.x+(x-k0.p.x)*(k1.q.x-k0.q.x)/(k1.p.x-k0.p.x);
     vPhase=paths[owner].meta.z+vLocal/paths[owner].meta.w;
-    vColour=paths[owner].colourA;vColourB=paths[owner].colourB;vTint=mix(k0.tint,k1.tint,share);
-    vCoverage=1.0;vExpanded=0.0;vFaceScale=1.0;
+    vColour=paths[owner].colourA;vColourB=vec4(paths[owner].colourB.rgb,float(owner));vTint=mix(k0.tint,k1.tint,share);
+    vCoverage=1.0;vExpanded=0.0;vFaceScale=clothCurls()?pictureSlant(uMvp,vWorld,vNormal):1.0;
+    vFacing=vec2(vFaceScale,clothCurls()?foldPixels(uMvp,vWorld,f.z,uViewport):1.0);
     gl_Position=srpssTargetClip(axialClip(uMvp,vWorld),uViewport,u_target_px);
 }
 """
@@ -449,6 +495,54 @@ RIBBON_CONTINUOUS_VERTEX = (RIBBON_VERTEX.replace('void main() {', _CONTINUATION
              'if(drawnContinuation.w!=0.0) { continuationMain(owner,crossDiv); return; }\n    if(segment>=count-1) return;',1)
     .replace('    vec3 l0,r0,l1,r1,n0,n1,t0,t1;\n',_ANCHORED_STRIP+'    vec3 l0,r0,l1,r1,n0,n1,t0,t1;\n',1)
     +CONTINUATION_GLSL+_CONTINUATION_MAIN)
+
+# The ribbon in the key light's view (N4.h, Shadow Theatre): the same cloth, stood where the camera sees it (the axial
+# projection draws a point beside its true place toward the frame's sides, and a shadow has to meet the ribbon there),
+# drawn into the light map: how much light each sheet stops and how high it stands. The world's floor is y 0.
+_SHADOW_POSITION = "gl_Position=shadowPosition(vWorld);"
+_CAMERA_POSITION = "gl_Position=srpssTargetClip(axialClip(uMvp,vWorld),uViewport,u_target_px);"
+_SHADOW_VERTEX_HEAD = """
+uniform mat4 uShadowLight;  // world to the light map
+uniform vec4 uShadow;       // light one sheet stops, the history's side (-1: mirrored), densest path through a sheet,
+                            // texels an edge widens a unit of its height
+uniform vec3 uMistOrigin;   // packet-local -> the history axis's world
+out float vHeight;
+""" + LIGHT_VIEW_GLSL + """
+// A sheet standing edge-on to the light still has the thickness of its strands: drawn with none, its shadow tore open
+// wherever it turned over. What to move its two edges apart by (times -1 and 1) so it is never narrower than that.
+const float SHEET_THICKNESS=0.05;
+vec3 shadowThickness(vec3 low, vec3 high, vec3 along) {
+    vec3 forward=normalize(vec3(uShadowLight[0][2]*uShadow.y,uShadowLight[1][2],uShadowLight[2][2]));
+    vec3 open=high-low;
+    open-=forward*dot(open,forward);
+    vec3 apart=cross(forward,along);
+    float shown=length(open), square=dot(apart,apart);
+    if(shown>=SHEET_THICKNESS || square<1e-12) return vec3(0.0);
+    return apart*(inversesqrt(square)*0.5*(SHEET_THICKNESS-shown)*(dot(open,apart)<0.0?-1.0:1.0));
+}
+vec4 shadowPosition(vec3 p) {
+    vec4 plain=uMvp*vec4(p,1.0);
+    if(plain.w>0.0) {
+        float seen=axialClip(uMvp,p).x/plain.w, along=uMvp[0][0]-seen*uMvp[0][3];
+        if(abs(along)>1e-6) p.x+=(seen*plain.w-plain.x)/along;
+    }
+    vec3 world=p+uMistOrigin;
+    world.x*=uShadow.y;
+    vHeight=max(world.y,0.0);
+    return lightClip(vec3(lightPlace(uShadowLight,world).xy,0.5));
+}
+"""
+RIBBON_SHADOW_VERTEX = RIBBON_CONTINUOUS_VERTEX
+for _old, _new, _count in ((_CAMERA_POSITION, _SHADOW_POSITION, 2),
+                           ("float minimum=uSurface.x>0.0?0.0:uRim.w;",
+                            "const float minimum=0.0;\n    gl_Position=shadowPosition(vWorld+shadowThickness(low,high,next?t1:t0)"
+                            "*signWidth);", 1),
+                           ("out vec3 vWorld;\n", _SHADOW_VERTEX_HEAD + "out vec3 vWorld;\n", 1),
+                           ("    gl_Position=vec4(2,2,2,1); vWorld=vec3(0);",
+                            "    vHeight=0.0;\n    gl_Position=vec4(2,2,2,1); vWorld=vec3(0);", 1)):
+    if RIBBON_SHADOW_VERTEX.count(_old) != _count:
+        raise RuntimeError(f"the ribbon's vertex text holds {_old!r} {_count} time(s)")
+    RIBBON_SHADOW_VERTEX = RIBBON_SHADOW_VERTEX.replace(_old, _new)
 
 # Sparks attached to the ribbon's history (no state, no CPU per tick): every knot owns a few spark slots; tangent.w
 # is the share alive (the highs when the knot was admitted). A spark is born on the ribbon between its knot and the
@@ -781,9 +875,10 @@ in float vEmission;
 in float vLocal;
 in float vCoverage;
 in float vExpanded;
-in float vFaceScale;
+in float vFaceScale;        // a widened sheet's share of its face-on width; a curled one's slant to the picture
+centroid in vec2 vFacing;     // x the same inside its own triangle: at a pixel's middle, past a sliver's edge, it ran on beyond 0
 flat in vec4 vColour;
-flat in vec4 vColourB;
+flat in vec4 vColourB;       // rgb, the ribbon's number
 in vec4 vTint;
 uniform vec4 uViewZ;        // local -> view-space z (row 2 of the rebased view matrix)
 uniform vec3 uEye;          // local eye
@@ -798,6 +893,10 @@ uniform vec3 uMistOrigin;   // packet-local -> mist world translation (packet or
 uniform vec3 uGlow;         // local bloom share, white-hot share, local musical highlight admission
 uniform vec4 uLattice;      // spacings across the width, spacings per phase unit (whole), half-width (spacings), light
 uniform vec2 uLatticeTone;  // musical gain above the quiet emission, share sent to the bloom
+uniform vec4 uWeave;        // the sheet as cloth of its strands (0: an even sheet), how open the spaces between them are,
+                            // the key light's sheen on them, how much of that pattern the sheets past the first keep
+uniform vec3 uKey;          // the key light (linear), black without one
+uniform vec3 uKeyWay;       // the way it travels, in this frame
 """ + RIBBON_GRADE_GLSL + MIST_GLSL + RIBBON_STRAND_COORDINATE_GLSL + """
 
 // Integral of the periodic pulse, then exact box filtering over the pixel footprint. The old single-line
@@ -830,10 +929,14 @@ float viewDepth() { return -dot(uViewZ,vec4(vWorld,1.0)); }
 // A thin emissive translucent sheet seen at an angle: light and optical depth grow with the path through it,
 // 1/|N.V| (capped), while its projected width shrinks by the same factor, so light per unit length is conserved.
 // A fixed "grazing" boost instead lit the whole near-edge-on stretch as one flat neon band.
+uniform vec3 uSurface;     // as the vertex stage reads it
+// How far the sheet faces the viewer here (below 0: its back). A curled one is judged as it is drawn: by the eye's own ray
+// its lit side changed along a line across the open sheet.
+float facingViewer() {
+    return uSurface.z>0.0 && uSurface.x>1e-3?vFaceScale:-dot(normalize(vNormal),normalize(vWorld-uEye));
+}
 float pathLength() {
-    vec3 n=normalize(vNormal);
-    vec3 view=normalize(vWorld-uEye);
-    float path=min(1.0/max(abs(dot(n,view)),1e-4),max(uRim.z,1.0));
+    float path=min(1.0/max(abs(facingViewer()),1e-4),max(uRim.z,1.0));
     return mix(path,vFaceScale,clamp(vExpanded,0.0,1.0));
 }
 // MSAA shades a covered sample at the pixel centre, which on an edge-on sliver lies far outside the triangle:
@@ -847,23 +950,53 @@ float ageFade() {
     float fadeOut=uAge.w>0.0?1.0-smoothstep(uAge.z-uAge.w,uAge.z,age):1.0;
     return fadeIn*fadeOut;
 }
+// The sheet as cloth (uWeave.x): strands with a thickness of their own, more of them than space. Along `slant` (1 square
+// to the sheet, more at a slant) the strands close over the spaces beside them, as a blind's slats do.
+const float STRAND_HALF=0.25;
+float weaveAcross(float across) { return ribbonStrandCoordinate(across,vPhase,uStrands.w,uBody.w,uTone.z)*uStrands.x; }
+// The open share at a point, seen `w` spacings wide, with soft edges. Two sheets' patterns seen through each other beat in
+// rings as the folds move, so the first ribbon alone is gauze: the others are close cloth, `kept` as open and with no
+// pattern to their spaces.
+float weaveSpace(float x, float w, float slant, float kept) {
+    float closed=min(2.0*STRAND_HALF*slant,1.0);
+    float open=1.0-strandCoverage(x,0.5*closed,max(1.25*w,0.18));   // the exact share over the pixel, a little wide
+    return vColourB.a<0.5?open:(1.0-closed)*kept;
+}
+float weaveOpen(float x, float w, float slant, float kept) { return weaveSpace(x,w,slant,kept)*uWeave.y; }
+// The share of the body standing there: strands and rims whole, the spaces between them let the rest through.
+float weaveCover(float across, float slant, float blur, float kept) {
+    float x=weaveAcross(across), wa=max(fwidth(across)*blur,1e-5);
+    float rims=max(rimCoverage(across,max(2.0*uRim.x,1.5*wa),wa),rimCoverage(1.0-across,max(2.0*uRim.x,1.5*wa),wa));
+    return 1.0-weaveOpen(x,max(fwidth(x)*blur,1e-4),slant,kept)*(1.0-clamp(rims,0.0,1.0))*uWeave.x;
+}
+// The sheet's own outline, faded in over its last pixels, at its cut edges and where it folds away from the eye (there
+// the squared slant grows evenly from 0 on the outline inwards). The scene's samples cannot smooth it: a pale floor is so
+// far above white that a pixel half covered by dark cloth still shows white. So the fade is shaped for what is seen; at a
+// fold two layers end on one line, and each takes half of it.
+const float FOLD_PIXELS=2.2, EDGE_BODY=1.7, EDGE_LIGHT=1.7;
+vec2 weaveFade(float across) {   // the share left at the point: x at its cut edges, y at its folds, even steps a pixel
+    // How far inside the fold's outline, in pixels: an arc of radius r seen at a slant s stands r*s*s/2 from it. (Taken from
+    // the slant's change from pixel to pixel it was a different guess a triangle, and frayed the outline.)
+    float inside=0.5*vFacing.y*vFacing.x*vFacing.x;
+    return vec2(clamp(min(across,1.0-across)/clamp(2.2*fwidth(across),1e-5,0.3),0.0,1.0),
+                clamp((inside-0.25)/FOLD_PIXELS,0.0,1.0));
+}
+float weaveOutline(float across) {
+    vec2 gone=1.0-weaveFade(across);
+    return 1.0-max(pow(gone.x,EDGE_BODY),pow(gone.y,0.5*EDGE_BODY))*uWeave.x;
+}
+// The light painted on the cloth fades the other way: a rim is far brighter than what it borders, so half of it still
+// looks whole, and its outer side was a row of steps. Fading much faster than the body left a black fringe over a sheet
+// behind.
+float weaveLightOutline(float across) {
+    vec2 left=weaveFade(across);
+    return mix(1.0,min(pow(left.x,EDGE_LIGHT),pow(left.y,0.5*EDGE_LIGHT)),uWeave.x);
+}
 vec3 ribbonColour() {
     vec3 own=mix(mix(vColour.rgb,vColourB.rgb,acrossClamped()),vTint.rgb,clamp(vTint.a,0.0,1.0));
     return graded(own,vWorld.x+uMistOrigin.x);
 }
 """
-
-RIBBON_BODY_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + SCENE_OIT_GLSL
-                        + "layout(location=2) out vec4 Emission;\nuniform vec2 u_target_px;\n"
-                        + _RIBBON_MATERIAL_GLSL + """
-void main() {
-    srpssItemOnly(uViewport,u_target_px);
-    float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*ageFade()
-                      *mistTransmittance(vWorld+uMistOrigin)*clamp(vColour.a,0.0,1.0),0.0,0.95);
-    sceneTransparent(ribbonColour()*uBody.y*alpha,alpha,viewDepth());
-    Emission=vec4(0.0);
-}
-""")
 
 # Pulse Rim (opt-in; uPulseRim.z 0 is off and nothing samples it): where the travelling pulse is, the rims (crisp line
 # and rim glow) brighten further. The field is the logical owner's published pulse appearance (``pulse_at``, on the
@@ -903,36 +1036,15 @@ float pulseRimResponse(float x) {
 """
 # The one line the light pass gains; without it (or with uPulseRim.z 0) the rims are exactly today's.
 PULSE_RIM_LINE = "    if(uPulseRim.z>0.0) boundary*=1.0+uPulseRim.z*pulseRimResponse(vWorld.x+uMistOrigin.x);\n"
-#: The largest channel one light write may carry (N5.4, the Group Wave squares; the Python renderer's defect too). The
-#: scene targets are 4x half floats that add every layer's write: Group Wave's folds stacked up to 12 writes of up to
-#: ~8000 into one sample (31,344 single-sampled), and OpenGL's 4x resolve went infinite where Vulkan's did not (still so
-#: with every write under 4096, so every sample finite: its arithmetic overflows, as summing in half floats would); the
-#: bloom chain spread that texel into squares. At this ceiling a sample of 15
-#: writes still resolves finite (4 x 15 x 1024 < 65504), the frame that failed resolves at most 8,792, and the light
-#: it clips is far past white: the frame's look keeps to the unclipped Vulkan one but for a halo edge a pixel or two in.
-#: Variant a (emission at most a few hundred) is untouched, pixel for pixel.
-RIBBON_LIGHT_CEILING = 1024.0
-RIBBON_LIGHT_CEILING_GLSL = """
-const float RIBBON_LIGHT_CEILING=""" + repr(RIBBON_LIGHT_CEILING) + """;
-// The write scaled down (its hue kept) so its largest channel stays at most the ceiling; below it, unchanged.
-vec3 ribbonLightCeiling(vec3 light) {
-    float largest=max(max(light.r,light.g),light.b);
-    return largest>RIBBON_LIGHT_CEILING?light*(RIBBON_LIGHT_CEILING/largest):light;
+# The sheet's own light: the light pass's whole, and the cloth's body paints it on itself.
+RIBBON_LIGHT_GLSL = (PULSE_RIM_GLSL + """
+// A strand's lit ridge: bright along its middle, dark beside it, its average once a pixel holds a whole one.
+float weaveRidge(float x, float w) {
+    float d=clamp(abs(fract(x)-0.5)/STRAND_HALF,0.0,1.0);
+    return mix(0.3+0.9*pow(1.0-d*d,2.0),0.6,smoothstep(0.15,0.45,w));
 }
-// A reflection target adds every write's luminance-weighted height in its half-float alpha: Group Wave's stacked
-// light passed 65504 there (human input 252; OpenGL's blend went infinite, its mips NaN, the floor's reflection dark
-// where Vulkan's saturated). Kept to one ceiling a write, so 63 stacked writes stay finite; only light far past
-// white is weighted less (its contact hardening reads it a little lower, as Vulkan's saturated alpha did).
-float ribbonHeightWeight(float weighted) {
-    return clamp(weighted,-RIBBON_LIGHT_CEILING,RIBBON_LIGHT_CEILING);
-}
-"""
-RIBBON_LIGHT_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL +
-                         "layout(location=0) out vec4 FragColor;\nuniform vec2 u_target_px;\n" +
-                         SCENE_EMISSION_OUTPUT_GLSL + _RIBBON_MATERIAL_GLSL + PULSE_RIM_GLSL + RIBBON_LIGHT_CEILING_GLSL
-                         + """
-void main() {
-    srpssItemOnly(uViewport,u_target_px);
+// All of it at this point; `net` its woven net's part.
+vec3 ribbonLight(out vec3 net) {
     float across=acrossClamped();
     float x=ribbonStrandCoordinate(across,vPhase,uStrands.w,uBody.w,uTone.z)*uStrands.x;
     float w=max(fwidth(x),1e-4);
@@ -944,13 +1056,23 @@ void main() {
     float wa=max(fwidth(across),1e-5);
     // The boundaries are luminous filaments, not a slab of emissive sheet. Give both a resolved core even in
     // quiet/narrow sheets. Their brightness must not depend on the two edges' different surface normals.
-    float rimWidth=max(uRim.x,min(.5,1.2*wa));
+    float rimWidth=max(uRim.x,min(.5,mix(1.2,3.2,uWeave.x)*wa));     // cloth fades its last pixels: the rim stands inside them
     float rims=rimCoverage(across,rimWidth,wa)+rimCoverage(1.0-across,rimWidth,wa);
     // The sheet itself glows (both references): a fill brightening toward the edges, a wide rim glow beside
     // the crisp rim line, then strands and their glints on top.
     float edge=min(across,1.0-across);
     float fill=uFill.x*mix(uFill.y,1.0,pow(1.0-2.0*edge,2.0));
     float rimGlow=uFill.w*exp(-edge/max(uFill.z,min(.5,2.0*wa)));
+    // Cloth glows on its strands, not in the spaces between them, and holds no woven net.
+    if(uWeave.x>0.0) {
+        float strand=mix(1.0,weaveRidge(x,w),uWeave.x);
+        fill*=strand;
+        rimGlow*=strand;
+        // A sliver of a fold seen edge-on is no rim, though a pixel there takes in both edges: it left red specks.
+        float sliver=smoothstep(0.2,0.45,wa)*uWeave.x;
+        rims*=1.0-sliver;
+        rimGlow*=1.0-sliver;
+    }
     float glints=0.0;
     if(uGlint.x>0.0 && uGlint.z>0.0) {
         // Sparse bright points riding strands, fixed to the absolute path phase: they travel with the history.
@@ -977,8 +1099,9 @@ void main() {
     }
     // The lattice glows in the sheet's own colour, quiet at rest and lit by the knot's music above its quiet level.
     float lattice=0.0;
-    if(uLattice.w>0.0)
-        lattice=ribbonLattice(x/uStrands.x,vPhase)*uLattice.w*(1.0+uLatticeTone.x*max(vEmission-0.6,0.0));
+    if(uLattice.w>0.0 && uWeave.x<0.5)
+        lattice=ribbonLattice(x/uStrands.x,vPhase)*uLattice.w*(1.0-2.0*uWeave.x)
+                *(1.0+uLatticeTone.x*max(vEmission-0.6,0.0));
     // The body glows in its saturated colour; strands and rims carry the near-white light (the mock's look).
     vec3 colour=ribbonColour();
     // The brightest strands burn white-hot at their cores; the rest keep their colour.
@@ -988,11 +1111,197 @@ void main() {
     vec3 boundary=colour*rimGlow+mix(colour,vec3(1.0),uTone.y)*rims*uRim.y;
 """ + PULSE_RIM_LINE + """    float sheetScale=pathLength()*clamp(vCoverage,0.0,1.0);
     float scale=max(vEmission,0.0)*ageFade()*mistTransmittance(vWorld+uMistOrigin);
-    vec3 net=colour*lattice*sheetScale*scale;
-    vec3 light=(sheet*sheetScale+boundary)*scale+net;
+    net=colour*lattice*sheetScale*scale;
+    return ((sheet*sheetScale+boundary)*scale+net)*weaveLightOutline(across);
+}
+""")
+
+# The cloth under the key light (Kajiya and Kay's thread): each strand a small cylinder with a lit and a dark side; along
+# the strands the light gathers in one broad band where the cloth turns through it, the satin's sheen. Lit from behind, the
+# dye glows through. The gleam on a strand is a line narrower than a pixel at most distances: it is read as wide as the
+# pixel, and as bright as that leaves it (sampled at a point it broke into dashes).
+RIBBON_WEAVE_GLSL = """
+vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave's even average, 1 as woven
+    vec3 to=normalize(uEye-vWorld), light=-uKeyWay, n=normalize(vNormal);
+    if(dot(uKey,uKey)<=0.0) return dye;
+    // The sheet is swept along x, so across it is square to both the sweep and the sheet's face: smooth as the normal is.
+    // (Taken from the screen's own derivatives it was one direction a triangle, and the sheen came out in ticks.)
+    vec3 over=cross(n,vec3(1.0,0.0,0.0));
+    over/=max(length(over),1e-4);
+    if(facingViewer()<0.0) n=-n;
+    vec3 along=cross(over,n);
+    float x=weaveAcross(across), w=max(fwidth(x),1e-4), whole=mix(1.0,smoothstep(0.15,0.45,w),threads);
+    // A thread's own roundness, brought back to flat at the middle of the space beside it: held at its edge's lean all the
+    // way there, it met the next thread's opposite lean in one step, a jagged line along every thread.
+    float s=(fract(x)-0.5)/STRAND_HALF, held=sign(s)*min(abs(s),(0.5/STRAND_HALF-abs(s))/(0.5/STRAND_HALF-1.0))*(1.0-whole);
+    vec3 ridge=normalize(n*sqrt(1.0-0.85*held*held)+over*0.92*held);
+    float facing=dot(n,light), lit=max(dot(ridge,light),0.0);
+    vec3 halfway=normalize(light+to);
+    float turned=max(1.0-dot(along,halfway)*dot(along,halfway),0.0);
+    float satin=0.4*pow(turned,30.0)+0.6*pow(turned,3.0);
+    vec2 leaning=vec2(dot(halfway,n),dot(halfway,over));
+    float middle=clamp(leaning.y/max(length(leaning),1e-4)/0.92,-0.8,0.8);
+    const float LINE=0.34;
+    float seen=sqrt(LINE*LINE+pow(0.8*w/STRAND_HALF,2.0)), off=(s-middle)/seen;
+    float line=LINE/seen*exp(-0.5*off*off);
+    float gleam=satin*mix(line,2.5066*LINE*STRAND_HALF,whole)*smoothstep(-0.25,0.35,facing);
+    vec3 through=dye*max(-facing,0.0);
+    // Even turned from the light the threads stand out: the room's own light lies on their ridges, more on what looks up.
+    float room=(0.6+0.4*n.y)*mix(weaveRidge(x,1.0),weaveRidge(x,w),threads);
+    // Silk's gleam takes some of its dye; the soft light on it is the room's, with no colour of its own.
+    vec3 own=ribbonColour();
+    vec3 silk=mix(vec3(1.0),own/max(max(own.r,own.g),max(own.b,1e-4)),0.12);
+    float strength=dot(uKey,vec3(0.2126,0.7152,0.0722));
+    return dye*(0.35+0.65*lit)+uWeave.z*(uKey*silk*0.6*gleam+strength*(0.03*lit+0.05*room*room))+uKey*through*0.5;
+}
+"""
+
+# Cloth hides what is behind it. The scene's own order-independent weight tells near from far over a whole scene: two sheets
+# a unit apart weigh nearly the same, so every layer came out averaged with the ones behind it, as light does. Cloth weighs
+# by how far a point stands before the ribbons' own axis beside it: a sheet half a unit nearer outweighs the other eleven
+# times, and the folds and rims behind it still show through, which is what makes it see-through cloth.
+# What must not show through is the threads: two sheets' beat in a basket weave. So only the sheet nearest the viewer
+# (``RIBBON_FRONT_FRAGMENT``'s picture) draws its threads; one behind it keeps its colour, light and rims, its weave evened
+# out (``clothThreads``). Tried and taken out: hiding the sheets behind altogether, by depth (wedges with hard ends where two
+# pass through each other) or by a fixed order; either way it stopped being see-through and went flat.
+CLOTH_AXIS_GLSL = f"""
+const vec2 CLOTH_AXIS=vec2({float(AXIAL_REST_PACKET[0])!r},{float(AXIAL_REST_PACKET[1])!r});
+const float CLOTH_STEPS=2048.0;  // steps a unit of depth in the nearest sheet's picture
+#define clothBefore() (dot(uViewZ,vec4(vWorld,1.0))-dot(uViewZ,vec4(vWorld.x,CLOTH_AXIS,1.0)))
+"""
+CLOTH_HIDDEN_GLSL = CLOTH_AXIS_GLSL + """
+const float CLOTH_EVENS=200.0;    // halvings of the threads' contrast a unit behind the nearest sheet
+// How much of its threads a sheet standing `before` the axis draws: all of them where it is the nearest or the nearest is
+// open there. 1 where the program draws no such picture.
+#ifdef SRPSS_CLOTH_FRONT
+uniform sampler2D uClothFront;   // the nearest sheet, in the card's pixels, rows up
+float clothThreads(float before, vec2 targetPx) {
+    float front=texelFetch(uClothFront,ivec2(srpssGlFragPixel(targetPx)),0).r;
+    float behind=max(floor(front)/CLOTH_STEPS-before-0.004,0.0);
+    return mix(1.0,exp2(-CLOTH_EVENS*behind),min(fract(front)/0.96,1.0));
+}
+#else
+float clothThreads(float before, vec2 targetPx) { return 1.0; }
+#endif
+"""
+CLOTH_OIT_GLSL = """
+void clothTransparent(vec3 premultiplied, float alpha, float before) {
+    float weight=exp2(clamp(7.0*before,-12.0,11.0));
+    weight=min(weight,2048.0/max(1.0,max(max(premultiplied.r,premultiplied.g),premultiplied.b)));
+    SceneAccum=vec4(premultiplied,alpha)*weight;
+    SceneReveal=vec4(alpha);
+}
+"""
+#: The same write where the core draws in the ribbons' order (``waveform_shader_files.sorted_body``).
+CLOTH_SORTED_GLSL = """
+void clothTransparent(vec3 premultiplied, float alpha, float before) {
+    SceneColour=vec4(premultiplied,alpha);
+}
+"""
+
+RIBBON_BODY_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + SCENE_OIT_GLSL
+                        + "uniform vec2 u_target_px;\n" + CLOTH_HIDDEN_GLSL + CLOTH_OIT_GLSL + "layout(location=2) out vec4 Emission;\n"
+                        + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_WEAVE_GLSL + """
+void main() {
+    srpssItemOnly(uViewport,u_target_px);
+    float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*ageFade()
+                      *mistTransmittance(vWorld+uMistOrigin)*clamp(vColour.a,0.0,1.0),0.0,0.95);
+    vec3 body=ribbonColour()*uBody.y;
+    if(uWeave.x>0.0) {
+        float across=acrossClamped();
+        float outline=weaveOutline(across);
+        float before=clothBefore(), threads=clothThreads(before,u_target_px);
+        alpha*=mix(weaveCover(across,pathLength(),8.0,uWeave.w),weaveCover(across,pathLength(),1.0,uWeave.w),threads)*outline;
+        // Its light is painted on it here, so a sheet in front dims what glows behind it.
+        vec3 net;
+        body=mix(body,weaveLit(across,body,threads),uWeave.x);
+        clothTransparent(body*alpha+ribbonLight(net)*uWeave.x,alpha,
+                         before);
+    } else sceneTransparent(body*alpha,alpha,viewDepth());
+    Emission=vec4(0.0);
+}
+""")
+
+# The sheet of cloth nearest the viewer at each of the card's pixels: how far it stands before the ribbons' own axis (in
+# whole steps) and how solid it is there (the fraction). Its fading outline, and the open part between a gauze's strands,
+# leave the sheets behind it their threads by as much as they let by.
+CLOTH_NOWHERE, CLOTH_FRONT_FORMAT = -204800., "r32f"
+RIBBON_FRONT_FRAGMENT = ("#version 460 core\nlayout(location=0) out vec4 FragColor;\n" + CLOTH_AXIS_GLSL
+                         + _RIBBON_MATERIAL_GLSL + """
+void main() {
+    float across=acrossClamped();
+    if(uWeave.x<=0.0) discard;
+    float solid=weaveOutline(across)*ageFade()*smoothstep(0.35,0.65,weaveCover(across,pathLength(),1.0,uWeave.w));
+    if(solid<0.02) discard;
+    FragColor=vec4(floor(clothBefore()*CLOTH_STEPS)+0.96*solid,0.0,0.0,1.0);
+}
+""")
+
+# What a sheet does to the key light behind it: it stops uShadow.x of it (a sheet of light more at a slant; cloth only as
+# its spaces close), fading in over its edge's last two texels (one sample a texel). The gauze's threads go beside that
+# share, blurred here by the sheet's own height, for the floor to read where nothing else shades (``lightThreads``).
+RIBBON_SHADOW_FRAGMENT = ("#version 460 core\nlayout(location=0) out vec4 FragColor;\n" + _RIBBON_MATERIAL_GLSL
+                          + LIGHT_VIEW_GLSL + LIGHT_THROUGH_GLSL + """
+in float vHeight;
+uniform mat4 uShadowLight;
+uniform vec4 uShadow;
+// Two sheets' patterns beat in a shadow as in the view (a trace of the second already drew rings), so the gauze alone
+// shows its threads there, faintly: they are hair lines in a shadow, not stripes. (The root of Filament Gaps: a little
+// more light between them than the sheet shows the eye, or none would be seen.)
+const float SHADOW_THREADS=0.4;
+void main() {
+    float across=acrossClamped(), wa=max(fwidth(across),1e-5);
+    vec3 forward=normalize(vec3(uShadowLight[0][2]*uShadow.y,uShadowLight[1][2],uShadowLight[2][2]));
+    float path=min(1.0/max(abs(dot(normalize(vNormal),forward)),1e-4),max(uShadow.z,1.0));
+    // A sheet of light thickens at a slant. Cloth does not: its threads are solid, and only the spaces between them close.
+    float stopped=1.0-pow(1.0-clamp(uShadow.x,0.0,0.98),mix(path,1.0,uWeave.x));
+    float edge=clamp(0.5*min(across,1.0-across)/wa+0.1,0.0,1.0)*ageFade()*clamp(vColour.a,0.0,1.0);
+    float x=weaveAcross(across), blur=max(0.5*SHADOW_HATCH_BLUR*uShadow.w*vHeight,1.0);
+    float closed=min(2.0*STRAND_HALF*sqrt(path),1.0), between=sqrt(uWeave.y)*uWeave.x;
+    float open=1.0-strandCoverage(x,0.5*closed,max(1.25*max(fwidth(x)*blur,1e-4),0.18));
+    float opacity=stopped*edge*(1.0-(1.0-closed)*between);
+    // The threads go beside the shadow, not into it: its edges are soft long before its threads should be gone.
+    float threads=vColourB.a<0.5?(open-(1.0-closed))*between*SHADOW_THREADS:0.0;
+    FragColor=lightThreaded(opacity,vHeight,stopped*edge*threads);
+}
+""")
+
+#: The largest channel one light write may carry (N5.4, the Group Wave squares; the Python renderer's defect too). The
+#: scene targets are 4x half floats that add every layer's write: Group Wave's folds stacked up to 12 writes of up to
+#: ~8000 into one sample (31,344 single-sampled), and OpenGL's 4x resolve went infinite where Vulkan's did not (still so
+#: with every write under 4096, so every sample finite: its arithmetic overflows, as summing in half floats would); the
+#: bloom chain spread that texel into squares. At this ceiling a sample of 15
+#: writes still resolves finite (4 x 15 x 1024 < 65504), the frame that failed resolves at most 8,792, and the light
+#: it clips is far past white: the frame's look keeps to the unclipped Vulkan one but for a halo edge a pixel or two in.
+#: Variant a (emission at most a few hundred) is untouched, pixel for pixel.
+RIBBON_LIGHT_CEILING = 1024.0
+RIBBON_LIGHT_CEILING_GLSL = """
+const float RIBBON_LIGHT_CEILING=""" + repr(RIBBON_LIGHT_CEILING) + """;
+// The write scaled down (its hue kept) so its largest channel stays at most the ceiling; below it, unchanged.
+vec3 ribbonLightCeiling(vec3 light) {
+    float largest=max(max(light.r,light.g),light.b);
+    return largest>RIBBON_LIGHT_CEILING?light*(RIBBON_LIGHT_CEILING/largest):light;
+}
+// A reflection target adds every write's luminance-weighted height in its half-float alpha: Group Wave's stacked
+// light passed 65504 there (human input 252; OpenGL's blend went infinite, its mips NaN, the floor's reflection dark
+// where Vulkan's saturated). Kept to one ceiling a write, so 63 stacked writes stay finite; only light far past
+// white is weighted less (its contact hardening reads it a little lower, as Vulkan's saturated alpha did).
+float ribbonHeightWeight(float weighted) {
+    return clamp(weighted,-RIBBON_LIGHT_CEILING,RIBBON_LIGHT_CEILING);
+}
+"""
+RIBBON_LIGHT_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL +
+                         "layout(location=0) out vec4 FragColor;\nuniform vec2 u_target_px;\n" +
+                         SCENE_EMISSION_OUTPUT_GLSL + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_LIGHT_CEILING_GLSL
+                         + """
+void main() {
+    srpssItemOnly(uViewport,u_target_px);
+    vec3 net;
+    vec3 light=ribbonLight(net);
     // Alpha: luminance-weighted world height, for contact-hardened reflections. Scene targets keep their
     // alpha (blend ZERO, ONE); a reflection target accumulates it (ONE, ONE).
-    vec3 written=ribbonLightCeiling(light);
+    // Cloth has painted its own share on itself (the body pass); its bloom is still this pass's.
+    vec3 written=ribbonLightCeiling(light*(1.0-uWeave.x));
     FragColor=vec4(written,ribbonHeightWeight(dot(written,vec3(0.2126,0.7152,0.0722))*(vWorld.y+uMistOrigin.y)));
     // The lattice keeps its own (smaller) bloom share: a lit net must stay a net, not a white haze.
     vec3 glowing=ribbonLightCeiling((light-net*(1.0-uLatticeTone.y))*uGlow.x);
@@ -1008,11 +1317,15 @@ from rendering.gl_programs.mist import FOG_TEXTURE_UNIT as _FOG_UNIT  # noqa: E4
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
 RIBBON_FLOOR_GIVE_UNIT = 13
-_SAMPLERS = {"uFloorGiveField": RIBBON_FLOOR_GIVE_UNIT, "uFogVolume": _FOG_UNIT}
-(RIBBON_VERTEX, RIBBON_CONTINUOUS_VERTEX), (RIBBON_FRAGMENT, RIBBON_BODY_FRAGMENT, RIBBON_LIGHT_FRAGMENT), \
+_SAMPLERS = {"uFloorGiveField": RIBBON_FLOOR_GIVE_UNIT, "uFogVolume": _FOG_UNIT, "uClothFront": 12}
+(RIBBON_VERTEX, RIBBON_CONTINUOUS_VERTEX), \
+    (RIBBON_FRAGMENT, RIBBON_BODY_FRAGMENT, RIBBON_LIGHT_FRAGMENT, RIBBON_FRONT_FRAGMENT), \
     RIBBON_BLOCK = portable_program((RIBBON_VERTEX, RIBBON_CONTINUOUS_VERTEX),
-                                    (RIBBON_FRAGMENT, RIBBON_BODY_FRAGMENT, RIBBON_LIGHT_FRAGMENT),
+                                    (RIBBON_FRAGMENT, RIBBON_BODY_FRAGMENT, RIBBON_LIGHT_FRAGMENT,
+                                     RIBBON_FRONT_FRAGMENT),
                                     block="RibbonDraw", samplers=_SAMPLERS)
+RIBBON_SHADOW_VERTEX, (RIBBON_SHADOW_FRAGMENT,), RIBBON_SHADOW_BLOCK = portable_program(
+    RIBBON_SHADOW_VERTEX, (RIBBON_SHADOW_FRAGMENT,), block="RibbonShadowDraw", samplers=_SAMPLERS)
 RIBBON_SPARK_VERTEX, (RIBBON_SPARK_FRAGMENT,), RIBBON_SPARK_BLOCK = portable_program(
     RIBBON_SPARK_VERTEX, (RIBBON_SPARK_FRAGMENT,), block="RibbonSparkDraw", samplers=_SAMPLERS)
 RIBBON_STRAY_VERTEX, (RIBBON_STRAY_FRAGMENT,), RIBBON_STRAY_BLOCK = portable_program(

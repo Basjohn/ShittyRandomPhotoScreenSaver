@@ -626,6 +626,15 @@
         "waveform_ribbon_rotation_attack": 0.045,
         "waveform_ribbon_rotation_release": 1.2,
         "waveform_ribbon_colour_threshold": 0.55,
+        "waveform_ribbon_gather": 0.0,
+        "waveform_ribbon_gather_open": 0.0,
+        "waveform_ribbon_gather_spacing": 12.0,
+        "waveform_ribbon_gather_turn": 0.0,
+        "waveform_ribbon_gather_variety": 0.0,
+        "waveform_ribbon_gather_lean": 0.0,
+        "waveform_ribbon_gather_fan": 0.0,
+        "waveform_ribbon_gather_sink": 0.0,
+        "waveform_ribbon_gather_arch": 0.0,
         "waveform_ribbon_reaction_mode": "Travelling Pulse",
         "waveform_ribbon_frozen_deflate": 0.0,
         "waveform_ribbon_height_mode": "Dynamic Height Shift",
@@ -755,6 +764,18 @@
         "waveform_ribbon_material_hot": [
           0.0,
           0.03
+        ],
+        "waveform_ribbon_material_strand_body": [
+          0.0,
+          0.0
+        ],
+        "waveform_ribbon_material_strand_gap": [
+          0.5,
+          0.5
+        ],
+        "waveform_ribbon_material_strand_sheen": [
+          0.5,
+          0.5
         ],
         "waveform_ribbon_sparks_enabled": true,
         "waveform_ribbon_strands_enabled": false,
@@ -935,12 +956,25 @@
         "waveform_ribbon_bead_echo_spacing": 1.6,
         "waveform_ribbon_bead_idle": true,
         "waveform_ribbon_bead_idle_speed": 0.1,
+        "waveform_ribbon_key_enabled": false,
+        "waveform_ribbon_key_light": 1.5,
+        "waveform_ribbon_key_colour": [
+          255,
+          236,
+          214,
+          255
+        ],
+        "waveform_ribbon_key_turn": 40.0,
+        "waveform_ribbon_key_height": 38.0,
+        "waveform_ribbon_key_shadow": 0.8,
+        "waveform_ribbon_key_softness": 0.4,
         "waveform_ribbon_floor_tint": [
           255,
           255,
           255,
           255
         ],
+        "waveform_ribbon_floor_texture": 1.0,
         "waveform_ribbon_floor_glow_limit": 0.2,
         "waveform_ribbon_floor_contrast": 3.5,
         "waveform_ribbon_floor_colour": 1.8,
@@ -957,6 +991,9 @@
           0.164077
         ],
         "waveform_ribbon_camera_fov": 5,
+        "waveform_ribbon_camera_raise": 0.0,
+        "waveform_ribbon_camera_depth": 0.0,
+        "waveform_ribbon_camera_shift": 0.0,
         "waveform_ribbon_auto_rotate": false,
         "waveform_ribbon_dynamic_zoom": "Off",
         "waveform_ribbon_zoom_amount": 0.2,

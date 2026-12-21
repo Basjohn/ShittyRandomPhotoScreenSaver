@@ -244,10 +244,7 @@ def test_switching_between_options_never_jumps():
 # --- The lens -----------------------------------------------------------------------------------------------------
 
 def test_zoom_scales_the_visible_extent_only():
-    parameters = {key: value for key, value in (
-        ('waveform_ribbon_turn', 0.), ('waveform_ribbon_tilt', 0.), ('waveform_ribbon_scene_scale', 1.),
-        ('waveform_ribbon_scene_pan_x', 0.), ('waveform_ribbon_scene_pan_y', 0.), ('waveform_ribbon_camera_fov', 5),
-        ('waveform_ribbon_camera_position', [0., 0., 0.]))}
+    parameters = _parameters()
     view, _, eye, lens = physical_view(parameters, 2.)
     zoomed_view, _, zoomed_eye, zoomed_lens = physical_view(parameters, 2., zoom=1.2)
     np.testing.assert_array_equal(view, zoomed_view)
@@ -259,7 +256,8 @@ def _parameters(turn=0., tilt=0.):
     return {key: value for key, value in (
         ('waveform_ribbon_turn', turn), ('waveform_ribbon_tilt', tilt), ('waveform_ribbon_scene_scale', 1.),
         ('waveform_ribbon_scene_pan_x', 0.), ('waveform_ribbon_scene_pan_y', 0.), ('waveform_ribbon_camera_fov', 5),
-        ('waveform_ribbon_camera_position', [0., 0., 0.]))}
+        ('waveform_ribbon_camera_position', [0., 0., 0.]), ('waveform_ribbon_camera_raise', 0.),
+        ('waveform_ribbon_camera_shift', 0.), ('waveform_ribbon_camera_depth', 0.))}
 
 
 def test_the_truck_moves_the_eye_and_its_look_at_along_world_x_only():

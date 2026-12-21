@@ -605,6 +605,24 @@ def hue_mix(a,b,share):
 
 
 @dataclass(frozen=True)
+class Gather:
+    """The folds between waists (Settings: Gather ...), all fixed on the cloth: nothing here listens to the music."""
+    amount: float = 0.        # how far the sheets draw together at a waist: at 1 into a knot
+    open: float = 0.          # how far every second waist stays open, the sheets rolling past each other there
+    spacing: float = 12.      # a fold's length (world units along the cloth)
+    turn: float = 0.          # half turns the bundle makes from one fold to the next
+    sink: float = 0.          # how far the waists sink toward the floor
+    variety: float = 0.       # how unlike each other the folds are
+    lean: float = 0.          # -1 to 1: the widest place of a fold, toward one waist or the other
+    fan: float = 0.           # how far apart the sheets of a fold are turned, each to the light in its own way
+    arch: float = 0.          # how high the bundle rises between its waists (world units)
+
+    @property
+    def shapes(self) -> bool:
+        return any((self.amount,self.turn,self.sink,self.fan,self.arch))
+
+
+@dataclass(frozen=True)
 class HybridControls:
     scene: Recipe
     ranges: Mapping
@@ -637,6 +655,7 @@ class HybridControls:
     stream_attack: float = 0.
     stream_decay: float = 0.
     beads: BeadControls | None = None   # the Bead (core.waveform_ribbon_beads); None: switched off
+    gather: Gather | None = None      # the folds drawn together at waists along the cloth; None: none
 
 
 @dataclass(frozen=True)
@@ -664,12 +683,39 @@ class HybridSnapshot:
     beads: bytes = b''              # the Bead's visible records (core.waveform_ribbon_beads), history-axis places
 
 
+def _eased_above(value, ease):
+    """``value`` above 0 and 0 below, without a corner (at most half of ``ease`` above either)."""
+    return .5*(value+np.sqrt(value*value+ease*ease))
+
+
 def _frozen(array):
     array.flags.writeable = False
     return array
 
 
 _OWNER = _frozen(np.arange(RIBBON_CAPACITY)[:,None])   # each ribbon's index (a column)
+# Gather (N4.h, Shadow Theatre): the share of its width and of the bundle's reach that a knot keeps, how round its neck is
+# (0: the edges cross in a corner), and how wide the place is where a waist sinks (a power of a raised cosine).
+GATHER_NECK, GATHER_ROUND, GATHER_SHARPNESS = .06, .4, 1.15
+# Gather Variety: two slow waves along the cloth (length in spacings, how far they move a waist, start) that never fall in
+# step, so no two folds are the same length. Together they never turn the cloth back on itself (their slopes add to .72).
+# GATHER_APART: how far round the first of them the next ribbon stands, so the sheets do not all cross at one point.
+GATHER_VARIETY, GATHER_APART = ((2.618,.10,0.),(4.236,.06,.27)), .045
+# And no two are alike (operator, 21 Dec: "why does it always dip in the middle? Shouldn't it have different shaping?"): how
+# much of its depth and of its tightness a waist may lose, and two slow waves (length in spacings, start) that take up to
+# this share from a fold's width and add or take it from its rise.
+GATHER_DEPTHS, GATHER_LOOSE = 1., .4
+GATHER_WIDTHS, GATHER_RISES = (1.732,.31,.35), (2.236,.08,.8)
+# Gather Lean at 1: how far a fold's widest place moves toward one waist (below 1, or the fold would turn back). A fold
+# shorter than the spacing opens this power of that less.
+GATHER_LEAN, GATHER_SIZE = .85, .8
+# Fold Fan at 1: the angle between one sheet and the next (radians), the same all along, so their edges cross in turn.
+GATHER_FAN = .8
+# How near the floor a waist that sinks all the way comes: its shadow starts at the ribbon itself. (Every waist sinks: with
+# one between them left in the air, a shadow in view started nowhere and came round in a loop.)
+WAIST_CLEARANCE = .06
+# How round a sheet's lower edge is taken where it changes sides (in half widths).
+WAIST_ROUND = .4
 _SEPARATION = _frozen(.65*(_OWNER-1.))                # the bundle's rest separation in depth
 _HSV_OFFSETS = _frozen(np.array((5.,3.,1.)))           # HSV -> RGB sector offsets
 
@@ -680,7 +726,7 @@ class _PacketTerms:
     every published value is unchanged. The arrays are read only; the snapshot always derives new arrays from them."""
 
     __slots__ = ('u','carrier','depth_wave','depth_sway','idle_y','idle_z','idle_twist','twist','torsion_a','torsion_b',
-                 'windows','_crest')
+                 'windows','_crest','_gathered')
 
     def __init__(self, raw, base):
         rows = base[:,4::KNOT_ROWS]
@@ -695,7 +741,7 @@ class _PacketTerms:
         self.torsion_a,self.torsion_b = np.sin(.45*u+_OWNER),np.sin(.7*u-_OWNER)
         for name in ('u','carrier','depth_wave','depth_sway','idle_y','idle_z','idle_twist','twist','torsion_a','torsion_b'):
             getattr(self,name).flags.writeable = False
-        self._crest = None
+        self._crest = self._gathered = None
         # The surge's history windows: ribbons sharing one (count, start, capacity) run, in first-member order, as
         # (count, member ribbons, flat indices of their knots in a (ribbons, slots) field, oldest knot first).
         windows = {}
@@ -707,6 +753,55 @@ class _PacketTerms:
         self.windows = tuple((count,_frozen(np.asarray(members)),
                               _frozen(np.asarray(members)[:,None]*slots+(start+np.arange(count))%capacity))
                              for (count,start,capacity),members in windows.items())
+
+    def gathered(self, gather):
+        """(share of the bundle's reach and of a sheet's width left, the bundle's turn, each sheet's own turn past it,
+        how near a waist, how far up between two) at every knot, for ``Gather``. The folds draw together to the axis at waists along the cloth, so
+        a waist is made of the ribbons and travels with them; every second one may stay open. The bundle rolls evenly,
+        ``turn`` half turns from fold to fold: face-on through a fold and spun over at its waist, the sheets lay as flat
+        leaves (operator, 21 Dec)."""
+        cached = self._gathered
+        if cached is None or cached[0] != gather:
+            u = self.u.astype(float)
+            place = u/gather.spacing
+            stretch = np.ones_like(place)            # how fast the folds pass here, 1 at Gather Spacing
+            if gather.variety:
+                for (length,share,start),apart in zip(GATHER_VARIETY,(GATHER_APART,0.)):
+                    turn = 2.*math.pi*(u/(gather.spacing*length)+start+apart*_OWNER)
+                    stretch += gather.variety*share*2.*math.pi/length*np.cos(turn)
+                    place = place+gather.variety*share*np.sin(turn)
+            fold = np.floor(place)
+            within = place-fold
+            within = within-gather.lean*GATHER_LEAN*(1.-np.cos(2.*math.pi*within))/(2.*math.pi)
+            waist = (.5+.5*np.cos(2.*math.pi*within))**GATHER_SHARPNESS
+            # A short fold is a small one: a long one opens to the whole width.
+            size = (1.+_eased_above(stretch-1.,.3))**-GATHER_SIZE
+            opened = np.sqrt(GATHER_ROUND**2+(1.-GATHER_ROUND**2)*np.sin(math.pi*within)**2)
+            opened = GATHER_NECK+(1.-GATHER_NECK)*(opened-GATHER_ROUND)/(1.-GATHER_ROUND)
+            second = .5-.5*np.cos(math.pi*(fold+within))         # 1 at every second waist, 0 at the one between
+            shut = gather.amount*(1.-opened)*(1.-gather.open*second)
+            # Two folds with an open crossing between them rise over it in one round sweep: held at one level there, their
+            # edges ran straight across half the picture (operator, 21 Dec).
+            rise = (1.-gather.open)*(1.-waist)+gather.open*second
+            if gather.variety:
+                # Each waist's own depth and tightness: read from the nearest one, which changes in the middle of a fold,
+                # where no waist reaches.
+                nearest = np.floor(fold+within+.5)
+                deep,tight = (np.modf(np.abs(np.sin(nearest*k+c)*43758.5453))[0] for k,c in ((12.9898,.7),(78.233,2.1)))
+                waist = waist*(1.-gather.variety*GATHER_DEPTHS*deep)
+                shut = shut*(1.-gather.variety*GATHER_LOOSE*tight)
+                length,start,share = GATHER_WIDTHS
+                size = size*(1.-gather.variety*share*(.5+.5*np.sin(2.*math.pi*(u/(gather.spacing*length)+start))))
+                length,start,share = GATHER_RISES
+                rise = rise*(1.+gather.variety*share*np.sin(2.*math.pi*(u/(gather.spacing*length)+start)))
+            left = size*(1.-shut)
+            waist = waist*(1.-gather.open*second)                # a crossing left open stays up with its folds
+            turned = fold+within
+            whole = 2./abs(gather.turn) if gather.turn else 1.
+            turned = math.pi*gather.turn*(turned-whole*math.floor(turned.max()/whole))
+            cached = self._gathered = (gather,_frozen(left),_frozen(turned),_frozen(gather.fan*GATHER_FAN*(_OWNER-1.)),
+                                       _frozen(waist),_frozen(rise))
+        return cached[1:]
 
     def crest(self, cards, n):
         """(crest, .25+.75*crest) of the first ``n`` carriers against the cards' heights, per card set."""
@@ -1924,6 +2019,14 @@ class WaveformDynamics:
         idle=self.controls.idle_motion*(1.-passage)
         y+=idle*.08*np.sin(.45*clock+terms.idle_y+_OWNER)
         z+=idle*.05*np.cos(.33*clock+terms.idle_z-_OWNER)
+        gather = self.controls.gather
+        gathered = None if gather is None or not gather.shapes else terms.gathered(gather)
+        if gathered is not None:
+            left,turned,fanned,waist,rise = gathered
+            across,over = np.cos(turned)*left,np.sin(turned)*left   # the whole bundle turns, so the sheets cross
+            y,z = across*y-over*z,over*y+across*z
+            if gather.arch:   # inside the soft bound, as every other height
+                y = y+gather.arch*rise
         if frozen and self._frozen_surge is not None:
             held = np.interp(x,where,self._frozen_surge)
             if share<1.:
@@ -1939,6 +2042,9 @@ class WaveformDynamics:
         rows[:,:,3] = SHEET_HALF_WIDTH_SOFT*np.tanh(rows[:,:,3]*shape['width']*(1.+.35*geometric)/SHEET_HALF_WIDTH_SOFT)
         rows[:,:,2] = SHEET_CENTRE_SOFT*np.tanh(z/SHEET_CENTRE_SOFT)
         twist = terms.twist*shape['twist']+shape['torsion']*(1.6*m*terms.torsion_a+.12*h*terms.torsion_b)
+        if gathered is not None:
+            rows[:,:,3] *= left
+            twist = twist+turned+fanned
         data[:,5::KNOT_ROWS,1] = twist+twist_phase+angle+idle*.18*np.sin(.28*clock+terms.idle_twist+_OWNER)
         data[:,1,0] = 0.
         # Admission phase of the history ring in [0, 1) (header extra.w): the renderer anchors the visible ends inside
@@ -1961,6 +2067,14 @@ class WaveformDynamics:
         if frozen:
             offset = self._frozen_vertical(x,offset)
         rows[:,:,1] = soft_y+offset
+        if gathered is not None and gather.sink:
+            # Waist Sink: a waist takes this share of the way down to the floor. A share of the room there is,
+            # after the lift: it can never pass the floor, so it never lifts the ribbon.
+            # Its lower edge changes sides as the sheet turns edge-on: followed exactly, the whole path turned a corner of 20
+            # to 30 degrees there (operator, 21 Dec: "the cloth gets a little uncurved"). Rounded, it only hangs lower.
+            hung = np.sqrt(hang*hang+(WAIST_ROUND*rows[:,:,3])**2)
+            below = _eased_above(rows[:,:,1]+PACKET_FLOOR_HEIGHT-hung-WAIST_CLEARANCE,WAIST_CLEARANCE)
+            rows[:,:,1] -= gather.sink*waist*below
         # Strong local musical regions change colour immediately, even before new head history enters view.
         # The crest mask is carried by immutable carrier geometry, so coloured regions travel with the waveform.
         # All cards at once as rows; each card's Python scalars become a column in exactly the dtype NumPy would

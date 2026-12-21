@@ -491,7 +491,9 @@ def _waveform_variants() -> dict[tuple, str]:
     so a reference holds on every device."""
     from core.waveform_ribbon_scene import Recipe
 
-    return {(tuple(float(c) for c in Recipe().environment.backdrop), False): 'production compiler backdrop, full rate'}
+    backdrop = tuple(float(c) for c in Recipe().environment.backdrop)
+    return {(backdrop, False, False): 'production compiler backdrop, full rate',
+            (backdrop, False, True): 'the same, its ribbons casting a shadow in the key light'}
 
 
 def _waveform_variant_of_configuration(configuration) -> tuple:

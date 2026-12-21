@@ -59,9 +59,9 @@ def test_one_program_holds_every_stage_with_nothing_unread():
     from rendering.quick.visualizer.native_route import waveform_program, waveform_variant
 
     variant = waveform_variant(_snapshot())
-    # The backdrop and the VRS toggle alone: a Setting turning a stage off builds nothing.
-    assert len(variant) == 2 and isinstance(variant[1], bool)
-    program = waveform_program(variant)
+    # The backdrop, the VRS toggle and a shadow cast or not: any other Setting turning a stage off builds nothing.
+    assert len(variant) == 3 and isinstance(variant[1], bool) and variant[2] is False
+    program = waveform_program((*variant[:2], True))
     names = {p.name for p in program["passes"]}
     assert {pass_id for _file, _body, pass_id in PASS_FILES} - {"ribbon"} <= names
     assert {"ribbon_body", "ribbon_light", "ribbon_resolve", "waveform_bloom", "waveform_show"} <= names
@@ -70,8 +70,51 @@ def test_one_program_holds_every_stage_with_nothing_unread():
                                     images=program["images"])
     assert '"passes"' in declared
     # Negative control: another backdrop is another program (its clear is declared).
-    other = waveform_program(((0.5, 0.0, 0.0), variant[1]))
+    other = waveform_program(((0.5, 0.0, 0.0), variant[1], True))
     assert program_json(other["passes"], other["targets"], other["streams"], images=other["images"])[0] != declared
+
+
+def test_a_scene_that_casts_no_shadow_has_nothing_of_it():
+    """Off costs nothing: no pass, no target and no sampler of the key light's shadow, and the floor's plain shader."""
+    from rendering.quick.visualizer.native_route import WAVEFORM_SHADOW, waveform_program, waveform_variant
+
+    variant = waveform_variant(_snapshot())
+    plain, casting = waveform_program(variant), waveform_program((*variant[:2], True))
+    for program, casts in ((plain, False), (casting, True)):
+        passes = {p.name: p for p in program["passes"]}
+        assert ("ribbon_shadow" in passes) is casts
+        assert (WAVEFORM_SHADOW in {t.name for t in program["targets"]}) is casts
+        assert any(s.texture.startswith(f"{WAVEFORM_SHADOW}.") for p in passes.values() for s in getattr(p, "samplers", ())) is casts
+        assert program["unread"] == ([] if casts else ["ribbon_shadow_u_shadow"])
+    floors = [next(p for p in program["passes"] if p.name == "floor") for program in (plain, casting)]
+    assert floors[0].pack != floors[1].pack
+    assert len(plain["passes"]) == len(casting["passes"]) - 1 and len(plain["targets"]) == len(casting["targets"]) - 1
+
+
+def test_turning_the_key_light_on_live_builds_its_program_before_it_is_sized(monkeypatch):
+    """Operator's question, 21 Dec ("Could I enable on select presets?"): switched on while a scene was drawing, the
+    shadow's map was sized on the program that had none, and the route failed."""
+    from core.waveform_ribbon_scene import KeyLight, key_light_direction
+    from rendering.quick.visualizer import native_route as route
+
+    key = KeyLight(light=(1.0, 1.0, 1.0), direction=key_light_direction(30.0, 25.0), shadow=0.7)
+    plain, casting = _snapshot(), _snapshot(key=key)
+    sizes = {route.WAVEFORM_SHADOW: (2048, 1024)}
+    monkeypatch.setitem(route.GENERIC_MODE_TARGET_SIZES, "waveform_ribbon",
+                        lambda snapshot, _values: sizes if snapshot is casting else {})
+    monkeypatch.setitem(route.GENERIC_MODE_RESOURCES, "waveform_ribbon", lambda *_args: None)
+    monkeypatch.setattr(route._ModeContent, "_resources_for", lambda *_args: None)
+    item = _Item()
+    content = route._ModeContent(SimpleNamespace(mode=lambda _host: item), None)
+    content._pack = ("waveform_ribbon", b"")
+    content._program("waveform_ribbon", {}, plain, route.waveform_variant(plain))
+    assert not content.program_changed(plain) and content.program_changed(casting)
+    item.calls.clear()
+    content.settings({}, casting)                                  # what the route does when either changed
+    assert [name for name, _args, _kwargs in item.calls][:2] == ["program", "target_size"]
+    declared = {target.name for target in item.calls[0][2]["targets"]}
+    assert route.WAVEFORM_SHADOW in declared and item.calls[1][1] == (route.WAVEFORM_SHADOW, (2048, 1024))
+    assert not content.program_changed(casting) and content.program_changed(plain)      # and off again
 
 
 def test_the_floor_prepass_placeholder_reads_the_reflection_with_its_own_mips():
@@ -139,7 +182,7 @@ def test_rule_a_single_samples_the_routes_scene_as_pythons():
     from tools.visualizer_replay import owner_render_parity as parity
 
     def scene_samples():
-        program = route.waveform_program(((0.0, 0.0, 0.0), False))
+        program = route.waveform_program(((0.0, 0.0, 0.0), False, False))
         scene = next(t for t in program["targets"] if t.name == route.WAVEFORM_SCENE)
         return scene.samples
 
@@ -280,7 +323,7 @@ def test_waveforms_first_entry_never_imports_the_gl_renderer():
     probe = (
         "import sys\n"
         "from rendering.quick.visualizer import native_route as r\n"
-        "r.waveform_program(((0.0, 0.0, 0.0), False))\n"
+        "r.waveform_program(((0.0, 0.0, 0.0), False, False))\n"
         "from rendering.quick.scene3d.waveform_plan import BURST_QUAD, SCENE_SAMPLES, floor_vertices\n"
         "bad = [m for m in ('OpenGL.GL', 'rendering.quick.scene3d.waveform', 'rendering.quick.scene3d.ribbon_bursts')"
         " if m in sys.modules]\n"
@@ -580,7 +623,7 @@ def test_the_shader_packs_are_read_from_disk_once_and_the_pool_warms_them(monkey
     warmed = len(reads)
     assert warmed > 0
     reads.clear()
-    native_route.waveform_program(((0.0, 0.0, 0.0), True))       # the GUI thread's build
+    native_route.waveform_program(((0.0, 0.0, 0.0), True, False))   # the GUI thread's build
     assert reads == []
 
 

@@ -86,7 +86,7 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
     from rendering.quick.scene3d.waveform_plan import (field_receiver_values, floor_prepass, floor_prepass_size,
                                                        floor_values, fog_focus, fog_grid, frame_geometry,
                                                        history_mist, history_mvp, medium_values, reflection_size,
-                                                       sky_values)
+                                                       shadow_values, sky_values)
     if camera is None:camera=waveform_camera(state)
     if camera is None:raise ValueError('a Waveform frame without a framed view has no camera')
     view,projection,eye,lens=camera
@@ -133,6 +133,10 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
         found=values.ribbon(packet,mvp,shading='light',**draw)
         if found is not None:
             passes['ribbon'+name],counts['ribbon_vertices']=found
+            way=recipe.key.direction
+            found[0].update(uKey=tuple(recipe.key.light),uKeyWay=(side*way[0],*way[1:]))
+            # The reflection holds the ribbons' light alone, with no cloth to paint it on.
+            if name:found[0]['uWeave']=(0.,0.,0.,0.)
         if recipe.strays is not None:
             stray=values.sparks(packet,mvp,RibbonSparks(),now,draw['mist'],draw['mist_frame'],draw['grade'],
                                 recipe.material,_sweep_axis(draw['sweep_axis']),draw['floor'],recipe.strays,
@@ -171,6 +175,11 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
                                                              count=frame.continuation_count,mirror=frame.mirror,
                                                              grade=grade) if fogged else None,
                                  fog_uniforms=receivers[''] if fogged else None)
+    if frame.casting is not None and 'ribbon' in passes:
+        light,shadow=shadow_values(recipe,frame.casting)
+        passes['floor'].update(light)
+        # The ribbons' own members, seen from the light.
+        passes['ribbon_shadow']={**passes['ribbon'],**light,**shadow}
     prepass=floor_prepass_size(size,recipe.floor)
     if prepass is not None:
         passes['floor_prepass']=floor_prepass(passes['floor'],prepass)

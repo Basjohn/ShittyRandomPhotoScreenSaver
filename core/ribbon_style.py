@@ -95,6 +95,9 @@ class RibbonMaterial:
     lattice_light: float = .25      # relative to the sheet's emission; 0 is off
     lattice_reactivity: float = 2.5  # extra lattice light from the knot's musical emission above its quiet level
     lattice_glow: float = .35       # share of the lattice's light sent to the bloom (keeps peaks from washing white)
+    strand_body: float = 0.         # how far the sheet is cloth of its strands (0: an even sheet)
+    strand_gap: float = .5          # cloth: how open the spaces between its strands are
+    strand_sheen: float = .5        # cloth: the key light's sheen on its strands
 
     def __post_init__(self):
         # Every field is a scalar, so the shallow field tuple equals astuple's deep copy (which cost ~30 us per
@@ -105,7 +108,7 @@ class RibbonMaterial:
         if (not 1 <= self.strands <= 256 or not 0 < self.strand_half_width <= .5 or not 0 < self.rim_half_width <= .5
                 or not 0 < self.rim_glow_width <= .5 or self.fill_centre > 1 or self.glint_chance > 1
                 or self.strand_white > 1 or self.rim_white > 1 or self.strand_jitter > .9 or self.strand_variation > 1
-                or self.hot > 1):
+                or self.hot > 1 or max(self.strand_body, self.strand_gap) > 1):
             raise ValueError('Ribbon strands need 1..256 lines and positive half-widths up to half a spacing')
         if self.body_alpha > .95 or self.path_cap < 1 or self.min_pixels > 8 or self.cross_curve > 1:
             raise ValueError('Ribbon body alpha must stay below 0.95, path cap at least 1, minimum width at most 8 px')
@@ -124,7 +127,8 @@ class RibbonMaterial:
                     uTone=(self.strand_white, self.rim_white, self.strand_jitter, self.glint_min_pixels),
                     uGlow=(self.glow, self.hot,self.glint_reactivity),
                     uLattice=(self.lattice_cells, self.lattice_along, self.lattice_half_width, self.lattice_light),
-                    uLatticeTone=(self.lattice_reactivity, self.lattice_glow))
+                    uLatticeTone=(self.lattice_reactivity, self.lattice_glow),
+                    uWeave=(self.strand_body, self.strand_gap, self.strand_sheen, .15))
 
 
 

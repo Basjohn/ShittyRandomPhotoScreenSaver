@@ -26,6 +26,9 @@
 #define uSpecMode floor_u_spec_mode
 #define uForward floor_u_forward
 #define uFloorGiveLook floor_u_floor_give_look
+#define uKey floor_u_key
+#define uShadowLight floor_u_shadow_light
+#define uShadowRead floor_u_shadow_read
 #define uFloorCache floor_u_floor_cache
 #define uFieldOrigin floor_u_field_origin
 #define uFieldSide floor_u_field_side

@@ -93,11 +93,11 @@ def test_every_pass_names_each_member_once_across_the_program():
     own = [name for pass_id, _member, name in every if name.startswith(f"{pass_id}_")]
     assert len(own) == len(set(own))
     # A shared pass (the floor's pre-pass, the Bead's) names exactly its shared pass's members, and keeps the rest its
-    # own, or takes one from a third pass (``MEMBER_SOURCES``).
+    # own, or takes one from a third pass (``MEMBER_SOURCES``), as a pass sharing nothing else may.
     shared = [(pass_id, member, name) for pass_id, member, name in every if not name.startswith(f"{pass_id}_")]
     assert {pass_id for pass_id, _m, _n in shared} == set(SHARED_MEMBERS) | {pass_id for pass_id, _m in MEMBER_SOURCES}
     for pass_id, member, name in shared:
-        owner, kept = SHARED_MEMBERS[pass_id]
+        owner, kept = SHARED_MEMBERS.get(pass_id, (None, {member}))
         source, source_member = MEMBER_SOURCES.get((pass_id, member), (owner, member))
         assert ((pass_id, member) in MEMBER_SOURCES) == (member in kept)
         assert name == member_name(source, source_member) and name in own and source_member in pass_members()[source]

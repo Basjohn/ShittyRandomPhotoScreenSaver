@@ -2180,7 +2180,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
 def _waveform_ribbon() -> ModeSettings:
     from core.waveform_ribbon_authoring import RIBBON_CAPACITY
     from core.ribbon_bursts import MAX_BURST
-    from core.settings.waveform_ribbon_camera import AUTO_ZOOM_MODES, FOV_RANGE, ZOOM_AMOUNT_RANGE, ZOOM_FOCUS_RANGE
+    from core.settings.waveform_ribbon_camera import (
+        AUTO_ZOOM_MODES, DEPTH_RANGE, FOV_RANGE, RAISE_RANGE, SHIFT_RANGE, ZOOM_AMOUNT_RANGE, ZOOM_FOCUS_RANGE)
     from core.waveform_ribbon_reach import LIFT_RANGE, SHEET_CAMBER_RANGE, STRAND_REACH_RANGE
     from core.waveform_ribbon_beads import MAX_ECHOES, MIN_SPACING, MOST_BREATHING, PATHS
     from core.waveform_ribbon_dynamics import stream_speed_ceiling
@@ -2199,6 +2200,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('bead','Bead','A small glass sphere that travels down the waveform.',False),
         ('mist','Mist','One continuous night atmosphere displaced by the actual waveform.',False),
         ('floor','Floor','Wet concrete tint, brightness and reflection.',False),
+        ('key','Key Light & Shadow','One far light over the floor, and the shadow the waveform casts in it.',False),
         ('reaction','Response','Elastic timing, attack and decay on the logical clock.',True),
         ('camera','Camera','Navigate the physical eye; waveform roll is independent.',True),
         ('lens','Lens & Quality','Exposure, bloom and bounded rendering quality.',True)))
@@ -2232,6 +2234,25 @@ def _waveform_ribbon() -> ModeSettings:
         ('release','Decay',.1,4.,'reaction'),('rotation_attack','Roll Attack',.01,.5,'flow'),
         ('rotation_release','Roll Decay',.1,6.,'flow'),('colour_threshold','Power Threshold',0.,.95,'colour')):
         entries.append(Slider(prefix+key,label+':',low,high,bucket=bucket,logical=True))
+    for key,label,low,high,tip in (
+        ('gather','Gather',0.,1.,'Draws the ribbons together at waists along the waveform, into a knot at 1, with broad '
+         'open folds between them. The waists travel with the ribbons. 0 leaves the bundle as it is.'),
+        ('gather_open','Open Crossings',0.,1.,'How far every second waist stays open, the ribbons rolling past each other '
+         'there instead of drawing together. Needs Gather.'),
+        ('gather_spacing','Fold Length',4.,40.,'How long a fold is from waist to waist (world units).'),
+        ('gather_turn','Fold Turn',0.,2.,'Half turns the whole bundle rolls from one fold to the next, evenly along its '
+         'length, so the ribbons turn over and show their other side. Works with Gather at 0 too.'),
+        ('gather_variety','Fold Variety',0.,1.,'How unlike each other the folds are: one wide and high, the next '
+         'narrow and low, one waist tight and deep, the next loose and high. 0 makes every fold the same. Needs '
+         'Gather, Fold Turn or Waist Sink.'),
+        ('gather_lean','Fold Lean',-1.,1.,'Where a fold is widest: 0 the middle, to either side nearer one of its waists. '
+         'Needs Gather, Fold Turn or Waist Sink.'),
+        ('gather_fan','Fold Fan',-1.,1.,'Turns each ribbon a little past the one before, so their edges cross one after '
+         'the other and each takes the light at an angle of its own. Below 0 the other way round.'),
+        ('gather_sink','Waist Sink',0.,1.,'How far the waists come down to the floor. At 1 it all but rests on '
+         'it, and a shadow starts there. Works with Gather at 0 too.'),
+        ('gather_arch','Fold Arch',0.,5.,'How high the waveform rises between its waists (world units).')):
+        entries.append(Slider(prefix+key,label+':',low,high,bucket='flow',logical=True,tooltip=tip))
     entries.append(Choice(prefix+'reaction_mode','Reaction Mode:',('Travelling Pulse','Frozen Past','Whole Swell','Group Wave'),
         bucket='pulse',logical=True,tooltip='Travelling Pulse: swells travel along the waveform. Frozen Past: the parts a '
         'swell shaped keep that look until the next swell reaches them. Whole Swell: the whole waveform swells at once '
@@ -2300,6 +2321,11 @@ def _waveform_ribbon() -> ModeSettings:
     entries.extend((Toggle(prefix+'rotation_enabled','','Axial Roll',bucket='flow',logical=True),
                     Range(prefix+'twist_speed','Twist Rate:',0.,5.,bucket='flow',logical=True,
                           tooltip='Quiet → peak local rolling twist rate in radians per second.')))
+    cloth = {'strand_body':'Quiet → peak filament body: how far the sheet is cloth, woven of filaments with a thickness of '
+                           'their own. A sheet in front then hides the one behind it. 0 is an even sheet of light.',
+             'strand_gap':'Quiet → peak filament gaps: how much shows through between the filaments of cloth. They close as '
+                          'the sheet turns away.',
+             'strand_sheen':'Quiet → peak filament sheen: how brightly cloth catches the Key Light where it turns through it.'}
     for name,label,low,high,integer in (
         ('strands','Filament Count',1.,256.,True),('strand_half_width','Filament Fineness',.001,.5,False),
         ('strand_light','Filament Light',0.,8.,False),('strand_warp','Filament Weave',0.,1.,False),
@@ -2313,10 +2339,12 @@ def _waveform_ribbon() -> ModeSettings:
         ('glint_radius','Highlight Size',.01,1.,False),('strand_white','Filament Whiteness',0.,1.,False),
         ('rim_white','Rim Whiteness',0.,1.,False),('strand_jitter','Filament Variety',0.,.9,False),
         ('strand_variation','Filament Contrast',0.,1.,False),('cross_curve','Sheet Camber',*SHEET_CAMBER_RANGE,False),
-        ('glow','Sheet Glow',0.,4.,False),('hot','White-Hot Cores',0.,1.,False)):
+        ('glow','Sheet Glow',0.,4.,False),('hot','White-Hot Cores',0.,1.,False),
+        ('strand_body','Filament Body',0.,1.,False),('strand_gap','Filament Gaps',0.,1.,False),
+        ('strand_sheen','Filament Sheen',0.,2.,False)):
         entries.append(Range(prefix+'material_'+name,label+':',low,high,bucket='surface',integer=integer,
                              scale=1 if integer else 1000,decimals=0 if integer else 3,
-                             tooltip='Quiet → peak '+label.lower()+'.'))
+                             tooltip=cloth.get(name,'Quiet → peak '+label.lower()+'.')))
     entries.extend((Toggle(prefix+'sparks_enabled','','Sparks',bucket='sparks'),
                     Toggle(prefix+'strands_enabled','','Free Strands',bucket='strands'),
                     Toggle(prefix+'mist_enabled','','Night Atmosphere',bucket='mist')))
@@ -2395,7 +2423,27 @@ def _waveform_ribbon() -> ModeSettings:
                tooltip='How fast the bead runs while no music plays (world units per second), on top of the '
                        "waveform's own travel. It eases into Speed when music starts."),
     ))
+    lit = (prefix+'key_enabled',True)
+    entries.extend((
+        Toggle(prefix+'key_enabled','','Key Light',bucket='key',needs=Needs(VULKAN,off=False),
+               tooltip='A far light over the floor, like a low sun or a stage lamp. It lights the floor and lets the '
+                       'waveform cast its shadow there. Ribbons with a Filament Body are lit by it too; ribbons of light keep their own.'),
+        Slider(prefix+'key_light','Light Strength:',0.,6.,bucket='key',when=lit,
+               tooltip='How bright the light falls on the open floor.'),
+        Colour(prefix+'key_colour','Light Colour:','Key Light Colour',alpha=False,bucket='key',when=lit),
+        Slider(prefix+'key_turn','Light Direction:',-180.,180.,bucket='key',when=lit,scale=1,decimals=0,suffix='°',
+               tooltip='Where the shadow falls. 0 is straight toward you, 90 to the right, -90 to the left, 180 away '
+                       'from you.'),
+        Slider(prefix+'key_height','Light Height:',10.,85.,bucket='key',when=lit,scale=1,decimals=0,suffix='°',
+               tooltip='How high the light stands. Low throws a long shadow, high a short one close under the ribbons.'),
+        Slider(prefix+'key_shadow','Shadow:',0.,1.,percent=True,bucket='key',when=lit,
+               tooltip='How much of the light one ribbon stops. Folds over each other darken further. 0 casts none.'),
+        Slider(prefix+'key_softness','Shadow Softness:',0.,1.,percent=True,bucket='key',when=lit,
+               tooltip='How much softer the shadow gets the higher the ribbon stands above the floor. Where it touches, '
+                       'the shadow is always sharp.')))
     entries.extend((Colour(prefix+'floor_tint','Surface Tint:','Floor Surface Tint',bucket='floor',alpha=False),
+                    Slider(prefix+'floor_texture','Surface Texture:',0.,1.,percent=True,bucket='floor',
+                           tooltip='How strongly the concrete shows its grain and relief. 0% is a smooth, even floor.'),
                     Slider(prefix+'floor_glow_limit','Reflection Ceiling:',.02,2.,bucket='floor',decimals=2,
                            tooltip='Strong reflected light eases toward this level, so bright scenes keep coloured '
                                    'reflections under the ribbons instead of flooding the floor.'),
@@ -2418,6 +2466,16 @@ def _waveform_ribbon() -> ModeSettings:
                     SceneCameraPosition(prefix+'camera_position','Camera Position:',bucket='camera'),
                     Slider(prefix+'camera_fov','Field of View:',*FOV_RANGE,bucket='camera',scale=1,integer=True,
                            suffix='°'),
+                    Slider(prefix+'camera_raise','Look Down:',*RAISE_RANGE,bucket='camera',scale=1,decimals=0,
+                           suffix='°',tooltip='Lifts the camera up and over the waveform to look down on it and the '
+                                              'floor. 0 is the low view along the ground.'),
+                    Slider(prefix+'camera_depth','Perspective:',*DEPTH_RANGE,bucket='camera',
+                           tooltip='Brings the camera close with a wider lens: near folds grow and far ones shrink, '
+                                   'while the middle of the waveform keeps its size. Turn the view for the strongest '
+                                   'depth. 0 is the long, flat lens.'),
+                    Slider(prefix+'camera_shift','Frame Shift:',*SHIFT_RANGE,bucket='camera',
+                           tooltip='Moves the waveform up (right) or down (left) in the frame. The camera stays above '
+                                   'the floor, so the low view moves only a little; Look Down gives it room.'),
                     Toggle(prefix+'auto_rotate','','Auto Orbit',bucket='camera'),
                     Choice(prefix+'dynamic_zoom','Auto-Zoom:',AUTO_ZOOM_MODES,bucket='camera',
                            normalizer='core.settings.waveform_ribbon_camera:auto_zoom_mode',

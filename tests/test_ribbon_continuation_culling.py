@@ -44,8 +44,8 @@ def test_culled_draws_keep_exact_old_pixels_and_vertex_ids(qt_app,monkeypatch,as
     ranges=owner._continuation_draw_ranges;draw=gl.glDrawArraysInstanced;calls=[]
     def recorded(mode,first,count,instances):
         calls.append((first,count,instances));return draw(mode,first,count,instances)
-    def unculled(packet,continuation,frame_x,cross_divisions):
-        body,limits,extensions=ranges(packet,continuation,frame_x,cross_divisions)
+    def unculled(packet,continuation,frame_x,cross_divisions,stations):
+        body,limits,extensions=ranges(packet,continuation,frame_x,cross_divisions,stations)
         return (0,packet.vertices*cross_divisions),limits,[
             (side,divisions,0,divisions*6*cross_divisions) for side,divisions,_,_ in extensions]
     def render(v):

@@ -30,7 +30,7 @@ FOV_RANGE = (20.0, 62.0)
 # a card whose aspect (and edge-resize aperture) would push the horizontal view wider has its vertical view reduced
 # until the horizontal view is exactly this, so edge content is never stretched into ellipses. Below it, nothing changes.
 FRAMED_MAX_HORIZONTAL_FOV_DEG = 90.0
-_MAX_TAN_X = math.tan(math.radians(FRAMED_MAX_HORIZONTAL_FOV_DEG) / 2.0)
+MAX_TAN_X = math.tan(math.radians(FRAMED_MAX_HORIZONTAL_FOV_DEG) / 2.0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -319,8 +319,8 @@ def viewport_tangents(fov_y_degrees: float, aspect: float, aperture_scale: float
         raise ValueError('Framed aperture dimensions must be finite and positive')
     tan_y = tan_half_fov(fov_y_degrees, fov_range) * aperture_scale
     tan_x = tan_y * aspect
-    if tan_x > _MAX_TAN_X:
-        return _MAX_TAN_X, _MAX_TAN_X / aspect
+    if tan_x > MAX_TAN_X:
+        return MAX_TAN_X, MAX_TAN_X / aspect
     return tan_x, tan_y
 
 
@@ -330,7 +330,7 @@ def effective_aperture_scale(fov_y_degrees: float, aspect: float, aperture_scale
     vertical tangent over the authored one above it. Pixel-scale consumers (EB's near-field blur reference height)
     divide by this so they follow the very lens ``viewport_tangents`` projects with."""
     tan_x, tan_y = viewport_tangents(fov_y_degrees, aspect, aperture_scale, fov_range)
-    if tan_x < _MAX_TAN_X:
+    if tan_x < MAX_TAN_X:
         return float(aperture_scale)
     return tan_y / tan_half_fov(fov_y_degrees, fov_range)
 
