@@ -1,4 +1,5 @@
-"""Extruded Bubble's sunlit shelf (N4.h, Canopy Cut): absent until it is asked for, and its shadow map stands still."""
+"""Extruded Bubble's sunlit shelf (N4.h, Canopy Cut): Ground's second choice, absent from every scene that does not ask for
+it, and its shadow map stands still."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -9,56 +10,103 @@ import pytest
 from core.settings.default_contract import require_canonical_default
 from rendering.native import extruded_bubble_program as program
 from rendering.native import extruded_bubble_shelf as shelf
+from rendering.native import extruded_bubble_values as values
 
 _SETTINGS = {key: value for key, value in require_canonical_default("widgets.spotify_visualizer").items()
              if key.startswith("extruded_bubble_")}
 
 
-def _drawn(monkeypatch, look, *, kelp=True) -> dict:
-    """The program of a scene with this look, its packs only named."""
-    monkeypatch.setattr(shelf, "LOOK", look)
+def _parameters(**own) -> dict:
+    """A scene on the shelf, with these settings of its own."""
+    scene = {"kelp": True, "kelp_ground": "Shelf", "light_type": "Sunlit Surface", **own}
+    return {**_SETTINGS, "scene3d_detail": "High", **{f"extruded_bubble_{key}": value for key, value in scene.items()}}
+
+
+def _drawn(monkeypatch, *, vrs=False, **own) -> dict:
+    """The program that scene is drawn with, its packs only named."""
     monkeypatch.setattr("rendering.native.extruded_bubble_shaders.pack", lambda name: name.encode())
-    parameters = {**_SETTINGS, "extruded_bubble_kelp": kelp, "scene3d_detail": "High"}
+    parameters = {**_parameters(**own), "scene3d_vrs": vrs}
     snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
     return program.program(program.variant_of(snapshot))
 
 
-def _shelf_parts(plan: dict) -> list[str]:
-    """Everything of the shelf's a program declares: passes, targets, and samplers of any pass."""
-    named = [step.name for step in plan["passes"]] + [target.name for target in plan["targets"]]
-    named += [sampler.name for step in plan["passes"] for sampler in getattr(step, "samplers", ())]
-    return [name for name in named if "shelf" in name.lower()]
+def _named(plan: dict) -> list[str]:
+    """Everything a program declares: passes, targets, images, buffers, and the samplers of any pass."""
+    named = [part.name for kind in ("passes", "targets", "images", "buffers") for part in plan[kind]]
+    return named + [sampler.name for step in plan["passes"] for sampler in getattr(step, "samplers", ())]
 
 
-@pytest.mark.parametrize("look, kelp", [(None, True), (None, False), (shelf.ShelfLook(), False)])
-def test_a_scene_that_asks_for_no_shelf_has_nothing_of_it(monkeypatch, look, kelp):
-    assert _shelf_parts(_drawn(monkeypatch, look, kelp=kelp)) == []
+def _of(plan: dict, *words: str) -> list[str]:
+    return [name for name in _named(plan) if any(word in name.lower() for word in words)]
 
 
-def test_a_shelf_without_its_shadow_has_no_map(monkeypatch):
-    assert _shelf_parts(_drawn(monkeypatch, shelf.ShelfLook(shadow="none"))) == []
+@pytest.mark.parametrize("scene", [{"kelp_ground": "Valley"}, {"kelp": False}, {"light_type": "Deep Light"}])
+def test_a_scene_off_the_shelf_has_nothing_of_it(monkeypatch, scene):
+    plan = _drawn(monkeypatch, **scene)
+    assert _of(plan, "shelf") == []
+    assert shelf.shelf_values(_parameters(**scene)) == {}
 
 
-def test_the_fronds_are_cast_before_the_rock_reads_them(monkeypatch):
+def test_a_shelf_without_leaf_shadows_has_no_map(monkeypatch):
+    assert _of(_drawn(monkeypatch, shelf_shadow=0.0), "shelf") == []
+    assert _of(_drawn(monkeypatch), "shelf_map")
+
+
+@pytest.mark.parametrize("shadow", [0.0, 1.0])
+def test_the_depth_map_replaces_the_light_grid(monkeypatch, shadow):
+    assert _of(_drawn(monkeypatch, shelf_shadow=shadow), "shade") == []
+    assert _of(_drawn(monkeypatch, kelp_ground="Valley"), "shade")
+
+
+def test_the_fronds_are_cast_before_anything_reads_them(monkeypatch):
     from rendering.gl_programs.extruded_bubble_shelf import SHELF_MAP
 
-    plan = _drawn(monkeypatch, shelf.ShelfLook())
+    plan = _drawn(monkeypatch)
     held = next(target for target in plan["targets"] if target.name == SHELF_MAP)
     assert held.depth and not held.colour
     order = [step.name for step in plan["passes"]]
     casts = [i for i, step in enumerate(plan["passes"]) if getattr(step, "target", None) == SHELF_MAP]
     readers = [step for step in plan["passes"] if any(s.texture.startswith(f"{SHELF_MAP}.") for s in getattr(step, "samplers", ()))]
-    assert casts and readers
+    assert casts and {step.name for step in readers} >= {"kelp_rock", "kelp_leaf"}      # the ledge and the blades behind
     assert max(casts) < min(order.index(step.name) for step in readers)
 
 
-@pytest.mark.parametrize("sun", [(-0.87, 0.36, -0.30), (0.2, 0.9, 0.1), (0.6, 0.3, 0.7)])
-def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(sun):
+def test_a_shadow_keeps_its_edge_while_vrs_is_on(monkeypatch):
+    def rate(ground):
+        plan = _drawn(monkeypatch, vrs=True, kelp_ground=ground)
+        return next(step.shading_rate for step in plan["passes"] if step.name == "kelp_rock")
+
+    assert rate("Shelf") is None and rate("Valley") is not None
+
+
+def test_changing_the_ground_settles_the_habitat_again_and_the_light_does_not():
+    settled = values.kelp_layout(_parameters())
+    assert settled != values.kelp_layout(_parameters(kelp_ground="Valley"))
+    assert settled == values.kelp_layout(_parameters(shelf_sun_height=50.0, shelf_shadow=0.3, shelf_caustics=0.0))
+
+
+def test_the_sun_stands_where_its_settings_put_it():
+    left, right = (shelf.shelf_of(_parameters(light_direction=[x, 0.6, -0.3, -x, -0.6, 0.3])) for x in (-1.0, 1.0))
+    for look, side in ((left, -1.0), (right, 1.0)):
+        assert side * look.sun[0] > 0.0 and side * look.glare[0] > 0.0       # the light's Source is on that side
+        assert -look.glare[2] / abs(look.glare[0]) > -look.sun[2] / abs(look.sun[0])    # its glare nearer the middle
+    low, high = (shelf.shelf_of(_parameters(shelf_sun_height=height)) for height in (15.0, 60.0))
+    assert high.sun[1] > low.sun[1] > 0.0
+    crisp, soft = (shelf.shelf_of(_parameters(shelf_shadow_softness=softness)) for softness in (0.0, 1.0))
+    assert soft.sun_width > crisp.sun_width > 0.0
+    # Fixed Light Place is the valley's: the ledge has the far sun either way.
+    fixed, far = (values._scene(_parameters(light_fixed=fixed))["knobs"] for fixed in (True, False))
+    assert fixed["light_place"] == far["light_place"] and fixed["sun_below"] == far["sun_below"]
+
+
+@pytest.mark.parametrize("around, height", [(-75.0, 22.0), (10.0, 60.0), (140.0, 15.0)])
+def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(around, height):
     """What the map does not cover is lit: a blade left out of it would lose its shadow at the map's border."""
     from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STAND_PLACE
 
-    place = np.asarray(shelf.shelf_fit(shelf.ShelfLook(sun=sun), 1.0, 1.0).place, float).reshape(4, 4, order="F")
-    x, y, z = shelf._unit(sun)
+    sun = shelf._toward(np.radians(around), np.radians(height))
+    place = np.asarray(shelf.shelf_fit(sun, 1.0, 1.0).place, float).reshape(4, 4, order="F")
+    x, y, z = sun
     checked = 0
     for up in np.linspace(0.0, 9.0 - SHELF_HEIGHT, 14):      # from the ledge to the surface, a blade's reach to each side
         for aside in ((0.0, 0.0), (6.0, 0.0), (-6.0, 0.0), (0.0, 6.0), (0.0, -6.0)):

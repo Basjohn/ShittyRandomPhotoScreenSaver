@@ -78,16 +78,19 @@ LAYOUT = Layout(PREFIX, (
         Panel("Glass", "material", "Bubble glass", (
             "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass")))),
     Page("life", "Particles & Kelp", "strand",
-         "The specks drifting in the water, and the kelp habitat: its growth, how it sways and the rocks it stands "
-         "on.", (
+         "The specks drifting in the water, and the kelp habitat: its growth, how it sways and the rocks or the sunlit "
+         "ledge it stands on.", (
         Panel("Particles", "dots", "Specks and their glow", (
             "particles", "particle_spread", "particle_size", "particle_colour", "particle_warmth", "particle_glow",
             "particle_glow_reactivity", "particle_bands", "band_contrast", "band_gather")),
         Panel("Kelp Habitat", "strand", "Density, height and colour", (
-            "kelp", "kelp_density", "kelp_height", "kelp_leaf_size", "kelp_colour", "kelp_glow", "kelp_near",
+            "kelp", "kelp_ground", "kelp_density", "kelp_height", "kelp_leaf_size", "kelp_colour", "kelp_glow", "kelp_near",
             "kelp_layout")),
         Panel("Current & Rocks", "wave", "How it sways and stands", (
-            "kelp_current", "kelp_bend", "kelp_flutter", "kelp_slopes", "kelp_boulders")))),
+            "kelp_current", "kelp_bend", "kelp_flutter", "kelp_slopes", "kelp_boulders")),
+        Panel("Sunlit Shelf", "sun", "Sun, shadows and stone", (
+            "shelf_sun_height", "shelf_shadow", "shelf_shadow_softness", "shelf_stone", "shelf_caustics",
+            "shelf_caustic_size")))),
     Page("camera", "Camera & Lens", "camera",
          "Focus, exposure, the framed camera, its view and its own rotation.", (
         Panel("Lens", "lens", "Focus and exposure", ("focus", "aperture", "exposure")),

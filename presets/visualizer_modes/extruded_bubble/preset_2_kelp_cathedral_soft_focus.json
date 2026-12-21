@@ -92,6 +92,7 @@
                 "extruded_bubble_input_gain": 1.0,
                 "extruded_bubble_iridescence": 0.1,
                 "extruded_bubble_kelp": true,
+                "extruded_bubble_kelp_ground": "Valley",
                 "extruded_bubble_kelp_bend": 0.55,
                 "extruded_bubble_kelp_boulders": 1.0,
                 "extruded_bubble_kelp_colour": [
@@ -106,6 +107,17 @@
                 "extruded_bubble_kelp_glow": 1.0,
                 "extruded_bubble_kelp_height": 1.0,
                 "extruded_bubble_kelp_layout": 1,
+                "extruded_bubble_shelf_sun_height": 24.0,
+                "extruded_bubble_shelf_shadow": 1.0,
+                "extruded_bubble_shelf_shadow_softness": 0.2,
+                "extruded_bubble_shelf_stone": [
+                    184,
+                    164,
+                    138,
+                    255
+                ],
+                "extruded_bubble_shelf_caustics": 0.7,
+                "extruded_bubble_shelf_caustic_size": 1.0,
                 "extruded_bubble_kelp_leaf_size": 1.0,
                 "extruded_bubble_kelp_slopes": 1.0,
                 "extruded_bubble_large_bubbles": [
