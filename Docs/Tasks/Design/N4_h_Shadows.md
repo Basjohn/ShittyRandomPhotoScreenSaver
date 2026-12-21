@@ -82,7 +82,7 @@ Read from the plates on 21 Dec, before any code.
 | Host | Limits it takes | What the host has left | Ceiling at 4K, RTX 4090 |
 | --- | --- | --- | --- |
 | Waveform | 1 pass (2 with the strays), 1 target, 1 sampler on the floor | about 28 of 128 passes, 6 of 12 targets, 12 of 16 floor samplers | shadow 0.25 ms; the whole mode 2.4 ms, today's dearest preset |
-| Extruded Bubble with kelp | 1 or 2 passes, 1 target, 1 sampler a receiver | 49 of 128 passes, 6 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
+| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 7 of its 16 | 49 of 128 passes, 6 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
 
 Off, neither host has the pass, the target or the sampler.
 
@@ -260,22 +260,25 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   draws. Disable frond casting, retaining the water caustics. This isolates moving leaf silhouettes. Judge the full
   habitat against the [operator-selected
   goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png).
-- [~] **Canopy Cut, first stage** (21 Dec, a candidate; pictures against the plate still to come). The shelf is built
-  beside the habitat and nothing asks for it: `LOOK` in `rendering/native/extruded_bubble_shelf.py` is None.
-  - **The light grid, by its figures, cannot hold a leaf's edge.** Its columns fan from one place at 0.87 degrees each:
-    on the shelf, 17.5 units below, a column is 0.27 units straight down, 0.53 where the light leans 45 degrees and 1.3
-    where it rakes in at 27. A leaf is 0.5 to 0.8 units wide. Laying and reading each spread an edge over about two
-    columns, so it is a ramp of 0.5 to 2.6 units: as wide as the leaf or wider. Its rows are 0.36 units deep, so no
-    contact either.
-  - **The cheapest better grid** gives up the fan: parallel columns along the sun over the 28-unit ledge alone. That is
-    0.175 units a column at 160, 0.088 at 320, 0.044 at 640. A leaf then has to be filled with points (6 along it
-    today), which is drawing it by hand. The sweep grows with the columns: from today's 0.2 ms for the whole grid at
-    160, about 0.8 at 320 and 3 at 640 by scaling (not measured), and 20 MB and 79 MB of counting buffer. The limit is
-    0.35 ms.
-  - **The depth map**: the same bent stalks and leaves drawn from the sun into a 2048 x 2048 depth, 0.013 units a texel
-    (a twentieth of the fan's column at its finest). Two passes, one target, and two samplers on the rock, not the one
-    the table above allows: one compares, one finds how far off the frond is, so an edge widens with that distance. Only
-    the sun's light is taken away; caustics lie in the sun's light and stop in a shadow, the water's own light stays.
-  - **Off, nothing is added**: the 70 pack texts and 72 program variants of before are the same to the byte.
-  - **Open**: stills beside the plate at 3x, the grid's own picture, the shadow off, packs, tests, official timing. The
-    rock and the tufts do not cast, and the plate's ribbon-like fronds are not the habitat's leafy stalks.
+- [~] **Canopy Cut, first stage** (21 Dec, a candidate: the depth map, judged at 3x beside the plate, no official
+  timing). The shelf is built beside the habitat and nothing asks for it: `LOOK` in
+  `rendering/native/extruded_bubble_shelf.py` is None. Stills and the 3x sheet:
+  `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261221_first_picture/`.
+  - **Today's light grid cannot hold a leaf's shadow.** Its columns fan from one place at 0.87 degrees each: on the
+    shelf, 17.5 units below, a column is 0.27 units straight down, 0.53 where the light leans 45 degrees and 1.3 where
+    it rakes in at 27. A blade is about 0.9 units wide. At 3x the shelf shows two pale smudges and no blade.
+  - **The cheapest better grid is readable but soft.** Parallel columns along the sun over the 28-unit ledge alone, 320
+    a side (0.088 units each), every blade filled with points: the shapes come through, their edges are washed out and
+    one blade breaks up. That is drawing by hand what a depth pass draws. By scaling from today's 0.2 ms at 160 it costs
+    about 0.8 ms (not measured) and a 20 MB counting buffer. The limit is 0.35 ms.
+  - **The depth map holds the edge**: the same bent stalks and blades drawn from the sun into a 2048 x 2048 depth, 0.016
+    units a texel. Two passes, one target, two samplers on the rock: one compares, one finds how far off the blade
+    stands, so an edge widens with that distance. The rock then reads 7 of 16 samplers (5 without the shelf), the
+    program has 51 passes and 8 targets (49 and 7). Only the sun's light is taken away; the caustics lie in it, so they
+    go on moving beside a shadow and stop in it.
+  - **Off, nothing is added**: the 70 pack texts and 72 program variants of before are the same to the byte, and all ten
+    presets draw the same to the pixel.
+  - **Against the plate, still short**: no sun glow or bright surface at the upper left (one sun lights water and rock,
+    and a sun in the frame would throw the shadows at the camera); the plate's shadows curve and spread, ours run
+    straighter and closer together; the caustics on the rock are paler; blades are darker and less yellow; the sun
+    stands at 21 degrees, lower than refraction allows (about 41). The rock and the tufts do not cast.

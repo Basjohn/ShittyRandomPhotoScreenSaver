@@ -52,18 +52,21 @@ def test_the_fronds_are_cast_before_the_rock_reads_them(monkeypatch):
     assert max(casts) < min(order.index(step.name) for step in readers)
 
 
-@pytest.mark.parametrize("sun", [(-0.74, 0.36, -0.57), (0.2, 0.9, 0.1), (0.6, 0.3, 0.7)])
-def test_the_ledge_lies_whole_under_the_map(sun):
-    """What the map does not cover is lit, so no shadow may end at its border on the ledge the stand can reach."""
-    from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, STAND_PLACE
+@pytest.mark.parametrize("sun", [(-0.87, 0.36, -0.30), (0.2, 0.9, 0.1), (0.6, 0.3, 0.7)])
+def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(sun):
+    """What the map does not cover is lit: a blade left out of it would lose its shadow at the map's border."""
+    from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STAND_PLACE
 
-    look = shelf.ShelfLook(sun=sun)
-    fit = shelf.shelf_fit(look, 1.0, 1.0)
-    place = np.asarray(fit.place, float).reshape(4, 4).T
+    place = np.asarray(shelf.shelf_fit(shelf.ShelfLook(sun=sun), 1.0, 1.0).place, float).reshape(4, 4, order="F")
     x, y, z = shelf._unit(sun)
-    for height in np.linspace(0.0, 9.0, 10):                 # where each height of the stand's middle casts
-        on = np.array([STAND_PLACE[0] - x / y * height, SHELF_HEIGHT, STAND_PLACE[1] - z / y * height, 1.0])
-        if not (-12.0 <= on[0] <= 16.0 and -14.0 <= on[2] <= 14.0):
-            continue
-        seen = place @ on
-        assert np.all(seen[:2] > 0.0) and np.all(seen[:2] < 1.0), (height, seen)
+    checked = 0
+    for up in np.linspace(0.0, 9.0 - SHELF_HEIGHT, 14):      # from the ledge to the surface, a blade's reach to each side
+        for aside in ((0.0, 0.0), (6.0, 0.0), (-6.0, 0.0), (0.0, 6.0), (0.0, -6.0)):
+            point = np.array([STAND_PLACE[0] + aside[0], SHELF_HEIGHT + up, STAND_PLACE[1] + aside[1], 1.0])
+            lands = point[0] - x / y * up, point[2] - z / y * up
+            if not all(low <= at <= high for low, at, high in zip(SHELF_LOW, lands, SHELF_HIGH)):
+                continue
+            seen = (place @ point)[:3]
+            assert np.all(seen > 0.0) and np.all(seen < 1.0), (up, aside, seen)
+            checked += 1
+    assert checked
