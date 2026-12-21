@@ -86,6 +86,7 @@ void CubePrefilter::release()
     m_cube = nullptr;
     m_generation = 0;
     m_written = false;
+    m_whole = 0;
 }
 
 bool CubePrefilter::ensure(QRhi *rhi, SceneTargets::Target &t, QString *error)
@@ -158,7 +159,7 @@ bool CubePrefilter::ensure(QRhi *rhi, SceneTargets::Target &t, QString *error)
     return true;
 }
 
-bool CubePrefilter::record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Target &t,
+bool CubePrefilter::record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Target &t, int deepest,
                            QRhiResourceUpdateBatch **pending, QString *error)
 {
     if (!t.decl.cube || !t.colour[0] || t.cubeLevels <= 1)
@@ -202,7 +203,9 @@ bool CubePrefilter::record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Targe
         m_generation = t.generation;
     }
     int copies = 0;
-    for (int level = 1; level < t.cubeLevels; ++level) {
+    const int levels = m_whole == t.generation ? qBound(1, deepest + 1, t.cubeLevels) : t.cubeLevels;
+    m_whole = t.generation;
+    for (int level = 1; level < levels; ++level) {
         const int levelSide = qMax(1, side >> level);
         const QRect whole(0, 0, levelSide, levelSide);
         for (int f = 0; f < kCubeFaces; ++f) {
@@ -229,7 +232,7 @@ bool CubePrefilter::record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Targe
         cb->resourceUpdate(copy);
     }
     if (updates)
-        cb->resourceUpdate(updates);          // nothing was drawn (a cube of one level): the uploads still go
+        cb->resourceUpdate(updates);          // nothing was drawn (no level to make): the uploads still go
     countCubePrefilter(copies);
     return true;
 }

@@ -284,6 +284,8 @@ QSharedPointer<const RuntimeSchema> RuntimeSchema::fromJson(const QJsonObject &o
         return {};
     }
     s->m_fingerprint = fingerprint;
+    for (int i = 0; i < int(s->m_names.size()); ++i)
+        s->m_index.insert(s->m_names.at(i), i); // the names are unique, one a field, in the fields' order
     s->m_schema.modeId = s->m_modeId.constData();
     s->m_schema.modeCode = modeCode;
     s->m_schema.version = version;
@@ -299,11 +301,8 @@ QSharedPointer<const RuntimeSchema> RuntimeSchema::fromJson(const QJsonObject &o
 
 const fa::Field *RuntimeSchema::field(const QByteArray &name) const
 {
-    for (const fa::Field &field : m_fields) {
-        if (name == field.name)
-            return &field;
-    }
-    return nullptr;
+    const int at = m_index.value(name, -1);
+    return at >= 0 ? &m_fields.at(at) : nullptr;
 }
 
 QJsonObject RuntimeSchema::toJson() const

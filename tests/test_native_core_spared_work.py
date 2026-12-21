@@ -1,0 +1,156 @@
+"""Work the native core never does for nothing (Docs/Tasks/Vulkan_Waste_Audit.md, 21 Dec): the wiring, read from the
+core's sources, and the built core's own answers. The pictures (each saving against the same scene without it) are
+``native/core/python/spared_work_check.py``'s, on a GPU."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "native" / "core" / "src"
+SHADERS = ROOT / "native" / "core" / "shaders"
+
+
+def _source(name: str) -> str:
+    return (SRC / name).read_text(encoding="utf-8")
+
+
+def _body(text: str, start: str) -> str:
+    """The function beginning at ``start``, to its closing brace in the first column."""
+    text = text[text.index(start):]
+    return text[:text.index("\n}\n")]
+
+
+# ------------------------------------------------------------------------------------- values resolved once (finding 2)
+
+_LOOKUPS = (r"\bmemberIndex\(", r"\bstreamReads\(", r"\bcoreMember\(", r"\bmodeCoreValues\(", r"\.members\(\)",
+            r"\bblock\.member\(", r"\.setMemberBytes\(", r"\.memberBytes\(")
+
+
+def _lookups(body: str) -> list[str]:
+    return [pattern for pattern in _LOOKUPS if re.search(pattern, body)]
+
+
+def test_a_frame_is_packed_without_looking_a_name_up():
+    """Names are resolved once for a program and a record layout (``planFrame``); a frame only copies values."""
+    cpp = _source("mode_content.cpp")
+    assert _lookups(_body(cpp, "bool ModeProgram::packFrame(")) == []
+    assert _lookups(_body(cpp, "bool ModeProgram::planFrame("))              # the control: the plan is where they are
+    pack = _body(cpp, "void ModeContent::pack(")
+    planned = pack[pack.index("if (m_planProgram != program.generation"):]
+    assert planned.index("planFrame(") < planned.index("m_planProgram = program.generation;")
+    # The plan points into the record layout it was made for, which is held as long as the plan is.
+    assert "m_planLayout = still ? QSharedPointer<const RuntimeSchema>() : source.drawnSchemaShared();" in planned
+
+
+# ----------------------------------------------------------------------------------- a run with nothing to draw (finding 6)
+
+def test_a_run_that_would_draw_nothing_is_not_opened_but_its_targets_first_run_always_is():
+    record = _source("mode_content.cpp")
+    record = record[record.index("void ModeContent::recordPasses("):]
+    skip = record.index("if (cleared[runTarget] && !depthClearPending[runTarget] && !t.decl.persistent && !t.decl.cube)")
+    body = record[skip:record.index("// ABI 60 (8.W): a persistent target's run", skip)]
+    assert "drawsNothing(k)" in body and "recordNearest(cb, runTarget, last, readback);" in body
+    assert body.index("recordNearest(") < body.index("continue;")
+    nothing = _body(_source("mode_content.cpp"), "bool ModeContent::drawsNothing(")
+    # A pass over the whole card, a missing mesh and a refused instance count all still reach drawPass.
+    assert "if (!pass.ownVertex() || (p.meshBinding && !m_meshes.find(pass.mesh)))\n        return false;" in nothing
+    assert "if (stream && instances != records)\n        return false;" in nothing
+    assert "count" not in re.sub(r"resolveCount|drawCount|batchCount", "", nothing)     # it counts nothing itself
+
+
+# ------------------------------------------------------------------------------------- the capture's depth (finding 10)
+
+def test_a_captures_depth_is_made_for_the_pass_that_reads_it():
+    """The copied depth stays the core's to give: a pass naming ``<target>.capture_depth`` is all it takes."""
+    cpp = _source("mode_content.cpp")
+    sampler = _body(cpp, "bool checkTargetSampler(")
+    assert 't.captureDepthRead = t.captureDepthRead || attachment == "capture_depth";' in sampler
+    targets = _source("scene_targets.cpp")
+    assert "(!t.decl.captureDepthRead" in targets and "captureDepthRead != o.captureDepthRead" in targets
+    assert "withDepth ? capture : captureColour" in cpp
+    colour = (SHADERS / "scene_capture_colour.frag").read_text(encoding="utf-8")
+    both = (SHADERS / "scene_capture.frag").read_text(encoding="utf-8")
+    assert "location = 1" not in colour and "location = 1" in both
+
+
+# ---------------------------------------------------------------------------------------- the gather's tiles (finding 3)
+
+def _constant(text: str, name: str) -> int:
+    return int(re.search(rf"\b{name}\s*=\s*(\d+)", text).group(1))
+
+
+def test_the_gathers_tiles_are_one_size_everywhere_and_reach_past_every_tap():
+    stages = _source("post_stages.cpp")
+    listed = (SHADERS / "defocus_tiles.comp").read_text(encoding="utf-8")
+    drawn = (SHADERS / "defocus_tiles.vert").read_text(encoding="utf-8")
+    tile = _constant(stages, "kGatherTile")
+    assert tile == _constant(listed, "TILE") == int(float(re.search(r"TILE = ([\d.]+)", drawn).group(1)))
+    assert _constant(stages, "kGatherGroup") == _constant(listed, "SIDE")
+    assert _constant(listed, "SIDE") ** 2 == int(re.search(r"local_size_x = (\d+)", listed).group(1))
+    # A tile is whole texels of the level it is judged at, and the layer whole tiles: that level is then exact means.
+    assert tile % (1 << _constant(listed, "LEVEL")) == 0
+    assert "layer.width() % kGatherTile || layer.height() % kGatherTile" in stages
+    # The farthest tap: the disc's radius, then the filter at the gather's own level (its formula, both texts).
+    gather = (SHADERS / "defocus_gather.frag").read_text(encoding="utf-8")
+    assert "max(floor(log2(max(sqrt(tapArea), 1.0))), 0.0)" in gather
+    assert "u_defocus_radius + 1.5 * exp2(max(floor(log2(max(tapSpacing, 1.0))), 0.0)) + 1.0" in listed
+    assert "bool lit = around > MARGIN;" in listed                          # past what is looked at: drawn
+
+
+# ------------------------------------------------------------------------------- the reflection's levels (finding 9)
+
+@pytest.mark.parametrize("levels", [7, 8, 9])
+def test_the_probes_levels_are_made_as_deep_as_the_glass_reads(levels):
+    from rendering.native.extruded_bubble_values import probe_deepest
+
+    # The clear look alone from Atmosphere 0.5 (shadeBubble returns before the first): its skin and its specks.
+    assert probe_deepest(levels, 0.5) == probe_deepest(levels, 1.0) == max(levels - 5, 3)
+    # Below it the first look is still mixed in, and its cone widens to the last level.
+    assert probe_deepest(levels, 0.0) == probe_deepest(levels, 0.49) == levels - 1
+
+
+def test_the_glass_reads_the_probe_at_no_other_level():
+    """Each read of the probe in the glass, by name, so a new one is weighed against ``probe_deepest``."""
+    from rendering.gl_programs import extruded_bubble_glass_glsl as glass, extruded_bubble_shade_glsl as shade
+
+    text = Path(shade.__file__).read_text(encoding="utf-8") + Path(glass.__file__).read_text(encoding="utf-8")
+    reads = re.findall(r"textureLod\(uProbe,.*|sceneProbe\(uProbe,.*", text)
+    assert len(reads) == 3
+    assert any("max(uProbeLevels - 5.0, 0.0)" in r for r in reads)
+    assert any("min(uProbeLevels - 1.0, 3.0)" in r for r in reads)
+    assert any("min(blur + 0.06 * float(i), 1.0), uProbeLevels)" in r for r in reads)   # the first look's: any level
+    assert "float clear_ = smoothstep(0.0, 0.5, uAtmosphere);" in text and "if (clear_ >= 1.0) return clearLook;" in text
+
+
+def test_the_prefilter_step_names_its_deepest_level():
+    from rendering.native.mode import PrefilterStep
+
+    assert PrefilterStep("f", "probe").declaration() == {"name": "f", "prefilter": "probe"}
+    assert PrefilterStep("f", "probe", deepest="deep").declaration() == {"name": "f", "prefilter": "probe",
+                                                                         "deepest": "deep"}
+
+
+# ------------------------------------------------------------------------------------------ welded meshes (finding 5)
+
+def test_the_basin_is_sent_welded_and_a_weld_is_the_meshs_own_choice():
+    from rendering.native.mode import MeshAttribute, NativeMode, RecordLayout
+
+    sent = []
+
+    class Module:
+        def composite_mode_mesh(self, _handle, name, declaration, vertices, instances):
+            sent.append((name, json.loads(declaration), len(vertices), instances))
+
+    class Composite:
+        def _live(self):
+            return 1
+
+    mode = NativeMode(Module(), Composite())
+    layout = RecordLayout(8, (MeshAttribute("aUv", 2, 0),))
+    mode.mesh("plain", bytes(48), layout)
+    mode.mesh("welded", bytes(48), layout, weld=True)
+    assert "weld" not in sent[0][1] and sent[1][1]["weld"] is True

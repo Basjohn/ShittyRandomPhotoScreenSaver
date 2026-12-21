@@ -202,7 +202,8 @@ class _Item:
         self.meshes: dict = {}
         self.textures: dict = {}
 
-    def mesh(self, name, vertices, layout, *, instances=None, instance_layout=None):
+    def mesh(self, name, vertices, layout, *, instances=None, instance_layout=None, weld=False):
+        assert weld == (name == "basin")         # its lattice's corners are shared; the marks and the sky's are not
         self.meshes[name] = (len(vertices) // layout.stride, None if instances is None
                              else len(instances) // instance_layout.stride)
 

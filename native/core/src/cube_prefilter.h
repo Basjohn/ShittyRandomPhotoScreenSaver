@@ -36,11 +36,12 @@ public:
     CubePrefilter(const CubePrefilter &) = delete;
     CubePrefilter &operator=(const CubePrefilter &) = delete;
 
-    // Render thread, outside any pass: every level of every face of `t` (a cube target, ready) from the level above,
-    // then copied into the cube. `pending` (the record's uploads, if still held) goes with the first pass. False with
+    // Render thread, outside any pass: the levels of every face of `t` (a cube target, ready), each from the level above,
+    // then copied into the cube: down to `deepest` (ABI 82: the deepest a pass reads), every level at the first record
+    // over an allocation. `pending` (the record's uploads, if still held) goes with the first pass. False with
     // the reason when an object could not be made (the content's failure, latched by the caller).
-    bool record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Target &t, QRhiResourceUpdateBatch **pending,
-                QString *error);
+    bool record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Target &t, int deepest,
+                QRhiResourceUpdateBatch **pending, QString *error);
     // Objects held (lifecycle proofs).
     int liveObjects() const;
     // Every object goes (the content's release, another QRhi).
@@ -59,6 +60,7 @@ private:
     quint64 m_generation = 0;                         // the target's allocation the block was written for
     quint32 m_slot = 0;                               // one (level, face) slot's aligned size
     bool m_written = false;
+    quint64 m_whole = 0;                              // the allocation whose every level was made once
 };
 
 } // namespace srpss_core

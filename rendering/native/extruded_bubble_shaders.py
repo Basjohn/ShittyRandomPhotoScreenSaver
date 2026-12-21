@@ -69,6 +69,8 @@ HABITAT_DRAWS = ("rock", "stem", "leaf", "near")
 HABITAT_TRANSPARENT = "near"
 #: The programs drawn into the probe's cube (one attachment: no emission output).
 CUBE = ("probe_backdrop", "proxies")
+#: The setting naming the deepest level of that cube any pass reads (its prefilter step makes no deeper one again).
+PROBE_DEEPEST = "probe_deepest"
 
 
 #: The near layer draws the glass's own texts in the same frame, so its frame state is the glass's: the record holds it
@@ -444,6 +446,6 @@ def pack(name: str) -> bytes:
     return folder_pack(PACK_FOLDER, name, "run tools/eb_native_shaders.py --write")
 
 
-__all__ = ["CUBE", "HABITAT", "HABITAT_DRAWS", "PACK_FOLDER", "PLACED", "PLACEMENT_MEMBERS", "PROGRAMS", "TRANSPARENT", "block_layout",
-           "block_members", "instance_name", "member_name", "pack", "placed_fragment", "placed_vertex", "shader_files",
+__all__ = ["CUBE", "HABITAT", "HABITAT_DRAWS", "PACK_FOLDER", "PLACED", "PLACEMENT_MEMBERS", "PROBE_DEEPEST",
+           "PROGRAMS", "TRANSPARENT", "block_layout", "block_members", "instance_name", "member_name", "pack", "placed_fragment", "placed_vertex", "shader_files",
            "sorted_text", "unemitted_text"]

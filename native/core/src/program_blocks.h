@@ -91,18 +91,22 @@ public:
     // member or the count is not the member's size (an array may be given fewer elements: the rest stay zero).
     bool set(const QByteArray &name, const double *values, int count, QString *error);
     bool set(const QByteArray &name, double value, QString *error) { return set(name, &value, 1, error); }
+    // The same for the layout's member `index` (memberIndex): what a frame's plan sets, its names looked up once.
+    bool setAt(int index, const double *values, int count, QString *error);
     // Every key of ``values``: a number, or an array of numbers; refused whole on the first bad key (nothing set).
     bool setJson(const QJsonObject &values, QString *error);
     QStringList unfilled() const;
+    bool complete() const { return !m_filled.contains(false); } // nothing unfilled (no list made)
     QStringList filled() const;
     const QByteArray &bytes() const { return m_bytes; }
     // ABI 70 (the whole-scene upscale's prev_ members and jitter): a packed member's bytes as they stand (empty when the
     // name is no member); set back whole (refused unless `bytes` is exactly the member's reflected size), which fills it.
     QByteArray memberBytes(const QByteArray &name) const;
-    bool setMemberBytes(const QByteArray &name, const QByteArray &bytes);
+    QByteArray memberBytesAt(int index) const;
+    bool setMemberBytesAt(int index, const QByteArray &bytes);
     // ABI 70: `delta` added to one float of a float, vecN or mat4 member (`component`: its k-th float in memory order, a
     // mat4's column-major); false for any other member, a component past it or a member not yet filled.
-    bool addToFloat(const QByteArray &name, int component, double delta);
+    bool addToFloatAt(int index, int component, double delta);
 
 private:
     BlockLayout m_layout;
@@ -121,5 +125,8 @@ QString recordFieldFits(const BlockMember &member, const frame_abi::Field &field
 // N2.9: the record's `field` into the member of the same name; refused (with the reason) when the block has no such
 // member, the field does not fit it, or the record is not long enough to hold the field.
 bool packRecordField(BlockValues &block, const frame_abi::Field &field, const QByteArray &record, QString *error);
+// The same into the layout's member `index`, whose fit (recordFieldFits) the caller has checked once.
+bool packRecordFieldAt(BlockValues &block, int index, const frame_abi::Field &field, const QByteArray &record,
+                       QString *error);
 
 } // namespace srpss_core

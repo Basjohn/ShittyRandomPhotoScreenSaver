@@ -22,7 +22,8 @@ import zlib
 from collections.abc import Mapping
 from typing import Any
 
-from rendering.native.extruded_bubble_shaders import HABITAT, PROGRAMS, SAME_STATE, block_layout, member_name
+from rendering.native.extruded_bubble_shaders import (
+    HABITAT, PROBE_DEEPEST, PROGRAMS, SAME_STATE, block_layout, member_name)
 
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
 _COMMON_STATE = frozenset({"uTime", "uSurfaceTravel", "uRays", "uFanReach", "uStreak", "uDustAlong", "uDustAcross"})
@@ -625,11 +626,21 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     from rendering.gl_programs.extruded_bubble_program import EB_LENS_FADE
     gather = near_max * EB_LENS_FADE[1]
     tap_area = math.pi * gather * gather / DEFOCUS_TAPS
-    out.update({"u_bloom_strength": float(eb._BLOOM), "u_hdr_exposure": 1.0})
+    out.update({"u_bloom_strength": float(eb._BLOOM), "u_hdr_exposure": 1.0,
+                PROBE_DEEPEST: probe_deepest(probe_levels, float(_own(parameters, "atmosphere")))})
     if not clear:
         out.update({"u_defocus_radius": float(gather), "u_defocus_highlight": _HIGHLIGHT,
                     "u_defocus_level": max(int(math.floor(math.log2(max(math.sqrt(tap_area), 1.0)))), 0)})
     return out
+
+
+def probe_deepest(levels: int, atmosphere: float) -> int:
+    """The deepest level of the probe the glass reads. The clear glass (whole from Atmosphere 0.5: ``shadeBubble``
+    returns before the first look) reads its skin at ``uProbeLevels - 5`` and its specks at 3; the first look's cone
+    widens to the last level."""
+    if atmosphere < 0.5:
+        return levels - 1
+    return max(min(levels - 1, 3), levels - 5, 0)
 
 
 def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:

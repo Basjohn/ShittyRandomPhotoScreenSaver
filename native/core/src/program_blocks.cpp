@@ -179,10 +179,20 @@ BlockValues::BlockValues(const BlockLayout &layout)
 
 bool BlockValues::set(const QByteArray &name, const double *values, int count, QString *error)
 {
-    const QList<BlockMember> &members = m_layout.members();
     const int index = m_layout.memberIndex(name);
-    if (index >= 0) {
+    if (index >= 0)
+        return setAt(index, values, count, error);
+    *error = QStringLiteral("'%1' is not a member of %2 (an unknown name is refused)")
+                 .arg(QString::fromLatin1(name), QString::fromLatin1(m_layout.name()));
+    return false;
+}
+
+bool BlockValues::setAt(int index, const double *values, int count, QString *error)
+{
+    const QList<BlockMember> &members = m_layout.members();
+    if (index >= 0 && index < members.size()) {
         const BlockMember &member = members.at(index);
+        const QByteArray &name = member.name;
         const int components = member.components();
         if (components == 0) {
             *error = QStringLiteral("'%1' is not a packable member of %2")
@@ -238,8 +248,7 @@ bool BlockValues::set(const QByteArray &name, const double *values, int count, Q
         m_filled[index] = true;
         return true;
     }
-    *error = QStringLiteral("'%1' is not a member of %2 (an unknown name is refused)")
-                 .arg(QString::fromLatin1(name), QString::fromLatin1(m_layout.name()));
+    *error = QStringLiteral("%1 has no member %2").arg(QString::fromLatin1(m_layout.name())).arg(index);
     return false;
 }
 
@@ -290,8 +299,12 @@ bool BlockValues::setJson(const QJsonObject &values, QString *error)
 
 QByteArray BlockValues::memberBytes(const QByteArray &name) const
 {
-    const int index = m_layout.memberIndex(name);
-    if (index < 0)
+    return memberBytesAt(m_layout.memberIndex(name));
+}
+
+QByteArray BlockValues::memberBytesAt(int index) const
+{
+    if (index < 0 || index >= m_layout.members().size())
         return QByteArray();
     const BlockMember &member = m_layout.members().at(index);
     if (member.offset < 0 || member.size <= 0 || qint64(member.offset) + member.size > qint64(m_bytes.size()))
@@ -299,10 +312,9 @@ QByteArray BlockValues::memberBytes(const QByteArray &name) const
     return m_bytes.mid(member.offset, member.size);
 }
 
-bool BlockValues::setMemberBytes(const QByteArray &name, const QByteArray &bytes)
+bool BlockValues::setMemberBytesAt(int index, const QByteArray &bytes)
 {
-    const int index = m_layout.memberIndex(name);
-    if (index < 0)
+    if (index < 0 || index >= m_layout.members().size())
         return false;
     const BlockMember &member = m_layout.members().at(index);
     if (member.offset < 0 || bytes.size() != member.size || qint64(member.offset) + member.size > qint64(m_bytes.size()))
@@ -312,10 +324,9 @@ bool BlockValues::setMemberBytes(const QByteArray &name, const QByteArray &bytes
     return true;
 }
 
-bool BlockValues::addToFloat(const QByteArray &name, int component, double delta)
+bool BlockValues::addToFloatAt(int index, int component, double delta)
 {
-    const int index = m_layout.memberIndex(name);
-    if (index < 0 || !m_filled[index])
+    if (index < 0 || index >= m_filled.size() || !m_filled[index])
         return false;
     const BlockMember &member = m_layout.members().at(index);
     int floats = 0;
@@ -479,6 +490,12 @@ bool packRecordField(BlockValues &block, const frame_abi::Field &field, const QB
         *error = fits;
         return false;
     }
+    return packRecordFieldAt(block, block.layout().memberIndex(member->name), field, record, error);
+}
+
+bool packRecordFieldAt(BlockValues &block, int index, const frame_abi::Field &field, const QByteArray &record,
+                       QString *error)
+{
     const int perElement = field.kind == frame_abi::FieldKind::F64x4 ? 4 : 1;
     const quint32 elementBytes = field.kind == frame_abi::FieldKind::U32 ? 4u : 8u * quint32(perElement);
     if (quint64(field.offset) + quint64(elementBytes) * field.count > quint64(record.size())) {
@@ -498,7 +515,7 @@ bool packRecordField(BlockValues &block, const frame_abi::Field &field, const QB
             numbers[i] = value;
         }
     }
-    return block.set(QByteArray(field.name), numbers.constData(), int(numbers.size()), error);
+    return block.setAt(index, numbers.constData(), int(numbers.size()), error);
 }
 
 } // namespace srpss_core

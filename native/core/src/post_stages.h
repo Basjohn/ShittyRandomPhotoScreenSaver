@@ -105,7 +105,8 @@ constexpr char kShaftsSampler[] = "uShafts";
 QShader transparencyResolveShader(bool multisampled, bool firstSampleControl);
 enum class BloomShader { DownFirst = 0, Down = 1, Up = 2 };
 QShader bloomShader(BloomShader which);
-enum class DefocusShader { Clip = 0, Gather = 1, SpritesVertex = 2, SpritesFragment = 3, Cull = 4 };
+enum class DefocusShader { Clip = 0, Gather = 1, SpritesVertex = 2, SpritesFragment = 3, Cull = 4, Tiles = 5,
+                           TilesVertex = 6 };
 QShader defocusShader(DefocusShader which);
 QShader environmentShader();               // N5.2c: shaders/environment.frag
 constexpr char kCompositeBlock[] = "SceneComposite";
@@ -184,6 +185,7 @@ void setDisableDefocusComputeTracking(bool on); // tracking flag only; harness m
 void setSkipDefocusSprites(bool on);  // harness (19 Dec): no highlight sprites, to split the step's cost
 void setDefocusSpritesNoFill(bool on); // harness (19 Dec): the sprites under a 1x1 scissor (vertices, no fill)
 void setDefocusSpritesUncull(bool on); // harness (19 Dec): the sprites without their cull (today's instanced draw)
+void setDefocusGatherWhole(bool on);   // harness (21 Dec): the gather over the whole frame, no tiles (the A/B)
 // A new number at every control change (a content's gate is decided again only then).
 quint64 stageControlGeneration();
 
@@ -320,8 +322,9 @@ public:
                            QRhiResourceUpdateBatch *mips, quint32 blockOffset, quint32 conventionsOffset);
     void recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCommandBuffer::VertexInput &triangle,
                            quint32 blockOffset, quint32 conventionsOffset, bool drawSprites, const QRect &scissor);
-    // Outside any render pass, after the clip (the layer's mips made): the sprites' cull, where the step has one.
-    void recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 blockOffset);
+    // Outside any render pass, after the clip (the layer's mips made): the gather's tiles and, with `sprites`, the
+    // sprites' cull, where the step has them.
+    void recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 blockOffset, bool sprites);
     bool hasDefocus(int pass) const { return defocusFor(pass) != nullptr; }
     QRhiCommandBuffer::BeginPassFlags defocusPassFlags() const { return m_defocusPassFlags; }
 
@@ -386,6 +389,17 @@ private:
         RhiOwned<QRhiShaderResourceBindings> cullBindings;
         RhiOwned<QRhiComputePipeline> cull;
         bool culled = false;             // this record's cull ran (the sprites draw from its commands)
+        // The gather's tiles (21 Dec, where the cull is, over a layer of whole tiles): the squares light can reach, a
+        // list and one indirect command a group of them (defocus_tiles.comp), made when the layer's size changes; the
+        // bindings and pipelines at a build. Absent, the gather draws over the whole frame.
+        RhiOwned<QRhiBuffer> tileList;
+        RhiOwned<QRhiBuffer> tileCommands;
+        QSize tileGroups;                // the groups across and down (empty: no tiles)
+        RhiOwned<QRhiShaderResourceBindings> tileBindings;
+        RhiOwned<QRhiShaderResourceBindings> gatherTileBindings;
+        RhiOwned<QRhiComputePipeline> tiles;
+        RhiOwned<QRhiGraphicsPipeline> gatherTiles;
+        bool tiled = false;              // this record's tiles were listed (the gather draws from them)
         qint64 bytes = 0;
     };
     // N5.2c: one photo environment (its texture and render target at the spec's size; its sampler, block, bindings and
@@ -419,6 +433,7 @@ private:
     Defocus *defocusFor(int pass) const;
     bool bloomBindings(Bloom &b);
     bool defocusBindings(Defocus &d);
+    void sizeGatherTiles(QRhi *rhi, Defocus &d, const QSize &layer);
     bool environmentBindings(Environment &e);
     void releaseEnvironmentPipelines(Environment &e);
     void releaseEnvironment(Environment &e);

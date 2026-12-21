@@ -149,6 +149,9 @@ struct TargetDeclaration
     // allocation reads what the new textures hold.
     bool previousFrame = false;
     bool capture = false;             // derived: a capture step reads this target
+    // Derived: a pass samples "<target>.capture_depth". Only then does the capture hold a depth, and only then is the
+    // depth read for it (the waste audit's finding 10, 21 Dec: it was made for every capture and read by no mode).
+    bool captureDepthRead = false;
     // N3.4 (D17 point 2): a transparency target ({"name", "transparency": {"of": <owner>, "borrow": [...]}}): its own
     // accumulation (RGBA16F) and coverage (R16F), cleared to 0, then the owner's borrowed attachments; the owner's
     // depth (loaded, tested, never written or cleared by it), its size and its samples. Derived at the program's parse

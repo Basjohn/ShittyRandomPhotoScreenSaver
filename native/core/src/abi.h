@@ -463,4 +463,11 @@
 //    close and host_state, whose "wedged" names it; close leaks the render thread, window, render control and device).
 // 81 (Small_Changes 2.2): host_phase_stamps, host_take_phase_stamps and monotonic_ns: the window's frame phases stamped
 //    in C++ on the render thread (phase_stamps.h), on the clock time.perf_counter_ns reads.
-#define SRPSS_NATIVE_CORE_ABI 81
+// 82 (Docs/Tasks/Vulkan_Waste_Audit.md, 21 Dec): a prefilter step may name the "deepest" level its cube is read at (the
+//    levels past it are made once an allocation, not every record); a mesh may be declared "weld": true (its different
+//    vertices once, drawn by their places in the order sent: a corner several triangles share is worked on once or
+//    twice, not once each; the passes count its vertices as sent). Without a key: a run whose passes all draw nothing
+//    is not opened once its target was cleared, a capture's depth is made only while a pass reads it, and a defocus
+//    step's gather draws only the tiles its layer's light can reach (Vulkan; stage_control's defocus_gather_whole is
+//    the whole-frame gather). Backward compatible: the pixels are the same.
+#define SRPSS_NATIVE_CORE_ABI 82

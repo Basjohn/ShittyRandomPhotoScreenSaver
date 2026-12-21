@@ -601,13 +601,19 @@ CUBE_FACES = 6
 @dataclass(frozen=True)
 class PrefilterStep:
     """ABI 42 (N5.6): the cube target ``cube``'s levels made from what its faces hold (``probe.py``'s 32-tap cone filter
-    per level and face); it follows every pass drawing a face and precedes every pass sampling the cube. No pack."""
+    per level and face); it follows every pass drawing a face and precedes every pass sampling the cube. No pack.
+    ``deepest`` (ABI 82): the deepest level any pass reads, a number or the setting (or record u32) naming it: the levels
+    past it are made once an allocation and not again. None: every level, every record."""
 
     name: str
     cube: str
+    deepest: int | str | None = None
 
     def declaration(self) -> dict:
-        return {"name": self.name, "prefilter": self.cube}
+        entry: dict = {"name": self.name, "prefilter": self.cube}
+        if self.deepest is not None:
+            entry["deepest"] = self.deepest
+        return entry
 
 
 @dataclass(frozen=True)
@@ -1222,11 +1228,14 @@ class NativeMode:
         self._module.composite_mode_texture_remove(self._handle(), str(name))
 
     def mesh(self, name: str, vertices: bytes, layout: RecordLayout, *, instances: bytes | None = None,
-             instance_layout: RecordLayout | None = None, storage: bool = False) -> None:
+             instance_layout: RecordLayout | None = None, storage: bool = False, weld: bool = False) -> None:
         """N3.2 (D15 point 2): the item's mesh ``name``: interleaved f32 ``vertices`` of ``layout`` and optionally an
         instance stream; copied once into the core and uploaded once at the next record, never again at rest. Refused
         (ValueError) for a bad name (or ``quad``, the built-in), layout or byte count, or too many meshes. N3.3:
-        ``storage`` also lets a compute entry read the vertices (D3's geometry, once per revision)."""
+        ``storage`` also lets a compute entry read the vertices (D3's geometry, once per revision). ABI 82: ``weld``
+        keeps each different vertex once and draws the triangles by their places, in the order sent: the same picture,
+        a shared corner worked on once or twice instead of once a triangle. For a mesh whose triangles share corners;
+        not with ``storage``, indirect commands, batches or a shader reading its vertex index."""
         declaration: dict[str, Any] = {"vertices": layout.declaration()}
         if (instances is None) != (instance_layout is None):
             raise ValueError("a mesh's instance stream comes with its layout")
@@ -1234,6 +1243,8 @@ class NativeMode:
             declaration["instances"] = instance_layout.declaration()
         if storage:
             declaration["storage"] = True
+        if weld:
+            declaration["weld"] = True
         self._module.composite_mode_mesh(self._handle(), str(name), json.dumps(declaration), bytes(vertices),
                                          None if instances is None else bytes(instances))
 

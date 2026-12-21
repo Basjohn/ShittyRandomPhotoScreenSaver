@@ -1,0 +1,80 @@
+#version 440
+// The defocus gather's tiles (the waste audit's finding 2, 21 Dec 2026; native/core/src/post_stages.h): which TILE x TILE
+// squares of the onto target any light of the near layer can reach. Elsewhere the gather is premultiplied over of zero,
+// and it was 1.1 ms a frame at 4K over a layer that held nothing. A tile is drawn when a texel of the layer within the
+// gather's reach of it holds light, coverage or a circle: read from the layer's level LEVEL, whose texels are the mean of
+// 8 x 8 pixels exactly (the layer's sides are whole tiles, or the core draws the gather whole).
+//
+// One workgroup writes the list and the indirect command of SIDE x SIDE tiles, so nothing is counted across groups and
+// nothing is cleared before. The tiles do not overlap and cover whole pixels, so their order does not matter.
+layout(local_size_x = 64) in;
+
+layout(std140, binding = 0) uniform SceneDefocus {
+    float u_defocus_radius;     // the mode's: Python's uMaxRadius (pixels)
+    float u_defocus_highlight;  // the mode's: Python's uHighlight
+    int u_defocus_level;        // the mode's: Python's uLevel (_read_size)
+};
+layout(binding = 1) uniform sampler2D uColour;
+layout(binding = 2) uniform sampler2D uCircle;
+// {vertexCount, instanceCount, firstVertex, firstInstance} a group.
+layout(std430, binding = 3) writeonly buffer Commands { uvec4 commands[]; };
+layout(std430, binding = 4) writeonly buffer Tiles { uint tiles[]; };  // column | row << 16
+
+const int TILE = 32;    // post_stages.cpp kGatherTile, defocus_tiles.vert
+const int LEVEL = 3;
+const int CELLS = TILE >> LEVEL;
+const int SIDE = 8;     // kGatherGroup
+const int MARGIN = 4;   // the farthest neighbour looked at, in tiles
+const int SPAN = SIDE + 2 * MARGIN;
+
+shared uint held[SPAN * SPAN];
+shared uint drawn;
+
+bool holds(ivec2 tile) {
+    for (int y = 0; y < CELLS; ++y) {
+        for (int x = 0; x < CELLS; ++x) {
+            ivec2 texel = tile * CELLS + ivec2(x, y);
+            if (any(notEqual(texelFetch(uColour, texel, LEVEL), vec4(0.0)))
+                || any(notEqual(texelFetch(uCircle, texel, LEVEL).rg, vec2(0.0))))
+                return true;
+        }
+    }
+    return false;
+}
+
+void main() {
+    int local = int(gl_LocalInvocationIndex);
+    ivec2 grid = textureSize(uColour, 0) / TILE;
+    uint across = uint((grid.x + SIDE - 1) / SIDE);     // the groups across (gl_NumWorkGroups has no HLSL form)
+    ivec2 first = ivec2(gl_WorkGroupID.xy) * SIDE;
+    if (local == 0)
+        drawn = 0u;
+    for (int i = local; i < SPAN * SPAN; i += 64) {
+        ivec2 tile = first - MARGIN + ivec2(i % SPAN, i / SPAN);
+        bool inside = all(greaterThanEqual(tile, ivec2(0))) && all(lessThan(tile, grid));
+        held[i] = inside && holds(tile) ? 1u : 0u;
+    }
+    barrier();
+    ivec2 own = ivec2(local % SIDE, local / SIDE);
+    if (all(lessThan(first + own, grid))) {
+        // The farthest a tap reads from its pixel: the disc, then the linear filter at the gather's own level.
+        float tapSpacing = sqrt(3.14159265 * u_defocus_radius * u_defocus_radius / 64.0);
+        float reach = u_defocus_radius + 1.5 * exp2(max(floor(log2(max(tapSpacing, 1.0))), 0.0)) + 1.0;
+        int around = int(ceil(reach / float(TILE)));
+        bool lit = around > MARGIN;             // past what is looked at: drawn
+        for (int y = -min(around, MARGIN); !lit && y <= min(around, MARGIN); ++y) {
+            for (int x = -min(around, MARGIN); !lit && x <= min(around, MARGIN); ++x)
+                lit = held[(own.y + MARGIN + y) * SPAN + own.x + MARGIN + x] != 0u;
+        }
+        if (lit) {
+            uint at = atomicAdd(drawn, 1u);
+            uint group = gl_WorkGroupID.y * across + gl_WorkGroupID.x;
+            tiles[group * 64u + at] = uint(first.x + own.x) | uint(first.y + own.y) << 16;
+        }
+    }
+    barrier();
+    if (local == 0) {
+        uint group = gl_WorkGroupID.y * across + gl_WorkGroupID.x;
+        commands[group] = uvec4(4u, drawn, 0u, group * 64u);
+    }
+}

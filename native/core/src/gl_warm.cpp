@@ -53,7 +53,7 @@ QByteArray packOf(const unsigned char *data, unsigned int size)
 // them itself at its first start (the 2160p cold OpenGL session: Glass Shatter's first frame linked five, 56 ms;
 // Exploding Tiles' the bloom chain). Startup's own programs (backdrop, composite, load, probe, pattern, spectrum) are
 // linked before any run and are not here.
-// Vulkan only (no OpenGL run links them, so not warmed): defocus_cull_comp
+// Vulkan only (no OpenGL run links them, so not warmed): defocus_cull_comp, defocus_tiles_comp, defocus_tiles_vert
 struct BuiltIn
 {
     const char *name;
@@ -69,6 +69,7 @@ struct BuiltIn
 const BuiltIn kBuiltIns[] = {
     SRPSS_WARM_ON(mode_vert, clear_frag),
     SRPSS_WARM_ON(mode_vert, scene_capture_frag),
+    SRPSS_WARM_ON(mode_vert, scene_capture_colour_frag),
     SRPSS_WARM_ON(mode_vert, scene_nearest_frag),
     SRPSS_WARM_ON(mode_vert, scene_clear1_frag),
     SRPSS_WARM_ON(mode_vert, scene_clear2_frag),

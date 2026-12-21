@@ -153,7 +153,7 @@ def cube_passes_are_wired(mode_cpp: str) -> bool:
             and "cube ? t.faceRenderTarget(pass.face) : t.renderTarget.get()" in passes
             and "cleared[runTarget] = false;" in passes
             and "cube ? cubeInput : t.decl.surfaceSized() ? surfaceInput : ownInput" in passes
-            and "m_cubePrefilter.record(rhi, cb, *cube, &pending, &prefilterError)" in passes
+            and "m_cubePrefilter.record(rhi, cb, *cube, deepest, &pending, &prefilterError)" in passes
             and "cubeCorrection[c] = (c % 4 == 1) ? -clipCorrection[c] : clipCorrection[c];" in mode_cpp
             and "o[3] = 1.0f - in[3];" in mode_cpp and "o[5] = 1.0f - in[5];" in mode_cpp)
 
@@ -571,7 +571,7 @@ def skip_is_wired(mode_cpp: str) -> bool:
     defocus_skip = record.find("if (pass.stage == StageKind::Defocus && entrySkipped(i)) {")
     defocus = record.find("recordDefocus(rhi, cb, i, &pending, cleared, readback);")
     return ("if (entrySkipped(index))\n        return;" in draw
-            and "if (recordU32At(m_source->frameRecord(), field->offset) != 0)\n        return false;" in skipped
+            and "return recordU32At(m_source->frameRecord(), field->offset) == 0;" in skipped
             and "countEntrySkipped();" in skipped
             and 0 <= defocus_skip < defocus
             and 'o.remove(QStringLiteral("when"));' in mode_cpp)

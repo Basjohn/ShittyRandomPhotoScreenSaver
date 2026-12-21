@@ -37,11 +37,11 @@ def layout(declaration):
     return RecordLayout(stride, tuple(built))
 
 
-def mesh(owner, name, vertices, declaration, *, instances=None, instance_layout=None, storage=False):
+def mesh(owner, name, vertices, declaration, *, instances=None, instance_layout=None, storage=False, weld=False):
     return {"op": "mesh", "owner": owner, "name": str(name), "vertices": bytes(vertices),
             "layout": declaration.declaration(), "instances": None if instances is None else bytes(instances),
             "instance_layout": None if instance_layout is None else instance_layout.declaration(),
-            "storage": bool(storage)}
+            "storage": bool(storage), "weld": bool(weld)}
 
 
 def texture(owner, name, pixels, size, *, mips=False, in_frame=False, format="rgba8"):
@@ -174,6 +174,9 @@ class ResourceReplay:
         keys = {"mesh": base | {"vertices", "layout", "instances", "instance_layout", "storage"},
                 "texture": base | {"pixels", "size", "mips", "in_frame", "format"},
                 "remove_mesh": base, "remove_texture": base}
+        if kind == "mesh":
+            value.setdefault("weld", False)      # deliveries from before ABI 82 name none
+            keys["mesh"] |= {"weld"}
         if kind not in keys or set(value) != keys[kind]:
             raise ValueError("invalid resource operation fields")
         _integer(value["owner"], "owner", 1)
@@ -204,7 +207,7 @@ class ResourceReplay:
                 value["instance_layout"] = layout(value["instance_layout"])
                 if len(value["instances"]) % value["instance_layout"].stride:
                     raise ValueError("instance bytes do not match the recorded layout")
-            if type(value["storage"]) is not bool:
+            if type(value["storage"]) is not bool or type(value["weld"]) is not bool:
                 raise ValueError("invalid mesh storage policy")
         if kind == "texture":
             sizes = value["size"]

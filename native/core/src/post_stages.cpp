@@ -55,6 +55,9 @@ QAtomicInteger<int> g_skipDefocusSprites { 0 };   // harness (19 Dec): the step'
 QAtomicInteger<int> g_defocusSpritesNoFill { 0 }; // harness (19 Dec): sprites' vertices without their fill
 QAtomicInteger<int> g_defocusSpritesUncull { 0 }; // harness (19 Dec): the sprites' instanced draw, no cull
 constexpr quint32 kSpriteSegment = 256;            // defocus_cull.comp's SEGMENT (its workgroup size)
+QAtomicInteger<int> g_defocusGatherWhole { 0 };    // harness (21 Dec): the gather over the whole frame, no tiles
+constexpr int kGatherTile = 32;                    // defocus_tiles.comp's TILE (and defocus_tiles.vert's)
+constexpr int kGatherGroup = 8;                    // its SIDE: a workgroup's tiles a side
 QAtomicInteger<qint64> g_defocusExternalPasses { 0 };
 QAtomicInteger<qint64> g_defocusUntrackedPasses { 0 };
 QAtomicInteger<qint64> g_defocusTimed { 0 };
@@ -255,6 +258,10 @@ QShader defocusShader(DefocusShader which)
         return shaderFrom(defocus_sprites_frag_qsb, defocus_sprites_frag_qsb_size);
     case DefocusShader::Cull:
         return shaderFrom(defocus_cull_comp_qsb, defocus_cull_comp_qsb_size);
+    case DefocusShader::Tiles:
+        return shaderFrom(defocus_tiles_comp_qsb, defocus_tiles_comp_qsb_size);
+    case DefocusShader::TilesVertex:
+        return shaderFrom(defocus_tiles_vert_qsb, defocus_tiles_vert_qsb_size);
     }
     return QShader();
 }
@@ -397,6 +404,7 @@ void setDisableDefocusComputeTracking(bool on) { setDefocusDrawControl(32, on); 
 void setSkipDefocusSprites(bool on) { g_skipDefocusSprites.storeRelease(on ? 1 : 0); }
 void setDefocusSpritesNoFill(bool on) { g_defocusSpritesNoFill.storeRelease(on ? 1 : 0); }
 void setDefocusSpritesUncull(bool on) { g_defocusSpritesUncull.storeRelease(on ? 1 : 0); }
+void setDefocusGatherWhole(bool on) { g_defocusGatherWhole.storeRelease(on ? 1 : 0); }
 
 // The sprites' cull needs compute, multi-draw indirect and a non-zero first instance in an indirect command (Vulkan:
 // the core's device enables every feature it reports, drawIndirectFirstInstance included). OpenGL keeps the
@@ -682,7 +690,13 @@ void PostStages::releaseDefocusPipelines(Defocus &d)
     ++m_pipelineReleases;                     // ABI 53
     const int objects = (d.sprites ? 1 : 0) + (d.gather ? 1 : 0) + (d.clip ? 1 : 0)
         + (d.spriteBindings ? 1 : 0) + (d.gatherBindings ? 1 : 0) + (d.clipBindings ? 1 : 0)
-        + (d.linearSampler ? 1 : 0) + (d.mipSampler ? 1 : 0) + (d.cull ? 1 : 0) + (d.cullBindings ? 1 : 0);
+        + (d.linearSampler ? 1 : 0) + (d.mipSampler ? 1 : 0) + (d.cull ? 1 : 0) + (d.cullBindings ? 1 : 0)
+        + (d.tiles ? 1 : 0) + (d.gatherTiles ? 1 : 0) + (d.tileBindings ? 1 : 0) + (d.gatherTileBindings ? 1 : 0);
+    d.gatherTiles.reset();
+    d.tiles.reset();
+    d.gatherTileBindings.reset();
+    d.tileBindings.reset();
+    d.tiled = false;
     d.cull.reset();
     d.cullBindings.reset();
     d.culled = false;
@@ -706,6 +720,9 @@ void PostStages::releaseDefocus(Defocus &d)
     d.below.reset();
     d.spriteCommands.reset();
     d.spriteSegments = 0;
+    d.tileCommands.reset();
+    d.tileList.reset();
+    d.tileGroups = QSize();
     count(held ? -1 : 0, -d.bytes, 0, held ? -1 : 0);
     d.bytes = 0;
     d.belowSize = QSize();
@@ -1058,6 +1075,8 @@ bool PostStages::sync(QRhi *rhi, const QList<BloomSpec> &blooms, const QList<Def
         if (d.colour != near->colour[0].get() || d.circle != near->colour[1].get() || d.layerSize != layer) {
             d.colour = near->colour[0].get();
             d.circle = near->colour[1].get();
+            if (d.layerSize != layer || !d.tileList)
+                sizeGatherTiles(rhi, d, layer);
             d.layerSize = layer;
             ++m_objectGeneration;
         }
@@ -1121,6 +1140,34 @@ bool PostStages::sync(QRhi *rhi, const QList<BloomSpec> &blooms, const QList<Def
         ++m_objectGeneration;
     }
     return true;
+}
+
+// The gather's tile list and commands over a layer of `layer` texels, where the device has the cull and the layer is
+// whole tiles (defocus_tiles.comp reads a level whose texels are then exact means). A failed create leaves none: the
+// gather draws over the whole frame.
+void PostStages::sizeGatherTiles(QRhi *rhi, Defocus &d, const QSize &layer)
+{
+    d.tileCommands.reset();
+    d.tileList.reset();
+    d.tileGroups = QSize();
+    if (!spriteCullAvailable(rhi) || layer.width() % kGatherTile || layer.height() % kGatherTile)
+        return;
+    const auto groups = [](int pixels) { return (pixels / kGatherTile + kGatherGroup - 1) / kGatherGroup; };
+    const QSize across(groups(layer.width()), groups(layer.height()));
+    const quint32 count = quint32(across.width()) * quint32(across.height());
+    const QByteArray label = QByteArrayLiteral("srpss core defocus gather ") + QByteArray::number(d.spec.pass);
+    RhiOwned<QRhiBuffer> list(rhi->newBuffer(QRhiBuffer::Static, QRhiBuffer::StorageBuffer,
+                                             count * quint32(kGatherGroup * kGatherGroup) * quint32(sizeof(quint32))));
+    list->setName(label + QByteArrayLiteral(" tiles"));
+    RhiOwned<QRhiBuffer> commands(rhi->newBuffer(QRhiBuffer::Static,
+                                                 QRhiBuffer::StorageBuffer | QRhiBuffer::IndirectBuffer,
+                                                 count * kIndirectCommandBytes));
+    commands->setName(label + QByteArrayLiteral(" tile commands"));
+    if (!list->create() || !commands->create())
+        return;
+    d.tileList = std::move(list);
+    d.tileCommands = std::move(commands);
+    d.tileGroups = across;
 }
 
 bool PostStages::bloomBindings(Bloom &b)
@@ -1204,6 +1251,35 @@ bool PostStages::defocusBindings(Defocus &d)
         if (!d.cullBindings->create()) {
             d.cullBindings.reset();
             countPipelineObjects(-1);
+        }
+    }
+    // The gather's tiles, the same way: both sets, or neither.
+    if (d.tileList && d.tileCommands) {
+        const auto compute = QRhiShaderResourceBinding::ComputeStage;
+        const auto both = QRhiShaderResourceBinding::VertexStage | QRhiShaderResourceBinding::FragmentStage;
+        for (RhiOwned<QRhiShaderResourceBindings> *srb : { &d.tileBindings, &d.gatherTileBindings }) {
+            if (!*srb) {
+                srb->reset(m_rhi->newShaderResourceBindings());
+                countPipelineObjects(1);
+                (*srb)->setName(QByteArrayLiteral("srpss core defocus gather tile bindings"));
+                g_objectsCreated.fetchAndAddRelaxed(1);
+            }
+        }
+        d.tileBindings->setBindings({ QRhiShaderResourceBinding::uniformBufferWithDynamicOffset(
+                                          0, compute, m_arena, m_defocusBlockBytes),
+            QRhiShaderResourceBinding::sampledTexture(1, compute, d.colour, d.mipSampler.get()),
+            QRhiShaderResourceBinding::sampledTexture(2, compute, d.circle, d.mipSampler.get()),
+            QRhiShaderResourceBinding::bufferStore(3, compute, d.tileCommands.get()),
+            QRhiShaderResourceBinding::bufferStore(4, compute, d.tileList.get()) });
+        d.gatherTileBindings->setBindings({ block(fragment), conventions,
+            QRhiShaderResourceBinding::sampledTexture(1, both, d.colour, d.mipSampler.get()),
+            QRhiShaderResourceBinding::sampledTexture(2, fragment, d.circle, d.mipSampler.get()),
+            QRhiShaderResourceBinding::sampledTexture(3, fragment, d.below.get(), d.linearSampler.get()),
+            QRhiShaderResourceBinding::bufferLoad(4, vertex, d.tileList.get()) });
+        if (!d.tileBindings->create() || !d.gatherTileBindings->create()) {
+            d.tileBindings.reset();
+            d.gatherTileBindings.reset();
+            countPipelineObjects(-2);
         }
     }
     return createBuildResource(d.clipBindings.get()) && createBuildResource(d.gatherBindings.get())
@@ -1363,6 +1439,32 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
                 d.cull->setShaderStage({ QRhiShaderStage::Compute, cullShader });
                 d.cull->setShaderResourceBindings(d.cullBindings.get());
                 ok = created(createOrQueue(d.cull.get(), warm, label + QByteArrayLiteral(" sprite cull")));
+            }
+            // The gather's tiles, queued as the cull is: the list's compute, and the gather over the listed quads.
+            const QShader tiles = d.tileBindings ? defocusShader(DefocusShader::Tiles) : QShader();
+            const QShader tilesVertex = d.tileBindings ? defocusShader(DefocusShader::TilesVertex) : QShader();
+            if (ok && tiles.isValid() && tilesVertex.isValid()) {
+                d.tiles.reset(rhi->newComputePipeline());
+                countPipelineObjects(1);
+                d.tiles->setName(label + QByteArrayLiteral(" gather tiles"));
+                d.tiles->setShaderStage({ QRhiShaderStage::Compute, tiles });
+                d.tiles->setShaderResourceBindings(d.tileBindings.get());
+                ok = created(createOrQueue(d.tiles.get(), warm, label + QByteArrayLiteral(" gather tiles")));
+                d.gatherTiles.reset(rhi->newGraphicsPipeline());
+                countPipelineObjects(1);
+                d.gatherTiles->setFlags(QRhiGraphicsPipeline::UsesScissor);
+                d.gatherTiles->setName(label + QByteArrayLiteral(" gather over tiles"));
+                d.gatherTiles->setTopology(QRhiGraphicsPipeline::TriangleStrip);
+                d.gatherTiles->setTargetBlends(over.cbegin(), over.cend());
+                d.gatherTiles->setShaderStages({ { QRhiShaderStage::Vertex, tilesVertex },
+                                                 { QRhiShaderStage::Fragment, gather } });
+                d.gatherTiles->setVertexInputLayout(QRhiVertexInputLayout());
+                d.gatherTiles->setCullMode(QRhiGraphicsPipeline::None);
+                d.gatherTiles->setSampleCount(onto->samples);
+                d.gatherTiles->setShaderResourceBindings(d.gatherTileBindings.get());
+                d.gatherTiles->setRenderPassDescriptor(onto->renderPass.get());
+                ok = ok && created(createOrQueue(d.gatherTiles.get(), warm,
+                                                 label + QByteArrayLiteral(" gather over tiles")));
             }
             if (!ok)
                 *reason = QStringLiteral("defocus step %1: its pipelines could not be created").arg(d.spec.pass);
@@ -1623,23 +1725,32 @@ void PostStages::recordDefocusClip(QRhi *rhi, QRhiCommandBuffer *cb, int pass,
     cb->endPass();
 }
 
-void PostStages::recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 blockOffset)
+void PostStages::recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 blockOffset, bool sprites)
 {
     Defocus *d = defocusFor(pass);
     if (!d)
         return;
-    d->culled = false;
-    if (!d->cull || !d->cullBindings || !d->spriteCommands || !d->spriteSegments
-        || g_defocusSpritesUncull.loadAcquire())
+    d->culled = sprites && d->cull && d->cullBindings && d->spriteCommands && d->spriteSegments
+        && !g_defocusSpritesUncull.loadAcquire();
+    d->tiled = d->tiles && d->gatherTiles && d->tileBindings && d->gatherTileBindings && d->tileCommands
+        && !d->tileGroups.isEmpty() && !g_defocusGatherWhole.loadAcquire();
+    if (!d->culled && !d->tiled)
         return;
     cb->beginComputePass();
-    setComputePipelineAdopting(cb, d->cull.get());
     const QRhiCommandBuffer::DynamicOffset offset { 0, blockOffset };
-    adoptMultisampleSamplerState(d->cullBindings.get());
-    cb->setShaderResources(d->cullBindings.get(), 1, &offset);
-    cb->dispatch(int(d->spriteSegments), 1, 1);
+    if (d->culled) {
+        setComputePipelineAdopting(cb, d->cull.get());
+        adoptMultisampleSamplerState(d->cullBindings.get());
+        cb->setShaderResources(d->cullBindings.get(), 1, &offset);
+        cb->dispatch(int(d->spriteSegments), 1, 1);
+    }
+    if (d->tiled) {
+        setComputePipelineAdopting(cb, d->tiles.get());
+        adoptMultisampleSamplerState(d->tileBindings.get());
+        cb->setShaderResources(d->tileBindings.get(), 1, &offset);
+        cb->dispatch(d->tileGroups.width(), d->tileGroups.height(), 1);
+    }
     cb->endComputePass();
-    d->culled = true;
 }
 
 void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCommandBuffer::VertexInput &triangle,
@@ -1653,12 +1764,21 @@ void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCo
     const QRect whole(QPoint(), d->layerSize);
     const QRhiCommandBuffer::DynamicOffset offsets[2] = { { 0, blockOffset }, { kConventionsBinding, conventionsOffset } };
     markDefocus(cb, 0);                       // the harness's timeDefocusDraws control only (OpenGL)
-    setGraphicsPipelineAdopting(cb, d->gather.get());
-    setViewportAndScissor(cb, whole, scissor);
-    adoptMultisampleSamplerState(d->gatherBindings.get());
-    cb->setShaderResources(d->gatherBindings.get(), 2, offsets);
-    cb->setVertexInput(0, 1, &triangle);
-    cb->draw(3);
+    if (d->tiled) {      // only the tiles the layer's light can reach (none: nothing)
+        setGraphicsPipelineAdopting(cb, d->gatherTiles.get());
+        setViewportAndScissor(cb, whole, scissor);
+        adoptMultisampleSamplerState(d->gatherTileBindings.get());
+        cb->setShaderResources(d->gatherTileBindings.get(), 2, offsets);
+        cb->drawIndirect(d->tileCommands.get(), 0, quint32(d->tileGroups.width()) * quint32(d->tileGroups.height()),
+                         kIndirectCommandBytes);
+    } else {
+        setGraphicsPipelineAdopting(cb, d->gather.get());
+        setViewportAndScissor(cb, whole, scissor);
+        adoptMultisampleSamplerState(d->gatherBindings.get());
+        cb->setShaderResources(d->gatherBindings.get(), 2, offsets);
+        cb->setVertexInput(0, 1, &triangle);
+        cb->draw(3);
+    }
     markDefocus(cb, 1);
     // The highlight sprites (Python draws them for a radius of half a pixel or more): one per texel of the read level,
     // exactly that level's texels (the count is the core's, D17 choice I).
@@ -1676,6 +1796,7 @@ void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCo
     }
     markDefocus(cb, 2);
     d->culled = false;
+    d->tiled = false;
     g_defocusRecords.fetchAndAddRelaxed(1);
 }
 

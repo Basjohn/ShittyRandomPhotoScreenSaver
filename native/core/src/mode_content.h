@@ -441,6 +441,7 @@ struct ModePass
     bool customBlend = false;                        // "blend" was a full declaration
     QRhiGraphicsPipeline::TargetBlend blendState;    // its state (customBlend)
     QShader vertex;                                  // invalid: the core's triangle (N2.9 to N3.1)
+    bool readsVertexIndex = false;                   // ABI 82: it reads gl_VertexIndex (never over a welded mesh)
     QShader vertexDrawParameters;                    // a batched pass's draw-parameters pack (D15 point 6)
     int blockStages = 0;                             // the stages that declare the pass's block (0: the fragment)
     int conventionsStages = 0;                       // the stages that declare SrpssConventions (0: the fragment)
@@ -500,6 +501,10 @@ struct ModePass
     // (cube_prefilter.h), its `target` the cube.
     int face = -1;
     bool prefilter = false;
+    // ABI 82: the deepest level any pass reads ("deepest"): the levels past it are made once an allocation, so nothing
+    // holds what was never written, and not again. Absent (`prefilterEvery`): every level, every record.
+    bool prefilterEvery = true;
+    DrawCount prefilterDeepest;
     // ABI 49 (N5.3): a depth-clear entry ({"name", "clear_depth": <target>}, an empty pack) clears its target's depth to
     // the far value (every sample, the whole texture) with colour kept: the next run on the target (the draw pass the
     // parse requires right after it) begins on the target's depth-clearing render target. Its `target` the target.
@@ -583,6 +588,51 @@ struct PackExtras
     QHash<QByteArray, QByteArray> *current = nullptr;
 };
 
+// What packFrame does in each pass, its names looked up once for a program and a record's layout (planFrame) and never
+// in a frame (the waste audit's finding 2, 21 Dec 2026: every pass looked every field and member up by name in every
+// frame, 1.1 ms of the render thread in Extruded Bubble). Places only, never values. Made again with a new program or
+// schema; the two it was made for are named by its owner.
+struct FramePlan
+{
+    struct FieldStep  // the record's field `field` into the pass's member `member`
+    {
+        quint32 field = 0;
+        int member = -1;
+    };
+    struct CoreStep   // a core member: `core`'s values, or (null) the pass's own uMatrix (itemClipMatrix)
+    {
+        const ModeCoreMember *core = nullptr;
+        int member = -1;
+        bool one = false; // ABI 49: a composite declared "fade": "none" draws its u_fade at a constant 1
+    };
+    struct PrevStep   // ABI 70: a prev_<name> member, and the name it follows
+    {
+        int member = -1;
+        QByteArray followed;
+    };
+    struct JitterStep // the upscale step's jitter entry `entry` on the pass's member `member`
+    {
+        int entry = -1;
+        int member = -1;
+    };
+    struct Pass
+    {
+        QList<FieldStep> fields;
+        QList<CoreStep> core;
+        QList<PrevStep> prev;
+        QList<JitterStep> jittered; // ABI 70: a scaled pass's members the upscale step's jitter moves
+        int jitter = -1;  // ABI 73: its u_upscale_jitter
+    };
+    struct Followed   // ABI 70: where a followed name's value of this frame is read (the first pass declaring it)
+    {
+        QByteArray name;
+        int pass = -1;
+        int member = -1;
+    };
+    QList<Pass> passes;
+    QList<Followed> followed;
+};
+
 struct ModeProgram
 {
     QList<ModePass> passes;
@@ -639,16 +689,21 @@ struct ModeProgram
     // The settings packed into each pass's block (an empty block for a pass without one); refused on a value of the
     // wrong size or with no defined conversion.
     bool packSettings(const QJsonObject &settings, QList<BlockValues> *out, QString *error) const;
-    // One frame: the record's fields and the core's members, by name, over the packed settings (`blocks`, one per pass,
-    // overwritten in place). Refused (a NaN, a value with no defined conversion) with the reason.
+    // The places packFrame fills for records of `schema` (check has admitted the two); false with the reason when a field
+    // does not fit the member of its name.
+    bool planFrame(const frame_abi::Schema &schema, FramePlan *plan, QString *error) const;
+    // One frame: the record's fields and the core's members, by `plan` (this program's, for this schema), over the packed
+    // settings (`blocks`, one per pass, overwritten in place). Refused (a NaN, a value with no defined conversion) with
+    // the reason.
     // N3.1: `passTargets` (one per pass) gives each pass's target content size for its core members (u_target_px);
     // null: `target` for every pass.
     // N3.2: `clipCorrection` (16 floats, column-major; null: none) is the target's correction (conventions.h rule 1) of
     // the uMatrix of a pass with its own vertex stage.
-    bool packFrame(const frame_abi::Schema &schema, const QByteArray &record, const ModeCard &card, const QSize &target,
-                   QList<BlockValues> &blocks, QString *error, const QList<QSize> *passTargets = nullptr,
-                   const float *clipCorrection = nullptr, const ModeCard *sceneCard = nullptr,
-                   const ModeCard *scaledCard = nullptr, const PackExtras *extras = nullptr) const;
+    bool packFrame(const frame_abi::Schema &schema, const FramePlan &plan, const QByteArray &record,
+                   const ModeCard &card, const QSize &target, QList<BlockValues> &blocks, QString *error,
+                   const QList<QSize> *passTargets = nullptr, const float *clipCorrection = nullptr,
+                   const ModeCard *sceneCard = nullptr, const ModeCard *scaledCard = nullptr,
+                   const PackExtras *extras = nullptr) const;
     // ABI 28: whether pass `p` draws into a scene target of the surface's size (sceneAnchor's: its card is the scene's).
     bool drawsSurfaceSizedScene(int p) const;
     // ABI 69: whether pass `p` draws into a scaled scene target (its card is scaledSceneCard's).
@@ -1256,6 +1311,13 @@ private:
     // One block per pass, kept and overwritten per frame (audit L4); rebuilt from the settings when they change.
     QList<BlockValues> m_blocks;
     quint64 m_blocksGeneration = 0;
+    // The frame's plan and the program and schema it was made for (the schema held, so its address names it), with the
+    // passes as the state reports them, which change with the program alone.
+    FramePlan m_plan;
+    quint64 m_planProgram = 0;               // 0: none made
+    const frame_abi::Schema *m_planSchema = nullptr;
+    QSharedPointer<const RuntimeSchema> m_planLayout;
+    QJsonObject m_passFacts;
     bool m_draw = false;
     bool m_refused = false;
     QString m_reason;
@@ -1330,8 +1392,12 @@ private:
     std::shared_ptr<CheckReadback> m_check;
     bool m_checkRefusedNoted = false;
     void reportCheck();
-    // ABI 42 (N5.6): the entry's "when" field is 0 at this record (counted: mode_entries_skipped).
+    // ABI 42 (N5.6): the entry's "when" field is 0 at this record (`entrySkipped` counts it: mode_entries_skipped).
+    bool whenOff(int index) const;
     bool entrySkipped(int index) const;
+    // Whether drawPass would record no draw for this pass at this record (its "when", no resolve, no instance, vertex,
+    // batch or command). A draw that would be refused or missed is not "nothing": drawPass says why.
+    bool drawsNothing(int index) const;
     // Harness (skip_scene_passes): the program's passes named by the control, at the control's and the program's
     // generations; one load a record at rest.
     void syncSkippedPasses();

@@ -279,8 +279,8 @@ def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
 
 def meshes(parameters) -> dict[str, tuple]:
     """The meshes the Settings' variant draws, by name: (key, maker); ``maker()`` -> (vertices, layout, instances,
-    instance layout). A mesh is made only when its key changes (the renderer's ``_mesh``, ``_points`` and the sky's
-    grid), so the keys cost nothing to compare."""
+    instance layout). The basin is sent welded (six triangles share a corner of its lattice). A mesh is made only when
+    its key changes (the renderer's ``_mesh``, ``_points`` and the sky's grid), so the keys cost nothing to compare."""
     from rendering.gl_programs.neon_lake_basin_mesh import (
         BASIN_MESH_FINE_ROWS, BASIN_MESH_SUBDIVISION, NO_EXTENT, basin_mesh_points, basin_mesh_vertices, upload_bytes)
     from rendering.gl_programs.scene3d import scene3d_grid_vertices
@@ -331,7 +331,8 @@ def _resources_of(parameters) -> tuple[Any, Any]:
     def send(item: Any) -> None:
         for name, (_key, maker) in made.items():
             vertices, layout, instances, instance_layout = maker()
-            item.mesh(name, vertices, layout, instances=instances, instance_layout=instance_layout)
+            item.mesh(name, vertices, layout, instances=instances, instance_layout=instance_layout,
+                      weld=name == BASIN_MESH)
         for sampler, texture in terrain_textures(parameters).items():
             if texture is not None:
                 pixels, size, fmt = texture

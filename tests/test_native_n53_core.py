@@ -78,10 +78,12 @@ def _fade_problems(cpp: str) -> list[str]:
               "(form != CompositeForm::Overlay && form != CompositeForm::OverlayGlow)",
               "pass.compositeFadeNone = withFade;")
     problems = [w for w in wanted if w not in parse]
+    plan = cpp[cpp.index("bool ModeProgram::planFrame("):]
+    plan = plan[:plan.index("\n}\n")]
     pack = cpp[cpp.index("bool ModeProgram::packFrame("):]
     pack = pack[:pack.index("\n}\n")]
-    if 'pass.compositeFadeNone && pass.stage == StageKind::Composite && member.name == "u_fade"' not in pack:
-        problems.append("packFrame does not hold the declared composite's u_fade")
+    if 'pass.compositeFadeNone && pass.stage == StageKind::Composite && member.name == "u_fade"' not in plan:
+        problems.append("planFrame does not hold the declared composite's u_fade")
     elif "values[0] = 1.0;" not in pack:
         problems.append("packFrame does not write 1")
     if 'p.insert(QStringLiteral("fade"), QStringLiteral("none"));' not in cpp:

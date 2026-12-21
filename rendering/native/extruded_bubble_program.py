@@ -188,7 +188,7 @@ def program(variant: tuple) -> dict:
     a trailing True while VRS is on, a trailing "upscale" while the whole-scene upscale is on, and "fsr" after it while
     FSR draws it, not DLSS)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
-    from rendering.native.extruded_bubble_shaders import pack
+    from rendering.native.extruded_bubble_shaders import PROBE_DEEPEST, pack
     from rendering.native.mode import (
         BlendState, BloomStep, CapturePass, CompositeStep, DefocusStep, ModePass, ModeStream, ModeTarget,
         PassGeometry, PassOutput, PassSampler, PrefilterStep, TargetAttachment, TransparencyResolve,
@@ -241,7 +241,7 @@ def program(variant: tuple) -> dict:
                             face=face, geometry=full("probe_backdrop")),
                    ModePass(f"proxies_f{face}", qsb("eb_proxies.frag"), light, target=PROBE, face=face,
                             geometry=quads("proxies", instance_from="proxies"))]
-    passes.append(PrefilterStep("probe_prefilter", PROBE))
+    passes.append(PrefilterStep("probe_prefilter", PROBE, deepest=PROBE_DEEPEST))
     # With the habitat drawn the rays stop at what stands in its light grid.
     passes += [ModePass("shafts", qsb("eb_shafts_kelp.frag" if habitat else "eb_shafts.frag"), "replace",
                         target=SHAFTS_A, geometry=full("shafts"), samplers=(shade,) if habitat else (),

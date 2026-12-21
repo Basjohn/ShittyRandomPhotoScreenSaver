@@ -155,8 +155,9 @@ struct MeshImage
 {
     const QByteArray vertices;
     const QByteArray instances;
+    const QByteArray indices;         // ABI 82: a welded mesh's (u32), its `vertices` each once
 
-    MeshImage(const QByteArray &vertices, const QByteArray &instances);
+    MeshImage(const QByteArray &vertices, const QByteArray &instances, const QByteArray &indices = QByteArray());
     ~MeshImage();
     MeshImage(const MeshImage &) = delete;
     MeshImage &operator=(const MeshImage &) = delete;
@@ -171,12 +172,20 @@ struct ModeMesh
     quint32 vertexCount = 0;
     quint32 instanceCount = 0;
     bool storage = false;             // N3.3 (D16 point 2): also a StorageBuffer a compute entry reads (D3's geometry)
+    quint32 ownVertices = 0;          // ABI 82: the different ones a welded mesh holds (0: not welded)
     QSharedPointer<MeshImage> image;  // the core's copy, until the render thread takes it
 
     QJsonObject toJson() const;
 };
-// GUI thread: a mesh from its declaration ({"vertices": layout, "instances"?: layout, "storage"?: true}) and bytes; refused with the reason
-// (a bad name, layout or byte count, past kMaxMeshBytes, the built-in name).
+// ABI 82 (the waste audit's finding 5): `vertices` (records of `stride` bytes) with every different record once, in the
+// order first met, and each vertex's place among them (u32). Drawn by those places the same vertices come in the same
+// order, so the picture is the same, but the card works on a shared corner once or twice, not once a triangle. Equal
+// means equal bytes.
+void weldVertices(const QByteArray &vertices, quint32 stride, QByteArray *own, QByteArray *indices);
+// GUI thread: a mesh from its declaration ({"vertices": layout, "instances"?: layout, "storage"?: true, "weld"?: true}) and bytes; refused with
+// the reason (a bad name, layout or byte count, past kMaxMeshBytes, the built-in name). ABI 82: "weld" welds it here; the
+// passes go on counting its vertices as sent. Not with "storage" (a compute entry reads the vertices as sent), nor drawn
+// by indirect commands, batches or a shader reading gl_VertexIndex.
 bool makeModeMesh(const QByteArray &name, const QByteArray &declaration, const QByteArray &vertices,
                   const QByteArray &instances, ModeMesh *out, QString *error);
 
@@ -214,11 +223,13 @@ struct MeshBufferCounts
     qint64 drawsRefused = 0;    // audit 4: pass draws refused for a count their buffers do not hold (H2, M1)
     qint64 entriesSkipped = 0;  // ABI 42 (N5.6): entries a record skipped (its "when" field 0: no work)
     qint64 persistentKept = 0;  // ABI 60 (8.W): persistent targets' runs a record kept whole (nothing recorded)
+    qint64 emptyRuns = 0;       // ABI 82: a scene target's runs not opened, every pass of them drawing nothing
     qint64 persistentRedrawn = 0; // ABI 60: their runs drawn whole for what they lost, their key unchanged
 };
 MeshBufferCounts meshBufferCounts();
 void countDrawRefused();
 void countEntrySkipped();
+void countEmptyRun();
 void countPersistentRun(bool kept);
 void countIndirectDraw();
 void countBatched(bool indirect);
@@ -272,8 +283,10 @@ public:
         quint32 vertexCount = 0;
         quint32 instanceCount = 0;
         bool storage = false;         // N3.3: its vertices are also a StorageBuffer (compute reads them)
+        quint32 ownVertices = 0;      // ABI 82: a welded mesh's different vertices (`vertexCount`: as sent, its indices)
         RhiOwned<QRhiBuffer> vertices;
         RhiOwned<QRhiBuffer> instances;
+        RhiOwned<QRhiBuffer> indices; // ABI 82: a welded mesh's
         qint64 bytes = 0;
     };
 

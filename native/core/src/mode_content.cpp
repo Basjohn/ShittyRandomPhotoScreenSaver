@@ -582,6 +582,15 @@ const ModeCoreMember *coreMember(const QByteArray &name)
     return nullptr;
 }
 
+// A filled row's numbers into `out`, and how many.
+int coreValues(const ModeCoreMember &member, const ModeCard &card, const QSize &target, double *out)
+{
+    for (int i = 0; i < member.components; ++i)
+        out[i] = 0.0;
+    member.values(card, target, out);
+    return member.components;
+}
+
 bool passName(const QByteArray &name)
 {
     if (name.isEmpty() || name.size() > 64)
@@ -1196,8 +1205,10 @@ bool checkTargetSampler(const ModePass &pass, const PassSampler &s, QList<Target
                      .arg(label, QString::fromLatin1(s.name), QString::fromLatin1(s.texture));
         return false;
     }
-    if (capture)
+    if (capture) {
+        t.captureDepthRead = t.captureDepthRead || attachment == "capture_depth";
         return true;                          // checked against the capture steps after every pass
+    }
     if (index == pass.target) {
         *error = QStringLiteral("pass '%1': the sampler '%2' reads '%3', an attachment of the target the pass draws "
                                 "into (a capture step copies what the passes drew so far)")
@@ -2542,10 +2553,7 @@ bool modeCoreValues(const QByteArray &name, const ModeCard &card, const QSize &t
     const ModeCoreMember *member = coreMember(name);
     if (!member || !member->values)
         return false;                         // never zeros for a name the table does not fill (L6)
-    *count = member->components;
-    for (int i = 0; i < member->components; ++i)
-        out[i] = 0.0;
-    member->values(card, target, out);
+    *count = coreValues(*member, card, target, out);
     return true;
 }
 
@@ -3214,10 +3222,14 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             // face from the level above, after the passes that drew its faces this record.
             pass.prefilter = true;
             pass.target = targetIndex(o.value(QStringLiteral("prefilter")).toString());
-            if (o.size() != 2 || !passName(pass.name) || pass.target < 0 || !fragmentPack.isEmpty()
-                || !program.targets.at(pass.target).cube) {
+            pass.prefilterEvery = !o.contains(QStringLiteral("deepest"));
+            if (o.size() != (pass.prefilterEvery ? 2 : 3) || !passName(pass.name) || pass.target < 0
+                || !fragmentPack.isEmpty() || !program.targets.at(pass.target).cube
+                || (!pass.prefilterEvery
+                    && !parseDrawCount(o.value(QStringLiteral("deepest")), false, &pass.prefilterDeepest))) {
                 *error = QStringLiteral("pass %1 is a prefilter step {\"name\": an identifier, \"prefilter\": a declared "
-                                        "cube target} with an empty pack").arg(i);
+                                        "cube target, \"deepest\"?: a level, or the record u32 or setting naming it} with "
+                                        "an empty pack").arg(i);
                 return false;
             }
             if (!drawn[pass.target]) {
@@ -3248,7 +3260,6 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             TargetDeclaration &target = program.targets[pass.target];
             target.capture = true;
             target.colour[0].read = true;
-            target.depthRead = target.depthRead || target.depth;
         } else if (o.contains(QStringLiteral("compute"))) {
             // N3.3 (D16 point 1): a compute entry, its one pack a compute shader.
             pass.compute = true;
@@ -3419,6 +3430,8 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             if (vertex) {
                 // N3.2: its vertex pack (and a batched pass's draw-parameters pack, when given).
                 pass.vertex = unpacking.shader(vertexPack);
+                for (const QShaderDescription::BuiltinVariable &v : pass.vertex.description().inputBuiltinVariables())
+                    pass.readsVertexIndex = pass.readsVertexIndex || v.type == QShaderDescription::VertexIndexBuiltin;
                 if (!drawParametersPack.isEmpty())
                     pass.vertexDrawParameters = unpacking.shader(drawParametersPack);
                 if (!pass.vertex.isValid() || (!drawParametersPack.isEmpty() && !pass.vertexDrawParameters.isValid())) {
@@ -3621,6 +3634,9 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             read.colour[colour].mipsRead = true;
         }
     }
+    // A capture whose depth a pass samples reads its target's (the parse of every sampler is done here).
+    for (TargetDeclaration &target : program.targets)
+        target.depthRead = target.depthRead || (target.capture && target.captureDepthRead && target.depth);
     // N3.1: a capture is read only after a capture step of its target made it in the same record.
     bool captured[kMaxSceneTargets] = {};
     for (const ModePass &pass : program.passes) {
@@ -3742,7 +3758,8 @@ QJsonObject ModeProgram::toJson() const
         if (pass.face >= 0)
             p.insert(QStringLiteral("face"), pass.face);         // ABI 42
         if (pass.prefilter)
-            p.insert(QStringLiteral("prefilter"), true);         // ABI 42
+            p.insert(QStringLiteral("prefilter"), pass.prefilterEvery ? QJsonValue(true)    // ABI 42, 82
+                                                                    : pass.prefilterDeepest.toJson());
         if (pass.upscale) {                                     // ABI 70
             const auto name = [this](int t, int a) {
                 return QString::fromLatin1(targets.at(t).name + '.'
@@ -4065,7 +4082,7 @@ bool ModeProgram::drawNames(const QByteArray &name) const
     const auto named = [&name](const DrawCount &c) { return c.kind == DrawCount::Kind::Named && c.name == name; };
     for (const ModePass &pass : passes) {
         if (named(pass.vertices) || named(pass.instances) || named(pass.drawCount) || named(pass.batchCount)
-            || named(pass.frontSelector) || (pass.batched() && pass.batches == name))
+            || named(pass.frontSelector) || named(pass.prefilterDeepest) || (pass.batched() && pass.batches == name))
             return true;
         // N3.3: a compute entry's group counts and its field trigger.
         if (pass.compute && (named(pass.groups[0]) || named(pass.groups[1]) || named(pass.groups[2])
@@ -4166,6 +4183,7 @@ ProgramNames programNames(const ModeProgram &program)
         add(pass.drawCount);
         add(pass.batchCount);
         add(pass.frontSelector);
+        add(pass.prefilterDeepest);
         if (pass.batched())
             names.drawn.insert(pass.batches);
         if (pass.compute) {
@@ -4652,8 +4670,66 @@ bool ModeProgram::packSettings(const QJsonObject &settings, QList<BlockValues> *
     return true;
 }
 
-bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, const ModeCard &card,
-                            const QSize &surfaceTarget, QList<BlockValues> &blocks, QString *error,
+bool ModeProgram::planFrame(const fa::Schema &schema, FramePlan *plan, QString *error) const
+{
+    FramePlan made;
+    for (int p = 0; p < passes.size(); ++p) {
+        const ModePass &pass = passes.at(p);
+        FramePlan::Pass steps;
+        const QList<BlockMember> members = pass.block.valid() ? pass.block.members() : QList<BlockMember>();
+        for (quint32 i = 0; !members.isEmpty() && i < schema.fieldCount; ++i) {
+            const QByteArray name(schema.fields[i].name);
+            const int member = pass.block.memberIndex(name);
+            if (member < 0 || streamReads(name))
+                continue;
+            const QString fits = recordFieldFits(members.at(member), schema.fields[i]);
+            if (!fits.isEmpty()) {
+                *error = fits;
+                return false;
+            }
+            steps.fields.append({ i, member });
+        }
+        for (int m = 0; m < int(members.size()); ++m) {
+            const BlockMember &member = members.at(m);
+            const ModeCoreMember *core = coreMember(member.name);
+            if (pass.ownVertex() && member.name == "uMatrix") {
+                steps.core.append({ nullptr, m, false });
+            } else if (core && core->values) {
+                // ABI 49 (N5.3): a composite declared "fade": "none" draws at a constant 1 (its program's own passes
+                // carry the content fade); every other pass reads the content fade as before.
+                const bool one = pass.compositeFadeNone && pass.stage == StageKind::Composite && member.name == "u_fade";
+                steps.core.append({ core, m, one });
+            }
+            if (member.name == "u_upscale_jitter")
+                steps.jitter = m;
+            if (!prevNames.isEmpty() && member.name.startsWith("prev_") && member.name.size() > 5)
+                steps.prev.append({ m, member.name.mid(5) });
+        }
+        if (upscaleStep >= 0 && pass.block.valid() && drawsScaledScene(p)) {
+            const QList<UpscaleJitter> &entries = passes.at(upscaleStep).upscaleJitter;
+            for (int j = 0; j < int(entries.size()); ++j) {
+                const int member = pass.block.memberIndex(entries.at(j).member);
+                if (member >= 0)
+                    steps.jittered.append({ j, member });
+            }
+        }
+        made.passes.append(steps);
+    }
+    for (const QByteArray &name : prevNames) {
+        for (int p = 0; p < passes.size(); ++p) {
+            const int member = passes.at(p).block.valid() ? passes.at(p).block.memberIndex(name) : -1;
+            if (member < 0)
+                continue;
+            made.followed.append({ name, p, member });
+            break;
+        }
+    }
+    *plan = made;
+    return true;
+}
+
+bool ModeProgram::packFrame(const fa::Schema &schema, const FramePlan &plan, const QByteArray &record,
+                            const ModeCard &card, const QSize &surfaceTarget, QList<BlockValues> &blocks, QString *error,
                             const QList<QSize> *passTargets, const float *clipCorrection,
                             const ModeCard *sceneCard, const ModeCard *scaledCard, const PackExtras *extras) const
 {
@@ -4675,6 +4751,10 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
         *error = QStringLiteral("no settings for this program");
         return false;
     }
+    if (plan.passes.size() != passes.size()) {
+        *error = QStringLiteral("no plan for this program");
+        return false;
+    }
     double values[16];
     for (int p = 0; p < passes.size(); ++p) {
         const ModePass &pass = passes.at(p);
@@ -4688,21 +4768,19 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
         // ABI 70: a jittered member's base is the settings' value (the blocks keep last frame's jittered one).
         if (extras && extras->settings && upscaleStep >= 0 && scaledCard && drawsScaledScene(p)
             && p < extras->settings->size()) {
-            for (const UpscaleJitter &j : passes.at(upscaleStep).upscaleJitter) {
-                const QByteArray base = extras->settings->at(p).memberBytes(j.member);
+            for (const FramePlan::JitterStep &step : plan.passes.at(p).jittered) {
+                const QByteArray base = extras->settings->at(p).memberBytesAt(step.member);
                 if (!base.isEmpty())
-                    block.setMemberBytes(j.member, base);
+                    block.setMemberBytesAt(step.member, base);
             }
         }
-        for (quint32 i = 0; i < schema.fieldCount; ++i) {
-            const fa::Field &field = schema.fields[i];
-            if (pass.block.member(QByteArray(field.name)) && !streamReads(QByteArray(field.name))
-                && !packRecordField(block, field, record, error))
+        const FramePlan::Pass &steps = plan.passes.at(p);
+        for (const FramePlan::FieldStep &step : steps.fields) {
+            if (!packRecordFieldAt(block, step.member, schema.fields[step.field], record, error))
                 return false;
         }
-        for (const BlockMember &member : pass.block.members()) {
-            int count = 0;
-            if (pass.ownVertex() && member.name == "uMatrix") {
+        for (const FramePlan::CoreStep &step : steps.core) {
+            if (!step.core) {
                 // N3.2 (D15 choice H): item pixels to the drawn target's clip space, corrected once. ABI 42: a pass into
                 // a cube face draws rows up (cubeTriangle's rows): the correction's clip Y negated once more, so the
                 // OpenGL-form top lands on the face's last memory row, as probe.py's face framebuffer holds it.
@@ -4714,26 +4792,25 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
                     correction = cubeCorrection;
                 }
                 itemClipMatrix(passCard, target, correction, values);
-                if (!block.set(member.name, values, 16, error))
+                if (!block.setAt(step.member, values, 16, error))
                     return false;
                 continue;
             }
-            if (modeCoreValues(member.name, passCard, target, values, &count)) {
-                // ABI 49 (N5.3): a composite declared "fade": "none" draws at a constant 1 (its program's own passes
-                // carry the content fade); every other pass reads the content fade as before.
-                if (pass.compositeFadeNone && pass.stage == StageKind::Composite && member.name == "u_fade")
-                    values[0] = 1.0;
-                if (!block.set(member.name, values, count, error))
-                    return false;
-            }
+            const int count = coreValues(*step.core, passCard, target, values);
+            if (step.one)
+                values[0] = 1.0;
+            if (!block.setAt(step.member, values, count, error))
+                return false;
         }
-        QStringList unfilled = block.unfilled();
-        if (!prevNames.isEmpty())             // ABI 70: filled below, once every pass's values are packed
-            unfilled.removeIf([](const QString &name) { return name.startsWith(QLatin1String("prev_")); });
-        if (!unfilled.isEmpty()) {
-            *error = QStringLiteral("unfilled: pass '%1' member(s) %2")
-                         .arg(QString::fromLatin1(pass.name), unfilled.join(QStringLiteral(", ")));
-            return false;
+        if (!block.complete()) {
+            QStringList unfilled = block.unfilled();
+            if (!prevNames.isEmpty())         // ABI 70: filled below, once every pass's values are packed
+                unfilled.removeIf([](const QString &name) { return name.startsWith(QLatin1String("prev_")); });
+            if (!unfilled.isEmpty()) {
+                *error = QStringLiteral("unfilled: pass '%1' member(s) %2")
+                             .arg(QString::fromLatin1(pass.name), unfilled.join(QStringLiteral(", ")));
+                return false;
+            }
         }
     }
     const bool jitters = extras && upscaleStep >= 0 && scaledCard && !passes.at(upscaleStep).upscaleJitter.isEmpty();
@@ -4742,47 +4819,34 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
     // ABI 70: this frame's values of the names prev_ members follow (before the jitter), then the prev_ members (the
     // previous accepted frame's, else this frame's own: no motion) and the jitter.
     QHash<QByteArray, QByteArray> current;
-    for (const QByteArray &name : prevNames) {
-        for (int p = 0; p < passes.size() && !current.contains(name); ++p) {
-            if (passes.at(p).block.valid() && passes.at(p).block.member(name)) {
-                const QByteArray bytes = blocks.at(p).memberBytes(name);
-                if (!bytes.isEmpty())
-                    current.insert(name, bytes);
-            }
-        }
-    }
+    for (const FramePlan::Followed &from : plan.followed)
+        current.insert(from.name, blocks.at(from.pass).memberBytesAt(from.member));
     for (int p = 0; p < passes.size(); ++p) {
         const ModePass &pass = passes.at(p);
         if (!pass.block.valid())
             continue;
         BlockValues &block = blocks[p];
         if (!prevNames.isEmpty()) {
-            for (const BlockMember &member : pass.block.members()) {
-                if (!member.name.startsWith("prev_") || member.name.size() <= 5)
-                    continue;
-                const QByteArray followed = member.name.mid(5);
-                const QByteArray bytes = extras && extras->previous && extras->previous->contains(followed)
-                    ? extras->previous->value(followed) : current.value(followed);
-                if (bytes.isEmpty() || !block.setMemberBytes(member.name, bytes)) {
-                    *error = QStringLiteral("pass '%1': '%2' could not take '%3''s value")
-                                 .arg(QString::fromLatin1(pass.name), QString::fromLatin1(member.name),
-                                      QString::fromLatin1(followed));
+            for (const FramePlan::PrevStep &step : plan.passes.at(p).prev) {
+                const QByteArray bytes = extras && extras->previous && extras->previous->contains(step.followed)
+                    ? extras->previous->value(step.followed) : current.value(step.followed);
+                if (bytes.isEmpty() || !block.setMemberBytesAt(step.member, bytes)) {
+                    *error = QStringLiteral("pass '%1': 'prev_%2' could not take '%2''s value")
+                                 .arg(QString::fromLatin1(pass.name), QString::fromLatin1(step.followed));
                     return false;
                 }
             }
-            const QStringList unfilled = block.unfilled();
-            if (!unfilled.isEmpty()) {
+            if (!block.complete()) {
                 *error = QStringLiteral("unfilled: pass '%1' member(s) %2")
-                             .arg(QString::fromLatin1(pass.name), unfilled.join(QStringLiteral(", ")));
+                             .arg(QString::fromLatin1(pass.name), block.unfilled().join(QStringLiteral(", ")));
                 return false;
             }
         }
         if (jitters && drawsScaledScene(p)) {
-            for (const UpscaleJitter &j : passes.at(upscaleStep).upscaleJitter) {
-                if (!pass.block.member(j.member))
-                    continue;
-                if (!block.addToFloat(j.member, j.x, j.sign * extras->jitterNdc.x())
-                    || !block.addToFloat(j.member, j.y, j.sign * extras->jitterNdc.y())) {
+            for (const FramePlan::JitterStep &step : plan.passes.at(p).jittered) {
+                const UpscaleJitter &j = passes.at(upscaleStep).upscaleJitter.at(step.entry);
+                if (!block.addToFloatAt(step.member, j.x, j.sign * extras->jitterNdc.x())
+                    || !block.addToFloatAt(step.member, j.y, j.sign * extras->jitterNdc.y())) {
                     *error = QStringLiteral("pass '%1': the jitter's '%2' is not a float, vector or mat4 with floats "
                                             "%3 and %4").arg(QString::fromLatin1(pass.name),
                                                              QString::fromLatin1(j.member)).arg(j.x).arg(j.y);
@@ -4792,9 +4856,10 @@ bool ModeProgram::packFrame(const fa::Schema &schema, const QByteArray &record, 
         }
         // ABI 73: the frame's NDC jitter on every pass that declares it, scaled or not (a pass on the card after the
         // step reads the scaled scene's jittered textures at their unjittered places).
-        if (jitters && pass.block.member("u_upscale_jitter")
-            && (!block.addToFloat("u_upscale_jitter", 0, extras->jitterNdc.x())
-                || !block.addToFloat("u_upscale_jitter", 1, extras->jitterNdc.y()))) {
+        const int jitter = plan.passes.at(p).jitter;
+        if (jitters && jitter >= 0
+            && (!block.addToFloatAt(jitter, 0, extras->jitterNdc.x())
+                || !block.addToFloatAt(jitter, 1, extras->jitterNdc.y()))) {
             *error = QStringLiteral("pass '%1': u_upscale_jitter is not a vec2").arg(QString::fromLatin1(pass.name));
             return false;
         }
@@ -4831,9 +4896,11 @@ bool modeBlocks(const RuntimeSchema &schema, const ModeProgram &program, const Q
     QList<QSize> passTargets;
     if (anchored)
         program.passTargetSizes(target, nullptr, &passTargets, sceneSize, scaled ? scaledSize : QSize());
-    if (!program.packSettings(settings, &blocks, reason)
-        || !program.packFrame(schema.schema(), record, card, target, blocks, reason, anchored ? &passTargets : nullptr,
-                              clipCorrection, anchored ? &sceneCard : nullptr, scaled ? &scaledCard : nullptr))
+    FramePlan plan;
+    if (!program.packSettings(settings, &blocks, reason) || !program.planFrame(schema.schema(), &plan, reason)
+        || !program.packFrame(schema.schema(), plan, record, card, target, blocks, reason,
+                              anchored ? &passTargets : nullptr, clipCorrection, anchored ? &sceneCard : nullptr,
+                              scaled ? &scaledCard : nullptr))
         return false;
     blocksOut->clear();
     QJsonArray passes;
@@ -6660,6 +6727,27 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
     }
     const ModeProgram &program = source.drawnProgram();
     const fa::Schema &schema = still ? stillSchema() : source.drawnSchema()->schema();
+    if (m_planProgram != program.generation || m_planSchema != &schema) {
+        m_planProgram = 0;
+        if (!program.planFrame(schema, &m_plan, &m_reason)) {
+            m_refused = true;
+            m_blocksGeneration = 0;
+            return;
+        }
+        m_planProgram = program.generation;
+        m_planSchema = &schema;
+        m_planLayout = still ? QSharedPointer<const RuntimeSchema>() : source.drawnSchemaShared();
+        QJsonArray passes;
+        for (const ModePass &pass : program.passes) {
+            QJsonObject p;
+            p.insert(QStringLiteral("name"), QString::fromLatin1(pass.name));
+            p.insert(QStringLiteral("blend"), passBlendName(pass.blend));
+            p.insert(QStringLiteral("bytes"), pass.block.valid() ? pass.block.size() : 0);
+            p.insert(QStringLiteral("samplers"), int(pass.samplers.size()));
+            passes.append(p);
+        }
+        m_passFacts = QJsonObject { { QStringLiteral("passes"), passes } };
+    }
     // N3.1: each pass's target size, filled in place, for a program with targets only (N2.9's: the surface's for all).
     const QList<QSize> *passTargets = nullptr;
     // ABI 28: a surface-sized scene target of a program with a composite step takes Python's SceneTarget geometry.
@@ -6709,7 +6797,7 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
         extras.current = &current;
     }
     const qint64 valuesFrom = packTimer.nsecsElapsed();
-    if (!program.packFrame(schema, still ? QByteArray() : source.frameRecord(), source.drawnCard(),
+    if (!program.packFrame(schema, m_plan, still ? QByteArray() : source.frameRecord(), source.drawnCard(),
                            target.texture->pixelSize(), m_blocks, &m_reason, passTargets, correction.constData(),
                            anchored ? &sceneCard : nullptr, scaled ? &scaledCard : nullptr, &extras)) {
         m_refused = true;                     // a value with no defined conversion: the frame is refused (M4)
@@ -6724,16 +6812,7 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
     }
     if (up >= 0 && scaled)
         ++m_jitterFrame;
-    QJsonArray passes;
-    for (int i = 0; i < program.passes.size(); ++i) {
-        QJsonObject p;
-        p.insert(QStringLiteral("name"), QString::fromLatin1(program.passes.at(i).name));
-        p.insert(QStringLiteral("blend"), passBlendName(program.passes.at(i).blend));
-        p.insert(QStringLiteral("bytes"), int(m_blocks.at(i).bytes().size()));
-        p.insert(QStringLiteral("samplers"), int(program.passes.at(i).samplers.size()));
-        passes.append(p);
-    }
-    m_facts.insert(QStringLiteral("passes"), passes);
+    m_facts = m_passFacts;
     m_reason.clear();
     m_draw = true;
     countPackTime(packTimer.nsecsElapsed(), valuesNs);
@@ -6865,14 +6944,15 @@ bool ModeContent::passBindings(const Resources &r, int index, QList<QRhiShaderRe
     const Resources::Pass &p = r.passes[index];
     out->clear();
     if (pass.capture) {
-        // N3.1: the capture's block (uHasDepth), the conventions, the target's colour and depth (their resolves when
-        // multisampled); a target without depth binds its colour in the depth's place, never read (uHasDepth 0).
+        // N3.1: the capture's block (uHasDepth), the conventions, the target's colour and, while a pass reads the
+        // capture's depth, its depth (their resolves when multisampled); a target without depth binds its colour in the
+        // depth's place, never read (uHasDepth 0).
         const SceneTargets::Target *t = m_targets.target(pass.target);
         QRhiBuffer *arena = m_streams.arena();
         if (!t || !t->ready() || !p.samplers[0] || !arena)
             return false;
         QRhiTexture *colour = t->readable(0);
-        QRhiTexture *depth = t->decl.depth ? t->readableDepth() : colour;
+        QRhiTexture *depth = t->decl.depth && t->decl.captureDepthRead ? t->readableDepth() : colour;
         if (!colour || !depth)
             return false;
         // N3.2: the blocks at their dynamic offsets in the arena (D15 point 3).
@@ -6882,8 +6962,10 @@ bool ModeContent::passBindings(const Resources &r, int index, QList<QRhiShaderRe
             kConventionsBinding, QRhiShaderResourceBinding::FragmentStage, arena, sizeof(ConventionsBlock)));
         out->append(QRhiShaderResourceBinding::sampledTexture(1, QRhiShaderResourceBinding::FragmentStage, colour,
                                                               p.samplers[0].get()));
-        out->append(QRhiShaderResourceBinding::sampledTexture(2, QRhiShaderResourceBinding::FragmentStage, depth,
-                                                              p.samplers[0].get()));
+        if (t->decl.captureDepthRead) {
+            out->append(QRhiShaderResourceBinding::sampledTexture(2, QRhiShaderResourceBinding::FragmentStage, depth,
+                                                                  p.samplers[0].get()));
+        }
         return true;
     }
     if (pass.compute)
@@ -7076,6 +7158,7 @@ enum DrawRefusal {
     RefusedCommandInstances,     // a record command's instances past the instance source's records
     RefusedCommandsPastStorage,  // N3.3: indirect commands past the storage buffer a compute entry writes them into
     RefusedGroupsPastDevice,     // N3.3: a compute entry's groups past the device's limit a dimension (not dispatched)
+    RefusedWeldedMesh,           // ABI 82: a welded mesh drawn by commands or batches, or by its vertices' numbers
 };
 
 const char *drawRefusalText(int what)
@@ -7100,6 +7183,9 @@ const char *drawRefusalText(int what)
         return "draws %1 indirect command(s) from a storage buffer of %2";
     case RefusedGroupsPastDevice:
         return "dispatches %1 group(s) a dimension past the device's %2";
+    case RefusedWeldedMesh:
+        return "draws a welded mesh (%1 vertices, %2 of them its own) by indirect commands, batches or gl_VertexIndex: "
+               "those need the mesh sent without \"weld\"";
     default:
         return "is refused (%1 of %2)";
     }
@@ -7496,8 +7582,13 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
         ++m_drawsMissed;                      // ABI 60: a persistent run holds nothing
         return;                               // a source went (a mesh removed): the next build follows
     }
+    QRhiBuffer *const welded = mesh ? mesh->indices.get() : nullptr; // ABI 82: the vertices' places, in drawing order
+    if (welded && (pass.batched() || !pass.indirect.isEmpty() || pass.readsVertexIndex)) {
+        refuseDraw(index, RefusedWeldedMesh, mesh->vertexCount, mesh->ownVertices);
+        return;
+    }
     if (bound)
-        cb->setVertexInput(0, bound, inputs);
+        cb->setVertexInput(0, bound, inputs, welded, 0, QRhiCommandBuffer::IndexUInt32);
     const quint32 vertices = resolveCount(pass.vertices, mesh ? mesh->vertexCount : 0u);
     // Audit 4 M1: every count is checked here, at the record, against the buffer it reads (robustBufferAccess is off:
     // a fetch past a vertex buffer is undefined, on some drivers a device loss). A pass without a mesh reads no vertex
@@ -7613,7 +7704,9 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
         refuseDraw(index, RefusedInstancesPastSource, instances, instanceRecords); // audit 4 M1; N3.3 storage
         return;
     }
-    if (vertices && instances)
+    if (vertices && instances && welded)
+        cb->drawIndexed(vertices, instances, pass.firstVertex, 0, directFirstInstance());
+    else if (vertices && instances)
         cb->draw(vertices, instances, pass.firstVertex, directFirstInstance()); // 0 but under the harness control
 }
 
@@ -7705,6 +7798,36 @@ quint32 ModeContent::computeGroups(QRhi *rhi, const ModePass &pass, int axis) co
 
 bool ModeContent::entrySkipped(int index) const
 {
+    if (!whenOff(index))
+        return false;
+    countEntrySkipped();
+    return true;
+}
+
+bool ModeContent::drawsNothing(int index) const
+{
+    if (m_skippedPasses.test(index) || whenOff(index))
+        return true;
+    const ModePass &pass = m_source->drawnProgram().passes.at(index);
+    const Resources::Pass &p = m_res->passes[index];
+    if (pass.stage == StageKind::TransparencyResolve)
+        return !p.pipeline;                   // its target dormant
+    if (!pass.ownVertex() || (p.meshBinding && !m_meshes.find(pass.mesh)))
+        return false;
+    if (pass.batched())
+        return resolveCount(pass.batchCount, 0) == 0;
+    if (!pass.indirect.isEmpty())
+        return resolveCount(pass.drawCount, 0) == 0;
+    const ModeStreams::Stream *stream = p.instanceBinding ? m_streams.find(pass.instanceFrom) : nullptr;
+    const quint32 records = stream && stream->decl.layout.stride ? stream->used / stream->decl.layout.stride : 1u;
+    const quint32 instances = resolveCount(pass.instances, records);
+    if (stream && instances != records)
+        return false;                         // refused: an instance stream is drawn exactly its used records
+    return instances == 0 || resolveCount(pass.vertices, 1u) == 0;
+}
+
+bool ModeContent::whenOff(int index) const
+{
     const ModePass &pass = m_source->drawnProgram().passes.at(index);
     if (pass.when.isEmpty())
         return false;
@@ -7712,10 +7835,7 @@ bool ModeContent::entrySkipped(int index) const
     const fa::Field *field = schema ? schema->field(pass.when) : nullptr;
     if (!field || field->kind != fa::FieldKind::U32 || field->count != 1)
         return false;                         // refused at the accept; drawn as declared
-    if (recordU32At(m_source->frameRecord(), field->offset) != 0)
-        return false;
-    countEntrySkipped();
-    return true;
+    return recordU32At(m_source->frameRecord(), field->offset) == 0;
 }
 
 bool ModeContent::persistentKey(const TargetDeclaration &decl, quint32 *key) const
@@ -8202,8 +8322,10 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
     const auto vertexFor = [&vs, &vsUp](PassUv uv) -> const QShader & { return uv == PassUv::Up ? vsUp : vs; };
     const QShader clear = shaderFrom(clear_frag_qsb, clear_frag_qsb_size);
     const QShader capture = shaderFrom(scene_capture_frag_qsb, scene_capture_frag_qsb_size); // N3.1
+    const QShader captureColour = shaderFrom(scene_capture_colour_frag_qsb, scene_capture_colour_frag_qsb_size);
     const QShader nearestShader = shaderFrom(scene_nearest_frag_qsb, scene_nearest_frag_qsb_size); // D14 point 10
-    if (!vs.isValid() || !vsUp.isValid() || !clear.isValid() || !capture.isValid() || !nearestShader.isValid()) {
+    if (!vs.isValid() || !vsUp.isValid() || !clear.isValid() || !capture.isValid() || !captureColour.isValid()
+        || !nearestShader.isValid()) {
         *error = QStringLiteral("the core's triangle, clear, capture or nearest resolve shader does not load");
         return false;
     }
@@ -8487,7 +8609,7 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
         }
         if (pass.capture) {
             // N3.1: the capture (D14 point 5): its block, a nearest sampler for both sources, its pipeline over the
-            // capture's render pass (two attachments, blending off, one sample).
+            // capture's render pass (its colour, and its depth while a pass reads it; blending off, one sample).
             p.samplerCount = 1;
             p.samplers[0].reset(rhi->newSampler(QRhiSampler::Nearest, QRhiSampler::Nearest, QRhiSampler::None,
                                                 QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
@@ -8502,8 +8624,11 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
             p.pipeline.reset(rhi->newGraphicsPipeline());
             p.pipeline->setFlags(QRhiGraphicsPipeline::UsesScissor);
             p.pipeline->setName(label);
-            p.pipeline->setTargetBlends({ QRhiGraphicsPipeline::TargetBlend(), QRhiGraphicsPipeline::TargetBlend() });
-            p.pipeline->setShaderStages({ { QRhiShaderStage::Vertex, vs }, { QRhiShaderStage::Fragment, capture } });
+            const bool withDepth = scene->decl.captureDepthRead;
+            const QList<QRhiGraphicsPipeline::TargetBlend> blends(withDepth ? 2 : 1, QRhiGraphicsPipeline::TargetBlend());
+            p.pipeline->setTargetBlends(blends.cbegin(), blends.cend());
+            p.pipeline->setShaderStages({ { QRhiShaderStage::Vertex, vs },
+                                          { QRhiShaderStage::Fragment, withDepth ? capture : captureColour } });
             p.pipeline->setVertexInputLayout(layout(PassUv::Down));
             p.pipeline->setCullMode(QRhiGraphicsPipeline::None);
             p.pipeline->setShaderResourceBindings(p.bindings.get());
@@ -8800,8 +8925,8 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     mips->generateMips(layer->colour[1].get());
     countGeneratedMips(2);
     m_post.recordDefocusClip(rhi, cb, index, ownInput, mips, r.passes[index].blockOffset, r.conventionsOffset);
-    if (defocusRadius(index) >= 0.5f)       // the sprites' cull, outside the passes (the layer's mips made)
-        m_post.recordDefocusCull(cb, index, r.passes[index].blockOffset);
+    // The gather's tiles and the sprites' cull, outside the passes (the layer's mips made).
+    m_post.recordDefocusCull(cb, index, r.passes[index].blockOffset, defocusRadius(index) >= 0.5f);
     // The onto target's run: loaded and primed as any run (rule C, depth, resolves), then the gather and the sprites.
     QRhiTexture *textures[kMaxTargetColour];
     primeForLoad(rhi, cb, textures, m_targets.loadedColour(pass.target, textures));
@@ -8909,7 +9034,7 @@ void ModeContent::recordNearest(QRhiCommandBuffer *cb, int target, int last, boo
             laterRun = true;
             break;
         }
-        if (later.capture && later.target == target)
+        if (later.capture && later.target == target && t.decl.captureDepthRead)
             needed[kNearestDepthSlot] = true;
         for (const PassSampler &s : later.samplers) {
             // Views, not copies: this runs every record (audit 2, M5).
@@ -9012,7 +9137,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             const SceneTargets::Target &t = *m_targets.target(pass.target);
             const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
             QRhiTexture *const captured[2] = { t.captureColour.get(), t.captureDepth.get() };
-            primeForLoad(rhi, cb, captured, 2); // no list per capture (audit 2, M5)
+            primeForLoad(rhi, cb, captured, t.captureDepth ? 2 : 1); // no list per capture (audit 2, M5)
             cb->beginPass(t.captureTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
             pending = nullptr;
             setGraphicsPipelineAdopting(cb, r.passes[i].pipeline.get());
@@ -9116,7 +9241,10 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             QString prefilterError;
             const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
             if (SceneTargets::Target *cube = m_targets.target(pass.target)) {
-                if (!m_cubePrefilter.record(rhi, cb, *cube, &pending, &prefilterError))
+                const int deepest = pass.prefilterEvery ? kMaxCubeLevels
+                                                        : int(qMin(resolveCount(pass.prefilterDeepest, 0),
+                                                                   quint32(kMaxCubeLevels)));
+                if (!m_cubePrefilter.record(rhi, cb, *cube, deepest, &pending, &prefilterError))
                     m_reason = prefilterError;
             }
             ++i;
@@ -9178,6 +9306,23 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // resolves ordered after their last store (audit 2, H1: defect B's UNDEFINED transition), cleared by a draw
             // over the whole allocation at its first run of the record, the passes over its content viewport.
             SceneTargets::Target &t = *m_targets.target(runTarget);
+            // A run whose passes all draw nothing (the Bead off, no glass in view) is not opened: it would load and
+            // store every sample of the target to leave them as they were (0.1 ms a frame at 4K, the waste audit's
+            // finding 6). Its target was cleared by an earlier run, which made its resolves and its levels; the nearest
+            // copies a later pass reads are still made here, since that run left them to this one.
+            if (cleared[runTarget] && !depthClearPending[runTarget] && !t.decl.persistent && !t.decl.cube) {
+                int k = i;
+                while (k <= last && drawsNothing(k))
+                    ++k;
+                if (k > last) {
+                    for (k = i; k <= last; ++k)
+                        (void)entrySkipped(k); // counted as drawPass counts it
+                    countEmptyRun();
+                    recordNearest(cb, runTarget, last, readback);
+                    i = last + 1;
+                    continue;
+                }
+            }
             // ABI 60 (8.W): a persistent target's run (all its passes: the parse's rule) is kept whole (no begin, no
             // clear, nothing recorded) while the target holds its last drawn run (this build's, at the same
             // allocation generation, which a new allocation or a resize renews, and content size) and its key equals

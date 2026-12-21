@@ -165,7 +165,7 @@ def test_an_exact_target_is_allocated_at_its_content_and_is_a_layout():
 def self_mips_are_wired(mode_cpp: str) -> bool:
     parse = _function(mode_cpp, "bool ModeProgram::fromJson(", "QJsonObject ModeProgram::toJson(")
     passes = _function(mode_cpp, "void ModeContent::recordPasses(", "bool ModeContent::record(")
-    run = passes[passes.index("recordNearest(cb, runTarget, last, readback);"):]
+    run = passes[passes.rindex("recordNearest(cb, runTarget, last, readback);"):]   # a drawn run's, not an empty one's
     return ("target.selfMips = target.mips && !layer;" in parse and "read.colour[colour].mipsRead = true;" in parse
             and "generateSelfMips(" in run and run.index("generateSelfMips(") < run.index("i = last + 1;")
             and "m_reason = chainError;" in run)

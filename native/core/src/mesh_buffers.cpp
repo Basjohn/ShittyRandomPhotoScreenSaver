@@ -50,6 +50,7 @@ QAtomicInteger<int> g_instancesPastUsed { 0 };
 QAtomicInteger<qint64> g_drawsRefused { 0 };
 QAtomicInteger<qint64> g_entriesSkipped { 0 }; // ABI 42
 QAtomicInteger<qint64> g_persistentKept { 0 }; // ABI 60
+QAtomicInteger<qint64> g_emptyRuns { 0 }; // ABI 82
 QAtomicInteger<qint64> g_persistentRedrawn { 0 };
 
 // The item quad of the Python host (render_host.py _ensure_quad): (0,0), (1,0), (0,1), (1,1), a strip.
@@ -387,17 +388,18 @@ ArenaLayout arenaLayout(const QList<quint32> &sizes, int alignment)
 
 // ------------------------------------------------------------------------------------------- meshes (GUI thread)
 
-MeshImage::MeshImage(const QByteArray &verticesIn, const QByteArray &instancesIn)
-    : vertices(verticesIn), instances(instancesIn)
+MeshImage::MeshImage(const QByteArray &verticesIn, const QByteArray &instancesIn, const QByteArray &indicesIn)
+    : vertices(verticesIn), instances(instancesIn), indices(indicesIn)
 {
     g_meshImages.fetchAndAddRelaxed(1);
-    g_meshImageBytes.fetchAndAddRelaxed(qint64(vertices.size()) + qint64(instances.size()));
+    g_meshImageBytes.fetchAndAddRelaxed(qint64(vertices.size()) + qint64(instances.size()) + qint64(indices.size()));
 }
 
 MeshImage::~MeshImage()
 {
     g_meshImages.fetchAndAddRelaxed(-1);
-    g_meshImageBytes.fetchAndAddRelaxed(-(qint64(vertices.size()) + qint64(instances.size())));
+    g_meshImageBytes.fetchAndAddRelaxed(-(qint64(vertices.size()) + qint64(instances.size())
+                                          + qint64(indices.size())));
 }
 
 QJsonObject ModeMesh::toJson() const
@@ -409,9 +411,65 @@ QJsonObject ModeMesh::toJson() const
     o.insert(QStringLiteral("vertex_count"), double(vertexCount));
     o.insert(QStringLiteral("instances"), instanceLayout.valid() ? QJsonValue(instanceLayout.toJson()) : QJsonValue());
     o.insert(QStringLiteral("instance_count"), double(instanceCount));
+    o.insert(QStringLiteral("own_vertices"), double(ownVertices)); // ABI 82: 0 unless welded
     o.insert(QStringLiteral("storage"), storage);
     o.insert(QStringLiteral("image_held"), !image.isNull());
     return o;
+}
+
+void weldVertices(const QByteArray &vertices, quint32 stride, QByteArray *own, QByteArray *indices)
+{
+    const quint32 count = stride ? quint32(vertices.size() / stride) : 0u;
+    // Open addressing over the different records' places, at most half full. A mesh repeats most of its vertices within
+    // the last few, so those are compared first and the table is asked for a record new to the neighbourhood only.
+    quint32 slots = 16;
+    while (slots < 2 * quint64(count) && slots < 0x80000000u)
+        slots <<= 1;
+    constexpr quint32 kFree = 0xFFFFFFFFu;
+    QList<quint32> table(slots, kFree);
+    constexpr int kRecent = 4;
+    quint32 recent[kRecent] = { kFree, kFree, kFree, kFree };
+    int oldest = 0;
+    QByteArray kept(vertices.size(), Qt::Uninitialized);
+    QByteArray places(qsizetype(count) * qsizetype(sizeof(quint32)), Qt::Uninitialized);
+    char *const out = kept.data();
+    char *const at = places.data();
+    quint32 *const slot = table.data();
+    quint32 different = 0;
+    for (quint32 v = 0; v < count; ++v) {
+        const char *const record = vertices.constData() + quint64(v) * stride;
+        const auto same = [out, record, stride](quint32 place) {
+            return std::memcmp(out + quint64(place) * stride, record, stride) == 0;
+        };
+        quint32 place = kFree;
+        for (int r = 0; r < kRecent && place == kFree; ++r) {
+            if (recent[r] != kFree && same(recent[r]))
+                place = recent[r];
+        }
+        if (place == kFree) {
+            quint64 hash = 14695981039346656037ull;  // FNV-1a over the record's floats (a layout's stride is in fours)
+            for (quint32 b = 0; b + 4 <= stride; b += 4) {
+                quint32 word;
+                std::memcpy(&word, record + b, 4);
+                hash = (hash ^ word) * 1099511628211ull;
+            }
+            quint32 s = quint32((hash ^ (hash >> 29)) & (slots - 1));
+            while (slot[s] != kFree && !same(slot[s]))
+                s = (s + 1) & (slots - 1);
+            if (slot[s] == kFree) {
+                std::memcpy(out + quint64(different) * stride, record, stride);
+                slot[s] = different++;
+            }
+            place = slot[s];
+            recent[oldest] = place;
+            oldest = (oldest + 1) % kRecent;
+        }
+        std::memcpy(at + quint64(v) * sizeof(quint32), &place, sizeof(quint32));
+    }
+    kept.resize(qsizetype(different) * qsizetype(stride));
+    kept.squeeze();
+    *own = kept;
+    *indices = places;
 }
 
 bool makeModeMesh(const QByteArray &name, const QByteArray &declaration, const QByteArray &vertices,
@@ -427,11 +485,15 @@ bool makeModeMesh(const QByteArray &name, const QByteArray &declaration, const Q
     const QJsonObject o = document.object();
     const bool withInstances = o.contains(QStringLiteral("instances"));
     const bool withStorage = o.contains(QStringLiteral("storage")); // N3.3
+    const bool withWeld = o.contains(QStringLiteral("weld")); // ABI 82
+    const bool weld = o.value(QStringLiteral("weld")).toBool(false);
     if (parse.error != QJsonParseError::NoError || !document.isObject()
-        || o.size() != 1 + (withInstances ? 1 : 0) + (withStorage ? 1 : 0)
-        || (withStorage && !o.value(QStringLiteral("storage")).isBool())) {
+        || o.size() != 1 + (withInstances ? 1 : 0) + (withStorage ? 1 : 0) + (withWeld ? 1 : 0)
+        || (withStorage && !o.value(QStringLiteral("storage")).isBool())
+        || (withWeld && !o.value(QStringLiteral("weld")).isBool())
+        || (weld && o.value(QStringLiteral("storage")).toBool(false))) {
         *error = QStringLiteral("%1: its declaration is {\"vertices\": a layout, \"instances\"?: a layout, \"storage\"?: "
-                                "true or false}").arg(label);
+                                "true or false, \"weld\"?: true or false (not with storage)}").arg(label);
         return false;
     }
     ModeMesh mesh;
@@ -454,7 +516,15 @@ bool makeModeMesh(const QByteArray &name, const QByteArray &declaration, const Q
     mesh.vertexCount = quint32(vertices.size()) / mesh.vertexLayout.stride;
     mesh.instanceCount = withInstances ? quint32(instances.size()) / mesh.instanceLayout.stride : 0u;
     mesh.generation = g_meshGenerations.fetchAndAddRelaxed(1) + 1;
-    mesh.image = QSharedPointer<MeshImage>::create(vertices, instances);
+    if (weld) {
+        QByteArray own;
+        QByteArray indices;
+        weldVertices(vertices, mesh.vertexLayout.stride, &own, &indices);
+        mesh.ownVertices = quint32(own.size()) / mesh.vertexLayout.stride;
+        mesh.image = QSharedPointer<MeshImage>::create(own, instances, indices);
+    } else {
+        mesh.image = QSharedPointer<MeshImage>::create(vertices, instances);
+    }
     *out = mesh;
     return true;
 }
@@ -488,6 +558,7 @@ MeshBufferCounts meshBufferCounts()
     c.drawsRefused = g_drawsRefused.loadRelaxed();
     c.entriesSkipped = g_entriesSkipped.loadRelaxed();
     c.persistentKept = g_persistentKept.loadRelaxed();
+    c.emptyRuns = g_emptyRuns.loadRelaxed();
     c.persistentRedrawn = g_persistentRedrawn.loadRelaxed();
     return c;
 }
@@ -508,6 +579,7 @@ void countPackTime(qint64 packNs, qint64 valuesNs)
 void countIndirectDraw() { g_indirectDraws.fetchAndAddRelaxed(1); }
 void countDrawRefused() { g_drawsRefused.fetchAndAddRelaxed(1); }
 void countEntrySkipped() { g_entriesSkipped.fetchAndAddRelaxed(1); }
+void countEmptyRun() { g_emptyRuns.fetchAndAddRelaxed(1); }
 void countPersistentRun(bool kept) { (kept ? g_persistentKept : g_persistentRedrawn).fetchAndAddRelaxed(1); }
 void countBatched(bool indirect) { (indirect ? g_batchedIndirect : g_batchedLoop).fetchAndAddRelaxed(1); }
 void meshesCountUpload() { g_meshUploads.fetchAndAddRelaxed(1); }
@@ -562,7 +634,7 @@ int ModeMeshes::live() const
 {
     int n = 0;
     for (const Gpu &gpu : m_meshes)
-        n += (gpu.vertices ? 1 : 0) + (gpu.instances ? 1 : 0);
+        n += (gpu.vertices ? 1 : 0) + (gpu.instances ? 1 : 0) + (gpu.indices ? 1 : 0);
     return n;
 }
 
@@ -572,6 +644,8 @@ void ModeMeshes::releaseGpu(Gpu &gpu)
         countBuffer(g_meshes, g_meshBytes, gpu.bytes, -1);
     gpu.vertices.reset();                     // QRhi releases the native buffer after the frames that use it
     gpu.instances.reset();
+    gpu.indices.reset();
+    gpu.ownVertices = 0;
     gpu.name.clear();
     gpu.generation = 0;
     gpu.bytes = 0;
@@ -606,6 +680,13 @@ bool ModeMeshes::upload(QRhi *rhi, QRhiResourceUpdateBatch *updates, Gpu &gpu, c
         ok = instances->create();
         g_buffersCreated.fetchAndAddRelaxed(1);
     }
+    RhiOwned<QRhiBuffer> indices;             // ABI 82: a welded mesh's
+    if (ok && !image->indices.isEmpty()) {
+        indices.reset(rhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::IndexBuffer, quint32(image->indices.size())));
+        indices->setName(QByteArrayLiteral("srpss core mesh indices ") + mesh.name);
+        ok = indices->create();
+        g_buffersCreated.fetchAndAddRelaxed(1);
+    }
     if (!ok) {
         // Audit 4 L5: the mesh is lost, so the buffer it would replace goes too (find() no longer returns it and
         // nothing draws the old vertices under the new declaration); it waits for the owner to send it again.
@@ -619,6 +700,8 @@ bool ModeMeshes::upload(QRhi *rhi, QRhiResourceUpdateBatch *updates, Gpu &gpu, c
     updates->uploadStaticBuffer(vertices.get(), image->vertices);
     if (instances)
         updates->uploadStaticBuffer(instances.get(), image->instances);
+    if (indices)
+        updates->uploadStaticBuffer(indices.get(), image->indices);
     if (gpu.vertices)
         releaseGpu(gpu);                      // the one it replaces (this record draws the new one)
     gpu.name = mesh.name;
@@ -630,7 +713,9 @@ bool ModeMeshes::upload(QRhi *rhi, QRhiResourceUpdateBatch *updates, Gpu &gpu, c
     gpu.storage = mesh.storage;
     gpu.vertices = std::move(vertices);
     gpu.instances = std::move(instances);
-    gpu.bytes = qint64(image->vertices.size()) + qint64(image->instances.size());
+    gpu.indices = std::move(indices);
+    gpu.ownVertices = mesh.ownVertices;
+    gpu.bytes = qint64(image->vertices.size()) + qint64(image->instances.size()) + qint64(image->indices.size());
     countBuffer(g_meshes, g_meshBytes, gpu.bytes, 1);
     meshesCountUpload();
     m_uploaded = true;
@@ -672,6 +757,7 @@ QJsonArray ModeMeshes::stateJson() const
                                   { QStringLiteral("generation"), double(gpu.generation) },
                                   { QStringLiteral("vertex_count"), double(gpu.vertexCount) },
                                   { QStringLiteral("instance_count"), double(gpu.instanceCount) },
+                                  { QStringLiteral("own_vertices"), double(gpu.ownVertices) },
                                   { QStringLiteral("bytes"), double(gpu.bytes) } });
     }
     return list;

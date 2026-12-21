@@ -1050,6 +1050,7 @@ PyObject *composite_live(PyObject *, PyObject *)
     o.insert(QStringLiteral("mesh_buffers_draws_refused"), double(mb.drawsRefused)); // audit 4 H2, M1
     o.insert(QStringLiteral("mode_entries_skipped"), double(mb.entriesSkipped));   // ABI 42 (N5.6)
     o.insert(QStringLiteral("mode_persistent_runs_kept"), double(mb.persistentKept));       // ABI 60 (8.W)
+    o.insert(QStringLiteral("mode_empty_runs"), double(mb.emptyRuns));                      // ABI 82
     o.insert(QStringLiteral("mode_persistent_runs_redrawn"), double(mb.persistentRedrawn)); // ABI 60
     // N3.3 (D16): the storage (resident buffers and images, bytes), the dispatches and compute passes recorded, the
     // entries a drawn record did not dispatch, the edge kernels, every object created (flat at rest), the states found
@@ -2912,6 +2913,8 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setDefocusSpritesNoFill(value);
     else if (control == "defocus_sprites_uncull") // harness (19 Dec): the sprites' instanced draw, no cull
         srpss_core::setDefocusSpritesUncull(value);
+    else if (control == "defocus_gather_whole") // harness (21 Dec): the gather over the whole frame, no tiles
+        srpss_core::setDefocusGatherWhole(value);
     else
         Py_RETURN_FALSE;
     Py_RETURN_TRUE;
@@ -4100,7 +4103,8 @@ PyMethodDef methods[] = {
       "data} (rows top first on every backend)." },
     { "composite_mode_mesh", composite_mode_mesh, METH_VARARGS,
       "(handle, name, declaration_json, vertices_bytes, instances_bytes | None) -> None: N3.2 (D15), an item's mesh "
-      "(interleaved f32 records; declaration {\"vertices\": layout, \"instances\"?: layout}), copied once and uploaded "
+      "(interleaved f32 records; declaration {\"vertices\": layout, \"instances\"?: layout, \"storage\"?: bool, "
+      "\"weld\"?: bool (ABI 82: its different vertices once, drawn by their places)}), copied once and uploaded "
       "once at the next record. ValueError when refused." },
     { "composite_mode_mesh_remove", composite_mode_mesh_remove, METH_VARARGS,
       "(handle, name) -> None: N3.2, the mesh goes (its buffers at the next record). KeyError when there is none." },

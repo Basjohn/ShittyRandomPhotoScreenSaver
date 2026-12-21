@@ -203,7 +203,8 @@ bool scenePassClearColour(const TargetDeclaration &decl, int samples, QColor *co
 bool TargetDeclaration::sameLayout(const TargetDeclaration &o) const
 {
     if (name != o.name || depth != o.depth || depthRead != o.depthRead || depthSampled != o.depthSampled
-        || samples != o.samples || capture != o.capture || colour.size() != o.colour.size()
+        || samples != o.samples || capture != o.capture || captureDepthRead != o.captureDepthRead
+        || colour.size() != o.colour.size()
         || surfaceSized() != o.surfaceSized()
         || transparencyOf != o.transparencyOf || owner != o.owner || borrow != o.borrow || mips != o.mips // N3.4
         || exact != o.exact || selfMips != o.selfMips // ABI 33
@@ -264,6 +265,7 @@ QJsonObject TargetDeclaration::toJson() const
     o.insert(QStringLiteral("samples"), samples);
     o.insert(QStringLiteral("previous_frame"), previousFrame);
     o.insert(QStringLiteral("capture"), capture);
+    o.insert(QStringLiteral("capture_depth_read"), captureDepthRead);
     // N3.4 (D17)
     o.insert(QStringLiteral("transparency_of"), transparency() ? QJsonValue(QString::fromLatin1(transparencyOf))
                                                                : QJsonValue());
@@ -1418,15 +1420,18 @@ bool SceneTargets::step(Target &t, int index, QString *error)
         ++m_layoutGeneration;                 // the prefilter's pipeline is built over the stages' descriptors
         return true;
     }
-    // The capture (D14 point 5): the colour as attachment 0's format, linear; the nearest window depth R32F, nearest.
+    // The capture (D14 point 5): the colour as attachment 0's format, linear; the nearest window depth R32F, nearest,
+    // while a pass reads it.
     const QRhiTexture::Format captureFormat = targetRhiFormat(t.decl.colour.at(0).format);
     bool ok = make(t.captureColour, captureFormat, 1, readableFlags, label + ".capture_colour")
-        && make(t.captureDepth, QRhiTexture::R32F, 1, readableFlags, label + ".capture_depth");
+        && (!t.decl.captureDepthRead
+            || make(t.captureDepth, QRhiTexture::R32F, 1, readableFlags, label + ".capture_depth"));
     if (ok) {
         if (t.newLayout || !t.captureTarget) {
             QRhiTextureRenderTargetDescription description;
-            const QList<QRhiColorAttachment> attachments = { QRhiColorAttachment(t.captureColour.get()),
-                                                             QRhiColorAttachment(t.captureDepth.get()) };
+            QList<QRhiColorAttachment> attachments = { QRhiColorAttachment(t.captureColour.get()) };
+            if (t.captureDepth)
+                attachments.append(QRhiColorAttachment(t.captureDepth.get()));
             description.setColorAttachments(attachments.cbegin(), attachments.cend());
             t.captureTarget.reset(rhi->newTextureRenderTarget(description,
                                                               QRhiTextureRenderTarget::PreserveColorContents));
@@ -1633,7 +1638,8 @@ std::shared_ptr<SceneReadback> SceneTargets::startReadback(QRhiCommandBuffer *cb
         if (t.decl.capture) {
             add(t, base + QStringLiteral(".capture_colour"), t.captureColour.get(),
                 targetFormatName(t.decl.colour.at(0).format));
-            add(t, base + QStringLiteral(".capture_depth"), t.captureDepth.get(), QStringLiteral("r32f"));
+            if (t.captureDepth)
+                add(t, base + QStringLiteral(".capture_depth"), t.captureDepth.get(), QStringLiteral("r32f"));
         }
     }
     if (raw->count == 0)

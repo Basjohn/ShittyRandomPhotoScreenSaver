@@ -66,7 +66,8 @@ def test_capture_actual_calls_in_order_including_undrawn_and_instance_data(tmp_p
     replay.advance(rows[1])
     assert [v[0] for v in actual.calls] == ["mesh", "texture", "remove_mesh", "mesh"]
     assert actual.calls[0][2:4] == (bytes(range(32)), declaration.declaration())
-    assert actual.calls[0][4] == {"instances": bytes(range(16)), "instance_layout": declaration, "storage": True}
+    assert actual.calls[0][4] == {"instances": bytes(range(16)), "instance_layout": declaration, "storage": True,
+                                  "weld": False}
     assert actual.calls[1] == ("texture", "height", bytes(16), (1, 1),
                                {"format": "rgba32f", "mips": False, "in_frame": True})
 

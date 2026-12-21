@@ -19,6 +19,7 @@
 #include "frame_abi_generated.h"
 
 #include <QtCore/QByteArray>
+#include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QSharedPointer>
@@ -53,6 +54,7 @@ private:
     QByteArray m_fingerprint;
     QList<QByteArray> m_names;    // the fields' names (m_fields point into them; nothing changes after construction)
     QList<frame_abi::Field> m_fields;
+    QHash<QByteArray, int> m_index; // name -> its place in m_fields (a record asks for each named count and "when")
     QList<quint32> m_checkOrder;
     frame_abi::Schema m_schema {};
 };
