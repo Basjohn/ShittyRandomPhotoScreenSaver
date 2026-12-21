@@ -10,6 +10,10 @@ pair) are in the [Watchlist](Watchlist.md).
 
 ## Index
 
+- [3. Side defects](#3-side-defects)
+
+## 3. Side defects
+
 - [ ] **Captures from source rewrite an 84 MB pipeline cache on C: every time** (21 Dec, measured: the capture process
       itself wrote 84.6 MB for one still). Every tool run through `python.exe` shares
       `%LOCALAPPDATA%/Python/cache/qtpipelinecache-*` (`qqpc_vulkan` 53 MB, `srpss_core_vulkan` 31 MB), which keeps the
@@ -19,10 +23,6 @@ pair) are in the [Watchlist](Watchlist.md).
 - [ ] **Waveform's floor has a faint upright seam at the middle of the frame** (21 Dec, blind audit of the older presets
       at 1600x900: a step of 1.4 to 2 grey levels at x=800, y 580 to 780; much weaker in the presets as they are,
       clearer with cloth and the key light). Find its source before any older preset takes the cloth.
-- [3. Side defects](#3-side-defects)
-
-## 3. Side defects
-
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
