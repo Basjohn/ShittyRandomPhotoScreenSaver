@@ -375,7 +375,11 @@ without the windows and a `post_lifecycle_2s` poisoning line.
       Soft Focus at 4K read `gpu_busy_pct` 70-75 visible and 23-24 hidden, while the driver read 38 and 37 % (197 W at
       2745 MHz, 175 W at 2528) and `gpu_frame` 3.83 and 3.84 ms. As a card both agree (39 and 37 %). Judge load by
       `gpu_nvidia_pct` at `gpu_clock_mhz` with `gpu_power_w`, and by `gpu_frame`; never turn `gpu_busy_pct` into
-      milliseconds.
+      milliseconds. Cause (elevated queue trace, `gpu_present_trace.py`): a visible window's frame is two queue packets,
+      the frame and the copy to the screen submitted behind it; the copy waits for the frame and ends 0.006 ms after it,
+      but Windows adds both packets' whole lifetimes (sum 73 %, overlap removed 37 %; a hidden window has one packet, 37
+      %). The R-63 overscan plays no part: the same present mode, `Composed: Copy with GPU
+      GDI`, and the same GPU time without it (`--no-overscan`).
 - [ ] **A GPU percentage needs its clock:** the driver lowers the clock on a quiet machine, so the same frame reads 80 %
       there and far less once other load raises it. Compare milliseconds a frame at a named clock, never bare
       percentages.

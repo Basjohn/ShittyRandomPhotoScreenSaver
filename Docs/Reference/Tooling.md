@@ -138,7 +138,7 @@ All of these start `main.py` / `main_dashboard.py` from source. An agent runs th
 | `tools/live_check_mode_switch.py`, `live_check_settings_roundtrip.py` | The mode-switch and Settings-round-trip drivers `visualizer_live_check` runs inside the saver. | LIB | json beside the run | `test_live_check_settings_roundtrip.py` |
 | `tools/live_check_resources.py` | External resource readings (handles, threads, RSS, mappings, growth verdict) for `--resource-readings`; read from outside the saver. | LIB | `resource_*.json` | `test_live_check_resources.py` |
 | `tools/live_check_transition_session.py` | The transition session behind `visualizer_live_check.py --transition-session` and `preflip_pack.py`: one saver process cycles a named list of transitions, one per image change. `TransitionSessionDriver` writes `transitions.type` through the engine's fixed-transition seam and records each Quick run's id; `cut_windows` cuts each run's window from the frame trace (first background-render begin to last ready record carrying its id; a window with no end record is failed, never measured partial); `parse_session_names` (distinct names). Stdlib at import; no CLI. | LIB | json beside the run | `test_preflip_session.py` |
-| `tools/gpu_present_trace.py` | How a running process reaches the screen: a short DxgKrnl ETW trace with Windows' own `logman`/`tracerpt` (user session, no elevation) read for one process tree: submissions, presents and their model (`Blt \| RedirectedBlt` is the legacy blit into DWM's redirection surface), signal/wait packets and queue submit-to-done. `--pid PID` or `--name N --cmdline-contains T`, `--seconds`, `--out`, `--keep`. | CLI | `present_trace.json` in `--out` | none |
+| `tools/gpu_present_trace.py` | How a running process reaches the screen: a short DxgKrnl ETW trace with Windows' own `logman`/`tracerpt` (elevated, or a member of Performance Log Users) read for one process tree: submissions, presents and their model (`Blt \| RedirectedBlt` is the legacy blit into DWM's redirection surface), signal/wait packets and queue submit-to-done. `--pid PID` or `--name N --cmdline-contains T`, `--seconds`, `--out`, `--keep`. | CLI | `present_trace.json` in `--out` | none |
 | `tools/live_check_gpu_units.py` | The native core's GPU timer inside the real saver for `visualizer_live_check.py --gpu-units AT`: adds `--gpu-pass-timing`, keeps every drained sample with its pass (kind, frame, pass index, part), and AT s in switches the per-unit form on (`time_scene_passes`): whole surface first, then per unit. Runner side only; no CLI. | LIB | `gpu_samples.jsonl`, `gpu_units_summary.json` beside the run | `test_visualizer_live_check.py` |
 | `tools/live_check_stills.py` | Full-resolution stills of the shown display for `visualizer_live_check.py --stills`: grabs the first live Quick display's swap chain `FRAMES` times `GAP_MS` apart at each time (QRhi read-back, OpenGL and Vulkan), encodes at exit on writer threads. Each still records its `read_back_format` (OpenGL RGBA8, Vulkan BGRA8; `frame_image` orders channels by it, `test_live_check_frame_format.py`). One driver a run: a `--settings-session`'s own stills go through the run's, so one `stills.json` lists both. No CLI. | LIB | `stills/still_<at>s_<k>.png`, `stills.json` | `test_live_check_stills.py` |
 | `tools/live_check_view_orbit.py` | A production camera orbit gesture and a camera reset inside the invisible live check (`visualizer_live_check.py --orbit-reset`), recording each gesture's view write and its GUI calls. No CLI. | LIB | `view_orbit.json` | `test_live_check_view_orbit.py` |
@@ -196,13 +196,15 @@ with Windows, installs a driver or service, or is imported by the product or the
 - **PresentMon 2.6.1** (Intel, MIT; `F:\Programming\Portable Installs\PresentMon\PresentMon-2.6.1-x64.exe`, the
   standalone console build, Intel-signed, sha256 `809c3396...142845a` as published with the release). Per present of a
   process: present mode (`Hardware: Independent Flip`, `Composed: Flip`, `Composed: Copy with GPU GDI`, ...), the
-  process's GPU busy and wait per frame (`GPUBusy`, `GPUWait`, every engine packet of the process between two
-  presents, its own job-thread and present-copy work included), display latency and displayed time. Runs without
-  elevation for processes of the same account (another account's, such as `dwm.exe`, are listed by PID only). The saver
-  of a `d1_run.py` run is the `d1_run.py --runner` process itself (it runs the entry in process; 19 Dec, a PID finder
-  that skipped it attached nothing); capture it mid-run: `PresentMon-2.6.1-x64.exe --process_id PID --timed 20
-  --terminate_after_timed --no_console_stats --v2_metrics --output_file OUT.csv` (or without `--process_id` for every
-  process, DWM included). Read GPU cost per frame from `GPUBusy` beside the trace's `gpu_frame`: the Windows `GPU
+  process's GPU busy and wait per frame (`GPUBusy`, `GPUWait`, every engine packet of the process between two presents,
+  its own job-thread and present-copy work included), display latency and displayed time. Runs without elevation only
+  for a member of Performance Log Users (not since the 20 Dec reinstall: `Start-Process -Verb RunAs`; the operator runs
+  without UAC prompts) and then for processes of the same account (another account's, such as `dwm.exe`, are listed by
+  PID only). The saver of a `d1_run.py` run is the `d1_run.py --runner` process itself (it runs the entry in process; 19
+  Dec, a PID finder that skipped it attached nothing); capture it mid-run:
+  `PresentMon-2.6.1-x64.exe --process_id PID --timed 20 --terminate_after_timed --no_console_stats --v2_metrics
+  --output_file OUT.csv` (or without `--process_id` for every process, DWM included). Read GPU cost per frame from
+  `GPUBusy` beside the trace's `gpu_frame`: the Windows `GPU
   Engine` counter (`usage_sampler`'s `gpu_busy_pct`) reads higher than PresentMon's per-process `GPUBusy` and inflates
   further when other processes share the GPU.
 - **Khronos validation layer 1.4.363.1** (LunarG-signed; `F:\Programming\Portable Installs\VulkanValidation\1.4.363.1`:

@@ -34,28 +34,31 @@ the pacer or the 90 Hz cadence. Claims resting on one source are marked unverifi
 
 ## Scope and status
 
-Scope: why a fullscreen 4K saver costs 10-25 % GPU, what the present path does, and which cost-per-frame levers are known.
-Grounding: Docs/Tasks/Performance.md 8.0 ("The present", line 167), `rendering/quick/` window and bootstrap, `native/core/src`.
-Nothing was run, opened or built for this document. Web findings are quoted from search summaries and fetched pages; where a
-claim rests on one forum post or on memory of Qt's source, it is marked UNVERIFIED and must be proven on the 4090 before
-anyone relies on it.
+Scope: why a fullscreen 4K saver costs 10-25 % GPU, what the present path does, and which cost-per-frame levers are
+known. Grounding: Docs/Tasks/Performance.md 8.0 ("The present", line 167), `rendering/quick/` window and bootstrap,
+`native/core/src`. Nothing was run, opened or built for this document. Web findings are quoted from search summaries and
+fetched pages; where a claim rests on one forum post or on memory of Qt's source, it is marked UNVERIFIED and must be
+proven on the 4090 before anyone relies on it.
 
 HARD RULE (operator): no change to refresh rate, swap interval, vsync/NoVSync, the pacer or render loop timing, or the
-Visualizer's 90 Hz cadence. Every item below carries a "Timing" flag: NONE (cannot touch timing), WATCH (identical by design
-but could change throttling, so the frame cadence must be diffed before and after), or OFF LIMITS (not proposed).
+Visualizer's 90 Hz cadence. Every item below carries a "Timing" flag: NONE (cannot touch timing), WATCH (identical by
+design but could change throttling, so the frame cadence must be diffed before and after), or OFF LIMITS (not proposed).
 
 ## 1. Summary
 
 1. The `Blt | RedirectedBlt` present very probably comes from NVIDIA's "Vulkan/OpenGL present method" resolving to
    Native (a DWM-redirected blit) rather than the DXGI-layered flip path. Our swapchain is probably created without ever
    using FIFO (see 2.2), and one NVIDIA forum report ties exactly that to PresentMon's "Composed: Copy with GPU GDI".
-2. The per-frame cost of that blit at 4K is not in our QRhi timestamps. Rough arithmetic: a 4K RGBA8 surface is 33.2 MB; a
-   copy reads and writes 66 MB per frame, about 6 GB/s at 90 Hz, then DWM reads it again to compose. At a parked memory clock
-   (405 MHz in the 8.0 notes) this is a meaningful slice of the 3D engine's time. This is an estimate, not a measurement.
-3. Qt Quick has no damage-region path: it redraws the whole window every frame. That is a design constant; only per-pixel
-   cost inside the pass is ours to cut.
-4. GPU % in Task Manager is relative to the current clock. At P5 the same work reads about 2.4x higher (2.76 ms vs 1.17 ms,
-   from 8.0), so judge by milliseconds at a pinned clock and by watts, not by the percentage.
+2. The per-frame cost of that blit at 4K is not in our QRhi timestamps. Rough arithmetic: a 4K RGBA8 surface is 33.2 MB;
+   a copy reads and writes 66 MB per frame, about 6 GB/s at 90 Hz, then DWM reads it again to compose. At a parked
+   memory clock (405 MHz in the 8.0 notes) this is a meaningful slice of the 3D engine's time. This is an estimate, not
+   a measurement. **Measured 21 Dec (elevated queue trace, Kelp display-wide at 4K on the TV):** the copy ends 0.006 ms
+   after the frame it waits for (0.029 as a card), and DWM's own work is 0.4-0.8 ms a composed frame for the whole
+   desktop. So E1 and E3 have at most part of DWM's share to win, not 0.2-0.55 ms of ours.
+3. Qt Quick has no damage-region path: it redraws the whole window every frame. That is a design constant; only
+   per-pixel cost inside the pass is ours to cut.
+4. GPU % in Task Manager is relative to the current clock. At P5 the same work reads about 2.4x higher (2.76 ms vs 1.17
+   ms, from 8.0), so judge by milliseconds at a pinned clock and by watts, not by the percentage.
 5. **Variable Rate Shading (VRS) is the highest-value Vulkan-specific opportunity not yet promoted into the live
    optimisation queue.** Qt 6.12 exposes per-draw VRS and image-based shading-rate maps through QRhi on supporting
    Vulkan devices. It can reduce fragment-shader invocations while retaining the full-resolution target/geometry,
@@ -67,44 +70,47 @@ but could change throttling, so the frame cadence must be diffed before and afte
 
 ### 2.1 What the flip model needs (Microsoft)
 
-Source: [For best performance, use DXGI flip model](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/for-best-performance--use-dxgi-flip-model),
-[DXGI flip model](https://devblogs.microsoft.com/directx/dxgi-flip-model/).
+Source: [For best performance, use DXGI flip
+model](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/for-best-performance--use-dxgi-flip-model), [DXGI
+flip model](https://devblogs.microsoft.com/directx/dxgi-flip-model/).
 
-- Blt model ("DISCARD/SEQUENTIAL") copies each frame into a surface owned by the window or screen. Flip model shares the app's
-  buffers with the compositor; Direct Flip and Independent Flip are optimisations of flip model only.
-- DirectFlip: swapchain buffers equal the screen size and the client region covers the screen. Panel-fitter and MPO variants
-  accept a scale factor. Once flipped, "the DWM can go to sleep" and frames reach the screen with the efficiency of exclusive
-  fullscreen. If something lands on top, DWM composes, reverse-composes (FLIP_DISCARD only) or uses MPO.
+- Blt model ("DISCARD/SEQUENTIAL") copies each frame into a surface owned by the window or screen. Flip model shares the
+  app's buffers with the compositor; Direct Flip and Independent Flip are optimisations of flip model only.
+- DirectFlip: swapchain buffers equal the screen size and the client region covers the screen. Panel-fitter and MPO
+  variants accept a scale factor. Once flipped, "the DWM can go to sleep" and frames reach the screen with the
+  efficiency of exclusive fullscreen. If something lands on top, DWM composes, reverse-composes (FLIP_DISCARD only) or
+  uses MPO.
 - Microsoft says blt at 4K has extra cost (hybrid GPU case documented; the copy overhead is not quantified).
 - Unthrottled present in flip model needs DXGI ALLOW_TEARING; relevant only to the D3D backends (section 3).
 
 ### 2.2 Why Vulkan on NVIDIA shows RedirectedBlt
 
 - NVIDIA has two Vulkan/OpenGL windowed present paths, chosen by the driver setting "Vulkan/OpenGL present method"
-  (Auto, Prefer Native, Prefer layered on DXGI Swapchain; NVAPI id `OGL_CPL_PREFER_DXPRESENT_ID` = 0x20D690F8, "Vulkan/OpenGL
-  present method"; [NVAPI header](https://docs.nvidia.com/nvapi/NvApiDriverSettings_8h.html), added in driver 526.47 per
-  [Ryujinx PR 6645](https://www.github.com/Ryujinx/Ryujinx/pull/6645)).
-- A Khronos thread reports PresentMon "Composed: Copy with GPU GDI" for Native and "Hardware: Independent Flip" for Layered;
-  NVIDIA's own description there says layered "can add minor memory and performance overhead"
+  (Auto, Prefer Native, Prefer layered on DXGI Swapchain; NVAPI id `OGL_CPL_PREFER_DXPRESENT_ID` = 0x20D690F8,
+  "Vulkan/OpenGL present method"; [NVAPI header](https://docs.nvidia.com/nvapi/NvApiDriverSettings_8h.html), added in
+  driver 526.47 per [Ryujinx PR 6645](https://www.github.com/Ryujinx/Ryujinx/pull/6645)).
+- A Khronos thread reports PresentMon "Composed: Copy with GPU GDI" for Native and "Hardware: Independent Flip" for
+  Layered; NVIDIA's own description there says layered "can add minor memory and performance overhead"
   ([Khronos](https://community.khronos.org/t/vulkan-present-mode-preferred-native-vs-layered-on-dxgi-swapchain/112055)).
-  "Copy with GPU GDI" is the PresentMon name for what our ETW trace calls `Blt | RedirectedBlt` (UNVERIFIED mapping, but the
-  shapes match).
-- Results are mixed in the wild: layered fixed stutter in one game, halved fps in an emulator's Vulkan renderer (MAILBOX),
-  and reduced a 0.4 ms present to 0.02 ms in another when switching Auto to Native
-  ([NVIDIA forum](https://forums.developer.nvidia.com/t/use-of-dxgi-swapchain-vulkan-opengl-present-method/329070),
-  [xemu report](https://github-users.yhajoa.workers.dev/xemu-project/xemu/issues/2845)). Present-method effects are
-  workload- and driver-specific: test, do not assume.
-- Strong lead: [NVIDIA forum, Feb 2025, driver 572.168](https://forums.developer.nvidia.com/t/copy-w-gpu-gdi-when-vulkan-swapchain-wasnt-ever-made-with-fifo-mode/325429):
-  a window whose swapchains were never created with `VK_PRESENT_MODE_FIFO_KHR` presents as "Composed: Copy with GPU GDI";
-  once any swapchain for that window used FIFO (even if the live one is MAILBOX or IMMEDIATE) PresentMon reports
+  "Copy with GPU GDI" is the PresentMon name for what our ETW trace calls `Blt | RedirectedBlt` (UNVERIFIED mapping, but
+  the shapes match).
+- Results are mixed in the wild: layered fixed stutter in one game, halved fps in an emulator's Vulkan renderer
+  (MAILBOX), and reduced a 0.4 ms present to 0.02 ms in another when switching Auto to Native ([NVIDIA
+  forum](https://forums.developer.nvidia.com/t/use-of-dxgi-swapchain-vulkan-opengl-present-method/329070), [xemu
+  report](https://github-users.yhajoa.workers.dev/xemu-project/xemu/issues/2845)). Present-method effects are workload-
+  and driver-specific: test, do not assume.
+- Strong lead: [NVIDIA forum, Feb 2025, driver
+  572.168](https://forums.developer.nvidia.com/t/copy-w-gpu-gdi-when-vulkan-swapchain-wasnt-ever-made-with-fifo-mode/325429):
+  a window whose swapchains were never created with `VK_PRESENT_MODE_FIFO_KHR` presents as "Composed: Copy with GPU
+  GDI"; once any swapchain for that window used FIFO (even if the live one is MAILBOX or IMMEDIATE) PresentMon reports
   "Hardware: Independent Flip". One user, one RTX 3060, no NVIDIA reply: UNVERIFIED.
-- Why this matches us: the bootstrap sets `swapInterval` 0 (`rendering/quick/bootstrap.py:53`, applied at `:432`), and Qt maps
-  swap interval 0 to `QRhiSwapChain::NoVSync` ([QTBUG-99950](https://bugreports-test.qt.io/browse/QTBUG-99950), which says both
-  render loops do so). On Vulkan NoVSync selects a non-FIFO present mode (IMMEDIATE, else MAILBOX: from memory of
-  `qrhivulkan.cpp`, UNVERIFIED because the source pages could not be read in full here). So no swapchain on our window is ever
-  FIFO. We must not touch NoVSync, so the experiment in 2.4 keeps the live mode as is.
-- Other Windows facts: `VK_EXT_full_screen_exclusive` would force a fullscreen-exclusive mode change (alt-tab, multi-display and
-  saver-exit behaviour all change); Qt does not expose it; not proposed. `VK_KHR_present_wait` and
+- Why this matches us: the bootstrap sets `swapInterval` 0 (`rendering/quick/bootstrap.py:53`, applied at `:432`), and
+  Qt maps swap interval 0 to `QRhiSwapChain::NoVSync` ([QTBUG-99950](https://bugreports-test.qt.io/browse/QTBUG-99950),
+  which says both render loops do so). On Vulkan NoVSync selects a non-FIFO present mode (IMMEDIATE, else MAILBOX: from
+  memory of `qrhivulkan.cpp`, UNVERIFIED because the source pages could not be read in full here). So no swapchain on
+  our window is ever FIFO. We must not touch NoVSync, so the experiment in 2.4 keeps the live mode as is.
+- Other Windows facts: `VK_EXT_full_screen_exclusive` would force a fullscreen-exclusive mode change (alt-tab,
+  multi-display and saver-exit behaviour all change); Qt does not expose it; not proposed. `VK_KHR_present_wait` and
   `VK_EXT_present_timing` pace presents: OFF LIMITS.
 
 ### 2.3 What else can force composition (check list, all cheap to read)
@@ -121,8 +127,8 @@ Mapped to our code:
 
 ### 2.4 Experiments (present path)
 
-Each is measured with `tools/gpu_present_trace.py` (visible fullscreen run, operator-sanctioned) comparing present method,
-frames per second, QRhi timestamps and 3D-engine milliseconds.
+Each is measured with `tools/gpu_present_trace.py` (visible fullscreen run, operator-sanctioned) comparing present
+method, frames per second, QRhi timestamps and 3D-engine milliseconds.
 
 | # | Experiment | Expected win | Risk | Timing |
 | --- | --- | --- | --- | --- |
@@ -135,55 +141,60 @@ frames per second, QRhi timestamps and 3D-engine milliseconds.
 ## 3. Qt RHI on Windows
 
 - D3D11: source summary shows the default swap effect is FLIP_DISCARD, with ALLOW_TEARING used when supported, a legacy
-  blt path behind `QT_D3D_NO_FLIP` (history: [qrhid3d11.cpp](https://contribute.qt-project.org/doc/d4/d9b/qrhid3d11_8cpp_source.html),
-  [commit log](https://code.qt.io/cgit/qt/qtbase.git/log/src/gui/rhi/qrhid3d11.cpp)). So Qt's D3D backends are the path with a
+  blt path behind `QT_D3D_NO_FLIP` (history:
+  [qrhid3d11.cpp](https://contribute.qt-project.org/doc/d4/d9b/qrhid3d11_8cpp_source.html), [commit
+  log](https://code.qt.io/cgit/qt/qtbase.git/log/src/gui/rhi/qrhid3d11.cpp)). So Qt's D3D backends are the path with a
   guaranteed flip model. The native core is built around its own VkDevice (`native/core/src/vulkan_context.cpp:713`) and
-  SPIR-V, so a D3D port is a large project and the plan names Vulkan as the main backend. Not proposed; E5 only measures.
-- [QTBUG-99949](https://bugreports-test.qt.io/browse/QTBUG-99949): on Windows 10, NoVSync still throttles some frames on D3D.
-  Any backend change must be cadence-diffed.
-- Swapchain flags ([QRhiSwapChain](https://doc.qt.io/qt-6/qrhiswapchain.html)): `NoVSync` (OFF LIMITS), `MinimalBufferCount`
-  (Vulkan; fewer buffers is memory only, but fewer buffers can change presentation throttling: WATCH, tiny win, not
-  proposed), `UsedAsTransferSource` (readback only; a swapchain created with it can disable some compression: leave off in
-  production, check), `SurfaceHasPreMulAlpha` (we are opaque, black `setColor` at `rendering/quick/window.py:109`; confirm the
-  flag is unset so Vulkan `compositeAlpha` stays OPAQUE), `sRGB` (no).
+  SPIR-V, so a D3D port is a large project and the plan names Vulkan as the main backend. Not proposed; E5 only
+  measures.
+- [QTBUG-99949](https://bugreports-test.qt.io/browse/QTBUG-99949): on Windows 10, NoVSync still throttles some frames on
+  D3D. Any backend change must be cadence-diffed.
+- Swapchain flags ([QRhiSwapChain](https://doc.qt.io/qt-6/qrhiswapchain.html)): `NoVSync` (OFF LIMITS),
+  `MinimalBufferCount` (Vulkan; fewer buffers is memory only, but fewer buffers can change presentation throttling:
+  WATCH, tiny win, not proposed), `UsedAsTransferSource` (readback only; a swapchain created with it can disable some
+  compression: leave off in production, check), `SurfaceHasPreMulAlpha` (we are opaque, black `setColor` at
+  `rendering/quick/window.py:109`; confirm the flag is unset so Vulkan `compositeAlpha` stays OPAQUE), `sRGB` (no).
 - QSG knobs ([adaptations](https://doc.qt.io/qt-6/qtquick-visualcanvas-adaptations.html),
   [renderer](https://doc.qt.io/qt-6/qtquick-visualcanvas-scenegraph-renderer.html)): `QSG_RHI_BACKEND`, `QSG_INFO=1`,
-  `QSG_RENDERER_DEBUG=render`, `QSG_RENDER_TIMING=1`, `QSG_VISUALIZE=overdraw|changes|batches`, `QSG_ANTIALIASING_METHOD`
-  (vertex or msaa; make sure the window's own `QSurfaceFormat` samples is not above 0, or the swapchain is multisampled and
-  resolved at 4K), `QSG_RENDERER_BUFFER_STRATEGY`. (The operator rule says no env flags for the product; these are for
-  diagnostics only.) `QSG_RENDER_LOOP=threaded` is already fixed (`bootstrap.py:50`, `:368`); do not touch.
-- Qt Quick damage: none. Qt builds and draws the full scene graph every frame and reports no damage rects
-  ([Qt dev list, 2022](https://lists.qt-project.org/pipermail/development/2022-June/042558.html),
-  [QTBUG-101976](https://bugreports.qt.io/browse/QTBUG-101976) closed Won't Do,
-  [KDE 512338](https://bugs.kde.org/show_bug.cgi?id=512338)). `QSG_VISUALIZE=changes` only visualises. Consequence: a static
-  window is cheap only because Qt skips the frame; with a 90 Hz Visualizer the full window is always redrawn. Mitigations are
-  inside the frame: opaque items let early-z reject covered pixels ("opaque primitives are drawn front-to-back with depth
-  test", Qt renderer doc; this is what 8.0 round 2's opaque cover already exploits, so a depth-less swapchain
-  (`QSG_NO_DEPTH_BUFFER`) must stay off), `setColor` as the clear instead of a root Rectangle, hidden or `visible: false`
-  items instead of covered ones, and `mutabilityGroup` so static content is not re-uploaded.
-- Default render pass in QRhi Vulkan: colour LOAD_OP_CLEAR with STORE (DONT_CARE with MSAA); depth cleared and not stored.
-  So Qt's own pass already clears; that is why `setColor` black is the cheapest background (sources: `createDefaultRenderPass`
-  in qrhivulkan.cpp, summarised from the fetched page).
-- Pipeline cache: Qt Quick can persist it ([QQuickGraphicsConfiguration](https://doc.qt.io/qt/qquickgraphicsconfiguration.html));
-  ours is already handled (`native/core/src/host_adapter.cpp:215`, `:332`; job service `:653-656`, `:753`). KWin disabled it
-  because load and save sync the disk on the render thread ([KWin MR 5810](https://invent.kde.org/plasma/kwin/-/merge_requests/5810)):
+  `QSG_RENDERER_DEBUG=render`, `QSG_RENDER_TIMING=1`, `QSG_VISUALIZE=overdraw|changes|batches`,
+  `QSG_ANTIALIASING_METHOD` (vertex or msaa; make sure the window's own `QSurfaceFormat` samples is not above 0, or the
+  swapchain is multisampled and resolved at 4K), `QSG_RENDERER_BUFFER_STRATEGY`. (The operator rule says no env flags
+  for the product; these are for diagnostics only.) `QSG_RENDER_LOOP=threaded` is already fixed (`bootstrap.py:50`,
+  `:368`); do not touch.
+- Qt Quick damage: none. Qt builds and draws the full scene graph every frame and reports no damage rects ([Qt dev list,
+  2022](https://lists.qt-project.org/pipermail/development/2022-June/042558.html),
+  [QTBUG-101976](https://bugreports.qt.io/browse/QTBUG-101976) closed Won't Do, [KDE
+  512338](https://bugs.kde.org/show_bug.cgi?id=512338)). `QSG_VISUALIZE=changes` only visualises. Consequence: a static
+  window is cheap only because Qt skips the frame; with a 90 Hz Visualizer the full window is always redrawn.
+  Mitigations are inside the frame: opaque items let early-z reject covered pixels ("opaque primitives are drawn
+  front-to-back with depth test", Qt renderer doc; this is what 8.0 round 2's opaque cover already exploits, so a
+  depth-less swapchain (`QSG_NO_DEPTH_BUFFER`) must stay off), `setColor` as the clear instead of a root Rectangle,
+  hidden or `visible: false` items instead of covered ones, and `mutabilityGroup` so static content is not re-uploaded.
+- Default render pass in QRhi Vulkan: colour LOAD_OP_CLEAR with STORE (DONT_CARE with MSAA); depth cleared and not
+  stored. So Qt's own pass already clears; that is why `setColor` black is the cheapest background (sources:
+  `createDefaultRenderPass` in qrhivulkan.cpp, summarised from the fetched page).
+- Pipeline cache: Qt Quick can persist it
+  ([QQuickGraphicsConfiguration](https://doc.qt.io/qt/qquickgraphicsconfiguration.html)); ours is already handled
+  (`native/core/src/host_adapter.cpp:215`, `:332`; job service `:653-656`, `:753`). KWin disabled it because load and
+  save sync the disk on the render thread ([KWin MR 5810](https://invent.kde.org/plasma/kwin/-/merge_requests/5810)):
   confirm our save never happens on the render thread mid-saver. No win expected, not an experiment.
 
 ## 4. GPU clocks and the low-load penalty
 
-- No NVIDIA document gives P-state hysteresis for Ada. Facts available: "Prefer maximum performance" pins boost clocks at
-  any load; Normal/Adaptive scales with load and ramps down slowly ([NVIDIA forum](https://forums.developer.nvidia.com/t/nvidia-driver-has-a-habit-of-keeping-my-gpu-at-the-highest-performance-level/118113/17),
-  [FPS Review](https://www.thefpsreview.com/2019/12/04/nvidia-geforce-driver-power-mode-settings-compared/2)). A light load
-  reads high GPU % exactly because the clock stays low; a per-app "maximum performance" profile would lower the % and raise
-  the watts, which is the wrong fix for a screensaver. Not recommended.
+- No NVIDIA document gives P-state hysteresis for Ada. Facts available: "Prefer maximum performance" pins boost clocks
+  at any load; Normal/Adaptive scales with load and ramps down slowly ([NVIDIA
+  forum](https://forums.developer.nvidia.com/t/nvidia-driver-has-a-habit-of-keeping-my-gpu-at-the-highest-performance-level/118113/17),
+  [FPS Review](https://www.thefpsreview.com/2019/12/04/nvidia-geforce-driver-power-mode-settings-compared/2)). A light
+  load reads high GPU % exactly because the clock stays low; a per-app "maximum performance" profile would lower the %
+  and raise the watts, which is the wrong fix for a screensaver. Not recommended.
 - Proper A/B: pin clocks only to attribute (`nvidia-smi -lgc` / `-lmc`, administrator, measurement session only, then
-  restore) and record watts (`nvidia-smi --query-gpu=power.draw`) alongside milliseconds. Task Manager % is a poor metric.
-  Timing: NONE (it is a probe). This is an allowed experiment only with the operator's yes each time per the display-control
-  rule, since it changes machine state.
-- What low-load renderers do (from the 8.0 record and the Microsoft/NVIDIA guidance): fewer full-screen passes, skip or fold
-  static layers, drop clears a later pass fully overwrites, render glow/bloom/blur intermediates below full resolution (lossy:
-  operator's call), use RGBA8 where RGBA16F is not needed (halves bandwidth; 8.0 lever (c) already weighs this), avoid
-  MSAA where an edge-only technique suffices (8.10).
+  restore) and record watts (`nvidia-smi --query-gpu=power.draw`) alongside milliseconds. Task Manager % is a poor
+  metric. Timing: NONE (it is a probe). This is an allowed experiment only with the operator's yes each time per the
+  display-control rule, since it changes machine state.
+- What low-load renderers do (from the 8.0 record and the Microsoft/NVIDIA guidance): fewer full-screen passes, skip or
+  fold static layers, drop clears a later pass fully overwrites, render glow/bloom/blur intermediates below full
+  resolution (lossy: operator's call), use RGBA8 where RGBA16F is not needed (halves bandwidth; 8.0 lever (c) already
+  weighs this), avoid MSAA where an edge-only technique suffices (8.10).
 
 ## 5. Vulkan and QRhi traps mapped to the core
 
@@ -358,11 +369,12 @@ optimise."** Do not mutate attachment semantics to manufacture a win.
 2. E1: per-app "Prefer layered on DXGI Swapchain". Biggest potential. Gate on the swaps/s diff because layered MAILBOX
    cases have been reported to run slower (WATCH).
 3. E5: Qt Quick on D3D11 for the flip ceiling, content only.
-4. E3: FIFO-history swapchain at the swapchain owner. Only if E1 shows layered is costly or cannot be set from a product.
-   A shipped product cannot rely on a control-panel setting; E3 or an NVAPI DRS profile written at install time are the only
-   product routes (a DRS profile edit is a persistent driver change: needs the operator's explicit yes).
+4. E3: FIFO-history swapchain at the swapchain owner. Only if E1 shows layered is costly or cannot be set from a
+   product. A shipped product cannot rely on a control-panel setting; E3 or an NVAPI DRS profile written at install time
+   are the only product routes (a DRS profile edit is a persistent driver change: needs the operator's explicit yes).
 5. 8.0 round 2 follow-ons (already planned): fold or discard static 4K layers, no-clear passes, RGBA8 intermediates,
-   MSAA resolve/store policy, 2x versus 4x (8.10), pass merging (8.3). Their win is exact and independent of the present path.
+   MSAA resolve/store policy, 2x versus 4x (8.10), pass merging (8.3). Their win is exact and independent of the present
+   path.
 6. Pinned-clock A/B with watts to attribute governor versus our cost (measurement only).
 
 ## 8. Not proposed (timing, or poor value)
@@ -376,7 +388,8 @@ optimise."** Do not mutate attachment semantics to manufacture a win.
 
 ## 9. Open caveats
 
-- Present-mode selection in `qrhivulkan.cpp` (NoVSync to IMMEDIATE/MAILBOX, `minImageCount`) was not confirmed from source;
-  log `vkCreateSwapchainKHR` parameters (presentMode, imageCount, compositeAlpha, imageExtent) once to settle it.
+- Present-mode selection in `qrhivulkan.cpp` (NoVSync to IMMEDIATE/MAILBOX, `minImageCount`) was not confirmed from
+  source; log `vkCreateSwapchainKHR` parameters (presentMode, imageCount, compositeAlpha, imageExtent) once to settle
+  it.
 - The FIFO-history result is a single forum post; the layered-versus-native cost is workload-specific; the RedirectedBlt
   cost figures here are arithmetic, not measurements. 8.0's own ETW numbers remain the reference.
