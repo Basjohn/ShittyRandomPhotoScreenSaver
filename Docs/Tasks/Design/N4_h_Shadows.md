@@ -81,7 +81,8 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   square on keep every pixel. The loudest crests still touch the top of the widest cards.
 - [ ] **Close out**: `shadow_map_check.py` rerun, key light tests, the casting program's branch sentinel, the operator's
   card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
-  Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, the whole suite once.
+  Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, related tests only
+  (operator, 21 Dec: no whole suite).
 - [ ] **Canopy Cut** ([study](#two-directional-studies)): Kelp's light grid first at 3x, else the depth map.
 - [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no. Ideas beside it, not promised:
   a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one line; curve editors using
