@@ -159,12 +159,13 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   presets may change, but only once the operator has accepted the change from before and after WebPs; until then they
   draw as they did. How it is done without tangling the spec: [one control for each
   gain](Docs/Tasks/Design/README.md#how-a-primitives-gains-reach-the-other-presets).
-- [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost
-  in [8.V and 8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside
-  affected work. Controls and primitives take priority.
-  Retain Extruded Bubble (8.4), Neon Lake (8.3), settings and GPU gates and the
-  [native checks](Docs/Tasks/NativeChecks.md) for later performance work. **Running (21 Dec):** the [waste
-  audit](Docs/Tasks/Vulkan_Waste_Audit.md) of the Vulkan path and the native core.
+- [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost in [8.V and
+  8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside affected work. Controls and
+  primitives take priority. Retain Extruded Bubble (8.4), Neon Lake (8.3), settings and GPU gates and the [native
+  checks](Docs/Tasks/NativeChecks.md) for later performance work. **21 Dec:** the [waste
+  audit](Docs/Tasks/Vulkan_Waste_Audit.md) of the Vulkan path and the native core: eight findings landed, the picture
+  the same (Neon Lake 18-36 % less on the card, Night Water 19); open are the two-look glass (clips for the operator)
+  and Kelp's small triangles.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
 - [ ] **13 — Studio essentials only.** Keep the remaining

@@ -166,13 +166,13 @@ is historical. Separate runs do not establish the cause of the difference.
   at the scene's first run (a whole 4K 2x draw where a pass clear would do), the floor pre-pass (0.9 ms), the floor's
   fog volume read twice. Neon Lake: the basin surface, about a third of the scene run (shader work; the sky behind the
   basin read as not worth its marking, `shockwave_grid/live_check/20261218_neon_abl_*`, while the clock ramped:
-  overturned on 21 Dec by the [waste audit](Vulkan_Waste_Audit.md), finding 4). Extruded Bubble: the shafts' light-grid
-  march (fewer steps where the grid is empty). Landed from the same survey: Waveform's sky after its floor (-8.3 %), the
-  VRS toggles (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp rock 2x1), Extruded Bubble's
-  defocus sprite cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and dropped: a stencil mark for the
-  transparency resolve (identical, no saving), Extruded Bubble's near-layer gate (identical, never closed live), the
-  defocus gather's tile skip or scissor (at most 1.3 ms once the sprites were culled; reopened on 21 Dec as the [waste
-  audit](Vulkan_Waste_Audit.md)'s finding 3, since the layer is often empty).
+  overturned on 21 Dec by the [waste audit](Vulkan_Waste_Audit.md), and landed as its finding 4). Extruded Bubble: the
+  shafts' light-grid march (fewer steps where the grid is empty). Landed from the same survey: Waveform's sky after its
+  floor (-8.3 %), the VRS toggles (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp rock 2x1),
+  Extruded Bubble's defocus sprite cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and dropped: a
+  stencil mark for the transparency resolve (identical, no saving), Extruded Bubble's near-layer gate (identical, never
+  closed live), the defocus gather's tile skip or scissor (at most 1.3 ms once the sprites were culled; landed on 21 Dec
+  as the [waste audit](Vulkan_Waste_Audit.md)'s finding 3, since the layer is often empty).
 
 ## 8.0 Shared per-frame work
 

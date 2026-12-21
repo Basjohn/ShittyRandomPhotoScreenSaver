@@ -10,6 +10,10 @@ several rounds of timing: timers show what a step costs, never that its result i
 on against pixels kept, the pipeline's targets and passes, the core's processor and memory churn, its structure, and
 what a future primitive must know to stay cheap. The lead audits; no agent does.
 
+**21 Dec: eight of eleven findings are in the core or the mode, every compared frame the same.** On the card Night Water
+costs 19 % less, Neon Lake 18-36, Waveform 7-11, Kelp 10; the render thread's work a frame is a fifth to a third of what
+it was. Open: 1 (clips for the operator), 8 (trials) and 5's off-screen ground.
+
 ## Index
 
 - [Rules](#rules)
@@ -17,6 +21,7 @@ what a future primitive must know to stay cheap. The lead audits; no agent does.
 - [Checklist](#checklist)
 - [Findings](#findings)
   - [Ranked](#ranked)
+  - [What the fixes saved](#what-the-fixes-saved)
   - [Who gains](#who-gains)
   - [What each one is](#what-each-one-is)
   - [Looked at and left](#looked-at-and-left)
@@ -51,6 +56,13 @@ be byte-equal to the merged one, and the frame must come back the same after the
 - [x] 5 Primitives: what a new one must know to be cheap and still look rich (operator, 21 Dec: "look for and document
   anything that a future primitive should be aware of to not be costly while still being visually rewarding").
 - [x] The ranked list goes to the operator before a fix lands.
+- [x] 2, 3, 4, 5 (shared corners), 6, 9, 10 and 11 landed and proved (operator, 21 Dec: "Core fixes first"): ABI 82 on
+  Windows; the wiring in `tests/test_native_core_spared_work.py`, the pictures in
+  `native/core/python/spared_work_check.py`.
+- [ ] The Linux core built with the same source.
+- [ ] 1: before-and-after clips of Ember Drift and Indie Gogo to the operator.
+- [ ] 8: the rock before the leaves, then fewer rows on far leaves, each timed in turn.
+- [ ] 5: the ground's tiles left out when off screen, if a trial shows more than 0.1 ms is left there.
 
 ## Findings
 
@@ -63,18 +75,38 @@ Evidence: `.artifacts/evidence/performance/waste_audit/` (`20261221_pass_*`, `20
 
 Exact means the finished frame can stay byte for byte the same.
 
-| # | What is wasted | Costs now | Could save | Exact |
-| --- | --- | --- | --- | --- |
-| 1 | Ember Drift and Indie Gogo shade two glass looks at every bubble pixel (Atmosphere 0.4 blends them) | glass 3.7-9.0 ms | 2.2-6 ms, a third to a half of the frame | no: a tenth of the glass changes |
-| 2 | The render thread looks every value up by name for every pass, each frame | processor: 1.1 ms Extruded Bubble, 0.7 Waveform, 0.36 Neon Lake | nearly all of it | yes |
-| 3 | Extruded Bubble blurs its near layer when nothing is in it (Atmosphere 0: Night Water alone of the shipped presets) | 1.15 ms | 1.1 ms on those frames, part of it on others | yes |
-| 4 | Neon Lake paints its whole sky, then the lake covers most of it | sky 1.48 / 1.74 / 0.75 ms | about 0.9 / 0.7 / 0.1 ms | yes |
-| 5 | Neon Lake builds its whole ground four times a frame, five to twelve triangles for each one on screen, every corner up to six times | 0.5-0.65 ms | about 0.3-0.5 ms | yes |
-| 6 | Waveform opens and closes a run for beads that are not there; its ribbon resolve covers the frame for a fourteenth of it | 0.10 + 0.20 ms | about 0.25 ms | yes |
-| 7 | Extruded Bubble's glass resolve covers the frame for 9-18 % of it | 0.15-0.19 ms | about 0.1 ms | yes |
-| 8 | Kelp and rock: small triangles, leaves shaded 1.6 times a pixel for a fifth of the frame | 1.5 ms | not known: needs trials | order yes, thinner meshes no |
-| 9 | Kelp's reflection cube is blurred to eight levels; its glass reads two of them, none past the fourth | 0.28 ms | at most 0.14 ms | yes |
-| 10 | The scene copy for glass also copies the depth, which no mode reads | 0.03-0.06 ms and 67 MB | all of it | yes |
+| # | What is wasted | Cost | Could save | Exact | State |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Ember Drift and Indie Gogo shade two glass looks at every bubble pixel (Atmosphere 0.4 blends them) | glass 3.7-9.0 ms | 2.2-6 ms, a third to a half of the frame | no: a tenth of the glass changes | waits for the operator's yes on clips |
+| 2 | The render thread looks every value up by name for every pass, each frame | processor: 1.1 ms Extruded Bubble, 0.7 Waveform, 0.36 Neon Lake | nearly all of it | yes | landed |
+| 3 | Extruded Bubble blurs its near layer when nothing is in it (Atmosphere 0: Night Water alone of the shipped presets) | 1.15 ms | 1.1 ms on those frames, part of it on others | yes | landed |
+| 4 | Neon Lake paints its whole sky, then the lake covers most of it | sky 1.48 / 1.74 / 0.75 ms | about 0.9 / 0.7 / 0.1 ms | yes | landed |
+| 5 | Neon Lake builds its whole ground four times a frame, five to twelve triangles for each one on screen, every corner up to six times | 0.5-0.65 ms | about 0.3-0.5 ms | yes | corners landed; tiles off screen not tried |
+| 6 | Waveform opens and closes a run for beads that are not there; its ribbon resolve covers the frame for a fourteenth of it | 0.10 + 0.20 ms | about 0.1 ms | yes | the run landed; the resolve is not worth bounding |
+| 7 | Extruded Bubble's glass resolve covers the frame for 9-18 % of it | 0.15-0.19 ms | 0.04 ms at most | yes | not worth bounding |
+| 8 | Kelp and rock: small triangles, leaves shaded 1.6 times a pixel for a fifth of the frame | 1.5 ms | not known: needs trials | order yes, thinner meshes no | open |
+| 9 | Kelp's reflection cube is blurred to eight levels; its glass reads two of them, none past the fourth | 0.28 ms | at most 0.14 ms | yes | landed |
+| 10 | The scene copy for glass also copies the depth, which no mode reads | 0.03-0.06 ms and 67 MB | all of it | yes | landed |
+| 11 | Every run on a two-sample scene ends by merging its samples into images nothing reads before the next run does it again | 0.10-0.17 ms | all of it | yes | landed |
+
+### What the fixes saved
+
+The old core (f9579d0ef) against the new, both open on one machine and drawing in turn, six pairs an input, quiet, the
+card at 2,595-2,775 MHz (`20261221_turns/`). All 307 compared frames of the ten takes are byte-equal, 30 or 31 a take.
+Neon Lake's are held against its own packs baked again: the half Moon's fix of 20 Dec had not reached the shipped ones.
+
+| Take | Card, ms at inputs 300 / 700 / 1050 | Less | Render thread, us a frame |
+| --- | --- | --- | --- |
+| Night Water | 7.02 / 3.65 / 4.98 to 6.08 / 2.62 / 3.92 | 19 % | 1,569 to 442 |
+| Kelp Soft Focus | 3.56 / 3.55 / 4.24 to 3.16 / 3.15 / 3.85 | 10 % | 1,472 to 273 |
+| Ember Drift | 7.66 / 4.17 / 10.92 to 7.52 / 4.06 / 10.84 | 1 % | |
+| Neon Lake 1 | 2.95 / 3.08 / 2.97 to 1.88 / 1.95 / 1.89 | 36 % | 486 to 99 |
+| Neon Lake 4 | 3.51 / 3.60 / 3.54 to 2.52 / 2.53 / 2.51 | 29 % | |
+| Neon Lake 6 | 2.49 / 2.62 / 2.48 to 2.03 / 2.12 / 2.04 | 18 % | |
+| Waveform 1 | 1.84 / 1.71 / 1.79 to 1.62 / 1.52 / 1.60 | 11 % | 962 to 180 |
+| Waveform 6 | 1.83 / 1.68 / 1.68 to 1.63 / 1.50 / 1.49 | 11 % | |
+| Waveform 8 | 2.51 / 2.45 / 2.48 to 2.33 / 2.26 / 2.30 | 7 % | |
+| Bubble 2 | 0.40 / 0.33 / 0.39, the same | 0 | 90 to 53 |
 
 ### Who gains
 
@@ -82,8 +114,8 @@ Nothing here takes an ability away (operator, 21 Dec: "I'm only making sure we d
 makes a step follow what is read or drawn, and the step comes back by itself when something needs it.
 
 - **Every native mode but Spectrum, which is hand-written C++, and every new one:** 2.
-- **Any mode, in the core, as soon as it has the case:** 5's indexed meshes, 6's rule that a run with nothing to draw is
-  not opened, 6 and 7's resolve bounded to what was drawn, 9's levels made only as far as they are read, 10.
+- **Any mode, in the core, as soon as it has the case:** 5's shared corners (a mesh sent with `weld`), 6's rule that a
+  run with nothing to draw is not opened, 9's levels made only as far as they are read, 10, 11.
 - **Built once in the core, first used by Extruded Bubble:** 3's tiles drawn only where a layer holds something. Any
   later blur, fog or frost layer can take it.
 - **One mode's own:** 1, 4, 8, and 5's tiles of ground. Their lessons are in the primitive guidance.
@@ -95,47 +127,45 @@ makes a step follow what is read or drawn, and the step comes back by itself whe
    both. The same take at 0.5, in turn: 8.0 to 4.7 ms, 6.3 to 3.9, 6.6 to 4.1 and 11.4 to 5.4 (inputs 300, 550, 800,
    1050). It changes the picture, so it waits for the operator's yes on before-and-after clips. The smaller change is
    the glass's own: its clear look whole from 0.4, the haze of the water left as it is.
-2. **Values by name.** `ModeProgram::packFrame` walks every field of the record for every pass, copies its name to the
-   heap and looks it up: about 5,600 lookups a frame in Extruded Bubble (164 fields, 34 blocks), 5,900 in Waveform (247
-   fields, 24 blocks), 1,000 in Neon Lake. `pack` then builds a JSON list of every pass that is the same until the
-   program changes. No figure showed it: the record's timer starts after it. Timed since 70c84f953
-   (`mesh_buffers_pack_ns`), it is two to three and a half times the whole record, 3-10 % of a processor core at 90
-   frames a second (`20261221_cpu_quiet*`, two runs each on a quiet machine, within 4 %). Beside a game it read 1.3-1.5,
-   1.1 and 0.5-0.6 ms. Exact form: the places worked out once per program and schema (field offset, member offset,
-   kind), the frame then a list of copies.
-3. **The near blur.** `near_layer` is 1 while any shell or cluster exists. In Night Water the layer held nothing but its
-   clear at every input read from 450 to 1050, and the step still made two mip chains, a clip and a 64-tap gather over
-   the frame, changing no pixel. The gather's tile skip was dropped on 19 Dec as "at most 1.3 ms" beside sprites that
-   cost 4.9; the sprites are gone, and it is now 17-30 % of those frames. A CPU gate was tried and never closed, since a
-   bubble's lens circle is judged by the shader. Exact form: the near fragments mark the tiles they touch, a compute
-   entry widens them by the blur's reach, and the gather draws those tiles by an indirect draw: none, no gather.
-4. **Neon Lake's sky.** `sky_background` is drawn first over the whole two-sample scene; `basin_prepass` then erases it
-   under the lake. Presets 1, 4 and 6 keep 22, 46 and 60 % of it. The 18 Dec reading ("measured not worth its marking")
-   was taken while the card's clock ramped, and is overturned. Exact form: the lake's opaque core (distance fade of 1)
-   into the depth alone, the sky at the far plane under the depth test, then the prepass as it is, `less_equal`.
-   Waveform's sky went the same way on 18 Dec (-8.3 %). To prove: a faded part of the lake in front of an opaque one.
-5. **The lake's ground.** `basin` is 1,479,366 vertices without an index, drawn by the prepass, the mirrored lines, the
-   surface and the skyline; 40,626 of its 493,122 triangles reach the screen at preset 1 (94,000 at preset 4). Drawn at
-   320 x 180, where no pixel work is left, the scene still costs 0.52 ms (preset 4: 0.65). The core has no indexed draw.
-   Exact form: an index buffer in the core's mesh, and the ground in tiles left out when they are off screen. The
-   mirrored lines also shade every pixel 1.3 times to change under 1 % of them.
-6. **Waveform.** `beads` draws nothing at preset 1 and its run still loads, stores and resolves the scene. A rule for
-   the core: a run whose passes all draw nothing, on a target already cleared, is not opened. The resolve wants the
-   ribbons' rectangle as its scissor. The floor (0.5-1.0 ms) and its pre-pass (0.5-0.6) change about 30 % of the frame,
-   but the rest is dim, not empty, so nothing exact is offered there.
-7. **Extruded Bubble's resolve**, as Waveform's: the rectangle of the glass drawn. A stencil mark was tried on 18 Dec
-   and saved nothing, so this is timed before it is built out.
+2. **Values by name.** `packFrame` walked every field of the record for every pass, copied its name to the heap and
+   looked it up: about 5,600 lookups a frame in Extruded Bubble, 5,900 in Waveform, 1,000 in Neon Lake. No figure showed
+   it, since the record's timer started after it. **Landed:** `planFrame` works the places out once for a program and a
+   record layout, and the frame is a list of copies: 1,109 to 16 us in Night Water, 666 to 21 in Waveform.
+3. **The near blur.** In Night Water the layer held nothing but its clear at every input read from 450 to 1050, and the
+   step still made two mip chains, a clip and a 64-tap gather over the frame. **Landed:** a compute entry lists the 32
+   px tiles the layer's light can reach and the gather draws those by an indirect draw: none, no gather (0.87 ms at
+   input 700). Vulkan, and a layer of whole tiles; otherwise the whole frame as before (`defocus_gather_whole` is the
+   A/B).
+4. **Neon Lake's sky.** `sky_background` was drawn first over the whole scene and erased under the lake. Presets 1, 4
+   and 6 keep 22, 46 and 60 % of it. The 18 Dec reading ("measured not worth its marking") was taken while the card's
+   clock ramped. **Landed:** the land's depth first, then the sky, its body and its shafts' source at the far plane
+   under the depth test, none of them writing depth, so the card drops what the land hides before working on it. The
+   land has covered all it stands before since 5 Nov, so no faded part of it needed proving; land that fades again would
+   show nothing behind it, and a test says so.
+5. **The lake's ground.** `basin` is 1,479,366 vertices drawn by the prepass, the mirrored lines, the surface and the
+   skyline; 40,626 of its 493,122 triangles reach the screen at preset 1. **Landed:** a mesh sent with `weld` keeps its
+   repeated corners once (267,240 here) and is drawn by their places. It costs the GUI thread 8.6 ms when the ground is
+   made, where the plain copy cost 2 and making the ground itself 30. Not tried: leaving out tiles that are off screen.
+6. **Waveform.** `beads` draws nothing at preset 1 and its run still loaded, stored and merged the scene. **Landed** as
+   a rule of the core: a run whose passes all draw nothing, on a target already cleared, is not opened. The ribbon
+   resolve's pass itself is 0.02-0.04 ms of its run, the rest being the run, so bounding it to the ribbons' rectangle
+   could save no more than that.
+7. **Extruded Bubble's resolve**, as Waveform's: 0.04 ms at the most.
 8. **Kelp.** 975,000 leaf and 645,000 rock triangles on screen, most a few pixels. Geometry alone is cheap (0.06 ms each
    at 320 x 180); the shading of quads on their edges is not. Trials, cheapest first: the rock before the leaves; fewer
    rows on far leaves.
-9. **The cube's levels.** The clear glass reads one level (`uProbeLevels - 5`) and its specks level 3.
-   `cube_prefilter` makes every level from the one before in 48 passes, so levels 5 to 8 can go where only clear glass
-   reads it.
-10. **The copied depth.** A capture always makes `capture_depth` and, on a two-sample scene, the nearest depth it is
-    copied from. Only the harness samples it. Exact form: the ability stays and the core makes it when a pass of the
-    program names it as a sampler, as colour resolves already do: no switch, setting or ABI field. The ice's refraction
+9. **The cube's levels.** The clear glass reads one level (`uProbeLevels - 5`) and its specks level 3, while
+   `cube_prefilter` made every level from the one before. **Landed:** the step names the `deepest` level read, a value
+   of the frame; the rest are made once with their texture and held.
+10. **The copied depth.** **Landed:** a capture copies the depth when a pass of the program names it as a sampler, as
+    colour resolves already did: no switch, setting or ABI field. The ice's refraction
     ([N6.8](Design/N6_8_Frost.md)) is its likely first reader and gets it by naming it. A test draws one program that
     reads it and one that does not.
+11. **Merges nobody reads** (found while fixing 6). A run on a multisampled target ended by resolving every attachment
+    the program reads anywhere, though the next run on that target does it again: Kelp's three runs made three such
+    images for nothing, Night Water's and Waveform's three and two. **Landed:** a run resolves what is read before the
+    target's next run, the last run everything (`resolve_every_run` is the A/B: 0.13 ms Night Water, 0.17 Kelp, 0.10
+    Waveform).
 
 ### Looked at and left
 
@@ -152,11 +182,12 @@ makes a step follow what is read or drawn, and the step comes back by itself whe
 What let these stand:
 
 - **A step cannot be empty.** `when` is a flag each mode sets by hand, and it says what exists, not what is drawn.
-  Findings 3, 6 and 7 are the same gap: the core should know that a run draws nothing, or where it draws.
-- **Steps do their whole job whatever is read.** The capture and the cube's levels (9 and 10) ignore who reads them,
-  though colour resolves already ask.
-- **Names at frame time.** Fields, members, meshes and streams are looked up by name while a frame is drawn. They are
-  settled at the build, and that is where the lookup belongs (2).
+  Findings 3, 6 and 7 are the same gap: the core should know that a run draws nothing, or where it draws. It now knows
+  the first for every run and the second for the near blur.
+- **Steps did their whole job whatever is read.** The capture, the cube's levels and a run's resolves (9, 10 and 11)
+  now ask who reads them. A new step asks from the start.
+- **Names at frame time.** Fields and members are now settled at the build (2, and a test keeps it so). Meshes and
+  streams are still found by name while a frame is drawn: few, and microseconds.
 - **`mode_content.cpp` holds seven jobs in 9,800 lines**: parsing, checking, packing, the source, building, syncing and
   recording. Work done once and work done every frame sit side by side and look alike. Split it as the fixes touch it,
   the frame's half first, never as a job of its own.

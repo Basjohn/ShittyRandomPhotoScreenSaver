@@ -85,7 +85,7 @@ From the [waste audit](../Tasks/Vulkan_Waste_Audit.md) of 21 Dec 2026: ten takes
 | Work | Cost a frame |
 | --- | --- |
 | A full-screen copy or clear, a composite, the whole bloom chain | 0.03-0.09 ms each |
-| One more render run on the two-sample scene, even when it draws nothing | about 0.10 ms |
+| One more render run on the two-sample scene | about 0.10 ms, nearly all of it the images it merges for a reader (0.05 each) |
 | A full-screen resolve read per sample (any glass or ribbon over the scene) | 0.15-0.21 ms, whatever the glass covers |
 | Half-resolution light shafts shaded in 2x2 blocks, their two blurs included | 0.23-0.30 ms |
 | 20,000-55,000 instanced sprites | 0.03-0.20 ms |
@@ -102,10 +102,14 @@ a faint reflection, leaves and stones of a few pixels a triangle.
 **Rules**
 
 1. **An empty effect costs nothing.** Its switch says "something is drawn this frame", never "the feature is on" or "a
-   bubble exists". Extruded Bubble's near blur ran empty for more than half of a 12 s take, at 1.1 ms a frame.
+   bubble exists". Extruded Bubble's near blur ran empty for more than half of a 12 s take, at 1.1 ms a frame. The core
+   does not open a run whose passes all draw nothing, but only what a pass declares can tell it: a count of 0, or
+   `when`.
 2. **Bound a full-screen step to the pixels it changes**: tiles that hold something, a rectangle round the shapes, the
-   depth test. A step that reads and rewrites the frame for a twelfth of it pays for all of it.
-3. **The background is drawn last**, at the far plane under the depth test. Waveform's sky after its floor saved 8 %.
+   depth test. A step that reads and rewrites the frame for a twelfth of it pays for all of it. The near blur's list of
+   lit tiles (`defocus_tiles.comp`) is the pattern to copy for a fog, frost or heat layer.
+3. **The background is drawn last**, at the far plane under the depth test, by a shader that writes no depth. Waveform's
+   sky after its floor saved 8 %, Neon Lake's after its land up to a third.
 4. **One look a pixel.** A blend between two looks shades both over its whole range. Ember Drift's glass is nine tenths
    one look, and the other tenth costs it 2.2-6 ms. Make it a choice, or keep the blend to a narrow band.
 5. **Bake what does not move.** Relief, grain, a mirrored sky or a shoreline goes into a tile or map made when its key
@@ -116,15 +120,16 @@ a faint reflection, leaves and stones of a few pixels a triangle.
    highlights stay at full rate.
 7. **Triangles are several pixels across, and drawn front to back.** The card shades four pixels at a time, so a
    two-pixel triangle pays double. Thin the mesh with distance, and leave out what is off screen: Neon Lake builds five
-   to twelve triangles for each one on screen.
-8. **Declare only what is read**: a target's depth copy, mip levels, extra attachments. Each is an image of the frame's
-   size and a pass that fills it.
+   to twelve triangles for each one on screen. Send a mesh whose triangles share corners with `weld`.
+8. **Declare only what is read**: mip levels, extra attachments. Each is an image of the frame's size and a pass that
+   fills it. A capture's depth and a run's merged samples are made by themselves for the pass that names them, and a
+   prefilter step takes the `deepest` level its cube is read at.
 9. **Few passes.** A pass costs a few microseconds before its first pixel. Forty-eight tiny ones for a reflection cube
    cost 0.28 ms for 131,000 pixels in all.
 10. **Reflections and transparency share the scene's.** Read the frame behind, the probe or the light grid that is
     already there. A second mirrored scene, or another transparent layer, is a run and a resolve more.
-11. **Keep the frame record small.** Every field is looked at for every pass, each frame, on the render thread (1.1 ms
-    for Extruded Bubble's 164, until the audit's finding 2 is fixed).
+11. **Keep the frame record small.** Each field a pass reads is copied into its block every frame. That is cheap (16 us
+    for Extruded Bubble's 164) because names are settled when the program is built: never look one up in a frame.
 
 **The check, before the first look goes to the operator:** `tools/visualizer_replay/native_pass_waste.py` on a take with
 the primitive on. Every new pass states its milliseconds beside the share of the picture it changes, at a quiet and at a
