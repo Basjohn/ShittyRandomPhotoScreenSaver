@@ -49,7 +49,7 @@ be byte-equal to the merged one, and the frame must come back the same after the
 - [x] 4 Structure: what makes waste likely or hard to see.
 - [x] 5 Primitives: what a new one must know to be cheap and still look rich (operator, 21 Dec: "look for and document
   anything that a future primitive should be aware of to not be costly while still being visually rewarding").
-- [ ] The ranked list goes to the operator before a fix lands.
+- [x] The ranked list goes to the operator before a fix lands.
 
 ## Findings
 
@@ -65,7 +65,7 @@ Exact means the finished frame can stay byte for byte the same.
 | # | What is wasted | Costs now | Could save | Exact |
 | --- | --- | --- | --- | --- |
 | 1 | Ember Drift and Indie Gogo shade two glass looks at every bubble pixel (Atmosphere 0.4 blends them) | glass 3.7-9.0 ms | 2.2-6 ms, a third to a half of the frame | no: a tenth of the glass changes |
-| 2 | The render thread looks every value up by name for every pass, each frame | processor: 1.3-1.4 ms Extruded Bubble, 1.1 Waveform, 0.5 Neon Lake | nearly all of it | yes |
+| 2 | The render thread looks every value up by name for every pass, each frame | processor: 1.1 ms Extruded Bubble, 0.7 Waveform, 0.36 Neon Lake | nearly all of it | yes |
 | 3 | Extruded Bubble blurs its near layer when nothing is in it (Atmosphere 0: Night Water alone of the shipped presets) | 1.15 ms | 1.1 ms on those frames, part of it on others | yes |
 | 4 | Neon Lake paints its whole sky, then the lake covers most of it | sky 1.48 / 1.74 / 0.75 ms | about 0.9 / 0.7 / 0.1 ms | yes |
 | 5 | Neon Lake builds its whole ground four times a frame, five to twelve triangles for each one on screen, every corner up to six times | 0.5-0.65 ms | about 0.3-0.5 ms | yes |
@@ -86,10 +86,10 @@ Exact means the finished frame can stay byte for byte the same.
    heap and looks it up: about 5,600 lookups a frame in Extruded Bubble (164 fields, 34 blocks), 5,900 in Waveform (247
    fields, 24 blocks), 1,000 in Neon Lake. `pack` then builds a JSON list of every pass that is the same until the
    program changes. No figure showed it: the record's timer starts after it. Timed since 70c84f953
-   (`mesh_buffers_pack_ns`), it is two to four times the whole record, 5-12 % of a processor core at 90 frames a second
-   (two takes each, both on a machine busy with a game: a quiet one will read lower, before and after alike). Exact
-   form: the places worked out once per program and schema (field offset, member offset, kind), the frame then a list of
-   copies.
+   (`mesh_buffers_pack_ns`), it is two to three and a half times the whole record, 3-10 % of a processor core at 90
+   frames a second (`20261221_cpu_quiet*`, two runs each on a quiet machine, within 4 %). Beside a game it read 1.3-1.5,
+   1.1 and 0.5-0.6 ms. Exact form: the places worked out once per program and schema (field offset, member offset,
+   kind), the frame then a list of copies.
 3. **The near blur.** `near_layer` is 1 while any shell or cluster exists. In Night Water the layer held nothing but its
    clear at every input read from 450 to 1050, and the step still made two mip chains, a clip and a 64-tap gather over
    the frame, changing no pixel. The gather's tile skip was dropped on 19 Dec as "at most 1.3 ms" beside sprites that

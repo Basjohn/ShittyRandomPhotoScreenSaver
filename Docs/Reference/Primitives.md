@@ -121,7 +121,7 @@ a faint reflection, leaves and stones of a few pixels a triangle.
    cost 0.28 ms for 131,000 pixels in all.
 10. **Reflections and transparency share the scene's.** Read the frame behind, the probe or the light grid that is
     already there. A second mirrored scene, or another transparent layer, is a run and a resolve more.
-11. **Keep the frame record small.** Every field is looked at for every pass, each frame, on the render thread (1.3 ms
+11. **Keep the frame record small.** Every field is looked at for every pass, each frame, on the render thread (1.1 ms
     for Extruded Bubble's 164, until the audit's finding 2 is fixed).
 
 **The check, before the first look goes to the operator:** `tools/visualizer_replay/native_pass_waste.py` on a take with
