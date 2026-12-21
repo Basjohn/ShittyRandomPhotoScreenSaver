@@ -96,16 +96,20 @@ release-file capture; Diagnostic `faulthandler` is a separate direct fatal plane
 Existing sidecars remain the first destinations for their domains:
 
 - `--perf` → `screensaver_perf.log`, `perf_widgets.log`
-- `--usage` → `screensaver_usage.log`. Each 15 s `[USAGE] sample` line's GPU fields: `gpu_busy_pct` (the saver
-  tree's busiest engine, process-scoped PDH `GPU Engine` counters, for the window), `gpu_engine_sum_pct`,
-  `gpu_clock_mhz` (the NVIDIA graphics clock at the sample's time stamp, read in process through NVML), and
-  `gpu_pdh_3d_system_pct` (the PDH 3D share: the busiest 3D engine summed over every process for the window, one
-  wildcard PDH counter in the same query, what Task Manager's 3D graph shows). Each is `na` without NVML or PDH
-  respectively; the 3D share is also `na` on a query's warming sample (once per 300 s rebuild). The clock is the
-  field to trust: read a % at its clock, since a low clock inflates it. Both PDH figures, the saver's and the
-  system's, under-read OpenGL work by about half against `nvidia-smi` on the RTX 4090 machine (30 Nov), so compare
-  them only within one API; a `gpu_busy_pct` far under the PDH 3D share means another process shares the GPU
-  (`Docs/Historical_Work/Native_Core_Vulkan_Audit.md`, G2).
+- `--usage` → `screensaver_usage.log`. Each 15 s `[USAGE] sample` line's GPU fields: `gpu_busy_pct` (the saver tree's
+  busiest engine, process-scoped PDH `GPU Engine` counters, for the window), `gpu_engine_sum_pct`, `gpu_clock_mhz` (the
+  NVIDIA graphics clock at the sample's time stamp, read in process through NVML), and `gpu_pdh_3d_system_pct` (the PDH
+  3D share: the busiest 3D engine summed over every process for the window, one wildcard PDH counter in the same query,
+  what Task Manager's 3D graph shows), `gpu_nvidia_pct` and `gpu_power_w` (the NVIDIA driver's own load and power for
+  the whole GPU, NVML: the load to judge by, since both PDH figures read about double for a display-wide window on a
+  display). Each is `na` without NVML or PDH respectively; the 3D share is also `na` on a query's warming sample (once
+  per 300 s rebuild). The clock is the field to trust: read a % at its clock, since a low clock inflates it. Both PDH
+  figures, the saver's and the system's, under-read OpenGL work by about half against `nvidia-smi` on the RTX 4090
+  machine (30 Nov), so compare them only within one API; a `gpu_busy_pct` far under the PDH 3D share means another
+  process shares the GPU (`Docs/Historical_Work/Native_Core_Vulkan_Audit.md`, G2).
+- The main log's `[UPSCALER]` lines (always on): an upscaler's start once it settles (ready, or a WARNING with the
+  reason, after which its modes draw Native), and at the displays' end how many frames it drew and how many were
+  enlarged plainly while it started.
 - `--handle-attribution` → `screensaver_usage.log` + `screensaver_handles.log` (Windows helper process; implies
   `--usage`)
 - `--viz` → `screensaver_spotify_vis.log`, `screensaver_spotify_vol.log`

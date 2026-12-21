@@ -305,6 +305,8 @@ class _GpuCollector:
             shared_counter_count=2,
             clock_mhz=1950,
             system_3d_pct=88.5,
+            nvidia_pct=38,
+            power_w=197.5,
         )
 
     def close(self) -> None:
@@ -373,7 +375,7 @@ def test_usage_service_logs_complete_sample_off_submitted_task(caplog):
     assert "uss_main_mb=300.0" in sample
     assert "uss_children_mb=60.0" in sample
     assert "gpu_busy_pct=67.0" in sample
-    assert "gpu_engine_sum_pct=71.0 gpu_clock_mhz=1950 gpu_pdh_3d_system_pct=88.5 vram_supported=1" in sample
+    assert "gpu_engine_sum_pct=71.0 gpu_clock_mhz=1950 gpu_pdh_3d_system_pct=88.5 gpu_nvidia_pct=38 gpu_power_w=197.5 vram_supported=1" in sample
     assert "gpu_query_generation=7" in sample
     assert "gpu_engine_counters=12" in sample
     assert "gpu_dedicated_counters=2" in sample
@@ -679,6 +681,16 @@ class _FakeNvml:
         clock._obj.value = self.clocks[device.value - 1]
         return 0
 
+    def nvmlDeviceGetUtilizationRates(self, device, use):
+        use._obj.gpu, use._obj.memory = (3, 38)[device.value - 1], 7
+        return 0
+
+    def nvmlDeviceGetPowerUsage(self, device, milliwatts):
+        if self.fail:
+            return 3                                  # NVML_ERROR_NOT_SUPPORTED
+        milliwatts._obj.value = 197500
+        return 0
+
     def nvmlShutdown(self):
         self.shutdowns += 1
         return 0
@@ -695,6 +707,22 @@ def test_nvml_clock_reads_the_highest_device_clock_and_restarts_after_close():
     reader.close()
     assert lib.shutdowns == 1 and reader.state == "new"
     assert reader.read_mhz() == 2775 and loads == ["nvml.dll", "nvml.dll"]
+
+
+def test_the_drivers_own_load_and_power_reach_the_sample_beside_the_clock():
+    """The Windows counter reads about double for a display-wide window on a display; this is what to judge by."""
+    from core.performance.nvml_clock import NvmlGraphicsClock
+
+    lib = _FakeNvml([210, 2775])
+    reader = NvmlGraphicsClock(library_paths=("nvml.dll",), loader=lambda _path: lib)
+    assert reader.read_load() == (None, None)          # the clock read starts the library, never this one
+    collector = WindowsGpuUsageCollector(refresh_seconds=300.0, clock_reader=reader)
+    collector._pdh = None
+    sample = collector.collect((100,))
+    assert (sample.clock_mhz, sample.nvidia_pct, sample.power_w) == (2775, 38, 197.5)
+    lib.fail = True
+    sample = collector.collect((100,))
+    assert (sample.nvidia_pct, sample.power_w) == (38, None)            # a card that hides its power keeps its load
 
 
 def test_nvml_absence_and_read_failures_are_logged_once(caplog, tmp_path):

@@ -1,10 +1,15 @@
-"""The NVIDIA GPU's current graphics clock, read in process through NVML (``nvml.dll``) for ``--usage``.
+"""The NVIDIA GPU's current graphics clock, load and power, read in process through NVML (``nvml.dll``) for ``--usage``.
 
 Task Manager's and PDH's GPU % is busy time at whatever clock the power governor picked, so the same frame's work
 reads 80 % at a low idle clock and 12 % once other load raises it (Native_Core_Vulkan_Audit.md, G2). The usage sample
 records the clock beside the % so a reading can be put back on one scale. NVML is the library ``nvidia-smi`` itself
 wraps; one ``nvmlDeviceGetClockInfo`` call costs microseconds (ctypes releases the GIL), where spawning
 ``nvidia-smi`` costs tens of milliseconds a sample.
+
+The load and power are the driver's own (what ``nvidia-smi`` prints), for the whole GPU. They stand beside the Windows
+counter because that one counts more than work once a display-wide window is really on a display: Kelp Cathedral at 4K
+read 70-75 % there and 24 % hidden, while the driver read 38 and 37 % and the frame's own GPU time was 3.8 ms both ways
+(21 Dec).
 
 Absence (no NVIDIA driver, another vendor, a non-Windows host without the library) is found once, logged once, and
 every later read returns ``None`` without trying again. A read that fails after a good start (a driver reset) returns
@@ -24,6 +29,10 @@ logger = get_logger(__name__)
 _NVML_SUCCESS = 0
 _NVML_CLOCK_GRAPHICS = 0
 _MAX_DEVICES = 16
+
+
+class _NvmlUtilization(ctypes.Structure):
+    _fields_ = [("gpu", ctypes.c_uint), ("memory", ctypes.c_uint)]
 
 
 def default_library_paths() -> tuple[str, ...]:
@@ -130,6 +139,24 @@ class NvmlGraphicsClock:
         if best is None and not self._read_failure_logged:
             self._read_failure_logged = True
             logger.info("[USAGE] gpu_clock read_failed code=%s (na until it reads again; logged once)", failed_code)
+        return best
+
+    def read_load(self) -> tuple[int | None, float | None]:
+        """The busiest device's load in percent and its power draw in watts, each ``None`` where it cannot be read.
+        Follows a ``read_mhz`` of the same sample, which starts the reader and logs its absence or failure."""
+        if self._state != "ok" or self._lib is None:
+            return None, None
+        best: tuple[int | None, float | None] = (None, None)
+        for device in self._devices:
+            use, milliwatts = _NvmlUtilization(), ctypes.c_uint(0)
+            try:
+                if int(self._lib.nvmlDeviceGetUtilizationRates(device, ctypes.byref(use))) != _NVML_SUCCESS:
+                    continue
+                powered = int(self._lib.nvmlDeviceGetPowerUsage(device, ctypes.byref(milliwatts))) == _NVML_SUCCESS
+            except Exception:
+                continue
+            if best[0] is None or int(use.gpu) > best[0]:
+                best = int(use.gpu), (int(milliwatts.value) / 1000.0 if powered else None)
         return best
 
     def close(self) -> None:

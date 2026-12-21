@@ -90,6 +90,10 @@ class GpuUsageSnapshot:
     # stamp (NVML), and the busiest 3D engine's utilisation summed over every process for the window (PDH wildcard).
     clock_mhz: int | None = None
     system_3d_pct: float | None = None
+    # The NVIDIA driver's own load and power for the whole GPU at the time stamp: the Windows counters above read about
+    # double for a display-wide window on a display (``nvml_clock``).
+    nvidia_pct: int | None = None
+    power_w: float | None = None
 
 
 def system_3d_engine_pct(readings: Mapping[str, float]) -> float | None:
@@ -527,6 +531,7 @@ class WindowsGpuUsageCollector:
 
             clock_reader = NvmlGraphicsClock()
         self._clock_reader = clock_reader
+        self._load: tuple[int | None, float | None] = (None, None)     # the sample's NVIDIA load and power
         try:
             import win32pdh
 
@@ -571,6 +576,10 @@ class WindowsGpuUsageCollector:
             logger.warning("[USAGE] gpu_clock reader raised; gpu_clock_mhz=na for this session", exc_info=True)
             self._clock_reader = None
             return None
+
+    def _read_load(self) -> tuple[int | None, float | None]:
+        read = getattr(self._clock_reader, "read_load", None)
+        return (None, None) if read is None else read()
 
     def _system_3d_pct(self) -> float | None:
         counter = self._system_engine_counter
@@ -698,11 +707,14 @@ class WindowsGpuUsageCollector:
             shared_counter_count=len(self._shared_counters),
             clock_mhz=clock_mhz,
             system_3d_pct=system_3d_pct,
+            nvidia_pct=self._load[0],
+            power_w=self._load[1],
         )
 
     def collect(self, pids: Iterable[int]) -> GpuUsageSnapshot:
         normalized_pids = tuple(sorted({int(pid) for pid in pids if int(pid) > 0}))
         clock_mhz = self._read_clock()          # an instant, not a rate: read on every sample, warming included
+        self._load = self._read_load()
         if self._pdh is None:
             return self._snapshot(False, False, "unsupported", clock_mhz=clock_mhz)
 
@@ -1018,7 +1030,7 @@ class UsageTelemetryService:
                 "gpu_status=%s gpu_query_generation=%d gpu_engine_counters=%d "
                 "gpu_dedicated_counters=%d gpu_shared_counters=%d "
                 "gpu_pdh_counters_total=%d gpu_busy_pct=%s gpu_engine_sum_pct=%s "
-                "gpu_clock_mhz=%s gpu_pdh_3d_system_pct=%s "
+                "gpu_clock_mhz=%s gpu_pdh_3d_system_pct=%s gpu_nvidia_pct=%s gpu_power_w=%s "
                 "vram_supported=%d vram_dedicated_mb=%s vram_shared_mb=%s "
                 "tracked_resources=%s tracked_known_bytes=%s "
                 "cpu_cache_resources=%s cpu_cache_bytes=%s "
@@ -1082,6 +1094,8 @@ class UsageTelemetryService:
                 _fmt(gpu.engine_sum_pct),
                 _fmt(gpu.clock_mhz),
                 _fmt(gpu.system_3d_pct),
+                _fmt(gpu.nvidia_pct),
+                _fmt(gpu.power_w),
                 int(gpu.vram_supported),
                 _fmt(gpu.vram_dedicated_mb),
                 _fmt(gpu.vram_shared_mb),

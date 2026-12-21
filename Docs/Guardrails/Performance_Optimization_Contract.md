@@ -28,16 +28,21 @@ overlay repaint machinery. These ideas were tested or rejected for architecture/
 The prohibition on a Python-driven Vulkan/D3D port remains: rendering belongs to the compiled native core. Keep
 diagnostic deep traces opt-in and outside normal frame work.
 
-**Vulkan lossy-optimisation policy (operator override 1 Dec; VRS/quality-UX refinement 4 Dec 2026):** the earlier DLSS/FSR prohibition is withdrawn now that the native Vulkan core is in use, and Render Method (Native | DLSS | FSR) is accepted for Extruded Bubble's whole scene ([Upscalers guide](../Guides/Upscalers_DLSS_FSR.md) owns placement and proof); temporal reconstruction was not the initial lossy route. First remove avoidable exact work and allocation/resource churn. Then, where a measured
-4K pass is fragment-shader-heavy and spatially smooth, test **Variable Rate Shading before temporal reconstruction
-or blanket render scaling**, following `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6. VRS is
-still a lossy fidelity change: sharp lines, dots, particles, silhouettes, UI/text and other high-frequency content
-remain 1x1 unless new evidence and operator review explicitly reopen them.
+**Vulkan lossy-optimisation policy (operator override 1 Dec; VRS/quality-UX refinement 4 Dec 2026):** the earlier
+DLSS/FSR prohibition is withdrawn now that the native Vulkan core is in use, and Render Method (Native | DLSS | FSR) is
+accepted for Extruded Bubble's whole scene ([Upscalers guide](../Guides/Upscalers_DLSS_FSR.md) owns placement and
+proof); temporal reconstruction was not the initial lossy route. First remove avoidable exact work and
+allocation/resource churn. Then, where a measured 4K pass is fragment-shader-heavy and spatially smooth, test **Variable
+Rate Shading before temporal reconstruction or blanket render scaling**, following
+`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6. VRS is still a lossy fidelity change: sharp lines,
+dots, particles, silhouettes, UI/text and other high-frequency content remain 1x1 unless new evidence and operator
+review explicitly reopen them.
 
 For one scene input, **Native/MSAA and DLSS/FSR reconstruction are mutually exclusive render methods**, not additive
 quality switches. Do not feed a conventional resolved MSAA scene into DLSS/FSR merely because both features are
-available. VRS may coexist with a render method only after that exact combination is separately admitted for the
-mode. No two lossy mechanisms are stacked by a default without combination proof. Placement and proof live in the [Upscalers guide](../Guides/Upscalers_DLSS_FSR.md); the user-facing design in `Docs/Future_Work/Scene3D_Quality_Architecture.md`.
+available. VRS may coexist with a render method only after that exact combination is separately admitted for the mode.
+No two lossy mechanisms are stacked by a default without combination proof. Placement and proof live in the [Upscalers
+guide](../Guides/Upscalers_DLSS_FSR.md); the user-facing design in `Docs/Future_Work/Scene3D_Quality_Architecture.md`.
 
 **Frame Generation is out of scope** for the current quality architecture: do not propose it for continuously reactive
 Visualizers or cheap short-lived transitions without a newly measured problem and explicit operator reopening.
@@ -365,7 +370,12 @@ without the windows and a `post_lifecycle_2s` poisoning line.
       available" instead of blocking its callers (`tests/test_process_supervisor_availability.py`).
 - [ ] **GPU cost across graphics APIs:** compare Vulkan with OpenGL only by `nvidia-smi`'s utilisation at its clock, or
       by each API against itself. Windows' GPU engine counters (Task Manager, `gpu_busy_pct`, `--process-samples`) read
-      OpenGL at about half of its real GPU time on the RTX 4090 machine, and Vulkan correctly.
+      OpenGL at about half of its real GPU time on the RTX 4090 machine.
+- [ ] **The Windows counter doubles a display-wide Vulkan window that is really on a display (21 Dec):** Kelp Cathedral
+      Soft Focus at 4K read `gpu_busy_pct` 70-75 visible and 23-24 hidden, while the driver read 38 and 37 % (197 W at
+      2745 MHz, 175 W at 2528) and `gpu_frame` 3.83 and 3.84 ms. As a card both agree (39 and 37 %). Judge load by
+      `gpu_nvidia_pct` at `gpu_clock_mhz` with `gpu_power_w`, and by `gpu_frame`; never turn `gpu_busy_pct` into
+      milliseconds.
 - [ ] **A GPU percentage needs its clock:** the driver lowers the clock on a quiet machine, so the same frame reads 80 %
       there and far less once other load raises it. Compare milliseconds a frame at a named clock, never bare
       percentages.
