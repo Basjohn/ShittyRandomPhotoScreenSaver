@@ -6,6 +6,7 @@ and installed taskbar icon acceptance remain operator-visible Windows checks.
 from __future__ import annotations
 
 import pytest
+from PySide6.QtCore import Qt
 
 from core.settings.defaults import get_default_settings
 from core.settings.framed_camera import spec_for_mode
@@ -55,6 +56,32 @@ def test_studio_keyboard_uses_production_framed_flight_geometry(mode):
     assert len(second[spec.key("camera_position")]) == 3
     assert second[spec.key("camera_position")] != first[spec.key("camera_position")]
     assert spec.key("camera_fov") not in second  # flight never edits lens/FOV
+
+
+@pytest.mark.parametrize("mode", ["extruded_bubble", "waveform_ribbon", "shockwave_grid"])
+@pytest.mark.parametrize("held, shifted", [("q", False), ("e", False), ("a", False), ("d", False), ("a", True),
+                                           ("d", True), ("w", True), ("sq", True), ("wd", False)])
+def test_a_held_key_moves_the_studios_camera_as_it_moves_the_savers(qt_app, mode, held, shifted):
+    """Q and E turned opposite ways, and Shift with A or D strafed in the Studio where the saver looks round."""
+    from types import SimpleNamespace
+
+    from rendering.runtime_input import RuntimeInputOwner
+    from widgets.spotify_visualizer import view_orbit
+
+    values = dict(get_default_settings()["widgets"]["spotify_visualizer"])
+    studio = make_flight(mode, values, frozenset(held), shifted, 1000.0)
+    owner = RuntimeInputOwner(interaction_mode_provider=lambda: True)
+    try:
+        owner._framed_flight_held.update(getattr(Qt.Key, f"Key_{key.upper()}") for key in held)
+        owner._framed_shift = shifted
+        host = SimpleNamespace(**{f"_{key}": value for key, value in values.items()})
+        view_orbit.set_framed_flight_rates(host, mode, *owner._framed_flight_rates(), 1000.0)
+    finally:
+        owner.cleanup()
+        owner.deleteLater()
+    saver = getattr(host, view_orbit._FLIGHT)
+    for name in ("turn_rate", "tilt_rate", "strafe", "travel"):
+        assert getattr(studio, name) == pytest.approx(getattr(saver, name)), name
 
 
 def test_no_studio_navigation_clocks_or_widgets_in_runtime_target_module():

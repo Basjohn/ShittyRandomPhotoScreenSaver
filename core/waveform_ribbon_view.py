@@ -38,6 +38,8 @@ AXIAL_RATIO = (.5, 2.)
 #: drawn ribbon would run off). By the share of the camera's sideways direction lying along them, |cos turn|: all of it
 #: to 35 degrees and a little past, none from 65.
 AXIAL_ACROSS = (.42, .81)
+#: The widest card a turned view is drawn on as authored (width over height); see ``wide_card_pose``.
+WIDE_ASPECT = 16./9.
 
 
 def axial_w_row(matrix, rest=AXIAL_REST):
@@ -284,6 +286,27 @@ def raised_pose(axes,eye,degrees):
             tuple(float(v) for v in pivot+turned(np.asarray(eye,float)-pivot)))
 
 
+def wide_card_pose(axes,eye,aspect):
+    """The pose turned back towards the ribbons on a card wider than ``WIDE_ASPECT``, so they climb about
+    as much of its height as on that one: seen at a slant they rise a fixed share of the width, and on a wide card left
+    through the top. Zooming out cannot help, the slant stays. Nearly all of it to 30 degrees, less from there (at 45 a
+    very wide card's still climb most of twice as far) and gone looking along the ribbons, so an orbit never turns twice
+    as fast as it is asked to; the back as the front. A view square to them, and any narrower card, keep the pose itself.
+    The music's own view (``heard_view``) turns with it: it is sized to what the card shows."""
+    back=axes[6:9]
+    if aspect<=WIDE_ASPECT or not back[0]:
+        return axes,eye
+    yaw=math.atan2(back[0],back[2]);aside=math.atan2(abs(back[0]),abs(back[2]))
+    eased=math.atan(math.tan(aside)*WIDE_ASPECT/aspect) if aside<math.pi/2.-1e-9 else aside
+    turn=(eased-aside)*(1.-math.sin(yaw)**4)*math.copysign(1.,yaw)*math.copysign(1.,back[2])
+    c,s=math.cos(turn),math.sin(turn)
+    def turned(v):
+        return v[0]*c+v[2]*s,v[1],v[2]*c-v[0]*s
+    pivot=SPEC.pivot
+    return (tuple(v for i in (0,3,6) for v in turned(axes[i:i+3])),
+            tuple(p+v for p,v in zip(pivot,turned([e-p for e,p in zip(eye,pivot)]))))
+
+
 def _shift_up(axes):
     """The up Frame Shift moves along: the camera's own to FRONT_YAW either side; further round it stays with the scene.
     The view then turns about the middle of the ribbons and what they throw on the floor before them, not about the
@@ -338,7 +361,7 @@ def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.,heard=F
     Perspective is the only projection (Orthographic retired 5 Nov 2026); ``lens`` is the tangent pair."""
     fov=float(parameters['waveform_ribbon_camera_fov'])
     axes,eye,_=fc.resolve_camera_frame(SPEC,parameters)
-    axes,eye=raised_pose(axes,eye,parameters[RAISE_KEY])
+    axes,eye=wide_card_pose(*raised_pose(axes,eye,parameters[RAISE_KEY]),aspect)
     tangents=fc.viewport_tangents(fov,aspect,aperture_scale,SPEC.fov_range)
     shift=min(max(float(parameters[SHIFT_KEY]),SHIFT_RANGE[0]),SHIFT_RANGE[1])
     pan=float(parameters[PAN_KEY]);held=axes[3:6] if heard or not shift else _shift_up(axes)

@@ -73,7 +73,9 @@ transparent frame:
 **Placement by numbers (19 Dec, 4K, RTX 4090; per-pass `native_stream_cost.py --scale 4k`):**
 
 - **Waveform Ribbon:** the whole frame is 0.93 ms median (`20261219_waveform_cost_4k`, the sky-behind-floor take), less
-  than one DLSS evaluate. No placement pays; none is made.
+  than one DLSS evaluate. No placement pays; none is made. **Measured again with cloth and a cast shadow** (21 Dec,
+  `waveform_ribbon/cost/20261221_shadow_4k`): 1.59 ms at 4K against 0.92 at DLSS Quality's input size, 0.67 saved for an
+  evaluate of 0.94.
 - **Extruded Bubble, Kelp Habitat off** (the 18 Dec takes): the opaque scene run is 0.74 ms (sparse take) to 2.73 ms
   (near gate) after the defocus cull. DLSS Quality on it nets +0.59 ms at best and loses 0.52 ms on the sparse take; FSR
   Quality nets +1.0 ms at best.

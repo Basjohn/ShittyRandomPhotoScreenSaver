@@ -135,6 +135,23 @@ def cloth_mirrored(recipe) -> bool:
     return recipe.cloth and recipe.floor.reflects
 
 
+def light_mirrored(recipe, beads=()) -> bool:
+    """Whether the floor reflects light that is not cloth: ribbons of light, mist, strands, sparks or a Bead (``beads``:
+    one may still be fading out). Cloth has a mirror image of its own; where it stands alone the reflected light is black,
+    and its passes were half of a frame with a polished floor."""
+    return recipe.floor.reflects and not (recipe.cloth_alone and recipe.fog is None and recipe.strays is None
+                                          and recipe.sparks is None and not recipe.bead.enabled and not len(beads))
+
+
+def floor_light_pass(size, recipe, beads=()) -> tuple[int, tuple[int, int] | None]:
+    """(``uSpecMode`` of the floor's full pass, its pre-pass's size or None): 0 the reflected light inline, 2 read from the
+    pre-pass, 3 none of it."""
+    if recipe.floor.reflects and not light_mirrored(recipe, beads):
+        return 3, None
+    prepass = floor_prepass_size(size, recipe.floor)
+    return (0 if prepass is None else 2), prepass
+
+
 def cloth_mirror_size(size) -> tuple[int, int]:
     """The size of the floor's mirror image of the cloth, for a scene of ``size``: as sharp as the scene on a small card,
     and at most 720 rows of it."""
@@ -206,9 +223,8 @@ def _held(span, reach):
     return tuple(min(max(edge, -reach), reach) for edge in span)
 
 
-#: The widest a key light's shadow edge may get, in texels of its map (``light_view_glsl``: read through its levels),
-#: and the places read across it.
-SHADOW_SOFTEST, SHADOW_TAPS = 96., 8
+#: The widest a key light's shadow edge may get, in texels of its map (``light_view_glsl``: read through its levels).
+SHADOW_SOFTEST = 96.
 
 
 def shadow_reach(key, main, transverse, side, gone=math.inf):
@@ -234,7 +250,7 @@ def shadow_values(recipe, box) -> tuple[dict, dict]:
     fit = fit_light(key.direction, box_corners(*box), key.map_size, block=block, on_floor=True)
     side = -1. if recipe.flow.direction < 0. else 1.
     return ({'uShadowLight': fit.place,
-             'uShadowRead': (key.softness/fit.texel, SHADOW_SOFTEST, float(SHADOW_TAPS), 0.)},
+             'uShadowRead': (key.softness/fit.texel, SHADOW_SOFTEST, min(key.shadow, .98), key.layers)},
             {'uShadow': (key.shadow, side, recipe.material.path_cap, key.softness/fit.texel)})
 
 
@@ -318,8 +334,8 @@ def sky_values(fog_uniforms, *, backdrop, reflection, size) -> dict:
 
 
 def floor_values(recipe, *, mvp, eye, view, size, flat=False, lit, give_span=None, field=None, fog_uniforms=None,
-                 mist_off=False) -> dict:
-    """The floor's members for its full pass (``uSpecMode`` 0 inline, or 2 reading its pre-pass: ``floor_prepass``).
+                 mist_off=False, beads=()) -> dict:
+    """The floor's members for its full pass (``uSpecMode``: ``floor_light_pass``).
     ``lit``: the fog volume lights it (``field``: ``field_receiver_values``, ``fog_uniforms``: the camera volume's
     receiver uniforms); ``give_span``: the yielding floor's ``uFloorGive`` or None."""
     floor, environment = recipe.floor, recipe.environment
@@ -363,8 +379,7 @@ def floor_values(recipe, *, mvp, eye, view, size, flat=False, lit, give_span=Non
         u['uFogRange'] = fog_uniforms['uFogRange']
     else:
         u['uFogRange'] = FOG_OFF['uFogRange']
-    prepass = None if flat else floor_prepass_size(size, floor)
-    u['uSpecMode'] = 0 if prepass is None else 2
+    u['uSpecMode'] = 0 if flat else floor_light_pass(size, recipe, beads)[0]
     return u
 
 
@@ -373,6 +388,6 @@ def floor_prepass(values, size) -> dict:
     return {**values, 'uSpecMode': 1, 'uViewport': tuple(size)}
 
 
-__all__ = ["HISTORY_X_MIRROR", "capped", "field_receiver_values", "floor_prepass", "floor_prepass_size",
+__all__ = ["HISTORY_X_MIRROR", "capped", "field_receiver_values", "floor_light_pass", "floor_prepass", "floor_prepass_size",
            "floor_values", "fog_focus", "fog_grid", "frame_geometry", "history_grade", "history_mist", "history_mvp",
            "bead_view_size", "cloth_mirror_size", "cloth_mirrored", "medium_values", "reflection_size", "shadow_values", "sky_values"]

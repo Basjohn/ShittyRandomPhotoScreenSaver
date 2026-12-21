@@ -1150,10 +1150,12 @@ void main() {
 }
 """
 
+#: Each stage as written, before its uniforms are one block (``extruded_bubble_shelf`` builds its own family of them).
+HABITAT_SOURCES = {"rock_vertex": ROCK_VERTEX, "stem_vertex": STEM_VERTEX, "leaf_vertex": LEAF_VERTEX,
+                   "near_vertex": NEAR_VERTEX,
+                   "rock": ROCK_FRAGMENT, "stem": STEM_FRAGMENT, "leaf": LEAF_FRAGMENT, "near": NEAR_FRAGMENT}
 _FAMILY, HABITAT_BLOCK = portable_family(
-    {"rock_vertex": ROCK_VERTEX, "stem_vertex": STEM_VERTEX, "leaf_vertex": LEAF_VERTEX,
-     "near_vertex": NEAR_VERTEX,
-     "rock": ROCK_FRAGMENT, "stem": STEM_FRAGMENT, "leaf": LEAF_FRAGMENT, "near": NEAR_FRAGMENT},
+    HABITAT_SOURCES,
     (("rock_vertex", ("rock",)), ("stem_vertex", ("stem",)), ("leaf_vertex", ("leaf",)), ("near_vertex", ("near",))),
     block="EbHabitat", samplers=EB_SAMPLERS)
 # The module's own texts are the converted ones, as the program module's are.
@@ -1165,7 +1167,7 @@ HABITAT_COMPUTE = {"ground": GROUND_COMPUTE, "plants": PLANTS_COMPUTE, "shade_co
                    "shade_sweep": SHADE_SWEEP_COMPUTE,
                    "relief": RELIEF_COMPUTE}
 
-__all__ = ["EDGES_FRAGMENT", "EDGES_VERTEX", "GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "PLANTS", "SHADE", "SHADE_COUNT",
+__all__ = ["EDGES_FRAGMENT", "EDGES_VERTEX", "GROUND", "GROUND_NODES", "HABITAT_BLOCK", "HABITAT_COMPUTE", "HABITAT_DRAWS", "HABITAT_SOURCES", "PLANTS", "SHADE", "SHADE_COUNT",
            "SHADE_GRID_GLSL", "SHADE_SIZE",
            "STEMS", "STEM_LEAVES", "TUFTS", "TUFT_LEAVES", "buffer_bytes", "ground_rows", "ground_vertices",
            "leaf_vertices", "near_strips", "near_vertices", "shade_groups", "stem_vertices", "tuft_strips"]

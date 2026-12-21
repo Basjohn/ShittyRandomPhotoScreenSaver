@@ -229,13 +229,14 @@ def main(argv: list[str] | None = None) -> int:
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
 
     disable_per_call_gl_error_checking()
-    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
+    from rendering.quick.bootstrap import configure_quick_graphics
+    from tools.tool_backend import start_tool_backend
 
     configure_quick_graphics(reason="expanded-display-styles-evidence")   # the product's default backend, Vulkan
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["expanded-display-styles-evidence"])
-    start_quick_backend()                     # before any window; the hidden host is the native core's, never shown
+    start_tool_backend()                     # before any window; the hidden host is the native core's, never shown
     destination = artifact_paths.evidence_dir("visualizers/shared", "expanded_display_styles", args.label)
     from PIL import Image
 

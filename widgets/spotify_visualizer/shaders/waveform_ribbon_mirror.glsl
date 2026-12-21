@@ -396,6 +396,9 @@ vec3 ribbonLightWhole(out vec3 net) {
 }
 vec3 ribbonLight(out vec3 net) { return ribbonLightWhole(net)*weaveLightOutline(acrossClamped()); }
 
+// How far a thread's gleam is spread over its neighbours even close by: at none of it lit cloth was a comb of bright and
+// black lines.
+const float THREADS_BLEND=0.6;
 vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave's even average, 1 as woven
     vec3 to=normalize(uEye-vWorld), light=-uKeyWay, n=normalize(vNormal);
     if(dot(uKey,uKey)<=0.0) return dye;
@@ -405,7 +408,7 @@ vec3 weaveLit(float across, vec3 dye, float threads) {   // threads: 0 the weave
     over/=max(length(over),1e-4);
     if(facingViewer()<0.0) n=-n;
     vec3 along=cross(over,n);
-    float x=weaveAcross(across), w=max(fwidth(x),1e-4), whole=mix(1.0,smoothstep(0.15,0.45,w),threads);
+    float x=weaveAcross(across), w=max(fwidth(x),1e-4), whole=mix(1.0,mix(THREADS_BLEND,1.0,smoothstep(0.15,0.45,w)),threads);
     // A thread's own roundness, brought back to flat at the middle of the space beside it: held at its edge's lean all the
     // way there, it met the next thread's opposite lean in one step, a jagged line along every thread.
     float s=(fract(x)-0.5)/STRAND_HALF, held=sign(s)*min(abs(s),(0.5/STRAND_HALF-abs(s))/(0.5/STRAND_HALF-1.0))*(1.0-whole);
@@ -448,33 +451,53 @@ vec2 lightDisc(int i, int n, float turn) {
 
 // What a see-through caster writes: `opacity` of the light it stops, standing `height` above what receives it.
 vec4 lightThrough(float opacity, float height) { return vec4(opacity*height,opacity,0.0,opacity); }
-// The same of a caster with a fine pattern in it: `more` is how much more light than `opacity` leaves gets through here
-// (less where negative; none on the whole). Read by lightThreads, sharper than the shadow's own edge.
+// What a caster writes that makes ONE shadow with the others (lightSheetsLeft): `sheets` of them, less than 1 where it lets
+// some light by, more where it is thicker, standing `height` above what receives it. `more`: its fine pattern, how much
+// more light than its own shade leaves gets through here (less where negative; none on the whole), read by lightThreads
+// sharper than the shadow's own edge.
 const float SHADOW_HATCH_BLUR=0.3;
-vec4 lightThreaded(float opacity, float height, float more) {
-    return vec4(opacity*height,opacity,more/max(1.0-opacity,0.05),opacity);
-}
-// The light left at a place (1 all of it), and its blur in texels. `spread`: how many texels wide a caster's edge gets
-// for each unit of its height; `softest`: the widest it may get. The caster's height is found over that widest disc
-// first; then the light is read as wide as that height makes it, from the mip chain, a few taps to round its squares.
-// Never narrower than LEAST texels: an edge lying on the receiver showed the map's own steps.
+vec4 lightSheet(float sheets, float height, float more) { return vec4(sheets*height,sheets,more,min(sheets,1.0)); }
+// The light left at a place (1 all of it) behind such casters, and its blur in texels. One sheet stops `stops` of the
+// light; each more behind it adds `layers` of what it would stop alone. At 1 they darken as panes of glass do and every
+// one's outline shows inside the shadow; at 0 they shade as one. `spread`: how many texels wide a caster's edge gets for
+// each unit of its height, near the receiver; `softest`: the widest it may get, reached gently, or the shadow of
+// something high above lost its shape. Over that widest disc first: the casters' height, how many lie over each other
+// (so a fold inside the shadow is a soft tone, with no edge of its own) and how nearly they close (a small gap shut in by
+// them all round is no hole in the shadow: CLOSED, from where it begins to fill to where it is full). Then the outline,
+// read as wide as that height makes it, from the mip chain, a few taps to round its squares. Never narrower than LEAST
+// texels: an edge lying on the receiver showed the map's own steps.
+const int WIDE_TAPS=5;
+// Near the receiver each sheet counts for more, so a shadow is darkest where they gather and nearly touch: this many
+// times `layers`, down to once where the edge has grown to that share of its widest.
+const float NEAR_LAYERS=3.0, NEAR_SHARE=0.6;
+const vec2 CLOSED=vec2(0.5,1.0);
 const float LEAST=3.0;
-float lightThroughLeft(sampler2D map, vec2 uv, float spread, float softest, int taps, float turn, out float blur) {
+// How much of its shade a caster has lost where its edge is as wide as it gets: deep at a contact, light far off.
+const float HIGH_LIGHTER=0.4;
+float lightSheetsLeft(sampler2D map, vec2 uv, float spread, float softest, float stops, float layers, int taps,
+                      out float blur) {
     vec2 texels=vec2(textureSize(map,0));
     blur=0.0;
     float cover=lightCover(uv,texels);
     if(cover<=0.0) return 1.0;
     float wide=max(log2(max(softest,1.0))-1.0,0.0);
-    vec2 stood=textureLod(map,uv,wide).rg;
+    vec3 stood=vec3(0.0);
+    for(int i=0;i<WIDE_TAPS;i++)
+        stood+=textureLod(map,uv+lightDisc(i,WIDE_TAPS,0.0)*0.35*softest/texels,wide).rga;
+    stood/=float(WIDE_TAPS);
     if(stood.g<=1e-5) return 1.0;
-    blur=clamp(spread*stood.r/stood.g,0.0,softest);
+    blur=softest*(1.0-exp(-spread*stood.r/(stood.g*softest)));
+    stops*=1.0-HIGH_LIGHTER*blur/softest;
+    layers=mix(min(NEAR_LAYERS*layers,1.0),layers,smoothstep(0.0,NEAR_SHARE,blur/softest));
     float level=max(log2(max(blur,1.0))-1.0,0.0);
-    vec2 radius=(taps>1?max(0.5*blur,LEAST):0.0)/texels;
-    float left=0.0;
-    for(int i=0;i<taps;i++) left+=textureLod(map,uv+(taps>1?lightDisc(i,taps,turn)*radius:vec2(0.0)),level).a;
-    return mix(1.0,left/float(taps),cover);
+    vec2 radius=max(0.5*blur,LEAST)/texels;
+    float left=0.0, around=1.0-stood.b;
+    for(int i=0;i<taps;i++) left+=textureLod(map,uv+lightDisc(i,taps,0.0)*radius,level).a;
+    float shaded=1.0-left/float(taps)*(1.0-smoothstep(CLOSED.x,CLOSED.y,around));
+    float more=max(stood.g/max(around,1e-4)-1.0,0.0);
+    return 1.0-cover*shaded*(1.0-pow(1.0-stops,1.0+layers*more));
 }
-// What the casters' patterns make of the light left there, `blur` the one lightThroughLeft found.
+// What the casters' patterns make of the light left there, `blur` the one lightSheetsLeft found.
 float lightThreads(sampler2D map, vec2 uv, float blur, int taps, float turn) {
     vec2 texels=vec2(textureSize(map,0));
     if(lightCover(uv,texels)<=0.0) return 1.0;

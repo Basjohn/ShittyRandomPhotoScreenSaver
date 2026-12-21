@@ -52,6 +52,44 @@ def test_the_back_is_the_front_mirrored(degrees):
     assert mist_away(back_back) == pytest.approx((x, -z), abs=1e-9)
 
 
+def _yaw(degrees, aspect):
+    from core.waveform_ribbon_view import SPEC
+
+    _, _, eye, _ = physical_view({**turned(degrees), RAISE_KEY: 60.}, aspect)
+    return np.degrees(np.arctan2(eye[0]-SPEC.pivot[0], eye[2]-SPEC.pivot[2]))
+
+
+def _climb(degrees, aspect):
+    """How far the ribbons' line rises across the frame, in shares of its half height."""
+    from core.waveform_ribbon_view import SPEC
+
+    view, projection, _, _ = physical_view({**turned(degrees), RAISE_KEY: 60.}, aspect)
+    ends = (projection@view@np.array([[x, SPEC.pivot[1], SPEC.pivot[2], 1.] for x in (-1., 1.)]).T).T
+    ends = ends[:, :2]/ends[:, 3:]
+    return abs((ends[1, 1]-ends[0, 1])/(ends[1, 0]-ends[0, 0]))
+
+
+@pytest.mark.parametrize('aspect', (2.4, 4.56, 8.66))
+def test_a_wide_card_keeps_the_ribbons_in_frame_and_the_orbit_whole(aspect):
+    for degrees in (8., 20., -20., 30.):
+        # It was aspect/(16/9) times the 16:9 card's; what is left over keeps the orbit's speed even.
+        assert _climb(degrees, aspect) <= _climb(degrees, 16/9)*min(1.25, .9*aspect*9/16)
+        assert np.sign(_yaw(degrees, aspect)) == np.sign(_yaw(degrees, 16/9))
+    way_round = np.unwrap([np.radians(_yaw(d, aspect)) for d in np.arange(-180., 180., .5)])
+    steps = np.degrees(np.diff(way_round))*np.sign(way_round[-1]-way_round[0])
+    assert steps.min() > 0. and steps.max() < 1.                          # onward always, never twice as fast
+    assert _yaw(150., aspect) == pytest.approx(180.-_yaw(30., aspect), abs=1e-6)
+    assert _yaw(90., aspect) == pytest.approx(_yaw(90., 16/9), abs=1e-6)
+
+
+@pytest.mark.parametrize('degrees, aspect', ((0., 8.66), (25., 16/9), (25., .75)))
+def test_a_square_view_and_a_narrower_card_keep_their_pose(degrees, aspect):
+    from core.waveform_ribbon_view import wide_card_pose
+
+    axes, eye = (.9, 0., -.4, 0., 1., 0., 0. if not degrees else .4, 0., .9), (1., 2., 3.)
+    assert wide_card_pose(axes, eye, aspect) == (axes, eye)
+
+
 def test_what_the_music_hears_is_bounded_and_never_jumps_on_the_way_round():
     spans = np.array([visible_span(turned(d), 1.6) for d in np.arange(-180., 180.1, .5)])
     front = np.array([visible_span(turned(d), 1.6) for d in np.arange(-35., 35.1, .5)])

@@ -402,8 +402,8 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                 painter.end()
 
     app = QApplication.instance() or QApplication([])
-    from rendering.quick.bootstrap import start_quick_backend
-    start_quick_backend()      # as the product: the native core on the default backend (Vulkan)
+    from tools.tool_backend import start_tool_backend
+    start_tool_backend()      # as the product: the native core on the default backend (Vulkan)
     screens = [s for s in app.screens() if s.availableGeometry().width() >= WINDOW_LOGICAL_SIZE[0] + 200
                and s.availableGeometry().height() >= WINDOW_LOGICAL_SIZE[1] + 200]
     if not screens:

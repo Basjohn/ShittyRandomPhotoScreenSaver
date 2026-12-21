@@ -24,11 +24,11 @@ from tests._visualizer_frozen_settings import frozen_visualizer_settings
 WIDE = 6024.6 / 782.1      # the live card's aspect
 
 
-def _camera(turn=0.):
+def _camera(turn=0., aspect=WIDE):
     parameters = dict(frozen_visualizer_settings('waveform_ribbon'))
     parameters['waveform_ribbon_turn'] = turn
-    view, projection, _eye, _lens = physical_view(parameters, WIDE)
-    return projection @ view, visible_span(parameters, WIDE)
+    view, projection, _eye, _lens = physical_view(parameters, aspect)
+    return projection @ view, visible_span(parameters, aspect)
 
 
 def _plain(matrix, points):
@@ -166,9 +166,10 @@ def test_each_program_takes_the_reference_in_its_own_matrixs_frame():
 
 
 def test_it_eases_into_the_true_perspective_before_the_ribbons_run_into_the_picture():
-    """All of it up to 35 degrees of turn either side and in the mirror behind, none from 65, never a jump between."""
+    """All of it up to 35 degrees of turn either side and in the mirror behind, none from 65, never a jump between.
+    On a card no wider than 16:9: a wider one turns the view back (``wide_card_pose``), and the share follows the view."""
     turned = [float(degrees) for degrees in range(0, 361)]
-    share = [axial_share(_camera(degrees / 35.)[0]) for degrees in turned]
+    share = [axial_share(_camera(degrees / 35., 16 / 9)[0]) for degrees in turned]
     for degrees, part in zip(turned, share, strict=True):
         square = min(degrees % 180., 180. - degrees % 180.)
         assert part == 1. if square <= 35. else part == 0. if square >= 66. else 0. < part <= 1., degrees

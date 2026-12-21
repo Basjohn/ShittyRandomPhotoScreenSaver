@@ -203,6 +203,7 @@ class KeyLight:
     direction: tuple = (0., -1., 0.)    # the way it travels (unit, always down)
     shadow: float = 0.                  # how much of it one sheet stops
     softness: float = .5                # how wide a shadow's edge gets for each unit its caster stands above the floor
+    layers: float = .25                 # how much of its own shade each sheet behind the first adds (0: one shadow)
     map_size: tuple = (2048, 1024)      # the light map's texels, along the ribbons and across them
 
     @property
@@ -261,6 +262,7 @@ class Recipe:
     bead: BeadLook = field(default_factory=BeadLook)   # read only while the frame publishes beads
     key: KeyLight = field(default_factory=KeyLight)
     cloth: bool = False                # Filament Body above 0 at either end (as ``Floor.reflects``)
+    cloth_alone: bool = False          # Filament Body whole at both ends: no ribbon sends light of its own to the floor
 
 
 FLOOR_CONTACT = (0., .03, .15)

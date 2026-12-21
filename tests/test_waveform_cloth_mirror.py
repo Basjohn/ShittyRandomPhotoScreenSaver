@@ -64,6 +64,44 @@ def test_a_floor_that_reflects_nothing_draws_nothing_for_a_reflection(reflects):
     assert (sizes["fog_volume_mirror"] != (1, 1, 1)) is reflects
 
 
+def _cloth_alone(**lit):
+    """Whole cloth on a polished floor and nothing else that shines, but what ``lit`` puts back."""
+    snapshot = _scene(1., 4.)
+    state = snapshot.logical.mode_state
+    alone = {"fog": None, "strays": None, "sparks": None, "bead": replace(state.scene.bead, enabled=False),
+             "cloth_alone": True}
+    state = replace(state, beads=lit.pop("beads", b""), scene=replace(state.scene, **{**alone, **lit}))
+    return SimpleNamespace(logical=SimpleNamespace(mode_state=state, mode_id="waveform_ribbon"), presentation=None)
+
+
+def _lit_again():
+    from core.ribbon_style import RibbonStrays
+    from core.waveform_ribbon_scene import BeadLook, Fog, Recipe
+    from core.waveform_ribbon_beads import STRIDE as BEAD_STRIDE
+
+    return {"mist": {"fog": Fog()}, "sparks": {"sparks": Recipe().sparks}, "strands": {"strays": RibbonStrays()},
+            "a bead": {"bead": BeadLook(enabled=True)}, "a bead fading out": {"beads": bytes(4*BEAD_STRIDE)},
+            "ribbons of light": {"cloth_alone": False}}
+
+
+@pytest.mark.parametrize("size, inline", [((800, 450), 0.), ((1600, 2160), 2.)])
+def test_a_floor_under_cloth_alone_works_out_no_reflected_light(size, inline):
+    """The cloth has a mirror image of its own; the reflected light was black and cost half of the frame at 4K."""
+    from core.visualizer_engine.waveform_native_schema import member_name
+    from rendering.quick.visualizer import native_route as route
+
+    def drawn(snapshot):
+        values, sizes = route.waveform_settings_values(snapshot, size), route.waveform_sizes(snapshot, size)
+        return (values[member_name("floor", "uSpecMode")], values["ribbon_mirror_draws"] > 0.,
+                values["cloth_mirror_draws"] > 0., sizes[route.WAVEFORM_REFLECTION] != (1, 1))
+
+    alone = _cloth_alone()
+    assert drawn(alone) == (3., False, True, False)
+    assert route.waveform_settings_values(alone, size)["floor_prepass_draws"] == 0.
+    for what, lit in _lit_again().items():       # any light of its own brings the reflection back
+        assert drawn(_cloth_alone(**lit)) == (inline, True, True, True), what
+
+
 def test_music_passing_through_a_quiet_end_of_zero_resizes_nothing():
     """Reflectivity and Filament Body from 0 to something: the setting decides targets and draws, never the moment."""
     from rendering.quick.visualizer import native_route as route
@@ -118,3 +156,23 @@ def test_a_polished_floor_shows_a_picture_of_the_cloth(native_core):
         return float((np.diff((image-dull).sum(-1), axis=1).astype(float)**2).sum())
 
     assert edges(soft) < .7*edges(polished)                                    # Streak Length softens it
+
+
+def _compiled(**settings):
+    """The scene the settings compile to."""
+    from tests.test_waveform_pulse_rim import parameters
+    from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
+
+    values = parameters()
+    values.update({_P + key: value for key, value in settings.items()})
+    return CompiledWaveformSettings(values).base
+
+
+@pytest.mark.parametrize("body, alone", [([1., 1.], True), ([0., 1.], False), ([1., .5], False), ([0., 0.], False)])
+def test_only_cloth_whole_at_both_ends_stands_alone(body, alone):
+    """Cloth that is part light at either end of the music sends light of its own to the floor."""
+    assert _compiled(material_strand_body=body).cloth_alone is alone
+
+
+def test_fold_shade_reaches_the_shadow():
+    assert [_compiled(key_enabled=True, key_layers=share).key.layers for share in (0., .4, 1.)] == [0., .4, 1.]

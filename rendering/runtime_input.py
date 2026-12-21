@@ -308,13 +308,9 @@ class RuntimeInputOwner(QObject):
         Transitioning Shift while keys are held changes their *role*, not their
         identity. Rates remain logical-clock driven and freeform mode stays separate.
         """
-        held = self._framed_flight_held
-        shifted = self._framed_shift
-        return (float((Qt.Key.Key_Q in held) - (Qt.Key.Key_E in held)
-                      + ((Qt.Key.Key_A in held) - (Qt.Key.Key_D in held) if shifted else 0)),
-                float(((Qt.Key.Key_W in held) - (Qt.Key.Key_S in held)) if shifted else 0),
-                float(((Qt.Key.Key_D in held) - (Qt.Key.Key_A in held)) if not shifted else 0),
-                float(((Qt.Key.Key_W in held) - (Qt.Key.Key_S in held)) if not shifted else 0))
+        from core.settings.framed_camera import held_flight_rates
+
+        return held_flight_rates({key.name[-1].lower() for key in self._framed_flight_held}, self._framed_shift)
 
     def _flight_key(self, event: QKeyEvent) -> Qt.Key | None:
         key = event.key()

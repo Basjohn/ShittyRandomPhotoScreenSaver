@@ -287,13 +287,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label", default="", help="a word for the sheets' titles (before / after)")
     args = parser.parse_args(argv)
 
-    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
+    from rendering.quick.bootstrap import configure_quick_graphics
+    from tools.tool_backend import start_tool_backend
 
     configure_quick_graphics(reason="now-playing-edit-sheet")   # the product's default backend, Vulkan
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(["now-playing-edit-sheet"])
-    start_quick_backend()                     # before any window; HiddenDisplayHost is the native core's hidden host
+    start_tool_backend()                     # before any window; HiddenDisplayHost is the native core's hidden host
     from tools.evidence_media import evidence_workspace
 
     with evidence_workspace("now-playing-edit-sheet", Path(args.output)) as work:

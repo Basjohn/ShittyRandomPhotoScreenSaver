@@ -81,10 +81,21 @@ candidate code ships.
 - Reproducer: `tools/settings_native_corners.py`; evidence and the rejected candidates (Qt and post-Accent regions, an
   inset native-child blur): `Docs/Architecture/Settings_Theme_Architecture.md`.
 - No candidate code ships.
+- **The operator still sees it in Borderless Settings (22 Dec: "we STILL don't have accurately curved corners").** The
+  AccentPolicy blur fills the whole rectangle of the layered window and nothing we paint can clip it. A bordered window
+  mostly hides that under its ring. Borderless takes the ring away and doubles the radius (`BORDERLESS_RADIUS_SCALE`),
+  so about four times the area of square blur lies outside the curve. Read from the code, not captured yet. More
+  painting, caps, thicker borders and regions are all measured and rejected: only a window whose material Windows
+  itself clips can close it.
 
-- [ ] Find a composition treatment that actually clips Accent material at the rounded silhouette: a viable rounded
-  composition host, with input, resize/DPI, activation and lifetime proof (material transparency alone cannot
-  close it).
+- [ ] Capture Borderless Settings first (`tools/settings_native_corners.py`, both wallpapers, light and dark): the four
+  corners at 3x as the reference every candidate is judged beside.
+- [ ] Find a composition treatment that actually clips Accent material at the rounded silhouette. Two to build as small
+  test windows and compare before the dialog is touched: (a) a non-layered window with Windows 11's own backdrop
+  (`DWMWA_SYSTEMBACKDROP_TYPE`) and corner preference, whose radius Windows fixes; (b) a composition backdrop visual
+  with a rounded clip, which may take our own radius. Prefer (b) if it holds, for the theme's own curvature (M4).
+  Needed: a viable rounded composition host, with input, resize/DPI, activation and lifetime proof (material
+  transparency alone cannot close it).
   - [ ] First candidate, if the operator still sees escape (from 1B.9): the Windows 11 DWM corner preference on a
     non-layered variant (Microsoft's guidance excludes layered windows and windows with a region from system
     rounding; cost check: shadow ownership, translucency, the layered-window repaint path of section 9's freeze

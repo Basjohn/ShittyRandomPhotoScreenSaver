@@ -1208,15 +1208,15 @@ default leaves an older preset as it was. Keys carry the prefix `waveform_ribbon
 | --- | --- | --- |
 | Cloth | `material_strand_body`, `_strand_gap`, `_strand_sheen` | Filament Body 0 is the ribbon of light every older preset has; above it the sheet is woven cloth: it hides what is behind it, takes the key light and mirrors in a wet floor. Gaps are how open the weave is; Sheen is its gleam in the Key Light, greyed without one. Quiet and loud ends like every material. |
 | Folds | `gather`, `gather_open`, `_spacing`, `_turn`, `_variety`, `_lean`, `_fan`, `_sink`, `_arch` | Waists along the waveform with folds between them, travelling with it (`core/waveform_ribbon_dynamics.py::Gather`). Gather, Fold Turn, Fold Fan, Waist Sink or Fold Arch above 0 shapes them; Variety and Lean then act, Open Crossings with Gather. Smooth curves, never dents. Logical: they are part of the motion. |
-| Key Light | `key_enabled`, `key_light`, `_colour`, `_turn`, `_height`, `_shadow`, `_softness` | One far light over the floor and the shadow the ribbons cast in it (`core/waveform_ribbon_scene.py::KeyLight`, `rendering/native/light_fit.py`; design: `Docs/Tasks/Design/N4_h_Shadows.md`). Vulkan only; off in the OpenGL renderer. The shadow is sharp where the ribbon touches the floor and softens with height. |
-| Camera | `camera_raise` (Look Down), `camera_depth` (Perspective), `camera_shift` (Frame Shift), `auto_rotate_width` (Orbit Width) | Turn is a full circle that wraps, the eye always above the floor; far ends fade before they would show a cut. Orbit Width is how far Auto Orbit swings to each side; at 180 it goes round and round. |
+| Key Light | `key_enabled`, `key_light`, `_colour`, `_turn`, `_height`, `_shadow`, `_layers`, `_softness` | One far light over the floor and the shadow the ribbons cast in it (`core/waveform_ribbon_scene.py::KeyLight`, `rendering/native/light_fit.py`; design: `Docs/Tasks/Design/N4_h_Shadows.md`). Vulkan only; off in the OpenGL renderer. The shadow is deep and sharp where the ribbon nearly touches the floor, softer and lighter with height; Fold Shade (`_layers`) is how much each sheet behind the first darkens it: 0% one flat shade, 100% panes of glass. |
+| Camera | `camera_raise` (Look Down), `camera_depth` (Perspective), `camera_shift` (Frame Shift), `auto_rotate_width` (Orbit Width) | Turn is a full circle that wraps, the eye always above the floor; far ends fade before they would show a cut. On a card wider than 16:9 a slanted view turns back towards the ribbons so they stay in frame (`wide_card_pose`); square on, nothing changes. Orbit Width is how far Auto Orbit swings to each side; at 180 it goes round and round. |
 | Floor | `floor_texture` | Surface Texture: the concrete's grain and relief, 0% a smooth, even floor. |
-| Reflected cloth | Reflectivity, Wetness, Streak Length (`floor_reflection`, `_wetness`, `_streak`) | Where the sheets are cloth, the floor mirrors a real picture of them (`rendering/gl_programs/waveform_cloth_mirror.py`), softer the higher they hang; Streak Length 0 is a clean mirror. Off at Reflectivity 0, at no cost. |
+| Reflected cloth | Reflectivity, Wetness, Streak Length (`floor_reflection`, `_wetness`, `_streak`) | Where the sheets are cloth, the floor mirrors a real picture of them (`rendering/gl_programs/waveform_cloth_mirror.py`), softer the higher they hang; Streak Length 0 is a clean mirror. Off at Reflectivity 0, at no cost. Where cloth stands alone (`light_mirrored`) no reflected light is worked out. |
 
 The program has two forms (`native_route.waveform_variant`): with a shadow (Key Light on, Light Strength and Shadow
-above
-0) or without, so a preset that casts none holds no shadow pass, target or sampler. Dragging Shadow or Light Strength
-through 0 in the Studio therefore builds the other form once. Every other feature is a count in the one program.
+above 0) or without, so a preset that casts none holds no shadow pass, target or sampler. Dragging Shadow or Light
+Strength through 0 in the Studio therefore builds the other form once. Every other feature is a count in the one
+program.
 
 ## 16C. Oscilloscope
 

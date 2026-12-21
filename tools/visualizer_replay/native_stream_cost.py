@@ -141,7 +141,9 @@ def _run(args, cleanup) -> dict:
         # backend: start it with this module, so the instance is the owner's, never a second one beside it.
         from rendering.quick import bootstrap
 
-        if bootstrap.start_quick_backend(load_core=lambda: core).api != "vulkan" or bootstrap.native_core() is not core:
+        from tools.tool_backend import start_tool_backend
+
+        if start_tool_backend(load_core=lambda: core).api != "vulkan" or bootstrap.native_core() is not core:
             report["error"] = "the Vulkan instance failed"
             return report
     if api == "vulkan":

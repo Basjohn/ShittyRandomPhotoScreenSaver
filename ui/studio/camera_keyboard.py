@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from core.settings.framed_camera import spec_for_mode
+from core.settings.framed_camera import held_flight_rates, spec_for_mode
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from widgets.spotify_visualizer.view_orbit import (
     FramedFlightMotion, ViewOrbitMotion, VIEW_ORBIT_STEPS_PER_SECOND,
@@ -25,12 +25,8 @@ def make_flight(mode: str, values: Mapping[str, Any], held: frozenset[str],
     needed = spec.input_keys
     if any(key not in values for key in needed):
         return None
-    # Production policy: Q/E yaw, Shift+W/S pitch, unshifted W/S travel,
-    # A/D strafe. Grounded modes trade strafe for orbit (the same as runtime).
-    yaw = float(("e" in held) - ("q" in held))
-    pitch = float(("w" in held) - ("s" in held)) if shifted else 0.0
-    strafe = float(("d" in held) - ("a" in held))
-    travel = 0.0 if shifted else float(("w" in held) - ("s" in held))
+    # Grounded modes trade strafe for orbit (the same as ``set_framed_flight_rates``).
+    yaw, pitch, strafe, travel = held_flight_rates(held, shifted)
     if spec.grounded_orbit is not None:
         yaw -= strafe
         strafe = 0.0

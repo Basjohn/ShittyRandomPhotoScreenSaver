@@ -296,6 +296,16 @@ def admit_camera_parameters(spec: FramedCameraSpec, values: Mapping[str, object]
     return resolve_from_values(spec, values)[1]
 
 
+def held_flight_rates(held, shifted: bool) -> tuple[float, float, float, float]:
+    """(turn, tilt, strafe, travel) of the held keys, named "w" "a" "s" "d" "q" "e": the saver's and the Studio's one
+    rule. W/A/S/D fly and with Shift look round; Q and E always turn, Q left and E right."""
+    def axis(up, down):
+        return float((up in held) - (down in held))
+    if shifted:
+        return axis("q", "e") + axis("a", "d"), axis("w", "s"), 0., 0.
+    return axis("q", "e"), 0., axis("d", "a"), axis("w", "s")
+
+
 def resolve_camera_frame(spec: FramedCameraSpec, values: Mapping[str, object]):
     """One admitted physical eye/basis for renderers and other camera consumers."""
     turn,tilt=values[spec.key('turn')],values[spec.key('tilt')]

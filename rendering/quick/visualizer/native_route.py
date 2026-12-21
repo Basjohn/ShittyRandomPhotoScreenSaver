@@ -413,12 +413,13 @@ _WAVEFORM_IDLE = (1, 1)
 def waveform_stages(snapshot: Any, size: tuple[int, int] | None = None) -> tuple:
     """The stages the drawn snapshot draws: (mist, strays, sparks, the yielding floor, the floor's pre-pass), from its
     recipe and its scene's device pixels (``size``, or ``waveform_card_size``)."""
-    from rendering.quick.scene3d.waveform_plan import floor_prepass_size
+    from rendering.quick.scene3d.waveform_plan import floor_light_pass
 
-    recipe = snapshot.logical.mode_state.scene
+    state = snapshot.logical.mode_state
+    recipe = state.scene
     size = waveform_card_size(snapshot.presentation) if size is None else (int(size[0]), int(size[1]))
     return (recipe.fog is not None, recipe.strays is not None, recipe.sparks is not None, recipe.floor.give > 0.,
-            floor_prepass_size(size, recipe.floor) is not None)
+            floor_light_pass(size, recipe, state.beads)[1] is not None)
 
 
 #: The floor's coarse shading rate where VRS is on (Native_Core_Vulkan_Performance_Research 6.2; rules: Native_Core_Vulkan_Performance_Research
@@ -710,14 +711,15 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     (``size``, or the snapshot's ``waveform_card_size``): every pass's viewport and the floor's pre-pass mode; the fog
     media's and volumes' compute groups, and the skies' and the pre-pass's draws (``fog_draws``,
     ``floor_prepass_draws``: 0 while the stage is off, its passes then drawing nothing)."""
-    from rendering.quick.scene3d.waveform_plan import (cloth_mirror_size, cloth_mirrored, floor_prepass_size, fog_grid,
-                                                       reflection_size)
+    from rendering.quick.scene3d.waveform_plan import (cloth_mirror_size, cloth_mirrored, floor_light_pass, fog_grid,
+                                                       light_mirrored, reflection_size)
 
     recipe = snapshot.logical.mode_state.scene
     size = waveform_card_size(snapshot.presentation) if size is None else (int(size[0]), int(size[1]))
     # The plan's own sizes (``waveform_pass_values`` draws at them): the scene, the reflection, the pre-pass.
     mirrored = reflection_size(size, recipe.floor)
-    prepass = floor_prepass_size(size, recipe.floor)
+    beads = snapshot.logical.mode_state.beads
+    light_mode, prepass = floor_light_pass(size, recipe, beads)
     viewports = {"ribbon": size, "ribbon_mirror": mirrored, "ribbon_behind": waveform_behind_size(snapshot, size),
                  "floor": size, "strays": size, "strays_mirror": mirrored,
                  "bursts": size, "bursts_mirror": mirrored, "floor_prepass": prepass or _WAVEFORM_IDLE, "sky": size,
@@ -727,12 +729,12 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
 
     values: dict = {member_name(pass_id, "uViewport"): [float(v) for v in viewport]
                     for pass_id, viewport in viewports.items()}
-    values[member_name("floor", "uSpecMode")] = 0.0 if prepass is None else 2.0
+    values[member_name("floor", "uSpecMode")] = float(light_mode)
     values[member_name("floor_prepass", "uSpecMode")] = 1.0
     values["floor_prepass_draws"] = 0.0 if prepass is None else 1.0
     sheets = float(snapshot.logical.mode_state.packet.instances)
     values["cloth_draws"] = sheets if recipe.cloth else 0.0
-    values["ribbon_mirror_draws"] = sheets if recipe.floor.reflects else 0.0
+    values["ribbon_mirror_draws"] = sheets if light_mirrored(recipe, beads) else 0.0
     values["cloth_mirror_draws"] = sheets if cloth_mirrored(recipe) else 0.0
     values["cloth_picture_draws"] = 1.0 if cloth_mirrored(recipe) else 0.0
     fog = recipe.fog
@@ -752,14 +754,15 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
 def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
     """Waveform's explicit sizes at the card's device pixels: the reflection and pre-pass targets, the world field,
     the yielding floor's images and both fog volumes (one texel where the stage is off), sent when they change."""
-    from rendering.quick.scene3d.waveform_plan import (cloth_mirror_size, cloth_mirrored, floor_prepass_size, fog_grid,
-                                                       reflection_size)
+    from rendering.quick.scene3d.waveform_plan import (cloth_mirror_size, cloth_mirrored, floor_light_pass, fog_grid,
+                                                       light_mirrored, reflection_size)
 
     recipe = snapshot.logical.mode_state.scene
     size = waveform_card_size(snapshot.presentation) if size is None else (int(size[0]), int(size[1]))
     fog = recipe.fog
+    beads = snapshot.logical.mode_state.beads
     counts = {"reflection_size": reflection_size(size, recipe.floor),
-              "prepass_size": floor_prepass_size(size, recipe.floor)}
+              "prepass_size": floor_light_pass(size, recipe, beads)[1]}
     if fog is not None:
         counts["fog_grid"] = fog_grid(size, fog.cell, fog.slices)
         if recipe.floor.reflects:
@@ -770,7 +773,7 @@ def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
     from rendering.gl_programs.waveform_floor_give import FLOOR_GIVE_ROWS
     from rendering.gl_programs.waveform_atmosphere import FIELD_RIBBONS
 
-    sizes = {WAVEFORM_REFLECTION: tuple(counts["reflection_size"]) if recipe.floor.reflects else _WAVEFORM_IDLE,
+    sizes = {WAVEFORM_REFLECTION: tuple(counts["reflection_size"]) if light_mirrored(recipe, beads) else _WAVEFORM_IDLE,
              WAVEFORM_PREPASS: tuple(counts["prepass_size"] or _WAVEFORM_IDLE),
              WAVEFORM_BEHIND: waveform_behind_size(snapshot, size),
              WAVEFORM_CLOTH: size if recipe.cloth else _WAVEFORM_IDLE,

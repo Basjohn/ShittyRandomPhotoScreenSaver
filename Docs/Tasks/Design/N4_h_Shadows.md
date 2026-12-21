@@ -46,20 +46,49 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
 
 ## Open steps, in order
 
-- [ ] **One soft shadow in Shadow Theatre** in place of stacked layers with hard cores (the 21 Dec audit's first wish),
-  then a blind audit beside the last liked round.
-- [ ] **Official cost at 4K, on a quiet machine** (asked for by pop-up): Shadow Theatre, without shadow, without cloth,
-  from the side, with the reflective floor; presets 1 and 5; and **at least one measured DLSS case at 4K before DLSS is
-  dismissed** (operator, 21 Dec). Rough figures of 21 Dec, machine busy: 1.61 ms, without shadow 1.34, without cloth
-  1.37, side 1.39, preset 1 1.72 (2.04 with cloth), preset 5 1.77.
-- [ ] **The optional reflective floor is over the limit**: 3.31 ms rough against 2.4; the cloth's mirror is about 1.7.
+- [~] **One soft shadow in Shadow Theatre** in place of stacked layers with hard cores (21 Dec). Each sheet used to
+  multiply the light left, so every one's outline showed inside the shadow. The map now holds how much of a place is
+  covered and by how many sheets apart from it, and the floor makes one shade of them: **Fold Shade** (new control,
+  `key_layers`) says how much of its own shade each sheet behind the first adds. A shadow is deepest where the ribbon
+  nearly touches and lighter and softer with height, and its softness levels off so a loud passage keeps its shape
+  (`lightSheetsLeft`, proven in `shadow_map_check.py`'s `through` round). Three blind audits: the shadow 6.5, then 5.5
+  from a stricter eye (its weight too far from the ribbon), then 6 with the light raised from 18 to 27 degrees, better
+  in all six frames; then 6 again with a deeper contact, and 7 with nothing rejected once the folds inside became tone
+  without edges of their own: the outline is read as wide as the height makes it, the number of sheets over the widest
+  disc, and small gaps shut in all round are filled (`CLOSED`). Since then each sheet counts for more near the floor
+  (`NEAR_LAYERS`), so the contact is the darkest place, and a thread's gleam blends into its neighbours', which was a
+  comb of bright and black lines (`THREADS_BLEND`). Costs 0.27 ms, 0.02 over the shadow's limit, in a frame of 1.60.
+  Left: two true openings in the loudest frame read as smudges, a flat fold like a sheet of card in one frame, dotted
+  rims (enlarged only).
+- [~] **Official cost at 4K** (21 Dec, two rounds in turn at one moment of `human_heavy1`, card at 2.6-2.8 GHz,
+  `cost/20261221_shadow_4k`): Shadow Theatre 1.59 ms (limit 2.4), without shadow 1.34 (the shadow is 0.25, at its
+  limit), without cloth 1.38, from the side 1.39, preset 1 1.71 (1.98 with cloth), preset 5 1.81. A second moment is in
+  the files but not used: the card's clock fell to about 1 GHz under it.
+- [~] **DLSS measured on Waveform at 4K, and it does not pay** (operator asked for the check, 21 Dec). Drawn at DLSS
+  Quality's input size the whole frame saves 0.67 ms on Shadow Theatre, 0.53 with the reflective floor and 0.54 on
+  preset 1 with cloth; DLSS Quality's own evaluate took 0.94 ms the same evening. FSR Quality's is 0.53, so it could net
+  at most 0.14 ms before its motion vectors and jitter.
+- [~] **The optional reflective floor was over the limit** (3.16 ms against 2.4). Its cost was not the cloth's mirror
+  (about 0.2) but the pass that works out reflected light, 1.43 ms, black where cloth stands alone: cloth has a mirror
+  image of its own. It is skipped there now (`light_mirrored`), pixel for pixel the same; mist, strands, sparks, a Bead
+  or ribbons of light bring it back. Timed after it, two rounds: **1.64 ms**, and Shadow Theatre without it 1.54 to 1.59
+  with the raised light (the shadow 0.25 to 0.26; `cost/20261221_shadow_4k_after`).
+- [~] **Wide cards lost the ribbon** (21 Dec, stills at the operator's card sizes): seen at a slant it climbed out of
+  the top right on every card wider than 16:9. Its slant is a fixed share of the width, so no zoom could help: the view
+  now turns back towards the ribbons as the card widens (`wide_card_pose`), nearly all of it to 30 degrees and none from
+  the side, so the orbit still goes all the way round, never twice as fast (at 45 degrees a very wide card's ribbons
+  still climb up to 1.8 times as far). What the music's motion is sized to turns with it on those cards. Presets seen
+  square on keep every pixel. The loudest crests still touch the top of the widest cards.
 - [ ] **Close out**: `shadow_map_check.py` rerun, key light tests, the casting program's branch sentinel, the operator's
   card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437), the Linux module on Linux, docs (Primitives E21,
-  Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, the whole suite once.
+  Playbook, Harness Index, `waveform_plan` docstring, TestSuite), an independent read of the diff, related tests only
+  (operator, 21 Dec: no whole suite).
 - [ ] **Canopy Cut** ([study](#two-directional-studies)): Kelp's light grid first at 3x, else the depth map.
-- [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no.
-- [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads from
-  behind, wide cards, the end-on pinch.
+- [ ] **Stills of what older presets gain from the cloth**, for the operator's yes or no. Ideas beside it, not promised:
+  a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one line; curve editors using
+  the free height below them.
+- [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
+  from behind, wide cards, the end-on pinch.
 
 ## What the pictures ask for
 
@@ -82,7 +111,7 @@ Read from the plates on 21 Dec, before any code.
 | Host | Limits it takes | What the host has left | Ceiling at 4K, RTX 4090 |
 | --- | --- | --- | --- |
 | Waveform | 1 pass (2 with the strays), 1 target, 1 sampler on the floor | about 28 of 128 passes, 6 of 12 targets, 12 of 16 floor samplers | shadow 0.25 ms; the whole mode 2.4 ms, today's dearest preset |
-| Extruded Bubble with kelp | 1 or 2 passes, 1 target, 1 sampler a receiver | 49 of 128 passes, 6 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
+| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 7 of its 16 | 49 of 128 passes, 6 of 12 targets | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
 
 Off, neither host has the pass, the target or the sampler.
 
@@ -156,7 +185,7 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
     hid the sheet that evens out what lies behind them both. A sheet more than half gone at a pixel no longer counts
     (`RIBBON_FRONT_FRAGMENT`). Fading its weight in the blend instead changed nothing.
 - [~] **No grid in the shadow** (audit of 21 Dec): where two sheets shade one place their thread lines crossed in a fine
-  grid. Thread lines are now drawn only where a single sheet shades, read from the light map's own two sums
+  grid. Thread lines are now drawn only where a single sheet shades, read from the light map's own sums
   (`lightThreads`).
 - [~] **The ribbon leads, the shadow answers** (two audits called the shadow too heavy): Shadow 0.52 to 0.40, Softness
   0.07 to 0.13, so it is sharp at the waist and visibly softer where the cloth is high.
@@ -197,12 +226,7 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
 - [~] Presets 1 to 8 draw as before: 30 of 32 frames the same, the other two one pixel by one level.
 - [~] **VRS is safe here** (21 Dec): it coarsens Waveform's floor alone (2x1), never the cloth. On this shadow, at 4K,
   0.14 % of the pixels change by more than two levels and the most by 17, all along soft edges.
-- [ ] **DLSS and FSR on Shadow Theatre**: built for Extruded Bubble's whole scene only; the lighter Waveform presets
-  save less than DLSS costs ([the figures](../../Guides/Upscalers_DLSS_FSR.md#placement)). Ask again with this preset's
-  own time at 4K: it has to save more than 0.93 ms, and threads and see-through cloth are what such methods smear. That
-  cost is preset K, a transformer model: the core asks for no preset and K is this SDK's default at Quality. Of the
-  lighter convolution presets A to D are gone from it; E and F remain, deprecated (operator, 21 Dec, asked). Time those
-  only if this preset comes near paying.
+
 - [~] **The floor reflects the cloth, as an option** (operator, 21 Dec: "is the light floor optionally reflective?
   Optionally, I don't intend for the showcase preset to have that."). Built 21 Dec, off in Shadow Theatre; not timed
   yet.
@@ -260,3 +284,25 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   draws. Disable frond casting, retaining the water caustics. This isolates moving leaf silhouettes. Judge the full
   habitat against the [operator-selected
   goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png).
+- [~] **Canopy Cut, first stage** (21 Dec, a candidate: the depth map, judged at 3x beside the plate, no official
+  timing). The shelf is built beside the habitat and nothing asks for it: `LOOK` in
+  `rendering/native/extruded_bubble_shelf.py` is None. Stills and the 3x sheet:
+  `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261221_first_picture/`.
+  - **Today's light grid cannot hold a leaf's shadow.** Its columns fan from one place at 0.87 degrees each: on the
+    shelf, 17.5 units below, a column is 0.27 units straight down, 0.53 where the light leans 45 degrees and 1.3 where
+    it rakes in at 27. A blade is about 0.9 units wide. At 3x the shelf shows two pale smudges and no blade.
+  - **The cheapest better grid is readable but soft.** Parallel columns along the sun over the 28-unit ledge alone, 320
+    a side (0.088 units each), every blade filled with points: the shapes come through, their edges are washed out and
+    one blade breaks up. That is drawing by hand what a depth pass draws. By scaling from today's 0.2 ms at 160 it costs
+    about 0.8 ms (not measured) and a 20 MB counting buffer. The limit is 0.35 ms.
+  - **The depth map holds the edge**: the same bent stalks and blades drawn from the sun into a 2048 x 2048 depth, 0.016
+    units a texel. Two passes, one target, two samplers on the rock: one compares, one finds how far off the blade
+    stands, so an edge widens with that distance. The rock then reads 7 of 16 samplers (5 without the shelf), the
+    program has 51 passes and 8 targets (49 and 7). Only the sun's light is taken away; the caustics lie in it, so they
+    go on moving beside a shadow and stop in it.
+  - **Off, nothing is added**: the 70 pack texts and 72 program variants of before are the same to the byte, and all ten
+    presets draw the same to the pixel.
+  - **Against the plate, still short**: no sun glow or bright surface at the upper left (one sun lights water and rock,
+    and a sun in the frame would throw the shadows at the camera); the plate's shadows curve and spread, ours run
+    straighter and closer together; the caustics on the rock are paler; blades are darker and less yellow; the sun
+    stands at 21 degrees, lower than refraction allows (about 41). The rock and the tufts do not cast.

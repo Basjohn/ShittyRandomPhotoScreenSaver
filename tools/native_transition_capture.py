@@ -36,7 +36,8 @@ _JOB_WAIT_MS = 50
 
 def ensure_application():
     """The process's application, made with the Quick graphics bootstrap when there is none yet."""
-    from rendering.quick.bootstrap import configure_quick_graphics, start_quick_backend
+    from rendering.quick.bootstrap import configure_quick_graphics
+    from tools.tool_backend import start_tool_backend
 
     from PySide6.QtCore import QCoreApplication
     from PySide6.QtGui import QGuiApplication
@@ -45,7 +46,7 @@ def ensure_application():
     if app is None:
         configure_quick_graphics(reason="native-transition-capture")
         app = QGuiApplication([sys.argv[0] if sys.argv else "native-transition-capture"])
-        start_quick_backend()
+        start_tool_backend()
     elif not isinstance(app, QGuiApplication):
         raise RuntimeError("the native transition capture needs a QGuiApplication, not a QCoreApplication")
     return app
