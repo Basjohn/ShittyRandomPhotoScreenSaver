@@ -67,3 +67,11 @@ def test_a_run_that_ran_nothing_counts_as_failed(hook, capsys):
     assert _refused(hook, capsys)
     _ran(hook, "pytest tests/test_a.py", "11 passed in 0.2s")
     assert not _refused(hook, capsys)
+
+
+def test_another_tools_help_in_the_call_does_not_hide_the_tests(hook, capsys):
+    _ran(hook, "pytest tests/test_a.py", "FAILED tests/test_a.py::test_x - no\n1 failed in 0.9s")
+    _ran(hook, "pytest --help", "usage: pytest\n  --lf  rerun the 1 failed, 10 passed")
+    assert _refused(hook, capsys)
+    _ran(hook, "(python tools/some_tool.py --help) & (pytest tests/test_a.py) & wait", "11 passed in 0.2s")
+    assert not _refused(hook, capsys)

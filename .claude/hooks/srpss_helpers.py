@@ -339,7 +339,8 @@ def push_unguarded(command):
 
 def mode_tested(payload):
     command = _without_prose(str((payload.get("tool_input") or {}).get("command") or ""))
-    if not PYTEST_RE.search(command) or "--help" in command:
+    command = re.sub(r"\bpytest\b[^\n;&|]*--help", " ", command)      # pytest's own help runs nothing; another tool's says nothing
+    if not PYTEST_RE.search(command):
         return
     answer = payload.get("tool_response")
     out = "\n".join(str(answer.get(k) or "") for k in ("stdout", "stderr")) if isinstance(answer, dict) else str(answer or "")
