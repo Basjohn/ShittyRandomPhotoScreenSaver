@@ -191,10 +191,21 @@ def _triangle_rows(control, label: str, common: dict) -> list[StudioProperty]:
             for index, corner in enumerate(control.corners)]
 
 
+def _extra_conditions() -> dict[str, dict]:
+    """Which ground is drawn is an either-or the registry's ``when`` cannot say. The valley's own rows show on the valley,
+    and under a Deep Light, which has no shelf whatever Ground holds; the sunlit surface's rows the shelf does not read
+    (its sun and its water are its own) show without the habitat or on the valley."""
+    valley = (PREFIX + "kelp_ground", ("Valley",))
+    of_the_valley = (valley, (PREFIX + "light_type", ("Deep Light",)))
+    off_the_shelf = (valley, (PREFIX + "kelp", (False,)))
+    return {**{PREFIX + row: {"when_any": of_the_valley} for row in ("kelp_near", "kelp_slopes")},
+            **{PREFIX + row: {"when_any": off_the_shelf} for row in ("light_fixed", "light_width", "surface_style")}}
+
+
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     view = framed.view_rows(framed.camera_navigation(MODE, PREFIX), "camera", VIEW_GROUP)
-    props = LAYOUT.rows(spec, icons=_ROW_ICONS, own={row.id for row in view},
+    props = LAYOUT.rows(spec, icons=_ROW_ICONS, own={row.id for row in view}, conditions=_extra_conditions(),
                         expand={ScenePath: _path_rows, SceneCameraPosition: _camera_position_rows,
                                 Triangle: _triangle_rows})
     props.extend(view)

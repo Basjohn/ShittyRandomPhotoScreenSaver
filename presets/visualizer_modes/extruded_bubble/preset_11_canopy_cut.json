@@ -20,7 +20,7 @@
                     6,
                     12
                 ],
-                "extruded_bubble_bead_scatter": 0.12,
+                "extruded_bubble_bead_scatter": 0.08,
                 "extruded_bubble_bead_size": 1.3,
                 "extruded_bubble_beam_width": 1.0,
                 "extruded_bubble_breathing": [
@@ -102,7 +102,7 @@
                     255
                 ],
                 "extruded_bubble_kelp_current": 0.5,
-                "extruded_bubble_kelp_density": 0.4,
+                "extruded_bubble_kelp_density": 0.34,
                 "extruded_bubble_kelp_flutter": 0.5,
                 "extruded_bubble_kelp_glow": 1.3,
                 "extruded_bubble_kelp_ground": "Shelf",
@@ -126,10 +126,10 @@
                 "extruded_bubble_light_direction": [
                     -1.0,
                     0.6,
-                    -0.56,
+                    0.17,
                     1.0,
                     -0.6,
-                    0.56
+                    -0.17
                 ],
                 "extruded_bubble_light_fixed": false,
                 "extruded_bubble_light_strength": 1.0,
@@ -166,7 +166,7 @@
                 "extruded_bubble_particle_warmth": 0.3,
                 "extruded_bubble_particles": [
                     0.0,
-                    0.04
+                    0.0
                 ],
                 "extruded_bubble_ray_modulation": 1.0,
                 "extruded_bubble_ray_path": [
@@ -185,12 +185,12 @@
                     0.7
                 ],
                 "extruded_bubble_rays_enabled": true,
-                "extruded_bubble_rim_glow": 0.2,
+                "extruded_bubble_rim_glow": 0.5,
                 "extruded_bubble_sensitivity": 0.4,
                 "extruded_bubble_shelf_caustic_size": 1.0,
                 "extruded_bubble_shelf_caustics": 0.7,
                 "extruded_bubble_shelf_shadow": 1.0,
-                "extruded_bubble_shelf_shadow_softness": 0.2,
+                "extruded_bubble_shelf_shadow_softness": 0.35,
                 "extruded_bubble_shelf_stone": [
                     186,
                     169,
@@ -215,12 +215,12 @@
                     1,
                     0
                 ],
-                "extruded_bubble_stream_lanes": 0.8,
+                "extruded_bubble_stream_lanes": 1.0,
                 "extruded_bubble_stream_speed": [
                     0.25,
                     0.8
                 ],
-                "extruded_bubble_stream_wander": 0.6,
+                "extruded_bubble_stream_wander": 0.2,
                 "extruded_bubble_surface_brightness": 1.0,
                 "extruded_bubble_surface_style": "Wavelets",
                 "extruded_bubble_sustained": 0.6,
@@ -229,9 +229,9 @@
                 "extruded_bubble_wake_tint": 0.0,
                 "extruded_bubble_wake_trails": 0.0,
                 "extruded_bubble_water_colour": [
-                    22,
-                    70,
-                    96,
+                    32,
+                    84,
+                    110,
                     255
                 ],
                 "mode": "extruded_bubble"

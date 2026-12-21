@@ -1912,8 +1912,8 @@ _EB_BANDS = ("extruded_bubble_particle_bands", True)
 _EB_BEAM_EMISSION = ("extruded_bubble_emission_geometry", "BEAM")   # greyed under SCENE (whole inlet faces)
 _EB_AUTO_ROTATE = ("extruded_bubble_auto_rotate", True)
 _EB_KELP = ("extruded_bubble_kelp", True)
-# The Shelf is a sunlit ground: under a Deep Light the habitat keeps its valley, whatever Ground holds.
-_EB_VALLEY = (_EB_KELP, ("extruded_bubble_kelp_ground", "Valley"))
+# The Shelf is a sunlit ground: under a Deep Light the habitat keeps its valley, whatever Ground holds. What only the valley
+# has is the Studio's to show then too (``extruded_bubble_adapter._extra_conditions``: an either-or, which ``when`` has not).
 _EB_SHELF = (_EB_KELP, _EB_SURFACE, ("extruded_bubble_kelp_ground", "Shelf"))
 
 _EXTRUDED_BUBBLE = ModeSettings(
@@ -2145,11 +2145,11 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Slider("extruded_bubble_exposure", "Exposure:", 0.5, 1.5, bucket="lens",
                tooltip='Scale the overall scene exposure/brightness; it does not alter musical input gain, sensitivity or ray-response timing.'),
         Toggle("extruded_bubble_kelp", "", "Kelp Habitat", bucket="habitat", needs=Needs(VULKAN, off=False),
-               tooltip='Stand the bubbles in a kelp forest: rock slopes climb at both sides of an open valley, with rooted kelp on them.'),
+               tooltip='Stand the bubbles over rock with rooted kelp. Ground chooses a forest on the slopes of an open valley, or one stand beside a pale sunlit ledge.'),
         Choice("extruded_bubble_kelp_ground", "Ground:", ("Valley", "Shelf"), bucket="habitat", when=(_EB_KELP, _EB_SURFACE),
                tooltip='Choose what the kelp stands on. Valley: dark rock slopes climb at both sides of open water. Shelf: a pale ledge in low sun, with one stand of long blades whose shadows lie across it.'),
         Slider("extruded_bubble_kelp_density", "Kelp Density:", 0.0, 1.0, bucket="habitat", when=_EB_KELP,
-               tooltip='Set how many stands of kelp and low tufts grow. 0 leaves bare rock.'),
+               tooltip='Set how much kelp grows: in the valley the stands and low tufts, on the Shelf the blades of its one stand. 0 leaves bare rock.'),
         Slider("extruded_bubble_kelp_height", "Kelp Height:", 0.4, 1.4, bucket="habitat", when=_EB_KELP,
                tooltip='Set how far the kelp reaches for the surface. Kelp that reaches it trails along under it.'),
         Slider("extruded_bubble_kelp_leaf_size", "Leaf Size:", 0.5, 1.6, bucket="habitat", when=_EB_KELP,
@@ -2164,12 +2164,12 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Set how far a held loud passage leans the kelp over; it rises again as the passage ends.'),
         Slider("extruded_bubble_kelp_flutter", "Hit Flutter:", 0.0, 1.0, bucket="habitat", when=_EB_KELP,
                tooltip='Set how much a hit in the music shakes the leaves.'),
-        Choice("extruded_bubble_kelp_near", "Near Kelp:", ("Withers", "Blurs"), bucket="habitat", when=_EB_VALLEY,
+        Choice("extruded_bubble_kelp_near", "Near Kelp:", ("Withers", "Blurs"), bucket="habitat", when=_EB_KELP,
                tooltip="Choose what kelp does as it comes between you and the scene. Withers: it sinks away into the rock and grows back behind you. Blurs: it keeps its place, and the lens softens it until you see through it. Focus sets where the blur begins, Aperture how far it spreads."),
-        Slider("extruded_bubble_kelp_slopes", "Rock Slopes:", 0.2, 1.6, bucket="habitat", when=_EB_VALLEY,
+        Slider("extruded_bubble_kelp_slopes", "Rock Slopes:", 0.2, 1.6, bucket="habitat", when=_EB_KELP,
                tooltip='Set how steeply the rock climbs at both sides of the valley.'),
         Slider("extruded_bubble_kelp_boulders", "Boulders:", 0.0, 1.5, bucket="habitat", when=_EB_KELP,
-               tooltip='Set how broken the rock is: 0 smooth slopes, higher values ledges and packed boulders.'),
+               tooltip='Set how broken the rock is: in the valley from smooth slopes to ledges and packed boulders, on the Shelf how high the boulders stand before its broken edge.'),
         Slider("extruded_bubble_kelp_layout", "Layout:", 1, 24, scale=1, integer=True, decimals=0, bucket="habitat", when=_EB_KELP,
                tooltip='Choose another arrangement of rocks and kelp.'),
         Slider("extruded_bubble_shelf_sun_height", "Sun Height:", 15.0, 60.0, scale=1, decimals=0, suffix="°", bucket="habitat", when=_EB_SHELF,

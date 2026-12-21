@@ -118,3 +118,67 @@ def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(around, height):
             assert np.all(seen > 0.0) and np.all(seen < 1.0), (up, aside, seen)
             checked += 1
     assert checked
+
+
+@pytest.mark.parametrize("ground, own, other", [("Shelf", "eb_shelf_", "eb_kelp_"), ("Valley", "eb_kelp_", "eb_shelf_")])
+def test_each_ground_is_drawn_with_its_own_packs(monkeypatch, ground, own, other):
+    """The rock, the stalks, the blades and what settles them; the pass that smooths the outlines is both grounds'."""
+    plan = _drawn(monkeypatch, kelp_ground=ground)
+    habitat = [step for step in plan["passes"] if step.name.startswith(("kelp_", "shelf_")) and step.name != "kelp_edges"]
+    packs = {field for step in habitat for field in _packs(step)}
+    assert {step.name for step in habitat} >= {"kelp_ground", "kelp_plants", "kelp_rock", "kelp_stem", "kelp_leaf"}
+    assert any(name.startswith(own) for name in packs) and not [name for name in packs if name.startswith(other)]
+
+
+def _packs(part) -> list[str]:
+    """Every pack a pass names, its geometry's among them (``_drawn`` gives a pack's name for its bytes)."""
+    found = []
+    for value in vars(part).values():
+        if isinstance(value, bytes):
+            found.append(value.decode())
+        elif hasattr(value, "vertices"):
+            found += _packs(value)
+    return found
+
+
+def test_kelp_density_grows_the_shelf_s_one_stand():
+    counts = [values.kelp_counts(_parameters(kelp_density=density)) for density in (0.0, 0.3, 0.6, 1.0)]
+    stems, leaves = ([count[name] for count in counts] for name in ("kelp_stems", "kelp_leaves"))
+    assert stems[0] == leaves[0] == 0
+    assert stems == sorted(set(stems)) and leaves == sorted(set(leaves))        # each fuller than the last
+    assert stems[-1] < values.kelp_counts(_parameters(kelp_ground="Valley", kelp_density=1.0))["kelp_stems"]
+
+
+def test_near_kelp_is_the_valley_s_alone(monkeypatch):
+    assert not values.kelp_blurs(_parameters(kelp_near="Blurs"))
+    assert values.kelp_blurs(_parameters(kelp_near="Blurs", kelp_ground="Valley"))
+    assert "kelp_near" not in [step.name for step in _drawn(monkeypatch, kelp_near="Blurs")["passes"]]
+
+
+def test_the_map_and_its_taps_follow_3d_detail():
+    def cost(detail):
+        parameters = {**_parameters(), "scene3d_detail": detail}
+        (side, _), = shelf.map_sizes(parameters).values()
+        return side, sum(shelf.shelf_values(parameters)["shelf_map"][2:])
+
+    high, balanced, performance = (cost(detail) for detail in ("High", "Balanced", "Performance"))
+    assert high > balanced > performance and all(a > b for a, b in zip(high, performance))
+
+
+def test_the_studio_shows_each_ground_the_rows_it_reads():
+    """Deep Light has no shelf whatever Ground holds: the valley it draws keeps its rows."""
+    from ui.studio.extruded_bubble_adapter import build_schema
+    from ui.studio.schema import condition_hidden
+
+    schema = build_schema()
+
+    def shown(**scene):
+        hidden = condition_hidden(schema, _parameters(light_fixed=True, **scene))
+        return {row for row in ("kelp_near", "kelp_slopes", "light_fixed", "light_width", "surface_style", "shelf_stone")
+                if not hidden.get(f"extruded_bubble_{row}")}
+
+    valley, sunlit, ledge = {"kelp_near", "kelp_slopes"}, {"light_fixed", "light_width", "surface_style"}, {"shelf_stone"}
+    assert shown() == ledge
+    assert shown(kelp_ground="Valley") == valley | sunlit
+    assert shown(light_type="Deep Light") == valley
+    assert shown(kelp=False) == sunlit
