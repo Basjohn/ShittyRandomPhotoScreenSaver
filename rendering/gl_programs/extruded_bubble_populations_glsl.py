@@ -239,6 +239,8 @@ uniform int uBeadCount;        // chains x beads; instances past it are marine s
 uniform float uBeadSize;       // bead size scale
 uniform float uBeadScatter;    // 0 single-file chains .. 1 loose plumes widening as they rise
 uniform float uStreamWander;   // Stream Wander: how far moving water carries a chain off its line (0: none)
+uniform vec4 uBirthFloor;      // the ground the chains rise from: its height, its rise along x and z, and over what height they come in (0: no ground)
+uniform vec4 uBirthEdge;       // where that ground ends: how far in the world's middle lies from its far edge, how that runs along x right and left of it, how far it goes toward the home view
 uniform float uLaneCount;      // how many lanes there are
 uniform float uStreamLanes;    // 0 chains wherever their inlet falls .. 1 gathered into a few lanes near the stream's axis
 uniform float uParticleSpread; // free chains and snow only: 1.0 original physical width
@@ -365,6 +367,14 @@ void beadInstance() {
             vec3 edge = abs((p - uWorldCenter) / uWorldHalf);
             float boundary = 1.0 - smoothstep(0.9, 1.0, max(edge.x, max(edge.y, edge.z)));
             vOpacity *= ends * boundary;
+        }
+        if (uBirthFloor.w > 0.0) {               // nothing under the ground or half through it: they come in over it
+            float over = p.y - px - uBirthFloor.x - dot(uBirthFloor.yz, p.xz), eyeOver = uEye.y - uBirthFloor.x - dot(uBirthFloor.yz, uEye.xz);
+            vOpacity *= smoothstep(0.0, uBirthFloor.w, over - 3.6 * uBirthFloor.w * beadRandom(chain, 48u) * beadRandom(chain * 977 + k, 49u));   // no line they all start from
+            if (over < eyeOver) {                // nor against it: a speck of light before the rock looks printed on it
+                vec2 meets = uEye.xz + (p.xz - uEye.xz) * (eyeOver / (eyeOver - over));
+                vOpacity *= 1.0 - smoothstep(-1.5, 1.0, min(meets.y + uBirthEdge.x + uBirthEdge.y * max(meets.x, 0.0) + uBirthEdge.z * min(meets.x, 0.0), uBirthEdge.w - meets.y));
+            }
         }
         aSphere = vec4(p, px);
         aExtra = vec2(beadRandom(chain * 977 + k, 12u), 3.0); // stable environment-lit micro-glass

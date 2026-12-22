@@ -284,6 +284,9 @@ def test_what_draws_on_the_card_reads_the_cards_pixels_and_the_scene_its_own():
     assert any(name in plain for name in on_card)
     backdrop = member_name("backdrop", "uFrameSize")
     assert scaled[backdrop][0] < plain[backdrop][0] and scaled[backdrop][1] < plain[backdrop][1]
+    # What the backdrop lays out in pixels (the embers) it lays out in the card's, so every method shows the same ones.
+    height = member_name("backdrop", "uCardHeight")
+    assert scaled[height] == plain[height] == plain[backdrop][1]
     assert scaled["u_defocus_radius"] == plain["u_defocus_radius"] if "u_defocus_radius" in plain else True
 
 

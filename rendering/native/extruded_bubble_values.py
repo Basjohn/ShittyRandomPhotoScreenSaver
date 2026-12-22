@@ -295,6 +295,19 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     return common, view, {**common, "uWorldToView": _floats(world_to_view)}
 
 
+def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters) -> tuple:
+    """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``)."""
+    from rendering.native.extruded_bubble_shelf import held_small
+
+    tangent = math.tan(math.radians(0.5 * float(_own(parameters, "camera_fov")))) * float(geometry["aperture"])
+    card_w, card_h = geometry.get("card_size", geometry["size"])
+    turned = pose["uViewToWorld"]
+    seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
+    # A fused one by its first body, then what joins its bodies (its blend) by the same.
+    return (held_small(shells, pose["uEye"], tangent, **seen),
+            held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen))
+
+
 def _own(parameters, name: str) -> Any:
     """One of the mode's settings. A frame without it is a fault, never a default of this file's (``parameter``)."""
     from rendering.quick.visualizer.implementation_values import parameter
@@ -370,6 +383,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import drift_layout
+    from rendering.native.extruded_bubble_shelf import SURFACE_PACE, on_shelf
     from widgets.spotify_visualizer.extruded_bubble_geometry import scene_source_face_weights, stream_basis
     from widgets.spotify_visualizer.extruded_bubble_material_paths import chain_draw_count
 
@@ -378,9 +392,13 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     knobs = scene["knobs"]
     floats = eb._floats
     shells = bubble_instances(state.bubbles)
+    clusters = cluster_instances(state.bubbles, state.clusters)
+    pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
+    if on_shelf(parameters):
+        shells, clusters = _held_small(parameters, geometry, pose, shells, clusters)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wake_instances(state.wakes)[:eb.MAX_BUBBLES * 2],
-            "clusters": cluster_instances(state.bubbles, state.clusters)[:eb._CLUSTER_CAPACITY],
+            "clusters": clusters[:eb._CLUSTER_CAPACITY],
             "proxies": glint_proxies(shells, knobs["sun_below"], float(knobs["proxy_power"]),
                                      light_source=(knobs["light_source"] if _positional(knobs) else None)
                                      )[:eb._SHELL_CAPACITY]}
@@ -398,7 +416,8 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     flicker, reach = ray_motion(parameters, state.rays, state.sustain)
     stream = floats(state.stream)
     dust_across, _depth = stream_basis(stream)
-    common = {"uTime": float(state.motion_phase), "uSurfaceTravel": float(state.motion_phase),
+    pace = SURFACE_PACE if on_shelf(parameters) else 1.0
+    common = {"uTime": float(state.motion_phase), "uSurfaceTravel": pace * float(state.motion_phase),
               "uRays": float(ray_strength(parameters, state.rays)) * float(knobs["light_strength"]),
               "uFanReach": float(float(knobs.get("fan_reach", 0.6)) * reach), "uStreak": floats(screen_streak(state.stream)),
               "uDustAlong": stream, "uDustAcross": dust_across}
@@ -433,7 +452,6 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "uParticleActivity": idle, "uParticleRadiusShare": 0.25 + 0.75 * idle, "uStreamWorld": stream,
         "uStreamAcross": across, "uSpeckTravel": eb._SPECK_CARRY * float(state.particle_travel), "uSceneFaces": faces}
 
-    pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
     values: dict[str, dict[str, Any]] = {}
     for program in PROGRAMS:
         members = block_members(program)
@@ -500,11 +518,13 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     from rendering.gl_programs.scene3d_defocus import DEFOCUS_TAPS
     from rendering.gl_programs.scene3d_probe import scene3d_probe_face_rotation, scene3d_probe_projection
     from rendering.gl_programs.extruded_bubble_scene import camera
+    from rendering.native.extruded_bubble_shelf import CHAINS_RISE_IN, ledge, ledge_edge, on_shelf, surface_way
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from widgets.spotify_visualizer.extruded_bubble_geometry import WORLD_CENTER, WORLD_HALF, WORLD_UNIT
 
     scene = _scene(parameters)
+    shelf = on_shelf(parameters)
     floats = eb._floats
     width, height = geometry["size"]
     aperture = geometry["aperture"]
@@ -541,7 +561,9 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     axis = tuple(0.5 * (s + e) for s, e in zip(scene["source"], scene["end"]))
     common.update({"uDustBands": (float(knobs["band_freq"]), float(WORLD_UNIT), float(knobs["band_gather"])),
                    "uEmberBand": (*axis, float(knobs.get("ember_band", 0.0))), "uLightPlace": knobs["light_place"],
-                   "uWavelets": float(_own(parameters, "surface_style") == "Wavelets"),
+                   # The ledge's own water is wavelets whatever the style: what mirrors it sees the same.
+                   "uWavelets": float(shelf or _own(parameters, "surface_style") == "Wavelets"),
+                   "uSurfaceWay": surface_way(parameters) if _kelp(parameters, "") else (0.0, 0.0),
                    "uMurk": float(_own(parameters, "murk")),
                    "uPositionalLight": 1.0 if _positional(knobs) else 0.0})
     for program in PROGRAMS:
@@ -559,7 +581,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     for program in _GLASS:
         put(program, {**view, **eb._glass(knobs, program in ("near", "near_clusters")), "uNearCoc": near_coc,
                       "uNearMax": near_max,
-                      "uAtmosphere": float(_own(parameters, "atmosphere"))})
+                      "uAtmosphere": float(_own(parameters, "atmosphere")), "uOpenSun": float(shelf)})
     put("trails", {**view, "uFocus": float(knobs.get("focus", 4.2)), "uAperture": float(knobs.get("aperture", 3.0)),
                    "uNearCoc": near_coc, "uNearMax": near_max})
     spread = float(parameter(parameters, "extruded_bubble_particle_spread"))
@@ -568,6 +590,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                   "uBeadsPerChain": eb._BEADS_PER_CHAIN,
                   "uBeadScatter": float(parameter(parameters, "extruded_bubble_bead_scatter")),
                   "uStreamWander": float(_own(parameters, "stream_wander")),
+                  "uBirthFloor": (*ledge(parameters), CHAINS_RISE_IN) if shelf else (0.0, 0.0, 0.0, 0.0),
+                  "uBirthEdge": ledge_edge(parameters),
                   "uStreamLanes": float(knobs.get("stream_lanes", 0.0)),
                   "uLaneCount": float(_own(parameters, "lane_count")), "uTrailFizz": scene["trail_fizz"]})
     for program in ("trails", "beads"):
@@ -586,8 +610,8 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                     "uParticleRadiusShare": 1.0, "uSpeckWarm": floats(knobs["light"]), "uRowMajor": 1,
                     "uPixel": 2.0 / probe_size})
     put("probe_backdrop", {"uTan": (1.0, 1.0), "uLensShift": (0.0, 0.0), "uProbeMode": 1.0,
-                           "uFrameSize": (float(probe_size), float(probe_size))})
-    put("backdrop", {"uLensShift": shift, "uFrameSize": (float(width), float(height)),
+                           "uFrameSize": (float(probe_size), float(probe_size)), "uCardHeight": float(probe_size)})
+    put("backdrop", {"uLensShift": shift, "uFrameSize": (float(width), float(height)), "uCardHeight": float(card_h),
                      "uShaftContentPx": floats(geometry["shafts"])})
     allocation = (float(card_allocation[0]), float(card_allocation[1]))
     for program in (*_GLASS, "trails"):
@@ -602,11 +626,9 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                       **_kelp_look(parameters, knobs)})
 
     # Each pass's own: the cube faces' views and the blur's directions (scoped; the unscoped member is no pass's).
-    from rendering.native.extruded_bubble_shelf import on_shelf
-
     scoped: dict[str, Any] = {}
     # The nearest kelp draws with the glass, on the card (P2.3); the shelf's program has no such pass.
-    if habitat and not on_shelf(parameters) and (card_w, card_h) != (width, height):
+    if habitat and not shelf and (card_w, card_h) != (width, height):
         scoped[f"{member_name(HABITAT, 'uFrameSize')}@kelp_near"] = (float(card_w), float(card_h))
         scoped[f"{member_name(HABITAT, 'uKelpLens')}@kelp_near"] = (
             float(knobs.get("focus", 4.2)), float(knobs.get("aperture", 3.0)), 0.6 * near_coc)
@@ -674,15 +696,16 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
         light = tuple(float(v) * rise for v in below)
     colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour"))[:3]]
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
-    from rendering.native.extruded_bubble_shelf import on_shelf, shelf_density
+    from rendering.native.extruded_bubble_shelf import current_way, on_shelf, shelf_density
     from widgets.spotify_visualizer.extruded_bubble_geometry import WATER_SURFACE_Y
 
-    density = shelf_density(parameters) if on_shelf(parameters) else float(_kelp(parameters, "_density"))
+    shelf = on_shelf(parameters)
+    density = shelf_density(parameters) if shelf else float(_kelp(parameters, "_density"))
     # Its rays meet over the same window: a fixed light's own, so shadow and ray agree at any Opening Width. A deep light
     # has no window (its surface lies far above): the grid stands over the emitter, as high as it always does.
     place = (tuple(knobs["light_place"][:3]) if knobs["light_place"][3] > 0.0
              else (light[0], min(float(knobs["surface"]), float(WATER_SURFACE_Y)) + PLACE_RISE, light[2]))
-    return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": (0.94, 0.342), "uKelpColour": tuple(colour),
+    return {"uKelpLight": light, "uKelpPlace": place, "uKelpAlong": current_way(parameters), "uKelpColour": tuple(colour),
             "uKelpGlow": float(_kelp(parameters, "_glow")),
             "uKelpLeaf": float(_kelp(parameters, "_leaf_size")),
             "uKelpNear": 1.0 if kelp_blurs(parameters) else 0.0,

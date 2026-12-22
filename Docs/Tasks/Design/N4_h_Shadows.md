@@ -18,6 +18,9 @@ light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on 
 - [Shadow Theatre](#shadow-theatre)
 - [Two directional studies](#two-directional-studies)
   - [Canopy Cut, fourth stage](#canopy-cut-fourth-stage)
+  - [Canopy Cut, fifth round](#canopy-cut-fifth-round)
+  - [Canopy Cut, sixth round](#canopy-cut-sixth-round)
+  - [Canopy Cut, seventh round](#canopy-cut-seventh-round)
 
 ## Scope and status
 
@@ -389,22 +392,116 @@ light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.
   the kelp moves by itself, and DLSS read its inputs rows off (the core's, ABI 85). [How, and the table of all scenes
   against Native](../../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec). Its cost is not
   measured yet.
-- [ ] **Caustics**: a closed net of equal cells reads as cracked tile. Broken, clustered light, scale that varies, whole
-  quiet regions.
-- [ ] **Water surface**: busy speckle. A few large bright windows in calm dark water, longer swells; not flat grey
-  patches.
-- [ ] **The stand's silhouette and its shadow**: separate ribbons with repeated pinched twists, two or three tips
-  leaving the top of the frame, fewer near-black patches (1230, 790); the shadow then fans to the lower right instead of
-  lying in level bands.
-- [ ] **Front ledge**: crisp, layered, undercut and warm; the second stage's pitting back; the serrated fold at (830,
-  2060) gone.
-- [ ] **Hero bubble** about 11 % of the frame's width, against dark water; bead columns fewer, clumped, spreading at the
-  surface.
-- [ ] **Water Surface is hidden on the shelf but still changes what the bubbles mirror** (`uWavelets` reaches the mirror
-  cube): send it as drawn on the shelf, and test that the stored value then changes nothing.
-- [ ] **Shadow taps on blades and stalks ignore 3D Detail** (16 at every tier; the rock's follow it): take the tier's,
-  judged by eye at the lower tiers.
-- [ ] **The map's fit counts the shadow's fan for the stalk's height only**, not the blade's: no shadow is lost today,
-  by slack. Correct the bound and its test before the fan grows.
-- [ ] Lone black pixels: also one at (960, 678) of `from_behind.png`. Find the source (a NaN would spread through
-  bloom and upscaling); a pale shell stands outside the block's right edge in the same view.
+- [~] **The operator's motion notes** (22 Dec, a candidate). Kelp, surface and bubbles go one way, up and to the right,
+  from one current (Stream Direction's). The surface travels at 0.6 of its old speed ([measured
+  again](#canopy-cut-fifth-round)), to the right where it went left. Bubbles fade in clear of the ledge and are never
+  cut by it. The light net on the ledge was slowed and turned with the surface. The valley had the same disagreement:
+  turned in the fifth round.
+- [~] **Caustics** (22 Dec, a candidate): the light is traced through the surface's own waves (`sunGathered`), so it
+  comes in broken threads and bunches with calm ground between them; the closed net is gone. Fainter on the whole than
+  the plate's.
+- [~] **Water surface** (22 Dec, a candidate): longer swells (`shelfSwell`), and the sky seen only through faces turned
+  to the eye past water's mirror angle. A few bright windows in calm water, no speckle. The plate's upper right is
+  darker.
+- [~] **The stand's silhouette and its shadow** (22 Dec, a candidate): blades roll past edge-on, each at its own rate,
+  so they pinch and open along their length; one or two tips leave the top of the frame, not two or three. The shadows
+  are separate lenses, one group up the ledge and one to the lower right. The stand is still fuller than the plate's.
+- [~] **Front ledge** (22 Dec, partly done): larger blocks with worn lips and a warmer stone; the serrated fold is gone.
+  It came from sides so steep that they crossed about one cell of the ground's grid. **Still short of the plate**: no
+  undercut (a height for each place cannot hold one), little layering, and the pitting is still faint.
+- [~] **Hero bubble and bead columns** (22 Dec, a candidate): one of about 9 % of the frame's width against dark water
+  at the still's moment, not 11; fewer, looser columns. How large and where is the music's and the moment's. **For the
+  audit to judge**: under the loudest test music a bubble over 3 units in radius is alive in all of 161 frames, against
+  34 with the old values (the largest 5.1 units, against 3.1); on the screen it passes as an arc near the eye now and
+  then.
+- [~] **Water Surface no longer changes what the bubbles mirror on the shelf** (22 Dec): the cube has the shelf's own
+  water, wavelets whatever the stored style; tested.
+- [~] **Shadow taps on blades and stalks follow 3D Detail** (22 Dec): at the lowest tier 6 look the same as 16 at 3x.
+- [~] **The map's fit counts the fan for the whole blade, to either side** (22 Dec). The merged third stage lost part of
+  a blade's shadow at the map's border under 8 of 216 tried suns, now none does; Canopy Cut's own texel is unchanged.
+- [~] **Lone black pixels** (22 Dec, every preset with clear glass, not this one alone). Where a place on a bubble's
+  face lay exactly toward the light, rounding carried a dot product past 1 and an odd power of `1 - lean` was not a
+  number: a black pixel, or a hole in a bead. Capped (`glassLean`, tested); the same in the kelp's and rock's wet shine
+  and in the mist's haze. **Not fixed, other modes'**: the same form in `scene3d.py` (`sceneShade`,
+  `sceneEnvironmentLight`) and `extruded_spectrum_program.py` (its `fresnel`).
+- [~] A pale shell stood outside the block's right edge, seen from behind; not seen since the fifth round's new edge.
+  Looked at on 22 Dec and left: only a view turned right round shows it. It is neither the lens (the same with Aperture
+  at 0) nor the edge's own winding (the same with a straight one), but far rock in the haze beyond the near corner;
+  which rock was not found (`from_behind.png`).
+
+### Canopy Cut, fifth round
+
+From the audit of the fourth stage (6 of 10 against the plate), in the order a viewer notices. All candidates of 22 Dec,
+for the independent audit to score.
+
+- [~] **A bubble near the eye** is drawn smaller the nearer it comes (`held_small`), so it stays whole and bright and
+  covers at most 22.5 % of the picture's height at rest (27 % under the loudest test music); it was a ghost ring.
+- [~] **Caustics** are a light map: a joined net with soft edges, moving with the surface's longest swell.
+- [~] **Nothing printed on the rock**: beads are not drawn while the ledge is behind them.
+- [~] **The ledge's front** is 14 slabs with beds, undercuts, flakes and pits, plain vertex geometry settled once by
+  compute. Mesh shaders were weighed and left: the slabs never change once settled and are few, so there is nothing to
+  cull or refine that would repay a second path for cards without them. Past the last slab the ground eases into a long
+  slope; the loose stones are flatter, which ended the teeth at their feet.
+- [~] **The far edge** goes into haze, with a reef behind it.
+- [~] **Hero and small bubbles**: a full bright rim and four glints; each bead has its own light and ring.
+- [~] **Blades** are longer, turn over in folds and let the sun through; the surface's whites are graded.
+- [~] **DLSS and FSR**: folds and veins hold under DLSS at 3x. **FSR is not clean yet**: a pale broken fringe on some
+      blade edges, most where one blade crosses another, and it loses faint moving threads of light far out on the rock
+      and some of its grain.
+- [ ] **Still short of the plate**: the stand is fuller and its blades ripple less; the sunlit rock stands out less from
+      the shade; the hero's bloom is weaker.
+- [ ] **Cost of this round at 4K**: not measured in quiet; the last readings were taken with other work on the card.
+- [~] **The surface's 40 %, measured again.** The third stage's surface goes 5.27 units of the world a unit of travel,
+  today's 3.18: 0.60. The fourth stage's figures (5.00 and 3.06) came from a tool that did not separate the water from
+  what else moves; they are replaced. The audit read about 13 pixels in both rows, most likely off the bead columns:
+  they rise at one speed in both, and with them in the frame today's picture reads 11. With the beads left out the same
+  crop goes 54 pixels a step before, 34 now.
+- [~] **The valley's surface goes its kelp's way** (Kelp Cathedral and its soft-focus twin; every other preset draws the
+  same to the pixel). It came straight at the eye (0.00, +0.13) while the kelp leans right, and now goes right (+0.13,
+  0.00), as fast as before. The note that it went left was read from the text of another kind of water.
+- [~] **For their own modes**: done in the [sixth round](#canopy-cut-sixth-round).
+
+### Canopy Cut, sixth round
+
+From the audit of the fifth round (6.5 of 10 against the plate, 7 on its own). All candidates of 22 Dec.
+
+- [~] **The stand is six slender ribbons in a fan**, each a true helix, longer and half as wide, with open water between
+  them. Each has its place in the fan (`stand`), from nearly upright to far down the current, so none bows against it at
+  3, 6 or 12 s or under the loud test music. The sun through them is olive and gold, their folds dark.
+- [~] **Their shadows fan out from the foot**, in the lenses the twist itself makes (finished in the
+  [seventh round](#canopy-cut-seventh-round)).
+- [~] **The ledge is one rock**; its joints were painted lines and are replaced in the seventh round. The light on it is
+  warmer, its hollows darker.
+- [~] **Gone**: the black rectangle under the middle slab (its points missed the hollowed foot and closed over nothing);
+  streaks down the slabs' lips (fine relief where the sun only grazes); dark specks along a shadow's edge (stone read
+  as shading itself); beads drawn as tilted ellipses at the picture's edge; the one line all bead chains began along.
+- [~] **The far reef** is a long broken ridge that runs out instead of ending, deeper in the haze.
+- [~] **The sun** is small, with the surface dark and glittering round it.
+- [~] **A dot product past 1** no longer blackens a pixel in `sceneShade`, `sceneEnvironmentLight` and Extruded
+  Spectrum's `fresnel`. Exploding Tiles at seven moments and Extruded Spectrum's resting bars in four presets draw the
+  same to the pixel, as do Extruded Bubble's presets 1 to 10.
+- [ ] **Still short of the plate**: the middle ribbons cross each other low down; the reef is a silhouette with no
+  relief of its own.
+- [ ] **FSR's pale fringes on blade edges** are as they were: recorded, not worked on.
+- [~] **Side defect, not from this work**: `_on_finished` in `ui/studio/waveform_recorded_inputs.py` read a `QProcess`
+  that had gone with the application, a traceback when a tool quit while a clip was being analysed. It has its sibling's
+  guard now, with a test, in a commit of its own.
+
+### Canopy Cut, seventh round
+
+From the audit of the sixth (6.5 against the plate, 7 on its own, nothing that blocks shipping). Candidates of 22 Dec.
+
+- [~] **Three crevices in place of the painted joints** (`ledgeCut`). Each is a V with two walls, found along the eye's
+  own way down between them: wide and narrow along its run, nothing at both ends, the rock's grain on its walls, a lit
+  lip toward the sun, dark by its depth and its own shade, no net of light in it. They leave the gaps between the slabs.
+  The blocks behind the front are gone; the rock there is whole and rough.
+- [~] **The shadows** are darker and crisper and fan from the clump's foot, one of them to the viewer's lower right. The
+  broken front turned toward the viewer (it ran away under any such shadow), the stand moved in a little, and the view
+  tips down, so its foot is no longer at the picture's lower edge. A stalk's short second blade casts none.
+- [~] **A bubble near the picture's edge** is eased smaller (`EASED`), so one the music swells there stays whole.
+- [~] **Bubbles** have brighter rims; the bead chains are strings, with less scatter and wander.
+- [~] **Gone with the new front**: the cream shard under the middle slab and the slats below the joint.
+- [ ] **Left**: at 3x the nearest slab shows a few hard, slanted facets in the seam under its lip, where its points jump
+  from the lip to the hollow behind it; the shadows, though fanned, are longer and more even bands than the plate's.
+- [ ] **Cost at 4K** of this and the sixth round: to be timed by the lead. The rock no longer looks for its joints in
+  two rounds of nine cells a pixel, only for three lines; beads are some more, blades and passes the same.
