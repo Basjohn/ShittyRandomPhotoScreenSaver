@@ -116,7 +116,7 @@ def identity_script_paused_switch(clip_frames, target: str) -> list[tuple[str, A
 
 
 #: The 3D modes whose drawn view the presentation side owns (orbit, Auto Rotate, camera): the view-input gate's modes.
-VIEW_MODES = ("sphere", "extruded_spectrum", "extruded_bubble", "shockwave_grid", "waveform_ribbon")
+VIEW_MODES = ("sphere", "extruded_spectrum", "extruded_bubble", "shockwave_grid", "waveform_ribbon", "concrete_rain")
 #: The modes that reflect the displayed photograph (their descriptor's ``backdrop_setting``).
 REFLECTING_MODES = ("sphere", "extruded_spectrum")
 

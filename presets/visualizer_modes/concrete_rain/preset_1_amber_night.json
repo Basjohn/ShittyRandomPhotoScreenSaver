@@ -28,11 +28,11 @@
     }
   },
   "starting_view": {
-    "pan_x": 0.0,
-    "pan_y": 0.0,
-    "scene_scale": 1.0,
-    "tilt": 0.0,
-    "turn": 0.0
+    "concrete_rain_scene_pan_x": 0.0,
+    "concrete_rain_scene_pan_y": 0.0,
+    "concrete_rain_scene_scale": 1.0,
+    "concrete_rain_tilt": 0.0,
+    "concrete_rain_turn": 0.0
   },
   "visualizer_preset_mode": "concrete_rain",
   "visualizer_preset_override": true

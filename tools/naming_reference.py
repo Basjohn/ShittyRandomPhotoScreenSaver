@@ -137,6 +137,11 @@ MODE_SPELLINGS: dict[str, tuple[Claim, ...]] = {
         Claim("music trace `tools/visualizer_replay/waveform_music_response.py` (this mode's only)",
               (_p("tools/visualizer_replay/waveform_music_response.py", r"Reaction"),)),
     ),
+    "concrete_rain": (
+        Claim("the street alone is `concrete_street`, its water `concrete_water` (GLSL texts under "
+              "`rendering/gl_programs/`)",
+              (_p("rendering/gl_programs/concrete_street.py"), _p("rendering/gl_programs/concrete_water.py"))),
+    ),
 }
 
 RETIRED_MODE_NAMES: dict[str, Claim] = {

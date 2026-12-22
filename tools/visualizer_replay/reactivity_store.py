@@ -82,13 +82,14 @@ def speckle_frames(mode: str) -> int:
 #: Every native Visualizer mode's tier: 1 high risk, 2 lower risk. A mode not listed is Tier 1 (``tier``): the agent
 #: adding a mode never declares it low-risk. A Tier 2 entry needs its recorded decision in ``TIER_DECISIONS``.
 TIERS: dict[str, int] = {
-    "bubble": 1, "extruded_bubble": 1,
+    "bubble": 1, "extruded_bubble": 1, "concrete_rain": 1,
     "devcurve": 2, "extruded_spectrum": 2, "oscilloscope": 2, "shockwave_grid": 2, "spectrum": 2, "sphere": 2,
     "waveform_ribbon": 2,
 }
 DEFAULT_TIER = 1
 DEFERRED_MODES = {
     'sphere': 'Operator 1 Dec: current Sphere reactivity is poor; intentionally unprotected placeholder until it improves.',
+    'concrete_rain': 'No baseline yet: its music mapping is a placeholder (Docs/Tasks/Design/Concrete_Rain.md, step 6).',
 }
 _TIER2_DECISION = ("Fast_Reactivity_Baselines.md section 3, 30 Nov 2026 (operator): simpler reaction/render path for "
                    "which a lighter permanent fingerprint has proven sufficient")

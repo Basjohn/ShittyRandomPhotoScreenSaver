@@ -1,0 +1,335 @@
+"""Concrete Rain from the music to its record and its picture: what the street hears, what the camera may do, what the
+program is told, and that a still shows a whole street."""
+from __future__ import annotations
+
+import math
+import re
+from types import SimpleNamespace
+
+import pytest
+
+from tests._visualizer_frozen_settings import frozen_visualizer_settings
+
+MODE = "concrete_rain"
+IDENTITY = {"identity": (1, 1, 1), "source_identity": (1, 1)}
+
+
+def _runtime(seed=5):
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import ConcreteRainFrameRuntime
+
+    return ConcreteRainFrameRuntime(seed)
+
+
+def _hit(serial, at, kind="kick"):
+    from widgets.spotify_visualizer.transient_bus import MUSICAL_USUAL_LOUDNESS, MusicalOnset
+
+    return MusicalOnset(serial=serial, timestamp=at, kind=kind, strength=1.0, magnitude=2.0,
+                        loudness=MUSICAL_USUAL_LOUDNESS, presence=1.5)
+
+
+def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=(0.6, 0.5, 0.4), **identity):
+    return runtime.advance(onsets=onsets, now_ts=now, playing=playing, intensity=intensity, body_bands=bands,
+                           **{**IDENTITY, **identity})
+
+
+def _parameters(**changed):
+    settings = frozen_visualizer_settings(MODE)
+    return {**{k: v for k, v in settings.items() if k.startswith(MODE + "_")}, "scene3d_detail": "High", **changed}
+
+
+def _state(parameters=None, **values):
+    from widgets.spotify_visualizer.render_state import ConcreteRainFrame, freeze_render_fields
+
+    return ConcreteRainFrame(parameters=freeze_render_fields(parameters or _parameters()), **values)
+
+
+def _snapshot(parameters=None, size=(640.0, 360.0), **values):
+    from ui.studio.native_viewport import studio_presentation, studio_snapshot
+
+    return studio_snapshot(_state(parameters, **values), studio_presentation(MODE, size, None, (), dpr=1.0), 1)
+
+
+# ------------------------------------------------------------------------------------------------- what it hears
+
+def test_the_weather_does_not_depend_on_the_frame_rate():
+    def after(rate, change):
+        runtime = _runtime()
+        for frame in range(4 * rate + 1):
+            now = frame / rate
+            last = _step(runtime, now, intensity=0.9 if now < change else 0.1,
+                         onsets=(_hit(1, 1.0),) if now >= 1.0 else ())
+        return last
+
+    slow, fast = after(30, 2.0), after(90, 2.0)
+    for name in ("time", "passage", "stir", "voice", "runoff", "surge"):
+        assert getattr(slow, name) == pytest.approx(getattr(fast, name), abs=0.02), name
+    assert slow.strikes == pytest.approx(fast.strikes)
+    assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
+
+
+def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_time():
+    def run():
+        runtime, seen = _runtime(), []
+        for frame in range(120):
+            now = frame / 90.0
+            heard = [_hit(n + 1, at) for n, at in enumerate((0.2, 0.6, 1.0)) if at <= now]
+            seen.append(_step(runtime, now, onsets=heard))
+        return seen
+
+    seen = run()
+    counts = [len(s.strikes) // 4 for s in seen]
+    assert counts[:17] == [0] * 17 and counts[-1] == 3 and counts == sorted(counts)      # nothing before the music
+    for snapshot, before in zip(seen[1:], seen):
+        ages = snapshot.strikes[3::4]
+        assert list(ages) == sorted(ages)
+        if len(snapshot.strikes) > len(before.strikes):
+            assert ages[0] == 0.0
+    assert [s.strikes for s in run()] == [s.strikes for s in seen]
+    assert len(set(zip(seen[-1].strikes[0::4], seen[-1].strikes[1::4]))) == 3             # each hit its own place
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import STRIKE_SECONDS
+
+    runtime = _runtime()
+    _step(runtime, 0.0, onsets=(_hit(1, 0.0),))
+    for frame in range(1, int(90 * STRIKE_SECONDS) + 3):
+        last = _step(runtime, frame / 90.0)
+    assert last.strikes == ()
+
+
+def test_more_hits_than_the_record_holds_keep_the_newest():
+    from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES
+
+    runtime = _runtime()
+    for frame in range(3 * CONCRETE_RAIN_STRIKES):
+        last = _step(runtime, frame / 90.0, onsets=(_hit(frame + 1, frame / 90.0),))
+    assert len(last.strikes) == 4 * CONCRETE_RAIN_STRIKES and last.strikes[3] == 0.0
+
+
+def test_the_clock_neither_jumps_nor_starts_again():
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import MAX_STEP_SECONDS
+
+    runtime, times = _runtime(), []
+    for now in (0.0, 0.01, 0.02):
+        times.append(_step(runtime, now).time)
+    times.append(_step(runtime, 60.0).time)                                              # a gap no one drew
+    times.append(_step(runtime, 60.01, playing=False).time)
+    times.append(_step(runtime, 60.02, identity=(1, 2, 3), source_identity=(2, 3)).time)  # another activation
+    steps = [b - a for a, b in zip(times, times[1:])]
+    assert all(0.0 < step <= MAX_STEP_SECONDS + 1e-9 for step in steps), steps
+
+
+def test_paused_or_foreign_music_brings_no_hits_and_lets_the_rain_ease():
+    for silent in ({"playing": False}, {"source_identity": (9, 9)}):
+        runtime = _runtime()
+        for frame in range(180):
+            wet = _step(runtime, frame / 90.0)
+        for frame in range(180, 900):
+            dry = _step(runtime, frame / 90.0, onsets=(_hit(frame, frame / 90.0),), **silent)
+        assert dry.strikes == () and dry.passage < 0.3 * wet.passage
+        after = _step(runtime, 10.0, onsets=(_hit(899, 9.9),))                           # taken while silent: gone
+        assert after.strikes == ()
+
+
+# --------------------------------------------------------------------------------------------- what the camera may do
+
+def test_the_camera_stands_at_the_streets_home_and_turns_only_as_far_as_the_street_holds():
+    from core.settings import concrete_rain_camera as camera
+
+    aspect = 16.0 / 9.0
+    home, aim = camera.street_view(_parameters(), aspect)
+    assert home[:3] == pytest.approx(camera.HOME_EYE) and home[3] == pytest.approx(camera.HOME_FOCAL, abs=0.002)
+    assert aim == pytest.approx((0.0, camera.HOME_PITCH), abs=1e-6)
+    yaws, pitches = [], []
+    for turn in (-9.0, 9.0):
+        for tilt in (-9.0, 9.0):
+            _eye, (yaw, pitch) = camera.street_view(
+                _parameters(concrete_rain_turn=max(camera.TURN_RANGE[0], min(camera.TURN_RANGE[1], turn)),
+                            concrete_rain_tilt=max(camera.TILT_RANGE[0], min(camera.TILT_RANGE[1], tilt))), aspect)
+            yaws.append(math.degrees(yaw))
+            pitches.append(math.degrees(pitch - camera.HOME_PITCH))
+    assert max(yaws) == pytest.approx(camera.YAW_LIMIT_DEG) and min(yaws) == pytest.approx(-camera.YAW_LIMIT_DEG)
+    assert max(map(abs, pitches)) <= camera.PITCH_LIMIT_DEG + 1e-6 and max(pitches) > 0.0 > min(pitches)
+
+
+def test_the_settings_admit_exactly_the_cameras_range():
+    from core.settings import concrete_rain_camera as camera
+    from core.settings.visualizer_mode_settings import require_mode_settings
+
+    spec = require_mode_settings(MODE)
+    for name, (low, high) in (("turn", camera.TURN_RANGE), ("tilt", camera.TILT_RANGE),
+                              ("scene_scale", camera.DOLLY_RANGE), ("camera_fov", camera.FOV_RANGE)):
+        control = spec.control(f"{MODE}_{name}")
+        assert (control.low, control.high) == pytest.approx((low, high)), name
+
+
+# --------------------------------------------------------------------------------------------- what the program is told
+
+def _read_by_the_program():
+    """Every block member the program's texts read, and every count and trigger its entries run on."""
+    from rendering.native import concrete_rain_program as program
+    from rendering.native.concrete_rain_shaders import packs
+
+    texts = "\n".join(program.texts().values())
+    members = set(re.findall(r"vec4\s+(u_[a-z_]+)\s*(?:\[[^\]]*\])?\s*;", texts))
+    passes = program.program(packs(), (640, 360))["passes"]
+    entries = [p for p in passes if hasattr(p, "trigger")]
+    fields = {value for p in entries for value in (p.trigger, *(getattr(p, "groups", None) or ())) if isinstance(value, str)}
+    return {m for m in members if not m.startswith("u_srpss_")}, fields - {"once"}      # the core's own aside
+
+
+def test_the_record_holds_exactly_what_the_program_reads():
+    from core.visualizer_engine import concrete_rain_native_schema as schema
+
+    members, fields = _read_by_the_program()
+    assert members and fields
+    assert set(schema.FIELD_NAMES) == members | fields
+    from core.kept_street import KeptStreet
+
+    record = schema.decode(schema.encode_held(_snapshot(strikes=(1.0, 3.0, 0.5, 0.2)), KeptStreet()))
+    assert set(record) == set(schema.FIELD_NAMES)
+    assert list(record["u_strikes"])[:4] == pytest.approx([1.0, 3.0, 0.5, 0.2])
+
+
+def test_a_record_with_a_member_missing_or_of_the_wrong_size_is_refused():
+    from core.kept_street import KeptStreet
+    from core.visualizer_engine import concrete_rain_native_schema as schema
+    from core.visualizer_engine.native_schema import NativeSchemaError
+    from rendering.native.concrete_rain_values import record_values
+
+    values = record_values(_snapshot(), KeptStreet())
+    schema.project(values)                                                                # control
+    for broken in ({k: v for k, v in values.items() if k != "u_pour"}, {**values, "u_haze": (0.0,) * 4},
+                   {**values, "u_water": (0.0,) * 3}, {**values, "u_water": (math.nan,) * 4}):
+        with pytest.raises(NativeSchemaError):
+            schema.project(broken)
+
+
+def test_the_street_starts_over_for_what_its_images_show_and_for_nothing_else():
+    from core.kept_street import KeptStreet
+    from rendering.native.concrete_rain_values import record_values
+
+    held = KeptStreet()
+
+    def view(snapshot):
+        return record_values(snapshot, held)["u_street_plan"][0]
+
+    home = view(_snapshot())
+    for unseen in (_snapshot(time=9.0, passage=1.0, voice=1.0, strikes=(1.0, 3.0, 0.5, 0.2)),
+                   _snapshot(_parameters(concrete_rain_rain=1.0, concrete_rain_stir=1.0, concrete_rain_haze=1.0))):
+        assert view(unseen) == home
+    for seen in (_snapshot(_parameters(concrete_rain_turn=0.5)), _snapshot(_parameters(concrete_rain_wetness=0.3)),
+                 _snapshot(_parameters(concrete_rain_camera_fov=50.0)), _snapshot(size=(480.0, 320.0)),
+                 _snapshot(_parameters(scene3d_detail="Performance"))):
+        assert view(_snapshot()) == home and view(seen) != home
+
+
+def test_each_setting_moves_its_own_part_of_the_water():
+    from rendering.native.concrete_rain_values import VOICE_LAMPS, water_values
+
+    playing = dict(time=5.0, passage=0.5, stir=0.5, voice=0.9, runoff=0.4, surge=0.5, strikes=(1.0, 3.0, 0.5, 0.2))
+
+    def values(**changed):
+        return water_values(_state(_parameters(**{f"{MODE}_{k}": v for k, v in changed.items()}), **playing))
+
+    def rain(**changed):
+        return values(**changed)["u_water"][1]
+
+    assert rain(rain=0.2, rain_reactivity=0.0) == pytest.approx(0.2) and rain(rain=0.2, rain_reactivity=1.0) > 0.2
+    assert rain(rain=1.0, rain_reactivity=1.0) == pytest.approx(1.0)
+    assert values(stir=0.0)["u_water"][2] == 0.0 < values(stir=1.0)["u_water"][2]
+    assert values(haze=0.0)["u_water"][3] == 0.0 < values(haze=1.0)["u_water"][3]
+    assert values(strike_size=0.0)["u_strikes"][2] == 0.0 and values(strike_size=1.0)["u_strikes"][2] == 0.5
+    assert set(values(voice_light=0.0)["u_lamp_levels"]) == {1.0}
+    moved = {lamp for lamp, level in enumerate(values(voice_light=1.0)["u_lamp_levels"]) if level != 1.0}
+    assert moved == set(VOICE_LAMPS)
+    dry, wet = (values(rain=r, rain_reactivity=0.0)["u_pour"] for r in (0.1, 0.9))
+    assert wet[0] > dry[0] and wet[1] < dry[1]                                            # the pipe up, the steam down
+
+
+def test_the_frame_holds_whole_strikes_only():
+    with pytest.raises(ValueError):
+        _state(strikes=(1.0, 2.0, 3.0))
+
+
+# ----------------------------------------------------------------------------------------------- where it is drawn
+
+def test_the_mode_is_vulkans_and_named_with_its_reason_elsewhere():
+    from core.settings.visualizer_mode_registry import (
+        get_visualizer_mode_descriptor, is_mode_available_on_backend)
+
+    assert get_visualizer_mode_descriptor(MODE).renderer_backends == ("vulkan",)
+    assert is_mode_available_on_backend(MODE, "vulkan") and not is_mode_available_on_backend(MODE, "opengl")
+
+
+def test_a_display_move_starts_the_street_afresh_and_carries_every_other_held_state():
+    from core.kept_street import KeptStreet
+    from rendering.quick.visualizer.native_route import _ModeContent
+
+    def moved(state):
+        content = object.__new__(_ModeContent)
+        content._held, content._held_carried = (MODE, state), False
+        return content.take_history(MODE)
+
+    assert moved(KeptStreet()) is None
+    other = SimpleNamespace()
+    assert moved(other) is other
+
+
+def test_the_studio_keeps_the_screensavers_street_and_its_own_reflection():
+    from core.kept_street import KeptStreet
+    from ui.studio.native_viewport import StudioReflection, StudioVisualizerRoute
+
+    assert isinstance(StudioVisualizerRoute.held_factories[MODE](), KeptStreet)
+    assert StudioVisualizerRoute.held_factories["extruded_spectrum"] is StudioReflection
+
+
+def test_a_paused_studio_offers_its_frame_again_until_the_street_is_whole():
+    from ui.studio.native_viewport import NativeStudioViewport
+
+    def frames(short, *, serial=1, seen=1):
+        offered, asked = [], []
+        route = SimpleNamespace(records_short=short)
+        viewport = SimpleNamespace(_frame=object(), _route=route, _serial=serial, _seen_serial=seen, _offered="drawn",
+                                   _request_window_frame=lambda: asked.append(True))
+
+        def sync():
+            offered.append(viewport._offered)
+            route.records_short -= 1
+        viewport._sync = sync
+        for _ in range(10):
+            NativeStudioViewport._finish_kept_picture(viewport)
+        return offered, asked
+
+    assert [len(v) for v in frames(4)] == [4, 4]
+    assert [len(v) for v in frames(0)] == [0, 0]                       # a whole street asks for nothing
+    offered, asked = frames(4, serial=2, seen=1)                      # playing: its own frames bring it along
+    assert offered == [] and len(asked) == 10
+
+
+def test_a_still_shows_a_whole_street_and_the_same_one_again(native_core, monkeypatch):
+    import numpy as np
+
+    from rendering.quick.bootstrap import quick_backend_api
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    assert quick_backend_api() == "vulkan"
+    capture = NativeFrameCapture()
+
+    def still(**changed):
+        snapshot = _snapshot(_parameters(scene3d_detail="Performance", **changed), (320.0, 180.0), time=5.0, passage=0.5)
+        return capture.capture(snapshot, CaptureIdentity(MODE), (320, 180), dpr=1.0)[..., :3].astype(np.int16)
+
+    def apart(a, b):
+        return float(np.abs(a - b).mean())
+
+    try:
+        home = still()
+        assert home.mean() > 4.0
+        assert apart(home, still()) < 0.2                                 # nothing more to march
+        assert apart(home, still(concrete_rain_turn=0.8)) > 2.0
+        assert apart(home, still()) < 0.2                                 # the way back is whole again
+        with monkeypatch.context() as hasty:                              # control: taken at its first draw
+            hasty.setattr(type(capture.route), "records_short", 0)
+            early = still(concrete_rain_turn=-0.8)
+        assert apart(early, still(concrete_rain_turn=-0.8)) > 2.0
+    finally:
+        capture.close()

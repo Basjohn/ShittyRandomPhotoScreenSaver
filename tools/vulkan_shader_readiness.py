@@ -656,6 +656,7 @@ GROUPS = (
                    "rendering.quick.scene3d.shafts", "rendering.quick.visualizer.implementations.shockwave_grid")),
     ("Extruded Spectrum", ("rendering.gl_programs.extruded_spectrum",
                            "rendering.quick.visualizer.implementations.extruded_spectrum")),
+    ("Concrete Rain", ("rendering.gl_programs.concrete_",)),
     ("Sphere", ("rendering.quick.visualizer.implementations.sphere",)),
     ("2D modes", ("widgets/spotify_visualizer/", "widgets.spotify_visualizer",
                   "rendering.quick.visualizer.render_contract", "rendering.gl_programs.oscilloscope",
