@@ -1,5 +1,5 @@
 {
-  "description": "Chains of glowing lanterns swim among clear bubbles in dark blue water and light the glass near them.",
+  "description": "Strands of glowing lanterns swim among clear bubbles in dark blue water. The voice sways them, hits run down them, and glass near them mirrors their light.",
   "mode": "extruded_bubble",
   "name": "Preset 12 (Abyssal Lanterns)",
   "preset_index": 11,
@@ -116,7 +116,7 @@
           16,
           20
         ],
-        "extruded_bubble_large_size": 1.5,
+        "extruded_bubble_large_size": 1.3,
         "extruded_bubble_light_colour": [
           176,
           216,
@@ -236,16 +236,16 @@
         ],
         "mode": "extruded_bubble",
         "extruded_bubble_lanterns": true,
-        "extruded_bubble_lanterns_colonies": 5,
+        "extruded_bubble_lanterns_colonies": 3,
         "extruded_bubble_lanterns_size": 1.0,
         "extruded_bubble_lanterns_speed": 1.0,
         "extruded_bubble_lanterns_glow": [
-          0.08,
-          0.6
+          0.12,
+          1.1
         ],
-        "extruded_bubble_lanterns_pulse": 1.25,
+        "extruded_bubble_lanterns_pulse": 1.5,
         "extruded_bubble_lanterns_reach": 5.0,
-        "extruded_bubble_lanterns_on_glass": 1.0,
+        "extruded_bubble_lanterns_on_glass": 1.3,
         "extruded_bubble_lanterns_in_water": 1.0,
         "extruded_bubble_lanterns_voice_colour": [
           255,

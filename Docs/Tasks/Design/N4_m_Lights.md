@@ -5,8 +5,8 @@
 Small lights that live in the water and really light what is near them, for Abyssal Lanterns in Extruded Bubble and
 later any 3D mode. A few chains of lanterns swim among the bubbles; a compute entry of the native core places them from
 a seed and the stream's clock, and the glass, the beads and the plants near them take their light. This page holds the
-design, what was built and where it departs from the design, its budget and what remains. Built 22 Dec, `[~]`: not
-accepted.
+design, what was built and where it departs from the design, its budget and what remains. Built 22 Dec; the light on
+glass is accepted by the lead, the rest `[~]`: not accepted.
 
 ## Index
 
@@ -38,10 +38,11 @@ buffer of up to 96 loose lights filled for the shader, tested on its own; the pl
 - **On everything else it is irradiance** (`rendering/gl_programs/lighting.py::SOFT_LIGHT_GLSL`: squared soft radius,
   integrated flux): beads and specks near a chain, leaves, stems and bed. In the water it is a small halo that falls
   with distance, never a fog.
-- **The music.** Each colony listens to a part of the sound of its own (one to the voice, one to the bass, one to the
-  highs). Sustained sound raises its glow; a hit runs down the chain from head to tail as a travelling brightness with a
-  soft tail, so a hit is seen to move. Swimming speeds up a little with the phrase. The sum of all light is bounded: a
-  loud passage makes places bright, never the whole picture.
+- **The music.** The voice and the drums move different things (round two, 22 Dec). The voice's loudness lifts the glow
+  of the whole strand and sways its curve; a drum hit runs down it, one light after another, with a short tail, so a hit
+  is seen to move. Kicks run down the bass's strands, snares down the highs', both down the voice's. Swimming speeds up
+  a little with the phrase. The sum of all light is bounded: a loud passage makes places bright, never the whole
+  picture.
 - **Off costs nothing.** No entry is run, nothing is drawn and the glass's own text does not hold the loop (a variant,
   as the habitat's are). Older presets stay the same to the pixel.
 
@@ -54,13 +55,28 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
 [16E](../../Reference/Visualizer_Reference.md#16e-extruded-bubble-abyssal-lanterns-22-dec-2026).
 
 - **Who does what.** `core/abyssal_lanterns.py::LanternClock` keeps what must be remembered (how far the chains swam,
-  how loud each part is held, each part's last eight hits by age) and gives it as 53 numbers a frame.
-  `rendering/gl_programs/extruded_bubble_lanterns.py` holds all the GLSL: the entry that places the links, their draw
-  and the pieces put into *copies* of the glass, speck and habitat texts. `extruded_bubble_program.py::_lanterns` wires
-  it. Record schema 4 carries the numbers. The core is unchanged (ABI 87); no target was added.
+  how loud each part is held, how far the voice sways the curves, each part's last eight hits by age) and gives it as 54
+  numbers a frame. `rendering/gl_programs/extruded_bubble_lanterns.py` holds all the GLSL: the entry that places the
+  links, their draw and the pieces put into *copies* of the glass, speck and habitat texts.
+  `extruded_bubble_program.py::_lanterns` wires it. Record schema 4 carries the numbers. The core is unchanged (ABI 87);
+  no target was added.
+- **A strand is one line, and an S at every moment.** 21 lights stand on one curve whose bend is about as long as the
+  chain, so whatever part of its path it is on it bends both ways. They grow from fine ends (about a ninth of the
+  middle) to three slim lanterns (3:1, along the strand), and stand closer toward the ends; no gap breaks the line. The
+  other 235 links are motes, thinning out with distance from it. The first build jittered its lights about the path and
+  spread them as evenly as it scattered them, and read as loose leaves and dots.
+- **A chain has one path at a time.** All of it lies on its head's path and lights and goes dark together; before, the
+  tail was still on the last path while the head began the next.
+- **Each colony keeps a side and a depth** (the first near in the middle, the second far to the right, the third far to
+  the left), so two or three strands share the picture without lying over each other.
+- **A lantern is a flame, not a shape filled in:** all but white along its middle, falling to its colour at the skin,
+  and a halo gone within its own length.
+- **Gold, not brown:** a dark orange is brown to the eye, so a lantern's light on glass is lifted by how dark its colour
+  is, at the same hue.
 - **A hit is an age, not a brightness.** Python never says how bright a link is; the entry reads each hit's age less the
-  time it needs to reach that link, so the run down the chain is exact at any frame rate. A roll of like hits within .3
-  s is one hit; one clearly stronger than the last always shows, so a ghost note never hides its accent.
+  time it needs to reach that link, so the run down the chain is exact at any frame rate: .35 s from head to tail. A
+  roll of like hits within .42 s is one hit, so a run is over before the next sets out; one clearly stronger than the
+  last always shows, so a ghost note never hides its accent.
 - **Chains go round bubbles.** The design had none of this: lanterns swam through shells. Each link is pushed off the
   large bubbles (up to 96) by an amount that depends on its place alone, so the chain still is one curve and bends round
   a shell, which is also what brings its light close to glass. Over the habitat it rides above the rock and stays dark
@@ -77,15 +93,16 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
 
 ## Limits and budget
 
-- Up to 6 colonies: 18 lights, 6 x 48 sparks, one storage buffer.
+- Up to 6 colonies: 18 lights, 6 x 256 links, one storage buffer.
 - **Ceiling at 4K: .5 ms** on the 4090 for all of it with six colonies; the glass part is the one to watch.
 - With an upscaler the lanterns draw after it, at the card's own size: nothing of them can smear.
 
 ## What remains
 
 - [~] The entry and its check (`tests/test_extruded_bubble_lanterns.py`): any clock gives the same chain, link `k` lies
-  on the head's path, nothing enters or leaves in view, zero and most colonies, poisoned unused rows, refusals of bad
-  counts and non-finite numbers.
+  on the head's path, the strand is one graded line that bends both ways, a hit runs down it and the voice sways it,
+  nothing enters or leaves in view, zero and most colonies, poisoned unused rows, refusals of bad counts and non-finite
+  numbers.
 - [~] Light on a shell, judged by behaviour in the same file rather than against a second copy of the formula: it stands
   on the lantern's side and slides round with it, leaves the middle of the shell clear, falls away, is bounded with all
   of them close, behind, before and inside, and the four chosen are the four strongest.
@@ -97,9 +114,8 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
 - [ ] What the older presets could take from it: Deep Water, Abyss and both Kelp Cathedrals first. Tried in a still:
   Kelp Cathedral takes them best (dark water, so they carry the middle of the picture); in Canopy Cut's daylight they
   are pale and belong only in its shadows.
-- [ ] Older than this, seen while judging it: thin bright spikes at the joint of fused shells close to the eye, there
-  with Light On Glass at 0 too; the thin far arc shows a small hook at the same crease. The place in the fused shell's
-  shader is not found yet.
+- [x] The thin bright spikes at the joint of fused shells close to the eye, older than this: found and closed
+  ([side defects](../SideDefects.md)).
 
 ## [Abyssal Lanterns lighting study](Plates/Abyssal_Lanterns.jpg)
 

@@ -5,7 +5,9 @@ of its colony and of ``swim``). Here is only what has to be remembered from one 
 how loud each part of the sound is held, and the last hits of each part, by their age. A hit is never a brightness here:
 its age is what lets it be seen running down a chain, and any frame rate gives the same age.
 
-Three parts, each heard by its own colonies: the voice, the bass and the highs. Nothing here touches Qt or GL, and
+The voice and the drums move different things: the voice's loudness is held as a glow and, slower, as a sway of the curves; a
+kick or a snare is a hit, and runs. Three parts, each heard by its own colonies: the voice's (every hit), the bass's (the
+kick) and the highs' (the snare). Nothing here touches Qt or GL, and
 nothing of the bubbles' own reaction is read or changed.
 """
 from __future__ import annotations
@@ -14,16 +16,16 @@ import math
 from dataclasses import dataclass
 
 PARTS = ("voice", "bass", "highs")
-#: The hits kept for each part, and the least time between two alike (s): together longer than a hit lives
-#: (``HIT_LIFE``).
+#: The hits kept for each part, and the least time between two alike (s): one has run its strand before the next sets out,
+#: and together they are longer than a hit lives (``HIT_LIFE``).
 HITS = 8
-HIT_APART = 0.30
-HIT_LIFE = 2.3
+HIT_APART = 0.42
+HIT_LIFE = 1.3
 #: Units of water a second at Drift Speed 1.
 SWIM_PACE = 0.55
-#: A frame's numbers: how far swum, how loud each part and the phrase are, then each part's hit ages and strengths.
-NUMBERS = 5 + 2 * len(PARTS) * HITS
-_HEARS = {"vocal_swell": 0, "kick": 1, "snare": 2}
+#: A frame's numbers: how far swum, how loud each part and the phrase are, how far the voice sways the curves, then each part's hit ages and strengths.
+NUMBERS = 6 + 2 * len(PARTS) * HITS
+_HEARS = {"kick": (0, 1), "snare": (0, 2)}
 _GONE = 99.0                                             # an age past every hit's life
 
 
@@ -53,6 +55,7 @@ class LanternClock:
         self._swim = 0.0
         self._levels = [0.0, 0.0, 0.0]
         self._phrase = 0.0
+        self._sway = 0.0
         self._live = 0.0
         self._hits: list[list[list[float]]] = [[], [], []]              # each part's [age, strength], newest first
 
@@ -62,11 +65,15 @@ class LanternClock:
         if not math.isfinite(dt) or dt < 0.0 or not all(math.isfinite(float(v)) for v in bands):
             raise ValueError("Abyssal Lanterns' step and its bands are finite, and time never goes back")
         wanted = heard(bands) if live else (0.0, 0.0, 0.0)
+        voice = self._levels[0]
         for part, target in enumerate(wanted):
             held = self._levels[part]
             # It rises within a syllable and lets go over the end of the word; the bass and the highs a little faster.
             pace = (0.10 if part == 0 else 0.07) if target > held else (0.65 if part == 0 else 0.45)
             self._levels[part] = target + (held - target) * math.exp(-dt / pace)
+        # A curve has weight: it swings after the voice, never with a jerk.
+        voice = 0.5 * (voice + self._levels[0])
+        self._sway = voice + (self._sway - voice) * math.exp(-dt / 0.40)
         phrase = 0.5 * wanted[0] + 0.3 * wanted[1] + 0.2 * wanted[2]
         before, before_live = self._phrase, self._live
         self._phrase = phrase + (self._phrase - phrase) * math.exp(-dt / 1.8)
@@ -81,15 +88,15 @@ class LanternClock:
             while hits and hits[-1][0] > HIT_LIFE:
                 hits.pop()
         for kind, weight in onsets if live else ():
-            part = _HEARS.get(kind)
-            if part is None or not weight > 0.0:
+            if kind not in _HEARS or not weight > 0.0:
                 continue
-            hits, strength = self._hits[part], 1.0 - math.exp(-1.9 * float(weight) ** 1.5)
-            # One hit at a time: a roll is a glow, not a strobe. But the accent after a ghost note is always seen.
-            if hits and hits[0][0] < HIT_APART and strength < 1.5 * hits[0][1]:
-                continue
-            if len(hits) < HITS:                                        # full: none still running is dropped for it
-                hits.insert(0, [0.0, strength])
+            strength = 1.0 - math.exp(-1.9 * float(weight) ** 1.5)
+            for hits in (self._hits[part] for part in _HEARS[kind]):
+                # One hit at a time: a roll is a glow, not a strobe. But the accent after a ghost note is always seen.
+                if hits and hits[0][0] < HIT_APART and strength < 1.5 * hits[0][1]:
+                    continue
+                if len(hits) < HITS:                                    # full: none still running is dropped for it
+                    hits.insert(0, [0.0, strength])
         return self.numbers()
 
     def numbers(self) -> tuple[float, ...]:
@@ -98,7 +105,7 @@ class LanternClock:
             row = hits + [[_GONE, 0.0]] * (HITS - len(hits))
             ages += [hit[0] for hit in row]
             strengths += [hit[1] for hit in row]
-        return (self._swim, *self._levels, self._phrase, *ages, *strengths)
+        return (self._swim, *self._levels, self._phrase, self._sway, *ages, *strengths)
 
 
 __all__ = ["HITS", "HIT_APART", "HIT_LIFE", "LanternClock", "LanternControls", "NUMBERS", "PARTS", "SWIM_PACE", "heard"]

@@ -36,25 +36,34 @@ def _run(rate: int, seconds: float, *, hits=(), bands=lambda _t: (0.5, 0.5, 0.5)
 
 
 def _hits(numbers, part: int) -> list[tuple[float, float]]:
-    ages, strengths = numbers[5:5 + 24], numbers[29:]
+    ages, strengths = numbers[6:6 + 24], numbers[30:]
     return [(ages[8 * part + i], strengths[8 * part + i]) for i in range(clock.HITS) if strengths[8 * part + i] > 0.0]
 
 
 def test_the_frame_rate_changes_neither_the_swim_nor_the_glow_nor_a_hits_age():
-    hits = ((1.0, "vocal_swell", 0.8), (1.5, "kick", 1.0), (2.0, "snare", 0.6))
+    hits = ((1.9, "snare", 0.8), (2.4, "kick", 1.0), (2.9, "snare", 0.6))
     # The music turns loud just before the end: the levels are compared on their way, not where any pace would settle.
     turn = lambda t: (0.9, 0.6, 0.8) if t > 2.8 + 1e-9 else (0.2, 0.2, 0.2)
     slow, fast = (_run(rate, 3.0, bands=turn, hits=hits) for rate in (30, 240))
     assert slow[0] == pytest.approx(fast[0], rel=2e-3) and slow[0] > 0.5
-    assert slow[1:5] == pytest.approx(fast[1:5], abs=1e-3)
-    assert slow[5:] == pytest.approx(fast[5:], abs=1e-6)
+    assert slow[1:5] == pytest.approx(fast[1:5], abs=1e-3) and slow[5] == pytest.approx(fast[5], abs=1e-2)
+    assert slow[6:] == pytest.approx(fast[6:], abs=1e-6) and any(slow[30:])
 
 
 def test_each_part_hears_its_own_hits_and_the_accent_after_a_ghost_note_is_never_lost():
-    numbers = _run(60, 2.0, hits=((1.0, "kick", 0.1), (1.1, "kick", 1.0), (1.2, "kick", 0.9), (1.0, "vocal_swell", 0.7), (1.5, "other", 1.0)))
+    numbers = _run(60, 2.0, hits=((1.0, "kick", 0.1), (1.1, "kick", 1.0), (1.2, "kick", 0.9), (1.7, "snare", 0.7), (1.8, "other", 1.0)))
     bass = _hits(numbers, 1)
     assert len(bass) == 2 and bass[0][1] > 3.0 * bass[1][1]                  # the ghost, its accent, and not the roll after it
-    assert len(_hits(numbers, 0)) == 1 and not _hits(numbers, 2)
+    assert len(_hits(numbers, 2)) == 1 and _hits(numbers, 0) == _hits(numbers, 2) + bass     # the voice's strand runs with both
+
+
+def test_the_voice_sways_and_lifts_and_is_never_a_hit():
+    """A sung word changes what is held; it starts nothing that runs. The sway comes after the glow, and lets go after it."""
+    sung = lambda t: (0.0, 1.0, 0.4) if 1.0 < t <= 2.0 else (0.0, 0.0, 0.0)
+    early, late, after = (_run(60, seconds, bands=sung, hits=((1.0, "vocal_swell", 1.0),)) for seconds in (1.1, 2.0, 2.5))
+    assert not any(any(numbers[30:]) for numbers in (early, late, after))
+    assert early[1] > 2.0 * early[5] > 0.0 and late[5] > 2.0 * early[5]
+    assert after[5] / late[5] > after[1] / late[1]
 
 
 def test_a_hit_still_running_is_never_dropped_for_a_new_one():
@@ -114,14 +123,14 @@ class _Entry:
         self.glass = compile_compute_program(_GLASS, label="lanterns on glass")
         self.rows, self.bubbles, self.block, self.out = (int(gl.glGenBuffers(1)) for _ in range(4))
 
-    def place(self, swim: float, *, colonies: int = 6, bubbles=(), levels=(0.5, 0.5, 0.5), hits=(), **changes) -> tuple[np.ndarray, np.ndarray]:
+    def place(self, swim: float, *, colonies: int = 6, bubbles=(), levels=(0.5, 0.5, 0.5), sway=0.0, hits=(), **changes) -> tuple[np.ndarray, np.ndarray]:
         """(each lantern's four rows, each link's four rows) after one run; ``hits``: (part, age, strength)."""
         ages, strengths = np.full(24, 99.0), np.zeros(24)
         for n, (part, age, strength) in enumerate(hits):
             ages[8 * part + n], strengths[8 * part + n] = age, strength
         given = {"shells_u_world_to_view": np.eye(3), "shells_u_eye": (0.0, 0.0, 15.0), "shells_u_absorb": (0.0, 0.0, 0.0),
                  "beads_u_stream_world": (0.0, 1.0, 0.0), "beads_u_stream_across": (1.0, 0.0, 0.0), "beads_u_stream_depth": (0.0, 0.0, 1.0),
-                 "lantern_counts": (len(bubbles), 0.0, swim, 0.0), "lantern_levels": (*levels, 0.0),
+                 "lantern_counts": (len(bubbles), 0.0, swim, sway), "lantern_levels": (*levels, 0.0),
                  **{f"lantern_ages_{i}": ages[4 * i:4 * i + 4] for i in range(6)}, **{f"lantern_hits_{i}": strengths[4 * i:4 * i + 4] for i in range(6)},
                  **{f"lantern_colour_{i}": (1.0, 1.0, 1.0) for i in range(3)}, "lantern_colonies": colonies, "lantern_size": 1.0,
                  "lantern_reach": 4.0, "lantern_glow": (0.3, 1.0), "lantern_on_glass": 1.0, "lantern_in_water": 1.0,
@@ -136,7 +145,7 @@ class _Entry:
             gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER, data.nbytes, data.tobytes(), gl.GL_DYNAMIC_COPY)
             gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER, binding, buffer)
         gl.glUseProgram(self.program)
-        gl.glDispatchCompute(lanterns.COLONIES, 1, 1)
+        gl.glDispatchCompute(lanterns.COLONIES, lanterns.LINKS // lanterns.GROUP, 1)
         rows = self._read(self.rows, lanterns.BUFFER_BYTES // 16)
         assert np.isfinite(rows).all() and np.abs(rows).max() < 1.0e6
         split = 1 + lanterns.LIGHT_ROWS * lanterns.LIGHTS
@@ -205,6 +214,12 @@ def entry(qt_app):
     made.close()
 
 
+def _back(link: int) -> float:
+    """How far back along its strand a light hangs (0 head, 1 tail): closer together toward both ends."""
+    even = link / (lanterns.STRAND - 1)
+    return even - 0.60 * math.sin(2.0 * math.pi * even) / (2.0 * math.pi)
+
+
 def _lamps(links: np.ndarray) -> dict[int, list[int]]:
     """Which links of each colony are its lanterns."""
     return {colony: list(np.flatnonzero(links[colony, :, 1, 3] > 0.5)) for colony in range(lanterns.COLONIES)}
@@ -218,7 +233,7 @@ def test_every_lantern_hangs_where_its_head_has_been(entry):
     assert all(len(found) == lanterns.LANTERNS for found in lamps.values())
     for colony, (first, second, third) in lamps.items():
         for later in (second, third):
-            way = lanterns.CHAIN * (later - first) / (lanterns.LINKS - 1)
+            way = lanterns.CHAIN * (_back(later) - _back(first))
             moved, _links = entry.place(12.0 + way)
             i = lanterns.LANTERNS * colony
             assert moved[i + (1 if later == second else 2), 0, :3] == pytest.approx(lights[i, 0, :3], abs=2e-3)
@@ -238,6 +253,45 @@ def test_nothing_of_a_chain_comes_or_goes_in_the_light(entry):
             assert np.abs(light - was).max() < 0.12
         before = links
     assert jumps > 0                                                          # the paths did end, unseen
+
+
+@pytest.mark.qt
+def test_the_strand_is_one_graded_line_that_bends_both_ways(entry):
+    """At every moment of a path: no gap breaks the line, its ends are fine and its middle large, and it is an S."""
+    seen = 0
+    for swim in np.arange(0.0, lanterns.PATH, 1.0):
+        _lights, links = entry.place(float(swim))
+        for colony in range(lanterns.COLONIES):
+            strand, motes = links[colony, :lanterns.STRAND], links[colony, lanterns.STRAND:]
+            if strand[:, 2, 0].min() < 0.05:                                  # dark, or near the surface
+                continue
+            seen += 1
+            places, sizes = strand[:, 0, :3], strand[:, 0, 3]
+            steps = np.linalg.norm(np.diff(places, axis=0), axis=1)
+            assert steps.max() < 0.12 * steps.sum() and steps[[0, -1]].max() < 0.6 * steps.max()
+            middle = sizes[lanterns.LAMPS[1]]
+            assert middle == sizes.max() and middle / 12.0 < sizes[[0, -1]].min() and sizes[[0, -1]].max() < middle / 6.0
+            # Seen with the camera on the scene's axis: the curve leaves its own chord to one side, then to the other.
+            line = places[:, :2] / -places[:, 2:3]
+            chord = line[-1] - line[0]
+            aside = (line - line[0]) @ (np.array([-chord[1], chord[0]]) / np.linalg.norm(chord)) / np.linalg.norm(chord)
+            assert aside.max() - aside.min() > 0.10
+            assert np.sort(motes[:, 0, 3])[-1] < sizes[lanterns.LAMPS[1]] / 6.0
+            away = np.linalg.norm(motes[:, None, 0, :3] - places[None], axis=-1).min(1)
+            # A dust that thins out: far more of them to the same room close by than in the ring round that.
+            assert (away < 0.3).sum() / 0.3 ** 2 > 2.0 * ((away > 0.3) & (away < 0.6)).sum() / (0.6 ** 2 - 0.3 ** 2) > 0.0
+    assert seen > 30
+
+
+@pytest.mark.qt
+def test_the_voice_bends_the_strand_and_never_breaks_it(entry):
+    still, swung = (entry.place(12.0, sway=sway)[1][0, :lanterns.STRAND, 0, :3] for sway in (0.0, 0.6))
+    moved = swung - still
+    assert np.linalg.norm(moved, axis=1).max() > 0.15
+    # Two lights beside each other go the same way: what they part by is less than half of what lies between them.
+    assert (np.linalg.norm(np.diff(moved, axis=0), axis=1) < 0.5 * np.linalg.norm(np.diff(still, axis=0), axis=1)).all()
+    steps = np.linalg.norm(np.diff(swung, axis=0), axis=1)
+    assert steps.max() < 0.13 * steps.sum()
 
 
 @pytest.mark.qt
@@ -261,20 +315,20 @@ def test_a_chain_swims_round_a_bubble_in_its_way_and_keeps_off_the_eye(entry):
 
 @pytest.mark.qt
 def test_a_hit_runs_from_the_head_to_the_tail_of_its_own_part_and_is_gone(entry):
-    rest = entry.place(12.0)[1][..., 2, 0]
+    rest = entry.place(6.0)[1][:, :lanterns.STRAND, 2, 0]
     shown = rest[0] > 0.01
-    assert shown.sum() > 10
+    assert shown.all()
 
     def lifted(age: float) -> np.ndarray:
-        return entry.place(12.0, hits=((0, age, 0.8),))[1][..., 2, 0]
+        return entry.place(6.0, hits=((0, age, 1.0),))[1][:, :lanterns.STRAND, 2, 0]
 
     middles = []
-    for age in (0.15, 0.5, 0.9):
+    for age in (0.06, 0.2, 0.34):
         light = lifted(age)
         gain = np.where(shown, light[0] / np.maximum(rest[0], 1e-6) - 1.0, 0.0)
         assert light[1:3] == pytest.approx(rest[1:3])                         # the bass and the highs heard nothing
-        assert gain.max() > 0.8
-        middles.append(float((gain * np.arange(lanterns.LINKS)).sum() / gain.sum()))
+        assert gain.max() > 2.0 and (gain > 0.5 * gain.max()).sum() <= lanterns.STRAND // 2     # a flare, and a few lights long
+        middles.append(float((gain * np.arange(lanterns.STRAND)).sum() / gain.sum()))
     assert middles[0] + 3 < middles[1] and middles[1] + 3 < middles[2]
     assert lifted(clock.HIT_LIFE) == pytest.approx(rest, rel=0.05, abs=1e-3)
 
@@ -282,7 +336,7 @@ def test_a_hit_runs_from_the_head_to_the_tail_of_its_own_part_and_is_gone(entry)
 @pytest.mark.qt
 def test_the_loudest_music_leaves_a_lantern_room_to_grow(entry):
     def brightest(strength: float) -> float:
-        return float(entry.place(12.0, levels=(1.0, 1.0, 1.0), hits=[(0, 0.1 + 0.3 * n, strength) for n in range(8)])[1][0, :, 2, 0].max())
+        return float(entry.place(12.0, levels=(1.0, 1.0, 1.0), hits=[(0, 0.05 + clock.HIT_APART * n, strength) for n in range(8)])[1][0, :, 2, 0].max())
 
     assert brightest(0.0) < brightest(0.5) < brightest(1.0) < 3.8
 

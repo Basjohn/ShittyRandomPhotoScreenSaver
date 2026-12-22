@@ -398,9 +398,9 @@ def lantern_values(numbers: tuple, glass: int) -> dict[str, tuple]:
     held = tuple(numbers) or (0.0,) * NUMBERS
     if len(held) != NUMBERS:
         raise ValueError(f"Abyssal Lanterns' clock gives {NUMBERS} numbers, not {len(held)}")
-    swim, levels, rest = held[0], held[1:5], held[5:]
+    swim, levels, sway, rest = held[0], held[1:5], held[5], held[6:]
     rows = [tuple(rest[i:i + 4]) for i in range(0, len(rest), 4)]
-    return dict(zip(LANTERN_FIELDS, ((float(glass), 0.0, swim, 0.0), tuple(levels), *rows)))
+    return dict(zip(LANTERN_FIELDS, ((float(glass), 0.0, swim, sway), tuple(levels), *rows)))
 
 
 def lantern_look(parameters) -> dict[str, Any]:

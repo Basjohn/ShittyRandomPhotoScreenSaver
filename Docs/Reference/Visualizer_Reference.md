@@ -1231,11 +1231,11 @@ carry the prefix `extruded_bubble_`; the spec is in `core/settings/visualizer_mo
 
 | Feature | Controls | What it does |
 | --- | --- | --- |
-| Chains | `lanterns`, `_colonies` (1 to 6), `_size`, `_speed` | Strings of three leaf-shaped lanterns with sparks between and behind them, rising with the stream along one curve each. They bend round large bubbles, keep off the eye and the rock, and light up and go dark out of notice. |
-| Music | `_glow` (quiet to loud), `_pulse` | The first chain hears the voice, the second the bass, the third the highs; a fourth to sixth start over. A part held loud raises its chain's glow; a hit runs down the chain from head to tail in about a second. The phrase carries them a little faster. New mappings: no older reaction is read or changed. |
+| Chains | `lanterns`, `_colonies` (1 to 6), `_size`, `_speed` | Strands of small lights on one S-curve each, fine at both ends and growing toward three slim lanterns in the middle, with a dust of motes beside them. They rise with the stream, each on its own side and at its own depth, bend round large bubbles, keep off the eye and the rock, and light up and go dark out of notice. |
+| Music | `_glow` (quiet to loud), `_pulse` | The voice's loudness lifts the glow of every whole strand and, a little later, sways its curve. A drum hit runs down a strand from head to tail in .35 s, light by light: kicks and snares down the first, kicks down the second, snares down the third; a fourth to sixth start over. The phrase carries them a little faster. New mappings: no older reaction is read or changed. |
 | Light on glass | `_on_glass`, `_reach` | A shell near a lantern mirrors it: a crescent on the inside of the near wall, a small image in the outer one and a thin arc across. It slides round the shell as either moves. Never a wash: the middle of the shell stays clear. |
 | Light elsewhere | `_in_water`, `_reach` | A small halo in the water close round each lantern; particles, rock and kelp near one take its colour. |
-| Colours | `_voice_colour`, `_bass_colour`, `_highs_colour`, `_hold_colours` | One for each part. Hold Colours off lets the three wander slowly from chain to chain. |
+| Colours | `_voice_colour`, `_bass_colour`, `_highs_colour`, `_hold_colours` | One for each of the three. Hold Colours off lets the three wander slowly from chain to chain. |
 
 ## 16C. Oscilloscope
 

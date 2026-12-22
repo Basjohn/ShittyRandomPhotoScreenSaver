@@ -140,7 +140,7 @@ def _lanterns(pack, light, card: str, habitat: bool) -> tuple:
         ComputeBinding, ComputePass, ModePass, ModeStream, PassGeometry, PassOutput, StorageBuffer)
 
     storage = (("EbLanternRows", lanterns.BUFFER),)
-    entry = ComputePass("lanterns_place", pack("eb_lanterns_ground.comp" if habitat else "eb_lanterns.comp"), groups=(lanterns.COLONIES, 1, 1),
+    entry = ComputePass("lanterns_place", pack("eb_lanterns_ground.comp" if habitat else "eb_lanterns.comp"), groups=(lanterns.COLONIES, lanterns.LINKS // lanterns.GROUP, 1),
                         bindings=(ComputeBinding("EbLanternRows", lanterns.BUFFER, access="write"),
                                   ComputeBinding("EbLanternGlass", "lantern_glass", "stream"),
                                   *([ComputeBinding("EbKelpGround", kelp.GROUND)] if habitat else [])))

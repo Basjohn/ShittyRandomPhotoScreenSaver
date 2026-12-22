@@ -10,15 +10,22 @@ before the glass, the rest after it); and the scene's own programs, in variants 
 
 A program without the lanterns runs the text it always ran: every piece here is put into a copy (``lit_glass`` ...).
 
-**A chain.** Its head follows a long path up through the water with the stream, and link ``k`` is where the head was a
-little earlier, so all of it is a function of colony, link and how far it has swum. A path starts and ends dark. What the
-bubbles do to it is a push that depends on the place alone, so a chain bends round a bubble in its way.
+**A chain.** A strand of lights on one smooth curve, tiny at both ends and largest in the middle, where its lanterns hang,
+with fine motes beside it, thinning away from it. Its head follows a path up through the water with the stream and the rest
+hangs where the head was a little earlier, so all of it is a function of colony, link and how far it has swum. A whole chain
+lights and goes dark together, at the ends of its path. What the bubbles do to it is a push that depends on the place
+alone, so a chain bends round a bubble in its way.
+
+**The music.** The voice lifts the glow of a whole strand and sways its curve; a drum hit runs down it, light by light.
 """
 from __future__ import annotations
 
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
 
-COLONIES, LINKS, LANTERNS = 6, 48, 3
+#: A chain's links: its strand's lights, head to tail (``LAMPS`` of them the lanterns), then its motes.
+COLONIES, LINKS, STRAND, LAMPS = 6, 256, 21, (7, 10, 13)
+GROUP = 128                                               # links a workgroup places (what every device has room for)
+LANTERNS = len(LAMPS)
 LIGHTS = COLONIES * LANTERNS
 #: The one buffer: a head row, each light's rows, each link's rows (vec4 each).
 LIGHT_ROWS, LINK_ROWS = 4, 4
@@ -27,14 +34,14 @@ BUFFER_BYTES = 16 * (1 + LIGHT_ROWS * LIGHTS + LINK_ROWS * COLONIES * LINKS)
 #: The buffer's binding in every program that reads it (free of the glass's, the kelp's and the conventions' own).
 LIGHT_BINDING = 20
 BLOCK_BINDING = 14
-#: A path's length and a chain's, world units.
-PATH, CHAIN = 25.0, 7.8
+#: How far a chain swims from dark to dark, and how long it is, world units.
+PATH, CHAIN = 14.0, 6.6
 #: How long a hit takes from head to tail, its rise and its tail (s): with ``core.abyssal_lanterns.HIT_LIFE``.
-HIT_RUN, HIT_RISE, HIT_TAIL = 0.95, 0.045, 0.27
+HIT_RUN, HIT_RISE, HIT_TAIL = 0.35, 0.014, 0.085
 NEAREST_EYE = 4.6                                        # no link comes nearer to the eye
 
 _ROWS_GLSL = f"""
-const int LANTERN_COLONIES = {COLONIES}, LANTERN_LINKS = {LINKS}, LANTERNS_EACH = {LANTERNS};
+const int LANTERN_COLONIES = {COLONIES}, LANTERN_LINKS = {LINKS}, STRAND = {STRAND}, LANTERNS_EACH = {LANTERNS};
 const int LANTERN_LIGHTS = {LIGHTS}, LIGHT_ROWS = {LIGHT_ROWS}, LINK_ROWS = {LINK_ROWS};
 const int FIRST_LIGHT = 1, FIRST_LINK = {1 + LIGHT_ROWS * LIGHTS};
 """
@@ -53,7 +60,7 @@ _FIELDS_GLSL = """
     vec3 beads_u_stream_world;
     vec3 beads_u_stream_across;
     vec3 beads_u_stream_depth;
-    vec4 lantern_counts;       // the bubbles in ``EbLanternGlass``, unused, how far the chains have swum, unused
+    vec4 lantern_counts;       // the bubbles in ``EbLanternGlass``, unused, how far the chains have swum, the voice's sway
     vec4 lantern_levels;       // how loud each part is held (voice, bass, highs), and the phrase
 """ + "".join(f"    vec4 lantern_ages_{i};\n" for i in range(6)) + "".join(f"    vec4 lantern_hits_{i};\n" for i in range(6)) + """
     vec3 lantern_colour_0;
@@ -75,34 +82,40 @@ const float LANTERN_PATH = {PATH:.1f}, LANTERN_CHAIN = {CHAIN:.1f};
 float lanternRandom(int colony, int round_, uint salt) {
     return sceneRandom(uint(colony + 1) * 0x8da6b343u ^ uint(round_ + 4096) * 0xd8163841u, salt, 1401u);
 }
-// Where a colony's head is once it has swum ``way``; ``along``: how far up that path (0..1).
-vec3 lanternPath(int colony, float way, out float along) {
+// The place ``back`` (0 head, 1 tail) along a colony's chain once it has swum ``way``; ``along``: how far up its path (0..1).
+// The whole chain is on its head's path, so a new path is begun by all of it at once, in the dark.
+vec3 lanternPath(int colony, float way, float back, float sway, out float along) {
     // Two that hear the same part are half a path apart: while one is dark the other is in the open.
-    float start = (0.60 + 0.3819660 * float(colony % 3) + 0.5 * float(colony / 3)) * LANTERN_PATH, s = (way + start) / LANTERN_PATH;
+    float start = (0.42 + 0.3819660 * float(colony % 3) + 0.5 * float(colony / 3)) * LANTERN_PATH, s = (way + start) / LANTERN_PATH;
     int round_ = int(floor(s));
     along = s - floor(s);
-    float turn = 6.2831853 * (0.3819660 * float(colony) + 0.14 * lanternRandom(colony, round_, 3u) + 0.61 * float(round_ & 63));
-    float away = 2.4 + 3.4 * lanternRandom(colony, round_, 5u), first = 6.2831853 * lanternRandom(colony, round_, 7u);
-    float second = 6.2831853 * lanternRandom(colony, round_, 11u), wide = 0.8 + 0.7 * lanternRandom(colony, round_, 13u);
+    // Each has its own side of the water and its own depth there, never quite the same place twice: the first near, in
+    // the middle, the second far to the right, the third far to the left.
+    float turn = 6.2831853 * (0.80 + 0.28 * float(colony) + 0.12 * (lanternRandom(colony, round_, 3u) - 0.5));
+    float away = 3.4 + 2.2 * lanternRandom(colony, round_, 5u), first = 6.2831853 * lanternRandom(colony, round_, 7u);
+    float second = 6.2831853 * lanternRandom(colony, round_, 11u), wide = 0.72 + 0.34 * lanternRandom(colony, round_, 13u);
     // One lean for all of them, as the kelp and the surface have one; each a little its own.
-    float lean = 0.72 + 0.30 * lanternRandom(colony, round_, 17u), deep = 0.35 * (lanternRandom(colony, round_, 19u) - 0.5);
+    float lean = 0.95 + 0.45 * lanternRandom(colony, round_, 17u), deep = 0.5 * (lanternRandom(colony, round_, 19u) - 0.5);
     vec3 up = beads_u_stream_world, across = beads_u_stream_across, depth = beads_u_stream_depth;
-    vec3 course = normalize(up + across * lean + depth * deep);
-    float climbed = (along - 0.5) * LANTERN_PATH, bend = 6.2831853 * climbed / 9.5;
-    return across * (away * cos(turn) + wide * sin(bend + first)) + depth * (away * sin(turn) + 1.1 * wide * sin(0.83 * bend + second))
-         + up * 0.35 * wide * sin(1.7 * bend + second) + course * climbed;
+    vec3 course = normalize(up + across * lean + depth * deep), aside = normalize(across - up * lean);
+    // One turn of the bend is a chain long: whatever part of it the chain is on, it is an S.
+    float climbed = (along - 0.5) * LANTERN_PATH + (0.5 - back) * LANTERN_CHAIN, bend = 6.2831853 * climbed / (1.06 * LANTERN_CHAIN);
+    float swung = 1.05 * sway * (0.35 + 0.65 * back) * sin(5.2 * back - 2.6 * way + second);
+    return across * away * cos(turn) + depth * (away * sin(turn) + 0.6 * wide * sin(0.5 * bend + second))
+         + aside * (wide * sin(bend + first) + swung) + course * climbed + up * 0.9;
 }
 // Dark where a path starts and ends, and under the surface.
 float lanternShown(float along, vec3 p) {
-    return smoothstep(0.02, 0.13, along) * (1.0 - smoothstep(0.86, 0.97, along)) * (1.0 - smoothstep(7.4, 8.8, p.y));
+    return smoothstep(0.0, 0.10, along) * (1.0 - smoothstep(0.90, 1.0, along)) * (1.0 - smoothstep(7.4, 8.8, p.y));
 }
 """
 
-_ENTRY = ("layout(local_size_x = " + str(LINKS) + ") in;\n" + SCENE3D_HASH_GLSL + _ROWS_GLSL
+_ENTRY = ("layout(local_size_x = " + str(GROUP) + ") in;\n" + SCENE3D_HASH_GLSL + _ROWS_GLSL
            + f"\nlayout(std140, binding = {BLOCK_BINDING}) uniform EbLanterns {{" + _FIELDS_GLSL + "};\n" + f"""
 layout(std430, binding = 0) writeonly buffer EbLanternRows {{ vec4 lanternRows[]; }};
 layout(std430, binding = 1) readonly buffer EbLanternGlass {{ vec4 lanternGlass[]; }};    // the bubbles large enough to matter: centre, radius
 const float HIT_RUN = {HIT_RUN}, HIT_RISE = {HIT_RISE}, HIT_TAIL = {HIT_TAIL}, NEAREST_EYE = {NEAREST_EYE};
+const int LAMP[LANTERNS_EACH] = int[]({", ".join(map(str, LAMPS))});
 """ + PATH_GLSL + """
 @GROUND@
 int bubbles() { return int(lantern_counts.x); }
@@ -114,9 +127,9 @@ vec3 clearOf(vec3 p, vec3 middle, float room, float wide) {
     float r = sqrt(max(r2, 1e-6)), pushed = sqrt(r2 + room * room * exp(-r2 / (wide * wide)));
     return d / r * (pushed - r);
 }
-vec3 placed(int colony, float way, float room, out float shown) {
+vec3 placed(int colony, float back, float room, out float shown) {
     float along;
-    vec3 p = lanternPath(colony, way, along), push = vec3(0.0);
+    vec3 p = lanternPath(colony, lantern_counts.z, back, lantern_counts.w, along), push = vec3(0.0);
     shown = lanternShown(along, p);
     for (int i = 0; i < bubbles(); ++i) {
         vec4 b = lanternGlass[i];
@@ -146,12 +159,11 @@ vec3 colourOf(int colony) {
     return mix(own[i % 3], own[(i + 1) % 3], smoothstep(0.25, 0.75, at - floor(at)));
 }
 void main() {
-    int colony = int(gl_WorkGroupID.x), link = int(gl_LocalInvocationID.x), colonies = clamp(int(lantern_colonies), 0, LANTERN_COLONIES);
+    int colony = int(gl_WorkGroupID.x), link = int(gl_WorkGroupID.y * gl_WorkGroupSize.x + gl_LocalInvocationID.x), colonies = clamp(int(lantern_colonies), 0, LANTERN_COLONIES);
     int row = FIRST_LINK + LINK_ROWS * (colony * LANTERN_LINKS + link);
-    // The lanterns hang in the front half, sparks strung before, between and behind them.
+    bool strand = link < STRAND;
     int which = -1;
-    for (int i = 0; i < LANTERNS_EACH; ++i)
-        if (link == 5 + 9 * i + int(4.0 * lanternRandom(colony, i, 23u))) which = i;
+    for (int i = 0; i < LANTERNS_EACH; ++i) if (link == LAMP[i]) which = i;
     if (colony == 0 && link == 0) lanternRows[0] = vec4(float(colonies * LANTERNS_EACH), max(lantern_reach, 0.05), 0.0, 0.0);
     if (colony >= colonies || colony >= LANTERN_COLONIES) {                      // nothing of a frame before is left standing
         for (int i = 0; i < LINK_ROWS; ++i) lanternRows[row + i] = vec4(0.0);
@@ -161,23 +173,31 @@ void main() {
     vec3 r = vec3(lanternRandom(colony, link, 29u), lanternRandom(colony, link, 31u), lanternRandom(colony, link, 37u));
     vec3 q = vec3(lanternRandom(colony, link, 41u), lanternRandom(colony, link, 43u), lanternRandom(colony, link, 47u));
     bool lamp = which >= 0;
-    float late = float(link) / float(LANTERN_LINKS - 1);
-    float way = lantern_counts.z - LANTERN_CHAIN * (late + (lamp ? 0.0 : 0.6 * (r.x - 0.5) / float(LANTERN_LINKS)));
-    float size = max(lantern_size, 0.05), half_ = lamp ? 0.46 * size * (which == 2 ? 0.62 : 0.85 + 0.30 * r.y) : size * (0.028 + 0.062 * r.y * r.y * r.y);
+    // Along the strand the lights stand closer toward both ends as they grow smaller; a mote is beside it
+    // anywhere, more of them round its middle.
+    float even = strand ? float(link) / float(STRAND - 1) : 0.5 * (r.x + q.z), late = even - 0.60 * sin(6.2831853 * even) / 6.2831853;
+    float size = max(lantern_size, 0.05), grown = pow(sin(3.14159265 * clamp(even, 0.0, 1.0)), 1.6);
+    float half_ = size * (lamp ? 0.27 * (which == 1 ? 1.0 : 0.80 + 0.14 * r.y) : strand ? mix(0.030, 0.092, grown) * (0.88 + 0.24 * r.y) : 0.007 + 0.013 * r.y * r.y * r.y);
     float shown, ahead, room = 0.45 * size;
-    vec3 p = placed(colony, way, room, shown);
-    // A lantern lies along the chain where it hangs.
-    vec3 before = placed(colony, way + 0.25, room, ahead), after = placed(colony, way - 0.25, room, ahead);
+    vec3 p = placed(colony, late, room, shown);
+    // A light lies along the strand where it hangs.
+    vec3 before = placed(colony, late - 0.02, room, ahead), after = placed(colony, late + 0.02, room, ahead);
     vec3 course = normalize(before - after + vec3(0.0, 1e-5, 0.0));
-    if (!lamp) p += (q - 0.5) * vec3(0.55, 0.40, 0.55) * size * (0.35 + late);       // sparks trail looser the farther back
-    // How bright: its part of the sound, held, and each hit where it has got to on its way down the chain.
+    float loose = 0.0;
+    if (!strand) {                                  // many close by the strand, fewer and fewer away from it
+        float round_ = 6.2831853 * q.x;
+        vec3 one = normalize(cross(course, vec3(0.31, 0.17, 0.94))), two = cross(course, one);
+        loose = q.y * sqrt(q.y);
+        p += (one * cos(round_) + two * sin(round_)) * size * (0.07 + 0.85 * loose) * (0.45 + 0.55 * grown) + course * 0.3 * (r.z - 0.5);
+    }
+    // How bright: the voice lifts all of it, its own part of the sound a little; a hit is where it has got to on its way down.
     int part = colony % 3;
-    float held = mix(lantern_glow.x, lantern_glow.y, lantern_levels[part]);
+    float held = mix(lantern_glow.x, lantern_glow.y, mix(lantern_levels[part], lantern_levels[0], 0.7));
     float hit = lantern_pulse * hitsAt(part, HIT_RUN * late + 0.12 * float(colony / 3));
-    float bright = held + (2.0 + held) * hit;
-    half_ *= 1.0 + 0.22 * (1.0 - exp(-hit));                                          // and it swells a little with it
+    float bright = held + (3.0 + held) * hit;
+    half_ *= 1.0 + 0.30 * (1.0 - exp(-hit));                                          // and it swells a little with it
     bright = 3.8 * (1.0 - exp(-bright / 3.8)) * shown;                               // it leans on its limit, never stands at it
-    bright *= lamp ? (which == 2 ? 0.8 : 1.0) : (0.35 + 0.65 * r.z) * (1.0 - 0.55 * late);
+    bright *= lamp ? 1.0 : strand ? mix(0.62, 0.85, grown) : (0.37 + 0.63 * r.z) * (1.0 - 0.65 * loose);
     vec3 seen = shells_u_world_to_view * (p - shells_u_eye), colour = colourOf(colony);
     float far = length(seen);
     vec3 through = exp(-shells_u_absorb * far * 0.3);
@@ -192,12 +212,13 @@ void main() {
     lanternRows[row] = vec4(seen, half_ * mix(0.35, 1.0, smoothstep(0.0, 0.7, shown)));    // it grows in and shrinks away as it lights and dies
     lanternRows[row + 1] = vec4(shells_u_world_to_view * course, lamp ? 1.0 : 0.0);
     lanternRows[row + 2] = vec4(colour * bright * through, behind);
-    lanternRows[row + 3] = vec4(lamp ? 2.6 * size * (0.7 + 0.3 * float(which != 2)) * (1.0 + 0.45 * (1.0 - exp(-hit))) : 0.0, lantern_in_water, bright, 0.0);
+    // The water it lights: how wide (in its own half lengths), how strong; and how slim it is, a lantern the slimmest.
+    lanternRows[row + 3] = vec4(strand ? 3.4 * (1.0 + 0.9 * (1.0 - exp(-hit))) : 0.0, lantern_in_water, bright, lamp ? 0.33 : strand ? mix(1.0, 0.62, grown) : 1.0);
     if (!lamp) return;
     int light = FIRST_LIGHT + LIGHT_ROWS * (colony * LANTERNS_EACH + which);
-    float soft = 0.6 * half_, share = which == 2 ? 0.55 : 1.0;
+    float wide = 1.7 * half_, soft = 0.6 * wide, share = which == 1 ? 1.0 : 0.8;     // on glass it stands with its halo
     lanternRows[light] = vec4(p, soft * soft);
-    lanternRows[light + 1] = vec4(seen, half_);
+    lanternRows[light + 1] = vec4(seen, wide);
     lanternRows[light + 2] = vec4(colour * bright * share * lantern_on_glass, 0.0);
     lanternRows[light + 3] = vec4(colour * bright * share * size * size, 0.0);
 }
@@ -234,7 +255,7 @@ layout(std140, binding = 18) uniform EbLanternDraw {
 DRAW_VERTEX = "#version 460 core\n" + _DRAW_BLOCK + LIGHTS_GLSL + """
 layout(location = 0) out vec2 vPlace;            // from the lantern's middle, along it and across (world units)
 layout(location = 1) flat out vec4 vShape;       // half its length, half its width, its water's light: how wide, how strong
-layout(location = 2) flat out vec4 vLight;       // its light; 1 a lantern, 0 a spark
+layout(location = 2) flat out vec4 vLight;       // its light; 1 a light of the strand, 0 a mote
 layout(location = 3) flat out float vPixel;
 void main() {
     int link = FIRST_LINK + LINK_ROWS * gl_InstanceIndex;
@@ -246,17 +267,16 @@ void main() {
     vec2 corner = vec2(float(gl_VertexIndex & 1), float((gl_VertexIndex >> 1) & 1)) * 2.0 - 1.0;
     // Turned toward the eye it looks shorter, never a disc.
     vec2 way = normalize(course.xy + vec2(1e-4, 0.0));
-    float long_ = at.w, wide = course.w > 0.5 ? 0.36 * long_ : long_, energy = 1.0;
-    if (course.w > 0.5) long_ *= max(length(course.xy), 0.78);
-    else {                                       // a spark holds a pixel, and gives up its light instead
-        float kept = max(long_, 0.8 * pixel);
-        energy = long_ * long_ / (kept * kept);
-        long_ = wide = kept;
-    }
-    float reach = course.w > 0.5 ? max(water.x, long_ + 2.0 * pixel) : 3.0 * long_;
+    bool strand = water.x > 0.0;
+    float long_ = at.w, wide = water.w * long_, energy = 1.0;
+    if (strand) long_ = max(long_ * max(length(course.xy), 0.78), wide);
+    float kept = max(wide, (strand ? 0.75 : 0.62) * pixel);       // it holds a pixel, and gives up its light instead
+    energy = wide * wide / (kept * kept);
+    long_ = max(long_, kept); wide = kept;
+    float reach = strand ? water.x * at.w + 2.0 * pixel : 2.4 * long_;
     vPlace = corner * reach;
-    vShape = vec4(long_, max(wide, 0.7 * pixel), water.x, water.y);
-    vLight = vec4(light.rgb * share * energy, course.w);
+    vShape = vec4(long_, wide, reach, water.y);
+    vLight = vec4(light.rgb * share * energy, strand ? 1.0 : 0.0);
     vPixel = pixel;
     vec2 off = way * vPlace.x + vec2(-way.y, way.x) * vPlace.y;
     gl_Position = shells_u_projection * vec4(at.xy + off, at.z, 1.0);
@@ -272,24 +292,27 @@ layout(location = 2) flat in vec4 vLight;
 layout(location = 3) flat in float vPixel;
 void main() {
     vec3 body, glow;
-    vec3 pale = mix(vLight.rgb, vec3(dot(vLight.rgb, vec3(0.4, 0.4, 0.2))) * vec3(1.15, 1.05, 0.9), 0.42);
+    float top = max(vLight.r, max(vLight.g, vLight.b));
+    vec3 hot = mix(vLight.rgb, top * vec3(1.0, 0.95, 0.86), 0.80);
     if (vLight.w < 0.5) {
         float g = exp(-1.6 * dot(vPlace, vPlace) / (vShape.x * vShape.x));
-        body = pale * g * 3.4;
-        glow = vLight.rgb * g * 0.7;
+        body = mix(vLight.rgb, hot, 0.35) * g * 4.9;
+        glow = vLight.rgb * g * 0.95;
     } else {
-        // A leaf: two arcs that meet in a point at each end.
-        float t = vPlace.x / vShape.x, inner = max(1.0 - t * t, 0.0), edge = abs(vPlace.y) - vShape.y * inner;
-        float slope = length(vec2(2.0 * t * vShape.y / vShape.x, 1.0)), outside = max(abs(vPlace.x) - vShape.x, 0.0);
-        float off = length(vec2(max(edge / slope, 0.0), outside)), within = max(-edge / slope, 0.0) / vShape.y;
-        float leaf = (1.0 - smoothstep(-0.7 * vPixel, 0.9 * vPixel + 0.03 * vShape.y, edge / slope)) * step(abs(t), 1.0);
-        // Lit from inside: palest along the middle, its own colour at the skin.
-        body = mix(vLight.rgb * 1.05, pale * 1.7, smoothstep(0.10, 1.0, within)) * leaf;
-        // The water close round it: bright at the skin, gone within a few lengths.
-        float r = length(vPlace * vec2(0.8, 1.0)), fade = clamp(1.0 - length(vPlace) / vShape.z, 0.0, 1.0), close = vShape.y;
-        float round_ = (0.55 * exp(-off / (0.55 * close)) + 0.16 / (1.0 + pow(r / (1.7 * close), 2.0))) * fade * fade;
-        body += vLight.rgb * round_ * vShape.w * (1.0 - 0.8 * leaf);
-        glow = vLight.rgb * leaf * 0.9;
+        // A leaf: two arcs that meet in a point at each end; as good as round, a round one.
+        float t = vPlace.x / vShape.x, slim = 1.0 - smoothstep(0.7, 1.0, vShape.y / vShape.x), arch = max(1.0 - t * t, 0.0);
+        float inner = mix(sqrt(arch), arch, slim), edge = abs(vPlace.y) - vShape.y * inner;
+        float slope = mix(1.0, length(vec2(2.0 * t * vShape.y / vShape.x, 1.0)), slim), outside = max(abs(vPlace.x) - vShape.x, 0.0);
+        float off = length(vec2(max(edge / slope, 0.0), outside)), across = abs(vPlace.y) / max(vShape.y * inner, 1e-5);
+        float leaf = (1.0 - smoothstep(-0.7 * vPixel, 0.9 * vPixel + 0.10 * vShape.y, edge / slope)) * step(abs(t), 1.0);
+        // A flame: all but white along its middle, falling the whole way to its own colour at the skin.
+        float heart = exp(-2.6 * across * across) * exp(-1.9 * t * t);
+        body = (vLight.rgb * (0.70 + 1.1 * heart) + hot * 3.0 * heart * heart * heart) * leaf;
+        // The water close round it: bright at the skin, gone within its own length.
+        float fade = clamp(1.0 - length(vPlace) / vShape.z, 0.0, 1.0), close = max(vShape.y, 1.2 * vPixel);
+        float round_ = (0.50 * exp(-off / (0.65 * close)) + 0.13 * exp(-off / (2.6 * close))) * fade * fade;
+        body += vLight.rgb * round_ * vShape.w * (1.0 - leaf);
+        glow = (vLight.rgb * 0.5 + hot * heart) * leaf;
     }
     FragColor = vec4(body, 0.0);
     Emission = vec4(glow, 0.0);
@@ -352,7 +375,9 @@ vec3 lanternsOnGlass(vec3 normal, vec3 ray, vec3 point, vec4 ball, float pixels,
     vec3 sum = vec3(0.0);
     for (int j = 0; j < 4; ++j) {
         vec3 light = vLanternLight[j].rgb;
-        light = max(mix(vec3(dot(light, vec3(0.33))), light, 1.35), 0.0) * 1.7;
+        // As light as it is strong, whatever its colour: a dark orange is brown, the same hue lifted is gold.
+        float full = max(light.r, max(light.g, light.b)), pale = dot(light, vec3(0.2126, 0.7152, 0.0722)) / max(full, 1e-5);
+        light = max(mix(vec3(dot(light, vec3(0.33))), light, 1.12), 0.0) * 1.7 * clamp(0.72 / max(pale, 0.05), 1.0, 1.6);
         float reach = vLanternLight[j].w;
         if (reach <= 0.0) continue;
         vec3 way = vLanternAt[j].xyz - ball.xyz;
@@ -371,7 +396,7 @@ vec3 lanternsOnGlass(vec3 normal, vec3 ray, vec3 point, vec4 ball, float pixels,
         // The skin's own thin line, then a dark gap, then the crescent: hard outside, running out inward, its horns fine.
         float skin = lanternLine(in_ - max(0.008 * pixels, 0.7), max(0.007 * pixels, 0.8), soft) * lobe;
         float edge = 0.030 * pixels + 1.2, deep = max(0.215 * pixels * pow(lobe, 0.75), 1.0), t = (in_ - edge) / deep, hard = max(0.012 * pixels, 0.8) + soft;
-        float inner = t > 0.0 ? (0.30 * exp(-1.7 * t) + 0.70 * exp(-9.0 * t)) * (1.0 - smoothstep(0.75, 1.35, t)) : 1.0;
+        float inner = t > 0.0 ? (0.30 * exp(-2.6 * t) + 0.70 * exp(-8.0 * t)) * (1.0 - smoothstep(0.75, 1.35, t)) : 1.0;
         float crescent = smoothstep(-hard, 0.25 * hard, in_ - edge) * inner * pow(lobe, 1.35) * smoothstep(5.0, 16.0, pixels);
         // A thread of it caught a second time, deeper in.
         float thread = lanternLine(in_ - edge - 0.62 * deep - 0.035 * pixels * uneven, 0.011 * pixels, soft) * pow(lobe, 3.0) * smoothstep(24.0, 60.0, pixels);
@@ -384,7 +409,7 @@ vec3 lanternsOnGlass(vec3 normal, vec3 ray, vec3 point, vec4 ball, float pixels,
         float arc = lanternLine((r - 0.850 + 0.02 * uneven) * pixels, 0.009 * pixels, soft) * across + 0.55 * lanternLine(in_ - max(0.012 * pixels, 0.9), 0.008 * pixels, soft) * across;
         vec3 hot = mix(light, vec3(max(light.r, max(light.g, light.b))) * vec3(1.0, 0.93, 0.82), 0.58);
         sum += (hot * skin * 2.4 + (mix(light, hot, inner * lobe) * crescent * (3.2 + 2.6 * inner * lobe * lobe) + hot * thread * 0.9) * uneven) * rim * here
-             + (hot * image * 3.4 + light * arc * 0.50 * mix(1.0, 0.45, smoothstep(0.3, 0.95, front))) * whole;
+             + (hot * image * 3.4 + mix(light, hot, 0.5) * arc * 0.50 * mix(1.0, 0.45, smoothstep(0.3, 0.95, front))) * whole;
         // Too small for any of that: one soft point of the light, more on its own side.
         float tiny = 1.0 - smoothstep(3.0, 9.0, pixels);
         sum += light * tiny * whole * (0.20 + 0.65 * lobe) * smoothstep(0.0, 0.9, r + 0.25);
@@ -480,6 +505,6 @@ def lit_solid(vertex: str, fragment: str, kind: str) -> tuple[str, str]:
     return vertex, _put(fragment, ", vWorld, cover);", " + uKelpColour * vLanternLit * 0.55, vWorld, cover);")
 
 
-__all__ = ["BUFFER", "BUFFER_BYTES", "CHAIN", "COLONIES", "DRAW_FRAGMENT", "DRAW_VERTEX", "HIT_RUN", "LANTERNS",
-           "LIGHTS", "LIGHT_BINDING", "LIGHT_ROWS", "LINKS", "LINK_ROWS", "PATH", "compute_texts", "lit_glass_fragment", "lit_glass_vertex",
+__all__ = ["BUFFER", "BUFFER_BYTES", "CHAIN", "COLONIES", "DRAW_FRAGMENT", "DRAW_VERTEX", "GROUP", "HIT_RUN", "LAMPS", "LANTERNS",
+           "LIGHTS", "LIGHT_BINDING", "LIGHT_ROWS", "LINKS", "LINK_ROWS", "PATH", "STRAND", "compute_texts", "lit_glass_fragment", "lit_glass_vertex",
            "lit_solid", "lit_specks_vertex"]

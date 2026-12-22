@@ -169,6 +169,8 @@ float glassHeat = 0.6;           // how near its light this bubble is: 0 far off
 // A coloured light's fire, from a deep glow to near white heat.
 vec3 glassFire(float heat) { return mix(mix(uLightColour, vec3(1.0, 0.46, 0.11), 0.50), vec3(1.0, 0.78, 0.48), heat); }
 #endif
+// The share of its small points a place shows: 1, but on a fused formation where one would be a spike (``glassRoundness``).
+float glassRound = 1.0;
 vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, float seed, float blurPx) {
     vec3 toLight = uLightDir;
     if (uPositionalLight > 0.5) {
@@ -211,14 +213,14 @@ vec3 litGlassLight(vec3 normalView, vec3 rayView, vec3 pointView, float pixels, 
         embers += exp(-(along * along + pow(edge - inset, 2.0)) / 1.4) * step(0.5 - 0.4 * side, pick)
                 * (o == 0 ? 1.0 - held : held);
     }
-    embers *= 0.4 + side;
+    embers *= (0.4 + side) * glassRound;
     float facePx = max(7.0, 0.25 * pixels), faceSoft = min(facePx / 7.0, 3.0);
     vec2 face = normalView.xy * pixels / facePx;
     uint faceKey = uint(int(floor(face.x)) + 4096) * 0x8da6b343u ^ uint(int(floor(face.y)) + 4096) * 0xd8163841u
                  ^ uint(seed * 16777215.0);
     vec2 at = (floor(face) + 0.2 + 0.6 * vec2(sceneRandom(faceKey, 227u, 7u), sceneRandom(faceKey, 229u, 7u))) * facePx;
     float glimmer = exp(-dot(normalView.xy * pixels - at, normalView.xy * pixels - at) / (1.2 * faceSoft))
-                  / sqrt(faceSoft) * step(0.86 - 0.1 * side, sceneRandom(faceKey, 233u, 7u)) * smoothstep(2.0, 5.0, edge);
+                  / sqrt(faceSoft) * step(0.86 - 0.1 * side, sceneRandom(faceKey, 233u, 7u)) * smoothstep(2.0, 5.0, edge) * glassRound;
     float mirrored = max(dot(normalView, normalize(toLight - rayView)), 0.0), spot = pow(mirrored, 40.0 + 0.6 * pixels);
     // The focused light inside the far wall: a thin crescent opposite the light, never a fill.
     float crescent = pow(max(dot(normalView, -toLight), 0.0), 3.0) * exp(-pow((facing - 0.45) / 0.18, 2.0));
