@@ -25,38 +25,52 @@ VOICE_PLACES = 4
 ZONE_COUNT = SHELL_ZONES + VOICE_PLACES
 VOICE_ZONES = tuple(range(SHELL_ZONES, ZONE_COUNT))
 #: A patch reaches this far from its middle (the chord between the directions, about an angle) and falls off smoothly:
-#: the block in its middle and the four or five around it carry it, the next ones a little of it. Where patches meet the
+#: about nine blocks carry it, the ones around them a little of it. Where patches meet the
 #: higher one leads (a 4-norm: no seam, and two of them never add up to a peak of their own).
-PATCH_REACH = 0.50
+PATCH_REACH = 0.54
+#: Its top is flat for this share of that way: a cluster of blocks stands up together, never one on a stalk.
+PATCH_TOP = 0.12
 #: A patch's height is its drive to this power, and at a full drive this many shell radii (a block is about 0.2 wide).
-PATCH_RISE = 0.50
-PATCH_HEIGHT = 0.24
-#: The voice's: about nine blocks, round, wider as it sings louder, a little higher than any patch.
-VOICE_REACH = (0.39, 0.46)
-VOICE_HEIGHT = 0.30
+PATCH_RISE = 0.80
+PATCH_HEIGHT = 0.60
+#: A struck patch lights as it rises, by its drive to this power (sooner gone than its height), and spills this share of
+#: that onto its neighbours, as far as this from its middle.
+HIT_FADES = 1.5
+HIT_SPILL = 0.42
+HIT_REACH = 0.90
+#: The ball at rest is this bright and a patch struck in full this bright, in its own hue, its blocks' rims pale.
+REST_LIGHT = 0.66
+HIT_LIGHT = 3.2
+HIT_RIM = 0.85
+#: The voice's: about nine blocks, round, wider and higher as it sings louder.
+VOICE_REACH = (0.44, 0.52)
+VOICE_HEIGHT = 0.60
 #: Fragment Strength scales both, at this value as they stand here; beyond it they grow ever less, by this share at
 #: most, so the blocks under a raised one always close the ball (``FILL_BLOCKS``).
 STRENGTH_WHOLE = 3.6
-STRENGTH_ROOM = 0.45
+STRENGTH_ROOM = 0.11
 #: A block is the voice's own between these heights of its place's hill, and once the place itself stands this high.
 VOICE_RIM = (0.30, 0.60)
 VOICE_SHOWN = (0.03, 0.14)
+#: A patch raised where the voice opens gives way as the voice's own hill rises to this drive, never at once.
+VOICE_QUIETS = 0.60
 #: The share of its patch's height a block of the shell's calmer patches rises (the rest rise all of it).
 MOUND_FOLLOW = 0.90
 #: Under every block stand this many more: one halfway down a raised column, one at its foot on the ball. A raised place
 #: is a solid heap of blocks, closed from every side at every height a place can have; where nothing is raised they
 #: are not drawn. They fill their share of the ball to this much of its width (no slit between two columns).
 FILL_BLOCKS = 2
+#: How far up a raised block each of them stands (nearest first): that way they close the longest column, and the lowest
+#: still stands behind the blocks beside it.
+FILL_STANDS = (0.58, 0.18)
 FILL_WIDTH = 0.99
 #: A block grows by this share per shell radius of its lift: a hill's blocks spread as it rises, and stay beside one
 #: another.
 MOUND_GROWTH = 0.75
-#: A patch brightens towards its crest by this share, in its own hue.
-CREST_LIGHT = 0.16
-#: The voice is the ball's own colour where it sings, lighter by this share (as seen, not in linear light), its hue
-#: turned by at most this many degrees towards this warm one, paler by this share at its blocks' edges and by this one
+#: The voice is the ball's own colour where it sings, lighter by this share (as seen, not in linear light; at
+#: its softest and at its loudest), its hue turned by at most this many degrees towards this warm one, paler by this share at its blocks' edges and by this one
 #: on their faces; a grey ball has no hue to turn and takes this white instead.
-VOICE_LIGHTER = 0.30
+VOICE_LIGHTER = (0.05, 1.70)
 VOICE_TURN = 38.0
 VOICE_WARM = 38.0
 VOICE_PALE_EDGE = 0.62
@@ -263,8 +277,8 @@ def zone_table_glsl() -> str:
             f"const float zoneGlint[{SHELL_ZONES}] = float[{SHELL_ZONES}]({glint});")
 
 
-__all__ = ["AIR", "BLOCK_GROWTH", "CREST_LIGHT", "FADED_GROWS", "FADED_SOLID", "FILL_BLOCKS", "FLOW_GROWN",
-           "FLOW_REACH", "LANES", "LANE_ZONES", "LOW", "MID", "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE",
+__all__ = ["AIR", "BLOCK_GROWTH", "FADED_GROWS", "FADED_SOLID", "FILL_BLOCKS", "FILL_STANDS", "FLOW_GROWN",
+           "FLOW_REACH", "LANES", "LANE_ZONES", "LOW", "MID", "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE", "PATCH_TOP",
            "SHELL_ZONES", "SNAP", "SUNG_LANES", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
            "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "open_voice_place", "seen_on_shell", "zone_bands",
            "zone_table_glsl"]

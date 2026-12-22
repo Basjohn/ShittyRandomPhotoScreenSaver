@@ -9,14 +9,14 @@ The response hierarchy is intentionally split by timescale:
 
 * fragmentation is a *punch* reward in many small places (``sphere_zones``). The analysis spectrum (temporally
   unsmoothed, pre-shape, pre-AGC) is read as five lanes by frequency; each lane finds its own onsets (a rise over its own
-  last tenth of a second, ``_spectral_onset``) and answers in the frame the rise is heard: every second one of its patches
-  rises, each by how loud its own band is in that sound, and the next sound takes the others (``_shares_of``). A typed
+  last tenth of a second, ``_spectral_onset``) and answers in the frame the rise is heard: one of its patches
+  rises, two at a hard hit in loud music, where the viewer sees it and nothing else stands out (``_patches_for``). A typed
   kick, snare or vocal swell belongs to its lane. No lane can delay, outrank or silence another, so a bass line never
   takes the voice's turn. Crest and sustained level author nothing;
 * singing is a phrase, not a punch (``_hear_voice``): an onset of the voice opens one, at a place of its own on the side
   of the ball that faces the viewer, away from the last phrase's; it turns with the ball, rises and falls with the voice,
   holds between syllables and eases home slowly when the phrase ends;
-* only a truly big moment (``_BIG_*``: several lanes struck hard at once, very loud, rarely) moves every patch at once;
+* only a truly big moment (``_BIG_*``: several lanes struck hard at once, very loud, rarely) raises half of all patches at once;
 * ``size_pulse`` is the body's growth: it follows the loudness itself on one rising curve, up with a
   crest and gently down after it.  Despite the historical field name it is not a beat pulse;
 * ``tracer_drive``/``tracer_phase`` are event-owned. Each accepted onset queues a
@@ -58,8 +58,8 @@ from widgets.spotify_visualizer.transient_bus import (
     passage_ramp,
 )
 from widgets.spotify_visualizer.sphere_zones import (
-    AIR, LANES, LANE_ZONES, LOW, MID, SHELL_ZONES, SNAP, SUNG_LANES, VOICE_ZONES, VOWEL, ZONE_COUNT, ZONE_LANES,
-    lane_bands, open_voice_place, seen_on_shell, zone_bands,
+    AIR, LANES, LANE_ZONES, LOW, MID, SHELL_ZONES, SNAP, SUNG_LANES, VOICE_ZONES, VOWEL, ZONE_COUNT, ZONE_DIRECTIONS,
+    ZONE_LANES, alignment_row, lane_bands, open_voice_place, seen_on_shell, zone_bands,
 )
 
 logger = get_logger(__name__)
@@ -200,13 +200,13 @@ _LANE_QUIET_GAP_S = (0.90, 0.45, 0.45, 0.90, 0.90)
 _LANE_OFTEN = 0.6
 # The most a place rises in one frame (a quarter of a block's width): a hit is up in a few pictures and never starts with
 # a jolt, nor can a late frame throw it.
-_ZONE_STEP = 0.22
+_ZONE_STEP = 0.17
 # How fast a place eases home, and how much sooner while the music falls away: the rate grows by this much per unit of
 # loudness below its own last moment. The voice's place always takes its own time.
-_LANE_RELEASE_S = (0.20, 0.20, 0.10, 0.20, 0.20)
+_LANE_RELEASE_S = (0.18, 0.18, 0.10, 0.20, 0.18)
 _HOME_SOONER = 0.3
 # The voice's place when its phrase is over: slowly home, so singing that moves on is seen to leave.
-_VOICE_LEAVES_S = 0.22
+_VOICE_LEAVES_S = 0.15
 # What "its own last moment" is: the loudness averaged over this long.
 _RECENT_S = 0.5
 # Singing: the vowel lane's level and this share of the mid lane's, where a voice has its lowest notes, while the vowel
@@ -216,15 +216,15 @@ _RECENT_S = 0.5
 # bends it follows the voice less.
 _SUNG_MID = 0.5
 _SUNG_VOWEL = 1.0
-_SUNG_LEVEL = (1.2, 5.6)
+_SUNG_LEVEL = (1.6, 6.4)
 _SUNG_RISE_S = 0.012
 _SUNG_FALL_S = 0.02
 # How a held note eases off after the voice's last onset, and the travel a full voice takes at a Vocal Response of 1.
-_SUNG_HOLD_S = 5.0
+_SUNG_HOLD_S = 3.0
 _SUNG_SHARE = 0.80
 # Between two syllables a place holds at least this share of the phrase's own recent height, which fades over this long:
 # it sinks and rises with the singing and is never seen to blink, and a phrase that has gone quiet lets go.
-_VOICE_HOLD = 0.20
+_VOICE_HOLD = 0.14
 _VOICE_HOLD_S = 0.4
 # In quiet music the voice stands this much of its height, rising to all of it between these (recent) loudnesses: a soft
 # passage stays calmer than a loud one, whoever sings.
@@ -233,8 +233,8 @@ _SUNG_LOUDNESS = (4.0, 7.0)
 # An onset of the voice strikes its place this hard, whatever the level says yet.
 _VOICE_STRIKE = 0.20
 # Singing eases towards this height and never reaches it, so the loudest still has somewhere to go.
-_VOICE_KNEE = 0.60
-_VOICE_TOP = 0.86
+_VOICE_KNEE = 0.66
+_VOICE_TOP = 0.90
 # A phrase ends after this long without voice; in an unbroken one an onset starts the next after this long.
 _PHRASE_REST_S = 0.40
 _PHRASE_LONGEST_S = 2.4
@@ -244,19 +244,34 @@ _VOICE_HOME = 0.03
 # A place this near the ball's edge (the cosine of its angle from the viewer) sings no further: the voice's next onset
 # opens another, in view.
 _VOICE_AWAY = 0.20
-# The patches of a lane whose turn it is not answer its sound at this share, and a patch whose own band is silent in it
-# at this one: the rest goes by how loud that band is against the lane's loudest.
-_TURN_SHARE = 0.30
-_BAND_LEAST = 0.50
+# A hit takes one patch of its lane, a hard one in loud music (from this amplitude) a second one. It is the one
+# that has rested longest (counted up to so many seconds; one struck less than _PATCH_AGAIN_S ago is taken last), in view (from this cosine to the viewer on), where nothing
+# else stands out (a patch at more than _PATCH_OUT), and with this much say by how loud its own band is in the sound.
+_SECOND_PATCH = 0.85
+_SECOND_SHARE = 0.80
+_PATCH_RESTS_S = 1.6
+_PATCH_AGAIN_S = 0.7
+_PATCH_VIEW = (-0.05, 0.45)
+_PATCH_OUT = 0.15
+# Beside the singing it is quiet: a patch within this cosine of a place that sings is taken last, the nearer the later,
+# and from _BESIDE_ON it has only this share of its travel.
+_VOICE_CLEAR = 0.45
+_CLEAR_SAY = 6.0
+_BESIDE_ON = 0.80
+_BESIDE_SHARE = 0.40
+_BAND_SAY = 0.5
+# A patch whose own band is silent in that sound has this share of the travel, the one with the loudest all of it.
+_BAND_LEAST = 0.70
 # An onset's size at the threshold and how it grows to full: a slight one is already plain to see.
-_LANE_LEAST = 0.76
+_LANE_LEAST = 0.70
 _LANE_GROWTH = 0.60
 # A zone's travel is its amplitude up to _ZONE_KNEE, then eases toward _ZONE_TOP: loud music keeps its
 # differences and nothing reaches the end of its travel.
 _ZONE_KNEE = 0.55
 _ZONE_TOP = 0.86
-# The rare moment that moves every patch: this many lanes struck this hard within the window, this loud, this far
-# apart; its share of the travel.
+# The rare moment that raises more of every lane's patches: this many lanes struck this hard within the window, this
+# loud, this far apart; how many more each, and their share of the travel.
+_BIG_PATCHES = 2
 _BIG_LANES = 4
 _BIG_STRENGTH = 0.55
 _BIG_WINDOW_S = 0.07
@@ -518,15 +533,14 @@ def _event_packet(strength: float, *, floor: float = 0.0) -> float:
 
 @dataclass(slots=True)
 class _LaneOnsets:
-    """One lane of the spectrum: its follower, its current attack and what each of its patches has of it."""
+    """One lane of the spectrum: its follower, its current attack and the patches that answer it, each with its share."""
 
     level: float = 0.0
     follower: float = 0.0
     armed: bool = True
     started: float = -1.0e9
     strength: float = 0.0
-    step: int = -1
-    shares: tuple[float, ...] = ()
+    struck: tuple[tuple[int, float], ...] = ()
 
     def restart(self) -> None:
         """A new source: nothing to rise over yet (the walk goes on)."""
@@ -594,6 +608,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._recent = 0.0
         self._heard: tuple[float, ...] = ()
         self._bands: tuple[int, ...] = ()
+        self._patch_struck = [-1.0e9] * SHELL_ZONES
         self._voice_places = [0.0] * (3 * len(VOICE_ZONES))
         self._voice_slot = -1
         self._voice_peak = 0.0
@@ -655,7 +670,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self.__init__()
 
     def _lane_onset(self, lane: int, *, now: float, strength: float, gap: float) -> bool:
-        """Offer ``lane`` an onset of ``strength``: a new one takes the lane's next patches, the same attack
+        """Offer ``lane`` an onset of ``strength``: a new one takes patches of the lane, the same attack
         still rising (``_LANE_ATTACK_S``) only grows. True when it is a new one."""
         state = self._lanes[lane]
         age = now - state.started
@@ -664,30 +679,51 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 state.strength = max(state.strength, strength)
             return False
         if lane != VOWEL:
-            state.step += 1
-            state.shares = self._shares_of(lane)
+            state.struck = self._patches_for(lane, now=now, count=2 if strength * self._last_reward >= _SECOND_PATCH else 1)
         state.started = now
         state.strength = strength
         return True
 
-    def _shares_of(self, lane: int) -> tuple[float, ...]:
-        """What each patch of ``lane`` has of the sound that strikes it now: every second one leads, in turn, and each by
-        how loud its own band is in it."""
-        zones, turn = LANE_ZONES[lane], self._lanes[lane].step
+    def _viewer(self) -> tuple[float, float, float]:
+        """The shell's direction that faces the viewer now."""
+        return seen_on_shell((0.0, 0.0, 1.0), self._rotation_phase,
+                             str(self._parameters.get("sphere_spin_direction", "")), *self._view)
+
+    def _patches_for(self, lane: int, *, now: float, count: int) -> tuple[tuple[int, float], ...]:
+        """The patches of ``lane`` that answer the sound striking it now, each with its share: a hit is always seen, in
+        a place that stood still before it, away from what still stands out."""
+        zones, viewer = LANE_ZONES[lane], self._viewer()
         levels = [self._heard[self._bands[zone]] for zone in zones] if self._bands else [1.0] * len(zones)
         loudest = max(max(levels), 1.0e-6)
-        return tuple((1.0 if (index + turn) % 2 == 0 else _TURN_SHARE)
-                     * (_BAND_LEAST + (1.0 - _BAND_LEAST) * level / loudest) for index, level in enumerate(levels))
+        far, near = _PATCH_VIEW
+        out = [zone for zone in range(SHELL_ZONES) if self._section_drives[zone] > _PATCH_OUT]
+        singing = [tuple(self._voice_places[3 * at:3 * at + 3]) for at, zone in enumerate(VOICE_ZONES)
+                   if self._section_drives[zone] > _VOICE_HOME]
+        worth, shares = {}, {}
+        for zone, level in zip(zones, levels):
+            x, y, z = ZONE_DIRECTIONS[zone]
+            seen = _clamp01((x * viewer[0] + y * viewer[1] + z * viewer[2] - far) / (near - far))
+            since = now - self._patch_struck[zone]
+            rested = min(1.0, since / _PATCH_RESTS_S) - (2.0 if since < _PATCH_AGAIN_S else 0.0)
+            row = alignment_row(zone)
+            crowd = max((row[other] for other in out), default=0.0)
+            worth[zone] = 2.0 * seen + 2.2 * rested + _BAND_SAY * level / loudest - max(0.0, crowd)
+            beside = max((x * a + y * b + z * c for a, b, c in singing), default=-1.0)
+            worth[zone] -= _CLEAR_SAY * max(0.0, beside - _VOICE_CLEAR)
+            shares[zone] = ((_BAND_LEAST + (1.0 - _BAND_LEAST) * level / loudest)
+                            * (1.0 - (1.0 - _BESIDE_SHARE) * _clamp01((beside - _VOICE_CLEAR) / (_BESIDE_ON - _VOICE_CLEAR))))
+        taken = sorted(zones, key=lambda zone: (-worth[zone], zone))[:count]
+        for zone in taken:
+            self._patch_struck[zone] = now
+        return tuple((zone, shares[zone] * (_SECOND_SHARE if index else 1.0)) for index, zone in enumerate(taken))
 
     def _resting_patch(self, lane: int) -> int:
-        """A patch of ``lane`` whose turn it is not."""
-        zones = LANE_ZONES[lane]
-        return zones[(self._lanes[lane].step + 1) % len(zones)]
+        """The patch of ``lane`` struck longest ago."""
+        return min(LANE_ZONES[lane], key=lambda zone: (self._patch_struck[zone], zone))
 
     def _voice_turned_away(self) -> bool:
         """Whether the ball has carried the singing place to its edge as the viewer sees it."""
-        x, y, z = seen_on_shell((0.0, 0.0, 1.0), self._rotation_phase, str(self._parameters.get("sphere_spin_direction", "")),
-                                *self._view)
+        x, y, z = self._viewer()
         at = 3 * self._voice_slot
         return x * self._voice_places[at] + y * self._voice_places[at + 1] + z * self._voice_places[at + 2] < _VOICE_AWAY
 
@@ -757,18 +793,21 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 if self._phrase_open:
                     self._light(singing, amplitude * vocal_response * _VOICE_STRIKE)
                 continue
-            for zone, share in zip(LANE_ZONES[lane], state.shares):
+            for zone, share in state.struck:
                 self._light(zone, amplitude * share)
 
     def _big_moment(self, *, now: float, loudness: float, reward: float) -> bool:
-        """The rare moment that moves every patch: ``_BIG_LANES`` lanes struck hard together in very loud music."""
+        """The rare moment that raises ``_BIG_PATCHES`` more of every lane's patches: ``_BIG_LANES`` lanes struck hard
+        together in very loud music."""
         struck = [state for state in self._lanes
                   if now - state.started <= _BIG_WINDOW_S and state.strength >= _BIG_STRENGTH]
         if len(struck) < _BIG_LANES or loudness < _BIG_LOUDNESS or now - self._last_big_ts < _BIG_GAP_S:
             return False
         self._last_big_ts = now
-        for zone in range(SHELL_ZONES):
-            self._light(zone, _BIG_SHARE * reward)
+        for lane in range(len(LANES)):
+            if lane != VOWEL:
+                for zone, _share in self._patches_for(lane, now=now, count=_BIG_PATCHES):
+                    self._light(zone, _BIG_SHARE * reward)
         return True
 
     def _advance_particle_cohorts(self, dt: float) -> None:

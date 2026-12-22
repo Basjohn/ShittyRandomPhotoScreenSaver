@@ -9,7 +9,9 @@ import numpy as np
 from tools.visualizer_replay.sphere_zones import fragment_radial, mounds, shell, turned, voice_hills, zone_weights
 from widgets.spotify_visualizer import sphere_zones as zones
 from widgets.spotify_visualizer.render_state import FrozenFields, VisualizerEnergyState, VisualizerTransientState
-from widgets.spotify_visualizer.sphere_frame_runtime import _LANE_RISE, SphereFrameRuntime, body_top
+from widgets.spotify_visualizer.sphere_frame_runtime import (
+    _LANE_RISE, _VOICE_TOP, _ZONE_TOP, SphereFrameRuntime, body_top,
+)
 
 FRAME = 1.0 / 90.0
 BANDS = 33
@@ -145,7 +147,7 @@ def test_a_place_is_a_small_hill_of_a_few_blocks_with_a_falloff():
         assert (travel[chord[:, zone] > zones.PATCH_REACH] == 0.0).all()    # its own place, nothing beside it
         assert 3 <= (travel > 0.4 * travel.max()).sum() <= 9
         assert (travel > 0.02 * travel.max()).sum() > (travel > 0.4 * travel.max()).sum()   # and what stands round it
-        assert 0.3 * BLOCK < travel.max() <= 1.25 * BLOCK
+        assert 1.5 * BLOCK < travel.max() <= 3.0 * BLOCK                     # it stands plainly out of the ball
         assert _clusters(travel > 0.3 * travel.max()) == [(travel > 0.3 * travel.max()).sum()]
         for calmer in (POLARITY > 0.0, POLARITY <= 0.0):                    # it falls all the way from the middle
             assert (np.diff(travel[calmer][np.argsort(chord[calmer, zone])]) <= 1e-9).all()
@@ -158,11 +160,12 @@ def test_a_raised_place_is_a_closed_heap_of_blocks():
 
     assert raises(9.0) < 1.0 + zones.STRENGTH_ROOM and raises(9.0) > raises(6.0) > raises(STRENGTH) == 1.0
     assert np.isclose(raises(0.5 * STRENGTH), 0.5) and raises(0.0) == 0.0
-    highest = raises(9.0) * max(zones.VOICE_HEIGHT, zones.PATCH_HEIGHT)
+    highest = raises(9.0) * max(zones.VOICE_HEIGHT * _VOICE_TOP, zones.PATCH_HEIGHT * _ZONE_TOP ** zones.PATCH_RISE)
     for body in (1.0, 1.2, 1.5):
         for lift in np.linspace(0.0, highest * body, 31):
             out, half = heap(lift, body)
-            assert np.isclose(out[0], body + lift) and out[-1] <= body and (np.diff(out) <= 1e-9).all()
+            assert np.isclose(out[0], body + lift) and (np.diff(out) <= 1e-9).all()
+            assert out[-1] - half[-1] <= body                               # its foot stays behind the blocks beside it
             assert (out[:-1] - half[:-1] <= out[1:] + half[1:] + 1e-9).all(), (body, lift)
             assert (half[1:] >= 0.98 * 0.1 * np.maximum(body, out[1:])).all(), (body, lift)     # no slit beside it
             assert half[0] < 0.115 * (body + lift)                          # and none so wide that it buries its neighbours
@@ -183,8 +186,8 @@ def test_the_voice_is_the_balls_own_colour_lighter_and_a_little_warmer():
     for degrees in range(0, 360, 5):
         wheel = np.radians(degrees) - np.radians((0.0, 120.0, 240.0))
         seen = 0.45 + 0.25 * np.cos(wheel)
-        sung = sung_colour(seen)
-        assert 1.2 < sung.max() / seen.max() < 1.45
+        soft, sung = sung_colour(seen, sings=0.15), sung_colour(seen)
+        assert 1.1 < soft.max() / seen.max() < sung.max() / seen.max() - 0.1     # lighter the louder it sings
         turn = (_hue(sung) - _hue(seen) + 180.0) % 360.0 - 180.0
         assert abs(turn) < 42.0
         warm = lambda colour: abs((_hue(colour) - zones.VOICE_WARM + 180.0) % 360.0 - 180.0)
@@ -206,13 +209,13 @@ def test_a_place_of_the_voice_is_one_round_cluster_that_belongs_to_the_ball():
     for block in range(0, len(DIRECTIONS), 7):
         middle = DIRECTIONS[block]
         sizes = np.array([_raised(*_voice_at(middle, drive))[0] for drive in (0.2, 0.4, 0.6, 0.8, 1.0)])
-        assert (np.diff(sizes, axis=0) >= 0.0).all() and sizes.max() <= 1.5 * BLOCK + 1e-9
+        assert (np.diff(sizes, axis=0) >= 0.0).all() and 2.0 * BLOCK < sizes.max() <= 3.5 * BLOCK
         apart = np.arccos(np.clip(DIRECTIONS @ middle, -1.0, 1.0))
         for travel in sizes:                                                # louder: wider and higher, never with a hole
             assert travel.argmax() == block and apart[travel > 0.0].max() < apart[travel == 0.0].min()
         drives, places = _voice_at(middle, 0.7)
         own = voice_hills(drives[None], places[None], DIRECTIONS)[1][0] > 0.5
-        assert 4 <= own.sum() <= 9
+        assert 4 <= own.sum() <= 11
         for phase in (0.0, 3.0, 9.0):                                       # never more than this of what is seen
             front = _seen([phase])[0][:, 2] > 0.0
             assert (own & front).sum() / front.sum() < 0.15
@@ -294,7 +297,7 @@ def test_each_part_of_the_music_answers_at_once_in_its_own_small_places():
         assert lit and all(zones.ZONE_LANES[zone] == lane for zone in lit), zones.LANES[lane][0]
         pieces = _clusters(_moved(peak))
         assert pieces and max(pieces) < 0.10 * len(DIRECTIONS)              # each a small place of its own
-        assert lane == zones.VOWEL or len(pieces) >= 3                      # and several of them, all over the ball
+        assert len(pieces) <= 2                                             # and so few that each is told apart
         places[lane] = lit
     assert len(set().union(*places.values())) == sum(map(len, places.values()))
 
@@ -302,12 +305,13 @@ def test_each_part_of_the_music_answers_at_once_in_its_own_small_places():
 def test_the_next_hit_moves_other_places():
     song, seen = _Song(), []
     song.settle()
-    for _ in range(4):
+    for _ in range(6):
         drives = np.array(_peak(song, _sound(zones.LOW)).section_drives)
         seen.append(frozenset(np.flatnonzero(drives > 0.6 * drives.max())))
         song.settle(seconds=0.4)
     for first, second in zip(seen, seen[1:]):
-        assert len(first) >= 3 and not first & second
+        assert 1 <= len(first) <= 2 and not first & second
+    assert len(frozenset().union(*seen)) >= 5                               # a few hits go all round the lane's places
 
 
 def test_a_patch_answers_by_how_loud_its_own_band_is():
@@ -317,26 +321,82 @@ def test_a_patch_answers_by_how_loud_its_own_band_is():
     top[first:stop - 2] = [1.2] * (stop - 2 - first)
     song, best = _Song(), np.zeros(zones.ZONE_COUNT)
     song.settle()
-    for _ in range(2):                                                      # both turns of its patches
+    for _ in range(9):                                                      # until each of its patches has had its turn
         best = np.maximum(best, _peak(song, top).section_drives)
         song.settle(seconds=0.4)
     bands = np.array(zones.zone_bands(BANDS, 0))
     own = np.array(zones.LANE_ZONES[zones.AIR])
     loudest = own[bands[own] >= stop - 2]
-    assert len(loudest) and best[loudest].min() > 1.05 * best[np.setdiff1d(own, loudest)].max()
+    struck = own[best[own] > 0.3]                                           # the ones the viewer sees
+    loudest, others = np.intersect1d(struck, loudest), np.setdiff1d(struck, loudest)
+    assert len(loudest) and len(others) and best[loudest].min() > 1.05 * best[others].max()
 
 
-def test_everything_at_once_still_moves_many_small_places():
+def test_everything_at_once_still_moves_only_a_few_small_places():
     song = _Song()
     song.settle()
     song.runtime._last_big_ts = song.now + 100.0                            # not the rare moment that moves them all
     for _ in range(6):
         peak = _peak(song, _struck(*range(len(zones.LANES))))
         strong = np.array(peak.section_drives)[:zones.SHELL_ZONES] > 0.5
-        assert 0.3 < strong.mean() < 0.7                                    # half of them, all over the ball
+        assert 4 <= strong.sum() <= 9                                       # each lane's one or two, the rest at home
         travel = _raised(peak.section_drives, peak.voice_places)[0]
-        assert max(_clusters(travel > 0.8 * BLOCK)) < 0.2 * len(DIRECTIONS)
+        assert max(_clusters(travel > 1.4 * BLOCK)) < 0.15 * len(DIRECTIONS)
         song.settle(seconds=0.4)
+
+
+def test_a_hit_is_struck_where_the_viewer_sees_it_whichever_way_the_ball_is_turned():
+    for lane in (zones.LOW, zones.MID, zones.SNAP, zones.AIR):
+        song = _Song(sphere_base_rotation_speed=0.4)
+        song.settle()
+        for _ in range(12):
+            frame = _peak(song, _sound(lane))
+            struck = int(np.argmax(frame.section_drives))
+            toward = turned([frame.rotation_phase], np.array([zones.ZONE_DIRECTIONS[struck]]), {"sphere_spin_direction": "Default"})
+            assert toward[0, 0, 2] > -0.1, zones.LANES[lane][0]
+            song.settle(seconds=0.7)
+
+
+def test_hits_stand_back_from_the_place_that_sings():
+    song, beside, away = _Song(), [], []
+    song.settle()
+    for index in range(90 * 12):
+        singing = index % 30 < 20
+        hit = _struck(zones.LOW, zones.SNAP) if index % 27 < 4 else QUIET
+        voice = _sound(*zones.SUNG_LANES, level=3.4) if singing else QUIET
+        frame = song.step([max(pair) for pair in zip(hit, voice)])
+        drives = np.array(frame.section_drives)
+        slot = int(np.argmax(drives[VOICE]))
+        place = np.array(frame.voice_places).reshape(-1, 3)[slot]
+        if index > 90 and drives[VOICE].max() > 0.3:
+            near = np.array(zones.ZONE_DIRECTIONS) @ place > 0.75
+            beside.append(drives[:zones.SHELL_ZONES][near].max(initial=0.0))
+            away.append(drives[:zones.SHELL_ZONES][~near].max())
+    assert np.mean(away) > 3.0 * np.mean(beside)
+
+
+def test_a_hit_lights_its_cluster_spills_on_its_neighbours_and_is_dark_again_before_it_is_home():
+    from tools.visualizer_replay.sphere_zones import hit_light
+
+    drives = np.zeros((3, zones.ZONE_COUNT))
+    drives[:, 4] = 0.35, 0.8, 0.8
+    drives[2, 4] = 0.2
+    light = hit_light(drives, np.zeros((3, len(NOWHERE))), DIRECTIONS)
+    travel = _raised(drives)
+    chord = np.linalg.norm(DIRECTIONS - np.array(zones.ZONE_DIRECTIONS[4]), axis=1)
+    middle, beside = int(chord.argmin()), (chord > zones.PATCH_REACH) & (chord < 0.7)
+    assert light[1, middle] > 0.6 and light[1, middle] > 2.0 * light[0, middle]     # by the hit's strength
+    assert (light[1, beside] > 0.01).all() and light[1, beside].max() < 0.4 * light[1, middle]
+    assert (light[:, chord > zones.HIT_REACH] == 0.0).all()                         # and the rest of the ball stays dark
+    assert light[2, middle] / light[1, middle] < 0.7 * travel[2, middle] / travel[1, middle]
+
+
+def test_a_voice_that_opens_on_a_raised_place_lets_it_down_without_a_jump():
+    drives, places = np.zeros((12, zones.ZONE_COUNT)), np.zeros((12, len(NOWHERE)))
+    drives[:, 4], places[:, :3] = 0.78, zones.ZONE_DIRECTIONS[4]
+    drives[:, VOICE[0]] = np.minimum(0.17 * np.arange(12), 0.8)
+    travel = fragment_radial(drives, places, DIRECTIONS, WEIGHTS, POLARITY, STRENGTH)
+    assert np.abs(np.diff(travel, axis=0)).max() < 1.1 * BLOCK
 
 
 def test_loud_bass_and_kicks_never_take_the_voices_places_or_its_turn():
@@ -577,23 +637,23 @@ def test_a_travelling_piece_comes_home_beside_what_its_sound_raised():
         assert sphere_particle_cohort_values((cohort,))["uCohortSection"][0] == zone
 
 
-def test_every_place_moves_at_once_only_at_a_rare_big_moment():
+def test_half_the_places_move_at_once_only_at_a_rare_big_moment():
     everything = _struck(*range(len(zones.LANES)))
 
     def out(song, loudness):
         peak = max((song.step(everything, loudness=loudness) for _ in range(10)), key=lambda frame: sum(frame.section_drives))
-        return (np.array(peak.section_drives)[:zones.SHELL_ZONES] > 0.5).mean()
+        return (np.array(peak.section_drives)[:zones.SHELL_ZONES] > 0.35).mean()
 
     song, shares = _Song(), []
     song.settle()
     for _ in range(20):                                                     # a tutti every 0.6 s for 12 s
         shares.append(out(song, 16.0))
         song.settle(seconds=0.5)
-    big = [share > 0.95 for share in shares]
-    assert big[0] and 1 < sum(big) <= 3 and np.median(shares) < 0.7
+    big = [share > 0.45 for share in shares]
+    assert big[0] and 1 < sum(big) <= 3 and np.median(shares) < 0.35 and max(shares) < 0.75
     quieter = _Song()
     quieter.settle()
-    assert out(quieter, 9.0) < 0.7
+    assert out(quieter, 9.0) < 0.35
 
 
 def test_the_places_move_out_and_home_without_a_jump():
@@ -650,9 +710,11 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
 
     assert zones.zone_table_glsl() in _VERTEX_SOURCE
-    for text in (f"/ {zones.PATCH_REACH:.9f};", f"pow(drive, {zones.PATCH_RISE:.9f})", f"{zones.PATCH_HEIGHT ** 4:.12f}",
+    for text in (f"/ {zones.PATCH_REACH:.9f}) / {1.0 - zones.PATCH_TOP:.9f}", f"pow(drive, {zones.PATCH_RISE:.9f})", f"{zones.PATCH_HEIGHT ** 4:.12f}",
                  f"{zones.VOICE_HEIGHT ** 4:.12f}", f"uFragmentStrength / {zones.STRENGTH_WHOLE:.9f}",
-                 f"{zones.MOUND_GROWTH:.9f} * stands)", f"1.0 - aInstanceFill / {zones.FILL_BLOCKS:.1f}",
+                 f"{zones.MOUND_GROWTH:.9f} * stands)", f"lowest ? {zones.FILL_STANDS[1]:.9f} : {zones.FILL_STANDS[0]:.9f}",
+                 f"pow(drive, {zones.HIT_FADES:.9f}) * mix({zones.HIT_SPILL:.9f} * spill, 1.0",
+                 f"middle * smoothstep(0.0, {zones.VOICE_QUIETS:.9f}, drive)",
                  f"mix({zones.VOICE_REACH[0]:.9f}, {zones.VOICE_REACH[1]:.9f}, drive)",
                  f"smoothstep({zones.VOICE_RIM[0]:.9f}, {zones.VOICE_RIM[1]:.9f}, dome)",
                  f"smoothstep({zones.VOICE_SHOWN[0]:.9f}, {zones.VOICE_SHOWN[1]:.9f}, drive)",

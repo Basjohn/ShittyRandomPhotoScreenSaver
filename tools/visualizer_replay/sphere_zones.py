@@ -58,28 +58,31 @@ def smoothstep(low, high, x):
 
 def zone_weights(directions):
     """(voxels, shell zones): how high each voxel stands on every patch's hill (1: its peak), the shader's ``moundField``."""
-    from widgets.spotify_visualizer.sphere_zones import PATCH_REACH, ZONE_DIRECTIONS
+    from widgets.spotify_visualizer.sphere_zones import PATCH_REACH, PATCH_TOP, ZONE_DIRECTIONS
 
     chord = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * directions @ np.array(ZONE_DIRECTIONS).T))
-    return smoothstep(0.0, 1.0, 1.0 - chord / PATCH_REACH)
+    return smoothstep(0.0, 1.0 - PATCH_TOP, 1.0 - chord / PATCH_REACH)
 
 
 def voice_hills(drives, places, directions):
-    """(frames, voxels) twice: how high the voice's hills stand (1: a full one's peak) and how much of each voxel is the
-    voice's. ``places``: (frames, 3 x places), where they stand on the shell."""
-    from widgets.spotify_visualizer.sphere_zones import VOICE_PLACES, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_ZONES
+    """(frames, voxels) three times: how high the voice's hills stand (1: a full one's peak), how much of each voxel is the
+    voice's, and how far a patch there gives way to it. ``places``: (frames, 3 x places), where they stand on the shell."""
+    from widgets.spotify_visualizer.sphere_zones import (
+        VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_ZONES)
 
     drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
     places = np.asarray(places, float).reshape(len(drives), VOICE_PLACES, 3)
-    stands, own = np.zeros((len(drives), len(directions))), np.zeros((len(drives), len(directions)))
+    stands, own, quiets = np.zeros((3, len(drives), len(directions)))
     for index, zone in enumerate(VOICE_ZONES):
         drive = drives[:, zone, None]
         reach = VOICE_REACH[0] + (VOICE_REACH[1] - VOICE_REACH[0]) * drive
         apart = 1.0 + (places[:, index] ** 2).sum(1, keepdims=True) - 2.0 * places[:, index] @ directions.T
         dome = np.where(drive > 0.0, np.maximum(0.0, 1.0 - apart / reach ** 2), 0.0)
-        own = np.maximum(own, smoothstep(*VOICE_RIM, dome) * smoothstep(*VOICE_SHOWN, drive))
+        middle = smoothstep(*VOICE_RIM, dome)
+        own = np.maximum(own, middle * smoothstep(*VOICE_SHOWN, drive))
+        quiets = np.maximum(quiets, middle * smoothstep(0.0, VOICE_QUIETS, drive))
         stands += (dome * drive) ** 4
-    return stands ** 0.25, own
+    return stands ** 0.25, own, quiets
 
 
 def mounds(drives, places, directions, weights):
@@ -88,9 +91,21 @@ def mounds(drives, places, directions, weights):
     from widgets.spotify_visualizer.sphere_zones import PATCH_HEIGHT, PATCH_RISE, SHELL_ZONES, VOICE_HEIGHT
 
     stands = np.clip(np.asarray(drives, float)[:, :SHELL_ZONES], 0.0, 1.0) ** (4.0 * PATCH_RISE)
-    voice, own = voice_hills(drives, places, directions)
-    patches = stands @ weights.T ** 4 * (1.0 - own) ** 4 * PATCH_HEIGHT ** 4
+    voice, own, quiets = voice_hills(drives, places, directions)
+    patches = stands @ weights.T ** 4 * (1.0 - quiets) ** 4 * PATCH_HEIGHT ** 4
     return (patches + (voice * VOICE_HEIGHT) ** 4) ** 0.25, own
+
+
+def hit_light(drives, places, directions):
+    """(frames, voxels): how much a hit lights each voxel, its own or a neighbour's (``moundField``'s third)."""
+    from widgets.spotify_visualizer.sphere_zones import HIT_FADES, HIT_REACH, HIT_SPILL, SHELL_ZONES, ZONE_DIRECTIONS
+
+    drives = np.clip(np.asarray(drives, float), 0.0, 1.0)
+    chord = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * directions @ np.array(ZONE_DIRECTIONS).T))
+    spill = HIT_SPILL * np.maximum(0.0, 1.0 - chord / HIT_REACH)
+    share = spill + (1.0 - spill) * smoothstep(0.10, 0.55, zone_weights(directions))
+    lit = (drives[:, None, :SHELL_ZONES] ** HIT_FADES * share).max(2)
+    return lit * (1.0 - voice_hills(drives, places, directions)[1])
 
 
 def fragment_radial(drives, places, directions, weights, polarity, strength, growth=0.0):
@@ -103,8 +118,9 @@ def fragment_radial(drives, places, directions, weights, polarity, strength, gro
     return raises(strength) * (1.0 + np.reshape(growth, (-1, 1))) * height * follow
 
 
-def sung_colour(seen, edge=0.0):
-    """The colour of a block of the voice whose own is ``seen`` in the picture (the shader's ``sungColour``)."""
+def sung_colour(seen, edge=0.0, sings=0.5):
+    """The colour of a block of the voice whose own is ``seen`` in the picture, ``sings`` how loud it sings there (the
+    shader's ``sungColour``)."""
     from widgets.spotify_visualizer.sphere_zones import (
         VOICE_LIGHTER, VOICE_PALE_EDGE, VOICE_PALE_FACE, VOICE_TURN, VOICE_WARM, VOICE_WHITE,
     )
@@ -118,7 +134,7 @@ def sung_colour(seen, edge=0.0):
     turned_to = np.maximum(turned_to, 0.0)
     turned_to *= lit / max(turned_to.max(), 0.001)
     out = lit * white + (turned_to - lit * white) * smoothstep(0.06, 0.24, (lit - seen.min()) / max(lit, 0.001))
-    out *= 1.0 + VOICE_LIGHTER
+    out *= 1.0 + VOICE_LIGHTER[0] + (VOICE_LIGHTER[1] - VOICE_LIGHTER[0]) * sings
     over = out.max()
     if over > 1.0:
         out = out / over + (1.0 - out / over) * 0.8 * (1.0 - 1.0 / over)
@@ -130,10 +146,10 @@ def heap(lift, body, variation=0.0):
     ones under it after it (the shader's ``stands`` and ``halfExtent``), lifted ``lift`` radii on a ball grown to
     ``body``."""
     from rendering.quick.visualizer.implementations.sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
-    from widgets.spotify_visualizer.sphere_zones import BLOCK_GROWTH, FILL_BLOCKS, FILL_WIDTH, MOUND_GROWTH
+    from widgets.spotify_visualizer.sphere_zones import BLOCK_GROWTH, FILL_BLOCKS, FILL_STANDS, FILL_WIDTH, MOUND_GROWTH
 
     rank = np.arange(FILL_BLOCKS + 1)
-    stands = lift * (1.0 - rank / FILL_BLOCKS)
+    stands = lift * np.array((1.0, *FILL_STANDS))
     half = VOXEL_HALF_EXTENT * (1.0 + variation) * (1.0 + BLOCK_GROWTH * (body - 1.0) + MOUND_GROWTH * stands)
     whole = FILL_WIDTH * 0.5 / VOXEL_SHELL_RADIUS * (body + stands)
     behind = 0.05 * np.clip(1.0 - 10.0 * lift, 0.0, 1.0) * (rank > 0)

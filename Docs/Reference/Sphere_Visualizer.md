@@ -37,14 +37,17 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
 
 - **28 patches on the shell and four places for the voice** replace the eight octants (`uSectionDrives[32]`, and where
   the voice's places stand, `uVoicePlaces[12]`; record schema version 3).
-- **A patch is a small hill of blocks** (`moundField`): the block in its middle and the four or five beside it carry it,
-  the next ones a little of it, nothing half a radius away. It rises at most 1.2 block widths at the accepted Fragment
-  Strength (3.6); beyond that the slider adds ever less (`raises`). Where two meet the higher one leads, so there is no
-  seam and no pile-up.
-- **Each lane hears its own onsets** and answers on the same logical frame in every second one of its patches, spread
-  over the whole ball; its next onset takes the others (`_shares_of`, the ones at rest answer at `_TURN_SHARE`). Every
-  patch has a band of its own within its lane and answers by how loud that band is in the sound (`zone_bands`). No lane
-  waits for, yields to or silences another.
+- **A patch is a tight cluster of blocks** (`moundField`): about nine blocks stand up together, the ones around them a
+  little, nothing 0.54 radii away. A full one rises 0.6 radii (three block widths) at the accepted Fragment Strength
+  (3.6); beyond that the slider adds at most 11 % (`raises`), because a longer column would open. Where two meet the
+  higher one leads, so there is no seam and no pile-up.
+- **A hit takes one patch of its lane, a hard one in loud music a second** (`_patches_for`), on the same logical frame:
+  one in the viewer's sight, that has rested, away from what still stands out and from the place that sings. So four or
+  five places are out at a time, each told apart, and a song still visits nearly the whole ball. A patch rises by how
+  loud its own band is in the sound (`zone_bands`). No lane waits for or silences another.
+- **A hit also lights its cluster** (`moundField`'s third value): bright faces and pale rims in the ball's own hue and a
+  soft spill on the blocks beside it, so it shows face-on. The light goes by the hit's strength and fades sooner than
+  the height (`HIT_FADES`); the ball at rest is darker for it (`REST_LIGHT`).
 - **Five lanes** of the analysis spectrum own them, chosen by frequency so a changed block size keeps a lane's music
   (`lane_bands`): low (below 240 Hz), mid (240-820 Hz), snap (2.7-6.2 kHz) and air, seven patches each, and vowel
   (820-2700 Hz), the voice's four places. Sizes were read at Sphere's own 512-sample block. A 128-sample block cannot
@@ -55,20 +58,25 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   as soon as the ball has carried the place to its edge. The last place eases home meanwhile (`_VOICE_LEAVES_S`). No
   place moves while it stands.
 - **It rises and falls with the singing** (`_hear_voice`): the vowel lane's level and half the mid lane's while the
-  vowel lane is heard, in a straight line from heard to full, at most 1.5 block widths, and less in quiet music
-  (`_SUNG_QUIET`), so a soft passage stays calmer than a loud one. Between syllables its height sinks and its colour
-  stays. Its blocks stand alone: whatever else sounds, a patch under them gives way.
-- **The voice is the ball's own colour** (`sungColour`), computed from what is seen of each block: 30 % lighter, with a
-  paler edge, its hue turned at most 38 degrees towards the warm side; on a grey ball, which has no hue to turn, a warm
-  white. It fades in across the place's rim. The tracers pass under it.
+  vowel lane is heard, in a straight line from heard to full, up to 0.54 radii, and less in quiet music (`_SUNG_QUIET`),
+  so a soft passage stays calmer than a loud one. Between syllables its height sinks and its colour stays. Its blocks
+  stand alone: a patch under them gives way as the voice rises (`VOICE_QUIETS`, never at once), and hits near it are
+  rare and low.
+- **The voice is the ball's own colour** (`sungColour`), computed from what is seen of each block: lighter the louder it
+  sings (5 to 175 %), with a paler edge, its hue turned at most 38 degrees towards the warm side; on a grey ball, which
+  has no hue to turn, a warm white. It fades in across the place's rim. The tracers pass under it.
 - **The ball is solid**: under each of the 278 shell blocks stand two more (`build_voxel_instances`, `aInstanceFill`,
-  834 instances), one at the foot of a raised column and one halfway up it. Two are the fewest that close a column at
-  every height a place can have. On a calm ball only the foot is drawn: it closes the gaps between the blocks before it.
+  834 instances), near the foot of a raised column and a little over halfway up it (`FILL_STANDS`), where the two close
+  a column at every height a place can have. On a calm ball only the foot is drawn: it closes the gaps between the
+  blocks before it.
 - **One key light** tells a block's faces apart: the face to the light, the one to the viewer and the one turned away
-  are three clearly different tones of the block's colour.
+  are three clearly different tones of the block's colour. A block's sides are darker, the more the nearer to the ball,
+  and so are the blocks inside a raised column. Polished faces (Gloss with Specular) also mirror a studio, dark below
+  and bright above, with two strips of light and a small sharp glint; a matt finish has none of it.
 - **Up at once, home over several pictures:** a place rises at most `_ZONE_STEP` a frame and loses at most 16 % in one
   (`_ZONE_HOME_S`), so it sinks into the ball over six to eight pictures at 24 a second.
-- **Big moments** (at least four lanes at once in a loud passage, at most one in six seconds) move every patch at once.
+- **Big moments** (at least four lanes at once in a loud passage, at most one in six seconds) raise two more patches of
+  every lane, about half of all.
 - **The body** follows the absolute loudness on one always rising curve (`_BODY_CURVE`), up within 0.15 s and down over
   0.5 s, so it is large at the crests, small in quiet passages and no beat pulse. Loudness alone moves no
   place. The passage intensity it used before is full from loudness ~10.7 and held the body at its ceiling for
@@ -94,25 +102,24 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
 - Every size is a fixed function of the music now playing; nothing is learned from the track.
 
 `python -m tools.visualizer_replay.sphere_zones --clip PATH` measures all of this on a recording (today's production DSP
-on the recording's own PCM; `--recorded-lanes` for the stored, quieter lanes). Measured on nine whole songs (eighth
-round, 2026-12-22; in brackets the sixth and the seventh): 19-43 % of the blocks stand out by half a block or more at a
-time (38-54, 11-17), in five to six separate places (3, 2), and in the loudest third of a song 30-43 % move by a tenth
-of a block or more within 67 ms (37-45, 19-28). 90 % of the onsets are answered within 33-44 ms on every song (33-56,
-33-67). The voice's own places follow the PCM voice at r 0.68-0.93, 11-22 ms behind it (the sixth round's: 0.54-0.85),
-and at r 0.55-0.94 while the bass is loud (0.48-0.83). They take at most 13 % of the blocks the viewer sees. No place
-stays near its highest for longer than 0.12 s. The largest step of a block between two frames is 0.22 radii (0.37,
-0.33), and no block is cut by the picture's edge. The logical step costs 83-85 us on two recorded songs (110-112, 96-99;
-the same calls, interleaved).
+on the recording's own PCM; `--recorded-lanes` for the stored, quieter lanes). Measured on nine whole songs (ninth
+round, 2026-12-22; in brackets the sixth and the eighth): the furthest hundredth of the blocks stands out 0.48-0.55
+radii (0.70-0.92, 0.24-0.27; "cindarellaman", the quietest, 0.37), 4.2-5.4 places are out at a time (1.7-4.8, 13-17;
+"cindarellaman" 2.7), and a song visits 80-93 % of the surface (91-99, 12-35). 90 % of the onsets are answered within
+22-33 ms (33-56, 33-44). The voice's own places follow the PCM voice at r 0.70-0.90, and at r 0.56-0.93 while the bass
+is loud, when they travel 0.16-0.30 radii (the eighth's: 0.09-0.17). They take at most 16 % of the blocks the viewer
+sees. No place stays near its highest for longer than 0.07 s. The largest step of a block between two frames is 0.25
+radii (0.37, 0.22), and no block is cut by the picture's edge. The logical step costs 87-89 us on two recorded songs
+(113-114, 83-84; the same calls, interleaved); its slowest hundredth 181-216 us (121-142), the frames that choose
+patches.
 
-Known costs, open to the operator's eye. The voice is told by its colour and its place, no longer by moving more of the
-ball than the rest: the quarter of the picture that follows it best does so at r 0.26-0.86 (0.58-0.83 in the sixth
-round; "dontyouseemetrying" fell from 0.58 to 0.26), and at 0.25-0.73 under loud bass (0.52-0.83), because the other
-lanes' patches now move beside it everywhere. With so many places, one or another is near its highest in 34-48 % of the
-frames of eight songs (2-6 %). A block stands out by 0.08-0.11 radii on average in the loudest third of a song
-(0.15-0.22, 0.05-0.07): more places, each lower. "cindarellaman", the quietest of the nine, has 19 % of its blocks out
-at a time. On the stored, quieter lanes the voice's places follow it at r 0.44-0.78 and stand low, and on three songs
-the onset p90 is 109-144 ms. The GPU is sent 834 instances instead of 1946; the vertex stage's own time still needs a
-timer query.
+Known costs, open to the operator's eye. Taking a fixed quarter of the picture instead of the voice's own place, the
+quarter that follows the voice best does so at r 0.30-0.60 under loud bass (0.52-0.83, 0.25-0.73) and moves 0.07-0.09
+radii (0.16-0.25, 0.03-0.05): the voice is a small place that travels, and hits land beside it. Between two hits of a
+sparse passage the ball is calm: at 24 pictures a second three or four in a row can differ only by the settling and the
+voice. Fewer blocks move at a time than in the eighth round (17-35 % against 19-43 %). On the stored, quieter lanes the
+voice's places follow it at r 0.43-0.73, and on "1985", "human" and "nightsolong" the onset p90 is 100-139 ms. The
+vertex stage's own time still needs a timer query.
 
 ## Consolidated Sphere event/cohort investigation
 
@@ -375,6 +382,10 @@ drive differs. Highest drive per segment: vocals 0.623 to 0.729, big hit 0.728 t
 outro 0.648 to 0.685, flat low bed 0.663 to 0.698, sustained 0.710 to 0.729; the silence after the end 0.025 to 0.275,
 its first frame, where the last hit is still going home. The tracer's peak at the big hit rises 0.759 to 0.803, because
 a lane's onset is no longer made smaller by another's; no rotation or body peak changes.
+
+**Re-recorded the same day for the ninth round:** an onset takes one or two patches instead of every second one, hits go
+home sooner (0.20 to 0.18 s) and the voice has more room above it, so every frame with a drive differs. No tracer,
+rotation or body rule changed.
 
 Presets are authored content and never tested against (operator 2026-10-04). Every case is wholly test-owned:
 its resolved Sphere settings are frozen in the historical reference and replayed unchanged even when using `--write`.

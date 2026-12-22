@@ -782,7 +782,7 @@ def test_voxel_light_is_screen_anchored_and_cube_definition_is_independent() -> 
     assert "uDepthShading" in fragment
     assert "rearAmount = 1.0 - smoothstep(0.05, 0.95, vDepthCoordinate)" in fragment
     assert "uTracerColor" in fragment
-    assert "color = mix(color, uTracerColor.rgb, tracerMix)" in fragment
+    assert "vec3 traced = uTracerColor.rgb *" in fragment and "color = mix(color, traced *" in fragment
     assert "sphere_taste_the_rainbow_enabled" in values
     assert "sphere_rainbow_enabled" not in source and "sphere_rainbow_enabled" not in values
 

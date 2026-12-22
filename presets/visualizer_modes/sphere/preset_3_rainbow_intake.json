@@ -36,13 +36,13 @@
         "sphere_depth_shading_strength": 0.2,
         "sphere_dynamic_floor": true,
         "sphere_edge_color": [
-          240,
-          248,
+          255,
+          255,
           255,
           255
         ],
         "sphere_edge_glints": 0.0,
-        "sphere_edge_weight": 0.5,
+        "sphere_edge_weight": 0.8,
         "sphere_fade_incoming_blocks": false,
         "sphere_fill_color": [
           4,
@@ -80,7 +80,7 @@
         "sphere_spin_direction": "Default",
         "sphere_taste_the_rainbow_edges": true,
         "sphere_taste_the_rainbow_enabled": true,
-        "sphere_taste_the_rainbow_extent": 0.22,
+        "sphere_taste_the_rainbow_extent": 0.95,
         "sphere_taste_the_rainbow_speed": 0.05,
         "sphere_taste_the_rainbow_surfaces": true,
         "sphere_tracer_color": [

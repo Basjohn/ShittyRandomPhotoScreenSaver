@@ -36,18 +36,18 @@
         "sphere_depth_shading_strength": 0.2,
         "sphere_dynamic_floor": true,
         "sphere_edge_color": [
-          74,
-          88,
-          190,
+          58,
+          60,
+          132,
           255
         ],
         "sphere_edge_glints": 0.55,
         "sphere_edge_weight": 0.5,
         "sphere_fade_incoming_blocks": false,
         "sphere_fill_color": [
-          22,
-          24,
-          62,
+          16,
+          15,
+          36,
           255
         ],
         "sphere_finish": "Custom",
@@ -57,7 +57,7 @@
         "sphere_gloss": 0.1,
         "sphere_incoming_density_response_enabled": true,
         "sphere_incoming_transient_velocity_enabled": true,
-        "sphere_inner_glow": 0.45,
+        "sphere_inner_glow": 0.95,
         "sphere_input_gain": 1.0,
         "sphere_light_direction": "NW",
         "sphere_light_tracer_enabled": true,
