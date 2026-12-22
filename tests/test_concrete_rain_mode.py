@@ -260,13 +260,13 @@ def test_an_upscaler_gets_the_street_alone_and_what_moves_by_itself_is_drawn_aft
     built = packs()
     plain = program.program(built, (640, 360))
     names = [p.name for p in plain["passes"]]
-    assert not {"motion", "lift", "upscale"} & set(names)                                  # Native: nothing of it
+    assert not {"motion", "lift", "upscale", "open"} & set(names)                                  # Native: nothing of it
     assert not any(t.scale for t in plain["targets"])
     for method in ("dlss", "fsr"):
         made = program.program(built, (640, 360), method)
         passes, targets = {p.name: p for p in made["passes"]}, {t.name: t for t in made["targets"]}
         order = list(passes)
-        assert [n for n in order if n not in ("motion", "lift", "upscale")] == names
+        assert [n for n in order if n not in ("motion", "lift", "upscale", "open")] == names
         step = passes["upscale"]
         assert (step.method, step.camera) == (method, "motion.u_street_lens")
         assert targets["wet"].scale == targets["motion"].scale == program.SCALE and targets["wet"].depth

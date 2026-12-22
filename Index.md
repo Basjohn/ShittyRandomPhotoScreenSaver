@@ -260,6 +260,7 @@ handbook do.
 | bounded self-terminating RUN / repeated startup-teardown acceptance | `Docs/Reference/Harness_Index.md` → Bounded self-terminating RUN sessions (`main_dashboard.py`, `tools/run_matrix.py`, `--exit-after`, `--only-display`) |
 | the lead's bounded run on Display 1: frames, posted input, logs | `tools/d1_run.py`; `Docs/Reference/Harness_Index.md` → Display 1 run harness |
 | Steam source/auth/privacy contract | `Docs/Reference/Steam_Source_Contracts.md` |
+| Steam Release Calendar: research and proposal (not promoted) | `Docs/Tasks/Design/Steam_Release_Calendar.md` |
 | Friend Pulse current contract | `Docs/Reference/Steam_Friend_Pulse.md` |
 | System Stats current contract | `Docs/Reference/System_Stats_Widget.md` |
 | Voxel Sphere (`sphere`) standard-mode contract, analysis-only DSP and accepted horizon shaped like Neon Lake's (`shockwave_grid`); its native route, packs and settings | `Docs/Reference/Sphere_Visualizer.md`; `Docs/Historical_Bugs/R-150_Sphere_Analysis_Only_Shockwave_Shaper_Audit.md`; `rendering/native/sphere_program.py`, `rendering/native/sphere_values.py`, `core/visualizer_engine/sphere_native_schema.py`, `widgets/spotify_visualizer/shaders/sphere/`; musical zones `widgets/spotify_visualizer/sphere_zones.py` |

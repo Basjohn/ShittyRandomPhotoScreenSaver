@@ -183,7 +183,9 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
 - [~] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind). The
   upscalers' half is built: Render Method (Native, DLSS, FSR) on this mode's 3D Quality page. The street, its water, air
   and mist are drawn at two thirds a side (`small.frag`, which also writes depth); `motion` and `lift` prepare the step;
-  leaves, thick water, falling rain and bloom follow at full size. Audit pending.
+  leaves, thick water, falling rain and bloom follow at full size. Audited beside the approved picture (22 Dec): Native
+  9.8, DLSS 9.0, FSR 8.8, all to ship. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_upscalers/`.
   - **Falling rain** bends what is behind it, so the water pass writes what a streak shows as a second image and the
     liquid's surface pass lays it over the upscaled street, sharp at every method.
   - **Water keeps no past.** Told to keep it, both methods washed the rings out and dulled the sparkle. Flat wet ground

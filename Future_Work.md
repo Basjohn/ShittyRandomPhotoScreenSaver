@@ -142,6 +142,9 @@ Keep these deferred unless new evidence or an explicit request promotes them:
 - Steam asset-cache/catalog reconciliation if missing-image requests recur: the 2026-10-07 loaded RUN received HTTP 404
   for asset hashes `4b349d51e996` and `3f5b734df3c5`. Resolve the source identities and verify failure backoff before
   changing asset admission;
+- [Steam Release Calendar card](Docs/Tasks/Design/Steam_Release_Calendar.md) (researched 22 Dec, asked for by the
+  operator): Valve has no public interface for its Personal Calendar; wishlisted and followed games can match it, the
+  suggestions only approximate it. Waits for the operator's word, first on one request with their own SteamID;
 - bindless/sparse texture extension research only for a concrete consumer and without a permanent duplicate renderer
   path.
 - optional long-tail test-oracle cleanup from the completed durability tranche: manually review remaining default-pin,
