@@ -105,8 +105,15 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   sample is made; the texts baked to packs; the 4K figures. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/native/20261222_first/`.
 - [ ] 3c. **The mode's plumbing** (record, settings, Settings page, Studio, capture and replay), its own agent.
-- [ ] 4. **Rain, rings, splashes**, quiet and loud beside the operator's low and high pictures.
-- [ ] 5. **Pipe, kerb, grate and steam.**
+- [~] 4. **Rain, rings, splashes** (22 Dec, `rendering/gl_programs/concrete_rain.py`): streaks and splashes rolled from
+  the clock in the vertex stage, each lit by the lamps nearly behind it; a splash asks the kept picture where the ground
+  is. Audit of the first pair: quiet 8 and 8, heavy 7.5 and 7.5.
+- [~] 5. **Pipe, kerb, grate and steam** (22 Dec): strands thrown from the lip whose pattern falls with the water, waves
+  along the gutter, a marched plume. Slope finer than a pixel becomes roughness, so columns run unbroken into the
+  distance. All of it costs 1.0 ms a frame at 1440p; a cold build of the pipelines 9 s (29 before the shader asked for
+  the street in one place). The view holds from 24 degrees left to 30 right and from 7 up to 10 down. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_pour/`. Left: steam is weak, the run over the slabs
+  hardly shows.
 - [ ] 6. **The music**, over six recorded songs, voices first.
 - [ ] 7. **All round and above**, then registration, Settings, Studio, two or three presets (amber night, neon side
   street, blue hour), cost, the live check.

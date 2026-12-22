@@ -58,7 +58,7 @@ float tube(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) 
 // ---- the place. x right, y up, z away; metres.
 const float KERB_H = 0.13, CORNER = 1.7;
 const mat2 TURN = mat2(0.9848, 0.1736, -0.1736, 0.9848);
-const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, LEAF = 10, FRAME = 11;
+const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, LEAF = 10, FRAME = 11, CAR = 12;
 const mat2 HOUSE_TURN = mat2(0.848, 0.530, -0.530, 0.848);
 struct Lamp { vec3 at; float size; vec3 light; };   // light: power over the ball's own disc
 const int LAMPS = 8;
@@ -68,9 +68,9 @@ const Lamp LAMP[LAMPS] = Lamp[LAMPS](
     Lamp(vec3(16.2, 4.4, 31.0), 0.14, AMBER * 1900.0),
     Lamp(vec3(-3.15, 4.0, 17.2), 0.13, AMBER * 1000.0),
     Lamp(vec3(16.6, 3.9, 24.0), 0.13, COOL * 1500.0),
-    Lamp(vec3(10.75, 0.78, 25.0), 0.055, vec3(1.0, 0.035, 0.015) * 1500.0),
+    Lamp(vec3(10.77, 0.78, 25.0), 0.055, vec3(1.0, 0.035, 0.015) * 1500.0),
     Lamp(vec3(4.4, 4.2, -2.6), 0.16, AMBER * 800.0),
-    Lamp(vec3(12.05, 0.78, 25.0), 0.055, vec3(1.0, 0.035, 0.015) * 1500.0),
+    Lamp(vec3(12.03, 0.78, 25.0), 0.055, vec3(1.0, 0.035, 0.015) * 1500.0),
     Lamp(vec3(-0.15, 4.1, 1.5), 0.13, vec3(1.0, 0.50, 0.17) * 210.0));
 // the pavement from above: how far outside its edge; and how far along it
 vec2 pavement(vec2 p) {
@@ -132,6 +132,7 @@ float mapGround(vec3 p, out int id) {
     }
     return d;
 }
+const vec3 PARKED = vec3(11.4, 0.0, 27.2);      // the car whose tail lights are two of the lamps
 const vec3 PIPE = vec3(-0.66, -0.09, 3.07);
 float mapNear(vec3 p, inout int id, float d) {
     // the wall at the left with its plinth
@@ -152,7 +153,7 @@ float mapNear(vec3 p, inout int id, float d) {
         float t = capsule(a, vec3(0, 0.70, 0), vec3(0, 9.0, 0), 0.082);
         t = smin(t, capsule(a, vec3(0, 0.70, 0), OUT * 0.10 + vec3(0, 0.53, 0), 0.084), 0.025);
         vec3 lip = OUT * 0.30 + vec3(0, 0.40, 0), from = OUT * 0.10 + vec3(0, 0.53, 0), dir = normalize(lip - from);
-        t = smin(t, capsule(a, from, lip, 0.086), 0.025);
+        t = min(t, capsule(a, from, lip, 0.086)); t = min(t, max(length(a - from) - 0.104, abs(dot(a - from, normalize(dir + vec3(0.0, -1.0, 0.0)))) - 0.012));
         float beyond = dot(a - lip, dir);
         t = max(t, beyond);
         t = max(t, -(length(a - lip - dir * beyond) - 0.070 + max(-beyond - 0.12, 0.0)));
@@ -206,7 +207,7 @@ float mapFar(vec3 p, inout int id, float d) {
     far = min(far, box(p - vec3(12.0, 5.0, 52.0), vec3(9.0, 7.0, 5.0), 0.05));
     far = min(far, box(p - vec3(26.0, 6.0, 16.0), vec3(4.0, 8.0, 11.0), 0.05));
     if (far < d) { d = far; id = HOUSE; }
-    vec3 car = p - vec3(11.4, 0.0, 27.2); car.x = abs(car.x);
+    vec3 car = p - PARKED; car.x = abs(car.x);
     float tuck = 1.0 + 0.55 * max(car.y - 0.9, 0.0);
     float hull = box(vec3(car.x, car.y - 0.66, car.z), vec3(0.87 - 0.10 * max(0.5 - car.y, 0.0), 0.29, 2.10), 0.13);
     float cabin = box(vec3(car.x * tuck, car.y - 1.12, car.z - 0.25 - 0.5 * (car.y - 0.9)), vec3(0.76, 0.33, 0.95), 0.14) * 0.7;
@@ -214,7 +215,7 @@ float mapFar(vec3 p, inout int id, float d) {
     vec3 tyre = vec3(car.x - 0.72, car.y - 0.32, abs(car.z) - 1.32);
     body = min(body, max(length(tyre.yz) - 0.32, abs(tyre.x) - 0.11) - 0.01);
     body = min(body, box(car - vec3(0, 0.36, -2.08), vec3(0.80, 0.09, 0.08), 0.04));
-    if (body < d) { d = body; id = POST; }
+    if (body < d) { d = body; id = CAR; }
     // lamp posts and their arms
     for (int i = 0; i < 4; ++i) {
         vec3 l = LAMP[i].at; float side = i == 2 ? 1.0 : -1.0;
@@ -350,7 +351,18 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
             float in_ = smoothstep(0.0, 0.03, half_.x - abs(f.x)) * smoothstep(0.0, 0.03, half_.y - abs(f.y)) * smoothstep(0.015, 0.035, abs(f.x)) * smoothstep(0.015, 0.035, abs(f.y - 0.45 * half_.y));
             float blind = step(0.5, h2.x) * smoothstep(-0.02, 0.02, f.y - half_.y * (1.4 * h2.y - 0.7)), curtain = step(h2.x, 0.5) * smoothstep(0.35, 0.6, abs(f.x) / half_.x + 0.3 * h2.y);
             in_ *= mix(1.0, 0.22, max(blind, curtain)) * (0.35 + 0.9 * exp(-dot(f - vec2(h2.z - 0.5, 0.2), f - vec2(h2.z - 0.5, 0.2)) * 3.0));
-            if (h.x > 0.76 && p.y > 1.2 && abs(s.normal.y) < 0.5) s.glow = in_ * mix(AMBER * vec3(1.0, 1.25, 1.8), COOL, step(0.62, h.y)) * (0.25 + 1.3 * h.z * h.z);
+            // storeys, sills and dark panes, so that a wall without light is still a house
+            float storey = abs(fract(p.y / grid.y + 0.02) - 0.02) * grid.y, sill = smoothstep(0.02, 0.0, abs(f.y + half_.y + 0.06) - 0.05) * smoothstep(0.02, 0.0, abs(f.x) - half_.x - 0.1);
+            float dark_ = smoothstep(0.0, 0.04, half_.x - abs(f.x)) * smoothstep(0.0, 0.04, half_.y - abs(f.y));
+            if (abs(s.normal.y) < 0.5) { s.colour *= (1.0 + 1.6 * smoothstep(0.10, 0.06, storey) + 1.5 * sill) * (1.0 - 0.75 * dark_); if (dark_ > 0.5) { s.rough = 0.22; s.f0 = 0.05; } }
+            // one shop still has its light on
+            vec2 shop = vec2(abs(p.x - 19.3), p.y - 1.62); bool open_ = which == 2.0 && shop.x < 2.6 && p.y < 3.2;
+            if (open_ && s.normal.z < -0.5) {
+                float glass = smoothstep(0.0, 0.05, 1.9 - shop.x) * smoothstep(0.0, 0.05, 0.98 - abs(shop.y)) * smoothstep(0.03, 0.06, abs(abs(p.x - 19.3) - 0.63));
+                s.colour *= 0.6; s.glow = AMBER * vec3(1.0, 1.45, 2.6) * glass * (0.30 + 0.9 * exp(-1.4 * shop.y * shop.y - 0.25 * shop.x * shop.x)) * (0.55 + 0.6 * vnoise(p.xy * vec2(3.1, 2.3))) * smoothstep(-0.95, -0.35, shop.y + 0.3 * vnoise(vec2(p.x * 3.7, 1.0)));
+                s.glow += COOL * vec3(0.4, 0.8, 1.0) * 0.9 * smoothstep(0.05, 0.0, abs(p.y - 2.86) - 0.07) * smoothstep(0.1, 0.0, shop.x - 1.5) * step(0.32, fract(p.x * 1.9 + 0.7 * vnoise(vec2(p.x * 6.0, 3.0))));      // its sign, too far to read
+            }
+            if (!open_ && h.x > 0.76 && p.y > 1.2 && abs(s.normal.y) < 0.5) s.glow = in_ * mix(AMBER * vec3(1.0, 1.25, 1.8), COOL, step(0.62, h.y)) * (0.25 + 1.3 * h.z * h.z);
         }
     } else if (id == GLOW) {
         vec3 w = p - vec3(3.35, 0.0, 15.6); w.xz = HOUSE_TURN * w.xz; w -= vec3(-1.65, 2.35, 0.10);
@@ -360,7 +372,16 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         room *= 1.0 - 0.7 * smoothstep(0.02, -0.02, length((w.xy - vec2(-0.16, -0.74)) * vec2(1.0, 0.7)) - 0.13);
         s.colour = vec3(0.1); s.rough = 0.4; s.glow = AMBER * vec3(1.0, 1.25, 1.7) * 4.2 * room;
     } else if (id == FRAME) { s.colour = vec3(0.10, 0.075, 0.05); s.rough = 0.5; }
-    else { s.colour = vec3(0.045, 0.042, 0.04) * (0.6 + 0.8 * fbm3(p * 9.0)); s.f0 = 0.06; s.rough = p.z > 20.0 ? 0.6 : 0.40; }
+    else if (id == CAR) {
+        vec3 c = p - PARKED; float x = abs(c.x); s.colour = vec3(0.012, 0.016, 0.022); s.f0 = 0.05; s.rough = 0.24;
+        if (c.y < 0.36 || (c.y < 0.64 && x > 0.60 && abs(abs(c.z) - 1.32) < 0.34)) { s.colour = vec3(0.012); s.rough = 0.85; }      // tyres and sill
+        else if (c.y > 0.97 && c.y < 1.33) { s.rough = 0.10; s.f0 = 0.06; s.colour = vec3(0.004); }      // glass
+        if (c.z < -1.9) {
+            float lens = smoothstep(0.02, 0.0, max(abs(x - 0.63) - 0.17, abs(c.y - 0.78) - 0.065)); s.glow = vec3(1.0, 0.035, 0.015) * 1.5 * lens;
+            float plate = smoothstep(0.01, 0.0, max(x - 0.25, abs(c.y - 0.60) - 0.055)); s.colour = mix(s.colour, vec3(0.5), plate); s.glow += vec3(0.9, 0.85, 0.7) * 0.16 * plate * (0.5 + 0.5 * vnoise(vec2(c.x * 40.0, 2.0)));
+            if (abs(c.y - 0.47) < 0.03) s.colour = vec3(0.10);      // the bumper's edge
+        }
+    } else { s.colour = vec3(0.045, 0.042, 0.04) * (0.6 + 0.8 * fbm3(p * 9.0)); s.f0 = 0.06; s.rough = p.z > 20.0 ? 0.6 : 0.40; }
     return s;
 }
 // ---- light

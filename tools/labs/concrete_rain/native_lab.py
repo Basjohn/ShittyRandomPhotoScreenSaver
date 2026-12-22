@@ -6,6 +6,7 @@ A frame is "time,rain,stir,haze,pour,steam". Writes frame_<n>.png and prints wha
 from __future__ import annotations
 
 import argparse
+import math
 import statistics
 import sys
 import tempfile
@@ -24,6 +25,7 @@ def main() -> int:
     ask.add_argument("--megapixels", type=float, default=0.25, help="how much of the view one step marches")
     ask.add_argument("--frames", nargs="+", default=["2.3,0.15,0.6,0.1,0.3,0.6"])
     ask.add_argument("--early", type=int, nargs="*", default=[], help="also a picture after this many samples")
+    ask.add_argument("--view", default="", help="yaw,pitch,x,y,z added to the home view (degrees, metres)")
     ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
     ask.add_argument("--out", type=Path, required=True)
     args = ask.parse_args()
@@ -62,6 +64,10 @@ def main() -> int:
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
               "u_pour": [0.0] * 4, "u_lamp_levels": [1.0] * 8, "u_strikes": [0.0] * 4 * STRIKES, "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
               rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
+    if args.view:
+        yaw, pitch, *moved = (float(v) for v in args.view.split(","))
+        record["u_street_aim"] = [math.radians(yaw), 0.128 + math.radians(pitch), 0.0, 0.0]
+        record["u_street_eye"] = [a + b for a, b in zip(HOME["u_street_eye"], moved)] + [0.72]
     made = rain.program(packs, size)
     spec = SceneSpec("concrete_rain", tuple(made["passes"]), tuple(made["targets"]), (), {}, schema, record, images=made["images"])
     host_scene._scenes().CARD = size
