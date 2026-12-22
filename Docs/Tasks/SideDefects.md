@@ -4,9 +4,9 @@
 
 ## Summary
 
-The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch, stepped edges on
-Waveform's ribbons, and glow that shines through Extruded Bubble's glass. The watches with no work owed (a Studio
-tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the
+The temporary checklist of side defects: a lab check owed at reuse, the onboarding media mismatch and stepped edges on
+Waveform's ribbons are open; glow that shone through Extruded Bubble's glass is closed. The watches with no work owed (a
+Studio tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, an 18 Dec stall pair) are in the
 [Watchlist](Watchlist.md).
 
 ## Index
@@ -26,11 +26,13 @@ tooltip failure, a rehearsal probe failure, an Extruded Bubble P repeat frame, a
 - [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900).** The
       lower edge of a steep sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike.
       Owner: Waveform's ribbon shader, with the bead's next pass.
-- [ ] **What glows behind an Extruded Bubble shines through it unbent (22 Dec, found while tracing the stored pixels).**
-      The glass adds its own glow to the scene's (`rendering/native/extruded_bubble_program.py`, `transparent`: the
-      third output is `additive`), so nothing it covers is dimmed, and the bloom of a glint or ember straight behind a
-      bubble lies over it as a soft blue or orange patch. Drawn without the water's own glow the patches are gone. It is
-      older than the lens change of 21 Dec (`beca1f025`), which took away the sharp glint that hid it at the frame's
-      edges; Night Water's top bubble shows it best. Proposed: dim the glow behind by the glass's cover, whatever order
-      the bubbles are drawn in. It changes every preset with bloom behind bubbles, so it wants its own look and the
-      operator's word. Evidence `visualizers/extruded_bubble/reactivity_rebaseline/20261222_pixels_cause/`.
+- [x] **What glows behind an Extruded Bubble shone through it unbent (found and closed 22 Dec).** The glass only added
+      its own glow to the scene's, so nothing it covered was dimmed: the bloom of a glint or ember straight behind a
+      bubble lay over it as a soft blue or orange patch, where the glass itself shows that glint bent and elsewhere. It
+      was older than the lens change of 21 Dec, which took away the sharp glint that hid it. Every glass pass and the
+      near layer now cover the glow by the share they cover of the scene, in whatever order the bubbles are drawn; the
+      glass's own glow stays whole (`rendering/native/extruded_bubble_shaders.py`, `_glow_files`). No core change. Ember
+      Drift changes most, then Abyss, Deep Water and Deep Red Ocean; Kelp Cathedral and Canopy Cut hardly at all. Test
+      `tests/test_native_eb_glow_behind_glass.py`; evidence
+      `visualizers/extruded_bubble/glow_behind_glass/20261222_fix/`, the cause in
+      `visualizers/extruded_bubble/reactivity_rebaseline/20261222_pixels_cause/`.
