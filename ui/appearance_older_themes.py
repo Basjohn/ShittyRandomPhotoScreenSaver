@@ -8,20 +8,19 @@ would have drawn and nothing more. It goes when the older files and settings go
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 import re
 from typing import Any
 
+from core.settings.older_theme_input_compat import OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT
 from ui.appearance_catalog import SHIPPED_ID_PREFIX, plain_name
 from ui.settings_theme_io import discover_settings_theme_files, load_settings_theme_file
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, strip_material_tag
 from ui.widget_theme_io import discover_widget_theme_files, load_widget_theme_file, widget_theme_from_payload
 from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME, DEFAULT_DARK_WIDGET_THEME_ID
 
-OLDER_SETTINGS_KEYS = ("settings_theme_selection", "theme_favourites")    # under ``ui``
-OLDER_WIDGET_ROOT = "widget_theme"
 OLDER_BUILTIN_SETTINGS_ID = "builtin:default-dark"
 OLDER_CUSTOM_ID = "custom"
 #: What a fresh profile of the older code selected: a stored profile that lacks a key had this.
@@ -34,6 +33,12 @@ _CANONICAL_FILES = frozenset({"default dark.srtheme", "default dark.srwtheme"})
 def shipped_appearance_id(name: str) -> str:
     """The ID of the shipped document made from the older theme ``name`` (a file stem or a theme's name)."""
     return SHIPPED_ID_PREFIX + re.sub(r"[^a-z0-9]+", "-", plain_name(name).casefold()).strip("-")
+
+
+def older_id_name(theme_id: str) -> str:
+    """The theme name an older stored ID carries: ``mirror:file:Alpha [Glass].srtheme``, ``widget:material:alpha``."""
+    prefix, _, name = theme_id.removeprefix("mirror:").partition(":")
+    return Path(name).stem if prefix == "file" else name.rpartition(":")[2]
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,8 +103,9 @@ class OlderThemes:
                                     if path.name.casefold() not in _CANONICAL_FILES)
         self.widget_paths = tuple(path for path in discover_widget_theme_files(Path(root) / "widgets")
                                   if path.name.casefold() not in _CANONICAL_FILES)
-        #: Files that could not be read, and why.
+        #: Files that could not be read, and why; ``blocked`` are those the system would not open (they may open later).
         self.faults: dict[Path, str] = {}
+        self.blocked: set[Path] = set()
         self._settings: dict[Path, OlderTheme | None] = {}
         self._widgets: dict[str, OlderTheme] | None = None
 
@@ -108,6 +114,8 @@ class OlderThemes:
             theme = load(path)
         except (OSError, TypeError, ValueError) as exc:
             self.faults[path] = f"{path.name}: {exc}"
+            if isinstance(exc, OSError) and not isinstance(exc, FileNotFoundError):
+                self.blocked.add(path)
             return None
         return OlderTheme(theme_id or theme.theme_id, theme, path)
 
@@ -155,6 +163,18 @@ class OlderThemes:
         return next((found for found in self.widgets.values()
                      if found.theme.linked_settings_theme_id == settings_id), None)
 
+    def renamed_widget(self, theme_id: str) -> OlderTheme | None:
+        """The one Widget theme that belongs to the theme of a stored ID under another material. An install replaced
+        the Widget files in place, so a theme shipped on a new material left its older Settings file with no partner."""
+        def base(value: str | None) -> str:
+            return strip_material_tag(older_id_name(value)).casefold() if value and "file:" in value else ""
+
+        wanted = base(theme_id)
+        if not wanted:
+            return None
+        found = [theme for theme in self.widgets.values() if base(theme.theme.linked_settings_theme_id) == wanted]
+        return found[0] if len(found) == 1 else None
+
 
 def older_custom(payload: Mapping[str, Any] | None) -> OlderTheme:
     """The stored Custom Widget theme, or an error that says what is wrong with it."""
@@ -167,36 +187,72 @@ def older_custom(payload: Mapping[str, Any] | None) -> OlderTheme:
 
 @dataclass(frozen=True, slots=True)
 class OlderPair:
-    """What the older code drew for a selection; ``fault`` says why one side is only the fallback ("" when neither)."""
+    """What the older code drew for a selection. A fault says why its side is only the compiled fallback ("" when it is
+    not); ``renamed`` that a side is the chosen theme's successor under another material."""
 
     settings: OlderTheme
     widgets: OlderTheme
-    fault: str = ""
+    settings_fault: str = ""
+    widgets_fault: str = ""
+    renamed: bool = False
+
+    @property
+    def fault(self) -> str:
+        return "; ".join(filter(None, (self.settings_fault, self.widgets_fault)))
+
+    @property
+    def exact(self) -> bool:
+        return not self.fault and not self.renamed
+
+
+def _older_widgets(selection: OlderSelection, settings: OlderTheme, themes: OlderThemes) -> tuple[OlderTheme | None, str, bool]:
+    """(the Widget theme, why there is none, whether it is a renamed one), in the older code's order; a renamed theme
+    stands where the older one would have been."""
+    synced, wanted = selection.keep_synced, selection.widget_id
+    found = themes.linked_widget(settings.theme_id) if synced else None
+    if found is None and wanted != OLDER_CUSTOM_ID:
+        found = themes.widget_by_id(wanted)
+    if found is not None:
+        return found, "", False
+    found = themes.renamed_widget(settings.theme_id) if synced else None
+    if found is None and wanted == OLDER_CUSTOM_ID:
+        try:
+            return older_custom(selection.custom), "", False
+        except (TypeError, ValueError) as exc:
+            return None, f"the Custom Widget theme cannot be read: {exc}", False
+    found = found or themes.renamed_widget(wanted)
+    return found, "" if found is not None else f"the Widget theme {wanted!r} is missing or cannot be read", True
 
 
 def resolve_older_pair(selection: OlderSelection, themes: OlderThemes) -> OlderPair:
-    """The pair the older code drew, its compiled fallback included."""
-    faults = []
-    settings = themes.settings_by_id(selection.settings_id)
+    """The pair the older code drew from one theme root, its compiled fallback included."""
+    settings, settings_fault = themes.settings_by_id(selection.settings_id), ""
     if settings is None:
-        faults.append(f"the Settings theme {selection.settings_id!r} is missing or cannot be read")
-        settings = OlderTheme(OLDER_BUILTIN_SETTINGS_ID, DEFAULT_DARK_SETTINGS_THEME)
-    widgets = themes.linked_widget(settings.theme_id) if selection.keep_synced else None
-    if widgets is None and selection.widget_id == OLDER_CUSTOM_ID:
-        try:
-            widgets = older_custom(selection.custom)
-        except (TypeError, ValueError) as exc:
-            faults.append(f"the Custom Widget theme cannot be read: {exc}")
-    elif widgets is None:
-        widgets = themes.widget_by_id(selection.widget_id)
-        if widgets is None:
-            faults.append(f"the Widget theme {selection.widget_id!r} is missing or cannot be read")
-    if widgets is None:
-        widgets = OlderTheme(DEFAULT_DARK_WIDGET_THEME_ID, DEFAULT_DARK_WIDGET_THEME)
-    return OlderPair(settings, widgets, "; ".join(faults))
+        settings_fault = f"the Settings theme {selection.settings_id!r} is missing or cannot be read"
+    renamed = settings is not None and settings.theme_id != selection.settings_id
+    settings = settings or OlderTheme(OLDER_BUILTIN_SETTINGS_ID, DEFAULT_DARK_SETTINGS_THEME)
+    # With the Settings file gone, the partner is still the one its name says.
+    linked_to = replace(settings, theme_id=selection.settings_id) if settings_fault else settings
+    widgets, widgets_fault, renamed_widgets = _older_widgets(selection, linked_to, themes)
+    return OlderPair(settings, widgets or OlderTheme(DEFAULT_DARK_WIDGET_THEME_ID, DEFAULT_DARK_WIDGET_THEME),
+                     settings_fault, widgets_fault, renamed or renamed_widgets)
+
+
+def resolve_older_pair_in(selection: OlderSelection, roots: Sequence[OlderThemes]) -> OlderPair:
+    """The pair from the root that holds it best, the first on a tie: whole and by its own name, whole under a new
+    material, then side by side from whichever root has each."""
+    pairs = [resolve_older_pair(selection, themes) for themes in roots]
+    best = min(pairs, key=lambda pair: (bool(pair.settings_fault) + bool(pair.widgets_fault), pair.renamed))
+    for name in ("settings", "widgets"):
+        if getattr(best, f"{name}_fault"):
+            other = next((pair for pair in pairs if not getattr(pair, f"{name}_fault")), None)
+            if other is not None:
+                best = replace(best, renamed=True, **{name: getattr(other, name), f"{name}_fault": ""})
+    return best
 
 
 __all__ = [
-    "OLDER_BUILTIN_SETTINGS_ID", "OLDER_CUSTOM_ID", "OLDER_DEFAULT_SETTINGS_ID", "OLDER_DEFAULT_WIDGET_ID", "OLDER_SETTINGS_KEYS", "OLDER_WIDGET_ROOT", "OlderPair",
-    "OlderSelection", "OlderTheme", "OlderThemes", "older_custom", "resolve_older_pair", "shipped_appearance_id",
+    "OLDER_BUILTIN_SETTINGS_ID", "OLDER_CUSTOM_ID", "OLDER_DEFAULT_SETTINGS_ID", "OLDER_DEFAULT_WIDGET_ID",
+    "OLDER_SETTINGS_KEYS", "OLDER_WIDGET_ROOT", "OlderPair", "OlderSelection", "OlderTheme", "OlderThemes",
+    "older_custom", "older_id_name", "resolve_older_pair", "resolve_older_pair_in", "shipped_appearance_id",
 ]

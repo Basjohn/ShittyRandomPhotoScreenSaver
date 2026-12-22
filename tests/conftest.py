@@ -260,6 +260,26 @@ def _install_popup_guard(module) -> None:
     popup.exec = guarded_exec
 
 
+# The installed product's theme folder (%ProgramData%\SRPSS\themes) holds whatever this machine's user put there, and
+# the conversion of older themes reads every theme root there is. A test sees an empty one unless it names its own.
+_MACHINE_SHARED = os.environ.get("PROGRAMDATA")
+
+
+def _install_theme_root_guard(module) -> None:
+    original = module._installed_themes_directory
+    if getattr(original, "_srpss_guard", False):
+        return
+
+    def installed_themes_directory():
+        if sys.platform.startswith("win") and os.environ.get("PROGRAMDATA") == _MACHINE_SHARED:
+            return ROOT / "tests_tmp_shareddata" / "SRPSS" / "themes"
+        return original()
+
+    installed_themes_directory._srpss_guard = True
+    module._installed_themes_directory = installed_themes_directory
+
+
+_guard_on_import("ui.settings_theme_paths", _install_theme_root_guard)
 _guard_on_import("rendering.quick.window", _install_display_window_guard)
 _guard_on_import("ui.styled_popup", _install_popup_guard)
 

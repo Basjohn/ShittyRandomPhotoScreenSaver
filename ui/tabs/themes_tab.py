@@ -206,7 +206,10 @@ class ThemesTab(QWidget):
         parts = [error or f"Using {theme.name}."]
         converted = conversion_outcome(self._settings)
         if isinstance(converted, ConversionReport):
-            parts.append("Your earlier theme choice was carried over, with a backup beside your settings.")
+            parts.append(f"Your earlier theme{' choice was carried over' if converted.carried else 's were kept'}, "
+                         "with a backup beside your settings.")
+            if converted.lost:
+                parts.append(f"Not all of it could be found ({converted.lost}); this is how it looked without that.")
             parts += [f"Kept as your own: {', '.join(saved.name for saved in converted.saved)}."] if converted.saved else []
         issues = self._catalog.issues
         if issues:

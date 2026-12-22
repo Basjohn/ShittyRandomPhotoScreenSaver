@@ -105,7 +105,7 @@ def test_favourites_keep_catalogue_order_and_the_working_copy_is_a_row_like_any_
     assert tuple(custom.data(PALETTE_ROLE)[0]) == (177, 33, 110) != tuple(first[0])
     view.favouriteToggled.emit("custom")
     assert custom.data(FAVOURITE_ROLE)
-    manager.set("appearance", {**manager.get("appearance"), "selected_id": "srpss:alpha", "custom": None})
+    manager.set("appearance", {**manager.get("appearance"), "selected_id": "srpss:alpha", "custom": ""})
     assert "custom" not in _ids(view) and view.currentItem().text() == "Alpha"
 
 

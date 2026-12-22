@@ -180,6 +180,20 @@ def test_a_colour_edit_does_not_move_the_colours_that_followed_the_edited_one(se
     assert edited["widget.accent"] == Rgba(1, 2, 3, 4)
 
 
+@pytest.mark.parametrize("stored", ["{", "not a theme", '{"format": "srpss.appearance-theme"}', {"name": "a mapping"}, 7, None])
+def test_an_edited_theme_nobody_can_read_draws_the_default_and_says_so(settings, stored):
+    select_appearance(settings, ALPHA)
+    kept = read_appearance_state(settings)
+    settings.set("appearance", {**settings.get("appearance"), "selected_id": "custom", "custom": stored})
+    resolution = resolve_stored_appearance(settings)
+    assert resolution.theme is catalogs.BUILTIN_APPEARANCE and "edited theme cannot be read" in resolution.error
+    assert custom_appearance(read_appearance_state(settings)) is None
+    activate_persisted_appearance(settings)
+    assert get_active_appearance() is catalogs.BUILTIN_APPEARANCE
+    select_appearance(settings, ALPHA)
+    assert read_appearance_state(settings).selected_id == kept.selected_id and get_active_appearance().theme_id == ALPHA
+
+
 # Following the store ----------------------------------------------------------------------------------------------------------
 
 def test_reset_and_a_rewritten_store_draw_once_and_write_nothing(settings, heard, notices):
@@ -201,7 +215,7 @@ def test_a_session_revert_brings_the_theme_back_with_its_working_copy(settings):
     select_appearance(settings, ALPHA)
     edited = edit_widget_color(settings, "card.border", Rgba(1, 2, 3, 4))
     before = {key: settings.peek_store_key(key) for key in ("appearance.selected_id", "appearance.custom")}
-    settings.set("appearance", {**settings.get("appearance"), "selected_id": BETA, "custom": None})
+    settings.set("appearance", {**settings.get("appearance"), "selected_id": BETA, "custom": ""})
     rederive_active_appearance(settings)
     assert get_active_appearance().theme_id == BETA
     write_back_store_values(settings, before)
@@ -241,6 +255,19 @@ def test_a_selected_document_under_another_file_name_is_found(pack):
     path = pack.root / appearance_filename(ALPHA)
     path.rename(pack.root / "renamed-by-hand.srappearance")
     assert open_appearance_catalog(AppearanceFolders(pack.root), ALPHA).entry_by_id(ALPHA)
+
+
+@pytest.mark.parametrize("claimed", [catalogs.BUILTIN_APPEARANCE_ID, "custom", "user:../elsewhere"])
+def test_a_file_that_claims_an_id_no_file_can_have_is_refused_and_named(pack, tmp_path, claimed):
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    copy = json.loads((pack.root / appearance_filename(ALPHA)).read_text(encoding="utf-8"))
+    (mine / "claims.srappearance").write_text(json.dumps({**copy, "theme_id": claimed, "name": "Impostor"}), encoding="utf-8")
+    catalog = catalogs.build_appearance_catalog(AppearanceFolders(pack.root, mine))
+    assert "Impostor" not in [entry.name for entry in catalog.entries]
+    assert catalog.entry_by_id(catalogs.BUILTIN_APPEARANCE_ID).theme is catalogs.BUILTIN_APPEARANCE
+    assert [issue.source_path.name for issue in catalog.issues] == ["claims.srappearance"]
+    assert claimed in catalog.issues[0].error
 
 
 def test_a_catalogue_leaves_with_its_dialog_and_never_a_newer_one(settings):
@@ -283,16 +310,52 @@ def test_a_users_theme_travels_with_the_snapshot(settings, pack, tmp_path):
     assert "document" not in (other.get("appearance") or {})
 
 
+def test_an_imported_theme_never_replaces_a_file_its_user_edited(settings, tmp_path):
+    theme, path = mine(settings)
+    activate_persisted_appearance(settings)
+    select_appearance(settings, theme.theme_id)
+    toggle_favourite(settings, theme.theme_id)
+    file = tmp_path / "out.sst"
+    assert settings.export_to_sst(str(file))
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["widgets"]["colors"]["card.border"] = [9, 8, 7, 255]
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    edited = path.read_bytes()
+    assert settings.import_from_sst(str(file))
+    rederive_active_appearance(settings)
+    state = read_appearance_state(settings)
+    assert path.read_bytes() == edited and state.selected_id != theme.theme_id
+    assert state.favourites == (state.selected_id,)
+    drawn, wanted = project_appearance(get_active_appearance()), project_appearance(theme)
+    assert drawn[0].draws_like(wanted[0]) and drawn[1].draws_like(wanted[1])
+
+
+def test_an_edited_theme_nobody_can_read_is_not_imported(settings, tmp_path):
+    edit_widget_color(settings, "card.border", Rgba(1, 2, 3, 4))
+    file = tmp_path / "out.sst"
+    assert settings.export_to_sst(str(file))
+    _altered(file, lambda snapshot: snapshot["appearance"].update(custom="{"))
+    select_appearance(settings, BETA)
+    assert settings.import_from_sst(str(file))
+    assert read_appearance_state(settings).selected_id == BETA and "was kept" in take_import_note(settings)
+
+
 def _altered(file, change):
     payload = json.loads(file.read_text(encoding="utf-8"))
     change(payload["snapshot"])
     file.write_text(json.dumps(payload), encoding="utf-8")
 
 
+def _in_the_document(snapshot, change):
+    document = json.loads(snapshot["appearance"]["document"])
+    change(document)
+    snapshot["appearance"]["document"] = json.dumps(document)
+
+
 @pytest.mark.parametrize("change", [
     lambda snapshot: snapshot["appearance"].pop("document"),
-    lambda snapshot: snapshot["appearance"]["document"].update(name="Someone Else's"),
-    lambda snapshot: snapshot["appearance"]["document"].pop("widgets"),
+    lambda snapshot: _in_the_document(snapshot, lambda document: document.update(name="Someone Else's")),
+    lambda snapshot: _in_the_document(snapshot, lambda document: document.pop("widgets")),
     lambda snapshot: snapshot["appearance"].update(selected_id="user:0000/../../elsewhere"),
 ], ids=["absent", "not what its ID names", "malformed", "a path"])
 def test_a_snapshot_theme_that_cannot_be_brought_in_keeps_the_current_one_and_the_rest_arrives(

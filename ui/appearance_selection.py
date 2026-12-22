@@ -1,8 +1,9 @@
 """The one selected Appearance Theme: how it is stored, resolved, chosen, edited and followed.
 
 Stored in the ``appearance`` settings root: ``selected_id`` names a document, ``custom`` holds the working copy a colour
-edit makes (one whole document), ``favourites`` holds IDs, and ``conversion`` says where the older themes went
-(``ui/appearance_conversion.py``). Every route ends in one ``activate_appearance``: the saver's start and a Settings
+edit makes (one whole document as JSON text, so an SRPSS from before this root carries it untouched:
+``Docs/Architecture/Settings_Architecture.md``), ``favourites`` holds IDs, and ``conversion`` says where the older themes
+went (``ui/appearance_conversion.py``). Every route ends in one ``activate_appearance``: the saver's start and a Settings
 open (:func:`activate_persisted_appearance`), a click or Guided Setup's preview (:func:`select_appearance`), a Card
 Surface, Card Border or Header Fill edit (:func:`edit_widget_color`), and whatever rewrote the store: Reset, Import,
 Revert, Undo (:func:`rederive_active_appearance`).
@@ -25,7 +26,7 @@ from ui.appearance_catalog import (
     open_appearance_catalog, plain_name,
 )
 from ui.appearance_projection import project_appearance
-from ui.appearance_theme import AppearanceTheme, appearance_from_payload, appearance_to_payload
+from ui.appearance_theme import AppearanceTheme, appearance_from_json, appearance_to_text
 from ui.settings_theme_spec import Rgba
 from ui.widget_visual_roles import materialize_theme_owned_optional_colors
 
@@ -41,7 +42,7 @@ class AppearanceState:
     """The stored root, normalised: a value of the wrong kind reads as its canonical default."""
 
     selected_id: str
-    custom: Mapping[str, Any] | None
+    custom: str
     favourites: tuple[str, ...]
     conversion: str
 
@@ -64,7 +65,7 @@ def read_appearance_state(settings) -> AppearanceState:
     selected, custom, favourites, conversion = (values.get(name) for name in default_leaves())
     return AppearanceState(
         selected_id=selected.strip() if isinstance(selected, str) else default["selected_id"],
-        custom=custom if isinstance(custom, Mapping) and custom else None,
+        custom=custom if isinstance(custom, str) else default["custom"],
         favourites=tuple(value for value in favourites if isinstance(value, str) and value)
         if isinstance(favourites, (list, tuple)) else (),
         conversion=conversion if isinstance(conversion, str) else default["conversion"])
@@ -76,10 +77,10 @@ def default_leaves() -> tuple[str, ...]:
 
 def custom_appearance(state: AppearanceState) -> AppearanceTheme | None:
     """The working copy, or None when there is none that can be read."""
-    if state.custom is None:
+    if not state.custom:
         return None
     try:
-        return appearance_from_payload(thaw(state.custom))
+        return appearance_from_json(state.custom)
     except (TypeError, ValueError):
         return None
 
@@ -178,7 +179,7 @@ def edit_widget_color(settings, token: str, color: Rgba) -> AppearanceTheme:
     theme = edited_appearance(resolve_stored_appearance(settings).theme, token, color)
     state = read_appearance_state(settings)
     _activate_and_store(settings, theme, APPEARANCE_ROOT, {
-        "selected_id": CUSTOM_APPEARANCE_ID, "custom": appearance_to_payload(theme),
+        "selected_id": CUSTOM_APPEARANCE_ID, "custom": appearance_to_text(theme),
         "favourites": list(state.favourites), "conversion": state.conversion})
     return theme
 

@@ -33,6 +33,6 @@ def test_missing_and_wrong_stored_values_read_as_the_canonical_default() -> None
     fresh = read_appearance_state(_Stored())
     assert fresh.selected_id == DEFAULT_SETTINGS["appearance"]["selected_id"]
     assert fresh == read_appearance_state(_Stored({}))
-    assert fresh == read_appearance_state(_Stored({"selected_id": 7, "custom": "x", "favourites": 3, "conversion": None}))
+    assert fresh == read_appearance_state(_Stored({"selected_id": 7, "custom": 5, "favourites": 3, "conversion": None}))
     # An empty ID is a real value: the older themes still wait to be converted, so no default takes their place.
     assert read_appearance_state(_Stored({"selected_id": ""})).selected_id == ""

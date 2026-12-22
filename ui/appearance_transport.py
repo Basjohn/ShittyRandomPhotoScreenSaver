@@ -1,7 +1,8 @@
 """The Appearance Theme in a settings snapshot (``.sst``): what an export carries, what an import brings in.
 
 A snapshot names a theme by ID. One of the user's own is only a file on their computer, so the export carries the
-selected one whole (``appearance.document``, never stored in settings) and the import saves it here when it is missing.
+selected one whole (``appearance.document``, as text like the working copy and never stored in settings) and the import
+saves it here when it is missing.
 An older snapshot holds a theme pair instead; it is converted on the way in (``ui/appearance_conversion.py``). A theme
 that cannot be brought in leaves the current one selected, and the rest of the snapshot is imported all the same.
 
@@ -19,9 +20,11 @@ from ui.appearance_catalog import (
     BUILTIN_APPEARANCE_ID, CUSTOM_APPEARANCE_ID, USER_ID_PREFIX, AppearanceFolders, admit_user_appearance,
     appearance_filename, appearance_folders,
 )
-from ui.appearance_conversion import ConversionHeld, convert_snapshot, save_user_document, user_document
+from ui.appearance_conversion import (
+    ConversionHeld, convert_snapshot, placed_document, save_user_document, user_document,
+)
 from ui.appearance_older_themes import OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT
-from ui.appearance_theme import appearance_from_payload, appearance_to_payload, load_appearance_file
+from ui.appearance_theme import appearance_from_json, appearance_to_text, load_appearance_file
 
 logger = get_logger(__name__)
 
@@ -47,7 +50,7 @@ def outgoing_snapshot(settings, snapshot: Mapping[str, Any]) -> dict[str, Any]:
     selected = str(root["selected_id"] or "")
     if selected.startswith(USER_ID_PREFIX):
         try:
-            root["document"] = appearance_to_payload(run_file_action(lambda: _user_document(settings, selected)))
+            root["document"] = appearance_to_text(run_file_action(lambda: _user_document(settings, selected)))
         except (OSError, TypeError, ValueError) as exc:
             logger.warning("[APPEARANCE] The snapshot names the theme %s without its file: %s", selected, exc)
     return result
@@ -68,13 +71,15 @@ def _is_here(folders: AppearanceFolders, theme_id: str) -> bool:
                                     if folder is not None)
 
 
-def _saved_document(payload: Mapping[str, Any], selected: str, folders: AppearanceFolders, *, write: bool):
-    """The snapshot's own copy of its selected theme, saved here. The ID must be the hash of what it holds."""
-    theme = appearance_from_payload(payload)
+def _saved_document(text: str, selected: str, folders: AppearanceFolders, *, write: bool):
+    """The snapshot's own copy of its selected theme, saved here: beside a file of that name its user has edited since,
+    then under an ID of its own. The ID it came with must be the hash of what it holds."""
+    theme = appearance_from_json(text)
     if not selected == theme.theme_id == user_document(theme).theme_id:
         raise ValueError(f"the theme in the snapshot is not the one its ID {selected!r} names")
     if folders.user is None:
         raise OSError("this profile has no folder for the user's own themes")
+    theme = placed_document(theme, folders.user)
     if write:
         save_user_document(theme, folders.user)
     return theme
@@ -86,9 +91,15 @@ def _bring_in(root: Mapping[str, Any], folders: AppearanceFolders, *, write: boo
     if isinstance(stored, Mapping) and stored.get("selected_id"):
         values = {key: stored[key] for key in _CARRIED if key in stored}
         selected, document = str(values["selected_id"]), stored.get("document")
-        saved = [_saved_document(document, selected, folders, write=write)] if isinstance(document, Mapping) else []
+        saved = [_saved_document(document, selected, folders, write=write)] if isinstance(document, str) else []
+        if selected == CUSTOM_APPEARANCE_ID:
+            appearance_from_json(values.get("custom"))     # a working copy nobody can read never replaces a theme
         if not saved and not _is_here(folders, selected):
             raise ValueError(f"the theme {selected!r} is not on this computer")
+        if saved and saved[0].theme_id != selected:
+            values["selected_id"] = saved[0].theme_id
+            if isinstance(values.get("favourites"), (list, tuple)):
+                values["favourites"] = [saved[0].theme_id if value == selected else value for value in values["favourites"]]
         return values, saved
     ui, widgets = root.get("ui"), root.get(OLDER_WIDGET_ROOT)
     if not isinstance(widgets, Mapping) and not (isinstance(ui, Mapping) and OLDER_SETTINGS_KEYS[0] in ui):

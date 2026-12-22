@@ -289,14 +289,14 @@ def test_theme_admission_does_not_admit_an_authored_feed_geometry_change(qt_app,
 def test_store_only_theme_write_settles_through_canonical_activation_before_presentation(live_rig, restored_theme, monkeypatch):
     from ui import appearance_selection
     from ui.appearance_projection import appearance_from_projections
-    from ui.appearance_theme import appearance_to_payload
+    from ui.appearance_theme import appearance_to_text
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
 
     monkeypatch.setattr(appearance_selection, "rederive_active_appearance", _canonical_rederive)
     live_rig.open()
     edited = appearance_from_projections(DEFAULT_DARK_SETTINGS_THEME, _light_theme(), theme_id="custom")
     live_rig.manager.set("appearance", {**live_rig.manager.get("appearance"), "selected_id": "custom",
-                                       "custom": appearance_to_payload(edited)})
+                                       "custom": appearance_to_text(edited)})
     assert get_active_widget_theme() == DEFAULT_DARK_WIDGET_THEME
     seen = []
     live_rig.live_manager.apply_live_theme_typography = lambda: seen.append(get_active_widget_theme())
@@ -312,10 +312,10 @@ def test_another_theme_id_without_a_drawn_change_does_not_project_families(live_
     monkeypatch.setattr(appearance_selection, "rederive_active_appearance", _canonical_rederive)
     live_rig.open()
     from ui.appearance_active import get_active_appearance
-    from ui.appearance_theme import appearance_to_payload
+    from ui.appearance_theme import appearance_to_text
     edited = replace(get_active_appearance(), theme_id="custom", name="The same look")
     live_rig.manager.set("appearance", {**live_rig.manager.get("appearance"), "selected_id": "custom",
-                                       "custom": appearance_to_payload(edited)})
+                                       "custom": appearance_to_text(edited)})
     _close(live_rig)
     assert live_rig.stops == []
     assert live_rig.order == ["park", "snapshot", "renew", "unpark", "finish"]       # no family projection of its own

@@ -667,7 +667,7 @@ def test_fresh_reset_and_sst_replace_share_canonical_projection_and_custom_owner
             return list(self.values)
 
         def value(self, key: str) -> object:
-            return deepcopy(self.values[key])
+            return deepcopy(self.values.get(key))        # the real store answers None for a missing key
 
     class _Manager:
         def __init__(self, values: dict[str, object]) -> None:

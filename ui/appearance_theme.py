@@ -313,6 +313,11 @@ def appearance_to_json(theme: AppearanceTheme) -> str:
     return _PLAIN_LIST_RE.sub(lambda match: "[" + re.sub(r",\n\s+", ", ", match.group(1)) + "]", text) + "\n"
 
 
+def appearance_to_text(theme: AppearanceTheme) -> str:
+    """The document on one line, as a settings value or a snapshot holds it (``appearance_from_json`` reads it)."""
+    return json.dumps(appearance_to_payload(theme), ensure_ascii=False, separators=(",", ":"))
+
+
 def load_appearance_file(path: str | os.PathLike[str]) -> AppearanceTheme:
     """One whole document, or an error (``OSError``, ``UnicodeDecodeError`` or ``ThemeFileError``); never a part."""
     return appearance_from_json(Path(path).read_text(encoding="utf-8"))
@@ -330,5 +335,6 @@ def save_appearance_file(theme: AppearanceTheme, path: str | os.PathLike[str]) -
 __all__ = [
     "APPEARANCE_FILE_EXTENSION", "APPEARANCE_FILE_FORMAT", "APPEARANCE_SCHEMA_VERSION", "AppearanceTheme",
     "SettingsScope", "ThemeFileError", "WidgetScope", "appearance_from_json", "appearance_from_payload",
-    "appearance_to_json", "appearance_to_payload", "load_appearance_file", "save_appearance_file",
+    "appearance_to_json", "appearance_to_payload", "appearance_to_text", "load_appearance_file",
+    "save_appearance_file",
 ]

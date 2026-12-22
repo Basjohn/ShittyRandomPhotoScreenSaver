@@ -36,7 +36,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                              'text_opacity': 80},
                    'pixel_shift': {'enabled': False, 'rate': 1}},
  'appearance': {'conversion': 'new',
-                'custom': None,
+                'custom': '',
                 'favourites': [],
                 'selected_id': 'srpss:default-dark'},
  'cache': {'max_concurrent': 2, 'max_items': 16, 'max_memory_mb': 256, 'prefetch_ahead': 4},

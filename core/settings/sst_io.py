@@ -28,6 +28,9 @@ from core.settings.resample_filter_input_compat import (
     promote_legacy_display_resample_filter,
 )
 from core.settings.disk_owner import run_file_action
+from core.settings.older_theme_input_compat import (
+    OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT, waiting_themes, with_waiting_themes,
+)
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.transition_retired import strip_retired_transition_settings
 from core.settings.structured_input_compat import normalize_legacy_structured_mapping_shape
@@ -69,7 +72,7 @@ IMPORT_CATEGORIES: tuple[tuple[str, str], ...] = (
 )
 _DISPLAY_ROOTS = frozenset({"display", "input", "accessibility", "timing", "scene3d"})
 # The older theme pair counts as the Theme Choice too: an older snapshot's becomes one (ui/appearance_transport.py).
-_THEME_UI_KEYS = frozenset({"settings_theme_selection", "theme_favourites", "settings_borderless"})
+_THEME_UI_KEYS = frozenset({*OLDER_SETTINGS_KEYS, "settings_borderless"})
 # Where widgets sit, not how they look or behave: per-widget placement fields,
 # per-display clock faces, CUSTOM layouts and the numbered layout slots.
 _GEOMETRY_WIDGET_SECTIONS = frozenset({"custom_layout", "custom_layout_restore", "layout_slots", "monitor_bindings"})
@@ -90,7 +93,7 @@ def _split_by_category(root: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
             parts["display"][section] = deepcopy(value)
         elif section == "transitions":
             parts["transitions"][section] = deepcopy(value)
-        elif section in ("appearance", "widget_theme"):
+        elif section in ("appearance", OLDER_WIDGET_ROOT):
             parts["theme"][section] = deepcopy(value)
         elif section == "visualizer_custom_presets":
             parts["widgets"][section] = deepcopy(value)
@@ -221,6 +224,7 @@ def _project_import_state(
                     normalize_visualizer_custom_snapshot_cache(existing_cache)
                 )
     previous_widgets = deepcopy(state.get("widgets", {}))
+    older_themes = {} if merge else waiting_themes(mgr._settings.value)
 
     for section_key, section_value in normalized_root.items():
         section_key = str(section_key)
@@ -351,6 +355,7 @@ def _project_import_state(
         from core.settings.display_selection import SELECTION_KEY, BINDINGS_KEY, selection_bindings
         from core.settings.monitor_routes import current_screen_identities
         state[BINDINGS_KEY] = selection_bindings(state.get(SELECTION_KEY), {}, current_screen_identities())
+    state.update(deepcopy(with_waiting_themes(state.get, older_themes)))
     return state
 
 
