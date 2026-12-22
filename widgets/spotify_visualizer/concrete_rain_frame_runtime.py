@@ -33,7 +33,7 @@ PASSAGE_SCALE = (0.30, 0.42)
 PASSAGE_FOLLOW = (2.0, 3.5)
 RUNOFF_FOLLOW = (3.0, 7.0)
 STIR_FOLLOW = (0.08, 0.5)
-VOICE_FOLLOW = ((0.028, 0.11), (0.028, 0.36))
+VOICE_FOLLOW = ((0.030, 0.16), (0.030, 0.52))
 HEARD_FOLLOW = (0.6, 1.5)
 #: What of the bass and the middle stirs the water.
 STIR_SHARES = (0.75, 0.35)
@@ -73,8 +73,12 @@ STRIKE_SECONDS = 2.2
 ROW_SECONDS = 0.07
 #: A kick above this strength throws a second, smaller drop beside the first.
 HEAVY_KICK = 0.7
-#: How much more water a kick's drop throws than one of a snare's row: it is one drop and must be the road's largest.
-KICK_THROWS = 1.9
+#: The water a drop throws, for a hit that just shows and for the strongest. A kick is one drop and always the road's
+#: largest; a snare's are many and small, so the two are told apart at any strength.
+KICK_THROWS = (0.85, 1.75)
+SNARE_THROWS = (0.26, 0.58)
+#: How many drops a snare's row has, softest and strongest.
+SNARE_DROPS = (5, 6)
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,32 +113,40 @@ def hit_strength(kind: str, jump: float) -> float:
     return strength if strength >= HIT_LEAST else 0.0
 
 
+def _thrown(water: tuple[float, float], strength: float) -> float:
+    return water[0] + (water[1] - water[0]) * strength
+
+
 def kick_drops(street: Street, number: int, strength: float) -> tuple[tuple[float, float, float, float], ...]:
-    """The drops of the ``number``-th kick: (x, z, strength, seconds after the hit). Its places fill the street's near
-    water evenly, never two in a row at one spot."""
+    """The drops of the ``number``-th kick: (x, z, strength, seconds after the hit). Its places fill the street's dark
+    lanes evenly, never two in a row at one spot."""
     across, away = (0.5 + number * 0.7548777) % 1.0, (0.5 + number * 0.5698403) % 1.0
     z = street.kick_near + (street.kick_far - street.kick_near) * away
-    left, right = (at + slant * z for at, slant in (street.kick_left, street.kick_right))
-    x = left + (right - left) * across
-    thrown = KICK_THROWS * strength
+    left = across * sum(high - low for low, high in street.kick_lanes)
+    for low, high in street.kick_lanes:
+        if left <= high - low:
+            break
+        left -= high - low
+    x = street.eye[0] + (low + left) * (z - street.eye[2])
+    thrown = _thrown(KICK_THROWS, strength)
     first = (x, z, thrown, 0.0)
     if strength <= HEAVY_KICK:
         return (first,)
-    return (first, (x + (0.35 if across < 0.5 else -0.35), z + 0.3 * (away - 0.5) + 0.2, 0.5 * thrown, 0.035))
+    return (first, (x + (0.35 if across < 0.5 else -0.35), z + 0.3 * (away - 0.5) + 0.2, 0.35 * thrown, 0.035))
 
 
 def snare_drops(street: Street, seed: int, number: int, strength: float) -> tuple[tuple[float, float, float, float], ...]:
     """The drops of the ``number``-th snare, a row swept one way and then the other: as ``kick_drops``."""
-    from_x, from_z, to_x, to_z, beside, behind = street.snare_rows[number % len(street.snare_rows)]
-    many, out = 3 + int(2.99 * strength), []
+    from_x, from_z, to_x, to_z, bow = street.snare_rows[number % len(street.snare_rows)]
+    fewest, most = SNARE_DROPS
+    many, out = fewest + int((most - fewest + 0.99) * strength), []
     for index in range(many):
         mixed = zlib.crc32(f"{seed}:{number}:{index}".encode("ascii"))
         near, side = (mixed & 255) / 255.0 - 0.5, (mixed >> 8 & 255) / 255.0 - 0.5
-        along = (index + 0.5 + 0.5 * near) / many
+        along = (index + 0.5 + 0.4 * near) / many
         along = along if number & 1 else 1.0 - along
-        x = from_x + (to_x - from_x) * along + 2.0 * beside * side
-        z = from_z + (to_z - from_z) * along + 2.0 * behind * side
-        out.append((x, z, strength * (0.62 + 0.46 * near), ROW_SECONDS * index / many))
+        z = from_z + (to_z - from_z) * along + 4.0 * bow * along * (1.0 - along) + 0.24 * side
+        out.append((from_x + (to_x - from_x) * along, z, _thrown(SNARE_THROWS, strength) * (1.0 + 0.7 * near), ROW_SECONDS * index / many))
     return tuple(out)
 
 

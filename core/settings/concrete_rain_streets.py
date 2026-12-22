@@ -12,8 +12,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-#: A row a snare sweeps: from (x, z) to (x, z), and how far a drop falls beside it across and away (metres, both ways).
-Row = tuple[float, float, float, float, float, float]
+#: A row a snare sweeps: from (x, z) to (x, z), and how far its middle bows away from the straight line (metres).
+Row = tuple[float, float, float, float, float]
+#: A stretch of dark water between two lamps' streaks: metres to the right for one away, as the home eye sees it, from and to.
+Lane = tuple[float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,8 +32,8 @@ class Lamp:
 @dataclass(frozen=True, slots=True)
 class Street:
     """``eye`` (metres), ``yaw`` and ``pitch`` (radians, down) are the home view. A kick lands between ``kick_near`` and
-    ``kick_far`` metres away and between ``kick_left`` and ``kick_right``, each x at the eye's feet and metres to the right
-    for one away. ``marched``: the light each colour setting was marched with, so a lamp's light is a multiple of it.
+    ``kick_far`` metres away in one of ``kick_lanes``, where its crown stands before dark water and not in a streak of its
+    own colour. ``marched``: the light each colour setting was marched with, so a lamp's light is a multiple of it.
     ``pours``: whether a pipe gives and a grate steams."""
 
     eye: tuple[float, float, float]
@@ -39,8 +41,7 @@ class Street:
     pitch: float
     kick_near: float
     kick_far: float
-    kick_left: tuple[float, float]
-    kick_right: tuple[float, float]
+    kick_lanes: tuple[Lane, ...]
     snare_rows: tuple[Row, ...]
     lamps: tuple[Lamp, ...]
     marched: Mapping[str, tuple[float, float, float]]
@@ -54,19 +55,19 @@ _SNARE = ("snare", 0.45, 2.8)
 
 STREETS: Mapping[str, Street] = MappingProxyType({
     # The kerb runs (0.457, 0.176), and the grate lies between 2.5 and 3.4 metres, left of (1.13, 0.176): nothing splashes
-    # there. A snare's rows lie along the kerb beyond it, beside it and across the near road.
+    # there. A snare's rows cross the near road from the kerb out.
     "Corner": Street(
         eye=(1.1, 1.04, 0.0), yaw=0.0, pitch=0.128,
-        kick_near=2.2, kick_far=4.8, kick_left=(1.25, 0.176), kick_right=(1.00, 0.56),
-        snare_rows=((1.30, 3.70, 1.80, 6.00, 0.16, 0.0), (1.85, 2.50, 2.20, 4.60, 0.20, 0.0), (1.40, 4.80, 3.30, 3.60, 0.0, 0.45)),
+        kick_near=2.2, kick_far=4.8, kick_lanes=((0.24, 0.29), (0.385, 0.445), (0.54, 0.58)),
+        snare_rows=((1.55, 5.10, 3.30, 3.70, 0.25), (1.45, 4.30, 3.55, 4.80, -0.35), (1.95, 3.35, 3.90, 5.50, 0.20)),
         lamps=(Lamp("street_lamp", *_VOICE), Lamp("far_lamp", *_KICK), Lamp("side_lamp", *_VOICE), Lamp("signal_light", *_SNARE),
                Lamp("far_lamp", *_KICK), Lamp("side_lamp", *_VOICE), Lamp("signal_light", *_SNARE), Lamp("street_lamp", *_VOICE)),
         marched=MappingProxyType({"street_lamp": _AMBER, "far_lamp": _AMBER, "side_lamp": _AMBER, "signal_light": (0.07, 0.46, 1.0)})),
     # The skip's front stands along (-2.52, 4.35) to (-2.03, 5.77); all the ground is one water.
     "Alley": Street(
         eye=(0.0, 0.9, 0.0), yaw=-0.114, pitch=-0.136,
-        kick_near=4.0, kick_far=5.8, kick_left=(-1.75, 0.10), kick_right=(1.05, 0.14),
-        snare_rows=((-1.95, 3.70, -1.35, 7.00, 0.12, 0.0), (-1.30, 4.60, 1.90, 5.20, 0.0, 0.45), (1.80, 4.35, -0.40, 6.60, 0.25, 0.25)),
+        kick_near=4.0, kick_far=5.8, kick_lanes=((-0.33, -0.17), (0.075, 0.165), (0.265, 0.315)),
+        snare_rows=((-1.70, 5.30, 1.50, 4.60, 0.40), (-1.45, 4.50, 1.80, 5.60, -0.30), (-1.20, 6.10, 1.60, 4.70, 0.30)),
         lamps=(Lamp("street_lamp", *_VOICE), Lamp("far_lamp", *_KICK), Lamp("side_lamp", *_VOICE), Lamp("signal_light", *_SNARE),
                Lamp("far_lamp", *_KICK), Lamp("street_lamp", *_VOICE), Lamp("signal_light", *_SNARE), Lamp("street_lamp", *_VOICE)),
         marched=MappingProxyType({"street_lamp": (1.0, 0.95, 0.86), "far_lamp": (0.80, 0.94, 1.0), "side_lamp": (1.0, 0.56, 0.21),

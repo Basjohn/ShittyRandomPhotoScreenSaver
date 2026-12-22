@@ -26,8 +26,10 @@ SURGE = 0.35
 STEAM = 0.7
 #: Of the haze the Settings ask for, what hangs in dry air and what the rain adds.
 HAZE_RESTS, HAZE_RAINS = 0.3, 0.9
-#: The voice as the lamps take it: below the first they are at their lowest, this much above it at their highest.
-VOICE_SCALE = (0.18, 0.62)
+#: The voice as the lamps take it: below the first they are at their lowest, this much above it near their highest. Steep in
+#: the middle, where a held passage lives: there it moves the light most, and its quiet half stays well under its loud one.
+VOICE_SCALE = (0.18, 0.66)
+VOICE_STEEP = (1.15, 1.9)
 #: How a colour's share of the eye's brightness is made up for, and by how much at the most: a violet lamp lights a
 #: street as an amber one does.
 EVEN, EVEN_MOST = 0.35, 1.6
@@ -101,8 +103,8 @@ def lamp_colour(marched: tuple[float, float, float], colour: tuple[int, ...]) ->
 def lamp_light(state: Any) -> tuple[float, ...]:
     """Each lamp's light now, four numbers a lamp: its colour, and what the voice or a hit makes of it."""
     read, street = state.parameters, street_of(state.parameters)
-    low, span = VOICE_SCALE
-    moved = {"voice": 1.0 - math.exp(-(1.35 * max(0.0, state.voice - low) / span) ** 1.3), "kick": state.kick, "snare": state.snare}
+    (low, span), (gain, steep) = VOICE_SCALE, VOICE_STEEP
+    moved = {"voice": 1.0 - math.exp(-(gain * max(0.0, state.voice - low) / span) ** steep), "kick": state.kick, "snare": state.snare}
     amount = {"voice": float(read["concrete_rain_voice_light"])}
     amount["kick"] = amount["snare"] = float(read["concrete_rain_hit_light"])
     out: list[float] = []

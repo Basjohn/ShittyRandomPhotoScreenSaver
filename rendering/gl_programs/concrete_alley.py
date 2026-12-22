@@ -274,13 +274,18 @@ vec3 spray(vec3 o, vec3 v, float t) {      // the far half of the alley stands i
     return sum;
 }
 vec3 banks(vec3 o, vec3 v, float t) { return vec3(0.0); }
+// How much of lamp i the air holds on the way to t; ``airHeld``: what the walls let of all of them through. A frame's own
+// passes ask both again at the lamps' light of the moment (AIR_OWN), for the kept picture has them at their full.
+#define AIR_OWN
+const vec3 AIR_TINT = 0.00020 * vec3(0.93, 0.99, 1.03);
+float airOf(int i, vec3 o, vec3 v, float t) { vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02) + (i == 4 ? 7.0 : 0.0)), low = smoothstep(-0.10, 0.45, LAMP[i].at.y - (o.y + v.y * b)); return LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h * (0.35 + 1.8 * exp(-2.0 * h * h) + (i == 0 ? 4.0 : 3.2) * exp(-(i == 0 ? 26.0 : 15.0) * h * h)) / (1.0 + (i == 0 ? 0.09 : 0.22) * h * h) * (i == 4 ? 0.25 : i == 1 ? 1.5 : 1.0) * (i == 1 || i == 3 ? mix(0.35, 1.0, smoothstep(20.0, 25.0, t)) : 1.0) * (i == 0 ? mix(0.15, 0.6, low) : i == 1 ? mix(0.30, 1.0, low) : 0.8); }
+float airHeld(vec3 v, float t) { float flat_ = max(length(v.xz), 1e-3); return mix(1.0, mix(0.40, 1.0, smoothstep(-0.128, -0.088, v.x / flat_)) * mix(1.0, 0.62, smoothstep(0.08, 0.16, v.x / flat_)), smoothstep(-0.050, -0.012, v.y) * smoothstep(0.38, 0.28, v.y / flat_) * smoothstep(9.0, 13.0, t)); }      // the walls keep the light at the end from the air before them
 vec3 air(vec3 o, vec3 v, float t) {
-    vec3 sum = vec3(0.0);
-    for (int i = 0; i < 5; ++i) { vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02) + (i == 4 ? 7.0 : 0.0)), low = smoothstep(-0.10, 0.45, LAMP[i].at.y - (o.y + v.y * b)); sum += LIT(i) * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h * (0.35 + 1.8 * exp(-2.0 * h * h) + (i == 0 ? 4.0 : 3.2) * exp(-(i == 0 ? 26.0 : 15.0) * h * h)) / (1.0 + (i == 0 ? 0.09 : 0.22) * h * h) * (i == 4 ? 0.25 : i == 1 ? 1.5 : 1.0) * (i == 1 || i == 3 ? mix(0.35, 1.0, smoothstep(20.0, 25.0, t)) : 1.0) * (i == 0 ? mix(0.15, 0.6, low) : i == 1 ? mix(0.30, 1.0, low) : 0.8); }
+    vec3 sum = vec3(0.0); for (int i = 0; i < 5; ++i) sum += LIT(i) * airOf(i, o, v, t);
     { vec3 p = o + v * t; float lay = 0.11 / max(abs(v.y), 0.022) * exp(-max(p.y, 0.0) / 0.11) * smoothstep(6.0, 12.0, t); vec3 light = vec3(0.0); if (lay > 0.001) { for (int k = 0; k < 4; ++k) { if (k == 2) continue; vec3 to = LAMP[k].at - p; light += LIT(k) * LAMP[k].size * LAMP[k].size / (dot(to, to) + 3.0); }
         sum += light * lay * 55.0 * (0.25 + 1.5 * smoothstep(0.35, 0.75, 0.6 * vnoise(p.xz * vec2(1.6, 0.9) + vec2(0.3, 0.1) * SPRAY_CLOCK) + 0.4 * vnoise(p.xz * vec2(5.0, 2.0) - 0.5 * SPRAY_CLOCK))); } }
-    float flat_ = max(length(v.xz), 1e-3), held = mix(1.0, mix(0.40, 1.0, smoothstep(-0.128, -0.088, v.x / flat_)) * mix(1.0, 0.62, smoothstep(0.08, 0.16, v.x / flat_)), smoothstep(-0.050, -0.012, v.y) * smoothstep(0.38, 0.28, v.y / flat_) * smoothstep(9.0, 13.0, t));      // the walls keep the light at the end from the air before them
-    return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + 0.50 * roofs(o, v, t) * night(v) + held * sum * 0.00020 * vec3(0.93, 0.99, 1.03) + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
+    float held = airHeld(v, t);
+    return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + 0.50 * roofs(o, v, t) * night(v) + held * sum * AIR_TINT + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
 }
 vec3 clear(float t) { return vec3(exp(-0.012 * t - 0.014 * max(t - 20.0, 0.0))); }
 vec3 farLights(vec3 o, vec3 v, float t) { return vec3(0.0); }
