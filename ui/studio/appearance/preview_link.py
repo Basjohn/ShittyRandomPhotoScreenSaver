@@ -85,7 +85,7 @@ class PreviewLink(QObject):
         self._socket: QLocalSocket | None = None
         self._unpacker = Unpacker()
         self._is_ready = False
-        self._closed = False
+        self._closed = self._starting = False
         self._serial = 0
         self._requests: dict[int, ViewRequest] = {}         # asked and not yet answered by it or a later one
         self._wanted: ViewRequest | None = None
@@ -111,6 +111,7 @@ class PreviewLink(QObject):
 
     # start --------------------------------------------------------------------------------------------------------------
     def start(self) -> None:
+        """Start the process; raises when it cannot be (nothing is left behind then, and ``lost`` says nothing)."""
         self._folder = tempfile.TemporaryDirectory(prefix=f"srpss_theme_preview_{os.getpid()}_")
         folder = Path(self._folder.name)
         for name in ("profile", "art", "user"):
@@ -128,7 +129,11 @@ class PreviewLink(QObject):
         for variable in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
             environment.insert(variable, str(folder / "user"))
         self._process.setProcessEnvironment(environment)
+        self._starting = True                               # a process that cannot be started says so in here
         self._process.start(*host_command(start_file))
+        self._starting = False
+        if self._closed:
+            raise RuntimeError(f"the preview process did not start: {self._process.errorString()}")
         pid = int(self._process.processId() or 0)
         if pid:
             self._tree.adopt(pid)
@@ -276,7 +281,8 @@ class PreviewLink(QObject):
         if self._closed:
             return
         self.close()
-        self.lost.emit(reason)
+        if not self._starting:
+            self.lost.emit(reason)
 
     def close(self) -> None:
         """No more frames; the process is asked to go and ended if it does not."""

@@ -120,6 +120,9 @@ class EditorController(QObject):
         """Edits the user has not kept are settled before the session ends. False: the user chose to stay."""
         return True
 
+    def _start_work(self) -> None:
+        """Work that need not wait for the window starts; raising fails the opening."""
+
     def _stop_work(self) -> None:
         """Playback and preview work stops (Settings is still concealed)."""
 
@@ -152,6 +155,7 @@ class EditorController(QObject):
                 self.bridge.set_theme(self._theme_provider())
             self._unsubscribe = self.session.subscribe(self._on_session_changed)
             self.bridge.closeRequested.connect(self._on_bridge_close)
+            self._start_work()
             self.surface = self._surface_factory(self)
             for signal, slot in self._lifecycle_signals(self.surface):
                 signal.connect(slot)

@@ -77,6 +77,8 @@ class AppearanceController(EditorController):
     def _build_session(self) -> None:
         self.session = StudioEditSession(DraftFields(), DraftStore(self._theme))
         self.bridge = AppearanceBridge(self)
+
+    def _start_work(self) -> None:
         self._start_preview()
 
     def _surface_signals(self, surface) -> list[tuple[Any, Any]]:

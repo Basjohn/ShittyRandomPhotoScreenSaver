@@ -1,0 +1,224 @@
+"""The Theme Studio's preview process itself: real surfaces, real process, real pixels; nothing left when it ends.
+
+Test-owned themes only. The process draws in its own hidden host and in a private profile (``preview_link``).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import time
+
+import numpy as np
+from PySide6.QtCore import QCoreApplication, QEventLoop
+from PySide6.QtWidgets import QApplication
+import pytest
+
+from ui.appearance_theme import AppearanceTheme, SettingsScope, WidgetScope, appearance_to_payload
+from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
+from ui.studio.appearance import preview_link as pl
+from ui.studio.appearance.preview_views import VIEWS
+from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME, WIDGET_THEME_CORE_COLOR_ROLES
+
+ROOT = Path(__file__).resolve().parents[1]
+PINK, GREEN = (201, 34, 121), (24, 150, 92)
+STAGE = (1100, 620)
+
+
+def a_theme(group: tuple, card: tuple) -> dict:
+    """Default Dark with one plain colour under every group of Settings and one under every card."""
+    spec, cards = DEFAULT_DARK_SETTINGS_THEME, DEFAULT_DARK_WIDGET_THEME
+    colours = {role: cards.colors[role] for role in WIDGET_THEME_CORE_COLOR_ROLES}
+    return appearance_to_payload(AppearanceTheme(
+        "preview-test", "Preview Test",
+        SettingsScope(spec.backdrop, {**spec.colors, "panel.group.surface": Rgba(*group, 255)}, spec.shadows,
+                      spec.gradients, {}),
+        WidgetScope({**colours, "card.background": Rgba(*card, 255)}, {})))
+
+
+def share(frame, colour: tuple) -> float:
+    """How much of the picture is ``colour`` (a few levels either way: a material may lie over it)."""
+    image = frame.image
+    pixels = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4)[:, :, :3].astype(int)
+    return float((np.abs(pixels - colour).max(axis=2) <= 12).mean())
+
+
+class Preview:
+    """A link and what it said, driven by the test's own loop."""
+
+    def __init__(self, cache: Path) -> None:
+        self.link = pl.PreviewLink(pipeline_cache=cache, themes=ROOT / "themes", backend="vulkan")
+        self.frames: list = []
+        self.words: list[str] = []
+        self.link.frame.connect(self.frames.append)
+        self.link.refused.connect(lambda reason: self.words.append(f"refused: {reason}"))
+        self.link.lost.connect(lambda reason: self.words.append(f"lost: {reason}"))
+        self.link.start()
+        self.folder = Path(self.link._folder.name)
+
+    def until(self, done, seconds: float = 60.0) -> None:
+        end = time.monotonic() + seconds
+        while not done():
+            assert time.monotonic() < end, f"nothing after {seconds} s; it said {self.words}, {len(self.frames)} frames"
+            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 20)
+            time.sleep(0.002)
+
+    def show(self, view: str, page: str, size: tuple = STAGE, dpr: float = 1.0, backdrop: str = "dark"):
+        """The settled picture of a view."""
+        self.link.show(view=view, page=page, width=size[0], height=size[1], dpr=dpr, backdrop=backdrop)
+        return self.settled(lambda frame: (frame.request.view, frame.request.page, frame.request.width,
+                                           frame.request.backdrop) == (view, page, size[0], backdrop))
+
+    def settled(self, wanted=lambda frame: True):
+        def there() -> bool:
+            assert not self.words, self.words
+            return bool(self.frames) and self.frames[-1].settled and wanted(self.frames[-1])
+
+        self.until(there)
+        return self.frames[-1]
+
+    def restyle(self, payload: dict):
+        revision = self.link._sent_revision
+        self.link.set_theme(lambda: payload)
+        return self.settled(lambda frame: frame.revision > revision)
+
+    def end(self) -> None:
+        self.link.close()
+        self.until(lambda: not self.link.running, 8.0)
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([sys.argv[0]])
+
+
+@pytest.fixture(scope="module")
+def cache(tmp_path_factory):
+    return tmp_path_factory.mktemp("theme_preview_shaders")
+
+
+@pytest.fixture(scope="module")
+def preview(app, cache):
+    made = Preview(cache)
+    made.link.set_theme(lambda: a_theme(PINK, PINK))
+    yield made
+    made.end()
+
+
+@pytest.mark.parametrize("view", VIEWS, ids=lambda view: view.view_id)
+def test_every_page_fills_the_stage_it_was_asked_for_and_then_rests(preview, view):
+    seen = []
+    for page in view.pages:
+        for size in (STAGE, (900, 700)):
+            frame = preview.show(view.view_id, page.page_id, size)
+            assert (frame.image.width(), frame.image.height()) == size
+        seen.append(bytes(frame.image.constBits()))
+        assert np.frombuffer(seen[-1], np.uint8).std() > 5.0, page
+    assert len(set(seen)) == len(seen)                          # no page is another's picture
+    drawn = len(preview.frames)
+    end = time.monotonic() + 0.6
+    while time.monotonic() < end:
+        QCoreApplication.processEvents()
+        time.sleep(0.01)
+    assert len(preview.frames) == drawn
+
+
+@pytest.mark.parametrize("view, page", [("settings", "accessibility"), ("cards", "everyday")])
+def test_a_theme_change_reaches_the_drawn_pixels(preview, view, page):
+    preview.restyle(a_theme(PINK, PINK))
+    before = preview.show(view, page)
+    same = preview.restyle(a_theme(PINK, PINK))                 # the control: another revision, the same document
+    after = preview.restyle(a_theme(GREEN, GREEN))
+    assert share(before, PINK) > 0.05 and share(before, GREEN) < 0.005
+    assert share(same, PINK) == pytest.approx(share(before, PINK), abs=0.01) and share(same, GREEN) < 0.005
+    assert share(after, GREEN) == pytest.approx(share(before, PINK), abs=0.03) and share(after, PINK) < 0.005
+
+
+def test_a_surface_not_on_the_stage_takes_the_newest_theme_when_it_is_shown_again(preview):
+    preview.restyle(a_theme(PINK, PINK))
+    preview.show("settings", "accessibility")
+    preview.show("cards", "everyday")
+    preview.restyle(a_theme(GREEN, GREEN))
+    frame = preview.show("settings", "accessibility")
+    assert share(frame, GREEN) > 0.05 and share(frame, PINK) < 0.005
+
+
+def test_a_drag_ends_on_its_newest_value_and_builds_only_what_is_drawn(preview):
+    preview.show("settings", "accessibility")
+    built = []
+
+    def document(step: int):
+        def build() -> dict:
+            built.append(step)
+            return a_theme(GREEN if step == 199 else (step, 60, 200 - step), PINK)
+        return build
+
+    for step in range(200):
+        preview.link.set_theme(document(step))
+        if step % 10 == 0:
+            QCoreApplication.processEvents()
+    preview.until(lambda: built and built[-1] == 199)
+    last = preview.link._sent_revision
+    frame = preview.settled(lambda frame: frame.revision == last)
+    assert share(frame, GREEN) > 0.05
+    assert built == sorted(built) and len(built) < 60
+
+
+def test_a_screens_ratio_makes_a_sharper_picture_not_a_larger_window(preview):
+    preview.restyle(a_theme(GREEN, GREEN))
+    small, large = (preview.show("settings", "accessibility", (1500, 1000), dpr) for dpr in (1.0, 1.25))
+    assert 1.3 < share(large, GREEN) / share(small, GREEN) < 1.8          # the same window, 1.25 times as many pixels a side
+
+
+def test_nothing_is_left_of_a_closed_preview_and_nothing_of_it_was_written_elsewhere(app, cache):
+    preview = Preview(cache)
+    preview.link.set_theme(lambda: a_theme(PINK, PINK))
+    preview.show("settings", "themes")
+    folder, process = preview.folder, preview.link.pid
+    assert process > 0 and any((folder / "profile").rglob("*.json"))      # its settings are in its own folder
+    preview.end()
+    preview.until(lambda: not folder.exists(), 5.0)
+    assert preview.words == [] and preview.link._memory is None
+    QCoreApplication.processEvents()
+    preview.until(lambda: preview.link not in pl._ENDING, 2.0)
+    assert any(cache.iterdir())                                 # its compiled shaders are what the next one starts with
+
+
+def test_a_preview_that_dies_says_so_once(app, cache):
+    preview = Preview(cache)
+    preview.until(lambda: preview.link._is_ready)
+    preview.link._tree.terminate()
+    preview.until(lambda: bool(preview.words))
+    assert len(preview.words) == 1 and preview.words[0].startswith("lost: ")
+    preview.until(lambda: not preview.folder.exists(), 5.0)
+
+
+def test_at_quit_a_preview_still_starting_is_gone_at_once(app, cache):
+    preview = Preview(cache)
+    folder = preview.folder
+    preview.link.close()                                        # it never connected: no one to ask
+    pl.end_all()
+    assert not preview.link.running and not folder.exists() and preview.words == []
+
+
+def test_a_process_that_cannot_start_raises_and_leaves_nothing(app, cache, monkeypatch, tmp_path):
+    monkeypatch.setattr(pl, "host_command", lambda start: (str(tmp_path / "no such program.exe"), []))
+    link = pl.PreviewLink(pipeline_cache=cache, themes=ROOT / "themes", backend="vulkan")
+    said = []
+    link.lost.connect(said.append)
+    with pytest.raises(RuntimeError):
+        link.start()
+    assert said == [] and link._folder is None and not link.running
+
+
+def test_the_executable_is_its_own_preview_process(app, cache, monkeypatch):
+    """A frozen build has no ``python -m``: ``main.py`` answers the flag, and nothing else in it runs."""
+    import re
+
+    text = (ROOT / "main.py").read_text(encoding="utf-8")
+    assert re.search(r'THEME_PREVIEW_HOST_FLAG = "(.+?)"', text).group(1) == pl.PREVIEW_HOST_FLAG
+    monkeypatch.setattr(pl, "host_command", lambda start: (sys.executable, [str(ROOT / "main.py"), pl.PREVIEW_HOST_FLAG,
+                                                                            str(start)]))
+    preview = Preview(cache)
+    preview.link.set_theme(lambda: a_theme(PINK, PINK))
+    assert share(preview.show("settings", "accessibility"), PINK) > 0.05
+    preview.end()
