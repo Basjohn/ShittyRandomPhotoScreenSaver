@@ -97,17 +97,18 @@ void main() {
     vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.55), rb = vec4(0.55); if (street.a > 0.05) { ra = texelFetch(uReachA, pixel, 0); rb = texelFetch(uReachB, pixel, 0); }
     vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown * lit; if (whole >= first && whole < first + POUR_SPLASHES) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.7); float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
     if (part == 0 && whole < first + POUR_SPLASHES) { hide(); return; }      // the hits' crowns and the pipe's foam are ``concrete_thrown``'s
-    if (part == 0 || part == 1 && SPLASH.z > 0.0) {      // a low veil of spray, wider than it is high, gone first
+    if (SPLASH.z > 0.0 && part == 0) {      // on standing water: one crown, drawn whole by the fragment (2 + which + how far on)
+        float R = max(0.034 * strong * mix(0.8, 1.25, r.x) * scale, 1.6); vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0, to = pixelOf(foot) + vec2(corner.x * 1.7, -(corner.y + 0.6)) * R;
+        vPlace = vec3(corner, 2.0 + floor(r.y * 60.0) + clamp(t / 2.2, 0.01, 0.99)); vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0); vLight = vec4(light * 1.5, skin.w - 0.12); return; }
+    if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
-        if (SPLASH.z > 0.0 && part == 0) { float flat_ = min(wide * scale * 1.5, 16.0 * u_street_size.y / 1080.0); float thin = stroke(a - vec2(flat_, 0.0), a + vec2(flat_, 0.0), 0.55 * u_street_size.y / 1080.0); vPlace.z = 0.3; vLight = vec4(light * thin * 1.5 * max(1.0 - t, 0.0), skin.w - 0.05); return; }      // the ring it breaks, seen from the side
-        float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale * (SPLASH.z > 0.0 ? 0.5 : 1.0)); vPlace.z = 1.0;
-        vLight = vec4(light * thin * (SPLASH.z > 0.0 ? 0.15 : 0.20 / max(lit * 0.7, 1.0)) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
+        float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
+        vLight = vec4(light * thin * 0.20 / max(lit * 0.7, 1.0) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
-    float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong) * SPLASH.y, rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong) * (SPLASH.z > 0.0 ? 1.25 : 1.0);
+    float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong) * SPLASH.y, rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong) ;
     vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * mix(0.0015, 0.0060, r.y * r.y); if (p.y < foot.y) { hide(); return; }
-    if (SPLASH.z > 0.0) light *= mix(0.25, 1.0, smoothstep(4.0, 7.5, skin.w));
-    if (whole >= first && r.y < SPLASH.z) { p.xz = mix(foot.xz, p.xz, 0.22); way.xz *= 0.3; p.y = mix(foot.y, p.y, mix(0.35, 0.75, smoothstep(4.0, 9.0, skin.w))); q = foot + vec3(way.x, 0.0, way.z) * 0.012 + (p - foot) * smoothstep(0.35, 1.5, t); r.x *= 0.15; }
+    if (SPLASH.z > 0.0 && (strong < 0.9 || part > 5)) { hide(); return; }
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0009, 0.0034, r.x * r.y * r.y) * (0.75 + 0.45 * strong) * scale);
     vPlace.z = 0.3; vLight = vec4(light * thin * 1.5 * smoothstep(2.2, 1.2, t), skin.w - 0.05);
 }
@@ -127,8 +128,20 @@ layout(location = 2) in vec2 vPixel;
 layout(location = 3) flat in float vBody;
 layout(location = 0) out vec4 colour;
 layout(binding = 1) uniform sampler2D uSkin;
+float own(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.5453); }
+// A drop's crown on standing water: a torn ring round a low wall of water, jets of every height with a bead at each tip.
+float crown(vec2 q, float which, float t) {
+    vec2 p = vec2(q.x * 1.7, q.y + 0.6); float px = max(fwidth(p.x), 1e-4), up = max(t * (2.0 - t), 0.0), gone = smoothstep(2.1, 0.9, t), sum = 0.0;
+    vec2 e = vec2(p.x, p.y / 0.22); float r = length(e), front = 0.40 + 0.75 * t, turn = atan(e.y, e.x); sum += 0.55 * smoothstep(1.3 * px / 0.55, 0.0, abs(r - front) * mix(0.22, 1.0, abs(e.x) / max(r, 1e-3))) * (0.15 + 0.85 * smoothstep(0.35, 0.7, 0.5 + 0.5 * sin(turn * 3.0 + which * 7.0 + 2.0 * sin(turn * 2.0 + which)))) * gone;
+    float wall = 0.13 + 0.16 * up; sum += 0.30 * smoothstep(0.50, 0.30, abs(p.x)) * smoothstep(wall, 0.3 * wall, p.y + 0.10 * sin(p.x * 19.0 + which)) * smoothstep(-0.10, -0.02, p.y) * gone * (0.4 + 0.9 * own(floor(p.x * 9.0), which));
+    for (int i = 0; i < 7; ++i) {
+        float a = own(float(i), which), b = own(float(i) + 9.0, which), c = own(float(i) + 21.0, which), th = 6.2832 * (float(i) + 0.7 * a) / 7.0; vec2 foot = vec2(cos(th) * 0.36, -0.07 * sin(th)), tip = foot + vec2(cos(th) * (0.10 + 0.34 * c) * t, (0.12 + 0.95 * b * b) * up);
+        vec2 way = tip - foot; float on = clamp(dot(p - foot, way) / max(dot(way, way), 1e-4), 0.0, 1.0), thick = mix(0.060, 0.018, on), off = length(p - foot - way * on); sum += 0.55 * smoothstep(1.0, 0.2, off / max(thick, 0.7 * px)) * min(thick / (0.7 * px), 1.0) * mix(0.45, 1.0, on) * gone;
+        float bead = 0.030 + 0.045 * a; vec2 at = tip + vec2(0.0, 0.10 * c * t); sum += 1.1 * smoothstep(1.0, 0.3, length(p - at) / max(bead, 0.8 * px)) * min(bead / (0.8 * px), 1.0) * gone; }
+    return min(sum, 1.4);
+}
 void main() {
-    vec2 q = vPlace.xy; float soft = vPlace.z > 0.6 && vPlace.z < 0.8 ? (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * smoothstep(-1.0, -0.7, q.y) * smoothstep(1.0, 0.86, q.y) * (0.45 + 0.75 * smoothstep(0.1, 0.9, q.y)) : vPlace.z > 0.8 && vPlace.z < 0.95 ? smoothstep(1.0, 0.55, length(q)) * (0.45 + 0.75 * smoothstep(0.25, 0.85, length(q)) * smoothstep(0.7, -0.9, q.y)) : vPlace.z > 0.4 ? exp(-4.5 * dot(q, q)) * smoothstep(1.0, 0.5, length(q)) : vPlace.z > 0.2 ? smoothstep(1.0, 0.35, dot(q, q)) : (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
+    vec2 q = vPlace.xy; float soft = vPlace.z > 1.5 ? crown(q, floor(vPlace.z), 2.2 * fract(vPlace.z)) : vPlace.z > 0.6 && vPlace.z < 0.8 ? (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * smoothstep(-1.0, -0.7, q.y) * smoothstep(1.0, 0.86, q.y) * (0.45 + 0.75 * smoothstep(0.1, 0.9, q.y)) : vPlace.z > 0.8 && vPlace.z < 0.95 ? smoothstep(1.0, 0.55, length(q)) * (0.45 + 0.75 * smoothstep(0.25, 0.85, length(q)) * smoothstep(0.7, -0.9, q.y)) : vPlace.z > 0.4 ? exp(-4.5 * dot(q, q)) * smoothstep(1.0, 0.5, length(q)) : vPlace.z > 0.2 ? smoothstep(1.0, 0.35, dot(q, q)) : (1.0 - q.x * q.x) * (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
     if (soft <= 0.0) discard;
     if (texelFetch(uSkin, clamp(ivec2(vPixel), ivec2(0), textureSize(uSkin, 0) - 1), 0).w < vLight.w) discard;
     colour = vec4(vLight.rgb * soft, vBody * soft);
