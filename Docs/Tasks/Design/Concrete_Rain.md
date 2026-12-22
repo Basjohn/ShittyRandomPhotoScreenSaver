@@ -144,16 +144,29 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
 - [~] 5b. **Autumn leaves** (operator, 22 Dec; `concrete_leaves.py`): maple, oak and birch, heaped where the kerb stops
   them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
   none).
-- [ ] 6. **The music**, over six recorded songs, voices first.
+- [ ] 6. **The music**, over six recorded songs, voices first. Measured with the real runtime over seven songs (22 Dec):
+  the voice's light follows the voice at r .63 to .82, 11 to 33 ms behind; it eases to its top, so it is pinned at most
+  3.7 % of a song (11 to 19 % before). Waves 153 to 197 a minute, kicks 172 to 231, snares 161 to 191. Left: kicks and
+  snares told apart in pictures.
 - [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:
   the corner house and nine blocks behind it with cut windows, lamps with hoods, soft far lights, a cold night with
-  amber only near a lamp, spray hanging over the road, a veil of far rain, a steel pipe with one bend; all thick
-  water is the liquid body. Then light and air as one (operator: items outside the atmosphere, thin rain, a house no
-  light reaches, the left side): the house stands turned with its lit side open to the eye, the air is dark and neutral
-  and blue only round the blue lights (`cool`), rain is lit in each lamp's cone (`shafts`), the wall and pipe take one
-  amber light from the street, every slab has its own wet face, a hit has two to four rings and none on stone. Strict
-  audits, plate then own: ninth 6 and 7, tenth 6.5 and 7, eleventh 7 and 7.5 (quiet 8). It ends when the lead and a
-  strict audit are content. Evidence `.artifacts/evidence/visualizers/concrete_rain/native/20261222_liquid/`.
+  amber only near a lamp, spray hanging over the road, a veil of far rain, a steel pipe with one bend; all thick water
+  is the liquid body. Then light and air as one (operator: items outside the atmosphere, thin rain, a house no light
+  reaches, the left side): the house stands turned with its lit side open to the eye, the air is dark and neutral and
+  blue only round the blue lights (`cool`), rain is lit in each lamp's cone (`shafts`), the wall and pipe take one amber
+  light from the street, every slab has its own wet face, a hit has two to four rings and none on stone. Strict audits,
+  plate then own: ninth 6 and 7, tenth 6.5 and 7, eleventh 7 and 7.5 (quiet 8). Rounds of 22 Dec evening, on the
+  operator's eye: the pour runs to the kerb in arms with stone between and foam only under them; the left pier is
+  weathered granite. **One long house** at the plate's angle, no blocks behind it on the left, of the pier's own granite
+  (`grit`, `bare`) coarser for its distance, soaked and dark; its windows by `windowAt` and `litAt`. The **crossing**
+  runs from our kerb to that front; the snare's rows lie on its stripes. The **pole** is a plain dark pipe with torn
+  pale bands, crusted and rusting, a cold edge and a beaded warm one, and stands in its own reflection. **Distance**
+  (`concrete_water.py`): a lens blur by depth from 15 m on (5 px at the house, 16 px at 90 m, at 1440p), bright cores
+  blurred apart so a lamp stays compact; the falling water bends only what lies past 36 m (a bent house read as wobbly,
+  22 Dec); mist in four banks between the rows (`banks`). An edge pixel keeps one side's depth and both sides' light, so
+  the blur asks the nearest depth round each tap; without that every lamp had outlines round it. Audits, plate then own:
+  fifteenth 7.5 and 8, sixteenth 7.5 and 8. It ends when the lead and a strict audit are content. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_liquid/`.
 - [ ] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind; before
   step 7 and before the alley's own passes are final). Nothing writes motion yet. The contract is Extruded Bubble's
   (`rendering/native/extruded_bubble_upscale.py`): colour, depth and an RGBA16F motion target at two thirds a side, a
@@ -165,6 +178,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     such things ghosted and lost their grain in Extruded Bubble.
   - **Open:** what glints on the water moves without its surface moving. Try it without motion of its own first, then
     judge ghosting at the voice's waves and the hits' rings by eye.
+  - Cost of standing at 4K before it: 5.2 ms (budget 2.5), of which all water shading 2.95, veil .6, air .5, spray .4;
+    1440p now 3.0 ms.
   - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
     and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
 - [ ] 6c. **The alley** (Preset 2), same way, same bar.
