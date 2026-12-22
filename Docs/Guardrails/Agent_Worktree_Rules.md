@@ -17,9 +17,10 @@ that never started.
 - Python: `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\.venv\Scripts\python.exe` (the main checkout's venv; run
   your worktree's files with it; a probe script puts the worktree root on `sys.path` first and has an
   `if __name__ == "__main__":` guard).
-- Before any test or render that loads Qt resources, copy `ui/resources/assets.rcc` and
-  `ui/resources/onboarding_assets.rcc` from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\ui\resources\` into your
-  worktree's `ui/resources/` (ignored by git; two plain `cp` calls).
+- Before any test or render, run `tools/worktree_prepare.py` once from your worktree (with the Python above). A fresh
+  worktree has no Qt resource packs, recordings or native module: the script builds the packs, hard-links the recordings
+  and copies the main checkout's native module when your `native/core` tree is the one it was built from. Never copy or
+  link these by hand, and never make a junction (its own header says what a junction cost).
 - Off-screen rendering of real pixels: offscreen QPA with `QT_QPA_FONTDIR=C:/Windows/Fonts`, or the hidden product host
   the existing capture tools use (`tools/` has harnesses for almost everything: read `Docs/Reference/Harness_Index.md`
   before writing a new one). A hidden host must call the product's Quick graphics configuration.

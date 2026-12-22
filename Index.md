@@ -27,8 +27,9 @@
   proposed pause presentation from widget replacement and records the viewport-regression evidence. [Pause, overlay
   controls and hidden work](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md) (operator, 11 Dec) owns the one pause
   owner, PAUSED's resource work, the overlay control glyphs, the PAUSED indicator's look, Accessibility PAUSE with
-  AUTO-PAUSE and the widget work under the fullscreen Visualizer (plan steps 13 and 11); [Minimize's
-options](Docs/Future_Work/Minimize_Options.md) hold the parked Minimize glyph until SMP needs it. [Widget theme/card
+  AUTO-PAUSE and the widget work under the fullscreen Visualizer (built; the glyphs' remainder is in
+  [QoL](Docs/Tasks/QoL.md)); [Minimize's
+  options](Docs/Future_Work/Minimize_Options.md) hold the parked Minimize glyph until SMP needs it. [Widget theme/card
   boundary](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-fade-ownership-and-widget-theme-boundary-6-dec) maps
   retained theme inputs and their remaining fade proof. [Remaining D1 validation](Docs/Tasks/Validation.md) and [release
   gates](Docs/Tasks/Watchlist.md) cover residual proof.
@@ -115,7 +116,7 @@ handbook do.
 | Moving tools and the in-process suite onto the Vulkan hidden host (recipe, rules, done means) | `Docs/Guides/Vulkan_Tool_Migration.md` |
 | Linux: run/install/build/test, profile install identities/migration, shared-payload DEB/AppImage assembly and Debian WSL2 how-to / live native port, package checklist and gaps / Windows continuity and isolation rules | `Docs/Guides/Linux_Guide.md` (install §2, build §7, private media services §8, package staging and format verification, WSL §10) / `Linux_Plan.md` §2 / `Docs/Guardrails/Linux_Compatibility.md`; global sequence: none (Linux is no global gate); `core/platform_paths.py`; source/environment findings: `Docs/Future_Work/Linux_Native_Core_Investigation.md` |
 | R151 Steam cache publication and Settings UTC: focused Windows gate accepted, full rerun not requested | `Docs/Historical_Bugs/R-151_Steam_Cache_Windows_Publication_Race_And_Python314_Timestamps.md` |
-| R149 Python 3.14 full-test failures, Steam cache WinError 32, NumPy BLAS introspection and 35-minute runtime review | `Docs/Contracts.md` |
+| R149 Python 3.14 full-test failures (its diary is retired; the lasting mechanisms are R-150 and R-151) | [Python 3.14 cutover](Docs/Guides/Python314_Cutover.md), [Historical Bugs](Docs/Historical_Bugs.md) |
 | R134–R145 dual-display collapse, reboot-dependent recovery and pre/post performance/cache/handles investigation | `Docs/Historical_Bugs/R-134_to_R-145_Dual_Display_Reboot_Recovery.md` |
 | Python 3.14 toolchain and the frozen-product workers (builds run through the GitHub workflows) | `Docs/Guides/Python314_Cutover.md`; `Docs/Guides/GitHub_Remote_Build.md` |
 | durable product / architecture | `Spec.md` |
@@ -152,7 +153,7 @@ handbook do.
 | native Bubble replay, fade and component diagnostics / optimization evidence limits | `Docs/Guides/Native_Bubble_Diagnostics.md`; `Docs/Guides/Native_Parity_And_Timing_Proof.md` |
 | native Bubble owner parity: reproduced residual, component controls, statistics and eliminated explanations | `Docs/Future_Work/Native_Bubble_Parity_Investigation.md` |
 | native core history (not instructions): the P1 spike, the P3 decisions' evidence and rejected alternatives, the Vulkan audit's figures | `Docs/Historical_Work/Native_Core_P1_Spike.md`, `Native_Core_P3_Decisions_History.md`, `Native_Core_Vulkan_Audit.md` |
-| the native core module `_srpss_native_core` (what it holds, its ABI (`EXPECTED_ABI` in `rendering/native/loader.py`), mesh-shader readiness in the device facts, device-loss recovery and its rounds in `native/core/python/device_loss_check.py`, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer, plus each ported mode's program, shader and value modules); `Docs/Tasks/NativeCore.md` |
+| the native core module `_srpss_native_core` (what it holds, its ABI (`EXPECTED_ABI` in `rendering/native/loader.py`), mesh shaders where the device has them, device-loss recovery and its rounds in `native/core/python/device_loss_check.py`, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer, plus each ported mode's program, shader and value modules); `Docs/Tasks/NativeCore.md` |
 | the Visualizer's native route (every mode draws through it: per-mode settings, program variants, resources, held history and overflow), and its offscreen capture (`NativeFrameCapture`) | `rendering/quick/visualizer/native_route.py`; `rendering/quick/visualizer/native_capture.py`; `Docs/Guides/Native_Port_Playbook.md` |
 | per-mode native record schemas and shader packs (Extruded Bubble, Extruded Spectrum, Neon Lake, Sphere, Concrete Rain; bake or check the packs) | `core/visualizer_engine/*_native_schema.py`; `tools/eb_native_shaders.py`, `tools/es_native_shaders.py`, `tools/neon_native_shaders.py`, `tools/sphere_native_shaders.py`, `tools/concrete_rain_native_shaders.py`; `Docs/Reference/Tooling.md` |
 | graphics backend: the start-up fallback (Vulkan start fails, OpenGL next start, never mid-run), the Settings → Display → Graphics Backend row on `display.render_backend_mode` | `rendering/quick/bootstrap.py`; `core/settings/render_backend.py`; `ui/tabs/display_tab.py`; `Spec.md` → Accepted runtime presentation; `Docs/Tasks/NativeModes.md` |
@@ -209,7 +210,7 @@ handbook do.
 | Neon Lake (`shockwave_grid`) framing, terrain authoring, editable experiments, Custom selection migration and renderer | `Docs/Reference/Neon_Lake_Basin.md`; `Docs/Reference/Naming.md` (its `shockwave_grid_*`, `shockwave_*` and `neon_*` owners); concrete recurrences only enter `Docs/Tasks/Lake.md` |
 | Spline Curve (`devcurve`; classes are named `DevCurve*`): solver, frame runtime, renderer, Studio and Settings | `Docs/Reference/Visualizer_Reference.md`; `widgets/spotify_visualizer/devcurve_runtime.py`, `widgets/spotify_visualizer/devcurve_frame_runtime.py`, `ui/studio/devcurve_adapter.py`; owner map in `Docs/Reference/Naming.md` |
 | Waveform Ribbon's cloth, folds, key light, full orbit and reflected cloth: controls and owners | `Docs/Reference/Visualizer_Reference.md` → 16D; `Docs/Tasks/Design/N4_h_Shadows.md` |
-| Concrete Rain (`concrete_rain`): kept street, record, camera, Studio; what it must be and the order of its work | `Docs/Reference/Visualizer_Reference.md` → 16E; `Docs/Tasks/Design/Concrete_Rain.md` |
+| Concrete Rain (`concrete_rain`): kept street, record, camera, Studio; what it must be and the order of its work | `Docs/Reference/Visualizer_Reference.md` → 16F; `Docs/Tasks/Design/Concrete_Rain.md` |
 | Oscilloscope (`oscilloscope`; keys `osc_` and `oscilloscope_`): captured-PCM line, reaction, Studio and Settings | `Docs/Reference/Visualizer_Reference.md`; `widgets/spotify_visualizer/oscilloscope_frame_runtime.py`, `ui/studio/oscilloscope_adapter.py`; owner map in `Docs/Reference/Naming.md` |
 | transitions and material surfaces (accepted work; new graphics decomposition) | `Docs/Reference/Transitions.md`; `Docs/Guides/Transition_Change_Checklist.md` |
 | Accepted original Bubble Settings/replay and musical response reference | `Docs/Reference/Visualizer_Reference.md` → Settings declarations; `Docs/Reference/Harness_Index.md`; `Spec.md` |

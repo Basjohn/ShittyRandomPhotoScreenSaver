@@ -109,7 +109,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ### Architecture checklist
 
-- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder and AC-14 to AC-16 are boxes in
+- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder, AC-14 and AC-16 are boxes in
   [Hygiene](Docs/Tasks/Hygiene.md). Nothing else in it is admitted until it appears here.
 
 ### Packaging

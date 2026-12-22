@@ -219,7 +219,7 @@ rules check and the compaction line now spend no model tokens and deny nothing.
    tools/worktree_prepare.py` from the worktree: the harness makes the worktree without git's `post-checkout` hook, so
    it has no recordings or native module until then (19 Dec: an agent copied the module by hand, the recordings
    unlinked; the same script then prepared it at once).
-   The plan's Resume here names the work as in flight, never the agent id or model (`tools/agent_handover.py` lists
+   The item's own plan box names the work as in flight, never the agent id or model (`tools/agent_handover.py` lists
    the worktrees).
 4. **While it runs:** do not poll. If it seems stuck, `tools/agent_handover.py <worktree>` shows its journal,
    commits and live processes.
@@ -457,7 +457,9 @@ defaults, the installer script) are committed and pushed at once, silently.
   interesting its root cause. A non-blocking residual on an accepted or low-priority mode never gets a slot, an agent
   or a build (21 Nov: chasing Spline Curve's residual cost a Medium slot, two builds and a core change re-proved on
   every mode). Weigh a fix's blast radius against its priority.
-- **Compaction by size: about 400k tokens** (operator, 6 Dec: "Set your context to 400k/40"; it replaces 27 Nov's
+- **Compaction by size: about 400k tokens, 500k for Opus 5.5** (operator, 6 Dec: "Set your context to 400k/40"; the
+  500k is the operator's of 16 Dec, for the lead and any Opus helper, a per-model entry in the same user settings that
+  overrides the general one; the global `CLAUDE.md` states both. The 400k replaces 27 Nov's
   250k, which replaced 60/70 % of the window). Over 76 agents (17-27 Nov), 76 % of weighted spend was cache re-reads:
   every turn re-reads the whole context, and agents ran at 400k on average and peaked at 650-780k under the 70 %
   override on a 1M window. The operator's user settings set `"autoCompactWindow": 400000`, shared with agents (11 Dec;
@@ -466,7 +468,7 @@ defaults, the installer script) are committed and pushed at once, silently.
   it passes about 400k uncompacted, the setting is not honoured and the lead asks the operator to compact. An agent
   close to completion is left to finish instead, and an agent that will not
   be used again is never compacted. Journals, the plan and evidence on disk carry what compaction drops; keep the
-  plan's resume box current.
+  item's plan box current.
 - **Turns per brief, not context size** (lead, 28 Nov, operator's question "is rebuilding context worse?"; 29
   agents, 122M weighted tokens, script over the subagent transcripts). A fresh successor rebuilds its context for
   120-135k (1-3 % of its own spend). The 41 compactions cost 5.9 % directly, plus 305 re-reads of files already read
@@ -495,7 +497,7 @@ defaults, the installer script) are committed and pushed at once, silently.
   This refines "related work continues" below; it does not replace it.
 - **Related work continues; unrelated work starts fresh.** An agent's every turn re-reads its whole context. Next work
   that builds on what an agent already holds (its branch, its findings, the proof of its own change) goes to that agent
-  by `SendMessage`; it compacts itself by size (about 400k tokens, section 7a). Unrelated work gets a fresh agent with a
+  by `SendMessage`; it compacts itself by size (section 7a). Unrelated work gets a fresh agent with a
   short brief (section 3), never a resumed one carrying another item's context. Interim "waiting" notices need no reply;
   follow-ups go only when they change what the agent does.
 - **Proofs after acceptance are regression guards.** A core change re-proves only the modes it is likely to touch;
@@ -520,16 +522,20 @@ defaults, the installer script) are committed and pushed at once, silently.
 
 Added 12 Nov 2026 with the native core's direction (`Docs/Future_Work/Native_Core_P3_Decisions.md`, D5 to D11).
 
+**The port is finished and Vulkan is the product's default.** The lines below on both backends, the twin on the other
+backend, the flip and the two tracks bind only a change to something OpenGL still draws. New work is Vulkan only, with
+no OpenGL version, proof or cost figure ([Vulkan first](../Guardrails.md#non-negotiable-boundaries), operator, 17 Dec).
+An agent still never shows a window.
+
 - **Compiling the native module goes through GitHub workflows** (operator, 12 Nov 2026: "you are allowed to
   build as long as you use github workflows to do it. This is authoritive."). The audit proposed that agents
   compile the module in their own worktrees with the scripted CMake step; that is *not* in force: no local
   compile exception is added to `Docs/Guardrails/Agent_Worktree_Rules.md` without the operator's explicit yes.
   A C++ slice's module is compiled by a GitHub workflow for a pushed ref (`.github/workflows/native-module.yml`,
   built in N0.9 on 12 Nov; the harness proofs N0.6 and N0.7 ran through it). The artefact is downloaded into the
-  worktree (`Docs/Guides/GitHub_Remote_Build.md`, "The native modules"). The lead pushes the agent's branch and
-  runs `tools/build_runner.py --mode github --run` from that worktree:
-  - `--select native_spike` for a harness slice, landing in `release\native_spike\`;
-  - `--select native_module` for the product's native core `native/core`, landing in `release\native_module\`.
+  worktree (`Docs/Guides/GitHub_Remote_Build.md`, "The native core module"). The lead pushes the agent's branch and
+  runs `tools/build_runner.py --mode github --run --select native_module` from that worktree: the product's native
+  core `native/core`, landing in `release\native_module\`.
 
   Agents never start a build, remote included. The lead's frozen products and installer payloads go through
   GitHub; the operator may compile locally (including the installer, since no installer is compiled on GitHub).
@@ -561,7 +567,7 @@ Added 12 Nov 2026 with the native core's direction (`Docs/Future_Work/Native_Cor
 
 ### 8a. P1 spike build retirement (16 Nov 2026)
 
-The `native_spike` selection described above is retired. Build the product core only with
+The `native_spike` selection is retired. Build the product core only with
 `tools/build_runner.py --mode github --run --select native_module`; the workflow accepts `native/core` only.
 `native/spike_p1/` remains historical source evidence. Its useful remaining device/translucency proof now belongs to
 `native/core/python/host_check.py` and `composite_check.py`; the maintained commands and visible-proof limits are in
