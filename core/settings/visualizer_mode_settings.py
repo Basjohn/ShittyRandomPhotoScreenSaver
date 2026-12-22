@@ -950,6 +950,10 @@ _SHOCKWAVE_GRID = ModeSettings(
                "How high musical waves lift the water surface.", bucket="waves"),
         Slider("shockwave_grid_wave_speed", "Wave Speed:", 0.0, 1.0,
                "How fast musical waves propagate across the water.", bucket="waves"),
+        Slider("shockwave_grid_water_swell", "Water Swell:", 0.0, 1.0,
+               "A sea that runs in from the far shore and rises with the music: calm in quiet passages, high in loud "
+               "ones, roughened by the voice, each hit sending rings across it. It takes the place of Wave Height's "
+               "lone waves. 0 turns it off.", bucket="waves"),
         Slider("shockwave_grid_water_detail", "Water Detail:", 0.0, 1.0,
                "Small surface details on the lake, separate from musical wave height.", bucket="waves"),
         Slider("shockwave_grid_water_lines", "Water Lines:", 0.0, 1.0,

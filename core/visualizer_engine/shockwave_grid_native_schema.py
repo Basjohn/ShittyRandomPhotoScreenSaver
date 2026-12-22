@@ -29,7 +29,7 @@ from core.visualizer_engine.native_schema import (
 from core.visualizer_engine.packet_abi import MODE_CODES
 
 MODE_ID = "shockwave_grid"
-VERSION = 6
+VERSION = 7
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -68,7 +68,8 @@ EVENT_CAPACITY = _event_capacity()
 RECORD_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("events", "f32", EVENT_CAPACITY), ("events_floats", "u32", 1),
     ("drawn", "u32", 1), ("reflections", "u32", 1),
-    ("shaft_on", "u32", 1), ("rays_u_light", "f64", 2), ("u_shaft_colour", "f64", 3), ("growth_ground", "u32", 1),
+    ("shaft_on", "u32", 1), ("rays_u_light", "f64", 2), ("u_shaft_colour", "f64", 3), ("rays_u_fan", "f64x4", 1),
+    ("rays_u_beams", "f64", 3), ("growth_ground", "u32", 1),
     ("sky_map", "u32", 1), ("shore_ground", "u32", 1),
     *((name, "u32", 1) for name in _FIELD_COUNTS), ("u_field_rain", "f64x4", 1), ("u_field_hits", "f64", 4 * HITS),
 )

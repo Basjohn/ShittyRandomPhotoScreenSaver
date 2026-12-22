@@ -18,6 +18,7 @@ from rendering.gl_programs import surface_field as field_text
 from rendering.gl_programs.neon_celestial import NEON_SKY_MAP_GLSL
 from rendering.gl_programs.neon_lake_basin_program import FAR_PLANE, NEON_SAMPLERS, SHOCKWAVE_DEPTH, WATER_PEAK, _POSE
 from rendering.gl_programs.neon_struck_water import FIELD
+from rendering.gl_programs.neon_swell import SWELL_GLSL
 from rendering.gl_programs.portable import AsWritten, portable_program
 from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_EVENTS, SHOCKWAVE_HALF_WIDTH, SHOCKWAVE_WAVE_GLSL
 
@@ -74,10 +75,12 @@ vec4 overWater(vec3 p) {
 }
 """
 #: How high the lake itself stands at a place, out on the open water (``basinSurface``): what meets it there stands on it.
-_LAKE = SHOCKWAVE_EVENTS.glsl(3) + SHOCKWAVE_WAVE_GLSL + f"""
+_LAKE = SHOCKWAVE_EVENTS.glsl(3) + SHOCKWAVE_WAVE_GLSL + SWELL_GLSL + f"""
 uniform float uWaterDetail;
 float lakeAt(vec2 p) {{
-    return {WATER_PEAK:.6f} * tanh(shockwaveHeight(p).x / {WATER_PEAK:.6f}) + 0.0025 * uWaterDetail * sin(15.0 * p.x + 18.0 * p.y + 0.4 * uTime);
+    float wave = shockwaveHeight(p).x;
+    if (uSwell.w > 0.0) wave = wave * (1.0 - uSwell.w) + basinSwell(p, 0.0, uTime).x;
+    return {WATER_PEAK:.6f} * tanh(wave / {WATER_PEAK:.6f}) + 0.0025 * uWaterDetail * sin(15.0 * p.x + 18.0 * p.y + 0.4 * uTime);
 }}
 """
 #: One standing strike and the shape it was dealt: its kind, its tallest, its life, its lean, its own numbers.

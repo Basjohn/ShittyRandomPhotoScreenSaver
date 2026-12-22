@@ -82,7 +82,7 @@ LAYOUT = Layout(PREFIX, (
             Group("Water Colour", ("water_color", "line_color", "crest_color"), "colour"),
             Group("Reflections", ("water_reflection", "water_shine", "water_glint"), "floor"))),
         Panel("Waves", "wave", "Height, speed and flow", (
-            "wave_height", "wave_speed", "water_reaction", "scroll", "idle", "water_detail", "water_lines")),
+            "wave_height", "wave_speed", "water_swell", "water_reaction", "scroll", "idle", "water_detail", "water_lines")),
         Panel("Rain", "drop", "Rain, its rings and splashes", (
             "rain", "rain_drop", "rain_reaction", "rain_splashes")),
         Panel("Glow", "sparkle", "Surface, ridge and shore glow", (

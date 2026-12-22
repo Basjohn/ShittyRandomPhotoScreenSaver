@@ -95,6 +95,23 @@ def bind_wave(values, parameters, mode_state, half_width) -> None:
         float(mode_state.animation_time), half_width))
 
 
+#: How high Idle Swell keeps the sea where the music raises none (Water Swell on).
+SWELL_IDLE = 0.12
+#: The Water Swell from which the lake's lone rings and idle ridge have wholly given way to it.
+SWELL_WHOLE = 0.3
+
+
+def bind_swell(values, parameters, mode_state, half_width) -> None:
+    """Water Swell (``basinSwell``): the sea and the chop at the amount, how far they are the lake's water, the rings."""
+    amount = max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_water_swell"))))
+    swell = mode_state.water_swell
+    rings = swell.rings if amount > 0.0 else ()
+    idle = SWELL_IDLE * max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_idle"))))
+    values["uSwell"] = (amount * (swell.sea + idle * (1.0 - swell.sea)), amount * swell.chop, float(len(rings)),
+                        min(1.0, amount / SWELL_WHOLE))
+    values["uSwellRings"] = tuple((x * half_width, z, age, amount * strength) for x, z, age, strength in rings)
+
+
 def bind_reaction(values, parameters, mode_state, terrain) -> None:
     """Terrain Reaction for a program sampling the land height: amounts, lane drives, phase, the
     shaper's baked elevation tables, and Growth / Indents with their drives (strength 0 turns the

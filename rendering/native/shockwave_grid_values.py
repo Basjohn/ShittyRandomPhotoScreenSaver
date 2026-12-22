@@ -40,15 +40,16 @@ _REACTION_STATE = frozenset({"uReaction", "uReactionBands", "uReactionPhase", "u
 STATE_MEMBERS: dict[str, frozenset] = {
     "basin": _POSE | _CELESTIAL_TIME | _REACTION_STATE | {
         "uIdle", "uBarCount", "uBars", "uScroll", "uGlintLight", "uWaterReact", "uTime",
-        "uTraceCount", "uTraceHeads", "uTraceDepths"},
+        "uTraceCount", "uTraceHeads", "uTraceDepths", "uSwell", "uSwellRings"},
     "skyline": _POSE | _REACTION_STATE | {"uMidband"},
-    "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells",
-                                        "uShaftDrift"},
+    "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells"},
 }
 #: How fast Separate Beams come and go: a new set of them every 22 s, each easing into the next.
 SHAFT_DRIFT = 0.045
 #: How the rays fall off with their way from the light at full Separate Beams (``uThrow``; 1: the plain mean of the way).
 BEAM_THROW = 0.55
+#: Where an eclipse's rays run out from: this far from its middle toward its lit side, and along its long rays, in radii.
+ECLIPSE_LIGHT = (0.45, 0.30)
 _NUMBERS = {"float": 1, "int": 1, "uint": 1, "bool": 1, "vec2": 2, "vec3": 3, "vec4": 4, "mat3": 9, "mat4": 16}
 _INTEGER = ("int", "uint", "bool")
 
@@ -255,14 +256,14 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     sky["uBeatStarCount"] = len(bursts)
     sky["uBeatStarCells"] = _padded((v for item in bursts for v in item), _array_numbers("sky", "uBeatStarCells"))
     sky["uShaftSpread"] = float(parameter(parameters, "shockwave_grid_sun_rays_spread"))
-    sky["uShaftBeams"] = float(parameter(parameters, "shockwave_grid_sun_rays_beams"))
-    sky["uShaftDrift"] = SHAFT_DRIFT * float(state.animation_time) if sky["uShaftBeams"] > 0.0 else 0.0
 
     bind_view(basin)
     ng.bind_celestial(basin, parameters, half_width, state.animation_time, view, state.sky_drift_time)
     basin["uHalfWidth"] = half_width
     basin["uEventCount"] = len(terms["events"])
     ng.bind_wave(basin, parameters, state, half_width)
+    ng.bind_swell(basin, parameters, state, half_width)
+    basin["uSwellRings"] = _padded((v for ring in basin["uSwellRings"] for v in ring), _array_numbers("basin", "uSwellRings"))
     basin["uHorizon"] = SHOCKWAVE_MAX_RIDGE * float(parameter(parameters, "shockwave_grid_horizon"))
     basin["uBarCount"] = terms["count"]
     basin["uBars"] = _padded(terms["levels"], _array_numbers("basin", "uBars"))
@@ -339,33 +340,71 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
 EVENT_FLOATS = 4
 
 
-def _shaft(parameters, terms: dict, geometry: dict) -> dict[str, Any]:
+def _shaft(parameters, terms: dict, geometry: dict, animation_time: float) -> dict[str, Any]:
     """The shaft light (``_shaft_light``): on while the rays are admitted and the body in front of the camera; its
     place in the scene's uv (``rays_u_light``: the item point through the frame's matrix into the content's pixels,
     over the scene target's bucketed allocation, as ``SceneTarget._apply_shafts``; the content at its bottom rows,
     the uv's rows top-down) and
-    its colour times strength (the composite's ``u_shaft_colour``; zero while off). While off the rays' passes draw
+    its colour times strength (the composite's ``u_shaft_colour``; zero while off), and the beams' part in the picture
+    (``rays_u_fan``, ``rays_u_beams``: ``neon_rays``). While off the rays' passes draw
     nothing, but each still opens its run, and a target's first run of every record clears it (``ModeContent::recordPasses``
     in ``native/core/src/mode_content.cpp``: the clear draw on Vulkan, the pass's clear on OpenGL; ``drawPass`` alone
     honours ``when``), so the composite
     reads a zeroed ``shafts_a``, never memory nothing wrote, even on a level made this record (checkpoint audit 13 F1,
     29 Nov: no NaN × 0)."""
+    from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
     light = ng._shaft_light(parameters, terms["view"], terms["body"][0]) if ng._rays_admitted(parameters) else None
     if light is None:
-        return {"shaft_on": 0, "rays_u_light": (0.0, 0.0), "u_shaft_colour": (0.0, 0.0, 0.0)}
+        return {"shaft_on": 0, "rays_u_light": (0.0, 0.0), "u_shaft_colour": (0.0, 0.0, 0.0), "rays_u_fan": (0.0,) * 4,
+                "rays_u_beams": (0.0,) * 3}
     m = geometry["matrix"]
-    ix, iy = light.item_point
-    clip = [m[row] * ix + m[4 + row] * iy + m[12 + row] for row in range(4)]
-    w = clip[3] if clip[3] else 1.0
     vx, vy, vw, vh = geometry["viewport"]
     x, y = geometry["origin"]
     width, height = geometry["allocation"]
-    px = vx - x + (clip[0] / w + 1.0) * 0.5 * vw
-    py = vy - y + (clip[1] / w + 1.0) * 0.5 * vh
+
+    def target_pixel(ix, iy):
+        clip = [m[row] * ix + m[4 + row] * iy + m[12 + row] for row in range(4)]
+        w = clip[3] if clip[3] else 1.0
+        return vx - x + (clip[0] / w + 1.0) * 0.5 * vw, vy - y + (clip[1] / w + 1.0) * 0.5 * vh
+
+    px, py = target_pixel(*light.item_point)
+    lean, way = _lit_way(parameters)
+    toward = target_pixel(light.item_point[0] + way[0], light.item_point[1] + way[1])
+    across = max(math.hypot(toward[0] - px, toward[1] - py), 1e-6)
+    lit = ((toward[0] - px) / across, (py - toward[1]) / across)
+    if lean > 0.0:
+        # An eclipse's rays come from its lit limb, not from the middle of its dark face.
+        off, radius = math.hypot(lit[0], 1.0), _body_radius(terms) * vh
+        px += radius * (ECLIPSE_LIGHT[0] * lit[0] - ECLIPSE_LIGHT[1] * lit[0] / off)
+        py -= radius * (ECLIPSE_LIGHT[0] * lit[1] + ECLIPSE_LIGHT[1] / off)
+    beams = float(parameter(parameters, "shockwave_grid_sun_rays_beams"))
     return {"shaft_on": 1, "rays_u_light": (float(px / width), float(1.0 - py / height)),
-            "u_shaft_colour": tuple(float(v) for v in light.colour)}
+            "u_shaft_colour": tuple(float(v) for v in light.colour),
+            "rays_u_fan": (*lit, lean, _body_radius(terms)),
+            "rays_u_beams": (beams, SHAFT_DRIFT * float(animation_time) if beams > 0.0 else 0.0, float(height / vh))}
+
+
+def _lit_way(parameters) -> tuple[float, tuple[float, float]]:
+    """How far the rays keep to the body's lit side (an eclipsed Moon's alone do), and where that side lies in the picture
+    (right, down), as ``basinMoonLitWay`` turns it."""
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    eclipse = (str(parameter(parameters, "shockwave_grid_sun_mode")) == "Moon"
+               and str(parameter(parameters, "shockwave_grid_moon_style")) == "Eclipse")
+    tilt = math.radians(float(parameter(parameters, "shockwave_grid_moon_tilt")))
+    side = 1.0 if float(parameter(parameters, "shockwave_grid_moon_phase")) <= 0.5 else -1.0
+    return float(eclipse), (side * math.cos(tilt), math.sin(tilt))
+
+
+def _body_radius(terms: dict) -> float:
+    """The Sun or Moon's radius in heights of the picture, as ``basinBodyRay`` draws it."""
+    (centre, size), view = terms["body"], terms["view"]
+    way = tuple(c - e for c, e in zip(centre, view.eye))
+    distance = math.sqrt(sum(v * v for v in way))
+    off = max(-sum(v * b for v, b in zip(way, view.back)) / max(distance, 1e-6), 0.05)
+    return 0.5 * size / max(distance, 1e-6) / (view.tan[1] * off * math.sqrt(off))
 
 
 def shaft_reach(parameters) -> float:
@@ -516,7 +555,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[
     rows = SHOCKWAVE_EVENTS.pack(terms["events"] or [{"age": 0.0, "x": 0.0, "z": 0.0, "strength": 0.0}])
     field = geometry["field"]
     drawn = int(float(presentation.content_fade) > 0.0 and field[2] > 0.0 and field[3] > 0.0)
-    shaft = _shaft(parameters, terms, geometry)
+    shaft = _shaft(parameters, terms, geometry, logical.mode_state.animation_time)
     shaft["shaft_on"] = int(drawn and shaft["shaft_on"])
     fields: dict[str, Any] = {
         "events": bytes(rows), "events_floats": len(rows) // 4, "drawn": drawn,

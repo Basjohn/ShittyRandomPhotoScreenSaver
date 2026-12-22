@@ -6161,6 +6161,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'shockwave_grid_water_line_glow_color': [120, 230, 255, 0],
                                     'shockwave_grid_water_reflection': 0.55,
                                     'shockwave_grid_water_shine': 0.6,
+                                    'shockwave_grid_water_swell': 0.0,
                                     'shockwave_grid_rain': 0.0,
                                     'shockwave_grid_rain_drop': 0.5,
                                     'shockwave_grid_rain_reaction': 0.7,

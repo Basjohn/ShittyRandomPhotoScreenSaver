@@ -125,9 +125,9 @@ def _block_names(program: str) -> frozenset:
 
 def _layout(program: str):
     if program == RAYS_PROGRAM:
-        from rendering.gl_programs.scene3d_shafts import GATHER_BLOCK as _GATHER_BLOCK
+        from rendering.gl_programs.neon_rays import NEON_RAYS_BLOCK
 
-        return _GATHER_BLOCK
+        return NEON_RAYS_BLOCK          # the last gather's: the first's members are among them
     from rendering.native.shockwave_grid_values import block_layout
 
     return block_layout(program)
@@ -299,12 +299,8 @@ def _rays_files() -> dict[str, str]:
     from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
     from rendering.gl_programs.scene3d_shafts import DOWNSAMPLE_FRAGMENT as _DOWNSAMPLE_FRAGMENT
     from rendering.gl_programs.scene3d_shafts import GATHER_FRAGMENT as _GATHER_FRAGMENT
-    from rendering.gl_programs.scene3d_shafts import SHAFT_TAPS
+    from rendering.gl_programs.neon_rays import NEON_RAYS_FRAGMENT
 
-    # The second gather goes over one step of the first (``fine_reach``).
-    fine = _replaced(_GATHER_FRAGMENT, f"1.0 / {SHAFT_TAPS}.0)", f"1.0 / {SHAFT_TAPS * SHAFT_TAPS}.0)")
-    fine = _replaced(fine, "void main() {", "layout(binding = 1) uniform sampler2D uStanding;\nvoid main() {")
-    fine = _replaced(fine, "vec4(sum / all,", "vec4(sum / all * clamp(1.0 + textureLod(uStanding, vUv, 0.0).r, 0.0, 1.0),")
     return {"neon_rays.vert": FULLSCREEN_VERTEX_SOURCE,
             # A dark body before the light is below -1 there, by the light behind it (``basinShaftSource``): its rays
             # start behind it, and none falls on its face.
@@ -312,8 +308,8 @@ def _rays_files() -> dict[str, str]:
                                                    "max(texture(uSource, vUv).r, -1.0 - texture(uSource, vUv).r)"),
             rays_pack_name("rays_wide"): _instanced(_renamed(_GATHER_FRAGMENT, RAYS_PROGRAM, "the shafts' gather"),
                                                     RAYS_PROGRAM),
-            rays_pack_name("rays_fine"): _instanced(_renamed(fine, RAYS_PROGRAM, "the shafts' fine gather (one "
-                                                             "step of the first)"), RAYS_PROGRAM)}
+            rays_pack_name("rays_fine"): _instanced(_renamed(NEON_RAYS_FRAGMENT, RAYS_PROGRAM, "the shafts' fine gather "
+                                                             "(one step of the first) and their beams"), RAYS_PROGRAM)}
 
 
 def _rain_files() -> dict[str, str]:

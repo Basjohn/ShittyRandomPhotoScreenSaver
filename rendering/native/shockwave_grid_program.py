@@ -6,8 +6,9 @@ packs (``shockwave_grid_shaders``).
 In the renderer's order, into one scene target (colour; the emission while Glow is above 0; the shafts' source while
 the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Python's early return):
 
-1. **Depth prepass** (Sky or Sun on): the basin's depth alone, a hair behind the land
-   (``shockwave_grid_shaders.PREPASS_BEHIND``), so the surface's LESS_EQUAL always passes where it is the nearest.
+1. **Depth prepass** (Sky or Sun on): the basin's depth, a hair behind the land
+   (``shockwave_grid_shaders.PREPASS_BEHIND``), so the surface's LESS_EQUAL always passes where it is the nearest, and
+   under the water its dark bed: the lake shows that through itself, never the desktop behind the card.
 2. **Sky** (Sky on): the background at the far plane, LESS_EQUAL, so only where no land stands. The land covers
    whatever it stands before entirely (``basinDistanceFade`` is 1), so this is the picture of the sky drawn first and
    taken out again under the land, which cost 0.75 to 1.7 ms at 4K for a half that was never seen (21 Dec 2026).
@@ -117,7 +118,7 @@ def reads(variant: tuple) -> frozenset:
     if _mirrored(v):
         names.add("reflections")
     if v["rays"]:
-        names |= {"shaft_on", member_name(RAYS_PROGRAM, "uLight"), member_name(RAYS_PROGRAM, "uReach"), member_name(RAYS_PROGRAM, "uThrow"),
+        names |= {"shaft_on", *(member_name(RAYS_PROGRAM, member) for member in ("uLight", "uReach", "uThrow", "uFan", "uBeams")),
                   "u_shaft_colour"}
     names.add("sky_map")
     if v["rain"]:
@@ -223,7 +224,7 @@ def program(variant: tuple) -> dict:
         struck = (PassSampler("uFieldShape", "field_shape", **linear),)
     if prepared:
         passes.append(scene("basin", "prepass", basin("prepass"),
-                            attachments=outputs(PassOutput(False), PassOutput(False)), depth="less", write=True))
+                            attachments=outputs(PassOutput(True, replace), PassOutput(False)), depth="less", write=True))
     if v["sky"]:
         passes.append(scene("sky", "background", sky, depth="less_equal"))
     if v["reflection"]:
