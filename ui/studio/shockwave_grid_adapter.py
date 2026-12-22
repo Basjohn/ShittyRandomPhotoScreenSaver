@@ -78,11 +78,11 @@ LAYOUT = Layout(PREFIX, (
     Page("water", "Water", "drop",
          "The lake's colours, waves, flow and reflection, and the glow on the surface, ridges, water lines and "
          "shore.", (
-        Panel("Water Colour", "colour", "Water, ripples and crests", ("water_color", "line_color", "crest_color")),
+        Panel("Colour & Mirror", "colour", "Water, crests and what it mirrors", groups=(
+            Group("Water Colour", ("water_color", "line_color", "crest_color"), "colour"),
+            Group("Reflections", ("water_reflection", "water_shine", "water_glint"), "floor"))),
         Panel("Waves", "wave", "Height, speed and flow", (
             "wave_height", "wave_speed", "water_reaction", "scroll", "idle", "water_detail", "water_lines")),
-        Panel("Reflections", "floor", "Mirror, shine and light path", (
-            "water_reflection", "water_shine", "water_glint")),
         Panel("Rain", "drop", "Rain, its rings and splashes", (
             "rain", "rain_drop", "rain_reaction", "rain_splashes")),
         Panel("Glow", "sparkle", "Surface, ridge and shore glow", (
