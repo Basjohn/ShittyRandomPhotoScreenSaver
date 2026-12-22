@@ -5,11 +5,12 @@ Each part of the music has a place of its own in the picture (``Docs/Tasks/Desig
 * the voice (``shockwave_frame_runtime.music_drive_target``) is the warm lamps' light, and each syllable, the voice
   rising out of where it was, sends a wave down their reflections;
 * a kick is a heavy drop on the near road, a surge in the pipe and the lamps down the road;
-* a snare is a row of drops along the kerb or over the crosswalk's stripes, and the blue signals;
+* a snare is a row of drops along one of the street's lines (its kerb, its stripes), and the cold lamps;
 * the hats, what of the top stands above its own mean, glitter in the falling rain;
 * the bass stirs the water, and how loud the passage is over seconds is how hard it rains, which the pipe runs off later.
 
-Nothing waits and nothing is foreseen. What the Settings make of it is ``rendering.native.concrete_rain_values``'.
+Nothing waits and nothing is foreseen. Where the drops land is the street's (``core.settings.concrete_rain_streets``); what
+the Settings make of it all is ``rendering.native.concrete_rain_values``'.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import math
 import zlib
 from dataclasses import dataclass
 
+from core.settings.concrete_rain_streets import STREETS, Street
 from widgets.spotify_visualizer.frame_runtime_lifecycle import RetirableFrameRuntime, retirement_fenced
 from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, CONCRETE_RAIN_WAVES, FrozenFieldsMemo
 from widgets.spotify_visualizer.transient_bus import audible
@@ -67,11 +69,7 @@ KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.36, 0.34, 0.35
 LAMP_FOLLOW = (0.090, 0.44)
 #: A strike's rings are gone after this many seconds.
 STRIKE_SECONDS = 2.2
-#: The kerb's edge on the near road: x at the eye's feet, and metres to the right for one away.
-KERB = (0.457, 0.176)
-#: A snare's row runs along the kerb or over one of these stripes of the crosswalk (its middle, metres to the right of the
-#: street's zero and away; every stripe comes this much nearer for a metre to the right) in this many seconds.
-STRIPES, STRIPE_TURN = ((-0.28, 6.60), (0.10, 8.26)), -0.496
+#: A snare's row is swept in this many seconds.
 ROW_SECONDS = 0.07
 #: A kick above this strength throws a second, smaller drop beside the first.
 HEAVY_KICK = 0.7
@@ -111,12 +109,13 @@ def hit_strength(kind: str, jump: float) -> float:
     return strength if strength >= HIT_LEAST else 0.0
 
 
-def kick_drops(number: int, strength: float) -> tuple[tuple[float, float, float, float], ...]:
-    """The drops of the ``number``-th kick: (x, z, strength, seconds after the hit). Its places fill the near road
-    evenly, never two in a row at one spot."""
+def kick_drops(street: Street, number: int, strength: float) -> tuple[tuple[float, float, float, float], ...]:
+    """The drops of the ``number``-th kick: (x, z, strength, seconds after the hit). Its places fill the street's near
+    water evenly, never two in a row at one spot."""
     across, away = (0.5 + number * 0.7548777) % 1.0, (0.5 + number * 0.5698403) % 1.0
-    z = 2.2 + 2.6 * away
-    x = KERB[0] + KERB[1] * z + 0.25 + (1.0 + 0.35 * z) * across
+    z = street.kick_near + (street.kick_far - street.kick_near) * away
+    left, right = (at + slant * z for at, slant in (street.kick_left, street.kick_right))
+    x = left + (right - left) * across
     thrown = KICK_THROWS * strength
     first = (x, z, thrown, 0.0)
     if strength <= HEAVY_KICK:
@@ -124,22 +123,18 @@ def kick_drops(number: int, strength: float) -> tuple[tuple[float, float, float,
     return (first, (x + (0.35 if across < 0.5 else -0.35), z + 0.3 * (away - 0.5) + 0.2, 0.5 * thrown, 0.035))
 
 
-def snare_drops(seed: int, number: int, strength: float) -> tuple[tuple[float, float, float, float], ...]:
+def snare_drops(street: Street, seed: int, number: int, strength: float) -> tuple[tuple[float, float, float, float], ...]:
     """The drops of the ``number``-th snare, a row swept one way and then the other: as ``kick_drops``."""
-    line, many, out = number % 3, 3 + int(2.99 * strength), []
+    from_x, from_z, to_x, to_z, beside, behind = street.snare_rows[number % len(street.snare_rows)]
+    many, out = 3 + int(2.99 * strength), []
     for index in range(many):
         mixed = zlib.crc32(f"{seed}:{number}:{index}".encode("ascii"))
         near, side = (mixed & 255) / 255.0 - 0.5, (mixed >> 8 & 255) / 255.0 - 0.5
         along = (index + 0.5 + 0.5 * near) / many
         along = along if number & 1 else 1.0 - along
-        if line == 0:
-            z = 2.4 + 4.0 * along
-            x = KERB[0] + KERB[1] * z + 0.12 + 0.12 * side
-        else:
-            middle, away = STRIPES[line - 1]
-            x = middle + 0.2 + 1.9 * along
-            z = away + STRIPE_TURN * (x - middle) + 0.30 * side
-        out.append((x, z, strength * (0.5 + 0.12 * side), ROW_SECONDS * index / many))
+        x = from_x + (to_x - from_x) * along + 2.0 * beside * side
+        z = from_z + (to_z - from_z) * along + 2.0 * behind * side
+        out.append((x, z, strength * (0.62 + 0.46 * near), ROW_SECONDS * index / many))
     return tuple(out)
 
 
@@ -179,7 +174,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
     @retirement_fenced
     def advance(self, *, onsets, now_ts: float, playing: bool, identity: tuple[int, int, int],
                 source_identity: tuple[int, int], intensity: float, body_bands: tuple[float, float, float],
-                voice: float) -> ConcreteRainSnapshot | None:
+                voice: float, street: str) -> ConcreteRainSnapshot | None:
         now = float(now_ts)
         if not math.isfinite(now):
             raise ValueError("Concrete Rain capture time must be finite")
@@ -215,7 +210,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
             if onset.serial > self._onset_serial:
                 self._onset_serial = onset.serial
                 if live:
-                    self._hit(onset)
+                    self._hit(onset, STREETS[street])
         self._strikes = tuple(one for one in self._strikes
                               if self._time - one[3] < STRIKE_SECONDS)[:CONCRETE_RAIN_STRIKES]
         strikes = tuple(v for x, z, strength, when in self._strikes if when <= self._time
@@ -225,7 +220,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         return ConcreteRainSnapshot(self._time, self._heard, self._passage, self._stir, self._voice, self._runoff,
                                     self._surge, self._glitter, self._kick, self._snare, strikes, waves)
 
-    def _hit(self, onset) -> None:
+    def _hit(self, onset, street: Street) -> None:
         """A kick or a snare just heard: its light, and its drops newest first."""
         if onset.kind not in HIT_SCALE:
             return
@@ -239,10 +234,10 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         if onset.kind == "kick":
             self._kicks += 1
             self._surge = max(self._surge, strength)
-            drops = kick_drops(self._kicks, strength)
+            drops = kick_drops(street, self._kicks, strength)
         else:
             self._snares += 1
-            drops = snare_drops(self._seed, self._snares, strength)
+            drops = snare_drops(street, self._seed, self._snares, strength)
         landing = [(x, z, size, self._time + after) for x, z, size, after in drops]
         self._strikes = tuple(sorted((*landing, *self._strikes), key=lambda one: -one[3]))
 
@@ -265,5 +260,5 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         return 1.0 - math.exp(-max(0.0, self._sung - self._rose_from) / WAVE_WHOLE)
 
 
-__all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "KERB", "MAX_STEP_SECONDS", "STRIKE_SECONDS", "follow",
+__all__ = ["ConcreteRainFrameRuntime", "ConcreteRainSnapshot", "MAX_STEP_SECONDS", "STRIKE_SECONDS", "follow",
            "hit_strength", "kick_drops", "snare_drops"]

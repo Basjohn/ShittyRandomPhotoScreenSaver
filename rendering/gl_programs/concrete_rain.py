@@ -11,8 +11,8 @@ from rendering.gl_programs.concrete_street import LAMPS, STREET_GLSL, VIEW_GLSL,
 from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKES, WATER_MEMBERS
 
 #: Streaks at the hardest rain; splashes at a time, and the parts of one (its veil of spray, then its drops). Each of the
-#: music's strikes has some splashes of its own, the first ones.
-STREAKS, SPLASHES, PARTS, STRIKE_SPLASHES = 44000, 2600, 9, 2
+#: music's strikes has a splash of its own, the first ones: a heavy drop's crown.
+STREAKS, SPLASHES, PARTS, STRIKE_SPLASHES = 44000, 2600, 9, 1
 #: Instances of each draw (a strip of four vertices each).
 #: The pour's own splashes come after the music's.
 POUR_SPLASHES = 40
@@ -78,8 +78,8 @@ void main() {
     vec2 at; float age, strong, shown = 1.0, lit = 1.0; int turn = 0;
     if (whole < first) {      // the music's
         vec4 one = u_strikes[whole / STRIKE_SPLASHES]; if (one.z <= 0.0) { hide(); return; }
-        turn = int(mod(floor(abs(one.x * 7919.0) + abs(one.y * 104729.0)), 65536.0)); vec3 r = roll(whole, turn, 81);
-        at = one.xy + (r.xy - 0.5) * (0.06 + 0.16 * one.z); age = one.w - 0.05 * r.z * r.x; strong = sqrt(heavyAs(one)) * mix(0.7, 2.6, r.z); lit = 4.0;      // a hit's water stands in more light than the drizzle's
+        turn = int(mod(floor(abs(one.x * 7919.0) + abs(one.y * 104729.0)), 65536.0)); at = one.xy; age = one.w; strong = heavyAs(one); lit = 4.0; if (STANDING <= 0.0) { vec2 pit = abs(TURN * at - vec2(0.86, 2.95)) - vec2(0.29, 0.40); if (max(pit.x, pit.y) < 0.0) { hide(); return; } }      // over the grate there is nothing to throw up
+             // a hit's water stands in more light than the drizzle's
     } else if (whole < first + POUR_SPLASHES) {
         vec3 own = roll(whole, 0, 85); shown = clamp(u_pour.x * float(POUR_SPLASHES) - float(whole - first), 0.0, 1.0); if (shown <= 0.0) { hide(); return; }
         float every = mix(0.16, 0.34, own.x), now = u_water.x / every + 13.0 * own.y; turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
@@ -93,13 +93,16 @@ void main() {
     }
     bool great = SPLASH.z > 0.0 && whole >= first + POUR_SPLASHES && whole < first + POUR_SPLASHES + GREAT; if (great) { vec3 r = roll(whole, turn, 83); float away = mix(2.9, 6.4, r.x), c = cos(u_street_aim.x), s = sin(u_street_aim.x); at = u_street_eye.xz + vec2(s, c) * away + vec2(c, -s) * (r.y - 0.5) * away / u_street_eye.w * 0.95; strong = mix(1.1, 2.0, r.z); }      // a few heavy drops fall near
     vec4 on = !great && whole >= first + POUR_SPLASHES ? perch(roll(whole, turn, 87)) : vec4(0.0); if (on.w > 0.0) { at = on.xz; strong *= 0.7; }      // some fall on what stands about
-    float lasts = 0.09 + 0.17 * strong + (great ? 0.06 : 0.0); if (age < 0.0 || age > 2.2 * lasts) { hide(); return; }
+    float lasts = whole < first ? 0.17 + 0.10 * strong : 0.09 + 0.17 * strong + (great ? 0.06 : 0.0); if (age < 0.0 || age > 2.2 * lasts) { hide(); return; }
     ivec2 pixel = ivec2(pixelOf(vec3(at.x, on.w > 0.0 ? on.y + 0.02 : 0.05, at.y))); if (any(lessThan(pixel, ivec2(0))) || any(greaterThanEqual(pixel, ivec2(u_street_size.xy)))) { hide(); return; }
     vec4 skin = texelFetch(uSkin, pixel, 0); if (dot(skin.xy, skin.xy) > 0.30 && on.w <= 0.0 || skin.w > 16.0) { hide(); return; }
     vec3 v = viewRay((vec2(pixel) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x), foot = u_street_eye.xyz + v * skin.w; if (on.w > 0.0 ? distance(foot, on.xyz) > 0.25 : foot.y > mix(0.3, 0.05, STANDING)) { hide(); return; }
     vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.55), rb = vec4(0.55); if (street.a > 0.05) { ra = texelFetch(uReachA, pixel, 0); rb = texelFetch(uReachB, pixel, 0); }
     vec3 r = roll(whole * 16 + part, turn, 84), light = dropLight(foot + vec3(0.0, 0.03, 0.0), v, ra, rb) * clear(skin.w) * shown * lit; if (whole >= first && whole < first + POUR_SPLASHES) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.7); float scale = u_street_eye.w * u_street_size.x / skin.w, t = age / lasts;
-    if (part == 0 && whole < first + POUR_SPLASHES) { hide(); return; }      // the hits' crowns and the pipe's foam are ``concrete_thrown``'s
+    if (part == 0 && whole >= first && whole < first + POUR_SPLASHES) { hide(); return; }      // the pipe's foam is ``concrete_thrown``'s
+    if (part == 0 && whole < first) {      // the music's crown: at once there, soon at its height, slow to fall
+        t = 2.2 * pow(t / 2.2, 0.66); float wide = (0.080 + 0.200 * strong) * mix(0.88, 1.15, r.x), R = max(wide * scale, 2.0); vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0, to = pixelOf(foot) + vec2(corner.x * 1.7, -(corner.y * 1.15 + 0.55)) * R; float cool = dot(light, vec3(0.30, 0.45, 0.25));
+        vPlace = vec3(corner, 202.0 + floor(r.y * 40.0) + clamp(t / 2.2, 0.01, 0.99)); vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0); vLight = vec4(min(mix(light, vec3(0.88, 1.10, 1.24) * cool, 0.90) + vec3(0.030, 0.038, 0.044), vec3(0.34)), skin.w - 0.12 - 2.0 * wide); return; }
     if (SPLASH.z > 0.0 && part == 0) {      // on standing water: one crown, drawn whole by the fragment (2 + which + how far on)
         float big = smoothstep(0.70, 1.7, strong); bool hard = on.w > 0.0 && on.y > 0.3, tall = on.w <= 0.0 && big <= 0.0 && fract(r.x * 29.0) > 0.86; if (great ? r.z > 0.8 : r.z > (hard ? 0.55 : big > 0.0 ? 0.45 : 0.85)) { hide(); return; } float wide = (hard ? 0.078 : tall ? 0.105 : mix(0.024 + 0.034 * r.y * r.y, 0.044 * strong, big)) * mix(0.75, 1.3, r.x); if (great) wide = 0.112 * strong * mix(0.85, 1.15, r.x); float R = max(wide * scale, 1.4); vec2 corner = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0, to = pixelOf(foot) + vec2(corner.x * 1.7, -(corner.y * 1.15 + 0.55)) * R;
         vPlace = vec3(corner, 2.0 + floor(r.y * 40.0) + (great ? 160.0 : hard ? 80.0 : tall ? 120.0 : big > 0.5 ? 40.0 : 0.0) + clamp(t / 2.2, 0.01, 0.99)); vPixel = to; gl_Position = uMatrix * vec4(to / u_street_size.xy * u_resolution, 0.0, 1.0); vLight = vec4(min(light * (hard ? 1.7 : tall ? 1.3 : mix(1.0, 1.4, big)), vec3(0.30)) * (great ? vec3(0.92, 1.12, 1.24) : vec3(mix(0.45, 1.15, fract(r.x * 17.0)))), skin.w - 0.12 - 2.0 * wide); return; }
@@ -111,7 +114,7 @@ void main() {
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
     float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong) * SPLASH.y, rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong) ;
     vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * mix(0.0015, 0.0060, r.y * r.y); if (p.y < foot.y) { hide(); return; }
-    if (SPLASH.z > 0.0 && (great || strong < 0.9 || part > 5)) { hide(); return; }
+    if (SPLASH.z > 0.0 && whole >= first && (great || strong < 0.9 || part > 5)) { hide(); return; }
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0009, SPLASH.z > 0.0 ? 0.0017 : 0.0034, r.x * r.y * r.y) * (0.75 + 0.45 * strong) * scale);
     vPlace.z = 0.3; vLight = vec4((SPLASH.z > 0.0 ? min(light, vec3(0.20)) : light) * thin * 1.5 * smoothstep(2.2, 1.2, t), skin.w - 0.05);
 }
@@ -158,7 +161,7 @@ float great(vec2 p, float which, float t, float px) {      // a heavy drop's cro
         float bead = 0.010 + 0.012 * e; sum += 0.50 * smoothstep(1.0, 0.15, length((p - at) * vec2(1.0, 0.75)) / max(bead, px)) * min(bead * bead / (px * px), 1.0) * smoothstep(0.15, 0.5, t);
         at = vec2(cos(th) * (out_ + 0.22 * f * t), tip * (1.12 + 0.75 * f * min(t, 1.2)) - 0.10 * t * t); bead = 0.006 + 0.011 * f * f; sum += step(0.0, at.y) * step(0.25, e) * 0.60 * smoothstep(1.0, 0.1, length(p - at) / max(bead, px)) * min(bead * bead / (px * px), 1.0) * smoothstep(0.35, 0.8, t); }
     float late = clamp(t - 0.95, 0.0, 1.0), jet = (0.50 + 0.5 * own(which, 13.0)) * late * (2.0 - late); if (jet > 0.0 && p.y > 0.0) { float v = p.y / jet; sum += smoothstep(0.0, 0.25, late) * (0.36 * line_(p.x - 0.012 * sin(5.0 * v + which), mix(0.036, 0.010, sqrt(clamp(v, 0.0, 1.0))), px) * smoothstep(1.0, 0.92, v) * smoothstep(0.0, 0.2, v) + 0.50 * smoothstep(1.0, 0.2, length(p - vec2(0.0, jet * 1.05)) / max(0.018, px))); }
-    return sum * smoothstep(0.0, 0.12, t);
+    return sum * (which > 201.5 ? 1.0 : smoothstep(0.0, 0.12, t));
 }
 float crown(vec2 q, float which, float t) {      // one splash on standing water: what stands up, the torn ring round its foot, and both again in the water under it
     vec2 p = vec2(q.x * 1.7, q.y * 1.15 + 0.55); float px = 1.7 * max(fwidth(p.x), 1e-4), full = which > 41.5 && which < 81.5 ? 1.0 : 0.0, wet = which < 81.5 || which > 121.5 ? 1.0 : 0.0, gone = smoothstep(2.1, 0.9, t), sum = (which > 161.5 ? great(p, which, t, px) : body(p, which, t, px, full)) * gone;

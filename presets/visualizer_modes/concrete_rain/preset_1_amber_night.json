@@ -42,6 +42,7 @@
         "concrete_rain_silhouette": "None",
         "concrete_rain_silhouette_rock": 0.7,
         "concrete_rain_stir": 0.6,
+        "concrete_rain_street": "Corner",
         "concrete_rain_street_lamp_color": [
           255,
           142,

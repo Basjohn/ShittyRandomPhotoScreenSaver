@@ -17,7 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / "native" / "core" / "python")]
 from tools import artifact_paths, evidence_media  # noqa: E402
-HOME = {"u_street_eye": [1.1, 1.04, 0.0, 0.72], "u_street_aim": [0.0, 0.128, 0.0, 0.0]}
+#: The focal length in widths each street was built to be seen with.
+FOCAL = {"Corner": 0.72, "Alley": 0.62}
 
 
 def main() -> int:
@@ -35,15 +36,15 @@ def main() -> int:
     ask.add_argument("--play", type=Path, help="a JSON list of whole frames, each {name, member: numbers}: drawn after --frames, the kept street the same")
     ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
     ask.add_argument("--method", choices=("dlss", "fsr"), help="the Render Method: drawn at two thirds and brought to size by it")
-    ask.add_argument("--place", choices=("corner", "alley"), default="corner")
+    ask.add_argument("--place", choices=("corner", "alley"), default="corner", help="which of the mode's streets")
     ask.add_argument("--parts", action="store_true", help="also what each pass of a standing frame costs, the card held at its working clock")
     ask.add_argument("--out", type=artifact_paths.evidence_arg, required=True, help="under .artifacts/evidence, or .artifacts/scratch/<owner>")
     args = ask.parse_args()
     evidence_media.redirect_output(args, "out", "concrete_rain_lab")
     size = tuple(int(v) for v in args.size.split("x"))
-    if args.place == "alley":
-        from rendering.gl_programs.concrete_alley import AIM, EYE
-        HOME.update(u_street_eye=list(EYE), u_street_aim=[*AIM, 0.0, 0.0])
+    from core.settings.concrete_rain_streets import STREETS
+    street = args.place.capitalize()
+    HOME = {"u_street_eye": [*STREETS[street].eye, FOCAL[street]], "u_street_aim": [STREETS[street].yaw, STREETS[street].pitch, 0.0, 0.0]}
 
     from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan)
@@ -67,7 +68,7 @@ def main() -> int:
         return 1
     with tempfile.TemporaryDirectory() as folder:
         salt = f"{1013904223 + 2 * (time.time_ns() % 1000003)}u"
-        packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts(args.place).items()}
+        packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts(street).items()}
     from core.visualizer_engine.concrete_rain_native_schema import MEMBERS as entries
     schema = mesh_buffers.schema("concrete_rain_lab", entries, tuple((name, "at_most", 1024) for name, kind, _n in entries if kind == "u32" and name != rain.STEP),
                                  code=226)

@@ -12,6 +12,8 @@ import math
 from functools import lru_cache
 from typing import Any
 
+from core.settings.concrete_rain_streets import STREETS, Street
+
 #: 3D Detail: how much of the view one step marches (Mpx) and how many samples a place gets.
 DETAIL = {"High": (0.25, 96), "Balanced": (0.18, 80), "Performance": (0.12, 64), "KAK": (0.06, 48)}
 #: The picture's exposure and how much of its glow is laid over it (``u_show``).
@@ -26,13 +28,6 @@ STEAM = 0.7
 HAZE_RESTS, HAZE_RAINS = 0.3, 0.9
 #: The voice as the lamps take it: below the first they are at their lowest, this much above it at their highest.
 VOICE_SCALE = (0.18, 0.62)
-#: The lamps of the street (``concrete_street.LAMP``): the setting that colours each, what moves it, and how far below
-#: and above its own light that takes it with Voice Light or Hit Light at its most.
-STREET_LAMPS = (("street_lamp", "voice", 0.58, 1.25), ("far_lamp", "kick", 0.45, 3.2), ("side_lamp", "voice", 0.58, 1.25),
-                ("signal_light", "snare", 0.45, 2.8), ("far_lamp", "kick", 0.45, 3.2), ("side_lamp", "voice", 0.58, 1.25),
-                ("signal_light", "snare", 0.45, 2.8), ("street_lamp", "voice", 0.58, 1.25))
-#: The colours those settings start from are the ones the street is marched in, so a lamp's light is a multiple of it.
-MARCHED = {**{name: (1.0, 0.27, 0.036) for name in ("street_lamp", "far_lamp", "side_lamp")}, "signal_light": (0.07, 0.46, 1.0)}
 #: How a colour's share of the eye's brightness is made up for, and by how much at the most: a violet lamp lights a
 #: street as an amber one does.
 EVEN, EVEN_MOST = 0.35, 1.6
@@ -71,6 +66,10 @@ def detail(parameters: Any) -> tuple[float, int]:
     return DETAIL[scene3d_detail(parameters["scene3d_detail"]).name]
 
 
+def street_of(parameters: Any) -> Street:
+    return STREETS[str(parameters["concrete_rain_street"])]
+
+
 def street_values(parameters: Any, presentation: Any, held: Any) -> dict[str, Any]:
     """The street's members and fields: the view of the drawn card, and one more step of ``held``
     (``core.kept_street.KeptStreet``), which starts over when anything the kept images show has changed."""
@@ -83,17 +82,16 @@ def street_values(parameters: Any, presentation: Any, held: Any) -> dict[str, An
     eye, aim = (tuple(round(v, VIEW_PLACES) + 0.0 for v in numbers) for numbers in (eye, aim))
     wetness = float(parameters["concrete_rain_wetness"])
     rows = street.band_rows(size, megapixels)
-    step = held.advance((size, eye, aim, wetness, rows, samples), street.steps_wanted(size, rows, samples))
+    step = held.advance((str(parameters["concrete_rain_street"]), size, eye, aim, wetness, rows, samples), street.steps_wanted(size, rows, samples))
     return {**street.plan_values(size, rows, step.view, samples), street.STEP: step.step,
             f"{street.STREET_GROUPS}_x": -(-size[0] // 8), f"{street.MIRROR_GROUPS}_x": -(-size[0] // 16),
             "u_street_eye": eye, "u_street_aim": (*aim, 0.0, 0.0), "u_street_ground": (wetness, 0.0, 0.0, 0.0)}
 
 
 @lru_cache(maxsize=32)
-def lamp_colour(name: str, colour: tuple[int, ...]) -> tuple[float, float, float]:
-    """The setting ``name``'s sRGB ``colour`` as a multiple of the light the street was marched with."""
+def lamp_colour(marched: tuple[float, float, float], colour: tuple[int, ...]) -> tuple[float, float, float]:
+    """An sRGB ``colour`` as a multiple of ``marched``, the light its lamp was marched with."""
     linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (c / 255.0 for c in colour[:3])]
-    marched = MARCHED[name]
     seen, own = (max(1e-4, 0.2126 * r + 0.7152 * g + 0.0722 * b) / max(1e-4, r, g, b)
                  for r, g, b in (linear, marched))
     even = max(1.0 / EVEN_MOST, min(EVEN_MOST, (own / seen) ** EVEN))
@@ -102,16 +100,16 @@ def lamp_colour(name: str, colour: tuple[int, ...]) -> tuple[float, float, float
 
 def lamp_light(state: Any) -> tuple[float, ...]:
     """Each lamp's light now, four numbers a lamp: its colour, and what the voice or a hit makes of it."""
-    read = state.parameters
+    read, street = state.parameters, street_of(state.parameters)
     low, span = VOICE_SCALE
     moved = {"voice": 1.0 - math.exp(-(1.35 * max(0.0, state.voice - low) / span) ** 1.3), "kick": state.kick, "snare": state.snare}
     amount = {"voice": float(read["concrete_rain_voice_light"])}
     amount["kick"] = amount["snare"] = float(read["concrete_rain_hit_light"])
     out: list[float] = []
-    for name, mover, below, above in STREET_LAMPS:
+    for lamp in street.lamps:
         # a street nobody plays to stands in its own light: only music brings a lamp down to be sung up again
-        level = 1.0 + amount[mover] * (above * moved[mover] - below * state.heard)
-        colour = lamp_colour(name, tuple(read[f"concrete_rain_{name}_color"]))
+        level = 1.0 + amount[lamp.mover] * (lamp.above * moved[lamp.mover] - lamp.below * state.heard)
+        colour = lamp_colour(street.marched[lamp.colour], tuple(read[f"concrete_rain_{lamp.colour}_color"]))
         out += [level * v for v in colour] + [0.0]
     return tuple(out)
 
@@ -139,7 +137,8 @@ def water_values(state: Any) -> dict[str, Any]:
     strikes = [v * size if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
     return {"u_water": (state.time, rain, stir, haze),
             # the pipe follows the rain's own slow tail, and the grate steams as the rain falls off
-            "u_pour": (rests + rises * state.runoff + SURGE * state.surge, STEAM * (1.0 - rain), state.glitter, 0.0),
+            "u_pour": (*((rests + rises * state.runoff + SURGE * state.surge, STEAM * (1.0 - rain))
+                         if street_of(read).pours else (0.0, 0.0)), state.glitter, 0.0),
             "u_lamp_light": lamp_light(state),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_waves": (*state.waves, *(0.0,) * (4 * CONCRETE_RAIN_WAVES - len(state.waves))),
@@ -157,7 +156,7 @@ def record_values(snapshot: Any, held: Any) -> dict[str, Any]:
 
 def settings(snapshot: Any, card: dict) -> dict:
     """The record carries everything but the view as a projection, which only an upscaler's program has."""
-    if not variant_of(snapshot):
+    if len(variant_of(snapshot)) < 2:
         return {}
     from core.settings.concrete_rain_camera import street_view
     from rendering.gl_programs.concrete_water import lens
@@ -167,18 +166,20 @@ def settings(snapshot: Any, card: dict) -> dict:
 
 
 def variant_of(snapshot: Any) -> tuple:
-    """One program for every Setting but the Render Method: a trailing "dlss" or "fsr" while it is not Native."""
+    """One program a street, and one a Render Method: the street's name, and "dlss" or "fsr" while it is not Native."""
     from rendering.native.extruded_bubble_upscale import upscale_method
 
-    method = upscale_method(snapshot.logical.mode_state.parameters)
-    return () if method is None else (method,)
+    parameters = snapshot.logical.mode_state.parameters
+    method = upscale_method(parameters)
+    return (str(parameters["concrete_rain_street"]), *(() if method is None else (method,)))
 
 
 def program(variant: tuple) -> dict:
     from rendering.native.concrete_rain_program import program as built
     from rendering.native.concrete_rain_shaders import packs
 
-    return {"streams": (), **built(packs(), IDLE_SIZE, *variant)}
+    street, *upscaler = variant
+    return {"streams": (), **built(packs(street), IDLE_SIZE, *upscaler)}
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:

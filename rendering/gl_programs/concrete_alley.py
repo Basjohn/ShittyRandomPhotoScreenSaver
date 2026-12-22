@@ -8,9 +8,6 @@ from __future__ import annotations
 
 from rendering.gl_programs.concrete_street import LIGHT_GLSL, MARCH_GLSL, NUMBERS_GLSL, STREET_GLSL
 
-#: The home view: the eye and its focal length in widths, and where it looks (yaw, pitch down).
-EYE, AIM = (0.0, 0.9, 0.0, 0.62), (-0.114, -0.136)
-
 _PLACE = """
 // ---- the place. x right, y up, z away; metres.
 const float ROOF = 27.0, KERB_H = 0.0, KERB_W = 0.0, SMEAR = 0.05, RIMS = 1.5, GREY = 0.22, CRESTS = 5.0, RIPPLES = 2.6, BROKEN = 0.7, FACETS = 1.0, STANDING = 1.0, SHOWS = 4.4, VEIL = 1.15, HELD = 0.10, LENS = 0.22, BENDS = 32.0; const vec4 SPLASH = vec4(3.4, 0.80, 1.0, 1.3), RAIN = vec4(0.52, 4.2, 1.45, 0.80); const vec3 BOLD = vec3(5.0, 1.05, 0.62);
@@ -341,4 +338,4 @@ def of_alley(text: str) -> str:
     return text.replace(STREET_GLSL, ALLEY_GLSL)
 
 
-__all__ = ["AIM", "ALLEY_GLSL", "EYE", "of_alley"]
+__all__ = ["ALLEY_GLSL", "of_alley"]

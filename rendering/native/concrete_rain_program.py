@@ -19,23 +19,25 @@ WET, MOTION, SCALE = "wet", "motion", (2, 3)
 STEP, STREET_GROUPS, MIRROR_GROUPS = "street_step", "street_groups", "mirror_groups"
 #: The packs' names, in the order of ``texts``.
 PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.comp", "street.comp", "mirror.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag",
-         "pour.vert", "hits.vert", "leaves.vert", "leaves.frag", "liquid.vert", "liquid.frag", "body.frag",
+         "pour.vert", "leaves.vert", "leaves.frag", "liquid.vert", "liquid.frag", "body.frag",
          "small.frag", "motion.frag", "lift.frag", "open.frag")
+#: The packs that know no street: every street draws with the same ones.
+SHARED = ("noise.comp", "noise_deep.comp", "progress.comp", "show.frag", "falling.frag", "motion.frag", "lift.frag", "open.frag")
 #: Samples a place gets.
 SAMPLES = 96
 
 
-def texts(place: str = "corner") -> dict[str, str]:
-    """Every pack's source by its name, for one of the mode's places ("corner", "alley")."""
+def texts(street: str = "Corner") -> dict[str, str]:
+    """Every pack's source by its name, for one of the mode's streets (``core.settings.concrete_rain_streets``)."""
     from rendering.gl_programs import (
-        concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_street as street, concrete_thrown as thrown, concrete_water as water)
+        concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_street as corner, concrete_thrown as thrown, concrete_water as water)
 
-    made = dict(zip(PACKS, (street.volume_text(True), street.volume_text(False), street.noise_text(False), street.noise_text(True), street.progress_text(), street.street_text(),
-                            street.mirror_text(), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
-                            rain.vertex_text("splashes"), rain.light_text(), thrown.vertex_text("pour"), thrown.vertex_text("hits"),
+    made = dict(zip(PACKS, (corner.volume_text(True), corner.volume_text(False), corner.noise_text(False), corner.noise_text(True), corner.progress_text(), corner.street_text(),
+                            corner.mirror_text(), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
+                            rain.vertex_text("splashes"), rain.light_text(), thrown.vertex_text("pour"),
                             leaves.vertex_text(), leaves.fragment_text(), liquid.vertex_text(), liquid.piece_text(), liquid.surface_text(),
                             water.water_text(small=True), water.motion_text(), water.lift_text(), water.open_text())))
-    if place == "corner":
+    if street == "Corner":
         return made
     from rendering.gl_programs.concrete_alley import of_alley
 
@@ -118,7 +120,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
                  samplers=tuple(PassSampler(name, image) for name, image in zip(liquid.SURFACE_SAMPLERS, (f"{lit}.colour", f"{FIELD}.field", f"{WET}.rain", "skin")))),
         *(ModePass(name, packs["falling.frag"], "premultiplied", target=LIGHT, samplers=falling,
                    geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=thrown.DRAWS[name]))
-          for name in ("pour", "hits")),
+          for name in thrown.DRAWS),
         *(ModePass(name, packs["falling.frag"], "additive", target=LIGHT,
                    samplers=falling,
                    geometry=PassGeometry(packs[f"{name}.vert"], topology="triangle_strip", vertices=4, instances=rain.DRAWS[name]))
@@ -136,5 +138,5 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
     return {"passes": passes, "targets": targets, "images": images}
 
 
-__all__ = ["LIGHT", "MIRROR_GROUPS", "PACKS", "SAMPLES", "SCENE", "STEP", "STREET_GROUPS", "band_rows", "image_sizes",
+__all__ = ["LIGHT", "MIRROR_GROUPS", "PACKS", "SAMPLES", "SCENE", "SHARED", "STEP", "STREET_GROUPS", "band_rows", "image_sizes",
            "plan_values", "program", "steps_wanted", "texts"]
