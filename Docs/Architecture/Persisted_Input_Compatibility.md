@@ -71,13 +71,13 @@ without the safe path below.
   `surface_opacity.WIDGET_OPACITY_BASE` (0 draws the base); it was measured from the authored density. A
   `widgets.global` without `opacity_base_version` holds an old-meaning value: before defaults merge
   (`SettingsManager._migrate_widget_opacity_base_before_defaults`, and the SST widgets section in `sst_io.py`) the value
-  becomes stored minus the base (so its drawn look is unchanged) and the marker is written; the Style Overrides save
-  writes the marker too. Decision (lead, 21 Nov): a stored 0.0 (within float tolerance) is the old default, not a
-  choice, because a Settings save writes every value; it migrates to the new default (offset 0, drawing the base) so the
-  operator's intent, the new look for everyone at default, reaches nearly every profile. The cost: a user who
-  deliberately chose exactly 0.0 gets the clearer look. An absent value draws the base. Stored values above 1 - |base|
-  clamp at +1. *Blocked:* dropping the marker from the page save (the next load would shift the value again), or
-  default-merging before the bridge. Tests: `tests/test_widget_opacity_base.py`.
+  becomes stored minus the base (so its drawn look is unchanged) and the marker is written; every later write keeps it.
+  Decision (lead, 21 Nov): a stored 0.0 (within float tolerance) is the old default, not a choice, because a Settings
+  save writes every value; it migrates to the new default (offset 0, drawing the base) so the operator's intent, the new
+  look for everyone at default, reaches nearly every profile. The cost: a user who deliberately chose exactly 0.0 gets
+  the clearer look. An absent value draws the base. Stored values above 1 - |base| clamp at +1. *Blocked:* dropping the
+  marker from the page save (the next load would shift the value again), or default-merging before the bridge. Tests:
+  `tests/test_widget_opacity_base.py`.
 - **Two themes become one (bridge, 22 Dec 2026, `[~]`).** `ui.settings_theme_selection`, `ui.theme_favourites` and the
   `widget_theme` root (`selected_id`, `keep_synced`, `custom`) are replaced by the `appearance` root. A profile that has
   an older key (`core/settings/older_theme_input_compat.py`) and no `appearance` root is converted once, in the

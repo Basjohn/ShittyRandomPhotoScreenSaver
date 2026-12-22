@@ -89,15 +89,6 @@ def test_widget_theme_schema_is_colour_only_v3() -> None:
     assert "effective_card_material_mode" not in compatibility
     assert "get_active_widget_material_mode" not in active
 
-def test_style_overrides_keep_colour_and_border_width_controls_but_no_surface_style() -> None:
-    source = _text(ROOT / "ui" / "tabs" / "widgets_tab_defaults.py")
-    # Control ownership is the contract. Human-facing row captions are free to change.
-    assert "tab.widget_card_surface_btn = ColorSwatchButton(" in source
-    assert "tab.widget_card_border_btn = ColorSwatchButton(" in source
-    assert "tab.card_border_width_spin = QSpinBox()" in source
-    assert "widget_surface_style_combo" not in source
-
-
 def test_widget_mirrors_are_strict_colour_only_v3_with_clean_names_and_filenames() -> None:
     paths = tuple((ROOT / "themes" / "widgets").glob("*.srwtheme"))
     # Widget mirrors are optional and authored; validate any present, never a

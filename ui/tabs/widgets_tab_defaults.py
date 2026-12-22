@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import weakref
-from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Mapping
 
@@ -15,7 +14,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QSlider,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -25,13 +23,6 @@ from core.settings.shadow_direction import (
     DEFAULT_SHADOW_DIRECTION,
     ShadowDirection,
     resolve_shadow_direction,
-)
-from core.settings.widget_family_catalog import WIDGET_FAMILY_DESCRIPTORS
-from core.settings.default_contract import (
-    CARD_BORDER_WIDTH_MAX_PX,
-    CARD_BORDER_WIDTH_MIN_PX,
-    admit_card_border_width_setting_px,
-    resolve_card_border_width_setting_px,
 )
 
 from core.cache_maintenance import (
@@ -43,8 +34,7 @@ from core.cache_maintenance import (
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
 from ui.settings_outside_effects import OUTSIDE_EFFECT_NOTE, with_outside_effect_note
-from ui.widgets import StyledComboBox
-from ui.styled_popup import ColorSwatchButton, StyledPopup
+from ui.styled_popup import StyledPopup
 from ui.tabs import shared_styles
 from ui.widgets.outlined_button import OutlinedButton
 from ui.tabs.shared_styles import (
@@ -53,190 +43,12 @@ from ui.tabs.shared_styles import (
     finalize_bucket_body as _finalize_bucket_body,
     style_group_box,
 )
-from core.settings.surface_borders import (
-    BORDERED, BORDERLESS, THEME_BORDERS, WIDGETS_BORDERS_KEY, widgets_border_choice,
-)
-from ui.appearance_selection import edit_widget_color
-from ui.settings_theme_spec import Rgba
 from ui.settings_theme_runtime import get_active_settings_theme
-from ui.widget_theme_active import get_active_widget_theme
-from ui.widget_theme_active import subscribe_widget_theme
-from ui.widget_visual_roles import resolve_widget_visual_color
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
 
 logger = get_logger(__name__)
-
-# User-invoked migration bridge for the ordinary retained Widget Theme families.
-# These sections are the current colour-semantic consumers; Visualizer-authored
-# colours are deliberately excluded because they are not generic Widget Theme
-# presentation.  See Docs/Architecture/Persisted_Input_Compatibility.md for the
-# eventual retirement gate.
-_THEME_COLOR_OVERRIDE_SECTIONS = tuple(dict.fromkeys(
-    widget_id
-    for family in WIDGET_FAMILY_DESCRIPTORS
-    if family.family_id != "visualizers"
-    for widget_id in family.member_widget_ids
-))
-_THEME_COLOR_OVERRIDE_EXTRA_KEYS = frozenset({"bg_opacity", "border_opacity"})
-_HEADER_FILL_LOCAL_FALLBACK = Rgba(0, 0, 0, 0)
-
-
-def _is_theme_family_color_override_key(key: str) -> bool:
-    normalized = str(key or "")
-    return (
-        normalized == "color"
-        or normalized.endswith("_color")
-        or normalized in _THEME_COLOR_OVERRIDE_EXTRA_KEYS
-    )
-
-
-def _resolved_shared_header_fill(theme) -> Rgba:
-    """Resolve the optional shared header fill without inventing a second schema.
-
-    Sparse Widget themes are legal.  When ``header.fill`` is absent, the semantic
-    resolver reaches the existing family-local seam; the General swatch therefore
-    shows the neutral transparent local fallback until the user authors a shared
-    Header Fill, at which point the normal named-theme -> Custom transition owns it.
-    """
-
-    return resolve_widget_visual_color(
-        theme,
-        "header.fill",
-        local_roles={"local.header.fill": _HEADER_FILL_LOCAL_FALLBACK},
-        fallback=_HEADER_FILL_LOCAL_FALLBACK,
-    ).color
-
-
-def _reset_family_color_overrides_to_theme(tab: "WidgetsTab") -> tuple[str, ...]:
-    """Normalize persisted ordinary-widget colour overrides to canonical defaults.
-
-    This is intentionally operator-invoked rather than a startup migration.
-    Canonical/default-valued family fields are the existing implicit ``Inherit``
-    state, so normalizing them makes the selected Widget Theme authoritative again
-    without changing the selected named/Custom Widget Theme itself.
-    """
-
-    widgets = tab._settings.get_widgets_map()
-    changed: list[str] = []
-    for section_name in _THEME_COLOR_OVERRIDE_SECTIONS:
-        current = widgets.get(section_name)
-        if not isinstance(current, Mapping):
-            continue
-        defaults = tab._settings.get_widget_defaults(section_name)
-        if not defaults:
-            continue
-        section = dict(current)
-        for key, default_value in defaults.items():
-            if not _is_theme_family_color_override_key(key) or key not in section:
-                continue
-            if section.get(key) == default_value:
-                continue
-            section[key] = deepcopy(default_value)
-            changed.append(f"widgets.{section_name}.{key}")
-        widgets[section_name] = section
-
-    # Reset Colours leaves the borders to the theme again (the ones Borderless hid are colours the reset restores).
-    global_section = widgets.get("global")
-    if isinstance(global_section, Mapping) and widgets_border_choice(widgets) == BORDERLESS:
-        tab._settings.set(WIDGETS_BORDERS_KEY, THEME_BORDERS)  # publishes, so the Themes control follows
-        widgets["global"] = {**global_section, "borders": THEME_BORDERS}
-        changed.append(WIDGETS_BORDERS_KEY)
-
-    if changed:
-        tab._save_coalesce_token += 1
-        tab._save_coalesce_pending = False
-        tab._settings.set_widgets_map(widgets, emit_change=False)
-        tab._settings.save()
-        tab.load_from_settings()
-    return tuple(changed)
-
-
-def _on_reset_family_colors_to_theme(tab: "WidgetsTab") -> None:
-    confirmed = StyledPopup.question(
-        tab,
-        "Reset Widget Colours to Theme",
-        "Reset every ordinary per-widget colour override to the selected Widget Theme? "
-        "This includes card/header/text/separator/Media/Steam colours and the per-widget "
-        "card opacity values that can make a colour explicit. Visualizer colours, geometry, "
-        "feature toggles, shadows and the selected Widget Theme itself are untouched.",
-        yes_text="Reset Colours",
-        no_text="Cancel",
-        default_to_yes=False,
-    )
-    if not confirmed:
-        return
-    changed = _reset_family_color_overrides_to_theme(tab)
-    logger.info(
-        "[WIDGET_THEME] User reset %d family colour overrides to theme authority",
-        len(changed),
-    )
-
-
-
-def _rgba_to_qcolor(color: Rgba) -> QColor:
-    return QColor(color.r, color.g, color.b, color.a)
-
-
-def _qcolor_to_rgba(color: QColor) -> Rgba:
-    return Rgba(color.red(), color.green(), color.blue(), color.alpha())
-
-
-def _show_shared_widget_colours(tab: "WidgetsTab", theme) -> None:
-    """The shared Style Override swatches show ``theme``'s colours."""
-
-    for name, color in (("widget_card_surface_btn", lambda: theme.color("card.background")),
-                        ("widget_card_border_btn", lambda: theme.color("card.border")),
-                        ("widget_header_fill_btn", lambda: _resolved_shared_header_fill(theme))):
-        swatch = getattr(tab, name, None)
-        if swatch is not None:
-            swatch.set_color(_rgba_to_qcolor(color()))
-
-
-def _bind_general_widget_theme_controls(tab: "WidgetsTab") -> None:
-    """Keep the shared Style Override swatches current across lazy Settings-tab navigation.
-
-    This is a Settings-UI event subscription only. Retained presentations still
-    consume one construction-time theme snapshot and own no live theme cadence.
-    The callback uses the already-published theme directly instead of rereading
-    persistence, so the publish-before-persist transaction used by Custom edits
-    cannot transiently repaint the swatches from stale Settings data.
-    """
-
-    if getattr(tab, "_widget_theme_controls_unsubscribe", None) is not None:
-        return
-    tab_ref = weakref.ref(tab)
-
-    def _theme_changed(theme) -> None:
-        owner = tab_ref()
-        if owner is not None:
-            _show_shared_widget_colours(owner, theme)
-
-    unsubscribe = subscribe_widget_theme(_theme_changed, call_immediately=True)
-    tab._widget_theme_controls_unsubscribe = unsubscribe
-
-    def _unsubscribe(_obj=None) -> None:
-        callback = getattr(tab, "_widget_theme_controls_unsubscribe", None)
-        tab._widget_theme_controls_unsubscribe = None
-        if callable(callback):
-            callback()
-
-    tab.destroyed.connect(_unsubscribe)
-
-
-def _edit_shared_widget_theme_color(
-    tab: "WidgetsTab", token: str, color: QColor
-) -> None:
-    """A shared Style Override colour edit: the selected theme becomes the edited working copy."""
-
-    if getattr(tab, "_loading", False):
-        return
-    edited = edit_widget_color(tab._settings, token, _qcolor_to_rgba(color))
-    # Reflect what was stored rather than trusting picker conversion.
-    button = {"card.background": tab.widget_card_surface_btn, "card.border": tab.widget_card_border_btn,
-              "header.fill": tab.widget_header_fill_btn}[token]
-    button.set_color(_rgba_to_qcolor(edited.widgets.colors[token]))
 
 
 def _cache_data_root(tab: WidgetsTab) -> Path:
@@ -549,8 +361,6 @@ def _build_shadow_direction_picker(
 def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     """Build the user-facing General section and attach controls to the tab instance."""
 
-    label_width = 150
-
     group = QGroupBox("General Widget Settings")
     style_group_box(group)
     content_layout = QVBoxLayout(group)
@@ -562,15 +372,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         "Appearance",
         expanded=tab.get_widget_bucket_state("defaults", "appearance"),
         on_toggle=lambda checked: tab.set_widget_bucket_state("defaults", "appearance", checked),
-        defer_initial_visibility=True,
-    )
-    style_overrides_toggle, style_overrides_body, style_overrides_layout = build_bucket_toggle(
-        content_layout,
-        "Style Overrides",
-        expanded=tab.get_widget_bucket_state("defaults", "style_overrides"),
-        on_toggle=lambda checked: tab.set_widget_bucket_state(
-            "defaults", "style_overrides", checked
-        ),
         defer_initial_visibility=True,
     )
     layout_toggle, layout_body, layout_settings_layout = build_bucket_toggle(
@@ -588,7 +389,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         defer_initial_visibility=True,
     )
     tab._general_appearance_toggle = appearance_toggle
-    tab._general_style_overrides_toggle = style_overrides_toggle
     tab._general_layout_toggle = layout_toggle
     tab._general_cache_toggle = cache_toggle
 
@@ -764,220 +564,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     row.addStretch()
     layout_settings_layout.addLayout(row)
 
-    surface_row, _ = add_aligned_row(
-        style_overrides_layout,
-        "Card Surface:",
-        label_width=label_width,
-        wrap=False,
-    )
-    tab.widget_card_surface_btn = ColorSwatchButton(
-        title="Choose Shared Widget Card Surface",
-        show_alpha=True,
-    )
-    tab.widget_card_surface_btn.setToolTip(
-        "The theme's card surface. Changing it makes an edited copy of the selected theme; a widget's own card override still wins."
-    )
-    tab.widget_card_surface_btn.color_changed.connect(
-        lambda color, owner=tab: _edit_shared_widget_theme_color(owner, "card.background", color)
-    )
-    surface_row.addWidget(tab.widget_card_surface_btn)
-    surface_row.addStretch()
-
-    card_border_row, _ = add_aligned_row(
-        style_overrides_layout,
-        "Card Border:",
-        label_width=label_width,
-        wrap=False,
-    )
-    tab.widget_card_border_btn = ColorSwatchButton(
-        title="Choose Shared Widget Card Border",
-        show_alpha=True,
-    )
-    tab.widget_card_border_btn.setToolTip(
-        "The theme's card border. Changing it makes an edited copy of the selected theme; a widget's own override still wins."
-    )
-    tab.widget_card_border_btn.color_changed.connect(
-        lambda color, owner=tab: _edit_shared_widget_theme_color(owner, "card.border", color)
-    )
-    card_border_row.addWidget(tab.widget_card_border_btn)
-    card_border_row.addStretch()
-
-    header_fill_row, _ = add_aligned_row(
-        style_overrides_layout,
-        "Header Fill:",
-        label_width=label_width,
-        wrap=False,
-    )
-    tab.widget_header_fill_btn = ColorSwatchButton(
-        title="Choose Shared Widget Header Fill",
-        show_alpha=True,
-    )
-    tab.widget_header_fill_btn.setToolTip(
-        "The theme's shared header fill. Changing it makes an edited copy of the selected theme."
-    )
-    tab.widget_header_fill_btn.color_changed.connect(
-        lambda color, owner=tab: _edit_shared_widget_theme_color(owner, "header.fill", color)
-    )
-    header_fill_row.addWidget(tab.widget_header_fill_btn)
-    header_fill_row.addStretch()
-
-    reset_colors_row = QHBoxLayout()
-    reset_colors_row.setContentsMargins(0, 4, 10, 2)      # room for the button's shadow, which its host clips
-    reset_colors_row.setSpacing(12)
-    reset_colors_row.addStretch()
-    tab.reset_widget_colors_to_theme_btn = OutlinedButton("Reset All Colours to Theme", role="secondary")
-    tab.reset_widget_colors_to_theme_btn.setToolTip(
-        "One-shot profile cleanup: normalize all ordinary per-widget colour overrides "
-        "back to canonical inherit values. The selected theme is unchanged."
-    )
-    tab.reset_widget_colors_to_theme_btn.clicked.connect(
-        lambda _checked=False, owner=tab: _on_reset_family_colors_to_theme(owner)
-    )
-    reset_colors_row.addWidget(tab.reset_widget_colors_to_theme_btn)
-    style_overrides_layout.addLayout(reset_colors_row)
-
-    _bind_general_widget_theme_controls(tab)
-
-    border_row, _ = add_aligned_row(
-        style_overrides_layout,
-        "Card Border Width:",
-        label_width=label_width,
-        wrap=False,
-    )
-    tab.card_border_width_spin = QSpinBox()
-    tab.card_border_width_spin.setRange(CARD_BORDER_WIDTH_MIN_PX, CARD_BORDER_WIDTH_MAX_PX)
-    tab.card_border_width_spin.setToolTip(
-        "Global card geometry override. This changes border width without editing the selected theme."
-    )
-    tab.card_border_width_spin.setValue(tab._global_card_border_width)
-    tab.card_border_width_spin.valueChanged.connect(tab._on_global_border_width_changed)
-    border_row.addWidget(tab.card_border_width_spin)
-
-    px_label = QLabel("px")
-    shared_styles.apply_shared_label_style(px_label, "FORM_ROW_LABEL_STYLE")
-    px_label.setMinimumWidth(24)
-    border_row.addWidget(px_label)
-    border_row.addStretch()
-    # The border choice lives on the Themes page (ThemesTab owns the control and the write);
-    # the release paths below only end a Borderless.
-
-    from rendering.quick.widgets.surface_material import SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS, THEME
-
-    material_row, _ = add_aligned_row(
-        style_overrides_layout,
-        "Surface Material:",
-        label_width=label_width,
-        wrap=False,
-    )
-    tab.surface_material_combo = StyledComboBox()
-    for material in (THEME, *SURFACE_MATERIALS):
-        tab.surface_material_combo.addItem(SURFACE_MATERIAL_LABELS[material], material)
-    tab.surface_material_combo.setToolTip(
-        "Card and Context Menu surface. Theme uses the material the Widget Theme was made "
-        "for (Normal if it names none). Normal is the plain fill; Acrylic, Glass, Frosted, "
-        "Mica and Smoked show a softened view of the wallpaper behind each card, tinted "
-        "with the theme's card colour. A widget's own Surface Material wins over this."
-    )
-    _select_surface_material(tab, tab._global_surface_material)
-    tab.surface_material_combo.currentIndexChanged.connect(
-        lambda _index, owner=tab: _on_surface_material_changed(owner)
-    )
-    material_row.addWidget(tab.surface_material_combo)
-    material_row.addStretch()
-
-    border_material_row, _ = add_aligned_row(
-        style_overrides_layout, "Border Surface:", label_width=label_width, wrap=False,
-    )
-    tab.border_surface_mode_combo = StyledComboBox()
-    for material in ("normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"):
-        label = "Theme" if material == "inherit" else SURFACE_MATERIAL_LABELS[material]
-        tab.border_surface_mode_combo.addItem(label, material)
-    tab.border_surface_mode_combo.setObjectName("borderSurfaceMaterial")
-    tab.border_surface_mode_combo.setToolTip(
-        "Theme inherits each card's own surface material, even when overridden per widget. "
-        "Normal retains the existing flat border. Other materials style the card border "
-        "independently without an extra backdrop or legibility panel."
-    )
-    tab.border_surface_mode_combo.currentIndexChanged.connect(
-        lambda _index, owner=tab: _on_surface_choice_changed(owner)
-    )
-    border_material_row.addWidget(tab.border_surface_mode_combo)
-    border_material_row.addStretch()
-
-    header_material_row, _ = add_aligned_row(
-        style_overrides_layout, "Header Surface:", label_width=label_width, wrap=False,
-    )
-    tab.header_surface_mode_combo = StyledComboBox()
-    # Mirror the parent Surface Material selector.  "Theme" preserves the
-    # existing "inherit" persisted value and follows this widget's material.
-    for material in ("normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"):
-        label = "Theme" if material == "inherit" else SURFACE_MATERIAL_LABELS[material]
-        tab.header_surface_mode_combo.addItem(label, material)
-    tab.header_surface_mode_combo.setToolTip(
-        "Theme follows the widget's surface; explicit materials independently style "
-        "the branded header through the existing shared backdrop. Normal retains its "
-        "original flat fill. The parent card and its legibility guard are unchanged."
-    )
-    tab.header_surface_mode_combo.setCurrentIndex(0)
-    tab.header_surface_mode_combo.currentIndexChanged.connect(
-        lambda _index, owner=tab: _on_surface_choice_changed(owner)
-    )
-    header_material_row.addWidget(tab.header_surface_mode_combo)
-    header_material_row.addStretch()
-
-    from core.settings.surface_opacity import resolve_opacity_adjust
-    widgets_config = tab._settings.get("widgets")
-
-    def add_material_opacity_slider(target: str, label: str) -> None:
-        # All child and global adjustments use the same -1..+1 admission.
-        # Zero means the current unmodified material/flat-fill appearance.
-        row, _ = add_aligned_row(style_overrides_layout, label, label_width=label_width, wrap=False)
-        slider = QSlider(Qt.Orientation.Horizontal)
-        slider.setRange(-100, 100)
-        slider.setValue(round(resolve_opacity_adjust(widgets_config, target) * 100))
-        slider.setToolTip(
-            "-1 = maximum transparency, 0 = " + ("the theme's base density" if target == "widget"
-                                          else "current surface density") + ", +1 = maximum "
-            "density. This adjusts only the named surface; text, borders, "
-            "shadows and the surrounding widget are unaffected."
-        )
-        value_label = QLabel(f"{slider.value() / 100:+.2f}")
-        value_label.setMinimumWidth(44)
-        slider.valueChanged.connect(
-            lambda value, display=value_label: display.setText(f"{value / 100:+.2f}")
-        )
-        slider.valueChanged.connect(lambda _value, owner=tab: owner._save_settings())
-        setattr(tab, f"{target}_opacity_adjust_slider", slider)
-        setattr(tab, f"{target}_opacity_adjust_label", value_label)
-        row.addWidget(slider, 1)
-        row.addWidget(value_label)
-
-    media_material_row, _ = add_aligned_row(
-        style_overrides_layout, "Media Bar Surface:", label_width=label_width, wrap=False,
-    )
-    tab.media_controls_surface_material = StyledComboBox()
-    for material in ("normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"):
-        label = "Theme" if material == "inherit" else SURFACE_MATERIAL_LABELS[material]
-        tab.media_controls_surface_material.addItem(label, material)
-    tab.media_controls_surface_material.setObjectName("mediaControlsSurfaceMaterial")
-    tab.media_controls_surface_material.setToolTip(
-        "Both ordinary Media and fullscreen Now Playing transport bars use this surface. "
-        "Theme follows Media's material; explicit Glass/Acrylic/Frosted/Mica/Smoked "
-        "independently style the control bar. Normal retains the original flat fill. "
-        "Neither choice changes the Media card itself."
-    )
-    tab.media_controls_surface_material.currentIndexChanged.connect(tab._save_settings)
-    media_material_row.addWidget(tab.media_controls_surface_material)
-    media_material_row.addStretch()
-
-    # Group all four opacity adjustments together beneath the two material
-    # selectors; their label/slider/value lanes use the same aligned-row owner.
-    add_material_opacity_slider("border_surface", "Border Opacity:")
-    add_material_opacity_slider("header_surface", "Header Opacity:")
-    add_material_opacity_slider("media_controls", "Media Bar Opacity:")
-    add_material_opacity_slider("settings", "Settings Opacity:")
-    add_material_opacity_slider("widget", "Widget Opacity:")
-
     button_row = QHBoxLayout()
     button_row.setContentsMargins(0, 6, 0, 0)
     button_row.setSpacing(12)
@@ -1031,7 +617,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     for toggle, body in (
         (appearance_toggle, appearance_body),
-        (style_overrides_toggle, style_overrides_body),
         (layout_toggle, layout_body),
         (cache_toggle, cache_body),
     ):
@@ -1040,46 +625,8 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     return group
 
 
-def _select_surface_material(tab: WidgetsTab, material: object) -> None:
-    from rendering.quick.widgets.surface_material import NORMAL, normalize_surface_material
-
-    combo = getattr(tab, "surface_material_combo", None)
-    if combo is None:
-        return
-    index = combo.findData(normalize_surface_material(material, allow_theme=True) or NORMAL)
-    blocker = QSignalBlocker(combo)
-    combo.setCurrentIndex(max(0, index))
-    del blocker
-
-
-def release_borderless(tab: WidgetsTab) -> None:
-    """End the user's Borderless (the Themes page) once a surface choice is edited, now: back to the theme, or to
-    Bordered over a theme that hides its own. The Themes control follows the store's change signal."""
-
-    settings = getattr(tab, "_settings", None)
-    if settings is not None and widgets_border_choice(settings.get("widgets")) == BORDERLESS:
-        shown = get_active_widget_theme().value("border.shown")
-        settings.set(WIDGETS_BORDERS_KEY, THEME_BORDERS if shown else BORDERED)
-
-
-def _on_surface_choice_changed(tab: WidgetsTab) -> None:
-    release_borderless(tab)
-    tab._save_settings()
-
-
-def _on_surface_material_changed(tab: WidgetsTab) -> None:
-    from rendering.quick.widgets.surface_material import NORMAL, normalize_surface_material
-
-    release_borderless(tab)
-    tab._global_surface_material = normalize_surface_material(
-        tab.surface_material_combo.currentData(), allow_theme=True) or NORMAL
-    tab._save_settings()
-
-
 def load_defaults_settings(tab: WidgetsTab, widgets_config: Mapping[str, object]) -> None:
     """Load General-section controls from the widgets config mapping."""
-
-    _show_shared_widget_colours(tab, get_active_widget_theme())
 
     from core.settings.models import InputSettings
     options = InputSettings.from_settings(tab._settings)
@@ -1136,46 +683,13 @@ def load_defaults_settings(tab: WidgetsTab, widgets_config: Mapping[str, object]
         )
 
     global_cfg = widgets_config.get("global", {}) if isinstance(widgets_config, Mapping) else {}
-    border_width = resolve_card_border_width_setting_px(widgets_config)
     stacking_enabled = tab._config_bool("global", global_cfg, "stacking_enabled")
     child_collision_enabled = tab._config_bool(
         "global", global_cfg, "child_collision_enabled"
     )
-    tab._global_card_border_width = border_width
-    from rendering.quick.widgets.surface_material import NORMAL, THEME, normalize_surface_material
-
-    stored = global_cfg.get("surface_material") if isinstance(global_cfg, Mapping) else None
-    tab._global_surface_material = (THEME if stored is None
-                                    else normalize_surface_material(stored, allow_theme=True) or NORMAL)
-    _select_surface_material(tab, tab._global_surface_material)
-    from rendering.quick.widgets.surface_material import resolve_border_surface_mode
-    border_combo = getattr(tab, "border_surface_mode_combo", None)
-    if border_combo is not None:
-        with QSignalBlocker(border_combo):
-            border_combo.setCurrentIndex(max(0, border_combo.findData(resolve_border_surface_mode(widgets_config))))
-    from rendering.quick.widgets.surface_material import resolve_header_surface_mode
-    mode = resolve_header_surface_mode(widgets_config)
-    header_combo = getattr(tab, "header_surface_mode_combo", None)
-    if header_combo is not None:
-        with QSignalBlocker(header_combo):
-            header_combo.setCurrentIndex(max(0, header_combo.findData(mode)))
-    from rendering.quick.widgets.surface_material import resolve_media_controls_surface_mode
-    media_combo = getattr(tab, "media_controls_surface_material", None)
-    if media_combo is not None:
-        with QSignalBlocker(media_combo):
-            media_combo.setCurrentIndex(max(0, media_combo.findData(resolve_media_controls_surface_mode(widgets_config))))
-    from core.settings.surface_opacity import resolve_opacity_adjust
-    for target in ("border_surface", "header_surface", "media_controls", "settings", "widget"):
-        slider = getattr(tab, f"{target}_opacity_adjust_slider", None)
-        if slider is not None:
-            with QSignalBlocker(slider):
-                slider.setValue(round(resolve_opacity_adjust(widgets_config, target) * 100))
-            getattr(tab, f"{target}_opacity_adjust_label").setText(f"{slider.value() / 100:+.2f}")
     tab.widget_stacking_enabled.setChecked(stacking_enabled)
     if hasattr(tab, "widget_child_collision_enabled"):
         tab.widget_child_collision_enabled.setChecked(child_collision_enabled)
-    if hasattr(tab, "card_border_width_spin"):
-        tab.card_border_width_spin.setValue(border_width)
 
 
 def collect_general_input_settings(tab: WidgetsTab) -> dict[str, bool]:
@@ -1225,43 +739,13 @@ def save_defaults_settings(tab: WidgetsTab) -> tuple[dict[str, object], dict[str
     selected_direction = getattr(tab, "_selected_shadow_direction", DEFAULT_SHADOW_DIRECTION)
     shadows_config["direction"] = resolve_shadow_direction(selected_direction).value
 
-    from rendering.quick.widgets.surface_material import (
-        resolve_border_surface_mode, resolve_header_surface_mode, resolve_media_controls_surface_mode,
+    # The rest of the section is Style Overrides' (the Themes page): kept as it is stored.
+    existing_global = existing_widgets.get("global", {}) if isinstance(existing_widgets, Mapping) else {}
+    global_config: dict[str, object] = dict(existing_global) if isinstance(existing_global, Mapping) else {}
+    global_config["child_collision_enabled"] = (
+        tab.widget_child_collision_enabled.isChecked()
+        if hasattr(tab, "widget_child_collision_enabled")
+        else tab._default_bool("global", "child_collision_enabled")
     )
-    border_width = getattr(tab, "_global_card_border_width", tab._widget_default("global", "card_border_width_px"))
-    global_config = {
-        "borders": widgets_border_choice(existing_widgets),
-        "card_border_width_px": admit_card_border_width_setting_px(border_width),
-        "child_collision_enabled": (
-            tab.widget_child_collision_enabled.isChecked()
-            if hasattr(tab, "widget_child_collision_enabled")
-            else tab._default_bool("global", "child_collision_enabled")
-        ),
-        "stacking_enabled": tab.widget_stacking_enabled.isChecked(),
-        "surface_material": str(
-            getattr(tab, "_global_surface_material", tab._widget_default("global", "surface_material"))
-        ),
-        "border_surface_mode": (
-            str(tab.border_surface_mode_combo.currentData())
-            if getattr(tab, "border_surface_mode_combo", None) is not None
-            else resolve_border_surface_mode(existing_widgets)
-        ),
-        "header_surface_mode": (
-            str(tab.header_surface_mode_combo.currentData())
-            if getattr(tab, "header_surface_mode_combo", None) is not None
-            else resolve_header_surface_mode(existing_widgets)
-        ),
-        "media_controls_surface_mode": (
-            str(tab.media_controls_surface_material.currentData())
-            if getattr(tab, "media_controls_surface_material", None) is not None
-            else resolve_media_controls_surface_mode(existing_widgets)
-        ),
-    }
-    from core.settings.surface_opacity import resolve_opacity_adjust
-    for target in ("border_surface", "header_surface", "media_controls", "settings", "widget"):
-        slider = getattr(tab, f"{target}_opacity_adjust_slider", None)
-        global_config[f"{target}_opacity_adjust"] = (slider.value() / 100 if slider is not None
-            else resolve_opacity_adjust(existing_widgets, target))
-    from core.settings.widget_opacity_base_input_compat import OPACITY_BASE_VERSION, OPACITY_BASE_VERSION_KEY
-    global_config[OPACITY_BASE_VERSION_KEY] = OPACITY_BASE_VERSION
+    global_config["stacking_enabled"] = tab.widget_stacking_enabled.isChecked()
     return shadows_config, global_config

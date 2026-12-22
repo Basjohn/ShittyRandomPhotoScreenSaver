@@ -136,12 +136,12 @@ bound. While loaded, the card's `Rectangle` keeps its border and drops its fill 
 ### 3.2.1 Material border ring
 
 A card's border is a material ring drawn by the card's own `MaterialSurface` pass, from the same backdrop sampler:
-`borderAt` in `surface_material.frag` shades only the fragments inside the border's rounded ring. `Widgets -> General ->
-Style Overrides` owns it: **Border Surface** (Normal / Theme / Acrylic / Glass / Frosted / Mica / Smoked; Theme follows
-each card's own material) and **Border Opacity** (-1..1, neutral 0, `core/settings/surface_opacity.py`). Normal, a zero
-width or a missing backdrop keeps the plain `Rectangle` border, which paints nothing while the ring is active. The ring
-never takes the card's legibility guard, snaps to whole device pixels and adds no backdrop source or blur. The proof
-still owed is in `Docs/Tasks/Materials.md` 1.7b.
+`borderAt` in `surface_material.frag` shades only the fragments inside the border's rounded ring.
+`Themes -> Style Overrides` owns it, in the row Card Borders: its **Surface** (Normal / Theme / Acrylic / Glass /
+Frosted / Mica / Smoked; Theme follows each card's own material) and its **Opacity** (-1..1, neutral 0,
+`core/settings/surface_opacity.py`). Normal, a zero width or a missing backdrop keeps the plain `Rectangle` border,
+which paints nothing while the ring is active. The ring never takes the card's legibility guard, snaps to whole device
+pixels and adds no backdrop source or blur. The proof still owed is in `Docs/Tasks/Materials.md` 1.7b.
 
 **Future M4 theme ownership (operator, 16 Nov):** M4 makes **surface transparency bias**, separate **border-surface
 transparency bias**, **border thickness**, and **border curvature** (including four corners and concentric inner edge)
@@ -160,21 +160,21 @@ then applies the least polarity-preserving adjustment that meets it. Acrylic/Fro
 textless children are calibrated separately; the accepted Glass/Frosted volume treatment stays independent of
 the text-bearing card panel. Glass's refraction is reduced; its edge highlight sits at the real border (M2 below).
 
-`Widgets -> General -> Style Overrides` adds `Settings Opacity Adjust` and `Widget Opacity Adjust`, each -1..1. Zero
-leaves the calibrated theme/material recipe in control. Negative values remove that fraction of a surface's density;
-positive values fill that fraction of its remaining transparency. These are persisted global overrides, never edits to
-theme files. The shared resolver in `core/settings/surface_opacity.py` owns admission and mapping. They affect surface
-fills/tints, never text, borders, shadow or whole-widget fade; material legibility remains the final floor. Widget
-adjustment reaches ordinary cards, material children, the Visualizer card and Context Menu. Endpoints express maximum
-transparency/density subject to legibility, not whole-card fade. `SurfaceContrast.js` derives each panel's reference
-ratio from its steady ink RGB/effective alpha at style edges, with headroom for grain and chromatic compositing; it does
-no per-frame/per-fragment search. Every card conservatively admits faint themed ink; no family supplies its own
-legibility ink (Gmail's timestamp ink was retired on 20 Nov 2026 and Media's playback-state ink on 21 Nov 2026: each
-gave its card a denser panel on one theme polarity than Feeds, Reddit and Weather). Text-bearing child controls use
-their full icon/text ink; textless volume surfaces omit the panel entirely. The former fixed 7:1 encoded-RGB calculation
-is historical evidence, not the current shader ratio. Settings resolves a combined surface-density target, then corrects
-actual semantic ink with small-text antialiasing headroom; its ink guard does not restore panel density. Pixel bars
-still enforce 4.5:1 for Gmail/Media faint runs.
+`Themes -> Style Overrides` has one Opacity for each surface (Cards, Card Borders, Headers, Media Bar, Settings Window),
+each -1..1. Zero leaves the calibrated theme/material recipe in control. Negative values remove that fraction of a
+surface's density; positive values fill that fraction of its remaining transparency. These are persisted global
+overrides, never edits to theme files. The shared resolver in `core/settings/surface_opacity.py` owns admission and
+mapping. They affect surface fills/tints, never text, borders, shadow or whole-widget fade; material legibility remains
+the final floor. Widget adjustment reaches ordinary cards, material children, the Visualizer card and Context Menu.
+Endpoints express maximum transparency/density subject to legibility, not whole-card fade. `SurfaceContrast.js` derives
+each panel's reference ratio from its steady ink RGB/effective alpha at style edges, with headroom for grain and
+chromatic compositing; it does no per-frame/per-fragment search. Every card conservatively admits faint themed ink; no
+family supplies its own legibility ink (Gmail's timestamp ink was retired on 20 Nov 2026 and Media's playback-state ink
+on 21 Nov 2026: each gave its card a denser panel on one theme polarity than Feeds, Reddit and Weather). Text-bearing
+child controls use their full icon/text ink; textless volume surfaces omit the panel entirely. The former fixed 7:1
+encoded-RGB calculation is historical evidence, not the current shader ratio. Settings resolves a combined
+surface-density target, then corrects actual semantic ink with small-text antialiasing headroom; its ink guard does not
+restore panel density. Pixel bars still enforce 4.5:1 for Gmail/Media faint runs.
 
 **One panel per card (acceptance pass, 7 Nov; supersedes the per-line rows and per-run plates of 6 Nov).** The
 operator, on a Glass desktop: Media's darker section "should go up and slightly above the header and slightly below
@@ -504,14 +504,14 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   own surface, never its values. The linked mirrors are not held to that authoring bar (their colours are their Settings
   theme's projection); 18 of the 98 material mirrors sit under it, mostly `widget.accent` on `widget.panel`
   (`Docs/Tasks/Materials.md`).
-- **Baseline.** `Widgets -> General -> Style Overrides -> Surface Material` sets the baseline beside Card Border
-  Width; its first option, **Theme** (the new default), follows the active Widget Theme's material and is Normal when
-  the theme names none (`resolve_global_surface_material` / `theme_surface_material` in
-  `rendering/quick/widgets/surface_material.py`). The explicit materials override the theme. Every ordinary card
-  and the Context Menu inherit the baseline; an explicit per-widget value beats it.
+- **Baseline.** `Themes -> Style Overrides`, row Cards, column Surface, sets the baseline; its first option, **Theme**
+  (the new default), follows the active Widget Theme's material and is Normal when the theme names none
+  (`resolve_global_surface_material` / `theme_surface_material` in `rendering/quick/widgets/surface_material.py`). The
+  explicit materials override the theme. Every ordinary card and the Context Menu inherit the baseline; an explicit
+  per-widget value beats it.
 - **Stored values.** The feature had not shipped when the default changed, but a stored
   `widgets.global.surface_material:
-  "normal"` cannot be told apart from a choice: page saves write the whole `global` section, defaults included. So there
+  "normal"` cannot be told apart from a choice: page saves wrote the whole `global` section then, defaults included. So there
   is **no bridge**: a stored `normal` stays an explicit Normal override (`theme` and an absent value follow the theme),
   recorded in `Docs/Architecture/Persisted_Input_Compatibility.md`. A profile saved today with the old default needs one
   switch to Theme. The projection is one

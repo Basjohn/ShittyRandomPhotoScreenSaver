@@ -1,7 +1,7 @@
 """The per-widget Surface Material row (Docs/Architecture/Card_Surface_Materials.md, section 4).
 
 One shared control for every card family page: **Inherit** (the baseline set in
-Widgets -> General -> Style Overrides, by default the active Widget Theme's material) or an
+Themes -> Style Overrides, by default the active Widget Theme's material) or an
 explicit material that beats it. The value is the
 canonical ``widgets.<section>.surface_material`` key, so a page save keeps it even when the row
 is not built; the row joins the WidgetsTab's existing descriptor load and save paths through
@@ -33,9 +33,8 @@ def add_surface_material_row(tab: Any, row: QHBoxLayout, section: str) -> Styled
     for material in SURFACE_MATERIALS:
         combo.addItem(SURFACE_MATERIAL_LABELS[material], material)
     combo.setToolTip(
-        "This card's surface. Inherit follows Widgets > General > Style Overrides > Surface "
-        "Material (by default the Widget Theme's own material); any other choice wins for "
-        "this card only."
+        "This card's surface. Inherit follows the Cards surface under Themes > Style Overrides "
+        "(by default the theme's own material); any other choice wins for this card only."
     )
     combo.setObjectName(f"surfaceMaterialCombo_{section}")
     _select(combo, INHERIT)

@@ -344,25 +344,25 @@ alive, pump the event loop, add a retry timer, or special-case a family to avoid
 **Widget Theme palette precedence:** Widget Theme colours are the ordinary shared baseline. Explicit surviving
 specialized `widgets.<family>.*` colour values remain higher-precedence only where a genuine family-level authoring
 contract still exists; they are not silently reclassified as theme state. Branded Header Fill/Text/Border are **not**
-such family contracts anymore: Media/Gmail/Reddit/Steam resolve them through shared `header.*` semantics, with Header
-Fill exposed once in `Widgets -> General -> Style Overrides`. The Context Menu has no family override layer and takes
-Widget Theme palette values directly. A surviving specialized family swatch edit therefore does not make a working copy
-of the theme; editing a shared value the theme owns does. ("Widget Theme" below is the widget half of the one selected
+such family contracts anymore: Media/Gmail/Reddit/Steam resolve them through shared `header.*` semantics, with the
+header fill exposed once in `Themes -> Style Overrides`. The Context Menu has no family override layer and takes Widget
+Theme palette values directly. A surviving specialized family swatch edit therefore does not make a working copy of the
+theme; editing a shared value the theme owns does. ("Widget Theme" below is the widget half of the one selected
 Appearance Theme.)
 
 **Semantic visual-role contract (schema v3):** specialized decorative roles are sparse and inherit through one Qt-free
 resolver: intentional family override -> exact theme role -> shared semantic parent -> caller-supplied `local.*` current
 semantic value -> preserved current fallback. `local.*` tokens are runtime/presentation context only and must never
-serialize into a theme file or Settings. Default-valued compatibility fields act as implicit Inherit; only a
-genuinely changed *surviving specialized* family value is an explicit family override. Adding a role is therefore not
-permission to recolour Default Dark or to add a permanent visible Settings swatch. The ordinary shared authoring surface
-is `Widgets -> General -> Style Overrides`: Card Surface, Card Border and Header Fill edit Widget Theme state; Reset All
-Colours to Theme explicitly normalizes ordinary family colour/card-alpha compatibility overrides; Card Border Width is
-global geometry. Media Seek/Volume are examples of family controls that may remain because they are genuinely
-specialized. Do not recreate a Header Appearance palette or another Media/Steam/family-local theme cascade. Visualizer's
-specialised line/presentation system remains exempt from the generic decorative-stroke theme projection.
+serialize into a theme file or Settings. Default-valued compatibility fields act as implicit Inherit; only a genuinely
+changed *surviving specialized* family value is an explicit family override. Adding a role is therefore not permission
+to recolour Default Dark or to add a permanent visible Settings swatch. The ordinary shared authoring surface is
+`Themes -> Style Overrides`: the colours of Cards, Card Borders and Headers edit Widget Theme state; Reset All Colours
+to Theme explicitly normalizes ordinary family colour/card-alpha compatibility overrides; Card Border Width is global
+geometry. Media Seek/Volume are examples of family controls that may remain because they are genuinely specialized. Do
+not recreate a Header Appearance palette or another Media/Steam/family-local theme cascade. Visualizer's specialised
+line/presentation system remains exempt from the generic decorative-stroke theme projection.
 
-Editing a colour the theme owns (Card Surface, Card Border, Header Fill) has one deterministic contract: take the whole
+Editing a colour the theme owns (Cards, Card Borders, Headers) has one deterministic contract: take the whole
 selected document, pin the optional colours it draws, apply the edit, store it as `appearance.custom` and select
 `custom`, in one settings write. The theme's file is never changed, every unedited value of both halves survives, and
 ordinary customization needs no write access to a theme folder. Do not create hidden per-property override inheritance.

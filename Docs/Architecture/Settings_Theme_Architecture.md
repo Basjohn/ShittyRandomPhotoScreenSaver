@@ -174,10 +174,10 @@ exists. `local.*` roles are never file/persistence data. This is the approved me
 gradients, branded headers, Media controls and similar visual-only detail; do not encode those fallbacks independently
 in each widget and do not make every optional role mandatory in every `.srwtheme`. The resolver vocabulary is
 intentionally larger than the Settings GUI. **Branded Header Fill/Text/Border are no longer per-family Settings
-palettes:** shared `header.*` semantics own them, with `Header Fill` exposed once in
-`Widgets -> General -> Style Overrides`. Durable specialized family overrides such as Media Seek/Volume may remain where
-they represent a genuinely useful family contract. Retired family header fields are compatibility inputs only until
-their deletion horizon; they are not permission to recreate hidden header authority.
+palettes:** shared `header.*` semantics own them, with the header fill exposed once in `Themes -> Style Overrides`.
+Durable specialized family overrides such as Media Seek/Volume may remain where they represent a genuinely useful family
+contract. Retired family header fields are compatibility inputs only until their deletion horizon; they are not
+permission to recreate hidden header authority.
 
 IDs are portable and never hold a path.
 
@@ -189,19 +189,23 @@ halves before it publishes either, puts the first back when the second one's lis
 when what it draws changed (a name or an ID alone redraws nothing). A choice is one settings write, so it is one Undo
 step.
 
-Editing Card Surface, Card Border or Header Fill makes the working copy, `custom`: the selected document whole, with
-that one colour changed and its optional colours pinned, stored in `appearance.custom` and listed as `<name> (edited)`.
-The Settings half stays as it was. Choosing another theme keeps the working copy in the list.
+Editing the colour of Cards, Card Borders or Headers under Style Overrides makes the working copy, `custom`: the
+selected document whole, with that one colour changed and its optional colours pinned, stored in `appearance.custom` and
+listed as `<name> (edited)`. The Settings half stays as it was. Choosing another theme keeps the working copy in the
+list.
 
 A stored theme that is missing or broken is never replaced in the store: Default Dark is drawn, the Themes page says why
 and selects no row, and the theme is back as soon as its file is.
 
-`Widgets -> General -> Style Overrides` is the single ordinary-widget shared styling surface: Card Surface, Card Border
-and Header Fill are theme-authoring edits that make the working copy; **Reset All Colours to Theme** explicitly
-normalizes ordinary family colour/card-alpha compatibility overrides back to canonical Inherit values; Card Border Width
-and Surface Material (`Docs/Architecture/Card_Surface_Materials.md`) are global style values the user's own, on top of
-the theme's. The reset is operator-invoked, never a startup migration, and excludes Visualizer-authored colours.
-Settings-window Glass/Acrylic remains a separate native-window concern.
+The Themes page's second section, **Style Overrides** (`ui/tabs/style_overrides.py`), is the single place for what every
+card shares, one row a surface: Cards, Card Borders, Headers, Media Bar, Settings Window. **Colour** is the theme's, so
+an edit makes the working copy. **Surface**, **Opacity** and **Card Border Width** are the user's own (`widgets.global`,
+[materials](Card_Surface_Materials.md)) and stand over every theme; Theme and 0 leave a surface to it. Each control
+writes its own key when it is changed, is one Undo step and holds nothing itself: Undo, Import and Reset are read back
+from the store. The Widgets page's save keeps those keys as they are stored. A new surface or width ends a Borderless;
+the Media Bar's does not, for it has no border. **Reset All Colours to Theme** asks, then gives every widget the theme's
+colours again in one write that Undo takes back, and the Widgets page reads them. It is never a startup migration and
+leaves Visualizer colours alone. Settings-window Glass/Acrylic remains a separate native-window concern.
 
 Hydrated Feeds, Steam-card and System Stats savers project their base payload from current stored values restricted to
 canonical default keys, then replace the controls the page actually owns. Supported unexposed local styling therefore
@@ -253,8 +257,7 @@ mirror draws the media progress track in the border colour. Evidence:
 (`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
 (`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
 window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
-Still to come: the colour corrections, Style Overrides on the Themes page and the [Theme Studio](#theme-studio)'s
-editing.
+Still to come: the colour corrections.
 
 **Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.

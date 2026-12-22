@@ -1169,7 +1169,7 @@ def _build_card_group(
 
     if key in {"achievement_pulse", "abandonment_issues"}:
         # Keep legacy persisted values load/save-compatible until the explicit
-        # General -> Style Overrides reset is run, but expose no family-specific
+        # Themes -> Style Overrides reset is run, but expose no family-specific
         # header colour controls. Runtime theme projection treats default-valued
         # fields as Inherit.
         header_fill_fallback = (11, 16, 22, 230)

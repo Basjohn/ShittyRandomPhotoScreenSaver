@@ -279,7 +279,7 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     # Header colours are shared Widget Theme semantics.  Family-specific header
     # swatches were retired so one widget cannot silently drift away from the
     # selected theme; legacy persisted values remain loadable until the explicit
-    # General -> Style Overrides reset action normalizes them.
+    # Themes -> Style Overrides reset action normalizes them.
 
     tab.reddit_show_background = QCheckBox("Show Background Frame")
     tab.reddit_show_background.setProperty("circleIndicator", True)

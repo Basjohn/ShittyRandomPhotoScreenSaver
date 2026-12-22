@@ -13,23 +13,6 @@ def _text(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def test_shared_header_fill_and_explicit_reset_live_only_in_general_style_overrides() -> None:
-    source = _text("ui/tabs/widgets_tab_defaults.py")
-    assert "tab.widget_header_fill_btn = ColorSwatchButton(" in source
-    assert '"header.fill"' in source
-    assert "tab.reset_widget_colors_to_theme_btn = OutlinedButton(" in source
-    assert '_on_reset_family_colors_to_theme' in source
-    assert '_reset_family_color_overrides_to_theme' in source
-    assert 'StyledPopup.question(' in source
-    assert 'tab._settings.get_widgets_map()' in source
-    assert 'tab._settings.set_widgets_map(widgets, emit_change=False)' in source
-    assert 'tab.load_from_settings()' in source
-    # Migration is operator-invoked; no SettingsManager/startup migration owner.
-    settings_manager = _text("core/settings/settings_manager.py")
-    assert '_reset_family_color_overrides_to_theme' not in settings_manager
-    assert '_on_reset_family_colors_to_theme' not in settings_manager
-
-
 def test_media_show_header_returns_to_normal_appearance_bucket() -> None:
     source = _text("ui/tabs/widgets_tab_media.py")
     assert '"Header Appearance"' not in source
@@ -90,23 +73,21 @@ def test_retired_header_swatches_have_no_phantom_runtime_expectations() -> None:
 
 
 def test_reset_scope_covers_every_ordinary_theme_family_but_not_visualizer() -> None:
-    from ui.tabs.widgets_tab_defaults import _THEME_COLOR_OVERRIDE_SECTIONS, _is_theme_family_color_override_key
+    from ui.tabs.style_overrides import _COLOUR_SECTIONS, _is_theme_colour
 
-    source = _text("ui/tabs/widgets_tab_defaults.py")
     required = {"clock", "clock2", "clock3", "weather", "reddit", "reddit2", "gmail", "media",
                 "achievement_pulse", "abandonment_issues", "friend_pulse", "steam_progress", "system_stats",
                 "system_audio_osd", "feeds_custom_1", "feeds_news_world"}
-    assert required <= set(_THEME_COLOR_OVERRIDE_SECTIONS)
-    assert "spotify_visualizer" not in _THEME_COLOR_OVERRIDE_SECTIONS
-    assert 'normalized == "color"' in source
-    assert 'normalized.endswith("_color")' in source
-    assert 'frozenset({"bg_opacity", "border_opacity"})' in source
+    assert required <= set(_COLOUR_SECTIONS)
+    assert "spotify_visualizer" not in _COLOUR_SECTIONS
+    assert _is_theme_colour("bg_opacity") and _is_theme_colour("border_opacity")
+    assert not _is_theme_colour("font_size") and not _is_theme_colour("opacity")
 
     defaults = build_defaults_snapshot()["widgets"]
     # All current ordinary-family colour keys are representable by the reset rule.
-    for section in _THEME_COLOR_OVERRIDE_SECTIONS:
+    for section in _COLOUR_SECTIONS:
         for key in defaults.get(section, {}):
             if key == "color" or key.endswith("_color"):
-                assert _is_theme_family_color_override_key(key)
+                assert _is_theme_colour(key)
 
 
