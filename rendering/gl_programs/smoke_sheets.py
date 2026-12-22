@@ -1,21 +1,21 @@
 """The shader text of smoke as moving sheets (N6.3; ``core/smoke_sheets.py`` holds its numbers and its clock).
 
 ``source_text``: where each wick is now, over the mode's own ``bool smokeWick(int wick, float u, inout vec4 ride, out
-vec3 place, out vec3 light)`` (``ride``: what it keeps of a wick from frame to frame in xy, its
-serial in w), beside where it was at the last step, and where each whirl was let go. ``carry_text``: every line of
-points one frame on: born on its wick, or carried by the air. ``vertex_text`` and ``SHEET_GLSL``: the lines as sheets, each pixel
+vec3 place, out vec3 light)`` (false where nothing smokes now: then only ``place.x`` counts; ``ride``: what it keeps of a wick from frame to frame in xy, its serial in w), beside where it was at the last step, and where each whirl was let go. ``carry_text``: every line of points one
+frame on: born on its wick, or carried by the air. ``vertex_text`` and ``SHEET_GLSL``: the lines as sheets, each pixel
 seeing the smoke a piece of sheet was born with over the area it covers now, so stretched smoke thins and a fold seen
 edge-on burns, with no rule for either."""
 from __future__ import annotations
 
 from core.smoke_sheets import (
-    COLUMNS, EVERY, MOST_DUE, ROUND, ROWS, SETTLE, STEPS_PER_SECOND, WHIRL_LIFE, WHIRL_RISE, WHIRLS, WICKS, EDDY_SHARE)
+    COLUMNS, DIE_DOWN, EVERY, LIGHT_UP, MOST_DUE, ROUND, ROWS, SETTLE, STEPS_PER_SECOND, WHIRL_LIFE, WHIRL_RISE, WHIRLS, WICKS, EDDY_SHARE)
 
 NUMBERS_GLSL = f"""
 const int SMOKE_ROWS = {ROWS}, SMOKE_COLUMNS = {COLUMNS}, SMOKE_WICKS = {WICKS}, SMOKE_EVERY = {EVERY}, SMOKE_WHIRLS = {WHIRLS};
 const int SMOKE_ROUND = {ROUND}, SMOKE_MOST_DUE = {MOST_DUE};
 const float SMOKE_STEP = {1.0 / STEPS_PER_SECOND!r}, SMOKE_WHIRL_LIFE = {WHIRL_LIFE!r}, SMOKE_WHIRL_RISE = {WHIRL_RISE!r};
 const float SMOKE_EDDY_SHARE = {EDDY_SHARE!r}, SMOKE_SETTLE = {SETTLE!r};
+const float SMOKE_LIGHT_UP = {LIGHT_UP!r}, SMOKE_DIE_DOWN = {DIE_DOWN!r};
 // A point: its place and how much smoke; how it moves and the step it was born; its colour. It takes
 // nothing of its wick's own speed: that jumps with the music, and lines let go at different speeds pile up in bars.
 struct SmokePoint {{ vec4 place; vec4 drift; vec4 colour; }};
@@ -47,14 +47,17 @@ void main() {
     float amount = uSmokeAmounts[wick / 4][wick % 4];
     vec4 ride = afresh ? vec4(0.0) : wicks[at].ride, was = wicks[at].now;
     float rode = ride.w;
-    if (!smokeWick(wick, u, ride, place, light)) { place = vec3(0.0, -1e3, 0.0); light = vec3(0.0); amount = 0.0; }
+    // Where there is nothing under it now, it dies down at the height and in the colour it had.
+    if (!smokeWick(wick, u, ride, place, light)) { place.yz = was.yz; light = wicks[at].colour.rgb; amount = 0.0; }
     // A wick on a new ride was nowhere before: no smoke between the two.
     bool jumped = afresh || ride.w != rode;
     // Nor was one the picture moved from under (a resize, a turned direction): it lets no line go until one is due that
     // is wholly of its new place, so no sheet is drawn from the old one to it.
     jumped = jumped || abs(place.x - was.x) > 0.5 + 12.0 * float(due) * SMOKE_STEP;
     ride.z = jumped ? float(SMOKE_EVERY) + 1.0 : max(ride.z - float(due), 0.0);
-    if (ride.z > 0.0) amount = 0.0;
+    float had = jumped || ride.z > 0.0 ? 0.0 : was.w;
+    if (ride.z <= 0.0) amount = mix(had, amount, 1.0 - exp(-float(max(due, 0)) * SMOKE_STEP / (amount > had ? SMOKE_LIGHT_UP : SMOKE_DIE_DOWN)));
+    if (ride.z > 0.0 || amount < 1e-3) amount = 0.0;
     if (!jumped) place.yz = mix(was.yz, place.yz, 1.0 - exp(-float(due) * SMOKE_STEP / SMOKE_SETTLE));
     wicks[at].ride = ride;
     wicks[at].before = jumped ? vec4(place, 0.0) : was;
@@ -281,7 +284,7 @@ vec4 smokeSheet() {
     float size = vFace.w, facing = dot(vFace.xyz, view), thick = (0.03 + 0.05 * sqrt(age)) * size;
     float covered = sqrt(facing * facing + thick * thick);
     // Where it turns its edge to the eye it is thinner than a pixel: it burns up to there and goes out softly.
-    smoke *= smoothstep(0.02, 0.4, abs(facing) / max(size, 1e-6));
+    smoke *= smoothstep(0.0, 0.85, abs(facing) / max(size, 1e-6));
     // Not all the way: smoke this thin would be gone from sight long before it is spent.
     // A sheet crushed along its flow spreads sideways instead: only one seen edge-on burns.
     covered *= max(size, 0.6) / max(size, 1e-6);

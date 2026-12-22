@@ -187,6 +187,7 @@ const int SMOKE_ROWS = 384, SMOKE_COLUMNS = 64, SMOKE_WICKS = 4, SMOKE_EVERY = 2
 const int SMOKE_ROUND = 1048576, SMOKE_MOST_DUE = 120;
 const float SMOKE_STEP = 0.016666666666666666, SMOKE_WHIRL_LIFE = 7.5, SMOKE_WHIRL_RISE = 0.7;
 const float SMOKE_EDDY_SHARE = 0.8, SMOKE_SETTLE = 0.4;
+const float SMOKE_LIGHT_UP = 0.3, SMOKE_DIE_DOWN = 0.35;
 // A point: its place and how much smoke; how it moves and the step it was born; its colour. It takes
 // nothing of its wick's own speed: that jumps with the music, and lines let go at different speeds pile up in bars.
 struct SmokePoint { vec4 place; vec4 drift; vec4 colour; };
@@ -208,7 +209,7 @@ bool smokeWick(int wick, float u, inout vec4 ride, out vec3 place, out vec3 ligh
             if (worth > best) { best = worth; ride = vec4(off, 0.0, 0.0, wick_.w); }
         }
     }
-    float x = wick_.x + ride.x + wick_.y * (u - 0.5);
+    float x = place.x = wick_.x + ride.x + wick_.y * (u - 0.5);
     packetField(x, owner, shape, lit);
     if (lit.a <= 0.0 || shape.z <= 0.0) return false;
     vec2 side = vec2(cos(shape.w), sin(shape.w)), bow = vec2(-side.y, side.x);
@@ -231,14 +232,17 @@ void main() {
     float amount = uSmokeAmounts[wick / 4][wick % 4];
     vec4 ride = afresh ? vec4(0.0) : wicks[at].ride, was = wicks[at].now;
     float rode = ride.w;
-    if (!smokeWick(wick, u, ride, place, light)) { place = vec3(0.0, -1e3, 0.0); light = vec3(0.0); amount = 0.0; }
+    // Where there is nothing under it now, it dies down at the height and in the colour it had.
+    if (!smokeWick(wick, u, ride, place, light)) { place.yz = was.yz; light = wicks[at].colour.rgb; amount = 0.0; }
     // A wick on a new ride was nowhere before: no smoke between the two.
     bool jumped = afresh || ride.w != rode;
     // Nor was one the picture moved from under (a resize, a turned direction): it lets no line go until one is due that
     // is wholly of its new place, so no sheet is drawn from the old one to it.
     jumped = jumped || abs(place.x - was.x) > 0.5 + 12.0 * float(due) * SMOKE_STEP;
     ride.z = jumped ? float(SMOKE_EVERY) + 1.0 : max(ride.z - float(due), 0.0);
-    if (ride.z > 0.0) amount = 0.0;
+    float had = jumped || ride.z > 0.0 ? 0.0 : was.w;
+    if (ride.z <= 0.0) amount = mix(had, amount, 1.0 - exp(-float(max(due, 0)) * SMOKE_STEP / (amount > had ? SMOKE_LIGHT_UP : SMOKE_DIE_DOWN)));
+    if (ride.z > 0.0 || amount < 1e-3) amount = 0.0;
     if (!jumped) place.yz = mix(was.yz, place.yz, 1.0 - exp(-float(due) * SMOKE_STEP / SMOKE_SETTLE));
     wicks[at].ride = ride;
     wicks[at].before = jumped ? vec4(place, 0.0) : was;

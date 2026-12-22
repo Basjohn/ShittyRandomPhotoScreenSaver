@@ -75,16 +75,18 @@ Source Place, Source Length; and with the music: Amount, Rise and Curl from quie
 - Two spots of two wicks, 384 lines of 64 points each (12.7 s of smoke): 98,304 points, 48 bytes each, 4.7 MB.
 - Passes: two compute entries (the wicks, the points), one draw in the scene, one in the reflection.
 - **Ceiling at 4K: .6 ms** on the 4090. **Measured (22 Dec, steady load, 89 frames): about .1 ms**, the whole scene 2.1
-  ms; none of it while Smoke is off.
+  ms (then with 256 lines a wick; the draw is most of it); none of it while Smoke is off.
 
 ## What remains
 
 - [~] The primitive, Waveform's half and `tests/test_waveform_smoke.py`: the same clock and the same picture at any
   frame rate, a spot never stops, a dropped frame leaves no gap, and with Smoke off its other settings change no pixel.
 - [~] Controls, their needs and the Studio's section; Smoke Signals (Waveform Preset 13) authored beside its plate.
-  AUDIT
+  Two audits (6 and 7.5, then 7 against the plate and 8 on its own), and the faults of the second are since mended: a
+  fold fades over most of its bend, a wick whose ribbon is gone dies down instead of stopping, and the floor is one wet
+  road (Puddles at full now covers all of the ground).
 - [x] Cost at 4K (above).
-- [ ] The older presets' stores: STORES
+- [x] The older presets' stores: every record and all 5,479 pictures of both branches and the canonical run identical.
 - [x] Travel both ways, travel stopped, a resize, a hitch and a very long gap: no sheet is drawn from an old place to a
   new one (a wick that jumps skips a line; past two seconds the smoke starts afresh).
 - [ ] What the older presets could take from it, and Concrete Rain's steam noted in its plan.

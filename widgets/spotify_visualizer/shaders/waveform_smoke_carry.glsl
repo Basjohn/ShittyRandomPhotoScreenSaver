@@ -10,6 +10,7 @@ const int SMOKE_ROWS = 384, SMOKE_COLUMNS = 64, SMOKE_WICKS = 4, SMOKE_EVERY = 2
 const int SMOKE_ROUND = 1048576, SMOKE_MOST_DUE = 120;
 const float SMOKE_STEP = 0.016666666666666666, SMOKE_WHIRL_LIFE = 7.5, SMOKE_WHIRL_RISE = 0.7;
 const float SMOKE_EDDY_SHARE = 0.8, SMOKE_SETTLE = 0.4;
+const float SMOKE_LIGHT_UP = 0.3, SMOKE_DIE_DOWN = 0.35;
 // A point: its place and how much smoke; how it moves and the step it was born; its colour. It takes
 // nothing of its wick's own speed: that jumps with the music, and lines let go at different speeds pile up in bars.
 struct SmokePoint { vec4 place; vec4 drift; vec4 colour; };

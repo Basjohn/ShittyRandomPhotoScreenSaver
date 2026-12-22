@@ -32,6 +32,9 @@ SWELL, EBB = 0.25, 1.2
 #: Seconds a wick's height takes to follow what it lies on: waves run past it, and smoke that bobs with each of them
 #: leaves in zigzags.
 SETTLE = 0.4
+#: Seconds a point of a wick takes to smoke again, and to stop, where what it lies on comes and goes: a line that starts
+#: or ends at full smoke is a straight cut through the sheet.
+LIGHT_UP, DIE_DOWN = 0.3, 0.35
 #: The share of the air's speed the eddies move with: a little less than the smoke, so it runs through them.
 EDDY_SHARE = 0.8
 
@@ -130,5 +133,5 @@ class SmokeClock:
         return SmokeFrame(step, steps - step, self._amount, air, (*self._moved, self._time), tuple(rows), float(at), tuple(rides))
 
 
-__all__ = ["COLUMNS", "EDDY_SHARE", "EVERY", "LONGEST", "MOST_DUE", "POINT_BYTES", "ROUND", "ROWS", "SETTLE", "STEPS_PER_SECOND",
+__all__ = ["COLUMNS", "DIE_DOWN", "EDDY_SHARE", "EVERY", "LIGHT_UP", "LONGEST", "MOST_DUE", "POINT_BYTES", "ROUND", "ROWS", "SETTLE", "STEPS_PER_SECOND",
            "SmokeAir", "SmokeClock", "SmokeControls", "SmokeFrame", "WHIRLS", "WHIRL_LIFE", "WHIRL_RISE", "WICKS"]

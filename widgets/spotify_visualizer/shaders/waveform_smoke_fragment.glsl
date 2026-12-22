@@ -240,7 +240,7 @@ vec4 smokeSheet() {
     float size = vFace.w, facing = dot(vFace.xyz, view), thick = (0.03 + 0.05 * sqrt(age)) * size;
     float covered = sqrt(facing * facing + thick * thick);
     // Where it turns its edge to the eye it is thinner than a pixel: it burns up to there and goes out softly.
-    smoke *= smoothstep(0.02, 0.4, abs(facing) / max(size, 1e-6));
+    smoke *= smoothstep(0.0, 0.85, abs(facing) / max(size, 1e-6));
     // Not all the way: smoke this thin would be gone from sight long before it is spent.
     // A sheet crushed along its flow spreads sideways instead: only one seen edge-on burns.
     covered *= max(size, 0.6) / max(size, 1e-6);

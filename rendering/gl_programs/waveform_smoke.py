@@ -35,7 +35,7 @@ bool smokeWick(int wick, float u, inout vec4 ride, out vec3 place, out vec3 ligh
             if (worth > best) { best = worth; ride = vec4(off, 0.0, 0.0, wick_.w); }
         }
     }
-    float x = wick_.x + ride.x + wick_.y * (u - 0.5);
+    float x = place.x = wick_.x + ride.x + wick_.y * (u - 0.5);
     packetField(x, owner, shape, lit);
     if (lit.a <= 0.0 || shape.z <= 0.0) return false;
     vec2 side = vec2(cos(shape.w), sin(shape.w)), bow = vec2(-side.y, side.x);

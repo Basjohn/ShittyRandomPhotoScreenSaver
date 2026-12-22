@@ -397,10 +397,12 @@ RIPPLE_DRIFT = (.031, .043, -.052, .027)
 
 def puddle_values(floor, now) -> tuple[tuple, tuple]:
     """(``uPuddles``, ``uRippleDrift``) of the water in the floor's hollows at time ``now``. Puddles 0 to 1 raises the
-    water from the deepest hollow to all but the highest ground."""
+    water from the deepest hollow over the highest ground."""
     if floor.puddles <= 0.:
         return (0., 1., 0., 0.), (0., 0., 0., 0.)
-    return ((.2+.62*floor.puddles, 1./floor.puddle_size, floor.puddle_edge, floor.ripples),
+    # Full means no dry ground: the last tenth rises over the highest of it.
+    level=.2+.62*floor.puddles+2.5*max(floor.puddles-.9, 0.)
+    return ((level, 1./floor.puddle_size, floor.puddle_edge, floor.ripples),
             tuple((rate*now) % 1. for rate in RIPPLE_DRIFT))
 
 

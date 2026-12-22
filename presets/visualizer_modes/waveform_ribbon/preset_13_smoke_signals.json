@@ -89,9 +89,9 @@
         "waveform_ribbon_floor_glow_limit": 0.2,
         "waveform_ribbon_floor_light_far": 1.0,
         "waveform_ribbon_floor_light_reach": 30.0,
-        "waveform_ribbon_floor_puddle_edge": 0.9,
+        "waveform_ribbon_floor_puddle_edge": 0.0,
         "waveform_ribbon_floor_puddle_size": 3.0,
-        "waveform_ribbon_floor_puddles": 0.45,
+        "waveform_ribbon_floor_puddles": 1.0,
         "waveform_ribbon_floor_reflection": [
           6.0,
           7.0
@@ -107,7 +107,7 @@
           0.05
         ],
         "waveform_ribbon_floor_style": "Soft Mirror",
-        "waveform_ribbon_floor_texture": 1.0,
+        "waveform_ribbon_floor_texture": 0.12,
         "waveform_ribbon_floor_tint": [
           255,
           255,
@@ -115,8 +115,8 @@
           255
         ],
         "waveform_ribbon_floor_wetness": [
-          0.04,
-          0.04
+          0.4,
+          0.4
         ],
         "waveform_ribbon_flow_speed": [
           0.8,

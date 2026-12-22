@@ -35,13 +35,14 @@ already declares all 6 targets a program may hold (`kMaxSceneTargets`, `MAX_TARG
 that limit raised in the same core change. With Kelp it is also at all 48 passes (with Atmosphere at 0) and all 16
 storage buffers. Raised in one ABI step (65, 18 Dec), sized for the planned work and not on today's scene: shadows
 (about 7 passes and a depth target), N6.1's surface field (about 5 passes, 3 images), N6.3's smoke (about 5 passes, a
-half-resolution target, 3 volume images), N6.8's frost and chunks (about 4 passes, 2 buffers) and N4.k (1 or 2 passes)
-take the fullest Extruded Bubble scene to about 71 passes, 21 buffers, 9 targets and 12 storage images (6 of 9 today).
-So passes went to 128 (the missing-mesh mask, one 64-bit word in `mode_content.h`, is now a bit set of the pass limit,
-`PassMask`), buffers to 32, targets to 12 and storage images to 16; streams stay at 8 (5 used). These are caps: a
-program pays only for what it declares, and the per-pass limits (8 compute bindings, 16 samplers) do not move. Its
-shafts march through world space (`worldShafts`), so the one shadow map can darken the rays behind the leaves as well as
-the rocks under them: judge that before any second occluder is built ([N4.k](N4_k_Shafts.md)).
+half-resolution target, 3 volume images; built on 22 Dec as sheets: 2 draws, 2 compute entries, 2 buffers, no target),
+N6.8's frost and chunks (about 4 passes, 2 buffers) and N4.k (1 or 2 passes) take the fullest Extruded Bubble scene to
+about 71 passes, 21 buffers, 9 targets and 12 storage images (6 of 9 today). So passes went to 128 (the missing-mesh
+mask, one 64-bit word in `mode_content.h`, is now a bit set of the pass limit, `PassMask`), buffers to 32, targets to 12
+and storage images to 16; streams stay at 8 (5 used). These are caps: a program pays only for what it declares, and the
+per-pass limits (8 compute bindings, 16 samplers) do not move. Its shafts march through world space (`worldShafts`), so
+the one shadow map can darken the rays behind the leaves as well as the rocks under them: judge that before any second
+occluder is built ([N4.k](N4_k_Shafts.md)).
 
 Decided 17 Dec: Kelp Cathedral does not wait for this map. Its source is a broad opening, so it has a light grid of its
 own ([Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)) that its surfaces and its rays
