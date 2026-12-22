@@ -1258,6 +1258,11 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 - **One still frame.** `NativeVisualizerRoute.records_short` says how many more drawn records the bound picture wants.
   A capture (snapshots, preset tiles, the previews) offers its frame again that often before it reads it, and a paused
   Studio does the same in its window's own frames. Every other mode answers 0.
+- **The lit window.** `rendering/gl_programs/concrete_window.py` holds the shapes that may stand in it (`SILHOUETTES`),
+  drawn every frame in the window's own plane over the kept street, so a change of In the Window or Slow Rock never
+  marches anything anew. Each street says where a shape stands and how far it may lean (`FIGURE`, `ROCKS`).
+- **Lamps ease, water does not.** Lamps follow the voice and the hits through `VOICE_FOLLOW` and `LAMP_FOLLOW`, slow
+  enough that nothing large flashes (`test_no_lamp_flashes`); rain, splashes, rings and waves answer on the frame.
 - **Raw signals.** It reads the fixed-scale body bands, the passage's intensity and the bus's onsets, so its Audio
   Analysis offers only the bands' count, the block size and the input gain.
 

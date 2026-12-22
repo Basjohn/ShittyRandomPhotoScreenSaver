@@ -97,7 +97,7 @@ float escape(vec3 p) {
     d = min(d, box(p - vec3(-3.05, 2.80, 11.0), vec3(0.095, 2.95, 0.095), 0.01)); d = min(d, capsule(p, vec3(-3.05, 4.14, 11.05), vec3(-2.22, 5.66, 12.70), 0.075)); d = min(d, box(p - vec3(LEFT + 0.95, 5.74, 11.0), vec3(0.95, 0.075, 0.050), 0.0));
     return d;
 }
-const vec3 PANE = vec3(LEFT, 2.88, 5.72); const vec2 PANE_HALF = vec2(0.97, 1.42), WINDOW_HALF = PANE_HALF; const float REVEAL = 0.03, ROCKS = 0.42; const vec4 FIGURE[2] = vec4[2](vec4(-0.265, -1.02, 1.05, 0.016), vec4(-0.268, 0.50, 0.90, 0.013));      // in it: each figure's place, its size, how soft its edge; how much of the rock it takes here
+const vec3 PANE = vec3(LEFT, 2.88, 5.72); const vec2 PANE_HALF = vec2(0.97, 1.42), WINDOW_HALF = PANE_HALF; const float REVEAL = 0.03, ROCKS = 0.36; const vec4 FIGURE[2] = vec4[2](vec4(-0.265, -1.02, 1.05, 0.016), vec4(-0.245, 0.535, 0.74, 0.012));      // in it: each figure's place, its size, how soft its edge; how much of the rock it takes here
 vec3 atWindow(vec3 eye, vec3 v, float behind) { float t = (LEFT - 0.15 - behind - eye.x) / v.x; return vec3((eye.zy + v.zy * t) - PANE.zy, t); }      // right and up from its middle, and how far
 const float BARS[10] = float[10](4.755, 5.12, 5.32, 5.49, 5.65, 5.81, 5.95, 6.13, 6.31, 6.52), THICK[10] = float[10](0.012, 0.009, 0.010, 0.026, 0.034, 0.010, 0.012, 0.009, 0.013, 0.011), ACROSS[6] = float[6](3.60, 3.28, 2.93, 2.62, 2.38, 2.05), DEEP[6] = float[6](0.013, 0.016, 0.055, 0.013, 0.016, 0.014);      // the barred window: its middle, half its width and height
 float cable(vec3 p, vec3 a, vec3 b, float sag, float r) { float t = clamp((p.x - a.x) / (b.x - a.x), 0.0, 1.0); vec3 q = mix(a, b, t); q.y -= 4.0 * sag * t * (1.0 - t); vec3 way = (b - a) / (b.x - a.x); return length(p - q) / length(vec3(way)) - r; }
@@ -254,7 +254,7 @@ vec3 night(vec3 v) {      // no sky: low cloud, torn and dragged down by the rai
 }
 float roofs(vec3 o, vec3 v, float t) {      // the cloud hangs down over the tall house's roofs: how much of it stands before this place
     if (t < 36.0 || t > 60.0) return 0.0; vec3 p = o + v * t; float torn = fbm(vec2(p.x * 0.42, p.y * 0.20) + 6.0) + 0.5 * fbm(vec2(p.x * 1.5, p.y * 0.55) + 13.0) - 0.72;
-    return smoothstep(13.6, 19.4, p.y + 7.0 * torn);
+    return smoothstep(15.6, 20.2, p.y + 6.0 * torn);
 }
 vec3 sky(vec3 v) { float up = max(v.y, 0.0);      // what lights the alley where no lamp does: the wet air itself, over the roofs and at the end
 #ifdef STREET_MIRROR
@@ -283,7 +283,7 @@ vec3 air(vec3 o, vec3 v, float t) {
     { vec3 p = o + v * t; float lay = 0.11 / max(abs(v.y), 0.022) * exp(-max(p.y, 0.0) / 0.11) * smoothstep(6.0, 12.0, t); vec3 light = vec3(0.0); if (lay > 0.001) { for (int k = 0; k < 4; ++k) { if (k == 2) continue; vec3 to = LAMP[k].at - p; light += LIT(k) * LAMP[k].size * LAMP[k].size / (dot(to, to) + 3.0); }
         sum += light * lay * 55.0 * (0.25 + 1.5 * smoothstep(0.35, 0.75, 0.6 * vnoise(p.xz * vec2(1.6, 0.9) + vec2(0.3, 0.1) * SPRAY_CLOCK) + 0.4 * vnoise(p.xz * vec2(5.0, 2.0) - 0.5 * SPRAY_CLOCK))); } }
     float flat_ = max(length(v.xz), 1e-3), held = mix(1.0, mix(0.40, 1.0, smoothstep(-0.128, -0.088, v.x / flat_)) * mix(1.0, 0.62, smoothstep(0.08, 0.16, v.x / flat_)), smoothstep(-0.050, -0.012, v.y) * smoothstep(0.38, 0.28, v.y / flat_) * smoothstep(9.0, 13.0, t));      // the walls keep the light at the end from the air before them
-    return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + 0.82 * roofs(o, v, t) * night(v) + held * sum * 0.00020 * vec3(0.93, 0.99, 1.03) + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
+    return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + 0.50 * roofs(o, v, t) * night(v) + held * sum * 0.00020 * vec3(0.93, 0.99, 1.03) + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
 }
 vec3 clear(float t) { return vec3(exp(-0.012 * t - 0.014 * max(t - 20.0, 0.0))); }
 vec3 farLights(vec3 o, vec3 v, float t) { return vec3(0.0); }

@@ -56,11 +56,11 @@ float person(vec2 p, float lean) {      // the feet stay; what is higher sways f
 float boxOnRope(vec2 p, float lean) {      // from the middle of the box; it swings from where the rope is tied, limbs a little behind it
     const vec2 TIED = vec2(0.0, 1.30); vec2 q = leant(p - TIED, lean) + TIED; if (abs(q.x) > 0.5 || q.y < -0.6) return 0.2;
     float side = q.x < 0.0 ? -1.0 : 1.0, d = plate(q, vec2(mix(0.196, 0.232, clamp(2.0 * q.y + 0.5, 0.0, 1.0)), 0.245), 0.026);
-    d = melt(d, plate(q - vec2(0.0, -0.062 + 0.020 * q.x), vec2(0.243, 0.030), 0.024), 0.010);      // the rope round its waist, a turn and a half
-    if (q.y > 0.20) d = melt(d, abs(q.x) - 0.0255 - 0.0035 * sin(q.y * 125.0 + 1.6 * side), 0.020);
-    vec2 a = leant(q - vec2(0.222 * side, -0.062), -0.8 * lean); a.x *= side;
-    float arm = min(limb(a, vec2(-0.010, 0.0), vec2(0.040, -0.090), 0.0215), limb(a, vec2(0.040, -0.090), vec2(0.042, -0.165), 0.0190)), hand = min(length((a - vec2(0.041, -0.205)) * vec2(1.0, 0.80)) - 0.0330, limb(a, vec2(0.024, -0.185), vec2(-0.006, -0.216), 0.0115));
-    d = min(d, melt(arm, hand, 0.012));
+    d = melt(d, plate(q - vec2(0.0, -0.062 + 0.020 * q.x), vec2(0.258, 0.029), 0.027), 0.006);      // the rope round its waist, a turn and a half
+    if (q.y > 0.20) d = melt(d, abs(q.x) - 0.0260 - 0.0016 * sin(q.y * 190.0 + 1.6 * side), 0.020);
+    vec2 a = leant(q - vec2(0.226 * side, -0.066), -0.8 * lean); a.x *= side;
+    float arm = min(min(limb(a, vec2(-0.010, 0.0), vec2(0.030, -0.030), 0.0235), limb(a, vec2(0.030, -0.030), vec2(0.050, -0.076), 0.0228)), min(limb(a, vec2(0.050, -0.076), vec2(0.053, -0.122), 0.0220), limb(a, vec2(0.053, -0.122), vec2(0.044, -0.165), 0.0215)));      // it hangs in a bow, a mitten at its end
+    d = min(d, melt(arm, melt(length((a - vec2(0.040, -0.203)) * vec2(1.0, 0.82)) - 0.0370, limb(a, vec2(0.022, -0.186), vec2(0.002, -0.202), 0.0155), 0.020), 0.020));
     vec2 l = leant(q - vec2(0.098 * side, -0.235), -0.6 * lean); l.x *= side;
     return min(d, melt(limb(l, vec2(0.0), vec2(0.002, -0.120), 0.0215), length((l - vec2(0.006, -0.158)) * vec2(0.92, 1.0)) - 0.0480, 0.012));
 }
