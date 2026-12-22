@@ -73,8 +73,8 @@ const vec3 AMBER = vec3(1.0, 0.27, 0.036), COOL = vec3(0.07, 0.46, 1.0);
 #endif
 const Lamp LAMP[LAMPS] = Lamp[LAMPS](      // the street lamp, two down the road, one down the side street; two cool ones; the light behind the eye and over the wall
     Lamp(vec3(8.9, 6.3, 22.8), 0.19, AMBER * 3600.0),
-    Lamp(vec3(25.0, 6.4, 48.0), 0.21, AMBER * 2600.0),
-    Lamp(vec3(-14.2, 5.7, 44.0), 0.20, AMBER * 2200.0),
+    Lamp(vec3(25.0, 6.4, 48.0), 0.21, AMBER * 1800.0),
+    Lamp(vec3(-9.4, 4.65, 30.0), 0.145, AMBER * 1100.0),
     Lamp(vec3(25.0, 4.4, 36.0), 0.17, COOL * 420.0),
     Lamp(vec3(42.0, 4.9, 74.0), 0.24, AMBER * 1900.0),
     Lamp(vec3(3.6, 4.4, -2.4), 0.16, vec3(1.0, 0.50, 0.21) * 1500.0),
@@ -200,7 +200,7 @@ float mapNear(vec3 p, inout int id, float d) {
     }
     // the post
     vec3 o_ = p - vec3(-0.12, KERB_H, 4.5); float post = (length(o_.xz) - mix(0.072, 0.061, clamp(o_.y / 1.9, 0.0, 1.0))) * 0.98;
-    if (post < 0.10) post += 0.0012 * fbm3(p * 9.0) - 0.0011 * beads(o_);
+    if (post < 0.10) post += 0.0012 * fbm3(p * 9.0) - 0.0014 * smoothstep(0.44, 0.60, fbm3(ASKEW * p * vec3(13.0, 9.0, 13.0) + 5.0)) - 0.0005 * beads(o_) - (0.002 + 0.013 * vnoise(normalize(o_.xz + 1e-5) * 3.0 + 7.0)) * exp(-max(o_.y - 0.002, 0.0) / 0.009);
     if (post < d) { d = post; id = POST; }
     if (gCoarse) return d;
     for (int i = 0; i < 4; ++i) {      // grass where nobody treads: at the wall's foot and in the seams
@@ -217,11 +217,14 @@ float mapNear(vec3 p, inout int id, float d) {
 // ---- the far street. The house at the corner is written small and stands OFF times as large and as far.
 const float OFF = 1.5;
 vec3 houseSpace(vec3 p) { vec3 q = vec3((p.x - 1.1) / OFF - 2.25, p.y / OFF, p.z / OFF - 15.6); q.xz = HOUSE_TURN * q.xz; return q; }
-const vec3 LIT_WINDOW = vec3(-1.95, 2.72, 0.0), DARK_WINDOW = vec3(-4.75, 2.72, 0.0), DOOR = vec3(0.0, 1.72, 3.7);
+// Its windows stand 2.9 apart in two rows; w: from the middle of the nearest one, which: how far along the front, and its row.
+vec3 windowAt(vec3 q, out ivec2 which) { which = ivec2(int(clamp(round(-(q.x + 1.95) / 2.9), 0.0, 6.0)), q.y > 4.12 ? 1 : 0); return q - vec3(-1.95 - 2.9 * float(which.x) + (which == ivec2(1, 0) ? 40.0 : 0.0), which.y == 1 ? 5.55 : 2.72, 0.0); }      // the second stands walled up
+float litAt(ivec2 which) { return which == ivec2(0, 0) ? 1.0 : which == ivec2(2, 0) ? 0.40 : which == ivec2(2, 1) ? 0.34 : which == ivec2(4, 1) ? 0.26 : which == ivec2(4, 0) ? 0.07 : 0.0; }
+const vec3 LIT_WINDOW = vec3(-1.95, 2.72, 0.0), DOOR = vec3(0.0, 1.72, 3.7);
 // The blocks round the crossing: middle x and z, half width, height, half depth; their storeys and windows are cut, not painted.
-const int TOWERS = 9;
-const vec2 TOWER_AT[TOWERS] = vec2[TOWERS](vec2(-15.0, 57.0), vec2(46.0, 50.0), vec2(21.5, 88.0), vec2(37.0, 99.0), vec2(-35.0, 38.0), vec2(7.0, 74.0), vec2(43.0, 73.0), vec2(-7.0, 84.0), vec2(55.0, 92.0));
-const vec3 TOWER_SIZE[TOWERS] = vec3[TOWERS](vec3(13.5, 21.0, 6.0), vec3(12.5, 21.0, 9.0), vec3(6.5, 14.5, 5.0), vec3(6.0, 11.0, 5.0), vec3(8.0, 18.0, 17.0), vec3(7.0, 17.0, 5.0), vec3(7.0, 16.0, 7.0), vec3(6.0, 24.0, 5.0), vec3(8.0, 22.0, 6.0));
+const int TOWERS = 5;
+const vec2 TOWER_AT[TOWERS] = vec2[TOWERS](vec2(40.0, 43.5), vec2(19.5, 88.0), vec2(37.0, 99.0), vec2(43.0, 73.0), vec2(55.0, 92.0));
+const vec3 TOWER_SIZE[TOWERS] = vec3[TOWERS](vec3(12.5, 21.0, 2.5), vec3(6.5, 14.5, 5.0), vec3(9.5, 14.0, 5.0), vec3(7.0, 16.0, 7.0), vec3(8.0, 22.0, 6.0));
 void towerWindow(int which, vec2 at, out vec2 grid, out ivec2 cell, out vec2 f, out vec2 half_) {
     float w = float(which); grid = vec2(2.1 + 0.35 * fract(w * 0.618), 3.1 + 0.4 * fract(w * 0.37)); vec2 q = at / grid; cell = ivec2(floor(q)); f = (q - vec2(cell) - 0.5) * grid;
     half_ = vec2(0.44 + 0.14 * h3(ivec3(3, which, 9)).x, 0.72 + 0.20 * h3(ivec3(cell.y, which, 19)).y); if (cell.y == 0) half_ = vec2(0.40 * grid.x, 1.05);      // the ground floor has shops
@@ -243,16 +246,16 @@ float tower(vec3 q, vec3 b, int which) {
 }
 float mapFar(vec3 p, inout int id, float d) {
     vec3 q = houseSpace(p);
-    float house = box(q - vec3(-3.6, 5.0, 5.0), vec3(3.6, 6.0, 5.0), 0.05);
-    vec3 w = q - LIT_WINDOW, e = q - DOOR, w2 = q - DARK_WINDOW;
+    float house = box(q - vec3(-10.0, 5.0, 3.3), vec3(10.0, 6.0, 3.3), 0.05);
+    ivec2 which_; vec3 ww = windowAt(q, which_), e = q - DOOR;
     if (house < 0.7) {
         float wall = house, corner = max(-q.x, q.z);
-        house = min(house, box(q - vec3(-3.6, 0.34, 5.0), vec3(3.67, 0.36, 5.07), 0.03));
-        house = min(house, box(q - vec3(-3.6, 4.30, 5.0), vec3(3.70, 0.07, 5.10), 0.02)); house = min(house, box(q - vec3(-3.6, 4.42, 5.0), vec3(3.77, 0.05, 5.17), 0.015));
+        house = min(house, box(q - vec3(-10.0, 0.34, 3.3), vec3(10.07, 0.36, 3.37), 0.03));
+        house = min(house, box(q - vec3(-10.0, 4.30, 3.3), vec3(10.10, 0.07, 3.40), 0.02)); house = min(house, box(q - vec3(-10.0, 4.42, 3.3), vec3(10.17, 0.05, 3.47), 0.015));
         house = min(house, max(wall - 0.055, max(corner - 0.34, abs(q.y - 2.45) - 1.80)) ); house = min(house, max(wall - 0.075, max(corner - 0.40, abs(abs(q.y - 2.45) - 1.72) - 0.08)));
         if (corner < 0.34 && q.y > 0.7 && q.y < 4.2) house = min(house, max(wall - 0.070, 0.008 - abs(fract(q.y / 0.52) - 0.5) * 0.52));
+        house = min(house, tube(q - vec3(0.075, 2.15, 0.42), 0.050, 2.10));
         house += 0.004 * fbm3(q * vec3(6.0, 6.0, 6.0)) + 0.010 * smoothstep(0.76, 0.80, fbm3(q * vec3(0.9, 0.8, 0.9) + 4.0) - 0.05 * smoothstep(1.5, 3.0, q.y));      // plaster that has come away
-        vec3 ww = abs(w.x) < abs(w2.x) ? w : w2;
         house = min(house, max(box(ww, vec3(0.74, 1.00, 0.035), 0.010), -box(ww, vec3(0.63, 0.89, 0.3), 0.01)));
         house = min(house, box(ww - vec3(0, -1.03, -0.05), vec3(0.82, 0.045, 0.12), 0.01));
         house = max(house, -box(ww, vec3(0.62, 0.88, 0.22), 0.01));
@@ -263,8 +266,8 @@ float mapFar(vec3 p, inout int id, float d) {
         house = min(house, tube(q - vec3(-3.05, 5.0, -0.07), 0.042, 5.0)); house = min(house, tube(q - vec3(-3.05, 1.7, -0.07), 0.058, 0.03)); house = min(house, tube(q - vec3(-3.05, 3.4, -0.07), 0.058, 0.03));
     }
     if (house < d / OFF) { d = house * OFF; id = HOUSE; }
-    float pave = box(q - vec3(-2.95, 0.0, 5.0), vec3(4.35, 0.090, 6.4), 0.02) * OFF; if (pave < d) { d = pave; id = PAVE; }
-    vec3 g = abs(w.x) < abs(w2.x) ? w : w2; g.z -= 0.10;
+    float pave = box(q - vec3(-9.35, 0.0, 3.3), vec3(10.75, 0.090, 4.7), 0.02) * OFF; if (pave < d) { d = pave; id = PAVE; }
+    vec3 g = ww; g.z -= 0.10;
     float pane = box(g - vec3(0, 0, 0.10), vec3(0.62, 0.88, 0.02), 0.0) * OFF;
     if (pane < d) { d = pane; id = GLOW; }
     vec3 a = g; a.x = abs(a.x);
@@ -287,7 +290,7 @@ float mapFar(vec3 p, inout int id, float d) {
             const float BEND = 1.0; float top_ = l.y + 0.21; vec3 g = vec3((foot.x - p.x) * side, p.y - (top_ - BEND), p.z - l.z);
             post = capsule(p, foot, vec3(foot.x, top_ - BEND, l.z), 0.070); if (g.y > 0.0 && g.x < BEND) post = min(post, length(vec2(length(g.xy - vec2(BEND, 0.0)) - BEND, g.z)) - 0.050); post = min(post, capsule(p, vec3(foot.x - side * BEND, top_, l.z), vec3(l.x, top_ - 0.05, l.z), 0.046));
             post = min(post, max(length((p - l - vec3(-0.1 * side, 0.03, 0)) * vec3(0.62, 1.5, 1.0)) - 0.29, l.y - 0.03 - p.y) * 0.55);
-            post = min(post, box(p - vec3(foot.x, 3.3, l.z - 0.09), vec3(0.17, 0.25, 0.015), 0.01));
+            if (!gCoarse) post = min(post, (length((p - l - vec3(-0.05 * side, -0.03, 0.0)) * vec3(0.45, 1.0, 0.52)) - 0.212) * 0.8); post = min(post, box(p - vec3(foot.x, 3.3, l.z - 0.09), vec3(0.17, 0.25, 0.015), 0.01));
         }
         post = min(post, tube(p - foot - vec3(0, 0.45, 0), 0.12, 0.45) - 0.02);
         if (post < d) { d = post; id = POST; }
@@ -368,8 +371,8 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         float e = 0.0016 + 0.0006 * t, g = grain(p.xz), fade = 1.0 / (1.0 + t * t * 0.02);
         vec2 slope = vec2(grain(p.xz + vec2(e, 0)) - g, grain(p.xz + vec2(0, e)) - g) / e * 0.0034 * fade;
         // stripes of the crossing, worn
-        vec2 q = mat2(0.965, 0.262, -0.262, 0.965) * (p.xz - vec2(0.75, 4.54)); float along = (q.y - 0.42) / 1.24, bar = abs(fract(along) - 0.5) * 1.24; q.x -= mix(0.62, -0.30, q.y / 16.5);
-        float paint = smoothstep(0.37, 0.355, bar + 0.02 * fbm(p.xz * 11.0)) * step(0.0, along) * step(along, 13.0) * smoothstep(2.05, 2.02, abs(q.x) + 0.03 * fbm(p.xz * 9.0));
+        vec2 q = mat2(0.965, 0.262, -0.262, 0.965) * (p.xz - vec2(-1.45, 4.54)); float along = (q.y - 0.42) / 1.24, bar = abs(fract(along) - 0.5) * 1.24; q.x -= mix(0.62, -0.30, q.y / 16.5);
+        float paint = smoothstep(0.37, 0.355, bar + 0.02 * fbm(p.xz * 11.0)) * step(1.0, along) * step(along, 15.0) * smoothstep(2.05, 2.02, abs(q.x) + 0.03 * fbm(p.xz * 9.0));
         paint *= smoothstep(0.42, 0.68, fbm(p.xz * 2.6 + 3.0) + 0.42 * fbm(p.xz * 41.0) - 0.30 * g);
         s.colour = mix(vec3(0.040, 0.041, 0.043) * (0.45 + 1.7 * g) * (0.6 + 0.8 * dirt), vec3(0.80, 0.78, 0.74) * (0.40 + 0.8 * dirt) * (0.75 + 0.5 * vnoise(p.xz * 90.0)), paint * 0.85);
         s.normal = normalize(s.normal - vec3(slope.x, 0.0, slope.y) * (1.0 - 0.6 * paint));
@@ -427,58 +430,64 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         s.normal = normalize(s.normal + 0.17 * (vec3(fbm3(p * 60.0), fbm3(p * 60.0 + 31.0), fbm3(p * 60.0 + 57.0)) - 0.47));
     } else if (id == HOUSE) {
         vec3 q = houseSpace(p); s.rough = 0.8;
-        if (box(q - vec3(-3.6, 5.0, 5.0), vec3(3.9, 6.5, 5.4), 0.0) < 0.0) {      // the corner house: plaster, rain-streaked under every ledge, bare where it came away
-            bool side_ = q.x > -0.06 && q.z > 0.02; float bare = smoothstep(0.76, 0.80, fbm3(q * vec3(0.9, 0.8, 0.9) + 4.0) - 0.05 * smoothstep(1.5, 3.0, q.y)), under = smoothstep(3.4, 0.0, 4.25 - q.y) * step(q.y, 4.25), along_ = side_ ? q.z : q.x;
-            float cloud_ = fbm3(vec3(along_ * 0.50, q.y * 0.42, 2.0)), damp_ = fbm3(vec3(along_ * 1.5, q.y * 0.75, 9.0)), run_ = fbm3(vec3(along_ * 5.2 + 0.5 * damp_, q.y * 0.20, 5.0)), rub_ = fbm3(ASKEW * q * 7.0), sand_ = vnoise3(ASKEW * q * 52.0);
-            float age_ = mix(0.62, 1.22, smoothstep(0.30, 0.66, cloud_)) * mix(1.0, 0.60, smoothstep(0.46, 0.66, damp_)) * (1.0 - (0.16 + 0.42 * under) * smoothstep(0.44, 0.64, run_)) * (0.80 + 0.42 * rub_) * (0.88 + 0.24 * sand_) * mix(0.55, 1.0, smoothstep(0.0, 1.6, q.y + 0.9 * (damp_ - 0.5)));
-            s.colour = (side_ ? vec3(0.090, 0.079, 0.066) : vec3(0.074, 0.068, 0.061)) * age_;
-            vec2 lit_ = max(abs(q.xy - LIT_WINDOW.xy) - vec2(0.60, 0.88), 0.0); s.glow = s.colour * (side_ ? vec3(0.050, 0.044, 0.038) : vec3(0.118, 0.120, 0.118) + AMBER * vec3(0.10, 0.15, 0.30) * exp(-0.9 * q.y) + (q.z < 0.1 ? vec3(0.95, 0.33, 0.070) * (exp(-3.4 * length(lit_)) + 0.35 * exp(-1.1 * length(lit_))) : vec3(0.0))) * (0.6 + 0.6 * smoothstep(5.0, 0.0, q.y)) * (1.0 + 0.5 * s.normal.y); if (side_) s.glow += AMBER * vec3(1.0, 1.05, 1.9) * s.colour * (5.2 * exp(-dot((q.zy - vec2(1.25, 3.35)) * vec2(1.05, 1.15), (q.zy - vec2(1.25, 3.35)) * vec2(1.05, 1.15))) + 0.8 * exp(-0.35 * dot(q.zy - vec2(1.6, 2.6), q.zy - vec2(1.6, 2.6)))) * mix(1.0, 0.55, smoothstep(4.1, 4.5, q.y)); s.normal = normalize(s.normal + 0.16 * (vec3(fbm3(q * 26.0), fbm3(q * 26.0 + 31.0), fbm3(q * 26.0 + 57.0)) - 0.47));
+        if (box(q - vec3(-10.0, 5.0, 3.3), vec3(10.3, 6.5, 3.7), 0.0) < 0.0) {      // the corner house: plaster, rain-streaked under every ledge, bare where it came away
+            bool side_ = q.x > -0.06 && q.z > 0.02; float under = smoothstep(3.4, 0.0, 4.25 - q.y) * step(q.y, 4.25), along_ = side_ ? q.z : q.x;
+            vec3 g_ = q * 0.33 + 5.0; float bare_ = bare(g_), grain_ = fbm3(g_ * 17.0), fine_ = vnoise3(ASKEW * g_ * 62.0), cloud_ = fbm3(g_ * vec3(2.6, 1.5, 2.6) + 3.0);
+            float rake_ = clamp(1.0 + 6.0 * (grit(g_, bare_) - grit(g_ + (side_ ? vec3(-0.0018, 0.0034, -0.0046) : vec3(0.0046, 0.0034, -0.0018)), bare_)), 0.05, 3.2);
+            float soaked_ = smoothstep(0.42, 0.58, fbm3(vec3(along_ * 0.62, q.y * 0.30, 31.0)) + 0.17 * (fbm3(g_ * 13.0) - 0.5)), chip_ = smoothstep(0.60, 0.66, fbm3(ASKEW * g_ * 7.5 + 2.0)), run_ = smoothstep(0.52, 0.66, fbm3(vec3(along_ * 4.4 + 0.5 * cloud_, q.y * 0.16, 5.0))) * smoothstep(0.34, 0.58, fbm3(vec3(along_ * 1.3, q.y * 0.35, 21.0))) * (0.45 + 0.55 * under);
+            s.colour = (side_ ? vec3(0.092, 0.080, 0.070) : vec3(0.078, 0.078, 0.080)) * (0.66 + 0.60 * cloud_) * (0.50 + 0.95 * grain_) * mix(0.70 + 0.60 * fine_, 0.40 + 1.15 * vnoise3(ASKEW * g_ * 44.0), bare_) * mix(side_ ? 1.06 : 1.20, side_ ? 0.74 : 0.52, soaked_) * (1.0 - (side_ ? 0.55 : 0.78) * run_) * (1.0 - (side_ ? 0.35 : 0.55) * chip_) * mix(0.55, 1.0, smoothstep(0.0, 1.6, q.y + 0.9 * (cloud_ - 0.5))) * (1.0 - 0.72 * smoothstep(0.42, 0.04, 4.22 - q.y) * step(q.y, 4.22)) * (1.0 + 0.9 * smoothstep(0.07, 0.0, abs(q.y - 4.42)));      // the ledge: its own top wet, its shadow under it
+            s.rough = mix(0.90, 0.74, soaked_);
+            vec2 lit_ = max(abs(q.xy - LIT_WINDOW.xy) - vec2(0.60, 0.88), 0.0); float d2_ = dot((q.zy - vec2(1.05, 3.45)) * vec2(1.0, 1.1), (q.zy - vec2(1.05, 3.45)) * vec2(1.0, 1.1));
+            s.glow = s.colour * rake_ * ((side_ ? vec3(0.060, 0.056, 0.052) : vec3(0.172, 0.182, 0.192) + (q.z < 0.1 ? vec3(0.95, 0.33, 0.070) * (0.34 * exp(-3.4 * length(lit_)) + 0.10 * exp(-1.1 * length(lit_))) : vec3(0.0))) * (0.6 + 0.6 * smoothstep(5.0, 0.0, q.y)) * (1.0 + 0.5 * s.normal.y) + (side_ ? (AMBER * vec3(1.0, 1.25, 2.4) * 3.2 * exp(-1.9 * d2_) + vec3(1.0, 0.36, 0.150) * 1.7 / (1.0 + 0.26 * d2_)) * mix(1.0, 0.5, smoothstep(4.1, 4.5, q.y)) : vec3(0.0))) + vec3(0.0038, 0.0048, 0.0056) * pow(max(rake_ - 1.15, 0.0), 1.4) * (0.2 + 1.6 * max(soaked_, run_)); s.normal = normalize(s.normal + 0.16 * (vec3(fbm3(q * 26.0), fbm3(q * 26.0 + 31.0), fbm3(q * 26.0 + 57.0)) - 0.47));
             { float hang_ = smoothstep(0.25, 0.72, fbm(vec2((q.x + q.z) * 0.62 + 3.0, 0.6 * q.y))), high_ = mix(0.30, 1.05, hang_); s.glow = mix(s.glow, vec3(0.0190, 0.0186, 0.0190), 0.95 * exp(-q.y / high_)); s.colour *= 1.0 - 0.8 * exp(-q.y / high_); }
-            float row = q.y / 0.075, brick = max(smoothstep(0.42, 0.5, abs(fract(row) - 0.5)), smoothstep(0.46, 0.5, abs(fract((q.x + q.z) / 0.22 + 0.5 * mod(floor(row), 2.0)) - 0.5)));
-            s.colour = mix(s.colour, vec3(0.095, 0.050, 0.034) * (0.5 + 0.8 * h3(ivec3(int(floor(row)), int(floor((q.x + q.z) / 0.22 + 0.5 * mod(floor(row), 2.0))), 4)).x) * (1.0 - 0.6 * brick), bare);
             if (q.x < -0.10 && q.x > -0.45 && q.z > 1.0) { s.colour = vec3(0.045, 0.028, 0.018); s.rough = 0.45; s.glow = AMBER * 0.010; }      // the door
         } else {
             int which = 0; float near = 1e9; for (int i = 0; i < TOWERS; ++i) { float d = box(p - vec3(TOWER_AT[i].x, 0.5 * TOWER_SIZE[i].y, TOWER_AT[i].y), vec3(TOWER_SIZE[i].x, 0.5 * TOWER_SIZE[i].y, TOWER_SIZE[i].z), 0.0); if (d < near) { near = d; which = i; } }
             vec3 u = p - vec3(TOWER_AT[which].x, 0.0, TOWER_AT[which].y), h; vec2 over = abs(u.xz) - TOWER_SIZE[which].xz, grid, f, half_; ivec2 c; float x = over.y > over.x ? u.x : u.z; towerWindow(which, vec2(x, u.y), grid, c, f, half_); h = h3(ivec3(c, which + 40));
             s.colour = mix(vec3(0.150, 0.138, 0.125), vec3(0.150, 0.095, 0.070), h3(ivec3(which, 2, 88)).x) * (0.4 + 1.0 * fbm3(vec3(u.x * 1.2, u.y * 0.25, u.z * 1.2))) * (0.7 + 0.6 * fbm3(u * 5.0)) * pow(stonework(u, x, 1.9), 1.7) * (0.55 + 0.9 * h3(ivec3(int(floor(u.y / grid.y)), which, 91)).x);
             s.glow = s.colour * (vec3(0.050, 0.030, 0.018) * exp(-u.y * 0.30) + vec3(0.012, 0.032, 0.043)) * (0.55 + 0.45 * s.normal.y + 0.35 * max(-s.normal.z, 0.0));      // what the lamps nobody sees throw up from the street
+            const vec3 PANE_AT[5] = vec3[5](vec3(34.40, 5.30, 94.0), vec3(35.60, 5.30, 94.0), vec3(41.00, 6.15, 94.0), vec3(43.55, 8.45, 94.0), vec3(28.17, 9.55, 41.0)); const vec2 PANE[5] = vec2[5](vec2(0.0), vec2(0.0), vec2(0.42, 0.72), vec2(0.72, 1.15), vec2(0.32, 0.52));
+            vec3 panes_ = vec3(0.0); for (int i = 0; i < 5; ++i) { if (abs(p.z - PANE_AT[i].z) > 0.8) continue; vec2 e_ = p.xy - PANE_AT[i].xy; if (abs(e_.x) < PANE[i].x && abs(e_.y) < PANE[i].y) panes_ = (i == 3 ? vec3(0.95, 0.33, 0.12) * 3.0 * smoothstep(-0.9, 0.5, e_.y / PANE[i].y) : i == 4 ? vec3(0.17, 0.50, 0.68) * 1.0 : vec3(0.26, 0.56, 0.74) * 3.6 * smoothstep(-1.1, 0.2, e_.y / PANE[i].y)) * (0.75 + 0.5 * vnoise(e_ * 5.0)) * smoothstep(0.02, 0.05, abs(e_.x)); }
             if (near < -0.19 && abs(s.normal.y) < 0.5) {      // glass: dark, or somebody is in
                 vec3 h2 = h3(ivec3(c, which + 60)); s.colour = vec3(0.012); s.rough = 0.15; s.f0 = 0.05; s.glow *= 0.12;
                 float blind = step(0.45, h2.x) * smoothstep(-0.02, 0.02, f.y - half_.y * (1.4 * h2.y - 0.7)), curtain = step(h2.x, 0.45) * smoothstep(0.35, 0.6, abs(f.x) / half_.x + 0.3 * h2.y);
                 float room = mix(1.0, 0.20, max(blind, curtain)) * (0.30 + 0.9 * exp(-dot(f - vec2(h2.z - 0.5, 0.2), f - vec2(h2.z - 0.5, 0.2)) * 3.0)) * (0.6 + 0.8 * vnoise(f * vec2(4.0, 3.0) + 9.0 * h.xy));
-                bool lit = h.x > (c.y == 0 ? 0.84 : 0.72); if (!lit && h.x > 0.52) s.glow = room * mix(AMBER * vec3(1.0, 1.15, 1.6), COOL * vec3(1.0, 0.9, 0.8), step(0.80, h.y)) * mix(0.07, 0.60, smoothstep(60.0, 90.0, t)); if (lit) s.glow = room * mix(AMBER * vec3(1.0, 1.15, 1.6), COOL * vec3(1.6, 1.1, 0.8), step(0.80, h.y)) * (0.30 + 1.5 * h.z * h.z) * (h.y > 0.80 ? 0.85 : 1.0) * mix(1.0, 2.2, smoothstep(60.0, 95.0, t)) * (c.y == 0 ? 1.4 : 1.0);
+                bool lit = h.x > (c.y == 0 ? 0.985 : 0.94); if (!lit && h.x > 0.80) s.glow = room * mix(vec3(0.92, 0.40, 0.115), COOL * vec3(1.0, 0.9, 0.8), step(0.80, h.y)) * mix(0.05, 0.45, smoothstep(45.0, 85.0, t)); if (lit) s.glow = room * mix(vec3(0.92, 0.40, 0.115), COOL * vec3(1.6, 1.1, 0.8), step(0.80, h.y)) * (0.30 + 1.5 * h.z * h.z) * (h.y > 0.80 ? 0.9 : 0.8) * mix(1.0, 2.6, smoothstep(45.0, 90.0, t)) * (c.y == 0 ? 1.4 : 1.0);
             }
+            s.glow += panes_;
         }
     } else if (id == GLOW) {
-        vec3 w = houseSpace(p); bool dark_ = abs(w.x - LIT_WINDOW.x) > abs(w.x - DARK_WINDOW.x); w -= dark_ ? DARK_WINDOW : LIT_WINDOW;
+        ivec2 which_; vec3 w = windowAt(houseSpace(p), which_); float much_ = litAt(which_); bool dark_ = which_ != ivec2(0, 0);
         float fold = 0.5 + 0.5 * sin(w.x * 38.0 + 3.0 * vnoise(w.xy * vec2(2.0, 0.8))), drawn_ = smoothstep(0.30, 0.42, abs(w.x) + 0.10 * (w.y - 0.2));
         float room = mix(0.55 + 0.6 * vnoise(w.xy * vec2(2.6, 1.7) + 5.0), 0.42 + 0.35 * fold, drawn_);
         room *= 0.30 + 0.9 * exp(-dot(w.xy - vec2(0.12, 0.05), w.xy - vec2(0.12, 0.05)) * 2.6);
         room *= 1.0 - 0.7 * smoothstep(0.02, -0.02, length((w.xy - vec2(-0.16, -0.74)) * vec2(1.0, 0.7)) - 0.13);
         s.colour = vec3(0.02); s.rough = 0.16; float pane = h3(ivec3(ivec2(floor(vec2(w.x / 0.40 + 0.5, (w.y + 0.88) / 0.44))), 21)).x; room = clamp(room * mix(0.55, 1.25, pane) + 0.06, 0.0, 1.6); room *= smoothstep(-1.15, -0.2, w.y) * 0.6 + 0.4;
-        room *= 0.75 + 0.5 * fbm(w.xy * vec2(7.0, 5.0) + 3.0); s.glow = dark_ ? vec3(0.62, 0.17, 0.022) * (0.05 + 0.75 * room * room * smoothstep(-0.25, 0.35, w.y)) : mix(vec3(0.62, 0.16, 0.020) * room, vec3(3.8, 1.22, 0.17) * room * room, smoothstep(0.25, 0.95, room)) * 1.35;
+        room *= 0.75 + 0.5 * fbm(w.xy * vec2(7.0, 5.0) + 3.0); s.glow = dark_ ? vec3(0.0030, 0.0038, 0.0045) + vec3(1.00, 0.355, 0.105) * 0.80 * much_ * (0.10 + 1.15 * room * mix(1.0, 0.02, (which_.y == 0 ? 1.0 : 0.55) * smoothstep(0.02, -0.10, w.y))) : mix(vec3(0.62, 0.16, 0.020) * room, vec3(3.8, 1.22, 0.17) * room * room, smoothstep(0.25, 0.95, room)) * 1.35;
     } else if (id == FRAME) { s.colour = vec3(0.060, 0.042, 0.028); s.rough = 0.5; }
     else if (id == PAVE) {
-        vec2 q = abs(fract(p.xz * mat2(0.934, -0.358, 0.358, 0.934) / vec2(0.9, 0.6)) - 0.5); s.colour = vec3(0.10, 0.098, 0.095) * (0.5 + 0.8 * fbm(p.xz * 6.0)) * (1.0 - 0.7 * smoothstep(0.47, 0.5, max(q.x, q.y))); s.rough = 0.7; s.film = 0.55 * smoothstep(0.42, 0.58, fbm(p.xz * 1.6)) * smoothstep(0.90, 0.99, s.normal.y); s.soak = smoothstep(0.90, 0.99, s.normal.y); float hang_ = 0.35 + 1.1 * smoothstep(0.30, 0.70, fbm(p.xz * 0.9 + 5.0)); s.glow += vec3(0.0050, 0.0051, 0.0053) * hang_; s.colour *= 0.55; s.glow = s.colour * vec3(0.110, 0.104, 0.098);
+        vec2 q = abs(fract(p.xz * mat2(0.934, -0.358, 0.358, 0.934) / vec2(0.9, 0.6)) - 0.5); s.colour = vec3(0.10, 0.098, 0.095) * (0.5 + 0.8 * fbm(p.xz * 6.0)) * (1.0 - 0.7 * smoothstep(0.47, 0.5, max(q.x, q.y))); s.rough = 0.7; s.film = 0.55 * smoothstep(0.42, 0.58, fbm(p.xz * 1.6)) * smoothstep(0.90, 0.99, s.normal.y); s.soak = smoothstep(0.90, 0.99, s.normal.y); float hang_ = 0.35 + 1.1 * smoothstep(0.30, 0.70, fbm(p.xz * 0.9 + 5.0)); s.glow += vec3(0.0050, 0.0051, 0.0053) * hang_; s.colour *= 0.55 * mix(0.25, 1.0, smoothstep(0.5, 0.95, s.normal.y)); s.glow = s.colour * vec3(0.110, 0.104, 0.098);
     } else if (id == GRASS) { s.colour = vec3(0.050, 0.070, 0.018) * (0.5 + 1.0 * vnoise3(p * 40.0)); s.rough = 0.55; s.soak = 0.3;
     } else { float wear = fbm3(p * vec3(16.0, 7.0, 16.0)); s.colour = mix(vec3(0.050, 0.048, 0.046), vec3(0.095, 0.042, 0.020), smoothstep(0.52, 0.66, wear)) * (0.5 + 0.9 * fbm3(p * 9.0));
         if (p.z < 8.0) {      // nearly black, what was pasted round it worn to pale bands; cold light down one edge, the lamps in broken drops down the other
             vec3 a = p - vec3(-0.12, KERB_H, 4.5); vec2 rim = normalize(a.xz + 1e-5); float u_ = dot(rim, vec2(0.965, 0.26)), dirt_ = fbm3(vec3(rim * 2.6, p.y * 3.2)), runs_ = fbm3(vec3(rim * 8.0, p.y * 0.55 + 3.0)), fine_ = vnoise3(p * 130.0), band = 0.0;
-            const vec3 BAND[5] = vec3[5](vec3(1.79, 0.062, 0.95), vec3(1.43, 0.105, 1.0), vec3(1.625, 0.030, 0.35), vec3(0.83, 0.085, 0.42), vec3(2.12, 0.040, 0.30)); for (int i = 0; i < 5; ++i) band = max(band, BAND[i].z * smoothstep(0.010, -0.006, abs(p.y - BAND[i].x + 0.012 * u_) - BAND[i].y + 0.030 * (fbm3(vec3(rim * 2.2, p.y * 6.0) + 7.0 * float(i)) - 0.5)));
-            float worn_ = smoothstep(0.30, 0.62, dirt_ + 0.25 * (fbm3(p * 31.0) - 0.5)), ink = smoothstep(0.56, 0.64, vnoise3(vec3(rim * 5.0, p.y * 34.0) + 2.0)) * smoothstep(0.42, 0.55, vnoise3(vec3(rim * 2.0, p.y * 7.0) + 9.0)); band *= mix(0.30, 1.0, worn_) * (1.0 - 0.55 * ink) * (1.0 - 0.5 * smoothstep(0.52, 0.66, runs_));
-            s.colour = mix(vec3(0.0150, 0.0138, 0.0115) * (0.4 + 1.3 * dirt_), vec3(0.140, 0.146, 0.155), band) * (0.75 + 0.5 * fine_); s.rough = 0.72; s.f0 = 0.018; s.soak = 0.25;
+            const vec3 BAND[5] = vec3[5](vec3(1.79, 0.062, 0.95), vec3(1.43, 0.105, 1.0), vec3(1.625, 0.030, 0.35), vec3(0.83, 0.085, 0.42), vec3(2.12, 0.040, 0.30)); for (int i = 0; i < 5; ++i) band = max(band, BAND[i].z * smoothstep(0.010, -0.006, abs(p.y - BAND[i].x + 0.012 * u_) - BAND[i].y + 0.036 * (fbm3(vec3(rim * 2.6, p.y * 8.0) + 7.0 * float(i)) - 0.5) + 0.014 * (vnoise3(p * 85.0) - 0.5)));
+            float worn_ = smoothstep(0.30, 0.62, dirt_ + 0.25 * (fbm3(p * 31.0) - 0.5)), ink = smoothstep(0.56, 0.64, vnoise3(vec3(rim * 5.0, p.y * 34.0) + 2.0)) * smoothstep(0.42, 0.55, vnoise3(vec3(rim * 2.0, p.y * 7.0) + 9.0)); band *= mix(0.55, 1.0, worn_) * (1.0 - 0.75 * ink) * (1.0 - 0.35 * smoothstep(0.52, 0.66, runs_));
+            float crust_ = smoothstep(0.44, 0.60, fbm3(ASKEW * p * vec3(13.0, 9.0, 13.0) + 5.0) + 0.16 * (vnoise3(p * 74.0) - 0.5)), mud_ = smoothstep(0.62, 0.0, p.y - KERB_H - 0.30 * fbm3(vec3(rim * 3.0, 4.0)) ) * smoothstep(0.30, 0.58, vnoise3(p * 46.0) * 0.5 + 0.5 * fbm3(p * 17.0)), rust_ = smoothstep(0.55, 0.66, fbm3(vec3(rim * 4.0, p.y * 2.4) + 13.0));
+            band *= (1.0 - 0.45 * crust_) * mix(1.0, 0.55, rust_); s.colour = mix(vec3(0.024, 0.020, 0.013) * (0.35 + 1.5 * dirt_), vec3(0.195, 0.206, 0.222) * mix(vec3(1.0), vec3(0.80, 0.62, 0.42), smoothstep(0.40, 0.68, dirt_)), band); s.colour = mix(s.colour, mix(vec3(0.098, 0.074, 0.036), vec3(0.060, 0.060, 0.030), vnoise3(p * 19.0)), 0.62 * crust_ * (1.0 - 0.6 * band)); s.colour = mix(s.colour, vec3(0.120, 0.050, 0.018), 0.55 * rust_ * (1.0 - band)); s.colour = mix(s.colour, vec3(0.105, 0.084, 0.056), 0.80 * mud_); s.colour *= (0.70 + 0.6 * fine_) * (1.0 - 0.45 * smoothstep(0.50, 0.64, runs_)); s.rough = 0.72; s.f0 = 0.018; s.soak = 0.25;
             float body_ = 0.35 + 0.65 * sqrt(max(1.0 - u_ * u_, 0.0)), wet_ = (0.45 + 0.9 * smoothstep(0.38, 0.62, runs_)) * (0.6 + 0.8 * fine_), drop_ = smoothstep(0.42, 0.74, 0.62 * vnoise3(vec3(rim * 6.0, p.y * 21.0) + 4.0) + 0.38 * vnoise3(vec3(rim * 9.0, p.y * 63.0))), cold_ = 0.45 + 0.75 * smoothstep(0.30, 0.65, vnoise(vec2(p.y * 6.5, 2.0))) + 0.25 * vnoise(vec2(p.y * 40.0, 5.0));
             s.glow = s.colour * (vec3(0.185, 0.214, 0.238) * body_ + AMBER * vec3(0.55, 0.80, 1.6) * smoothstep(0.30, 0.95, u_)) + vec3(0.0011, 0.0013, 0.0014) * wet_ * body_
-                   + vec3(0.090, 0.175, 0.255) * cold_ * smoothstep(-0.875, -0.975, u_) + vec3(0.0070, 0.0125, 0.0170) * wet_ * smoothstep(-0.55, -0.95, u_)
-                   + AMBER * vec3(0.42, 0.50, 0.85) * (0.07 + 1.9 * drop_ * drop_ * drop_) * smoothstep(0.86, 0.955, u_) + AMBER * vec3(0.045, 0.052, 0.080) * wet_ * smoothstep(0.45, 0.92, u_) + AMBER * vec3(0.10, 0.12, 0.20) * smoothstep(0.0, 0.5, beads(a)) * smoothstep(-0.2, 0.8, u_); return s; }
+                   + vec3(0.090, 0.175, 0.255) * cold_ * smoothstep(0.30, 0.56, 0.80 * vnoise(vec2(p.y * 5.5, 11.0)) + 0.20 * vnoise(vec2(p.y * 31.0, 3.0))) * smoothstep(-0.80, -0.985, u_) + vec3(0.0070, 0.0125, 0.0170) * wet_ * smoothstep(-0.55, -0.95, u_)
+                   + AMBER * vec3(0.44, 0.66, 1.9) * (0.05 + 1.9 * drop_ * drop_ * drop_) * smoothstep(0.86, 0.955, u_) + AMBER * vec3(0.085, 0.105, 0.190) * wet_ * smoothstep(0.52, 0.96, u_) + AMBER * vec3(0.10, 0.13, 0.26) * smoothstep(0.52, 0.66, vnoise3(p * 15.0)) * smoothstep(0.0, 0.5, beads(a)) * smoothstep(-0.2, 0.8, u_); return s; }
         if (p.z < 8.0) { float paper = smoothstep(0.0, 0.01, abs(p.y - 1.62) * -1.0 + 0.10 + 0.012 * vnoise3(p * 30.0)) + smoothstep(0.0, 0.01, abs(p.y - 0.98) * -1.0 + 0.055 + 0.02 * vnoise3(p * 21.0)); s.colour = mix(s.colour, vec3(0.070, 0.060, 0.050) * (0.35 + 0.9 * vnoise3(p * vec3(60.0, 90.0, 60.0))), clamp(paper, 0.0, 1.0) * smoothstep(0.30, 0.46, fbm3(p * 11.0 + 5.0))); }
+        if (p.z > 12.0) for (int i = 0; i < 5; ++i) { if (i == 3) continue; vec3 a = p - LAMP[i].at; if (length(a.xz) < 0.62 && a.y < 0.045 && a.y > -0.30) s.glow = mix(vec3(6.0, 2.1, 0.36), vec3(12.0, 7.4, 3.0), smoothstep(0.46, 0.14, length(a.xz))); }
         if (p.z > 30.0) for (int i = 1; i < 7; ++i) { if (i == 5) continue; vec3 to = LAMP[i].at - p; float d2 = dot(to, to); s.glow += (i == 3 || i == 6 ? vec3(0.004, 0.024, 0.048) : AMBER * 0.45) * exp(-0.55 * sqrt(d2)); }
         if (p.z < 8.0) s.colour *= 0.40; s.f0 = p.z < 8.0 ? 0.035 : 0.06; if (p.z > 12.0) s.soak = 0.15; s.rough = p.z > 12.0 ? 0.75 : mix(0.42, 0.8, smoothstep(0.46, 0.62, wear)); if (p.z < 8.0) s.normal = normalize(s.normal + 0.20 * (vec3(vnoise3(p * 34.0), 0.5, vnoise3(p * 34.0 + 31.0)) - 0.5)); }
     return s;
 }
 // ---- light
 float cool(vec3 o, vec3 v) { return smoothstep(0.80, 0.995, dot(v, normalize(LAMP[3].at - o))); }
-vec3 night(vec3 v) { return mix(vec3(0.0022, 0.0028, 0.0033), vec3(0.0024, 0.0030, 0.0035), smoothstep(0.05, 0.5, v.y)) + mix(vec3(0.0060, 0.0064, 0.0066), vec3(0.0085, 0.0155, 0.0200), cool(vec3(0.6, 1.5, 0.0), v)) * exp(-5.5 * max(v.y, 0.0)); }      // what the eye sees over the roofs; the road's water keeps the paler one
+vec3 night(vec3 v) { return mix(vec3(0.0022, 0.0028, 0.0033), vec3(0.0024, 0.0030, 0.0035), smoothstep(0.05, 0.5, v.y)) + 0.25 * mix(vec3(0.0060, 0.0064, 0.0066), vec3(0.0085, 0.0155, 0.0200), cool(vec3(0.6, 1.5, 0.0), v)) * exp(-5.5 * max(v.y, 0.0)); }      // what the eye sees over the roofs; the road's water keeps the paler one
 vec3 sky(vec3 v) { float up = max(v.y, 0.0); return mix(vec3(0.0120, 0.0165, 0.0200), vec3(0.0160, 0.0185, 0.0215), smoothstep(0.0, 0.35, up)) * 1.5; }
 // What the wet air between here and there holds of each lamp: the light along the ray, in closed form.
 vec3 mist(vec3 o, vec3 v, float t) {      // nothing near; far down the street it swallows the houses
@@ -497,13 +506,19 @@ vec3 spray(vec3 o, vec3 v, float t) {
         sum += light * thick * (1.0 - exp(-0.060 * dt)) * exp(-0.010 * float(i) * dt); }
     return sum;
 }
+vec3 banks(vec3 o, vec3 v, float t) {
+    const float ROW[4] = float[4](27.0, 41.0, 57.0, 78.0); vec3 sum = vec3(0.0); if (v.z < 0.05) return sum;
+    for (int i = 0; i < 4; ++i) { float d = ROW[i] / v.z; if (d > t) break; vec3 p = o + v * d; float high = max(p.y, 0.0); vec2 q = vec2(p.x * 0.085 + 0.022 * float(i + 1) * SPRAY_CLOCK + 9.0 * float(i), p.y * 0.17); float thick = smoothstep(0.22, 0.78, 0.62 * vnoise(q) + 0.38 * vnoise(q * 2.7 + 4.0)) * (exp(-0.13 * high) + 0.55 * exp(-0.55 * high));
+        vec3 light = mix(vec3(0.0058, 0.0064, 0.0072), vec3(0.0030, 0.0078, 0.0112), cool(o, v)); for (int k = 0; k < 7; ++k) { if (k == 5) continue; vec3 to = LAMP[k].at - p; float d2 = dot(to, to); light += LIT(k) * LAMP[k].size * LAMP[k].size * (k == 3 || k == 6 ? 0.020 : 0.0032) / (d2 + 9.0); } sum += light * thick; }
+    return sum;
+}
 vec3 air(vec3 o, vec3 v, float t) {
     vec3 sum = vec3(0.0);
     for (int i = 0; i < LAMPS; ++i) {
         vec3 q = LAMP[i].at - o; float b = dot(q, v), h = sqrt(max(dot(q, q) - b * b, 0.02));
-        sum += (i == 3 || i == 6 ? 5.5 : 1.0) * (i == 1 || i == 4 || i == 6 ? 1.7 : 1.0) * LIT(i) * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h * (0.75 + 1.6 * exp(-0.5 * h * h)) / (1.0 + 0.12 * h * h);
+        sum += (i == 3 || i == 6 ? 5.5 : 1.0) * (i == 1 || i == 4 || i == 6 ? 1.15 : i == 0 ? 0.62 : 0.85) * LIT(i) * LAMP[i].size * LAMP[i].size * PI * (atan((t - b) / h) + atan(b / h)) / h * (0.45 + 3.2 * exp(-2.6 * h * h)) / (1.0 + 0.30 * h * h);
     }
-    return sum * 0.000045 + mist(o, v, t) + ground(o, v, t) + 0.74 * spray(o, v, t);
+    float c_ = cool(o, v); return sum * 0.000045 + (mist(o, v, t) + ground(o, v, t) + 0.74 * spray(o, v, t) + (gCoarse ? vec3(0.0) : banks(o, v, t))) * mix(vec3(0.86, 1.06, 1.24), vec3(0.60, 0.56, 0.54), c_);
 }
 vec3 clear(float t) { return vec3(exp(-0.005 * t - 0.012 * max(t - 25.0, 0.0))); }
 // Street lamps look down: a wall as high as the lamp gets little of it, the road under it all.
@@ -588,6 +603,7 @@ vec3 trace(vec3 o, vec3 v) {
             float t2, past = hop == 0 && id == WALL && p.z > 3.5 ? 1.2 : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;      // the near post draws no ruled line on the pier
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
+            if (hop == 0 && i == 2 && id == HOUSE) add *= 0.30; if (hop == 0 && id == POST && p.z < 8.0 && i != 5 && i != 7) add *= 0.22; if (hop == 0 && id == HOUSE && p.z > 38.0) add *= 0.25; if (hop == 0 && i == 0 && id == HOUSE) add = mix(add, dot(add, vec3(0.33)) * vec3(1.75, 0.92, 0.40), 0.55) * 0.62;
             if (hop == 0 && (i == 5 || i == 7)) { if (id == ZINC) add *= 0.20; else if (id == POST) add *= 0.10; else if (id == WALL) add *= 0.16; else if (id == SLAB || id == KERB) add = mix(add, dot(add, vec3(0.33)) * vec3(0.92, 1.0, 1.08), 0.45) * 0.72; } sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
         }
         vec3 w;

@@ -60,8 +60,9 @@ KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.16, 0.13, 0.35
 STRIKE_SECONDS = 2.2
 #: The kerb's edge on the near road: x at the eye's feet, and metres to the right for one away.
 KERB = (0.457, 0.176)
-#: A snare's row runs along the kerb or over one of these stripes of the crosswalk (metres away) in this many seconds.
-STRIPES = (5.0, 6.1)
+#: A snare's row runs along the kerb or over one of these stripes of the crosswalk (its middle, metres to the right of the
+#: street's zero and away; every stripe comes this much nearer for a metre to the right) in this many seconds.
+STRIPES, STRIPE_TURN = ((-0.37, 6.60), (-0.11, 7.82)), -0.272
 ROW_SECONDS = 0.07
 #: A kick above this strength throws a second, smaller drop beside the first.
 HEAVY_KICK = 0.7
@@ -122,8 +123,9 @@ def snare_drops(seed: int, number: int, strength: float) -> tuple[tuple[float, f
             z = 2.4 + 4.0 * along
             x = KERB[0] + KERB[1] * z + 0.12 + 0.12 * side
         else:
-            z = STRIPES[line - 1] + 0.35 * side
-            x = 0.9 + 4.2 * along * (1.0 + 0.15 * line)
+            middle, away = STRIPES[line - 1]
+            x = middle + 0.2 + 1.9 * along
+            z = away + STRIPE_TURN * (x - middle) + 0.30 * side
         out.append((x, z, strength * (0.5 + 0.12 * side), ROW_SECONDS * index / many))
     return tuple(out)
 
