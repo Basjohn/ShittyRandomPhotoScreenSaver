@@ -98,7 +98,7 @@ layout(location = 0) out vec4 colour;
 // thick places, and white where air is beaten into it.
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy), seen = clamp(ivec2(v_uv * u_street_size.xy), ivec2(0), ivec2(u_street_size.xy) - 1), least = px - seen, most = least + ivec2(u_street_size.xy) - 1; vec4 under = texelFetch(uUnder, px, 0);      // a target may be larger than what it shows
-    vec2 ray = (vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x; vec3 clear_ = under.rgb + falls(seen, ray, texelFetch(uSkin, seen, 0).w, textureLod(uRain, v_uv * min(u_street_size.xy / vec2(textureSize(uRain, 0)), vec2(1.0)), 0.0));      // the rain's picture may be the smaller one
+    vec2 ray = (vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x; vec3 clear_ = under.rgb + falls(seen, ray, texelFetch(uSkin, seen, 0).w, textureSize(uRain, 0).x < textureSize(uUnder, 0).x ? textureLod(uRain, v_uv, 0.0) : texelFetch(uRain, px, 0));      // the rain's picture may be the smaller one; one as large lies as this one does
     colour = vec4(clear_, 1.0); if (texelFetch(uLiquid, px, 0).x < 0.02) return;
     vec3 v = viewRay(ray), across = normalize(cross(vec3(0, 1, 0), v)), up = cross(v, across); if (dot(across, viewRay(vec2(0.1, 0.0)) - viewRay(vec2(0.0))) < 0.0) across = -across; if (up.y < 0.0) up = -up; float focal = u_street_eye.w * u_street_size.x;
     Liquid it = liquidAt(uLiquid, px, v, across, up, focal, REF); if (it.cover <= 0.0) return;

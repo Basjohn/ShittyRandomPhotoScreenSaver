@@ -97,7 +97,7 @@ float escape(vec3 p) {
     d = min(d, box(p - vec3(-3.05, 2.80, 11.0), vec3(0.095, 2.95, 0.095), 0.01)); d = min(d, capsule(p, vec3(-3.05, 4.14, 11.05), vec3(-2.22, 5.66, 12.70), 0.075)); d = min(d, box(p - vec3(LEFT + 0.95, 5.74, 11.0), vec3(0.95, 0.075, 0.050), 0.0));
     return d;
 }
-const vec3 PANE = vec3(LEFT, 2.88, 5.72); const vec2 PANE_HALF = vec2(0.97, 1.42), WINDOW_HALF = PANE_HALF; const float REVEAL = 0.03; const vec4 FIGURE[2] = vec4[2](vec4(-0.38, -1.12, 1.10, 0.018), vec4(-0.35, 0.36, 1.00, 0.015));      // in it: each figure's place, its size, how soft its edge
+const vec3 PANE = vec3(LEFT, 2.88, 5.72); const vec2 PANE_HALF = vec2(0.97, 1.42), WINDOW_HALF = PANE_HALF; const float REVEAL = 0.03, ROCKS = 0.42; const vec4 FIGURE[2] = vec4[2](vec4(-0.265, -1.02, 1.05, 0.016), vec4(-0.268, 0.50, 0.90, 0.013));      // in it: each figure's place, its size, how soft its edge; how much of the rock it takes here
 vec3 atWindow(vec3 eye, vec3 v, float behind) { float t = (LEFT - 0.15 - behind - eye.x) / v.x; return vec3((eye.zy + v.zy * t) - PANE.zy, t); }      // right and up from its middle, and how far
 const float BARS[10] = float[10](4.755, 5.12, 5.32, 5.49, 5.65, 5.81, 5.95, 6.13, 6.31, 6.52), THICK[10] = float[10](0.012, 0.009, 0.010, 0.026, 0.034, 0.010, 0.012, 0.009, 0.013, 0.011), ACROSS[6] = float[6](3.60, 3.28, 2.93, 2.62, 2.38, 2.05), DEEP[6] = float[6](0.013, 0.016, 0.055, 0.013, 0.016, 0.014);      // the barred window: its middle, half its width and height
 float cable(vec3 p, vec3 a, vec3 b, float sag, float r) { float t = clamp((p.x - a.x) / (b.x - a.x), 0.0, 1.0); vec3 q = mix(a, b, t); q.y -= 4.0 * sag * t * (1.0 - t); vec3 way = (b - a) / (b.x - a.x); return length(p - q) / length(vec3(way)) - r; }
