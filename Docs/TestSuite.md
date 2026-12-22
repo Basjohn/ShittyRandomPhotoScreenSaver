@@ -889,7 +889,9 @@ Protect:
   `test_settings_dialog.py`, `test_display_tab.py`, and `test_settings_manager.py` as targeted acceptance;
 - one Appearance Theme: one click is one activation, one write and one undo step, and a theme that cannot be drawn never
   replaces the stored choice (`test_appearance_selection.py`, `test_settings_undo_store_steps.py`); older themes are
-  converted once, only after a verified backup, with a failure injected at every step (`test_appearance_conversion.py`);
+  converted once, only after a verified backup, with a failure injected at every step, from every build's theme folder,
+  never over a file its user edited, and never waiting for a theme that cannot come back
+  (`test_appearance_conversion.py`);
 - descriptor/load/save/default keys remain mutually complete;
 - Window Motion (`test_window_motion_settings.py`): the three `ui.window_motion` keys default from the canonical literal
   (never a named value), a stored value outside the edge set or a non-boolean reads as that default, the keys count as

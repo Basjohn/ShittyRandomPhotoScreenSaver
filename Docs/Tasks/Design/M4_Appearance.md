@@ -148,9 +148,13 @@ Settings or starting the saver reads one file; the rest is read at idle or by th
 | Leaf | Holds |
 | --- | --- |
 | `selected_id` | the selected document; `custom` for the working copy; empty while the older keys still wait |
-| `custom` | the working copy: one whole document, made by editing Card Surface, Card Border or Header Fill |
+| `custom` | the working copy: one whole document as JSON text, made by editing Card Surface, Card Border or Header Fill; empty without one |
 | `favourites` | document IDs |
 | `conversion` | `new` (nothing to convert), empty (waiting), or the name of the backup folder |
+
+The working copy is text because a version from before this root flattens every mapping it does not know into dotted
+keys, and theme roles have dots in their names: starting the previous version once would take an edited theme apart.
+Text survives it unread. The document inside an exported snapshot is text for the same reason.
 
 `ui/appearance_selection.py` owns every route: startup, a click, a colour edit, Reset, Import, Revert, Undo and Guided
 Setup's draft. Each resolves one document, calls `activate_appearance` once and writes once. If the write fails, the
@@ -158,19 +162,32 @@ previous document is active again and its value is back in the store. A swatch e
 Undo, Revert and export already carry settings, and an edit must not write to the disk on the GUI thread.
 
 **The pack.** `tools/generate_appearance_themes.py` writes the shipped documents from today's linked pairs. The pairs
-stay the authored source until Theme Studio replaces the Foundries, and `--check` proves that both draw the same. The
-fifteen Widget themes without a Settings partner get the Settings part of the default theme.
+stay the authored source until Theme Studio replaces the Foundries, and `--check` proves that both draw the same. No
+theme ships with another theme's half: a theme file without its partner is refused.
+
+**The fifteen Widget themes that had no Settings theme** got their own on 22 Dec, `[~]` until the lead has judged the
+sheet. The pack's own recipe was read back from its pairs (in the 36 dark pairs of one make, 98 % of the Settings
+colours are one colour of the Widget half or a fixed mix of two) and applied once to each theme's card colours. The
+results are ordinary `.srtheme` files, linked like the rest and editable in the Foundry; no derivation code remains.
+Every text role holds its bar on its material. On dark Glass, Acrylic and Frosted that takes a half-dense
+`content.surface`, which the older themes leave clear. Lilac Frost is a light theme on Glass, which the rule for light
+themes does not allow, so its window **and its cards** became Frosted. Seven of the fifteen had a card accent that read
+under 4.5:1 through its own transparency (84 % opaque); theirs is opaque now, the same colour.
 
 **The conversion** (`ui/appearance_conversion.py`) runs where settings are loaded and nowhere else: in the
 `SettingsManager` constructor before the defaults merge, once per profile and process, and for an older snapshot when it
 is imported.
 
-1. Resolve the older selection exactly as the old code drew it. If a file it names is missing or broken, stop.
+1. Resolve the older selection exactly as the old code drew it, from every theme folder a build on this computer reads:
+   the running build's first, then the installed one and the checkout's. They share the profile but not the folder, and
+   the first launch after an update may come from either. An installed build cannot know where a checkout is.
 2. Copy the selected theme files, every theme file SRPSS did not ship, and the raw older values to
-   `backups/themes-<hash>` beside the profile. Flush each to the disk, read it back and compare hashes.
+   `backups/themes-<hash>` beside the profile. Flush each to the disk, read it back and compare hashes. What another
+   folder holds under the same name with other content goes to `other-root-<n>/`.
 3. Find the document. A pair that draws like a shipped document becomes its ID. Anything else becomes a user document
    named after both. A stored Custom that is not selected, and every theme file SRPSS did not ship, get a user document
-   too, so nothing leaves the list.
+   too, so nothing leaves the list. A document never takes the place of a file that holds something else, which its
+   user may have edited: it is written beside it as "Name (2)" and that one is used.
 4. Write each document, flush it, read it back, and require that it projects to the same two records as the old pair.
 5. Write the `appearance` root once. That is the switch. Older keys and files stay for at least one release.
 
@@ -178,6 +195,24 @@ is imported.
 logged and shown on the Themes page, and the next launch tries again. Every name comes from content, so a retry finds
 the same backup and the same files. Picking a theme meanwhile is allowed; the next launch then converts only the
 favourites, Custom and user files.
+
+**What waits, and what does not.** Only what can still change waits: a file the system would not open, missing shipped
+documents, a write that failed. A theme no file holds any more never comes back, so it does not wait:
+
+- A theme an update moved to another material is found under its new name, and so is its widget partner. The update
+  that renamed 41 themes replaced the Widget files in place, which left the older Settings files without one.
+- Otherwise the shipped document of that name draws the missing half, or the compiled fallback the older code drew.
+  The result is kept as a document, and the Themes page says what could not be found.
+
+**When the settings are replaced while it waits.** Reset To Defaults and a replacing import keep the older theme keys in
+the store until the next launch has backed them up and converted them, so nothing is lost before there is a backup. The
+older favourites are therefore back after that launch, until a second Reset, and the older Custom is a document in the
+list, which no Reset deletes. A settings file that is refused goes to `backups/` whole; the theme files the user made
+are still converted.
+
+**Two first launches at once** write the same names with the same bytes. Windows refuses one of two writers, so a failed
+write is checked again before it counts, and a start whose own conversion waits takes over the root the other start has
+stored.
 
 **An older copy of a shipped theme** that is neither selected nor used by Custom is backed up when it differs, but gets
 no document: a hundred old versions must not flood the list. Favourites follow the name, so a favourite whose material
@@ -244,6 +279,7 @@ them changes looks, so they are a separate change on the finished catalogue.
   before replacement. If backup or conversion fails, report the reason, leave personal data intact and prove safe retry.
   Test duplicate IDs, malformed input, interrupted writes and a second launch without repeating migration.
   **22 Dec:** built (`ui/appearance_conversion.py`), proved on isolated profiles only. It has not run on a real profile.
+  An independent review found nine faults; all are fixed with a test each.
 - [~] Regenerate the curated catalogue. Retire duplicate catalogues and mirror sync after consumer and packaging checks.
   **22 Dec:** the shipped documents are generated and drawn alike; the two old catalogues, their selections and the link
   are gone. The mirror generator stays while the Foundries author pairs. The Windows installers were not run; the Linux

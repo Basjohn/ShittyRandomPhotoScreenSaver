@@ -53,6 +53,10 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
   the full rebuild on purpose; name its owner instead of living with that (`test_settings_live_every_leaf_l7a.py`).
 - **The disk keeps the flat section.** Presets, exports and older builds read it; slices are made in memory at load.
   Stored ids are never renamed.
+- **An older version can write the profile too.** Its store flattens every mapping root it does not know into dotted
+  keys. A new structured root therefore holds strings, numbers and lists, and a mapping only when none of its own keys
+  can hold a dot; anything else is stored as one JSON string, as `appearance.custom` is
+  (`test_appearance_conversion.py`, which writes the profile the way an older version does).
 - **The mechanisms name no consumer.** `sliced_roots`, `stored_values` and the store know no mode and no Visualizer. The
   music player gets its own root when it is admitted, and no key, stub or placeholder before.
 

@@ -204,7 +204,7 @@ Feeds, Steam and System Stats member. Visualizer-authored colours remain exclude
 The shipped documents are generated: `tools/generate_appearance_themes.py --write` makes them from the pairs the
 Foundries author (`.srtheme` and its `.srwtheme` mirror), and `--check` fails when a document does not draw what its
 pair draws. The pack includes genuinely light/white-adjacent and silver/metal themes; the folder owns membership and
-count. The fifteen Widget themes without a Settings theme became documents with the default theme's Settings half.
+count. Every theme has both its own halves; the generator refuses a file without its partner.
 
 **Materials and light themes (operator, 8 Nov 2026).** A theme's material is the window's base, not decoration under an
 opaque shell: `window.dialog_glass` stays under half opacity on every theme with a material. Light themes carry a tinted
@@ -214,7 +214,8 @@ role of a light theme and of every Frosted/Mica/Smoked theme holds 4.5:1 small /
 its material, over a black and a white desktop (`tools/theme_legibility.py`; compositing is affine in the desktop
 colour, so those two bound every wallpaper). Bar: `tests/test_theme_material_legibility_contract.py`. Dark themes on
 untinted Glass or a light Acrylic tint do not meet that bar over a bright wallpaper; that is recorded in
-`Current_Plan.md`, not hidden. Mirrors use the same stable-ID projection authority as the original pack. Dark-text
+`Current_Plan.md`, not hidden. (The four made on 22 Dec do meet it, through a half-dense `content.surface`.)
+Mirrors use the same stable-ID projection authority as the original pack. Dark-text
 light/light-metal Widget mirrors also establish a high-opacity light runtime card floor because, unlike the Settings
 HWND, runtime cards sit directly over arbitrary wallpaper. Regeneration must remain deterministic; mirrors change only
 when their semantic source/mapping intentionally changes.

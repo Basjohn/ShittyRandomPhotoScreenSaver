@@ -373,7 +373,9 @@ stored theme that cannot be read stays stored; Default Dark is drawn and the The
 
 **Older themes are converted without loss:** an older theme choice, Custom and theme files a user made are converted
 once at settings load, never changing a look. Nothing is switched before a flushed, compared backup exists and every new
-document was read back and draws the same. The older keys and files are kept for at least one release.
+document was read back and draws the same. The older keys and files are kept for at least one release, and no file that
+holds anything else than what is written to it is ever replaced. It reads the theme folders of every build on the
+computer; only the live catalogue is bound to the running build's.
 
 Theme storage has a shipped and a user's folder:
 
