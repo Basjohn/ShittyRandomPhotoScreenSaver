@@ -25,16 +25,21 @@ PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.com
 SAMPLES = 96
 
 
-def texts() -> dict[str, str]:
-    """Every pack's source by its name."""
+def texts(place: str = "corner") -> dict[str, str]:
+    """Every pack's source by its name, for one of the mode's places ("corner", "alley")."""
     from rendering.gl_programs import (
         concrete_leaves as leaves, concrete_liquid as liquid, concrete_rain as rain, concrete_street as street, concrete_thrown as thrown, concrete_water as water)
 
-    return dict(zip(PACKS, (street.volume_text(True), street.volume_text(False), street.noise_text(False), street.noise_text(True), street.progress_text(), street.street_text(),
+    made = dict(zip(PACKS, (street.volume_text(True), street.volume_text(False), street.noise_text(False), street.noise_text(True), street.progress_text(), street.street_text(),
                             street.mirror_text(), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
                             rain.vertex_text("splashes"), rain.light_text(), thrown.vertex_text("pour"), thrown.vertex_text("hits"),
                             leaves.vertex_text(), leaves.fragment_text(), liquid.vertex_text(), liquid.piece_text(), liquid.surface_text(),
                             water.water_text(small=True), water.motion_text(), water.lift_text(), water.open_text())))
+    if place == "corner":
+        return made
+    from rendering.gl_programs.concrete_alley import of_alley
+
+    return {name: of_alley(text) for name, text in made.items()}
 
 
 def image_sizes(size: tuple[int, int]) -> dict[str, tuple[int, int]]:
