@@ -65,7 +65,8 @@ load session. The boxes own the status.
   Visualizer that stopped drawing.
 - [ ] Re-baseline after Qt 6.12.1 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
   baselines and the figures in `Docs/Reference/Benchmarks.md` predate the bump (its `surfaces` and `node_path` cases
-  went with the Python draw at N5.2h). Run it once on main (lead or Medium
+  went with the Python draw at N5.2h, and so did its Visualizer modes, GPU queries and call counts: it measures native
+  transitions only, and `--compare` cannot read the stored files, 22 Dec). Run it once on main (lead or Medium
   slot; no load), record new baselines with system usage before the next shared-path comparison. N2.3's Spectrum
   per-frame reads and N1.6's GL-call cuts were measured without a 6.12 baseline: compare Spectrum against the new one.
 - [ ] **Replace legacy preset-dependent tests with synthetic fixtures (operator, 23 Nov; cross-suite cleanup,
@@ -101,8 +102,8 @@ load session. The boxes own the status.
 
 **Open work**
 
-- [ ] Waveform Preset 4 is still over the 8 ms render budget under game60 on the worker (10.4 ms median,
-  `reflection` 1.7 and `ribbons` 1.9 ms the largest stages): a P3 input (item 8b, N5.4), not a P2 fault.
+- [ ] Waveform Preset 4 is still over the 8 ms render budget under game60 on the worker (10.4 ms median, `reflection`
+  1.7 and `ribbons` 1.9 ms the largest stages): an input to Waveform's native drawing (N5.4), not a fault of the worker.
 - [ ] Side defect, `tools/visualizer_live_check.py`: on the worker run with a Settings round trip the age chain's
   medians are nonsense (`publish_to_swap_ms` and `consumed_age_at_sync_ms` medians about -48,500 ms, p90 sane):
   records from before and after the round trip (a new worker generation, a different clock origin) are mixed.

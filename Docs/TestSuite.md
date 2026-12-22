@@ -605,9 +605,9 @@ uses the source-owned `tests/chunk_duration_baseline.json` (measured on
 otherwise unknown files. This keeps fresh agent worktrees balanced. The runner writes only below
 `logs/pytest_*/`, and a test's own logging goes to `tests_tmp_logs/` (`tests/conftest.py`): nothing of a test run lands
 beside the product's logs. The 32 batches are balanced
-by file, with two subprocesses concurrently and a conservative **single GPU/
+by file, with three subprocesses concurrently and a conservative **single GPU/
 Studio/QtQuick-heavy batch** lane. A batch does *not* mean a separate process
-per test file. Two processes are a maximum **within this checkout**; this is
+per test file. Three processes are a maximum **within this checkout**; this is
 not a cross-worktree lock. Agents must coordinate concurrent GPU-heavy runs.
 
 Each batch writes a continuously updated, **verbose per-test progress** log in
@@ -996,7 +996,12 @@ installed lane plus operator feel. Never retune Bubble merely to satisfy a bench
 **Preserve the operator's real-music reactivity corpus and its test route.** The canonical operator-authored schema-2
 recordings live **only on the local Windows checkout** at
 `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` (repository-relative
-`logs/visualizer_recordings/`): `balanced.jsonl`, `heavy1.jsonl`, `quiet_intro.jsonl`, and `quiet_intro2.jsonl`. This
+`logs/visualizer_recordings/`): since 30 Nov the nine takes whose names and hashes
+`tools/baselines/reactivity/recordings.json` holds (`human_heavy1`, `nightsolong_acousticsoft1`,
+`samesea_sustainedchallenge`, `ragdoll_quiet_intro_loud_end1`, `1985_loud1`, `anything_mixed2`,
+`cindarellaman_heavy2`, `dontyouseemetrying_mixed`, `growingpains_triplehitbeat`). They replaced `balanced`, `heavy1`,
+`quiet_intro` and `quiet_intro2`, which were lost that day; a protected master copy now lies outside every checkout
+([Fast Reactivity Baselines](Guides/Fast_Reactivity_Baselines.md) section 2). This
 local path and these recordings are a standing part of reactivity evaluation; do **not** delete their mention when
 updating this guide, silently replace them with synthetic clips, or expect normal Godzips to contain them.
 `tools.visualizer_replay.record.recorded_clips()` selects the active takes and deliberately ignores archived/derived
@@ -1691,9 +1696,9 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   goes stale while not admitted) turns the two Edit Reset Camera cases red. Card-level fixtures without a frame
   loop lay the row out with `tests/test_framed_scene_input.polish_glyph_row`.
 
-Cost: `tools/overhead_baseline.py` (everything, or one mode with `--match`): offscreen, production host,
-control-relative GPU/CPU, GL and Python call counts and recorded system conditions; how to run and read them and the
-expected results are in `Docs/Reference/Benchmarks.md`.
+Cost: a transition's with `tools/overhead_baseline.py` (all, or one with `--match`), a Visualizer mode's with
+`tools/visualizer_replay/native_stream_cost.py`: offscreen, on the native core; how to run and read them and what the
+stored baselines are is in `Docs/Reference/Benchmarks.md`.
 
 ### 6.5 Visualizer performance/trace authority
 
@@ -2332,7 +2337,7 @@ meaningful negative controls.
 The same frame rendered again through a 4x scene target differs by 1 level (rarely 2-3) on a pixel or two in Waveform
 Ribbon (more often with Floor Give and mist) and on ~0.7% of pixels in Neon Lake. It is not renderer state: packet,
 uniforms, every vertex position, fields, fog volumes, reflection and all four depth samples are bit-identical,
-single-sample renders are exact (`test_floor_give_repeat_renders_are_renderer_deterministic`), and no
+single-sample renders are exact (shown by a repeat-render test that went with the Python renderer), and no
 barrier/finish/stream pinning changes it; the multisampled colour itself flips up to 3/255 per sample. Per-sample
 Waveform floor shading removes it there but costs +1.2 ms (Floor Give off) / +2.0 ms (on) at 1080p, so it was not
 taken. Tests compare such renders with `tests/_msaa_render_noise.py`.
@@ -2641,10 +2646,10 @@ preserve these falsifiers as regression tools and reopen only the specific repro
       (camera-origin relocation, projected size cancellation, alpha-as-radius and double Particles Range). Run it as an
       investigation, **not** in the green test suite, and do not relabel its documented violations as passing
       assertions.
-- [~] `test_extruded_bubble_renderer.py::test_a_bubble_keeps_its_share_of_the_view_at_any_depth_and_fades_by_shrinking`
-      currently **asserts the wrong product behavior**, and `test_turning_a_full_circle_never_wraps_a_bubble_on_screen`
-      permits camera-dependent world relocations because it only measures onscreen seam continuity. These are **false
-      visual oracles**; neither is proof of proper 3D perspective, material birth/death fade or fixed world-space orbit.
+- [~] Two **removed** tests ("a bubble keeps its share of the view at any depth", which asserted the wrong product
+      behaviour, and "turning a full circle never wraps a bubble on screen", which permitted camera-dependent world
+      relocations because it only measured onscreen seam continuity) were **false visual oracles**. Never write their
+      like again: neither is proof of proper 3D perspective, material birth/death fade or fixed world-space orbit.
       When rebuilding camera/opacity, replace these with identity-stable physical coordinates and actual pixel/opacity
       measures; preserve the old failure history.
 - [~] A playback capture-capable agent or the operator must observe full-res images/video of a constant snapshot while
@@ -2653,11 +2658,12 @@ preserve these falsifiers as regression tools and reopen only the specific repro
       `get_musical_intensity`/onset wiring or snapshot scalars with perceived reactivity: the user reports **no visible
       large/mid breathing at all**. Preserve all open EB checklists and mutable presets.
 - [~] Micro-glass shader performance requires A/B capture on the **pre-micro-glass** and current full trees through the
-      native core (`tools/overhead_baseline.py`; the Python capture `extruded_bubble_capture.py --passes` went with the
-      Python renderer) with identical clip/Settings/size/tier, plus warmed-frame total GPU median/p90 and source call
-      counts where available. Required at 1672×941 and 2560×1440, notably dense beads and Presets 1/7; compare both
-      image quality (some chains shimmer) and costs. Rendering quality and GPU budget remain **unmeasured**, regardless
-      of pass/link success. Source audit and source-only math do not justify a performance conclusion.
+      native core (`tools/visualizer_replay/native_stream_cost.py`; the Python capture
+      `extruded_bubble_capture.py --passes` went with the Python renderer) with identical clip/Settings/size/tier, plus
+      warmed-frame total GPU median/p90 and source call counts where available. Required at 1672×941 and 2560×1440,
+      notably dense beads and Presets 1/7; compare both image quality (some chains shimmer) and costs. Rendering quality
+      and GPU budget remain **unmeasured**, regardless of pass/link success. Source audit and source-only math do not
+      justify a performance conclusion.
 
 
 
@@ -2898,7 +2904,7 @@ live in `Docs/Reference/Extruded_Bubble/Investigation.md` §57; other-preset and
 Neon material tests retain celestial-body occlusion behind land/water even at zero material alpha. A body-only
 control and independent painted coverage mask prevent black-only/vacuous passes. Body alpha blending is tested
 in unobstructed sky, not by placing the distant Sun/Moon in front of terrain. The shared geometry tests use
-`basin_project`, the actual style/density-dependent basin mesh, framed card clipping and live Sphere Edit orbit.
+`BasinView.item_point`, the actual style/density-dependent basin mesh, framed card clipping and live Sphere Edit orbit.
 
 `test_extruded_bubble_shaft_extent_gpu.py` checks the restored Source/End axial fades, broad footprint,
 rigid/camera independence, degenerate effective paths and actual source ownership. The rejected finite-cone

@@ -236,12 +236,16 @@ acquire or retain effect-specific runtime resources.
 
 **Additions must not tax what does not use them.** Extending a shared primitive (material lobe, attachment, pass) is
 opt-in: a separate function, shader variant or demand-created resource only its consumer pays for. Before and after any
-shared-primitive or render-host change, record `tools/overhead_baseline.py` and `--compare` the two, scoped to the
-touched families with `--only transitions|visualizers` and `--match <text>` (never a full run by default); per-frame
-GL/Python call counts are deterministic, so any rise on an unrelated transition or mode is real added work; attribute it
-with the focused owner/harness before changing behavior. Judge timing deltas by the relative-to-control figures and only
-between runs whose recorded conditions agree; a baseline taken while the machine was busy says so in its own `load`
-block. Procedure, output and expected results: `Docs/Reference/Benchmarks.md`.
+shared-primitive or render-host change, measure what does not use it, on the parent commit and on yours, in one sitting:
+
+- transitions: `tools/overhead_baseline.py`, scoped with `--match <text>` (never a full run by default), then
+  `--compare` the two. Judge by the figure relative to its Crossfade control;
+- a Visualizer mode: `tools/visualizer_replay/native_stream_cost.py` on one delivered take, GPU time per pass.
+
+A rise on an unrelated transition or mode is real added work until shown otherwise; attribute it with the focused
+owner/harness before changing behavior. (Until 28 Nov 2026 `overhead_baseline.py` also measured the Visualizer modes and
+counted GL and Python calls a frame, which proved this without timing. Both went with the Python renderers, and nothing
+counts the native core's work a frame yet.) Procedure, output and limits: `Docs/Reference/Benchmarks.md`.
 
 The speculative image process remains an approved isolation boundary, not a second presentation owner: foreground image
 work cannot queue behind it; parent-owned generation/byte/backlog bounds admit at most one speculative request at a

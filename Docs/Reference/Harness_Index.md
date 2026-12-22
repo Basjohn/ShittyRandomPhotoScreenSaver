@@ -8,7 +8,7 @@ test still has architectural authority.
 
 Harness success is evidence, not automatic final visual/timing/lifecycle sign-off. Run each harness in
 the environment appropriate to the claim it makes; physical cadence, GPU utilization, subjective
-motion feel and real multi-monitor topology require corresponding Windows/Qt/OpenGL/hardware evidence.
+motion feel and real multi-monitor topology require corresponding Windows/Qt/Vulkan/hardware evidence.
 
 SRPSS does not use hosted repository CI as the normal local acceptance path unless the operator
 explicitly requests it.
@@ -30,17 +30,17 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
   folders use mode ids; the product name (or the Studio title) is accepted and resolves to the id: `spectrum`
   (Spectrum), `oscilloscope` (Oscilloscope), `bubble` (Bubble), `devcurve` (Spline Curve), `sphere` (Voxel Sphere),
   `extruded_spectrum` (Extruded Spectrum), `shockwave_grid` (Neon Lake; also `neon_lake`), `extruded_bubble` (Extruded
-  Bubble), `waveform_ribbon` (Waveform Ribbon), plus `shared` and the retired `blob`/`sine_wave`.
-  `python tools/artifact_paths.py areas` prints the current list. The layout resolves to the `.artifacts` of the
-  checkout the tool runs from, a linked worktree's own included (no redirect); a worktree agent lists its evidence paths
-  and the lead copies them into the main checkout when merging. On first use a linked worktree's missing
-  `.artifacts/{webp,evidence,scratch}` become junctions to `D:\Temp\Scratch\SRPSS\worktrees\<worktree>\<folder>` (heavy
-  output never lands on F:); an existing real folder is never moved, a junction target outside `D:\Temp\Scratch\SRPSS`
-  is refused, and `agent_handover --retire` copies the keep group through them, then deletes that worktree's D: targets
-  (links inside are never entered). A tree whose branch holds nothing main lacks (the lead's wide-gate tree, or a
-  stopped helper whose work is already in main) retires with `--retire --nothing-to-merge <name>`, refused if its branch
-  holds a commit main lacks; a helper that has just started has the same shape, so the flag is passed by name, never by
-  default.
+  Bubble), `waveform_ribbon` (Waveform Ribbon), `concrete_rain` (Concrete Rain), plus `shared` and the retired
+  `blob`/`sine_wave`. `python tools/artifact_paths.py areas` prints the current list. The layout resolves to the
+  `.artifacts` of the checkout the tool runs from, a linked worktree's own included (no redirect); a worktree agent
+  lists its evidence paths and the lead copies them into the main checkout when merging. On first use a linked
+  worktree's missing `.artifacts/{webp,evidence,scratch}` become junctions to
+  `D:\Temp\Scratch\SRPSS\worktrees\<worktree>\<folder>` (heavy output never lands on F:); an existing real folder is
+  never moved, a junction target outside `D:\Temp\Scratch\SRPSS` is refused, and `agent_handover --retire` copies the
+  keep group through them, then deletes that worktree's D: targets (links inside are never entered). A tree whose branch
+  holds nothing main lacks (the lead's wide-gate tree, or a stopped helper whose work is already in main) retires with
+  `--retire --nothing-to-merge <name>`, refused if its branch holds a commit main lacks; a helper that has just started
+  has the same shape, so the flag is passed by name, never by default.
 - A tool's output argument defaults to the layout. An explicit one must lie inside it: anything else
   (elsewhere in the repository, `logs/`, `%TEMP%`, a Claude session scratchpad, another drive) is refused
   with a usage error. Programmatic APIs that tests call still take `tmp_path`.
@@ -159,13 +159,16 @@ minute at 90 Hz before other lanes. This is visualizer-input capture, not a cont
 The current Oscilloscope timebase requires 48 kHz: replay rejects different captured rates explicitly. Existing
 fixtures and local clips are retained unchanged; re-record music to obtain detail that their 64-sample preview lost.
 
-**Canonical local real-music corpus.** The operator-authored current set is `balanced.jsonl`, `heavy1.jsonl`,
-`quiet_intro.jsonl` and `quiet_intro2.jsonl` under `logs/visualizer_recordings/`. They are intentionally not normal
-GODZIP payload and must not be replaced by synthetic clips when a plan/guardrail asks for real recorded music.
-`recorded_clips()` is the selection authority: suffixed archived/derived takes such as `*_v1`, later `*_vN`, and
-`*_noevents` stay on disk for comparison/history but are excluded from the current corpus automatically. Keep committed
-fixtures/goldens and these local recordings conceptually separate: fixtures/goldens provide deterministic regression
-contracts; the four recordings provide real-scale musical dynamics for reaction/judder/ramp measurement.
+**Canonical local real-music corpus.** The operator-authored current set is the nine takes admitted on 30 Nov, after the
+first corpus (`balanced`, `heavy1`, `quiet_intro`, `quiet_intro2`) was lost:
+`tools/baselines/reactivity/recordings.json` names each with its hash, and [Fast Reactivity
+Baselines](../Guides/Fast_Reactivity_Baselines.md#2-the-real-music-corpus-is-local-copyrighted-input-never-repository-content)
+owns the rules. They lie under `logs/visualizer_recordings/`. They are intentionally not normal GODZIP payload and must
+not be replaced by synthetic clips when a plan/guardrail asks for real recorded music. `recorded_clips()` is the
+selection authority: suffixed archived/derived takes such as `*_v1`, later `*_vN`, and `*_noevents` stay on disk for
+comparison/history but are excluded from the current corpus automatically. Keep committed fixtures/goldens and these
+local recordings conceptually separate: fixtures/goldens provide deterministic regression contracts; the recordings
+provide real-scale musical dynamics for reaction/judder/ramp measurement.
 
 Bubble radius evidence uses production-object identity rather than nearest-position matching. The accepted
 render-release envelope has an instant-release negative control:
@@ -199,18 +202,19 @@ Maintained profiles isolate selected targets in fresh pytest subprocesses so que
 cannot poison an unrelated result. `--chunks` groups/logs those isolated targets; it is not four giant shared Qt
 processes.
 
-The whole suite, every file in its own process and failures rerun alone (`Docs/TestSuite.md` §3.2); `--changed`
-runs only the files a change can affect (`tools/impacted_tests.py`):
+For diagnosis only, every file in its own process and failures rerun alone (`Docs/TestSuite.md` §3.3; it can take
+hours); `--changed` runs only the files a change can affect (`tools/impacted_tests.py`):
 
 ```powershell
 python tests/run_chunked.py --isolated
 python tests/run_chunked.py --isolated --changed
 ```
 
-The test-level chunked wrapper is a broad **reconciliation/regression diagnostic**, not the primary product gate:
+The whole suite runs in balanced batches (`Docs/TestSuite.md` §3.2), the lead's, at a milestone: a broad
+**reconciliation/regression diagnostic**, not the primary product gate:
 
 ```powershell
-python tests/run_chunked.py --chunks 4 --timeout-seconds 900 --log
+python tests/run_chunked.py --chunks 32 --jobs 3 --log
 ```
 
 Do not treat a red whole-tree run as proof the active slice failed until the relevant failure/log and owner
@@ -234,9 +238,9 @@ explicit `debris` record authorizes the delete-like move into `.deleteme`. The D
 the same read-only engine directly (`generate_local_diff` / `generate_godzip_diff` in `tools/godzip_foundry_core.py`);
 the former `--diff-local` / `--diff-godzip` / `--diff-output` command-line flags no longer exist (`godzip_foundry.py`
 accepts only `--repo` and `--open`). The CMD tab's **RUN CHUNKED SUITE** button enters and runs
-`python tests\run_chunked.py --chunks 4 --log` in captured PowerShell. It is a broad whole-tree reconciliation run,
-**not** the isolated `destination` product gate above. RUN SCRIPT accepts a deliberate pasted command, while CLEAR &
-PASTE only replaces the editor text. Captured mode provides Stop Run, a bounded transcript and results export;
+`python tests\run_chunked.py --chunks 32 --jobs 3 --log` in captured PowerShell. It is a broad whole-tree reconciliation
+run, **not** the isolated `destination` product gate above. RUN SCRIPT accepts a deliberate pasted command, while CLEAR
+& PASTE only replaces the editor text. Captured mode provides Stop Run, a bounded transcript and results export;
 external-terminal mode does not capture results or report completion. The APPLY tab refreshes discovered ZIP locations
 on entry without re-inspecting the currently selected archive. These buttons do not change test authority or allow
 output to stand in for physical validation.
@@ -473,7 +477,8 @@ the card edge).
 - **Steps** `AT:KIND:ARG`, AT seconds after the first reveal: `grab:LABEL` (the next frame the window renders, read back
   from its swap chain through QRhi on its render thread inside `afterRendering`, at the window's device pixels, on
   OpenGL and Vulkan; the image is made and encoded on a writer thread, and the step records `render_thread_ms`;
-  `QQuickWindow.grabWindow` deadlocks against the saver's Python render nodes), `screen:LABEL` (the composited desktop
+  never `QQuickWindow.grabWindow`: it blocks the GUI thread, holding the GIL, until the render thread renders, and
+  hung the saver while Python still drew there), `screen:LABEL` (the composited desktop
   of that display; refused with `--hidden`), `key:NAME`, `move|click|rclick|dblclick:X,Y` (device-pixel client
   coordinates) or `:@objectName` (that item's centre), all posted with `PostMessageW` to the saver's own window on that
   display; the system cursor never moves. `drag:X,Y` or `drag:@objectName` holds the left button there, moves it (300,
@@ -636,17 +641,12 @@ live object names per kind (textures, buffers, vertex arrays, framebuffers, rend
 syncs): a deterministic, load-independent leak and first-frame-allocation detector.
 
 **Headless cost baselines on a busy machine** (how to run them, read them and what to expect:
-`Docs/Reference/Benchmarks.md`). `tools/overhead_baseline.py` measures every showcase transition and Visualizer mode
-offscreen (no window) and stays usable while the machine is busy (`tools/bench_stability.py`): transitions and
-Visualizer modes (each mode's Guided Setup preview snapshot) share one context and run round-robin; every sampled frame
-is rendered three times right after a fixed Crossfade control and only the fastest repeat counts; each case is also
-recorded relative to that control (`gpu_rel`, `cpu_rel`), which cancels GPU clock state (an idle GPU downclocks between
-flushes and read Particle at twice its loaded cost), contention and a busy core's slowdown; passes whose control GPU
-time ran 35% over the controls' lower quartile are re-measured; CPU submit is also recorded as thread CPU time
-(`QueryThreadCycleTime`); and system usage (other processes' CPU, memory, GPU utilisation, clock, temperature) is
-recorded per pass and per run, printed with every comparison, with a warning when two runs' conditions differ. Per-frame
-GL and Python call counts (Visualizer modes included since 2026-10-11) remain the load-proof signal: any rise is real
-added work.
+`Docs/Reference/Benchmarks.md`). `tools/overhead_baseline.py` measures every showcase transition on the native core,
+offscreen (no window): the frame's wall time relative to a native Crossfade control measured in the same pass,
+round-robin over rotating orders, so a busy machine moves case and control alike. Since 28 Nov (N5.2h) it measures no
+Visualizer mode, no GPU query and no call counts, and the stored baselines in `tools/baselines/overhead/` are older than
+that and cannot be compared with a new run. A Visualizer mode's GPU time per pass is
+`tools/visualizer_replay/native_stream_cost.py`.
 
 ## 3. Transition discriminator expectations
 
@@ -679,12 +679,10 @@ Effect-specific midpoint/contrast oracles supplement exact endpoints:
 Do not restore retired mosaic assumptions: Crumble owns weighted parent release and polygon-seam debris, not a mosaic
 mode.
 
-## 4. Transition request/uniform and GL-state tests
+## 4. Transition request and parameter tests
 
-Direct parameter -> uniform wiring and common GL-state-fence coverage are ordinary focused pytest
-regressions. They supplement the core's hidden-host transition tests (`NativeTransitionCapture`).
-
-The common fence includes the exception path where renderer execution raises.
+Direct parameter -> value wiring is an ordinary focused pytest regression. It supplements the core's hidden-host
+transition tests (`NativeTransitionCapture`). (The common GL-state fence went with the Python render host at N5.2h.)
 
 See `Docs/TestSuite.md` and `Docs/Guides/Transition_Change_Checklist.md`.
 

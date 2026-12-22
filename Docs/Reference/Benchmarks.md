@@ -1,15 +1,22 @@
 # Benchmarks and lifecycle checks
 
 How to measure what a transition or Visualizer mode costs, how to tell a real change from a busy
-machine, and what results to expect. Everything here runs headless: one offscreen OpenGL context,
+machine, and what results to expect. The offscreen tools draw through the native core's hidden host (Vulkan):
 no window, no runtime. Related: `Docs/Guardrails/Performance_Optimization_Contract.md` (when a
 baseline is required), `Docs/Reference/Harness_Index.md` (all harnesses), `Docs/TestSuite.md`.
 
-**Note (12 Nov 2026): baselines predate Qt 6.12.0 (12 Nov); re-baseline before comparing.**
+**What changed on 28 Nov 2026 (N5.2h, the Python renderers deleted).** `tools/overhead_baseline.py` measures the native
+transitions only: the wall time of a drawn frame against a native Crossfade control. It no longer measures Visualizer
+modes, GPU queries, or GL and Python calls a frame. All 24 files in `tools/baselines/overhead/` are older (10 Oct to 14
+Nov, also before Qt 6.12.0) and cannot be compared with a new run: `--compare` against any of them that holds a
+transition stops with `KeyError: 'gpu_median'` (checked 22 Dec). So record the "before" yourself on the parent commit.
+A Visualizer mode's cost is `tools/visualizer_replay/native_stream_cost.py` (GPU time per pass on a delivered take) or,
+live, `tools/visualizer_live_check.py`. The sections marked "until 28 Nov" explain the stored files, not today's tool.
 
 | Tool | Answers | Typical run |
 |---|---|---|
-| `tools/overhead_baseline.py` | What every showcase transition and Visualizer mode costs, before and after a change | 4-8 min (all), seconds (`--match`) |
+| `tools/overhead_baseline.py` | What every showcase transition costs, before and after a change | minutes (all), seconds (`--match`) |
+| `tools/visualizer_replay/native_stream_cost.py` | What one Visualizer mode's take costs on the GPU, by pass, at card size, 1440p or 4K | seconds to minutes a take |
 | `tools/preflip_pack.py` | The live-saver matrix (every mode and transition, two sizes, idle or `--load game60`) stored as a named baseline and compared per row; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes; about 64 min a size idle, 79 loaded (lead, real displays) |
 | `tools/gl_object_ledger.py` | Which GL objects are alive (usable in any harness) | n/a |
 
@@ -20,11 +27,9 @@ python tools/overhead_baseline.py --size 2560x1440                              
 python tools/overhead_baseline.py --size 2560x1440 --compare tools/baselines/overhead/<older>.json
 python tools/overhead_baseline.py --size 2560x1440 --match liquid_lens --compare <older>.json   # one effect
 python tools/overhead_baseline.py --compare-only OLD.json NEW.json
-python -m pytest tests/test_transition_lifecycle_contract.py
 ```
 
-- Use **2560x1440** (or the display you care about). At small sizes the control costs a few
-  microseconds, timer granularity dominates and the relative GPU figures are meaningless.
+- Use **2560x1440** (or the display you care about), the same for both runs: `<older>` is a file written since 28 Nov.
 - A full baseline writes `tools/baselines/overhead/<date>_<commit>.json`; commit it when it is the
   reference for later comparisons. A `--match` run writes `<date>_<commit>_<match>.json`, compares
   only the cases it measured, and is normally not committed.
@@ -34,6 +39,13 @@ python -m pytest tests/test_transition_lifecycle_contract.py
   load tests before calling a run quiet. The run reports what else was running anyway.
 
 ## What is measured, and why it holds up on a busy machine
+
+**Today:** each pass draws the native Crossfade control, then every case, in an order that rotates from pass to pass. A
+case's `native_rel` is its median frame time over the control's in the same pass, so a busy machine moves both; the
+lowest of `--passes` (3) passes is kept and `native_noise` is their spread. A comparison flags a case only when it rose
+by more than `max(20%, twice the noise)`. The time is the whole frame's (draw, submit and readback), not a GPU query.
+
+**Until 28 Nov (what the stored baselines hold):**
 
 Each sampled frame is rendered three times, each time right after a **control**: one fixed
 Crossfade frame drawn eight times. Only the fastest repeat of each counts, then the median over
@@ -58,7 +70,9 @@ Every case is recorded three ways:
 System conditions are sampled after every pass (other processes' CPU, memory, GPU busy, graphics
 clock, temperature; GPU figures need `nvidia-smi`) and recorded per case (`env`) and per run (`load`).
 
-## Reading the output
+## Reading the output (until 28 Nov)
+
+Today's tool prints one line per case and pass: the frame's milliseconds and its multiple of the control.
 
 ```
   transition liquid_lens/default   gpu  0.042 ms =   5.13 cf  cpu  0.258 ms =  1.30 cf  noise   2%  admitted 3/3  gl    58  py  406.5
@@ -83,7 +97,9 @@ when the old baseline predates the relative method, and then flags only:
 - a CPU rise beyond `max(50%, 0.15 ms, twice the noise)`: a hint, not proof (see limits);
 - **any** rise in `gl_calls` or `py_calls`: real added work, whatever the conditions.
 
-## Expected results
+## Expected results (until 28 Nov)
+
+No reference has been recorded with today's tool yet ([Hygiene](../Tasks/Hygiene.md) holds the box).
 
 Measured 2026-10-11 on an RTX 4090 at 2560x1440 (`tools/baselines/overhead/2026-10-11_fea39fd6.json`;
 1 cf there was about 0.018 ms of GPU and 0.077 ms of thread CPU):
@@ -127,14 +143,16 @@ features require their own focused measurements, not attribution to unchanged co
 
 ## Lifecycle contract (no timing)
 
-The Python lifecycle test (`test_transition_lifecycle_contract.py`: warm-up, park and release counted by the GL object ledger) was deleted at N5.2h with the Python renderers; the native core's own checks (`native/core/python/`) and `tools/gl_object_ledger.py` remain.
+The Python lifecycle test (`test_transition_lifecycle_contract.py`: warm-up, park and release counted by the GL object
+ledger) was deleted at N5.2h with the Python renderers; the native core's own checks (`native/core/python/`) and
+`tools/gl_object_ledger.py` remain.
 
 ## Limits
 
 - Offscreen timing is not presentation timing: compositor, vsync, the second display and the
   runtime's own work are absent. Physical acceptance stays a separate gate.
-- GPU costs under ~0.03 ms are timer-bound; their GPU deltas sit under the 0.05 ms flag floor.
-- CPU timings are hints (see above); a rise in `py_calls` or `gl_calls` is the evidence.
+- In the stored baselines, GPU costs under ~0.03 ms are timer-bound, CPU timings are hints, and a rise in `py_calls` or
+  `gl_calls` is the evidence. A new run has none of the three: it proves frame time only.
 - The control is Crossfade: a change to Crossfade itself shifts every relative figure together;
   that shows as every row moving the same way.
 
@@ -218,19 +236,20 @@ Visualizer's own draw (ms); late is steady late %, hitches a minute.
 Read: under game60 the three heavy 3D modes fall below 70 fps (Extruded Bubble 61, Waveform 68, Neon Lake 70) with
 render medians of 5-11 ms; the 2D modes and the lighter 3D modes hold about 90 fps with render under 1.3 ms.
 
-**Native Visualizer timing receipt, 23 Nov.** Two 45 s invisible 4K Display 1 runs on recorded `anything_mixed2`
-showed 3,523 correlated Bubble swaps and 1,964 Waveform Ribbon swaps in their steady intervals. Bubble used 101 % of
-one CPU core and 943/1,304 MB RSS/private bytes. Waveform used 140 % and 974/1,641 MB. The operator's game was active;
-whole-machine GPU utilisation medians were 38 % and 44 %. [Native timing pack](../../tools/baselines/preflip/20261123_native_viz_timing_d1.md).
+**Native Visualizer timing receipt, 23 Nov.** Two 45 s invisible 4K Display 1 runs on recorded `anything_mixed2` showed
+3,523 correlated Bubble swaps and 1,964 Waveform Ribbon swaps in their steady intervals. Bubble used 101 % of one CPU
+core and 943/1,304 MB RSS/private bytes. Waveform used 140 % and 974/1,641 MB. The operator's game was active;
+whole-machine GPU utilisation medians were 38 % and 44 %. [Native timing
+pack](../../tools/baselines/preflip/20261123_native_viz_timing_d1.md).
 
 The same Waveform preset and copied settings, run in Vulkan/OpenGL/Vulkan order, gave 50.0/77.2/51.4 draws per second
-with median swap gaps of 20.41/12.18/19.23 ms. On Vulkan, about 90 GUI present requests per second produced about 51
-Qt frame starts per second. The recorded worker supplied about 90 publications per second on all three routes.
-Stack conditions and raw trace locations are in
+with median swap gaps of 20.41/12.18/19.23 ms. On Vulkan, about 90 GUI present requests per second produced about 51 Qt
+frame starts per second. The recorded worker supplied about 90 publications per second on all three routes. Stack
+conditions and raw trace locations are in
 `.artifacts/evidence/visualizers/shared/native_viz_timing/20261123_draw_swap_receipt/waveform_vulkan_opengl_vulkan.json`.
-The median interval from Qt's after-render callback to the correlated swap was about 0.6 ms on Waveform Vulkan.
-The median interval from that swap to the next Qt frame start was 14.6/13.4 ms, compared with 8.9 ms on Bubble Vulkan.
-About three quarters of Waveform Vulkan's frame cycles contained multiple GUI present requests. See
+The median interval from Qt's after-render callback to the correlated swap was about 0.6 ms on Waveform Vulkan. The
+median interval from that swap to the next Qt frame start was 14.6/13.4 ms, compared with 8.9 ms on Bubble Vulkan. About
+three quarters of Waveform Vulkan's frame cycles contained multiple GUI present requests. See
 `qt_cycle_phase_breakdown.json` in the same receipt directory.
 
 **Pre-flip reference, transitions (lead, 15 Nov).** The load set chosen by measured cost (operator: parity and

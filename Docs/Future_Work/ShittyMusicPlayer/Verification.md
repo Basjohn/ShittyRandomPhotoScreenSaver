@@ -35,7 +35,8 @@ Prove at every milestone (`test_smp_cross_product_dormancy.py`) and record in th
 - gate off (Standard, Dashboard without `--smp`): zero new modules on the common Quick import and on Settings open
   (import scan), and `_srpss_audio_core` never loaded; zero new QObjects, threads, COM objects, SQLite handles, audio
   devices, SMTC sessions;
-  `overhead_baseline` counts identical; the family absent from the catalog's available set.
+  a transition's and a Visualizer mode's frame cost unchanged (`Docs/Reference/Benchmarks.md` names the tool for each);
+  the family absent from the catalog's available set.
 - gate on but family OFF: the catalog row exists; no `LibraryRepository`, no DB open, no scan thread, no
   `PlaybackService` until a real consumer leases it; the SMP tab is absent when the family is inactive.
   Once activated, the tab builds lazily and opening it alone never leases a backend.
