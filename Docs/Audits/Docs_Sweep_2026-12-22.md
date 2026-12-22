@@ -120,20 +120,25 @@ Each line gives a recommendation. None of these was changed.
    The hook that writes agents' rules (`.claude/hooks/srpss_helpers.py:235`) still states the older rule, "only on the
    operator's yes". I recommend correcting the hook, or having it say that this holds for agents and not for the lead.
 4. **Long commands of agents.** `Agent_Worktree_Rules.md` says foreground only. The hook and the global instructions say
-   in the background, then wait for the notice. One of them has to go; I recommend the second, which is what agents do.
-5. **Who compiles the installers.** The Handbook says the operator. `GitHub_Remote_Build.md` says the lead, through the
-   Build Runner.
+   in the background, then wait for the notice. I recommend the background form everywhere and one changed line in
+   `Agent_Worktree_Rules.md`: agents already work that way, and a foreground command ends at ten minutes.
+5. **Who compiles the installers.** The Handbook keeps the local installer step for the operator.
+   `GitHub_Remote_Build.md` calls it the lead's. I recommend the Handbook's reading, since the step runs on the
+   operator's machine, unless you have been given it.
 6. **The project's rules file** says to use the repository's `.venv` for frozen builds. `Guardrails.md` allows no local
    frozen build. Strike "and frozen builds".
 7. **The compaction size for Opus** is set for `claude-opus-5-5`, while the roster in the Handbook runs 5.6. The setting
-   may no longer apply. The Handbook and the global instructions repeat the old name.
+   may no longer apply. The Handbook and the global instructions repeat the old name. I recommend checking whether the
+   setting still takes effect, then naming the current model in all three places.
 8. **Boxes that look finished:** 8.10a, 8.10b and 8.10d in `Tasks/Performance.md`, the page box in
    `Scene3D_Quality_Architecture.md`, AC-16, and `Tasks/Appearance.md:68` (System Stats' own surface colour is already
-   gone). I corrected their text and left the ticks to you.
+   gone). Tick them if you agree. I corrected the text of the first two and left every box as it was.
 9. **Boxes about deleted code:** N1 in `Tasks/NativeCore.md` still lists Python OpenGL sources the product no longer
-   draws. The document's own first line says such boxes are dropped.
-10. **`Current_Plan.md`, "Where it stands (21 Dec)"** is older than step 10's text of the 22nd.
-11. **`Codex_Delegation.md`** describes a bridge whose folder is not on this machine. Keep or retire it.
+   draws. Drop them, as the document's own first line says.
+10. **`Current_Plan.md`, "Where it stands (21 Dec)"** is older than step 10's text of the 22nd. Bring it to that date
+    with your next edit there.
+11. **`Codex_Delegation.md`** describes a bridge whose folder is not on this machine. Retire it unless the bridge is
+    coming back; git keeps the text.
 
 ## Found in the tools and the code
 
@@ -153,7 +158,8 @@ Reported only; no code was changed.
   it in a comment).
 - **`tests/chunk_duration_baseline.json`** lists deleted tests.
 - **`tests/test_naming_reference.py`** fails in a worktree without the native module, although
-  `tools/naming_reference.py --check` passes there. It is the environment, not the document.
+  `tools/naming_reference.py --check` passes there. Without the module the process falls back to OpenGL, where
+  Concrete Rain has no Studio, so the freshly generated table differs. The document is right.
 - **Comments that describe the old path:** `core/windows/dwm_blur.py`, `ui/settings_theme_spec.py`,
   `core/expanded_visualizer_takeover.py`, `engine/settings_session.py`, `engine/settings_live_apply.py`,
   `engine/pause_owner.py`, `rendering/runtime_input.py`, `rendering/quick/bootstrap.py`,
