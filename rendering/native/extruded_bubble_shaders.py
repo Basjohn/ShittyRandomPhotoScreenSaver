@@ -124,6 +124,18 @@ def _own_weight(fragment: str) -> str:
     return fragment.replace(_WEIGHT, _OWN_WEIGHT)
 
 
+def _covering(fragment: str) -> str:
+    """A transparent fragment (either form) whose glow's alpha is what it covers of the scene behind it, for the one
+    blend that dims the glow behind by it (``extruded_bubble_program``, ``glass``; ``_glow_files``). Light it only adds
+    (``sceneTransparent``'s colour past its alpha) covers nothing."""
+    if fragment.count(_MAIN) != 1:
+        raise ValueError("a transparent fragment stage has one main")
+    cover = "SceneColour.a" if "out vec4 SceneColour;" in fragment else "SceneReveal.r"
+    head = _MAIN + _ITEM_ONLY if _MAIN + _ITEM_ONLY in fragment else _MAIN + "\n"
+    return (fragment.replace(head, "void ebTransparentMain() {\n")
+            + f"{head}    ebTransparentMain();\n    Emission.a = {cover};\n}}\n")
+
+
 _SORTED_GLSL = """
 layout(location = 0) out vec4 SceneColour;
 void sceneTransparent(vec3 premultiplied, float alpha, float viewDepth) {
@@ -316,6 +328,8 @@ PLACED = ("backdrop", "specks", "shells", "clusters", "beads", "trails", "near",
 PLACEMENT_MEMBERS = ("vec4 u_scene_item;", "vec2 u_target_px;")
 _OWN_BLOCK = re.compile(r"(uniform\s+Eb\w+\s*\{)([^{}]*)(\}\s*;)")
 _MAIN = "void main() {"
+#: The first thing a placed fragment's main does: nothing is drawn past the scene.
+_ITEM_ONLY = "\n    srpssItemOnly(u_scene_item.zw, u_target_px);\n"
 
 
 def _with_placement_members(text: str) -> str:
@@ -380,7 +394,7 @@ def placed_fragment(text: str) -> str:
         raise ValueError("a placed fragment stage reading its pixel includes the fragment conventions")
     else:
         text = text.replace(_MAIN, head + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + _MAIN)
-    return text.replace(_MAIN, f"{_MAIN}\n    srpssItemOnly(u_scene_item.zw, u_target_px);\n")
+    return text.replace(_MAIN, _MAIN + _ITEM_ONLY)
 
 
 def shader_files() -> dict[str, str]:
@@ -403,18 +417,19 @@ def shader_files() -> dict[str, str]:
         vertex, located = _located(vertex, fragment)
         files[f"eb_{name}.vert"] = _instanced(_renamed(vertex, program), program)
         if program in TRANSPARENT:          # what overlaps counts by how much of it there is (``_OWN_WEIGHT``)
-            located = _own_weight(located)
+            located = _covering(_own_weight(located))
         files[f"eb_{name}.frag"] = _instanced(_renamed(located, program), program)
         if program == "shafts":             # the same rays, stopped by what stands in the Kelp Habitat's light grid
             files["eb_shafts_kelp.frag"] = files["eb_shafts.frag"].replace(_VERSION, _VERSION + "#define KELP_LIGHT_GRID\n", 1)
         if program in TRANSPARENT:
             files[f"eb_{name}_sorted.frag"] = _instanced(
-                _renamed(_located(vertex, sorted_text(fragment))[1], program), program)
+                _renamed(_covering(_located(vertex, sorted_text(fragment))[1]), program), program)
     from rendering.native.extruded_bubble_drift import compute_texts
 
     files.update(compute_texts())       # the drift entries (eb_drift_*.comp)
     files.update(_habitat_files())
     files.update(_frame_edge_files())
+    files.update(_glow_files())
     files.update(_shelf_files())
     files.update(_motion_files())
     from rendering.native.extruded_bubble_upscale import shader_files as upscale_files
@@ -459,6 +474,29 @@ void main() {{
     return {"eb_frame_edge.vert": vertex, "eb_frame_edge.frag": fragment}
 
 
+def _glow_files() -> dict[str, str]:
+    """The glow the bloom spreads, seen through the glass as the scene is. A bubble shows what stands behind it bent, in
+    its own light; the glow of the same glint, straight behind and added over the glass, showed it a second time as a
+    soft patch where the glass shows something else (Night Water's top bubble, 22 Dec).
+
+    The glass's passes come in no order, so none may dim the glow itself: a farther bubble drawn after a nearer one
+    would take the nearer one's highlights. They add their own glow to its light and multiply its alpha, 1 until then, by
+    what they let through. ``eb_glow_behind`` copies the glow from before them; onto that copy ``eb_glow_shown`` draws
+    all of it less the copy by the share covered, which leaves what stood behind by the share let through and the glass's
+    own whole. The near layer's bubbles, in front of them all, then dim it by their own cover (``eb_glow_near``). The
+    bloom holds a glow back to its alpha's brightness, so the copy's is one nothing reaches; what it holds back of a glow
+    too faint to see (its ``1e-3``) is held back here. Texel for texel: every image is the size of the card's own."""
+    head = _VERSION + "layout(location = 0) out vec4 FragColor;\nlayout(binding = 1) uniform sampler2D "
+    glow = head + """uGlow;
+void main() {
+    vec4 glow = texelFetch(uGlow, ivec2(gl_FragCoord.xy), 0);
+    glow.rgb *= clamp(dot(glow.rgb, vec3(0.2126, 0.7152, 0.0722)) / 1e-3, 0.0, 1.0);
+    FragColor = """
+    return {"eb_glow_behind.frag": glow + "vec4(glow.rgb, 60000.0);\n}\n", "eb_glow_shown.frag": glow + "glow;\n}\n",
+            "eb_glow_near.frag": head + "uNear;\nvoid main() { FragColor = vec4(0.0, 0.0, 0.0, clamp("
+                                 "texelFetch(uNear, ivec2(gl_FragCoord.xy), 0).a, 0.0, 1.0)); }\n"}
+
+
 def _habitat_files() -> dict[str, str]:
     """The Kelp Habitat's packs: its two compute entries (``eb_kelp_<entry>.comp``, their texts whole) and its draws
     (``eb_kelp_<draw>.vert`` / ``.frag``), placed in the scene's bucket as every scene program is."""
@@ -474,8 +512,8 @@ def _habitat_files() -> dict[str, str]:
         files[f"eb_kelp_{draw}.vert"] = _instanced(_renamed(vertex, HABITAT), HABITAT)
         if draw == HABITAT_TRANSPARENT:
             files[f"eb_kelp_{draw}_sorted.frag"] = _instanced(
-                _renamed(_located(vertex, sorted_text(fragment))[1], HABITAT), HABITAT)
-            located = _own_weight(located)
+                _renamed(_covering(_located(vertex, sorted_text(fragment))[1]), HABITAT), HABITAT)
+            located = _covering(_own_weight(located))
         files[f"eb_kelp_{draw}.frag"] = _instanced(_renamed(located, HABITAT), HABITAT)
     from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
 

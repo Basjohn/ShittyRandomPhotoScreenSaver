@@ -58,6 +58,7 @@ it, and the frozen release gate is the only box.
     to…](#installed-builds-as-an-ordinary-windows-user-no-such-account-or-fresh-install-exists-to-test-on)
   - [Frozen release gate (operator scheduled)](#frozen-release-gate-operator-scheduled)
   - [Extruded Bubble's first-draw import stall](#extruded-bubbles-first-draw-import-stall)
+  - [Card captures of Waveform under the OpenGL pin](#card-captures-of-waveform-under-the-opengl-pin)
   - [Conditional evidence only](#conditional-evidence-only)
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)

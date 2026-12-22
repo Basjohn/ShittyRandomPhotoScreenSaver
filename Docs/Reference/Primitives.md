@@ -133,6 +133,7 @@ a faint reflection, leaves and stones of a few pixels a triangle.
     mirrored
    view leaves the frame: read the frame's own edge light there (Extruded Bubble's `frame_edge`, a 72 x 22 image made
    once a frame), never the pixel straight behind, which draws a cut.
+    Transparency covers the glow behind it too: added alone, its bloom shines through (Extruded Bubble's `_glow_files`).
 11. **Keep the frame record small.** Each field a pass reads is copied into its block every frame. That is cheap (16 us
     for Extruded Bubble's 164) because names are settled when the program is built: never look one up in a frame.
 

@@ -77,6 +77,7 @@ Each mode has staged work with stop points and acceptance against its reference 
 **Context**
 
 - Rain on a night street: music changes the pavement's water, never the street.
+- **How it is built, in which order: [the construction plan](Design/Concrete_Rain.md)** (lead, 22 Dec).
 - Contract: `Docs/Future_Work/Concrete_Rain.md` (reference `references/Low and High Reactivity Concrete Rain
   Comparison.png`, left low / right high).
 - Reuses S3D-3 (street), S3D-4 (ripples), S3D-5 (wet surface, reflections), S3D-2 (impacts, crowns, droplets).
@@ -93,9 +94,4 @@ Each mode has staged work with stop points and acceptance against its reference 
 - No Blender asset requirement and no legacy OpenGL twin for Vulkan-only geometry; the existing visual/physics contracts
   still bind.
 
-- [ ] Stages:
-  - [ ] Wet surface and reflection.
-  - [ ] Ripples and impact rings.
-  - [ ] Splash crowns/droplets.
-  - [ ] Music mapping (density, impact energy, ripple complexity, reflection disturbance).
-  - [ ] Scene assembly and acceptance against the reference.
+- [ ] The seven steps of [the construction plan](Design/Concrete_Rain.md#order-of-work).

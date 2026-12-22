@@ -109,6 +109,8 @@ Promote only through reusable substrate work, not a one-off mode-private rendere
 
 ## 6. Likely implementation sequencing when promoted
 
+Superseded by [the construction plan](../Tasks/Design/Concrete_Rain.md#order-of-work) (22 Dec).
+
 1. Wet-surface/reflection proof.
 2. Ripple and simple impact-ring proof.
 3. Splash crown / droplet accent proof.

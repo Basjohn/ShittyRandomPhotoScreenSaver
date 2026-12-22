@@ -133,6 +133,12 @@ it eases over a few pixels of the bubble, however fast the lens sweeps it, into 
 (`pastFrame`, from the small image `eb_frame_edge` makes once a frame) and the part of its disc still inside the frame.
 Every look of the glass does this, in every scene, Atmosphere at 0 included (21 Dec).
 
+The glass covers the glow behind it by the share it covers of the scene (22 Dec), since what it shows of a glint is its
+own bent view of it. The glow's alpha is 1 until the glass, and each glass pass multiplies it by what it lets through,
+which comes out the same in any order. The bloom reads a copy of the glow from before the glass, less what was covered,
+plus the glass's own (`_glow_files`: `glow_behind`, `glow_shown`, and `glow_near` for the near layer). Light that covers
+nothing (snow, Lit Glass) leaves the glow behind it whole.
+
 A coloured light's glint burns in that light's colour, its heart hotter the nearer the bubble is to the light
 (`glassHeat`, `glassFire`), so it turns from ember toward white heat as the bubble moves; the light stands in the glass
 a second time, deep inside and across from where it enters. A pale light keeps its white glint and its ordinary far one
