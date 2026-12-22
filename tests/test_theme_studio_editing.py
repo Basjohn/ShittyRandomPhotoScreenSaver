@@ -16,6 +16,7 @@ from ui.appearance_roles import SETTINGS_ROLES, WIDGET_ROLES, resolve_roles
 from ui.settings_theme_spec import GradientStop, GradientStyle, Rgba
 from ui.studio.appearance import draft as d
 from ui.studio.appearance.colour_sets import colour_sets
+from ui.studio.appearance.locator import Locator
 from ui.studio.appearance.parts import CARD, DEFAULT, ELSEWHERE, INHERITED, OWN, PARTS, WITHOUT_EFFECT, resolved
 from ui.studio.session import StudioEditSession
 
@@ -49,12 +50,13 @@ class Desk:
     theme_id = theme_name = ""
     can_save = False
     files = NoFiles()
-    surface = None
+    surface = link = stage = None
 
     def __init__(self, theme, styles=None) -> None:
         self.session = StudioEditSession(d.DraftFields(), d.DraftStore(theme))
         self.styles = styles or {}
         self.frames = 0
+        self.locator = Locator(self)
 
     def show_view(self) -> None:
         pass
@@ -67,7 +69,7 @@ def open_desk(styles=None):
     from ui.studio.appearance.bridge import AppearanceBridge
 
     desk = Desk(a_theme(), styles)
-    bridge = AppearanceBridge(desk)
+    bridge = desk.bridge = AppearanceBridge(desk)
     desk.session.subscribe(bridge.on_session_changed)
     bridge.session = desk.session
     return bridge

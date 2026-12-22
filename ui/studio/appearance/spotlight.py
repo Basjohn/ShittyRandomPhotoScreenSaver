@@ -5,6 +5,7 @@ the pointer from part to part, and its line is smoothed for being shown larger.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Final
 
 import numpy as np
@@ -30,7 +31,7 @@ def _sums(field: np.ndarray, reach: int, axis: int) -> np.ndarray:
     return total[tuple(ends)] - total[tuple(starts)]
 
 
-def _near(field: np.ndarray, down: int, across: int) -> np.ndarray:
+def near(field: np.ndarray, down: int, across: int) -> np.ndarray:
     """Where ``field`` (booleans) holds within that many pixels."""
     return _sums(_sums(field, down, 0) > 0.5, across, 1) > 0.5
 
@@ -42,7 +43,8 @@ def _smooth(field: np.ndarray, reach: int) -> np.ndarray:
     return field
 
 
-def _pooled(mask: np.ndarray, pool: int) -> np.ndarray:
+def pooled(mask: np.ndarray, pool: int) -> np.ndarray:
+    """``mask`` with one pixel for ``pool`` ones each way: whether any of them holds."""
     height, width = mask.shape
     rows, columns = -(-height // pool), -(-width // pool)
     padded = np.zeros((rows * pool, columns * pool), bool)
@@ -53,13 +55,13 @@ def _pooled(mask: np.ndarray, pool: int) -> np.ndarray:
 def _closed(field: np.ndarray, down: int, across: int) -> np.ndarray:
     """``field`` with every gap filled that is no wider than twice the reach."""
     padded = np.pad(field, ((down, down), (across, across)))
-    return ~_near(~_near(padded, down, across), down, across)[down:-down, across:-across]
+    return ~near(~near(padded, down, across), down, across)[down:-down, across:-across]
 
 
 def _light(mask: np.ndarray, dpr: float) -> tuple[np.ndarray, np.ndarray]:
     """For each of the picture's pixels: how far inside the lit field around ``mask`` (booleans, frame pixels) it is,
     near its edge (positive is lit), and how strongly the line is drawn there."""
-    small = _pooled(mask, max(1, round(2 * dpr)))
+    small = pooled(mask, max(1, round(2 * dpr)))
     depth, strength = np.full(small.shape, -0.5 * (2 * _ROUND + 1), np.float32), np.zeros(small.shape, np.float32)
     rows, columns = np.flatnonzero(small.any(axis=1)), np.flatnonzero(small.any(axis=0))
     if not rows.size:
@@ -67,12 +69,12 @@ def _light(mask: np.ndarray, dpr: float) -> tuple[np.ndarray, np.ndarray]:
     # Only as far around the part as the light reaches: a small part costs next to nothing.
     margin = max(_ROOM) + 2 * _ROUND + 1
     around = tuple(slice(max(0, found[0] - margin), found[-1] + margin + 1) for found in (rows, columns))
-    field = _closed(_near(small[around], *_ROOM), _CLOSE, _CLOSE)
+    field = _closed(near(small[around], *_ROOM), _CLOSE, _CLOSE)
     depth[around] = (_smooth(field, _ROUND) - 0.5) * (2 * _ROUND + 1)
     for reach in _THICK:                        # what stays of the field when everything thinner is worn away
         down, across = reach + _ROOM[0] - 1, reach + _ROOM[1] - 1
-        thick = _near(~_near(~field, down, across), down, across)
-        strength[around] += _smooth(_near(thick, _ROUND, _ROUND), _ROUND) / len(_THICK)
+        thick = near(~near(~field, down, across), down, across)
+        strength[around] += _smooth(near(thick, _ROUND, _ROUND), _ROUND) / len(_THICK)
     return depth, strength
 
 
@@ -110,5 +112,9 @@ class PartsMap:
     def mask(self, key: str) -> np.ndarray:
         return self.labels == self.keys.index(key) + 1
 
+    def masks(self, keys: Iterable[str]) -> np.ndarray:
+        """Where any of ``keys`` is; one that paints nothing is nowhere."""
+        return np.isin(self.labels, [self.keys.index(key) + 1 for key in keys if key in self.keys])
 
-__all__ = ["PartsMap", "spotlight"]
+
+__all__ = ["PartsMap", "near", "pooled", "spotlight"]

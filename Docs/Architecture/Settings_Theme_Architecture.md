@@ -349,10 +349,22 @@ show where a chosen part is, whatever its kind, it is drawn unmistakably differe
 page or the next that shows it. Searches run in short turns, only while the stage stands still, and any request comes
 first. A page that comes in slowly (the cards fade in) is looked at once it stands still, and a page has the roles it is
 for, so the likeliest is searched first (`preview_views.py::PreviewPage.roles`). A map stays true while colours change,
-so it is made once a page and size until a part appears, goes or changes its shape (`locator.py`). `spotlight.py` lights
-what was found and dims the rest. A part no page shows is answered with where it is (`parts.py`: `ELSEWHERE`,
-`ONLY_WHEN`), one that nothing SRPSS draws takes is not listed (`WITHOUT_EFFECT`; the draft and the file keep its
-value).
+so it is made once a page and size until a part appears, goes or changes its shape (`locator.py`). **What is being
+edited is outlined where it is** (`outline.py`: one rectangle for what belongs together), in full for a moment and then
+fainter; when the page has none of it the stage says so and offers the page that has it. Only the eye button dims the
+rest (`spotlight.py`): a stage that dimmed at every click would flash. A part no page shows is answered with where it is
+(`parts.py`: `ELSEWHERE`, `ONLY_WHEN`), one that nothing SRPSS draws takes is not listed (`WITHOUT_EFFECT`; the draft
+and the file keep its value).
+
+**The Studio wears the built-in Default Dark look, whatever theme is in use or edited**
+(`ui/studio/theme.py::fixed_studio_theme`). A theme with a bad colour, saved and in use, could otherwise hide the
+control that mends it, and a coloured frame shifts how a colour beside it is seen. The Visualizer Studio follows the
+Settings theme as before (`FOLLOWS_SETTINGS_THEME`).
+
+**Its questions stand in its own window** (`StudioQuestion.qml`, `EditorBridge.ask`): the whole Studio is dimmed and
+takes nothing meanwhile, tips are closed, and only file dialogs are the system's. The one thing to do is the filled
+button, what loses work is plain and stands apart, Escape keeps everything as it is. While there are changes Save is the
+one filled button of the header. A notice about the edits ("Saved ...") goes with the next edit.
 
 **A page can be looked at as it is used.** Settings' controls are put under the pointer, pressed or disabled the way a
 mouse does it (`preview_states.py`), all of a page at once, and are as they were afterwards. Popups, menus and tooltips

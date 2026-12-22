@@ -7,13 +7,11 @@ starts it, in its own private profile. No profile is read and nothing is saved.
 Each view of ``--views`` (``view/page/backdrop``, or ``view/page:state/backdrop`` for controls under the pointer, pressed or
 disabled) is written as the whole Studio, after its frame stopped changing. A fourth word opens the side panel on something:
 a part's key (the controls are then shown in that part's state), ``colours`` (the theme's colours, the most used one open),
-or ``<part>=#rrggbb`` (the part given that colour first); a fifth, ``show``, lights that on the stage. A fourth word
-``pick@X:Y`` points at the stage there (shares of its width and height) to pick a part, ``menu`` opens the menu under the
-theme's name. The Studio's chrome keeps ``--chrome``'s theme while the stage draws ``--theme``, as with a theme that is
-edited but not in use. A chrome with a native material is laid over Settings' own stand-in for it
-(``ui.settings_material_underlay``): a hidden surface has no desktop behind it. ``timings.json`` says how long the process,
-the first frame and each view took: to its first picture, and until nothing in it moved any more; and how many of the
-preview's pixels the window changed (none, when the stage is shown pixel for pixel).
+or ``<part>=#rrggbb`` (the part given that colour first); what it is is then outlined on the stage, or the stage says which
+page has it: a fifth word ``go`` goes there, ``show`` lights it. A fourth word ``pick@X:Y`` points at the stage there (shares
+of its width and height) to pick a part, ``menu`` opens the menu under the theme's name. ``timings.json`` says how long the
+process, the first frame and each view took: to its first picture, and until nothing in it moved any more; and how many of
+the preview's pixels the window changed (none, when the stage is shown pixel for pixel).
 
     .venv\\Scripts\\python.exe tools\\theme_studio_capture.py --theme pearl-blush --dpr 1.5 ^
         --views settings/themes/dark,cards/everyday/bright
@@ -93,8 +91,16 @@ def open_panel(bridge, panel: str) -> None:
 
 
 def light(controller, surface, words: list[str]) -> None:
-    """What a view's fourth and fifth word light on the stage, once it is lit; the milliseconds its search took."""
+    """What a view's fourth and fifth word light or outline on the stage, once it does; how long the search took."""
     bridge = controller.bridge
+
+    def told(what: str, there) -> None:
+        began = time.perf_counter()
+        if not pump_until(surface, there, 60.0):
+            raise RuntimeError(f"{words} {what} nothing: {bridge.property('message')}")
+        print(f"{words} {what} after {(time.perf_counter() - began) * 1000.0:.0f} ms: {bridge.property('spot')['title']}"
+              f"{bridge.property('offerText')} {bridge.property('offerAction')} {len(bridge.property('outline'))} boxes")
+
     if words[0].startswith("pick@"):
         from PySide6.QtCore import QPointF
         from PySide6.QtTest import QTest
@@ -109,11 +115,12 @@ def light(controller, surface, words: list[str]) -> None:
     elif words[1:] == ["show"]:
         bridge.showPlaces()
     else:
+        told("outlined", lambda: bridge.property("outline") or bridge.property("offerText"))
+        if words[1:] == ["go"]:
+            bridge.takeOffer()
+            told("outlined there", lambda: bridge.property("outline"))
         return
-    began = time.perf_counter()
-    if not pump_until(surface, lambda: bridge.property("spot")["source"], 30.0):
-        raise RuntimeError(f"{words} lit nothing: {bridge.property('message')}")
-    print(f"{words} lit after {(time.perf_counter() - began) * 1000.0:.0f} ms: {bridge.property('spot')['title']}")
+    told("lit", lambda: bridge.property("spot")["source"])
 
 
 def changed_pixels(surface, picture, frame, dpr: float) -> int:
@@ -136,8 +143,8 @@ def changed_pixels(surface, picture, frame, dpr: float) -> int:
     return int(unlike[rim:-rim, rim:-rim].sum())
 
 
-def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: float, size: tuple[int, int],
-            profile: Path, tag: str = "") -> dict:
+def capture(output: Path, *, theme, views: list[tuple[str, ...]], dpr: float, size: tuple[int, int], profile: Path,
+            tag: str = "") -> dict:
     """The pictures of ``views``, each ``(view, page, backdrop)`` or with a fourth word (``open_panel``); needs an
     application with the Quick bootstrap."""
     from PIL import Image
@@ -145,22 +152,16 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
     from core.settings.settings_manager import SettingsManager
     from tools.studio_shape_capture import composed, settle
     from tools.waveform_studio_capture import NoPresence
-    from ui.appearance_active import activate_appearance
-    from ui.settings_material_underlay import material_underlay
-    from ui.settings_theme_runtime import get_active_settings_theme
     from ui.studio.appearance.controller import AppearanceController
     from ui.studio.appearance.settings_link import preview_link_for
     from ui.studio.appearance.surface import HiddenAppearanceSurface
     from ui.studio.appearance.theme_files import ThemeFiles
-    from ui.studio.theme import studio_theme
+    from ui.studio.theme import fixed_studio_theme
 
     settings = SettingsManager(application="theme-studio-capture", storage_base_dir=profile)
-    activate_appearance(chrome)
-    active = get_active_settings_theme()
-    underlay = material_underlay(active)
     began = time.perf_counter()
     since = lambda: round((time.perf_counter() - began) * 1000.0)                                      # noqa: E731
-    record: dict = {"theme": theme.name, "chrome": chrome.name, "dpr": dpr, "size": list(size), "ms": {}, "images": [],
+    record: dict = {"theme": theme.name, "dpr": dpr, "size": list(size), "ms": {}, "images": [],
                     "changed pixels": {}}
     settled: list = [None]
 
@@ -168,7 +169,7 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
         return HiddenAppearanceSurface(controller, size=size, dpr=dpr, present_on_show=False, transparent=True)
 
     controller = AppearanceController(theme, NoPresence(), factory, make_link=lambda: preview_link_for(settings),
-                                      files=ThemeFiles(SimpleNamespace(_settings=settings)), theme_provider=studio_theme)
+                                      files=ThemeFiles(SimpleNamespace(_settings=settings)), theme_provider=fixed_studio_theme)
     failures: list[str] = []
     controller.failed.connect(failures.append)
     if not controller.open():
@@ -221,9 +222,9 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
             settle(surface, 0.7)                                # the shell's own fades
             opened = "_".join(panel).partition("=")[0].replace(".", "_").replace("@", "_").replace(":", "_") if panel else ""
             path = output / ("_".join(filter(None, (view, page, state, backdrop, opened, f"{round(dpr * 100)}", tag))) + ".png")
-            picture = composed(surface.grab(), (underlay.r, underlay.g, underlay.b))
+            picture = composed(surface.grab(), (0, 0, 0))
             Image.fromarray(picture).save(path)
-            if not bridge.property("spot")["source"] and panel != ["menu"]:
+            if not bridge.property("spot")["source"] and not bridge.property("outline") and panel != ["menu"]:
                 record["changed pixels"][key] = changed_pixels(surface, picture, newest[0], dpr)
             bridge.setPicking(False)
             if panel == ["menu"]:
@@ -250,7 +251,6 @@ def main() -> int:
     parser.add_argument("--output", type=artifact_paths.evidence_arg,
                         default=artifact_paths.default_evidence("settings", "theme_studio", "views"))
     parser.add_argument("--theme", default="", help="words of the drawn theme's ID or name; Default Dark without")
-    parser.add_argument("--chrome", default="", help="the same for the theme in use, which the Studio itself wears")
     parser.add_argument("--views", default=DEFAULT_VIEWS)
     parser.add_argument("--dpr", type=float, default=1.0)
     parser.add_argument("--size", default="1600x900", help="the Studio window, logical")
@@ -277,8 +277,8 @@ def main() -> int:
         width, height = (int(part) for part in args.size.lower().split("x"))
         for opening in range(1, args.openings + 1):         # a second one finds the first one's compiled shaders
             tag = "_".join(filter(None, (args.tag, f"opening{opening}" if args.openings > 1 else "")))
-            record = capture(args.output, theme=find_theme(catalog, args.theme), chrome=find_theme(catalog, args.chrome),
-                             views=views, dpr=args.dpr, size=(width, height), profile=Path(folder), tag=tag)
+            record = capture(args.output, theme=find_theme(catalog, args.theme), views=views,
+                             dpr=args.dpr, size=(width, height), profile=Path(folder), tag=tag)
             print(json.dumps({key: record[key] for key in ("ms", "changed pixels")}, indent=1))
     app.processEvents()
     return 0

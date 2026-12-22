@@ -152,3 +152,9 @@ save is a new file and a new selection, which the outer Undo, Revert Changes and
   closes: the theme the profile chose is the one the saver draws, and every card behind has the new colour
   (`20261222_stage5_over_saver/frames/before.png` and `after.png`). `tools/live_check_settings_session.py` itself still
   refuses a Studio. Usability and parity wait for the lead's audit.
+- [~] **The Visual Auditor's findings on the Studio itself (22 Dec).** The saved notice goes with the next edit; Save is
+      the filled button while there are changes; questions stand in the Studio's own dimmed window with Discard apart;
+      what is edited is outlined, or the stage offers the page that has it; the Studio keeps fixed colours. "Open
+      Studio" on the Themes page did not change with Buttons, Surface because it is drawn from the Mode Buttons' colours
+      like the two choices beside it: no missing role, no stale preview. Tests: `tests/test_theme_studio_questions.py`,
+      `tests/test_theme_studio_locate.py`, `tests/test_theme_studio_lifecycle.py`.

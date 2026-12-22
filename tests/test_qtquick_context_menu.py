@@ -128,9 +128,48 @@ def test_context_menu_qml_shadow_is_high_plane_cached_and_never_qt_translated() 
     assert 'objectName: "retainedContextMenuShadow"' in qml
     assert "offset: Qt.vector2d(0.0, 0.0)" in qml
     assert "cached: true" in qml
-    assert "menuSurface.x - menuRoot.shadowBaseLeft - menuRoot.shadowExtendLeft" in qml
     assert "contextMenuShadowEnabled" in scene
     assert "z: 300" in scene
+
+
+def test_a_submenu_casts_the_same_shadow_as_its_menu(qt_app) -> None:
+    """The shadow shows through a translucent surface: a submenu without one was far more see-through than its menu."""
+    from PySide6.QtGui import QColor
+
+    owner = QObject()
+    context, root = QuickSceneFactory(owner).create_display_root(owner=owner, screen_index=0, runtime_generation=1)
+    root.setWidth(900.0)
+    root.setHeight(700.0)
+    model = QuickContextMenuModel(screen_index=0, runtime_generation=1, parent=owner)
+    model.replace_entries(_entries())
+    for name, value in (("Enabled", True), ("Color", QColor(1, 2, 3, 90)), ("Blur", 11.0), ("OffsetX", 5.0), ("OffsetY", -7.0),
+                        ("ExtendRight", 3.0), ("ExtendTop", 2.0)):
+        assert root.setProperty(f"contextMenuShadow{name}", value)
+    root.setProperty("contextMenuModel", model)
+    try:
+        assert model.open_at(40.0, 40.0)
+        root.findChild(QQuickItem, "retainedContextMenu").setProperty(
+            "activeSubmenuIndex", next(at for at, entry in enumerate(_entries()) if entry.kind == "submenu"))
+        qt_app.processEvents()
+        waiting, found = [root], {}
+        while waiting:
+            item = waiting.pop()
+            waiting.extend(item.childItems())
+            if item.objectName().startswith("retainedContext") and item.isVisible():
+                found[item.objectName()] = item
+        for surface, shadow in ((found["retainedContextMenuSurface"], found["retainedContextMenuShadow"]),
+                                (found["retainedContextSubmenu"], found["retainedContextSubmenuShadow"])):
+            assert shadow.parentItem() is surface.parentItem() and shadow.z() < surface.z()
+            assert (shadow.x(), shadow.y()) == (surface.x(), surface.y() - 7.0 - 2.0)
+            assert (shadow.width(), shadow.height()) == (surface.width() + 5.0 + 3.0, surface.height() + 7.0 + 2.0)
+            assert shadow.property("color") == QColor(1, 2, 3, 90) and shadow.property("blur") == 11.0
+        root.setProperty("contextMenuShadowEnabled", False)
+        assert not any(item.isVisible() for name, item in found.items() if name.endswith("Shadow"))
+    finally:
+        root.deleteLater()
+        context.deleteLater()
+        owner.deleteLater()
+        qt_app.processEvents()
 
 
 def test_context_menu_open_close_does_not_invalidate_retained_entry_model() -> None:

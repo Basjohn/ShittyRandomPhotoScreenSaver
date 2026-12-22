@@ -12,9 +12,12 @@ outlines >= 3:1 / 1.6:1), so any theme stays legible. Scene colours never pass
 through here: a theme change cannot recolour any authored scene colour or material.
 
 The derivation is a pure function of the theme and the surface projection its colours are read under (Settings'
-opacity adjust and borderless). ``studio_theme`` keeps its last result (one slot): the same theme object under the same
-projection is a copy of it, not a second derivation (80-300 ms on the first Studio open; plan 13.2t). A Settings
-session derives it at idle before the first open (``ui/studio/warm_up.py``).
+opacity adjust and borderless). ``studio_theme`` keeps its last two results (the theme in use, and the fixed one below):
+the same theme object under the same projection is a copy of its result, not a second derivation (80-300 ms on the first
+Studio open; plan 13.2t). A Settings session derives both at idle before the first open (``ui/studio/warm_up.py``).
+
+The Theme Studio does not follow the theme in use (``fixed_studio_theme``): it edits that very theme, so whatever a colour
+is set to, and saved with, its own controls stay readable, and what is on its stage is never mistaken for the Studio.
 """
 from __future__ import annotations
 
@@ -153,27 +156,36 @@ def _selection_wash(accent: RGB, panel: RGB, light: bool) -> RGB:
     return colorsys.hls_to_rgb(hue, .84, min(saturation, .62))
 
 
-#: The last derivation: (theme object, every other input it was derived under, its tokens).
-_last_derivation: tuple[object, tuple, dict[str, str]] | None = None
+#: The last derivations, newest first: (theme object, every other input it was derived under, its tokens) each.
+_derivations: list[tuple[object, tuple, dict[str, str]]] = []
+_KEPT = 2
 
 
 def studio_theme(theme=None) -> dict[str, str]:
     """The Studio's chrome tokens for ``theme`` (the active Settings theme by default); a fresh dict each call."""
-    global _last_derivation
     from core import platform_paths
-    from core.settings.surface_borders import settings_borderless
-    from core.settings.surface_opacity import settings_opacity_adjust
+    from core.settings.surface_borders import stored_settings_border_choice
+    from core.settings.surface_opacity import stored_settings_opacity_adjust
     from ui.settings_theme_runtime import get_active_settings_theme
     theme = theme or get_active_settings_theme()
-    # The surface projection the colours are read under, the platform (material underlay) and this module's tunables.
-    inputs = (settings_opacity_adjust(), settings_borderless(), platform_paths.IS_WINDOWS,
+    # What the user has set over any theme's own surfaces, the platform (material underlay) and this module's tunables.
+    inputs = (stored_settings_opacity_adjust(), stored_settings_border_choice(), platform_paths.IS_WINDOWS,
               MATERIAL_DENSITY, PANEL_MATERIAL_FLOOR, SHADOW_SCALE)
-    last = _last_derivation
-    if last is not None and last[0] is theme and last[1] == inputs:
-        return dict(last[2])
-    tokens = _derive_studio_theme(theme)
-    _last_derivation = (theme, inputs, tokens)
-    return dict(tokens)
+    kept = next((one for one in _derivations if one[0] is theme and one[1] == inputs), None)
+    if kept is None:
+        kept = (theme, inputs, _derive_studio_theme(theme))
+    _derivations[:] = [kept, *(one for one in _derivations if one is not kept)][:_KEPT]
+    return dict(kept[2])
+
+
+def fixed_settings_theme():
+    """The Settings theme of a Studio that follows none: the one built into SRPSS."""
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
+    return DEFAULT_DARK_SETTINGS_THEME
+
+
+def fixed_studio_theme() -> dict[str, str]:
+    return studio_theme(fixed_settings_theme())
 
 
 def _derive_studio_theme(theme) -> dict[str, str]:
@@ -373,4 +385,4 @@ def subscribe_studio_theme(listener: Callable[[dict[str, str]], None]) -> Callab
     return subscribe_settings_theme(lambda theme: listener(studio_theme(theme)))
 
 
-__all__ = ["contrast", "studio_theme", "subscribe_studio_theme"]
+__all__ = ["contrast", "fixed_settings_theme", "fixed_studio_theme", "studio_theme", "subscribe_studio_theme"]

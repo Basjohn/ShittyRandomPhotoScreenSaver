@@ -81,24 +81,30 @@ Item {
     // it therefore paints above widgets/Visualizer/edit chrome, but below the
     // menu surface itself. Direction/Extra Offset use one-sided geometry exactly
     // like ordinary Card shadows; RectangularShadow.offset remains zero.
-    RectangularShadow {
-        id: menuShadow
-        objectName: "retainedContextMenuShadow"
-        x: menuSurface.x - menuRoot.shadowBaseLeft - menuRoot.shadowExtendLeft
-        y: menuSurface.y - menuRoot.shadowBaseTop - menuRoot.shadowExtendTop
-        width: menuSurface.width
+    // It also shows through the translucent surface it is cast by: a submenu without
+    // one of its own was far more see-through than the menu beside it.
+    component SurfaceShadow: RectangularShadow {
+        required property Item surface
+        x: surface.x - menuRoot.shadowBaseLeft - menuRoot.shadowExtendLeft
+        y: surface.y - menuRoot.shadowBaseTop - menuRoot.shadowExtendTop
+        width: surface.width
             + menuRoot.shadowBaseLeft + menuRoot.shadowBaseRight
             + menuRoot.shadowExtendLeft + menuRoot.shadowExtendRight
-        height: menuSurface.height
+        height: surface.height
             + menuRoot.shadowBaseTop + menuRoot.shadowBaseBottom
             + menuRoot.shadowExtendTop + menuRoot.shadowExtendBottom
-        visible: menuRoot.visible && menuRoot.shadowEnabled
         color: menuRoot.shadowColor
         blur: menuRoot.shadowBlur
-        radius: menuSurface.radius
+        radius: surface.radius
         offset: Qt.vector2d(0.0, 0.0)
         cached: true
         enabled: false
+    }
+    SurfaceShadow {
+        id: menuShadow
+        objectName: "retainedContextMenuShadow"
+        surface: menuSurface
+        visible: menuRoot.visible && menuRoot.shadowEnabled
         z: 1
     }
 
@@ -318,6 +324,13 @@ Item {
                                     menuRow.dismissSubmenuIfPointerLeftPath()
                             }
                         }
+                    }
+
+                    SurfaceShadow {
+                        objectName: "retainedContextSubmenuShadow"
+                        surface: submenuSurface
+                        visible: submenuSurface.visible && menuRoot.shadowEnabled
+                        z: 19
                     }
 
                     Rectangle {

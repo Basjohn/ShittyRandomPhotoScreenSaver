@@ -12,6 +12,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from ui.studio.appearance.colour_sets import colour_sets
 from ui.studio.appearance.draft import NAME
 from ui.studio.appearance.inspector import ColoursPanel, PartsPanel, palette
+from ui.studio.appearance.outline import Box
 from ui.studio.appearance.part_fields import parse_hex
 from ui.studio.appearance.parts import PARTS, state_of
 from ui.studio.appearance.preview_views import BACKDROPS, STATE_TITLES, VIEWS, preview_view
@@ -34,6 +35,7 @@ class AppearanceBridge(EditorBridge):
     editorChanged = Signal()            # what is selected, and the shape of its controls
     originChanged = Signal()            # where the selected value comes from
     spotChanged = Signal()              # finding parts on the stage: whether, what is lit
+    outlineChanged = Signal()           # where what is edited is on the stage, or which page has it
     revealed = Signal(str, int)         # NumberField's (no exact entry is opened from elsewhere here)
 
     def __init__(self, controller) -> None:
@@ -46,6 +48,8 @@ class AppearanceBridge(EditorBridge):
         self._stopped = ""
         self._searching = ""
         self._spot: dict[str, Any] = dict(_NO_SPOT)
+        self._outline: tuple[Box, ...] = ()
+        self._offer = ("", "", ())                          # its words, its button's, the page that opens
         self._panel = PARTS_PANEL
         self.parts, self.colours = PartsPanel(controller.session, controller.styles), ColoursPanel(controller.session)
         self.parts.scope = preview_view(self._workspace).scope
@@ -107,6 +111,7 @@ class AppearanceBridge(EditorBridge):
         self._guard(lambda: self._c.session.set((NAME,), name, "Name"))
 
     def on_session_changed(self, reason: str) -> None:
+        self.edited()
         if reason == "preview":
             self._refresh_values(self._c.session.preview_keys)
             return
@@ -197,6 +202,13 @@ class AppearanceBridge(EditorBridge):
             self._editor = editor
             self.editorChanged.emit()
         self._show_values()
+        self._c.locator.choose(self._edited_parts())
+
+    def _edited_parts(self) -> tuple[str, ...]:
+        """What an edit in the editor changes: the selected part, or the places of the selected colour that are ticked."""
+        if self._panel == PARTS_PANEL:
+            return (self.parts.selected,) if self.parts.selected in PARTS else ()
+        return tuple(dict.fromkeys(use.part.key for use in self.colours.changed_uses()))
 
     def _refresh_values(self, keys: frozenset[str]) -> None:
         """A drag changed ``keys``: the rows and controls that show them follow, nothing else."""
@@ -419,6 +431,34 @@ class AppearanceBridge(EditorBridge):
         self._spot = dict(spot or _NO_SPOT)
         self.spotChanged.emit()
 
+    #: Boxes around what is edited, [x, y, width, height] each in logical pixels of the frame; none while it is not on it.
+    outline = Property("QVariantList", lambda self: [list(box) for box in self._outline], notify=outlineChanged)
+    offerText = Property(str, lambda self: self._offer[0], notify=outlineChanged)
+    #: What the button beside it says; "" for no button.
+    offerAction = Property(str, lambda self: self._offer[1], notify=outlineChanged)
+
+    def show_outline(self, boxes: tuple[Box, ...]) -> None:
+        if boxes != self._outline:
+            self._outline = boxes
+            self.outlineChanged.emit()
+
+    def show_offer(self, text: str = "", action: str = "", page: tuple[str, ...] = ()) -> None:
+        """What is edited is not on the stage: why, and the page (``open_page``) that has it."""
+        if (text, action, page) != self._offer:
+            self._offer = (text, action, page)
+            self.outlineChanged.emit()
+
+    @Slot()
+    @attached
+    def takeOffer(self) -> None:
+        if self._offer[2]:
+            self.open_page(*self._offer[2])
+
+    @Slot()
+    @attached
+    def dismissOffer(self) -> None:
+        self.show_offer()
+
     def set_searching(self, words: str) -> None:
         if words != self._searching:
             self._searching = words
@@ -459,12 +499,8 @@ class AppearanceBridge(EditorBridge):
     @Slot()
     @attached
     def showPlaces(self) -> None:
-        """Light what the editor edits: its part, or every place of its colour that an edit changes."""
-        if self._panel == PARTS_PANEL:
-            keys = [self.parts.selected] if self.parts.selected in PARTS else []
-        else:
-            keys = [use.part.key for use in self.colours.changed_uses()]
-        self._c.locator.show(tuple(dict.fromkeys(keys)))
+        """Light what the editor edits."""
+        self._c.locator.show(self._edited_parts())
 
     @Slot()
     @attached

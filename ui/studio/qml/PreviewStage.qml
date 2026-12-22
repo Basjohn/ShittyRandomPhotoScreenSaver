@@ -1,7 +1,8 @@
 // The Theme Studio's stage: the newest frame of its preview process (`studio.frame`), pixel for pixel on the window's
 // own pixels. A frame of the same view replaces the one before it; another view's fades in over it. Its corners follow
-// the rim drawn around it (`radius`). While parts are being picked the pointer asks for the part under it; what is lit
-// (`studio.spot`) dims the rest of the frame, one light fading into the next.
+// the rim drawn around it (`radius`). What is edited is outlined (`studio.outline`): clearly when it is chosen, faintly
+// from then on. While parts are being picked the pointer asks for the part under it; what is lit (`studio.spot`) dims
+// the rest of the frame, one light fading into the next.
 import QtQuick
 import QtQuick.Effects
 
@@ -106,6 +107,43 @@ Item {
     }
     Connections { target: studio; function onSpotChanged() { stage.light() } }
     Timer { id: passing; interval: 2200; onTriggered: if (stage.lit !== null) { stage.lit.opacity = 0; stage.lit = null } }
+
+    // Boxes around what is edited: a line in the accent between two dark ones, to be seen on any picture.
+    component Outline: Item {
+        id: outline
+        property var boxes: []
+        property bool fresh: false
+        property bool on: false
+        function show(next) { boxes = next; on = true; fresh = true; settles.restart() }
+        x: stage.frameX; y: stage.frameY; width: stage.frameWidth; height: stage.frameHeight
+        z: 2
+        opacity: !on || stage.lit !== null ? 0 : fresh ? 1 : 0.55
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Timer { id: settles; interval: 2600; onTriggered: outline.fresh = false }
+        Repeater {
+            model: outline.boxes
+            delegate: Item {
+                readonly property real room: 4
+                x: Math.max(1, modelData[0] - room); y: Math.max(1, modelData[1] - room)
+                width: Math.min(outline.width - 1, modelData[0] + modelData[2] + room) - x
+                height: Math.min(outline.height - 1, modelData[1] + modelData[3] + room) - y
+                Rectangle { anchors.fill: parent; anchors.margins: -1; radius: 6; color: "transparent"
+                            border.width: 4; border.color: "#8c000000" }
+                Rectangle { objectName: "stageOutline"; anchors.fill: parent; radius: 5; color: "transparent"
+                            border.width: 2; border.color: shell.cAccent }
+            }
+        }
+    }
+    Outline { id: outlineA }
+    Outline { id: outlineB }
+    property Outline outlined: null
+    readonly property var edited: studio.outline
+    onEditedChanged: {
+        if (outlined !== null) outlined.on = false
+        outlined = edited.length === 0 ? null : outlined === outlineA ? outlineB : outlineA
+        if (outlined !== null) outlined.show(edited)
+    }
 
     MouseArea {
         id: pointer
