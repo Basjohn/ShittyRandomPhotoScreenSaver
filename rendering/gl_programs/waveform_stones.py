@@ -75,7 +75,7 @@ const float CURL=0.03, CURL_GAIN=1.1, CURL_LEVEL=3.0;
 const float GRIT=0.30, GRIT_GRAIN=26.0;
 // The ribbons' own colours falling on the ground before them: from their picture at the stone's own place along them,
 // blurred to a lamp, and how far it reaches.
-const float SPILL=45.0, SPILL_LEVEL=5.5, SPILL_REACH=14.0;
+const float SPILL=160.0, SPILL_LEVEL=6.5, SPILL_REACH=20.0;
 const mat3 GRAIN_TURN=2.7*mat3(0.36,0.48,-0.8,-0.8,0.6,0.0,0.48,0.64,0.6);
 const vec3 NIGHT_WAY=normalize(vec3(-0.35,0.8,0.5));
 // What stands in the mirror toward `ray` from `at`: the ribbons, on their own plane.
