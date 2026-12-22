@@ -39,8 +39,9 @@ resolver and two production projections remain authoritative. Keep future player
   there and is not verified.
 - [ ] **The first opening holds Settings for about 1.3 s (22 Dec).** Measured on the click: 0.8 s is the native core
   attaching to the window (`rendering/native/loader.py::attach_host`), 0.27 s the window's own creation; the second
-  opening takes 0.6 s, later ones 0.15 s. The Visualizer Studio attaches the same way. The attach is the core's; look
-  there for what the first two do that the third does not.
+  opening takes 0.6 s, later ones 0.15 s. The Visualizer Studio attaches the same way. The attach's 0.6 s are NVIDIA's
+  NGX asked on the GUI thread; the core now asks it once, off that thread ([Side defects](../SideDefects.md), awaiting
+  its build).
 
 ## 2. Author a reversible draft
 

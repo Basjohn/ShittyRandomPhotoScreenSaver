@@ -20,6 +20,7 @@
 #include <math.h>
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #if defined(SRPSS_HAS_DLSS)
@@ -327,21 +328,108 @@ QByteArrayList upscalerInstanceExtensions()
     return {};
 }
 
-QByteArrayList upscalerDeviceExtensions(quint64 instance, quint64 physicalDevice, void *getInstanceProcAddr)
-{
-    Q_UNUSED(getInstanceProcAddr);
+namespace {
+constexpr quint32 kNvidia = 0x10DEu;
+QAtomicInteger<int> g_deviceExtensionQuestions { 0 }; // NGX's answers so far (upscale_state): one a physical device
+
 #if defined(SRPSS_HAS_DLSS)
+// NGX's own question, on whichever thread; the process's NGX lock is held (upscalers.h: NGX is not thread safe).
+QByteArrayList askDeviceExtensions(quint64 instance, quint64 physicalDevice)
+{
+    QByteArrayList answer;
     const Bridge &b = bridge();
-    SrpssNgxNames list = {};
-    if (b.deviceExtensions && b.deviceExtensions(reinterpret_cast<void *>(quintptr(instance)),
-                                                 reinterpret_cast<void *>(quintptr(physicalDevice)),
-                                                 WidePath { ngxDataPath() }.text, &list))
-        return names(list);
-#else
-    Q_UNUSED(instance);
-    Q_UNUSED(physicalDevice);
+    if (b.deviceExtensions) {
+        SrpssNgxNames list = {};
+        UpscaleCallScope calls(UpscaleMethod::Dlss, false);
+        if (b.deviceExtensions(reinterpret_cast<void *>(quintptr(instance)),
+                               reinterpret_cast<void *>(quintptr(physicalDevice)), WidePath { ngxDataPath() }.text, &list))
+            answer = names(list);
+    }
+    g_deviceExtensionQuestions.fetchAndAddRelease(1);
+    return answer;
+}
+
+class DeviceExtensionThread final : public QThread
+{
+public:
+    DeviceExtensionThread(quint64 instance, quint64 physicalDevice)
+        : physical(physicalDevice), m_instance(instance)
+    {
+        setObjectName(QStringLiteral("srpss-core-ngx-extensions"));
+    }
+
+    const quint64 physical;
+    bool answered = false;  // with `answer`: read once the thread has ended
+    QByteArrayList answer;
+
+protected:
+    void run() override
+    {
+        answer = askDeviceExtensions(m_instance, physical);
+        answered = true;
+    }
+
+private:
+    quint64 m_instance;
+};
+
+QMutex &g_extensionsMutex = *new QMutex;  // the two below; held while a caller waits for the answer
+DeviceExtensionThread *g_extensionsThread = nullptr;
+QHash<quint64, QByteArrayList> &g_extensions = *new QHash<quint64, QByteArrayList>; // physical device -> NGX's answer
+
+// Under g_extensionsMutex: the running question ended, its answer kept.
+void takeExtensionAnswerLocked()
+{
+    if (!g_extensionsThread)
+        return;
+    g_extensionsThread->wait();
+    if (g_extensionsThread->answered)
+        g_extensions.insert(g_extensionsThread->physical, g_extensionsThread->answer);
+    delete g_extensionsThread;
+    g_extensionsThread = nullptr;
+}
 #endif
+} // namespace
+
+void upscalerAskDevice(quint64 instance, quint64 physicalDevice, quint32 vendorId)
+{
+#if defined(SRPSS_HAS_DLSS)
+    if (vendorId != kNvidia)
+        return;
+    QMutexLocker lock(&g_extensionsMutex);
+    if (g_extensionsThread || g_extensions.contains(physicalDevice))
+        return;
+    g_extensionsThread = new DeviceExtensionThread(instance, physicalDevice);
+    g_extensionsThread->start(); // not low: the first window waits for whatever is left of it
+#else
+    Q_UNUSED(instance) Q_UNUSED(physicalDevice) Q_UNUSED(vendorId)
+#endif
+}
+
+QByteArrayList upscalerDeviceExtensions(quint64 instance, quint64 physicalDevice, quint32 vendorId)
+{
+#if defined(SRPSS_HAS_DLSS)
+    if (vendorId != kNvidia)
+        return {};
+    QMutexLocker lock(&g_extensionsMutex);
+    takeExtensionAnswerLocked();
+    auto it = g_extensions.constFind(physicalDevice);
+    if (it == g_extensions.cend()) // another device than the one asked about ahead
+        it = g_extensions.insert(physicalDevice, askDeviceExtensions(instance, physicalDevice));
+    return *it;
+#else
+    Q_UNUSED(instance) Q_UNUSED(physicalDevice) Q_UNUSED(vendorId)
     return {};
+#endif
+}
+
+void upscalerForgetDevices()
+{
+#if defined(SRPSS_HAS_DLSS)
+    QMutexLocker lock(&g_extensionsMutex);
+    takeExtensionAnswerLocked();
+    g_extensions.clear();
+#endif
 }
 
 QJsonObject upscalerFacts(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
@@ -958,7 +1046,7 @@ QJsonObject fsrRun(Bench &bench, const ffxFunctions &f, VkPhysicalDevice physica
 namespace {
 // P3/P4: NGX is not thread safe (the SDK guide 5.2.4) and FFX's loader keeps process state, so each method's calls run
 // under its own process lock (UpscaleCallScope).
-QMutex g_upscaleCalls[kUpscaleMethodCount];
+QMutex *const g_upscaleCalls = new QMutex[kUpscaleMethodCount];
 QAtomicInteger<int> g_upscaleWaitReady { 0 };      // stage_control upscale_wait_ready
 QAtomicInteger<int> g_upscaleLiftOnly { 0 };       // stage_control upscale_lift_only
 QAtomicInteger<qint64> g_upscaleLifted { 0 };
@@ -1063,11 +1151,15 @@ struct Known
     void *gipa = nullptr;
     void *gdpa = nullptr;
 };
-QMutex g_heldMutex;                  // g_held, g_known and g_wanted, held briefly (never across a method's call or a join)
-QHash<quint64, Held> g_held[kUpscaleMethodCount];   // per method: device -> its hold
-QHash<quint64, Known> g_known;       // the core's devices, creation to release
-bool g_wanted[kUpscaleMethodCount] = {};            // upscalePrepare called (the method starts on each new device)
-QWaitCondition g_initSettled;        // with g_heldMutex: an initialisation left Pending (the probes wait on it)
+// g_held, g_known and g_wanted, held briefly (never across a method's call or a join).
+QMutex &g_heldMutex = *new QMutex;
+// Per method: device -> its hold.
+std::array<QHash<quint64, Held>, kUpscaleMethodCount> &g_held =
+    *new std::array<QHash<quint64, Held>, kUpscaleMethodCount>;
+QHash<quint64, Known> &g_known = *new QHash<quint64, Known>; // the core's devices, creation to release
+bool g_wanted[kUpscaleMethodCount] = {};                     // upscalePrepare called (the method starts on each new device)
+// With g_heldMutex: an initialisation left Pending (the probes wait on it).
+QWaitCondition &g_initSettled = *new QWaitCondition;
 
 // Under g_heldMutex: an initialisation of any method still running on a device of `physical`.
 [[maybe_unused]] bool initPendingLocked(quint64 physical)
@@ -1108,8 +1200,8 @@ struct Probe
     QJsonObject answer;                // {"dlss": {"available", "why"}, "fsr": {...}} once done
     UpscaleProbeThread *thread = nullptr; // joined and deleted at the release of a device on its physical device
 };
-QMutex g_probeMutex;                   // g_probes only, held briefly (never across a method's call or a join)
-QHash<quint64, Probe> g_probes;        // physical device -> its probe
+QMutex &g_probeMutex = *new QMutex; // g_probes only, held briefly (never across a method's call or a join)
+QHash<quint64, Probe> &g_probes = *new QHash<quint64, Probe>; // physical device -> its probe
 
 QJsonObject probeAnswer(bool available, const QString &why)
 {
@@ -1118,7 +1210,7 @@ QJsonObject probeAnswer(bool available, const QString &why)
 
 QJsonObject probeDlss(const Known &known, quint32 vendorId)
 {
-    if (vendorId != 0x10DEu)
+    if (vendorId != kNvidia)
         return probeAnswer(false, QStringLiteral("DLSS needs an NVIDIA RTX graphics card"));
 #if defined(SRPSS_HAS_DLSS)
     const Bridge &b = bridge();
@@ -1449,6 +1541,7 @@ QJsonObject upscaleStateJson()
         }
     }
     return QJsonObject { { QStringLiteral("devices"), devices },
+                         { QStringLiteral("device_extension_questions"), g_deviceExtensionQuestions.loadAcquire() },
                          { QStringLiteral("lifted"), double(g_upscaleLifted.loadRelaxed()) },
                          { QStringLiteral("evaluated"), double(g_upscaleEvaluated.loadRelaxed()) },
                          { QStringLiteral("wait_ready"), g_upscaleWaitReady.loadAcquire() != 0 },

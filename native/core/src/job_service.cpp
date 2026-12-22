@@ -50,13 +50,13 @@ constexpr int kLogEntries = 64;
 
 QMutex &registryMutex()
 {
-    static QMutex mutex;
+    static QMutex &mutex = *new QMutex;
     return mutex;
 }
 
 QHash<quint64, std::weak_ptr<JobService>> &registry()
 {
-    static QHash<quint64, std::weak_ptr<JobService>> services;
+    static auto &services = *new QHash<quint64, std::weak_ptr<JobService>>;
     return services;
 }
 

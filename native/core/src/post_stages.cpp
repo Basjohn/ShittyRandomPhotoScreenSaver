@@ -127,8 +127,8 @@ struct LeftBehind
     std::shared_ptr<void> objects;
     int count = 0;
 };
-QMutex g_leftBehindMutex;
-QList<LeftBehind> g_leftBehind;
+QMutex &g_leftBehindMutex = *new QMutex;
+QList<LeftBehind> &g_leftBehind = *new QList<LeftBehind>;
 
 void releaseLeftBehind(QRhi *rhi)
 {

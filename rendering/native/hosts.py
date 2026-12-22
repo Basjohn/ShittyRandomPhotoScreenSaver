@@ -193,9 +193,8 @@ def _open_hidden_hosts(host: "HiddenHost") -> None:
 
 
 def _close_open_hidden_hosts() -> None:
-    """Closes every hidden host still open at interpreter exit. Left to the module's teardown, a host's close waits on
-    its render thread after the process has ended it, and the exit hung forever (19 Dec: any script or test child
-    that failed with a host open never exited)."""
+    """Closes every hidden host still open at interpreter exit, in order and with its render thread: its scene graph and
+    its device go as at any close (the pipeline cache is kept). The module itself closes nothing at a process's end."""
     for host in list(_OPEN_HIDDEN):
         with suppress(RuntimeError, KeyError):   # a failed close at exit leaves nothing to report it to
             host.close()

@@ -8,8 +8,8 @@ namespace srpss_core {
 
 namespace {
 
-QMutex g_ownedMutex;
-QHash<const QRhi *, int> g_ownedLive; // under g_ownedMutex; an entry goes when its count reaches zero
+QMutex &g_ownedMutex = *new QMutex;
+QHash<const QRhi *, int> &g_ownedLive = *new QHash<const QRhi *, int>; // under g_ownedMutex; an entry goes when its count reaches zero
 int g_ownedTotal = 0;                 // under g_ownedMutex
 
 } // namespace
@@ -48,8 +48,8 @@ struct KeptReadback
     std::shared_ptr<void> owner;
     ReadbackDone done = nullptr;
 };
-QMutex g_keptMutex;
-QList<KeptReadback> g_kept; // under g_keptMutex
+QMutex &g_keptMutex = *new QMutex;
+QList<KeptReadback> &g_kept = *new QList<KeptReadback>; // under g_keptMutex
 } // namespace
 
 void keepReadbackUntilDone(std::shared_ptr<void> owner, ReadbackDone done)

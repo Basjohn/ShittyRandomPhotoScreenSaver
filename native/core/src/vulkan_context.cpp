@@ -426,8 +426,8 @@ void logChosenDevice(const Instance &inst, VkPhysicalDevice physical, const VkPh
 }
 
 // N3.2: each created device's facts (vulkanDeviceFacts), written on the GUI thread, read by any.
-QMutex g_factsMutex;
-QHash<quint64, QJsonObject> g_deviceFacts;
+QMutex &g_factsMutex = *new QMutex;
+QHash<quint64, QJsonObject> &g_deviceFacts = *new QHash<quint64, QJsonObject>;
 // N3.4, harness only: the next devices made without independentBlend (setDeviceWithoutIndependentBlend).
 QAtomicInt g_withoutIndependentBlend { 0 };
 // D6 / N6.7 readiness (ABI 50), harness only: the next devices made as if the device offered no VK_EXT_mesh_shader
@@ -683,8 +683,45 @@ bool createVkInstance(Instance *inst, bool wantValidation, bool wantShaderAccess
     return true;
 }
 
+// The physical device the module's devices are made on: the first discrete one, else the first.
+bool selectPhysical(const Instance &inst, VkPhysicalDevice *physical, VkPhysicalDeviceProperties *props, QString *error)
+{
+    auto enumerate = inst.loader.get<PFN_vkEnumeratePhysicalDevices>(inst.instance, "vkEnumeratePhysicalDevices");
+    auto properties = inst.loader.get<PFN_vkGetPhysicalDeviceProperties>(inst.instance,
+                                                                         "vkGetPhysicalDeviceProperties");
+    if (!enumerate || !properties) {
+        *error = QStringLiteral("physical-device query entry point is missing");
+        return false;
+    }
+    uint32_t n = 0;
+    VkResult result = enumerate(inst.instance, &n, nullptr);
+    if (result != VK_SUCCESS || !n) {
+        *error = QStringLiteral("physical-device count: %1, count %2").arg(vkResultName(result)).arg(n);
+        return false;
+    }
+    QList<VkPhysicalDevice> devices;
+    devices.resize(qsizetype(n));
+    result = enumerate(inst.instance, &n, devices.data());
+    if (result != VK_SUCCESS || !n) {
+        *error = QStringLiteral("physical-device list: %1, count %2").arg(vkResultName(result)).arg(n);
+        return false;
+    }
+    devices.resize(qsizetype(n));
+    *physical = devices.first();
+    for (VkPhysicalDevice device : devices) {
+        properties(device, props);
+        if (props->deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+            *physical = device;
+            return true;
+        }
+    }
+    properties(*physical, props);
+    return true;
+}
+
 void destroyInstanceObjects(Instance *inst, QJsonArray *steps)
 {
+    upscalerForgetDevices(); // a question of NGX's still running on this instance ends first
     if (inst->adopted) {
         inst->adopted->destroy(); // an adopted VkInstance is not destroyed by Qt
         inst->adopted.reset();
@@ -755,6 +792,13 @@ QByteArray vulkanInstanceCreateJson(bool validation, bool shaderAccesses)
         return QJsonDocument(root).toJson(QJsonDocument::Compact);
     }
     g_instance = inst.release();
+    // NGX's question about the device the windows will run on, on a thread of its own from now (upscalers.h): the first
+    // window finds the answer there, or waits for what is left of it.
+    VkPhysicalDevice physical = VK_NULL_HANDLE;
+    VkPhysicalDeviceProperties props = {};
+    if (selectPhysical(*g_instance, &physical, &props, &error))
+        upscalerAskDevice(quint64(reinterpret_cast<quintptr>(g_instance->instance)),
+                          quint64(reinterpret_cast<quintptr>(physical)), props.vendorID);
     return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
@@ -839,40 +883,6 @@ bool linuxQueueFamilies(VkPhysicalDevice physical, QList<VkQueueFamilyProperties
     return true;
 }
 
-bool linuxSelectPhysical(VkPhysicalDevice *physical, QString *error)
-{
-    auto enumerate = g_instance->loader.get<PFN_vkEnumeratePhysicalDevices>(g_instance->instance, "vkEnumeratePhysicalDevices");
-    auto properties = g_instance->loader.get<PFN_vkGetPhysicalDeviceProperties>(g_instance->instance, "vkGetPhysicalDeviceProperties");
-    if (!enumerate || !properties) {
-        *error = QStringLiteral("Linux physical-device query entry point is missing");
-        return false;
-    }
-    uint32_t n = 0;
-    VkResult result = enumerate(g_instance->instance, &n, nullptr);
-    if (result != VK_SUCCESS || !n) {
-        *error = QStringLiteral("Linux physical-device count: %1, count %2").arg(vkResultName(result)).arg(n);
-        return false;
-    }
-    QList<VkPhysicalDevice> devices;
-    devices.resize(qsizetype(n));
-    result = enumerate(g_instance->instance, &n, devices.data());
-    if (result != VK_SUCCESS || !n) {
-        *error = QStringLiteral("Linux physical-device list: %1, count %2").arg(vkResultName(result)).arg(n);
-        return false;
-    }
-    devices.resize(qsizetype(n));
-    *physical = devices.first();
-    for (VkPhysicalDevice device : devices) {
-        VkPhysicalDeviceProperties p = {};
-        properties(device, &p);
-        if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
-            *physical = device;
-            break;
-        }
-    }
-    return true;
-}
-
 LinuxVulkanAdmission linuxAdmission(VkPhysicalDevice physical, quint32 family, LinuxVulkanAdmission::Kind kind)
 {
     LinuxVulkanAdmission value;
@@ -944,8 +954,10 @@ bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const Linu
             return false;
         }
         physical = reinterpret_cast<VkPhysicalDevice>(quintptr(expected->physicalDevice));
-    } else if (!linuxSelectPhysical(&physical, error)) {
-        return false;
+    } else {
+        VkPhysicalDeviceProperties properties = {};
+        if (!selectPhysical(*g_instance, &physical, &properties, error))
+            return false;
     }
     QList<VkQueueFamilyProperties> families;
     if (!linuxQueueFamilies(physical, &families, error))
@@ -980,8 +992,10 @@ bool admitLinuxVulkanGraphics(LinuxVulkanAdmission *out, QString *error)
     if (!linuxAdmissionThread(error))
         return false;
     VkPhysicalDevice physical = VK_NULL_HANDLE;
+    VkPhysicalDeviceProperties properties = {};
     QList<VkQueueFamilyProperties> families;
-    if (!linuxSelectPhysical(&physical, error) || !linuxQueueFamilies(physical, &families, error))
+    if (!selectPhysical(*g_instance, &physical, &properties, error)
+        || !linuxQueueFamilies(physical, &families, error))
         return false;
     for (qsizetype f = 0; f < families.size(); ++f) {
         if ((families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT) && families[f].queueCount) {
@@ -1005,8 +1019,6 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     }
     Instance *inst = g_instance;
     const VkInstance vk = inst->instance;
-    auto enumerateDevices = inst->loader.get<PFN_vkEnumeratePhysicalDevices>(vk, "vkEnumeratePhysicalDevices");
-    auto getProperties = inst->loader.get<PFN_vkGetPhysicalDeviceProperties>(vk, "vkGetPhysicalDeviceProperties");
     auto getQueueFamilies = inst->loader.get<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
         vk, "vkGetPhysicalDeviceQueueFamilyProperties");
     auto getFeatures2 = inst->loader.get<PFN_vkGetPhysicalDeviceFeatures2>(vk, "vkGetPhysicalDeviceFeatures2");
@@ -1015,39 +1027,25 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
 #ifdef Q_OS_WIN
     auto win32Present = inst->loader.get<PfnWin32PresentationSupport>(
         vk, "vkGetPhysicalDeviceWin32PresentationSupportKHR");
+#else
+    auto getProperties = inst->loader.get<PFN_vkGetPhysicalDeviceProperties>(vk, "vkGetPhysicalDeviceProperties");
 #endif
     auto createDevice = inst->loader.get<PFN_vkCreateDevice>(vk, "vkCreateDevice");
-    if (!enumerateDevices || !getProperties || !getQueueFamilies || !getFeatures2 || !enumerateDeviceExtensions
+    if (!getQueueFamilies || !getFeatures2 || !enumerateDeviceExtensions || !createDevice
 #ifdef Q_OS_WIN
-        || !win32Present || !createDevice) {
+        || !win32Present) {
 #else
-        || !createDevice) {
+        || !getProperties) {
 #endif
         *error = QStringLiteral("an instance entry point is missing");
         return {};
     }
 
+    VkPhysicalDeviceProperties props = {};
 #ifdef Q_OS_WIN
-    uint32_t count = 0;
-    enumerateDevices(vk, &count, nullptr);
-    QList<VkPhysicalDevice> devices;
-    devices.resize(qsizetype(count));
-    if (count)
-        enumerateDevices(vk, &count, devices.data());
-    if (devices.isEmpty()) {
-        *error = QStringLiteral("no physical device");
+    VkPhysicalDevice physDev = VK_NULL_HANDLE;
+    if (!selectPhysical(*inst, &physDev, &props, error))
         return {};
-    }
-    qsizetype chosen = 0;
-    for (qsizetype i = 0; i < devices.size(); ++i) {
-        VkPhysicalDeviceProperties p = {};
-        getProperties(devices[i], &p);
-        if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
-            chosen = i;
-            break;
-        }
-    }
-    const VkPhysicalDevice physDev = devices[chosen];
 #else
     if (!admission.valid || !admission.physicalDevice || admission.qpa != inst->qpa
         || admission.instance != quint64(reinterpret_cast<quintptr>(vk))
@@ -1057,9 +1055,8 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
         return {};
     }
     const VkPhysicalDevice physDev = reinterpret_cast<VkPhysicalDevice>(quintptr(admission.physicalDevice));
-#endif
-    VkPhysicalDeviceProperties props = {};
     getProperties(physDev, &props);
+#endif
     logChosenDevice(*inst, physDev, props);
 
     uint32_t familyCount = 0;
@@ -1134,8 +1131,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     }
     // The upscalers' device extensions (upscalers.h), where the device offers them: absent, DLSS is only unavailable.
     for (const QByteArray &w : upscalerDeviceExtensions(quint64(reinterpret_cast<quintptr>(vk)),
-                                                        quint64(reinterpret_cast<quintptr>(physDev)),
-                                                        reinterpret_cast<void *>(inst->loader.getInstanceProcAddr))) {
+                                                        quint64(reinterpret_cast<quintptr>(physDev)), props.vendorID)) {
         if (!extensions.contains(w) && available.contains(w))
             extensions.append(w);
     }
@@ -1606,7 +1602,7 @@ template struct PrivateMember<DeviceFunctionsTable, &QVulkanDeviceFunctions::d_p
 
 // M1: the armed loss. Written under g_lossMutex before the table's entry is exchanged (a full barrier), read by the
 // replacement entry on any thread that submits through the device's table (Qt's render thread, the job thread).
-QMutex g_lossMutex;
+QMutex &g_lossMutex = *new QMutex;
 quint64 g_lossDevice = 0;                    // under g_lossMutex
 PFN_vkVoidFunction *g_lossSlot = nullptr;    // the table's vkQueueSubmit entry (under g_lossMutex)
 PFN_vkQueueSubmit g_lossOriginal = nullptr;  // the driver's (the entry's value before it was exchanged)
@@ -1775,8 +1771,8 @@ struct RawVulkanEntry
     qint64 retiredAtEdge = 0;
 };
 
-QMutex g_rawMutex;
-QList<RawVulkanEntry> g_raw; // under g_rawMutex
+QMutex &g_rawMutex = *new QMutex;
+QList<RawVulkanEntry> &g_raw = *new QList<RawVulkanEntry>; // under g_rawMutex
 QAtomicInt g_rawPending { 0 };
 QAtomicInteger<qint64> g_rawDeferred { 0 };
 QAtomicInteger<qint64> g_rawReleasedAtEdges { 0 };

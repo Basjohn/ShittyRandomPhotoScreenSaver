@@ -992,8 +992,8 @@ struct LeftBehind
     QList<ModeStorage::Buffer *> buffers;
     QList<ModeStorage::Image *> images;
 };
-QMutex g_leftBehindMutex;
-QList<LeftBehind> g_leftBehind;
+QMutex &g_leftBehindMutex = *new QMutex;
+QList<LeftBehind> &g_leftBehind = *new QList<LeftBehind>;
 QAtomicInteger<int> g_leftBehindCount { 0 }; // audit 5 L1: a sync takes the mutex only while the control left any
 
 void releaseLeftBehind(QRhi *rhi)

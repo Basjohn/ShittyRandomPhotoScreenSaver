@@ -134,6 +134,31 @@ def test_no_core_source_uses_the_stls_dll_backed_types():
     assert stl_dll_uses("// not std::function\n") == []
 
 
+# Module state with a destructor: a namespace-scope `QMutex g_name;` or a function's `static Hosts h;`. The process's end
+# runs it: on Windows after every other thread was ended, on Linux while they still run (README.md, "Module state").
+_DESTROYED_STATE = re.compile(
+    r"^(?!Q(?:Basic)?Atomic)(?:Q[A-Z]\w*|std::\w+)(?:<.*>)? g_\w+|"
+    r"^[ \t]+static (?!const\b|constexpr\b|inline\b|auto\b|QSGMaterialType\b|Q(?:Basic)?Atomic)"
+    r"(?:[A-Z]\w*|std::\w+)(?:<.*>)? \w+\s*[;={]", re.M)
+
+
+def destroyed_state(text: str) -> list[str]:
+    return [m.group(0).strip() for m in _DESTROYED_STATE.finditer(re.sub(r"//[^\n]*", "", text))]
+
+
+def test_no_module_state_is_destroyed_at_the_processs_end():
+    """A hidden host in a static map closed itself in the module's detach and waited for ever for a render thread the
+    process's end had already taken; a window's device destroyed there crashed (22 Dec, test_native_core_process_gpu)."""
+    found = {p.name: destroyed_state(p.read_text(encoding="utf-8"))
+             for p in sorted((CORE / "src").glob("*")) if p.suffix in (".cpp", ".h")}
+    assert {name: hits for name, hits in found.items() if hits} == {}
+    # Negative control: the two shapes are found; the never-destroyed forms, constants and atomics are not.
+    assert destroyed_state("QHash<int, std::shared_ptr<Host>> g_hosts;\nstd::shared_ptr<Host> g_host;\n")
+    assert destroyed_state("Hosts &hosts()\n{\n    static Hosts h;\n") and destroyed_state("    static QMutex mutex;\n")
+    assert destroyed_state("QMutex &g_mutex = *new QMutex;\nQAtomicInt g_count { 0 };\n    static Hosts &h = *new Hosts;\n"
+                           "    static const QStringList keys = {};\n    static auto &records = *new QHash<int, int>;\n") == []
+
+
 # `QList<T> name(qsizetype(n));` declares a function, not a sized container (build round 1 of N2.2 failed on five).
 # The declaration's type starts at the line's first non-blank character: the indent is matched whole (no backtracking
 # into it), so a `return f(g(x));` is never read as the type "return" (N3.1 audit 2, M2: scene_targets.cpp's

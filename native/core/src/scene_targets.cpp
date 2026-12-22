@@ -32,13 +32,13 @@ QAtomicInteger<qint64> g_cubeLevelCopies { 0 };
 
 QMutex &removedMutex()
 {
-    static QMutex mutex;
+    static QMutex &mutex = *new QMutex;
     return mutex;
 }
 
 QList<int> &removedCounts()
 {
-    static QList<int> list;
+    static QList<int> &list = *new QList<int>;
     return list;
 }
 
