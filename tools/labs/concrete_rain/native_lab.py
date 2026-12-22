@@ -1,0 +1,129 @@
+"""Concrete Rain through the native core, offscreen on Vulkan (step 3b, Docs/Tasks/Design/Concrete_Rain.md): the mode's own
+program over records written here. For judging the picture and its cost before the mode is admitted.
+
+  python tools/labs/concrete_rain/native_lab.py --size 2560x1440 --samples 96 --out <folder> [--frames 2.3,0.15,0.6 ...]
+A frame is "time,rain,stir,haze,pour,steam". Writes frame_<n>.png and prints what the steps and the frames cost on the GPU."""
+from __future__ import annotations
+
+import argparse
+import math
+import statistics
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(ROOT), str(ROOT / "native" / "core" / "python")]
+HOME = {"u_street_eye": [1.1, 1.04, 0.0, 0.72], "u_street_aim": [0.0, 0.128, 0.0, 0.0]}
+
+
+def main() -> int:
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("--size", default="1920x1080")
+    ask.add_argument("--samples", type=int, default=96)
+    ask.add_argument("--megapixels", type=float, default=0.25, help="how much of the view one step marches")
+    ask.add_argument("--frames", nargs="+", default=["2.3,0.15,0.6,0.1,0.3,0.6"])
+    ask.add_argument("--early", type=int, nargs="*", default=[], help="also a picture after this many samples")
+    ask.add_argument("--view", default="", help="yaw,pitch,x,y,z added to the home view (degrees, metres)")
+    ask.add_argument("--waves", nargs="*", default=[], help="the voice's waves: age,strength")
+    ask.add_argument("--hits", nargs="*", default=[], help="strikes: x,z,strength,age")
+    ask.add_argument("--cold", nargs="*", default=[], help="packs the driver must compile anew (a number of theirs changed), to time that")
+    ask.add_argument("--out", type=Path, required=True)
+    args = ask.parse_args()
+    size = tuple(int(v) for v in args.size.split("x"))
+
+    from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
+    QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Vulkan)
+    from PySide6.QtGui import QGuiApplication
+    app = QGuiApplication([sys.argv[0]])
+    from PySide6.QtQml import QQmlEngine
+
+    import compute_pass_check as host_scene
+    import mesh_buffer_check as mbc
+    import mesh_buffers
+    import probe_rings
+    from compute_passes import SceneSpec
+    from rendering.gl_programs.concrete_water import STRIKES, WAVES
+    from rendering.native import concrete_rain_program as rain, load
+    from PIL import Image
+
+    core = load(ROOT / "release" / "native_module")
+    made = core.vulkan_instance(validation=False)
+    if not made.get("ok"):
+        print("no Vulkan instance:", made)
+        return 1
+    with tempfile.TemporaryDirectory() as folder:
+        salt = f"{1013904223 + 2 * (time.time_ns() % 1000003)}u"
+        packs = {name: probe_rings.bake(text.replace("1013904223u", salt) if name in args.cold else text, f"concrete_{name}", Path(folder)) for name, text in rain.texts().items()}
+    entries = (("u_street_size", "f64", 4), ("u_street_plan", "f64", 4), ("u_street_eye", "f64", 4), ("u_street_aim", "f64", 4),
+               ("u_street_ground", "f64", 4), ("u_water", "f64", 4), ("u_pour", "f64", 4), ("u_lamp_levels", "f64", 8), ("u_strikes", "f64", 4 * STRIKES), ("u_waves", "f64", 4 * WAVES),
+               ("u_show", "f64", 4), (rain.STEP, "u32", 1), (rain.STREET_GROUPS, "u32", 1), (rain.STREET_GROUPS + "_x", "u32", 1),
+               (rain.MIRROR_GROUPS, "u32", 1), (rain.MIRROR_GROUPS + "_x", "u32", 1))
+    schema = mesh_buffers.schema("concrete_rain_lab", entries, tuple((name, "at_most", 1024) for name, kind, _n in entries if kind == "u32" and name != rain.STEP),
+                                 code=226)
+    waves = [v for n, one in enumerate(args.waves) for v in (*map(float, one.split(",")), float(n), 0.0)]
+    hits = [float(v) for one in args.hits for v in one.split(",")]
+    rows = rain.band_rows(size, args.megapixels)
+    record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
+              "u_pour": [0.0] * 4, "u_lamp_levels": [1.0] * 8, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
+              rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
+    if args.view:
+        yaw, pitch, *moved = (float(v) for v in args.view.split(","))
+        record["u_street_aim"] = [math.radians(yaw), 0.128 + math.radians(pitch), 0.0, 0.0]
+        record["u_street_eye"] = [a + b for a, b in zip(HOME["u_street_eye"], moved)] + [0.72]
+    made = rain.program(packs, size)
+    spec = SceneSpec("concrete_rain", tuple(made["passes"]), tuple(made["targets"]), (), {}, schema, record, images=made["images"])
+    host_scene._scenes().CARD = size
+    engine = QQmlEngine()
+    host = mbc._host(core, card=size)
+    scene = host_scene.Scene(core, engine, host, spec)
+    args.out.mkdir(parents=True, exist_ok=True)
+    try:
+        bands = -(-size[1] // rows)
+
+        def picture(name: str, **changes) -> None:
+            Image.fromarray(scene.pixels(app, **changes)[..., :3]).save(args.out / f"{name}.png")
+
+        def costs() -> list[float]:
+            return [row.nanoseconds / 1e6 for row in (host.gpu_samples() or [])]
+
+        host.set_gpu_timer(True)
+        began = time.monotonic()
+        scene.draw(1)
+        while host_scene.host_check.build_warming(scene.mode.composite) and time.monotonic() - began < 180.0:
+            scene.draw(1)
+        print(f"built in {time.monotonic() - began:.1f} s; {scene.mode.state().get('last_reason') or 'no complaint'}")
+        costs()
+        step, began = 0, time.monotonic()
+        for turn in range(args.samples):
+            for _band in range(bands):
+                step += 1
+                scene.publish(**{rain.STEP: step})
+                scene.mode.update()
+                host.frames(1)
+            if turn + 1 in args.early:
+                picture(f"early_{turn + 1}")
+        took = time.monotonic() - began
+        marching = costs()
+        print(f"{size[0]}x{size[1]}: {rows} rows a step, {bands} steps a sample, {step} steps in {took:.1f} s; "
+              f"{scene.mode.state().get('last_reason') or 'no complaint'}")
+        for n, frame in enumerate(args.frames):
+            when, falls, stir, haze, pour, steam = (float(v) for v in frame.split(","))
+            for _ in range(30):
+                scene.publish(u_water=[when - 0.5 + _ / 60.0, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
+                scene.mode.update()
+                host.frames(1)
+            picture(f"frame_{n}", u_water=[when, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
+        for name, spent in (("marching", marching), ("standing", costs())):
+            if spent:
+                spent.sort()
+                print(f"{name}: {len(spent)} frames, median {statistics.median(spent):.2f} ms, 95 % {spent[int(0.95 * (len(spent) - 1))]:.2f} ms")
+    finally:
+        host_scene._close(scene, host, app)
+        host.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
