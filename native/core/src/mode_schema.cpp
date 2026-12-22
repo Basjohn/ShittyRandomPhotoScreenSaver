@@ -17,9 +17,10 @@ namespace fa = frame_abi;
 namespace {
 
 // D15 choice B: a record may carry f32 streams (Waveform's packet and cohorts, 288 KiB): 2 MiB at most; a slot must
-// hold it anyway. native_schema.py MAX_RECORD_BYTES, MAX_FIELD_COUNT and MAX_STREAM_FIELD_COUNT hold the same.
+// hold it anyway. native_schema.py holds the same: MAX_RECORD_BYTES, MAX_FIELDS (kMaxFields, how many fields a record
+// names), MAX_FIELD_COUNT (kMaxCount, one field's elements) and MAX_STREAM_FIELD_COUNT.
 constexpr quint32 kMaxRecordBytes = 1u << 21;
-constexpr int kMaxFields = 256;
+constexpr int kMaxFields = 1024;
 constexpr quint32 kMaxCount = 4096;
 constexpr quint32 kMaxStreamCount = 262144;
 

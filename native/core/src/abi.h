@@ -476,4 +476,6 @@
 //    (less, less_equal, greater, greater_equal) over a single-sampled target's "<target>.depth", read by a
 //    sampler2DShadow (checked against the pack's SPIR-V both ways); a pass's depth "bias": [constant, slope]; the device
 //    fact d32f_linear_filter. Backward compatible: a program without them draws exactly as before.
-#define SRPSS_NATIVE_CORE_ABI 83
+// 84 (Docs/Tasks/Design/N4_h_Shadows.md, 22 Dec): a schema names up to 1024 fields (256 before: Waveform's record was
+//    full). Backward compatible: nothing else changes.
+#define SRPSS_NATIVE_CORE_ABI 84

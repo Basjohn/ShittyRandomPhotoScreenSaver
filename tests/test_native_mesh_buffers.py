@@ -128,6 +128,17 @@ def test_an_f32_field_past_its_capacity_is_refused():
         NativeLayout.build((("bars", "f64", 4097),))     # the other kinds keep their 4096
 
 
+def test_a_record_that_names_too_many_fields_is_refused_before_the_core_sees_it():
+    from core.visualizer_engine.native_schema import MAX_FIELDS, NativeLayout
+
+    fields = tuple((f"value_{index}", "f64", 1) for index in range(MAX_FIELDS + 1))
+    assert len(NativeLayout.build(fields[:-1]).fields) == MAX_FIELDS + 2         # and the two header words
+    with pytest.raises(ValueError, match="at most"):
+        NativeLayout.build(fields)
+    schema = (CORE / "mode_schema.cpp").read_text(encoding="utf-8")
+    assert f"constexpr int kMaxFields = {MAX_FIELDS};" in schema                 # the reader's own limit
+
+
 def test_the_generated_header_and_the_runtime_reader_know_the_f32_kind():
     header = (CORE / "frame_abi_generated.h").read_text(encoding="utf-8")
     assert "enum class FieldKind : quint8 { U32, F64, F64x4, F32 };" in header
