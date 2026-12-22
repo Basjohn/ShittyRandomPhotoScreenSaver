@@ -131,7 +131,8 @@ Item {
         id: editorArea
         x: 1
         width: parent.width - 2
-        height: Math.min(wanted, panel.height * 0.62)
+        // The list keeps room for three rows; what the editor then lacks is scrolled to.
+        height: Math.min(wanted, panel.height * 0.62, panel.height - partList.y - 104)
         y: parent.height - height
         Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
