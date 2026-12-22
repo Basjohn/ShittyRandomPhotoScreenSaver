@@ -11,8 +11,8 @@ from time import perf_counter_ns
 from typing import Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QScrollArea, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QScrollArea, QSizePolicy,
+                               QVBoxLayout, QWidget)
 
 from core.logging.logger import get_logger
 from core.settings.notice_keys import notice_touches
@@ -119,7 +119,7 @@ class ThemesTab(QWidget):
         row.addWidget(self.settings_borders_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.widget_borders_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.theme_filter, 1, Qt.AlignmentFlag.AlignVCenter)
-        row.addWidget(self._studio_launcher(), 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self._studio_launcher())
         layout.addLayout(row)
         layout.addWidget(self.theme_list)
         self.theme_status = self._note("")
@@ -128,8 +128,9 @@ class ThemesTab(QWidget):
 
     def _studio_launcher(self) -> OutlinedButton:
         """The page's entry to the Theme Studio, as every Visualizer has one to its own."""
-        self.studio_btn = OutlinedButton("OPEN STUDIO", role="secondary", font_px=14)
+        self.studio_btn = OutlinedButton("OPEN STUDIO", role="themes", font_px=14)
         self.studio_btn.setObjectName("themes_open_studio")
+        self.studio_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)      # as tall as its row
         self.studio_btn.setToolTip(shared_styles.wrapped_tooltip(
             "Edit the selected theme in the Theme Studio, on the real Settings window and the real widgets. Settings hides "
             "while the Studio is open and returns when it closes."))

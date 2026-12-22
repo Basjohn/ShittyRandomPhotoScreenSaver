@@ -8,7 +8,7 @@ Each view of ``--views`` (``view/page/backdrop``) is written as the whole Studio
 Studio's chrome keeps ``--chrome``'s theme while the stage draws ``--theme``, as with a theme that is edited but not in
 use. A chrome with a native material is laid over Settings' own stand-in for it (``ui.settings_material_underlay``):
 a hidden surface has no desktop behind it. ``timings.json`` says how long the process, the first frame and each view
-took.
+took: to its first picture, and until nothing in it moved any more.
 
     .venv\\Scripts\\python.exe tools\\theme_studio_capture.py --theme pearl-blush --dpr 1.5 ^
         --views settings/themes/dark,cards/everyday/bright
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 from pathlib import Path
 import sys
 import tempfile
@@ -90,8 +91,11 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], d
     surface, bridge = controller.surface, controller.bridge
     controller.link.ready.connect(lambda: record["ms"].setdefault("process ready", since()))
 
+    first: dict[str, float] = {}                                # when each view had its first picture
+
     def arrived(frame) -> None:
         record["ms"].setdefault("first frame", since())
+        first.setdefault(f"{frame.request.view}/{frame.request.page}/{frame.request.backdrop}", time.perf_counter())
         settled[0] = f"{frame.request.view}/{frame.request.page}/{frame.request.backdrop}" if frame.settled else None
 
     controller.link.frame.connect(arrived)
@@ -108,7 +112,8 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, str, str]], d
                 raise RuntimeError(f"{key} never settled")
             if failures or controller.link is None:
                 raise RuntimeError(f"the preview is gone at {key}: {failures or bridge.property('previewStopped')}")
-            record["ms"][key] = round((time.perf_counter() - asked) * 1000.0)
+            record["ms"][key] = {"first picture": round((first[key] - asked) * 1000.0),
+                                 "settled": round((time.perf_counter() - asked) * 1000.0)}
             settle(surface, 0.7)                                # the shell's own fades
             path = output / ("_".join(filter(None, (view, page, backdrop, f"{round(dpr * 100)}", tag))) + ".png")
             Image.fromarray(composed(surface.grab(), (underlay.r, underlay.g, underlay.b))).save(path)
@@ -140,6 +145,8 @@ def main() -> int:
     parser.add_argument("--openings", type=int, default=1, help="open the Studio this often, one after the other")
     parser.add_argument("--tag", default="")
     args = parser.parse_args()
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    logging.getLogger("ui.studio.appearance.preview_link").setLevel(logging.INFO)     # the preview's own words
     from rendering.quick.bootstrap import configure_quick_graphics
     from tools.tool_backend import start_tool_backend
 

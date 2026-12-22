@@ -27,8 +27,8 @@ LEAST_HEIGHT: Final = 900
 #: have something to show).
 _PAGES: Final[Mapping[str, Mapping[str, Mapping[str, Any]]]] = {
     "everyday": {
-        "media": {}, "gmail": {}, "reddit": {}, "clock": {}, "weather": {"location": "Cape Town", "show_forecast": True,
-                                                                        "show_details_row": True},
+        "media": {}, "clock": {}, "gmail": {"limit": 4}, "reddit": {"subreddit": "wallpapers", "limit": 5},
+        "weather": {"location": "Cape Town", "show_forecast": True, "show_details_row": True},
         "system_audio_osd": {"inactivity_ms": 12000},
     },
     "news": {

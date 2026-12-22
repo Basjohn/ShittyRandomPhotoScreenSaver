@@ -18,6 +18,8 @@ from ui.widgets.control_shadow import render_window
 
 #: Room kept around the window, as a share of the stage's smaller side.
 _MARGIN = 0.03
+#: Where the window says it is: Qt lights what lies under the pointer from its position alone, on screen or not.
+_OUT_OF_REACH = (-30000, -30000)
 
 
 class _PreviewDialog(SettingsDialog):
@@ -39,6 +41,7 @@ class SettingsPreview:
         dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
         dialog.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         dialog.show()
+        dialog.move(*_OUT_OF_REACH)
         self._dialog = dialog
 
     def apply_theme(self, theme: Any) -> None:

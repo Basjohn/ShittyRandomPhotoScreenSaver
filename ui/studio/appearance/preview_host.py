@@ -7,11 +7,12 @@ folders of its own (the Studio points them at a private directory), so nothing i
 settings, credentials or caches. It never shows a window.
 
 It works only when told to: a request or a theme is drawn, then drawn again until nothing in it moves (a fade, an
-image still decoding), and then it waits. A frame is written only after the Studio took the one before; a theme that
+image still decoding), and then it waits; the first time that happens it makes the other surface ready. A frame is written only after the Studio took the one before; a theme that
 arrives meanwhile replaces one not drawn yet.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 import logging
 from multiprocessing import shared_memory
@@ -34,7 +35,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
     from PySide6.QtNetwork import QLocalSocket
 
     from ui.studio.appearance.preview_protocol import FrameNotice, Unpacker, ViewRequest, pack
-    from ui.studio.appearance.preview_views import DISPLAY, preview_view
+    from ui.studio.appearance.preview_views import DISPLAY, VIEWS, preview_view
 
     class PreviewHost(QObject):
         """The process's one owner: the socket, the surfaces built so far and what is on the stage."""
@@ -51,12 +52,19 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             self._waiting = False                           # a frame lies in the block, not taken yet
             self._due = False                               # something changed since the last drawn frame
             self._changed_at = 0.0
+            self._planned = False
             self._last: bytes | None = None
             self._last_key: tuple[int, int] | None = None
             self._unpacker = Unpacker()
             self._next = QTimer(self)
             self._next.setSingleShot(True)
             self._next.timeout.connect(self._draw)
+            # The surface not asked for yet, made in steps once the asked one stands still: opening it is then quick.
+            self._ahead: list[tuple[Any, Any]] = []
+            self._ahead_turn = QTimer(self)
+            self._ahead_turn.setSingleShot(True)
+            self._ahead_turn.setInterval(0)
+            self._ahead_turn.timeout.connect(self._work_ahead)
             self._socket = QLocalSocket(self)
             self._socket.readyRead.connect(self._on_ready_read)
             self._socket.disconnected.connect(self._on_disconnected)
@@ -108,6 +116,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             from PySide6.QtWidgets import QApplication
 
             self._next.stop()
+            self._ahead_turn.stop()
             self._request = None
             for surface in self._surfaces.values():
                 try:
@@ -125,9 +134,20 @@ def _build_host(start: Mapping[str, Any]) -> Any:
 
         # drawing -------------------------------------------------------------------------------------------------------
         def _surface(self, request: ViewRequest) -> Any:
+            owner = preview_view(request.view).owner
+            surface = self._built(owner)
+            self._style(owner)
+            surface.show_page(request)
+            return surface
+
+        def _style(self, owner: str) -> None:
             from ui.appearance_theme import appearance_from_payload
 
-            owner = preview_view(request.view).owner
+            if self._drawn_theme.get(owner) != self._revision:
+                self._surfaces[owner].apply_theme(appearance_from_payload(self._theme))
+                self._drawn_theme[owner] = self._revision
+
+        def _built(self, owner: str) -> Any:
             surface = self._surfaces.get(owner)
             if surface is None:
                 began = time.perf_counter()
@@ -147,11 +167,34 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                     surface = SettingsPreview(self._settings, start["themes"])
                 self._surfaces[owner] = surface
                 logger.info("%s surface built in %.0f ms", owner, (time.perf_counter() - began) * 1000.0)
-            if self._drawn_theme.get(owner) != self._revision:
-                surface.apply_theme(appearance_from_payload(self._theme))
-                self._drawn_theme[owner] = self._revision
-            surface.show_page(request)
             return surface
+
+        def _plan_ahead(self) -> None:
+            """The asked view stands still: a surface no view was asked of yet is built and opened on its first page, at this
+            stage's size. Once a process, in steps; a request comes before the next one."""
+            if not self._planned:
+                self._planned = True
+                self._ahead = [(step, view) for view in VIEWS for step in (self._build_ahead, self._open_ahead)]
+            self._ahead_turn.start()
+
+        def _build_ahead(self, view: Any) -> None:
+            self._built(view.owner)
+
+        def _open_ahead(self, view: Any) -> None:
+            if view.owner not in self._drawn_theme:         # else it was asked for meanwhile
+                self._surface(replace(self._request, view=view.view_id, page=view.pages[0].page_id))
+
+        def _work_ahead(self) -> None:
+            if not self._ahead or self._due or self._changed_at != 0.0:
+                return                                      # the settled frame of what came between starts it again
+            step, view = self._ahead.pop(0)
+            try:
+                step(view)
+            except Exception:
+                logger.exception("the %s preview could not be made ahead of its request", view.view_id)
+                self._ahead.clear()                         # the request itself will say what is wrong
+            if self._ahead:
+                self._ahead_turn.start()
 
         def _settled(self) -> bool:
             return self._changed_at == 0.0
@@ -183,6 +226,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             settled = (same and quiet and since >= SETTLE_LEAST_S) or since >= SETTLE_MOST_S
             if settled:
                 self._changed_at = 0.0
+                self._plan_ahead()
             if same and not settled:
                 self._schedule()                            # nothing new to show: look again a little later
                 return
@@ -193,6 +237,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
 
         def _say(self, message: Mapping[str, Any]) -> None:
             self._socket.write(pack(message))
+            self._socket.flush()                            # before whatever this turn does next
 
         def begin(self) -> None:
             self._say({"op": "ready"})

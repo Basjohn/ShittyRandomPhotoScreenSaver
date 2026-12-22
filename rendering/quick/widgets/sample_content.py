@@ -227,7 +227,8 @@ def system_stats_snapshot() -> Any:
     from core.system_stats.source import CpuRamSample
 
     return SimpleNamespace(revision=1, sample=CpuRamSample(
-        "ok", 37.6, "ok", round(10.7 * 1024**3), round(31.9 * 1024**3)))
+        "ok", 37.6, "ok", round(10.7 * 1024**3), round(31.9 * 1024**3), "ok", 28.4 * 3600.0, "ok",
+        2.4 * 1024**2, 310.0 * 1024))
 
 
 def feed_result(art_dir: Path) -> Any:

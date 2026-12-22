@@ -225,3 +225,23 @@ def test_the_executable_is_its_own_preview_process(app, cache, monkeypatch):
     preview.link.set_theme(lambda: a_theme(PINK, PINK))
     assert share(preview.show("settings", "accessibility"), PINK) > 0.05
     preview.end()
+
+
+def test_the_other_view_is_ready_before_it_is_asked_for(app, cache):
+    """Once the first view stands still the process builds the other one; opening it is then a page change. What the
+    user asks meanwhile comes first."""
+    preview = Preview(cache)
+    preview.link.set_theme(lambda: a_theme(PINK, PINK))
+    preview.show("settings", "accessibility")
+    end = time.monotonic() + 6.0
+    preview.until(lambda: time.monotonic() > end, 8.0)
+    preview.restyle(a_theme(GREEN, GREEN))                      # after it was made ready: it must not come up pink
+    drawn = len(preview.frames)
+    asked = time.monotonic()
+    preview.link.show(view="cards", page="everyday", width=STAGE[0], height=STAGE[1], dpr=1.0, backdrop="dark")
+    preview.until(lambda: len(preview.frames) > drawn)
+    ready = time.monotonic() - asked
+    frame = preview.settled(lambda frame: frame.request.view == "cards")
+    preview.end()
+    assert share(frame, GREEN) > 0.05 and share(frame, PINK) < 0.005
+    assert ready < 1.0, ready                                   # building it takes longer than that by itself
