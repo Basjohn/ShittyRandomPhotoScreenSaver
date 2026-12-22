@@ -77,6 +77,10 @@ held passages), the sway's width and the flutter (Hit Flutter with the hits). A 
 latest, the length is kept, and kelp that would break the surface trails along under it. Nothing here feeds back into
 the bubbles, and no existing follower was changed.
 
+DLSS and FSR are told how far each stalk and leaf has moved: the same vertex text runs twice, with this frame's current
+and the last one's (`extruded_bubble_motion`;
+[what they are told](../../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec)).
+
 ## Light and water
 
 **One light with a place.** Fixed Light Place (light bucket, its own setting) stands the opening over one place of the

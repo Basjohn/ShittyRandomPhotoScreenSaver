@@ -1,13 +1,13 @@
-# Develop Melt Pool and Concrete Rain
+# Develop Concrete Rain and Melt Pool
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
 ## Summary
 
-The backlog checklist for the two new Visualizer modes, Melt Pool then Concrete Rain, admitted one at a time. Both are
-Vulkan-native with no OpenGL twin, built production-components-first on a thin Lab host, with the mesh-shader harness of
-N6.7 brought online first. Each mode has staged work with stop points and acceptance against its reference and its
-focused brief.
+The backlog checklist for the two new Visualizer modes, Concrete Rain (7.3) then Melt Pool (7.2), admitted one at a time
+(operator, 22 Dec: "Rain first"; the section numbers stay, other files name them). Both are Vulkan-native with no OpenGL
+twin, built production-components-first on a thin Lab host, with the mesh-shader harness of N6.7 brought online first.
+Each mode has staged work with stop points and acceptance against its reference and its focused brief.
 
 ## Index
 
@@ -45,11 +45,11 @@ focused brief.
 - Brief and hard gates H01-H14: `Docs/Future_Work/Melt_Pool.md` (mock in
   `references/Reactive_Liquid_Audio_Melt_Pool_Concept_Needs-Vulkan_Update.zip`).
 - Uses S3D-3 (chamber), S3D-4 (surface field), S3D-5 (reflections), S3D-2 (droplets).
-- **First new post-flip Vulkan-native Visualizer and preferred first production N6.7 consumer.** Its H01-H14 art,
+- **Second new post-flip Vulkan-native Visualizer, after Concrete Rain.** Its H01-H14 art,
   behaviour, camera, audio and acceptance contracts remain binding, but the implementation need not reproduce a
   nonexistent OpenGL mode.
-- Bring N6.7 online first with its focused native harness, then let Melt Pool be the first production scene to consume
-  it where the mock genuinely benefits.
+- Bring N6.7 online first with its focused native harness, then let this mode consume it where the mock genuinely
+  benefits.
 - Mesh shaders may produce chamber, well, lip, floor or higher-fidelity dynamic geometry; the liquid solver can remain
   bounded compute/heightfield where that best meets the mock.
 - A mesh-shader requirement is capability-gated rather than automatically imposed on every pass.
@@ -80,8 +80,10 @@ focused brief.
 - Contract: `Docs/Future_Work/Concrete_Rain.md` (reference `references/Low and High Reactivity Concrete Rain
   Comparison.png`, left low / right high).
 - Reuses S3D-3 (street), S3D-4 (ripples), S3D-5 (wet surface, reflections), S3D-2 (impacts, crowns, droplets).
-- **Second new post-flip Vulkan-native Visualizer, after Melt Pool.** Target a small, coherent, procedurally authored
-  wet street / crosswalk / intersection with real pavement slabs, curb and drainage geometry, asphalt relief and bounded
+- **First new post-flip Vulkan-native Visualizer** (operator, 22 Dec), and the first scene that may consume N6.7. Its
+  wet floor and ripples come from Rain-Slick Floor (N4.d) and Rainfall Echo (N6.1); Waveform's Night Drive shows the
+  look the operator wants more of (car lights over wet asphalt). Target a small, coherent, procedurally authored wet
+  street / crosswalk / intersection with real pavement slabs, curb and drainage geometry, asphalt relief and bounded
   mid-distance architecture; N6.7 mesh/task generation where worthwhile, normal/material/reflection and compute paths
   where they are better.
 - The original comparison's camera and authored environment are identical between low/high reactivity captures, but

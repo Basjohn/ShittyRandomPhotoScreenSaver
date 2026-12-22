@@ -8,7 +8,8 @@ settings are packed from them, so the two renderers draw from the same numbers.
 ``frame_geometry`` is the frame's cameras, history mirror, scroll, culled span and the ribbons' shared draw inputs
 (the scene's ``_render_packet``); the other functions give one program's members each: the world field's receivers
 (``field_receiver_values``), the fog medium (``medium_values``), the sky (``sky_values``) and the floor
-(``floor_values``, with ``floor_prepass`` for its reduced pre-pass). The ribbons', strays', event sparks', fog
+(``floor_values``, with ``floor_prepass`` for its reduced pre-pass) and the key light (``shadow_values``, its light map
+fitted round what casts, with ``shadow_reach`` for casters outside the frame). The ribbons', strays', event sparks', fog
 volumes', world field's and yielding floor's own members are their owners' (``RibbonValues``, ``burst_values``,
 ``fog_volume_values``, ``field_values``, ``floor_give_values``).
 """
@@ -23,7 +24,7 @@ import numpy as np
 
 from rendering.native.light_fit import box_corners, fit_light, light_block
 from core.ribbon_continuation import continuation_bounds, frustum_axial_span
-from core.waveform_ribbon_scene import FLOOR_CONTACT, SPEC
+from core.waveform_ribbon_scene import FLOOR_CONTACT, LIGHT_POOLS, MIRROR, SPEC, STREAKS
 from core.waveform_ribbon_view import MIRROR_PLANE_Y, axial_share, axial_w_row, mist_away, ribbon_ends
 from rendering.gl_programs.mist import FOG_OFF
 from rendering.gl_programs.scene3d import scene_samples
@@ -130,16 +131,43 @@ def reflection_size(size, floor) -> tuple[int, int]:
     return tuple(int(v) for v in capped(size, floor.resolution, floor.resolution_max_height))
 
 
-def cloth_mirrored(recipe) -> bool:
-    """Whether the floor shows a mirror image of the ribbons as cloth: there is cloth, and the floor reflects."""
-    return recipe.cloth and recipe.floor.reflects
+#: How far a sheet a unit over the floor softens at Reflection Spread 1 (world units along the view); the streaks sparks and
+#: strands leave beside a mirror image; a light pool's radius at Reflection Spread 0 and 1 (heights of the view);
+#: how strongly the floor reflects the light beside a mirror image (mist, sparks, the columns under the pools) for its strength:
+#: as strongly as the image, the mist lifted the whole floor.
+MIRROR_SPREAD, MIRROR_LIGHT_STREAK, POOL_SMALLEST, POOL_LARGEST, LIGHT_SHARE = .3, 1., .02, .075, .3
+
+def ribbons_mirrored(recipe) -> bool:
+    """Whether the floor shows the ribbons' mirror image (every Reflection Style but Streaks, on a floor that
+    reflects)."""
+    return recipe.floor.reflects and recipe.floor.style != STREAKS
+
+
+def ribbons_drawn_out(recipe) -> bool:
+    """Whether the floor draws the ribbons' light out into columns: Streaks, and Light Pools under its pools, as lamps on
+    a wet street smear toward the eye."""
+    return recipe.floor.reflects and recipe.floor.style in (STREAKS, LIGHT_POOLS)
+
+
+def mirror_values(recipe) -> tuple[float, tuple[float, float, float]]:
+    """(the reflected light's streak, ``uMirror``: the mirror image's strength, its softness, a pool's radius) of
+    the floor's style. Mirror's softness is below 0: a Soft Mirror whose spread the music takes to 0 stays one. With
+    Light Pools it is the widest a pool gets, by which they are laid out. Beside a mirror image, sparks and strands are the reflected light left: short streaks, never the
+    blots a length of 0 makes of them."""
+    streak = recipe.floor.streak[0]
+    if not ribbons_mirrored(recipe):
+        return streak, (0., 0., 0.)
+    if recipe.floor.style == LIGHT_POOLS:
+        widest, now = (POOL_SMALLEST+(POOL_LARGEST-POOL_SMALLEST)*spread for spread in (max(recipe.floor.spread_most, streak), streak))
+        return streak, (recipe.floor.reflection, widest, now)
+    return MIRROR_LIGHT_STREAK, (recipe.floor.reflection, -1. if recipe.floor.style == MIRROR else MIRROR_SPREAD*streak, 0.)
 
 
 def light_mirrored(recipe, beads=()) -> bool:
-    """Whether the floor reflects light that is not cloth: ribbons of light, mist, strands, sparks or a Bead (``beads``:
-    one may still be fading out). Cloth has a mirror image of its own; where it stands alone the reflected light is black,
-    and its passes were half of a frame with a polished floor."""
-    return recipe.floor.reflects and not (recipe.cloth_alone and recipe.fog is None and recipe.strays is None
+    """Whether the floor reflects light that is not in the ribbons' mirror image: their own drawn out, mist, strands,
+    sparks or a Bead (``beads``: one may still be fading out). Where the image stands alone the reflected light is
+    black, and its passes were half of a frame with a polished floor."""
+    return recipe.floor.reflects and not (not ribbons_drawn_out(recipe) and recipe.fog is None and recipe.strays is None
                                           and recipe.sparks is None and not recipe.bead.enabled and not len(beads))
 
 
@@ -223,8 +251,9 @@ def _held(span, reach):
     return tuple(min(max(edge, -reach), reach) for edge in span)
 
 
-#: The widest a key light's shadow edge may get, in texels of its map (``light_view_glsl``: read through its levels).
-SHADOW_SOFTEST = 96.
+#: The widest a key light's shadow edge may get, in world units: the same softness whatever the map's texel is, which
+#: follows Shadow Quality, the card's width and what is in view (in texels, all three changed how soft a shadow was).
+SHADOW_SOFTEST = 1.63
 
 
 def shadow_reach(key, main, transverse, side, gone=math.inf):
@@ -243,14 +272,20 @@ def shadow_reach(key, main, transverse, side, gone=math.inf):
     return span, ((ends[0], 0., near_z), (ends[1], top, far_z))
 
 
+def shadow_fit(key, box):
+    """The key light's map over the casting ``box``, laid by the block its widest blur asks for at the texel it gets:
+    the block's own rounding may take the texel one step up, never the blur past the block."""
+    fitted = lambda block: fit_light(key.direction, box_corners(*box), key.map_size, block=block, on_floor=True)
+    return fitted(light_block(SHADOW_SOFTEST/fitted(1).texel))
+
+
 def shadow_values(recipe, box) -> tuple[dict, dict]:
     """(the floor's members, the ribbons' shadow pass's) of the key light's map over the casting ``box``."""
     key = recipe.key
-    block = light_block(SHADOW_SOFTEST)
-    fit = fit_light(key.direction, box_corners(*box), key.map_size, block=block, on_floor=True)
+    fit = shadow_fit(key, box)
     side = -1. if recipe.flow.direction < 0. else 1.
     return ({'uShadowLight': fit.place,
-             'uShadowRead': (key.softness/fit.texel, SHADOW_SOFTEST, min(key.shadow, .98), key.layers)},
+             'uShadowRead': (key.softness/fit.texel, SHADOW_SOFTEST/fit.texel, min(key.shadow, .98), key.layers)},
             {'uShadow': (key.shadow, side, recipe.material.path_cap, key.softness/fit.texel)})
 
 
@@ -345,11 +380,11 @@ def floor_values(recipe, *, mvp, eye, view, size, flat=False, lit, give_span=Non
     u['uFlat'] = int(flat)
     u['uMvp'] = tuple(np.asarray(mvp, np.float32))
     u['uFogLit'] = int(lit)
-    u['uReflectionLook'] = (floor.streak[0], floor.lod[0], floor.lod[1], floor.reflection if cloth_mirrored(recipe) else 0.)
+    light_streak, u['uMirror'] = mirror_values(recipe)
+    u['uReflectionLook'] = (light_streak, floor.lod[0], floor.lod[1], 0.)
     u['uHot'] = (*floor.hot, floor.albedo_bias)
     u['uPool'] = floor.pool if lit else 0.
-    u['uColumn'] = tuple(floor.column)
-    u['uReflectionHue'] = floor.hue
+    u['uColumn'] = (*floor.column, floor.hue)
     u['uBound'] = (floor.glow_limit, floor.light_reach, floor.light_far)
     if give_span is None:
         u['uFloorGive'] = (0., 0., 1., 1.)
@@ -366,7 +401,8 @@ def floor_values(recipe, *, mvp, eye, view, size, flat=False, lit, give_span=Non
     u['uAmbient'] = tuple(floor.ambient)
     u['uFloorTint'] = tuple(floor.tint)
     u['uKey'] = tuple(recipe.key.light)
-    u['uFloor'] = (floor.tile, floor.micro_tile, floor.reflection, floor.f0)
+    columns = floor.reflection*(LIGHT_SHARE if ribbons_mirrored(recipe) else 1.)
+    u['uFloor'] = (floor.tile, floor.micro_tile, columns, floor.f0)
     u['uFloorTone'] = (floor.albedo_gain, *floor.relief)
     u['uRipple'] = tuple(floor.ripple)
     u['uEye'] = tuple(eye)
@@ -390,4 +426,4 @@ def floor_prepass(values, size) -> dict:
 
 __all__ = ["HISTORY_X_MIRROR", "capped", "field_receiver_values", "floor_light_pass", "floor_prepass", "floor_prepass_size",
            "floor_values", "fog_focus", "fog_grid", "frame_geometry", "history_grade", "history_mist", "history_mvp",
-           "bead_view_size", "cloth_mirror_size", "cloth_mirrored", "medium_values", "reflection_size", "shadow_values", "sky_values"]
+           "bead_view_size", "cloth_mirror_size", "medium_values", "mirror_values", "reflection_size", "ribbons_drawn_out", "ribbons_mirrored", "shadow_values", "sky_values"]

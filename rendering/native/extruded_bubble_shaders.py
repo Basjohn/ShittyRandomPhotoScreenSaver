@@ -416,6 +416,7 @@ def shader_files() -> dict[str, str]:
     files.update(_habitat_files())
     files.update(_frame_edge_files())
     files.update(_shelf_files())
+    files.update(_motion_files())
     from rendering.native.extruded_bubble_upscale import shader_files as upscale_files
 
     files.update(upscale_files())       # the whole-scene upscale's lift (native only)
@@ -502,6 +503,21 @@ def _shelf_files() -> dict[str, str]:
     backdrop = placed_fragment(shelf.shelf_backdrop(backdrop))
     _vertex, backdrop = _located(_unread_removed(placed_vertex(vertex), backdrop), backdrop)
     files["eb_shelf_backdrop.frag"] = _instanced(_renamed(backdrop, "backdrop"), "backdrop")
+    return files
+
+
+def _motion_files() -> dict[str, str]:
+    """What an upscaler is told of the kelp's own motion (``extruded_bubble_motion``), over the camera's."""
+    from rendering.gl_programs import extruded_bubble_motion as motion
+
+    files: dict[str, str] = {}
+    for ground in motion.GROUNDS:
+        texts, _layout = motion.move_family(ground)
+        moved = placed_fragment(texts["move"])
+        for name in ("stem", "leaf"):
+            vertex, located = _located(placed_vertex(texts[f"{name}_vertex"]), moved)
+            files[f"eb_{ground}_move_{name}.vert"] = _instanced(_renamed(vertex, HABITAT), HABITAT)
+        files[f"eb_{ground}_move.frag"] = _instanced(_renamed(located, HABITAT), HABITAT)
     return files
 
 

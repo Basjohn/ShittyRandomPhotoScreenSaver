@@ -160,14 +160,14 @@ there three tracks, one High slot each:
   (item 8b, "Order" paragraph).
 
 Then **NF** (the flip, item 8b, NF), followed by substantial current-product QoL/theme/live-Settings work and the
-remaining new-mode primitives, then native-only **Melt Pool then Concrete Rain** (item 9 / §7). SMP foundations remain
-deferred in `Future_Work.md` §2.5 until explicit operator readmission.
+remaining new-mode primitives, then native-only **Concrete Rain then Melt Pool** (operator, 22 Dec; item 9 / §7). SMP
+foundations remain deferred in `Future_Work.md` §2.5 until explicit operator readmission.
 
 For **N6.7 mesh/task shaders**, distinguish capability bring-up from artistic integration: prove the reusable Vulkan
-service first in a focused native harness. Melt Pool is the preferred first production/artistic consumer because it
-is new Vulkan-native content with no inherited OpenGL parity contract. Kelp Cathedral remains a valid optional
-Extruded Bubble consumer, but it is not the primitive's foundation or a prerequisite for Melt; if Kelp happens to
-ship earlier due independent scheduling, it consumes an already-proven service rather than defining it.
+service first in a focused native harness. The two new modes are its preferred first consumers because they are new
+Vulkan-native content with no inherited OpenGL parity contract. Kelp Cathedral remains a valid optional Extruded Bubble
+consumer, but it is not the primitive's foundation or a prerequisite for Melt; if Kelp happens to ship earlier due
+independent scheduling, it consumes an already-proven service rather than defining it.
 
 **N4 items are ported just before their first consumer** (item 8b, the heading above the N4 boxes: "each ported just
 before its first consumer below (the unconsumed ones on the primitives track)"). An N4 item whose consumer is on the
@@ -508,12 +508,12 @@ Sphere has its own projected-shadow pass in its program and renderer. Tests: `te
 and **N4.h** (a light's fitted view, for solid casters a depth map and for see-through ones a light map; Vulkan only;
 [as built](../Tasks/Design/N4_h_Shadows.md#what-is-built)). The view is `rendering/native/light_fit.py` (`fit_light`,
 `light_block`): laid round what casts, face-on to the light or on the floor it shadows, and held still in whole texels.
-Waveform's key light (Shadow Theatre) is the first mode to use the light map. It is not a revival of the rejected
-Extruded cast shadows, and no mode turns it on without its own review. Notes: the E8-era Extruded cast shadow receiver
-is rejected and stays disabled (R-119 to R-128: `Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`;
-`Scene3D_Resources.md:12-14`). Native status: partly built: Exploding Tiles' planar shadows as program data (N5.2e);
-N4.h's light view and maps (ABI 83), proved in their harness, the light map used by Waveform and the depth map by no
-mode yet; the directional silhouette not built. Port rules and proof:
+Waveform's key light (Shadow Theatre) uses the light map and Extruded Bubble's Canopy Cut the depth map (22 Dec, both
+candidates). It is not a revival of the rejected Extruded cast shadows, and no mode turns it on without its own review.
+Notes: the E8-era Extruded cast shadow receiver is rejected and stays disabled (R-119 to R-128:
+`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`; `Scene3D_Resources.md:12-14`). Native status:
+partly built: Exploding Tiles' planar shadows as program data (N5.2e); N4.h's light view and maps (ABI 83), proved in
+their harness and each used by a mode (above); the directional silhouette not built. Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e21).
 
 <a id="e22"></a>
@@ -752,7 +752,7 @@ proof of reactivity. Operator signs off live music response and editable authore
 - **Do not convert the above checkboxes into mere request fulfilment screenshots.**
 - Their art targets are concrete quality bars for the live, editable, reactive Studio/production-renderer behaviour;
   the recorded demonstration preset is only one freely mutable example of what the canonical controls can do.
-- For new, genuinely post-flip Vulkan-exclusive modes Melt Pool then Concrete Rain, N6.7's distinct no-OpenGL-twin
+- For new, genuinely post-flip Vulkan-exclusive modes Concrete Rain then Melt Pool, N6.7's distinct no-OpenGL-twin
   policy continues to apply.
 - This optional existing-mode work must not delay either the port/Studio/native flip or the designated new-mode order.
 
@@ -945,26 +945,25 @@ merely speed). **Two distinct consumers, with different compatibility contracts:
   Neither class changes existing presets or holds up the native Studio or NF flip.
   N6.2 scene geometry and N6.3 smoke remain shared primitive candidates; their
   new artistic consumers are in the N4/N6 approved integration box below.
-- **New modes authored only after the Vulkan-default flip:** may explicitly require Vulkan and
-  `VK_EXT_mesh_shader` when it enables their intended geometry and fidelity; **no OpenGL or non-mesh twin and no
-  pixel-parity obligation to an implementation that never existed.** Selectable OpenGL remains for existing modes,
-  not as a mandated renderer for new Vulkan-only modes. Modes requiring unavailable capabilities are visibly
-  unavailable with an accurate reason rather than silently substituted, degraded, or allowed to fail device creation.
-  Consumers in order: **Reactive Liquid / Audio Melt Pool first, Concrete Rain second** (their contracts are in
-  `Docs/Future_Work/`). Neither is obliged to use mesh shaders for every pass; admit where it helps the authored
-  target. Higher fidelity is a valid admission reason without proving that traditional rendering was too slow.
-- **N6.7 bring-up and first consumer order (operator, 4 Dec):** prove the reusable mesh/task pipeline first in a
-  focused native harness: feature/limit discovery, shader admission, raw-pass recording, one triangle-count
-  scene, clean validation and measured cost; barriers, bounds, teardown and device loss are proved with Melt
-  Pool. **Melt Pool is the preferred first production/artistic
-  consumer**, because it is a newly authored Vulkan-native mode with no legacy OpenGL picture or existing-mode
-  parity debt; it exercises the capability against the architecture N6.7 was created to enable. Kelp Cathedral
-  remains approved eventual work and may use the already-proven capability, but it is **not the foundation or a
-  prerequisite for Melt Pool**: using an accepted dual-backend mode merely to prove N6.7 would unnecessarily drag
-  EB feature gating, Studio controls and demonstration-preset admission into the primitive bring-up. If Kelp is
-  independently scheduled earlier in a genuinely free slot, it may become the first *shipped* consumer, but it
-  must not delay, reshape or become the acceptance oracle for the shared mesh-shader service. No change to existing
-  accepted EB, presets or OpenGL output.
+- **New modes authored only after the Vulkan-default flip:** may explicitly require Vulkan and `VK_EXT_mesh_shader` when
+  it enables their intended geometry and fidelity; **no OpenGL or non-mesh twin and no pixel-parity obligation to an
+  implementation that never existed.** Selectable OpenGL remains for existing modes, not as a mandated renderer for new
+  Vulkan-only modes. Modes requiring unavailable capabilities are visibly unavailable with an accurate reason rather
+  than silently substituted, degraded, or allowed to fail device creation. Consumers in order: **Concrete Rain first,
+  Reactive Liquid / Audio Melt Pool second** (operator, 22 Dec; their contracts are in `Docs/Future_Work/`). Neither is
+  obliged to use mesh shaders for every pass; admit where it helps the authored target. Higher fidelity is a valid
+  admission reason without proving that traditional rendering was too slow.
+- **N6.7 bring-up and first consumer order (operator, 4 Dec):** prove the reusable mesh/task pipeline first in a focused
+  native harness: feature/limit discovery, shader admission, raw-pass recording, one triangle-count scene, clean
+  validation and measured cost; barriers, bounds, teardown and device loss are proved with Melt Pool. **Melt Pool is a
+  preferred production/artistic consumer** (Concrete Rain now comes before it), because it is a newly authored
+  Vulkan-native mode with no legacy OpenGL picture or existing-mode parity debt; it exercises the capability against the
+  architecture N6.7 was created to enable. Kelp Cathedral remains approved eventual work and may use the already-proven
+  capability, but it is **not the foundation or a prerequisite for Melt Pool**: using an accepted dual-backend mode
+  merely to prove N6.7 would unnecessarily drag EB feature gating, Studio controls and demonstration-preset admission
+  into the primitive bring-up. If Kelp is independently scheduled earlier in a genuinely free slot, it may become the
+  first *shipped* consumer, but it must not delay, reshape or become the acceptance oracle for the shared mesh-shader
+  service. No change to existing accepted EB, presets or OpenGL output.
 - **Native seam:** use the core-owned Vulkan device (D6), enabled feature bits and reported limits; a reusable
   raw-Vulkan graphics-pass service inside the frame driver's existing pass graph, with
   `QRhiCommandBuffer::ExternalContent` and `beginExternal()/endExternal()`, retrieving the current native command

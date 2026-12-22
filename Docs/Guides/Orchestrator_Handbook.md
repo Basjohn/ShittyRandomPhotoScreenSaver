@@ -449,6 +449,9 @@ defaults, the installer script) are committed and pushed at once, silently.
 
 ### 7a. Staying on course and spending lean (operator, 21 Nov 2026: 30 % of a week's quota in a day, much of it astray)
 
+- **The machine is shared** (operator, 22 Dec). Count what the agents run before starting anything: at most three test
+  processes from the lead with agents busy, and every brief carries the 6-worker cap (the brief hook adds it). A hung
+  process is a finding: dump it (`run_chunked._write_windows_timeout_dump`), say who follows it up, then stop it.
 - **Critical path only.** Before every dispatch, name the critical-path item it serves: the next port, a core feature
   a port needs, an open blocker, an acceptance, or the flip. If it serves none, it is a backlog box, however
   interesting its root cause. A non-blocking residual on an accepted or low-priority mode never gets a slot, an agent
@@ -530,6 +533,10 @@ Added 12 Nov 2026 with the native core's direction (`Docs/Future_Work/Native_Cor
 
   Agents never start a build, remote included. The lead's frozen products and installer payloads go through
   GitHub; the operator may compile locally (including the installer, since no installer is compiled on GitHub).
+- **A built module draws a real frame before anyone takes it** (22 Dec: ABI 85 passed every unit test and refused every
+  upscaled frame, a black scene in main, and an agent had been told to take it). The lead draws the affected scenes at
+  3840x2160 with each method, reads the core's own reason and counters, looks at the pictures, and only then names the
+  module by its hash. The change's test draws a frame at an awkward size; parsing a declaration proves nothing.
 - **Port briefs cite playbook sections, not restated rules**: `Docs/Guides/Native_Port_Playbook.md` holds the port
   checklist, the standard proof and each primitive's contract, traps and proof; a brief names the sections it uses.
 - **A port is audited on both backends.** Beside section 4's checks: the OpenGL parity record against the Python

@@ -193,14 +193,14 @@ Preset 1, are freely operator-editable and must not become test assertions about
 aesthetic rejection does not redefine the mode's behavioral regression contract.
 
 The shared Scene3D substrate requires real GL/reference-pixel tests for attachments/depth, the framed camera,
-order-independent overlapping translucency, and any actually demanded optics. Shared fitted shadow maps remain
-consumer-driven rather than an Extruded Bubble release prerequisite; their current work owner is
-`Docs/Tasks/Design/README.md`. Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card
-resize/aspect/DPR and dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing.
-A passing offline shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must
-consume **these** primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests
-run after a change; operator physical acceptance remains a distinct check. Do not introduce environment-variable
-mutation or runtime Settings exposure into test setup.
+order-independent overlapping translucency, and any actually demanded optics. Shared fitted shadow maps are native
+(N4.h, Vulkan only; `tests/test_native_core_shadow_maps.py`), their work owner `Docs/Tasks/Design/N4_h_Shadows.md`.
+Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card resize/aspect/DPR and
+dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing. A passing offline
+shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must consume **these**
+primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests run after a
+change; operator physical acceptance remains a distinct check. Do not introduce environment-variable mutation or runtime
+Settings exposure into test setup.
 
 
 **Extruded Bubble recovery gates (standalone and native).**
@@ -608,16 +608,13 @@ per test file. Two processes are a maximum **within this checkout**; this is
 not a cross-worktree lock. Agents must coordinate concurrent GPU-heavy runs.
 
 Each batch writes a continuously updated, **verbose per-test progress** log in
-`logs/pytest_chunked/<unique-run-id>/batch_NN.log`, with `plan.json` (complete
-file allocation) and `summary.json` (results). The 900-second timeout applies
-to **each smaller batch**, not a quarter of the 16,000-test suite; `-o
-faulthandler_timeout=60` prints Python thread stacks into the batch log on a
-stall. On Windows, the parent also tries a DbgHelp native `.dmp` of a still-
-running child before terminating its process tree. No failed batch silently
-blocks the next; all logs survive independently, and return status remains RED.
-The default scheduler does not automatically retry each failed file: use a
-focused diagnosis instead. The previous `pytest-chunk` four-way/serial mode
-is retired for the normal full-suite button.
+`logs/pytest_chunked/<unique-run-id>/batch_NN.log`, with `plan.json` (complete file allocation) and `summary.json`
+(results). The 900-second timeout applies to **each smaller batch**, not a quarter of the 16,000-test suite; `-o
+faulthandler_timeout=60` prints Python thread stacks into the batch log on a stall. On Windows, the parent also tries a
+DbgHelp native `.dmp` (of the interpreter, not of the virtual environment's launcher that waits on it) of a
+still-running child before terminating its process tree. No failed batch silently blocks the next; all logs survive
+independently, and return status remains RED. The default scheduler does not automatically retry each failed file: use a
+focused diagnosis instead. The previous `pytest-chunk` four-way/serial mode is retired for the normal full-suite button.
 
 **GODZIP Foundry → CMD → Zip Run + New Logs** captures newly written
 `logs/pytest_chunked/<run-id>/*.{log,dmp}` and the JSON plan/summary, plus
@@ -629,6 +626,7 @@ sensitive data and must be reviewed before sharing.
 
 ```powershell
 python tests/run_chunked.py --isolated --jobs 2 --timeout-seconds 300
+python tests/run_chunked.py --split 4 --jobs 2 tests/test_studio_drag_coalescing.py   # one slow file, in parts
 python tests/run_chunked.py --isolated --changed --base HEAD~3
 ```
 
@@ -1238,10 +1236,13 @@ structure, never authored values:
   centre, both hold while the camera is operated (turning it mid-hold never steps the truck), switching options
   never jumps and leaving the Waveform resets both;
 - `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
-- `tests/test_waveform_cloth_mirror.py` — the reflective floor's picture of the cloth: drawn only for cloth on a floor
-  that reflects (its passes, sizes and the floor's own share), and at true pixels a picture, not a glow (cloth darker
-  than the floor darkens it), on the floor alone, softer with Streak Length; under cloth alone no reflected light is
-  worked out, and any light of its own brings it back.
+- `tests/test_waveform_cloth_mirror.py` — Waveform's Reflection Style: each style draws only what it shows (columns, the
+  ribbons' picture, or pools over columns) and nothing on a floor that reflects nothing; at true pixels a picture, not a
+  glow (cloth darker than the floor darkens it), on the floor alone; Reflection Spread softens Soft Mirror and Light
+  Pools, never Mirror; under a picture alone no reflected light is worked out, and any light of its own brings it back.
+- `tests/test_waveform_beads.py` — the Bead: it sits on the cloth drawn with it, also past the ribbon's own history;
+  its pace, echoes, paths and breathing; Bead Direction's four ways, a Centre In pair meeting in the middle at one pace;
+  nothing pops. Slow (about four minutes alone): run it in parts.
 - `tests/test_waveform_cloth.py` — cloth and its folds: curves stay curves, folds stay on the cloth, an even ribbon is
   left alone.
 - `tests/test_waveform_key_light.py` — the key light's shadow: only a light that is on and stops something casts, what

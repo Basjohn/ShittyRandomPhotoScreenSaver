@@ -285,15 +285,16 @@ class ModeTarget:
     #: its passes read that the core does not track itself (the size, the allocation and the build it does).
     #: Single-sampled, without mips or ``previous_frame``, not a cube.
     persistent: str | None = None
-    #: ABI 69 (Docs/Guides/Upscalers_DLSS_FSR.md): (n, d), a surface-sized bucketed target drawn under the scene's card
+    #: ABI 69 (Docs/Guides/Upscalers_DLSS_FSR.md): (n, d), a surface-sized target drawn under the scene's card
     #: at n/d (``scene_targets.scaled_scene_pixels``; the core's ``scaledSceneCard``), 1 <= n < d <= 8; one scale a
-    #: program. None: the scene's card, as before (the declaration then has no ``scale``).
+    #: program. ABI 85: always allocated at its exact size (an upscaler's input starts at its image's first row), so it
+    #: names no ``allocation``. None: the scene's card, as before (the declaration then has no ``scale``).
     scale: tuple[int, int] | None = None
 
     def __post_init__(self) -> None:
         if self.scale is not None and (len(self.scale) != 2 or not 1 <= int(self.scale[0]) < int(self.scale[1]) <= 8
                                        or self.size is not None or self.allocation != "bucket"):
-            raise ValueError("a scale is (n, d), 1 <= n < d <= 8, of a surface-sized bucketed target")
+            raise ValueError("a scale is (n, d), 1 <= n < d <= 8, of a surface-sized target that names no allocation")
         if self.cube and (self.size is None or int(self.size[0]) != int(self.size[1]) or len(self.colour) != 1
                           or self.colour[0].format != "rgba16f" or int(self.samples) != 1 or self.mips
                           or self.previous_frame or self.allocation != "exact"):

@@ -80,20 +80,32 @@ _MOTION_BLOCK = """layout(std140, binding = 0) uniform EbMotion {
 """
 #: Per render pixel p (rows up, its centre): the point the scene's depth puts on p's ray (jittered, as drawn), then
 #: its pixel last frame (the previous pose and lens, unjittered) less its pixel now unjittered, in render pixels as
-#: NGX reads them (x right, y down). Depth 1 (nothing nearer drawn: the backdrop's rays) moves by the rotation alone.
-#: The glass writes no depth, so a bubble moves as what lies behind it (P2.3 decides the glass's own motion).
+#: NGX and FFX read them (x right, y down). The kelp's own motion is drawn over it (``extruded_bubble_motion``).
+#: Depth 1 is the water (the backdrop). Its waves and rays change shape where they are, which no motion says, and what an
+#: upscaler kept of them lay as streaks in FSR's picture and a softer surface in DLSS's. Said to come from outside the frame,
+#: each pixel of it is made from this frame alone, which soft water bears. The core hands neither upscaler a reactive mask,
+#: whose work this is. Within three pixels of anything solid the water turns with the camera like the rest: an outline is
+#: smoothed over frames from both its sides, and without the water's a thin stalk came out notched.
 _MOTION_BODY = """
 layout(binding = 1) uniform sampler2D uDepth;
 layout(location = 0) out vec4 FragColor;
 vec2 projected(mat4 P, vec3 v) {            // NDC of a view-space point or direction (ndc = P0 x / -z - P8)
     return vec2(P[0][0] * v.x, P[1][1] * v.y) / -v.z - vec2(P[2][0], P[2][1]);
 }
+bool openWater(vec2 at, vec2 held) {
+    for (int i = 0; i < 9; ++i) {
+        vec2 four = at + vec2(float(i % 3), float(i / 3)) * 2.0 - 2.0;
+        if (any(lessThan(textureGather(uDepth, four / held, 0), vec4(1.0)))) return false;
+    }
+    return true;
+}
 void main() {
     vec2 frame = floor(blk_EbMotion.u_scene_item.zw);
     vec2 p = srpssGlFragPixel(blk_EbMotion.u_target_px);
     if (p.x >= frame.x || p.y >= frame.y) discard;
     vec2 held = vec2(textureSize(uDepth, 0));
-    float d = texelFetch(uDepth, ivec2(srpssSceneUv(p / held) * held), 0).r;
+    vec2 at = floor(srpssSceneUv(p / held) * held);
+    float d = texelFetch(uDepth, ivec2(at), 0).r;
     mat4 P = blk_EbMotion.shells_u_projection;          // this frame's, jittered as the scene was drawn
     vec2 ndc = p / frame * 2.0 - 1.0;
     vec3 dir = vec3((ndc.x + P[2][0]) / P[0][0], (ndc.y + P[2][1]) / P[1][1], -1.0);
@@ -101,6 +113,10 @@ void main() {
     mat3 before = blk_EbMotion.prev_shells_u_world_to_view;
     vec3 was;
     if (d >= 1.0) {
+        if (openWater(at, held)) {
+            FragColor = vec4(4.0 * frame, 0.0, 0.0);
+            return;
+        }
         was = before * (transpose(toView) * dir);
     } else {
         float z = -P[3][2] / (2.0 * d - 1.0 + P[2][2]);
@@ -127,7 +143,11 @@ def content_rule() -> str:
 def jitter_members() -> tuple[tuple[str, int, int, int], ...]:
     """The upscale step's jitter entries: every scene program's own projection (floats 8 and 9, its column 2: ndc =
     P0 x / -z - P8, so minus the jitter) and lens shift (floats 0 and 1: a ray's ndc is the pixel's less it, so plus),
-    read from the packs' blocks (the probe's are not drawn into a scaled target). Raster and rays move together."""
+    read from the packs' blocks (the probe's are not drawn into a scaled target). Raster and rays move together.
+
+    Never last frame's (``prev_``): the motion pass is drawn into a scaled target too, and with its previous projection
+    jittered every motion vector carried this frame's jitter, so the upscaler read its history from a place that moved
+    each frame and it never settled (22 Dec)."""
     import re
 
     from rendering.native.extruded_bubble_shaders import shader_files as scene_files
@@ -136,7 +156,7 @@ def jitter_members() -> tuple[tuple[str, int, int, int], ...]:
     for text in scene_files().values():
         names.update(re.findall(r"\b(\w+_u_projection|\w+_u_lens_shift)\b", text))
     scene = tuple((name, 8, 9, -1) if name.endswith("_u_projection") else (name, 0, 1, 1)
-                  for name in sorted(names) if not name.startswith("probe_"))
+                  for name in sorted(names) if not name.startswith(("probe_", "prev_")))
     return scene
 
 

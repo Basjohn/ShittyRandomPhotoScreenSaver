@@ -19,8 +19,7 @@ layout(std140, binding = 18) uniform WaveformFloor {
     vec3 uMaterialShape;
     float uPool;
     float uPoolZ;
-    vec3 uColumn;
-    float uReflectionHue;
+    vec4 uColumn;
     vec3 uBound;
     int uSpecMode;
     vec3 uForward;
@@ -28,6 +27,7 @@ layout(std140, binding = 18) uniform WaveformFloor {
     vec3 uKey;
     mat4 uShadowLight;
     vec4 uShadowRead;
+    vec3 uMirror;
     int uFloorCache;
     vec4 uFieldOrigin;
     float uFieldSide;

@@ -26,6 +26,7 @@ the current visual design improvements").
 - [Placement](#placement)
 - [A mode taking the whole-scene upscale](#a-mode-taking-the-whole-scene-upscale)
 - [Steps](#steps)
+- [What the upscalers are told of motion (22 Dec)](#what-the-upscalers-are-told-of-motion-22-dec)
 - [Linux: FSR built from AMD's source](#linux-fsr-built-from-amds-source)
 - [Proof](#proof)
 
@@ -141,7 +142,10 @@ Extruded Bubble's P1-P2.3 found:
 3. **Jitter.** List every scaled program's projection and lens-shift floats in the step's `jitter` (the members' signs
    by the rule in `jitter_members`); passes on the card get none.
 4. **Motion.** A full-screen pass reprojects the scene's depth with the pose's `prev_` members (render pixels, x right,
-   y down), as `eb_motion`.
+   y down), as `eb_motion`. Never list a `prev_` member in the step's `jitter`. What bends or moves by itself in the
+   scaled scene draws its own motion over that, by running its own vertex text with this frame's values and the last
+   one's (`extruded_bubble_motion`), or its edges come out as teeth. What changes shape where it is (water, rays) has
+   no motion to give: it is said to come from outside the frame, except within three pixels of anything solid.
 5. **Values.** A program on the card takes the card's pixel values, one drawn scaled the scaled scene's
    (`extruded_bubble_values`' `card_*`); a pass of a scaled program that draws on the card is given its own by
    `member@pass`.
@@ -304,11 +308,11 @@ Extruded Bubble's P1-P2.3 found:
      (step 4) the bubbles', specks' and kelp's own motion or DLSS's bias-current-colour mask where the sheets ghost.
    - **P1 as built (19 Dec, ABI 69; the scaled scene with a bilinear lift, DLSS next):** the core's target `"scale"`
      ([n, d], one a program; a transparency target takes its owner's) draws a surface-sized target under
-     `scaledSceneCard` (`native/core/src/mode_content.cpp`: round(item * n / d) a side, half up, bucketed, the content
-     at the bottom left, the window map taking the scaled content exactly onto the scene's), its passes packed with that
-     card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python: the quality feature
-     `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted: no row on the
-     pages), admitted by Extruded Bubble and carried as `scene3d_upscale` only while on;
+     `scaledSceneCard` (`native/core/src/mode_content.cpp`: round(item * n / d) a side, half up, the allocation that
+     exact size since ABI 85 (below), the window map taking the scaled content exactly onto the scene's), its passes
+     packed with that card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python:
+     the quality feature `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted:
+     no row on the pages), admitted by Extruded Bubble and carried as `scene3d_upscale` only while on;
      `rendering/native/extruded_bubble_upscale.py` (the scale, the lift's packs and settings); the on variant scales
      `scene` and `near`, one sample, then `scene_lift` (bilinear, colour and emission) into `upscaled`, which the bloom
      and the composite read; `card_geometry(..., scaled=True)` gives the settings, the record and the shafts the scaled
@@ -344,12 +348,13 @@ Extruded Bubble's P1-P2.3 found:
      base without them), a depth image described by its depth aspect, NGX's own messages (verbose, in memory) in a
      refusal. The motion pass reads the shells' pose by its record names and projection by its setting's, each with its
      `prev_` copy, and the frame's NDC jitter from the core member `u_upscale_jitter`. Measured on the paired 4K Kelp
-     auto-orbit takes (inputs 1800-1811 against native, PSNR): the jitter sign (+1, +1) is right (35.24 dB; flipping
-     an axis costs about 1 dB, both about 2); NGX reads the motion (the variants differ from each other by about 1.2
-     levels) but correct camera motion is no closer to native than zero or a constant 40 px (35.19-35.28 dB). DLSS
-     Quality is visibly softer than native at 4K: the dust grain, small bubbles' rims and the kelp's bark fade. The
-     detail lives in particles and glass that move on their own and write no depth, so the camera's motion cannot
-     carry them (zero motion even keeps more dust).
+     auto-orbit takes (inputs 1800-1811 against native, PSNR): the jitter sign (+1, +1) is right (35.24 dB; flipping an
+     axis costs about 1 dB, both about 2); NGX reads the motion (the variants differ from each other by about 1.2
+     levels) but correct camera motion is no closer to native than zero or a constant 40 px (35.19-35.28 dB; explained
+     22 Dec: last frame's projection was jittered and DLSS read its inputs rows off, both fixed, below). DLSS Quality is
+     visibly softer than native at 4K: the dust grain, small bubbles' rims and the kelp's bark fade. The detail lives in
+     particles and glass that move on their own and write no depth, so the camera's motion cannot carry them (zero
+     motion even keeps more dust).
       - [x] **P2.3 (lead): particles and glass** (accepted by the operator, 19 Dec). The cost decided it is worth
             building (19 Dec, low load, the paired 4K
      Kelp orbit takes from input 1200, 240 frames, `native_stream_cost`, Vulkan, evidence
@@ -446,10 +451,14 @@ Extruded Bubble's P1-P2.3 found:
         first request, as NGX's; until ready the card is lifted, as DLSS's.
      3. *The step.* `"upscale": "dlss" | "fsr"`, one `SceneUpscale` with two backends, the FFX context made on the
         render thread at a size change (deferred destroy as a feature's). FFX reads and writes from (0, 0) while the
-        content sits at each allocation's bottom left (bucketed allocations, so a base is usually nonzero): where a base
-        is, the inputs are copied to (0, 0) scratch images and the output copied back (the copies' cost measured). Its
-        flags as DLSS's inputs are (HDR linear colour, depth not inverted); its jitter sign measured as DLSS's was; the
-        camera's near, far and vertical field of view read each frame from the projection the step names
+        card sits at its allocation's bottom left (bucketed, so its base is usually nonzero): there FSR writes a scratch
+        image, copied back. **ABI 85 (22 Dec): a scaled target is allocated at its exact size**, so both methods read
+        every input from its image's first row, and an input of any other size is refused, its frame lifted instead (a
+        refused frame drew no scene at all until 22 Dec). Before, FSR copied its three inputs, and DLSS was told their
+        base (32 rows at 4K: 1440 in 1472) but drew wrongly from it: notched kelp stalks and a speckled leaf tip on
+        Extruded Bubble's preset 9. Output 2176 (input base 21) was wrong too, 2112 (base 0) clean, FSR clean on the
+        same images. Its flags as DLSS's inputs are (HDR linear colour, depth not inverted); its jitter sign measured as
+        DLSS's was; the camera's near, far and vertical field of view read each frame from the projection the step names
         (`"camera": "<pass>.<member>"`: Extruded Bubble's `scene_motion.shells_u_projection`, GL-style, so near
         `P14 / (P10 - 1)`, far `P14 / (P10 + 1)`, the field `2 atan(1 / P5)`).
      4. *The row.* Native | DLSS | FSR; FSR disabled with the ability's reason where the run lacks it; NGX or FFX
@@ -459,8 +468,8 @@ Extruded Bubble's P1-P2.3 found:
      ABI 79, 5646c6577): as above, the holds one per (device, method) under each method's own call lock
      (`UpscaleCallScope`), the probe's answer `{"dlss": ..., "fsr": ...}`, `upscale_prepare(method)`; the camera also
      read from a Vulkan-corrected projection (near `P14 / P10`); `"ngx_jitter_sign"` renamed `"jitter_sign"`. FSR's
-     jitter sign is (1, -1): FFX takes the offset in its y-up clip space, which QRhi's correction flips (inputs
-     1780-1810 against native: (1, -1) 39.73 dB, (-1, -1) 39.52, (-1, 1) 39.41, (1, 1) 39.33). Proof met (19 Dec), on
+     jitter sign was measured as (1, -1) (inputs 1780-1810 against native: 39.73 dB, (1, 1) 39.33), with last frame's
+     projection jittered at the time; with that fixed it is (1, 1), as DLSS's (22 Dec, below). Proof met (19 Dec), on
      fresh 40 s 4K takes of the auto-orbit Kelp fixture at `--preset-at 1.4`, one per method
      (`20261219_p4_takes/orbit_4k_{Native,DLSS,FSR}`, 3635 drawn inputs each, no failures), evidence in
      `.artifacts/evidence/performance/upscalers/20261219_p4/`: against native over inputs 1780-1810, FSR 39.73 dB whole
@@ -473,6 +482,49 @@ Extruded Bubble's P1-P2.3 found:
      frames, none lifted, first frame 169 ms then about 48 (DLSS 211 then about 60: `times_prepared_fsr79.json`, the
      first frame each run's pipelines). The row's text no longer ranks DLSS above FSR, the measurements not bearing it
      here.
+
+## What the upscalers are told of motion (22 Dec)
+
+[~] A candidate. FSR smeared Canopy Cut's water and drew teeth on its blades. Four causes, each every scene's, fixed
+once for every scene and both methods:
+
+- **Last frame's projection took this frame's jitter**: `jitter_members()` matched `prev_shells_u_projection`, so every
+  motion vector moved with the jitter and no history settled. It now takes no `prev_` name.
+- **FSR's jitter sign was fitted round that**: (1, -1) hid part of it. Right is (1, 1), DLSS's.
+- **The kelp's own motion was told to neither**: a swaying leaf stood still for them. `kelp_move_leaf` and
+  `kelp_move_stem` draw it over the camera's motion, for the valley and the shelf.
+- **DLSS read its inputs rows off** wherever they did not start at the first row (every 4K display): the core's, ABI 85.
+
+The open water keeps no history, which is what took the streaks away. Beside anything solid it does: without that, thin
+stalks came out notched, though the PSNR rose. Judge an upscaler's edges by eye as well as by number.
+
+PSNR against Native at 3840 x 2160, 40 frames of history, before and now (dB, whole frame / strongest tenth of edges).
+Native is the same to the byte in every row; "turning" is the view turning 0.033 radians a second.
+
+| scene | DLSS | DLSS edges | FSR | FSR edges |
+|---|---|---|---|---|
+| 1 | 52.42 to 56.48 | 50.39 to 56.16 | 52.38 to 56.93 | 49.26 to 57.35 |
+| 2 | 36.28 to 37.67 | 27.13 to 28.70 | 35.57 to 37.22 | 26.35 to 28.18 |
+| 3 | 44.06 to 47.10 | 35.93 to 37.84 | 37.89 to 46.42 | 28.82 to 37.07 |
+| 4 | 46.04 to 46.80 | 37.48 to 38.35 | 45.56 to 46.79 | 36.80 to 38.19 |
+| 5 | 36.96 to 38.07 | 28.49 to 30.29 | 36.10 to 37.83 | 27.54 to 29.88 |
+| 6 | 44.67 to 49.35 | 43.15 to 47.16 | 40.67 to 49.27 | 38.14 to 46.64 |
+| 7 | 46.03 to 46.69 | 37.49 to 38.75 | 44.06 to 46.90 | 35.18 to 38.74 |
+| 8 | 26.84 to 26.58 | 21.00 to 20.88 | 26.82 to 26.45 | 20.99 to 20.88 |
+| 9 | 36.52 to 38.15 | 27.23 to 28.96 | 35.62 to 37.64 | 26.31 to 28.43 |
+| 10 | 47.27 to 53.72 | 39.15 to 48.51 | 45.07 to 54.32 | 36.35 to 49.26 |
+| 11 | 34.58 to 36.59 | 27.88 to 29.61 | 31.71 to 35.09 | 25.88 to 28.31 |
+| 1 turning | 44.69 to 56.43 | 46.24 to 55.93 | 50.85 to 56.89 | 49.25 to 57.09 |
+| 9 turning | 36.91 to 37.57 | 27.93 to 28.49 | 34.65 to 37.39 | 25.34 to 28.18 |
+| 11 turning | 34.41 to 36.20 | 27.75 to 28.98 | 32.09 to 36.08 | 26.09 to 29.45 |
+
+Preset 8 loses a little by number only: its ember grain is laid out in the drawn pixels, so an upscaled frame holds
+other embers than Native, before as now, and a sharper picture of other embers scores lower. By eye they are crisper.
+Left: under DLSS a mark one or two pixels wide on a stalk's edge here and there (preset 9 at (2516, 463)), whatever the
+water's margin is.
+
+Stills, crops and the tools (`upscale_proof.py`):
+`.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261222_fourth_stage/`.
 
 ## Linux: FSR built from AMD's source
 

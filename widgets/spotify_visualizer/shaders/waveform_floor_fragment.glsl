@@ -19,8 +19,7 @@ layout(std140, binding = 18) uniform WaveformFloor {
     vec3 uMaterialShape;
     float uPool;
     float uPoolZ;
-    vec3 uColumn;
-    float uReflectionHue;
+    vec4 uColumn;
     vec3 uBound;
     int uSpecMode;
     vec3 uForward;
@@ -28,6 +27,7 @@ layout(std140, binding = 18) uniform WaveformFloor {
     vec3 uKey;
     mat4 uShadowLight;
     vec4 uShadowRead;
+    vec3 uMirror;
     int uFloorCache;
     vec4 uFieldOrigin;
     float uFieldSide;
@@ -132,14 +132,13 @@ layout(binding = 1) uniform sampler2D uSlope;      // height slope per uv unit (
         // tile, micro tile, reflection gain, f0
     // albedo gain, broad relief amplitude, micro relief amplitude
        // reflection offset per unit slope: broad, micro across, micro along
-       // optical streak length (world units at Streak Length 1), roughness min/max, broad-slope gain to roughness
+       // optical streak length (world units at Reflection Spread 1), roughness min/max, broad-slope gain to roughness
           // reflected luminance at full strength; wet-film breakup share; suppression power; albedo mip bias
      // albedo contrast, relief shading, reflection relief breakup, source-light depth spread
  // material elongation along world z, relief mip bias, column height falloff (world)
 
        // the sheets' depth (world z)
-       // fade length toward the camera, far sparkle strength, sparkle threshold
- // reflected chroma about its luminance (1 as reflected)
+       // fade length toward the camera, far sparkle strength, sparkle threshold, chroma about its luminance (1 as reflected)
         // reflected-light ceiling (linear luminance), surface-light reach (world), far surface level
       // reflection term: 0 inline, 1 write it alone (pre-pass), 2 read it from uSpecular, 3 none
 layout(binding = 4) uniform sampler2D uSpecular;
@@ -152,9 +151,10 @@ layout(binding = 4) uniform sampler2D uSpecular;
 layout(binding = 6) uniform sampler2D uShadowMap; // the light left behind the ribbons (light_view_glsl), read only where they cast
 #endif
 #ifdef SRPSS_CLOTH_MIRROR
-layout(binding = 7) uniform sampler2D uClothPicture; // the cloth in the mirror (waveform_cloth_mirror): its colour by how much it covers,
-layout(binding = 15) uniform sampler2D uClothStood;   // and the height it stands at
+layout(binding = 7) uniform sampler2D uClothPicture; // the ribbons in the mirror (waveform_cloth_mirror): their colour by how much they cover
 #endif
+       // how much of that image the floor shows (0: none), its softness (below 0: the crisp style; with
+                            // pools the widest a pool gets), a pool of light's radius
     // 1: the view-fixed terms (albedo grain, rise) read from the floor cache (8.W; the native
                             // record's, set while the camera holds; the Python renderer leaves it 0)
 layout(location=0) out vec4 FragColor;
@@ -746,24 +746,75 @@ vec3 columnReflection(vec2 screenUv, vec2 dScreenUvdx, vec2 dScreenUvdy, vec2 of
 }
 
 #ifdef SRPSS_CLOTH_MIRROR
-// Cloth in a polished floor: a true picture of it, sharp where it touches and softer the higher it hangs, by Streak
-// Length. (its colour by how much it covers, that cover.) `unit`: one world unit across, in uv.
-const int CLOTH_MIRROR_TAPS=12;
-const float CLOTH_MIRROR_SOFTEST=64.0, CLOTH_MIRROR_SPREAD=0.25;
-vec4 clothMirror(vec2 uv, float unit) {
+const float RIBBON_AXIS_Z=0.0;   // where the ribbons hang, along the floor
+
+vec4 mirrorColour(vec3 stored, float cover) {
+    return vec4(stored/max(1.0-dot(stored,vec3(0.2126,0.7152,0.0722)),0.02)*cover,cover);
+}
+// A true picture of the ribbons, softened by a Gaussian drawn out along the view, as a wet floor draws a light out.
+// `sigma`: how far along the view it spreads, in widths of the view (0: the picture itself).
+const int MIRROR_TAPS=24;
+const float MIRROR_LONGEST=0.09, MIRROR_SIDE=0.4, MIRROR_REACH=2.2;   // heights of the view; of sigma; in sigmas
+vec4 mirrorSoft(vec2 uv, float sigma) {
     vec2 texels=vec2(textureSize(uClothPicture,0));
-    vec2 stood=textureLod(uClothStood,uv,log2(CLOTH_MIRROR_SOFTEST)-1.0).rg;
-    if(stood.g<=1e-5) return vec4(0.0);
-    float blur=clamp(CLOTH_MIRROR_SPREAD*uReflectionLook.x*unit*texels.x*stood.r/stood.g,1.0,CLOTH_MIRROR_SOFTEST);
-    float level=max(log2(blur)-1.0,0.0);
-    vec2 radius=0.5*blur/texels;
-    vec4 cloth=vec4(0.0);
-    for(int i=0;i<CLOTH_MIRROR_TAPS;i++)
-        cloth+=textureLod(uClothPicture,uv+lightDisc(i,CLOTH_MIRROR_TAPS,0.0)*radius,level);
-    cloth/=float(CLOTH_MIRROR_TAPS);
-    vec3 colour=cloth.rgb/max(cloth.a,1e-5);
-    colour/=max(1.0-dot(colour,vec3(0.2126,0.7152,0.0722)),0.02);
-    return vec4(colour*cloth.a,cloth.a);
+    float along=min(sigma*texels.x,MIRROR_LONGEST*texels.y);
+    vec2 radius=MIRROR_REACH*along*vec2(MIRROR_SIDE,1.0);
+    float level=max(log2(max(sqrt(3.14159*radius.x*radius.y/float(MIRROR_TAPS)),1.0)),0.0), sum=0.0;
+    vec4 image=vec4(0.0);
+    if(along<=0.0) image=textureLod(uClothPicture,uv,0.0);
+    else {
+        for(int i=0;i<MIRROR_TAPS;i++) {
+            vec2 at=lightDisc(i,MIRROR_TAPS,0.0);
+            float weight=exp(-0.5*MIRROR_REACH*MIRROR_REACH*dot(at,at));
+            image+=textureLod(uClothPicture,uv+at*radius/texels,level)*weight;
+            sum+=weight;
+        }
+        image/=sum;
+    }
+    return mirrorColour(image.rgb/max(image.a,1e-5),image.a);
+}
+// Pools of light, as a city's on a wet street: the picture in cells, each cell's light one round soft pool where that light
+// lies in it, larger and brighter with it. Cells are averages, so a pool slides and swells as the ribbons pass; it never
+// jumps. Under each its light smears toward the eye, broken by the road (`grain`: 1 where it is even). `radius`: a full
+// pool's, in heights of the view; `widest`: the most it gets with the music, which alone lays the cells out: laid by the
+// radius of the moment, every lamp slid over the floor as the music grew.
+const float SMEAR_LENGTH=1.4, SMEAR_WIDTH=0.45, SMEAR_LIGHT=1.1;   // cells; of a pool's radius; of its light
+float poolHash(vec2 cell) { return fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453); }
+vec4 mirrorPools(vec2 uv, float radius, float widest, float grain) {
+    vec2 texels=vec2(textureSize(uClothPicture,0));
+    float side=1.05*max(widest,radius)*texels.y;              // a cell, in texels
+    vec2 here=uv*texels/side, base=floor(here);
+    float level=log2(max(0.5*side,1.0)), cover=0.0;
+    vec3 colour=vec3(0.0);
+    for(int y=-1;y<=3;y++) for(int x=-1;x<=1;x++) {
+        vec2 cell=base+vec2(x,y), lot=vec2(poolHash(cell),poolHash(cell+19.7));
+        vec3 light=vec3(0.0);
+        vec2 place=vec2(0.0);
+        float sum=0.0, weights=1e-12;
+        for(int i=0;i<4;i++) {
+            vec2 at=vec2(float(i&1),float(i>>1))*0.5+0.25;
+            vec3 tap=textureLod(uClothPicture,(cell+at)*side/texels,level).rgb;
+            float bright=dot(tap,vec3(0.2126,0.7152,0.0722));
+            float most=bright*bright*bright;      // a lamp has the colour of its brightest part, not of all that passes it
+            light+=tap*most; place+=at*most; sum+=bright; weights+=most;
+        }
+        if(sum<=1e-6) continue;
+        light/=weights; place/=weights;
+        float grey=dot(light,vec3(0.2126,0.7152,0.0722));
+        light=max(grey+(light-grey)*1.6,vec3(0.0));
+        // Each lamp has its own place and strength, always the same: a street's lights, not a grid's.
+        float bright=mix(0.2,1.5,lot.x*lot.x)*(1.0-exp(-0.25*sum/0.07));
+        float size=radius*texels.y/side*mix(0.5,1.0,min(bright,1.0));
+        vec2 from=(here-cell-mix(0.1+0.8*lot.yx,place,0.45))/size;
+        float pool=1.0-smoothstep(0.35,1.0,length(from));
+        float below=max(-from.y,0.0)*size, across=from.x/SMEAR_WIDTH;
+        float smear=exp(-below/SMEAR_LENGTH-0.5*across*across)*smoothstep(0.0,0.6,-from.y)*(1.0-smoothstep(1.8,2.6,below));
+        pool=max(pool,SMEAR_LIGHT*smear*grain);
+        float peak=dot(light,vec3(0.2126,0.7152,0.0722));
+        colour+=light/max(1.0-peak,0.2)*pool*bright;
+        cover=max(cover,min(pool*bright,1.0));
+    }
+    return vec4(colour,cover);
 }
 #endif
 
@@ -779,6 +830,9 @@ vec2 floorGiveReflection(vec3 world, vec3 normal, vec2 screenUv) {
     if(clip.w<=1e-4) return vec2(0.0);
     return clamp(ndcToUv(clip.xy/clip.w)-screenUv,vec2(-0.25),vec2(0.25));
 }
+// How far a point of the floor lies from the sheets on the eye's side of them, in front or behind; eased where the eye
+// passes their own plane.
+float towardEye(vec3 world) { return max((world.z-uPoolZ)*clamp(uEye.z-uPoolZ,-1.0,1.0),0.0); }
 // Mip-biased: at this grazing angle the colour scan aliases into horizontal bands once lit. The albedo is stored
 // sRGB-encoded in plain RGBA8 and decoded here (N0.3 decision F4).
 vec3 floorGrain(vec2 uv,vec2 dUvdx,vec2 dUvdy) {
@@ -864,10 +918,10 @@ void main() {
     float hot=dot(reflected,vec3(0.2126,0.7152,0.0722));
     float scene=dot(textureLod(uReflection,vec2(0.5),20.0).rgb,vec3(0.2126,0.7152,0.0722));
     reflected*=pow(clamp(hot/max(uHot.x*scene,1e-4),0.0,1.0),uHot.z);
-    // The reflection carries the sheets' own saturated hue: chroma about its luminance is lifted (uReflectionHue),
+    // The reflection carries the sheets' own saturated hue: chroma about its luminance is lifted (uColumn.w),
     // so the coloured mass reads as teal or orange over the grey concrete rather than a pastel wash.
     float hueLevel=dot(reflected,vec3(0.2126,0.7152,0.0722));
-    reflected=max(vec3(hueLevel)+(reflected-vec3(hueLevel))*uReflectionHue,vec3(0.0));
+    reflected=max(vec3(hueLevel)+(reflected-vec3(hueLevel))*uColumn.w,vec3(0.0));
     // Wet-film grain and sparkle sample the albedo's finest level; at this grazing view that grain is sub-pixel
     // and shimmers as the light under it moves, so both are opt-in (uHot.y, uColumn.z; 0 is a smooth column).
     float film=1.0;
@@ -881,7 +935,7 @@ void main() {
     reflected*=max(1.0-uMaterial.z*rise,0.0);
     // Column shaping: brightest at the contact under the sheets, fading toward the camera to its far level
     // (where, with a sparkle threshold, only the wet film's brighter grains still catch it).
-    float toward=max(vWorldPos.z-uPoolZ,0.0);
+    float toward=towardEye(vWorldPos);
     float near=exp(-toward/max(uColumn.x,1e-3));
     float sparkle=uColumn.z>0.0?smoothstep(uColumn.z,1.0,film):1.0;
     reflected*=mix(sparkle*uColumn.y,1.0,near);
@@ -926,20 +980,45 @@ void main() {
     if(lit<0.999) key*=lit*lightThreads(uShadowMap,there,blur,4,0.0);   // no pattern where nothing stands in the light
 #endif
     vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;
+    vec3 mirrored=vec3(0.0);
 #ifdef SRPSS_CLOTH_MIRROR
-    if(uReflectionLook.w>0.0) {
+    if(uMirror.x>0.0) {
         vec2 there=screenUv;
         if(uFloorGive.y>0.0) there+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
-        vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
-        vec4 cloth=clothMirror(there,length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
-        float grazing=clamp(abs(dot(normalize(vWorldPos-uEye),giveNormal)),0.0,1.0);
-        float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows cloth
-        float share=1.0-exp(-film*uReflectionLook.w);
-        colour=colour*(1.0-cloth.a*share)+cloth.rgb*share;
+        vec3 seen=vWorldPos-uEye;
+        vec4 image;
+        if(uMirror.z>0.0) {
+            // The floor's relief breaks the pools' edges, as it does the reflected light's.
+            vec2 wide=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y)*uFloorTone.y;
+            vec2 small=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
+            there+=vec2(dot(vec3(wide.x,0,wide.y),groundRight),dot(vec3(wide.x,0,wide.y),groundForward))*0.4*uRipple.x
+                  +vec2(dot(vec3(small.x,0,small.y),groundRight),dot(vec3(small.x,0,small.y),groundForward))*0.4*uRipple.yz;
+            image=mirrorPools(there,uMirror.z,uMirror.y,max(1.0-2.0*uMaterial.z*rise,0.0));
+        } else {
+            // How high over the floor the mirrored view meets the ribbons' axis: exact, so the softness has no steps,
+            // from whichever side of the ribbons the eye looks.
+            float along=seen.z<0.0?min(seen.z,-1e-3):max(seen.z,1e-3);
+            float hangs=max(-seen.y*(RIBBON_AXIS_Z-vWorldPos.z)/along,0.0);
+            vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
+            image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
+            // A dark floor keeps the hot light and lets the dim go: loud ribbons stand out in it, quiet ones sink. A
+            // pale one shows the picture as it is, dark cloth too.
+            float keeps=mix(uMirror.y>=0.0?0.8:0.55,1.7,smoothstep(0.1,1.1,dot(image.rgb,vec3(0.2126,0.7152,0.0722))));
+            image.rgb*=mix(keeps,1.0,smoothstep(0.08,0.3,dot(colour,vec3(0.2126,0.7152,0.0722))));
+        }
+        float grazing=clamp(abs(dot(normalize(seen),giveNormal)),0.0,1.0);
+        float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows it
+        // Weaker toward the viewer, as the columns are.
+        float share=(1.0-exp(-film*uMirror.x))*mix(uColumn.y,1.0,exp(-towardEye(vWorldPos)/max(uColumn.x,1e-3)));
+        image.rgb*=share;
+        colour=colour*(1.0-image.a*share)+image.rgb;
+        // Its hot light glows as the ribbons' own does: in the scene's bloom.
+        mirrored=image.rgb*smoothstep(0.25,1.2,dot(image.rgb,vec3(0.2126,0.7152,0.0722)));
     }
 #endif
     float clear=mistTransmittance(vWorldPos);
     colour=mistOver(colour,uBackdrop,vWorldPos);
     FragColor=vec4(colour,1.0);
-    Emission=vec4(specular*clear,dot(specular*clear,vec3(0.2126,0.7152,0.0722)));
+    vec3 glowing=(specular+mirrored)*clear;
+    Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
 }

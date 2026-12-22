@@ -50,6 +50,9 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     colours = {c["name"]: c for c in targets["upscaled"]["colour"]}
     assert colours["colour"].get("load_store") is True and not colours["emission"].get("load_store")
     assert targets["scene"]["depth_sampled"] is True
+    # ABI 85: what an upscaler reads fills its image (DLSS broke on inputs that start 21 or 32 rows in).
+    assert targets["scene"]["allocation"] == targets["motion"]["allocation"] == "exact"
+    assert targets["upscaled"]["allocation"] == "bucket"
 
 
 @pytest.mark.parametrize("edit", [
@@ -87,7 +90,7 @@ def test_the_fsr_variant_parses_with_its_camera(core):
                                    built["images"], unread=built["unread"])
     step = next(p for p in _layout(core, json.loads(declared), packs)["passes"] if p["name"] == "scene_fsr")["upscale"]
     assert step["method"] == "fsr" and step["camera"] == "scene_motion.shells_u_projection"
-    assert step["jitter_sign"] == [1, -1]                 # FSR's camera offset, y-up clip space (measured, P4)
+    assert step["jitter_sign"] == [1, 1]                  # the camera's offset in render pixels, rows down, as DLSS's
     assert (step["colour"], step["depth"], step["motion"], step["out"]) == (
         "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
 

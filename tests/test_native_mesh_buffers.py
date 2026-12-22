@@ -11,6 +11,7 @@ import json
 import re
 import struct
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -126,6 +127,38 @@ def test_an_f32_field_past_its_capacity_is_refused():
         NativeLayout.build((("points", "f32", MAX_STREAM_FIELD_COUNT + 1),))
     with pytest.raises(ValueError):
         NativeLayout.build((("bars", "f64", 4097),))     # the other kinds keep their 4096
+
+
+def test_a_record_that_names_too_many_fields_is_refused_before_the_core_sees_it():
+    from core.visualizer_engine.native_schema import MAX_FIELDS, NativeLayout
+
+    fields = tuple((f"value_{index}", "f64", 1) for index in range(MAX_FIELDS + 1))
+    assert len(NativeLayout.build(fields[:-1]).fields) == MAX_FIELDS + 2         # and the two header words
+    with pytest.raises(ValueError, match="at most"):
+        NativeLayout.build(fields)
+    schema = (CORE / "mode_schema.cpp").read_text(encoding="utf-8")
+    assert f"constexpr int kMaxFields = {MAX_FIELDS};" in schema                 # the reader's own limit
+
+
+def test_the_core_reads_as_many_fields_as_the_layout_may_name(core, monkeypatch):
+    """The two limits asked of the built core itself: the most fields pass, one more is refused by its own reader."""
+    import json
+    from core.visualizer_engine import native_schema
+    from rendering.native.mode import schema_table_entry
+
+    def complaint(count):
+        fields = tuple((f"value_{index}", "f64", 1) for index in range(count))
+        layout = native_schema.NativeLayout.build(fields)
+        schema = SimpleNamespace(layout=layout, fields=tuple(name for name, _kind, _count in fields), checks=(),
+                                 schema_id=native_schema.native_schema_id(99, 1), mode_id="limit_probe", mode_code=99,
+                                 version=1)
+        with pytest.raises(ValueError) as refused:                    # an empty program: a read schema stops there
+            core.module.mode_blocks_prepare(json.dumps(schema_table_entry(schema)), "{}", [])
+        return str(refused.value)
+    most = native_schema.MAX_FIELDS
+    assert "schema" not in complaint(most)                            # read whole; only the program is missing
+    monkeypatch.setattr(native_schema, "MAX_FIELDS", most + 1)
+    assert f"a schema names 1 to {most} fields" in complaint(most + 1)
 
 
 def test_the_generated_header_and_the_runtime_reader_know_the_f32_kind():

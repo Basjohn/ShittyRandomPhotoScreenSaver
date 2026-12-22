@@ -476,4 +476,9 @@
 //    (less, less_equal, greater, greater_equal) over a single-sampled target's "<target>.depth", read by a
 //    sampler2DShadow (checked against the pack's SPIR-V both ways); a pass's depth "bias": [constant, slope]; the device
 //    fact d32f_linear_filter. Backward compatible: a program without them draws exactly as before.
-#define SRPSS_NATIVE_CORE_ABI 83
+// 84 (Docs/Tasks/Design/N4_h_Shadows.md, 22 Dec): a schema names up to 1024 fields (256 before: Waveform's record was
+//    full). Backward compatible: nothing else changes.
+// 85 (Docs/Guides/Upscalers_DLSS_FSR.md, 22 Dec): a target with a "scale" is allocated at its content's exact size (a
+//    bucket before), so both upscalers read every input from its image's first row: DLSS broke the picture on a base of 21
+//    or 32 rows, and FSR copied its three inputs. Python's scene pixels for a scaled scene follow (card_geometry).
+#define SRPSS_NATIVE_CORE_ABI 85

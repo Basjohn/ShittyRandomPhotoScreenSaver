@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 _SPEC = importlib.util.spec_from_file_location("run_chunked_under_test", Path(__file__).with_name("run_chunked.py"))
 run_chunked = importlib.util.module_from_spec(_SPEC)
@@ -30,3 +33,31 @@ def test_batch_logs_aggregate_into_ranked_per_file_and_per_test_tables(tmp_path)
 def test_every_balanced_batch_asks_pytest_for_its_durations():
     source = Path(run_chunked.__file__).read_text(encoding="utf-8")
     assert '"--durations=0"' in source and "--durations-min=" in source
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the native dump is Windows'")
+def test_a_hang_dump_holds_the_interpreter_and_not_the_launcher(tmp_path):
+    """A virtual environment's python.exe is a launcher waiting on the real interpreter: a dump of the process the
+    runner started showed nothing of the hang."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; print('up', flush=True); time.sleep(60)"],
+                             stdout=subprocess.PIPE)
+    try:
+        assert child.stdout.readline().strip() == b"up"
+        path = tmp_path / "hang.dmp"
+        said = run_chunked._write_windows_timeout_dump(child, path)
+        assert path.exists(), said
+        library = f"python{sys.version_info.major}{sys.version_info.minor}.dll"
+        assert library.encode("utf-16-le") in path.read_bytes().lower(), said
+    finally:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], capture_output=True, timeout=15)
+        child.stdout.close()
+
+
+def test_a_split_file_deals_every_test_once(tmp_path):
+    path = tmp_path / "test_slow.py"
+    names = [f"test_a[{i}-x/y::z]" for i in range(7)]
+    listing = "\n".join(["noise", *(f"tests/test_slow.py::{name}" for name in names), "", "7 tests collected in 0.1s"])
+    dealt = run_chunked._split_ids(path, listing, 3)
+    assert len(dealt) == 3 and max(map(len, dealt)) - min(map(len, dealt)) <= 1
+    assert sorted(test for part in dealt for test in part) == sorted(f"{path}::{name}" for name in names)
+    assert len(run_chunked._split_ids(path, listing, 20)) == 7

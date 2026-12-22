@@ -35,6 +35,14 @@ The native compute declarations live in `rendering/native/mode.py` and `native/c
 
 ## Rainfall Echo
 
+- [ ] **Splashes vary and are soft** (operator, 22 Dec: "We want more variation and less sharpness to the splashes
+  though than in the mocks"). The mocks' crowns are one crisp crown stamped at several sizes: do not copy them. Each
+  strike draws its own kind and shape from its seed: most are a ring alone or a low soft spatter, some a lopsided crown
+  with uneven, missing and leaning points, few a tall one with a rebound drop. Size, height, lean, point count, life and
+  start time all differ, and a crown changes shape as it lives (a sheet rises, frays, falls back). Edges are thin water,
+  seen through and faded by thickness and motion, never an outline; distance softens them more. How deep the water is
+  decides too: a thin film spatters, a pool crowns. Judged: no two crowns in a still look alike, and none reads as an
+  icon at 3x. Concrete Rain uses the same splashes.
 - [ ] Bind optional droplets, crowns and spray to actual Neon Lake (`shockwave_grid`) water. Route
   `rendering/native/shockwave_grid_program.py` and its shader/value owners through the same mask and field.
   Keep authored land, brush edits, shoreline, baseline music and analytic water reflection intact.

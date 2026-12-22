@@ -208,7 +208,10 @@ def card_studio(qt_app):
             return ()
 
     disable_per_call_gl_error_checking()
-    values = resolve_visualizer_activation_payload({"mode": MODE, f"preset_{MODE}": 0}, mode=MODE).resolved_config
+    # The test's own lens: a preset's is authored, and may already look further out than the zoom measures.
+    values = {**resolve_visualizer_activation_payload({"mode": MODE, f"preset_{MODE}": 0}, mode=MODE).resolved_config,
+              PREFIX_KEY + "camera_fov": 5, PREFIX_KEY + "camera_raise": 0., PREFIX_KEY + "camera_depth": 0.,
+              PREFIX_KEY + "camera_shift": 0.}
     surfaces = []
 
     def factory(controller):

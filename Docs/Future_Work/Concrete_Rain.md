@@ -21,27 +21,41 @@ guardrails, and a later section on Vulkan-native construction and a bounded 360-
 
 ## Scope and status
 
-**Status:** queued after Melt Pool ([New modes](../Tasks/NewModes.md), step 12 of `Current_Plan.md`), built lab-first (§7.0) on the shared 3D primitives of §6. This document records the visual target, likely shared architecture and the guardrails for future admission.
+**Status:** the first new mode, before Melt Pool (operator, 22 Dec; [New modes](../Tasks/NewModes.md), step 12 of
+`Current_Plan.md`), built lab-first (§7.0) on the shared 3D primitives of §6. This document records the visual target,
+likely shared architecture and the guardrails for future admission.
 
-**Reference image:** `references/Low and High Reactivity Concrete Rain Comparison.png` (operator-owned local reference; intentionally omitted from GODZIP payloads). The left panel is the low-reactivity target and the right panel is the high-reactivity target.
+**Reference image:** `references/Low and High Reactivity Concrete Rain Comparison.png` (operator-owned local reference;
+intentionally omitted from GODZIP payloads). The left panel is the low-reactivity target and the right panel is the
+high-reactivity target.
 
 ---
 
 ## 1. Concept
 
-A low-angle night street/pavement Visualizer built around **wet concrete, puddles, raindrop impacts and reflected city lights**. The same authored street, curb, wall, bokeh lights and camera remain stable while music changes the rain field. Quiet passages read as sparse drizzle with isolated rings and comparatively stable reflections; strong passages read as denser impact bursts, overlapping ripples, taller splash crowns, more airborne droplets and visibly disturbed reflections.
+A low-angle night street/pavement Visualizer built around **wet concrete, puddles, raindrop impacts and reflected city
+lights**. The same authored street, curb, wall, bokeh lights and camera remain stable while music changes the rain
+field. Quiet passages read as sparse drizzle with isolated rings and comparatively stable reflections; strong passages
+read as denser impact bursts, overlapping ripples, taller splash crowns, more airborne droplets and visibly disturbed
+reflections.
 
-The goal is not generic “rain particles everywhere” but a scene that reads as **music changing the pavement’s water behaviour** while preserving the environment.
+The goal is not generic “rain particles everywhere” but a scene that reads as **music changing the pavement’s water
+behaviour** while preserving the environment.
 
-Success: the viewer can compare two moments in a song and read the same street with low vs high rain response, just as in the supplied reference.
+Success: the viewer can compare two moments in a song and read the same street with low vs high rain response, just as
+in the supplied reference.
 
 ## 2. Visual contract
 
-- Same authored camera, pavement geometry, curb/wall silhouette, background buildings and light placements across reactivity states.
+- Same authored camera, pavement geometry, curb/wall silhouette, background buildings and light placements across
+  reactivity states.
 - Low react: steady drizzle, shallow isolated ripple rings, restrained splash height, reflections remain coherent.
-- High react: denser/taller impact bursts, many overlapping/interfering rings, more splash crowns and droplets, stronger reflection distortion and more animated surface breakup.
-- Reflective/wet look must come primarily from a **shared wet-surface/reflection substrate**, not a painted trick that collapses when the camera or density changes.
-- Preserve the dark nocturne look and the warm/cool reflected light mix; do not flood the scene with daylight or flatten the blacks.
+- High react: denser/taller impact bursts, many overlapping/interfering rings, more splash crowns and droplets, stronger
+  reflection distortion and more animated surface breakup.
+- Reflective/wet look must come primarily from a **shared wet-surface/reflection substrate**, not a painted trick that
+  collapses when the camera or density changes.
+- Preserve the dark nocturne look and the warm/cool reflected light mix; do not flood the scene with daylight or flatten
+  the blacks.
 
 ## 3. Reactivity
 
@@ -51,7 +65,8 @@ Reactivity should separate several visible axes instead of only scaling one spaw
 - **Impact energy:** crown height, droplet rebound, and ring prominence.
 - **Ripple complexity:** isolated rings at low react; interference patterns at high react.
 - **Reflection disturbance:** more wavering/broken reflections under stronger passages.
-- **Burst response:** transients may briefly increase local impact clusters or splash energy without permanently changing the scene.
+- **Burst response:** transients may briefly increase local impact clusters or splash energy without permanently
+  changing the scene.
 
 Do not let reactivity teleport the camera, change environment geometry, or radically recompose the shot.
 
@@ -59,7 +74,8 @@ Do not let reactivity teleport the camera, change environment geometry, or radic
 
 Promote only through reusable substrate work, not a one-off mode-private renderer:
 
-1. **Wet-surface / puddle substrate**
+1. **Wet-surface / puddle substrate** (first built with Waveform's [Rain-Slick
+   Floor](../Tasks/Design/N4_d_Receivers.md#rain-slick-floor), designed for this street)
    - shallow water-sheet/puddle mask semantics over authored ground geometry;
    - coherent roughness/specular/reflection treatment;
    - optional thickness/distortion logic for puddled regions.
@@ -69,7 +85,9 @@ Promote only through reusable substrate work, not a one-off mode-private rendere
    - local impact records driving rings, crowns and secondary droplets;
    - density and energy controls that remain count-bounded.
 
-3. **Ripple / crown primitives**
+3. **Ripple / crown primitives** ([N6.1](../Tasks/Design/N6_1_Surface.md#rainfall-echo) owns them)
+   - **Splashes vary and are soft** (operator, 22 Dec: "We want more variation and less sharpness to the splashes though
+     than in the mocks"). The mocks' crowns are one crisp crown stamped at several sizes: do not copy them.
    - expanding ring wavefronts with interference/overlap behaviour;
    - crown/splash primitives that can scale from drizzle to burst without requiring fluid simulation.
 
@@ -100,7 +118,7 @@ Promote only through reusable substrate work, not a one-off mode-private rendere
 
 ## 7. Post-flip Vulkan-native construction and camera proof (operator, 23 Nov 2026)
 
-**Second new Vulkan-native Visualizer after Reactive Liquid / Audio Melt Pool.** The scene is eligible to require
+**First new Vulkan-native Visualizer** (operator, 22 Dec). The scene is eligible to require
 `VK_EXT_mesh_shader`; there is no requirement to construct or visually match a legacy OpenGL or mesh-free twin.
 Only the selected Visualizer mode is unavailable when the required capability is absent; the OpenGL fallback and
 existing accepted modes continue to work. The raw Vulkan pass lives in the shared native core N6.7, not a private

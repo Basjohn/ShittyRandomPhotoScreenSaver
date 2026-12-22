@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 83  # depth-only targets, comparing samplers and a pass's depth bias (N4.h's shadow map, 21 Dec).
+EXPECTED_ABI = 85  # a scaled scene target is allocated at its exact size (DLSS broke on inputs with a base, 22 Dec).
 HOST_KINDS = ("window", "hidden")
 
 

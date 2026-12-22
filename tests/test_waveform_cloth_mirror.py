@@ -1,4 +1,5 @@
-"""Waveform's reflective floor shows the ribbons' cloth itself, and costs nothing where there is no cloth or no reflection.
+"""Waveform's Reflection Style: its floor shows the ribbons as light drawn out, as their picture, or as pools
+over faint columns, and draws nothing for a reflection it does not show.
 Values are test-owned, never a preset's."""
 from __future__ import annotations
 
@@ -23,26 +24,30 @@ _SCENE = {"material_strand_body": (1., 1.), "material_strands": (40, 40), "mater
           "bead_enabled": False, "bloom": (0., 0.), "key_enabled": True, "key_light": 3., "key_shadow": 0.}
 
 
-def _scene(cloth, reflection):
+def _scene(cloth, reflection, style="Mirror"):
     snapshot = _snapshot()
     scene = snapshot.logical.mode_state.scene
     return _snapshot(material=replace(scene.material, strand_body=cloth), cloth=cloth > 0.,
-                     floor=replace(scene.floor, reflection=reflection, reflects=reflection > 0.))
+                     floor=replace(scene.floor, reflection=reflection, reflects=reflection > 0., style=style))
 
 
-@pytest.mark.parametrize("cloth, reflection, shown", [(1., 4., True), (.4, .2, True), (0., 4., False), (1., 0., False)])
-def test_the_mirror_is_drawn_only_for_cloth_on_a_floor_that_reflects(cloth, reflection, shown):
+@pytest.mark.parametrize("style", ["Streaks", "Mirror", "Soft Mirror", "Light Pools"])
+@pytest.mark.parametrize("cloth", [0., 1.])
+@pytest.mark.parametrize("reflection", [0., 4.])
+def test_a_floor_that_reflects_draws_what_its_style_shows(style, cloth, reflection):
     from core.visualizer_engine.waveform_native_schema import member_name, project
     from rendering.quick.visualizer import native_route as route
 
-    snapshot = _scene(cloth, reflection)
+    shown = reflection > 0. and style != "Streaks"
+    snapshot = _scene(cloth, reflection, style)
     values = route.waveform_settings_values(snapshot, _SIZE)
     sizes = route.waveform_sizes(snapshot, _SIZE)
     assert (values["cloth_mirror_draws"] > 0., values["cloth_picture_draws"] > 0.) == (shown, shown)
+    assert (values["ribbon_mirror_draws"] > 0.) is (reflection > 0. and style in ("Streaks", "Light Pools"))
     for target in (route.WAVEFORM_CLOTH_SHEETS, route.WAVEFORM_CLOTH_MIRROR):
         assert (sizes[target] != (1, 1)) is shown
     assert values[member_name("cloth_mirror", "uViewport")] == [float(v) for v in sizes[route.WAVEFORM_CLOTH_MIRROR]]
-    assert (project(snapshot.logical)[member_name("floor", "uReflectionLook")][3] > 0.) is shown
+    assert (project(snapshot.logical)[member_name("floor", "uMirror")][0] > 0.) is shown
 
 
 @pytest.mark.parametrize("reflects", [True, False])
@@ -52,7 +57,7 @@ def test_a_floor_that_reflects_nothing_draws_nothing_for_a_reflection(reflects):
     from rendering.quick.visualizer import native_route as route
 
     tall = (1600, 2160)                 # past the height where the reflection has a pass of its own
-    snapshot = _scene(1., 4. if reflects else 0.)
+    snapshot = _scene(1., 4. if reflects else 0., "Streaks")
     values, sizes = route.waveform_settings_values(snapshot, tall), route.waveform_sizes(snapshot, tall)
     drawn = [values[key] > 0. for key in ("ribbon_mirror_draws", "sky_mirror_draws", "floor_prepass_draws",
                                           "medium_mirror_groups_x", "integrate_mirror_groups_y")]
@@ -64,12 +69,11 @@ def test_a_floor_that_reflects_nothing_draws_nothing_for_a_reflection(reflects):
     assert (sizes["fog_volume_mirror"] != (1, 1, 1)) is reflects
 
 
-def _cloth_alone(**lit):
-    """Whole cloth on a polished floor and nothing else that shines, but what ``lit`` puts back."""
+def _picture_alone(**lit):
+    """The ribbons' picture on a polished floor and nothing else that shines, but what ``lit`` puts back."""
     snapshot = _scene(1., 4.)
     state = snapshot.logical.mode_state
-    alone = {"fog": None, "strays": None, "sparks": None, "bead": replace(state.scene.bead, enabled=False),
-             "cloth_alone": True}
+    alone = {"fog": None, "strays": None, "sparks": None, "bead": replace(state.scene.bead, enabled=False)}
     state = replace(state, beads=lit.pop("beads", b""), scene=replace(state.scene, **{**alone, **lit}))
     return SimpleNamespace(logical=SimpleNamespace(mode_state=state, mode_id="waveform_ribbon"), presentation=None)
 
@@ -80,13 +84,12 @@ def _lit_again():
     from core.waveform_ribbon_beads import STRIDE as BEAD_STRIDE
 
     return {"mist": {"fog": Fog()}, "sparks": {"sparks": Recipe().sparks}, "strands": {"strays": RibbonStrays()},
-            "a bead": {"bead": BeadLook(enabled=True)}, "a bead fading out": {"beads": bytes(4*BEAD_STRIDE)},
-            "ribbons of light": {"cloth_alone": False}}
+            "a bead": {"bead": BeadLook(enabled=True)}, "a bead fading out": {"beads": bytes(4*BEAD_STRIDE)}}
 
 
 @pytest.mark.parametrize("size, inline", [((800, 450), 0.), ((1600, 2160), 2.)])
-def test_a_floor_under_cloth_alone_works_out_no_reflected_light(size, inline):
-    """The cloth has a mirror image of its own; the reflected light was black and cost half of the frame at 4K."""
+def test_a_picture_alone_works_out_no_reflected_light(size, inline):
+    """The ribbons are in the picture; the reflected light was black and cost half of the frame at 4K."""
     from core.visualizer_engine.waveform_native_schema import member_name
     from rendering.quick.visualizer import native_route as route
 
@@ -95,11 +98,11 @@ def test_a_floor_under_cloth_alone_works_out_no_reflected_light(size, inline):
         return (values[member_name("floor", "uSpecMode")], values["ribbon_mirror_draws"] > 0.,
                 values["cloth_mirror_draws"] > 0., sizes[route.WAVEFORM_REFLECTION] != (1, 1))
 
-    alone = _cloth_alone()
+    alone = _picture_alone()
     assert drawn(alone) == (3., False, True, False)
     assert route.waveform_settings_values(alone, size)["floor_prepass_draws"] == 0.
     for what, lit in _lit_again().items():       # any light of its own brings the reflection back
-        assert drawn(_cloth_alone(**lit)) == (inline, True, True, True), what
+        assert drawn(_picture_alone(**lit)) == (inline, False, True, True), what     # and never the ribbons a second time
 
 
 def test_music_passing_through_a_quiet_end_of_zero_resizes_nothing():
@@ -141,8 +144,11 @@ def test_a_polished_floor_shows_a_picture_of_the_cloth(native_core):
         return np.asarray(rows)[..., :3].reshape(_SIZE[1], _SIZE[0], 3).astype(int)
 
     try:
-        dull, polished = drawn(1, floor_reflection=(0., 0.)), drawn(2, floor_reflection=(8., 8.))
-        soft = drawn(3, floor_reflection=(8., 8.), floor_streak=(1., 1.))
+        dull, polished = drawn(1, floor_reflection=(0., 0.)), drawn(2, floor_reflection=(8., 8.), floor_style="Mirror")
+        spread = {style: drawn(3+i, floor_reflection=(8., 8.), floor_streak=(1., 1.), floor_style=style)
+                  for i, style in enumerate(("Mirror", "Soft Mirror", "Light Pools"))}
+        behind = [drawn(6+i, floor_reflection=(reflection,)*2, floor_streak=(1., 1.), floor_style=style, turn=np.pi)
+                  for i, (reflection, style) in enumerate(((0., "Mirror"), (8., "Mirror"), (8., "Soft Mirror")))]
     finally:
         capture.close()
     moved = (polished-dull).sum(-1)
@@ -152,10 +158,14 @@ def test_a_polished_floor_shows_a_picture_of_the_cloth(native_core):
     # A picture, not a glow: cloth darker than the floor darkens it (reflected light alone can only add).
     assert (moved[changed] < 0).mean() > .5
 
-    def edges(image):
-        return float((np.diff((image-dull).sum(-1), axis=1).astype(float)**2).sum())
+    def edges(image, floor=dull):
+        return float((np.diff((image-floor).sum(-1), axis=1).astype(float)**2).sum())
 
-    assert edges(soft) < .7*edges(polished)                                    # Streak Length softens it
+    assert (spread["Mirror"] == polished).all()                                # a Mirror stays crisp at any spread,
+    for style in ("Soft Mirror", "Light Pools"):                               # and the other two soften it.
+        assert edges(spread[style]) < .7*edges(polished), style
+    dull, crisp, soft = behind                                                 # So it is from behind the ribbons too.
+    assert edges(crisp, dull) > 0. and edges(soft, dull) < .7*edges(crisp, dull)
 
 
 def _compiled(**settings):
@@ -168,10 +178,38 @@ def _compiled(**settings):
     return CompiledWaveformSettings(values).base
 
 
-@pytest.mark.parametrize("body, alone", [([1., 1.], True), ([0., 1.], False), ([1., .5], False), ([0., 0.], False)])
-def test_only_cloth_whole_at_both_ends_stands_alone(body, alone):
-    """Cloth that is part light at either end of the music sends light of its own to the floor."""
-    assert _compiled(material_strand_body=body).cloth_alone is alone
+@pytest.mark.parametrize("style, light", [("Streaks", True), ("Mirror", False), ("Light Pools", True)])
+def test_cloth_drawn_out_into_columns_is_light(style, light):
+    """Cloth holds its light back for its picture; Streaks draws no picture, so there it shines like any ribbon."""
+    from core.visualizer_engine.waveform_native_schema import member_name, project
+
+    sent = project(_scene(1., 4., style).logical)
+    assert sent[member_name("ribbon", "uWeave")][0] == 1.
+    assert (sent[member_name("ribbon_mirror", "uWeave")][0] == 0.) is light
+
+
+def _mirror_member(style, spread, passage):
+    """``uMirror`` with Reflection Spread ``spread`` (its quiet and loud end) at one moment of the music."""
+    from rendering.quick.scene3d.waveform_plan import mirror_values
+    from tests.test_waveform_pulse_rim import _settled, _state
+
+    values, configuration, _model, snapshot = _settled(floor_reflection=[4., 4.], floor_style=style, floor_streak=spread)
+    return mirror_values(_state(values, configuration, replace(snapshot, passage=passage)).scene)[1]
+
+
+@pytest.mark.parametrize("spread", [[.1, .9], [.9, .1]])
+def test_the_music_swells_light_pools_and_never_slides_them(spread):
+    """Their cells were laid out by the radius of the moment, so every lamp moved over the floor as it grew."""
+    (_s, first, small), (_t, second, large) = (_mirror_member("Light Pools", spread, passage) for passage in (0., 1.))
+    assert small != large
+    assert first == second == pytest.approx(max(small, large))
+
+
+def test_a_soft_mirror_the_music_takes_to_no_spread_is_still_one():
+    """Its tone was chosen by its softness, so the picture's brightness stepped as the spread left 0."""
+    soft = [_mirror_member("Soft Mirror", [0., .8], passage)[1] for passage in (0., .5)]
+    assert soft[0] == 0. < soft[1]
+    assert _mirror_member("Mirror", [0., .8], .5)[1] < 0.
 
 
 def test_fold_shade_reaches_the_shadow():
