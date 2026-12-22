@@ -16,6 +16,7 @@ from core.logging.logger import get_logger
 from ui.appearance_theme import AppearanceTheme, appearance_to_payload
 from ui.studio.appearance.bridge import AppearanceBridge
 from ui.studio.appearance.draft import NAME, DraftFields, DraftStore, draft_theme
+from ui.studio.appearance.locator import Locator
 from ui.studio.appearance.own_styles import OwnStyle
 from ui.studio.appearance.preview_link import PreviewFrame, PreviewLink, end_all
 from ui.studio.appearance.preview_views import preview_view
@@ -26,12 +27,11 @@ logger = get_logger(__name__)
 
 
 class StageImages(QQuickImageProvider):
-    """The stage's frames for QML (``image://themestage/<number>``): the newest, and the one it replaces."""
+    """Pictures the stage draws, for QML (``image://<provider>/<number>``): the newest, and the one it replaces."""
 
-    provider_id = "themestage"
-
-    def __init__(self) -> None:
+    def __init__(self, provider_id: str) -> None:
         super().__init__(QQuickImageProvider.ImageType.Image)
+        self.provider_id = provider_id
         self._images: dict[str, QImage] = {}
         self._count = 0
 
@@ -60,7 +60,8 @@ class AppearanceController(EditorController):
         self.styles = styles or {}
         self._make_link = make_link
         self.link: PreviewLink | None = None
-        self.images = StageImages()
+        self.images = StageImages("themestage")             # the preview's frames
+        self.lights = StageImages("themelight")             # what shows a part on them (``locator``)
         self._stage: tuple[int, int, float] | None = None
         self._shown_key = ""
         self._sent: dict[str, Any] | None = None            # the draft's values as the preview was last given them
@@ -79,6 +80,7 @@ class AppearanceController(EditorController):
     # the session -----------------------------------------------------------------------------------------------------------
     def _build_session(self) -> None:
         self.session = StudioEditSession(DraftFields(), DraftStore(self._theme))
+        self.locator = Locator(self)
         self.bridge = AppearanceBridge(self)
 
     def _start_work(self) -> None:
@@ -106,6 +108,7 @@ class AppearanceController(EditorController):
             return
         self._sent = dict(values)
         self.link.set_theme(self._payload)
+        self.locator.on_changed()
 
     def _payload(self) -> dict[str, Any]:
         return appearance_to_payload(self.draft())
@@ -114,6 +117,7 @@ class AppearanceController(EditorController):
     def _start_preview(self) -> None:
         link = self._make_link()
         link.frame.connect(self._on_frame_arrived)
+        link.found.connect(self.locator.on_found)
         link.refused.connect(self._on_refused)
         link.lost.connect(self._on_lost)
         self.link = link
@@ -137,9 +141,22 @@ class AppearanceController(EditorController):
         self._stage = (int(width), int(height), float(dpr))
         self.show_view()
 
-    def _key(self) -> str:
-        bridge = self.bridge
-        return f"{bridge.workspace_id}/{bridge.page_id}/{bridge.backdrop_id}"
+    @property
+    def stage(self) -> tuple[int, int, float] | None:
+        """The stage's device pixels and their ratio."""
+        return self._stage
+
+    @property
+    def shown_key(self) -> str:
+        """``view_key`` of the picture on the stage ("" before the first)."""
+        return self._shown_key
+
+    def view_key(self, view: str, page: str) -> str:
+        return f"{view}/{page}/{self.bridge.backdrop_id}"
+
+    def wanted_key(self) -> str:
+        """``view_key`` of what the bridge says the stage shows."""
+        return self.view_key(self.bridge.workspace_id, self.bridge.page_id)
 
     def show_view(self) -> None:
         """Ask for what the bridge says the stage shows, at the stage's size."""
@@ -150,21 +167,23 @@ class AppearanceController(EditorController):
         bridge = self.bridge
         self.link.open_view(view=bridge.workspace_id, page=bridge.page_id, width=width, height=height, dpr=dpr,
                             backdrop=bridge.backdrop_id)
-        if self._key() != self._shown_key:
+        self.locator.on_changed()
+        if self.wanted_key() != self._shown_key:
             bridge.set_stage(busy="Preparing the preview…")
 
     def _on_frame_arrived(self, frame: PreviewFrame) -> None:
         if self.state not in ("opening", "presented"):
             return
         request = frame.request
-        key = f"{request.view}/{request.page}/{request.backdrop}"
+        key = f"{request.view}/{request.page}/{request.backdrop}"           # as ``view_key``
         self.bridge.show_frame({
             "source": self.images.publish(frame.image), "key": key,
             "pixelWidth": request.width, "pixelHeight": request.height,
             "width": request.width / request.dpr, "height": request.height / request.dpr})
         self._shown_key = key
-        if key == self._key():
+        if key == self.wanted_key():
             self.bridge.set_stage()
+            self.locator.on_shown(key)
             self.content_drawn()
 
     def _on_refused(self, reason: str) -> None:
@@ -183,13 +202,14 @@ class AppearanceController(EditorController):
                 self._fail(f"Its preview did not start ({reason}).")
             return
         self._shown_key = ""
+        self.locator.set_picking(False)
         self.bridge.set_stage(stopped="The preview stopped. Your edits are safe.")
 
     def _let_go_of_link(self) -> PreviewLink | None:
         link, self.link = self.link, None
         if link is not None:
-            self._disconnect(((link.frame, self._on_frame_arrived), (link.refused, self._on_refused),
-                              (link.lost, self._on_lost)))
+            self._disconnect(((link.frame, self._on_frame_arrived), (link.found, self.locator.on_found),
+                              (link.refused, self._on_refused), (link.lost, self._on_lost)))
         return link
 
     # the end ---------------------------------------------------------------------------------------------------------------------

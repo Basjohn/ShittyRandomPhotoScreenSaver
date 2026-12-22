@@ -34,7 +34,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
     from PySide6.QtCore import QObject, QTimer
     from PySide6.QtNetwork import QLocalSocket
 
-    from ui.studio.appearance.preview_protocol import FrameNotice, Unpacker, ViewRequest, pack
+    from ui.studio.appearance.preview_protocol import Finding, FrameNotice, Search, Unpacker, ViewRequest, pack
     from ui.studio.appearance.preview_views import DISPLAY, VIEWS, preview_view
 
     class PreviewHost(QObject):
@@ -59,6 +59,15 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             self._next = QTimer(self)
             self._next.setSingleShot(True)
             self._next.timeout.connect(self._draw)
+            # What the Studio wants to know of the settled picture, its work so far (``preview_search``: a picture a turn),
+            # and the answer until the block is free.
+            self._search: Search | None = None
+            self._work: Any = None
+            self._answer: tuple[Finding, bytes] | None = None
+            self._search_turn = QTimer(self)
+            self._search_turn.setSingleShot(True)
+            self._search_turn.setInterval(0)
+            self._search_turn.timeout.connect(self._search_on)
             # The surface not asked for yet, made in steps once the asked one stands still: opening it is then quick.
             self._ahead: list[tuple[Any, Any]] = []
             self._ahead_turn = QTimer(self)
@@ -88,6 +97,13 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             elif op == "theme":
                 self._theme, self._revision = message["theme"], int(message["revision"])
                 self._change()
+            elif op == "search":
+                self._drop_search()
+                self._search = Search.from_message(message)
+                self._schedule()
+            elif op == "rest":
+                self._drop_search()
+                self._schedule()
             elif op == "taken":
                 self._waiting = False
                 self._schedule()
@@ -97,6 +113,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                 raise RuntimeError(f"the Theme Studio said {op!r}")
 
         def _change(self) -> None:
+            self._leave_work()                              # it looked at another picture: it starts again on this one
             self._due = True
             self._changed_at = time.monotonic()
             self._schedule()
@@ -108,6 +125,12 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                 self._next.start(0)
             elif not self._settled():
                 self._next.start(SETTLE_STEP_MS)
+            elif self._answer is not None:
+                self._give_answer()
+            elif self._search is not None:
+                self._search_turn.start()
+            elif self._ahead:
+                self._ahead_turn.start()
 
         def _on_disconnected(self) -> None:
             self._quit()
@@ -117,6 +140,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
 
             self._next.stop()
             self._ahead_turn.stop()
+            self._drop_search()
             self._request = None
             for surface in self._surfaces.values():
                 try:
@@ -169,13 +193,93 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                 logger.info("%s surface built in %.0f ms", owner, (time.perf_counter() - began) * 1000.0)
             return surface
 
+        # searching -----------------------------------------------------------------------------------------------------
+        def _drop_search(self) -> None:
+            self._search = None
+            self._leave_work()
+
+        def _leave_work(self) -> None:
+            self._search_turn.stop()
+            self._answer = None
+            work, self._work = self._work, None
+            if work is not None:
+                work.close()
+
+        def _draw_values(self, request: ViewRequest, values: Mapping[str, Any]) -> Any:
+            """The pixels of ``request`` with ``values`` in place of the draft's (``preview_search.Draw``)."""
+            import numpy as np
+
+            from ui.studio.appearance.draft import draft_theme
+
+            owner = preview_view(request.view).owner
+            surface = self._built(owner)
+            surface.apply_theme(draft_theme(values, "searched"))
+            self._drawn_theme[owner] = -1                   # the next frame of it is drawn with the draft again
+            surface.show_page(request)
+            yield
+            image = surface.frame(request)
+            return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).copy()
+
+        def _start_search(self, search: Search) -> Any:
+            from ui.appearance_theme import appearance_from_payload
+            from ui.studio.appearance.draft import draft_values
+            from ui.studio.appearance.parts import PARTS
+            from ui.studio.appearance.preview_search import find_parts, map_parts
+
+            request, values = self._request, draft_values(appearance_from_payload(self._theme))
+            shown = preview_view(request.view)
+            if not search.parts:
+                return map_parts(self._draw_values, request, values, shown.scope)
+            scope = PARTS[search.parts[0]].scope
+            requests = [request, *(replace(request, view=view.view_id, page=page.page_id)
+                                   for view in sorted(VIEWS, key=lambda view: view is not shown) for page in view.pages
+                                   if view.scope == scope and (view.view_id, page.page_id) != (request.view, request.page))]
+            return find_parts(self._draw_values, requests if shown.scope == scope else requests[1:], values, search.parts,
+                              on_stage=request)
+
+        def _search_on(self) -> None:
+            search, request = self._search, self._request
+            if search is None or self._due or not self._settled():
+                return                                      # the settled frame of what came between starts it again
+            try:
+                if self._work is None:
+                    self._work = self._start_search(search)
+                next(self._work)
+            except StopIteration as done:
+                first, second = done.value
+                if search.parts:                            # (request, mask)
+                    found, labels, parts = first, second, search.parts
+                else:                                       # (labels, keys)
+                    found, labels, parts = request, first, second
+            except Exception:
+                logger.exception("the search failed")
+                found, labels, parts = None, None, ()
+            else:
+                self._search_turn.start()
+                return
+            self._search = self._work = None
+            view, page = (found.view, found.page) if found is not None else ("", "")
+            self._answer = (Finding(search.ticket, request.serial, self._revision, view, page, request.width,
+                                    request.height, tuple(parts)), b"" if labels is None else labels.astype("u1").tobytes())
+            self._schedule()
+
+        def _give_answer(self) -> None:
+            (finding, labels), self._answer = self._answer, None
+            if finding.size > self._memory.size:
+                logger.warning("an answer of %d bytes does not fit the block of %d", finding.size, self._memory.size)
+                return
+            self._memory.buf[:finding.size] = labels
+            self._waiting = True
+            self._say(finding.to_message())
+            self._surface(self._request)                    # the draft and its page again: what comes next is an edit of it
+
+        # ahead of requests -----------------------------------------------------------------------------------------------
         def _plan_ahead(self) -> None:
             """The asked view stands still: a surface no view was asked of yet is built and opened on its first page, at this
             stage's size. Once a process, in steps; a request comes before the next one."""
             if not self._planned:
                 self._planned = True
                 self._ahead = [(step, view) for view in VIEWS for step in (self._build_ahead, self._open_ahead)]
-            self._ahead_turn.start()
 
         def _build_ahead(self, view: Any) -> None:
             self._built(view.owner)
@@ -185,16 +289,15 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                 self._surface(replace(self._request, view=view.view_id, page=view.pages[0].page_id))
 
         def _work_ahead(self) -> None:
-            if not self._ahead or self._due or self._changed_at != 0.0:
-                return                                      # the settled frame of what came between starts it again
+            if not self._ahead or self._due or not self._settled() or self._search is not None:
+                return                                      # once what came between is done with, it goes on
             step, view = self._ahead.pop(0)
             try:
                 step(view)
             except Exception:
                 logger.exception("the %s preview could not be made ahead of its request", view.view_id)
                 self._ahead.clear()                         # the request itself will say what is wrong
-            if self._ahead:
-                self._ahead_turn.start()
+            self._schedule()
 
         def _settled(self) -> bool:
             return self._changed_at == 0.0
@@ -213,6 +316,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
                 logger.exception("the %s preview failed", request.view)
                 self._changed_at = 0.0
                 self._say({"op": "failed", "reason": f"{type(error).__name__}: {error}"})
+                self._schedule()                            # a search that waits for this picture gets its answer
                 return
             notice = FrameNotice(request.serial, revision, image.width(), image.height(), False)
             if notice.size > memory.size:

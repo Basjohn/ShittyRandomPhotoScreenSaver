@@ -6,7 +6,8 @@ there. The preview process writes the next one only after the Studio has said it
 is enough and the preview never runs ahead of the window.
 
 Studio to preview: ``memory`` (the block's name and size), ``view`` (a ``ViewRequest``), ``theme`` (a revision and a
-theme document), ``taken``, ``quit``. Preview to Studio: ``ready``, ``frame`` (a ``FrameNotice``), ``failed`` (a reason).
+theme document), ``search`` (a ``Search``), ``rest`` (no search any more), ``taken``, ``quit``. Preview to Studio:
+``ready``, ``frame`` (a ``FrameNotice``), ``found`` (a ``Finding``), ``failed`` (a reason).
 """
 from __future__ import annotations
 
@@ -125,4 +126,63 @@ class FrameNotice:
                    _whole(message.get("height"), "height", 1, MOST_PIXELS), bool(message.get("settled")))
 
 
-__all__ = ["FrameNotice", "MOST_PIXELS", "ProtocolError", "Unpacker", "ViewRequest", "pack"]
+def _words(value: Any, name: str) -> tuple[str, ...]:
+    if not isinstance(value, (list, tuple)) or not all(isinstance(word, str) for word in value):
+        raise ProtocolError(f"{name} is not a list of words")
+    return tuple(value)
+
+
+@dataclass(frozen=True, slots=True)
+class Search:
+    """What the Studio wants to know about the picture on the stage: where ``parts`` of the theme are in it, or without
+    any, whose every pixel is."""
+
+    ticket: int
+    parts: tuple[str, ...] = ()
+
+    def to_message(self) -> dict[str, Any]:
+        return {"op": "search", **asdict(self)}
+
+    @classmethod
+    def from_message(cls, message: Mapping[str, Any]) -> "Search":
+        return cls(_whole(message.get("ticket"), "ticket", 0, 2**53), _words(message.get("parts"), "parts"))
+
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    """The answer to a search lies in the block, a byte a pixel: 0, or n for ``parts[n - 1]`` (for a search of parts 1,
+    whichever it is). ``view`` and ``page``: the picture it is about, the stage's or, where that shows nothing of the
+    parts, another; "" when none does, and then nothing lies there."""
+
+    ticket: int
+    serial: int
+    revision: int
+    view: str
+    page: str
+    width: int
+    height: int
+    parts: tuple[str, ...]
+
+    @property
+    def size(self) -> int:
+        return self.width * self.height if self.page else 0
+
+    def to_message(self) -> dict[str, Any]:
+        return {"op": "found", **asdict(self)}
+
+    @classmethod
+    def from_message(cls, message: Mapping[str, Any]) -> "Finding":
+        view, page = message.get("view"), message.get("page")
+        try:
+            known = page == "" or preview_view(str(view)).page(str(page)) is not None
+        except ValueError:
+            known = False
+        if not known:
+            raise ProtocolError(f"found something on {view!r}, {page!r}")
+        return cls(_whole(message.get("ticket"), "ticket", 0, 2**53), _whole(message.get("serial"), "serial", 0, 2**53),
+                   _whole(message.get("revision"), "revision", 0, 2**53), str(view), str(page),
+                   _whole(message.get("width"), "width", 1, MOST_PIXELS),
+                   _whole(message.get("height"), "height", 1, MOST_PIXELS), _words(message.get("parts"), "parts"))
+
+
+__all__ = ["Finding", "FrameNotice", "MOST_PIXELS", "ProtocolError", "Search", "Unpacker", "ViewRequest", "pack"]

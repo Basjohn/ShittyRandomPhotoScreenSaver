@@ -1229,8 +1229,10 @@ the endpoint, aspect, import and native compatibility contract. This changes no 
 
 Settings → Themes → OPEN STUDIO edits a whole Appearance Theme beside the product's own surfaces: the real Settings
 window and the real cards, drawn by a preview process with a private profile. It shares its window life with the
-Visualizer Studio and always returns to the same Settings page. Built so far: opening, the live stage and the return;
-editing follows. [Contract](Docs/Architecture/Settings_Theme_Architecture.md#theme-studio).
+Visualizer Studio and always returns to the same Settings page. Every part of the theme is edited in its side panel, one
+by one or a colour everywhere at once, and parts are found on the stage and shown there. The user's own Style Overrides
+are told, never taken into the theme. Saving follows.
+[Contract](Docs/Architecture/Settings_Theme_Architecture.md#theme-studio).
 
 ## Visualizer Studio
 

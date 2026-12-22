@@ -12,7 +12,7 @@ from ui.appearance_roles import WIDGET_ROLES
 from ui.appearance_theme import AppearanceTheme, SettingsScope, WidgetScope, appearance_from_payload, appearance_to_payload
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
 from ui.studio.appearance import draft as d
-from ui.studio.appearance.preview_protocol import FrameNotice, ProtocolError, Unpacker, ViewRequest, pack
+from ui.studio.appearance.preview_protocol import Finding, FrameNotice, ProtocolError, Search, Unpacker, ViewRequest, pack
 from ui.studio.appearance.preview_views import VIEWS
 from ui.studio.session import StudioEditSession
 from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
@@ -55,6 +55,24 @@ def test_a_view_request_and_a_frame_notice_arrive_as_they_were_sent():
             assert ViewRequest.from_message(request.to_message()) == request
     notice = FrameNotice(7, 3, 1441, 803, True)
     assert FrameNotice.from_message(notice.to_message()) == notice and notice.size == 1441 * 803 * 4
+
+
+def test_a_search_and_its_answer_arrive_as_they_were_sent():
+    for search in (Search(3), Search(4, ("widgets.colors.card.background",))):
+        assert Search.from_message(search.to_message()) == search
+    page = VIEWS[0].pages[0].page_id
+    finding = Finding(4, 7, 3, VIEWS[0].view_id, page, 1441, 803, ("a", "b"))
+    assert Finding.from_message(finding.to_message()) == finding and finding.size == 1441 * 803
+    nowhere = Finding(4, 7, 3, "", "", 1441, 803, ("a",))
+    assert Finding.from_message(nowhere.to_message()) == nowhere and nowhere.size == 0
+
+
+@pytest.mark.parametrize("wrong", [{"page": "nowhere"}, {"view": "somewhere"}, {"width": 0}, {"parts": "abc"}, {"parts": [1]},
+                                   {"ticket": -1}])
+def test_an_answer_about_nothing_known_is_refused(wrong):
+    finding = Finding(4, 7, 3, VIEWS[0].view_id, VIEWS[0].pages[0].page_id, 100, 80, ("a",))
+    with pytest.raises(ProtocolError):
+        Finding.from_message({**finding.to_message(), **wrong})
 
 
 @pytest.mark.parametrize("wrong", [{"view": "somewhere"}, {"page": "nowhere"}, {"width": 0}, {"height": 10**6}, {"dpr": 0.0},

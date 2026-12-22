@@ -30,6 +30,7 @@ class StandInLink(QObject):
 
     ready = Signal()
     frame = Signal(object)
+    found = Signal(object)
     refused = Signal(str)
     lost = Signal(str)
 
@@ -37,6 +38,8 @@ class StandInLink(QObject):
         super().__init__()
         self.asked: list[dict] = []
         self.payloads: list = []
+        self.searches: list[tuple] = []
+        self.stopped = 0
         self.started = self.closed = False
 
     def start(self) -> None:
@@ -47,6 +50,12 @@ class StandInLink(QObject):
 
     def set_theme(self, payload) -> None:
         self.payloads.append(payload)
+
+    def search(self, parts=()) -> None:
+        self.searches.append(tuple(parts))
+
+    def stop_searching(self) -> None:
+        self.stopped += 1
 
     def close(self) -> None:
         self.closed = True

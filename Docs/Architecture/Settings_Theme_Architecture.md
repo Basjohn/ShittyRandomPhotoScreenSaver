@@ -292,7 +292,7 @@ layered-window behaviour. Preserve Winlogon restrictions.
 
 ## Theme Studio
 
-**Opens and previews since 22 Dec 2026, `[~]` until accepted; editing follows** ([its
+**Opens, previews and edits since 22 Dec 2026, `[~]` until accepted; saving follows** ([its
 sheet](../Tasks/Design/Theme_Studio.md)). OPEN STUDIO on the Themes page opens it over the selected theme. Its window is
 any Studio's ([Visualizer Studio, module ownership](../Reference/Visualizer_Studio.md)); what is its own is
 `ui/studio/appearance/`.
@@ -322,6 +322,34 @@ with the same theme files, 99.7 % of the pixels lie within 8 levels of the real 
 light frosted one, and the content panel is off by less than 0.4 on average. Left out: Windows' grain (about 1.5
 levels) and its shadow around the window. An assumption, not a measurement: the blur is taken as 20 logical pixels, so
 it follows the display's scale; only 150 % was captured.
+
+**What is edited is the theme's own document, never what is seen.** `draft.py` holds every role a theme can hold, with
+None for what the theme leaves to its parent; `ui/studio/session.py` keeps the baseline, one live gesture and the undo
+steps, as for the Visualizer Studio. `parts.py` names and groups the roles from the product's own descriptors and
+resolves each (its own value, the nearest authored parent, the card's, the role's default) and says which. The side
+panel lists the parts (`inspector.py`) with one editor under them, built from the part's kind (`part_fields.py`): what
+the theme says itself, what it would inherit and what it opened with stand side by side, each one click away. Where the
+user's own Style Overrides stand over a part, the editor says so (`own_styles.py`); the preview draws the theme alone
+and an override is never written into it.
+
+**A colour can be changed everywhere at once** (`colour_sets.py`): the second list shows the distinct colours the theme
+itself says, each with its uses. A set is every authored value of one red, green and blue: colour roles, shadow colours,
+gradient stops, the material's tint. Each keeps its own opacity, any use can be left out, and the change is one step.
+
+**Parts are found on the stage by drawing it, for nothing states which role paints which pixel** (`preview_search.py`,
+in the preview process). For a map of a page every part that has a colour is given a code word and the page is drawn
+four times, each part in the plain colour of three of its word's bits: a pixel's four colours spell what paints it, and
+one that is nobody's (the photograph, several parts mixed) spells nothing. These four pictures are drawn without the
+window's material: under a dense one the composition below leaves the surfaces over it nothing to paint. To show where a
+chosen part is, whatever its kind, it is drawn unmistakably different; what changes is where it is, on this page or the
+next that shows it. Searches run in short turns, only while the stage stands still, and any request comes first. A map
+stays true while colours change, so it is made once a page and size until a part appears, goes or changes its shape
+(`locator.py`). `spotlight.py` lights what was found and dims the rest.
+
+**A theme edit restyles only what it changes.** Qt restyles a widget and everything in it for every `setStyleSheet`,
+even of the same text, so the product sets a sheet only when it differs (`ui/tabs/shared_styles.py::set_style_sheet`),
+and the preview keeps the pages it does not show outside the window: they take the newest theme when they are shown
+again.
 
 ## Proven Windows backdrop mapping
 

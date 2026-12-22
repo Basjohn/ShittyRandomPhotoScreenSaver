@@ -20,6 +20,7 @@ from ui.studio.editor_bridge import EditorBridge, attached
 PARTS_PANEL, COLOURS_PANEL = "parts", "colours"
 _SET_COLOUR = "set#rgb"
 _PALETTE_MOST = 14
+_NO_SPOT = {"source": "", "title": "", "passing": False}
 
 
 class AppearanceBridge(EditorBridge):
@@ -31,6 +32,7 @@ class AppearanceBridge(EditorBridge):
     panelChanged = Signal()             # which list, its filter, its search
     editorChanged = Signal()            # what is selected, and the shape of its controls
     originChanged = Signal()            # where the selected value comes from
+    spotChanged = Signal()              # finding parts on the stage: whether, what is lit
     revealed = Signal(str, int)         # NumberField's (no exact entry is opened from elsewhere here)
 
     def __init__(self, controller) -> None:
@@ -40,6 +42,8 @@ class AppearanceBridge(EditorBridge):
         self._frame: dict[str, Any] = {"source": ""}
         self._busy = ""
         self._stopped = ""
+        self._searching = ""
+        self._spot: dict[str, Any] = dict(_NO_SPOT)
         self._panel = PARTS_PANEL
         self.parts, self.colours = PartsPanel(controller.session, controller.styles), ColoursPanel(controller.session)
         self.parts.scope = preview_view(self._workspace).scope
@@ -340,6 +344,61 @@ class AppearanceBridge(EditorBridge):
         if (busy, stopped) != (self._busy, self._stopped):
             self._busy, self._stopped = busy, stopped
             self.stageChanged.emit()
+
+    # finding parts on it (``locator``) ---------------------------------------------------------------------------------------
+    #: What is lit: its picture ("" for nothing), the part's name where the pointer chose it, and whether it goes by itself.
+    spot = Property("QVariantMap", lambda self: self._spot, notify=spotChanged)
+    picking = Property(bool, lambda self: self._c.locator.picking, notify=spotChanged)
+    searching = Property(str, lambda self: self._searching, notify=stageChanged)
+
+    def show_spot(self, spot: dict[str, Any] | None = None) -> None:
+        self._spot = dict(spot or _NO_SPOT)
+        self.spotChanged.emit()
+
+    def set_searching(self, words: str) -> None:
+        if words != self._searching:
+            self._searching = words
+            self.stageChanged.emit()
+
+    def open_page(self, view_id: str, page_id: str) -> None:
+        if view_id == self._workspace:
+            self.setPage(page_id)
+        else:
+            self._pages[view_id] = page_id
+            self.setWorkspace(view_id)
+
+    @Slot(bool)
+    @attached
+    def setPicking(self, on: bool) -> None:
+        self._c.locator.set_picking(on)
+
+    @Slot(float, float)
+    @attached
+    def hoverStage(self, x: float, y: float) -> None:
+        self._c.locator.hover(x, y)
+
+    @Slot()
+    @attached
+    def leaveStage(self) -> None:
+        self._c.locator.leave()
+
+    @Slot(float, float)
+    @attached
+    def pickStage(self, x: float, y: float) -> None:
+        """A click on the stage while picking: the part there is the one to edit."""
+        part = self._c.locator.pick(x, y)
+        if part:
+            self.selectPart(part)
+
+    @Slot()
+    @attached
+    def showPlaces(self) -> None:
+        """Light what the editor edits: its part, or every place of its colour that an edit changes."""
+        if self._panel == PARTS_PANEL:
+            keys = [self.parts.selected] if self.parts.selected in PARTS else []
+        else:
+            keys = [use.part.key for use in self.colours.changed_uses()]
+        self._c.locator.show(tuple(dict.fromkeys(keys)))
 
     @Slot()
     @attached

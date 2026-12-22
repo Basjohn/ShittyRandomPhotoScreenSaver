@@ -80,6 +80,19 @@ class Preview:
         self.until(there)
         return self.frames[-1]
 
+    def search_for(self, *parts: str):
+        found: list = []
+        self.link.found.connect(found.append)
+        self.link.search(parts)
+        self.until(lambda: found)
+        self.link.found.disconnect(found.append)
+        return found[-1]
+
+    def search(self) -> tuple:
+        """The stage's map: labels and what they stand for."""
+        finding = self.search_for()
+        return finding.labels, finding.parts
+
     def restyle(self, payload: dict):
         revision = self.link._sent_revision
         self.link.set_theme(lambda: payload)
@@ -182,6 +195,49 @@ def test_settings_stands_on_the_photograph_which_is_blurred_only_behind_the_wind
 
     assert in_window(glass).mean() > in_window(dark).mean() + 10        # it lets the photograph through
     assert grain(glass) < 0.5 * grain(photograph)
+
+
+@pytest.mark.parametrize("view, page, part, colour", [
+    ("settings", "accessibility", "settings.colors.panel.subsection.surface", PINK),
+    ("cards", "everyday", "widgets.colors.card.background", PINK)])
+def test_a_map_names_the_part_that_paints_a_pixel_and_the_theme_is_drawn_again_after_it(preview, view, page, part, colour):
+    preview.restyle(a_theme(PINK, PINK))
+    before = preview.stage(view, page)
+    labels, parts = preview.search()
+    assert labels.shape == (before.image.height(), before.image.width()) and part in parts
+    pixels = np.frombuffer(before.image.constBits(), np.uint8).reshape(*labels.shape, 4)[:, :, :3].astype(float)
+    alike = pixels @ np.asarray(colour, float) / np.linalg.norm(colour) > 0.985 * np.linalg.norm(pixels, axis=2)
+    plain = alike & (np.linalg.norm(pixels, axis=2) > 40.0)
+    assert plain.sum() > 1000
+    assert (labels[plain] == parts.index(part) + 1).mean() > 0.9
+    drawn = len(preview.frames)
+    after = preview.restyle(a_theme(PINK, PINK))
+    assert len(preview.frames) > drawn and after.image == before.image
+
+
+def test_a_part_is_found_where_it_is_and_on_the_page_that_shows_it(preview):
+    preview.restyle(a_theme(PINK, PINK))
+    preview.stage("settings", "accessibility")
+    group = "settings.colors.panel.subsection.surface"
+    finding = preview.search_for(group)
+    assert (finding.view, finding.page) == ("settings", "accessibility") and finding.labels.mean() > 0.05
+    finding = preview.search_for("settings.colors.about.link.border")
+    assert (finding.view, finding.page) == ("settings", "about") and 0 < finding.labels.mean() < 0.1
+    finding = preview.search_for("widgets.colors.card.background")
+    assert finding.view == "cards" and finding.labels.any()
+
+
+def test_a_request_in_the_middle_of_a_search_comes_first_and_the_answer_is_about_what_is_then_shown(preview):
+    preview.restyle(a_theme(PINK, PINK))
+    preview.stage("settings", "accessibility")
+    preview.link.search(("settings.colors.popup.title.text",))          # looks through every page
+    began = time.monotonic()
+    frame = preview.stage("settings", "accessibility", (900, 700))
+    assert time.monotonic() - began < 8.0
+    assert frame.image == preview.stage("settings", "accessibility", (900, 700)).image
+    preview.link.stop_searching()
+    labels, _parts = preview.search()
+    assert labels.shape == (700, 900)
 
 
 def test_a_surface_not_on_the_stage_takes_the_newest_theme_when_it_is_shown_again(preview):

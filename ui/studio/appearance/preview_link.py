@@ -24,7 +24,9 @@ from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from core.logging.logger import get_logger
-from ui.studio.appearance.preview_protocol import FrameNotice, ProtocolError, Unpacker, ViewRequest, pack
+from ui.studio.appearance.preview_protocol import (
+    Finding, FrameNotice, ProtocolError, Search, Unpacker, ViewRequest, pack,
+)
 
 logger = get_logger(__name__)
 
@@ -75,6 +77,17 @@ class PreviewFrame:
     settled: bool
 
 
+@dataclass(frozen=True, slots=True)
+class PreviewFinding:
+    """What a search found: ``labels[y, x]`` is 0, or n for ``parts[n - 1]`` (a map), or 1 where the parts asked for are.
+    ``page`` is "" and ``labels`` None when no page shows them."""
+
+    view: str
+    page: str
+    labels: Any
+    parts: tuple[str, ...]
+
+
 class PreviewLink(QObject):
     """The preview process of one Studio."""
 
@@ -82,6 +95,8 @@ class PreviewLink(QObject):
     ready = Signal()
     #: A ``PreviewFrame``.
     frame = Signal(object)
+    #: A ``PreviewFinding``: the answer to ``search``.
+    found = Signal(object)
     #: The process lives but could not draw what it was asked for (its words).
     refused = Signal(str)
     #: The process did not start, ended or broke off (why). Nothing more comes from this link.
@@ -104,6 +119,8 @@ class PreviewLink(QObject):
         self._wanted: ViewRequest | None = None
         self._theme: Callable[[], dict[str, Any]] | None = None     # makes the newest document, not sent yet
         self._sent_revision = self._answered_revision = 0
+        self._search: Search | None = None                  # asked and not yet answered
+        self._searches = 0
         self._last_words: list[str] = []
         from ui.studio.worker_lifetime import WorkerTree
 
@@ -167,6 +184,23 @@ class PreviewLink(QObject):
         for it, so of a drag's many values only those that are drawn are ever built."""
         self._theme = payload
         self._send_theme()
+
+    def search(self, parts: tuple[str, ...] = ()) -> None:
+        """Find out where ``parts`` are in the picture on the stage, or without any whose every pixel is. ``found`` answers
+        the newest search, about the newest view and theme."""
+        self._searches += 1
+        self._search = Search(self._searches, tuple(parts))
+        self._send_search()
+
+    def stop_searching(self) -> None:
+        if self._search is not None:
+            self._search = None
+            if self._is_ready and not self._closed:
+                self._say({"op": "rest"})
+
+    def _send_search(self) -> None:
+        if self._search is not None and self._is_ready and not self._closed:
+            self._say(self._search.to_message())
 
     def _send_view(self) -> None:
         request = self._wanted
@@ -235,6 +269,9 @@ class PreviewLink(QObject):
             self.ready.emit()
             self._send_theme()
             self._send_view()
+            self._send_search()
+        elif op == "found":
+            self._take_finding(Finding.from_message(message))
         elif op == "frame":
             self._take_frame(FrameNotice.from_message(message))
         elif op == "failed":
@@ -264,6 +301,24 @@ class PreviewLink(QObject):
         self._answered(notice.revision)
         if request is not None:
             self.frame.emit(PreviewFrame(image, request, notice.revision, notice.settled))
+
+    def _take_finding(self, finding: Finding) -> None:
+        import numpy as np
+
+        memory = self._memory
+        if memory is None or finding.size > memory.size:
+            raise ProtocolError(f"an answer of {finding.size} bytes has no block")
+        labels = None
+        if finding.size:
+            labels = np.frombuffer(memory.buf, np.uint8, finding.size).reshape(finding.height, finding.width).copy()
+        self._say({"op": "taken"})
+        if self._search is None or finding.ticket != self._search.ticket:
+            return
+        if finding.serial != self._serial or finding.revision != self._sent_revision or self._theme is not None:
+            self._send_search()                             # about a picture that is gone: once more, about this one
+            return
+        self._search = None
+        self.found.emit(PreviewFinding(finding.view, finding.page, labels, finding.parts))
 
     # the end ----------------------------------------------------------------------------------------------------------------
     def _on_output(self) -> None:
@@ -303,7 +358,7 @@ class PreviewLink(QObject):
         if self._closed:
             return
         self._closed = True
-        self._theme = self._wanted = None
+        self._theme = self._wanted = self._search = None
         self._requests.clear()
         self._server.close()
         if self._process.state() == QProcess.ProcessState.NotRunning:

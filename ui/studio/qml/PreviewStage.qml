@@ -1,6 +1,7 @@
 // The Theme Studio's stage: the newest frame of its preview process (`studio.frame`), pixel for pixel on the window's
 // own pixels. A frame of the same view replaces the one before it; another view's fades in over it. Its corners follow
-// the rim drawn around it (`radius`).
+// the rim drawn around it (`radius`). While parts are being picked the pointer asks for the part under it; what is lit
+// (`studio.spot`) dims the rest of the frame, one light fading into the next.
 import QtQuick
 import QtQuick.Effects
 
@@ -82,6 +83,57 @@ Item {
         }
         Layer { id: first; objectName: "stageLayer" }
         Layer { id: second; objectName: "stageLayer" }
+        Light { id: lightA; objectName: "stageLight" }
+        Light { id: lightB; objectName: "stageLight" }
+    }
+    component Light: Image {
+        z: 2
+        anchors.fill: parent
+        cache: false; retainWhileLoading: true
+        opacity: 0; visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    }
+    property Light lit: null
+    function light() {
+        var spot = studio.spot
+        passing.stop()
+        if (lit !== null) lit.opacity = 0
+        if (spot.source === "") { lit = null; return }
+        lit = lit === lightA ? lightB : lightA
+        lit.source = spot.source
+        lit.opacity = 1
+        if (spot.passing) passing.start()
+    }
+    Connections { target: studio; function onSpotChanged() { stage.light() } }
+    Timer { id: passing; interval: 2200; onTriggered: if (stage.lit !== null) { stage.lit.opacity = 0; stage.lit = null } }
+
+    MouseArea {
+        id: pointer
+        objectName: "stagePointer"
+        x: stage.frameX; y: stage.frameY; width: stage.frameWidth; height: stage.frameHeight
+        enabled: studio.picking && stage.live
+        hoverEnabled: enabled
+        cursorShape: enabled ? Qt.CrossCursor : Qt.ArrowCursor
+        function at(call, mouse) { call(mouse.x * stage.pixelWidth / width, mouse.y * stage.pixelHeight / height) }
+        onPositionChanged: function(mouse) { at(studio.hoverStage, mouse) }
+        onClicked: function(mouse) { at(studio.pickStage, mouse) }
+        onExited: studio.leaveStage()
+    }
+    Rectangle {                         // what is under the pointer
+        id: tag
+        objectName: "stageTag"
+        property string shownName: ""
+        readonly property string name: studio.spot.title
+        onNameChanged: if (name !== "") shownName = name
+        z: 3
+        x: Math.max(6, Math.min(stage.width - width - 6, pointer.x + pointer.mouseX + 16))
+        y: pointer.y + pointer.mouseY + 22 + height < stage.height ? pointer.y + pointer.mouseY + 22 : pointer.y + pointer.mouseY - height - 10
+        width: tagText.implicitWidth + 20; height: tagText.implicitHeight + 10
+        radius: 6; color: shell.opaque(shell.cPanel)
+        border.width: 1; border.color: shell.cAccent
+        opacity: name !== "" ? 1 : 0; visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Text { id: tagText; anchors.centerIn: parent; text: tag.shownName; color: shell.cText; font.pixelSize: shell.fontBase }
     }
     Item {
         id: corners

@@ -477,6 +477,9 @@ def shell(qt_app, monkeypatch):
     class Shell:
         bridge, session, surface = controller.bridge, controller.session, controller.surface
 
+        def __init__(self) -> None:
+            self.controller = controller
+
         def settle(self, frames: int = 3) -> None:
             for _ in range(frames):
                 qt_app.processEvents()

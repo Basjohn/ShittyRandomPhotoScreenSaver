@@ -6,7 +6,8 @@ starts it, in its own private profile. No profile is read and nothing is saved.
 
 Each view of ``--views`` (``view/page/backdrop``) is written as the whole Studio, after its frame stopped changing. A
 fourth word opens the side panel on something: a part's key, ``colours`` (the theme's colours, the most used one open),
-or ``<part>=#rrggbb`` (the part given that colour first). The Studio's chrome keeps ``--chrome``'s theme while the stage
+or ``<part>=#rrggbb`` (the part given that colour first); a fifth, ``show``, lights that on the stage. A fourth word
+``pick@X:Y`` points at the stage there (shares of its width and height) to pick a part. The Studio's chrome keeps ``--chrome``'s theme while the stage
 draws ``--theme``, as with a theme that is edited but not in use. A chrome with a native material is laid over Settings'
 own stand-in for it (``ui.settings_material_underlay``): a hidden surface has no desktop behind it. ``timings.json``
 says how long the process, the first frame and each view took: to its first picture, and until nothing in it moved any
@@ -58,7 +59,7 @@ def find_theme(catalog, words: str):
 
 def open_panel(bridge, panel: str) -> None:
     """The side panel on ``panel``: a view's fourth word."""
-    if not panel:
+    if not panel or panel.startswith("pick@"):
         return
     if panel == "colours":
         bridge.setPanel("colours")
@@ -68,6 +69,23 @@ def open_panel(bridge, panel: str) -> None:
     bridge.selectPart(part)
     if colour:
         bridge.commitColour(f"{part}#rgb", colour)
+
+
+def light(controller, surface, words: list[str]) -> None:
+    """What a view's fourth and fifth word light on the stage, once it is lit; the milliseconds its search took."""
+    bridge = controller.bridge
+    if words[0].startswith("pick@"):
+        x, y = (float(share) for share in words[0].removeprefix("pick@").split(":"))
+        bridge.setPicking(True)
+        bridge.hoverStage(x * controller.stage[0], y * controller.stage[1])
+    elif words[1:] == ["show"]:
+        bridge.showPlaces()
+    else:
+        return
+    began = time.perf_counter()
+    if not pump_until(surface, lambda: bridge.property("spot")["source"], 30.0):
+        raise RuntimeError(f"{words} lit nothing: {bridge.property('message')}")
+    print(f"{words} lit after {(time.perf_counter() - began) * 1000.0:.0f} ms: {bridge.property('spot')['title']}")
 
 
 def changed_pixels(surface, picture, frame, dpr: float) -> int:
@@ -159,12 +177,15 @@ def capture(output: Path, *, theme, chrome, views: list[tuple[str, ...]], dpr: f
                 open_panel(bridge, panel[0])
                 if not pump_until(surface, lambda: settled[0] == key, 60.0):
                     raise RuntimeError(f"{key} never settled with {panel[0]}")
+                light(controller, surface, panel)
             settle(surface, 0.7)                                # the shell's own fades
-            opened = panel[0].partition("=")[0].replace(".", "_") if panel else ""
+            opened = "_".join(panel).partition("=")[0].replace(".", "_").replace("@", "_").replace(":", "_") if panel else ""
             path = output / ("_".join(filter(None, (view, page, backdrop, opened, f"{round(dpr * 100)}", tag))) + ".png")
             picture = composed(surface.grab(), (underlay.r, underlay.g, underlay.b))
             Image.fromarray(picture).save(path)
-            record["changed pixels"][key] = changed_pixels(surface, picture, newest[0], dpr)
+            if not bridge.property("spot")["source"]:
+                record["changed pixels"][key] = changed_pixels(surface, picture, newest[0], dpr)
+            bridge.setPicking(False)
             record["images"].append(str(path))
             print(f"{key}: {record['ms'][key]} ms  {path}")
     finally:

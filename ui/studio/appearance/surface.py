@@ -46,7 +46,8 @@ class AppearanceShellHost(EditorShellHost):
         self.slot = slot
 
     def _engine_made(self, engine) -> None:
-        engine.addImageProvider(self._images.provider_id, self._images)
+        for images in self._images:
+            engine.addImageProvider(images.provider_id, images)
 
 
 class AppearanceWindowSurface(EditorWindowSurface):
@@ -63,7 +64,7 @@ class AppearanceWindowSurface(EditorWindowSurface):
         return "the Theme Studio's window is drawn by Qt alone; its preview needs the native core and says so"
 
     def _build_host(self, controller, core) -> AppearanceShellHost:
-        return AppearanceShellHost(self.window, controller.bridge, images=controller.images, resized=self._on_stage)
+        return AppearanceShellHost(self.window, controller.bridge, images=(controller.images, controller.lights), resized=self._on_stage)
 
     def _on_stage(self, width: int, height: int, dpr: float) -> None:
         self.stage = (width, height, dpr)
@@ -77,7 +78,7 @@ class HiddenAppearanceSurface(HiddenEditorSurface):
     stage = (0, 0, 1.0)
 
     def _build_host(self, controller, core) -> AppearanceShellHost:
-        return AppearanceShellHost(self.window, controller.bridge, images=controller.images, resized=self._on_stage)
+        return AppearanceShellHost(self.window, controller.bridge, images=(controller.images, controller.lights), resized=self._on_stage)
 
     def _on_stage(self, width: int, height: int, dpr: float) -> None:
         self.stage = (width, height, dpr)

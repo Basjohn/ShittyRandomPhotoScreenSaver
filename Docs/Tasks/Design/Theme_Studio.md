@@ -44,16 +44,20 @@ resolver and two production projections remain authoritative. Keep future player
 
 ## 2. Author a reversible draft
 
-- [ ] Begin from the selected **authored** M4 document. Keep a private immutable baseline, editable draft
+- [~] Begin from the selected **authored** M4 document. Keep a private immutable baseline, editable draft
   and separate resolved preview. Validate through the production schema. Never bake a personal Style Override
   into a theme by reading back the effective colour. Ensure opening or browsing performs no writes.
-- [ ] Derive the role browser and typed editors from M4 descriptors. Cover both scopes, all roles and admitted
+- [~] Derive the role browser and typed editors from M4 descriptors. Cover both scopes, all roles and admitted
   sub-semantics, including material, face/border colour and bias, width, four radii, presentation preference,
-  typography, contrast and guards. Let the operator locate the affected component from the role and vice versa.
-- [ ] Show inherited source, authored override and final effective value, including any masking user override.
+  typography, contrast and guards. Let the operator locate the affected component from the role and vice versa. **Built
+  22 Dec:** the side panel (Parts and Colours, one editor below), Pick a Part on the stage and Show in the editor ([how
+  they work](../../Architecture/Settings_Theme_Architecture.md#theme-studio)). No page of the stage shows 135 of
+  Settings' 190 colours yet (states under the pointer, pressed, disabled; popups, menus, open lists, Sources): the first
+  box of section 3 brings them.
+- [~] Show inherited source, authored override and final effective value, including any masking user override.
   Provide one-click revert to inheritance or the original value as appropriate. Test an inherited role, explicit
   zero, a masked child and a parent edit with two differently overridden children. Revert must remain undoable.
-- [ ] **Whole colour sets at once (operator, 22 Dec).** "Every colour that is XYZ can be changed to YXZ in one go if
+- [~] **Whole colour sets at once (operator, 22 Dec).** "Every colour that is XYZ can be changed to YXZ in one go if
   wanted." The editor lists the distinct colours the theme itself authors, each with its number of uses and where they
   are; choosing one and picking another colour changes every use together, live on the stage and as one undo step. A set
   is every authored value with the same red, green and blue, whichever scope or kind it is in (colour roles, shadow
@@ -61,7 +65,7 @@ resolver and two production projections remain authoritative. Keep future player
   scope (Settings only, Widgets only). Inherited roles are not uses: they follow their parent. Test: two roles of one
   colour with different transparencies, a left-out use, a shadow and a gradient stop, one undo back, and a new colour
   that already exists in the theme (the sets join, undo parts them again).
-- [ ] Coalesce one continuous gesture into one undo step. Exercise undo/redo, redo invalidation on branching,
+- [~] Coalesce one continuous gesture into one undo step. Exercise undo/redo, redo invalidation on branching,
   dirty state, invalid input and scope changes. Check that edits invalidate only the affected views and that
   an unchanged draft performs no repeated parsing, catalogue scans or frame work.
 

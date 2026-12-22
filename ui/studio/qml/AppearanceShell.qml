@@ -19,6 +19,8 @@ EditorShell {
             help.open = !help.open; event.accepted = true
         } else if (event.key === Qt.Key_Escape && help.open) {
             help.open = false; event.accepted = true
+        } else if (event.key === Qt.Key_Escape && studio.picking) {
+            studio.setPicking(false); event.accepted = true
         } else if (event.key === Qt.Key_Escape) {
             Qt.callLater(studio.requestCloseFrom, "escape"); event.accepted = true   // never tear down inside the handler
         }
@@ -93,6 +95,12 @@ EditorShell {
             anchors.right: parent.right; anchors.rightMargin: 14
             y: 9
             spacing: 8
+            StudioButton { objectName: "pickButton"; icon: "target"; iconSize: 15; text: "Pick a Part"
+                           textSize: shell.fontBase - 1; height: 26
+                           checked: studio.picking; enabledState: stage.live && studio.previewStopped === ""
+                           tip: "Point at the stage to see which part of the theme is there, and click to edit it"
+                           onClicked: studio.setPicking(!studio.picking) }
+            Item { width: 6; height: 1 }
             Text { text: "Behind It"; color: shell.cDim; font.pixelSize: shell.fontBase - 1
                    anchors.verticalCenter: parent.verticalCenter }
             Repeater {
@@ -115,7 +123,7 @@ EditorShell {
             }
             StudioFrame { z: 1; anchors.fill: parent; radius: 8; strokeWidth: shell.cardBorder
                           strokeColor: shell.cOutlineSoft; strokeOnly: true }
-            BusyChip { busy: studio.previewBusy; patience: stage.live ? 250 : 0; anchors.centerIn: parent; z: 2 }
+            BusyChip { busy: studio.previewBusy !== "" ? studio.previewBusy : studio.searching; patience: stage.live ? 250 : 0; anchors.centerIn: parent; z: 2 }
             Rectangle {
                 objectName: "previewStopped"
                 anchors.centerIn: parent; z: 3
@@ -153,6 +161,8 @@ EditorShell {
                + "cards, drawn with the theme while your own Settings window keeps the look it has."
         gestures: [["palette", "Colours", "Change a colour everywhere the theme uses it, in one go"],
                    ["grid", "Parts", "Change one part of the theme, or let it inherit from another"],
+                   ["target", "Pick a Part", "Point at the stage to see which part is there; click to edit it"],
+                   ["eye", "Show", "Light the selected part, or every place of the selected colour, on the stage"],
                    ["view", "Page chips", "Show another page or set of cards of this view"],
                    ["sun", "Behind It", "Put a dark or a bright photograph behind the surfaces"],
                    ["undo", "Ctrl+Z / Ctrl+Y", "Undo and redo"]]

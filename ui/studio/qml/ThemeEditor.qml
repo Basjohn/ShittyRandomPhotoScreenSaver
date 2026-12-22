@@ -52,6 +52,7 @@ Item {
                     id: ways
                     anchors.right: parent.right; y: 4
                     spacing: 6
+                    ShowButton { objectName: "showPart"; tip: "Show where this is on the stage" }
                     StudioButton {
                         objectName: "inheritButton"
                         visible: area.editor.canInherit === true
@@ -115,9 +116,11 @@ Item {
             }
             Item {
                 visible: area.set
-                width: parent.width; height: 20
-                Text { objectName: "setPlaces"; width: parent.width; elide: Text.ElideRight; text: area.editor.places || ""
-                       color: shell.cText; font.pixelSize: shell.fontBase }
+                width: parent.width; height: 26
+                Text { objectName: "setPlaces"; width: showColour.x - 8; elide: Text.ElideRight; text: area.editor.places || ""
+                       color: shell.cText; font.pixelSize: shell.fontBase; anchors.verticalCenter: parent.verticalCenter }
+                ShowButton { id: showColour; objectName: "showColour"; anchors.right: parent.right
+                             tip: "Show these places on the stage" }
             }
 
             Controls { rows: area.editor.lead || [] }
@@ -176,6 +179,11 @@ Item {
                                onClicked: studio.openColour() }
             }
         }
+    }
+    component ShowButton: StudioButton {
+        icon: "eye"; iconSize: 15; width: 34; height: 26
+        enabledState: studio.previewStopped === ""
+        onClicked: studio.showPlaces()
     }
     component Controls: Column {
         property var rows: []
