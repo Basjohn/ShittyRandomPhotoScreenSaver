@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from PySide6.QtCore import QObject, Property, Signal, Slot
 from PySide6.QtGui import QColor
 
+from core.settings.context_menu_rows import CONTEXT_MENU_SECTIONS
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
@@ -227,11 +228,18 @@ def build_quick_context_menu_entries(
     settings_available: bool = True,
     layout_reset_available: bool = True,
     preset_entries: tuple[QuickContextMenuEntry, ...] = (),
+    layout_slot_entries: tuple[QuickContextMenuEntry, ...] = (),
+    pause_available: bool = True,
+    pause_resumes: bool = False,
+    hidden_rows: Collection[str] = (),
 ) -> tuple[QuickContextMenuEntry, ...]:
-    """Build the retained equivalent of the admitted product menu structure.
+    """The one composition of the menu: the saver's displays and the preview in Settings both call it.
 
-    ``preset_entries`` are Select Preset's rows for the running mode (``QuickPresetMenuRows``); with none, as with no
-    Visualizer, the submenu is left out."""
+    The rows and their order are ``CONTEXT_MENU_SECTIONS``; ``hidden_rows`` are the ids the user turned off. A row with
+    nothing to show (no Visualizer, no preset to pick, no saved slot) is left out like a hidden one, and a separator
+    stands only between two sections that both show something. ``preset_entries`` are Select Preset's rows
+    (``QuickPresetMenuRows``), ``layout_slot_entries`` Select Layout Slot's (``QuickLayoutSlotMenuRows``).
+    ``pause_resumes``: the Pause row ends a pause (a user or AUTO-PAUSE one) instead of starting it."""
 
     transitions = (
         QuickContextMenuEntry(
@@ -285,62 +293,40 @@ def build_quick_context_menu_entries(
         QuickContextMenuEntry("ban_image", "⊘  Ban Image"),
         QuickContextMenuEntry("clear_image_bans", "↺  Clear Image Bans"),
     )
-    entries = [
-        QuickContextMenuEntry("", "▣  Images", kind="submenu", children=images),
-        QuickContextMenuEntry("", "", kind="separator"),
-        QuickContextMenuEntry(
-            "",
-            "⟳  Change Transition",
-            kind="submenu",
-            children=tuple(transitions),
-        ),
-    ]
-    if visualizer_available and visualizers:
-        entries.append(
-            QuickContextMenuEntry(
-                "",
-                "⟳  Change Visualizer",
-                kind="submenu",
-                children=visualizers,
-            )
-        )
-        if preset_entries:
-            entries.append(
-                QuickContextMenuEntry(
-                    "",
-                    "⟳  Select Preset",
-                    kind="submenu",
-                    children=tuple(preset_entries),
-                )
-            )
-    entries.extend(
-        (
-            QuickContextMenuEntry("", "", kind="separator"),
-            QuickContextMenuEntry("settings", "⚙  Settings", enabled=bool(settings_available)),
-            *layout_entries,
-            QuickContextMenuEntry("", "", kind="separator"),
-            QuickContextMenuEntry(
-                "toggle_dimming",
-                "◐  Background Dimming",
-                kind="toggle",
-                checked=bool(dimming_enabled),
-            ),
-            QuickContextMenuEntry(
-                "toggle_interaction",
-                "⊘  Interaction Mode",
-                kind="toggle",
-                enabled=not interaction_mode_locked,
-                checked=(
-                    True if interaction_mode_locked else bool(interaction_mode_enabled)
-                ),
-            ),
-            QuickContextMenuEntry("", "", kind="separator"),
-            QuickContextMenuEntry("exit", "✕  Exit Screensaver"),
-        )
-    )
+    def submenu(label: str, children: tuple[QuickContextMenuEntry, ...]) -> tuple[QuickContextMenuEntry, ...]:
+        return (QuickContextMenuEntry("", label, kind="submenu", children=children),) if children else ()
+
+    runs = bool(visualizer_available and visualizers)
+    rows: dict[str, tuple[QuickContextMenuEntry, ...]] = {
+        "images": submenu("▣  Images", images),
+        "transition": submenu("⟳  Change Transition", transitions),
+        "visualizer": submenu("⟳  Change Visualizer", visualizers if runs else ()),
+        "preset": submenu("⟳  Select Preset", tuple(preset_entries) if runs else ()),
+        "layout_slot": submenu("⟳  Select Layout Slot", tuple(layout_slot_entries)),
+        "settings": (QuickContextMenuEntry("settings", "⚙  Settings", enabled=bool(settings_available)),),
+        "layout": layout_entries,
+        "pause": (QuickContextMenuEntry(
+            PAUSE_ACTION, "▸  Resume" if pause_resumes else "‖  Pause", enabled=bool(pause_available)),),
+        "dimming": (QuickContextMenuEntry(
+            "toggle_dimming", "◐  Background Dimming", kind="toggle", checked=bool(dimming_enabled)),),
+        "interaction": (QuickContextMenuEntry(
+            "toggle_interaction", "⊘  Interaction Mode", kind="toggle", enabled=not interaction_mode_locked,
+            checked=True if interaction_mode_locked else bool(interaction_mode_enabled)),),
+        "exit": (QuickContextMenuEntry("exit", "✕  Exit Screensaver"),),
+    }
+    entries: list[QuickContextMenuEntry] = []
+    for section in CONTEXT_MENU_SECTIONS:
+        shown = [entry for row in section if row.row_id not in hidden_rows for entry in rows[row.row_id]]
+        if shown and entries:
+            entries.append(QuickContextMenuEntry("", "", kind="separator"))
+        entries.extend(shown)
     return tuple(entries)
 
 
+#: The Pause row's action: the Pause glyph's and P's toggle (``DisplayManager._toggle_user_pause``).
+PAUSE_ACTION = "toggle_pause"
+#: Select Layout Slot's action: its payload is the slot's id.
+SELECT_LAYOUT_SLOT_ACTION = "layout_slot"
 #: Select Preset's action: its payload is ``"<mode>:<index>"``, so a pick made after the mode changed is refused.
 SELECT_PRESET_ACTION = "visualizer_preset"
 
@@ -405,6 +391,31 @@ class QuickPresetMenuRows:
         ) if len(presets) > 1 else ()
         # After the read: a first read replaces the seed list.
         self._key = (mode, catalogue_token(), active_index, abilities)
+        return self._rows
+
+
+class QuickLayoutSlotMenuRows:
+    """Select Layout Slot's rows: every slot that holds a layout, in the number keys' order, each with the widgets it
+    shows. Built again only when the stored slots are another object (the store keeps a value's identity while nothing
+    in it changes) or loading is refused (``enabled``, Fullscreen Edit). No slot is marked as the current one: nothing
+    records which was loaded, and the layout may have been edited since."""
+
+    __slots__ = ("_key", "_rows")
+
+    def __init__(self) -> None:
+        self._key: tuple[object, bool] | None = None
+        self._rows: tuple[QuickContextMenuEntry, ...] = ()
+
+    def rows(self, stored_slots: object, *, enabled: bool = True) -> tuple[QuickContextMenuEntry, ...]:
+        key = self._key
+        if key is None or key[0] is not stored_slots or key[1] != bool(enabled):
+            from core.settings.layout_slots import describe_layout_slots
+
+            self._rows = tuple(
+                QuickContextMenuEntry(SELECT_LAYOUT_SLOT_ACTION, f"{slot.slot_id}  ·  {slot.summary(widgets=2)}",
+                                      payload=slot.slot_id, enabled=bool(enabled))
+                for slot in describe_layout_slots(stored_slots))
+            self._key = (stored_slots, bool(enabled))
         return self._rows
 
 
@@ -477,6 +488,8 @@ class QuickContextMenuModel(QObject):
         self._entries_published = False
         if self._visible:
             self._publish_entries()
+            if not normalized:      # every row was turned off under an open menu: nothing is left to show
+                self.dismiss()
         self.stateChanged.emit()
         return True
 
@@ -623,7 +636,10 @@ __all__ = [
     "QuickContextMenuPaletteStyle",
     "QuickContextMenuShadowStyle",
     "QuickContextMenuModel",
+    "QuickLayoutSlotMenuRows",
     "QuickPresetMenuRows",
+    "PAUSE_ACTION",
+    "SELECT_LAYOUT_SLOT_ACTION",
     "SELECT_PRESET_ACTION",
     "build_quick_context_menu_entries",
     "enforce_single_visible_context_menu",

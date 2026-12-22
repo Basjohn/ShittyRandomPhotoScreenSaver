@@ -72,6 +72,7 @@ THEME = "theme"                        # L4: one close-time commit to retained W
 GEOMETRY = "geometry"                  # Stored placement/payloads through retained bindings, at the close
 RENEWED_FAMILY_READ = "renewed_family_read"   # read by its instance's own owner at admission: the exit's renewal carries it
 TRANSITION_MENU = "transition_menu"    # read from the store by every rotation and request; the menu's rows present it
+MENU_ROWS = "menu_rows"                # which rows the right-click menus hold (Settings, Layout, Context Menu)
 PICTURE_ROTATION = "picture_rotation"  # L7-a: the photo rotation's own settings; they apply from the next picture
 INTERACTION = "interaction"            # L7-a: Interaction Mode, pushed to every kept input controller and the menus
 EDIT_READ = "edit_read"                # L7-a: read from the store when Edit starts (an active session refreshes it)
@@ -166,6 +167,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "input.always_show_glyphs": HUD_INPUT,
     "input.show_3d_control_hints": HUD_INPUT,
     "input.halo_shape": HUD_INPUT,
+    "input.context_menu_hidden_rows": MENU_ROWS,
     "accessibility.dimming.enabled": HUD_DIMMING,
     "accessibility.dimming.opacity": HUD_DIMMING,
     "accessibility.pixel_shift.enabled": HUD_PIXEL_SHIFT,
@@ -691,8 +693,8 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if plan.groups & {HUD_INPUT, HUD_DIMMING, HUD_PIXEL_SHIFT, HUD_PAUSE_LOOK, THEME}:
             stage = "hud presentation"
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
-        if TRANSITION_MENU in plan.groups:
-            stage = "transition menu"
+        if plan.groups & {TRANSITION_MENU, MENU_ROWS}:
+            stage = "context menus"
             manager.apply_live_context_menus()
     except LiveApplyUnavailable as exc:
         return f"{stage}: {exc}"
