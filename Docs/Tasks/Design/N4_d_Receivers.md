@@ -35,6 +35,21 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
 
 ## Rain-Slick Floor
 
+- [ ] **How it is built** (lead, 22 Dec, before code). It starts when N4.h closes, as Concrete Rain's first ground.
+  - *Where water lies.* One field of heights over the floor's world x and z, seeded and still: broad hollows with a
+    ragged edge from the concrete's own grain. Water fills it to one level, so more water widens the same pools and
+    never moves them. The field is a shared shader piece with no Waveform names in it: Concrete Rain and Rainfall Echo's
+    shore read the same one. A mask over a fixed level gives three grounds in one read: water, a damp dark rim, dry
+    concrete.
+  - *What each ground does.* Water: flat, dark, sharp; it shows the ribbons' true mirror image (Soft Mirror's picture,
+    little softened) and fine ripples bend it. Rim: darker concrete, a tight highlight. Dry: today's concrete, rough and
+    lit by the ribbons, with next to no reflection, so a reflected arc breaks at the water's edge as the plate shows.
+  - *Music.* Ripples alone: a steady level and a beat's burst, each its own control. Pools, edges and stones never move.
+  - *Controls.* Puddles (0: off, and the program is today's), Puddle Size, Edge, Ripples, Ripple On Beat.
+  - *Limits.* The floor's program has its mirror picture already on Vulkan; the field is drawn once into the floor cache
+    (ABI 60) while the camera holds. Ceiling: 0.4 ms at 4K over the same scene with Soft Mirror, still camera; 0.7 ms
+    turning. OpenGL draws the floor without puddles and the Studio says why.
+  - *Judged by* the plate beside it, whole shape first, and the operator's "car lights over wet asphalt".
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry
   material, placement and independent sustained/transient breakup. Prove moving ribbons change their reflections while
   puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches and lost dry texture.
