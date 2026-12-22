@@ -59,7 +59,7 @@ _HITS = """
 float lobes(float th, float serial) { vec2 at = vec2(cos(th), sin(th)); return 0.82 * vnoise3(vec3(at * 1.7 + 5.0, serial)) + 0.18 * vnoise3(vec3(at * 3.6 + 5.0, serial + 9.0)); }
 void main() {
     int each = DROPS, which = gl_InstanceIndex / each, n = gl_InstanceIndex - which * each; vPlace = vec3(0.0); vLight = vec4(0.0); vBody = 0.0; vec4 one = u_strikes[which]; if (one.z <= 0.0) { hide(); return; }
-    float strong = min(one.z, 2.0), grown = sqrt(strong), age = one.w; if (age > 0.55) { hide(); return; }
+    float strong = heavyAs(one), grown = sqrt(strong), age = one.w; if (age > 0.55) { hide(); return; }
     float edge = pavement(one.xy).x, serial = floor(mod(abs(one.x * 7919.0) + abs(one.y * 104729.0), 8191.0)); vec3 foot = vec3(one.x, edge < 0.0 ? KERB_H : roadHeight(one.xy, edge) + 0.003, one.y), eye = u_street_eye.xyz, own = h3(ivec3(int(serial), 5, 77)); float focal = u_street_eye.w * u_street_size.x;
     ivec2 pixel = clamp(ivec2(pixelOf(foot)), ivec2(0), ivec2(u_street_size.xy) - 1); vec4 street = texelFetch(uStreet, pixel, 0), ra = vec4(0.6), rb = vec4(0.6); if (street.a > 0.05) { ra = max(texelFetch(uReachA, pixel, 0), 0.25); rb = max(texelFetch(uReachB, pixel, 0), 0.25); }
     vec2 lean = vec2(cos(6.2832 * own.z), sin(6.2832 * own.z)) * 0.20 * own.x; float low = own.x < 0.35 ? 0.80 : 1.0, up_ = mix(1.0, 1.5, own.y) * grown * low, wide_ = mix(0.26, 0.48, fract(own.y * 7.3)) * grown / low, r0 = 0.012 * grown;

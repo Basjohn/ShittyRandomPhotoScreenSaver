@@ -321,9 +321,11 @@ struct Hosts
     QHash<qint64, std::shared_ptr<srpss_core::Host>> live;
 };
 
+// Never destroyed (README.md, "Module state"): a host still open at the process's end would close there, waiting for a
+// render thread that is gone already.
 Hosts &hosts()
 {
-    static Hosts h;
+    static Hosts &h = *new Hosts;
     return h;
 }
 
@@ -3257,7 +3259,7 @@ struct Readers
 
 Readers &readers()
 {
-    static Readers r;
+    static Readers &r = *new Readers;
     return r;
 }
 

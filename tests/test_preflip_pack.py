@@ -191,12 +191,11 @@ def test_row_command_is_one_size_invisible_and_never_loaded_by_default(tmp_path)
     assert command[command.index("--load") + 1] == "game60"
 
 
-def test_default_preset_slot_follows_the_canonical_default_one_based():
-    from core.settings.default_contract import get_canonical_default
+def test_default_preset_slot_is_where_the_default_preset_sits_one_based():
+    from core.settings.visualizer_presets import resolve_preset_index_from_mapping
 
     for mode in pack.registry_visualizer_modes():
-        stored = get_canonical_default(f"widgets.spotify_visualizer.preset_{mode}", pack.APPLICATION, missing=None)
-        assert pack.default_preset_slot(mode) == (stored if isinstance(stored, int) else 0) + 1
+        assert pack.default_preset_slot(mode) == resolve_preset_index_from_mapping(mode, {}) + 1
 
 
 def test_game60_is_an_explicit_choice_and_nothing_else_is_accepted():

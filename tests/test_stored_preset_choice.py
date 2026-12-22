@@ -2,7 +2,8 @@
 
 Contract (``Docs/Architecture/Persisted_Input_Compatibility.md``, "Visualizer preset references"): every writer of the
 choice stores the preset's identity with its slot (``visualizer_preset_indices.preset_choice``), Custom as "Custom", and
-the next start finds it in whatever catalogue it loads. Presets here are synthetic: a temporary folder of this file's
+the next start finds it in whatever catalogue it loads. A mode's default preset is held to the same rule: its name in
+the canonical defaults decides, never its slot. Presets here are synthetic: a temporary folder of this file's
 own, never the shipped ones.
 """
 from __future__ import annotations
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from core.settings import visualizer_presets as vp
+from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import thaw
 from core.settings.visualizer_mode_registry import get_preset_key, get_visualizer_mode_descriptor
@@ -52,7 +54,7 @@ def shipped(tmp_path, monkeypatch):
         for old in folder.glob("*.json"):
             old.unlink()
         for slot, title in enumerate(titles, start=1):
-            (folder / f"preset_{slot}_{title.lower()}.json").write_text(json.dumps(
+            (folder / f"preset_{slot}_{title.lower().replace(' ', '_')}.json").write_text(json.dumps(
                 {"mode": MODE, "preset_index": slot - 1, "settings": {KEY: 30 + len(title)}}), encoding="utf-8")
         vp.reload_presets(MODE)
         assert _titles() == [*(title.title() for title in titles), "Custom"]
@@ -187,6 +189,77 @@ def test_an_older_builds_choice_wins_over_the_reference_it_did_not_write(tmp_pat
     reloaded = _start(tmp_path)
     assert _plays(reloaded)[0] == "Two"
     assert reloaded.get(SECTION)[PRESET_REFERENCES_KEY][MODE]["preset"] == "Two"
+
+
+# ------------------------------------------------------------------------------- the default preset
+DEFAULT = "default"                                      # stands for the title the canonical default names
+
+
+def _with_default(titles) -> list[str]:
+    named = require_canonical_default(f"{SECTION}.{PRESET_REFERENCES_KEY}.{MODE}.preset")
+    return [named if title == DEFAULT else title for title in titles]
+
+
+WHERE_THE_DEFAULT_SITS = {
+    "first": (DEFAULT, "one", "two"),
+    "one inserted before it": ("one", DEFAULT, "two"),
+    "moved to the end": ("one", "two", "three", DEFAULT),
+}
+
+
+@pytest.mark.parametrize("where", WHERE_THE_DEFAULT_SITS)
+def test_a_new_profile_and_a_reset_start_on_the_named_default(tmp_path, shipped, where):
+    titles = _with_default(WHERE_THE_DEFAULT_SITS[where])
+    shipped(*titles)
+    default = titles[WHERE_THE_DEFAULT_SITS[where].index(DEFAULT)]
+    manager = _start(tmp_path)
+    assert _plays(manager)[0] == default
+    _choose_on_the_settings_page(manager, _titles().index("One"))
+    assert _plays(manager)[0] == "One"
+    manager.reset_visualizers_to_defaults()
+    assert _plays(manager)[0] == default
+    _choose_on_the_settings_page(manager, _titles().index("One"))
+    manager.reset_to_defaults()
+    assert _plays(manager)[0] == default
+
+
+def test_a_profile_left_on_the_default_keeps_it_after_an_update(tmp_path, shipped):
+    shipped(*_with_default((DEFAULT, "one")))
+    manager = _start(tmp_path)
+    before = _plays(manager)[0]
+    assert manager.flush(timeout=5.0)
+    shipped(*_with_default(("new", "one", DEFAULT)))
+    reloaded = _start(tmp_path)
+    assert _plays(reloaded)[0] == before
+    assert reloaded.get(SECTION)[PRESET_REFERENCES_KEY][MODE]["preset"] == before
+
+
+def test_a_mode_an_older_profile_does_not_know_starts_on_its_named_default(tmp_path, shipped):
+    """A mode this version adds: the profile holds no choice for it, and its slot alone would name another preset."""
+    shipped(*_with_default(("one", "two", DEFAULT)))
+    manager = _start(tmp_path)
+    section = thaw(manager.get(SECTION))
+    del section[get_preset_key(MODE)]
+    section[PRESET_REFERENCES_KEY].pop(MODE, None)
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    manager._settings.sync()
+    assert manager.flush(timeout=5.0)
+    assert [_plays(_start(tmp_path))[0]] == _with_default((DEFAULT,))
+
+
+def test_a_default_no_preset_has_the_name_of_is_the_first_preset(tmp_path, shipped):
+    shipped("one", "two")
+    assert _plays(_start(tmp_path))[0] == "One"
+
+
+def test_the_defaults_name_does_not_rename_an_older_profiles_slot(tmp_path, shipped):
+    """A profile from before the names is on the slot the default was named with: the slot stays its choice."""
+    slot = require_canonical_default(f"{SECTION}.{get_preset_key(MODE)}")
+    titles = ["one", "two", "three", "four"]
+    shipped(*titles[:slot + 1], *_with_default((DEFAULT,)))
+    manager = _start(tmp_path)
+    _written_by_an_older_build(manager, slot)
+    assert _plays(_start(tmp_path))[0] == titles[slot].title()
 
 
 # ------------------------------------------------------------- profiles from before the names (5.1.3 and older)

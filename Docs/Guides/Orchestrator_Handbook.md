@@ -11,10 +11,12 @@ below until the operator changes it):** the lead builds and does the hardest wor
 the native core) on main. Beside it, reused through SendMessage for related work rather than spawned again:
 - **the Workhorse**, Sonnet 5.6 Medium: mechanical and well-bounded fixes, merges, test runs;
 - **the Auditor**, Sonnet 5.6 High: reads diffs against the plan's invariants, never builds;
-- **the Visual Auditor**, Sonnet 5.6 High: judges pictures the lead did not judge alone. It compares blind, area by
-  area at 3x, against the goal picture and the last accepted version, with a score for each area. It is critical
-  always and **very critical while a primitive's new proof preset is made or older presets are adjusted for its
-  uplift**: anything below the mock's detail stays open, and only the operator closes it below the bar (Parity+);
+- **the Visual Auditor**, Opus 5.6 High (since 22 Dec: the operator found most of a Sonnet report wrong; it refutes each
+  of its own findings on full-size crops and by measuring before it reports them): judges pictures the lead did not
+  judge alone. It compares blind, area by area at 3x, against the goal picture and the last accepted version, with a
+  score for each area. It is critical always and **very critical while a primitive's new proof preset is made or older
+  presets are adjusted for its uplift**: anything below the mock's detail stays open, and only the operator closes it
+  below the bar (Parity+);
 - **one Opus 5.6 Medium agent** (opened by the operator, 21 Dec), for work too involved for the Workhorse, current or
   next, at the lead's judgement; kept only while it proves reliable. One-time agents only when the operator names them.
 

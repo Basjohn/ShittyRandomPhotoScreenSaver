@@ -275,10 +275,9 @@ def estimate_seconds(rows: list[Row], *, loaded: bool = False, per_row: bool = F
 
 def default_preset_slot(mode: str) -> int:
     """The 1-based preset slot a fresh profile opens on for ``mode`` (the canonical default, not the operator's own)."""
-    from core.settings.default_contract import get_canonical_default
+    from core.settings.visualizer_presets import get_missing_preset_fallback_index
 
-    stored = get_canonical_default(f"widgets.spotify_visualizer.preset_{mode}", APPLICATION, missing=None)
-    return (int(stored) if isinstance(stored, int) and not isinstance(stored, bool) and stored >= 0 else 0) + 1
+    return get_missing_preset_fallback_index(mode) + 1
 
 
 # -- one row: the live check's command line ---------------------------------------------------------------------------

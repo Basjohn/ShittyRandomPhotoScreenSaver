@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from widgets.spotify_visualizer.frame_runtime_lifecycle import RetirableFrameRuntime, retirement_fenced
 from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES, CONCRETE_RAIN_WAVES, FrozenFieldsMemo
-from widgets.spotify_visualizer.transient_bus import musical_weight
+from widgets.spotify_visualizer.transient_bus import audible
 from widgets.spotify_visualizer.view_orbit import CameraAdmissionMemo
 
 #: The largest step one capture may take.
@@ -51,9 +51,13 @@ WAVE_APART = 0.16
 WAVE_SECONDS = 1.7
 #: Waves are numbered round this many.
 WAVE_NUMBERS = 64
-#: A hit's strength from its musical weight, ``1 - exp(-(weight / whole) ** steep)``; weaker ones than the last are
-#: not shown.
-HIT_WHOLE, HIT_STEEP, HIT_LEAST = 0.30, 1.25, 0.12
+#: A hit is as strong as its own part of the music jumps in it: how far the bass (kick), or the middle or the top (snare),
+#: stands above the lowest it was within ``HIT_SPAN`` seconds, on the fixed scale. ``1 - exp(-(jump / whole) ** steep)``;
+#: weaker ones than ``HIT_LEAST`` are not shown. Never the onset's own ``magnitude``, ``strength`` or ``presence``: those
+#: weigh it against what was heard before (``Docs/Guides/Visualizer_Reactivity_Authoring.md`` 2B), so one kick would
+#: differ from the next. The bus only says that something was struck.
+HIT_SPAN, HIT_LEAST = 0.05, 0.12
+HIT_SCALE = {"kick": (0.27, 2.9), "snare": (0.31, 2.5)}
 #: Seconds in which the lamps down the road, the signals and the pipe's surge are most of the way back.
 KICK_SECONDS, SNARE_SECONDS, SURGE_SECONDS = 0.16, 0.13, 0.35
 #: A strike's rings are gone after this many seconds.
@@ -66,6 +70,8 @@ STRIPES, STRIPE_TURN = ((-0.28, 6.60), (0.10, 8.26)), -0.496
 ROW_SECONDS = 0.07
 #: A kick above this strength throws a second, smaller drop beside the first.
 HEAVY_KICK = 0.7
+#: How much more water a kick's drop throws than one of a snare's row: it is one drop and must be the road's largest.
+KICK_THROWS = 1.9
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,9 +99,10 @@ def unit(value: float) -> float:
     return max(0.0, min(1.0, float(value)))
 
 
-def hit_strength(weight: float) -> float:
-    """How strong a hit of ``weight`` looks, 0..1 without ever reaching 1; 0 for one too weak to show."""
-    strength = 1.0 - math.exp(-(max(0.0, weight) / HIT_WHOLE) ** HIT_STEEP)
+def hit_strength(kind: str, jump: float) -> float:
+    """How strong a hit of ``kind`` whose part of the music jumps by ``jump`` is, 0 for one too weak to show."""
+    whole, steep = HIT_SCALE[kind]
+    strength = 1.0 - math.exp(-((max(0.0, jump) / whole) ** steep))
     return strength if strength >= HIT_LEAST else 0.0
 
 
@@ -105,10 +112,11 @@ def kick_drops(number: int, strength: float) -> tuple[tuple[float, float, float,
     across, away = (0.5 + number * 0.7548777) % 1.0, (0.5 + number * 0.5698403) % 1.0
     z = 2.2 + 2.6 * away
     x = KERB[0] + KERB[1] * z + 0.25 + (1.0 + 0.35 * z) * across
-    first = (x, z, strength, 0.0)
+    thrown = KICK_THROWS * strength
+    first = (x, z, thrown, 0.0)
     if strength <= HEAVY_KICK:
         return (first,)
-    return (first, (x + (0.35 if across < 0.5 else -0.35), z + 0.3 * (away - 0.5) + 0.2, 0.5 * strength, 0.035))
+    return (first, (x + (0.35 if across < 0.5 else -0.35), z + 0.3 * (away - 0.5) + 0.2, 0.5 * thrown, 0.035))
 
 
 def snare_drops(seed: int, number: int, strength: float) -> tuple[tuple[float, float, float, float], ...]:
@@ -147,6 +155,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._sung = self._trough = self._rose_from = 0.0
         self._waves: tuple[tuple[float, float, int], ...] = ()                # when it was born, strength, its number
         self._born = self._kicks = self._snares = 0
+        self._parts = ()
         self._strikes: tuple[tuple[float, float, float, float], ...] = ()      # x, z, strength, when it lands
 
     @retirement_fenced
@@ -188,6 +197,9 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._kick *= math.exp(-dt / KICK_SECONDS)
         self._snare *= math.exp(-dt / SNARE_SECONDS)
         self._surge *= math.exp(-dt / SURGE_SECONDS)
+        # The frame before always counts: after one longer than the span a hit would have nothing to stand above.
+        recent = tuple(one for one in self._parts if 0.0 <= self._time - one[0] <= HIT_SPAN) or self._parts[-1:]
+        self._parts = (*recent, (self._time, bass, mid, high))
         for onset in onsets:
             if onset.serial > self._onset_serial:
                 self._onset_serial = onset.serial
@@ -204,20 +216,22 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
 
     def _hit(self, onset) -> None:
         """A kick or a snare just heard: its light, and its drops newest first."""
-        strength = hit_strength(musical_weight(float(onset.loudness), float(onset.presence))
-                                * min(1.0, float(onset.magnitude) / 1.5))
+        if onset.kind not in HIT_SCALE:
+            return
+        now = self._parts[-1]
+        jumps = [now[part] - min(one[part] for one in self._parts) for part in (1, 2, 3)]
+        strength = hit_strength(onset.kind, (jumps[0] if onset.kind == "kick" else max(jumps[1:]))
+                                * audible(float(onset.loudness)))
         if strength <= 0.0:
             return
         if onset.kind == "kick":
             self._kicks += 1
             self._kick, self._surge = max(self._kick, strength), max(self._surge, strength)
             drops = kick_drops(self._kicks, strength)
-        elif onset.kind == "snare":
+        else:
             self._snares += 1
             self._snare = max(self._snare, strength)
             drops = snare_drops(self._seed, self._snares, strength)
-        else:
-            return
         landing = [(x, z, size, self._time + after) for x, z, size, after in drops]
         self._strikes = tuple(sorted((*landing, *self._strikes), key=lambda one: -one[3]))
 

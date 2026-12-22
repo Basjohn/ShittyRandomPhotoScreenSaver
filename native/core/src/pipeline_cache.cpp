@@ -41,13 +41,13 @@ constexpr int kHashAt = kSizeAt + 8;
 
 QMutex &directoryMutex()
 {
-    static QMutex mutex;
+    static QMutex &mutex = *new QMutex;
     return mutex;
 }
 
 QString &directoryOverride()
 {
-    static QString directory;
+    static QString &directory = *new QString;
     return directory;
 }
 

@@ -56,17 +56,20 @@ def near_circle(front_depth: float, focus: float, aperture: float, pixel_scale: 
 
 # The looks this probe measures are run options, never named in code (presets are authored, mutable content):
 # ``--visualizer-preset MODE=N`` with N the number Settings shows (1-based), as tools/onboarding_preview_foundry.py
-# takes it. Without one, the mode's default (its first preset) is measured.
+# also takes it. Without one, the mode's default (its first preset) is measured.
 DEFAULT_MODE = "extruded_bubble"
 
 
 def parse_selection(values: list[str] | None) -> list[tuple[str, int]]:
     """``MODE=N`` options -> [(mode, N)] in the order given; one mode may be measured at several numbers."""
-    from tools.onboarding_preview_foundry import parse_preset_numbers
+    from tools.onboarding_preview_foundry import parse_preset_choices
 
     selection: list[tuple[str, int]] = []
     for value in values or ():
-        selection.extend(parse_preset_numbers([value]).items())
+        for mode, number in parse_preset_choices([value]).items():
+            if not isinstance(number, int):
+                raise ValueError(f"--visualizer-preset expects MODE=N with N >= 1, got {value!r}")
+            selection.append((mode, number))
     return selection or [(DEFAULT_MODE, 1)]
 
 

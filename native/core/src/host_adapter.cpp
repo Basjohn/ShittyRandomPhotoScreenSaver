@@ -377,7 +377,8 @@ private:
 
 QHash<QQuickWindow *, std::shared_ptr<WindowHost::WindowRecord>> &windowRecords()
 {
-    static QHash<QQuickWindow *, std::shared_ptr<WindowHost::WindowRecord>> records;
+    // Never destroyed (README.md, "Module state"): a record owns its window's device.
+    static auto &records = *new QHash<QQuickWindow *, std::shared_ptr<WindowHost::WindowRecord>>;
     return records;
 }
 

@@ -43,7 +43,6 @@ from rendering.transition_registry import (
 )
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
-    add_swatch_label,
     style_group_box,
     add_aligned_row_widget as shared_add_aligned_row_widget,
     add_aligned_row as shared_add_aligned_row,
@@ -328,19 +327,6 @@ class TransitionsTab(QWidget):
         )
         return content
 
-    def _swatch_row(self, parent_layout, label_text):
-        row_widget = QWidget()
-        row_layout = QHBoxLayout(row_widget)
-        row_layout.setContentsMargins(0, 8, 0, 8)
-        row_layout.setSpacing(12)
-        add_swatch_label(row_layout, label_text, self._LABEL_WIDTH)
-        content = QHBoxLayout()
-        content.setContentsMargins(0, 0, 0, 0)
-        content.setSpacing(12)
-        row_layout.addLayout(content, 1)
-        parent_layout.addWidget(row_widget)
-        return content
-
     def _add_value_label(self, row_layout, text, *, width: int | None = None):
         label = QLabel(text)
         label.setMinimumWidth(self._VALUE_LABEL_WIDTH if width is None else width)
@@ -367,7 +353,6 @@ class TransitionsTab(QWidget):
         # method unchanged.
         _aligned_row_widget = self._aligned_row_widget
         _aligned_row = self._aligned_row
-        _swatch_row = self._swatch_row
         _add_value_label = self._add_value_label
         _style_group_box = self._style_group_box
 
@@ -834,7 +819,7 @@ class TransitionsTab(QWidget):
                 widget.currentTextChanged.connect(lambda _text, s=spec: self._sync_enabled_controls(s))
             widget.currentTextChanged.connect(self._save_settings)
         else:
-            row = self._swatch_row(layout, control.label)
+            row = self._aligned_row(layout, control.label)
             widget = ColorSwatchButton(title=control.title, show_alpha=False, auto_picker=False)
             widget.set_color(QColor(*control.admit(default, default)))
             widget.setFixedSize(60, 24)
@@ -1155,7 +1140,6 @@ class TransitionsTab(QWidget):
 
     def _build_burn_group(self) -> None:
         _aligned_row = self._aligned_row
-        _swatch_row = self._swatch_row
         self.burn_group = QGroupBox("Burn Settings")
         self._style_group_box(self.burn_group)
         burn_layout = QVBoxLayout(self.burn_group)
@@ -1221,7 +1205,7 @@ class TransitionsTab(QWidget):
             lambda v: self.burn_char_width_label.setText(f"{v}%")
         )
 
-        burn_color_row = _swatch_row(burn_layout, "Glow Colour:")
+        burn_color_row = _aligned_row(burn_layout, "Glow Colour:")
         self.burn_glow_color_btn = ColorSwatchButton(
             title="Choose Burn Glow Colour", show_alpha=True, auto_picker=False
         )
@@ -1233,7 +1217,7 @@ class TransitionsTab(QWidget):
         burn_color_row.addWidget(self.burn_glow_color_btn)
         burn_color_row.addStretch()
 
-        burn_ember_color_row = _swatch_row(burn_layout, "Ember Colour:")
+        burn_ember_color_row = _aligned_row(burn_layout, "Ember Colour:")
         self.burn_ember_color_btn = ColorSwatchButton(
             title="Choose Burn Ember Colour", show_alpha=True, auto_picker=False
         )

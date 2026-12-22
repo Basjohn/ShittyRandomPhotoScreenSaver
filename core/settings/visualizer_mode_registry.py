@@ -544,6 +544,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         view_orbit_steps=(0.1, 0.05),          # a degree and half a degree (``concrete_rain_camera.UNIT_DEG``)
         view_orbit_turn_wraps=False,
         framed_camera="core.settings.concrete_rain_camera:SPEC",
+        quality_features=(('render_method', 'DLSS or FSR: the street with the water on it drawn at two thirds and'
+                                            ' upscaled; leaves, falling and thrown water at full size'),),
         # The pan's envelope is ``concrete_rain_camera.PAN_LIMIT`` to each side.
         scene_pan_envelope=(0.5, 0.5, 0.5, 0.4, 0.6),
         scene_transform_settings=("concrete_rain_scene_scale", "concrete_rain_scene_pan_x", "concrete_rain_scene_pan_y"),

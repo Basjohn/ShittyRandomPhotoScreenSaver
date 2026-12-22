@@ -27,8 +27,11 @@ def _hit(serial, at, kind="kick"):
                         loudness=MUSICAL_USUAL_LOUDNESS, presence=1.5)
 
 
-def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=(0.6, 0.5, 0.4), voice=0.5,
+def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=None, voice=0.5,
           **identity):
+    """One capture. In the frame a hit falls in, bass, middle and top stand well above what they are without one."""
+    struck = any(abs(now - onset.timestamp) < 0.005 for onset in onsets)
+    bands = bands or ((0.6, 0.5, 0.4) if struck else (0.3, 0.2, 0.1))
     return runtime.advance(onsets=onsets, now_ts=now, playing=playing, intensity=intensity, body_bands=bands, voice=voice,
                            **{**IDENTITY, **identity})
 
@@ -66,6 +69,22 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
         assert getattr(slow, name) == pytest.approx(getattr(fast, name), abs=0.02), name
     assert slow.strikes == pytest.approx(fast.strikes)
     assert abs(after(90, 1.0).passage - fast.passage) > 0.05                    # control: another song is another rain
+
+
+def test_what_was_heard_before_does_not_change_how_a_hit_shows():
+    """A hit is as strong as its own part of the music jumps. What the bus says of it against the song so far says
+    nothing: cold or after a loud stretch, the same sound is the same water."""
+    from dataclasses import replace
+
+    def shown(bands=None, **heard):
+        runtime = _runtime()
+        _step(runtime, 1.0)
+        return _step(runtime, 1.02, onsets=(replace(_hit(1, 1.02), **heard),), bands=bands)
+
+    cold, hot = shown(presence=1.2, magnitude=2.0, strength=1.0), shown(presence=0.3, magnitude=0.1, strength=0.1)
+    assert cold.kick > 0.1 and (cold.kick, cold.strikes) == (hot.kick, hot.strikes)
+    assert 0.0 < shown(bands=(0.5, 0.5, 0.4)).kick < cold.kick                  # control: a softer hit is less
+    assert shown(loudness=0.0).kick == 0.0                                      # and near-silence none
 
 
 def test_a_hit_lands_when_it_is_heard_newest_first_and_in_the_same_place_every_time():
@@ -115,8 +134,9 @@ def test_more_hits_than_the_record_holds_keep_the_newest():
     from widgets.spotify_visualizer.render_state import CONCRETE_RAIN_STRIKES
 
     runtime = _runtime()
-    for frame in range(3 * CONCRETE_RAIN_STRIKES):
-        last = _step(runtime, frame / 90.0, onsets=(_hit(frame + 1, frame / 90.0),))
+    for frame in range(6 * CONCRETE_RAIN_STRIKES):                       # a hit every other frame: each one a rise
+        now = frame / 180.0
+        last = _step(runtime, now, onsets=(_hit(frame + 1, now),) if frame % 2 else ())
     ages = last.strikes[3::4]                                  # those about to land have their place already
     assert CONCRETE_RAIN_STRIKES - 8 <= len(ages) <= CONCRETE_RAIN_STRIKES and ages[0] == 0.0 and max(ages) < 0.5
 
@@ -251,6 +271,49 @@ def test_the_record_holds_exactly_what_the_program_reads():
     record = schema.decode(schema.encode_held(_snapshot(strikes=(1.0, 3.0, 0.5, 0.2)), KeptStreet()))
     assert set(record) == set(schema.FIELD_NAMES)
     assert list(record["u_strikes"])[:4] == pytest.approx([1.0, 3.0, 0.5, 0.2])
+
+
+def test_an_upscaler_gets_the_street_alone_and_what_moves_by_itself_is_drawn_after_it():
+    from rendering.native import concrete_rain_program as program
+    from rendering.native.concrete_rain_shaders import packs
+
+    built = packs()
+    plain = program.program(built, (640, 360))
+    names = [p.name for p in plain["passes"]]
+    assert not {"motion", "lift", "upscale", "open"} & set(names)                                  # Native: nothing of it
+    assert not any(t.scale for t in plain["targets"])
+    for method in ("dlss", "fsr"):
+        made = program.program(built, (640, 360), method)
+        passes, targets = {p.name: p for p in made["passes"]}, {t.name: t for t in made["targets"]}
+        order = list(passes)
+        assert [n for n in order if n not in ("motion", "lift", "upscale", "open")] == names
+        step = passes["upscale"]
+        assert (step.method, step.camera) == (method, "motion.u_street_lens")
+        assert targets["wet"].scale == targets["motion"].scale == program.SCALE and targets["wet"].depth
+        assert passes["water"].depth_write and targets["under"].scale is None
+        for own in ("leaves", "liquid", "body", "pour", "hits", "splashes", "streaks"):
+            assert order.index(own) > order.index("upscale") and targets[passes[own].target].scale is None, own
+
+
+def test_the_render_method_reaches_the_program_from_the_presentation_and_changes_no_record():
+    from core.kept_street import KeptStreet
+    from rendering.native.concrete_rain_values import record_values, settings, variant_of
+    from widgets.spotify_visualizer import config_applier
+
+    def parameters(method):
+        host = SimpleNamespace(_scene3d_detail="High", _scene3d_render_method=method)
+        config_applier._apply_spec_controls(host, frozen_visualizer_settings(MODE), logical=False)
+        return config_applier.concrete_rain_parameters(host)
+
+    native = _snapshot(parameters("Native"))
+    assert "scene3d_render_method" not in parameters("Native")
+    assert variant_of(native) == () and settings(native, {}) == {}
+    for method, step in (("DLSS", "dlss"), ("FSR", "fsr")):
+        seen = _snapshot(parameters(method))
+        assert variant_of(seen) == (step,)
+        lens = settings(seen, {})["u_street_lens"]
+        assert len(lens) == 16 and lens[15] == 0.0 and lens[5] > 0.0                       # a perspective, rows up
+        assert record_values(seen, KeptStreet()) == record_values(native, KeptStreet())
 
 
 def test_a_record_with_a_member_missing_or_of_the_wrong_size_is_refused():
@@ -439,3 +502,47 @@ def test_a_still_shows_a_whole_street_and_the_same_one_again(native_core, monkey
         assert apart(early, still(concrete_rain_turn=-0.8)) > 2.0
     finally:
         capture.close()
+
+
+def test_each_upscaler_draws_the_same_street(native_core):
+    """Real frames through the route at a size whose two thirds is no multiple of 64: the step refuses nothing, runs, and
+    the card shows what Native shows."""
+    import json
+
+    import numpy as np
+
+    from rendering.native.concrete_rain_program import SCALE
+    from rendering.native.scene_targets import scaled_scene_pixels
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+    from ui.studio.adapter import fill_extent
+    from ui.studio.native_viewport import studio_presentation, studio_snapshot
+    from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
+
+    size, module = (500, 300), native_core.module
+    extent = fill_extent(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, size[0] / size[1])
+    presentation = studio_presentation(MODE, tuple(map(float, size)), extent, (), dpr=1.0)
+    capture, shown = NativeFrameCapture(), {}
+    module.stage_control("upscale_wait_ready", True)
+    try:
+        for method in ("Native", "DLSS", "FSR"):
+            carried = {} if method == "Native" else {"scene3d_render_method": method}
+            for step in range(4):                                  # an upscaler's first frames gather its history
+                state = _state(_parameters(scene3d_detail="Performance", **carried), time=5.0 + step / 90.0, passage=0.5)
+                snapshot = studio_snapshot(state, presentation, 1)
+                rows = capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)
+            shown[method] = np.asarray(rows[..., :3], np.float32).copy()
+            state = capture.route._content.item.state()
+            assert not state.get("last_reason"), (method, state["last_reason"])
+            targets = {t["name"]: t for t in state["scene_targets"]["targets"]}
+            assert ("motion" in targets) is (method != "Native")
+            if method != "Native":
+                assert tuple(targets["wet"]["allocation"]) == scaled_scene_pixels(*size, SCALE), method
+        assert json.loads(module.upscale_state())["evaluated"] > 0
+    finally:
+        module.stage_control("upscale_wait_ready", False)
+        capture.close()
+    level = shown["Native"].mean()
+    assert level > 4.0
+    for method in ("DLSS", "FSR"):
+        assert abs(shown[method].mean() - level) < 0.1 * level, method
+        assert np.abs(shown[method] - shown["Native"]).mean() < 0.3 * level, method

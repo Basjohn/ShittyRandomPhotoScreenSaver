@@ -1266,6 +1266,9 @@ structure, never authored values:
 - `tests/test_waveform_key_light.py` — the key light's shadow: only a light that is on and stops something casts, what
   lands its shadow in the frame is inside the light's view, the view moves by whole blocks while the camera orbits, and
   Travel Direction mirrors the ribbons and not the light.
+- `tests/test_native_core_process_gpu.py` — the core over a process's whole life, each case in a process of its own: it
+  ends at once with a hidden host, a hosted window or NGX's first question open, and NGX is asked once, before the first
+  window.
 - `tests/test_native_core_shadow_maps.py` — the shadow maps (N4.h): what a depth target, comparing sampler and depth
   bias may declare, the light's view (on a floor too) and the built core's comparisons; the pictures are
   `shadow_map_check.py`'s.

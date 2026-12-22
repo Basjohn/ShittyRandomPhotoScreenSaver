@@ -38,6 +38,10 @@ vec3 dropLight(vec3 p, vec3 v, vec4 ra, vec4 rb) {
     return sum;
 }
 vec2 pixelOf(vec3 p) { return viewPlace(p - u_street_eye.xyz) * u_street_size.x + 0.5 * u_street_size.xy; }
+// A hit as heavy as it has to be to read from here: far ones throw more water than near ones.
+float heavyAs(vec4 one) { return min(one.z * clamp(pow(length(one.xy - u_street_eye.xz) / 3.4, 1.4), 1.0, 3.2), 2.4); }
+// How far the rain is past an ordinary one: a loud passage's.
+float downpour() { return smoothstep(0.35, 0.95, u_water.y); }
 void hide() { vPixel = vec2(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
 // A soft stroke from a to b (pixels), so wide to each side; what is thinner than a pixel is drawn a pixel wide and fainter.
 float stroke(vec2 a, vec2 b, float wide) {
@@ -61,9 +65,9 @@ void main() {
     if (p.y < 0.02) { hide(); return; }
     vec2 gust = p.xz * 0.35 + vec2(0.5, 0.2) * u_water.x; float curtain = smoothstep(0.25, 0.75, 0.65 * vnoise(gust) + 0.35 * vnoise(gust * 2.7 + 9.0));      // rain comes in curtains
     float bold = mix(0.16, 1.30, pow(way_.x, 6.0)) * mix(0.46, 0.44, smoothstep(1.5, 6.0, away)) * mix(1.0, 0.30, smoothstep(7.0, 20.0, away)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
-    vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.014, 0.040, r.z * r.z) * clamp(away / 5.0, 0.30, 1.6), v = p - u_street_eye.xyz; float far = length(v); v /= far;
+    vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.014, 0.040, r.z * r.z) * (1.0 + 0.4 * downpour()) * clamp(away / 5.0, 0.30, 1.6), v = p - u_street_eye.xyz; float far = length(v); v /= far;
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.00040, 0.00085, r.y) * mix(3.2, 2.0, smoothstep(1.5, 6.0, away)) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
-    vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + vec3(0.0045, 0.0053, 0.0058) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.95, 0.50, smoothstep(0.25, 0.90, light.r))) * min(1.0, 0.42 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
+    vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + VEIL * vec3(0.0045, 0.0053, 0.0058) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.95, 0.50, smoothstep(0.25, 0.90, light.r))) * min(1.0, 0.42 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * (1.0 + 1.2 * downpour()) * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
 }
 """
 _SPLASHES = """
@@ -73,7 +77,7 @@ void main() {
     if (whole < first) {      // the music's
         vec4 one = u_strikes[whole / STRIKE_SPLASHES]; if (one.z <= 0.0) { hide(); return; }
         turn = int(mod(floor(abs(one.x * 7919.0) + abs(one.y * 104729.0)), 65536.0)); vec3 r = roll(whole, turn, 81);
-        at = one.xy + (r.xy - 0.5) * (0.06 + 0.16 * one.z); age = one.w - 0.05 * r.z * r.x; strong = sqrt(one.z) * mix(0.7, 2.6, r.z); lit = 4.0;      // a hit's water stands in more light than the drizzle's
+        at = one.xy + (r.xy - 0.5) * (0.06 + 0.16 * one.z); age = one.w - 0.05 * r.z * r.x; strong = sqrt(heavyAs(one)) * mix(0.7, 2.6, r.z); lit = 4.0;      // a hit's water stands in more light than the drizzle's
     } else if (whole < first + POUR_SPLASHES) {
         vec3 own = roll(whole, 0, 85); shown = clamp(u_pour.x * float(POUR_SPLASHES) - float(whole - first), 0.0, 1.0); if (shown <= 0.0) { hide(); return; }
         float every = mix(0.16, 0.34, own.x), now = u_water.x / every + 13.0 * own.y; turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
@@ -83,7 +87,7 @@ void main() {
         float n = float(whole - first - POUR_SPLASHES); shown = clamp(u_water.y * SPLASHES - n, 0.0, 12.0) / 12.0; if (shown <= 0.0) { hide(); return; }
         vec3 own = roll(whole, 0, 82); float every = mix(0.45, 1.1, own.x), now = u_water.x / every + 13.0 * own.y; turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
         vec3 r = roll(whole, turn, 83); float away = mix(1.0, 10.0, pow(r.x, 0.8)), c = cos(u_street_aim.x), s = sin(u_street_aim.x);
-        at = u_street_eye.xz + vec2(s, c) * away + vec2(c, -s) * (r.y - 0.5) * away / u_street_eye.w * 1.15; strong = mix(0.25, 2.1, pow(r.z, 5.0)) * mix(1.2, 0.8, r.x);
+        at = u_street_eye.xz + vec2(s, c) * away + vec2(c, -s) * (r.y - 0.5) * away / u_street_eye.w * 1.15; strong = mix(0.25, 2.1, pow(r.z, 5.0)) * mix(1.2, 0.8, r.x) * (1.0 + 0.45 * downpour()) * SPLASH.w; lit = SPLASH.x;
     }
     float lasts = 0.09 + 0.17 * strong; if (age < 0.0 || age > 2.2 * lasts) { hide(); return; }
     ivec2 pixel = ivec2(pixelOf(vec3(at.x, 0.05, at.y))); if (any(lessThan(pixel, ivec2(0))) || any(greaterThanEqual(pixel, ivec2(u_street_size.xy)))) { hide(); return; }
@@ -95,11 +99,12 @@ void main() {
     if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
         float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
-        vLight = vec4(light * thin * (whole < first + POUR_SPLASHES ? 0.60 : 0.20) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
+        vLight = vec4(light * thin * 0.20 / max(lit * 0.7, 1.0) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
-    float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong), rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong);
+    float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong) * SPLASH.y, rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong);
     vec3 way = vec3(cos(round_) * out_, rise, sin(round_) * out_), p = foot + way * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (way - vec3(0.0, 9.8 * age, 0.0)) * mix(0.0015, 0.0060, r.y * r.y); if (p.y < foot.y) { hide(); return; }
+    if (whole >= first && r.y < SPLASH.z) { p.y = mix(foot.y, p.y, 0.55); q = foot + vec3(way.x, 0.0, way.z) * 0.012 + (p - foot) * smoothstep(0.35, 1.5, t); r.x *= 0.15; }
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0009, 0.0034, r.x * r.y * r.y) * (0.75 + 0.45 * strong) * scale);
     vPlace.z = 0.3; vLight = vec4(light * thin * 1.5 * smoothstep(2.2, 1.2, t), skin.w - 0.05);
 }

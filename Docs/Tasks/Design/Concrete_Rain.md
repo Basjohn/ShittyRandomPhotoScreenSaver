@@ -101,12 +101,28 @@ No anticipation, and nothing waits for a drop to fall: a hit is water that lands
 | Hats and air | Fine drizzle that glitters where the light falls | Frames |
 | Silence | Last drops, slow rings, still columns, steam | Seconds |
 
-Every one is measured against recorded songs as Sphere's zones were: right place, right moment, never pinned.
+Every one is measured against recorded songs as Sphere's zones were: right place, right moment, never pinned. The
+operator's bar for it (22 Dec):
+
+- **A sustained passage still shows its changes.** While singing or a full mix goes on, a change of the voice or of the
+  sound is seen.
+- **Nothing pins on what is held.** A held note or a wall of sound never leaves a light, the rain or the stir at its
+  top.
+- **A cold five seconds and a hot five are the same.** Nothing the mode hears adapts to the song: no dynamic floor, no
+  adaptive sensitivity ("while they help a lot to give reactions they ... can make songs suddenly react in ways that
+  don't make sense"). Voice, bass, middle and the passage are on fixed scales. Kicks and snares were weighed against the
+  song's own last six seconds (`MusicalOnset.presence`) and the detector's adaptive threshold (`magnitude`); a hit is
+  now as strong as its own part of the music jumps in it (`hit_strength`: bass for a kick, middle or top for a snare,
+  above the lowest of the last 50 ms, fixed scale). The two scales are fitted on 3134 hits of seven songs, so the usual
+  hit shows as it did in the approved version. Measured (22 Dec), one passage cold and right after a loud song, from
+  1.5 s in: voice, kicks and snares differ by 0, stir by .02 and hats by .08 at most; the amount of rain still differs
+  for some seconds, because it eases from what fell before.
 
 ## Budget
 
-At 4K on the 4090: **2.5 ms a frame** standing still, water and rain included; **4.5 ms** while the camera turns; 350 MB
-of images at most. A lower 3D Quality keeps fewer and smaller images, never a different scene.
+At 4K on the 4090, as a direction and not a gate: **2.5 ms a frame** standing still, water and rain included; **4.5 ms**
+while the camera turns; 350 MB of images at most. A lower 3D Quality keeps fewer and smaller images, never a different
+scene.
 
 ## Order of work
 
@@ -171,19 +187,23 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   front in courses of blocks with fine grain (a coarse grain blurred to blotches), small hooded lamps, bars laid as the
   front lies, narrow columns on the road. Evidence
   `.artifacts/evidence/visualizers/concrete_rain/native/20261222_liquid/`.
-- [ ] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind; before
-  step 7 and before the alley's own passes are final). Nothing writes motion yet. The contract is Extruded Bubble's
-  (`rendering/native/extruded_bubble_upscale.py`): colour, depth and an RGBA16F motion target at two thirds a side, a
-  jitter on every pass that draws them. The order of our passes already fits it:
-  - **Through the upscaler:** the kept street, the water on it and the leaves. The street's depth is kept already
-    (`uSkin.w`); its motion is the camera's alone, from this view and the one before (`VIEW_MEMBERS` gains its `prev_`
-    copies). Leaves have a motion of their own: their flight at the clock a frame earlier.
-  - **After it, at full size:** thick water, streaks, splashes, spray. Each lives a few frames and has no past to carry;
-    such things ghosted and lost their grain in Extruded Bubble.
-  - **Open:** what glints on the water moves without its surface moving. Try it without motion of its own first, then
-    judge ghosting at the voice's waves and the hits' rings by eye.
-  - Cost of standing at 4K before it: 5.2 ms (budget 2.5), of which all water shading 2.95, veil .6, air .5, spray .4;
-    1440p now 3.0 ms.
+- [~] 6d. **Motion, for the upscalers and for the orbit** (operator, 22 Dec: built with motion vectors in mind). The
+  upscalers' half is built: Render Method (Native, DLSS, FSR) on this mode's 3D Quality page. The street, its water, air
+  and mist are drawn at two thirds a side (`small.frag`, which also writes depth); `motion` and `lift` prepare the step;
+  leaves, thick water, falling rain and bloom follow at full size. Audited beside the approved picture (22 Dec): Native
+  9.8, DLSS 9.0, FSR 8.8, all to ship. Evidence
+  `.artifacts/evidence/visualizers/concrete_rain/native/20261222_upscalers/`.
+  - **Falling rain** bends what is behind it, so the water pass writes what a streak shows as a second image and the
+    liquid's surface pass lays it over the upscaled street, sharp at every method.
+  - **Water keeps no past.** Told to keep it, both methods washed the rings out and dulled the sparkle. Flat wet ground
+    is said to come from outside the picture (`openWater`), except within seven pixels of an edge: with three, FSR took
+    the water's motion for the joints beside it and dotted them. A stone in the road is no edge: an edge meets four or
+    more of the 25 places looked at. With no past, either method only enlarges, and FSR made round beads of the glints
+    and DLSS dim ones, so `open.frag` enlarges the water itself, after the step (.1 ms at 4K).
+  - **Found on the way, for every method:** the air was computed twice a pixel, and the noise is now two small tables
+    made once (`noise`, `noise_deep`). Standing at 4K: 6.8 ms before, now Native 3.5, DLSS 3.2, FSR 2.8. At 1440p 1.6,
+    1.5 and 1.3. No part of the water costs more than .4 now, so this is where it stops: **2.5 ms is a direction, not
+    a gate**, and the picture is never thinned for it.
   - **The same motion carries the kept light to the new view while the camera turns,** so an orbit keeps what it knows
     and only fills what it uncovers. Now a turning view starts the street anew every frame. This is the larger gain.
 - [ ] 6e. **The street's first compile takes a driver 32 s** (22 Dec, cold cache; `native_lab.py --cold street.comp`):

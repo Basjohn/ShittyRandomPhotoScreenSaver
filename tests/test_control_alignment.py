@@ -2,7 +2,7 @@
 
 Structure only. A combo is as wide as its longest item plus the style's padding, read from the model at run time
 (items that arrive after construction included), never stretched by its row, never pinned by a tab; a spin box's
-value starts at the left like every other control's text. No test here names a pixel width, a label, a preset or a
+value starts at the left like every other control's text; a colour row is labelled like every other row. No test here names a pixel width, a label, a preset or a
 default value.
 """
 from __future__ import annotations
@@ -11,10 +11,11 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QSizePolicy, QSpinBox, QWidget,
+    QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSizePolicy, QSpinBox, QWidget,
 )
 
 from tests._invisible_windows import keep_off_screen
+from ui.styled_popup import ColorSwatchButton
 from ui.tabs import shared_styles
 from ui.widgets.styled_combo_box import StyledComboBox
 from ui.widgets.styled_font_combo_box import StyledFontComboBox
@@ -322,6 +323,26 @@ def _build_every_page(dialog, app, on_mode_body=None) -> None:
     _pump(app, 6)
 
 
+def _row_label(control):
+    """The label that begins the row ``control`` sits in, or None (a control in a grid, or a row with no label)."""
+    def chain(layout):
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item.widget() is control:
+                return [layout]
+            found = chain(item.layout()) if item.layout() is not None else None
+            if found is not None:
+                return [layout, *found]
+        return None
+
+    parent = control.parentWidget()
+    for layout in (chain(parent.layout()) or []) if parent is not None and parent.layout() is not None else []:
+        first = layout.itemAt(0).widget()
+        if isinstance(layout, QHBoxLayout) and isinstance(first, QLabel):
+            return first
+    return None
+
+
 def _alignment_offenders(dialog) -> list[str]:
     combos = [c for c in dialog.findChildren(QComboBox) if isinstance(c, (StyledComboBox, StyledFontComboBox))]
     spins = dialog.findChildren(QAbstractSpinBox)
@@ -349,12 +370,18 @@ def _alignment_offenders(dialog) -> list[str]:
         spin.ensurePolished()
         if spin.alignment() & Qt.AlignmentFlag.AlignHCenter:
             offenders.append(f"{type(spin).__name__} centred (page {_page_of(spin)})")
+    # A colour row's label is the form row label every other row has: another style is another size and start.
+    labels = [label for label in map(_row_label, dialog.findChildren(ColorSwatchButton)) if label is not None]
+    assert labels
+    for label in labels:
+        if label.styleSheet() not in (shared_styles.FORM_ROW_LABEL_STYLE, shared_styles.FORM_ROW_LABEL_STYLE_DISABLED):
+            offenders.append(f"colour row {label.text()!r} has its own label style (page {_page_of(label)})")
     return offenders
 
 
 def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_path):
-    """Whole-dialog guard: a tab that pins a combo's width or centres a spin box again fails here. Every lazily
-    built page is built first (Steam, System Stats and the other Widgets sections, every transition's page)."""
+    """Whole-dialog guard: a tab that pins a combo's width, centres a spin box or gives a colour row a label of its own
+    again fails here. Every lazily built page is built first (Steam, System Stats and the other Widgets sections, every transition's page)."""
     from PySide6.QtWidgets import QApplication
     from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager

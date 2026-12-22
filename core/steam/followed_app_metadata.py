@@ -6,11 +6,12 @@ only its existing bounded background refresh may hydrate an unknown AppID.
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.request
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from core.steam.cache import SteamCacheRecord, cache_path_for_profile_key, read_cache_record, write_cache_record
 from core.steam.models import SteamSourceId
@@ -21,6 +22,8 @@ MAX_METADATA_APPS = 4096
 MAX_METADATA_RESPONSE_BYTES = 256_000
 FAILED_LOOKUP_RETRY_SECONDS = 6 * 3600
 _ALLOWED_IMAGE_HOSTS = frozenset(("cdn.akamai.steamstatic.com", "shared.akamai.steamstatic.com"))
+#: The Store stamps its picture addresses with the time they were made; the picture is the same without it.
+_STORE_STAMP = re.compile(r"t=\d{1,20}")
 
 
 def valid_game_name(value: object) -> str:
@@ -41,9 +44,9 @@ def valid_store_artwork_url(value: object, appid: int) -> str:
     if (parsed.scheme != "https" or parsed.hostname not in _ALLOWED_IMAGE_HOSTS
         or port not in (None, 443) or parsed.username or parsed.password
         or not parsed.path.startswith((f"/steam/apps/{appid}/", f"/store_item_assets/steam/apps/{appid}/"))
-        or parsed.query or parsed.fragment):
+        or (parsed.query and not _STORE_STAMP.fullmatch(parsed.query)) or parsed.fragment):
         return ""
-    return value
+    return urlunsplit(parsed._replace(query=""))
 
 
 def parse_store_metadata(payload: object, appid: int) -> tuple[str, str]:

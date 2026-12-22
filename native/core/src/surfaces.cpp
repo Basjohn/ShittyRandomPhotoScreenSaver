@@ -58,13 +58,13 @@ struct RegistryEntry
 
 QMutex &registryMutex()
 {
-    static QMutex mutex;
+    static QMutex &mutex = *new QMutex;
     return mutex;
 }
 
 QHash<QQuickWindow *, RegistryEntry> &registry()
 {
-    static QHash<QQuickWindow *, RegistryEntry> entries;
+    static auto &entries = *new QHash<QQuickWindow *, RegistryEntry>;
     return entries;
 }
 

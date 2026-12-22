@@ -60,7 +60,7 @@ START = 1.0                      # first synthetic frame time (production captur
 SEED = 1729
 LABEL_MODE = "spectrum"          # the synthetic audio's feature-frame label (the audio, not the mode drawing it)
 # Presentation context the store resolves for the display (not a mode key): a change re-presents, never re-analyses.
-CONTEXT_KEYS = ("scene3d_detail",)
+CONTEXT_KEYS = ("scene3d_detail", "scene3d_vrs", "scene3d_render_method")
 
 
 def frame_digest(frame) -> str:
@@ -380,7 +380,8 @@ class EngineAnswerMode:
 
     def mode_kwargs(self, values: Mapping[str, Any]) -> dict:
         """The per-mode kwargs the production configuration applies (``configure_offline_controller``'s own steps),
-        plus the 3D Detail tier the display hands the presentation (``scene3d_detail``) when the values carry it."""
+        plus the 3D Detail tier and quality features the display hands the presentation (``CONTEXT_KEYS``) when the
+        values carry them."""
         from core.settings.models.visualizer import VisualizerSettings
         from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
         model = VisualizerSettings.for_activation(self.resolved_settings(values))

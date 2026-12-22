@@ -270,22 +270,22 @@ def test_regeneration_keeps_an_asset_whose_pixels_only_drift(tmp_path: Path) -> 
     assert save_png_stable(Image.fromarray(numpy.zeros((100, 101, 3), dtype=numpy.uint8)), path)  # resized
 
 
-def test_foundry_selects_a_preview_preset_by_its_settings_number(monkeypatch) -> None:
+def test_foundry_selects_a_preview_preset_by_its_settings_number_or_name(monkeypatch) -> None:
     """``--visualizer-preset MODE=N``: N is the 1-based number Settings shows; past the catalogue is loud."""
     import pytest
 
     from core.settings import visualizer_presets as vp
     from tools import onboarding_preview_foundry as foundry
 
-    assert foundry.parse_preset_numbers(["spectrum=3", " bubble = 1 "]) == {"spectrum": 3, "bubble": 1}
-    for bad in ("spectrum", "spectrum=0", "=2", "spectrum=x"):
+    assert foundry.parse_preset_choices(["spectrum=3", " bubble = Some Name "]) == {"spectrum": 3, "bubble": "Some Name"}
+    for bad in ("spectrum", "spectrum=0", "=2", "spectrum="):
         with pytest.raises(ValueError):
-            foundry.parse_preset_numbers([bad])
+            foundry.parse_preset_choices([bad])
     mode = "spectrum"
     last = vp.get_custom_preset_index(mode)  # the trailing Custom position: one past the authored presets
-    monkeypatch.setattr(foundry, "_PRESET_NUMBERS", {mode: last})
+    monkeypatch.setattr(foundry, "_PRESET_CHOICES", {mode: last})
     assert foundry._preview_preset_index(mode) == last - 1
-    monkeypatch.setattr(foundry, "_PRESET_NUMBERS", {mode: last + 1})
+    monkeypatch.setattr(foundry, "_PRESET_CHOICES", {mode: last + 1})
     with pytest.raises(LookupError):
         foundry._preview_preset_index(mode)
 

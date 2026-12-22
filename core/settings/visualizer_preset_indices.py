@@ -1,9 +1,8 @@
 """Shared visualizer preset-index resolution helpers.
 
-Missing/invalid persisted selection repairs to the canonical per-mode selection.
-The user-authored preset registry owns runtime slot availability; authored file
-slot numbers may be sparse and are compacted for the slider. There is no generic
-"first preset" product-default authority.
+Missing/invalid persisted selection repairs to the canonical per-mode selection, which is a named preset like
+every stored choice. The user-authored preset registry owns runtime slot availability; authored file slot numbers
+may be sparse and are compacted for the slider.
 """
 from __future__ import annotations
 
@@ -24,6 +23,7 @@ logger = get_logger(__name__)
 
 #: The live section's stored preset references: ``{mode: {"preset": identity, "catalogue": signature}}``.
 PRESET_REFERENCES_KEY = "preset_references"
+_SECTION = "widgets.spotify_visualizer"
 
 
 def _get_visualizer_presets_module():
@@ -39,19 +39,30 @@ def get_custom_preset_index(mode: str) -> int:
 
 
 def get_missing_preset_fallback_index(mode: str) -> int:
-    """Resolve missing persisted state from canonical per-mode authority."""
+    """The slot *mode*'s default preset has in the catalogue loaded now.
+
+    The canonical default names it (``preset_references``), so a preset added, inserted or moved never makes another one
+    the default. When no preset has that name any more, the mode's first one is the default. Never Custom: product
+    defaults select authored content."""
     mode = coerce_visualizer_mode_id(mode)
-    key = get_preset_key(mode)
-    canonical = int(
-        require_canonical_default(f"widgets.spotify_visualizer.{key}")
-    )
-    custom_idx = get_custom_preset_index(mode)
-    if custom_idx <= 0:
+    authored = _catalogue_identities(mode)[:-1]
+    if not authored:
         raise RuntimeError(f"visualizer mode {mode!r} has no authored presets")
-    # Product defaults select authored content, never the user-owned trailing
-    # Custom slot. Runtime positions are compact even when authored file slot
-    # numbers are sparse.
-    return max(0, min(custom_idx - 1, canonical))
+    name = require_canonical_default(f"{_SECTION}.{PRESET_REFERENCES_KEY}.{mode}.preset")
+    return authored.index(name) if name in authored else 0
+
+
+def with_default_choices(section: Mapping[str, Any]) -> Mapping[str, Any]:
+    """``section`` with the default preset, slot and name together, of every mode it holds no slot for (``section``
+    itself when it holds them all).
+
+    The two are filled as one: the default's name beside a slot the section already holds would rename that choice."""
+    missing = [mode for mode in VISUALIZER_MODE_IDS if get_preset_key(mode) not in section]
+    if not missing and PRESET_REFERENCES_KEY in section:
+        return section
+    slots = {get_preset_key(mode): require_canonical_default(f"{_SECTION}.{get_preset_key(mode)}") for mode in missing}
+    names = {mode: require_canonical_default(f"{_SECTION}.{PRESET_REFERENCES_KEY}.{mode}") for mode in missing}
+    return {**section, **slots, **_joined_references(section, names)}
 
 
 _CUSTOM_IDENTITY = "Custom"
@@ -125,21 +136,19 @@ def resolve_preset_index_from_mapping(
     The stored reference is the slot index plus, once written by this build, the preset's identity and the
     catalogue it was chosen from (``preset_references``). While the catalogue is the one the reference was written
     against, the index is the user's choice. When the catalogue changed since (presets removed, renamed or
-    renumbered), the identity decides: the preset of the same name wherever it now sits, Custom as Custom, and
-    Preset 1 when no preset of that name exists any more. A reference without an identity (a profile written
+    renumbered), the identity decides: the preset of the same name wherever it now sits, Custom as Custom, and the
+    mode's default when no preset of that name exists any more. A reference without an identity (a profile written
     before 11 Nov 2026) keeps its index while that index exists. Every fallback logs one line and raises nothing;
     the next save stores the resolved reference (``stamp_preset_references``)."""
     mode = coerce_visualizer_mode_id(mode)
-    fallback = get_missing_preset_fallback_index(mode)
     if not isinstance(data, Mapping):
-        return fallback
+        return get_missing_preset_fallback_index(mode)
 
     key = get_preset_key(mode)
-    raw = data.get(key, data.get(f"{prefix}.{key}", fallback))
     try:
-        idx = int(raw)
+        idx = int(data.get(key, data.get(f"{prefix}.{key}")))
     except (TypeError, ValueError):
-        return fallback
+        return get_missing_preset_fallback_index(mode)
 
     custom_idx = get_custom_preset_index(mode)
     reference = _stored_reference(data, mode, prefix)
@@ -159,11 +168,13 @@ def resolve_preset_index_from_mapping(
                         "%s preset %r moved from slot %d to slot %d after the preset catalogue changed",
                         mode, identity, idx + 1, found + 1)
                 return found
+            fallback = get_missing_preset_fallback_index(mode)
             _report(mode, f"{idx}:{identity}", current,
                     "%s preset %r no longer exists; %r selected instead",
                     mode, identity, identities[fallback])
             return fallback
     if idx < 0 or idx > custom_idx:
+        fallback = get_missing_preset_fallback_index(mode)
         _report(mode, str(idx), catalogue_signature(_catalogue_identities(mode)),
                 "%s preset slot %d no longer exists; slot %d selected instead", mode, idx + 1, fallback + 1)
         return fallback

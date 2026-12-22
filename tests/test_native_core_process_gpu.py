@@ -1,0 +1,109 @@
+"""The native core over a process's whole life, in processes of its own: how one ends with the core's objects still open,
+and that NVIDIA's NGX is asked its one question about the graphics card once, ahead of the first window.
+
+Hidden only: no window is ever shown. Needs the built module (skipped where there is none).
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import psutil
+import pytest
+
+from tests._native_module import BUILT, MODULE_DIR, NOT_BUILT
+
+ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.skipif(not BUILT, reason=NOT_BUILT)
+
+#: A process that ends itself (``os._exit``) hands every open object to the system. Far more than an end needs (well under
+#: a second): only a process that never ends takes this long.
+END_S = 30.0
+
+_START = """
+import json, os, sys, time
+from rendering.quick import bootstrap
+bootstrap.configure_quick_graphics(reason="test-process", backend="vulkan")
+from PySide6.QtWidgets import QApplication
+from PySide6.QtQuick import QQuickItem, QQuickWindow
+app = QApplication([sys.argv[0]])
+app.setQuitOnLastWindowClosed(False)
+if bootstrap.start_quick_backend().api != "vulkan":
+    print("skip: no Vulkan here", flush=True)
+    os._exit(0)
+core = bootstrap.native_core()
+"""
+
+_OPEN = {
+    # The question to NGX that starts with the instance is still running.
+    "nothing": "",
+    # A frame drawn: the render thread, its device and Qt's own objects are all alive.
+    "a hidden host": "host = core.hidden_host(64, 64); item = QQuickItem(); host.set_content(item); host.frames(2)",
+    # The window's record owns its device.
+    "a hosted window": "window = QQuickWindow(); host = core.attach_host(window)",
+}
+
+
+def _run(code: str) -> tuple[int | None, list[str]]:
+    """The child's exit code (None: it never ended, and is ended here) and the lines it printed."""
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    child = subprocess.Popen([sys.executable, "-c", _START + code], cwd=ROOT, stdout=subprocess.PIPE, text=True,
+                             creationflags=flags)
+    try:
+        out, _ = child.communicate(timeout=END_S)
+        return child.returncode, out.splitlines()
+    except subprocess.TimeoutExpired:
+        for process in [*psutil.Process(child.pid).children(recursive=True), psutil.Process(child.pid)]:
+            process.kill()                              # the interpreter stands under the venv's launcher
+        out, _ = child.communicate(timeout=END_S)
+        return None, out.splitlines()
+
+
+def _skip_without_vulkan(lines: list[str]) -> None:
+    if any(line.startswith("skip:") for line in lines):
+        pytest.skip("this machine has no Vulkan start")
+
+
+@pytest.mark.parametrize("left_open", list(_OPEN))
+def test_a_process_ends_with_the_cores_objects_open(left_open):
+    """The core's module state is never destroyed: Windows ends every other thread first and then runs the module's
+    static destructors, so a hidden host closed there waited for ever for its render thread, and a window's device
+    destroyed there crashed the process."""
+    code, lines = _run(_OPEN[left_open] + '\nprint("open", flush=True)\nos._exit(0)\n')
+    _skip_without_vulkan(lines)
+    assert lines[-1:] == ["open"], lines
+    assert code is not None, f"the process never ended with {left_open} open"
+    assert code == 0, f"the process crashed at its end with {left_open} open ({code & 0xFFFFFFFF:#x})"
+
+
+def test_ngx_is_asked_for_its_extensions_once_ahead_of_the_first_window():
+    """NGX's answer never changes for a graphics card and takes about 0.6 s: asked at every device's creation, it held the
+    GUI thread that long for the first two windows. It is asked from the instance's creation, off the GUI thread."""
+    if not next(MODULE_DIR.glob("*srpss_ngx*"), None):
+        pytest.skip("this module carries no NGX bridge")
+    code, lines = _run("""
+state = lambda: json.loads(core.module.upscale_state())["device_extension_questions"]
+until = time.monotonic() + 20.0
+while state() == 0 and time.monotonic() < until:
+    time.sleep(0.01)
+ahead = state()
+windows = [QQuickWindow() for _ in range(3)]
+hosts = [core.attach_host(window) for window in windows]
+raw = [core.module.vulkan_device_facts(int(host.state()["device"]["vk_device"])) for host in hosts]
+devices = [json.loads(facts) if isinstance(facts, str) else facts for facts in raw]
+print(json.dumps({"ahead": ahead, "after": state(), "vendor": int(devices[0]["vendor_id"]),
+                  "extensions": [device["enabled_device_extensions"] for device in devices]}), flush=True)
+os._exit(0)
+""")
+    _skip_without_vulkan(lines)
+    assert lines, "the child said nothing"
+    seen = json.loads(lines[-1])
+    if seen["vendor"] != 0x10DE:
+        assert seen["ahead"] == seen["after"] == 0       # NGX is NVIDIA's: no other card is asked about
+        return
+    assert seen["ahead"] == 1, "NGX was not asked before the first window"
+    assert seen["after"] == 1, "a window's device asked NGX again"
+    assert any(name.startswith("VK_NVX_") for name in seen["extensions"][0]), "the device lacks what NGX asked for"
+    assert seen["extensions"][1:] == seen["extensions"][:1] * 2, "a later device was made with other extensions"

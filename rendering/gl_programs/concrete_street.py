@@ -35,18 +35,29 @@ vec2 viewPlace(vec3 v) {      // where on the view a direction lies, in widths f
     return (vec2(v.x, -v.y) / max(v.z, 1e-3) - vec2(0.0, tan(u_street_aim.y - tip))) * u_street_eye.w;
 }
 """
-STREET_GLSL = """
+HASH_GLSL = """
+uvec3 mixed(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
+vec3 h3(ivec3 c) { return vec3(mixed(uvec3(c)) >> 8u) / 16777215.0; }
+"""
+#: What every place is told in: numbers and noise, shapes; how a ray finds it; how light falls. A place itself (what stands where, of
+#: what, its lamps and its air) is ``CORNER_*`` here and ``concrete_alley``.
+NUMBERS_GLSL = """
 const float PI = 3.14159265;
 // ---- numbers
 uint gSeed;
 float rnd() { gSeed = gSeed * 747796405u + 2891336453u; uint v = ((gSeed >> ((gSeed >> 28u) + 4u)) ^ gSeed) * 277803737u; return float((v >> 22u) ^ v) / 4294967296.0; }
-uvec3 mixed(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
-vec3 h3(ivec3 c) { return vec3(mixed(uvec3(c)) >> 8u) / 16777215.0; }
-bool gCoarse = false;      // rays that are not the eye's see the street without its fine grain
+""" + HASH_GLSL + """bool gCoarse = false;      // rays that are not the eye's see the street without its fine grain
+#ifdef NOISE_KEPT      // what every frame draws reads the noise's corners from tables (``noise_text``), four to a texel
+float vnoise(vec2 p) { if (gCoarse) return 0.5; ivec2 c = ivec2(floor(p)); vec2 f = p - vec2(c); f = f * f * (3.0 - 2.0 * f); vec4 h = texelFetch(uNoise, (c + NOISE_FLAT / 2) & (NOISE_FLAT - 1), 0);
+    h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
+float vnoise3(vec3 p) { if (gCoarse) return 0.5; ivec3 c = ivec3(floor(p)); vec3 f = p - vec3(c); f = f * f * (3.0 - 2.0 * f); c += NOISE_DEEP / 2;
+    vec4 h = mix(texelFetch(uNoiseDeep, c & (NOISE_DEEP - 1), 0), texelFetch(uNoiseDeep, (c + ivec3(0, 0, 1)) & (NOISE_DEEP - 1), 0), f.z); h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
+#else
 float vnoise(vec2 p) { if (gCoarse) return 0.5; ivec2 c = ivec2(floor(p)); vec2 f = p - vec2(c); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h3(ivec3(c, 7)).x, h3(ivec3(c + ivec2(1, 0), 7)).x, f.x), mix(h3(ivec3(c + ivec2(0, 1), 7)).x, h3(ivec3(c + ivec2(1), 7)).x, f.x), f.y); }
 float vnoise3(vec3 p) { if (gCoarse) return 0.5; ivec3 c = ivec3(floor(p)); vec3 f = p - vec3(c); f = f * f * (3.0 - 2.0 * f); float r = 0.0;
     for (int i = 0; i < 8; ++i) { ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2); vec3 w = mix(1.0 - f, f, vec3(o)); r += w.x * w.y * w.z * h3(c + o).x; } return r; }
+#endif
 float fbm(vec2 p) { if (gCoarse) return 0.48; float s = 0.0, a = 0.5; for (int i = 0; i < 5; ++i) { s += a * vnoise(p); p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.03 + 17.3; a *= 0.5; } return s; }
 float fbm3(vec3 p) { if (gCoarse) return 0.47; float s = 0.0, a = 0.5; for (int i = 0; i < 4; ++i) { s += a * vnoise3(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
 // nearest two of scattered points: (first, second, id)
@@ -57,7 +68,11 @@ float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; 
 float box(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
 float capsule(vec3 p, vec3 a, vec3 b, float r) { vec3 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)) - r; }
 float tube(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) - h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
+"""
+CORNER_GLSL = """
 // ---- the place. x right, y up, z away; metres.
+const float ROOF = 16.0;      // nothing stands higher
+const float SMEAR = 1.0, RIMS = 0.0, GREY = 1.0, CRESTS = 1.0, RIPPLES = 1.0, BROKEN = 1.0, FACETS = 0.0, STANDING = 0.0, SHOWS = 1.0, VEIL = 1.0; const vec4 SPLASH = vec4(1.0, 1.0, 0.0, 1.0);      // how far wet air smears what is far; what light wet edges take; the night's grey in the water and in a ring's crest; how high the rain's rings stand; how finely the water breaks a light, and the picture in it; how much shows on water standing deep; how clearly the street stands in it; the rain's light where no lamp gives any; the rain's splashes: their light, how far out they go, how many are jets still joined to the water, how heavy
 const float KERB_H = 0.16, KERB_W = 0.30, CORNER = 1.7;
 const mat2 TURN = mat2(0.9848, 0.1736, -0.1736, 0.9848);
 const int ROAD = 1, SLAB = 2, KERB = 3, IRON = 4, ZINC = 5, WALL = 6, HOUSE = 7, GLOW = 8, POST = 9, FRAME = 11, PAVE = 12, GRASS = 13;
@@ -307,6 +322,8 @@ float map(vec3 p, out int id) {
     return d;
 }
 float mapWhole(vec3 p) { gCoarse = true; int id; float d = mapGround(p, id); d = mapNear(p, id, d); return mapFar(p, id, d); }
+"""
+MARCH_GLSL = """
 const vec3 NEAR_AT = vec3(-5.0, -0.5, -6.0), NEAR_SIZE = vec3(14.0, 6.0, 16.0), FAR_AT = vec3(-45.0, -1.0, -8.0), FAR_SIZE = vec3(115.0, 28.0, 124.0);
 #ifndef STREET_VOLUME
 layout(binding = 6) uniform sampler3D uNear;
@@ -342,7 +359,7 @@ bool march(vec3 o, vec3 v, float reach, out float t, out int id) {
         float d = map(p, id);
         if (d < 0.0004 + 0.00025 * t) return true;
         t += d * 0.82;
-        if (t > reach || p.y > 16.0) return false;
+        if (t > reach || p.y > ROOF) return false;
     }
     return true;
 }
@@ -358,6 +375,8 @@ vec3 normalAt(vec3 p, float e, inout int id) {
 }
 // ---- what things are made of
 struct Stuff { float soak; vec3 colour; float rough; float f0; vec3 normal; vec3 glow; float film; };   // film: how smooth the water on it lies
+"""
+CORNER_STUFF_GLSL = """
 float grain(vec2 p) { if (gCoarse) return 0.2;     // how high a stone stands out of the tar here
     float r = 0.0, size = 26.0, high = 1.0, bare = 0.30 + 0.45 * vnoise(p * 2.1 + 40.0);
     for (int i = 0; i < 4; ++i) { vec3 c = cells(p * size + float(i) * 7.3 + 0.35 * vnoise(p * size * 0.6)); r = max(r, high * smoothstep(bare, bare + 0.25, c.z) * (0.3 + 0.7 * fract(c.z * 7.0)) * (1.0 - smoothstep(0.04, 0.46, c.x))); p = mat2(0.8, 0.6, -0.6, 0.8) * p; size *= 1.75; high *= 0.66; }
@@ -406,7 +425,7 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         float green = joint * smoothstep(0.46, 0.62, fbm(p.xz * 3.1 + 60.0)) * smoothstep(0.35, 0.6, vnoise(p.xz * 60.0)); if (id == SLAB) green = max(green, smoothstep(0.030, 0.006, abs(edge.x + KERB_W + 0.008)) * smoothstep(0.46, 0.60, fbm(p.xz * 5.0 + 9.0)) * smoothstep(0.3, 0.6, vnoise(p.xz * 60.0)));
         s.colour = mix(s.colour, vec3(0.055, 0.075, 0.016) * (0.4 + 1.2 * vnoise(p.xz * 170.0)), green); s.film *= 1.0 - green; s.rough = mix(s.rough, 1.0, green);
     } else if (id == IRON) {
-        float rust = fbm3(p * 22.0); s.colour = mix(vec3(0.05), vec3(0.11, 0.045, 0.02), smoothstep(0.4, 0.7, rust)); s.f0 = 0.30; s.rough = 0.42; s.film = 0.3; s.glow = (vec3(0.018, 0.023, 0.027) + AMBER * 0.012) * (0.25 + 1.1 * rust) * (0.6 + 0.8 * vnoise3(p * 70.0)) * smoothstep(0.55, 0.95, s.normal.y) * smoothstep(-0.10, -0.03, p.y);
+        float rust = fbm3(p * 22.0); s.colour = mix(vec3(0.030), vec3(0.066, 0.027, 0.012), smoothstep(0.4, 0.7, rust)); s.f0 = 0.20; s.rough = 0.42; s.film = 0.3; s.glow = (vec3(0.0105, 0.0135, 0.0160) + AMBER * 0.0070) * (0.25 + 1.1 * rust) * (0.6 + 0.8 * vnoise3(p * 70.0)) * smoothstep(0.55, 0.95, s.normal.y) * smoothstep(-0.10, -0.03, p.y);
     } else if (id == ZINC) {
         vec3 a = p - PIPE; vec2 rim = normalize(a.xz + 1e-5); float run = fbm3(vec3(rim * 4.0, p.y * 0.7) + 3.0), streak = fbm3(vec3(rim * 15.0, p.y * 1.1)), fine = vnoise3(vec3(rim * 24.0, p.y * 1.4));
         float collar = min(abs(p.y - PIPE.y - 0.72), abs(p.y - PIPE.y - 1.30)), rust = smoothstep(0.58, 0.74, fbm3(p * vec3(19.0, 8.0, 19.0) + 2.0) + 0.20 * smoothstep(0.075, 0.030, collar) + 0.10 * smoothstep(0.55, 0.36, a.y));
@@ -529,6 +548,39 @@ vec3 air(vec3 o, vec3 v, float t) {
     float c_ = cool(o, v); return sum * 0.000045 + (mist(o, v, t) + ground(o, v, t) + 0.74 * spray(o, v, t) + (gCoarse ? vec3(0.0) : banks(o, v, t))) * mix(vec3(0.88, 0.96, 1.08), vec3(0.56, 0.51, 0.49), c_);
 }
 vec3 clear(float t) { return vec3(exp(-0.005 * t - 0.012 * max(t - 25.0, 0.0))); }
+// Lamps, signals, signs and the lights of a car or two, too far to be anything but discs in the mist: where, how large, what colour.
+const int FAR_LIGHTS = 11;
+const vec4 FAR_LIGHT[FAR_LIGHTS] = vec4[FAR_LIGHTS](vec4(33.6, 5.0, 66.0, 0.13), vec4(33.0, 5.0, 98.0, 0.10), vec4(27.0, 5.0, 112.0, 0.08), vec4(20.5, 4.9, 84.0, 0.11), vec4(-19.0, 5.1, 68.0, 0.13), vec4(-1.0, 5.0, 78.0, 0.12),
+    vec4(35.9, 0.75, 96.0, 0.07), vec4(37.1, 0.75, 96.0, 0.07), vec4(29.6, 0.70, 104.0, 0.09), vec4(30.9, 0.70, 104.0, 0.09), vec4(35.8, 3.4, 65.0, 0.10));
+const vec3 FAR_GLOW[FAR_LIGHTS] = vec3[FAR_LIGHTS](AMBER * 22.0, AMBER * 24.0, AMBER * 20.0, AMBER * 16.0, AMBER * 18.0, AMBER * 16.0,
+    vec3(1.0, 0.045, 0.012) * 7.0, vec3(1.0, 0.045, 0.012) * 7.0, vec3(1.0, 0.60, 0.26) * 9.0, vec3(1.0, 0.60, 0.26) * 9.0, COOL * 9.0);
+vec3 farLights(vec3 o, vec3 v, float t) {
+    vec3 sum = vec3(0.0); for (int i = 0; i < FAR_LIGHTS; ++i) { vec4 l = FAR_LIGHT[i]; vec3 q = l.xyz - o; float b = dot(q, v); if (b < 0.0 || b > t + 1.0) continue; float d2 = dot(q, q) - b * b; if (d2 < l.w * l.w) sum += FAR_GLOW[i] * clear(b); sum += FAR_GLOW[i] * l.w * l.w * 0.200 / (d2 + 0.30) / (1.0 + 0.25 * d2) * clear(b); }
+    return sum;
+}
+// ---- how each lamp serves each thing here
+float shade(float up);
+bool hooded(int i) { return i != 3 && i != 6; }
+bool seen(int i) { return true; }      // whether an eye may meet the lamp itself
+vec2 edgesAt(vec3 p) { return vec2(1.0); }      // how much of the wet edges' light a thing's ends and its folds take here
+vec3 litRain(vec3 p, vec3 w) { return vec3(0.0); }      // the rain alight, as standing water finds it that way
+vec3 beadsAlong(vec3 p) { return p; }      // the place as the beads have it: drawn long where water runs along
+vec4 glintAt(int i) { return vec4(LAMP[i].at, 1.0); }      // where the water's glints have it, and how much of it
+bool isGround(int id) { return id == ROAD || id == SLAB || id == KERB || id == PAVE; }
+float liveWater(int id, vec3 n) { return id == PAVE ? 0.0 : smoothstep(0.78, 0.93, n.y); }
+float wetHere(int id, vec3 p, vec3 n) {      // a kerbstone's worn edge shines in places only
+    return id == KERB ? 1.0 - smoothstep(0.35, 0.60, n.y) * smoothstep(0.97, 0.88, n.y) * (0.97 - 0.75 * smoothstep(0.52, 0.78, vnoise3(p * vec3(46.0, 70.0, 46.0)))) : 1.0;
+}
+float glossOf(int id) { return id == HOUSE ? 0.22 : 1.0; }      // plaster drinks its water: no lacquer on the wall under the lamp
+float throwsAt(int i, int id, vec3 w) { return i == 5 || i == 7 ? 1.0 : i == 0 && id == HOUSE ? 0.16 * smoothstep(-0.30, 0.24, w.y) * mix(1.0, 0.30, smoothstep(0.35, 0.80, w.y)) : shade(w.y); }
+float startsPast(int id, vec3 p) { return id == WALL && p.z > 3.5 ? 1.2 : 0.0; }      // the near post draws no ruled line on the pier
+vec3 lampOn(int i, int id, vec3 p, float far, vec3 add) {
+    if (i == 2 && id == HOUSE) add *= 0.30; if (id == POST && p.z < 8.0 && i != 5 && i != 7) add *= 0.22; if (id == POST && p.z > 15.0) { float a_ = max(add.r, max(add.g, add.b)); add *= (0.30 + 0.9 * vnoise3(p * vec3(9.0, 3.0, 9.0))) * 0.80 / (1.0 + 2.2 * a_) * (1.0 + 2.2 * exp(-0.8 * far)); } if (id == HOUSE && p.z > 38.0) add *= 0.25; if (i == 0 && id == HOUSE) add = mix(add, dot(add, vec3(0.33)) * vec3(1.75, 0.92, 0.40), 0.55) * 0.62;
+            if ((i == 5 || i == 7)) { if (id == ZINC) add *= 0.20; else if (id == POST) add *= 0.10; else if (id == WALL) add *= 0.16; else if (id == SLAB || id == KERB) add = mix(add, dot(add, vec3(0.33)) * vec3(0.92, 1.0, 1.08), 0.45) * 0.72; }
+    return add;
+}
+"""
+LIGHT_GLSL = """
 // Street lamps look down: a wall as high as the lamp gets little of it, the road under it all.
 float shade(float up) { return mix(0.03, 0.8, smoothstep(0.05, 0.85, up)); }
 float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
@@ -539,7 +591,7 @@ vec3 bend(vec3 n, vec3 v, float a) { float r1 = rnd(), r2 = rnd(), c = sqrt((1.0
 
 int seenLamp(vec3 o, vec3 v, float t) {
     int k = -1;
-    for (int i = 0; i < LAMPS; ++i) { vec3 q = LAMP[i].at - o; float b = dot(q, v); vec3 e = q - v * b; if (!gCoarse && i != 3 && i != 6) e.y *= e.y < 0.0 ? 3.0 : 1.7; if (b > 0.0 && b < t && dot(e, e) < LAMP[i].size * LAMP[i].size) { t = b; k = i; } }
+    for (int i = 0; i < LAMPS; ++i) { if (!seen(i)) continue; vec3 q = LAMP[i].at - o; float b = dot(q, v); vec3 e = q - v * b; if (!gCoarse && hooded(i)) e.y *= e.y < 0.0 ? 3.0 : 1.7; if (b > 0.0 && b < t && dot(e, e) < LAMP[i].size * LAMP[i].size) { t = b; k = i; } }
     return k;
 }
 float coneOf(int k, vec3 p) { vec3 q = LAMP[k].at - p; float s2 = LAMP[k].size * LAMP[k].size / dot(q, q); return s2 / (1.0 + sqrt(1.0 - s2)); }   // 1 - cos
@@ -552,16 +604,6 @@ vec3 skinLight(Skin k, vec3 v, vec3 w, out float pdf) {       // what goes from 
     vec3 h = normalize(w - v); float nh = max(dot(k.n, h), 1e-4), vh = max(dot(-v, h), 1e-4), d = ggx(nh, k.a);
     pdf = k.mirror * d * nh / (4.0 * vh) + (1.0 - k.mirror) * nl / PI;
     return (k.body / PI * gShade * (1.0 - fresnel(k.f0, nv)) + k.gloss * d * smith(nv, nl, k.a) * fresnel(k.f0, vh)) * nl;
-}
-// Lamps, signals, signs and the lights of a car or two, too far to be anything but discs in the mist: where, how large, what colour.
-const int FAR_LIGHTS = 11;
-const vec4 FAR_LIGHT[FAR_LIGHTS] = vec4[FAR_LIGHTS](vec4(33.6, 5.0, 66.0, 0.13), vec4(33.0, 5.0, 98.0, 0.10), vec4(27.0, 5.0, 112.0, 0.08), vec4(20.5, 4.9, 84.0, 0.11), vec4(-19.0, 5.1, 68.0, 0.13), vec4(-1.0, 5.0, 78.0, 0.12),
-    vec4(35.9, 0.75, 96.0, 0.07), vec4(37.1, 0.75, 96.0, 0.07), vec4(29.6, 0.70, 104.0, 0.09), vec4(30.9, 0.70, 104.0, 0.09), vec4(35.8, 3.4, 65.0, 0.10));
-const vec3 FAR_GLOW[FAR_LIGHTS] = vec3[FAR_LIGHTS](AMBER * 22.0, AMBER * 24.0, AMBER * 20.0, AMBER * 16.0, AMBER * 18.0, AMBER * 16.0,
-    vec3(1.0, 0.045, 0.012) * 7.0, vec3(1.0, 0.045, 0.012) * 7.0, vec3(1.0, 0.60, 0.26) * 9.0, vec3(1.0, 0.60, 0.26) * 9.0, COOL * 9.0);
-vec3 farLights(vec3 o, vec3 v, float t) {
-    vec3 sum = vec3(0.0); for (int i = 0; i < FAR_LIGHTS; ++i) { vec4 l = FAR_LIGHT[i]; vec3 q = l.xyz - o; float b = dot(q, v); if (b < 0.0 || b > t + 1.0) continue; float d2 = dot(q, q) - b * b; if (d2 < l.w * l.w) sum += FAR_GLOW[i] * clear(b); sum += FAR_GLOW[i] * l.w * l.w * 0.200 / (d2 + 0.30) / (1.0 + 0.25 * d2) * clear(b); }
-    return sum;
 }
 const int HOPS = 3;
 float gFar; int gTurn;
@@ -589,7 +631,7 @@ vec3 trace(vec3 o, vec3 v) {
         through *= clear(t);
         vec3 n = s.normal;
         float up = smoothstep(0.1, 0.8, n.y), wet = u_street_ground.x * mix(0.45, 1.0, up);
-        if (id == KERB) wet *= 1.0 - smoothstep(0.35, 0.60, n.y) * smoothstep(0.97, 0.88, n.y) * (0.97 - 0.75 * smoothstep(0.52, 0.78, vnoise3(p * vec3(46.0, 70.0, 46.0))));      // its worn edge shines in places only
+        wet *= wetHere(id, p, n);
         s.colour *= mix(1.0, 0.5, wet * s.soak);
         n = normalize(mix(n, vec3(0, 1, 0), 0.86 * s.film * u_street_ground.x * up));
         if (dot(n, v) > -0.02) n = normalize(n - v * (dot(n, v) + 0.02));
@@ -597,9 +639,9 @@ vec3 trace(vec3 o, vec3 v) {
         q.a = mix(s.rough, mix(0.19, 0.095, s.film), wet); q.a = max(q.a * q.a, 0.006);
         q.f0 = max(s.f0, 0.03 * wet * s.f0 / 0.04); q.body = metal ? vec3(0.0) : s.colour;
         q.mirror = metal ? 1.0 : clamp(fresnel(q.f0, max(dot(n, -v), 0.02)) * 1.5 + 0.10, 0.1, 0.9);
-        q.gloss = hop == 0 && id == HOUSE ? 0.22 : 1.0;      // plaster drinks its water: no lacquer on the wall under the lamp
+        q.gloss = hop == 0 ? glossOf(id) : 1.0;
 #ifndef STREET_MIRROR
-        if (hop == 0 && (id == ROAD || id == SLAB || id == KERB || id == PAVE)) { gLive = id == PAVE ? 0.0 : smoothstep(0.78, 0.93, s.normal.y); q.gloss = 1.0 - gLive; }
+        if (hop == 0 && isGround(id)) { gLive = liveWater(id, s.normal); q.gloss = 1.0 - gLive; }
 #endif
         p += n * 0.002; gCoarse = true;
         // lamps: every one from what the eye meets, one of them after
@@ -607,12 +649,11 @@ vec3 trace(vec3 o, vec3 v) {
         for (int j = 0; j < some; ++j) { int i = (first + j * 4) % LAMPS;
             vec3 to = LAMP[i].at - p; float far = length(to), c1 = coneOf(i, p), c = 1.0 - rnd() * c1, e = sqrt(max(1.0 - c * c, 0.0)), r = rnd() * 2.0 * PI;
             vec3 w = frame(to / far) * vec3(e * cos(r), e * sin(r), c); float pb, pl = 1.0 / (2.0 * PI * c1);
-            gShade = i == 5 || i == 7 ? 1.0 : i == 0 && id == HOUSE ? 0.16 * smoothstep(-0.30, 0.24, w.y) * mix(1.0, 0.30, smoothstep(0.35, 0.80, w.y)) : shade(w.y); vec3 f = skinLight(q, v, w, pb); gShade = 1.0; if (max(f.x, max(f.y, f.z)) <= 0.0 && !(hop == 0 && gLive > 0.0)) continue;
-            float t2, past = hop == 0 && id == WALL && p.z > 3.5 ? 1.2 : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;      // the near post draws no ruled line on the pier
+            gShade = throwsAt(i, id, w); vec3 f = skinLight(q, v, w, pb); gShade = 1.0; if (max(f.x, max(f.y, f.z)) <= 0.0 && !(hop == 0 && gLive > 0.0)) continue;
+            float t2, past = hop == 0 ? startsPast(id, p) : 0.0; if (seek(p + w * past, w, far - 0.45 - past, t2) && t2 < far - 0.5 - past) continue;
             if (hop == 0) gReach[i] = 4.0;
             vec3 add = through * f * LAMP[i].light * clear(far) / (pl + pb) * (hop == 0 ? 4.0 : float(LAMPS));
-            if (hop == 0 && i == 2 && id == HOUSE) add *= 0.30; if (hop == 0 && id == POST && p.z < 8.0 && i != 5 && i != 7) add *= 0.22; if (hop == 0 && id == POST && p.z > 15.0) { float a_ = max(add.r, max(add.g, add.b)); add *= (0.30 + 0.9 * vnoise3(p * vec3(9.0, 3.0, 9.0))) * 0.80 / (1.0 + 2.2 * a_) * (1.0 + 2.2 * exp(-0.8 * far)); } if (hop == 0 && id == HOUSE && p.z > 38.0) add *= 0.25; if (hop == 0 && i == 0 && id == HOUSE) add = mix(add, dot(add, vec3(0.33)) * vec3(1.75, 0.92, 0.40), 0.55) * 0.62;
-            if (hop == 0 && (i == 5 || i == 7)) { if (id == ZINC) add *= 0.20; else if (id == POST) add *= 0.10; else if (id == WALL) add *= 0.16; else if (id == SLAB || id == KERB) add = mix(add, dot(add, vec3(0.33)) * vec3(0.92, 1.0, 1.08), 0.45) * 0.72; } sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
+            if (hop == 0) add = lampOn(i, id, p, far, add); sum += tame(add, hop > 0 ? 1.4 : gFar > 30.0 ? 1.5 : 400.0);
         }
         vec3 w;
         if (rnd() < q.mirror) w = reflect(v, bend(n, v, q.a));
@@ -624,6 +665,7 @@ vec3 trace(vec3 o, vec3 v) {
     return sum;
 }
 """
+STREET_GLSL = NUMBERS_GLSL + CORNER_GLSL + MARCH_GLSL + CORNER_STUFF_GLSL + LIGHT_GLSL
 _MIX = """
 layout(rgba16f, binding = %d) uniform image2D %s;
 """
@@ -651,6 +693,24 @@ def volume_text(near: bool) -> str:
             + "layout(r16f, binding = 1) writeonly uniform image3D uVolume;\nvoid main() {\n"
               "    ivec3 at = ivec3(gl_GlobalInvocationID), n = imageSize(uVolume); if (any(greaterThanEqual(at, n))) return;\n"
               f"    imageStore(uVolume, at, vec4(mapWhole(vec3{at} + (vec3(at) + 0.5) / vec3(n) * vec3{size})));\n}}\n")
+
+
+#: The noise's tables: how many corners a side before it repeats (a power of two), and the samplers that read them.
+NOISE_FLAT, NOISE_DEEP = 1024, 128
+NOISE_SAMPLERS = ("uNoise", "uNoiseDeep")
+NOISE_GLSL = f"#define NOISE_KEPT\nconst int NOISE_FLAT = {NOISE_FLAT}, NOISE_DEEP = {NOISE_DEEP};\n"
+
+
+def noise_text(deep: bool) -> str:
+    """One of the noise's tables, made once: at each corner its own number and those of the next to the right, below and
+    both, so that a place reads its four at once. The numbers are ``vnoise``'s own (``h3``), so the water looks the same."""
+    cells = NOISE_DEEP if deep else NOISE_FLAT
+    at = "ivec3(((c + ivec3(x, y, 0)) & (N - 1)) - N / 2)" if deep else "ivec3(((c.xy + ivec2(x, y)) & (N - 1)) - N / 2, 7)"
+    return (_VERSION + ("layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\n" if deep else "layout(local_size_x = 8, local_size_y = 8) in;\n")
+            + f"layout(rgba8, binding = 1) writeonly uniform image{'3D' if deep else '2D'} uVolume;\nconst int N = {cells};\n" + HASH_GLSL
+            + f"float corner(ivec3 c, int x, int y) {{ return h3({at}).x; }}\n"
+              "void main() { ivec3 c = ivec3(gl_GlobalInvocationID); "
+              f"imageStore(uVolume, {'c' if deep else 'c.xy'}, vec4(corner(c, 0, 0), corner(c, 1, 0), corner(c, 0, 1), corner(c, 1, 1))); }}\n")
 
 
 def street_text() -> str:
@@ -705,4 +765,4 @@ void main() {{
 """
 
 
-__all__ = ["FAR", "LAMPS", "MIRROR_WIDER", "NEAR", "STREET_GLSL", "VIEW_GLSL", "VIEW_MEMBERS", "mirror_text", "progress_text", "street_text", "volume_text"]
+__all__ = ["FAR", "HASH_GLSL", "LAMPS", "LIGHT_GLSL", "MARCH_GLSL", "MIRROR_WIDER", "NEAR", "NOISE_DEEP", "NOISE_FLAT", "NOISE_GLSL", "NOISE_SAMPLERS", "NUMBERS_GLSL", "STREET_GLSL", "VIEW_GLSL", "VIEW_MEMBERS", "mirror_text", "noise_text", "progress_text", "street_text", "volume_text"]

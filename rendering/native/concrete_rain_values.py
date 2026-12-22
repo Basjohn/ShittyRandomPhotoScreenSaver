@@ -1,7 +1,7 @@
 """Concrete Rain's native values: what of the frame, the Settings and the card decides each member of its record
 (``core.visualizer_engine.concrete_rain_native_schema``), and its program over the baked packs as the route builds it.
 
-Everything the program reads comes in the record (it has no settings members): the street's own plan
+Everything the program draws from comes in the record (its one settings member is ``settings``' own): the street's own plan
 (``concrete_rain_program``), the framed camera's view of it, and what the music does to the water and to each lamp.
 A new member of the drawing is a line in the schema's ``MEMBERS`` and a line in ``water_values`` here.
 """
@@ -145,20 +145,29 @@ def record_values(snapshot: Any, held: Any) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------------- the route's program
 
 def settings(snapshot: Any, card: dict) -> dict:
-    """The program has no settings members: its record carries everything."""
-    return {}
+    """The record carries everything but the view as a projection, which only an upscaler's program has."""
+    if not variant_of(snapshot):
+        return {}
+    from core.settings.concrete_rain_camera import street_view
+    from rendering.gl_programs.concrete_water import lens
+
+    size, aspect, aperture = _drawn_view(snapshot.presentation)
+    return {"u_street_lens": lens(street_view(snapshot.logical.mode_state.parameters, aspect, aperture)[0][3], size[0] / size[1])}
 
 
 def variant_of(snapshot: Any) -> tuple:
-    """One program for every Setting."""
-    return ()
+    """One program for every Setting but the Render Method: a trailing "dlss" or "fsr" while it is not Native."""
+    from rendering.native.extruded_bubble_upscale import upscale_method
+
+    method = upscale_method(snapshot.logical.mode_state.parameters)
+    return () if method is None else (method,)
 
 
 def program(variant: tuple) -> dict:
     from rendering.native.concrete_rain_program import program as built
     from rendering.native.concrete_rain_shaders import packs
 
-    return {"streams": (), **built(packs(), IDLE_SIZE)}
+    return {"streams": (), **built(packs(), IDLE_SIZE, *variant)}
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
