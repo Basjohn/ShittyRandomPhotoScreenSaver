@@ -186,6 +186,7 @@
 #include "scene_upscale.h"
 #include "field_recipe.h"
 #include "mesh_buffers.h"
+#include "mesh_shader_pass.h"
 #include "mode_schema.h"
 #include "packet_reader.h"
 #include "post_stages.h"
@@ -522,6 +523,13 @@ struct ModePass
     // ABI 66 (Small_Changes box 2.2): "shading_rate": "2x1" and so on, a coarse per-draw fragment shading rate (VRS),
     // applied where the device supports it at the pass's sample count; empty: 1x1.
     QSize shadingRate;
+    // ABI 86 (N6.7, mesh_shader_pass.h): "mesh_shader": {"groups": [x, y, z], "task": bool} on a geometry pass: a mesh
+    // stage (and a task stage) as SPIR-V after its vertex packs, drawing `groups` workgroups (numbers or names, as a
+    // compute entry's) in the vertex stage's place where the device has mesh shaders.
+    QByteArray meshStage;
+    QByteArray taskStage;
+    MeshStageInfo meshInfo;
+    MeshStageInfo taskInfo;
     // ABI 70 (the whole-scene upscale, P2.1): an upscale step ({"name", "upscale": "dlss", "colour": "<t>.<a>", "depth":
     // "<t>.depth", "motion": "<m>.<a>", "out": "<o>.<a>", "jitter": [[member, x, y, sign], ...], "ngx_jitter_sign":
     // [sx, sy]}, an empty pack): DLSS from the scaled scene (t and m scaled targets of one sample, t with depth) into
@@ -545,6 +553,7 @@ struct ModePass
 
     bool ownVertex() const { return vertex.isValid(); }
     bool batched() const { return !batches.isEmpty(); }
+    bool meshShader() const { return !meshStage.isEmpty(); } // ABI 86
     // A bloom, defocus or (N5.2c) environment step: recorded outside the runs of passes, with render passes of its own.
     bool stepOfItsOwn() const
     {
@@ -1413,6 +1422,11 @@ private:
     // Harness (skip_scene_passes): the program's passes named by the control, at the control's and the program's
     // generations; one load a record at rest.
     void syncSkippedPasses();
+    // ABI 86 (N6.7): a geometry pass's mesh form (mesh_shader_pass.h): made at the build, drawn in the pass's place;
+    // drawMeshForm false: this pass has none.
+    bool buildMeshForm(QRhi *rhi, Resources &r, int index, QRhiRenderPassDescriptor *renderPass, int samples,
+                       const QList<QRhiGraphicsPipeline::TargetBlend> &blends, QString *reason);
+    bool drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QRect &viewport, const QRect &scissor);
     PassMask m_skippedPasses;
     quint64 m_skippedGeneration = 0;
     quint64 m_skippedProgram = 0;

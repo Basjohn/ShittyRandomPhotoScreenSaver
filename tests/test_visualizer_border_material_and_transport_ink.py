@@ -41,7 +41,7 @@ def test_visualizer_uses_existing_border_material_without_covering_content() -> 
     assert 'root.setProperty("cardBorderSurfaceMode", self._visualizer_border_surface_mode)' in scene
     assert 'root.setProperty("cardBorderSurfaceOpacityAdjust", self._visualizer_border_surface_opacity_adjust)' in scene
     assert 'resolve_border_surface_mode(self._widgets_config_snapshot)' in manager
-    assert 'resolve_opacity_adjust(self._widgets_config_snapshot, "border_surface")' in manager
+    assert 'drawn_opacity_adjust(self._widgets_config_snapshot, "border_surface")' in manager
 
 
 def test_visualizer_border_demand_dormant_with_missing_shell_width_or_root() -> None:

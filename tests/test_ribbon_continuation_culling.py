@@ -95,7 +95,7 @@ def _mixed_bounds_packet(layout, phase):
     for j,(count,start,visible) in enumerate(layout):
         path=np.zeros((4+capacity*5,4),np.float32)
         path[0,0]=count;path[1,1:4]=(start,capacity,phase)
-        path[2,3]=1.;path[3,3]=float(visible)
+        path[2,3]=float(visible);path[3,3]=.6+.1*j
         history=np.zeros((count,5,4),np.float32)
         x=np.cumsum(.25+.03*np.arange(count))
         history[:,0,0]=x;history[:,0,1]=1.+np.sin(x+j)

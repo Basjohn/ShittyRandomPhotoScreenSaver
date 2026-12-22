@@ -368,8 +368,21 @@ def sky_values(fog_uniforms, *, backdrop, reflection, size) -> dict:
             'uViewport': (float(size[0]), float(size[1]))}
 
 
+#: How fast the two ripple trains run over the puddles (their own tiles a second, along world x and z).
+RIPPLE_DRIFT = (.031, .043, -.052, .027)
+
+
+def puddle_values(floor, now) -> tuple[tuple, tuple]:
+    """(``uPuddles``, ``uRippleDrift``) of the water in the floor's hollows at time ``now``. Puddles 0 to 1 raises the
+    water from the deepest hollow to all but the highest ground."""
+    if floor.puddles <= 0.:
+        return (0., 1., 0., 0.), (0., 0., 0., 0.)
+    return ((.2+.62*floor.puddles, 1./floor.puddle_size, floor.puddle_edge, floor.ripples),
+            tuple((rate*now) % 1. for rate in RIPPLE_DRIFT))
+
+
 def floor_values(recipe, *, mvp, eye, view, size, flat=False, lit, give_span=None, field=None, fog_uniforms=None,
-                 mist_off=False, beads=()) -> dict:
+                 mist_off=False, beads=(), now=0.) -> dict:
     """The floor's members for its full pass (``uSpecMode``: ``floor_light_pass``).
     ``lit``: the fog volume lights it (``field``: ``field_receiver_values``, ``fog_uniforms``: the camera volume's
     receiver uniforms); ``give_span``: the yielding floor's ``uFloorGive`` or None."""
@@ -405,6 +418,7 @@ def floor_values(recipe, *, mvp, eye, view, size, flat=False, lit, give_span=Non
     u['uFloor'] = (floor.tile, floor.micro_tile, columns, floor.f0)
     u['uFloorTone'] = (floor.albedo_gain, *floor.relief)
     u['uRipple'] = tuple(floor.ripple)
+    u['uPuddles'], u['uRippleDrift'] = puddle_values(floor, now)
     u['uEye'] = tuple(eye)
     u['uForward'] = tuple(-np.asarray(view)[2, :3])
     u['uMist'] = environment.mist['uMist']

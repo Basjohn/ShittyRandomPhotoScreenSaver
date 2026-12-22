@@ -2,7 +2,8 @@
 
 Zero preserves the authored/calibrated recipe. Negative adjustment removes that
 fraction of density; positive adjustment fills that fraction of transparency.
-The cached Settings adjustment is a process rendering projection, not persistence.
+The cached Settings adjustments (the user's and the active theme's) are process rendering projections, not
+persistence.
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from collections.abc import Mapping
 from math import isfinite
 
 _settings_adjustment = 0.0
+_theme_adjustment = 0.0
 
 
 def admit_opacity_adjust(value: object) -> float:
@@ -36,17 +38,31 @@ def resolve_opacity_adjust(widgets: Mapping | None, target: str) -> float:
 # The Widget surface's theme-authored base: the density operators found legible on every theme
 # (checked at this value). The stored Widget Opacity is an offset from it; 0 draws the base.
 # The legibility guard solves from the effective adjustment like any other, it never lifts back.
+# It is the default of the Appearance Theme's ``card.opacity`` role (ui/appearance_roles.py).
 WIDGET_OPACITY_BASE = -0.35
 
 
-def effective_opacity_adjust(widgets: Mapping | None, target: str) -> float:
-    """The adjustment the surfaces draw: the stored offset plus the target's base."""
-    stored = resolve_opacity_adjust(widgets, target)
-    return admit_opacity_adjust(stored + WIDGET_OPACITY_BASE) if target == "widget" else stored
+def effective_opacity_adjust(widgets: Mapping | None, target: str, authored: float | None = None) -> float:
+    """The adjustment the surfaces draw: the stored offset plus the theme's ``authored`` one (None: the base)."""
+    if authored is None:
+        authored = WIDGET_OPACITY_BASE if target == "widget" else 0.0
+    return admit_opacity_adjust(resolve_opacity_adjust(widgets, target) + authored)
 
 
 def settings_opacity_adjust() -> float:
+    """What the Settings window draws: the user's stored offset plus the active theme's."""
+    return admit_opacity_adjust(_settings_adjustment + _theme_adjustment)
+
+
+def stored_settings_opacity_adjust() -> float:
+    """The user's stored offset alone."""
     return _settings_adjustment
+
+
+def project_theme_opacity_adjust(value: object) -> None:
+    """The active Settings theme's own offset (``window.opacity``); set only where that theme is activated."""
+    global _theme_adjustment
+    _theme_adjustment = admit_opacity_adjust(value)
 
 
 def project_settings_opacity_adjust(value: object) -> bool:
@@ -78,7 +94,7 @@ def settings_surface_density(mode: str, density: float, *, dark_surface: bool = 
     if light_material:
         baseline = LIGHT_DENSITY_BASELINE.get(mode, baseline)
     calibrated = adjusted_surface_density(density, baseline)
-    return adjusted_surface_density(calibrated, _settings_adjustment if adjustment is None else adjustment)
+    return adjusted_surface_density(calibrated, settings_opacity_adjust() if adjustment is None else adjustment)
 
 
 def settings_surface_alpha(mode: str, alpha: int, *, dark_surface: bool = True) -> int:

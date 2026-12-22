@@ -16,6 +16,11 @@ Item {
     property color borderColor: "#e6ffffff"
     property real borderWidth: 2.0
     property real cornerRadius: 8.0
+    // Top left, top right, bottom right, bottom left (cornerRadius is the largest). Corners that are all equal keep
+    // the plain radius below, so Qt draws them exactly as before.
+    property vector4d cornerRadii: Qt.vector4d(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+    readonly property bool mixedCorners: cornerRadii.x !== cornerRadii.y || cornerRadii.y !== cornerRadii.z
+        || cornerRadii.z !== cornerRadii.w
     property real padding: 8.0
     // Surface material (Docs/Architecture/Card_Surface_Materials.md). Normal is today's
     // fill and keeps the Loader below inactive; any other material samples the display's
@@ -27,6 +32,8 @@ Item {
     property real borderSurfaceOpacityAdjust: 0.0
     property real surfaceOpacityAdjust: 0.0
     property var surfaceBackdrop: null
+    // The material face holds a contrast floor under the card's text (the legibility panel).
+    property bool guard: true
     property color surfaceTextColor: "#ffffffff"
     property color surfaceLegibilityInk: Qt.rgba(surfaceTextColor.r, surfaceTextColor.g,
                                                 surfaceTextColor.b, surfaceTextColor.a * 0.55)
@@ -39,7 +46,8 @@ Item {
     // Read by text runs inside the card (ShadowedText's legibility plate): the same
     // per-material uniforms the surface uses.
     readonly property var surfaceMaterialParameters: surfaceMaterialLoader.item
-        ? surfaceMaterialLoader.item.resolvedParameters : null
+        ? [surfaceMaterialLoader.item.blurTint, surfaceMaterialLoader.item.lightNoise,
+           surfaceMaterialLoader.item.glassLegibility] : null
     readonly property var surfaceMaterialLimits: surfaceMaterialLoader.item
         ? surfaceMaterialLoader.item.panelLimits : Qt.vector4d(0, 1, 1, 1)
     readonly property real surfaceMaterialCeiling: surfaceMaterialLoader.item
@@ -115,6 +123,10 @@ Item {
         color: card.shadowColor
         blur: card.shadowBlur
         radius: card.cornerRadius
+        topLeftRadius: card.mixedCorners ? card.cornerRadii.x : undefined
+        topRightRadius: card.mixedCorners ? card.cornerRadii.y : undefined
+        bottomRightRadius: card.mixedCorners ? card.cornerRadii.z : undefined
+        bottomLeftRadius: card.mixedCorners ? card.cornerRadii.w : undefined
         spread: card.shadowSpread
         // Never translate a card shadow surface: direction/Extra Offset are
         // represented entirely by asymmetric geometry above.
@@ -140,6 +152,8 @@ Item {
             material: card.surfaceMaterial
             opacityAdjust: card.surfaceOpacityAdjust
             cornerRadius: card.cornerRadius
+            cornerRadii: card.cornerRadii
+            legibilityPanel: card.guard
             contentInset: card.padding
             borderWidth: card.borderWidth
             fillSurfaceEnabled: card.surfaceMaterialActive ? 1.0 : 0.0
@@ -164,6 +178,10 @@ Item {
         // The material paints the fill; the border stays this Rectangle's.
         color: card.surfaceMaterialActive ? "transparent" : card.backgroundColor
         radius: card.cornerRadius
+        topLeftRadius: card.mixedCorners ? card.cornerRadii.x : undefined
+        topRightRadius: card.mixedCorners ? card.cornerRadii.y : undefined
+        bottomRightRadius: card.mixedCorners ? card.cornerRadii.z : undefined
+        bottomLeftRadius: card.mixedCorners ? card.cornerRadii.w : undefined
         border.color: card.borderColor
         // Never paint a flat border over a material ring. The fragment shader
         // paints the same continuous rounded SDF ring with no extra pass.

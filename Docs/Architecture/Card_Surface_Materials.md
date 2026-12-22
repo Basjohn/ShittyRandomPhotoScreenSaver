@@ -458,6 +458,14 @@ widgets.global.surface_material        Theme (default) | Normal | Acrylic | Glas
 widgets.<family>.surface_material       Inherit (default) | Normal | the five materials
 ```
 
+- **Theme values that are not colours (22 Dec 2026, `[~]`).** The theme also carries the border, header and
+  transport-bar materials, their density offsets, border widths, four corner radii per card and the legibility guards,
+  declared once in `ui/appearance_roles.py` with today's draw as the default. The Style Overrides below apply on top: an
+  untouched one (`inherit`, or the canonical default) leaves the theme's value, a density offset adds once and is
+  bounded after the sum. The shaders take `cornerRadii` (top left, top right, bottom right, bottom left); the card's
+  guard, the header's, the Context Menu's and the Media bar's and volume child's are separate inputs. The `.srwtheme`
+  format holds none of these; its writer refuses a theme that carries one ([the
+  design](../Tasks/Design/M4_Appearance.md#the-design)).
 - **Theme files.** `WidgetThemeSpec.surface_material` (`ui/widget_theme_spec.py`) is optional within schema v3:
   the strict loader (`ui/widget_theme_io.py`) accepts the key or its absence and rejects anything but a real
   material; the writer emits it only when set, so every older theme round-trips byte for byte. The Foundry editor

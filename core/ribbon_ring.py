@@ -19,12 +19,13 @@ import math
 
 import numpy as np
 
+from core.ribbon_continuation import CONTINUATION_WAVE
 from core.ribbon_frames import CUSP_COSINE, MAX_SUBDIVISIONS
 from core.ribbon_geometry import (MAX_COORDINATE_MAGNITUDE, MAX_PATH_SAMPLES, MAX_TWIST_MAGNITUDE,
                                   MAX_WORLD_MAGNITUDE)
 from core.ribbon_packet import KNOT_ROWS, MAX_LOCAL_SPAN, MAX_RIBBONS, RibbonPacket
 
-HEADER_ROWS = 4  # meta, extra, colourA, colourB (vec4 each)
+HEADER_ROWS = 4  # meta, extra, colourA, colourB (vec4 each; colourB.a: the wave it goes on with past its history)
 MIN_HALF_WIDTH = 1e-4  # resolvable beside positions within the local domain (float32 ulp <= 1.5e-5)
 COORDINATE_REBASE = 16.
 POSITION_REBASE = 64.
@@ -73,6 +74,7 @@ class RibbonRing:
         self._gpu[:, 0, 1], self._gpu[:, 0, 3] = subdivisions, period
         self._gpu[:, 1, 2] = capacity
         self._gpu[:, 2], self._gpu[:, 3] = colours, edge_colours  # across the width: left edge -> right edge
+        self._gpu[:, 3, 3] = CONTINUATION_WAVE  # the ribbon's opacity is colourA's
         self._coordinate = np.zeros(capacity)
         self._position = np.zeros((ribbons, capacity, 3))
         self._twist = np.zeros((ribbons, capacity))

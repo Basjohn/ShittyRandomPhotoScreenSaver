@@ -138,6 +138,15 @@ class Floor:
     # Reflection through the dent: reflected light is sought this far (world) along the ray mirrored by the dented
     # surface, so the wet film bends the reflected column into the dent instead of drawing a flat mirror over it.
     give_reach: float = 3.
+    # Puddles (N4.d): how high water stands in the floor's hollows (0 none), a hollow's width (world), how ragged the
+    # shores are, and how far its ripples tilt it now (their steady level with the beat's on top).
+    puddles: float = 0.
+    puddle_size: float = 7.
+    puddle_edge: float = .6
+    ripples: float = 0.
+    # Loose stones on the ground between the puddles (N6.7): how many, and how large.
+    stones: float = 0.
+    stone_size: float = 1.4
 
 
 @dataclass(frozen=True)

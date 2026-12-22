@@ -28,6 +28,9 @@ layout(std140, binding = 18) uniform WaveformFloor {
     mat4 uShadowLight;
     vec4 uShadowRead;
     vec3 uMirror;
+    vec4 uStones;
+    vec4 uPuddles;
+    vec4 uRippleDrift;
     int uFloorCache;
     vec4 uFieldOrigin;
     float uFieldSide;
@@ -155,6 +158,10 @@ layout(binding = 7) uniform sampler2D uClothPicture; // the ribbons in the mirro
 #endif
        // how much of that image the floor shows (0: none), its softness (below 0: the crisp style; with
                             // pools the widest a pool gets), a pool of light's radius
+       // the loose stones on it (stones.py): size, how many of each grade
+      // water lying in the ground's hollows: how high it stands (0: none), 1 over a hollow's width
+                            // (world), how ragged its shores are, how far its ripples tilt it
+  // where the two ripple trains have run to, in their own tiles
     // 1: the view-fixed terms (albedo grain, rise) read from the floor cache (8.W; the native
                             // record's, set while the camera holds; the Python renderer leaves it 0)
 layout(location=0) out vec4 FragColor;
@@ -261,6 +268,15 @@ layout(std430,binding=5) readonly buffer Paths {Path paths[];};
  // packet origin+scroll, ribbon count
    // Travel Direction: -1 maps world x to the history axis mirrored (0/unset: +1)
 
+const float CARRIED_LOW=0.5;
+const float CARRIED_CRESTS=0.39;
+const float CARRIED_LONG=0.28;
+const float CARRIED_SPACING=0.29;
+const float CARRIED_DEPTH=0.3;
+const float CARRIED_SETTLE=7.0;
+const float CARRIED_HEIGHT=0.3;
+const float CARRIED_FAR=20.0;
+
 Knot continuationControl(int owner,int i) {
     int count=int(paths[owner].meta.x),cap=int(paths[owner].extra.z),start=int(paths[owner].extra.y);
     return paths[owner].knots[(start+clamp(i,0,count-1))%cap];
@@ -325,6 +341,21 @@ void clothJet(int owner,float x,out vec4 value,out vec4 first,out vec4 second) {
     value=av*w.x+bv*w.y+cv*w.z+dv*w.w;
     first=du/dx;second=(ddu*dx-du*ddx)/(dx*dx*dx);
 }
+// How far the centre has moved `delta` past the join: the wave of the ribbon's number with the join's slope and bend,
+// about its own middle, its crests uneven and its swing in depth settling (core.ribbon_continuation._carried_on).
+float continuationSettled(float phase,float share,float within) {
+    float s=min(abs(phase)/within,100.0);s*=s;
+    return share+(1.0-share)/(1.0+s*s);
+}
+vec2 continuationCentre(int owner,float delta,vec2 first,vec2 second) {
+    float wave=paths[owner].colourB.a,phase=wave*delta;
+    float turn=phase+0.5*CARRIED_LONG*(sin(CARRIED_SPACING*phase)/CARRIED_SPACING-phase);
+    float low=0.5-0.5*cos(CARRIED_CRESTS*phase);
+    vec2 share=vec2((1.0-CARRIED_LOW*low*low)*continuationSettled(phase,CARRIED_HEIGHT,CARRIED_FAR),
+                    continuationSettled(phase,CARRIED_DEPTH,CARRIED_SETTLE));
+    vec2 slope=first/wave,bend=second/(wave*wave);
+    return bend+share*(slope*sin(turn)-bend*cos(turn));
+}
 vec4 continuationField(int owner,float x) {
     int last=int(paths[owner].meta.x)-1;
     if(continuationAnchored(owner)) {
@@ -336,7 +367,7 @@ vec4 continuationField(int owner,float x) {
         int i=continuationAnchorKnot(owner,before);
         float reach=max(abs(continuationControl(owner,i+1).p.x-continuationControl(owner,i).p.x),1e-5);
         vec4 result=f;
-        result.xy+=first.xy*sin(delta)+second.xy*(1.0-cos(delta));
+        result.xy+=continuationCentre(owner,delta,first.xy,second.xy);
         float s=abs(delta),scaled=min(s/reach,80.0),decay=exp(-scaled);
         vec2 g1=first.zw*sign_,g2=second.zw;
         g2.x=g2.x/f.z-pow(g1.x/f.z,2.0);g1.x/=f.z;
@@ -358,10 +389,8 @@ vec4 continuationField(int owner,float x) {
     float ddx=before?a.p.x-2.0*b.p.x+c.p.x:b.p.x-2.0*c.p.x+d.p.x;
     vec4 first=du/dx,second=(ddu*dx-du*ddx)/(dx*dx*dx);
     float origin=before?b.p.x:c.p.x,delta=x-origin,sign_=before?-1.0:1.0;
-    // Fixed world-unit frequency; phase is inherited from the actual endpoint jets, never from the view.
-    float frequency=1.0;
     vec4 result=f;
-    result.xy+=first.xy*sin(frequency*delta)/frequency+second.xy*(1.0-cos(frequency*delta))/(frequency*frequency);
+    result.xy+=continuationCentre(owner,delta,first.xy,second.xy);
     // Positive widths: continue log(width). Twist and width settle smoothly over one control spacing.
     float reach=max(abs(c.p.x-b.p.x),1e-5),s=abs(delta),scaled=min(s/reach,80.0),decay=exp(-scaled);
     vec2 g1=first.zw*sign_,g2=second.zw;
@@ -390,7 +419,7 @@ vec3 graded(vec3 colour, float worldX) {
 void packetField(float x,int owner,out vec4 shape,out vec4 light) {
     float local=(uFieldSide<0.0?-x:x)-uFieldOrigin.x;
         shape=vec4(0);light=vec4(0);
-        if(owner<int(uFieldOrigin.w) && min(paths[owner].colourA.a,paths[owner].colourB.a)>0.0) {
+        if(owner<int(uFieldOrigin.w) && paths[owner].colourA.a>0.0) {
             int last=int(paths[owner].meta.x)-1;
             if(last>0) {
                 float tail=continuationAnchor(owner,true),head=continuationAnchor(owner,false);
@@ -672,6 +701,65 @@ float lightThreads(sampler2D map, vec2 uv, float blur, int taps, float turn) {
     return exp(threads/float(taps)*(1.0-smoothstep(0.15,0.75,over/max(two,1e-4))));
 }
 
+const float DAMP_REACH=0.16, DAMP_COLOUR=0.28, FILM_DEPTH=0.014, CLEAR_DEPTH=0.3;
+
+struct WetGround {
+    float damp;     // 0 dry .. 1 as dark as wet ground gets
+    float water;    // 0 the ground's own grain .. 1 flat water over it
+    float shore;    // 1 on the line where the water meets the ground, where it curls up and catches light
+    float ground;   // what is left of the ground's colour there: it darkens under water and never vanishes
+};
+// `depth`: the water's height less the ground's. `blur`: how far the depth runs over one pixel, so a far shore is a tone
+// and no row of teeth.
+WetGround wetGround(float depth, float blur) {
+    WetGround wet;
+    float soft=0.5*blur;
+    float near=clamp(1.0+(depth-soft)/(DAMP_REACH+blur),0.0,1.0);
+    wet.damp=near*near;
+    wet.water=smoothstep(-soft,FILM_DEPTH+soft,depth);
+    float line=(depth-0.5*FILM_DEPTH)/(FILM_DEPTH+soft);
+    wet.shore=exp(-2.0*line*line)*FILM_DEPTH/(FILM_DEPTH+soft);
+    wet.ground=mix(1.0,DAMP_COLOUR,wet.damp)*exp(-0.7*max(depth,0.0)/CLEAR_DEPTH);
+    return wet;
+}
+float wetHash(ivec2 cell) {
+    uvec2 q=uvec2(cell)*uvec2(1597334673u,3812015801u);
+    uint n=(q.x^q.y)*1597334673u;
+    n^=n>>15; n*=2246822519u; n^=n>>13;
+    return float(n>>8)/16777215.0;
+}
+float wetNoise(vec2 p) {
+    ivec2 cell=ivec2(floor(p));
+    vec2 f=fract(p);
+    f=f*f*f*(f*(f*6.0-15.0)+10.0);
+    return mix(mix(wetHash(cell),wetHash(cell+ivec2(1,0)),f.x),
+               mix(wetHash(cell+ivec2(0,1)),wetHash(cell+ivec2(1,1)),f.x),f.y);
+}
+// Ground with broad hollows, about 0 to 1 high (half of it above 0.5), `at` in hollows' widths. `ragged`: how far finer
+// ground breaks the shores up. `footprint`: one pixel's width in the same units; ground finer than it is left level.
+float pooledHeight(vec2 at, float ragged, float footprint) {
+    const mat2 TURN=mat2(0.8,0.6,-0.6,0.8);
+    float height=0.0, share=0.5, whole=0.0, width=1.0;
+    for(int i=0;i<3;i++) {
+        height+=share*(wetNoise(at)-0.5); whole+=share*share;
+        at=TURN*at*2.03+vec2(17.3,9.1); share*=0.5; width*=0.49;
+    }
+    height=0.5+height/sqrt(whole)*0.62;
+    share=0.09*ragged;
+    for(int i=0;i<3;i++) {
+        height+=share*(wetNoise(at)-0.5)*(1.0-smoothstep(0.4,1.6,footprint/width));
+        at=TURN*at*2.61+vec2(5.7,31.9); share*=0.6; width*=0.38;
+    }
+    return height;
+}
+
+// The puddles' ripples: a train's width, the levels its finest waves are smoothed by, and how far off what it bends is taken to be (world); the dry ground beside them:
+// how much of the reflection it keeps, its stones' width, how strongly they shade and glint, the shore's own light; and how
+// much of the glow over it and of the night sky water gives back at a glance.
+const float RIPPLE_TILE=9.0, RIPPLE_SMOOTH=2.5, RIPPLE_REACH=6.0, STONE_TILE=1.3, STONE_SHADE=1.1, STONE_EDGE=0.2, STONE_TILT=0.3, STONE_REACH=8.0, STONE_BLUR=3.0,
+            STONE_SOFT=14.0, STONE_GRIT=0.3, STONE_GLINT=1.6, NIGHT_GLINT=0.05,
+            WATER_LEAN=0.06, WATER_SHINE=2.4, WATER_ACROSS=0.22,   // how far its small waves lean, about one spread (radians); the light they gather; how much the larger ones move it aside
+            SHORE_LIGHT=0.6, WATER_GLOW=0.05, WATER_SKY=1.5;
 const float HEIGHT_SLOPE_RMS=5.0;
 // The maps' and the reflection's anisotropy (N5.4: the shader's taps, rendering/gl_programs/anisotropic.py, in both
 // renderers; the samplers at 1x, as the native core's are): the maps' former hardware 8x, the reflection's 16x.
@@ -773,6 +861,25 @@ vec4 mirrorSoft(vec2 uv, float sigma) {
     }
     return mirrorColour(image.rgb/max(image.a,1e-5),image.a);
 }
+// The picture on open water: its small waves, too fine to see, lean every way at once and draw each light out along the view,
+// from `from` to `to` (about `uv`, two spreads of their lean either way). The bright parts lead, so a light keeps its core.
+const int WATER_TAPS=16;
+vec4 mirrorDrawn(vec2 uv, vec2 from, vec2 to) {
+    vec2 texels=vec2(textureSize(uClothPicture,0));
+    float level=max(log2(max(1.5*length((to-from)*texels)/float(WATER_TAPS),1.0)),0.0), sum=0.0, cover=0.0, bright=0.0, hot=1e-9;
+    vec3 colour=vec3(0.0);
+    for(int i=0;i<WATER_TAPS;i++) {
+        float t=(float(i)+0.5)*2.0/float(WATER_TAPS)-1.0, weight=exp(-2.0*t*t);
+        vec4 tap=textureLod(uClothPicture,uv+(t<0.0?-t*from:t*to),level);
+        float lum=dot(tap.rgb,vec3(0.2126,0.7152,0.0722));
+        sum+=weight; cover+=weight*tap.a; bright+=weight*lum*lum; hot+=weight*lum;
+        colour+=weight*lum*tap.rgb;
+    }
+    colour/=hot;                                             // the hue and level of the light along it, the bright first
+    float level2=dot(colour,vec3(0.2126,0.7152,0.0722));
+    colour*=sqrt(bright/sum)/max(level2,1e-6);
+    return vec4(colour/max(1.0-dot(colour,vec3(0.2126,0.7152,0.0722)),0.02),cover/sum);
+}
 // Pools of light, as a city's on a wet street: the picture in cells, each cell's light one round soft pool where that light
 // lies in it, larger and brighter with it. Cells are averages, so a pool slides and swells as the ribbons pass; it never
 // jumps. Under each its light smears toward the eye, broken by the road (`grain`: 1 where it is even). `radius`: a full
@@ -818,17 +925,20 @@ vec4 mirrorPools(vec2 uv, float radius, float widest, float grain) {
 }
 #endif
 
+// Where on screen a surface tilted to `normal` shows what lies `reach` along its reflected ray, less the pixel itself.
+vec2 bentReflection(vec3 world, vec3 normal, vec2 screenUv, float reach) {
+    vec3 target=world+reflect(normalize(world-uEye),normal)*reach;
+    target.y=-target.y;
+    vec4 clip=uMvp*vec4(target,1.0);
+    if(clip.w<=1e-4) return vec2(0.0);
+    return clamp(ndcToUv(clip.xy/clip.w)-screenUv,vec2(-0.25),vec2(0.25));
+}
 // The wet film follows the yielding floor: the reflected ray leaves the dented surface about its own normal, and the
 // planar reflection is read where the image of what that ray reaches (uFloorGiveLook.x along it) lies on screen. On
 // the undented plane this is exactly the pixel itself, so the dent bends the reflected column; it never shifts it.
 // Perspective only (the sole projection): the view ray runs from the eye.
 vec2 floorGiveReflection(vec3 world, vec3 normal, vec2 screenUv) {
-    vec3 view=normalize(world-uEye);
-    vec3 target=world+reflect(view,normal)*uFloorGiveLook.x;
-    target.y=-target.y;
-    vec4 clip=uMvp*vec4(target,1.0);
-    if(clip.w<=1e-4) return vec2(0.0);
-    return clamp(ndcToUv(clip.xy/clip.w)-screenUv,vec2(-0.25),vec2(0.25));
+    return bentReflection(world,normal,screenUv,uFloorGiveLook.x);
 }
 // How far a point of the floor lies from the sheets on the eye's side of them, in front or behind; eased where the eye
 // passes their own plane.
@@ -887,10 +997,29 @@ void main() {
     CacheRise=vec4(rise,0.0,0.0,1.0); Emission=vec4(0.0);
     return;
 #endif
+    // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
+    bool puddled=uPuddles.x>0.0 && uSpecMode!=1;
+    WetGround wet=WetGround(0.0,0.0,0.0,1.0);
+    vec2 rippled=vec2(0.0);
+    if(puddled) {
+        vec2 spot=vWorldPos.xz*uPuddles.y;
+        float across=length(dWorldXz[0])*uPuddles.y, along=length(dWorldXz[1])*uPuddles.y;
+        float height=pooledHeight(spot,uPuddles.z,sqrt(across*along));
+        wet=wetGround(uPuddles.x-height,0.6*max(across,along));
+        if(uPuddles.w>0.0 && wet.water>0.0) {
+            mat2 turn=mat2(0.6,-0.8,0.8,0.6);
+            vec2 one=vWorldPos.xz/RIPPLE_TILE, two=turn*vWorldPos.xz/(0.61*RIPPLE_TILE);
+            mat2 dOne=mat2(dWorldXz[0]/RIPPLE_TILE,dWorldXz[1]/RIPPLE_TILE), dTwo=mat2(turn*dOne[0]/0.61,turn*dOne[1]/0.61);
+            vec2 tilt=mapRead(uSlope,one+uRippleDrift.xy,dOne[0],dOne[1],RIPPLE_SMOOTH).rg
+                     +transpose(turn)*mapRead(uSlope,two+uRippleDrift.zw,dTwo[0],dTwo[1],RIPPLE_SMOOTH).rg;
+            tilt*=uPuddles.w*wet.water/RIPPLE_TILE;
+            rippled=bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,RIPPLE_REACH);
+        }
+    }
     vec3 specular=vec3(0.0);        // a floor of Reflectivity 0 reflects nothing: its mirrored view is not drawn at all
     if(uFloor.z<=0.0 || uSpecMode==3) {
     } else if(uSpecMode==2) {
-        specular=textureLod(uSpecular,screenUv,0.0).rgb;   // one level: no derivative
+        specular=textureLod(uSpecular,screenUv+rippled,0.0).rgb;   // one level: no derivative
     } else {
     float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
     vec2 broad=broadSlope*uFloorTone.y;
@@ -898,6 +1027,7 @@ void main() {
     vec2 axes=vec2(dot(vec3(broad.x,0,broad.y),groundRight),dot(vec3(broad.x,0,broad.y),groundForward));
     vec2 fine=vec2(dot(vec3(micro.x,0,micro.y),groundRight),dot(vec3(micro.x,0,micro.y),groundForward));
     vec2 offset=axes*uRipple.x+fine*vec2(uRipple.y,uRipple.z);
+    offset+=rippled;
     if(uFloorGive.y>0.0) offset+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
     float roughness=mix(uStreak.y,uStreak.z,clamp(surfaceRoughness+length(broad)*uStreak.w,0.0,1.0));
     // Optical streak length is fixed in world units. A fixed UV length grew with
@@ -948,6 +1078,8 @@ void main() {
     if(level>1e-6) specular*=ceiling*(1.0-exp(-level/ceiling))/level;
     }
     if(uSpecMode==1) { FragColor=vec4(specular,1.0); Emission=vec4(0.0); return; }
+    float shows=puddled?wet.water:1.0;                        // rough dry ground holds no picture, only glints
+    specular*=shows;
     // The concrete's own variation is restored around its exact mean (the 1x1 level), so legibility never changes the
     // floor's level.
     vec3 grain=cached?vec3(FLOOR_CACHE_READ(uCacheGrainR),FLOOR_CACHE_READ(uCacheGrainG),FLOOR_CACHE_READ(uCacheGrainB))
@@ -964,6 +1096,34 @@ void main() {
     // Relief shading: light arrives from beyond the sheets, so faces falling away from the eye catch it. Zero-mean
     // over the relief: the concrete reads at every reflection strength without changing its level.
     float shade=clamp(1.0-uMaterial.y*rise,0.25,2.0);
+    float glint=0.0;                                          // how much of a stone's light this pixel catches,
+    vec2 caught=screenUv;                                     // and where in the reflection it shows it from
+    if(puddled) {
+        // Water hides the ground's relief. Dry ground beside it is dark and stands up in stones: what shows them is the
+        // glint of their wet faces, in the ribbons' colours near them and faintly in the night's far off.
+        vec2 stones=slopeAt(vWorldPos.xz,dWorldXz,STONE_TILE,0.0)*STONE_TILE;
+        vec2 gravel=slopeAt(vWorldPos.zx,mat2(dWorldXz[0].yx,dWorldXz[1].yx),0.31*STONE_TILE,0.0).yx*0.31*STONE_TILE;
+        float facing=-dot(vec3(stones.x,0,stones.y)+0.6*vec3(gravel.x,0,gravel.y),groundForward);
+        // Where real stones lie (stones.py) the ground between them is only a dark gap; where they are too far to draw it
+        // stands in for them.
+        float covered=uStones.w>0.0?min(uStones.w,1.0)*(1.0-wet.water)*smoothstep(2.0,5.0,STONE_GRIT*uStones.x/max(length(dWorldXz[0]),1e-5)):0.0;
+        shade=mix(clamp(shade+STONE_SHADE*facing,0.02,4.0),1.0,wet.water)*wet.ground*(1.0-0.75*covered);
+        // Every wet stone is a small tilted mirror: it shows the ribbons' light from another height than its neighbour, so
+        // a light over dry ground breaks into glints drawn out toward the eye instead of lying there as a picture.
+        float turned=smoothstep(STONE_EDGE,STONE_EDGE+0.7,facing);
+        glint=turned*(1.0-wet.water)*mix(0.45,1.0,wet.damp)*(1.0-0.94*covered);
+        vec2 tilt=STONE_TILT*(stones+gravel);
+        caught=clamp(screenUv+bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,STONE_REACH),
+                     vec2(0.0),vec2(1.0));
+        if(uSpecMode!=3 && uFloor.z>0.0)
+            specular+=min(textureLod(uReflection,caught,STONE_BLUR).rgb,vec3(6.0))*STONE_GLINT*glint;
+        specular+=(pool+uAmbient*uFloorTone.x)*NIGHT_GLINT*glint;
+        // The water's edge catches the light where the grain turns it that way, so it comes and goes along the shore.
+        specular+=pool*SHORE_LIGHT*wet.shore*smoothstep(0.0,0.6,facing);
+        // Flat water gives back the glow that hangs over it, the more the lower it is seen: a sheen, not a hole.
+        float skims=mix(0.3,1.0,pow(1.0-clamp(abs(normalize(vWorldPos-uEye).y),0.0,1.0),5.0));
+        specular+=(pool*WATER_GLOW+uBackdrop*WATER_SKY)*skims*wet.water;
+    }
     // The dent's slopes by the same rule: its far side, turned toward the eye, is a little darker.
     if(uFloorGive.y>0.0) shade*=clamp(1.0+uFloorGiveLook.y*dot(giveNormal.xz,groundForward.xz),0.25,2.0);
     // The night's light is the sheets': concrete is lit near them and falls off toward the camera to a dark far
@@ -983,7 +1143,7 @@ void main() {
     vec3 mirrored=vec3(0.0);
 #ifdef SRPSS_CLOTH_MIRROR
     if(uMirror.x>0.0) {
-        vec2 there=screenUv;
+        vec2 there=screenUv+rippled;
         if(uFloorGive.y>0.0) there+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
         vec3 seen=vWorldPos-uEye;
         vec4 image;
@@ -1001,6 +1161,14 @@ void main() {
             float hangs=max(-seen.y*(RIBBON_AXIS_Z-vWorldPos.z)/along,0.0);
             vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
             image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
+            if(puddled && wet.water>0.0) {
+                float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=2.0*(uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN);
+                // The waves the eye does see slide the light along itself far more than across.
+                there-=rippled*vec2(1.0-WATER_ACROSS,0.35);
+                image=mirrorDrawn(there,bentReflection(vWorldPos,normalize(vec3(0.0,1.0,0.0)-lean*groundForward),screenUv,far),
+                                  bentReflection(vWorldPos,normalize(vec3(0.0,1.0,0.0)+lean*groundForward),screenUv,far));
+                image.rgb*=WATER_SHINE;
+            }
             // A dark floor keeps the hot light and lets the dim go: loud ribbons stand out in it, quiet ones sink. A
             // pale one shows the picture as it is, dark cloth too.
             float keeps=mix(uMirror.y>=0.0?0.8:0.55,1.7,smoothstep(0.1,1.1,dot(image.rgb,vec3(0.2126,0.7152,0.0722))));
@@ -1010,9 +1178,15 @@ void main() {
         float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows it
         // Weaker toward the viewer, as the columns are.
         float share=(1.0-exp(-film*uMirror.x))*mix(uColumn.y,1.0,exp(-towardEye(vWorldPos)/max(uColumn.x,1e-3)));
+        share*=shows;
         image.rgb*=share;
         colour=colour*(1.0-image.a*share)+image.rgb;
         // Its hot light glows as the ribbons' own does: in the scene's bloom.
+        // The stones' glints out of the same picture, one soft read.
+        if(glint>0.0) {
+            vec3 stone=min(mirrorSoft(caught,STONE_SOFT/uViewport.y).rgb,vec3(6.0))*(1.0-exp(-uMirror.x))*STONE_GLINT*glint;
+            colour+=stone; image.rgb+=stone;
+        }
         mirrored=image.rgb*smoothstep(0.25,1.2,dot(image.rgb,vec3(0.2126,0.7152,0.0722)));
     }
 #endif

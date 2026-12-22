@@ -14,6 +14,8 @@ ShaderEffect {
     property string material: "acrylic"
     property real opacityAdjust: 0.0
     property real cornerRadius: 8.0
+    // Top left, top right, bottom right, bottom left; every corner takes cornerRadius unless a card says otherwise.
+    property vector4d cornerRadii: Qt.vector4d(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
     property real contentInset: 8.0
     property real borderWidth: 0.0
     // ShaderEffect float uniforms: keep the QML property types identical to GLSL.
@@ -130,7 +132,7 @@ ShaderEffect {
         blending: false
         readonly property var source: surface.source
         readonly property vector2d itemSize: surface.itemSize
-        readonly property real cornerRadius: surface.cornerRadius
+        readonly property vector4d cornerRadii: surface.cornerRadii
         readonly property real contentInset: surface.contentInset
         readonly property real borderWidth: surface.borderWidth
         readonly property real opacityAdjust: surface.opacityAdjust

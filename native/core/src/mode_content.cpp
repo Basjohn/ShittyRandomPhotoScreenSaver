@@ -1671,6 +1671,49 @@ bool checkGeometryPass(ModePass &pass, const QList<TargetDeclaration> &targets, 
     return true;
 }
 
+// ABI 86 (N6.7): a pass's mesh and task stages (mesh_shader_pass.h): each the stage it is given as, reading only the
+// uniform blocks and storage the pass's packs declare, the mesh stage writing every location the fragment reads.
+bool checkMeshStages(ModePass &pass, QString *error)
+{
+    if (!pass.meshShader())
+        return true;
+    const QString label = QStringLiteral("pass '%1': ").arg(QString::fromLatin1(pass.name));
+    QString why;
+    if (!readMeshStage(pass.meshStage, false, &pass.meshInfo, &why)
+        || (!pass.taskStage.isEmpty() && !readMeshStage(pass.taskStage, true, &pass.taskInfo, &why))) {
+        *error = label + why;
+        return false;
+    }
+    for (const MeshStageInfo *stage : { &pass.meshInfo, &pass.taskInfo }) {
+        for (const int binding : stage->uniforms) {
+            if (!(pass.block.valid() && binding == pass.block.binding())
+                && !(pass.conventions && binding == kConventionsBinding)) {
+                *error = label + QStringLiteral("its %1 stage reads a uniform block at binding %2, which its packs do not "
+                                                "declare").arg(stage->task ? "task" : "mesh").arg(binding);
+                return false;
+            }
+        }
+        for (const int binding : stage->storage) {
+            const bool declared = std::any_of(pass.storage.cbegin(), pass.storage.cend(),
+                                              [binding](const PassStorage &st) { return st.binding == binding; });
+            if (!declared) {
+                *error = label + QStringLiteral("its %1 stage reads storage at binding %2, which its packs do not declare")
+                                     .arg(stage->task ? "task" : "mesh").arg(binding);
+                return false;
+            }
+        }
+    }
+    const QShaderDescription f = pass.fragment.description();
+    for (const QShaderDescription::InOutVariable &in : f.inputVariables()) {
+        if (!pass.meshInfo.outputs.contains(in.location)) {
+            *error = label + QStringLiteral("the fragment reads '%1' at location %2, which its mesh stage does not write")
+                                 .arg(QString::fromLatin1(in.name)).arg(in.location);
+            return false;
+        }
+    }
+    return true;
+}
+
 const char *const kTopologyNames[] = { "triangles", "triangle_strip" };
 const char *const kCullNames[] = { "none", "back", "front" };
 
@@ -3023,13 +3066,15 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
     for (const QJsonValue &entry : declared) {
         const QJsonObject e = entry.toObject();
         const bool vertex = e.value(QStringLiteral("vertex")).toBool(false);
+        const QJsonObject mesh = e.value(QStringLiteral("mesh_shader")).toObject(); // ABI 86: its stages' SPIR-V
         expectedPacks += 1 + (vertex ? 1 : 0) + (vertex && e.contains(QStringLiteral("batches")) ? 1 : 0)
+            + (vertex && !mesh.isEmpty() ? 1 + (mesh.value(QStringLiteral("task")).toBool(false) ? 1 : 0) : 0)
             + (e.value(QStringLiteral("sorted")).toBool(false) ? 1 : 0); // N3.4: a transparent pass's sorted pack
     }
     if (packs.size() != expectedPacks) {
         *error = QStringLiteral("%1 pass(es) declared, %2 pack(s) given, %3 expected (a fragment pack a pass; a vertex "
                                 "pack after it for a pass with \"vertex\": true, a draw-parameters pack after that for "
-                                "a batched one, and a sorted pack last for a transparent one)").arg(declared.size())
+                                "a batched one, a mesh shader's stages, and a sorted pack last for a transparent one)").arg(declared.size())
                      .arg(packs.size()).arg(expectedPacks);
         return false;
     }
@@ -3193,6 +3238,12 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
         const QByteArray vertexPack = vertex ? packs.at(packIndex++) : QByteArray();
         const QByteArray drawParametersPack = vertex && o.contains(QStringLiteral("batches")) ? packs.at(packIndex++)
                                                                                               : QByteArray();
+        const QJsonObject meshShader = o.value(QStringLiteral("mesh_shader")).toObject(); // ABI 86
+        if (vertex && !meshShader.isEmpty()) {
+            pass.meshStage = packs.at(packIndex++);
+            if (meshShader.value(QStringLiteral("task")).toBool(false))
+                pass.taskStage = packs.at(packIndex++);
+        }
         // N3.4 (D17 choice D): a transparent pass's sorted pack, last.
         const QByteArray sortedPack = o.value(QStringLiteral("sorted")).toBool(false) ? packs.at(packIndex++)
                                                                                      : QByteArray();
@@ -3429,7 +3480,8 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                                                  QStringLiteral("batches"), QStringLiteral("batch_count"),
                                                  QStringLiteral("sorted"), QStringLiteral("face"), // N3.4; ABI 42
                                                  QStringLiteral("viewport"), // ABI 37: "content" or "allocation"
-                                                 QStringLiteral("shading_rate") }; // ABI 66: "2x2"
+                                                 QStringLiteral("shading_rate"), // ABI 66: "2x2"
+                                                 QStringLiteral("mesh_shader") };
             bool known = true;
             for (auto it = o.begin(); it != o.end(); ++it)
                 known = known && allowed.contains(it.key());
@@ -3458,6 +3510,25 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             if (!mixed.isEmpty()) {
                 *error = mixed;
                 return false;
+            }
+            if (o.contains(QStringLiteral("mesh_shader"))) {
+                // ABI 86 (N6.7): a mesh stage in the vertex stage's place, for a plain draw into a scene target.
+                const QJsonArray groups = meshShader.value(QStringLiteral("groups")).toArray();
+                const QJsonValue task = meshShader.value(QStringLiteral("task"));
+                bool ok = vertex && groups.size() == 3 && !pass.meshStage.isEmpty() && pass.target >= 0
+                    && !program.targets.at(pass.target).transparency() && !pass.batched() && pass.indirect.isEmpty()
+                    && pass.frontSelector.kind != DrawCount::Kind::Named && sortedPack.isEmpty()
+                    && !o.contains(QStringLiteral("shading_rate")) && !o.contains(QStringLiteral("face"))
+                    && (task.isUndefined() || task.isBool()) && meshShader.size() == (task.isUndefined() ? 1 : 2);
+                for (int a = 0; ok && a < 3; ++a)
+                    ok = parseDrawCount(groups.at(a), false, &pass.groups[a]);
+                if (!ok) {
+                    *error = QStringLiteral("pass '%1': \"mesh_shader\" is {\"groups\": [x, y, z] (numbers or names), "
+                                            "\"task\"?: true} with its SPIR-V packs, on a plain draw with its own vertex "
+                                            "stage into a scene target (not batched, indirect, transparent, a cube's or "
+                                            "at a coarse rate)").arg(QString::fromLatin1(pass.name));
+                    return false;
+                }
             }
             if (o.contains(QStringLiteral("viewport"))) {
                 // ABI 37 (N4.i): "allocation" draws the core's triangle over the scene target's whole allocation (its
@@ -3570,7 +3641,8 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 }
             }
             if (!checkPass(pass, program.targets, error)
-                || !checkComparing(pass, { &pass.fragment, &pass.vertex }, error)) // ABI 83
+                || !checkComparing(pass, { &pass.fragment, &pass.vertex }, error) // ABI 83
+                || !checkMeshStages(pass, error))                                 // ABI 86
                 return false;
             if (!sortedPack.isEmpty()                                                          // N3.4
                 && !checkSortedPack(pass, unpacking.shader(sortedPack), program.targets, error))
@@ -4020,6 +4092,16 @@ QJsonObject ModeProgram::toJson() const
             g.insert(QStringLiteral("batches"), QString::fromLatin1(pass.batches));
             g.insert(QStringLiteral("batch_count"), drawCountJson(pass.batchCount));
             g.insert(QStringLiteral("draw_parameters_pack"), pass.vertexDrawParameters.isValid());
+            if (pass.meshShader()) {
+                // ABI 86 (N6.7)
+                QJsonObject ms { { QStringLiteral("groups"), QJsonArray { drawCountJson(pass.groups[0]),
+                                                                          drawCountJson(pass.groups[1]),
+                                                                          drawCountJson(pass.groups[2]) } },
+                                 { QStringLiteral("mesh"), pass.meshInfo.toJson() } };
+                if (pass.taskInfo.valid)
+                    ms.insert(QStringLiteral("task"), pass.taskInfo.toJson());
+                g.insert(QStringLiteral("mesh_shader"), ms);
+            }
             p.insert(QStringLiteral("geometry"), g);
         }
         if (!pass.when.isEmpty())
@@ -4247,6 +4329,8 @@ bool ModeProgram::drawNames(const QByteArray &name) const
             || named(pass.frontSelector) || named(pass.prefilterDeepest) || (pass.batched() && pass.batches == name))
             return true;
         // N3.3: a compute entry's group counts and its field trigger.
+        if (pass.meshShader() && (named(pass.groups[0]) || named(pass.groups[1]) || named(pass.groups[2])))
+            return true;                      // ABI 86
         if (pass.compute && (named(pass.groups[0]) || named(pass.groups[1]) || named(pass.groups[2])
                              || (pass.trigger.kind == ComputeTrigger::Kind::Field && pass.trigger.field == name)))
             return true;
@@ -4348,10 +4432,9 @@ ProgramNames programNames(const ModeProgram &program)
         add(pass.prefilterDeepest);
         if (pass.batched())
             names.drawn.insert(pass.batches);
+        for (int a = 0; (pass.compute || pass.meshShader()) && a < 3; ++a)
+            add(pass.groups[a]);
         if (pass.compute) {
-            add(pass.groups[0]);
-            add(pass.groups[1]);
-            add(pass.groups[2]);
             if (pass.trigger.kind == ComputeTrigger::Kind::Field) {
                 names.drawn.insert(pass.trigger.field);
                 names.triggers.insert(pass.trigger.field);
@@ -4580,10 +4663,10 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                 }
                 for (const ModePass &pass : passes) {
                     bool group = false;
-                    for (int a = 0; pass.compute && a < 3; ++a)
+                    for (int a = 0; (pass.compute || pass.meshShader()) && a < 3; ++a)
                         group = group || (pass.groups[a].kind == DrawCount::Kind::Named && pass.groups[a].name == name);
                     if (group && (field.check != fa::FieldCheck::AtMost || field.limit > 65535u)) {
-                        *error = QStringLiteral("the record's field '%1' is compute entry '%2''s group count: a u32 "
+                        *error = QStringLiteral("the record's field '%1' is entry '%2''s group count: a u32 "
                                                 "under an at_most rule of at most 65535")
                                      .arg(QString::fromLatin1(name), QString::fromLatin1(pass.name));
                         return false;
@@ -5977,6 +6060,7 @@ struct ModeContent::Resources
         bool drawParameters = false;
         bool shadingRate = false; // ABI 66: its coarse rate admitted (its pipelines declare UsesShadingRate)
         RhiOwned<QRhiComputePipeline> computePipeline; // N3.3: a compute entry's
+        std::unique_ptr<MeshShaderPass> mesh; // ABI 86: its mesh form, where the device draws it
         // Audit 4 (H2, M1): the last refusal of its draw (a count its buffers do not hold), its reason made once at the
         // refusal's edge (nothing allocated by the records that repeat it).
         int refusal = 0;
@@ -6123,6 +6207,9 @@ void ModeContent::releasePipelines()
     for (int i = m_res->passCount - 1; i >= 0; --i) {
         Resources::Pass &p = m_res->passes[i];
         p.computePipeline.reset();            // N3.3
+        if (p.mesh)
+            p.mesh->release(m_registry ? m_registry->edges() : 0); // ABI 86: after the frames in flight
+        p.mesh.reset();
         p.pipelineCw.reset();                 // N3.2
         p.pipeline.reset();
         p.bindings.reset();
@@ -7320,6 +7407,7 @@ enum DrawRefusal {
     RefusedCommandInstances,     // a record command's instances past the instance source's records
     RefusedCommandsPastStorage,  // N3.3: indirect commands past the storage buffer a compute entry writes them into
     RefusedGroupsPastDevice,     // N3.3: a compute entry's groups past the device's limit a dimension (not dispatched)
+    RefusedMeshGroups,           // ABI 86: a mesh form's workgroups past the device's limit
     RefusedWeldedMesh,           // ABI 82: a welded mesh drawn by commands or batches, or by its vertices' numbers
 };
 
@@ -7345,6 +7433,8 @@ const char *drawRefusalText(int what)
         return "draws %1 indirect command(s) from a storage buffer of %2";
     case RefusedGroupsPastDevice:
         return "dispatches %1 group(s) a dimension past the device's %2";
+    case RefusedMeshGroups:
+        return "starts %1 mesh workgroup(s), past the device's %2";
     case RefusedWeldedMesh:
         return "draws a welded mesh (%1 vertices, %2 of them its own) by indirect commands, batches or gl_VertexIndex: "
                "those need the mesh sent without \"weld\"";
@@ -7652,6 +7742,124 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
         ++*objects;
         (variant ? p.pipelineCw : p.pipeline) = std::move(pipeline);
     }
+    return buildMeshForm(rhi, r, index, renderPass, samples, blends, reason);
+}
+
+// ABI 86 (N6.7): the pass's mesh form beside its ordinary pipeline, where the device has mesh shaders; elsewhere nothing
+// is made and the pass draws its vertex form (counted, and why said in the state).
+bool ModeContent::buildMeshForm(QRhi *rhi, Resources &r, int index, QRhiRenderPassDescriptor *renderPass, int samples,
+                                const QList<QRhiGraphicsPipeline::TargetBlend> &blends, QString *reason)
+{
+    const ModePass &pass = m_source->drawnProgram().passes.at(index);
+    Resources::Pass &p = r.passes[index];
+    p.mesh.reset();
+    QString why;
+    if (!pass.meshShader())
+        return true;
+    if (!meshShadersAvailable(rhi, &why)) {
+        countMeshVertexForm();
+        return true;
+    }
+    MeshPipelineState state;
+    state.mesh = pass.meshStage;
+    state.task = pass.taskStage;
+    state.meshInfo = pass.meshInfo;
+    state.taskInfo = pass.taskInfo;
+    state.fragment = pass.fragment.shader(QShaderKey(QShader::SpirvShader, QShaderVersion(100))).shader();
+    state.renderPass = renderPass;
+    state.samples = samples;
+    state.blends = blends;
+    state.cull = pass.cull == PassCull::Back    ? QRhiGraphicsPipeline::Back
+                 : pass.cull == PassCull::Front ? QRhiGraphicsPipeline::Front
+                                                : QRhiGraphicsPipeline::None;
+    state.front = pass.frontClockwise ? QRhiGraphicsPipeline::CW : QRhiGraphicsPipeline::CCW;
+    state.depthTest = pass.depthTest != DepthTest::None;
+    state.depthWrite = pass.depthWrite;
+    state.depthOp = rhiCompare(pass.depthTest);
+    state.depthBias = pass.depthBias;
+    state.depthSlopeBias = pass.depthSlopeBias;
+    const auto bind = [&state](int binding, MeshBinding::Kind kind, quint32 range = 0) {
+        MeshBinding b;
+        b.binding = binding;
+        b.kind = kind;
+        b.range = range;
+        state.bindings.append(b);
+    };
+    if (pass.block.valid())
+        bind(pass.block.binding(), MeshBinding::Kind::UniformDynamic, quint32(pass.block.size()));
+    if (pass.conventions)
+        bind(kConventionsBinding, MeshBinding::Kind::UniformDynamic, quint32(sizeof(ConventionsBlock)));
+    for (const PassStorage &st : pass.storage)
+        bind(st.binding, MeshBinding::Kind::Storage);
+    for (int s = 0; s < int(pass.samplers.size()); ++s) {
+        const QRhiSampler *sampler = p.samplers[s].get();
+        bind(pass.samplers.at(s).binding, MeshBinding::Kind::Texture);
+        MeshBinding &b = state.bindings.last();
+        b.filter = sampler->minFilter();
+        b.mipFilter = sampler->mipmapMode();
+        b.wrap = sampler->addressU();
+        b.compare = sampler->textureCompareOp();
+    }
+    auto mesh = std::make_unique<MeshShaderPass>();
+    if (state.fragment.isEmpty() || !mesh->prepare(rhi, state, &why)) {
+        *reason = QStringLiteral("pass '%1': its mesh form cannot be made: %2")
+                      .arg(QString::fromLatin1(pass.name), why.isEmpty() ? QStringLiteral("its fragment pack holds no SPIR-V") : why);
+        return false;
+    }
+    WarmUnit unit;
+    unit.mesh = mesh.get();
+    unit.what = QStringLiteral("pass '%1': its mesh pipeline could not be created").arg(QString::fromLatin1(pass.name));
+    m_warmUnits.push_back(unit);
+    p.mesh = std::move(mesh);
+    return true;
+}
+
+bool ModeContent::drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QRect &viewport, const QRect &scissor)
+{
+    const ModePass &pass = m_source->drawnProgram().passes.at(index);
+    Resources::Pass &p = m_res->passes[index];
+    const SceneTargets::Target *target = m_targets.target(effectiveTarget(index));
+    if (!p.mesh || !target)
+        return false;
+    quint32 groups[3];
+    for (int a = 0; a < 3; ++a)
+        groups[a] = resolveCount(pass.groups[a], 0);
+    if (!groups[0] || !groups[1] || !groups[2])
+        return true;                          // nothing to draw this record
+    quint64 held = 0;
+    if (const quint64 asked = p.mesh->groupsOverLimit(groups, &held)) {
+        refuseDraw(index, RefusedMeshGroups, asked, held);
+        return true;
+    }
+    QList<MeshValue> values;
+    values.reserve(p.mesh->bindings().size());
+    for (const MeshBinding &b : p.mesh->bindings()) {
+        MeshValue value;
+        if (b.kind == MeshBinding::Kind::UniformDynamic) {
+            value.buffer = m_streams.arena();
+            value.offset = b.binding == kConventionsBinding ? m_res->conventionsOffset : p.blockOffset;
+        } else if (b.kind == MeshBinding::Kind::Storage) {
+            for (const PassStorage &st : pass.storage) {
+                if (st.binding != b.binding)
+                    continue;
+                const ModeStreams::Stream *stream = m_streams.find(st.stream);
+                const ModeStorage::Buffer *storage = stream ? nullptr : m_storage.buffer(st.stream);
+                value.buffer = stream ? stream->buffer.get() : storage ? storage->buffer.get() : nullptr;
+            }
+        } else {
+            for (const PassSampler &s : pass.samplers) {
+                if (s.binding == b.binding)
+                    value.texture = samplerTexture(s.texture);
+            }
+        }
+        values.append(value);
+    }
+    QString why;
+    if (!p.mesh->draw(rhi, cb, values, groups, viewport, scissor, target->allocation, m_registry ? m_registry->edges() : 0,
+                      &why)) {
+        ++m_drawsMissed;                      // ABI 60: a persistent run holds nothing
+        m_reason = QStringLiteral("pass '%1' %2").arg(QString::fromLatin1(pass.name), why);
+    }
     return true;
 }
 
@@ -7726,6 +7934,12 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
     setGraphicsPipelineAdopting(cb, clockwise && p.pipelineCw ? p.pipelineCw.get() : p.pipeline.get());
     coarseRate();
     setViewportAndScissor(cb, viewport, scissor, r.scissorEnabled);
+    if (p.mesh) {
+        // ABI 86 (N6.7): the bindings set above are what makes QRhi ready every texture the raw draw's fragment reads.
+        cb->setShaderResources(nullptr, count, offsets);
+        if (drawMeshForm(rhi, cb, index, viewport, scissor))
+            return;
+    }
     const ModeMeshes::Gpu *mesh = p.meshBinding ? m_meshes.find(pass.mesh) : nullptr;
     const ModeStreams::Stream *instanceStream = p.instanceBinding ? m_streams.find(pass.instanceFrom) : nullptr;
     const ModeStorage::Buffer *instanceStorage = p.instanceBinding && !instanceStream ? m_storage.buffer(pass.instanceFrom)
@@ -7976,6 +8190,8 @@ bool ModeContent::drawsNothing(int index) const
     const Resources::Pass &p = m_res->passes[index];
     if (pass.stage == StageKind::TransparencyResolve)
         return !p.pipeline;                   // its target dormant
+    if (p.mesh)                               // ABI 86: the mesh form is what draws
+        return !resolveCount(pass.groups[0], 0) || !resolveCount(pass.groups[1], 0) || !resolveCount(pass.groups[2], 0);
     if (!pass.ownVertex() || (p.meshBinding && !m_meshes.find(pass.mesh)))
         return false;
     if (pass.batched())
@@ -9596,14 +9812,32 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
             if ((depthClears || depthBegun) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
                 countDepthPrime();
+            // ABI 86 (N6.7): a run that draws a mesh form takes raw commands; what its mesh stages read from storage is
+            // made visible to them before it (the record's uploads first).
+            QRhiCommandBuffer::BeginPassFlags flags;
+            bool meshStorage = false;
+            bool meshTasks = false;
+            for (int k = i; k <= last; ++k) {
+                if (!r.passes[k].mesh || drawsNothing(k))
+                    continue;
+                flags |= QRhiCommandBuffer::ExternalContent;
+                meshStorage = meshStorage || r.passes[k].mesh->readsStorage();
+                meshTasks = meshTasks || r.passes[k].mesh->hasTask();
+            }
+            if (meshStorage) {
+                if (pending)
+                    cb->resourceUpdate(pending);
+                pending = nullptr;
+                MeshShaderPass::recordStorageBarrier(rhi, cb, meshTasks);
+            }
             if (passClears)
-                cb->beginPass(t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending);
+                cb->beginPass(t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending, flags);
             else if (depthClears)
-                cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
+                cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending, flags);
             else
                 cb->beginPass(cube ? t.faceRenderTarget(pass.face)
                                    : m_targets.targetResolving(rhi, runTarget, resolved),
-                              QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
+                              QColor(0, 0, 0, 0), { 1.0f, 0 }, pending, flags);
             pending = nullptr;
             if (cube) {
                 cleared[runTarget] = false;
@@ -9729,7 +9963,7 @@ ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bo
         if (!ok) {
             // The build's failure, as one in build() is: released and latched for the same key; the frame in the
             // target stays (M4) for the route to fade the card out over.
-            *error = unit.what + m_post.warmFailureNote();
+            *error = unit.what + (unit.mesh ? QStringLiteral(" (%1)").arg(unit.mesh->failure()) : m_post.warmFailureNote());
             releasePipelines();
             const qint64 failures = m_latch.failed(latchKey(rhi, target), *error);
             m_source->noteFailure(*error, failures);
@@ -9765,7 +9999,8 @@ void ModeContent::queuePrimes(QRhi *rhi)
     QList<PrimeRecipe> recipes;
     recipes.reserve(m_warmUnits.size());
     for (const WarmUnit &unit : m_warmUnits)
-        recipes.append(unit.compute ? primeRecipe(unit.compute) : primeRecipe(unit.graphics));
+        recipes.append(unit.mesh ? PrimeRecipe() // ABI 86: the core's own pipeline, made in-frame
+                       : unit.compute ? primeRecipe(unit.compute) : primeRecipe(unit.graphics));
     auto batch = std::make_shared<PrimeBatch>(std::move(recipes), m_source->notifier(), m_source->primeProgress());
     if (batch->usable() == 0 || !service->submitPrimes(batch))
         return;                               // nothing to prime: every unit is created in-frame as before

@@ -133,6 +133,7 @@ class WaveformScene:
         self.field = WaveformField()
         self.floor_give = FloorGiveField()  # the yielding floor's field: only while the recipe's floor gives
         self._floor_give = None
+        self._now = 0.
         self.pulse_rim = PulseRimField()  # the published pulse field for the rims: only while Pulse Rim is on
         self._history_mirror = None  # Travel Direction: None, or the x mirror from the history axis into the world
         self.reflection = PlanarReflection('waveform scene floor')
@@ -407,7 +408,7 @@ class WaveformScene:
         # The floor's values (the plan's), one pass block (N1.6); every sampler carries its unit.
         u = floor_values(recipe, mvp=mvp, eye=eye, view=view, size=size, flat=flat, lit=lit,
                          give_span=None if give is None else give[1], field=self._field_values() if lit else None,
-                         fog_uniforms=self.fog.uniforms if lit and not mist_off else None, mist_off=mist_off)
+                         fog_uniforms=self.fog.uniforms if lit and not mist_off else None, mist_off=mist_off, now=self._now)
         gl.glBindVertexArray(vao)
         with self.ribbons.packet_bound_at(FLOOR_PATHS_BINDING):
             self._floor_draws(u, count, size, flat, drawing_to)

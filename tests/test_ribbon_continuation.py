@@ -36,6 +36,45 @@ def test_continuation_matches_actual_cloth_value_slope_and_curvature(before):
     assert np.isfinite(distant).all() and (distant[:,2]>0).all()
 
 
+@pytest.mark.parametrize('before',(True,False))
+def test_a_wave_goes_on_at_its_own_number_and_never_as_a_row_of_copies(before):
+    """At one number for every ribbon they all ended in the same small locked zigzag; at its own, the last wave stood
+    there over and over, each pinched where it swings toward a turned camera (operator, 22 Dec, twice)."""
+    wave,x=.45,np.arange(64)*.2
+    def path(x):return np.stack((2.*np.sin(wave*x+.7),1.5*np.cos(wave*x+.7)),-1)
+    knots=np.zeros((64,5,4));knots[:,0,0],knots[:,0,3]=x,.5
+    knots[:,0,1:3]=path(x)*3./(2.+np.cos(.2*wave))                        # the controls whose B-spline is the wave
+    beyond=np.linspace(0.,120.,2400);xs=x[0]-beyond if before else x[-1]+beyond
+    values=cloth_values(knots,xs,phase=.3,wave=wave)[:,:2]
+    near=beyond<2.5
+    np.testing.assert_allclose(values[near],path(xs[near]),atol=.12)          # it leaves the history as the wave it was
+    assert np.abs(cloth_values(knots,xs,phase=.3)[near,:2]-path(xs[near])).max()>.3       # at another number it would not
+    assert (np.abs(values)<=np.array((2.,1.5))+.02).all()                                      # and it never grows past it
+    level=values[:,0];top=np.flatnonzero((level[1:-1]>level[:-2])&(level[1:-1]>=level[2:]))+1
+    apart=np.diff(beyond[top])*wave/(2*np.pi)
+    assert len(top)>5 and np.ptp(level[top])>.6 and np.ptp(apart)>.1 and .95<apart.min()<apart.max()<1.6
+    far=beyond>60.
+    assert np.ptp(values[far,1])<.4*np.ptp(values[beyond<14.,1])
+
+
+def test_each_ribbon_goes_on_with_its_own_wave():
+    from core.waveform_ribbon_dynamics import Gather,LONGEST_CARRIED_WAVE,WaveformDynamics,continuation_waves
+    from tests.test_waveform_ribbon_dynamics import controls
+    chosen=controls()
+    waves=continuation_waves(chosen);rates=[abs(card['rate']) for card in chosen.cards]
+    assert len(set(waves))>1 and np.argsort(waves).tolist()==np.argsort(rates).tolist()
+    still=replace(chosen,cards=tuple({**card,'rate':0.} for card in chosen.cards))
+    assert continuation_waves(still)==pytest.approx((2*np.pi/LONGEST_CARRIED_WAVE,)*len(waves))
+    folded=Gather(amount=.8,spacing=5.)
+    assert continuation_waves(replace(chosen,gather=folded))==pytest.approx(np.maximum(waves,2*np.pi/5.))
+    assert continuation_waves(replace(chosen,gather=replace(folded,amount=0.)))==waves
+    model=WaveformDynamics(chosen)
+    while not model.ready:model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=1.)
+    packet=model.snapshot().packet
+    path=np.frombuffer(packet.payload,np.float32).reshape(packet.instances,-1,4)
+    np.testing.assert_allclose(path[:,3,3],waves,rtol=1e-6)
+
+
 def test_continuation_phase_survives_packet_coordinate_rebase():
     _,knots=packet_and_knots();rebased=knots.copy();rebased[:,0,0]-=128.
     xs=np.linspace(-200.,200.,1000)

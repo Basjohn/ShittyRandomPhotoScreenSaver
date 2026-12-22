@@ -14,6 +14,8 @@ _BEAD_LOOK = frozenset({"uBeadLook", "uBeadColour", "uBeadGlowColour"})
 #: fields); the floor cache's pass (8.W) draws them all.
 SHARED_MEMBERS = {"floor_prepass": ("floor", frozenset({"uViewport", "uSpecMode"})),
                   "floor_cache": ("floor", frozenset()),
+                  # The stones lie on the floor, in its light (N6.7).
+                  "stones": ("floor", frozenset({"uStoneTiles"})),
                   # The ribbons' light again, small, for the Bead's glass to bend.
                   "ribbon_behind": ("ribbon", frozenset({"uViewport"})),
                   # The ribbons as the key light sees them (N4.h).

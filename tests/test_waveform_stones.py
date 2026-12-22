@@ -1,0 +1,96 @@
+"""Waveform's stones (N6.7): which tiles of ground they stand on, two settings, and the ground they change."""
+from __future__ import annotations
+
+from types import SimpleNamespace as NS
+
+import numpy as np
+import pytest
+
+from core.waveform_ribbon_scene import Floor
+from rendering.gl_programs.stones import GRADES, TILE_CELLS, stone_tiles
+from tests.test_waveform_puddles import _MODULE, _P, _SCENE, _SIZE
+from tests.test_waveform_ribbon_mode import parameters
+
+
+def _looking(eye, at, height=1080.):
+    """A plain perspective camera, column-major, and its eye."""
+    eye, at = np.asarray(eye, float), np.asarray(at, float)
+    back = (eye-at)/np.linalg.norm(eye-at)
+    right = np.cross((0., 1., 0.), back)
+    right /= np.linalg.norm(right)
+    turn = np.array((right, np.cross(back, right), back))
+    view = np.eye(4)
+    view[:3, :3], view[:3, 3] = turn, -turn @ eye
+    scale, near, far = 1.7, .1, 200.
+    lens = np.array(((scale*9/16, 0, 0, 0), (0, scale, 0, 0), (0, 0, (far+near)/(near-far), 2*far*near/(near-far)),
+                     (0, 0, -1, 0)))
+    return (lens @ view).flatten(order="F"), eye, height
+
+
+def test_the_tiles_hold_the_ground_in_view_and_never_more_than_the_limit():
+    shown = _looking((0., 2., 12.), (0., 0., 0.))
+    tiles = stone_tiles(*shown, 1., (.3, .6, 1.))
+    assert tiles == stone_tiles(*shown, 1., (.3, .6, 1.))                       # one view, one set of stones
+    for (x, z, across, deep), (cell, *_rest) in zip(tiles, GRADES):
+        tile = cell*TILE_CELLS
+        assert x*tile <= 0. <= (x+across)*tile and z*tile <= 0. <= (z+deep)*tile  # what is looked at stands on it
+        assert float(x).is_integer() and across*deep <= 1600
+    assert all(across*deep <= 40 for *_at, across, deep in stone_tiles(*shown, 1., (.3, .6, 1.), limit=40))
+    assert stone_tiles(*shown, 1., (0., .6, 0.))[::2] == [(0., 0., 0., 0.)]*2                       # no share, no tiles
+    up = _looking((0., 2., 12.), (0., 90., 0.))
+    assert stone_tiles(*up, 1., (.3, .6, 1.)) == [(0., 0., 0., 0.)]*3                       # nor where no ground shows
+
+
+def test_the_stone_settings_reach_the_floor_and_a_floor_has_none_by_itself():
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
+
+    controls = {c.key: c for c in require_mode_settings("waveform_ribbon").controls}
+    assert {controls[_P+name].bucket for name in ("floor_stones", "floor_stone_size")} == {"floor"}
+    values = parameters()
+
+    def floor():
+        compiled = CompiledWaveformSettings(values)
+        realized = {key: compiled.controls.ranges[key][0] for key in compiled.controls.ranges}
+        return compiled.scene(NS(ready=True, passage=0., drives=dict.fromkeys(realized, 0.), realized=realized)).floor
+
+    assert floor().stones == 0. == Floor().stones
+    values.update({_P+"floor_stones": .7, _P+"floor_stone_size": 2.})
+    assert (floor().stones, floor().stone_size) == (.7, 2.)
+
+
+def test_a_floor_without_stones_draws_none():
+    from rendering.quick.visualizer.native_route import _stone_values
+
+    values = _stone_values(NS(scene=NS(floor=Floor()), framed_view=True), _SIZE)
+    assert values["stone_groups"] == values["stone_draws"] == 0.
+    assert not any(any(v) for key, v in values.items() if key.lower().endswith("uStoneTiles".lower()))
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not _MODULE.is_file(), reason="the native core module is not built here")
+def test_stones_stand_on_the_ground_and_what_they_hide_does_not_glow(native_core):
+    """A stone under water glowed through it (22 Dec): the glow target kept the light of everything hidden."""
+    from core.settings.default_contract import require_canonical_default
+    from rendering.quick.visualizer.native_capture import CaptureIdentity
+    from tools._native_snapshot_capture import open_capture
+    from ui.studio.native_viewport import studio_presentation, studio_snapshot
+    from ui.studio.waveform_adapter import WaveformStudioEvaluator
+
+    extent = tuple(float(v) for v in _SIZE)
+    base = {**dict(require_canonical_default("widgets.spotify_visualizer")), **{_P+k: v for k, v in _SCENE.items()}}
+    evaluator = WaveformStudioEvaluator()
+    evaluator.set_viewport_extent(extent)
+    presentation = studio_presentation("waveform_ribbon", extent, extent, (), dpr=1.)
+    capture, pictures = open_capture(*_SIZE), []
+    try:
+        for at, change in enumerate(((.5, 0.), (.5, 1.), (1., 0.), (1., 1.))):
+            settings = {**base, _P+"floor_puddles": change[0], _P+"floor_stones": change[1], _P+"floor_stone_size": .6}
+            frame = evaluator.evaluate(6., settings, revision=at+1)
+            picture = capture.capture(studio_snapshot(frame, presentation, at+1), CaptureIdentity("waveform_ribbon"),
+                                      _SIZE, dpr=1.)
+            pictures.append(np.asarray(picture, float)[..., :3].reshape(_SIZE[1], _SIZE[0], 3))
+    finally:
+        capture.close()
+    among, under = (np.abs(pictures[i+1]-pictures[i]).max(axis=-1).mean() for i in (0, 2))
+    assert among > 4. and under < .1*among, (among, under)       # with the water over them they are gone, light and all

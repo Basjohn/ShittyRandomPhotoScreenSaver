@@ -97,14 +97,15 @@ def test_the_floor_lift_counts_the_ribbon_drawn_on_past_its_history():
         # Above rest all along its history, falling to rest at both ends: drawn on, it keeps falling below.
         height, hang = 3.*(reach-np.abs(x)), np.full_like(x, .1)
         model._trough_time = None
-        return float(model._height_shift(height, hang, 1., x).max()), x, height
+        return float(model._height_shift(height, hang, 1., x).max()), x, height, model._waves()
 
-    short, x, height = lift(8.)
+    short, x, height, waves = lift(8.)
     long, *_ = lift(60.)
     assert long == 0.
     knots = np.zeros((x.shape[1], 2, 4))
     knots[:, 0, 0], knots[:, 0, 1], knots[:, 0, 3] = x[0], height[0], 1.
-    drawn = continued_values(knots[:-dyn.ANCHOR_INSET], np.linspace(8., 16., 400), False)[:, 0]
+    drawn = np.array([continued_values(knots[:-dyn.ANCHOR_INSET], np.linspace(8., 24., 800), False, wave)[:, 0]
+                      for wave in waves])
     assert short > .2 and abs(short-(.1-drawn.min()-1.)) < .01  # what the drawn continuation sinks past the room of 1
 
 

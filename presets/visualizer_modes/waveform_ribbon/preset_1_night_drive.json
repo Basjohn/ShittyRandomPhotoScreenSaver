@@ -89,10 +89,19 @@
         "waveform_ribbon_floor_glow_limit": 0.2,
         "waveform_ribbon_floor_light_far": 0.2,
         "waveform_ribbon_floor_light_reach": 35.0,
+        "waveform_ribbon_floor_puddle_edge": 0.6,
+        "waveform_ribbon_floor_puddle_size": 7.0,
+        "waveform_ribbon_floor_puddles": 0.0,
         "waveform_ribbon_floor_reflection": [
           4.0,
           8.0
         ],
+        "waveform_ribbon_floor_ripples": [
+          0.15,
+          0.4
+        ],
+        "waveform_ribbon_floor_stone_size": 1.4,
+        "waveform_ribbon_floor_stones": 0.0,
         "waveform_ribbon_floor_streak": [
           0.75,
           0.75

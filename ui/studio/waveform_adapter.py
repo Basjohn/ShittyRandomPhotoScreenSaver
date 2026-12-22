@@ -126,9 +126,13 @@ LAYOUT = Layout(PREFIX, (
         Panel("Mist", "cloud", "Atmosphere", (
             "mist_enabled", "fog_density", "fog_height", "fog_light", "fog_clearance", "fog_softness",
             "fog_variation", "fog_drift")),
-        Panel("Floor", "floor", "Floor & reflections", HEADLINE_FLOOR + (
-            "floor_style", "floor_streak", "floor_wetness", "floor_column", "floor_tint", "floor_texture", "floor_light_reach",
-            "floor_give")),
+        Panel("Floor", "floor", "Floor & reflections", groups=(
+            Group("Floor", HEADLINE_FLOOR + (
+                "floor_style", "floor_streak", "floor_wetness", "floor_column", "floor_tint", "floor_texture",
+                "floor_light_reach", "floor_give"), "floor"),
+            Group("Puddles & Stones", (
+                "floor_puddles", "floor_puddle_size", "floor_puddle_edge", "floor_ripples", "floor_stones",
+                "floor_stone_size"), "drop"))),
         Panel("Key Light & Shadow", "sun", "One far light over the floor", (
             "key_enabled", "key_light", "key_colour", "key_turn", "key_height", "key_shadow", "key_layers", "key_softness")))),
     Page("camera", "Camera", "camera",
@@ -145,7 +149,7 @@ LAYOUT = Layout(PREFIX, (
 ), fallback="world")
 # Row glyphs where a canonical icon exists (mock: an icon before each shape control).
 _ROW_ICONS = {"height": "height", "width": "width", "rate": "wave", "phase": "clock", "light": "sun", "band": "bars",
-              "count": "ribbons", "fog_density": "cloud", "floor_brightness": "floor", "floor_reflection": "drop",
+              "count": "ribbons", "fog_density": "cloud", "floor_brightness": "floor", "floor_reflection": "drop", "floor_puddles": "drop",
               "exposure": "sun", "bloom": "sparkle", "reaction_mode": "bolt", "camera_fov": "lens",
               "sparks_enabled": "dots", "strands_enabled": "strand", "mist_enabled": "cloud",
               "bead_enabled": "bead", "bead_path": "ribbons", "bead_size": "width", "bead_breathing": "height",

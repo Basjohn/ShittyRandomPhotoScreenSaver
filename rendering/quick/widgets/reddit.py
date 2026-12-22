@@ -38,6 +38,7 @@ from rendering.quick.column_rails import normalize_column_rails
 from rendering.widget_descriptors import get_widget_runtime_descriptor
 
 from .theme_projection import (
+    drawn_card_corners,
     resolve_soft_text_shadow,
     resolve_card_surface_colors,
     resolve_header_colors,
@@ -345,7 +346,7 @@ class RedditPresentationStyle:
                 ),
                 border_color=_with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
-                corner_radius=8.0,
+                **drawn_card_corners("reddit"),
                 padding=14.0,
                 shadow_enabled=(
                     config.show_background

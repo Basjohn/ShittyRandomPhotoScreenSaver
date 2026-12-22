@@ -175,7 +175,7 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
                                  field=field_receiver_values(recipe,origin=frame.continuation_origin,
                                                              count=frame.continuation_count,mirror=frame.mirror,
                                                              grade=grade) if fogged else None,
-                                 fog_uniforms=receivers[''] if fogged else None,beads=state.beads)
+                                 fog_uniforms=receivers[''] if fogged else None,beads=state.beads,now=now)
     if frame.casting is not None and 'ribbon' in passes:
         light,shadow=shadow_values(recipe,frame.casting)
         passes['floor'].update(light)

@@ -31,6 +31,18 @@ _active_theme = DEFAULT_DARK_SETTINGS_THEME
 _listeners: list[SettingsThemeListener] = []
 
 
+def _publish(theme: SettingsThemeSpec) -> None:
+    """Make ``theme`` the active one, with its own window density and border choice (the user's go on top)."""
+
+    from core.settings.surface_borders import project_theme_borderless
+    from core.settings.surface_opacity import project_theme_opacity_adjust
+
+    global _active_theme
+    _active_theme = theme
+    project_theme_opacity_adjust(theme.values["window.opacity"])
+    project_theme_borderless(not theme.values["border.shown"])
+
+
 def get_active_settings_theme() -> SettingsThemeSpec:
     """Return the Settings ThemeSpec currently active in this process."""
 
@@ -69,8 +81,6 @@ def set_active_settings_theme(theme: SettingsThemeSpec, *, force_refresh: bool =
     equivalent no-op assignment.
     """
 
-    global _active_theme
-
     if not isinstance(theme, SettingsThemeSpec):
         raise TypeError("Active Settings theme must be a SettingsThemeSpec")
 
@@ -78,7 +88,7 @@ def set_active_settings_theme(theme: SettingsThemeSpec, *, force_refresh: bool =
     if theme == previous and not force_refresh:
         return False
 
-    _active_theme = theme
+    _publish(theme)
     listeners = tuple(_listeners)
     notified: list[SettingsThemeListener] = []
 
@@ -96,7 +106,7 @@ def set_active_settings_theme(theme: SettingsThemeSpec, *, force_refresh: bool =
             )
             listener_timings.append((listener_name, elapsed_ms))
     except Exception:
-        _active_theme = previous
+        _publish(previous)
         for listener in reversed(notified):
             try:
                 listener(previous)
@@ -127,9 +137,9 @@ def reset_active_settings_theme() -> bool:
 
 def apply_settings_opacity_adjust(value: object) -> bool:
     """Refresh existing semantic renderers after a persisted surface override changes."""
-    from core.settings.surface_opacity import project_settings_opacity_adjust, settings_opacity_adjust
+    from core.settings.surface_opacity import project_settings_opacity_adjust, stored_settings_opacity_adjust
 
-    previous = settings_opacity_adjust()
+    previous = stored_settings_opacity_adjust()
     if not project_settings_opacity_adjust(value):
         return False
     notified = []
@@ -145,15 +155,15 @@ def apply_settings_opacity_adjust(value: object) -> bool:
             except Exception:
                 logger.exception("Settings surface-opacity rollback renderer failed")
         raise
-    logger.info("[SETTINGS_THEME] surface_opacity_adjust=%+.2f", settings_opacity_adjust())
+    logger.info("[SETTINGS_THEME] surface_opacity_adjust=%+.2f", stored_settings_opacity_adjust())
     return True
 
 
 def apply_settings_borderless(value: object) -> bool:
     """Apply the stored Borderless Settings switch live: re-project the active theme and refresh every renderer."""
-    from core.settings.surface_borders import project_settings_borderless, settings_borderless
+    from core.settings.surface_borders import project_settings_borderless, stored_settings_borderless
 
-    previous = settings_borderless()
+    previous = stored_settings_borderless()
     if not project_settings_borderless(value):
         return False
     notified = []
@@ -169,7 +179,7 @@ def apply_settings_borderless(value: object) -> bool:
             except Exception:
                 logger.exception("Borderless Settings rollback renderer failed")
         raise
-    logger.info("[SETTINGS_THEME] borderless=%s", settings_borderless())
+    logger.info("[SETTINGS_THEME] borderless=%s", stored_settings_borderless())
     return True
 
 
@@ -194,6 +204,8 @@ def activate_settings_theme_file(
 __all__ = [
     "SettingsThemeListener",
     "activate_settings_theme_file",
+    "apply_settings_borderless",
+    "apply_settings_opacity_adjust",
     "get_active_settings_theme",
     "reset_active_settings_theme",
     "set_active_settings_theme",

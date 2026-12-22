@@ -7,7 +7,9 @@ loader requires the complete core card/context role set and rejects unknown/mist
 roles whole. Schema-v3 specialized semantic roles are intentionally sparse: omitted
 optional roles inherit at runtime through ``ui.widget_visual_roles`` rather than being
 partially merged here. The safe loader converts every failure into Default Dark plus
-an error string.
+an error string. What a theme may hold is decided in one place, the Appearance
+Theme's Widget scope (``ui/appearance_theme.py``): this module reads the older file into
+that scope and draws its projection.
 
 Automatic user ``Custom`` state is **not** a file — it lives in normal SRPSS
 Settings persistence. A real ``.srwtheme`` is produced only by explicit
@@ -16,7 +18,6 @@ export/authoring, which is what :func:`save_widget_theme_file` serves.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 import json
 import os
@@ -24,14 +25,16 @@ from pathlib import Path
 import tempfile
 from typing import Any
 
-from ui.settings_theme_spec import Rgba
+from ui.appearance_projection import project_widget_scope, widget_scope_of
+from ui.appearance_theme import (
+    ThemeFileError as WidgetThemeFileError, WidgetScope, colors_from_payload, decode_theme_json, expect_exact_keys,
+    expect_int, expect_mapping, expect_text,
+)
 from ui.widget_theme_spec import (
     DEFAULT_DARK_WIDGET_THEME,
-    WIDGET_THEME_CORE_COLOR_ROLES,
     WIDGET_THEME_SCHEMA_VERSION,
     WidgetThemeSpec,
 )
-from ui.widget_visual_roles import WIDGET_THEME_OPTIONAL_COLOR_ROLES
 
 
 WIDGET_THEME_FILE_FORMAT = "srpss.widget-theme"
@@ -53,13 +56,10 @@ _OPTIONAL_TOP_LEVEL_KEYS = frozenset({"surface_material"})
 # Load bridge (Docs/Architecture/Persisted_Input_Compatibility.md): colour roles the
 # schema no longer declares. A theme file or stored Custom snapshot that still carries
 # one loads and drops it silently; nothing writes it again. ``context.menu.arrow``
-# retired 12 Nov 2026 when the Context Menu's submenu arrow took its label's ink.
+# retired 12 Nov 2026 when the Context Menu's submenu arrow took its label's ink;
+# ``system_stats.metric.surface`` 22 Dec 2026: nothing drew it (the tile is a wash of the text colour).
 # A retired role is never also declared (core or optional).
-RETIRED_WIDGET_THEME_COLOR_ROLES = frozenset({"context.menu.arrow"})
-
-
-class WidgetThemeFileError(ValueError):
-    """A ``.srwtheme`` file is readable but not a valid Widget theme."""
+RETIRED_WIDGET_THEME_COLOR_ROLES = frozenset({"context.menu.arrow", "system_stats.metric.surface"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,76 +76,15 @@ class WidgetThemeLoadResult:
         return not self.loaded_from_file
 
 
-def _error(path: str, message: str) -> WidgetThemeFileError:
-    return WidgetThemeFileError(f"{path}: {message}")
-
-
-def _expect_mapping(value: Any, path: str) -> Mapping[str, Any]:
-    if not isinstance(value, dict):
-        raise _error(path, "must be an object")
-    return value
-
-
-def _expect_exact_keys(
-    value: Mapping[str, Any],
-    expected: set[str] | frozenset[str],
-    path: str,
-    optional: set[str] | frozenset[str] = frozenset(),
-) -> None:
-    actual = set(value)
-    missing = sorted(expected - actual)
-    unexpected = sorted(actual - expected - optional)
-    if missing or unexpected:
-        details: list[str] = []
-        if missing:
-            details.append(f"missing {missing!r}")
-        if unexpected:
-            details.append(f"unexpected {unexpected!r}")
-        raise _error(path, "; ".join(details))
-
-
-def _expect_int(value: Any, path: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise _error(path, "must be an integer")
-    return value
-
-
-def _rgba_from_payload(value: Any, path: str) -> Rgba:
-    if not isinstance(value, list) or len(value) != 4:
-        raise _error(path, "must be an [r, g, b, a] list")
-    channels = [_expect_int(channel, f"{path}[{index}]") for index, channel in enumerate(value)]
-    try:
-        return Rgba(*channels)
-    except (TypeError, ValueError) as exc:
-        raise _error(path, str(exc)) from exc
-
-
-def _require_role_set(
-    value: Mapping[str, Any],
-    reference: Mapping[str, Any],
-    path: str,
-    *,
-    allow_optional: bool,
-) -> None:
-    required = set(reference)
-    allowed = required | (set(WIDGET_THEME_OPTIONAL_COLOR_ROLES) if allow_optional else set())
-    actual = set(value)
-    missing = sorted(required - actual)
-    unexpected = sorted(actual - allowed)
-    if missing or unexpected:
-        details: list[str] = []
-        if missing:
-            details.append(f"missing semantic roles {missing!r}")
-        if unexpected:
-            details.append(f"unknown semantic roles {unexpected!r}")
-        raise _error(path, "; ".join(details))
-
-
 def widget_theme_to_payload(theme: WidgetThemeSpec) -> dict[str, Any]:
     """Return the canonical JSON-compatible payload for one WidgetThemeSpec."""
 
     if not isinstance(theme, WidgetThemeSpec):
         raise TypeError("theme must be a WidgetThemeSpec")
+    roles = set(widget_scope_of(theme).roles) - {"card.material"}
+    if roles:
+        raise WidgetThemeFileError(f"theme: a {WIDGET_THEME_FILE_EXTENSION} file cannot hold {sorted(roles)!r}; "
+                                   "save it as an Appearance theme")
     payload: dict[str, Any] = {
         "format": WIDGET_THEME_FILE_FORMAT,
         "schema_version": theme.schema_version,
@@ -170,37 +109,24 @@ def widget_theme_to_json(theme: WidgetThemeSpec) -> str:
 def widget_theme_from_payload(payload: Any) -> WidgetThemeSpec:
     """Strictly validate a decoded ``.srwtheme`` payload (whole or reject)."""
 
-    obj = _expect_mapping(payload, "theme")
+    obj = expect_mapping(payload, "theme")
     if "schema_version" not in obj:
-        raise _error("theme", "missing ['schema_version']")
-    schema_version = _expect_int(obj["schema_version"], "theme.schema_version")
+        raise WidgetThemeFileError("theme: missing ['schema_version']")
+    schema_version = expect_int(obj["schema_version"], "theme.schema_version")
     if schema_version != WIDGET_THEME_SCHEMA_VERSION:
-        raise _error(
-            "theme.schema_version",
-            f"unsupported version {schema_version}; expected {WIDGET_THEME_SCHEMA_VERSION}",
-        )
-    _expect_exact_keys(obj, _TOP_LEVEL_KEYS, "theme", _OPTIONAL_TOP_LEVEL_KEYS)
+        raise WidgetThemeFileError(f"theme.schema_version: unsupported version {schema_version}; "
+                                   f"expected {WIDGET_THEME_SCHEMA_VERSION}")
+    expect_exact_keys(obj, _TOP_LEVEL_KEYS, "theme", _OPTIONAL_TOP_LEVEL_KEYS)
+    if obj["format"] != WIDGET_THEME_FILE_FORMAT:
+        raise WidgetThemeFileError(f"theme.format: expected {WIDGET_THEME_FILE_FORMAT!r}, got {obj['format']!r}")
 
-    file_format = obj["format"]
-    if file_format != WIDGET_THEME_FILE_FORMAT:
-        raise _error(
-            "theme.format",
-            f"expected {WIDGET_THEME_FILE_FORMAT!r}, got {file_format!r}",
-        )
-
-    theme_id = obj["theme_id"]
-    if not isinstance(theme_id, str) or not theme_id.strip():
-        raise _error("theme.theme_id", "must be a non-empty string")
-
-    name = obj["name"]
-    if not isinstance(name, str) or not name.strip():
-        raise _error("theme.name", "must be a non-empty string")
-    name = name.strip()
-
+    expect_text(obj["theme_id"], "theme.theme_id")
+    name = expect_text(obj["name"], "theme.name")
     link = obj["linked_settings_theme_id"]
     if link is not None and (not isinstance(link, str) or not link.strip()):
-        raise _error("theme.linked_settings_theme_id", "must be a string or null")
+        raise WidgetThemeFileError("theme.linked_settings_theme_id: must be a string or null")
 
+    roles = {}
     surface_material = obj.get("surface_material")
     if surface_material is not None:
         from rendering.quick.widgets.surface_material import (
@@ -209,54 +135,22 @@ def widget_theme_from_payload(payload: Any) -> WidgetThemeSpec:
         )
 
         if not isinstance(surface_material, str) or normalize_surface_material(surface_material) is None:
-            raise _error("theme.surface_material", f"must be one of {list(SURFACE_MATERIALS)!r} or absent")
-        surface_material = normalize_surface_material(surface_material)
+            raise WidgetThemeFileError(
+                f"theme.surface_material: must be one of {list(SURFACE_MATERIALS)!r} or absent")
+        roles["card.material"] = normalize_surface_material(surface_material)
 
-    raw_colors = {
-        role: value
-        for role, value in _expect_mapping(obj["colors"], "colors").items()
-        if role not in RETIRED_WIDGET_THEME_COLOR_ROLES
-    }
+    raw_colors = expect_mapping(obj["colors"], "colors")
+    colors = colors_from_payload(
+        {role: value for role, value in raw_colors.items() if role not in RETIRED_WIDGET_THEME_COLOR_ROLES})
     # Core card/context roles remain whole-or-reject. Schema v3 retains the sparse
     # optional role vocabulary introduced for specialized Widget semantics.
-    _require_role_set(
-        raw_colors,
-        {role: None for role in WIDGET_THEME_CORE_COLOR_ROLES},
-        "colors",
-        allow_optional=True,
-    )
-    colors = {
-        token: _rgba_from_payload(value, f"colors.{token}")
-        for token, value in raw_colors.items()
-    }
-
-    try:
-        return WidgetThemeSpec(
-            theme_id=theme_id,
-            name=name,
-            linked_settings_theme_id=link,
-            colors=colors,
-            schema_version=WIDGET_THEME_SCHEMA_VERSION,
-            surface_material=surface_material,
-        )
-    except (TypeError, ValueError) as exc:
-        if isinstance(exc, WidgetThemeFileError):
-            raise
-        raise _error("theme", str(exc)) from exc
+    return project_widget_scope(WidgetScope(colors=colors, roles=roles), theme_id=obj["theme_id"], name=name, link=link)
 
 
 def widget_theme_from_json(text: str) -> WidgetThemeSpec:
     """Strictly parse and validate canonical ``.srwtheme`` JSON text."""
 
-    if not isinstance(text, str):
-        raise TypeError("Widget theme JSON text must be a string")
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise WidgetThemeFileError(
-            f"Invalid Widget theme JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"
-        ) from exc
-    return widget_theme_from_payload(payload)
+    return widget_theme_from_payload(decode_theme_json(text, "Widget theme", strict=False))
 
 
 def load_widget_theme_file(path: str | os.PathLike[str]) -> WidgetThemeSpec:

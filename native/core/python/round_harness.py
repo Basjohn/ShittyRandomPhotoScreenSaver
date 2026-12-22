@@ -5,6 +5,7 @@ verdict line). ``spared_work_check`` and ``shadow_map_check`` are their rounds a
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import subprocess
 import sys
@@ -57,11 +58,15 @@ class Bench:
 class Run:
     """One still program on a host: its targets, its frame, its counts."""
 
-    def __init__(self, bench: Bench, passes, targets, settings, *, card=CARD, meshes=()) -> None:
+    def __init__(self, bench: Bench, passes, targets, settings, *, card=CARD, meshes=(), buffers=()) -> None:
         self.bench, self.card = bench, card
         self.host = psc._host(bench.core, card)
-        self.scene = stc.Scene(bench.core, bench.engine, self.host, card, 1.0, bench.packs, passes=passes,
-                               targets=targets, settings=settings)
+        try:
+            self.scene = stc.Scene(bench.core, bench.engine, self.host, card, 1.0, bench.packs, passes=passes,
+                                   targets=targets, settings=settings, buffers=buffers)
+        except Exception:                     # a program refused: a host left open kept the child from ever ending
+            self.host.close()
+            raise
         for name, vertices, layout, options in meshes:
             self.scene.mode.mesh(name, vertices, layout, **options)
 
@@ -84,6 +89,29 @@ class Run:
     @property
     def state(self) -> dict:
         return self.scene.mode.state()
+
+
+def forced(declared, **fields):
+    """A declaration the Python side would not make, for the core's own answer."""
+    made = copy.copy(declared)
+    for name, value in fields.items():
+        object.__setattr__(made, name, value)
+    return made
+
+
+def drawn_reason(bench: Bench, passes, targets, settings) -> str:
+    """Why a program that parses is not drawn ("" when it is)."""
+    with Run(bench, passes, targets, settings) as run:
+        try:
+            run.read()
+        except RuntimeError:
+            run.host.frames(3)
+        state = run.state
+    return "" if not state.get("content_failing") else str(state.get("content_failure") or "failing")
+
+
+def verdict(checks: dict, facts: dict) -> dict:
+    return {"pass": bool(checks) and all(checks.values()), "checks": checks, "facts": facts}
 
 
 @dataclass(frozen=True)
@@ -230,4 +258,5 @@ def main(harness: Harness, argv: list[str] | None = None) -> int:
     return 0
 
 
-__all__ = ["APIS", "Bench", "CARD", "Harness", "ROOT", "Run", "equal", "main", "same"]
+__all__ = ["APIS", "Bench", "CARD", "Harness", "ROOT", "Run", "drawn_reason", "equal", "forced", "main", "same",
+           "verdict"]

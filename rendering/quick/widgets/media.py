@@ -18,6 +18,7 @@ from core.media.provider_registry import (
 )
 from core.settings.default_contract import require_canonical_default
 from ui.resources.assets import resource_url
+from ui.widget_theme_active import get_active_widget_theme
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
@@ -37,12 +38,14 @@ if TYPE_CHECKING:
     from widgets.system_mute_runtime import SystemMuteRuntimeSnapshot
 
 from .theme_projection import (
+    drawn_card_corners,
     resolve_soft_text_shadow,
     configured_rgba_override,
     resolve_card_surface_colors,
     resolve_header_colors,
     resolve_primary_text_color,
     resolve_rgba_role,
+    theme_surface_mode,
 )
 
 from .host import (
@@ -309,7 +312,11 @@ class MediaPresentationConfig:
             merged.update(values)
         config = cls.from_mapping(merged)
         from .surface_material import resolve_media_controls_surface_mode
-        config = replace(config, controls_surface_material=resolve_media_controls_surface_mode(widgets))
+        outline_width = config.app_volume_border_width_px
+        if outline_width == float(defaults["spotify_volume_border_width_px"]):    # untouched: the theme's
+            outline_width = get_active_widget_theme().value("media.volume.outline.width")
+        config = replace(config, app_volume_border_width_px=outline_width, controls_surface_material=theme_surface_mode(
+            resolve_media_controls_surface_mode(widgets), "media.transport.material"))
 
         header_fill, header_border, header_text = resolve_header_colors(
             "media",
@@ -502,7 +509,7 @@ class MediaPresentationStyle:
                 ),
                 border_color=_with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
-                corner_radius=18.0,
+                **drawn_card_corners("media"),
                 padding=20.0,
                 shadow_enabled=(
                     config.show_background
@@ -1346,6 +1353,16 @@ class MediaPresentationModel(QObject):
     def controlsSurfaceOpacityAdjust(self) -> float:
         """Bar-only density adjustment, independent of the Media card and volume."""
         return float(self.style.card_style.media_controls_opacity_adjust)
+
+    @Property(bool, notify=stateChanged)
+    def controlsGuard(self) -> bool:
+        """The transport bar's own legibility guard, never the card's."""
+        return self.style.card_style.media_controls_guard
+
+    @Property(bool, notify=stateChanged)
+    def appVolumeGuard(self) -> bool:
+        """The volume child's own legibility guard, never the card's."""
+        return self.style.card_style.media_volume_guard
 
     @Property(QColor, notify=stateChanged)
     def controlsBorderColor(self) -> QColor:

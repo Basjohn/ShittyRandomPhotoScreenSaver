@@ -24,7 +24,8 @@ def scene_field(snapshot,xs,ribbon=0,legacy=False):
     count,start,capacity=int(path[0,0]),int(path[1,1]),int(path[1,2])
     knots=path[4:].reshape(-1,KNOT_ROWS,4)[(start+np.arange(count))%capacity].astype(float)
     shift=packet.world_origin[0]+snapshot.head_x-snapshot.travel
-    values=cloth_values(knots,np.asarray(xs,float)-shift,phase=None if legacy else float(path[1,3]))
+    values=cloth_values(knots,np.asarray(xs,float)-shift,phase=None if legacy else float(path[1,3]),
+                        wave=float(path[3,3]))
     return values,float(knots[0,0,0]+shift),float(knots[-1,0,0]+shift)
 
 

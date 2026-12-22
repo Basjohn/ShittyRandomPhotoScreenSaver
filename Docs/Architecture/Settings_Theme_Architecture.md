@@ -17,8 +17,11 @@ contract that has been physically validated on this actual window architecture.
 The theme stack is deliberately split by responsibility:
 
 ```text
-SettingsThemeSpec / .srtheme
-    -> semantic visual request
+ui/appearance_theme.py, ui/appearance_roles.py
+    -> what a theme may hold: the Settings scope and the Widget scope, each admitted whole or refused whole
+
+.srtheme -> Settings scope -> SettingsThemeSpec (ui/appearance_projection.py)
+    -> semantic visual request, flat
 
 ui/settings_theme_runtime.py
     -> one active immutable theme + synchronous live notification
@@ -102,10 +105,12 @@ A complete `.srtheme` owns:
 - the complete semantic Settings shadow-role map;
 - the complete semantic gradient-role map.
 
-`ui/settings_theme_io.py` admits a file whole or rejects it whole. Current parsing is schema-v6-only after the explicit
-`ui.settings_theme_input_compat` boundary has promoted an exact supported schema-v5 user file. Unknown/missing roles,
-wrong format/schema or invalid values do not partially merge into a theme. Compiled Default Dark remains the
-unconditional no-file/failure fallback.
+`ui/settings_theme_io.py` admits a file whole or rejects it whole, by building the Appearance Theme's Settings scope
+(`ui/appearance_theme.py`), which holds the only rules. Values the file format has no place for (the scope's `roles`:
+window density, hidden borders, named tone) make the writer refuse, so an export never drops them silently. Current
+parsing is schema-v6-only after the explicit `ui.settings_theme_input_compat` boundary has promoted an exact supported
+schema-v5 user file. Unknown/missing roles, wrong format/schema or invalid values do not partially merge into a theme.
+Compiled Default Dark remains the unconditional no-file/failure fallback.
 
 Schema v6 owns `about.art.liquid`, the Settings-only colour authority for the explicitly masked liquid/background field
 in `:/srpss/branding/about/Logo.png` and `:/srpss/branding/about/Shoogle300W.png` (sources in
@@ -256,12 +261,14 @@ mirror draws the media progress track in the border colour. Evidence:
 
 ## Planned M4 unified Appearance Theme (after border M3, before SMP)
 
-**Future design, not yet the current runtime.** The two Settings/Widget catalogues, `.srtheme`/`.srwtheme` and their
-Linked/Independent selector described above are transitional. Current Plan 1B.8 M4 replaces these **after** M3's
-material-aware border ring is accepted, **before** SMP M0. The long-term system has ONE authored Appearance Theme, one
-catalogue and one selected theme ID, with independently assignable `settings.*`, `widgets.*` and later SMP semantic
-scopes. Its actual native Windows Settings and retained Qt Quick widget rendering projections stay separate; neither
-invents backdrop pixels to imitate glass.
+**Stage one is built (22 Dec 2026, `[~]`):** the document, its loader and its two projections, fed from today's theme
+files with every theme drawing as before ([the design](../Tasks/Design/M4_Appearance.md#the-design)). The catalogue, the
+single selected ID and the conversion of stored themes are **not** the current runtime yet. The two Settings/Widget
+catalogues, `.srtheme`/`.srwtheme` and their Linked/Independent selector described above are transitional. Current Plan
+1B.8 M4 replaces these **after** M3's material-aware border ring is accepted, **before** SMP M0. The long-term system
+has ONE authored Appearance Theme, one catalogue and one selected theme ID, with independently assignable `settings.*`,
+`widgets.*` and later SMP semantic scopes. Its actual native Windows Settings and retained Qt Quick widget rendering
+projections stay separate; neither invents backdrop pixels to imitate glass.
 
 Theme-authored semantic controls include surface material/colour and **surface transparency bias** (neutral 0),
 border-surface material/colour and **border transparency bias** (neutral 0), **border thickness**, and **four-corner
@@ -735,8 +742,8 @@ or pack count in tests.
 
 ## M4 Unified Appearance Theme: planned design detail
 
-(The live boxes are `Docs/Tasks/Design/M4_Appearance.md` and `Docs/Tasks/Appearance.md`. Status: planned, except Border
-Surface and Border Opacity, which ship as Style Overrides.)
+(The live boxes are `Docs/Tasks/Design/M4_Appearance.md` and `Docs/Tasks/Appearance.md`. Status: the schema, roles and
+projections are built; conversion, catalogue, colour fixes and the Themes page are planned.)
 
 - **Semantic completeness alongside unification (operator, 18 Nov):** use the [static source
   inventory](../Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and
