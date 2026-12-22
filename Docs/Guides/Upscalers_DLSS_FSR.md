@@ -521,10 +521,12 @@ Native is the same to the byte in every row; "turning" is the view turning 0.033
 Preset 8's embers were laid out in the drawn pixels, so an upscaled frame held other, coarser embers than Native. They
 are laid out in the card's now (`uCardHeight`), and all three methods hold the same ones; without that its row read
 26.58 and 26.45. Being finer they shimmer a little more: inside the clouds a frame's change is 5 % over Native's under
-DLSS and 3 % under FSR (3 and 1 % before). A pattern a scene pass sizes in pixels must take the card's, never the
-frame it is drawn into.
-Left: under DLSS a mark one or two pixels wide on a stalk's edge here and there (preset 9 at (2516, 463)), whatever the
-water's margin is.
+DLSS and 3 % under FSR (3 and 1 % before). A pattern a scene pass sizes in pixels must take the card's, never the frame
+it is drawn into. Left: under DLSS a mark one or two pixels wide on a stalk's edge here and there (preset 9 at (2516,
+463)). What it is told there is right: a far leaf, nearly lost in the haze, drifts right behind a stalk that drifts
+left, by hundredths of a pixel a frame, and the strip it uncovers keeps a trace of the stalk. It builds up over a dozen
+frames, FSR has none, and it goes with the time frozen or without the stalks' motion. Not the cause: the water's margin,
+where the targets start, or a leaf's motion written over a stalk's (a tight depth test draws the same mark).
 
 Stills, crops and the tools (`upscale_proof.py`):
 `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261222_fourth_stage/`.
