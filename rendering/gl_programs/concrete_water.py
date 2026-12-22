@@ -200,9 +200,10 @@ vec2 standing(vec2 p, float px) {
     {      // the wind's low chop: whatever the distance the eye finds waves it can just part, so each column of light breaks into thin bars; and here and there a crest that glitters by itself
         float l = log2(max(px, 0.0006) * 2.6 / 0.0125); float k = floor(l), f = l - k; vec2 slope = vec2(0.0);
         for (int i = 0; i < 3; ++i) { float len = 0.0125 * exp2(k + float(i)), much = i == 0 ? 1.0 - f : i == 1 ? 1.0 : f; vec2 q = vec2(p.x / (1.5 * len) + 0.8 * vnoise(p / (3.0 * len)), p.y / len) + vec2(0.13, -0.16 / sqrt(len)) * u_water.x + 17.0 * (k + float(i)); float o = vnoise(q);
-            gCrest += (i == 2 ? 0.6 : 1.0) * much * smoothstep(0.80, 0.94, o) * smoothstep(0.50, 0.66, vnoise(q * vec2(0.17, 0.11) + 5.0));
-            slope += much * vec2((vnoise(q + vec2(0.2, 0.0)) - o) / 0.2 * 0.25, (vnoise(q + vec2(0.0, 0.2)) - o) / 0.2) * (i == 1 ? 1.0 : 0.8); }
-        sum += slope * 0.055 * (0.5 + 0.8 * vnoise(p * vec2(0.9, 0.6) + 0.1 * u_water.x)); }
+            vec2 g = vec2(vnoise(q + vec2(0.2, 0.0)) - o, vnoise(q + vec2(0.0, 0.2)) - o) / 0.2; float line_ = abs(o - 0.70) * len / max(length(g) * px, 1e-5);      // a crest is a thread of light, never a patch
+            gCrest += much * smoothstep(0.75, 0.20, line_) * smoothstep(0.25, 0.7, abs(g.y)) * (0.10 * smoothstep(0.40, 0.60, vnoise(q * vec2(0.4, 0.3) + 15.0)) + 1.2 * smoothstep(0.60, 0.76, vnoise(q * vec2(0.55, 0.45) + 5.0)));
+            slope += much * vec2(g.x * 0.25, g.y) * (i == 1 ? 1.0 : 0.8); }
+        sum += slope * 0.090 * (0.5 + 0.8 * vnoise(p * vec2(0.9, 0.6) + 0.1 * u_water.x)); }
     return sum;
 }
 // How much runs over the kerb here: everywhere a little, most of it before the grate and where the pipe's water comes.
