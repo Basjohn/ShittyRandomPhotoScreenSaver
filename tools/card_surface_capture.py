@@ -512,6 +512,9 @@ def main(argv: list[str] | None = None) -> int:
         apply_borderless()
     configure_quick_graphics(backend="opengl", reason="card-surface-capture")   # its subject: a hidden GL texture
     app = QGuiApplication(["card-surface-capture"])
+    from ui.font_registration import ensure_custom_fonts
+
+    ensure_custom_fonts()                                   # as the saver does, before anything measures text
     del app
     from rendering.quick.widgets.sample_content import track_art
     from tools import surface_material_capture as smc
