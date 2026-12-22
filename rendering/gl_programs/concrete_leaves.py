@@ -34,7 +34,7 @@ vec2 landing(vec3 r, vec3 e) {      // where the wind leaves them: at the kerb, 
 }
 void main() {
     int n = gl_InstanceIndex, v_ = gl_VertexIndex % 6, cell = gl_VertexIndex / 6; vec2 q = (vec2(cell % CELLS.x, cell / CELLS.x) + vec2(v_ == 1 || v_ == 2 || v_ == 4 ? 1.0 : 0.0, v_ == 2 || v_ == 4 || v_ == 5 ? 1.0 : 0.0)) / vec2(CELLS) * 2.0 - 1.0;
-    vPlace = vec3(q, 0.0); vLight = vec4(0.0); vPixel = vec2(0.0); vBody = 0.0; vAt = vUp = vec3(0.0); vOwn = vec4(0.0); vShown = 1.0; vec3 own = roll(n, 0, 120), way = roll(n, 1, 120), at; mat3 lie; float wet = 1.0, size = mix(0.028, 0.080, own.x * own.x);
+    vPlace = vec3(q, 0.0); vLight = vec4(0.0); vPixel = vec2(0.0); vBody = 0.0; vAt = vUp = vec3(0.0); vOwn = vec4(0.0); vShown = 1.0; vec3 own = roll(n, 0, 120), way = roll(n, 1, 120), at; mat3 lie; float wet = 1.0, size = mix(0.038, 0.084, own.x * own.x);
     if (n < LYING) {
         if (float(n) >= u_leaves.x * float(LYING)) { hide(); return; }
         if (n < HEAPED) {      // the big ones first, one over another where the kerb stops them
@@ -93,9 +93,9 @@ void main() {
     float age = vOwn.y, n0 = fbm(q * 2.6 + vOwn.z * 40.0), n1 = vnoise(q * 17.0 + vOwn.z * 90.0), rim = smoothstep(0.30, 0.0, d); vec3 gold = vec3(0.62, 0.345, 0.055), rust = vec3(0.42, 0.135, 0.024), wine = vec3(0.23, 0.040, 0.016), husk = vec3(0.110, 0.060, 0.030);
     vec3 base = age < 0.40 ? mix(gold, rust, smoothstep(0.42, 0.74, n0 + 0.35 * rim)) : age < 0.66 ? mix(rust, wine, smoothstep(0.32, 0.66, n0 + 0.30 * rim)) : mix(rust * 0.75, husk, smoothstep(0.22, 0.52, n0 + 0.25 * rim)); base = mix(base, husk, 0.75 * smoothstep(0.56, 0.72, n1) * smoothstep(0.35, 0.6, n0) + 0.45 * rim * rim); base = mix(base, base * 1.5 + vec3(0.05, 0.03, 0.004), 0.55 * vein); base *= (0.72 + 0.5 * n1) * mix(1.15, 0.80, wet);
     vec3 n = normalize(vUp); n = normalize(n + 0.30 * vec3(vnoise(q * 9.0 + 3.0) - 0.5, 0.0, vnoise(q * 9.0 + 31.0) - 0.5) * (1.0 + vein)); if (dot(n, v) > 0.0) n = -n; vec4 ra = vec4(1.0), rb = vec4(1.0); if (wet > 0.5) { ra = max(texelFetch(uReachA, at, 0), 0.12); rb = max(texelFetch(uReachB, at, 0), 0.12); if (texelFetch(uStreet, at, 0).a < 0.05) { ra = vec4(0.5); rb = vec4(0.5); } }
-    vec3 c = base * vec3(0.050, 0.064, 0.074); float nv = max(dot(n, -v), 0.05), rough = mix(0.30, 0.13, wet);
+    vec3 c = base * vec3(0.090, 0.082, 0.070); float nv = max(dot(n, -v), 0.05), rough = mix(0.30, 0.13, wet);
     for (int i = 0; i < LAMPS; ++i) { vec3 l = LAMP[i].at - vAt; float away = length(l); l /= away; vec3 light = LIT(i) * PI * pow(LAMP[i].size / away, 2.0) * (i < 4 ? ra[i] : rb[i - 4]) * (i == 5 || i == 7 ? 0.42 : 1.0), h = normalize(l - v); float nl = dot(n, l); c += light * (base / PI * (max(nl, 0.0) + 1.1 * max(-nl, 0.0) * (1.0 - 0.7 * vein)) + ggx(max(dot(n, h), 0.0), rough) * smith(nv, max(nl, 1e-3), rough) * fresnel(0.04, max(dot(h, l), 0.0)) * max(nl, 0.0)); }
-    { vec3 m = reflect(v, n); float shine = smoothstep(0.35, 0.95, vnoise(m.xz * 3.0 + q * 2.5) * (0.6 + 0.6 * n1)); c += vec3(0.060, 0.082, 0.098) * (fresnel(0.04, nv) * 1.4 + 0.22 * shine) * wet; } c = c * clear(far) + mist(u_street_eye.xyz, v, far); inside *= vShown; under *= vShown; colour = vec4(c * inside, inside + under * (1.0 - inside));
+    { vec3 m = reflect(v, n); float shine = smoothstep(0.35, 0.95, vnoise(m.xz * 3.0 + q * 2.5) * (0.6 + 0.6 * n1)); c += vec3(0.052, 0.050, 0.046) * (fresnel(0.04, nv) * 1.1 + 0.22 * shine) * wet; } c = c * clear(far) + mist(u_street_eye.xyz, v, far); inside *= vShown; under *= vShown; colour = vec4(c * inside, inside + under * (1.0 - inside));
 }
 """
 

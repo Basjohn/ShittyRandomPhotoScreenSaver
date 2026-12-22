@@ -8,8 +8,10 @@ from rendering.gl_programs.concrete_water import STRIKES
 
 #: The pour's pieces, the mound's, the kerb's; a hit's wall (round it, up it), its drops and its column.
 POUR, MOUND, KERB, ROUND, HIGH, BEADS, COLUMN = 1300, 760, 1800, 60, 6, 26, 8
+#: And what boils in the gutter where the kerb's water meets the grate.
+BOIL = 700
 EACH = ROUND * HIGH + BEADS + COLUMN
-PIECES = POUR + MOUND + KERB + STRIKES * EACH
+PIECES = POUR + MOUND + KERB + BOIL + STRIKES * EACH
 #: The distance the field's own is counted from (the near water's middle).
 REF = 3.2
 _VERTEX = """
@@ -22,7 +24,7 @@ void place(vec3 a, vec3 b, float reach, float flat_, float air, float much) {   
 float lobes(float th, float serial) { vec2 at = vec2(cos(th), sin(th)); return 0.62 * vnoise3(vec3(at * 2.0 + 5.0, serial)) + 0.38 * vnoise3(vec3(at * 5.2 + 5.0, serial + 9.0)); }
 void main() {
     int n = gl_InstanceIndex; vPlace = vPiece = vec3(0.0); vLight = vOf = vec4(0.0); vBody = 0.0; vPixel = vec2(0.0); float amount = u_pour.x;
-    if (n < POUR + MOUND + KERB && amount <= 0.02) { hide(); return; }
+    if (n < POUR + MOUND + KERB + BOIL && amount <= 0.02) { hide(); return; }
     float much = sqrt(clamp(amount, 0.12, 1.5)), speed = pourSpeed(amount), lasts = pourFalls(speed); vec2 out_ = normalize(LIP_WAY.xz), side = vec2(out_.y, -out_.x), foot = pourFoot(amount); vec3 own = roll(n, 0, 120);
     if (n < POUR) {
         float early = 0.030 / speed, every = lasts + early, now = u_water.x / every + own.x, age = fract(now) * every - early, left = u_water.x - age, grow = clamp(age / lasts, 0.0, 1.0); vec3 r = roll(n, int(mod(floor(now), 65536.0)), 121), e = roll(n, int(mod(floor(now), 65536.0)), 122);
@@ -36,28 +38,36 @@ void main() {
     }
     n -= POUR;
     if (n < MOUND) {      // it breaks into itself: a low heap that boils and runs out
-        float every = mix(0.14, 0.34, own.x), now = u_water.x / every + 17.0 * own.y, t = fract(now), age = t * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 123), e = roll(n, turn, 124); if (own.z > 0.30 + 0.70 * min(amount, 1.0)) { hide(); return; }
-        float th = 6.2832 * r.x, near = pow(r.y, 0.7); vec2 to = vec2(cos(th), sin(th)), at = foot + (to * vec2(0.075) * near + out_ * (0.020 + 0.10 * e.z * e.z)) * much, way = normalize(to + out_ * 0.7); float fast = mix(0.10, 1.00, e.x * e.x) * much, hop = mix(0.05, 0.85, e.y * e.y * e.y) * (1.0 - 0.5 * near) * much; vec2 g = at + way * fast * age;
+        float every = mix(0.14, 0.34, own.x), now = u_water.x / every + 17.0 * own.y, t = fract(now), age = t * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 123), e = roll(n, turn, 124); bool drop = n % 7 == 0; if (own.z > (drop ? 1.0 : 0.16 + 0.42 * min(amount, 1.0))) { hide(); return; }      // one in seven leaps clear as a drop
+        float th = 6.2832 * r.x, near = drop ? 1.0 : pow(r.y, 0.7); vec2 to = vec2(cos(th), sin(th)), at = foot + (to * vec2(0.075) * near + out_ * (0.020 + 0.10 * e.z * e.z)) * much, way = normalize(to + out_ * 0.7); float fast = mix(0.10, 1.00, e.x * e.x) * much, hop = (drop ? mix(0.5, 1.5, e.y) : mix(0.03, 0.80, e.y * e.y * e.y) * (1.0 - 0.5 * near)) * much; if (drop) fast = mix(0.25, 0.95, e.x) * much; vec2 g = at + way * fast * age;
         vec3 p = vec3(g.x, KERB_H + 0.004 + max(hop * age - 4.9 * age * age, 0.0), g.y), q = p - vec3(way.x * fast, hop - 9.8 * age, way.y * fast) * 0.006; q.y = max(q.y, KERB_H + 0.003);
-        place(q, p, mix(0.0045, 0.0125, r.z * r.z) * much, 0.9, mix(0.62, 0.10, near) * mix(0.3, 1.3, e.x), 0.7 * smoothstep(0.0, 0.15, t) * smoothstep(1.0, 0.5, t)); return;
+        if (drop && p.y < KERB_H + 0.006) { hide(); return; } if (drop) { place(p - vec3(way.x * fast, hop - 9.8 * age, way.y * fast) * 0.003, p, mix(0.0035, 0.0100, r.z * r.z * r.z), 1.0, 0.0, 1.0); return; }
+        place(q, p, mix(0.0080, 0.0215, r.z * r.z) * much, 0.92, mix(0.34, 0.03, near) * step(0.45, e.x) * (0.5 + e.x), 0.80 * smoothstep(0.0, 0.15, t) * smoothstep(1.0, 0.5, t)); return;
     }
     n -= MOUND;
     if (n < KERB) {      // runnels: fine, uneven, clinging to the stone; where most comes over a few let go of it
-        float run = floor(own.x * 44.0); vec3 its = h3(ivec3(int(run), 41, 9)); float mid = 1.98 + 2.0 * (run + 0.1 + 0.8 * its.x) / 44.0, full = (0.20 + 0.62 * exp(-pow((mid - 2.92) / 0.36, 2.0)) + 0.40 * step(0.86, its.y)) * min(amount, 1.3);
-        float every = 0.30, now = u_water.x / every + own.y, age = fract(now) * every, left = u_water.x - age; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 125), e = roll(n, turn, 126); if (its.y > 0.25 + 0.85 * full || r.z > 0.35 + 0.9 * vnoise(vec2(left * 13.0, run * 3.7))) { hide(); return; }
-        float runs = 0.050, a = max(age - runs, 0.0), before = max(runs - age, 0.0), wide = mix(0.002, 0.011, its.z * its.z) * (0.6 + 0.8 * full), z = mid + (2.0 * r.x - 1.0) * wide * (1.0 + 26.0 * before) + 0.012 * (vnoise(vec2(run * 5.1, 9.0 * a + 0.6 * u_water.x)) - 0.5) * smoothstep(0.0, 0.10, a);
+        bool tongue = own.x < 0.80; float run = tongue ? floor(own.x / 0.80 * 9.0) : 20.0 + floor((own.x - 0.80) / 0.20 * 12.0); vec3 its = h3(ivec3(int(run), 41, 9)); float mid = tongue ? 2.36 + 1.18 * (run + 0.15 + 0.7 * its.x) / 9.0 : 1.98 + 2.0 * (run - 20.0 + its.x) / 12.0, full = (0.20 + 0.75 * exp(-pow((mid - 2.92) / 0.36, 2.0))) * min(amount, 1.3); if (!tongue) its.y *= 0.5;
+        float every = 0.30, now = u_water.x / every + own.y, age = fract(now) * every, left = u_water.x - age; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 125), e = roll(n, turn, 126); if (its.y > 0.45 + 0.85 * full || r.z > 0.50 + 0.9 * vnoise(vec2(left * 9.0, run * 3.7))) { hide(); return; }
+        float runs = 0.050, a = max(age - runs, 0.0), before = max(runs - age, 0.0), wide = (tongue ? mix(0.014, 0.050, its.z) : 0.004) * (0.5 + 0.9 * full) * (1.0 - 0.55 * smoothstep(0.02, 0.15, a)) * (0.7 + 0.6 * vnoise(vec2(left * 6.0, run + 0.5))), z = mid + (2.0 * r.x - 1.0) * wide * (1.0 + (tongue ? 6.0 : 26.0) * before) + 0.012 * (vnoise(vec2(run * 5.1, 9.0 * a + 0.6 * u_water.x)) - 0.5) * smoothstep(0.0, 0.10, a);
         vec2 way = vec2(0.985, -0.172); float go = its.y > 0.80 && full > 0.5 ? 0.14 + 0.10 * e.x : 0.020 + 0.030 * e.x, y = KERB_H + 0.001 - 0.018 * smoothstep(0.03, 0.0, before) - (0.12 * a + 4.905 * a * a); if (y < 0.004) { hide(); return; } vec2 g = vec2(0.457 + 0.176 * z, z) + way * (go * a - 0.36 * before + 0.001);
-        vec3 p = vec3(g.x, y, g.y), fly = vec3(way.x * (before > 0.0 ? 0.36 : go), before > 0.0 ? 0.0 : -0.12 - 9.81 * a, way.y * 0.1); place(p - fly * 0.020, p, mix(0.0045, 0.0080, e.y * e.y), 0.8, 0.12 * step(0.8, e.z), 0.75 * smoothstep(0.0, 0.03, age)); return;
+        vec3 p = vec3(g.x, y, g.y), fly = vec3(way.x * (before > 0.0 ? 0.36 : go), before > 0.0 ? 0.0 : -0.12 - 9.81 * a, way.y * 0.1); place(p - fly * 0.016, p, tongue ? mix(0.0075, 0.0135, e.y * e.y) : 0.0060, tongue ? 0.55 : 0.8, 0.10 * step(0.85, e.z), 0.62 * smoothstep(0.0, 0.03, age)); return;
     }
-    n -= KERB; int which = n / EACH; n -= which * EACH; vec4 one = u_strikes[which]; float age = one.w; if (one.z <= 0.0 || age > 0.42) { hide(); return; }
-    float strong = min(one.z, 2.0), grown = sqrt(strong), edge = pavement(one.xy).x, serial = floor(mod(abs(one.x * 7919.0) + abs(one.y * 104729.0), 8191.0)); own = h3(ivec3(int(serial), 5, 77)); float low = own.x < 0.40 ? 0.72 : 1.0, fades = exp(-age / 0.30) * smoothstep(0.0, 0.012, age);
+    n -= KERB;
+    if (n < BOIL) {      // low foam along the kerb's foot, thickest at the grate's near edge, a part of it over the bars and gone
+        float every = mix(0.18, 0.55, own.x), now = u_water.x / every + 17.0 * own.y, t = fract(now), age = t * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 127), e = roll(n, turn, 128); if (amount <= 0.02 || own.z > 0.25 + 0.75 * min(amount, 1.0)) { hide(); return; }
+        float z = 2.62 + 1.15 * r.x, there = exp(-pow((z - 3.02) / 0.34, 2.0)), off = 0.012 + (0.030 + 0.13 * there * e.z) * r.y; if (r.z > 0.18 + 0.82 * there) { hide(); return; } vec2 g = vec2(0.457 + 0.176 * z + off, z) + vec2(0.9, -0.35) * mix(0.02, 0.30, e.x * e.x) * age; float hop = mix(0.0, 0.26, e.y * e.y * e.y), edge_ = pavement(g).x, y = roadHeight(g, edge_) + 0.002 + max(hop * age - 4.9 * age * age, 0.0);
+        vec2 pit = TURN * g - vec2(0.86, 2.95); float in_ = min(0.29 - abs(pit.x), 0.40 - abs(pit.y)); if (in_ > 0.0) y -= 0.6 * in_ + 5.0 * in_ * in_;      // through the bars
+        vec3 p = vec3(g.x, y, g.y); place(p - vec3(0.012, 0.0, -0.005), p, mix(0.0110, 0.0230, e.z * e.z), 0.26, 0.34 * e.y * smoothstep(0.05, 0.0, off) + 0.02, 0.50 * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.5, t)); return;
+    }
+    n -= BOIL; int which = n / EACH; n -= which * EACH; vec4 one = u_strikes[which]; float age = one.w; if (one.z <= 0.0 || age > 0.42) { hide(); return; }
+    float strong = min(one.z, 2.0), grown = sqrt(strong), edge = pavement(one.xy).x, serial = floor(mod(abs(one.x * 7919.0) + abs(one.y * 104729.0), 8191.0)); own = h3(ivec3(int(serial), 5, 77)); float low = own.x < 0.40 ? (edge < 0.0 ? 1.12 : 0.80) : 1.0, fades = exp(-age / 0.30) * smoothstep(0.0, 0.012, age);
     vec2 it = abs(TURN * one.xy - vec2(0.86, 2.95)) - vec2(0.29, 0.40); if (max(it.x, it.y) < 0.0) { hide(); return; }      // over the grate there is nothing to throw up
     vec3 at3 = vec3(one.x, edge < 0.0 ? KERB_H : roadHeight(one.xy, edge) + 0.002, one.y); vec2 lean = vec2(cos(6.2832 * own.z), sin(6.2832 * own.z)) * 0.30 * fract(own.x * 5.7); float up_ = mix(1.05, 1.60, own.y) * grown * low, wide_ = mix(0.40, 0.78, fract(own.y * 7.3)) * grown / low, root = 0.026 * grown;
     vec3 r = h3(ivec3(n, int(serial), 611)), e = h3(ivec3(n, int(serial), 613));
     if (n < ROUND * HIGH) {      // the wall, thick where it stands; it tears from its rim down and its rim gathers into beads
         int k = n % ROUND, h = n / ROUND; float th = 6.2832 * (float(k) + 0.8 * (r.x - 0.5)) / float(ROUND), lobe = lobes(th, serial), b = (float(h) + 0.6 * r.y) / float(HIGH), sends = min(age, 0.055), a = age - sends * (1.0 - b); vec2 to = vec2(cos(th), sin(th)); float side_ = 1.0 + dot(to, lean), rise = up_ * (0.45 + 1.35 * pow(lobe, 1.6)) * side_, go = wide_ * (0.75 + 0.55 * lobe) * side_;
         float y = rise * mix(0.40, 1.0, b) * a - 4.905 * a * a; if (y < -0.002) { hide(); return; } if (vnoise3(vec3(to * 4.0, b * 2.0) + serial) < b * b * (0.10 + 2.6 * age)) { hide(); return; }
-        float rr = root + go * mix(0.60, 1.12, b * b) * age; vec3 p = at3 + vec3(to.x * rr, max(y, 0.001), to.y * rr), fly = vec3(to.x * go, rise * mix(0.40, 1.0, b) - 9.81 * a, to.y * go); place(p - fly * 0.008, p, (h == HIGH - 1 ? mix(0.0085, 0.0150, e.x * e.x) : mix(0.0190, 0.0150, b)) * grown, h == HIGH - 1 ? 1.0 : mix(0.95, 0.50, b), h == HIGH - 1 ? 0.16 : 0.015 + 0.40 * pow(vnoise3(vec3(to * 9.0, b * 1.5) + serial), 4.0), fades * (h == HIGH - 1 ? 0.75 : mix(0.60, 0.34, b))); return;
+        float rr = root + go * mix(0.60, 1.12, b * b) * age; vec3 p = at3 + vec3(to.x * rr, max(y, 0.001), to.y * rr), fly = vec3(to.x * go, rise * mix(0.40, 1.0, b) - 9.81 * a, to.y * go); place(p - fly * 0.008, p, (h == HIGH - 1 ? mix(0.0070, 0.0140, e.x * e.x) : mix(0.0190, 0.0140, b)) * grown, h == HIGH - 1 ? 1.0 : mix(0.80, 0.30, b), h == HIGH - 1 ? 0.16 : 0.14 * pow(vnoise3(vec3(to * 9.0, b * 1.5) + serial), 4.0), fades * (h == HIGH - 1 ? 0.75 : mix(0.60, 0.34, b))); return;
     }
     n -= ROUND * HIGH;
     if (n < BEADS) {
@@ -90,16 +100,16 @@ void main() {
      colour = vec4(under.rgb, 1.0); if (texelFetch(uLiquid, px, 0).x < 0.02) return;
     vec3 v = viewRay((vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x), across = normalize(cross(vec3(0, 1, 0), v)), up = cross(v, across); if (dot(across, viewRay(vec2(0.1, 0.0)) - viewRay(vec2(0.0))) < 0.0) across = -across; if (up.y < 0.0) up = -up; float focal = u_street_eye.w * u_street_size.x;
     Liquid it = liquidAt(uLiquid, px, v, across, up, focal, REF); if (it.cover <= 0.0) return;
-    vec3 n = it.normal, p = u_street_eye.xyz + v * it.far, q = p * 150.0; float nv = max(dot(n, -v), 0.03), edge = fresnel(0.02, nv) + 0.16 * pow(1.0 - nv, 2.0), per = focal / it.far; vec2 turn_ = vec2(dot(n, across), -dot(n, up)), bend = -turn_ * (0.55 * it.thick + 0.006) * per; float longest = 0.10 * u_street_size.y; bend *= min(1.0, longest / max(length(bend), 1e-3));
+    vec3 n = it.normal, p = u_street_eye.xyz + v * it.far, q = p * 150.0; float nv = max(dot(n, -v), 0.03), edge = (fresnel(0.02, nv) + 0.12 * pow(1.0 - nv, 2.0)) * mix(0.35, 1.0, smoothstep(0.003, 0.018, it.thick)), per = focal / it.far; vec2 turn_ = vec2(dot(n, across), -dot(n, up)), bend = -turn_ * (0.55 * it.thick + 0.006) * per; float longest = 0.10 * u_street_size.y; bend *= min(1.0, longest / max(length(bend), 1e-3));
     vec3 behind = texelFetch(uUnder, clamp(px + ivec2(bend), least, most), 0).rgb * exp(-it.thick * vec3(9.0, 6.5, 5.5)), mirror_ = reflect(v, n), bent = normalize(v - 0.45 * n), got = vec3(0.0), all_ = vec3(0.0), sky = mix(vec3(0.010, 0.016, 0.022), vec3(0.135, 0.185, 0.225), smoothstep(-0.30, 0.80, mirror_.y));
-    vec3 other = vec3(0.0); vec2 far_ = turn_ * vec2(0.26, 0.20) * u_street_size.x; for (int i = 0; i < 6; ++i) other += min(texelFetch(uUnder, clamp(px + ivec2(far_ + 0.010 * u_street_size.x * vec2(cos(2.4 * float(i)), sin(2.4 * float(i))) * sqrt(float(i) + 0.5)), least, most), 0).rgb, vec3(1.0)) / 6.0; sky = mix(sky, other, 0.50);      // the street in its skin
+    vec3 other = vec3(0.0); vec2 far_ = turn_ * vec2(0.26, 0.20) * u_street_size.x; for (int i = 0; i < 6; ++i) other += min(texelFetch(uUnder, clamp(px + ivec2(far_ + 0.010 * u_street_size.x * vec2(cos(2.4 * float(i)), sin(2.4 * float(i))) * sqrt(float(i) + 0.5)), least, most), 0).rgb, vec3(1.0)) / 6.0; sky = mix(sky, other, 0.50); float broken = 0.35 + 1.3 * vnoise3(p * 46.0 + vec3(0.0, 9.0 * u_water.x, 0.0));      // the street in its skin
     for (int i = 0; i < LAMPS; ++i) { vec3 l = LAMP[i].at - p; float away = length(l); l /= away; vec3 light = LIT(i) * PI * pow(LAMP[i].size / away, 2.0); if (i == 5 || i == 7) light = mix(light, dot(light, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.6); vec3 half_ = normalize(l - v); float nl = max(dot(n, l), 0.0);
-        got += light * (min(ggx(max(dot(n, half_), 0.0), 0.13) * smith(nv, max(nl, 1e-3), 0.13), 70.0) * fresnel(0.02, max(dot(half_, l), 0.0)) * nl + 1.8 * pow(max(dot(bent, l), 0.0), 30.0)); sky += light * 0.50 * pow(max(dot(mirror_, l), 0.0), 9.0); all_ += light * (0.07 + 0.62 * nl); }
+        got += light * (min(ggx(max(dot(n, half_), 0.0), 0.13) * smith(nv, max(nl, 1e-3), 0.13), 70.0) * fresnel(0.02, max(dot(half_, l), 0.0)) * nl * min(broken * broken, 1.4) + 1.8 * broken * smoothstep(0.002, 0.016, it.thick) * smoothstep(0.12, 0.62, nv) * pow(max(dot(bent, l), 0.0), 30.0)); sky += light * 0.36 * broken * broken * pow(max(dot(mirror_, l), 0.0), 9.0); all_ += light * (0.07 + 0.62 * nl); }
     float air = it.air * smoothstep(0.0, 0.010, it.thick), bubbles = 0.55 + 0.9 * vnoise3(q + vec3(0.0, -90.0 * u_water.x, 0.0)); all_ = mix(all_, dot(all_, vec3(0.33)) * vec3(0.90, 1.0, 1.08), 0.45); vec3 white = (all_ * 0.62 + vec3(0.030, 0.040, 0.048)) * bubbles, c = behind * (1.0 - edge) + sky * edge * 1.5 + got * 1.25; c = mix(c, white + 0.5 * got, 0.70 * air);
     colour = vec4(mix(under.rgb, c * clear(it.far) + under.rgb * (1.0 - clear(it.far)) * 0.0, it.cover), 1.0);
 }
 """
-_CONSTANTS = (f"const float REF = {REF!r};\nconst int POUR = {POUR}, MOUND = {MOUND}, KERB_ = {KERB}, ROUND = {ROUND}, HIGH = {HIGH}, BEADS = {BEADS}, "
+_CONSTANTS = (f"const float REF = {REF!r};\nconst int POUR = {POUR}, MOUND = {MOUND}, KERB_ = {KERB}, BOIL = {BOIL}, ROUND = {ROUND}, HIGH = {HIGH}, BEADS = {BEADS}, "
               f"COLUMN = {COLUMN}, EACH = {EACH};\n")
 #: What the surface reads: the lit street, and the field.
 SURFACE_SAMPLERS = ("uUnder", "uLiquid")
@@ -107,7 +117,7 @@ SURFACE_SAMPLERS = ("uUnder", "uLiquid")
 
 def vertex_text() -> str:
     """The vertex stage of every piece."""
-    return VERTEX_HEAD + _CONSTANTS + liquid.VERTEX_GLSL + _VERTEX.replace("MOUND + KERB ", "MOUND + KERB_ ").replace("n < KERB)", "n < KERB_)").replace("n -= KERB;", "n -= KERB_;")
+    return VERTEX_HEAD + _CONSTANTS + liquid.VERTEX_GLSL + _VERTEX.replace("MOUND + KERB +", "MOUND + KERB_ +").replace("n < KERB)", "n < KERB_)").replace("n -= KERB;", "n -= KERB_;")
 
 
 def piece_text() -> str:

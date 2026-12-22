@@ -7,7 +7,7 @@ from rendering.gl_programs.concrete_rain import VERTEX_HEAD
 from rendering.gl_programs.concrete_water import STRIKES
 
 #: The pour's low white water, its spray and the haze over it, the beads over the kerb; a hit's fine drops.
-CHURNING, SPRAYING, HAZE, SPILLING = 900, 900, 34, 160
+CHURNING, SPRAYING, HAZE, SPILLING = 520, 420, 34, 110
 DROPS = 22
 DRAWS = {"pour": CHURNING + SPRAYING + HAZE + SPILLING, "hits": STRIKES * DROPS}
 _COUNTS = (f"const int CHURNING = {CHURNING}, SPRAYING = {SPRAYING}, HAZE = {HAZE}, SPILLING = {SPILLING}, DROPS = {DROPS};\n")
@@ -41,7 +41,7 @@ void main() {
         if (e.z > 0.25 + 0.75 * min(amount, 1.0)) { hide(); return; }
         float th = 6.2832 * r.x, go = mix(0.12, 1.55, pow(r.y, 2.2)) * much, rise = mix(0.25, 1.75, pow(r.z, 1.8)) * much; vec2 way = vec2(cos(th), sin(th)) + out_ * 0.45, at = foot + vec2(cos(th), sin(th)) * 0.05 * e.x * much; vec3 fly = vec3(way.x * go, rise, way.y * go);
         vec3 p = vec3(at.x, KERB_H, at.y) + fly * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (fly - vec3(0.0, 9.8 * age, 0.0)) * mix(0.001, 0.005, e.y * e.y), v = p - eye; float far = length(v); v /= far; if (p.y < KERB_H) { hide(); return; }
-        float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0006, 0.0021, pow(e.x, 3.0)) * focal / far); vPlace.z = 0.3; vLight = vec4(around(p, v, ra, rb, own.z < 0.4 ? 0.1 : 0.75) * thin * mix(0.35, 3.4, pow(e.y, 5.0)), far - 0.02); return;
+        float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0006, 0.0021, pow(e.x, 3.0)) * focal / far); vPlace.z = 0.3; vLight = vec4(around(p, v, ra, rb, own.z < 0.4 ? 0.1 : 0.75) * thin * mix(0.22, 2.4, pow(e.y, 5.0)), far - 0.02); return;
     }
     n -= SPRAYING;
     if (n < SPILLING) {      // over the kerb it hangs in threads and beads, most of it before the grate

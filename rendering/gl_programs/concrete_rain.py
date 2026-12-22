@@ -15,7 +15,7 @@ from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKES, WATER_MEM
 STREAKS, SPLASHES, PARTS, STRIKE_SPLASHES = 44000, 2600, 9, 2
 #: Instances of each draw (a strip of four vertices each).
 #: The pour's own splashes come after the music's.
-POUR_SPLASHES = 150
+POUR_SPLASHES = 40
 DRAWS = {"streaks": STREAKS, "splashes": (SPLASHES + POUR_SPLASHES + STRIKES * STRIKE_SPLASHES) * PARTS}
 SAMPLERS = ("uSkin", "uStreet", "uReachA", "uReachB")
 MEMBERS = "layout(std140, binding = 0) uniform ConcreteRain { mat4 uMatrix; vec2 u_resolution; " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
@@ -33,7 +33,7 @@ vec3 dropLight(vec3 p, vec3 v, vec4 ra, vec4 rb) {
     vec3 sum = vec3(0.016, 0.018, 0.021);
     for (int i = 0; i < LAMPS; ++i) {
         vec3 to = LAMP[i].at - p; float far = length(to), c = max(dot(to / far, v), 0.0), c2 = c * c, c4 = c2 * c2, c16 = c4 * c4 * c4 * c4;
-        sum += LIT(i) * PI * pow(LAMP[i].size / far, 2.0) * (0.012 + 0.22 * c4 + 2.2 * c16 * c4) * (i == 3 || i == 6 ? 0.6 : 1.0) * (i < 4 ? ra[i] : rb[i - 4]);
+        sum += LIT(i) * PI * pow(LAMP[i].size / far, 2.0) * (0.012 + 0.26 * c4 + 3.2 * c16 * c4) * (i == 3 || i == 6 ? 0.6 : 1.0) * (i < 4 ? ra[i] : rb[i - 4]);
     }
     return sum;
 }
@@ -60,10 +60,10 @@ void main() {
     vec3 p = u_street_eye.xyz + ahead * away + side * (r.x - 0.5) * away / u_street_eye.w * 1.2; p.y += -away * tan(u_street_aim.y) + tall * (0.5 - fract(turn));
     if (p.y < 0.02) { hide(); return; }
     vec2 gust = p.xz * 0.35 + vec2(0.5, 0.2) * u_water.x; float curtain = smoothstep(0.25, 0.75, 0.65 * vnoise(gust) + 0.35 * vnoise(gust * 2.7 + 9.0));      // rain comes in curtains
-    float bold = mix(0.40, 1.3, pow(way_.x, 4.0)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
-    vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.010, 0.030, r.z), v = p - u_street_eye.xyz; float far = length(v); v /= far;
-    float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0005, 0.0010, r.y) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
-    vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + vec3(0.012, 0.030, 0.040) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.80, 1.02, 1.16), 0.55) * min(1.0, 0.25 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
+    float bold = mix(0.20, 1.35, pow(way_.x, 6.0)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
+    vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.010, 0.052, r.z * r.z), v = p - u_street_eye.xyz; float far = length(v); v /= far;
+    float thin = stroke(pixelOf(q), pixelOf(p), mix(0.00040, 0.00085, r.y) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
+    vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + vec3(0.0095, 0.0112, 0.0122) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.85, 0.10, smoothstep(0.10, 0.55, light.r))) * min(1.0, 0.42 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
 }
 """
 _SPLASHES = """
@@ -95,7 +95,7 @@ void main() {
     if (part == 0) {      // a low veil of spray, wider than it is high, gone first
         float up = mix(0.014, 0.042, r.x) * strong * sqrt(t) * (1.6 - 0.6 * t), wide = mix(0.014, 0.036, r.y) * strong * (0.6 + sqrt(t)); vec2 a = pixelOf(foot);
         float thin = stroke(a, a - vec2((r.z - 0.5) * wide * scale, up * scale), wide * scale); vPlace.z = 1.0;
-        vLight = vec4(light * thin * (whole < first + POUR_SPLASHES ? 2.4 : 0.20) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
+        vLight = vec4(light * thin * (whole < first + POUR_SPLASHES ? 0.60 : 0.20) * max(1.0 - t, 0.0) * smoothstep(0.0, 0.15, t), skin.w); return;
     }
     if (r.z > 0.35 + 0.5 * strong) { hide(); return; }      // some throw many, some hardly any
     float round_ = 2.0 * PI * (r.x + float(part) / float(PARTS)), out_ = mix(0.15, 0.75, r.y) * sqrt(strong), rise = mix(0.55, 1.75, r.z / (0.35 + 0.5 * strong)) * sqrt(strong);
