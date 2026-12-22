@@ -4,8 +4,8 @@
 
 The checklist for dense procedural geometry using Vulkan mesh shaders (the last of step 10's primitives), proved by a
 native harness. It verifies capability plumbing and refusal, adds mesh and task shader compilation, owns the pipeline
-inside the existing frame graph, and runs a deterministic triangle-count scene. Melt Pool is the preferred first
-consumer and Concrete Rain follows.
+inside the existing frame graph, and runs a deterministic triangle-count scene. Concrete Rain is the first new mode that
+may use it and Melt Pool follows.
 
 ## Index
 
@@ -17,9 +17,9 @@ consumer and Concrete Rain follows.
 
 [Molten Crown concept](Mockups.md#melt-pool) · [Kerbside](Mockups.md#concrete-rain)
 
-**Step 10 closes with this native harness (operator, 16 Dec: every planned primitive before Melt Pool).** [Melt
-Pool](../../Future_Work/Melt_Pool.md) is the preferred first production consumer, [Concrete
-Rain](../../Future_Work/Concrete_Rain.md) follows. Preserve the separate compatibility cases in
+**Step 10 closes with this native harness (operator, 16 Dec: every planned primitive before Melt Pool).** [Concrete
+Rain](../../Future_Work/Concrete_Rain.md) is the first new mode (operator, 22 Dec) and may use it where the street gains
+from it; [Melt Pool](../../Future_Work/Melt_Pool.md) follows. Preserve the separate compatibility cases in
 [Primitives](../../Reference/Primitives.md). Fidelity can justify admission.
 
 - [ ] Verify existing capability plumbing in `native/core/src/vulkan_context.cpp`, `host_adapter.cpp` and

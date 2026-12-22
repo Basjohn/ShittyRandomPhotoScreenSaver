@@ -351,9 +351,8 @@ free knobs. It owns no duplicate renderer, solver, clock, DSP lane, camera contr
 goal is never to finish a disposable prototype and later port it into production.
 
 0. **Bring up required shared/native components.** Prove N6.7 mesh/task support in its focused native harness before
-   relying on it in a scene, plus the surface-field/chamber/reflection pieces the target actually needs. Melt Pool is
-   the preferred first production/artistic N6.7 consumer; Kelp Cathedral is an independent optional later/parallel
-   consumer, not a prerequisite.
+   relying on it in a scene, plus the surface-field/chamber/reflection pieces the target actually needs. Concrete Rain
+   may consume N6.7 before it; Kelp Cathedral is an independent optional later/parallel consumer, not a prerequisite.
 1. **Thin Lab: static 3D chamber + shared framed camera.** Compose the real production-owned concrete/background
    geometry and fixed lighting in the Lab. No fluid needed yet. **Stop** unless environment, scale and orbit look
    believable.
@@ -386,22 +385,21 @@ untouched.
 
 ## 8. Implementation routing addendum (operator, 23 Nov 2026; supersedes obsolete GL-era route only)
 
-The operator's original art and physics brief above, H01-H14 and stage-by-stage visual acceptance remain intact.
-Section 4.1's instruction to implement on the **existing OpenGL 4.6 renderer** was written before the new native
-core / Vulkan-default sequence. **Melt Pool is now the first newly authored post-flip Vulkan-native mode**,
-after the current QoL/Theme/Live-Settings and required shared-primitive work in `Current_Plan.md`, and before any
-renewed SMP admission; it uses the one C++/QRhi native core, its existing 3D camera,
-material, lifetime, target and compute services, with optional raw Vulkan via N6.7. It does not acquire a
-mode-private renderer, camera, audio clock or GPU service. The old OpenGL substrate names are conceptual reuse
-instructions, not a mandate to create a legacy OpenGL build or match non-existent OpenGL pixels.
-Section 4.4's field runs in the core's compute entries ([N6.1](../Tasks/Design/N6_1_Surface.md)) and displaces the
-vertices in the shader; its OpenGL and per-vertex CPU options have lapsed ([native core
-first](../Guardrails.md#non-negotiable-boundaries)).
+The operator's original art and physics brief above, H01-H14 and stage-by-stage visual acceptance remain intact. Section
+4.1's instruction to implement on the **existing OpenGL 4.6 renderer** was written before the new native core /
+Vulkan-default sequence. **Melt Pool is the second newly authored post-flip Vulkan-native mode, after Concrete Rain**
+(operator, 22 Dec), after the current QoL/Theme/Live-Settings and required shared-primitive work in `Current_Plan.md`,
+and before any renewed SMP admission; it uses the one C++/QRhi native core, its existing 3D camera, material, lifetime,
+target and compute services, with optional raw Vulkan via N6.7. It does not acquire a mode-private renderer, camera,
+audio clock or GPU service. The old OpenGL substrate names are conceptual reuse instructions, not a mandate to create a
+legacy OpenGL build or match non-existent OpenGL pixels. Section 4.4's field runs in the core's compute entries
+([N6.1](../Tasks/Design/N6_1_Surface.md)) and displaces the vertices in the shader; its OpenGL and per-vertex CPU
+options have lapsed ([native core first](../Guardrails.md#non-negotiable-boundaries)).
 
-N6.7's reusable mesh/task capability is brought up independently in its focused native harness. **Melt Pool is the
-preferred first production/artistic consumer** because it is new Vulkan-native content with no legacy OpenGL picture
-or existing-mode parity burden. Kelp Cathedral may use the same capability later, or opportunistically earlier if it
-is independently scheduled, but it never gates or defines N6.7 acceptance.
+N6.7's reusable mesh/task capability is brought up independently in its focused native harness. **Melt Pool is a
+preferred production/artistic consumer** because it is new Vulkan-native content with no legacy OpenGL picture or
+existing-mode parity burden. Kelp Cathedral may use the same capability later, or opportunistically earlier if it is
+independently scheduled, but it never gates or defines N6.7 acceptance.
 
 Mesh shaders may be used for a genuinely improved **physical chamber** (floor slabs, retaining lip, wall
 recesses, fixtures) or dynamic surface geometry when the mock needs richer silhouettes. The bounded
