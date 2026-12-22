@@ -63,7 +63,7 @@ void main() {
     float bold = mix(0.16, 1.30, pow(way_.x, 6.0)) * mix(0.46, 0.44, smoothstep(1.5, 6.0, away)) * mix(1.0, 0.30, smoothstep(7.0, 20.0, away)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
     vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.014, 0.040, r.z * r.z) * clamp(away / 5.0, 0.30, 1.6), v = p - u_street_eye.xyz; float far = length(v); v /= far;
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.00040, 0.00085, r.y) * mix(3.2, 2.0, smoothstep(1.5, 6.0, away)) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
-    vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + vec3(0.0045, 0.0053, 0.0058) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.85, 0.10, smoothstep(0.10, 0.55, light.r))) * min(1.0, 0.42 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
+    vec3 light = dropLight(p, v, vec4(1.0), vec4(1.0)) + vec3(0.0045, 0.0053, 0.0058) * (0.4 + 0.9 * way_.y); light = mix(light, dot(light, vec3(0.33)) * vec3(0.97, 1.0, 1.02), mix(0.95, 0.50, smoothstep(0.25, 0.90, light.r))) * min(1.0, 0.42 / max(light.r, 1e-4)); vLight = vec4(light * thin * shown * bold * (0.75 + 1.5 * u_pour.z * step(0.6, way_.z)) * smoothstep(0.7, 1.8, away) * clear(far), far);
 }
 """
 _SPLASHES = """

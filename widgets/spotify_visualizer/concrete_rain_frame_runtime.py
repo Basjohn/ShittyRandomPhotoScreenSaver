@@ -62,7 +62,7 @@ STRIKE_SECONDS = 2.2
 KERB = (0.457, 0.176)
 #: A snare's row runs along the kerb or over one of these stripes of the crosswalk (its middle, metres to the right of the
 #: street's zero and away; every stripe comes this much nearer for a metre to the right) in this many seconds.
-STRIPES, STRIPE_TURN = ((-0.37, 6.60), (-0.11, 7.82)), -0.272
+STRIPES, STRIPE_TURN = ((-0.28, 6.60), (0.10, 8.26)), -0.496
 ROW_SECONDS = 0.07
 #: A kick above this strength throws a second, smaller drop beside the first.
 HEAVY_KICK = 0.7
