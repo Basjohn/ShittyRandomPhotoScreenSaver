@@ -120,7 +120,8 @@ uniform sampler2D uShadowMap; // the light left behind the ribbons (light_view_g
 #ifdef SRPSS_CLOTH_MIRROR
 uniform sampler2D uClothPicture; // the ribbons in the mirror (waveform_cloth_mirror): their colour by how much they cover
 #endif
-uniform vec3 uMirror;       // how much of that image the floor shows (0: none), its softness, a pool of light's radius
+uniform vec3 uMirror;       // how much of that image the floor shows (0: none), its softness (below 0: the crisp style; with
+                            // pools the widest a pool gets), a pool of light's radius
 uniform int uFloorCache;    // 1: the view-fixed terms (albedo grain, rise) read from the floor cache (8.W; the native
                             // record's, set while the camera holds; the Python renderer leaves it 0)
 layout(location=0) out vec4 FragColor;
@@ -224,6 +225,9 @@ vec2 floorGiveReflection(vec3 world, vec3 normal, vec2 screenUv) {
     if(clip.w<=1e-4) return vec2(0.0);
     return clamp(ndcToUv(clip.xy/clip.w)-screenUv,vec2(-0.25),vec2(0.25));
 }
+// How far a point of the floor lies from the sheets on the eye's side of them, in front or behind; eased where the eye
+// passes their own plane.
+float towardEye(vec3 world) { return max((world.z-uPoolZ)*clamp(uEye.z-uPoolZ,-1.0,1.0),0.0); }
 // Mip-biased: at this grazing angle the colour scan aliases into horizontal bands once lit. The albedo is stored
 // sRGB-encoded in plain RGBA8 and decoded here (N0.3 decision F4).
 vec3 floorGrain(vec2 uv,vec2 dUvdx,vec2 dUvdy) {
@@ -326,7 +330,7 @@ void main() {
     reflected*=max(1.0-uMaterial.z*rise,0.0);
     // Column shaping: brightest at the contact under the sheets, fading toward the camera to its far level
     // (where, with a sparkle threshold, only the wet film's brighter grains still catch it).
-    float toward=max(vWorldPos.z-uPoolZ,0.0);
+    float toward=towardEye(vWorldPos);
     float near=exp(-toward/max(uColumn.x,1e-3));
     float sparkle=uColumn.z>0.0?smoothstep(uColumn.z,1.0,film):1.0;
     reflected*=mix(sparkle*uColumn.y,1.0,near);
@@ -384,21 +388,23 @@ void main() {
             vec2 small=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
             there+=vec2(dot(vec3(wide.x,0,wide.y),groundRight),dot(vec3(wide.x,0,wide.y),groundForward))*0.4*uRipple.x
                   +vec2(dot(vec3(small.x,0,small.y),groundRight),dot(vec3(small.x,0,small.y),groundForward))*0.4*uRipple.yz;
-            image=mirrorPools(there,uMirror.z,max(1.0-2.0*uMaterial.z*rise,0.0));
+            image=mirrorPools(there,uMirror.z,uMirror.y,max(1.0-2.0*uMaterial.z*rise,0.0));
         } else {
-            // How high over the floor the mirrored view meets the ribbons' axis: exact, so the softness has no steps.
-            float hangs=max(-seen.y*(RIBBON_AXIS_Z-vWorldPos.z)/min(seen.z,-1e-3),0.0);
+            // How high over the floor the mirrored view meets the ribbons' axis: exact, so the softness has no steps,
+            // from whichever side of the ribbons the eye looks.
+            float along=seen.z<0.0?min(seen.z,-1e-3):max(seen.z,1e-3);
+            float hangs=max(-seen.y*(RIBBON_AXIS_Z-vWorldPos.z)/along,0.0);
             vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
-            image=mirrorSoft(there,uMirror.y*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
+            image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
             // A dark floor keeps the hot light and lets the dim go: loud ribbons stand out in it, quiet ones sink. A
             // pale one shows the picture as it is, dark cloth too.
-            float keeps=mix(uMirror.y>0.0?0.8:0.55,1.7,smoothstep(0.1,1.1,dot(image.rgb,vec3(0.2126,0.7152,0.0722))));
+            float keeps=mix(uMirror.y>=0.0?0.8:0.55,1.7,smoothstep(0.1,1.1,dot(image.rgb,vec3(0.2126,0.7152,0.0722))));
             image.rgb*=mix(keeps,1.0,smoothstep(0.08,0.3,dot(colour,vec3(0.2126,0.7152,0.0722))));
         }
         float grazing=clamp(abs(dot(normalize(seen),giveNormal)),0.0,1.0);
         float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows it
         // Weaker toward the viewer, as the columns are.
-        float share=(1.0-exp(-film*uMirror.x))*mix(uColumn.y,1.0,exp(-max(vWorldPos.z-uPoolZ,0.0)/max(uColumn.x,1e-3)));
+        float share=(1.0-exp(-film*uMirror.x))*mix(uColumn.y,1.0,exp(-towardEye(vWorldPos)/max(uColumn.x,1e-3)));
         image.rgb*=share;
         colour=colour*(1.0-image.a*share)+image.rgb;
         // Its hot light glows as the ribbons' own does: in the scene's bloom.

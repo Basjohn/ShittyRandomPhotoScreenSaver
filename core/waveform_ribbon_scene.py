@@ -86,6 +86,7 @@ class Floor:
     # roughness footprint), never per-pixel offsets, which aliased into horizontal scanlines. Streak half-length
     # (canonical aperture share; projected from a fixed world length) and the roughness range across the surface (from the broad relief's slope).
     streak: tuple = (.5, .8, 1.)
+    spread_most: float = 0.         # the most Reflection Spread gets with the music (the half-length above is the moment's)
     # Column width: reflection mip across the column (min/max over roughness). Broad on purpose: a column a few
     # reflection texels wide flickered at its edges as the sheets moved; a wide one is smooth smeared colour mass.
     lod: tuple = (3.5, 3.5)

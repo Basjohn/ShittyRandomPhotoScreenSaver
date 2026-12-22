@@ -42,7 +42,8 @@ VERTEX, (FRAGMENT,), BLOCK = portable_program(VERTEX, (FRAGMENT,), block="Wavefo
                                               samplers={"uPaint": 0, "uLeft": 1})
 
 #: The floor's reader (``waveform_ribbon.FLOOR_FRAGMENT``), with ``light_view_glsl``'s disc. ``uMirror``: how much of the
-#: image the floor shows, how far a sheet a unit high spreads (Soft Mirror), a pool's radius in heights of the view.
+#: image the floor shows, how far a sheet a unit high spreads (Soft Mirror; below 0: Mirror) or the widest a pool gets, a
+#: pool's radius now (0: no pools), both in heights of the view.
 RIBBON_MIRROR_GLSL = f"""
 #ifdef SRPSS_CLOTH_MIRROR
 const float RIBBON_AXIS_Z={float(AXIAL_REST_PACKET[1])!r};   // where the ribbons hang, along the floor
@@ -75,12 +76,13 @@ vec4 mirrorSoft(vec2 uv, float sigma) {
 // Pools of light, as a city's on a wet street: the picture in cells, each cell's light one round soft pool where that light
 // lies in it, larger and brighter with it. Cells are averages, so a pool slides and swells as the ribbons pass; it never
 // jumps. Under each its light smears toward the eye, broken by the road (`grain`: 1 where it is even). `radius`: a full
-// pool's, in heights of the view.
+// pool's, in heights of the view; `widest`: the most it gets with the music, which alone lays the cells out: laid by the
+// radius of the moment, every lamp slid over the floor as the music grew.
 const float SMEAR_LENGTH=1.4, SMEAR_WIDTH=0.45, SMEAR_LIGHT=1.1;   // cells; of a pool's radius; of its light
 float poolHash(vec2 cell) { return fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453); }
-vec4 mirrorPools(vec2 uv, float radius, float grain) {
+vec4 mirrorPools(vec2 uv, float radius, float widest, float grain) {
     vec2 texels=vec2(textureSize(uClothPicture,0));
-    float side=1.05*radius*texels.y;              // a cell, in texels
+    float side=1.05*max(widest,radius)*texels.y;              // a cell, in texels
     vec2 here=uv*texels/side, base=floor(here);
     float level=log2(max(0.5*side,1.0)), cover=0.0;
     vec3 colour=vec3(0.0);

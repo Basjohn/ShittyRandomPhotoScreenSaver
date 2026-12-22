@@ -151,14 +151,16 @@ def ribbons_drawn_out(recipe) -> bool:
 
 def mirror_values(recipe) -> tuple[float, tuple[float, float, float]]:
     """(the reflected light's streak, ``uMirror``: the mirror image's strength, its softness, a pool's radius) of
-    the floor's style. Beside a mirror image, sparks and strands are the reflected light left: short streaks, never the
+    the floor's style. Mirror's softness is below 0: a Soft Mirror whose spread the music takes to 0 stays one. With
+    Light Pools it is the widest a pool gets, by which they are laid out. Beside a mirror image, sparks and strands are the reflected light left: short streaks, never the
     blots a length of 0 makes of them."""
     streak = recipe.floor.streak[0]
     if not ribbons_mirrored(recipe):
         return streak, (0., 0., 0.)
     if recipe.floor.style == LIGHT_POOLS:
-        return streak, (recipe.floor.reflection, 0., POOL_SMALLEST+(POOL_LARGEST-POOL_SMALLEST)*streak)
-    return MIRROR_LIGHT_STREAK, (recipe.floor.reflection, 0. if recipe.floor.style == MIRROR else MIRROR_SPREAD*streak, 0.)
+        widest, now = (POOL_SMALLEST+(POOL_LARGEST-POOL_SMALLEST)*spread for spread in (max(recipe.floor.spread_most, streak), streak))
+        return streak, (recipe.floor.reflection, widest, now)
+    return MIRROR_LIGHT_STREAK, (recipe.floor.reflection, -1. if recipe.floor.style == MIRROR else MIRROR_SPREAD*streak, 0.)
 
 
 def light_mirrored(recipe, beads=()) -> bool:
@@ -249,8 +251,9 @@ def _held(span, reach):
     return tuple(min(max(edge, -reach), reach) for edge in span)
 
 
-#: The widest a key light's shadow edge may get, in texels of its map (``light_view_glsl``: read through its levels).
-SHADOW_SOFTEST = 96.
+#: The widest a key light's shadow edge may get, in world units: the same softness whatever the map's texel is, which
+#: follows Shadow Quality, the card's width and what is in view (in texels, all three changed how soft a shadow was).
+SHADOW_SOFTEST = 1.63
 
 
 def shadow_reach(key, main, transverse, side, gone=math.inf):
@@ -269,14 +272,20 @@ def shadow_reach(key, main, transverse, side, gone=math.inf):
     return span, ((ends[0], 0., near_z), (ends[1], top, far_z))
 
 
+def shadow_fit(key, box):
+    """The key light's map over the casting ``box``, laid by the block its widest blur asks for at the texel it gets:
+    the block's own rounding may take the texel one step up, never the blur past the block."""
+    fitted = lambda block: fit_light(key.direction, box_corners(*box), key.map_size, block=block, on_floor=True)
+    return fitted(light_block(SHADOW_SOFTEST/fitted(1).texel))
+
+
 def shadow_values(recipe, box) -> tuple[dict, dict]:
     """(the floor's members, the ribbons' shadow pass's) of the key light's map over the casting ``box``."""
     key = recipe.key
-    block = light_block(SHADOW_SOFTEST)
-    fit = fit_light(key.direction, box_corners(*box), key.map_size, block=block, on_floor=True)
+    fit = shadow_fit(key, box)
     side = -1. if recipe.flow.direction < 0. else 1.
     return ({'uShadowLight': fit.place,
-             'uShadowRead': (key.softness/fit.texel, SHADOW_SOFTEST, min(key.shadow, .98), key.layers)},
+             'uShadowRead': (key.softness/fit.texel, SHADOW_SOFTEST/fit.texel, min(key.shadow, .98), key.layers)},
             {'uShadow': (key.shadow, side, recipe.material.path_cap, key.softness/fit.texel)})
 
 

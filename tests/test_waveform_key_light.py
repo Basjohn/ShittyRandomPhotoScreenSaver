@@ -12,8 +12,8 @@ import numpy as np
 import pytest
 
 from core.waveform_ribbon_scene import Flow, KeyLight, Recipe, key_light_direction
-from rendering.native.light_fit import light_block
-from rendering.quick.scene3d.waveform_plan import SHADOW_SOFTEST, shadow_reach, shadow_values
+from rendering.native.light_fit import box_corners, fit_light, light_block
+from rendering.quick.scene3d.waveform_plan import SHADOW_SOFTEST, shadow_fit, shadow_reach, shadow_values
 from tests.test_waveform_axial_projection import _camera
 from tests.test_waveform_ribbon_mode import parameters
 
@@ -83,7 +83,6 @@ def test_the_lights_view_holds_still_while_the_camera_orbits(light_turn, light_h
     lattice in the world, so a shadow does not crawl."""
     recipe = _recipe(light_turn, light_height)
     size = np.asarray(recipe.key.map_size)
-    block = light_block(SHADOW_SOFTEST)
     point = np.array(((.3, 1.2, -.4),))
     by_texel: dict[float, list] = {}
     for camera_turn in np.linspace(0., .5, 41):
@@ -91,7 +90,8 @@ def test_the_lights_view_holds_still_while_the_camera_orbits(light_turn, light_h
         members = shadow_values(recipe, box)
         texel = round(recipe.key.softness / members[0]['uShadowRead'][0], 9)
         by_texel.setdefault(texel, []).append((box, _place(members, size, point)[0]))
-    held = max(by_texel.values(), key=len)
+    texel, held = max(by_texel.items(), key=lambda item: len(item[1]))
+    block = light_block(SHADOW_SOFTEST / texel)
     assert len({box for box, _at in held}) > 5                                 # what is fitted did move
     steps = (np.array([at for _box, at in held]) - held[0][1]) / block
     assert np.abs(steps - np.round(steps)).max() < 1e-6                        # and the map by whole blocks
@@ -110,3 +110,24 @@ def test_travel_direction_mirrors_the_ribbons_and_not_the_light(light_turn, ligh
         sides.append(shadow_values(recipe, box)[1]['uShadow'][1])
     np.testing.assert_allclose(boxes[0], boxes[1], atol=1e-6)
     assert sides == [1., -1.]
+
+
+@pytest.mark.parametrize('light_turn, light_height', LIGHTS[:3])
+def test_a_shadow_is_as_soft_whatever_the_maps_texel_is(light_turn, light_height):
+    """Shadow Quality and the card's width change the texel, never the shadow: both widths it is read by are the same
+    in the world, and the map is laid by blocks its widest blur stays inside."""
+    texels, soft = set(), []
+    for size in ((1024, 512), (2048, 1024), (4096, 2048)):
+        for reach in (6., 12., 18.):
+            recipe = _recipe(light_turn, light_height)
+            key = replace(recipe.key, map_size=size)
+            box = ((-reach, 0., -4.), (reach, 6., 3.))
+            wide, widest = shadow_values(replace(recipe, key=key), box)[0]['uShadowRead'][:2]
+            texel = shadow_fit(key, box).texel
+            texels.add(texel)
+            soft.append((wide * texel, widest * texel))
+            # A step of the same map without blocks has the same texel or a smaller one, so the block is large enough.
+            finest = fit_light(key.direction, box_corners(*box), size, on_floor=True).texel
+            assert light_block(SHADOW_SOFTEST / finest) >= light_block(widest)
+    assert len(texels) > 4
+    np.testing.assert_allclose(soft, [(recipe.key.softness, SHADOW_SOFTEST)] * len(soft), rtol=1e-6)

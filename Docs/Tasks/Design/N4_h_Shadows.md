@@ -87,7 +87,21 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   (45), the docs, the operator's card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437: presets 1, 3, 8
   and 9 at a quiet and a loud moment, no ribbon off its card, every shadow attached; `card_sizes/20261222`). Left: the
   casting program's branch sentinel (once the operator settles the look), the Linux module on Linux (on the operator's
-  yes), an independent read of the diff, related tests only (operator, 21 Dec: no whole suite).
+  yes), related tests only (operator, 21 Dec: no whole suite).
+- [~] **The independent read of the diff** (22 Dec) found seven faults; all are fixed the same day, tested, and leave
+  every still from the front as it was (Presets 1 and 3 to the byte, Preset 9 within one step of 255):
+  - The floor lift read a ribbon's history by fixed columns, but the history is a ring whose slots turn. It now starts
+    at the oldest knot, follows the sliding anchor the drawn curve starts from, and counts the knots about to become
+    that end. On loud music the drawn-on end passes its clearance 2 % of the time on Preset 10 (12 % before) and 5 %
+    on Preset 8, whose Floor Give caps the lift. 0.017 ms a tick where the history fills the view, 0.07 ms where not.
+  - Frozen Past's held offsets read the same ring out of order.
+  - A shadow's widest edge was 96 texels, so Shadow Quality and the card's width changed how soft it was (0.97 units on
+    an 800 pixel card, 1.63 at 1600). It is 1.63 units everywhere (`SHADOW_SOFTEST`).
+  - Light Pools were laid out by the radius of the moment, so every lamp slid as the music grew; the loud end lays them
+    out now. Soft Mirror with a quiet spread of 0 stepped in brightness as it left 0.
+  - From behind the ribbons Soft Mirror was crisp, and neither the picture nor the columns faded toward the viewer.
+  - Light Pools' picture shows ribbons of light, not cloth: right as it is (a lamp is many strands wide), the comment
+    was wrong.
 - [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
       stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
       for](#canopy-cut-fourth-stage).
