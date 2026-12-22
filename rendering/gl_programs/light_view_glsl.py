@@ -89,6 +89,20 @@ vec4 lightThrough(float opacity, float height) { return vec4(opacity*height,opac
 // sharper than the shadow's own edge.
 const float SHADOW_HATCH_BLUR=0.3;
 vec4 lightSheet(float sheets, float height, float more) { return vec4(sheets*height,sheets,more,min(sheets,1.0)); }
+// One level of the map as a smooth curve through its texels (a cubic B-spline in four reads between them).
+vec4 lightCurve(sampler2D map, vec2 uv, int level) {
+    vec2 size=vec2(textureSize(map,level)), at=uv*size-0.5, cell=floor(at), f=at-cell, g=1.0-f;
+    vec2 w0=g*g*g/6.0, w1=(4.0+f*f*(3.0*f-6.0))/6.0, w3=f*f*f/6.0, near=w0+w1, far=1.0-near;
+    vec2 a=(cell-0.5+w1/near)/size, b=(cell+1.5+w3/far)/size;
+    float l=float(level);
+    return near.y*(near.x*textureLod(map,a,l)+far.x*textureLod(map,vec2(b.x,a.y),l))
+          +far.y*(near.x*textureLod(map,vec2(a.x,b.y),l)+far.x*textureLod(map,b,l));
+}
+// The map as soft as `level` makes it, between two of its levels: about 0.65 of a texel of that level.
+vec4 lightSmooth(sampler2D map, vec2 uv, float level) {
+    float lower=floor(level);
+    return mix(lightCurve(map,uv,int(lower)),lightCurve(map,uv,int(lower)+1),level-lower);
+}
 // The light left at a place (1 all of it) behind such casters, and its blur in texels. One sheet stops `stops` of the
 // light; each more behind it adds `layers` of what it would stop alone. At 1 they darken as panes of glass do and every
 // one's outline shows inside the shadow; at 0 they shade as one. `spread`: how many texels wide a caster's edge gets for
@@ -96,36 +110,32 @@ vec4 lightSheet(float sheets, float height, float more) { return vec4(sheets*hei
 // something high above lost its shape. Over that widest disc first: the casters' height, how many lie over each other
 // (so a fold inside the shadow is a soft tone, with no edge of its own) and how nearly they close (a small gap shut in by
 // them all round is no hole in the shadow: CLOSED, from where it begins to fill to where it is full). Then the outline,
-// read as wide as that height makes it, from the mip chain, a few taps to round its squares. Never narrower than LEAST
-// texels: an edge lying on the receiver showed the map's own steps.
-const int WIDE_TAPS=5;
+// read as wide as that height makes it. Never narrower than LEAST texels: an edge lying on the receiver showed the map's
+// own steps. Both are read through the mip chain as smooth curves (lightSmooth): its coarse texels read straight from one
+// to the next, and rounded by a ring of taps, stood in the shadow as squares a hand wide, blotches along every soft edge.
+// The levels a blur of `width` texels is read at: the wide look round, and the outline.
+const float WIDE_LEVEL=-1.08, OUTLINE_LEVEL=-0.86;
 // Near the receiver each sheet counts for more, so a shadow is darkest where they gather and nearly touch: this many
 // times `layers`, down to once where the edge has grown to that share of its widest.
 const float NEAR_LAYERS=""" + repr(NEAR_LAYERS) + """, NEAR_SHARE=0.6;
 const vec2 CLOSED=vec2(0.5,1.0);
-const float LEAST=3.0;
+const float LEAST=4.5;
 // How much of its shade a caster has lost where its edge is as wide as it gets: deep at a contact, light far off.
 const float HIGH_LIGHTER=""" + repr(HIGH_LIGHTER) + """;
-float lightSheetsLeft(sampler2D map, vec2 uv, float spread, float softest, float stops, float layers, int taps,
-                      out float blur) {
+float lightSheetsLeft(sampler2D map, vec2 uv, float spread, float softest, float stops, float layers, out float blur) {
     vec2 texels=vec2(textureSize(map,0));
     blur=0.0;
     float cover=lightCover(uv,texels);
     if(cover<=0.0) return 1.0;
-    float wide=max(log2(max(softest,1.0))-1.0,0.0);
-    vec3 stood=vec3(0.0);
-    for(int i=0;i<WIDE_TAPS;i++)
-        stood+=textureLod(map,uv+lightDisc(i,WIDE_TAPS,0.0)*0.35*softest/texels,wide).rga;
-    stood/=float(WIDE_TAPS);
+    float wide=max(log2(max(softest,1.0))+WIDE_LEVEL,0.0);
+    vec3 stood=lightSmooth(map,uv,wide).rga;
     if(stood.g<=1e-5) return 1.0;
     blur=softest*(1.0-exp(-spread*stood.r/(stood.g*softest)));
     stops*=1.0-HIGH_LIGHTER*blur/softest;
     layers=mix(min(NEAR_LAYERS*layers,1.0),layers,smoothstep(0.0,NEAR_SHARE,blur/softest));
-    float level=max(log2(max(blur,1.0))-1.0,0.0);
-    vec2 radius=max(0.5*blur,LEAST)/texels;
-    float left=0.0, around=1.0-stood.b;
-    for(int i=0;i<taps;i++) left+=textureLod(map,uv+lightDisc(i,taps,0.0)*radius,level).a;
-    float shaded=1.0-left/float(taps)*(1.0-smoothstep(CLOSED.x,CLOSED.y,around));
+    float left=lightSmooth(map,uv,max(log2(max(blur,LEAST))+OUTLINE_LEVEL,0.0)).a, around=1.0-stood.b;
+    left=left*left*(3.0-2.0*left);    // an edge that ends: the curve's own long tails were a smudge beside the shadow
+    float shaded=1.0-left*(1.0-smoothstep(CLOSED.x,CLOSED.y,around));
     float more=max(stood.g/max(around,1e-4)-1.0,0.0);
     return 1.0-cover*shaded*(1.0-pow(1.0-stops,1.0+layers*more));
 }
