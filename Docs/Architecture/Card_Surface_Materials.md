@@ -529,6 +529,9 @@ Sep 2026 keys (`card_material_override`, `default_card_material_mode`) remain st
 
 ## 5. Acceptance plan
 
+(Written 6 Nov. Its two `tools/overhead_baseline.py` figures, the `surfaces` section and the call counts, went with the
+Python backdrop at N5.2h; what the tool measures now is in [Benchmarks](../Reference/Benchmarks.md).)
+
 - **Captures** (`tools/surface_material_capture.py`, hidden `QQuickRenderControl`, no window): the production
   `DisplayScene`, real `BackgroundRenderItem`, real family presentations, on the operator's wallpapers. Each material
   beside Normal, a dark and a light Widget Theme, a still frame, and mid-transition frames across several

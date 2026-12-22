@@ -315,8 +315,8 @@ Examples:
   backend with the reason.
 - stored `msaa=4x`, device supports only 2x for that target → preserve the request and report the effective clamp or
   refusal according to the admitted MSAA contract; never pretend the requested value is what is drawing.
-- stored `vrs=Auto`, High tier → initially resolves Off for a conservative admitted VRS policy; Balanced/Performance/
-  KAK may resolve On where the mode has an accepted VRS recipe.
+- stored `vrs` left at its default → On at every tier (operator, 18 Dec; section 5.2), drawn only where the mode has an
+  accepted recipe and the device reports the extension.
 
 ## 5. VRS user-facing contract
 
@@ -328,7 +328,8 @@ This document decides how an admitted route appears to the user.
 
 For an admitted mode:
 
-`Variable Rate Shading: Auto / Off / On`
+`Variable Rate Shading: Auto / Off / On` (stored; since 19 Dec the page shows one switch, a stored `Auto` reading as the
+feature's default: 8.1)
 
 - **Off:** never use VRS for that mode.
 - **On:** use that mode's **accepted VRS strategy** wherever the active Vulkan device supports it.
@@ -369,7 +370,8 @@ better GPU than the 4090 and most people do not have either. ... Also we can hav
 toggled if you prefer." The standing target is Waveform at about 40 % GPU or less, fullscreen on the RTX 4090, read
 with its clock (Performance.md); Auto stays On at High at least until then. A granular choice that departs from what
 the resolved tier gives (VRS Off under Auto's On, say) shows the tier as Custom, so High never silently means two
-things; returning every choice to Auto shows the tier again.
+things; returning every choice to Auto shows the tier again. (Superseded on 19 Dec by 8.1: a feature never
+changes the tier, and `Custom` is retired.)
 
 ### 5.3 UI status examples
 

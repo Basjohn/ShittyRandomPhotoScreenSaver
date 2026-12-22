@@ -4,31 +4,31 @@
 
 ## Physical presentation
 
-**Current implementation (source reviewed 7 Dec 2026):** the Dashboard and ordinary saver with an initialized display
-generation on the confirmed interactive user desktop use the engine-owned asynchronous session in
-`engine/settings_session.py`, selected by `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager
-remains the value authority. No-change and supported scoped changes keep the generation; presence changes retire/admit
-their affected owners; unsupported or irrecoverably failed changes use logged destruction-barrier recovery. Every kept
-exit, a no-change one included, is the gentle partial rebuild (Decided, operator 6 Dec): the compositor (windows,
-wallpaper, transitions, sources, services) stays, and every family instance and the Visualizer are retired and admitted
-fresh from the store while the Visualizer is parked (`DisplayManager.renew_live_presentation`), behind the start-up
-reveal gate it closes first; after the unpark the start-up's coordinator holds, then opens every gate (one scalar)
-behind the held PAUSED dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`, operator 7 Dec). The
-Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a full dim behind a bold
-centred PAUSED), faded in by the same coordinator first, the dialog built and shown once it is up (operator, 6 Dec: "The
-pause fade can be first"; display input held meanwhile), never animated in QML. The one pause owner every trigger shares
-is `engine/pause_owner.py` (Settings' session is its first reason). A session is interactive (R-279, operator 7 Dec):
-display windows kept on top (the saver's, a Dashboard kept on top) leave the topmost band when it opens and return when
-it ends, on every end path (`_hold_session_windows` / `_release_session_windows`, natively through
-`core/windows/window_band.py`; the Qt hint stays). A window is kept on top when its own stays-on-top hint says so, the
-home state the return restores; a window without the hint never enters the topmost band at the close (8 Dec: the live
-check's hidden windows were raised there). The open lowers visible windows; the close returns exactly the windows the
-open lowered, hidden since or not (Qt's show never restores the band). The dialog, and a Studio opened from it, is owned
-by the display window on the primary screen and comes over the paused displays; what Settings opens in other programs
-(Gmail's Authorize browser, the About links, Explorer) comes over them too, and so can the taskbar while the session
-lasts. An owned window follows its owner's real band (`ui/settings_owner.own_window`): should the displays stay topmost,
-Settings joins them there. An owned window has no taskbar button, so the owner gives Settings and the Studio one back
-(`WS_EX_APPWINDOW`, set at every show because Qt rewrites the style when a flag changes;
+**Current implementation (source reviewed 7 Dec 2026):** every RUN with an initialized display generation (the
+Dashboard, the ordinary saver and the Diagnostic build, on any desktop; R-291) uses the engine-owned asynchronous
+session in `engine/settings_session.py`, selected by `engine/engine_handlers.py` / `use_session_route`. Canonical
+SettingsManager remains the value authority. No-change and supported scoped changes keep the generation; presence
+changes retire/admit their affected owners; unsupported or irrecoverably failed changes use logged destruction-barrier
+recovery. Every kept exit, a no-change one included, is the gentle partial rebuild (Decided, operator 6 Dec): the
+compositor (windows, wallpaper, transitions, sources, services) stays, and every family instance and the Visualizer are
+retired and admitted fresh from the store while the Visualizer is parked (`DisplayManager.renew_live_presentation`),
+behind the start-up reveal gate it closes first; after the unpark the start-up's coordinator holds, then opens every
+gate (one scalar) behind the held PAUSED dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`,
+operator 7 Dec). The Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a
+full dim behind a bold centred PAUSED), faded in by the same coordinator first, the dialog built and shown once it is up
+(operator, 6 Dec: "The pause fade can be first"; display input held meanwhile), never animated in QML. The one pause
+owner every trigger shares is `engine/pause_owner.py` (Settings' session is its first reason). A session is interactive
+(R-279, operator 7 Dec): display windows kept on top (the saver's, a Dashboard kept on top) leave the topmost band when
+it opens and return when it ends, on every end path (`_hold_session_windows` / `_release_session_windows`, natively
+through `core/windows/window_band.py`; the Qt hint stays). A window is kept on top when its own stays-on-top hint says
+so, the home state the return restores; a window without the hint never enters the topmost band at the close (8 Dec: the
+live check's hidden windows were raised there). The open lowers visible windows; the close returns exactly the windows
+the open lowered, hidden since or not (Qt's show never restores the band). The dialog, and a Studio opened from it, is
+owned by the display window on the primary screen and comes over the paused displays; what Settings opens in other
+programs (Gmail's Authorize browser, the About links, Explorer) comes over them too, and so can the taskbar while the
+session lasts. An owned window follows its owner's real band (`ui/settings_owner.own_window`): should the displays stay
+topmost, Settings joins them there. An owned window has no taskbar button, so the owner gives Settings and the Studio
+one back (`WS_EX_APPWINDOW`, set at every show because Qt rewrites the style when a flag changes;
 `core/windows/taskbar_button.py`); the display windows, tool windows, never have one (operator, 7 Dec: the saver never
 has a taskbar presence, Settings and the Studios always do). GC: thaw before the retirements, one collection after them
 and before the unpark, freeze when the exit's reveal ends (`tests/test_settings_exit_renewal.py`), an O(1) boundary on a
@@ -65,8 +65,7 @@ display generation and the Visualizer engine remain retained; the exit's renewal
 provider leases. Frame/shadow changes use the same scoped card refresh. Selection resolution or scoped-apply failure
 logs its reason and uses the existing barrier recovery. The current boundary and remaining fade proof are documented in
 `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current fade ownership and Widget theme boundary". The
-secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule: `Spec.md`, Live Settings (the one
-owner).
+secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule: `Spec.md`, Lifecycle (the one owner).
 
 | Concern | Destination owner |
 | --- | --- |
@@ -88,8 +87,10 @@ after visibility with bounded, cancellable callbacks, and constructs other tabs 
 Settings/Widget Theme activation, first-visit reload, built-only reset/import and close durability are independent of
 hidden pages. No silent hidden-tab normalization or speculative About/Scene3D artwork construction.
 
-**Admitted 3D Quality expansion contract (operator 4 Dec 2026; implementation pending, `Docs/Tasks/Performance.md`
-8.10):** `Docs/Future_Work/Scene3D_Quality_Architecture.md` owns the target split between the existing inherited 3D
+**3D Quality contract (operator 4 Dec 2026).** Built: the feature registry
+(`core/settings/scene3d_quality_features.py`), the page's generated rows, Variable Rate Shading and Render Method; open:
+the MSAA row and later features (`Docs/Tasks/Performance.md` 8.10).
+`Docs/Future_Work/Scene3D_Quality_Architecture.md` owns the split between the existing inherited 3D
 Detail tier and granular presentation-quality features. The tier resolver remains one authority; one quality-feature
 registry owns feature semantics; canonical mode descriptors declare only which feature IDs they support; Settings
 generates only those rows. No VRS/MSAA/reflection/fog/etc. feature may create a bespoke per-mode persistence/UI lane,
@@ -266,18 +267,19 @@ profile. Bar: `tests/test_storage_root_isolation.py`.
 ## Settings theme ownership
 
 ```text
-SettingsThemeSpec / strict .srtheme
+the selected Appearance Theme's Settings half: SettingsThemeSpec (.srtheme is its authoring source)
 -> ui/settings_theme_runtime.py
 -> QWidget semantic renderers
 -> ui/settings_dialog.py shell/native-mode ownership
 -> core/windows/dwm_blur.py AccentPolicy adapter
 ```
 
-On the current frameless translucent Settings HWND, every material deliberately shares the AccentPolicy composition
-family. Acrylic = state 4 with theme native tint. Frosted, Mica and Smoked = state 4 with the material's own tint,
-derived from the authored one (`NativeBackdropStyle.native_tint`; not the DWM system backdrop). Glass = untinted state
-3; semantic Qt RGBA surfaces own its visible colour/opacity. Off = state 0. Do not conflate AccentPolicy state 3 with
-the documented `DwmEnableBlurBehindWindow` API.
+On the current frameless translucent Settings HWND, every enabled material (Acrylic, Frosted, Glass, Mica, Smoked) makes
+the same native request: AccentPolicy state 3, untinted (`native_backdrop_request`,
+`ui/settings_surface_composition.py`; not the DWM system backdrop). Semantic Qt RGBA surfaces own the visible colour and
+opacity, the material's tint included (none for Glass). Off = state 0. State 4 stays a primitive of the adapter that no
+material selects ([why](Architecture/Settings_Theme_Architecture.md#proven-windows-backdrop-mapping)). Do not conflate
+AccentPolicy state 3 with the documented `DwmEnableBlurBehindWindow` API.
 
 `themes/dark.qss` is physically deleted and is not a supported asset. Production Settings/tray code has no loader or
 reference for it: permanent narrow renderers own the surviving structure and `SettingsThemeSpec` remains the visual
@@ -285,14 +287,13 @@ authority. The installed file-absent Windows/PySide acceptance matrix is complet
 the old monolith into another file/string, alter native backdrop/forged-edge geometry, or weaken theme failure
 semantics.
 
-Runtime Widget Themes are a separate semantic colour authority over retained Widget/runtime-overlay appearance. Theme
-identity and Settings-window backdrop material are deliberately separate:
+The widget half is a separate semantic colour authority over retained Widget/runtime-overlay appearance. The Settings
+window's backdrop material and the cards' surface material are deliberately separate:
 
 ```text
-Widget Theme (.srwtheme schema v3)
-    -> stable Widget theme identity
-    -> explicit linked Settings-theme identity
-    -> semantic runtime colours + optional card surface material
+Appearance Theme (.srappearance), the one selection
+    -> Settings half (SettingsThemeSpec): window, controls, backdrop material
+    -> widget half (WidgetThemeSpec, schema v3): semantic runtime colours + optional card surface material
 ```
 
 **Runtime card materials (current contract, 10 Nov 2026).** The September 2026 rejection of
@@ -952,7 +953,7 @@ persistent sentinels and restores eligible queue membership without asking sourc
 per-display/worker admission also reject banned metadata against the same in-memory set. No timer, Settings blacklist,
 GPU pass, source-provider sweep or per-display store; memory is proportional to ban count, and startup/explicit indexing
 is bounded by existing ban/source counts. In-flight transitions defer requested advance to the existing completion
-event. Windows Qt and physical acceptance remain tracked in `Current_Plan.md`.
+event. Operator-accepted (`Spec.md`, Persistent Ban Image admission).
 
 Widget interaction glow: `InputSettings` -> `DisplayManager._configure_quick_auxiliary` resolves the shared optional
 colour through `ui.widget_glow_style` (`card.border` inheritance) plus the canonical 0-100% intensity scalar -> existing
@@ -1090,8 +1091,9 @@ layout is validated before copying. Copy wall time and live Visualizer overlap r
 Once a display captures a derivative into its `PresentationImage`, the presentation owns the pixels and the derivative
 leaves the cache. Foreground ImageWorker results are not cached. Exact reuse happens per foreground batch
 (`processed_by_transform`), never through the cache. A consumed derivative left at the LRU's recent end displaced the
-nearer lookahead and doubled the decode/scale work (R-99). The parked transition render node keeps its warm GL programs
-but no run or frame references. Numpy's OpenBLAS runs one thread in every process (`core/native_threads.py`, R-99).
+nearer lookahead and doubled the decode/scale work (R-99). The native background layer keeps its warmed programs between
+transitions but no run or frame references. Numpy's OpenBLAS runs one thread in every process (`core/native_threads.py`,
+R-99).
 
 ## Shadow authority
 
@@ -1160,7 +1162,7 @@ Visualizer logical/source/presentation ownership is bounded and single-instance 
 canonical enabled/activation + requested monitor
 -> participating-display admission (exactly one visualizer owner)
 -> VisualizerRuntimeController
--> controller-owned VisualizerLogicalTickState + all-five resolved logical/runtime config
+-> controller-owned VisualizerLogicalTickState + every mode's resolved logical/runtime config
 -> one VisualizerLogicalRuntime authored clock
 -> mode logical runtime
 -> latest immutable VisualizerLogicalFrame
@@ -1204,11 +1206,10 @@ worker that cannot run (no supervisor, a failed configure or start) leaves that 
 is replaced once and the run's recoveries are capped (`MAX_RECOVERIES_PER_RUN`), then the run stays in process.
 Every automatic fallback logs its reason at WARNING/ERROR. H1 capacity violations instead fail closed without a
 worker recovery or in-process retry. The worker is the default on every platform
-(`visualizer_engine_worker_platform_default`): measured and accepted on Windows; on Linux a source-level default
-since 11 Nov 2026, runtime unverified (FIFO, forkserver spawn, Pulse capture and worker path need actual
-Linux proof; `Linux_Plan.md` §2 C / Phase 4), where the in-process fallback above is the safety net.
-Debian WSL2 is available for that verification; no document may state that the Linux worker path was tested
-until a Linux run is recorded there. The path is chosen once
+(`visualizer_engine_worker_platform_default`): measured and accepted on Windows; on Linux the default since 11 Nov 2026,
+run in Debian under WSL2 since 3 Dec (its start, the FIFO wake, a killed and a suspended worker:
+`Docs/Future_Work/Linux_Native_Core_Investigation.md`). A physical Linux desktop and PipeWire are unproved; the
+in-process fallback above is the safety net there. The path is chosen once
 per owner construction by `core.diagnostics.experiment_flags.visualizer_engine_worker_admitted`: the platform default,
 or the diagnostic argv tokens `--viz-in-process` (the A/B control; it wins) and `--viz-engine-worker`; never an
 environment flag. Design and gates: `Docs/Future_Work/Native_Core_P2_Engine_Design.md`.
@@ -1224,8 +1225,9 @@ descriptor that a worker dying before it decodes the message never collects, and
 No private sharer state is read or written. On POSIX the session's wake pipe is therefore a named pipe whose **name**
 crosses in `VIS_CONFIGURE` and which the session opens itself (`core/visualizer_engine/wake_channel.py`); the link
 holds its reader, its own writer end and the name until the configure's reply, and its `close` gives back whatever it
-still holds, so a worker that never decodes its configure leaves nothing behind. That POSIX branch is source-level
-only (unit-tested with its system calls injected; never run on Linux). The supervisor judges a role's process by its
+still holds, so a worker that never decodes its configure leaves nothing behind. That POSIX branch is
+unit-tested with its system calls injected and ran in Debian on 3 Dec (its pipe cleaned up after a normal and an abrupt
+child exit). The supervisor judges a role's process by its
 exit status as well as its handle (`process_has_exited`, R-185): a worker being torn down is not running.
 A first-configure deadline miss disables the worker for that run, so later owners do not repeat the cold wait.
 
@@ -1282,15 +1284,15 @@ truth; an active CUSTOM session may provide a temporary working override. Save p
 truth, Cancel restores the old committed value, and ending CUSTOM removes only the override. Inactive CUSTOM does not
 imply canonical `(420,280)`.
 
-Sphere is an opt-in Voxel descriptor with FRAMELESS + VIEWPORT_RECT policy. Its configure-owned parameters and
-activation-relative time share the existing Visualizer clock; generation/activation-fenced playing sources own section
-fragmentation, size pulse, tracer articulation and bounded intake/outtake cohorts. One static cube mesh and
-stepped-shell instance buffer supply the hero and projected voxel-shadow transforms. Fill/Edge/Tracer RGBA, lighting,
-depth/cel shading, partial-spectrum Rainbow and tier-gated wallpaper Mirror Cubes remain presentation values rather than
-audio-authored palette changes. Shared SceneTarget, MeshResources and BackdropEnvironment resources belong to their
-Quick window/context and retire through one-shot render events on admission changes, independently of whether the
-replacement mode obtains a frame. Sync and pointer movement create no cleanup polling or repeated frame requests. Sphere
-owns only the descriptor-declared technical inputs its analysis consumes, plus the two selected frequency splits.
+Voxel Sphere (`sphere`) is a standard registered mode with FRAMELESS + VIEWPORT_RECT policy. Its configure-owned
+parameters and activation-relative time share the existing Visualizer clock; generation/activation-fenced playing
+sources own section fragmentation, size pulse, tracer articulation and bounded intake/outtake cohorts. One static cube
+mesh and stepped-shell instance buffer supply the hero and projected voxel-shadow transforms. Fill/Edge/Tracer RGBA,
+lighting, depth/cel shading, partial-spectrum Rainbow and tier-gated wallpaper Mirror Cubes remain presentation values
+rather than audio-authored palette changes. Shared SceneTarget, MeshResources and BackdropEnvironment resources belong
+to their Quick window/context and retire through one-shot render events on admission changes, independently of whether
+the replacement mode obtains a frame. Sync and pointer movement create no cleanup polling or repeated frame requests.
+Sphere owns only the descriptor-declared technical inputs its analysis consumes, plus the two selected frequency splits.
 Startup, legacy Custom-cache and SST migration seed absent owned values from the former RAW Spectrum profile once before
 defaults; later Spectrum preset or Custom changes cannot affect Sphere. **Sphere runs the existing shared
 FFT/energy/transient worker in activation-scoped analysis-only mode:** it retains frequency-zone, floor, onset and
@@ -1356,7 +1358,6 @@ per-frame work, provider, layout store or topology owner is permitted.
 Non-CUSTOM stacking and its bounded shrink search (5% bands, 1% refinement, the shared 40% whole-card floor, 10px
 clearance): `Spec.md` -> Geometry / CUSTOM, the one owner.
 
-
 `CustomLayoutSession` owns working geometry/state independent of QWidget. Geometry keys include display identity and
 variant. Save/Cancel and layout slots preserve ordinary ON/OFF semantics without crossing capability activation. Clock
 keeps behavior and geometry separate: `display_mode` plus per-display `display_mode_overrides` are visible Clock state,
@@ -1388,12 +1389,13 @@ Edit transaction keeps its source profile identity until it finishes; a direct g
 boundary before target-profile activation begins.
 
 **View pose and artistic presets are separate from layout geometry.** Descriptor `view_orbit_settings` and optional
-`scene_transform_settings` identify canonical mode-specific view settings. Sphere and Extruded declare turn/tilt;
-framed Neon Lake additionally declares internal scene scale and pan X/Y. All five Neon view keys persist through
-the existing view owner and are excluded from curated art presets and Custom art snapshots. View gestures do not
-select Custom art; art application cannot overwrite the view. Material and response remain artistic settings. A visible
-3D pose combines the active `layout_profile` (stage position/size/viewport) with its mode's presentation view state.
-Neither authority may infer or overwrite the other. See [Neon Lake](Reference/Neon_Lake_Basin.md).
+`scene_transform_settings` identify canonical mode-specific view settings. Sphere and Extruded Spectrum declare
+turn/tilt; every framed mode (Neon Lake, Extruded Bubble, Waveform Ribbon, Concrete Rain) additionally declares internal
+scene scale and pan X/Y. All five view keys persist through the existing view owner and are excluded from curated art
+presets and Custom art snapshots. View gestures do not select Custom art; art application cannot overwrite the view.
+Material and response remain artistic settings. A visible 3D pose combines the active `layout_profile` (stage
+position/size/viewport) with its mode's presentation view state. Neither authority may infer or overwrite the other. See
+the [Visualizer Reference](Reference/Visualizer_Reference.md#16-3d-scene-foundation-optional-for-modes).
 
 **Sphere and Extruded Spectrum fullscreen composition.** Both use the existing expanded display, wallpaper, reflection
 and return-placement owners. Their fullscreen composition is automatically sized and horizontally centered in the

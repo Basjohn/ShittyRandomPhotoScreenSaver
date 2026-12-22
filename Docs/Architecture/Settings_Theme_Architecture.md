@@ -614,7 +614,8 @@ Required backdrop authoring semantics:
   surfaces;
 - Glass must never be authored as a pale/clear Acrylic recipe;
 - the DWM system-backdrop experiments (Mica/transient window, rejected above) are not selectable theme modes; the
-  selectable Mica is the AccentPolicy Acrylic recipe described in the schema section;
+  selectable Mica is, like every enabled material, the untinted AccentPolicy state-3 blur with its own tint drawn by Qt
+  (`native_backdrop_request` in `ui/settings_surface_composition.py`);
 - save only complete themes that strict runtime loading can round-trip;
 - after saving, `tools/generate_appearance_themes.py --write` turns the pack into the documents the product lists;
 - `Save Widget Counterpart…` is an explicit authoring action, not runtime coupling: persist the current Settings theme
