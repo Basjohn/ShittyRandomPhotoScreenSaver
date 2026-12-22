@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from core.settings.concrete_rain_streets import NAMES, STREETS
 from tests._visualizer_frozen_settings import frozen_visualizer_settings
 
 MODE = "concrete_rain"
@@ -27,13 +28,13 @@ def _hit(serial, at, kind="kick"):
                         loudness=MUSICAL_USUAL_LOUDNESS, presence=1.5)
 
 
-def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=None, voice=0.5,
+def _step(runtime, now, *, onsets=(), playing=True, intensity=0.8, bands=None, voice=0.5, street=NAMES[0],
           **identity):
     """One capture. In the frame a hit falls in, bass, middle and top stand well above what they are without one."""
     struck = any(abs(now - onset.timestamp) < 0.005 for onset in onsets)
     bands = bands or ((0.6, 0.5, 0.4) if struck else (0.3, 0.2, 0.1))
     return runtime.advance(onsets=onsets, now_ts=now, playing=playing, intensity=intensity, body_bands=bands, voice=voice,
-                           **{**IDENTITY, **identity})
+                           street=street, **{**IDENTITY, **identity})
 
 
 def _parameters(**changed):
@@ -74,10 +75,11 @@ def test_the_weather_does_not_depend_on_the_frame_rate():
 def test_no_lamp_flashes():
     """Photosensitive viewers' safety: nothing that comes faster than three times a second moves a lamp by a tenth of its
     most, at the Settings' highest; slower music still moves it well."""
-    from rendering.native.concrete_rain_values import STREET_LAMPS, water_values
+    from rendering.native.concrete_rain_values import water_values
 
-    parameters = _parameters(**{f"{MODE}_voice_light": 1.0, f"{MODE}_hit_light": 1.0})
-    lamp = {mover: 4 * next(n for n, one in enumerate(STREET_LAMPS) if one[1] == mover) for mover in ("voice", "kick", "snare")}
+    most = {name: _parameters(**{f"{MODE}_voice_light": 1.0, f"{MODE}_hit_light": 1.0, f"{MODE}_street": name}) for name in NAMES}
+    lamps = {mover: [(name, 4 * n) for name in NAMES for n, one in enumerate(STREETS[name].lamps) if one.mover == mover]
+             for mover in ("voice", "kick", "snare")}
 
     def swing(mover, rate):
         runtime, light, serial = _runtime(), [], 0
@@ -89,13 +91,14 @@ def test_no_lamp_flashes():
             sung = 0.45 - 0.35 * math.cos(2.0 * math.pi * rate * now) if mover == "voice" else 0.0
             state = _step(runtime, now, onsets=onsets, voice=sung, bands=(0.95, 0.95, 0.9) if onsets else None)
             if now > 5.0:
-                values = water_values(_state(parameters, **{name: getattr(state, name) for name in state.__slots__}))
-                light.append(values["u_lamp_light"][lamp[mover]])
-        return (max(light) - min(light)) / max(light)
+                heard = {name: getattr(state, name) for name in state.__slots__}
+                shown = {name: water_values(_state(parameters, **heard))["u_lamp_light"] for name, parameters in most.items()}
+                light.append([shown[name][at] for name, at in lamps[mover]])
+        return [(max(one) - min(one)) / max(one) for one in zip(*light)]
 
-    for mover in lamp:
-        assert max(swing(mover, rate) for rate in (3.5, 4.0, 5.0, 6.0, 8.0)) < 0.10, mover
-        assert swing(mover, 0.5) > 0.25, f"{mover} still answers"
+    for mover in lamps:
+        assert max(max(swing(mover, rate)) for rate in (3.5, 4.0, 5.0, 6.0, 8.0)) < 0.10, mover
+        assert min(swing(mover, 0.5)) > 0.25, f"{mover} still answers"
 
 
 def test_what_was_heard_before_does_not_change_how_a_hit_shows():
@@ -238,25 +241,59 @@ def test_paused_or_foreign_music_brings_no_hits_and_lets_the_rain_ease():
         assert after.strikes == ()
 
 
+def _seen_from_home(street, x, z):
+    """Where the ground at (x, z) shows from the street's home on a wide card: (across, down) of the half-card."""
+    from core.settings.concrete_rain_camera import HOME_FOCAL
+
+    across, down, ahead = x - street.eye[0], street.eye[1], z - street.eye[2]
+    c, s = math.cos(street.yaw), math.sin(street.yaw)
+    across, ahead = across * c - ahead * s, across * s + ahead * c
+    c, s = math.cos(street.pitch), math.sin(street.pitch)
+    down, ahead = down * c - ahead * s, down * s + ahead * c
+    return across / ahead * HOME_FOCAL * 2.0, down / ahead * HOME_FOCAL * 2.0 * 16.0 / 9.0
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_every_hit_lands_where_the_home_view_shows_it(name):
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import kick_drops, snare_drops
+
+    street = STREETS[name]
+    kicks = [kick_drops(street, number, 1.0)[0] for number in range(200)]
+    rows = [snare_drops(street, 5, number, 1.0) for number in range(60)]
+    for x, z, _strength, _after in [*kicks, *(drop for row in rows for drop in row)]:
+        across, down = _seen_from_home(street, x, z)
+        assert abs(across) < 1.0 and 0.0 < down < 1.0, (x, z)
+    assert max(k[0] for k in kicks) - min(k[0] for k in kicks) > 1.0                    # spread, not one spot
+    assert len({tuple(round(v, 1) for v in row[0][:2]) for row in rows}) > 3
+
+
 # --------------------------------------------------------------------------------------------- what the camera may do
 
 def test_the_camera_stands_at_the_streets_home_and_turns_only_as_far_as_the_street_holds():
     from core.settings import concrete_rain_camera as camera
 
     aspect = 16.0 / 9.0
-    home, aim = camera.street_view(_parameters(), aspect)
-    assert home[:3] == pytest.approx(camera.HOME_EYE) and home[3] == pytest.approx(camera.HOME_FOCAL, abs=0.002)
-    assert aim == pytest.approx((0.0, camera.HOME_PITCH), abs=1e-6)
-    yaws, pitches = [], []
-    for turn in (-9.0, 9.0):
-        for tilt in (-9.0, 9.0):
-            _eye, (yaw, pitch) = camera.street_view(
-                _parameters(concrete_rain_turn=max(camera.TURN_RANGE[0], min(camera.TURN_RANGE[1], turn)),
-                            concrete_rain_tilt=max(camera.TILT_RANGE[0], min(camera.TILT_RANGE[1], tilt))), aspect)
-            yaws.append(math.degrees(yaw))
-            pitches.append(math.degrees(pitch - camera.HOME_PITCH))
-    assert max(yaws) == pytest.approx(camera.YAW_LIMIT_DEG) and min(yaws) == pytest.approx(-camera.YAW_LIMIT_DEG)
-    assert max(map(abs, pitches)) <= camera.PITCH_LIMIT_DEG + 1e-6 and max(pitches) > 0.0 > min(pitches)
+    moved = {}
+    for name, street in STREETS.items():
+        home, aim = camera.street_view(_parameters(concrete_rain_street=name), aspect)
+        assert home[:3] == pytest.approx(street.eye) and home[3] == pytest.approx(camera.HOME_FOCAL, abs=0.002)
+        assert aim == pytest.approx((street.yaw, street.pitch), abs=1e-6)
+        yaws, pitches = [], []
+        for turn in (-9.0, 9.0):
+            for tilt in (-9.0, 9.0):
+                eye, (yaw, pitch) = camera.street_view(
+                    _parameters(concrete_rain_street=name,
+                                concrete_rain_turn=max(camera.TURN_RANGE[0], min(camera.TURN_RANGE[1], turn)),
+                                concrete_rain_tilt=max(camera.TILT_RANGE[0], min(camera.TILT_RANGE[1], tilt))), aspect)
+                yaws.append(math.degrees(yaw - street.yaw))
+                pitches.append(math.degrees(pitch - street.pitch))
+                across, away = eye[0] - street.eye[0], eye[2] - street.eye[2]              # in the home view's own axes
+                c, s = math.cos(street.yaw), math.sin(street.yaw)
+                moved.setdefault((turn, tilt), []).append((across * c - away * s, eye[1] - street.eye[1], across * s + away * c))
+        assert max(yaws) == pytest.approx(camera.YAW_LIMIT_DEG) and min(yaws) == pytest.approx(-camera.YAW_LIMIT_DEG)
+        assert max(map(abs, pitches)) <= camera.PITCH_LIMIT_DEG + 1e-6 and max(pitches) > 0.0 > min(pitches)
+    for places in moved.values():                                                          # the same turn is the same step
+        assert all(place == pytest.approx(places[0]) for place in places)
 
 
 def test_the_settings_admit_exactly_the_cameras_range():
@@ -277,9 +314,9 @@ def _read_by_the_program():
     from rendering.native import concrete_rain_program as program
     from rendering.native.concrete_rain_shaders import packs
 
-    texts = "\n".join(program.texts().values())
+    texts = "\n".join(text for name in NAMES for text in program.texts(name).values())
     members = set(re.findall(r"vec4\s+(u_[a-z_]+)\s*(?:\[[^\]]*\])?\s*;", texts))
-    passes = program.program(packs(), (640, 360))["passes"]
+    passes = program.program(packs(NAMES[0]), (640, 360))["passes"]
     entries = [p for p in passes if hasattr(p, "trigger")]
     fields = {value for p in entries for value in (p.trigger, *(getattr(p, "groups", None) or ())) if isinstance(value, str)}
     return {m for m in members if not m.startswith("u_srpss_")}, fields - {"once"}      # the core's own aside
@@ -305,7 +342,7 @@ def test_an_upscaler_gets_the_street_alone_and_what_moves_by_itself_is_drawn_aft
     from rendering.native import concrete_rain_program as program
     from rendering.native.concrete_rain_shaders import packs
 
-    built = packs()
+    built = packs(NAMES[0])
     plain = program.program(built, (640, 360))
     names = [p.name for p in plain["passes"]]
     assert not {"motion", "lift", "upscale", "open"} & set(names)                                  # Native: nothing of it
@@ -319,7 +356,7 @@ def test_an_upscaler_gets_the_street_alone_and_what_moves_by_itself_is_drawn_aft
         assert (step.method, step.camera) == (method, "motion.u_street_lens")
         assert targets["wet"].scale == targets["motion"].scale == program.SCALE and targets["wet"].depth
         assert passes["water"].depth_write and targets["under"].scale is None
-        for own in ("leaves", "liquid", "body", "pour", "hits", "splashes", "streaks"):
+        for own in ("leaves", "liquid", "body", "pour", "splashes", "streaks"):
             assert order.index(own) > order.index("upscale") and targets[passes[own].target].scale is None, own
 
 
@@ -335,10 +372,10 @@ def test_the_render_method_reaches_the_program_from_the_presentation_and_changes
 
     native = _snapshot(parameters("Native"))
     assert "scene3d_render_method" not in parameters("Native")
-    assert variant_of(native) == () and settings(native, {}) == {}
+    assert variant_of(native) == (NAMES[0],) and settings(native, {}) == {}
     for method, step in (("DLSS", "dlss"), ("FSR", "fsr")):
         seen = _snapshot(parameters(method))
-        assert variant_of(seen) == (step,)
+        assert variant_of(seen) == (NAMES[0], step)
         lens = settings(seen, {})["u_street_lens"]
         assert len(lens) == 16 and lens[15] == 0.0 and lens[5] > 0.0                       # a perspective, rows up
         assert record_values(seen, KeptStreet()) == record_values(native, KeptStreet())
@@ -373,18 +410,36 @@ def test_the_street_starts_over_for_what_its_images_show_and_for_nothing_else():
         assert view(unseen) == home
     for seen in (_snapshot(_parameters(concrete_rain_turn=0.5)), _snapshot(_parameters(concrete_rain_wetness=0.3)),
                  _snapshot(_parameters(concrete_rain_camera_fov=50.0)), _snapshot(size=(480.0, 320.0)),
-                 _snapshot(_parameters(scene3d_detail="Performance"))):
+                 _snapshot(_parameters(scene3d_detail="Performance")), _snapshot(_parameters(concrete_rain_street=NAMES[1]))):
         assert view(_snapshot()) == home and view(seen) != home
 
 
-def test_each_setting_moves_its_own_part_of_the_water():
-    from rendering.native.concrete_rain_values import STREET_LAMPS, water_values
+def test_a_street_is_a_program_of_its_own_and_only_the_same_texts_share_a_pack():
+    from rendering.native import concrete_rain_program as program
+    from rendering.native.concrete_rain_shaders import packs, shader_files, source_name
+    from rendering.native.concrete_rain_values import variant_of
+
+    assert [variant_of(_snapshot(_parameters(concrete_rain_street=name))) for name in NAMES] == [(name,) for name in NAMES]
+    texts = {name: program.texts(name) for name in NAMES}
+    for pack in program.PACKS:
+        same, shared = len({texts[name][pack] for name in NAMES}) == 1, len({source_name(pack, name) for name in NAMES}) == 1
+        assert same == shared, pack                                      # a shared pack is every street's; no pack twice
+    assert set(shader_files()) == {source_name(pack, name) for name in NAMES for pack in program.PACKS}
+    for name in NAMES:
+        assert program.program(packs(name), (640, 360))["passes"]
+
+
+@pytest.mark.parametrize("street", NAMES)
+def test_each_setting_moves_its_own_part_of_the_water(street):
+    from rendering.native.concrete_rain_values import water_values
+
+    street_lamps, pours = STREETS[street].lamps, STREETS[street].pours
 
     playing = dict(time=5.0, heard=1.0, passage=0.5, stir=0.5, voice=0.9, runoff=0.4, surge=0.5, kick=0.9, snare=0.9,
                    strikes=(1.0, 3.0, 0.5, 0.2))
 
     def values(**changed):
-        return water_values(_state(_parameters(**{f"{MODE}_{k}": v for k, v in changed.items()}), **playing))
+        return water_values(_state(_parameters(**{f"{MODE}_street": street, **{f"{MODE}_{k}": v for k, v in changed.items()}}), **playing))
 
     def rain(**changed):
         return values(**changed)["u_water"][1]
@@ -397,19 +452,22 @@ def test_each_setting_moves_its_own_part_of_the_water():
 
     def lamps(**changed):
         light = values(**changed)["u_lamp_light"]
-        return [light[4 * n:4 * n + 3] for n in range(len(STREET_LAMPS))]
+        return [light[4 * n:4 * n + 3] for n in range(len(street_lamps))]
 
     still = lamps(voice_light=0.0, hit_light=0.0)
     for changed, movers in ((dict(voice_light=1.0, hit_light=0.0), {"voice"}),
                             (dict(voice_light=0.0, hit_light=1.0), {"kick", "snare"})):
         moved = {n for n, (a, b) in enumerate(zip(lamps(**changed), still)) if a != b}
-        assert moved == {n for n, lamp in enumerate(STREET_LAMPS) if lamp[1] in movers}
-    for name in {lamp[0] for lamp in STREET_LAMPS}:
+        assert moved == {n for n, lamp in enumerate(street_lamps) if lamp.mover in movers}
+    for name in {lamp.colour for lamp in street_lamps}:
         other = lamps(voice_light=0.0, hit_light=0.0, **{f"{name}_color": [90, 255, 90, 255]})
         assert {n for n, (a, b) in enumerate(zip(other, still)) if a != b} == {
-            n for n, lamp in enumerate(STREET_LAMPS) if lamp[0] == name}
+            n for n, lamp in enumerate(street_lamps) if lamp.colour == name}
     dry, wet = (values(rain=r, rain_reactivity=0.0)["u_pour"] for r in (0.1, 0.9))
-    assert wet[0] > dry[0] and wet[1] < dry[1]                                            # the pipe up, the steam down
+    if pours:
+        assert wet[0] > dry[0] and wet[1] < dry[1]                                        # the pipe up, the steam down
+    else:
+        assert wet[:2] == dry[:2] == (0.0, 0.0)                                           # nothing pours, nothing steams
 
 
 def _window(silhouette, rock, seconds):

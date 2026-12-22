@@ -65,8 +65,8 @@ STREETS: Mapping[str, Street] = MappingProxyType({
     # The skip's front stands along (-2.52, 4.35) to (-2.03, 5.77); all the ground is one water.
     "Alley": Street(
         eye=(0.0, 0.9, 0.0), yaw=-0.114, pitch=-0.136,
-        kick_near=3.3, kick_far=5.3, kick_left=(-1.75, 0.10), kick_right=(1.05, 0.14),
-        snare_rows=((-1.95, 3.70, -1.35, 7.00, 0.12, 0.0), (-1.30, 4.60, 1.90, 5.20, 0.0, 0.45), (1.80, 3.90, -0.40, 6.60, 0.25, 0.25)),
+        kick_near=4.0, kick_far=5.8, kick_left=(-1.75, 0.10), kick_right=(1.05, 0.14),
+        snare_rows=((-1.95, 3.70, -1.35, 7.00, 0.12, 0.0), (-1.30, 4.60, 1.90, 5.20, 0.0, 0.45), (1.80, 4.35, -0.40, 6.60, 0.25, 0.25)),
         lamps=(Lamp("street_lamp", *_VOICE), Lamp("far_lamp", *_KICK), Lamp("side_lamp", *_VOICE), Lamp("signal_light", *_SNARE),
                Lamp("far_lamp", *_KICK), Lamp("street_lamp", *_VOICE), Lamp("signal_light", *_SNARE), Lamp("street_lamp", *_VOICE)),
         marched=MappingProxyType({"street_lamp": (1.0, 0.95, 0.86), "far_lamp": (0.80, 0.94, 1.0), "side_lamp": (1.0, 0.56, 0.21),
