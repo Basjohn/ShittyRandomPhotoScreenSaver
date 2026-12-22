@@ -188,15 +188,12 @@ def test_tray_menu_structure_is_narrow_and_semantic() -> None:
     assert "rgba(" in qss
 
 
-def test_color_picker_wrapper_owns_legacy_subsettings_chrome_semantically() -> None:
+def test_color_picker_wrapper_takes_the_semantic_settings_styles() -> None:
     text = _source("ui/styled_popup.py")
-    assert "def _build_color_picker_wrapper_stylesheet" in text
-    # Semantic Settings-root styles (never legacy dark.qss), then the wrapper chrome.
+    # Semantic Settings-root styles (never legacy dark.qss), then the wrapper's own.
     assert "_build_settings_root_stylesheet(picker_theme)" in text
     assert "+ _build_color_picker_wrapper_stylesheet(picker_theme)" in text
-    assert '"window.titlebar.surface"' in text
     assert '"color_picker.window_text"' in text
-    assert '"chrome.outer_border"' in text
     assert "QDialogButtonBox { button-layout: 1; margin: 0; padding: 0; }" in text
 
 def test_build_and_installer_have_no_legacy_stylesheet_filename_contract() -> None:

@@ -207,7 +207,7 @@ class OutlinedStackedWidget(QStackedWidget):
 class PopupSurface(QWidget):
     """The shared popup body: Settings panel semantics, seam-free.
 
-    Fill is the theme's ``popup.container.surface`` at full opacity and the outline is the same ``panel.border``
+    Fill is the theme's ``popup.container.surface`` (or the role the popup names) at full opacity and the outline is the same ``panel.border``
     stroke the Settings content area paints. A popup is its own window with no native material behind it, so a
     translucent body showed the Settings page through it unblurred (operator, 7 Dec: the pool popup); the combo list
     window is solid for the same reason.
@@ -219,8 +219,9 @@ class PopupSurface(QWidget):
     def RADIUS(self) -> float:  # noqa: N802 - historical public name; live with Borderless Settings
         return settings_corner_radius(self.BASE_RADIUS)
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, *, fill: str = "popup.container.surface") -> None:
         super().__init__(parent)
+        self._fill = fill
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
     def paintEvent(self, _event) -> None:  # type: ignore[override]
@@ -231,7 +232,7 @@ class PopupSurface(QWidget):
         rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
         path = QPainterPath()
         path.addRoundedRect(rect, max(0.0, radius - inset), max(0.0, radius - inset))
-        fill = QColor(theme_color("popup.container.surface"))
+        fill = QColor(theme_color(self._fill))
         fill.setAlpha(255)
         painter.fillPath(path, fill)
         stroke_rounded_border(self, theme_color("panel.border"), CONTENT_BORDER_WIDTH, radius, painter)

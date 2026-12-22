@@ -153,6 +153,69 @@ def test_a_popups_shadow_falls_inside_its_window_at_every_scale(qapp) -> None:
         set_active_settings_theme(worn)
 
 
+def test_the_colour_dialog_is_drawn_in_its_theme_at_every_scale(qapp) -> None:
+    """A solid outlined body under the title too, whole frames round the empty swatches, and beside the brightness slider
+    the body's colour with an arrow in the text's: Qt drew a black bar there and frames in loose dashes."""
+    from dataclasses import replace
+
+    import numpy as np
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QColor, QImage
+
+    from ui.settings_theme_runtime import set_active_settings_theme
+    from ui.settings_theme_spec import Rgba
+    from ui.styled_popup import StyledColorPicker
+    from ui.widgets.control_shadow import render_window
+
+    worn = get_active_settings_theme()
+    set_active_settings_theme(replace(worn, colors={
+        **worn.colors, "color_picker.window": Rgba(240, 240, 230, 120), "color_picker.window_text": Rgba(20, 30, 10, 255),
+        "panel.border": Rgba(200, 0, 0, 255)}))
+    dialog = StyledColorPicker.make_dialog(QColor(120, 40, 140), None, "Choose")
+    try:
+        dialog.ensurePolished()
+        dialog.adjustSize()
+        dialog.grab()                                       # lays it out
+        inside = {}
+        for child in dialog._color_dialog.children():
+            if child.isWidgetType():
+                inside.setdefault(child.metaObject().className(), []).append(child)
+        slider, wells = inside["QtPrivate::QColorLuminancePicker"][0], max(inside["QColorWell"], key=QWidget.y)
+        for scale in (1.0, 1.25, 1.5):
+            image = QImage(round(dialog.width() * scale), round(dialog.height() * scale),
+                           QImage.Format.Format_RGBA8888_Premultiplied)
+            image.fill(0)
+            image.setDevicePixelRatio(scale)
+            render_window(dialog, image)
+            pixels = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).astype(int)
+
+            def part(x0, y0, x1, y1):
+                return pixels[round(y0 * scale):round(y1 * scale), round(x0 * scale):round(x1 * scale)]
+
+            body = dialog.body.geometry()
+            title = part(body.left() + 20, body.top() + 4, body.right() - 20, body.top() + 7)
+            assert (title == (240, 240, 230, 255)).all(), scale
+            outline = part(body.left() + 20, body.top(), body.right() - 20, body.top() + 3)
+            assert (outline[:, :, 1].min(axis=0) < 40).all() and (outline[:, :, 0].min() > 150), scale
+            at = slider.mapTo(dialog, QPoint(0, 0))
+            strip = part(at.x() + slider.width() - 3, at.y(), at.x() + slider.width() + 1, at.y() + slider.height())
+            ground = (np.abs(strip[:, :, :3] - (240, 240, 230)).max(axis=2) < 4).mean()
+            assert 0.8 < ground < 1.0 and (strip[:, :, :3] <= (240, 240, 230)).all(), scale
+            at = wells.mapTo(dialog, QPoint(0, 0))
+            cell_w, cell_h = wells.width() // 8, wells.height() // 2
+            for index in range(16):
+                x, y = at.x() + index % 8 * cell_w, at.y() + index // 8 * cell_h
+                shades = part(x, y, x + cell_w, y + cell_h)[:, :, 1]
+                rows, columns = shades.shape
+                across, down = slice(round(5 * scale), columns - round(6 * scale)), slice(round(5 * scale), rows - round(6 * scale))
+                for side in (shades[:rows // 2, across].min(axis=0), shades[rows // 2:, across].min(axis=0),
+                             shades[down, :columns // 2].min(axis=1), shades[down, columns // 2:].min(axis=1)):
+                    assert side.max() < 200, (scale, index)
+    finally:
+        dialog.deleteLater()
+        set_active_settings_theme(worn)
+
+
 def test_circle_indicators_contrast_with_the_themes_checkbox_text(qapp, tmp_path, monkeypatch) -> None:
     """Light themes (dark text) get dark rings; light-text themes keep the shipped white SVGs."""
     import core.settings.storage_paths as paths
