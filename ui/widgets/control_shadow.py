@@ -313,13 +313,30 @@ def render_window(window: QWidget, target: QImage) -> None:
     """Draw ``window`` into ``target`` at the image's own scale (its device pixel ratio), controls in their places.
 
     ``QWidget.render`` hands every widget one painter, which Qt's effect source then moves twice; ``QWidget.grab`` has no
-    such painter, and no scale but the screen's."""
+    such painter, and no scale but the screen's.
+
+    Below 1:1 the window is drawn some whole number of times larger and shrunk: Qt's own drop shadow gives only the share
+    of its picture the ratio says its colour there, and the rest of it stayed as light as what casts it."""
     global _rendering_window
+    ratio = target.devicePixelRatio()
+    times = math.ceil(1.0 / ratio)
+    drawn = target
+    if times > 1:
+        drawn = QImage(target.size() * times, target.format())
+        drawn.fill(0)
+        drawn.setDevicePixelRatio(ratio * times)
     _rendering_window = True
     try:
-        window.render(target)
+        window.render(drawn)
     finally:
         _rendering_window = False
+    if drawn is not target:
+        painter = QPainter(target)
+        drawn.setDevicePixelRatio(ratio)
+        size = drawn.size() / times
+        shrunk = drawn.scaled(size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        painter.drawImage(QPoint(0, 0), shrunk)
+        painter.end()
 
 
 def _inside_another_effect(widget: QWidget) -> bool:
@@ -459,6 +476,14 @@ def attach_control_shadow(
 
     helper = _ControlShadowHelper(widget, cfg, checked_config=checked_config, silhouette=silhouette)
     setattr(widget, "_control_shadow_helper", helper)
+
+
+def follow_checked_state(widget: QWidget) -> None:
+    """``widget`` was checked or unchecked without its ``toggled``: its shadow becomes the one of that state."""
+
+    helper = getattr(widget, "_control_shadow_helper", None)
+    if isinstance(helper, _ControlShadowHelper):
+        helper._apply()
 
 
 class _TextShadowOverlay(QWidget):
@@ -1291,6 +1316,7 @@ __all__ = [
     "SCROLLBAR_SHADOW",
     "GROUP_FRAME_SHADOW",
     "attach_control_shadow",
+    "follow_checked_state",
     "attach_text_shadow",
     "attach_cast_shadow",
     "apply_shadows_to_existing",

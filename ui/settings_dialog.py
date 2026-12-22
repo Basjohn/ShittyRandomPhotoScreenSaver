@@ -2573,8 +2573,8 @@ class SettingsDialog(QDialog):
         except Exception:
             logger.debug("Failed to show visualizer import notice label", exc_info=True)
     
-    def _show_more_options_menu(self) -> None:
-        """Show the more options context menu."""
+    def make_more_options_menu(self) -> QMenu:
+        """The more options menu, not opened."""
         menu = QMenu(self)
         menu.setStyleSheet(self._more_options_menu_stylesheet())
         
@@ -2592,10 +2592,12 @@ class SettingsDialog(QDialog):
         github_action = menu.addAction("GitHub Repository")
         github_action.triggered.connect(lambda: open_url(
             "https://github.com/Basjohn/ShittyRandomPhotoScreenSaver", prefer_direct=True, source="settings_menu"))
-        
-        # Show menu below the button
+        return menu
+
+    def _show_more_options_menu(self) -> None:
+        """Show the more options context menu below its button."""
         btn = self.more_options_btn
-        menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
+        self.make_more_options_menu().exec(btn.mapToGlobal(btn.rect().bottomLeft()))
 
     @staticmethod
     def _more_options_menu_stylesheet() -> str:

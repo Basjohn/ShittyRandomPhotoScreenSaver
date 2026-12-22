@@ -57,8 +57,7 @@ from ui.tabs.shared_styles import (
 from core.settings.surface_borders import (
     BORDERED, BORDERLESS, THEME_BORDERS, WIDGETS_BORDERS_KEY, widgets_border_choice,
 )
-from ui.appearance_projection import project_appearance
-from ui.appearance_selection import edit_widget_color, resolve_stored_appearance
+from ui.appearance_selection import edit_widget_color
 from ui.settings_theme_spec import Rgba
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.widget_theme_active import get_active_widget_theme
@@ -188,22 +187,15 @@ def _qcolor_to_rgba(color: QColor) -> Rgba:
     return Rgba(color.red(), color.green(), color.blue(), color.alpha())
 
 
-def _sync_general_widget_theme_controls(tab: "WidgetsTab") -> None:
-    """Project the persisted shared Widget Theme into the General controls."""
+def _show_shared_widget_colours(tab: "WidgetsTab", theme) -> None:
+    """The shared Style Override swatches show ``theme``'s colours."""
 
-    surface_btn = getattr(tab, "widget_card_surface_btn", None)
-    border_btn = getattr(tab, "widget_card_border_btn", None)
-    header_btn = getattr(tab, "widget_header_fill_btn", None)
-    if surface_btn is None and border_btn is None and header_btn is None:
-        return
-    theme = project_appearance(resolve_stored_appearance(tab._settings).theme)[1]
-    if surface_btn is not None:
-        surface_btn.set_color(_rgba_to_qcolor(theme.color("card.background")))
-    if border_btn is not None:
-        border_btn.set_color(_rgba_to_qcolor(theme.color("card.border")))
-    if header_btn is not None:
-        header_btn.set_color(_rgba_to_qcolor(_resolved_shared_header_fill(theme)))
-
+    for name, color in (("widget_card_surface_btn", lambda: theme.color("card.background")),
+                        ("widget_card_border_btn", lambda: theme.color("card.border")),
+                        ("widget_header_fill_btn", lambda: _resolved_shared_header_fill(theme))):
+        swatch = getattr(tab, name, None)
+        if swatch is not None:
+            swatch.set_color(_rgba_to_qcolor(color()))
 
 
 def _bind_general_widget_theme_controls(tab: "WidgetsTab") -> None:
@@ -222,17 +214,8 @@ def _bind_general_widget_theme_controls(tab: "WidgetsTab") -> None:
 
     def _theme_changed(theme) -> None:
         owner = tab_ref()
-        if owner is None:
-            return
-        surface_btn = getattr(owner, "widget_card_surface_btn", None)
-        border_btn = getattr(owner, "widget_card_border_btn", None)
-        header_btn = getattr(owner, "widget_header_fill_btn", None)
-        if surface_btn is not None:
-            surface_btn.set_color(_rgba_to_qcolor(theme.color("card.background")))
-        if border_btn is not None:
-            border_btn.set_color(_rgba_to_qcolor(theme.color("card.border")))
-        if header_btn is not None:
-            header_btn.set_color(_rgba_to_qcolor(_resolved_shared_header_fill(theme)))
+        if owner is not None:
+            _show_shared_widget_colours(owner, theme)
 
     unsubscribe = subscribe_widget_theme(_theme_changed, call_immediately=True)
     tab._widget_theme_controls_unsubscribe = unsubscribe
@@ -891,7 +874,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     reset_colors_row.addWidget(tab.reset_widget_colors_to_theme_btn)
     style_overrides_layout.addLayout(reset_colors_row)
 
-    _sync_general_widget_theme_controls(tab)
     _bind_general_widget_theme_controls(tab)
 
     border_row, _ = add_aligned_row(
@@ -1135,7 +1117,7 @@ def _on_surface_material_changed(tab: WidgetsTab) -> None:
 def load_defaults_settings(tab: WidgetsTab, widgets_config: Mapping[str, object]) -> None:
     """Load General-section controls from the widgets config mapping."""
 
-    _sync_general_widget_theme_controls(tab)
+    _show_shared_widget_colours(tab, get_active_widget_theme())
 
     from core.settings.models import InputSettings
     options = InputSettings.from_settings(tab._settings)

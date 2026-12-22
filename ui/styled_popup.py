@@ -3,6 +3,7 @@ Styled popup notifications for SRPSS.
 
 Provides dark glass themed popup dialogs that match the application's visual style.
 """
+import math
 from typing import Optional, Sequence, Tuple
 from PySide6.QtWidgets import (
     QDialog, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget,
@@ -32,6 +33,11 @@ def _theme_rgba255(theme: SettingsThemeSpec, token: str) -> str:
 
     value = theme.color(token)
     return f"rgba({value.r}, {value.g}, {value.b}, {value.a})"
+
+
+def _shadow_room(reach: float) -> int:
+    """Whole pixels for a shadow that goes ``reach`` far. A user's theme may hold any number there, also an endless one."""
+    return math.ceil(min(64.0, max(0.0, reach)))
 
 
 def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
@@ -200,7 +206,7 @@ class StyledPopup(QDialog):
         self.setStyleSheet(_build_settings_root_stylesheet(theme))
         # The shared popup body: Settings panel semantics, seam-free border.
         from ui.widgets.continuous_border import PopupSurface
-        container = PopupSurface(self)
+        container = self.body = PopupSurface(self)
         container.setObjectName("popupContainer")
 
         # Existing popup-specific renderer; visual values are ThemeSpec-owned.
@@ -212,7 +218,9 @@ class StyledPopup(QDialog):
         container.setGraphicsEffect(shadow)
         
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
+        # The window is its body and the room its shadow falls in: without that the shadow was cut off at the body's edge.
+        blur, right, down = popup_shadow.blur_radius, popup_shadow.offset_x, popup_shadow.offset_y
+        main_layout.setContentsMargins(*(_shadow_room(reach) for reach in (blur - right, blur - down, blur + right, blur + down)))
         main_layout.addWidget(container)
         
         container_layout = QVBoxLayout(container)
@@ -233,7 +241,9 @@ class StyledPopup(QDialog):
         if self._icon_type in icon_map:
             glyph, icon_token = icon_map[self._icon_type]
             icon_label = QLabel(glyph)
+            # The symbol, which takes the theme's colour. By itself Windows gives ⚠ from its emoji, which have their own.
             icon_label.setStyleSheet(f"""
+                font-family: 'Segoe UI Symbol';
                 font-size: 16px;
                 color: {_theme_rgba255(theme, icon_token)};
             """)
@@ -296,7 +306,7 @@ class StyledPopup(QDialog):
         container_layout.addLayout(btn_layout)
         
         # Set minimum size
-        self.setMinimumWidth(280)
+        container.setMinimumWidth(280)
         self.adjustSize()
     
     def _on_button_clicked(self, _checked: bool = False) -> None:
@@ -519,9 +529,8 @@ class _ColorPickerDialog(QDialog):
         # container before outer QColorDialog margins can help. Reserve the
         # semantic +X/+Y cast inside the button-box layout itself.
         pill_shadow = picker_theme.shadow("button.pill")
-        # A user's theme may hold any number here, also an endless one.
-        reserve_right = int(min(64.0, max(0.0, pill_shadow.offset_x))) + 8
-        reserve_bottom = int(min(64.0, max(0.0, pill_shadow.offset_y))) + 8
+        reserve_right = _shadow_room(pill_shadow.offset_x) + 8
+        reserve_bottom = _shadow_room(pill_shadow.offset_y) + 8
 
         button_box = self._color_dialog.findChild(QDialogButtonBox)
         if button_box is not None:
@@ -592,8 +601,6 @@ class ColorSwatchButton(QPushButton):
         self._title = title
         self._show_alpha = show_alpha
         self._auto_picker = auto_picker
-        self._hovered = False
-        self._pressed = False
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -620,29 +627,6 @@ class ColorSwatchButton(QPushButton):
         self._color = QColor(color)
         self.update()
 
-    # ----- state handling -------------------------------------------------
-    def enterEvent(self, event) -> None:
-        self._hovered = True
-        self.update()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event) -> None:
-        self._hovered = False
-        self.update()
-        super().leaveEvent(event)
-
-    def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._pressed = True
-            self.update()
-        super().mousePressEvent(event)
-
-    def mouseReleaseEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._pressed = False
-            self.update()
-        super().mouseReleaseEvent(event)
-
     # ----- painting -------------------------------------------------------
     def _current_fill(self) -> QColor:
         base = QColor(self._color)
@@ -651,11 +635,11 @@ class ColorSwatchButton(QPushButton):
             return base
 
         theme = get_active_settings_theme()
-        if self._pressed:
+        if self.isDown():
             target = _theme_qcolor(theme, "swatch.pressed_mix")
             target.setAlpha(base.alpha())
             return self._blend(base, target, 0.18)
-        if self._hovered:
+        if self.underMouse():
             target = _theme_qcolor(theme, "swatch.hover_mix")
             target.setAlpha(base.alpha())
             return self._blend(base, target, 0.12)
@@ -732,6 +716,12 @@ class StyledColorPicker:
     """
 
     @staticmethod
+    def make_dialog(initial: QColor, parent: Optional[QWidget] = None, title: str = "Choose Color",
+                    show_alpha: bool = True) -> QDialog:
+        """The colour dialog in the active Settings theme, not opened."""
+        return _ColorPickerDialog(initial, parent, title, show_alpha)
+
+    @staticmethod
     def get_color(
         initial: QColor,
         parent: Optional[QWidget] = None,
@@ -749,7 +739,7 @@ class StyledColorPicker:
         Returns:
             Selected QColor if user clicked OK, None if cancelled
         """
-        dialog = _ColorPickerDialog(initial, parent, title, show_alpha)
+        dialog = StyledColorPicker.make_dialog(initial, parent, title, show_alpha)
         
         if dialog.exec() == QDialog.DialogCode.Accepted:
             return dialog.selected_color()
