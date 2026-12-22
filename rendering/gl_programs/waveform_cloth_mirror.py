@@ -73,6 +73,25 @@ vec4 mirrorSoft(vec2 uv, float sigma) {
     }
     return mirrorColour(image.rgb/max(image.a,1e-5),image.a);
 }
+// The picture on open water: its small waves, too fine to see, lean every way at once and draw each light out along the view,
+// from `from` to `to` (about `uv`, two spreads of their lean either way). The bright parts lead, so a light keeps its core.
+const int WATER_TAPS=16;
+vec4 mirrorDrawn(vec2 uv, vec2 from, vec2 to) {
+    vec2 texels=vec2(textureSize(uClothPicture,0));
+    float level=max(log2(max(1.5*length((to-from)*texels)/float(WATER_TAPS),1.0)),0.0), sum=0.0, cover=0.0, bright=0.0, hot=1e-9;
+    vec3 colour=vec3(0.0);
+    for(int i=0;i<WATER_TAPS;i++) {
+        float t=(float(i)+0.5)*2.0/float(WATER_TAPS)-1.0, weight=exp(-2.0*t*t);
+        vec4 tap=textureLod(uClothPicture,uv+(t<0.0?-t*from:t*to),level);
+        float lum=dot(tap.rgb,vec3(0.2126,0.7152,0.0722));
+        sum+=weight; cover+=weight*tap.a; bright+=weight*lum*lum; hot+=weight*lum;
+        colour+=weight*lum*tap.rgb;
+    }
+    colour/=hot;                                             // the hue and level of the light along it, the bright first
+    float level2=dot(colour,vec3(0.2126,0.7152,0.0722));
+    colour*=sqrt(bright/sum)/max(level2,1e-6);
+    return vec4(colour/max(1.0-dot(colour,vec3(0.2126,0.7152,0.0722)),0.02),cover/sum);
+}
 // Pools of light, as a city's on a wet street: the picture in cells, each cell's light one round soft pool where that light
 // lies in it, larger and brighter with it. Cells are averages, so a pool slides and swells as the ribbons pass; it never
 // jumps. Under each its light smears toward the eye, broken by the road (`grain`: 1 where it is even). `radius`: a full

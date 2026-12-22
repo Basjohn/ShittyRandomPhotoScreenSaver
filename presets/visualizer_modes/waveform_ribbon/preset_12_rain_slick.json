@@ -104,7 +104,7 @@
           0.3,
           0.3
         ],
-        "waveform_ribbon_floor_style": "Mirror",
+        "waveform_ribbon_floor_style": "Soft Mirror",
         "waveform_ribbon_floor_texture": 1.0,
         "waveform_ribbon_floor_tint": [
           255,
