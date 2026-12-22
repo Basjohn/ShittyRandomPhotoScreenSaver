@@ -175,18 +175,29 @@ def test_the_skylines_lifted_copy_is_pushed_back_by_the_named_bias_after_the_tex
     assert push in python_vertex and "clip.z+=" not in python_vertex
 
 
-def test_the_fine_gather_takes_a_sixteenth_of_the_reach_and_the_wide_one_all_of_it():
+def test_the_fine_gather_fills_one_step_of_the_wide_one_exactly():
+    from rendering.gl_programs.scene3d_shafts import SHAFT_NEAREST, SHAFT_TAPS, fine_reach
     from rendering.native.shockwave_grid_shaders import rays_pack_name, shader_files
-    from rendering.quick.scene3d.shafts import SHAFT_TAPS
 
     files = shader_files()
     fine, wide = files[rays_pack_name("rays_fine")], files[rays_pack_name("rays_wide")]
-    assert f"vec2 way = (uLight - vUv) * (uReach / {SHAFT_TAPS}.0);" in fine
-    assert "vec2 way = (uLight - vUv) * uReach;" in wide
-    # Control: the Python gather takes the reach as its block holds it (Python sets a sixteenth of it per draw).
-    from rendering.quick.scene3d.shafts import _GATHER_FRAGMENT
+    assert f"1.0 / {SHAFT_TAPS * SHAFT_TAPS}.0)" in fine and f"1.0 / {SHAFT_TAPS}.0)" in wide
+    # Each tap's place, as a share of the way still left to the light: the two passes together step evenly, with no gap
+    # and no overlap, whatever the reach (taps evenly apart left gaps near the light: rings, and bars across the rays).
+    for reach in (0.2, 0.65, 1.0):
+        nearer = max(1.0 - reach, SHAFT_NEAREST) ** (1.0 / SHAFT_TAPS)
+        finer = (1.0 - fine_reach(reach)) ** (1.0 / SHAFT_TAPS)
+        places = [nearer ** i * finer ** j for i in range(SHAFT_TAPS) for j in range(SHAFT_TAPS)]
+        ratios = [b / a for a, b in zip(places, places[1:])]
+        assert max(ratios) - min(ratios) < 1e-9
 
-    assert f"(uReach / {SHAFT_TAPS}.0)" not in _GATHER_FRAGMENT
+
+def test_a_dark_moons_rays_start_behind_it_and_none_falls_on_it():
+    from rendering.native.shockwave_grid_shaders import rays_pack_name, shader_files
+
+    files = shader_files()
+    assert "max(texture(uSource, vUv).r, -1.0 - texture(uSource, vUv).r)" in files[rays_pack_name("rays_down")]
+    assert "uStanding" in files[rays_pack_name("rays_fine")] and "uStanding" not in files[rays_pack_name("rays_wide")]
 
 
 _GL_UNIFORM = re.compile(r"^uniform\s+(\w+)\s+(\w+)\s*;", re.M)
@@ -251,7 +262,7 @@ def test_the_committed_packs_are_what_the_texts_bake_to(monkeypatch):
     # Control: a text whose arithmetic changed after its bake is a stale pack.
     files = shockwave_grid_shaders.shader_files()
     name = rays_pack_name("rays_wide")
-    changed = files[name].replace("FragColor = vec4(sum / 16.0,", "FragColor = vec4(sum / 15.0,")
+    changed = files[name].replace("FragColor = vec4(sum / all,", "FragColor = vec4(sum / (all + 1.0),")
     assert changed != files[name]
     monkeypatch.setattr(shockwave_grid_shaders, "shader_files", lambda: {**files, name: changed})
     assert statuses(bake=False, only=(name,)) == [(name, False, "stale")]

@@ -18,13 +18,22 @@ def test_installers_replace_themes_and_presets_only_when_respective_default_chec
         tasks = installer.split("[Tasks]", 1)[1].split("[Files]", 1)[0]
         files = installer.split("[Files]", 1)[1].split("[Dirs]", 1)[0]
         deletes = installer.split("[InstallDelete]", 1)[1].split("[", 1)[0]
-        for task, folder in (("replacethemes", r"\SRPSS\themes"),
-                             ("replacevispresets", r"\SRPSS\presets\visualizer_modes")):
+        for task, folder, cleared in (("replacethemes", r"\SRPSS\themes", False),
+                                      ("replacevispresets", r"\SRPSS\presets\visualizer_modes", True)):
             task_line = next(l for l in tasks.splitlines() if f'Name: "{task}"' in l)
             assert "Flags: unchecked" not in task_line
             assert "Description:" in task_line
             assert any(folder in l and f"Tasks: {task}" in l for l in files.splitlines())
-            assert any(folder in l and f"Tasks: {task}" in l for l in deletes.splitlines())
+            assert any(folder in l and f"Tasks: {task}" in l for l in deletes.splitlines()) is cleared
+        # The Appearance Themes are the theme list: always the bundled ones, whatever the task says. The rest of the
+        # folder can hold themes the user made, so nothing deletes it.
+        documents = [l for l in files.splitlines() if l.startswith("Source:") and r"themes\*.srappearance" in l]
+        assert len(documents) == 1 and "Tasks:" not in documents[0]
+        # So is the list that tells the user's files from old copies of shipped ones.
+        listed = [l for l in files.splitlines() if l.startswith("Source:") and r"themes\shipped-older-themes.txt" in l]
+        assert len(listed) == 1 and "Tasks:" not in listed[0] and r"\SRPSS\themes" in listed[0]
+        assert [l for l in deletes.splitlines() if l.startswith("Type:") and r"\SRPSS\themes" in l] == [
+            r'Type: files; Name: "{commonappdata}\SRPSS\themes\*.srappearance"']
         if path.endswith("SRPSS_Screensaver_Installer.iss"):
             # Frozen executable extraction is independent from asset-preservation tasks.
             assert r'Type: filesandordirs; Name: "{localappdata}\SRPSS\onefile"' in deletes
@@ -133,10 +142,10 @@ def test_linux_installers_have_independent_opt_outs_with_replacement_as_default(
         presets = script.split('if (( REPLACE_PRESETS )); then', 1)[1].split('\nfi', 1)[0]
         themes = script.split('if (( REPLACE_THEMES )); then', 1)[1].split('\nfi', 1)[0]
         # Upgrades are transactional (24037571c): each replaced target is staged beside itself, then swapped in.
+        # What an install does to the themes folder is run in tests/test_linux_dashboard_install_migration.py.
         assert 'prepare_target "$DATA/SRPSS/presets/visualizer_modes"' in presets
         assert 'cp -a -- "$HERE/presets/visualizer_modes" "$PREPARED"' in presets
-        assert 'prepare_target "$DATA/SRPSS/themes"' in themes
-        assert 'cp -a -- "$HERE/themes" "$PREPARED"' in themes
+        assert 'cp -a -- "$HERE/themes/." "$PREPARED/"' in themes
         assert 'APP="__APP_BINARY__"' not in script  # The product is substituted.
         assert '[[ -f "$HERE/$APP" && -d "$HERE/themes" && -d "$HERE/presets/visualizer_modes" && -f "$HERE/resources/tutuogg.ogg" && -f "$HERE/resources/jedimodeyall.mp3" ]]' in script
         assert 'Unknown option:' in script

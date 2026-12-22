@@ -1767,7 +1767,7 @@ docstring before running one. Anything that opens a window is operator-only (pro
   arguments it changes nothing and prints what regeneration would do. `--fill-materials` fills only each linked mirror's
   `surface_material` (AC-17). `--regenerate-all` rewrites every mirror wholesale but refuses (writing nothing) while it
   would overwrite a hand-authored mirror (any file it would not reproduce byte for byte) or delete another `.srwtheme`
-  (the unlinked material themes); `--overwrite-authored` and `--delete-unlinked` each name one of those intents.
+  (one without a Settings partner); `--overwrite-authored` and `--delete-unlinked` each name one of those intents.
   `--drop-retired-roles` removes retired colour roles from every Widget theme, changing nothing else. Guard:
   `tests/test_widget_theme_mirror_generator_safety.py`.
 - `tools/defaults_foundry_core.py`: safety/transaction helpers for the Defaults Foundry.

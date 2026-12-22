@@ -39,17 +39,27 @@ needs no factoring into one owner, only EB's shaft stage cost recorded before it
   narrow Beam Width and a downward Ray Source → End. Balance Ray Fan Spread, Ray Softness and Haze
   so a few rising bubbles cross the blue opening. Compare EB's half-size march with Light Rays off.
   Keep its underwater fan independent of the lake's projected source.
-- [ ] **[Crescent Gap](Plates/Crescent_Gap.png).** Set Body to Moon, choose a slim Moon Phase and position
-  the disc near (0.24, 0.25) in the 16:9 view, measured from the top left. Place the lit edge on the
-  left and the lower arc just above the ridge notch. Keep the central disc black. Use Ray Spread for
-  the short fan to the left and Ray Length for the longer streaks sweeping down-right through the gap.
-  Keep the far-right wave crests crisp. Tune Sun / Moon Path for a narrow broken silver reflection
-  beneath the crescent, independent of the diagonal fan.
-  Read 17 Dec: the source already knows the phase. `basinShaftSource` takes only the lit side of the Disc, or the
-  Crescent's own shape, masked by the terrain before filtering, and Moon Style's Crescent is the plate's arc (its
-  gap shows sky, so a black middle needs a black sky there or the Disc). Check them against this plate first.
-  Let the filtered scattering soften over the foreground
-  without projecting a hard shaft through a solid ridge. Keep this a screen-space effect.
+- [~] **Built 22 Dec, a candidate: Preset 8 Crescent Gap.** Stills beside the plate in
+  `.artifacts/evidence/visualizers/shockwave_grid/crescent_gap/20261222_fourth/`. Audited in four rounds, the last 7/10
+  against the plate and 8/10 on its own; older presets 1-6 none worse. What it taught:
+  - The plate's fan is light **carried**: rays gathered as a plain mean end at the skyline. Separate Beams makes it
+    carry.
+  - A dark Moon is not a hole in the light. Rays read through its face start where its light stands.
+  - A light path of stacked bars reads as bars. Real wavelets answering the Moon's angle read as water, and where they
+    are finer than a pixel the finest that can be drawn stand for them, so a far path keeps dark water in it.
+  - A mirrored skyline drawn on still water is a ring on the lake. The wavelets lean the mirror, so it lies in flecks.
+  - Older presets took the new water and the ring-free rays (Parity+); Rainfall Echo is identical.
+  - Left: flecks nearest the eye that join into white patches, haze between the ranges, longer and thinner lit clouds,
+    folds as steep as the plate's, and the moving checks below.
+- [ ] **[Crescent Gap](Plates/Crescent_Gap.png), its authoring notes.** Set Body to Moon, choose a slim Moon Phase and
+  position the disc near (0.24, 0.25) in the 16:9 view, measured from the top left. Place the lit edge on the left and
+  the lower arc just above the ridge notch. Keep the central disc black. Use Ray Spread for the short fan to the left
+  and Ray Length for the longer streaks sweeping down-right through the gap. Keep the far-right wave crests crisp. Tune
+  Sun / Moon Path for a narrow broken silver reflection beneath the crescent, independent of the diagonal fan. Read 17
+  Dec: the source already knows the phase. `basinShaftSource` takes only the lit side of the Disc, or the Crescent's own
+  shape, masked by the terrain before filtering, and Moon Style's Crescent is the plate's arc (its gap shows sky, so a
+  black middle needs a black sky there or the Disc). Check them against this plate first. Let the filtered scattering
+  soften over the foreground without projecting a hard shaft through a solid ridge. Keep this a screen-space effect.
 - [ ] Inspect the resolved source, filtered shafts and final composite at the same frame. Use the
   phase-masked arc as the bright seed and the gaps in the ridge silhouette to break up the fan.
   Test whether the existing radial filter preserves a short side fan and longer lower rays before

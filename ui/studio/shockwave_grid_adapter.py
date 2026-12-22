@@ -103,7 +103,7 @@ LAYOUT = Layout(PREFIX, (
     Page("celestial", "Sun & Moon", "sun",
          "The Sun or Moon: how it looks, where it stands and whether it orbits, its halo and its light rays.", (
         Panel("Body", "sun", "Sun or Moon", (
-            "sun_enabled", "sun_mode", "sun_color", "moon_color", "moon_style", "moon_phase",
+            "sun_enabled", "sun_mode", "sun_color", "moon_color", "moon_style", "moon_phase", "moon_tilt",
             "celestial_rim_vertices")),
         Panel("Place", "move", "Size, position and orbit", (
             "sun_size", "sun_x", "sun_y", "sun_z", "sun_orbit_enabled", "sun_orbit_speed")),
@@ -111,7 +111,7 @@ LAYOUT = Layout(PREFIX, (
             Group("Halo", ("celestial_glow_enabled", "celestial_glow_strength", "celestial_glow_reactivity"),
                   "sparkle"),
             Group("Light Rays", ("sun_rays_enabled", "sun_rays_strength", "sun_rays_color", "sun_rays_length",
-                                 "sun_rays_spread"), "sun"))))),
+                                 "sun_rays_spread", "sun_rays_beams"), "sun"))))),
     Page("music", "Reaction", "bolt",
          "How the music reshapes the land: its pulses, the spires it grows, the light that traces the vertices, and "
          "the shaper that says how much each height moves.", (

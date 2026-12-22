@@ -753,20 +753,18 @@ def test_skip_with_changes_asks_keep_or_discard(qapp, settings, monkeypatch, ans
 
 def test_discarded_theme_preview_restores_the_live_theme(qapp, settings):
     from ui.onboarding.draft import SettingsDraft
-    from ui.settings_theme_catalog import build_settings_theme_catalog
-    from ui.settings_theme_runtime import get_active_settings_theme
-    from ui.settings_theme_selection import apply_settings_theme_selection
-    catalog = build_settings_theme_catalog("themes")
-    before = get_active_settings_theme()
-    other = next(entry for entry in catalog.entries if entry.theme != before)
-    settings.values["widget_theme"]["keep_synced"] = False  # no Widget-theme catalog in this test
+    from ui.appearance_active import get_active_appearance
+    from ui.appearance_selection import activate_persisted_appearance, select_appearance
+    catalog = activate_persisted_appearance(settings, "themes")
+    before = get_active_appearance()
+    other = next(entry.theme for entry in catalog.entries if entry.theme.widgets != before.widgets)
     draft = SettingsDraft(settings)
     settings.writes.clear()
-    apply_settings_theme_selection(draft, catalog, other.theme_id)
-    assert get_active_settings_theme() == other.theme  # live preview
+    select_appearance(draft, other.theme_id)
+    assert get_active_appearance() is other            # live preview
     assert settings.writes == []
     draft.discard()
-    assert get_active_settings_theme() == before
+    assert get_active_appearance() is before
 
 
 _HOVER_PROBE = r"""
@@ -1077,19 +1075,18 @@ def test_the_page_scrollbar_follows_a_theme_chosen_on_the_theme_page(qapp, setti
     test-owned (Default Dark with another list accent); shipped themes are not read."""
     from dataclasses import replace
     from PySide6.QtWidgets import QScrollBar
-    import ui.settings_theme_catalog as theme_catalog
+    from ui.appearance_active import activate_appearance, get_active_appearance
+    from ui.appearance_catalog import (AppearanceCatalog, AppearanceEntry, get_current_appearance_catalog,
+                                       set_current_appearance_catalog)
     from ui.onboarding.selection_pages import _prominent_scrollbar_style
     from ui.onboarding.wizard import GuidedSetupPanel
-    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     from ui.settings_theme_spec import Rgba
-    builtin = theme_catalog.get_current_settings_theme_catalog().builtin_default
-    other = replace(builtin.theme, name="Scrollbar Test", colors={**builtin.theme.colors,
-                    "control.list.selected_accent": Rgba(12, 200, 90, 255)})
-    monkeypatch.setattr(theme_catalog, "_current_settings_theme_catalog", theme_catalog.SettingsThemeCatalog(
-        entries=(builtin, theme_catalog.SettingsThemeCatalogEntry("scrollbar_test", other.name, other, None)), issues=()))
-    settings.set("widget_theme", {**(settings.get("widget_theme") or {}), "keep_synced": False})
-    original = get_active_settings_theme()
-    set_active_settings_theme(builtin.theme)
+    builtin = get_current_appearance_catalog().entries[0]
+    other = replace(builtin.theme, theme_id="user:scrollbar-test", name="Scrollbar Test",
+                    settings=replace(builtin.theme.settings, colors={
+                        **builtin.theme.settings.colors, "control.list.selected_accent": Rgba(12, 200, 90, 255)}))
+    set_current_appearance_catalog(AppearanceCatalog((builtin, AppearanceEntry(other))))
+    activate_appearance(builtin.theme)
     wizard = GuidedSetupPanel(settings)
     control = QScrollBar()
     try:
@@ -1100,11 +1097,10 @@ def test_the_page_scrollbar_follows_a_theme_chosen_on_the_theme_page(qapp, setti
         control.setStyleSheet(_prominent_scrollbar_style())
         assert control.styleSheet() == before
         page.list.setCurrentRow(1)
-        assert get_active_settings_theme() == other
+        assert get_active_appearance() is other
         assert "rgba(12, 200, 90, 235)" in bar.styleSheet()
         assert bar.styleSheet() == _prominent_scrollbar_style()
         assert control.styleSheet() == before
     finally:
-        set_active_settings_theme(original)
         control.deleteLater()
         wizard.deleteLater()

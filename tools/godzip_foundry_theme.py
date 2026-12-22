@@ -2,7 +2,7 @@
 
 Foundries are tools, not SettingsDialog children. They therefore never read or
 write product Settings state merely to look like Settings. This module reuses
-the validated Settings theme catalogue + ThemeSpec semantics while each tool
+the validated Settings theme reader + ThemeSpec semantics while each tool
 keeps its own appearance preference.
 
 Theme files are a deliberate frozen snapshot under ``tools/godzip_themes``.
@@ -16,11 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from ui.settings_theme_catalog import (
-    SettingsThemeCatalog,
-    build_settings_theme_catalog,
-    resolve_theme_selection,
-)
+from ui.appearance_older_themes import OLDER_BUILTIN_SETTINGS_ID, OlderTheme, OlderThemes
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_theme_spec import (
     DEFAULT_DARK_SETTINGS_THEME,
@@ -40,7 +36,7 @@ class FoundryThemeResolution:
 
     theme_id: str
     theme: SettingsThemeSpec
-    catalog: SettingsThemeCatalog
+    catalog: tuple[OlderTheme, ...]
     used_fallback: bool
     warning: str | None = None
 
@@ -63,12 +59,15 @@ def resolve_foundry_theme(
 ) -> FoundryThemeResolution:
     """Resolve Foundry's bundled theme without touching product Settings."""
 
-    catalog = build_settings_theme_catalog(FOUNDRY_THEME_DIRECTORY)
+    themes = OlderThemes(FOUNDRY_THEME_DIRECTORY)
+    catalog = tuple(filter(None, (themes.settings_by_id(OLDER_BUILTIN_SETTINGS_ID),
+                                  *map(themes.settings_theme, themes.settings_paths))))
+    by_id = {entry.theme_id: entry for entry in catalog}
     requested = str(requested_theme_id or FOUNDRY_DEFAULT_THEME_ID).strip()
     if not requested:
         requested = FOUNDRY_DEFAULT_THEME_ID
 
-    direct = catalog.entry_by_id(requested)
+    direct = by_id.get(requested)
     if direct is not None:
         return FoundryThemeResolution(
             theme_id=direct.theme_id,
@@ -80,9 +79,9 @@ def resolve_foundry_theme(
     # A missing user-selected theme falls back to the explicit Foundry default
     # before considering the compiled catalogue fallback.  This keeps the tool
     # visually stable even if a user removes a custom theme file.
-    preferred = catalog.entry_by_id(FOUNDRY_DEFAULT_THEME_ID)
+    preferred = by_id.get(FOUNDRY_DEFAULT_THEME_ID)
     if preferred is not None:
-        warning = f"Theme {requested!r} is unavailable; using {preferred.name}."
+        warning = f"Theme {requested!r} is unavailable; using {preferred.theme.name}."
         return FoundryThemeResolution(
             theme_id=preferred.theme_id,
             theme=preferred.theme,
@@ -91,11 +90,7 @@ def resolve_foundry_theme(
             warning=warning,
         )
 
-    resolution = resolve_theme_selection(catalog, requested)
-    warning = resolution.error or (
-        "Default Dark Glass theme file is unavailable; using the compiled "
-        "Default Dark palette with Glass backdrop."
-    )
+    warning = "Default Dark Glass theme file is unavailable; using the compiled Default Dark palette with Glass backdrop."
     return FoundryThemeResolution(
         theme_id=FOUNDRY_DEFAULT_THEME_ID,
         theme=_glass_fallback_theme(),
@@ -105,10 +100,10 @@ def resolve_foundry_theme(
     )
 
 
-def theme_choices(catalog: SettingsThemeCatalog) -> tuple[tuple[str, str], ...]:
+def theme_choices(catalog: tuple[OlderTheme, ...]) -> tuple[tuple[str, str], ...]:
     """Return selectable ``(theme_id, name)`` pairs in catalogue order."""
 
-    return tuple((entry.theme_id, entry.name) for entry in catalog.entries)
+    return tuple((entry.theme_id, entry.theme.name) for entry in catalog)
 
 
 def _rgba(theme: SettingsThemeSpec, token: str) -> str:

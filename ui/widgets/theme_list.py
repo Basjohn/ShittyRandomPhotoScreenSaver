@@ -19,14 +19,14 @@ FAVOURITE_ROLE = PALETTE_ROLE + 1
 _ORDER_ROLE = FAVOURITE_ROLE + 1
 # The row's derived filter terms (ui.theme_semantics.ThemeFilterTerms.terms): view data, never persisted.
 FILTER_TERMS_ROLE = _ORDER_ROLE + 1
-FAVOURITES_KEY = "ui.theme_favourites"
 EMPTY_FILTER_TEXT = "No Themes Match the Filter"
 # Stroke width of the glyphs painted in Settings content lists (this star, Sources' status marks).
 LIST_GLYPH_STROKE = 1.25
 
 
 def dominant_theme_colours(theme) -> tuple[tuple[int, int, int], ...]:
-    """Four representative authored RGBs, ranked by semantic-role prevalence.
+    """Four representative authored RGBs of an Appearance Theme, ranked by semantic-role prevalence. The Settings
+    window and the widgets count the same, though the window has many more roles.
 
     Alpha weights translucent roles; invisible and shadow roles do not swamp the
     palette with effect black. Nearby shades share a cluster, represented by its
@@ -34,12 +34,14 @@ def dominant_theme_colours(theme) -> tuple[tuple[int, int, int], ...]:
     Fully transparent palettes still preview their authored (latent) RGBs.
     """
     counts = Counter()
-    colours = [colour for role, colour in theme.colors.items() if "shadow" not in role]
-    visible = any(colour.a for colour in colours)
-    for colour in colours:
-        weight = colour.a if visible else 1
-        if weight:
-            counts[(colour.r, colour.g, colour.b)] += weight
+    for scope in (theme.settings, theme.widgets):
+        colours = [colour for role, colour in scope.colors.items() if "shadow" not in role]
+        visible = any(colour.a for colour in colours)
+        total = sum(colour.a if visible else 1 for colour in colours)
+        for colour in colours:
+            weight = colour.a if visible else 1
+            if weight:
+                counts[(colour.r, colour.g, colour.b)] += weight / total
     ranked = sorted(counts, key=lambda rgb: (-counts[rgb], rgb))
     if not ranked:
         raise ValueError("A theme preview requires visible semantic colours")
@@ -54,12 +56,6 @@ def dominant_theme_colours(theme) -> tuple[tuple[int, int, int], ...]:
     selected = [rgb for rgb, _ in sorted(clusters, key=lambda cluster: (-cluster[1], cluster[0]))[:4]]
     selected.extend(rgb for rgb in ranked if rgb not in selected)
     return tuple((selected * 4)[:4])
-
-
-def read_theme_favourites(settings, kind: str) -> set[str]:
-    raw = settings.get(FAVOURITES_KEY, {})
-    values = raw.get(kind, ()) if isinstance(raw, dict) else ()
-    return {value for value in values if isinstance(value, str) and value} if isinstance(values, (list, tuple)) else set()
 
 
 class _ThemeRowDelegate(QStyledItemDelegate):

@@ -600,9 +600,11 @@ stronger light card floor. Do not infer "unthemed" solely from a subtle colour d
 explicitly rather than bypassing the graph; Abandonment Issues uses `abandonment_issues.accent -> widget.accent`, while
 its existing authored family accent remains the higher-precedence override.
 
-Theme-link UI is not a widget-family responsibility. Settings Themes and Widget Themes share one persisted bidirectional
-link state resolved by stable IDs. A new widget must never introduce its own theme-link toggle or attempt name-based
-theme pairing.
+Choosing a theme is not a widget-family responsibility. One Appearance Theme sets the Settings window and every widget
+together: there is one stored choice, `appearance.selected_id`, one way to change it
+(`ui/appearance_selection.py`), and no Settings theme to link a widget to. A new widget reads its colours, material and
+borders from the active theme's widget half through its style like every other family. It never stores a theme or a
+theme ID of its own, never offers a theme choice, and never activates one.
 
 ### Header reuse
 

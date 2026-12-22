@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import re
 from types import MappingProxyType
 from typing import Any
 
@@ -145,7 +146,10 @@ def expect_int(value: Any, path: str) -> int:
 def _expect_number(value: Any, path: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ThemeFileError(f"{path}: must be numeric")
-    return float(value)
+    try:
+        return float(value)
+    except OverflowError as exc:
+        raise ThemeFileError(f"{path}: is too large a number") from exc
 
 
 def _built(path: str, build):
@@ -232,8 +236,9 @@ def settings_scope_to_payload(scope) -> dict[str, Any]:
 
 
 def decode_theme_json(text: str, kind: str, *, strict: bool = True) -> Any:
-    """Decoded JSON. ``strict`` refuses a repeated key (the first one would vanish) and NaN or infinity; the older
-    formats keep reading what they always read, so no file a user has stops loading."""
+    """Decoded JSON. ``strict`` refuses a repeated key (the first one would vanish); the older formats keep reading what
+    they always read, so no file a user has stops loading. Which numbers a value may be, the scopes say: a shadow's blur
+    and offsets have always taken an endless one, so a document made from an older file can hold it too."""
     if not isinstance(text, str):
         raise TypeError(f"{kind} JSON text must be a string")
 
@@ -244,14 +249,12 @@ def decode_theme_json(text: str, kind: str, *, strict: bool = True) -> Any:
             raise ThemeFileError(f"Invalid {kind} JSON: repeated keys {repeated!r}")
         return obj
 
-    def constant(name):
-        raise ThemeFileError(f"Invalid {kind} JSON: {name} is not a value a theme can hold")
-
     try:
-        hooks = {"object_pairs_hook": unique, "parse_constant": constant} if strict else {}
-        return json.loads(text, **hooks)
+        return json.loads(text, object_pairs_hook=unique if strict else None)
     except json.JSONDecodeError as exc:
         raise ThemeFileError(f"Invalid {kind} JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}") from exc
+    except RecursionError as exc:
+        raise ThemeFileError(f"Invalid {kind} JSON: it is nested too deeply") from exc
 
 
 # The document's own file ----------------------------------------------------------------------------------------------
@@ -302,8 +305,19 @@ def appearance_from_json(text: str) -> AppearanceTheme:
     return appearance_from_payload(decode_theme_json(text, "Appearance theme"))
 
 
+# A list of plain values, over several lines. No JSON string holds a raw newline, so text never matches.
+_PLAIN_LIST_RE = re.compile(r"\[\n\s+([^\[\]{}]*?)\n\s+\]")
+
+
 def appearance_to_json(theme: AppearanceTheme) -> str:
-    return json.dumps(appearance_to_payload(theme), ensure_ascii=False, indent=2) + "\n"
+    """The document as its file holds it: one line a colour."""
+    text = json.dumps(appearance_to_payload(theme), ensure_ascii=False, indent=2)
+    return _PLAIN_LIST_RE.sub(lambda match: "[" + re.sub(r",\n\s+", ", ", match.group(1)) + "]", text) + "\n"
+
+
+def appearance_to_text(theme: AppearanceTheme) -> str:
+    """The document on one line, as a settings value or a snapshot holds it (``appearance_from_json`` reads it)."""
+    return json.dumps(appearance_to_payload(theme), ensure_ascii=False, separators=(",", ":"))
 
 
 def load_appearance_file(path: str | os.PathLike[str]) -> AppearanceTheme:
@@ -312,16 +326,17 @@ def load_appearance_file(path: str | os.PathLike[str]) -> AppearanceTheme:
 
 
 def save_appearance_file(theme: AppearanceTheme, path: str | os.PathLike[str]) -> Path:
-    """Atomically write one document: a reader sees the old file or the new one."""
+    """Atomically write one document, flushed to the disk: a reader sees the old file or the new one."""
     target = Path(path)
     if target.suffix.lower() != APPEARANCE_FILE_EXTENSION:
         raise ValueError(f"Appearance theme files must use {APPEARANCE_FILE_EXTENSION}")
-    atomic_write_bytes(target, appearance_to_json(theme).encode("utf-8"))
+    atomic_write_bytes(target, appearance_to_json(theme).encode("utf-8"), durable=True)
     return target
 
 
 __all__ = [
     "APPEARANCE_FILE_EXTENSION", "APPEARANCE_FILE_FORMAT", "APPEARANCE_SCHEMA_VERSION", "AppearanceTheme",
     "SettingsScope", "ThemeFileError", "WidgetScope", "appearance_from_json", "appearance_from_payload",
-    "appearance_to_json", "appearance_to_payload", "load_appearance_file", "save_appearance_file",
+    "appearance_to_json", "appearance_to_payload", "appearance_to_text", "load_appearance_file",
+    "save_appearance_file",
 ]

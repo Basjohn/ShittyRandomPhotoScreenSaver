@@ -1,6 +1,6 @@
-"""The Settings theme catalogue leaves with the real SettingsDialog that built it (accepted 30 Nov).
+"""The theme catalogue leaves with the real SettingsDialog that built it (accepted 30 Nov).
 
-Every dialog parses every theme file into a catalogue; kept past the close it sat in the heap the display reveal
+Every dialog reads every theme file into a catalogue; kept past the close it sat in the heap the display reveal
 freezes (28.5k ``Rgba`` in the operator's 04:49 session) and, under a live session, in the heap every full collection
 rescans. After the dialog is destroyed only the active theme stays. Counts are compared between cycles and against the
 heap before the first open, never pinned: themes are mutable data. A test-owned profile and themes directory (copies of
@@ -19,14 +19,15 @@ from PySide6.QtWidgets import QApplication
 from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
-from ui.settings_theme_catalog import (
-    SETTINGS_THEME_SELECTION_KEY, get_current_settings_theme_catalog, release_settings_theme_catalog,
-    resolve_persisted_settings_theme,
+from ui.appearance_active import get_active_appearance
+from ui.appearance_catalog import (
+    discover_appearance_files, get_current_appearance_catalog, release_appearance_catalog,
 )
-from ui.settings_theme_io import discover_settings_theme_files
+from ui.appearance_selection import SELECTED_ID_KEY, resolve_stored_appearance
+from ui.appearance_theme import AppearanceTheme, load_appearance_file
 from ui.settings_theme_paths import resolve_settings_themes_directory
-from ui.settings_theme_runtime import get_active_settings_theme
 from ui.settings_theme_spec import Rgba, SettingsThemeSpec
+from ui.widget_theme_spec import WidgetThemeSpec
 
 pytestmark = pytest.mark.qt
 
@@ -35,10 +36,9 @@ _THEME_FILES = 6
 
 @pytest.fixture
 def themes_dir(tmp_path):
-    files = [path for path in discover_settings_theme_files(resolve_settings_themes_directory(None))
-             if path.name.casefold() != "default dark.srtheme"][:_THEME_FILES]
+    files = discover_appearance_files(resolve_settings_themes_directory(None))[:_THEME_FILES]
     if len(files) < 2:
-        pytest.skip("needs packaged Settings theme files to build a catalogue from")
+        pytest.skip("needs packaged theme files to build a catalogue from")
     root = tmp_path / "themes"
     root.mkdir()
     for path in files:
@@ -51,21 +51,21 @@ def manager(tmp_path, themes_dir):
     QApplication.instance() or QApplication([])
     manager = SettingsManager(application="theme_catalog_release", storage_base_dir=tmp_path / "profile")
     # A file theme is the active one, so "only the active theme stays" is exercised on a parsed theme.
-    first = sorted(themes_dir.iterdir())[0].name
-    manager.set(SETTINGS_THEME_SELECTION_KEY, f"file:{first}")
+    manager.set(SELECTED_ID_KEY, load_appearance_file(sorted(themes_dir.iterdir())[0]).theme_id)
     yield manager
     assert manager.flush(timeout=5.0)
 
 
 def _theme_objects() -> Counter:
     gc.collect()
-    return Counter(type(o).__name__ for o in gc.get_objects() if type(o) in (Rgba, SettingsThemeSpec))
+    return Counter(type(o).__name__ for o in gc.get_objects()
+                   if type(o) in (Rgba, AppearanceTheme, SettingsThemeSpec, WidgetThemeSpec))
 
 
 def _open_and_close(manager, themes_dir, while_open: list | None = None) -> int:
     dialog = SettingsDialog(manager, AnimationManager(), themes_directory=themes_dir)
     QCoreApplication.processEvents()
-    entries = len(get_current_settings_theme_catalog().entries)
+    entries = len(get_current_appearance_catalog().entries)
     if while_open is not None:
         while_open.append(_theme_objects())
     dialog.close()
@@ -83,25 +83,25 @@ def test_theme_catalogue_is_released_with_the_dialog_and_the_active_theme_stays(
     # of them left published goes through the product's own release entry, so this dialog's does not replace it.
     QCoreApplication.processEvents()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    release_settings_theme_catalog(get_current_settings_theme_catalog())
+    release_appearance_catalog(get_current_appearance_catalog())
     before = _theme_objects()
     while_open: list = []
     open_entries = _open_and_close(manager, themes_dir, while_open)
     assert open_entries > 2, "the open dialog published every theme file"
-    active = get_active_settings_theme()
+    active = get_active_appearance()
     first = _theme_objects()
 
-    # The open dialog's catalogue left the heap with it: every parsed spec but the active theme's (the built-in
+    # The open dialog's catalogue left the heap with it: every parsed document but the active one (the built-in
     # default is not parsed). Measured from the open dialog, so an earlier test's active theme that this dialog
     # replaced counts on neither side ...
-    assert while_open[0]["SettingsThemeSpec"] - first["SettingsThemeSpec"] >= open_entries - 2
-    # ... and only the active theme's spec outlives it (the built-in default existed before the first open).
-    assert first["SettingsThemeSpec"] - before["SettingsThemeSpec"] <= 1
+    assert while_open[0]["AppearanceTheme"] - first["AppearanceTheme"] >= open_entries - 2
+    # ... and only the active one, with its two projections, outlives it (the built-in existed before the open).
+    for kind in ("AppearanceTheme", "SettingsThemeSpec", "WidgetThemeSpec"):
+        assert first[kind] - before[kind] <= 1, kind
     # The active theme still resolves from what stays published.
-    catalog = get_current_settings_theme_catalog()
-    assert len(catalog.entries) < open_entries
-    resolution = resolve_persisted_settings_theme(manager, catalog)
-    assert not resolution.used_fallback and resolution.entry.theme is active
+    assert len(get_current_appearance_catalog().entries) < open_entries
+    resolution = resolve_stored_appearance(manager)
+    assert not resolution.error and resolution.theme is active
 
     # Further round trips leave the same population: nothing accumulates per open.
     for _ in range(2):

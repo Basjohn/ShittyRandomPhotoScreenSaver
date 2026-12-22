@@ -247,9 +247,13 @@ names the test that holds each. What the product promises:
 Static UI paint evidence for unification is indexed in
 `Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md`; it does not assign new roles or establish runtime pixels.
 
-Settings and Widget theme lists include four-colour palette previews and a semantic favourite star. Favourites stay
-above the normal catalogue without selecting or activating another theme; previews and favourite preferences do not
-change theme file schemas. Details: `Docs/Architecture/Settings_Theme_Architecture.md` → Catalogue palette previews.
+One **Appearance Theme** sets the Settings window and the widgets together (`[~]`, 22 Dec 2026): one document
+(`.srappearance`), one list on the Themes page and one stored choice, `appearance.selected_id`. An older profile's pair
+of themes, Custom and own files are converted once at settings load without changing a look, after a verified backup.
+Contract: `Docs/Architecture/Settings_Theme_Architecture.md` → One Appearance Theme.
+
+The list has four-colour palette previews and a favourite star. Favourites stay above the rest without selecting or
+activating another theme; previews and favourites do not change theme files.
 
 Light semantic palettes use a shared, reversible font-weight presentation policy in Settings and runtime text.
 It preserves the stored font choice and dark-theme matching, with actual variable weight rather than a rounded static
@@ -264,8 +268,8 @@ The latter reveals noninteractive RCC artwork briefly in eligible bordered 3D vi
 physical-hover visit and smooth fades. Suppressed/disabled/retired presentation cannot leave an active observer
 or restart the same visit through menu/Ctrl changes. Settings collection remains with the existing deferred save.
 
-Settings remains a frameless translucent QWidget top-level. `SettingsThemeSpec` schema v6 is the semantic visual
-authority and compiled Default Dark is the unconditional no-file fallback. Complete `.srtheme` files may request `off`,
+Settings remains a frameless translucent QWidget top-level. `SettingsThemeSpec`, the theme's Settings half, is the
+semantic visual authority and compiled Default Dark is the unconditional no-file fallback. A theme may request `off`,
 `acrylic`, `glass`, `frosted`, `mica` or `smoked` and must pass strict whole-theme validation. The shared runtime
 composition derives material density and ink from the authored recipe without mutating it:
 `Docs/Architecture/Settings_Theme_Architecture.md`. Schema v6 owns `about.art.liquid`, the explicit Settings-only colour
@@ -316,32 +320,27 @@ ownership details: `Docs/Reference/Guided_Setup.md`.
 
 ## Runtime Widget Themes / semantic visuals
 
-Runtime Widget Themes (`.srwtheme`) are separate from the Settings QWidget theme. They are **colour/semantic bundles
-only**. `Widgets -> General -> Style Overrides` contains Card Surface, Card Border, Header Fill and Card Border Width:
-the three colour edits fork a named Widget Theme into persisted `Custom`, while Border Width remains global geometry
-styling outside Widget Theme schema. One resolver admits the stored width for every card (ordinary families, the
-Visualizer card, the Studio's live card chrome): `core/settings/default_contract.py::resolve_card_border_width_px`
-clamps a finite number to 0-12 px and draws a fraction as stored; anything else (missing, non-numeric, NaN, infinite) is
-the canonical default. The General page's integer spin shows and saves whole pixels through the same module
-(`resolve_card_border_width_setting_px`, the drawn width truncated); no consumer restates the clamp. Branded-header
-family colour swatches are retired; header Fill/Text/Border resolve through Widget Theme semantics instead of a
-Media/Gmail/Reddit/Steam Settings bucket. Existing non-header per-family colour swatches remain higher-precedence only
-when intentionally authored. `Reset All Colours to Theme` is an explicit operator normalization/cleanup action that
-normalizes ordinary Clock/Weather/Reddit/Gmail/Media/Steam family colour fields (and card alpha fields that make a
-colour explicit) back to canonical implicit-Inherit values; it never runs at startup and never changes the selected
-Widget Theme/Custom palette. Specialized optional visual roles are sparse and inherit through one resolver
+The runtime Widget Theme is the widget half of the selected Appearance Theme (`WidgetThemeSpec`); its renderers never
+read the Settings half. `Widgets -> General -> Style Overrides` contains Card Surface, Card Border, Header Fill and Card
+Border Width: the three colour edits make a working copy of the theme in settings (`appearance.custom`), while Border
+Width is the user's own value on top of the theme's. One resolver admits the stored width for every card (ordinary
+families, the Visualizer card, the Studio's live card chrome):
+`core/settings/default_contract.py::resolve_card_border_width_px` clamps a finite number to 0-12 px and draws a fraction
+as stored; anything else (missing, non-numeric, NaN, infinite) is the canonical default. The General page's integer spin
+shows and saves whole pixels through the same module (`resolve_card_border_width_setting_px`, the drawn width
+truncated); no consumer restates the clamp. Branded-header family colour swatches are retired; header Fill/Text/Border
+resolve through Widget Theme semantics instead of a Media/Gmail/Reddit/Steam Settings bucket. Existing non-header
+per-family colour swatches remain higher-precedence only when intentionally authored. `Reset All Colours to Theme` is an
+explicit operator normalization/cleanup action that normalizes ordinary Clock/Weather/Reddit/Gmail/Media/Steam family
+colour fields (and card alpha fields that make a colour explicit) back to canonical implicit-Inherit values; it never
+runs at startup and never changes the selected theme or its working copy. Specialized optional visual roles are sparse
+and inherit through one resolver
 (`intentional family override -> exact role -> semantic parent -> local/current semantic value -> preserved fallback`);
 `local.*` roles are presentation context and never persistence. Visualizer-authored colours remain outside this generic
 reset/theme authority. The retained Context Menu has no family override and consumes the generation-scoped Widget Theme
 palette directly.
 
-Settings-theme <-> Widget-theme linking is one persisted **bidirectional** stable-ID relationship. The same compact
-lock/unlock control appears on both theme catalogue pages. While locked, selecting either catalogue activates and
-persists the explicit paired theme on the other side; selection must never implicitly unlock. A theme without an
-available counterpart (including Widget `Custom`) requires Independent mode first. Display names are never a pairing
-authority. Theme Foundry may explicitly save a linked Widget counterpart only through the same deterministic
-Settings->Widget projection authority used by the curated mirror generator; the Settings theme must have a real stable
-catalogue identity first. Clock is semantic through shared `card.text` when its family swatch remains canonical.
+Clock is semantic through shared `card.text` when its family swatch remains canonical.
 Abandonment Issues' archive/BACKLOG accent is the specialized `abandonment_issues.accent -> widget.accent` role; the
 block consumes that accent while its label consumes ordinary themed text for contrast.
 
@@ -357,11 +356,10 @@ the wallpaper/transition render node stays directly composited under the display
 through a different design, `Docs/Architecture/Card_Surface_Materials.md`:
 `Widgets -> General -> Style Overrides -> Surface Material` (Theme default, then Normal, Acrylic, Glass, Frosted, Mica,
 Smoked) is inherited by ordinary cards and the Context Menu, with an explicit `widgets.<id>.surface_material` winning.
-Theme follows the active Widget Theme's optional `surface_material` (Normal when it names none); a `.srwtheme` may name
-one since 6 Nov 2026 (superseded colour-only decision, Card_Surface_Materials.md section 4). Non-Normal surfaces sample
+Theme follows the active theme's `card.material` (Card_Surface_Materials.md section 4). Non-Normal surfaces sample
 one per-display backdrop that reads the already-drawn frame. Settings-window Glass/Acrylic is drawn by the native
-QWidget/HWND backdrop; a linked Widget mirror carries the same material as its `surface_material` (AC-17, 7 Nov 2026:
-cards follow the theme), so the runtime reads only the Widget theme.
+QWidget/HWND backdrop; a theme names the same material for its cards (AC-17, 7 Nov 2026), so the runtime reads only the
+widget half.
 
 Settings Opacity Adjust and Widget Opacity Adjust live in General Style Overrides under `widgets.global`, each
 bounded to -1..1 with neutral zero. They adjust surface density through `core/settings/surface_opacity.py`, leaving
@@ -369,17 +367,14 @@ text, borders, shadows and authored theme files independent. Settings solves com
 semantic ink; widget materials retain their actual-ink contrast guard. One shared backdrop per display remains the
 only runtime card capture owner. Contract: `Docs/Guides/Custom_Style_Implementation.md`.
 
-The curated source pack contains Settings themes and deterministic Widget counterparts (semantic colours plus the pair's
-card material), including deliberately light/white-adjacent and silver/metal palettes. Catalogue discovery owns
-membership; documentation does not pin the editable pack count. Settings-theme filenames end with the pair's material
-tag (`[Glass]`, `[Acrylic]`, `[Frosted]`, `[Mica]` or `[Smoked]`; operator, 8 Nov 2026: one material per pair, the
-Settings window and the cards alike). Widget counterpart display names and filenames omit those tags (the Themes tab
-shows the material as a list tag) while preserving stable links back to the actual Settings-theme identity. Installed
-theme storage is the same machine-wide curated asset family as visualizer presets: source/dev reads
-`<repo-root>/themes`, while every Windows frozen/installed flavour reads `%ProgramData%\SRPSS\themes` and Widget Themes
-live under its `widgets/` child. Screensaver and Dashboard installers seed/clean-replace that tree; Nuitka may bundle
-the source pack for build completeness, but frozen runtime does not merge the bundled extraction/app-local copy into the
-active catalogue.
+The shipped themes are generated documents: `tools/generate_appearance_themes.py` makes them from the `.srtheme` files
+and `.srwtheme` mirrors the Foundries author, including deliberately light/white-adjacent and silver/metal palettes. The
+folder owns membership; documentation does not pin the editable pack count. A theme's name ends with its material tag
+(`[Glass]`, `[Acrylic]`, `[Frosted]`, `[Mica]` or `[Smoked]`; operator, 8 Nov 2026: one material per theme, the Settings
+window and the cards alike), and its ID holds none, so a theme that changes material stays the chosen one. Source/dev
+reads `<repo-root>/themes`, every Windows frozen/installed flavour `%ProgramData%\SRPSS\themes`; a user's own themes lie
+in `%APPDATA%\SRPSS\themes`. Both installers replace the shipped documents and never empty the folder; frozen runtime
+does not merge the bundled extraction/app-local copy into the active catalogue.
 
 Linux maps the shared curated family to the user's XDG data home through `core/platform_paths.py`. Immutable
 package launchers deploy missing curated data through the Linux deployment owner before product startup, preserving

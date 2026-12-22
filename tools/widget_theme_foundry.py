@@ -60,7 +60,6 @@ from PySide6.QtWidgets import (  # noqa: E402
 )
 
 from ui.settings_theme_spec import Rgba  # noqa: E402
-from ui.widget_theme_catalog import CANONICAL_DEFAULT_WIDGET_THEME_FILENAME  # noqa: E402
 from ui.widget_theme_io import (  # noqa: E402
     WIDGET_THEME_FILE_EXTENSION,
     WidgetThemeFileError,
@@ -100,6 +99,7 @@ from widget_theme_foundry_model import (  # noqa: E402
 )
 
 APP_TITLE = "SRPSS Widget Theme Foundry"
+CANONICAL_DEFAULT_WIDGET_THEME_FILENAME = "Default Dark.srwtheme"
 THEMES_DIR = REPO_ROOT / "themes" / "widgets"
 
 

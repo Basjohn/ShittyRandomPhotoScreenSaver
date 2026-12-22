@@ -3,7 +3,7 @@
   "schema_version": 3,
   "theme_id": "widget:material:forest-lapis",
   "name": "Forest Lapis [Two-Tone]",
-  "linked_settings_theme_id": null,
+  "linked_settings_theme_id": "file:Forest Lapis [Two-Tone] [Mica].srtheme",
   "surface_material": "mica",
   "colors": {
     "card.background": [
@@ -154,7 +154,7 @@
       138,
       159,
       255,
-      215
+      255
     ],
     "widget.gradient.start": [
       14,
@@ -238,7 +238,7 @@
       138,
       159,
       255,
-      215
+      255
     ],
     "media.volume.outline": [
       108,
@@ -256,7 +256,7 @@
       138,
       159,
       255,
-      215
+      255
     ],
     "media.progress.glow": [
       138,
@@ -274,7 +274,7 @@
       138,
       159,
       255,
-      215
+      255
     ],
     "gmail.sender": [
       169,
@@ -322,7 +322,7 @@
       138,
       159,
       255,
-      215
+      255
     ],
     "context.submenu.indicator.border": [
       241,
@@ -334,7 +334,7 @@
       138,
       159,
       255,
-      215
+      255
     ]
   }
 }

@@ -148,6 +148,10 @@ This commit applies retained inputs on one GUI edge. It does not add a coordinat
 change; that presentation gate and native pixel/perception acceptance remain open in L4. Older rung sections below
 record their original acceptance boundaries; this section owns the current Widget theme/card boundary.
 
+**Since 22 Dec 2026** one Appearance Theme replaced the two themes these tables name: read `appearance.selected_id` and
+`.custom` for the two stored selections, `ui/appearance_selection.py` for both selection modules,
+`rederive_active_appearance` for `rederive_active_themes` and `ui/appearance_catalog.py` for both catalogues.
+
 ## 1. Historical dialog semantics
 
 There is no Save, no Apply and no Cancel button. The dialog has a title-bar close `x` (`ui/settings_dialog.py:180`);

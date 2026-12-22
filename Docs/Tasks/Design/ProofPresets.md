@@ -54,7 +54,7 @@ is extended for an admitted Visualizer. Parked examples grant no implementation 
 | [ ] [Probe Room](Mockups.md#extruded-bubble-studies) | Extruded Bubble · N4.d receiver | A small bright source crosses a rough curved reflection during orbit. |
 | [ ] [Facet Atlas](Mockups.md#backdrops) | Sphere · N4.j environment | Strong asymmetric backdrop highlights identify a reversed facet or sliding probe. |
 | [ ] [Night Skyline](Mockups.md#backdrops) | Extruded Spectrum · N4.j environment | Tall sparse bars expose the differences between backdrop, faces and reflection. |
-| [ ] [Crescent Gap](Mockups.md#crescent-gap) | Neon Lake · N4.k shafts | An off-axis source grazes a ridge and disappears behind it. |
+| [~] [Crescent Gap](Mockups.md#crescent-gap) (Preset 8, 22 Dec) | Neon Lake · N4.k shafts | An off-axis source grazes a ridge and disappears behind it. |
 | [ ] [Blue Vault](Mockups.md#extruded-bubble-studies) | Extruded Bubble · N4.k shafts | A narrow opening lights the water at depth as bubbles cross the beam. |
 | [ ] [Violet Storm](Mockups.md#violet-storm) | Neon Lake · N6.6, parked | If admitted, one branching discharge lights the water and terrain with a distinct attack and recovery. |
 

@@ -112,7 +112,7 @@ _VISUALIZER_ROOT = "widgets.spotify_visualizer"
 APPEARANCE_TABLE: dict[str, dict[str, str]] = {
     "widgets.custom_layout": {"version": GEOMETRY, "displays": GEOMETRY},
     "widgets.custom_layout_restore": {"version": DIALOG_READ, "widgets": DIALOG_READ},
-    "widget_theme": {"selected_id": THEME, "keep_synced": THEME, "custom": THEME},
+    "appearance": {"selected_id": THEME, "custom": THEME, "favourites": DIALOG_READ, "conversion": STORE_MARKER},
     "widgets.global": {
         "surface_material": CHROME,
         "border_surface_mode": CHROME,
@@ -153,7 +153,10 @@ def _scene3d_leaves() -> tuple[str, ...]:
 
 #: ``{flat store key: group}`` for keys the store reports unchanged in shape (not a structured root).
 FLAT_APPEARANCE_KEYS: dict[str, str] = {
-    **{f"widget_theme.{leaf}": THEME for leaf in ("selected_id", "keep_synced", "custom")},
+    "appearance.selected_id": THEME,
+    "appearance.custom": THEME,
+    "appearance.favourites": DIALOG_READ,
+    "appearance.conversion": STORE_MARKER,
     "input.widget_glow_on_hover": HUD_INPUT,
     "input.widget_glow_on_click": HUD_INPUT,
     "input.widget_glow_intensity": HUD_INPUT,

@@ -884,12 +884,18 @@ Protect:
 - no second fallback/default authority;
 - lazy Settings hydration cannot masquerade as user edits;
 - a Widget theme close commit updates retained typography, family projections and Visualizer chrome without replacing
-  their owners; direct stored linked selections resolve before dialog catalogue release, no-op metadata skips
-  presentation, and failures reach logged rebuild recovery (`test_settings_live_theme_l4.py`,
+  their owners; a selection written to the store alone resolves before the dialog's catalogue is released, no-op
+  metadata skips presentation, and failures reach logged rebuild recovery (`test_settings_live_theme_l4.py`,
   `test_settings_live_theme_dialog_l4.py`);
 - Settings warms only hidden Display/Transitions; dormant tabs construct on first visit. Only SettingsManager repairs
   the OpenGL-only backend and hardware acceleration, without DisplayTab load/save writes; retain
   `test_settings_dialog.py`, `test_display_tab.py`, and `test_settings_manager.py` as targeted acceptance;
+- one Appearance Theme: one click is one activation, one write and one undo step, and a theme that cannot be drawn never
+  replaces the stored choice (`test_appearance_selection.py`, `test_settings_undo_store_steps.py`); older themes are
+  converted once each, whenever they appear, only after a verified backup, with a failure injected at every step, from
+  every build's theme folder, never over a file its user edited; a missing one is remembered, an odd or locked one holds
+  nothing up, and a start with nothing new opens no theme file
+  (`test_appearance_conversion.py`);
 - descriptor/load/save/default keys remain mutually complete;
 - Window Motion (`test_window_motion_settings.py`): the three `ui.window_motion` keys default from the canonical literal
   (never a named value), a stored value outside the edge set or a non-boolean reads as that default, the keys count as
@@ -927,7 +933,7 @@ Protect:
   and no fallback monolithic QSS may return;
 - Widget Theme semantics stay separate from Settings HWND material/backdrop ownership; while old material-bearing Widget
   Theme profile/SST/QSettings state remains supported, only `core.settings.widget_theme_input_compat` may name that
-  retired runtime-card material schema, and current Widget Theme selection/runtime/file I/O stay schema v3 with only the
+  retired runtime-card material schema, and current Widget Theme runtime/file I/O stay schema v3 with only the
   optional `surface_material` (`tests/test_widget_theme_surface_material.py`).
 - Settings Theme authoring/runtime remains schema v6; supported schema-v5 `.srtheme` files may be named only by the
   explicit file-input compatibility owner, and tests must keep Foundry/current export assertions separate from
@@ -2959,7 +2965,7 @@ process-wide on purpose and already reset between tests.
   `CustomLayoutOverlay.qml`) was still at 0 after a fixed 1.3 s wait in a loaded run (3 of 9 serial runs of
   `test_widgets_tab_current.py` then the victim). The test now waits for the fade state, bounded at 15 s. Not
   reproducible on demand, so no negative control: watch it.
-- **(3) and (7) Widget Theme state:** not reproduced; `_forget_active_widget_theme` (`tests/conftest.py`) resets the
+- **(3) and (7) Widget Theme state:** not reproduced; `_forget_active_theme` (`tests/conftest.py`) resets the
   process-wide active theme after every test, as the product intends one active theme per process.
 - **(6) Context menu after the custom-layout owner:** not reproduced; `_forget_runtime_pointer_suppression` resets the
   pointer guard, which the product holds process-wide on purpose (about 700 ms across a runtime replacement).

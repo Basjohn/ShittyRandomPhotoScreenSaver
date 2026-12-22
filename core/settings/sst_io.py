@@ -28,10 +28,12 @@ from core.settings.resample_filter_input_compat import (
     promote_legacy_display_resample_filter,
 )
 from core.settings.disk_owner import run_file_action
+from core.settings.older_theme_input_compat import (
+    OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT, waiting_themes, with_waiting_themes,
+)
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.transition_retired import strip_retired_transition_settings
 from core.settings.structured_input_compat import normalize_legacy_structured_mapping_shape
-from core.settings.widget_theme_input_compat import promote_legacy_widget_theme_state
 from core.settings.visualizer_migrations import migrate_visualizer_custom_cache, migrate_visualizer_section
 from core.settings.visualizer_presets import (
     normalize_visualizer_custom_snapshot_cache,
@@ -69,7 +71,8 @@ IMPORT_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("misc", "Misc Settings"),
 )
 _DISPLAY_ROOTS = frozenset({"display", "input", "accessibility", "timing", "scene3d"})
-_THEME_UI_KEYS = frozenset({"settings_theme_selection", "settings_borderless"})
+# The older theme pair counts as the Theme Choice too: an older snapshot's becomes one (ui/appearance_transport.py).
+_THEME_UI_KEYS = frozenset({*OLDER_SETTINGS_KEYS, "settings_borderless"})
 # Where widgets sit, not how they look or behave: per-widget placement fields,
 # per-display clock faces, CUSTOM layouts and the numbered layout slots.
 _GEOMETRY_WIDGET_SECTIONS = frozenset({"custom_layout", "custom_layout_restore", "layout_slots", "monitor_bindings"})
@@ -90,7 +93,7 @@ def _split_by_category(root: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
             parts["display"][section] = deepcopy(value)
         elif section == "transitions":
             parts["transitions"][section] = deepcopy(value)
-        elif section == "widget_theme":
+        elif section in ("appearance", OLDER_WIDGET_ROOT):
             parts["theme"][section] = deepcopy(value)
         elif section == "visualizer_custom_presets":
             parts["widgets"][section] = deepcopy(value)
@@ -221,6 +224,7 @@ def _project_import_state(
                     normalize_visualizer_custom_snapshot_cache(existing_cache)
                 )
     previous_widgets = deepcopy(state.get("widgets", {}))
+    older_themes = {} if merge else waiting_themes(mgr._settings.value)
 
     for section_key, section_value in normalized_root.items():
         section_key = str(section_key)
@@ -274,12 +278,15 @@ def _project_import_state(
             state["visualizer_custom_presets"] = incoming_cache
             continue
 
+        if section_key == "appearance":
+            # Whole values, ready to store (``incoming_snapshot``): a working copy is one document, never two merged.
+            state["appearance"] = {**(state.get("appearance") or {}), **section_value}
+            continue
+
         if section_key in STRUCTURED_SETTINGS_ROOTS:
             if not isinstance(section_value, Mapping):
                 raise TypeError(f"{section_key} SST section must be a mapping")
             normalized, _ = normalize_legacy_structured_mapping_shape(section_value)
-            if section_key == "widget_theme":
-                normalized, _ = promote_legacy_widget_theme_state(normalized)
             incoming = _coerce_nested_import_mapping(mgr, section_key, normalized)
             existing = state.get(section_key, {})
             if merge and isinstance(existing, Mapping):
@@ -348,6 +355,7 @@ def _project_import_state(
         from core.settings.display_selection import SELECTION_KEY, BINDINGS_KEY, selection_bindings
         from core.settings.monitor_routes import current_screen_identities
         state[BINDINGS_KEY] = selection_bindings(state.get(SELECTION_KEY), {}, current_screen_identities())
+    state.update(deepcopy(with_waiting_themes(state.get, older_themes)))
     return state
 
 
@@ -418,6 +426,8 @@ def export_to_sst(mgr: "SettingsManager", path: str) -> bool:
 
             snapshot = _strip_steam_secrets_from_snapshot(snapshot)
 
+        from ui.appearance_transport import outgoing_snapshot
+        snapshot = outgoing_snapshot(mgr, snapshot)
         app_name = mgr.get_application_name()
 
         payload: Dict[str, Any] = {
@@ -499,6 +509,8 @@ def import_from_sst(mgr: "SettingsManager", path: str, merge: bool = True, categ
         merge = True
 
     try:
+        from ui.appearance_transport import incoming_snapshot
+        normalized_root = incoming_snapshot(mgr, normalized_root, write=True)
         with mgr._lock:
             projected = _project_import_state(mgr, normalized_root, merge=merge)
             with mgr._settings.change_set():
@@ -546,9 +558,9 @@ def preview_import_from_sst(mgr: "SettingsManager", path: str, merge: bool = Tru
     stripped_root = _strip_steam_secrets_from_snapshot(root)
     normalized_root = normalize_sst_snapshot(stripped_root)
 
-    diffs: Dict[str, Any] = {}
-
     try:
+        from ui.appearance_transport import incoming_snapshot
+        normalized_root = incoming_snapshot(mgr, normalized_root, write=False)
         with mgr._lock:
             old_state = _current_store_state(mgr)
             new_state = _project_import_state(mgr, normalized_root, merge=merge)

@@ -31,8 +31,8 @@ def _flag_off():
 
 
 def _themes():
-    from ui.settings_theme_catalog import build_settings_theme_catalog
-    entries = [e.theme for e in build_settings_theme_catalog(ROOT / "themes").entries]
+    from tools.shipped_themes import shipped_themes
+    entries = [DEFAULT_DARK_SETTINGS_THEME, *(e.theme for e in shipped_themes(ROOT / "themes"))]
     assert len(entries) >= 3
     return entries
 
@@ -224,8 +224,7 @@ def test_the_two_borderless_buttons_are_one_shared_two_line_treatment(tmp_path):
             assert button.height() > button.fontMetrics().height() * 1.8      # room for both lines, laid out
         assert pair[0].lines()[0] == pair[1].lines()[0] and pair[0].lines()[1] != pair[1].lines()[1]
         assert pair[0].styleSheet() == pair[1].styleSheet() != ""
-        assert themes._page_stack.widget(0).isAncestorOf(pair[0])
-        assert themes._page_stack.widget(1).isAncestorOf(pair[1])
+        assert all(themes.isAncestorOf(button) for button in pair)
     finally:
         _close_dialog(manager, dialog)
 
@@ -258,12 +257,10 @@ def test_the_two_line_label_paints_both_lines_in_every_state_and_the_row_is_one_
         for _ in range(6):
             QCoreApplication.processEvents()
         themes = dialog.themes_tab
-        for button, link, filt in ((themes.borderless_settings_btn, themes.settings_keep_synced, themes.settings_theme_filter),
-                                   (themes.borderless_btn, themes.widget_keep_synced, themes.widget_theme_filter)):
-            themes._select_page(0 if button is themes.borderless_settings_btn else 1)
-            QCoreApplication.processEvents()
-            # One band: the Linked button, the two-line button and the filter share one height.
-            assert link.height() == button.height() == filt.height()
+        for button in (themes.borderless_settings_btn, themes.borderless_btn):
+            # One band: the two buttons and the filter share one height and one line.
+            assert button.height() == themes.theme_filter.height()
+            assert button.y() == themes.theme_filter.y()
             # The label is painted by the button itself: no child that could take a click.
             assert not [c for c in button.children() if c.isWidgetType()]
             for state in ("resting", "checked", "disabled"):

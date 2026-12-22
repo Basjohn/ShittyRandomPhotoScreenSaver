@@ -143,6 +143,11 @@ class WidgetThemeSpec:
         if self.values is not DEFAULT_WIDGET_VALUES or material != DEFAULT_WIDGET_VALUES["card.material"]:
             object.__setattr__(self, "values", MappingProxyType({**self.values, "card.material": material}))
 
+    def draws_like(self, other: "WidgetThemeSpec") -> bool:
+        """Whether both draw the same scene: IDs, names and links draw nothing, and ``values`` holds the material."""
+
+        return self is other or (self.colors == other.colors and self.values == other.values)
+
     def value(self, role: str) -> Any:
         """One resolved role that is not a colour (``media.card.corners``)."""
 

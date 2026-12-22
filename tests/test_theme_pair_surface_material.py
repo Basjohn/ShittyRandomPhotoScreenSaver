@@ -2,16 +2,17 @@
 
 Operator (7 Nov 2026): "[Glass]" and "[Acrylic]" themes give Glass and Acrylic cards. The
 Settings theme's ``backdrop.mode`` is projected once, by ``widget_counterpart_for_settings_theme``,
-into its linked Widget mirror's ``surface_material``; the runtime reads only the mirror
-(Docs/Architecture/Card_Surface_Materials.md section 4).
+into its linked Widget mirror's ``surface_material``, which the pair's one document carries as its
+``card.material`` role; the runtime reads only that (Docs/Architecture/Card_Surface_Materials.md section 4).
 
 What these bars protect:
 - every linked pair in the shipped catalogue: the counterpart authority and the shipped mirror
   file both carry the projection of that Settings theme's own ``backdrop.mode``;
 - the fill that put it there adds that one key and nothing else (authored colour roles in the
-  hand-edited mirrors survive), leaves the unlinked material themes alone, and is idempotent;
-- end to end on the binder: a linked pair resolved under Keep Synced, made active, gives a card
-  on Theme/Inherit that material; Style Overrides still beat it.
+  hand-edited mirrors survive), leaves a theme without a partner alone, and is idempotent;
+- every shipped Widget theme has its Settings partner, and the pack is refused without it;
+- end to end on the binder: a shipped theme, made active, gives a card on Theme/Inherit its
+  material; Style Overrides still beat it.
 
 Themes are authored content: expected materials are derived from each Settings theme file,
 never pinned. The only fixed table is the operator's projection rule itself.
@@ -102,8 +103,12 @@ def test_the_fill_adds_one_key_keeps_authored_roles_and_skips_unlinked_themes(tm
         pytest.skip("optional generated mirrors are absent from this source bundle")
     root = tmp_path / "themes"
     shutil.copytree(THEMES, root)
+    source = next(path for path, _theme in _linked_mirrors().values())
+    alone = json.loads(source.read_text(encoding="utf-8")) | {"theme_id": "widget:alone", "linked_settings_theme_id": None}
+    alone.pop("surface_material", None)
+    (root / "widgets" / "Alone.srwtheme").write_text(json.dumps(alone, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     # Undo the fill on the copy: strip the key from every linked mirror.
-    shipped = {path.name: path.read_text(encoding="utf-8") for path in WIDGETS.glob("*.srwtheme")}
+    shipped = {path.name: path.read_text(encoding="utf-8") for path in (root / "widgets").glob("*.srwtheme")}
     stripped = []
     for path in (root / "widgets").glob("*.srwtheme"):
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -118,7 +123,7 @@ def test_the_fill_adds_one_key_keeps_authored_roles_and_skips_unlinked_themes(tm
     assert sorted(path.name for path in changed) == sorted(stripped)
     for name, text in shipped.items():
         # Byte-identical to the shipped pack: authored colours, names, ids and the
-        # unlinked material themes are untouched; only the one key came back.
+        # theme without a partner are untouched; only the one key came back.
         assert (root / "widgets" / name).read_text(encoding="utf-8") == text, name
     assert fill_widget_theme_mirror_materials(root) == ()          # idempotent
 
@@ -141,101 +146,70 @@ def _clock_card_material(qt_app, widgets_config: dict) -> str:
         qt_app.processEvents()
 
 
-@pytest.mark.parametrize("pair", ["canonical default", "glass", "acrylic"])
-def test_a_synced_pair_gives_the_card_its_material_through_the_binder(qt_app, pair) -> None:
+def _shipped_documents():
+    from tools.shipped_themes import shipped_themes
+
+    return [shipped.document for shipped in shipped_themes(THEMES)]
+
+
+@pytest.mark.parametrize("subject", ["canonical default", "glass", "acrylic"])
+def test_a_theme_gives_the_card_its_material_through_the_binder(qt_app, subject) -> None:
     from core.settings.default_contract import require_canonical_default
-    from ui.widget_theme_active import reset_active_widget_theme, set_active_widget_theme
-    from ui.widget_theme_catalog import build_widget_theme_catalog
-    from ui.widget_theme_runtime import WidgetThemeState
-    from ui.widget_theme_selection import resolve_widget_theme_state
-    from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME_ID
+    from ui.appearance_active import activate_appearance
 
-    if not WIDGETS.is_dir():
-        pytest.skip("optional generated mirrors are absent from this source bundle")
-    settings_id = (str(require_canonical_default("ui.settings_theme_selection"))
-                   if pair == "canonical default" else _first_pair_with_mode(pair))
-    settings_spec = _settings_themes()[settings_id]
-    expected = _PAIR_MATERIAL[settings_spec.backdrop.mode]
+    default_id = require_canonical_default("appearance.selected_id")
+    theme = next((document for document in _shipped_documents()
+                  if (document.theme_id == default_id if subject == "canonical default"
+                      else document.settings.backdrop.mode == subject)), None)
+    if theme is None:
+        pytest.skip(f"the shipped catalogue has no {subject} theme")
+    expected = _PAIR_MATERIAL[theme.settings.backdrop.mode]
     if expected is None:
-        pytest.skip(f"{settings_id} names no backdrop material")
-
-    # Keep Synced on, with a stored selection that is NOT the mirror: the link decides.
-    state = WidgetThemeState(selected_id=DEFAULT_DARK_WIDGET_THEME_ID, keep_synced=True, custom_payload=None)
-    resolved = resolve_widget_theme_state(
-        state, catalog=build_widget_theme_catalog(WIDGETS), settings_theme_id=settings_id,
-    )
-    assert resolved.theme.linked_settings_theme_id == settings_id and not resolved.used_fallback
-    set_active_widget_theme(resolved.theme)
-    try:
-        on_theme = {"global": {"surface_material": "theme"}, "clock": {"surface_material": "inherit"}}
-        assert _clock_card_material(qt_app, on_theme) == expected
-        # Style Overrides still win over the theme when not set to Theme.
-        overrides = [material for material in ("normal", "smoked") if material != expected]
-        assert _clock_card_material(qt_app, {"global": {"surface_material": overrides[0]},
-                                             "clock": {"surface_material": "inherit"}}) == overrides[0]
-        assert _clock_card_material(qt_app, {"global": {"surface_material": "theme"},
-                                             "clock": {"surface_material": overrides[-1]}}) == overrides[-1]
-    finally:
-        reset_active_widget_theme()
+        pytest.skip(f"{theme.name} names no material")
+    activate_appearance(theme)
+    on_theme = {"global": {"surface_material": "theme"}, "clock": {"surface_material": "inherit"}}
+    assert _clock_card_material(qt_app, on_theme) == expected
+    # Style Overrides still win over the theme when not set to Theme.
+    overrides = [material for material in ("normal", "smoked") if material != expected]
+    assert _clock_card_material(qt_app, {"global": {"surface_material": overrides[0]},
+                                         "clock": {"surface_material": "inherit"}}) == overrides[0]
+    assert _clock_card_material(qt_app, {"global": {"surface_material": "theme"},
+                                         "clock": {"surface_material": overrides[-1]}}) == overrides[-1]
 
 
-def test_the_themes_tab_shows_a_widget_themes_material_on_its_label(qt_app, tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("cards", ["glass", "smoked", None])
+def test_a_theme_whose_window_and_cards_differ_keeps_a_material_for_each(cards) -> None:
+    """A profile that had two themes apart gets a document with a window from the one and cards from the other; the
+    filter finds it by either material."""
     from dataclasses import replace
 
-    from PySide6.QtCore import Qt
-
-    from core.settings import SettingsManager
     from rendering.quick.widgets.surface_material import SURFACE_MATERIAL_LABELS
-    from ui.settings_theme_catalog import (
-        BUILTIN_DEFAULT_THEME_ID, SettingsThemeCatalog, SettingsThemeCatalogEntry,
-    )
-    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
-    from ui.tabs.themes_tab import ThemesTab
-    from ui.widget_theme_catalog import WidgetThemeCatalog, WidgetThemeCatalogEntry
+    from ui.appearance_projection import appearance_from_projections, project_appearance
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
+    from ui.theme_semantics import theme_filter_terms
     from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
 
-    settings_catalog = SettingsThemeCatalog((SettingsThemeCatalogEntry(
-        BUILTIN_DEFAULT_THEME_ID, "Default", DEFAULT_DARK_SETTINGS_THEME, None, is_builtin=True),), ())
-    themes = {"plain": None, "tinted": "glass"}
-    widget_catalog = WidgetThemeCatalog((
-        WidgetThemeCatalogEntry(DEFAULT_DARK_WIDGET_THEME.theme_id, "Default", DEFAULT_DARK_WIDGET_THEME, None,
-                                is_builtin=True),
-        *(WidgetThemeCatalogEntry(identity, identity.title(),
-                                  replace(DEFAULT_DARK_WIDGET_THEME, theme_id=identity, name=identity.title(),
-                                          surface_material=material), None, is_builtin=False)
-          for identity, material in themes.items()),
-    ), ())
-    monkeypatch.setattr("ui.tabs.themes_tab.get_current_widget_theme_catalog", lambda: widget_catalog)
-    manager = SettingsManager(application="ThemePairMaterialTest", storage_base_dir=tmp_path / "profile")
-    manager.set("ui.settings_theme_selection", BUILTIN_DEFAULT_THEME_ID)
-    page = ThemesTab(manager, catalog=settings_catalog)
-    try:
-        view = page.widget_theme_list
-        labels = {view.item(row).data(Qt.ItemDataRole.UserRole): view.item(row).text() for row in range(view.count())}
-        assert labels["plain"] == "Plain"
-        assert labels["tinted"].startswith("Tinted") and SURFACE_MATERIAL_LABELS["glass"] in labels["tinted"]
-    finally:
-        page.deleteLater()
-        assert manager.flush(timeout=5)
+    window = replace(DEFAULT_DARK_SETTINGS_THEME, backdrop=NativeBackdropStyle("mica", Rgba(20, 30, 40, 216)))
+    document = appearance_from_projections(window, replace(DEFAULT_DARK_WIDGET_THEME, surface_material=cards),
+                                           theme_id="user:mixed", name="Mixed")
+    assert document.settings.backdrop.mode == "mica"
+    assert project_appearance(document)[1].surface_material == cards
+    assert set(theme_filter_terms(document).materials) == {
+        SURFACE_MATERIAL_LABELS[name] for name in ("mica", cards or "normal")}
 
 
-def test_unlinked_material_themes_keep_their_own_material_independently() -> None:
-    from ui.widget_theme_catalog import build_widget_theme_catalog
-    from ui.widget_theme_io import load_widget_theme_file
-    from ui.widget_theme_runtime import WidgetThemeState
-    from ui.widget_theme_selection import resolve_widget_theme_state
+def test_every_shipped_theme_has_both_its_own_halves(tmp_path) -> None:
+    from tools.generate_appearance_themes import PackFault, pack_files
 
-    if not WIDGETS.is_dir():
-        pytest.skip("optional generated mirrors are absent from this source bundle")
-    catalog = build_widget_theme_catalog(WIDGETS)
-    unlinked = [theme for theme in (load_widget_theme_file(path) for path in sorted(WIDGETS.glob("*.srwtheme")))
-                if theme.linked_settings_theme_id is None and theme.surface_material is not None]
-    assert unlinked
-    settings_id = next(iter(_settings_themes()))
-    for theme in unlinked:
-        independent = resolve_widget_theme_state(
-            WidgetThemeState(selected_id=theme.theme_id, keep_synced=False, custom_payload=None),
-            catalog=catalog, settings_theme_id=settings_id,
-        )
-        assert independent.theme == theme
-        assert independent.theme.surface_material == theme.surface_material
+    root = tmp_path / "themes"
+    shutil.copytree(THEMES, root)
+    assert pack_files(root)
+    settings_id, (mirror, _theme) = next(iter(_linked_mirrors().items()))
+    for orphaned in (mirror.name, settings_id.removeprefix("file:")):
+        lost, partner = root / settings_id.removeprefix("file:"), root / "widgets" / mirror.name
+        gone = partner if orphaned == mirror.name else lost
+        kept = gone.read_bytes()
+        gone.unlink()
+        with pytest.raises(PackFault):
+            pack_files(root)
+        gone.write_bytes(kept)
