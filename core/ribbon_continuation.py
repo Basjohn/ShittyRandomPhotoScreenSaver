@@ -44,6 +44,8 @@ def continued_values(knots, xs, before):
 # exactly when the ring admits/evicts: the anchors' segments never involve an admitted or evicted knot, and the jets
 # are evaluated on the C2 spline itself, so the continuation is continuous in time. Beyond them the same C2 extension.
 ANCHOR_INSET = 2
+#: The most knots ``reaching`` adds at one end: a view far wider than any card, at the closest knots there are.
+MAX_REACH = 512
 
 
 def anchors(knots, phase):
@@ -98,6 +100,29 @@ def cloth_points(axial, values, xs):
     square=u*u
     weights=np.array((np.ones_like(u),u,square,square*u)).T@_POWER_FORM
     return (weights[:,None]@values)[:,0]
+
+
+def reaching(knots, phase, low, high):
+    """The history with knots of its drawn continuation added at either end, as far as [low, high] asks: what is placed
+    along the knots (Waveform's Bead) then stays on the ribbon where it is drawn past its own history."""
+    if len(knots) < 2*ANCHOR_INSET+2:
+        return knots
+    parts=[knots]
+    for before in (True,False):
+        i=ANCHOR_INSET if before else len(knots)-1-ANCHOR_INSET
+        edge,step=float(knots[i,0,0]),float(knots[i+1,0,0]-knots[i,0,0] if before else knots[i,0,0]-knots[i-1,0,0])
+        gap=edge-low if before else high-edge
+        if not (gap > 0. and step > 0.):
+            continue
+        count=min(int(np.ceil(gap/step))+ANCHOR_INSET+1,MAX_REACH)
+        xs=edge+(-1. if before else 1.)*step*np.arange(count+1)
+        values=anchored_values(knots,xs,phase,before)
+        # A B-spline passes its controls by a sixth of their second difference: take that off, so it meets the curve.
+        values[1:-1,:2]-=(values[2:,:2]-2.*values[1:-1,:2]+values[:-2,:2])/6.
+        added=np.repeat(knots[i:i+1],count,axis=0)
+        added[:,0,0],added[:,0,1:4],added[:,1,1]=xs[1:],values[1:,:3],values[1:,3]
+        parts=[added[::-1],parts[0][i:]] if before else [*parts[:-1],parts[-1][:len(parts[-1])-ANCHOR_INSET],added]
+    return np.concatenate(parts) if len(parts) > 1 else knots
 
 
 def _spline_jet(knots, xs):

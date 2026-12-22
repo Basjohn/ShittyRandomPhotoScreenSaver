@@ -39,6 +39,7 @@
         "waveform_ribbon_bead_idle_speed": 3.6,
         "waveform_ribbon_bead_match_colour": true,
         "waveform_ribbon_bead_path": "Shuffle",
+        "waveform_ribbon_bead_direction": "Head To Tail",
         "waveform_ribbon_bead_size": 0.45,
         "waveform_ribbon_bead_speed": 6.0,
         "waveform_ribbon_bead_speed_reactivity": 0.5,

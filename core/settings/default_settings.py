@@ -991,6 +991,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'waveform_ribbon_attack': 0.045,
                                     'waveform_ribbon_bead_enabled': False,
                                     'waveform_ribbon_bead_path': 'Shuffle',
+                                    'waveform_ribbon_bead_direction': 'Head To Tail',
                                     'waveform_ribbon_bead_size': 0.45,
                                     'waveform_ribbon_bead_breathing': False,
                                     'waveform_ribbon_bead_breathing_amount': 1.0,

@@ -45,7 +45,7 @@ def beating(model, seconds=8., every=.25):
     return np.asarray(seen)
 
 
-@pytest.mark.parametrize('direction', ('Head To Tail', 'Tail To Head', 'Centre Out'))
+@pytest.mark.parametrize('direction', ('Head To Tail', 'Tail To Head', 'Centre Out', 'Centre In'))
 @pytest.mark.parametrize('count', (1, 2, 3))
 def test_no_more_pulses_than_pulse_count_are_in_view(count, direction):
     seen = beating(model_for(count=count, direction=direction))
@@ -60,6 +60,29 @@ def test_a_centre_out_pair_is_one_pulse():
     reach = .5*p.width+p.falloff
     shown = [band for band in model._bands if band[3] >= dyn.BAND_PRESENT and abs(band[0])-reach <= SPAN[1]]
     assert len(shown) == 2 and shown[0][4] == shown[1][4] and shown[0][1] == -shown[1][1]   # one launch, one each way
+
+
+@pytest.mark.parametrize('direction, inward', (('Centre In', True), ('Centre Out', False)))
+def test_a_centre_in_pair_comes_from_both_ends_and_passes_through_itself(direction, inward):
+    model = model_for(count=1, direction=direction)
+    model.advance(DT, bands=(.6, .5, .4), intensity=.75, presence=1., hit=1.)
+    born = sorted((band[0], band[1]) for band in model._bands)
+    assert (len(born) == 2 and born[0][0] < SPAN[0] and born[1][0] > SPAN[1]) is inward   # just beyond both edges
+    if not inward:
+        return                                        # the control: Centre Out starts in the middle
+    assert [sign for _, sign in born] == [1., -1.]    # each toward the other
+    gaps, light = [], []
+    for _ in range(round(2.*SPAN[1]/model.controls.pulse.speed/DT)):
+        model.advance(DT, bands=(0., 0., 0.), intensity=.3, presence=1., hit=0.)
+        pair = [band for band in model._bands if band[4] == model._bands[0][4]]
+        if len(pair) == 2:
+            rightward, leftward = sorted(pair, key=lambda band: -band[1])
+            gaps.append(leftward[0]-rightward[0])
+            light.append(float(model._band_light.max()))
+    assert gaps[0] > 0. > gaps[-1]                    # they crossed
+    meeting = int(np.argmin(np.abs(gaps)))
+    assert light[meeting] <= max(light)+1e-9 and light[meeting] > 0.   # neither stops nor piles up where they meet
+    assert np.ptp(np.diff(gaps)) < 1e-6               # at one steady pace
 
 
 def test_a_pulse_that_has_left_the_view_frees_its_place():

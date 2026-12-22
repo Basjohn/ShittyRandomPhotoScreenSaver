@@ -4,10 +4,12 @@ The logical owner of where every bead is. ``WaveformDynamics`` steps it on the s
 just published, so a bead always sits on the cloth drawn that frame. All positions are on the history axis (the head at
 +x, travelling toward -x): Travel Direction mirrors the beads at the world boundary exactly as it mirrors the ribbons.
 
-A slot is one travelling bead with its echoes. Wn and Shuffle use one slot, All one per ribbon. Each tick a slot is
-carried with the cloth (the stream's speed) and then runs along its ribbon's own curve by arc length at Bead Speed, so
-it keeps an even pace over steep waves and never slips back against the cloth. Its echoes sit at equal arc lengths
-behind it. A pass starts beyond the camera's visible entry edge and ends once the last echo has left the other edge.
+A slot is one travelling bead with its echoes, or a pair of them (Bead Direction's two Centre ways). Wn and Shuffle use
+one slot, All one per ribbon. Each tick a bead is carried with the cloth (the stream's speed) and then runs along its
+ribbon's own curve by arc length at Bead Speed, so it keeps an even pace over steep waves and never slips back against
+the cloth; one that runs toward the head goes against the stream by as much, so a pair keeps one pace and meets in the
+middle. Its echoes sit at equal arc lengths behind it. A pass starts beyond the camera's visible entry edge, or in the
+middle for Centre Out, and ends once the last echo has left the other edge; a pair starts together, on one ribbon.
 
 Everything fades, nothing pops: a new pass, another ribbon, a lower Ribbon Count, the switch and idling all ease a share
 of the bead's light and size. The music drives are memoryless functions of the current level on the fixed real-music
@@ -30,13 +32,16 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from core.ribbon_continuation import ANCHOR_INSET, _prepare_jet, cloth_points
+from core.ribbon_continuation import ANCHOR_INSET, _prepare_jet, cloth_points, reaching
 from core.ribbon_packet import KNOT_ROWS
 from core.waveform_ribbon_authoring import RIBBON_CAPACITY
+from core.waveform_ribbon_scene import TRAVEL_WAYS
 
 PATHS = ('Shuffle', 'W1', 'W2', 'W3', 'W4', 'All')
 MAX_ECHOES = 12
-CAPACITY = RIBBON_CAPACITY * (1 + MAX_ECHOES)
+#: Each way's beads: (where it starts, as a share of the view from its middle; which way along the history axis).
+WAYS = dict(zip(TRAVEL_WAYS, (((1., -1.),), ((-1., 1.),), ((0., -1.), (0., 1.)), ((1., -1.), (-1., 1.)))))
+CAPACITY = RIBBON_CAPACITY * 2 * (1 + MAX_ECHOES)
 STRIDE = 12
 PAYLOAD_BYTES = CAPACITY * STRIDE * 4
 
@@ -91,10 +96,13 @@ class BeadControls:
     idle: bool = True
     idle_speed: float = 3.6         # an idle bead's ``speed``; read while ``idle`` is on
     breathing: float = 0.           # 0 (steady), 1 (the whole of ``BREATH``), up to ``MOST_BREATHING``
+    direction: str = TRAVEL_WAYS[0]
 
     def __post_init__(self):
         if self.path not in PATHS:
             raise ValueError('Unknown bead path: ' + str(self.path))
+        if self.direction not in WAYS:
+            raise ValueError('Unknown bead direction: ' + str(self.direction))
         if not isinstance(self.echoes, int) or not 0 <= self.echoes <= MAX_ECHOES:
             raise ValueError(f'Bead echoes must be a whole number from 0 to {MAX_ECHOES}')
         if not all(math.isfinite(v) and v >= 0. for v in (self.size, self.speed, self.speed_reactivity,
@@ -136,18 +144,19 @@ def _smooth(value):
 class _Ribbon:
     """One published ribbon's knots on the history axis, its arc length and its colours."""
 
-    def __init__(self, path, origin):
+    def __init__(self, path, origin, low, high):
         count, start, capacity = int(path[0, 0]), int(path[1, 1]), int(path[1, 2])
         knots, end = path[4:].reshape(-1, KNOT_ROWS, 4), start + count
         self.path, self.origin = path, origin
-        self.knots = knots[start:end] if end <= capacity else np.concatenate((knots[start:capacity], knots[:end - capacity]))
+        knots = knots[start:end] if end <= capacity else np.concatenate((knots[start:capacity], knots[:end - capacity]))
+        # To both ends of the view: past its history a ribbon is drawn on by its continuation, and a bead rides that too.
+        self.knots = reaching(knots, float(path[1, 3]), low - origin[0], high - origin[0])
         points = self.knots[:, 0, :3].astype(float)
         self.x = points[:, 0] + origin[0]
         steps = np.diff(points, axis=0)
         self.length = np.concatenate(((0.,), np.cumsum(np.sqrt(np.einsum('ij,ij->i', steps, steps)))))
         self.share = float(path[2, 3])            # the ribbon's own count and direction fade
         self.roll = float(path[1, 0])
-        # The drawn history (its continuation beyond is an extension, not cloth that travels).
         self.first, self.last = float(self.x[ANCHOR_INSET]), float(self.x[-ANCHOR_INSET - 1])
 
     def at(self, x):
@@ -177,7 +186,8 @@ class _Ribbon:
 
 class WaveformBeads:
     def __init__(self):
-        self.slots = [None] * RIBBON_CAPACITY     # each: [ribbon, x, share, glow drive]
+        self.slots = [None] * RIBBON_CAPACITY     # each: [ribbon, travellers, share, direction],
+        # a traveller: [x, way, where it was born in the view or None, glow drive]
         self.on = self.awake = self.pace = self.breathing = 0.
         self.breath = .5
         self.idling = None                        # how far Bead While Idle is on, faded when switched
@@ -228,8 +238,22 @@ class WaveformBeads:
 
         def curve(index):
             if index not in curves:
-                curves[index] = _Ribbon(data[index], origin)
+                curves[index] = _Ribbon(data[index], origin, low - 2. * END_FADE, high + 2. * END_FADE)
             return curves[index]
+
+        def start(ribbon, direction, along):
+            """A pass's travellers; ``along``: how far into it they already are (a share of the view)."""
+            beads = []
+            for place, way in WAYS[direction]:
+                born = middle if place == 0. else None
+                x = middle if place == 0. else min(high, ribbon.last) if place > 0. else max(low, ribbon.first)
+                end = high if way > 0. else low
+                beads.append([x + along * (end - x), way, born, 0.])
+            return beads
+
+        def gone(ribbon, way, here, train):
+            tail = float(ribbon.places(here - way * train))
+            return tail < max(low, ribbon.first) if way < 0. else tail > min(high, ribbon.last)
 
         for index in range(RIBBON_CAPACITY):
             wanted = self._wanted(c.path, index, shown)
@@ -238,49 +262,67 @@ class WaveformBeads:
                 if wanted is None:
                     continue
                 owner = self._shuffled(snapshot, shown, None) if wanted == 'any' else wanted
-                first = min(high, curve(owner).last)
-                slot = self.slots[index] = [owner, first - STAGGER[index] * (first - low), 0., 0.]
-            stays = wanted is not None and (slot[0] < shown if wanted == 'any' else slot[0] == wanted)
+                slot = self.slots[index] = [owner, start(curve(owner), c.direction, STAGGER[index]), 0., c.direction]
+            stays = (wanted is not None and slot[3] == c.direction
+                     and (slot[0] < shown if wanted == 'any' else slot[0] == wanted))
             slot[2] = ease(slot[2], 1. if stays else 0., dt, FADE, FADE)
             if not stays and slot[2] < .02:
                 if wanted is None:
                     self.slots[index] = None
                     continue
-                # Another ribbon takes the bead where it was; it fades back in there.
-                slot[0], slot[2] = (self._shuffled(snapshot, shown, slot[0]) if wanted == 'any' else wanted), 0.
+                # Another ribbon takes the bead where it was; it fades back in there. Another direction starts a pass.
+                if slot[3] != c.direction:
+                    slot[1], slot[3] = start(curve(slot[0]), c.direction, STAGGER[index]), c.direction
+                if wanted != 'any' or slot[0] >= shown:
+                    slot[0] = self._shuffled(snapshot, shown, slot[0]) if wanted == 'any' else wanted
+                slot[2] = 0.
             ribbon = curve(slot[0])
-            # Carried with the cloth, then ahead of it along its own curve.
-            slot[1] -= stream * dt
-            here = ribbon.at(slot[1]) - speed * dt
             # While idle no echo shows, so the next pass does not wait for them.
-            tail = here + (c.echoes if _smooth(1.6 * awake) > .01 else 0) * spacing
-            if float(ribbon.places(tail)) < max(low, ribbon.first):
+            train = (c.echoes if _smooth(1.6 * awake) > .01 else 0) * spacing
+            heres = [self._run(ribbon, bead, stream * dt, speed * dt) for bead in slot[1]]
+            if all(gone(ribbon, bead[1], here, train) for bead, here in zip(slot[1], heres)):
                 self.serial += 1
                 if c.path == 'Shuffle':
                     slot[0] = self._shuffled(snapshot, shown, slot[0])
                     ribbon = curve(slot[0])
-                slot[1], slot[2] = min(high, ribbon.last), 0.
-                here = ribbon.at(slot[1])
+                drives = [bead[3] for bead in slot[1]]
+                slot[1], slot[2] = start(ribbon, slot[3], 0.), 0.
+                for bead, drive in zip(slot[1], drives):
+                    bead[3] = drive
+                heres = [ribbon.at(bead[0]) for bead in slot[1]]
             else:
-                slot[1] = float(ribbon.places(here))
-            slot[3] = ease(slot[3], activity(power, hit, float(swell(slot[1]))), dt, GLOW_ATTACK, GLOW_DECAY)
-            order = np.arange(c.echoes + 1)
-            xs = ribbon.places(here + order * spacing)
-            fade = _smooth((xs - ribbon.first) / END_FADE) * _smooth((ribbon.last - xs) / END_FADE)
-            light = self.on * slot[2] * ribbon.share * fade
+                for bead, here in zip(slot[1], heres):
+                    bead[0] = float(ribbon.places(here))
             # Idle is one small bead: its echoes wait for music, and so does the bead itself with Bead While Idle off.
             music, resting = float(_smooth(1.6 * awake)), IDLE_LIGHT + (1. - IDLE_LIGHT) * awake
-            light[:1] *= self.idling * resting + (1. - self.idling) * music
-            light[1:] *= (self.idling * resting + (1. - self.idling)) * music
-            seen = np.flatnonzero((light > .002) & (xs < high + radius))
-            if not len(seen):
-                continue
-            xs, order, light = xs[seen], order[seen], light[seen]
-            prepared.append(_prepare_jet(ribbon.near(xs), xs - origin[0]))
-            placed.append((ribbon, xs, order, light, slot[3]))
+            for bead, here in zip(slot[1], heres):
+                bead[3] = ease(bead[3], activity(power, hit, float(swell(bead[0]))), dt, GLOW_ATTACK, GLOW_DECAY)
+                way, born = bead[1], bead[2]
+                order = np.arange(c.echoes + 1)
+                xs = ribbon.places(here - way * order * spacing)
+                fade = _smooth((xs - ribbon.first) / END_FADE) * _smooth((ribbon.last - xs) / END_FADE)
+                if born is not None:       # born in the middle of the view: it, and each echo after it, comes up there
+                    fade = fade * _smooth(way * (xs - born) / END_FADE)
+                light = self.on * slot[2] * ribbon.share * fade
+                light[:1] *= self.idling * resting + (1. - self.idling) * music
+                light[1:] *= (self.idling * resting + (1. - self.idling)) * music
+                entered = xs < high + radius if way < 0. else xs > low - radius
+                seen = np.flatnonzero((light > .002) & entered)
+                if not len(seen):
+                    continue
+                seen = seen[::int(-way)]   # in the order of the history axis
+                xs, order, light = xs[seen], order[seen], light[seen]
+                prepared.append(_prepare_jet(ribbon.near(xs), xs - origin[0]))
+                placed.append((ribbon, xs, order, light, bead[3]))
         if placed:
             self._pack(placed, prepared, origin, radius, awake, taper(c.echoes))
         return True
+
+    @staticmethod
+    def _run(ribbon, bead, carried, run):
+        """The arc length a traveller reaches: carried with the cloth (against it, toward the head), then along its curve."""
+        bead[0] += bead[1] * carried
+        return ribbon.at(bead[0]) + bead[1] * run
 
     @staticmethod
     def _wanted(path, index, shown):

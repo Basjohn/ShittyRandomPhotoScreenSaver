@@ -1,8 +1,8 @@
 {
   "description": "Car-light trails over wet asphalt, their glow pooled in the road.",
   "mode": "waveform_ribbon",
-  "name": "Preset 10 (Night Drive)",
-  "preset_index": 9,
+  "name": "Preset 1 (Night Drive)",
+  "preset_index": 0,
   "snapshot": {
     "widgets": {
       "spotify_visualizer": {
@@ -23,6 +23,7 @@
           255,
           255
         ],
+        "waveform_ribbon_bead_direction": "Head To Tail",
         "waveform_ribbon_bead_echo_spacing": 1.6,
         "waveform_ribbon_bead_echoes": 0,
         "waveform_ribbon_bead_enabled": false,

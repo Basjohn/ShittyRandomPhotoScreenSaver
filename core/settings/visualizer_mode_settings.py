@@ -2205,7 +2205,7 @@ def _waveform_ribbon() -> ModeSettings:
     from core.waveform_ribbon_reach import LIFT_RANGE, SHEET_CAMBER_RANGE, STRAND_REACH_RANGE
     from core.waveform_ribbon_beads import MAX_ECHOES, MIN_SPACING, MOST_BREATHING, PATHS
     from core.waveform_ribbon_dynamics import stream_speed_ceiling
-    from core.waveform_ribbon_scene import REFLECTION_STYLES
+    from core.waveform_ribbon_scene import REFLECTION_STYLES, TRAVEL_WAYS
     prefix = 'waveform_ribbon_'
     buckets = tuple(Bucket(key,title,helper,advanced=advanced) for key,title,helper,advanced in (
         ('ribbons','Ribbons','Four retained ribbon identities, colours and character.',False),
@@ -2304,8 +2304,8 @@ def _waveform_ribbon() -> ModeSettings:
         'of a kick the ribbon cannot show (a loud, full passage, or every pulse already on screen) goes to a brief '
         'faster roll and twist, a burst of sparks at the swell and free strands leaning toward it; 0 leaves those '
         'kicks to the swell alone.'))
-    entries.append(Choice(prefix+'pulse_direction','Pulse Direction:',('Head To Tail','Tail To Head','Centre Out'),
-        bucket='pulse',logical=True,tooltip='Where musical swells start and which way they travel.'))
+    entries.append(Choice(prefix+'pulse_direction','Pulse Direction:',TRAVEL_WAYS,bucket='pulse',
+        logical=True,tooltip='Where musical swells start and which way they travel. Both Centre ways send a pair.'))
     for key,label,low,high,tip in (
         ('pulse_width','Pulse Width',.5,24.,'Length of each travelling swell along the waveform (world units); Pulse '
          'Falloff softens its sides.'),
@@ -2421,6 +2421,9 @@ def _waveform_ribbon() -> ModeSettings:
         Choice(prefix+'bead_path','Travels On:',PATHS,**moving,tooltip='Which waveform the bead travels down. Shuffle '
                'picks another one on every pass. W1 to W4 keep to that ribbon (the last one shown when there are '
                'fewer). All sends one down every ribbon.'),
+        Choice(prefix+'bead_direction','Bead Direction:',TRAVEL_WAYS,**moving,tooltip='Which way the bead runs along the '
+               'waveform. Both Centre ways send a pair, each with its own echoes; coming in, they meet and pass through '
+               'each other.'),
         Slider(prefix+'bead_size','Size:',.15,1.5,**moving,
                tooltip='How wide the bead is (world units). It draws in where the ribbon is narrower, so it never '
                        'leaves the waveform.'),

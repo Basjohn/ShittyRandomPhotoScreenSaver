@@ -1242,6 +1242,9 @@ structure, never authored values:
   ribbons' picture, or pools over columns) and nothing on a floor that reflects nothing; at true pixels a picture, not a
   glow (cloth darker than the floor darkens it), on the floor alone; Reflection Spread softens Soft Mirror and Light
   Pools, never Mirror; under a picture alone no reflected light is worked out, and any light of its own brings it back.
+- `tests/test_waveform_beads.py` — the Bead: it sits on the cloth drawn with it, also past the ribbon's own history;
+  its pace, echoes, paths and breathing; Bead Direction's four ways, a Centre In pair meeting in the middle at one pace;
+  nothing pops. Slow (about four minutes alone): run it in parts.
 - `tests/test_waveform_cloth.py` — cloth and its folds: curves stay curves, folds stay on the cloth, an even ribbon is
   left alone.
 - `tests/test_waveform_key_light.py` — the key light's shadow: only a light that is on and stops something casts, what

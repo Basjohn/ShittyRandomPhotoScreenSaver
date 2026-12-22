@@ -84,7 +84,8 @@ class CompiledWaveformSettings:
                                float(read('bead_speed_reactivity')),int(read('bead_echoes')),
                                float(read('bead_echo_spacing')),bool(read('bead_idle')),
                                float(read('bead_idle_speed')),
-                               float(read('bead_breathing_amount')) if read('bead_breathing') else 0.)
+                               float(read('bead_breathing_amount')) if read('bead_breathing') else 0.,
+                               str(read('bead_direction')))
                   if read('bead_enabled') else None,
             gather=Gather(*(float(read(key)) for key in ('gather','gather_open','gather_spacing','gather_turn','gather_sink',
                                                          'gather_variety','gather_lean','gather_fan',

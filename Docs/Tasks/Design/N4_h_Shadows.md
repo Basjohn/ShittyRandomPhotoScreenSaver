@@ -94,20 +94,23 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   reflection is right; "either sharp or a clean Gaussian"; "keep all of these as reflection styles selectable in the
   studio", each on at least one preset). Built 22 Dec, passed by the Visual Auditor after four rounds, before and after
   in `.artifacts/evidence/visualizers/waveform_ribbon/reflection_styles/20261222/`; waits for the operator's eye.
-  - Cloth: 1 and 8 with their columns (Streaks), 2 with Soft Mirror, 3 with Mirror. 6 keeps its ribbons, with Soft
-    Mirror. New: **10 Night Drive** (car-light trails on wet asphalt, Light Pools; the look the operator wants more of,
-    with rain later) and **11 Aurora Lake** (Mirror). 4, 5, 7 and 9 are unchanged.
+  - Cloth: 10 Complete Scene and 8 with their columns (Streaks), 2 with Soft Mirror, 3 with Mirror. 6 keeps its ribbons,
+    with Soft Mirror. New: **1 Night Drive** (car-light trails on wet asphalt, Light Pools; the look the operator wants
+    more of, with rain later; made Preset 1 on 22 Dec, changing places with Complete Scene) and **11 Aurora Lake**
+    (Mirror). 4, 5, 7 and 9 are unchanged.
   - The cloth uses no Key Light there: it lit the bare stone, which was the floor too light in the first round.
   - Cost on the card at 4K, the whole picture, median: 3 from 1.8 to 2.6 ms; 2 from 3.6 to 4.1; Night Drive 4.3, of
     which its pools 0.7. Light Pools was tried on 8 and left: its floor followed the music less than its columns do.
   - Ideas, not promised: a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one
     line; curve editors using the free height below them.
-- [ ] **A crisp mirror on pale stone** (found 22 Dec, Shadow Theatre with Mirror at full strength, which no preset uses):
-  a few mirrored edges stop short and are redder than the ribbon's own. Soft Mirror there is clean.
+- [ ] **A crisp mirror on pale stone** (found 22 Dec, Shadow Theatre with Mirror at full strength, which no preset
+  uses): a few mirrored edges stop short and are redder than the ribbon's own. Soft Mirror there is clean.
 - [ ] **The core's limit of 256 fields a mode**: Waveform fills it exactly, so its next value does not fit. Raise it in
   `mode_schema.cpp` and `native_schema.py` together, Windows and Linux, with the next native build.
 - [~] **Centre In** for pulses and beads (operator, 22 Dec: "Can light (pulses) and beads have a centre in option?"):
-  from both ends, meeting and passing through each other.
+  from both ends, meeting and passing through each other. Built 22 Dec: Pulse Direction's fourth way, and Bead Direction
+  with the same four. Beads now also run to the card's edge where a ribbon's history ends short of it (slow presets, for
+  their first minute). No preset uses it yet; waits for the operator's eye.
 - [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
   from behind, wide cards, the end-on pinch.
 

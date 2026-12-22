@@ -50,6 +50,9 @@ class Fog:
 
 #: Reflection Style: the ribbons' light drawn out into columns, a crisp picture of them, that picture softened the higher
 #: they hang, or pools of light about their brightest places.
+#: Which way a pulse or a bead travels. Both Centre ones are a pair: from the middle to both ends, or from both ends,
+#: meeting in the middle and passing through each other.
+TRAVEL_WAYS = ('Head To Tail', 'Tail To Head', 'Centre Out', 'Centre In')
 REFLECTION_STYLES = STREAKS, MIRROR, SOFT_MIRROR, LIGHT_POOLS = ('Streaks', 'Mirror', 'Soft Mirror', 'Light Pools')
 
 

@@ -84,7 +84,8 @@ git history). Visual/musical acceptance stays in `Docs/Tasks/Waveform.md` 7.1.
    crest-attached halos at peaks, few at quiet; fine lattice texture).
 
 - **Travelling energy pulse.** Typed hits and body-energy rises inject energy at an origin set by Pulse Direction
-  (Head To Tail, Tail To Head, Centre Out); edge origins sit just beyond the view, so a swell slides in already
+  (Head To Tail, Tail To Head, Centre Out, Centre In: a pair from both ends that meets in the middle and passes through
+  itself; `TRAVEL_WAYS`, shared with the Bead); edge origins sit just beyond the view, so a swell slides in already
   formed. Travelling Pulse's edge swells use the view the card's camera really shows (`core/waveform_ribbon_view.py`
   `card_span`, passed by the capture and the Studio as `view_span`): born `VIEW_MARGIN` envelope sigmas beyond its edge
   (never farther than `PULSE_ORIGIN`), ageing only once seen. Centre Out and the other modes ignore it. There is no
@@ -92,7 +93,7 @@ git history). Visual/musical acceptance stays in `Docs/Tasks/Waveform.md` 7.1.
 - **Discrete pulse bands** (Travelling Pulse and Frozen Past, 7 Nov night; operator: "The pulse is a relatively small
   horizontal width and the full vertical width (except center out where it is 2x)"). A band launches on a musical
   onset while fewer than **Pulse Count** (1-3; operator: "editable 1-3 or so at once") pulses are still to come or in
-  the framed view (a Centre Out pair is one pulse; a pulse that has left through the far edge frees its place), once
+  the framed view (a Centre pair is one pulse; a pulse that has left through the far edge frees its place), once
   the newest has travelled `BAND_SPACING` Pulse Widths plus its falloff at both sides; the release in between
   strengthens the newest band (capped at `BAND_STRENGTH_MAX`). Each band rises over `PULSE_RISE`, travels at Pulse
   Speed and fades over Pulse Fade (an edge band only once seen, a Centre Out pair from birth; each of the pair is a full
@@ -503,26 +504,31 @@ The Studio shows the Stream bucket's rows in its Flow group (one entry in the ad
 
 ### Bead
 Small glass spheres that run down the ribbons (operator, 16 Dec).
-- **Bead** toggle, then: Travels On (Shuffle, W1 to W4, All), Size, Breathing with its Intensity, Clarity, Match
-  Waveform Colour or a Bead Colour, Match Glow To Bead or a Glow Colour, Glow Intensity, Glow Reactivity, Speed, Speed
-  Reactivity, Echo Count (0 to 12), Echo Spacing, Bead While Idle with its Idle Speed. Its rows show only while they
-  apply (`when`).
+- **Bead** toggle, then: Travels On (Shuffle, W1 to W4, All), Bead Direction, Size, Breathing with its Intensity,
+  Clarity, Match Waveform Colour or a Bead Colour, Match Glow To Bead or a Glow Colour, Glow Intensity, Glow Reactivity,
+  Speed, Speed Reactivity, Echo Count (0 to 12), Echo Spacing, Bead While Idle with its Idle Speed. Its rows show only
+  while they apply (`when`).
 - **Motion** (`core/waveform_ribbon_beads.py`, stepped by `WaveformDynamics` on the sole logical clock): a bead keeps a
   place on the history axis, so Travel Direction mirrors it with the ribbons. It is carried with the cloth and runs
   ahead along its ribbon's own curve by arc length, so its pace is even over steep waves and it never slips back. Echoes
-  sit at equal arc lengths behind it; a longer train shrinks more gently, so its last echo stays about a third of the
+  sit at equal arc lengths behind it. Past the ribbon's own history a bead rides the continuation the ribbon is drawn
+  with (`core/ribbon_continuation.py::reaching`), so on a slow stream or a very wide card it still runs from edge to
+  edge. A longer train shrinks more gently, so its last echo stays about a third of the
   bead. A pass starts and ends out of sight, and while idle it does not wait for the echoes nobody sees; another ribbon,
   the switch and idling fade. Echo Spacing starts at `MIN_SPACING` (1.3 diameters), the least that keeps two beads apart
   at their fullest breath at 100 % Breathing Intensity. Above 100 % that least distance grows as the fullest bead does
   (1.43 at 150 %): with the intensity, never with the breath, so the train does not pump. The slider and saved values
   stay as they are. The distance is along the ribbon: on a strongly cambered, turning sheet `standing` can bring two
   drawn beads together for a moment, at either intensity (under 0.6 % of neighbours, recorded music).
+- **Bead Direction** (operator, 22 Dec: "have a centre in option?") has Pulse Direction's four ways. Both Centre ways
+  send a pair on one ribbon, each with its own echoes: Centre Out from the middle, coming up as it leaves it, Centre In
+  from both edges, meeting in the middle and passing through each other. A pair starts together, and the next pass waits
+  for both. A bead that runs toward the head goes against the stream by as much as the other goes with it, so both keep
+  one pace. Changing it fades the bead out first.
 - **Idle Speed** (operator, 16 Dec: "we generally want a very different speed") is the idle bead's own speed, 0.1 to 20
   world units a second on top of the stream, and Speed is a playing bead's. The bead eases from one to the other as it
   wakes or falls asleep, so neither jumps. With Bead While Idle off there is no idle bead: one that fades out in silence
   keeps Speed until it is gone, and Idle Speed is neither read nor shown. The switch itself fades too, also in silence.
-- **Known and left:** in a view wider than about 33 world units either side, where a ribbon's history ends in sight, a
-  fast bead loses most of its light in one tick at that end.
 - **Speed Reactivity** goes to 3.0 (operator, 16 Dec: "increase the bead travel speed reactivity clamp by 50%"). Only
   the slider limits it. The bead runs 1 + 2.5 x reactivity x level times as fast, and the level's shares keep it under
   0.88, so loud music never pins it: at 3.0 the loudest moments run about seven times as fast. At Speed 20 and 3.0 a
