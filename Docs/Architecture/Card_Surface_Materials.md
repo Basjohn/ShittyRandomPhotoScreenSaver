@@ -383,6 +383,12 @@ the two were equal). The `context.menu.arrow` role is retired from the theme sch
 carries it loads and drops it (Persisted_Input_Compatibility.md, "Retired Widget Theme colour roles"). Evidence
 `.artifacts/evidence/materials/20261112_followups/box3_menu_arrow/`.
 
+*Context Menu glyphs (22 Dec).* A row's glyph is a field of its own (`QuickContextMenuEntry.glyph`), never typed into
+the label. Every row, action, submenu, toggle and submenu child alike, draws it in the same 18-pixel box
+(`ContextMenu.qml`'s `MenuGlyph`) with its ink about the box's middle (`glyph_ink_middle`, read from the glyph itself:
+Qt's tight box always reaches down to the baseline, so it is too tall for the glyphs that float above it), so all glyphs
+share one line and every label starts at one place. Settings' preview uses the same measure.
+
 **Style sweep fixes outside the materials (6 Nov evening; they change Normal pixels on purpose, nowhere else):**
 
 - Media's content column clipped at the padded content edge, cutting the transport bar's small offset shadow (and
