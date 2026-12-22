@@ -71,4 +71,4 @@ The build fails, naming the cause, when the notices cannot describe it honestly:
   gate](../Tasks/Watchlist.md#frozen-release-gate-operator-scheduled)), not a build of its own.
 - Not covered: the Reddit helper (PyInstaller, installed to `{commonappdata}\SRPSS\helper`) writes no Nuitka report,
   so it ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer without notices
-  (`Current_Plan.md` item 6).
+  ([Hygiene](../Tasks/Hygiene.md), Item 6).

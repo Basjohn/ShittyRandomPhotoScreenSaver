@@ -170,10 +170,10 @@ Use selected profile/API cases with explicit capability limits and separately at
   payloads passed staging with 215 inventoried ELFs each; actual DEBs also passed installed smoke and
   coexistence/removal. Receipts: `.artifacts/evidence/build/linux_products/20261203_final/`.
   Wire the remaining AppImage and release automation; do not repeat the completed local DEB path.
-  Compile each profile once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
+  Compile the Dashboard once, then fan out the validated immutable payload to the existing `.tar.gz`, DEB and
   AppImage. Do not compile separate copies for each format; keep one renderer, settings/runtime/data-path
-  authority and version/commit identity. Both Screensaver (`srpss-screensaver`) and Dashboard
-  (`srpss-dashboard`) retain distinct package IDs, launchers, settings roots and co-installability; no SMP
+  authority and version/commit identity. The Dashboard (`srpss-dashboard`) is the only Linux package (operator, 20
+  Dec); an old Screensaver install keeps its own identity and settings beside it (Linux_Guide §3). No SMP
   work. Keep GitHub Linux jobs/output separate from Windows and optional in Build Runner; existing Windows
   defaults, commands, artifact retrieval and installation remain unchanged.
 - [ ] Audit actual dependencies of executable, native module, Qt plugins and sidecars (ELF dynamic imports, dynamic
@@ -197,7 +197,7 @@ Use selected profile/API cases with explicit capability limits and separately at
   bound and kept in `.artifacts/evidence/build/linux_packages/`. Remaining: a version-changing upgrade in that job.
   Debian 13 dependency names do not establish Ubuntu support. No publication is implied.
   Use `tools/linux_deb_package.py`; the guide owns its CLI. Do not rerun the tar installer as root or replace
-  authored data. Optional Screensaver idle activation stays user-controlled; no lock-screen/autostart feature.
+  authored data. No lock-screen or autostart feature.
 - [ ] **Finish AppImage release integration:** use the implemented `linux_appimage_package.py` and
   `linux_appimage_extract.py` with the guide's selected-profile commands and central toolchain pins. Both images
   assembled from the existing payloads and passed exact extraction/inventory, hidden Vulkan AppRun `/s` and `/c`,
@@ -208,8 +208,8 @@ Use selected profile/API cases with explicit capability limits and separately at
   mount/launch is an environment watchlist item: Debian WSL has no suitable fusermount executable. Extraction is
   explicitly separate evidence, not a FUSE pass; this unavailable environment check does not require operator
   intervention or postpone Settings indefinitely.
-- [ ] **Flatpak third, bounded:** assess a local package for Dashboard first (Flathub discoverability and updates
-  are its strongest benefit) and Screensaver separately. Start with the same validated payload; verify runtime
+- [ ] **Flatpak third, bounded:** assess a local package for the Dashboard (Flathub discoverability and updates
+  are its strongest benefit). Start with the same validated payload; verify runtime
   ABI/glibc/Qt compatibility, graphics extensions and sidecars instead of assuming host binaries are visible.
   A runtime-specific rebuild is not the default or a second codebase; if necessary, report its exact cause,
   cost and shared build route for operator admission. Use narrowly scoped permissions/portals for wallpaper
@@ -477,6 +477,9 @@ resurrect a parallel long-lived branch, reset main or rewrite history.
   stays explicit. Proceed to the next global task without making the Linux backlog a new priority.
 
 ## 7. Unrelated findings (not Linux work)
+
+Seen in the first Linux suite runs of early November. Phase 3 lists what still failed in the run of 20 Dec; a test named
+here and not there is history, unless it is reproduced.
 
 - `tests/test_visualizer_presets.py`: 3 failures on HEAD (Waveform preset JSON lacks `mode`; Sine pill disabled — Sine
   since retired).

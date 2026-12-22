@@ -12,8 +12,8 @@ Local Debian WSL2 is a separate, on-demand Linux verification lane, not a depend
 and Windows continuity. Existing Windows jobs, defaults, paths and artifact validation must stay unchanged.
 
 Owners: `tools/github_remote_build.py` (the remote contract, both sides), `.github/workflows/windows-build.yml` (the
-runner job), `tools/build_runner.py` (the tab). Normal and Repo Venv are unchanged. The native modules (the product's
-native core and the P1 harness) have their own workflow on the same contract (section "The native modules").
+runner job), `tools/build_runner.py` (the tab). Normal and Repo Venv are unchanged. The product's native core
+has its own workflow on the same contract (section "The native core module").
 
 ## One-time setup
 
@@ -40,7 +40,7 @@ native core and the P1 harness) have their own workflow on the same contract (se
 4. The defaults are ticked (the operator, 8 Dec 2026: both cores and the Linux Dashboard): **Screensaver + Diagnostic
    (GitHub)**, **Dashboard (GitHub)**, **Native Core Module (GitHub)**, **Linux Native Core Module (GitHub)** and
    **Linux Dashboard (GitHub runner)**. **Reddit Helper (local)** is pre-selected when its fingerprint says it is stale,
-   and the two installers are pre-selected as on the venv tab; There is no Linux Screensaver job: it is never built
+   and the two installers are pre-selected as on the venv tab. There is no Linux Screensaver job: it is never built
    (operator, 20 Dec). A default the pre-flight marks unavailable (the native cores while local HEAD is not the pushed
    commit; a Linux build without `gh` or an accepted Linux native manifest) is unticked and greyed, never a blocker; the
    headless `--run` drops it from its default with a `Not selected (unavailable)` line, and an explicit `--select` of it
@@ -48,10 +48,10 @@ native core and the P1 harness) have their own workflow on the same contract (se
 5. **Start Selected.** Each dispatch is acknowledged by exact run visibility before the next request starts;
    queued/building products then execute in parallel on separate runners. Each row shows `Queued`, `Building`,
    `Downloading`, `Validating`, `Publishing`; the progress line shows the runner's current step, and a **GitHub run**
-   link opens the run in your browser. Each selected Linux profile also starts a separate Ubuntu run on the same pinned
-   commit and downloads its separately named tarball into `release\linux` (`Docs/Guides/Linux_Guide.md` §7). Their local
-   monitoring runs independently from the Windows pipeline. While GitHub builds, the Reddit Helper (if selected) builds
-   locally.
+   link opens the run in your browser. The Linux Dashboard, when selected, also starts a separate Ubuntu run on the same
+   pinned commit and downloads its separately named tarball into `release\linux` (`Docs/Guides/Linux_Guide.md` §7).
+   Their local monitoring runs independently from the Windows pipeline. While GitHub builds, the Reddit Helper (if
+   selected) builds locally.
 6. When a Windows run succeeds its artifact is downloaded, validated and published; then the selected installers compile
    locally. None of this waits for the Linux run: it has its own process owner on its own thread, so a Windows product
    is published (or its failure reported) as soon as its run ends. The pipeline reports done once all selected Linux
@@ -59,7 +59,7 @@ native core and the P1 harness) have their own workflow on the same contract (se
    stays idle.
 
 **Emergency Stop** (or closing the window, after a confirmation that defaults to keeping the build) cancels the real
-GitHub runs (`gh run cancel`, both Linux profiles included), not just the local monitoring, and stops any local step.
+GitHub runs (`gh run cancel`, the Linux Dashboard's included), not just the local monitoring, and stops any local step.
 The Linux job's process owner follows the pipeline's, so one stop ends both. A Linux job stopped before it began
 following its run still cancels it: the run is found by the run token its log names (or, for a temporary `linux-build/*`
 tag, by the tag, which is also deleted). Already published products stay published; an interrupted download keeps the
@@ -214,7 +214,7 @@ AppImage only. The Linux Screensaver is never collected. Nothing else lands ther
 ## The native core module (job `native_module`)
 
 The native core is compiled only on GitHub (operator, 12 Nov 2026), by `.github/workflows/native-module.yml`.
-Its `source` input accepts only `native/core` (`Current_Plan.md` item 8b, N0.9 and N2.1):
+Its `source` input accepts only `native/core`:
 
 | Job key | Source | Module | What it is |
 | --- | --- | --- | --- |
@@ -389,8 +389,8 @@ Linux desktop behavior, frozen product support or package installation; `Linux_P
   it; the lead never builds locally).
 - The runner's toolchain is GitHub's `windows-2025` image (Visual Studio 2022 MSVC) with Python 3.14 from
   `actions/setup-python`, not this machine's Build Tools; the requirement pins and Nuitka version are identical.
-- The Linux Dashboard and Screensaver frozen products now carry the native module and have passed packaged native
-  identity plus hidden Debian WSL2 software-Vulkan execution. Tar/DEB/AppImage follow-up and physical-desktop,
+- The Linux Dashboard, the only frozen Linux product since 20 Dec, carries the native module and has passed packaged
+  native identity plus hidden Debian WSL2 software-Vulkan execution. Tar/DEB/AppImage follow-up and physical-desktop,
   FUSE/Flatpak/publication or feature-specific acceptance remain in `Linux_Plan.md` §2; those residuals do not
   reopen the completed native-port gate.
 - The repository is public: its Actions minutes on standard runners are free, and run logs and artifacts are

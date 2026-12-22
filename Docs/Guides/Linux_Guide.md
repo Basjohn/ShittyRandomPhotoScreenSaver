@@ -9,8 +9,8 @@ Open Linux work and known gaps: [`Linux_Plan.md`](../../Linux_Plan.md).
 - x86-64 Linux with glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch, …).
 - The shared native renderer's policy is Vulkan by default, explicitly selected OpenGL 4.6 Core otherwise.
   A compatible driver and backend capabilities are required (no automatic API/renderer fallback).
-  The current Linux native-core port is tracked in `Linux_Plan.md` §2; this is the target contract, not
-  evidence that a current Linux package already provides it.
+  The Dashboard package draws through that core (proved installed in Debian with software Vulkan); what is left is
+  in `Linux_Plan.md` §2.
 - X11 or Wayland (Qt uses XWayland or native Wayland).
 - For media and audio features: a D-Bus session bus (every desktop session has one) and
   PulseAudio or PipeWire with `pactl`/`parec` (`pulseaudio-utils`; PipeWire serves them through pipewire-pulse).
@@ -57,13 +57,10 @@ Release builds write no log by default. For the existing writable tarball instal
 create `srpss-dashboard.logging.cfg` containing `1` next to the installed `srpss-dashboard` binary;
 logs then go to `~/.local/opt/srpss-dashboard/logs`.
 
-The admitted packaging work is in `Linux_Plan.md` §2 D. DEB, AppImage and Flatpak are **not claimed shipped**
-by this guide. DEB should install via `sudo apt install ./<package>.deb` (APT resolves declared system
-dependencies); AppImage should run as a movable executable, with host driver/OS and FUSE requirements
-documented. Flatpak is a bounded evaluation of a runtime and permissions, Dashboard first. All derive from
-the validated Linux payload where compatible. The raw tarball remains available. Replace this paragraph
-with exact artifact names, actual install/upgrade/removal commands, any supported coexistence/migration
-rules and prerequisites when those stages land. Immutable package locations require user-owned log/state
+The Build Runner's Linux job makes a DEB and an AppImage beside the tarball, from the same payload. The DEB installs
+with `sudo apt install ./<package>.deb` (APT resolves its declared dependencies; checked on Debian 13 only) and the
+AppImage runs as a movable executable. There is no Flatpak: it is an open, bounded assessment. What is left of the
+packaging work is in `Linux_Plan.md` §2 D. Immutable package locations require user-owned log/state
 paths rather than sidecar writes next to the binary.
 
 For an intentionally rebuilt DEB with the same package version, use `sudo apt install --reinstall ./<package>.deb`; an
@@ -96,7 +93,8 @@ shared curated data in `~/.local/share/SRPSS` while it exists.
 
 | Data | Linux | Windows counterpart |
 | --- | --- | --- |
-| Settings, caches, state | `~/.config/SRPSS` | `%APPDATA%\SRPSS` |
+| Settings | `~/.config/SRPSS_Dashboard` | `%APPDATA%\SRPSS_Dashboard` (the Screensaver's: `SRPSS`) |
+| Shared caches and state | `~/.config/SRPSS` | `%APPDATA%\SRPSS` |
 | Curated presets, themes, sounds | `~/.local/share/SRPSS` | `%ProgramData%\SRPSS` |
 | Diagnostic logs | `~/.local/state/SRPSS` | `%LOCALAPPDATA%\SRPSS` |
 
