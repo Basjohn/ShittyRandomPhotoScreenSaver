@@ -547,6 +547,14 @@ settings, the glow, the tone, the strands and the clocks were the same, and a pu
 Evidence `.artifacts/evidence/visualizers/waveform_ribbon/reactivity_rebaseline/20261222_before/`, `_capture/`,
 `_compare/`.
 
+**Neon Lake re-captured (22 Dec 2026, the same order).** Its L and P stores, all thirteen runs, are of main at
+`1504314d7` with the module at ABI 87, captured once and compared once, both passing. What had moved: P by intent (rain,
+Rainfall Echo, Crescent Gap's Moon and beams, the water's answer to light), L by nothing that reacts. Its one difference
+was the tool's: the sky map's compute block was digested whole, so three added members at zero read as a change.
+Compute blocks are now digested by member (`_neon_layouts`), and the old L then passed on the old tree in all thirteen.
+Evidence `.artifacts/evidence/visualizers/shockwave_grid/reactivity_rebaseline/20261222_capture_crescent_gap/`,
+`20261222_compare_crescent_gap/`.
+
 **Waveform references draw at full rate (18 Dec 2026).** The 3D Quality toggle `scene3d.waveform_ribbon_vrs` (Auto:
 On) shades Waveform's floor at a coarse rate on Vulkan where the device supports it (Performance 8.V). A coarse
 rate is lossy and the device's, so the references and every replay draw the toggle's other program, VRS off
