@@ -507,9 +507,6 @@ class SphereFrame:
     hit_lights: tuple[float, ...] = ()
     incoming_drive: float = 0.0
     incoming_density: float = 1.0
-    incoming_section: int = 0
-    incoming_previous_section: int = 0
-    incoming_blend: float = 1.0
     particle_cohorts: tuple[SphereParticleCohort, ...] = ()
     parameters: FrozenFields = FrozenFields()
 
@@ -551,18 +548,6 @@ class SphereFrame:
         if incoming_density < 0.0 or incoming_density > 1.0:
             raise ValueError("sphere incoming density must be within 0..1")
         object.__setattr__(self, "incoming_density", incoming_density)
-        incoming_section = int(self.incoming_section)
-        if incoming_section < 0 or incoming_section >= 8:
-            raise ValueError("sphere incoming section must be within 0..7")
-        object.__setattr__(self, "incoming_section", incoming_section)
-        incoming_previous_section = int(self.incoming_previous_section)
-        if incoming_previous_section < 0 or incoming_previous_section >= 8:
-            raise ValueError("sphere previous incoming section must be within 0..7")
-        object.__setattr__(self, "incoming_previous_section", incoming_previous_section)
-        incoming_blend = _finite(self.incoming_blend, name="sphere incoming blend")
-        if incoming_blend < 0.0 or incoming_blend > 1.0:
-            raise ValueError("sphere incoming blend must be within 0..1")
-        object.__setattr__(self, "incoming_blend", incoming_blend)
         cohorts = tuple(self.particle_cohorts)
         if len(cohorts) > 4 or any(not isinstance(item, SphereParticleCohort) for item in cohorts):
             raise ValueError("sphere particle cohorts must contain at most four SphereParticleCohort values")

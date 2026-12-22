@@ -168,9 +168,6 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
         hit_lights=resolved.hit_lights,
         incoming_drive=resolved.incoming_drive,
         incoming_density=resolved.incoming_density,
-        incoming_section=resolved.incoming_section,
-        incoming_previous_section=resolved.incoming_previous_section,
-        incoming_blend=resolved.incoming_blend,
         particle_cohorts=resolved.particle_cohorts,
         parameters=_render_parameters(widget, resolved.parameters, view),
     ), extra

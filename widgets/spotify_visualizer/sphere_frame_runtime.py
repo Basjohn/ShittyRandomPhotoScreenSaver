@@ -117,10 +117,6 @@ _INTAKE_IMPACT_ENERGY_LOW = 0.040
 _INTAKE_IMPACT_ENERGY_HIGH = 0.62
 _INTAKE_IMPACT_FLUX_RATIO_LOW = 0.88
 _INTAKE_IMPACT_FLUX_RATIO_HIGH = 2.20
-# Ingress dominance is visual state, not a new audio authority.  The stable
-# 46% population never changes identity; only the 24% dominant fringe crosses
-# between corners over this short presentation interval.
-_SPHERE_INCOMING_DOMINANCE_BLEND_S = 0.11
 _SPHERE_MAX_STEP_S = 0.05
 
 # The body follows how loud the music is now: up with a crest, gently down after it, never a beat pulse.
@@ -357,9 +353,6 @@ class SphereResolvedFrame:
     hit_lights: tuple[float, ...]
     incoming_drive: float
     incoming_density: float
-    incoming_section: int
-    incoming_previous_section: int
-    incoming_blend: float
     particle_cohorts: tuple[SphereParticleCohort, ...]
     parameters: FrozenFields
     energy: VisualizerEnergyState
@@ -623,10 +616,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._incoming_drive = 0.0
         self._incoming_density = 1.0
         self._incoming_gate_open = False
-        self._incoming_section = 0
-        self._incoming_previous_section = 0
-        self._incoming_blend = 1.0
-        self._incoming_sequence = 0
         self._last_incoming_ts = -1.0e9
         self._intake_energy_slow = 0.0
         self._last_intake_motion_intensity = 0.0
@@ -692,9 +681,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             tuple(self._voice_places),
             tuple(self._hit_lights),
             0.0,
-            1.0,
-            0,
-            0,
             1.0,
             (),
             FrozenFields(),
@@ -983,15 +969,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             )
             minimum_duration = _INCOMING_TRAVEL_FAST_S
 
-        # The cohort is the piece of the shell around ``zone`` (``sphere_zones.FLOW_REACH``). The quarter walk
-        # below only feeds the frame's aggregate fields; no shader draws from them.
-        next_section = (self._incoming_section + 1 + (self._incoming_sequence & 1)) % 4
-        self._incoming_sequence = (self._incoming_sequence + 1) % 4
-        if next_section != self._incoming_section:
-            self._incoming_previous_section = self._incoming_section
-            self._incoming_section = next_section
-            self._incoming_blend = 0.0
-
+        # The cohort is the piece of the shell around ``zone`` (``sphere_zones.FLOW_REACH``).
         slot_index = self._particle_cohorts.index(slot)
         slot.active = True
         slot.progress = 0.0
@@ -1198,10 +1176,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._incoming_drive = 0.0
             self._incoming_density = 1.0
             self._incoming_gate_open = False
-            self._incoming_section = 0
-            self._incoming_previous_section = 0
-            self._incoming_blend = 1.0
-            self._incoming_sequence = 0
             self._last_incoming_ts = -1.0e9
             self._particle_cohorts = [_ParticleCohort() for _ in range(_PARTICLE_COHORT_COUNT)]
 
@@ -1330,11 +1304,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 for zone, (target, lane) in enumerate(zip(self._section_targets, ZONE_LANES))]
             self._light_targets = [0.0 if target < 1.0e-5 else target * kept[lane]
                                    for target, lane in zip(self._light_targets, ZONE_LANES)]
-            if self._incoming_blend < 1.0:
-                self._incoming_blend = min(
-                    1.0,
-                    self._incoming_blend + dt / _SPHERE_INCOMING_DOMINANCE_BLEND_S,
-                )
 
         if not active:
             self._bass_fast = self._bass_slow = 0.0
@@ -1734,9 +1703,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             hit_lights,
             self._incoming_drive,
             self._incoming_density,
-            self._incoming_section,
-            self._incoming_previous_section,
-            self._incoming_blend,
             particle_cohorts,
             parameters,
             energy,
@@ -1753,9 +1719,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 hit_lights,
                 self._incoming_drive,
                 self._incoming_density,
-                self._incoming_section,
-                self._incoming_previous_section,
-                self._incoming_blend,
                 particle_cohorts,
                 parameters,
                 energy,
@@ -1768,7 +1731,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             logger.debug(
                 "[SPHERE_AUDIO] active=%s reactive=%.3f/%.3f/%.3f live=%.3f/%.3f/%.3f presence=%.3f/%.3f "
                 "activity=%.3f/%.3f spectrum=%.5f flux=%.4f threshold=%.4f spectral_evt=%.3f crest=%.3f crest_bmh=%.3f/%.3f/%.3f shape=%.3f envelope=%.3f "
-                "events=%.3f/%.3f/%.3f onset=%.3f loudness=%.3f floor=%.3f peak=%.3f sustained=%.3f relative=%.3f stage=%.3f body=%.3f tracer=%.3f tracer_phase=%.3f tracer_target=%.3f tracer_remaining=%.3f rotation=%.3f target=%.3f velocity=%.4f phase=%.3f intake=%.3f gate=%s density=%.3f impact=%.3f motion=%.3f cohorts=%d in/out=%d/%d progress=%.3f-%.3f cohort_v=%.3f-%.3f incoming=%.3f/%d<-%d@%.2f section_target=%.3f section_visual=%.3f active_sections=%d packets=%d packet_src=%d/%d/%d/%d/%d/%d "
+                "events=%.3f/%.3f/%.3f onset=%.3f loudness=%.3f floor=%.3f peak=%.3f sustained=%.3f relative=%.3f stage=%.3f body=%.3f tracer=%.3f tracer_phase=%.3f tracer_target=%.3f tracer_remaining=%.3f rotation=%.3f target=%.3f velocity=%.4f phase=%.3f intake=%.3f gate=%s density=%.3f impact=%.3f motion=%.3f cohorts=%d in/out=%d/%d progress=%.3f-%.3f cohort_v=%.3f-%.3f incoming=%.3f section_target=%.3f section_visual=%.3f active_sections=%d packets=%d packet_src=%d/%d/%d/%d/%d/%d "
                 "musical=%.3f/%.3f standout=%.3f intensity=%.3f reward=%.3f",
                 active,
                 bass_now,
@@ -1823,9 +1786,6 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 min((cohort.velocity_accent for cohort in particle_cohorts), default=0.0),
                 max((cohort.velocity_accent for cohort in particle_cohorts), default=0.0),
                 self._incoming_drive,
-                self._incoming_section,
-                self._incoming_previous_section,
-                self._incoming_blend,
                 max(self._section_targets, default=0.0),
                 max(section_tuple, default=0.0),
                 sum(1 for value in section_tuple if value > 0.08),
@@ -1862,9 +1822,6 @@ def resolved_differs(
     hit_lights: tuple[float, ...],
     incoming_drive: float,
     incoming_density: float,
-    incoming_section: int,
-    incoming_previous_section: int,
-    incoming_blend: float,
     particle_cohorts: tuple[SphereParticleCohort, ...],
     parameters: FrozenFields,
     energy: VisualizerEnergyState,
@@ -1881,9 +1838,6 @@ def resolved_differs(
         or previous.hit_lights != hit_lights
         or previous.incoming_drive != incoming_drive
         or previous.incoming_density != incoming_density
-        or previous.incoming_section != incoming_section
-        or previous.incoming_previous_section != incoming_previous_section
-        or previous.incoming_blend != incoming_blend
         or previous.particle_cohorts != particle_cohorts
         or previous.parameters != parameters
         or previous.energy != energy

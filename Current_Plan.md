@@ -203,6 +203,10 @@ Use remaining capacity after the work above. Follow the order inside each checkl
 leftovers are in [NativeCore](Docs/Tasks/NativeCore.md); N4 and N6 follow step 10's [dependency
 map](Docs/Tasks/Design/README.md).
 
+- [~] Voxel Sphere's musical zones (operator, 22 Dec): small places all over the ball answer their own part of the
+  music, the voice has places of its own ([how, and its known costs](Docs/Reference/Sphere_Visualizer.md)). Audited 7
+  for looks and 7 for reaction after eleven rounds. Next: less of the ball may brighten in one frame, no stub at the
+  lower outline, the voice clearer in Voxel Bloom and Glass Current.
 - [ ] [Resolve reported defects and expanded display gaps](Docs/Tasks/Product.md).
 - [ ] [Verify live display moves and Neon Lake editing](Docs/Tasks/Lake.md).
 - [ ] [Verify display editing, cursor and media geometry](Docs/Tasks/Display.md).

@@ -420,7 +420,9 @@ drive per segment: kicks 0.754 to 0.744, big hit 0.753 to 0.745. No tracer, rota
 
 **Re-recorded the same day for the eleventh round:** a hit is up a frame sooner, one struck again while still out gets a
 small push only, and every place at the outline stands lower, so every frame with a drive differs. Highest drive per
-segment: kicks 0.744 to 0.778, the rest as before. No tracer, rotation, body or cohort rule changed.
+segment: kicks 0.744 to 0.778, the rest as before. No tracer, rotation, body or cohort rule changed. Recorded once more
+without `incoming_section` and the two fields beside it, which no drawing read any more: the other values of all 3,510
+frames are identical.
 
 Presets are authored content and never tested against (operator 2026-10-04). Every case is wholly test-owned:
 its resolved Sphere settings are frozen in the historical reference and replayed unchanged even when using `--write`.

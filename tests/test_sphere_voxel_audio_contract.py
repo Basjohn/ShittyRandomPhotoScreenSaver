@@ -724,7 +724,6 @@ def test_incoming_blocks_are_event_owned_and_decay_instead_of_spawning_ambiently
     )
     assert vocal is not None
     assert vocal.incoming_drive > 0.7
-    assert 0 <= vocal.incoming_section < 8
 
     # Arrival is event-owned with gentle fallout rather than ambient spawning.
     later = _resolve(vocal_runtime, render_state, musical=_ORDINARY_MUSIC, ts=21.52, reactive=quiet, presence=quiet)
@@ -1046,8 +1045,7 @@ def test_generic_crest_cannot_author_fragments_or_incoming_and_regions_walk() ->
     assert frame.incoming_drive == 0.0
 
     # Strong typed events independently create incoming fallout, and successive
-    # episodes walk visible ingress quadrants even if fragmentation admission is
-    # occupied elsewhere.
+    # episodes come from different places of the ball.
     sections = []
     ts = 31.0
     runtime = sphere_runtime.SphereFrameRuntime()
@@ -1063,8 +1061,7 @@ def test_generic_crest_cannot_author_fragments_or_incoming_and_regions_walk() ->
             scheduler=_Scheduler(kick=_Event(1.0)),
         )
         assert frame is not None and frame.incoming_drive > 0.0
-        sections.append(frame.incoming_section)
-    assert all(0 <= section < 4 for section in sections)
+        sections.append(min(frame.particle_cohorts, key=lambda cohort: cohort.progress).section)
     assert len(set(sections)) >= 3
 
 
@@ -1097,7 +1094,6 @@ def test_typed_vocal_incoming_survives_fragmentation_cooldown() -> None:
     )
     assert typed is not None
     assert typed.incoming_drive > 0.70
-    assert 0 <= typed.incoming_section < 8
     assert len(typed.particle_cohorts) == 1
     assert typed.particle_cohorts[0].vocal_bounce > 0.70
 
