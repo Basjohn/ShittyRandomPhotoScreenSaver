@@ -194,7 +194,7 @@ Step by step:
 | N2b: N4.a, N3.8 jobs, N5.7a/b/c | N4.a (D13), N5.7a and N5.7b (D7) built and proved 14 Nov; N3.8 jobs built (section 4); N5.7c leftovers open | fullscreen pass, job service, background layer, backdrop pyramid |
 | N3.1 to N3.9 | N3.1 to N3.3 proved (D14 to D16); N3.4 audited/proved, remaining investigation non-blocking (D17); N3.6, N3.7 and N3.9 open; there is no N3.5 in the plan (numbering skips from N3.4 to N3.6) | targets, meshes, compute, post stages, lifetime, orientation, display move |
 | N4.b to N4.m | built: N4.b, N4.c, N4.f1, N4.g, N4.i, N4.l and the parts their modes use of N4.d, N4.e, N4.j, N4.k; open: N4.f2, N4.h, N4.m and the extensions in `Docs/Tasks/Design/` | ported with first consumer, or on the primitives track |
-| N6.1 to N6.8 | open (`Docs/Tasks/Design/`); N6.2 has its retained-scene harness (12 Dec) and its first consumer, Kelp Cathedral (17 Dec), which grew its scene in compute instead: what of it others can take is in [Kelp Habitat](Extruded_Bubble/Kelp_Habitat.md#what-others-can-take) | native only |
+| N6.1 to N6.8 | open (`Docs/Tasks/Design/`); N6.1's field is a candidate in Neon Lake's rain (22 Dec); N6.2 has its retained-scene harness (12 Dec) and its first consumer, Kelp Cathedral (17 Dec), which grew its scene in compute instead: what of it others can take is in [Kelp Habitat](Extruded_Bubble/Kelp_Habitat.md#what-others-can-take) | native only |
 
 ## 3. Existing primitives
 

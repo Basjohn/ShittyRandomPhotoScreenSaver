@@ -463,6 +463,35 @@ def sky_map(basin: dict) -> int:
     return zlib.crc32(struct.pack(f"<{len(terms)}d", *terms)) & 0x7FFFFFFF or 1
 
 
+#: For how long a hit stays in the records: longer than any two frames lie apart, shorter than the field remembers its place.
+HIT_KEPT = 0.25
+
+
+def rain_fields(state, terms: dict) -> dict[str, Any]:
+    """The struck water's part of the record (``neon_rain``): the steps made so far, how hard it rains, and the newest
+    waves of the music, each a large drop where its wave begins. All zero without rain."""
+    from core.surface_field import HITS, SLOTS, slot_counts, steps_due
+    from rendering.gl_programs.neon_rain import rain_values
+    from rendering.gl_programs.neon_struck_water import FIELD
+    from rendering.gl_programs.shockwave_grid_program import shockwave_music_drive
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    amount = float(parameter(state.parameters, "shockwave_grid_rain"))
+    reach = float(parameter(state.parameters, "shockwave_grid_rain_reaction"))
+    steps = steps_due(state.animation_time) if amount > 0.0 else 0
+    out = {"field_steps": steps, **{f"field_slot_{k}": n for k, n in enumerate(slot_counts(steps) if steps else (0,) * SLOTS)},
+           "u_field_rain": (0.0,) * 4, "u_field_hits": (0.0,) * (4 * HITS)}
+    if amount <= 0.0:
+        return out
+    rate, deep = rain_values(amount, float(parameter(state.parameters, "shockwave_grid_rain_drop")),
+                             reach * shockwave_music_drive(state.events))
+    out["u_field_rain"] = (*FIELD.middle, rate, deep)
+    recent = [e for e in state.events if 0.0 <= e[0] < HIT_KEPT][-HITS:] if reach > 0.0 else []
+    asked = [v for _age, x, z, strength in recent for v in (float(x) * terms["half_width"], float(z), reach * float(strength), 0.0)]
+    out["u_field_hits"] = (*asked, *(0.0,) * (4 * HITS - len(asked)))
+    return out
+
+
 def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     """The frame's state members by program and the record's own fields: the events' std430 rows (at least one, as
     the renderer binds), the shaft light, and the skips (``drawn``: the content fades in and has an area;
@@ -487,7 +516,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[
         "reflections": int(drawn and float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0
                            and terms["view"].eye[1] > 0.001),
         "growth_ground": growth_ground(parameters, values["basin"]), "sky_map": sky_map(values["basin"]),
-        "shore_ground": shore_ground(parameters),
+        "shore_ground": shore_ground(parameters), **rain_fields(logical.mode_state, terms),
         **shaft}
     return members, fields
 
@@ -511,6 +540,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     renderer's scope) and the composite's exposure (0: Python's scene is not HDR, so nothing is tone mapped). Every
     variant's names: ``settings`` keeps those the drawn variant reads."""
     from rendering.native.shockwave_grid_shaders import RAYS_PROGRAM
+    from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
     values = _all_values(quiet_frame(parameters), geometry)
@@ -523,7 +553,21 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     _samples, glow, _cells = ng.shockwave_quality(parameters)
     out["u_bloom_strength"] = float(1.4 * glow)
     out["u_hdr_exposure"] = 0.0
+    if float(parameter(parameters, "shockwave_grid_rain")) > 0.0:
+        out.update(_rain_settings(parameters))
     return out
+
+
+def _rain_settings(parameters) -> dict[str, Any]:
+    from rendering.gl_programs.neon_struck_water import FIELD
+    from rendering.gl_programs.surface_field import field_values
+    from rendering.native.shockwave_grid_program import FIELD_SETTINGS
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    values = {**field_values(FIELD, 0.0, 0.0),
+              "rain_look": [float(parameter(parameters, "shockwave_grid_rain")),
+                            float(parameter(parameters, "shockwave_grid_rain_splashes")), 0.0, 0.0]}
+    return {name: _plain(tuple(values[name])) for name in FIELD_SETTINGS}
 
 
 def _settings_of(parameters, geometry_key: tuple) -> dict:

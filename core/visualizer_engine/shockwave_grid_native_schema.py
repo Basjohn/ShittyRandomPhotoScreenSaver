@@ -1,4 +1,4 @@
-"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 5.
+"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 6.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows
 the frame: each program's state members (``rendering.native.shockwave_grid_values.STATE_MEMBERS``, named for their
@@ -14,7 +14,8 @@ and the shaft light are seen through the drawn card, so the record is encoded fr
 A change to the fields or the layout is a new version (2, 16 Dec: the reaction's drives carry the hit, ``growth_ground``
 says when Growth's sites settle again; 3: Vertex Trace's fronts; 4, 17 Dec: the nebula's drift apart from its turn, and
 ``sky_map``, which says when the mirrored sky is drawn again; 5, 17 Dec: ``shore_ground``, which says when the smooth
-shoreline is worked out again).
+shoreline is worked out again; 6, 22 Dec: the struck water's steps, its rain and the hits the music asks for,
+``neon_rain``).
 """
 from __future__ import annotations
 
@@ -22,12 +23,13 @@ from typing import Any
 
 import numpy as np
 
+from core.surface_field import HITS, SLOTS
 from core.visualizer_engine.native_schema import (
     NativeLayout, NativeSchema, NativeSchemaError, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES
 
 MODE_ID = "shockwave_grid"
-VERSION = 5
+VERSION = 6
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -59,6 +61,7 @@ def _event_capacity() -> int:
     return SHOCKWAVE_CAPACITY * EVENT_FLOATS
 
 
+_FIELD_COUNTS = ("field_steps", *(f"field_slot_{slot}" for slot in range(SLOTS)))
 MEMBER_ENTRIES = _member_entries()
 #: The events' rows at their most (``shockwave_event_records`` keeps ``SHOCKWAVE_CAPACITY``).
 EVENT_CAPACITY = _event_capacity()
@@ -67,6 +70,7 @@ RECORD_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("drawn", "u32", 1), ("reflections", "u32", 1),
     ("shaft_on", "u32", 1), ("rays_u_light", "f64", 2), ("u_shaft_colour", "f64", 3), ("growth_ground", "u32", 1),
     ("sky_map", "u32", 1), ("shore_ground", "u32", 1),
+    *((name, "u32", 1) for name in _FIELD_COUNTS), ("u_field_rain", "f64x4", 1), ("u_field_hits", "f64", 4 * HITS),
 )
 _ENTRIES = MEMBER_ENTRIES + RECORD_ENTRIES
 LAYOUT = NativeLayout.build(_ENTRIES)
@@ -77,6 +81,7 @@ FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
     ("events_floats", "at_most", EVENT_CAPACITY),
     *((name, "at_most", 1) for name in _FLAGS), ("growth_ground", "at_most", INT_LIMIT),
     ("sky_map", "at_most", INT_LIMIT), ("shore_ground", "at_most", INT_LIMIT),
+    *((name, "at_most", INT_LIMIT) for name in _FIELD_COUNTS),
 )
 
 

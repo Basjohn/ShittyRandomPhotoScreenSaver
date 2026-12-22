@@ -122,7 +122,7 @@ P_PRESENTATIONS = {"oscilloscope": _expanded_presentation(
         {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
     "bubble": _expanded_presentation(
         {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
-    # All 192 High Neon tuples have observed native controls (guide 18.11).
+    # All 384 High Neon tuples have observed native controls (guide 18.11).
     "shockwave_grid": _expanded_presentation(
         {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
     # Frozen EB fixture and four distinct branch controls have native proof (guide 18.12).
@@ -177,7 +177,7 @@ def _branch_sentinels(mode: str, window: tuple[str, str]) -> tuple[Sentinel, ...
 
 SENTINELS: dict[str, tuple[Sentinel, ...]] = {
     # Candidate: literal finite High representatives; native aggregate gate remains open (guide18.11).
-    # Neon Lake's branch runs are a pairwise covering set of its seven switches (reactivity_settings._neon_edges): the
+    # Neon Lake's branch runs are a pairwise covering set of its eight switches (reactivity_settings._neon_edges): the
     # settings own the set, the names are theirs without the colon (Fast_Reactivity_Baselines 1.2).
     "shockwave_grid": _branch_sentinels("shockwave_grid", ("human_heavy1", "neon_branch")),
     "waveform_ribbon": (
@@ -445,12 +445,12 @@ def _neon_variants() -> dict[tuple, str]:
     from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
 
     samples = int(scene_samples(scene3d_detail(CANONICAL_DETAIL)))
-    return {(samples, glow, sky, sun, rays, marks, lines, reflection, grown):
+    return {(samples, glow, sky, sun, rays, marks, lines, reflection, grown, rain):
             f'glow {glow}; sky {sky}; body {sun}; rays {rays}; marks {marks}; lines {lines}; '
-            f'reflection {reflection}; terrain delta {grown}'
-            for glow, sky, (sun, rays), marks, lines, reflection, grown in product(
+            f'reflection {reflection}; terrain delta {grown}; rain {rain}'
+            for glow, sky, (sun, rays), marks, lines, reflection, grown, rain in product(
                 (False, True), (False, True), ((False, False), (True, False), (True, True)),
-                (False, True), (False, True), (False, True), (False, True))}
+                (False, True), (False, True), (False, True), (False, True), (False, True))}
 
 
 def _neon_variant_of_configuration(configuration) -> tuple:
@@ -471,7 +471,8 @@ def _neon_variant_of_configuration(configuration) -> tuple:
             raise ValueError('quality changed')
         for key in ('shockwave_grid_glow', 'shockwave_grid_sky_enabled', 'shockwave_grid_sun_enabled',
                     'shockwave_grid_sun_rays_enabled', 'shockwave_grid_sun_rays_strength',
-                    'shockwave_grid_wire_display', 'shockwave_grid_water_lines', 'shockwave_grid_water_reflection'):
+                    'shockwave_grid_wire_display', 'shockwave_grid_water_lines', 'shockwave_grid_water_reflection',
+                    'shockwave_grid_rain'):
             if parameters[key] != source[key]:
                 raise ValueError(f'{key} changed')
         # A static persisted origin selects the real overlay owner; never synthesize a delta or grow at replay.
@@ -531,10 +532,10 @@ VARIANT_ENUMERATORS = {
 
 
 def _neon_switches(variant: tuple) -> tuple:
-    """Neon Lake's program tuple as its seven switches: glow, sky, celestial (body, rays), marks, lines, reflection,
-    terrain delta (the samples are the one render tier)."""
-    _samples, glow, sky, sun, rays, marks, lines, reflection, grown = variant
-    return glow, sky, (sun, rays), marks, lines, reflection, grown
+    """Neon Lake's program tuple as its eight switches: glow, sky, celestial (body, rays), marks, lines, reflection,
+    terrain delta, rain (the samples are the one render tier)."""
+    _samples, glow, sky, sun, rays, marks, lines, reflection, grown, rain = variant
+    return glow, sky, (sun, rays), marks, lines, reflection, grown, rain
 
 
 def _es_switches(variant: tuple) -> tuple:
@@ -583,7 +584,7 @@ def uncovered_variants(mode: str) -> list[str]:
 
 
 def _switch_names(mode: str) -> tuple[str, ...]:
-    return {"shockwave_grid": ("glow", "sky", "celestial", "marks", "lines", "reflection", "terrain delta"),
+    return {"shockwave_grid": ("glow", "sky", "celestial", "marks", "lines", "reflection", "terrain delta", "rain"),
             "extruded_spectrum": ("smooth edges (samples)", "bar fill", "reflection", "ghost")}[mode]
 
 

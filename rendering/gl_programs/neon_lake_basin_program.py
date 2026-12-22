@@ -26,6 +26,7 @@ from rendering.gl_programs.heightfield_volume_glsl import HEIGHTFIELD_VOLUME_GLS
 from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL as _SKY_HEIGHTFIELD_GLSL
 from rendering.gl_programs.neon_celestial import NEON_CELESTIAL_GLSL, NEON_SKY_MAP_GLSL
 from rendering.gl_programs.neon_terrain_reaction import REACTION_GLSL
+from rendering.gl_programs.neon_struck_water import RAINED_WATER_GLSL
 from rendering.gl_programs.neon_vertex_trace import TRACE_EDGE_GLSL, TRACE_GLSL, TRACE_LIGHT, TRACE_MARK_GROWTH
 from rendering.gl_programs.neon_lake_basin_options import NEON_LAKE_MAX_BANDS
 from rendering.gl_programs.scene3d import SCENE3D_GLSL, SCENE3D_ORBIT_GLSL, SCENE_OUTPUT_DITHER_GLSL
@@ -641,6 +642,7 @@ const float SPIRE_RIDGE_LIGHT = 1.4;
 NEON_FRAGMENT_SOURCE = (
     "#version 460 core\nlayout(location=0) out vec4 FragColor;\nlayout(location=1) out vec4 Emission;\n"
     + _SPIRE_GLSL + TRACE_EDGE_GLSL + f"const float TRACE_LIGHT = {TRACE_LIGHT!r};\n" + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_WIRE_GLSL + _PROJECTION + HEIGHTFIELD_VOLUME_GLSL + SHOCKWAVE_WAVE_GLSL + _POSE + _TERRAIN + NEON_CELESTIAL_GLSL + _BODY_VISIBILITY + _MIRRORED_SKY_GLSL + _SHORELINE_GLSL + _SURFACE_NORMAL_GLSL
+    + "#ifdef NEON_RAIN\n" + RAINED_WATER_GLSL + "#endif\n"
     + """
 in vec3 vWorld;
 in vec2 vUv;
@@ -782,6 +784,9 @@ void main() {
     vec2 rippleSlope=vec2(0.0);
     float rippleHeight=0.0;
     vec3 worldArea=vec3(0.0);
+#ifdef NEON_RAIN
+    vec4 struck=vec4(0.0);               // the struck water here: height, slope (x, z), bend
+#endif
     float rippleField=0.0, rippleChange=0.0;
     float reactA=0.0, reactB=0.0, reactWidthA=0.0, reactWidthB=0.0;
     vec2 waveCoordinates=vec2(0.0), waveCoordinateWidths=vec2(0.0);
@@ -797,6 +802,9 @@ void main() {
         screenPerPixel=fwidth(viewHere.y/min(viewHere.z*uTan.y,-1e-4));
         rippleHeight=basinRipple(vWorld.xz,max(fwidth(vWorld.x),depthPerPixel),rippleSlope);
         worldArea=cross(dFdx(vWorld),dFdy(vWorld));
+#ifdef NEON_RAIN
+        struck=basinStruck(vWorld.xz,max(fwidth(vWorld.x),depthPerPixel));
+#endif
         if (uWaterLines.x>0.0) {
             // Shining water's ripple network (below).
             vec2 wp=vWorld.xz*0.75;
@@ -926,6 +934,10 @@ void main() {
     float light = 0.3 + 0.7*abs(dot(n,normalize(vec3(-0.4,1.0,0.5))));
     vec3 waterFill=uWaterColor.rgb*(0.60+0.10*light);
     vec3 landFill=uTerrainFillColor.rgb+palette*(0.025+0.055*light);
+#ifdef NEON_RAIN
+    landFill=mix(landFill,basinRainMist(),max(0.9*basinRainMistOver(length(vWorld-uEye))*exp(-max(vWorld.y,0.0)*10.0),
+                                                0.8*smoothstep(0.90,0.97,vUv.y)));   // farther land stands paler in it
+#endif
     // Water reaches right up to the drawn shoreline, its edge a pixel soft.
     float wetShore=basinOutside(vUv)<1e-6 ? 1.0-smoothstep(0.0,max(shorePerPixel,0.05),-shore) : 0.0;
     float waterCoverage=water ? 1.0 : wetShore;
@@ -1067,13 +1079,29 @@ void main() {
         // made the reflection jump in blotches from triangle to triangle (busy motion on a calm lake).
         vec3 calm=normalize(mix(vec3(0.0,1.0,0.0),n,0.08));
         vec3 wn=normalize(calm+0.04*uWaterDetail*ripple+vec3(-rippleSlope.x,0.0,-rippleSlope.y)*mix(8.0,18.0,smoothstep(0.15,0.4,uWaterDetail))*uWaterDetail);
+#ifdef NEON_RAIN
+        vec2 rainedTilt=basinRainedTilt(struck);
+        vec3 swell=basinRainedSwell(vWorld.xz);
+        wn=normalize(vec3(-0.06*swell.y,1.0,-0.06*swell.z)-vec3(rainedTilt.x,0.0,rainedTilt.y));
+#endif
         vec3 mirror=reflect(-view,wn);
+#ifdef NEON_RAIN
+        mirror.y=sqrt(mirror.y*mirror.y+0.0036);      // a steep ring turns the mirror past the horizon: no crease there
+        mirror=normalize(mirror);
+#else
         mirror.y=abs(mirror.y);                       // the mirror shows the sky above the water
+#endif
         vec3 sky=basinVisibleSkyRadiance(vWorld,mirror);
         // The land and its glowing skyline in the mirror, as strong as Water Reflection; ripples break it up.
         if (uReflection>0.0) {
             float rim;
+#ifdef NEON_RAIN
+            // Water that is rained on is matt: the far hills lie in it without an edge.
+            float land=basinMirrorLand(vWorld,mirror,0.10,rim)*uReflection;
+            rim=0.0;                                               // nor a line of their glow
+#else
             float land=basinMirrorLand(vWorld,mirror,0.012+0.05*uWaterDetail,rim)*uReflection;
+#endif
             vec3 landColour=uTerrainFillColor.rgb*0.7+sky*0.08;
             vec3 skylineColour=min(uCrestColor.rgb*0.85,vec3(1.0))*uCrestColor.a;
             sky=mix(sky,landColour,land)+skylineColour*rim*uReflection*0.9;
@@ -1095,7 +1123,15 @@ void main() {
         vec3 glowDirection=normalize(vec3(heading.x,0.10,heading.y));
         float highlight=pow(clamp(dot(mirror,glowDirection),0.0,1.0),16.0)*smoothstep(0.55,0.95,rippleHeight);
         vec3 shimmer=mix(uLineColor.rgb,uCrestColor.rgb,0.5+0.5*sin(vWorld.x*2.3+vWorld.z*1.7));
+#ifndef NEON_RAIN
         surface+=shimmer*highlight*(0.3+0.3*min(crest,1.5)+0.25*vEnergy)*uWaterDetail*0.9;
+#else
+        float lone;
+        vec4 ridge=basinCrest(vWorld.xz,struck,lone);
+        surface+=basinRainedLight(struck,vWorld.xz,heading,ridge,lone,swell,fresnel,max(fwidth(vWorld.x),depthPerPixel));
+        // Far off the drops' own spray stands over the water as mist, in the sky's light.
+        surface=mix(surface,basinRainMist(),0.8*basinRainMistOver(length(vWorld-uEye)));
+#endif
         // Pass 5: the mock's lake is a dark mirror broken everywhere into short horizontal glints (its ripples'
         // crests catching the glowing ridges and sky), not a smooth sheet: every ripple crest takes a faint
         // stroke of the water's colours, brightening toward grazing angles and with the music.
@@ -1105,6 +1141,9 @@ void main() {
                          *(0.6+0.4*sin(gq.x*3.1+gq.y*13.7+0.09*uTime));
         float glintFade=clamp(2.0-85.0*depthPerPixel*0.9,0.0,1.0);   // gone before its rows are under ~5 px apart
         float glints=smoothstep(0.7,0.98,glintRows)*smoothstep(0.1,0.6,glintBreaks)*glintFade*(0.5+0.5*fresnel);
+#ifdef NEON_RAIN
+        glints=0.0;                                   // the strokes of a calm evening: rain breaks them up
+#endif
         fill=mix(fill,surface,uWaterShine*wetness);
         // The glints sit on top of the mirror in the ridges' colours (the mock's violet-magenta strokes).
         vec3 glintColour=mix(uLineColor.rgb,uCrestColor.rgb,0.7);
@@ -1561,8 +1600,9 @@ void main() {
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
 NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_GROWTH_UNIT, NEON_SKY_MAP_UNIT, NEON_SHORE_UNIT = 4, 5, 6, 7, 8
+NEON_FIELD_UNIT = 9
 NEON_SAMPLERS = {"uTerrain": NEON_HEIGHT_UNIT, "uTerrainDelta": NEON_OVERLAY_UNIT, "uGrowthSites": NEON_GROWTH_UNIT,
-                 "uSkyMap": NEON_SKY_MAP_UNIT, "uShoreMap": NEON_SHORE_UNIT}
+                 "uSkyMap": NEON_SKY_MAP_UNIT, "uShoreMap": NEON_SHORE_UNIT, "uFieldShape": NEON_FIELD_UNIT}
 # What a uniform declared with an initialiser read before any draw set it.
 NEON_DEFAULTS = {"uTerrainGrid": (0.0, 0.0, 1.0), "uTerrainOrigin": (0.0, 0.0, 1.0, 1.0), "uWaterLines": (1.0, 1.0)}
 _INITIALISED = re.compile(r"^([ \t]*uniform[ \t]+\w+[ \t]+(\w+))[ \t]*=[^;\n]*;", re.M)
@@ -1610,6 +1650,12 @@ def _ungrown_sources(name: str) -> tuple[str, str]:
     # sees only the two basin sources it already lists, which these convert with at the port.
     vertex, fragment = _PROGRAM_SOURCES[name]
     return ungrown_source(vertex), ungrown_source(fragment)
+
+
+def rained_source(source: str) -> str:
+    """The build that reads the struck water (``neon_struck_water``)."""
+    version, newline, rest = source.partition("\n")
+    return version + newline + "#define NEON_RAIN\n" + rest
 
 
 def neon_program(name: str, grown: bool) -> tuple[str, str, str]:

@@ -1109,6 +1109,9 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
 - `tests/test_neon_shore.py` — Neon Lake's shoreline (R-298): a coast painted as a staircase becomes a straight line,
   the distance is signed and in cells, small islands, narrow inlets and water over shallow land stay, water and land
   meet on it without a step at rest or under a wave, and the native core traces it once a land and never for the music.
+- `tests/test_surface_field.py` — the struck water's reference (N6.1): the same steps however frames split them, a gap
+  is left out, water settles, nothing crosses land, a beat's strike is put in once, and the numbers the shader is built
+  with. The shader itself is held to it cell for cell on both APIs by `native/core/python/surface_field_check.py`.
 - `tests/test_neon_sky_map.py` — the sky Neon Lake mirrors: the native core draws its map once and again only for
   another sky, the record's `sky_map` follows what the map shows alone and moves in small steps with a drift, a
   direction is read where it was drawn and the map's edge folds onto itself; and the skyline's look ahead keeps to each

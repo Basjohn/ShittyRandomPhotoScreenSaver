@@ -55,7 +55,7 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     expected = (scene_samples(scene3d_detail(store.CANONICAL_DETAIL)), edge['shockwave_grid_glow'] > 0, edge['shockwave_grid_sky_enabled'],
         edge['shockwave_grid_sun_enabled'], edge['shockwave_grid_sun_rays_enabled'],
         edge['shockwave_grid_wire_display'] != 'Glass', edge['shockwave_grid_water_lines'] > 0,
-        edge['shockwave_grid_water_reflection'] > 0, grown)
+        edge['shockwave_grid_water_reflection'] > 0, grown, edge['shockwave_grid_rain'] > 0)
     actual = store._neon_variant_of_configuration(configuration)
     assert actual == expected and actual in store._neon_variants()
     parameters = shockwave_grid_parameters(settings.projected_presentation(configuration))
@@ -66,7 +66,7 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     built = program.program(actual)
     assert built['targets'][0].samples == actual[0]
     passes = {draw.name: draw for draw in built['passes']}
-    _samples, glow, sky, sun, rays, marks, lines, reflection, _grown = actual
+    _samples, glow, sky, sun, rays, marks, lines, reflection, _grown, rain = actual
     prepared = sky or sun
     for key, variant, present in [('sky', 'background', sky), ('basin', 'prepass', prepared),
             ('basin', 'mirror_lines', reflection and lines), ('basin', 'mirror_marks', reflection and marks),
@@ -76,7 +76,8 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     assert surface.depth_write == (not prepared)
     assert surface.depth_test == ('less_equal' if prepared else 'less')
     assert {sampler.texture for sampler in surface.samplers} == (
-        {'terrain', 'growth_sites', 'shore', 'sky_map_image'} | ({'terrain_delta'} if grown else set()))
+        {'terrain', 'growth_sites', 'shore', 'sky_map_image'} | ({'terrain_delta'} if grown else set()) | ({'field_shape'} if rain else set()))
+    assert ('field_strike' in passes) == ('rain_crown' in passes) == rain
     assert ('bloom' in passes) == glow and 'composite' in passes
     for name in ('rays_down', 'rays_wide', 'rays_fine'):
         assert (name in passes) == rays
@@ -97,7 +98,7 @@ def _pairs(variants, switches):
 def test_every_program_variant_is_reachable_and_the_branch_set_is_pairwise(monkeypatch):
     every = store._neon_variants()
     full = settings._neon_edges(True)
-    assert len(every) == len(full) == 192 and len(RUNS) == 9
+    assert len(every) == len(full) == 384 and len(RUNS) == 9
     assert all(not variant[4] or variant[3] for variant in every)
     monkeypatch.setitem(settings.SETTING_EDGES, MODE, full)    # reachability is proved over the whole product
     assert {store._neon_variant_of_configuration(settings.resolved_configuration(MODE, run)) for run in full} == set(every)
@@ -185,7 +186,7 @@ def test_zero_delta_and_whole_origin_use_real_static_terrain_admission(monkeypat
         calls.append(key)
         return original(key, value, default)
     monkeypatch.setattr(_visualizer_helpers, 'admit_heightfield_key', admitted)
-    run = next(name for name in RUNS if name.endswith('_origin_' + policy))
+    run = next(name for name in RUNS if f'_origin_{policy}_' in name)
     configuration = settings.resolved_configuration(MODE, run)
     parameters = shockwave_grid_parameters(settings.projected_presentation(configuration))
     delta = parameters['shockwave_grid_terrain'].get('delta')

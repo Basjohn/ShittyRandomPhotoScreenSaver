@@ -26,24 +26,27 @@ WINDOW = (1920.0, 1080.0)
 
 _MINIMAL = {"shockwave_grid_sky_enabled": False, "shockwave_grid_sun_enabled": False, "shockwave_grid_glow": 0.0,
             "shockwave_grid_wire_display": "Glass", "shockwave_grid_water_lines": 0.0,
-            "shockwave_grid_water_reflection": 0.0}
+            "shockwave_grid_water_reflection": 0.0, "shockwave_grid_rain": 0.0}
 #: Scenes by name: their parameters over the preview's and whether the grid is grown.
 _SCENES = {
     "minimal": (_MINIMAL, False),
     "everything": ({"shockwave_grid_sky_enabled": True, "shockwave_grid_sun_enabled": True,
                     "shockwave_grid_sun_rays_enabled": True, "shockwave_grid_sun_rays_strength": 0.8,
                     "shockwave_grid_glow": 0.8, "shockwave_grid_wire_display": "Glass + Vertices",
-                    "shockwave_grid_water_lines": 0.5, "shockwave_grid_water_reflection": 0.5}, True),
+                    "shockwave_grid_water_lines": 0.5, "shockwave_grid_water_reflection": 0.5,
+                    "shockwave_grid_rain": 0.6}, True),
     "rays without glow": ({**_MINIMAL, "shockwave_grid_sun_enabled": True, "shockwave_grid_sun_rays_enabled": True,
                            "shockwave_grid_sun_rays_strength": 0.8, "shockwave_grid_wire_display": "Vertices",
                            "shockwave_grid_water_reflection": 0.5}, False),
     "glow without rays": ({**_MINIMAL, "shockwave_grid_sky_enabled": True, "shockwave_grid_glow": 0.8,
                            "shockwave_grid_water_lines": 0.5, "shockwave_grid_water_reflection": 0.5}, True),
+    "rain alone": ({**_MINIMAL, "shockwave_grid_rain": 0.6}, False),
 }
 #: What each scene is meant to draw (``variant_of``'s fields), so a scene that stops drawing it is seen.
-_MEANT = {"minimal": set(),"everything": {"glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown"},
+_MEANT = {"minimal": set(),"everything": {"glow", "sky", "sun", "rays", "marks", "lines", "reflection", "grown", "rain"},
           "rays without glow": {"sun", "rays", "marks", "reflection"},
-          "glow without rays": {"glow", "sky", "lines", "reflection", "grown"}}
+          "glow without rays": {"glow", "sky", "lines", "reflection", "grown"},
+          "rain alone": {"rain"}}
 
 
 def _presentation(extent=(640.0, 360.0)):
@@ -97,12 +100,16 @@ def test_each_scene_draws_its_variant(scene):
     assert _drawn(variant_of(_snapshot(scene))) == _MEANT[scene]
 
 
+_FIELD_ENTRIES = ("field_strike", *(f"field_{half}_{slot}" for slot in (3, 2, 1, 0) for half in ("first", "second")),
+                  "field_shape")
 #: The renderer's order of a frame's passes (``render`` and ``_draw_scene``) and its post steps, after the entries that
 #: settle Growth's sites, trace the shoreline and draw the sky the lake mirrors (compute: they run only when the land or
-#: that sky changes).
+#: that sky changes), and those that step the struck water (what the record says is due).
 _ORDER = ("growth_climb", "growth_settle", "shore_level", "shore_edge", "shore_smooth", "sky_map",
+          *_FIELD_ENTRIES,
           "basin_prepass", "sky_background", "basin_mirror_lines", "basin_mirror_marks", "basin_surface",
-          "basin_marks", "skyline", "sky_body", "sky_shaft_source", "rays_down", "rays_wide", "rays_fine", "bloom",
+          "basin_marks", "skyline", "sky_body", "rain_crown", "rain_drops", "rain_falling", "rain_far",
+          "sky_shaft_source", "rays_down", "rays_wide", "rays_fine", "bloom",
           "composite")
 
 
@@ -123,6 +130,7 @@ def test_the_passes_are_the_renderers_in_its_order(scene):
     assert ("basin_prepass" in names) == bool({"sky", "sun"} & drawn)
     assert ("rays_fine" in names) == ("rays" in drawn) == ("sky_shaft_source" in names)
     assert ("bloom" in names) == ("glow" in drawn)
+    assert ({*_FIELD_ENTRIES, "rain_crown", "rain_far"} <= set(names)) == ("rain" in drawn) == ("field_strike" in names)
     assert {"growth_climb", "growth_settle", "shore_smooth", "sky_map", "basin_surface", "skyline", "composite"} <= set(names)
 
 
@@ -180,7 +188,7 @@ def _max_unread() -> int:
 def _check_unread_fit(unread) -> None:
     import itertools
 
-    widest = max(len(unread((4, *flags))) for flags in itertools.product((False, True), repeat=8))
+    widest = max(len(unread((4, *flags))) for flags in itertools.product((False, True), repeat=9))
     assert widest <= _max_unread(), f"a variant leaves {widest} record fields unread, past the core's limit"
 
 
@@ -193,10 +201,13 @@ def test_the_unread_fields_fit_the_cores_limit_in_every_variant():
 
 
 def test_control_one_more_unread_field_is_past_the_limit():
+    import itertools
+
     from rendering.native.shockwave_grid_program import unread
 
+    widest = max(len(unread(variant)) for variant in ((4, *flags) for flags in itertools.product((False, True), repeat=9)))
     with pytest.raises(AssertionError, match="past the core's limit"):
-        _check_unread_fit(lambda variant: unread(variant) + ["one_more"])
+        _check_unread_fit(lambda variant: unread(variant) + ["more"] * (_max_unread() + 1 - widest))
 
 
 # ------------------------------------------------------------------------------------ the route's resources

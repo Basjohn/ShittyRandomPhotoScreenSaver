@@ -49,7 +49,7 @@ def _es_edges(full: bool = False) -> dict[str, dict]:
 
 
 def _neon_edges(full: bool = False) -> dict[str, dict]:
-    """The Neon Lake branch runs: a pairwise covering set of its seven switches; ``full`` is the whole product of 192,
+    """The Neon Lake branch runs: a pairwise covering set of its eight switches; ``full`` is the whole product of 384,
     kept only to prove every program variant is reachable from settings. Finite representatives; origin interpretation
     never replaces or grows the selected grid."""
     from rendering.gl_programs.neon_lake_basin_options import BASIN_SURFACE_STYLES
@@ -58,8 +58,8 @@ def _neon_edges(full: bool = False) -> dict[str, dict]:
     styles = {marks: next(name for name, bits in BASIN_SURFACE_STYLES.items() if bool(bits & 2) == marks)
               for marks in (False, True)}
     edges = {}
-    for glow, sky, celestial, marks, lines, reflection, origin in neon_rows(full):
-        name = neon_name((glow, sky, celestial, marks, lines, reflection, origin))
+    for glow, sky, celestial, marks, lines, reflection, origin, rain in neon_rows(full):
+        name = neon_name((glow, sky, celestial, marks, lines, reflection, origin, rain))
         edges[name] = {'shockwave_grid_glow': 1.0 if glow else 0.0,
                        'shockwave_grid_sky_enabled': sky, 'shockwave_grid_sun_enabled': celestial != 'off',
                        'shockwave_grid_sun_rays_enabled': celestial == 'rays',
@@ -67,6 +67,7 @@ def _neon_edges(full: bool = False) -> dict[str, dict]:
                        'shockwave_grid_wire_display': styles[marks],
                        'shockwave_grid_water_lines': 1.0 if lines else 0.0,
                        'shockwave_grid_water_reflection': 1.0 if reflection else 0.0,
+                       'shockwave_grid_rain': 0.6 if rain else 0.0,
                        'shockwave_grid_terrain': TerrainOrigin(origin)}
     return edges
 
